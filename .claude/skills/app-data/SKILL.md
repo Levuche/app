@@ -1,0 +1,96 @@
+---
+name: app-data
+description: The app's data layer - D1 tables and migrations 0001-0005, siteStore and the workspace-scoping rule, publish/rollback/offline as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
+---
+
+# App data: D1, R2, moderation
+
+Doc: `docs/DATABASE.md` (keep its table list current). D1 `levuche-app`
+(production) and `levuche-app-dev` (dev and every preview), binding `DB`.
+Only Buildbase ids are stored (workspace, user); never names, emails or
+payment details.
+
+## Tables
+
+| Migration                   | Adds                                                                                                                                                                                                                                     |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0001_sites_pages_versions` | `sites` (status unpublished/live/offline/paused/deleted, `live_version`, `theme`, `draft_changed_at`), `handles` (site/held/reserved), `pages`, `blocks`, `layouts`, `versions` (`snapshot` JSON), triggers that bump `draft_changed_at` |
+| `0002_block_order`          | `blocks.position`                                                                                                                                                                                                                        |
+| `0003_preview_link`         | `sites.preview_token`                                                                                                                                                                                                                    |
+| `0004_reports_and_pauses`   | `reports`, `moderation_log` (append-only)                                                                                                                                                                                                |
+| `0005_files`                | `files`, `uploads` (token hash, expiry)                                                                                                                                                                                                  |
+
+Conventions: TEXT ids, ISO timestamps
+(`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
+`CHECK (json_valid(...))`, a comment on each column.
+
+## Rules for queries (`src/lib/db.ts`)
+
+- **Every query goes through `siteStore(db, { workspaceId })`**, which sees
+  only that workspace's rows. Never query a table by id alone elsewhere.
+  Exceptions: `takenHandles`, `draftByPreviewToken`, `src/lib/moderation.ts`.
+- Publish copies the whole draft (pages, blocks, layouts, theme) into the
+  next `versions` row and points `live_version` at it in one batch;
+  rollback only moves `live_version`; offline only switches live ↔ offline.
+- Block positions stay 0, 1, 2… through add, move and remove.
+- Limits: `MAX_BLOCKS = 60`.
+
+## Handles
+
+`src/lib/handle.ts`: 3–30 chars, `[a-z0-9]+(-[a-z0-9]+)*`,
+`RESERVED_HANDLES` (Levuche words, official-looking words, brands) plus
+`reserved` rows. `createSite` creates the Buildbase workspace, then one D1
+batch (site, handle, home page with starter blocks); if the handle is
+taken the workspace is deleted again. `/api/handles?handle=` answers
+availability and up to 3 suggestions.
+
+## Pictures (R2 `FILES`)
+
+Browser shrinks to WebP (640 px avatar, 2000 otherwise) →
+`startPictureUpload` (JPEG/PNG/WebP, ≤5 MB, ≤100 MB a site) → one-time
+`/api/uploads/<token>` (10 min, only a hash stored) → server re-reads,
+≤4096 px a side, strips Exif/XMP/IPTC → `files/<id>` + `files` row →
+served at `/files/<id>` (immutable, `CSP: sandbox`). `sweepFiles` removes
+unused pictures after uploads and publishes (keeps anything a draft,
+version or theme names, and anything under an hour old). Buckets must exist
+before a deploy; turning R2 on needs the owner's card.
+
+## Reports and pauses
+
+`/report/<handle>`: no account; reasons spam, impersonation, hate, adult,
+copyright, other; one report per site per visitor a day, 10 in all, keyed by
+a daily hash of the address; each stores a copy of the live version.
+`/staff` (only `STAFF_USER_IDS`, a Worker secret): open reports, pause with
+a reason the creator sees, close, unpause (restores the previous status),
+log. Logic in `src/lib/moderation.ts`; `requireStaff()` → `notFound()`.
+
+## Changing a table
+
+1. `npx wrangler d1 migrations create DB short-name`. Never edit a
+   migration that has reached any database; add a new one. Two PRs with the
+   same number conflict: renumber before merge.
+2. Write the SQL; `npm test` applies every migration to a throwaway local D1.
+3. Locally: `npx wrangler d1 migrations apply DB --local`.
+4. Merge to dev applies it to the dev database before the dev deploy; the
+   release applies it to production.
+5. Update `docs/DATABASE.md`.
+
+Previews share the dev database, so a PR's new column isn't there until
+merge.
+
+## Restoring
+
+D1 Time Travel (30 days): `npx wrangler d1 time-travel info|restore
+levuche-app --timestamp=…`; keep the printed bookmark to undo. Exports
+contain creator content: keep private, delete after. Restores are the
+owner's call.
+
+## Tests
+
+`src/lib/db.test.ts`, `files.test.ts`, `moderation.test.ts` run migrations
+into a temp dir and use `getPlatformProxy`. Files they import must run in
+plain Node (relative `.ts` imports, no Next).
+
+## When you learn something
+
+Add it here in the same PR (see `levuche-skills`).
