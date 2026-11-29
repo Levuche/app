@@ -28,3 +28,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## @vercel/og, satori and resvg (MPL-2.0), yoga (MIT), Geist (OFL-1.1)
+
+The levuche.page Worker draws sharing pictures (#7) with the edge build of
+@vercel/og that ships inside Next.js (`next/dist/compiled/@vercel/og`),
+which bundles satori and resvg (Mozilla Public License 2.0), yoga (MIT)
+and the Geist font (SIL Open Font License 1.1). `sites/build-og.mjs`
+copies those files into the Worker unchanged apart from one line: the
+fallback font is imported instead of fetched. Their source and licence
+texts are in the `next` package on npm, in that folder.

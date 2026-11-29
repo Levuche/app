@@ -23,10 +23,11 @@
     "e2e": "playwright test",
     "test": "node --test \"src/**/*.test.ts\" \"sites/**/*.test.ts\"",
     "sites:css": "node sites/build-css.mjs",
-    "sites:dev": "npm run sites:css && cd sites && wrangler dev --env dev",
-    "sites:build": "npm run sites:css && cd sites && wrangler deploy --dry-run --outdir .wrangler/dry-run",
-    "sites:deploy": "npm run sites:css && cd sites && wrangler deploy",
-    "sites:deploy:dev": "npm run sites:css && cd sites && wrangler deploy --env dev",
+    "sites:og": "node sites/build-og.mjs",
+    "sites:dev": "npm run sites:css && npm run sites:og && cd sites && wrangler dev --env dev",
+    "sites:build": "npm run sites:css && npm run sites:og && cd sites && wrangler deploy --dry-run --outdir .wrangler/dry-run",
+    "sites:deploy": "npm run sites:css && npm run sites:og && cd sites && wrangler deploy",
+    "sites:deploy:dev": "npm run sites:css && npm run sites:og && cd sites && wrangler deploy --env dev",
     "sites:speed": "node sites/speed.mjs"
   },
   "dependencies": {

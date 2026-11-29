@@ -45,12 +45,21 @@ after(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-/** Draws a page as its path and block count, and a missing page as why. */
-const renderer: Renderer & { drawn: number } = {
+/**
+ * Draws a page as its path, block count, noindex and sharing picture, a
+ * missing page as why, and a sharing picture as the name it shows.
+ */
+const renderer: Renderer & { drawn: number; pictures: number } = {
   drawn: 0,
-  page({ site, page, inApp }) {
+  pictures: 0,
+  page({ site, page, inApp, noindex, sharePicture }) {
     renderer.drawn += 1;
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} inApp=${inApp}`;
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} inApp=${inApp}`;
+  },
+  async share({ card }) {
+    renderer.pictures += 1;
+    return new TextEncoder().encode(`picture of ${card.name}`)
+      .buffer as ArrayBuffer;
   },
   intro({ url }) {
     return `intro ${url}`;
@@ -235,6 +244,7 @@ test('when answering fails, the visitor gets the error page', async () => {
   // And plain text if even that page can't be drawn.
   const broken: Renderer = {
     page: () => '',
+    share: async () => new ArrayBuffer(0),
     intro: () => '',
     missing: () => {
       throw new Error('no');
@@ -365,4 +375,101 @@ test('the sitemap leaves out pages kept to their link, and escapes addresses', (
   assert.match(xml, /<loc>https:\/\/sam\.levuche\.page\/<\/loc>/);
   assert.doesNotMatch(xml, /secret/);
   assert.match(xml, /a&#38;b/);
+});
+
+test('a live site has a sharing picture, at an address that changes with it', async () => {
+  const { store, site } = await liveSite('ws-share', 'share-me');
+  const cache = memoryCache();
+  const page = await (
+    await get('https://share-me.levuche.page/', {}, cache)
+  ).text();
+  const picture =
+    /picture=(https:\/\/share-me\.levuche\.page\/share-([0-9a-f]{16})\.png)/.exec(
+      page
+    );
+  assert.ok(picture, page);
+  const [, address, hash] = picture;
+
+  const drawn = renderer.pictures;
+  const first = await get(address, {}, cache);
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get('Content-Type'), 'image/png');
+  assert.equal(
+    first.headers.get('Cache-Control'),
+    'public, max-age=31536000, immutable'
+  );
+  assert.equal(
+    first.headers.get('Cross-Origin-Resource-Policy'),
+    'cross-origin'
+  );
+  assert.equal(await first.text(), 'picture of share-me');
+  assert.equal(first.headers.get('X-Levuche-Cache'), 'miss');
+  const again = await get(address, {}, cache);
+  assert.equal(again.headers.get('X-Levuche-Cache'), 'hit');
+  assert.equal(renderer.pictures, drawn + 1);
+
+  // A publish that changes nothing the picture shows keeps its address.
+  assert.equal(await store.publish(site.id, 'user-1', null), 2);
+  assert.match(
+    await (await get('https://share-me.levuche.page/', {}, cache)).text(),
+    new RegExp(`share-${hash}\\.png`)
+  );
+
+  // A new name is a new picture, and the old address leads to it.
+  const [home] = await store.pages(site.id);
+  const [header] = await store.blocks(home.id);
+  assert.ok(await store.updateBlock(header.id, { name: 'Sam Rivers' }));
+  assert.equal(await store.publish(site.id, 'user-1', null), 3);
+  const moved = await get(address, {}, cache);
+  assert.equal(moved.status, 302);
+  const now = moved.headers.get('Location') ?? '';
+  assert.match(
+    now,
+    /^https:\/\/share-me\.levuche\.page\/share-[0-9a-f]{16}\.png$/
+  );
+  assert.notEqual(now, address);
+  assert.equal(
+    await (await get(now, {}, cache)).text(),
+    'picture of Sam Rivers'
+  );
+
+  // A site that isn't live has none.
+  await store.setOffline(site.id, true);
+  assert.equal((await get(now)).status, 404);
+});
+
+test('a site hidden from search says noindex at once, with no sitemap', async () => {
+  const { store, site } = await liveSite('ws-hide', 'hide-me');
+  const cache = memoryCache();
+  const listed = await get('https://hide-me.levuche.page/', {}, cache);
+  assert.equal(listed.headers.get('X-Robots-Tag'), null);
+  assert.match(await listed.text(), /noindex=false/);
+
+  // No publish needed: the next visit is told not to list the page.
+  assert.ok(await store.setHiddenFromSearch(site.id, true));
+  const hidden = await get('https://hide-me.levuche.page/', {}, cache);
+  assert.equal(hidden.headers.get('X-Robots-Tag'), 'noindex');
+  assert.equal(hidden.headers.get('X-Levuche-Cache'), 'miss');
+  assert.match(await hidden.text(), /noindex=true/);
+  assert.notEqual(hidden.headers.get('ETag'), listed.headers.get('ETag'));
+  const kept = await get('https://hide-me.levuche.page/', {}, cache);
+  assert.equal(kept.headers.get('X-Levuche-Cache'), 'hit');
+  assert.equal(kept.headers.get('X-Robots-Tag'), 'noindex');
+
+  // Search engines may still crawl it, to read the noindex, but get no sitemap.
+  const robots = await (
+    await get('https://hide-me.levuche.page/robots.txt')
+  ).text();
+  assert.match(robots, /Allow: \//);
+  assert.doesNotMatch(robots, /Sitemap/);
+  assert.equal(
+    (await get('https://hide-me.levuche.page/sitemap.xml')).status,
+    404
+  );
+
+  // Shown again, the listed copy comes back.
+  assert.ok(await store.setHiddenFromSearch(site.id, false));
+  const back = await get('https://hide-me.levuche.page/', {}, cache);
+  assert.equal(back.headers.get('X-Robots-Tag'), null);
+  assert.equal(back.headers.get('X-Levuche-Cache'), 'hit');
 });

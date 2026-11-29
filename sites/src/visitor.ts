@@ -63,11 +63,16 @@ export interface SitemapPage {
   hidden: boolean;
 }
 
-/** robots.txt: a live site can be crawled, with its sitemap; any other address can't. */
-export function robotsTxt(base: string | null) {
-  return base
+/**
+ * robots.txt: a live site can be crawled, with its sitemap (left out for a
+ * site hidden from search, whose pages say noindex); any other address
+ * can't.
+ */
+export function robotsTxt(base: string | null, sitemap = true) {
+  if (!base) return 'User-agent: *\nDisallow: /\n';
+  return sitemap
     ? `User-agent: *\nAllow: /\n\nSitemap: ${base}/sitemap.xml\n`
-    : 'User-agent: *\nDisallow: /\n';
+    : 'User-agent: *\nAllow: /\n';
 }
 
 /** sitemap.xml: a live site's pages, leaving out the ones kept to their link (hidden). */
