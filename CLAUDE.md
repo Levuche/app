@@ -5,9 +5,15 @@ account ids, emails or anyone's personal data.
 
 ## Start here
 
-1. Read the skill `levuche-skills`, then `levuche-map`. If your Skill tool
-   doesn't list them (a session started above the repo doesn't see them),
-   read `.claude/skills/<name>/SKILL.md` in this repo directly.
+1. Read the shared skills `levuche-skills`, then `levuche-map`. They live
+   only in `Levuche/design`: read
+   `../design/.claude/skills/<name>/SKILL.md` when design is cloned beside
+   this repo (`git -C ../design pull` if it may be old). If it isn't, clone
+   it there (`git clone https://github.com/Levuche/design ../design`) or
+   read one file with
+   `gh api repos/Levuche/design/contents/.claude/skills/<name>/SKILL.md -H "Accept: application/vnd.github.raw"`.
+   This repo's own skills are in `.claude/skills/`; if your Skill tool
+   doesn't list them, read the files.
 2. Read README "Start here", then `docs/` (AUTH, BRANCHES, DATABASE, DEPLOY, SITES).
 3. Load the skills for the job (each one's description says when).
 
@@ -15,9 +21,10 @@ account ids, emails or anyone's personal data.
 
 Whenever you fix, decide or find out something another session could run
 into, **update the matching skill in the same pull request** as the work,
-and say so in the PR under What changes. Skills live in
-`.claude/skills/<name>/SKILL.md`. Shared skills are copies; their canonical copy is in `Levuche/design`.
-If you change one here, make the same change there (see `levuche-skills`).
+and say so in the PR under What changes. This repo's skills live in
+`.claude/skills/<name>/SKILL.md`. A shared skill lives only in
+`Levuche/design`: change it there, in a PR into `main`, and link that PR
+from this one (see `levuche-skills`).
 
 ## This repo's own skills
 
@@ -27,8 +34,7 @@ If you change one here, make the same change there (see `levuche-skills`).
 | `app-sites`            | levuche.page: request handling, visitor states, cache, CSP, creator page drawing |
 | `app-data`             | D1 tables and migrations, `siteStore`, picture uploads in R2, reports and pauses |
 
-Shared skills (same in every Levuche repo, listed in
-`.claude/skills/shared.txt`): `levuche-skills`, `levuche-map`,
+Shared skills (in `Levuche/design`, used by every repo): `levuche-skills`, `levuche-map`,
 `levuche-brand`, `levuche-design-system`, `levuche-release`,
 `levuche-live-check`, `levuche-sign-in-billing`, `buildbase`, `cloudflare`,
 `github`, `stripe-checkout`, `google-analytics`, `nextjs`, `testing`.
