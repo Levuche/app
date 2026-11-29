@@ -25,7 +25,7 @@ export type UploadPicture = (
 export const PictureUploads = createContext<UploadPicture | null>(null);
 
 const control =
-  'min-h-control border-lv-border bg-lv-card text-lv-text hover:border-lv-link w-full rounded-xl border-2 px-3 text-base transition-colors focus-visible:border-lv-primary disabled:hover:border-lv-border motion-reduce:transition-none sm:text-sm';
+  'min-h-control border-lv-field-border bg-lv-card text-lv-text hover:border-lv-link w-full rounded-tile border-2 px-3 text-base transition-colors focus-visible:border-lv-primary disabled:hover:border-lv-border motion-reduce:transition-none sm:text-body';
 
 export function SettingsFields({
   fields,
@@ -75,7 +75,7 @@ export function SettingsFields({
 
 function Help({ id, field }: { id: string; field: SettingField }) {
   return field.help ? (
-    <p id={id} className="text-lv-text-2 m-0 text-sm">
+    <p id={id} className="text-lv-text-2 text-small m-0">
       {field.help}
     </p>
   ) : null;
@@ -148,7 +148,7 @@ function SettingControl({
             onChange={(e) => onChange(e.target.value)}
           />
           {field.type === 'picture' && !field.help ? (
-            <p className="text-lv-text-2 m-0 text-sm">
+            <p className="text-lv-text-2 text-small m-0">
               {upload && !disabled
                 ? 'Upload a picture, or paste its address, starting https://'
                 : 'The picture’s address, starting https://'}
@@ -314,7 +314,7 @@ function SettingControl({
     }
     case 'group':
       return (
-        <fieldset className="border-lv-border m-0 flex flex-col gap-3 rounded-xl border-2 p-3">
+        <fieldset className="border-lv-border rounded-tile m-0 flex flex-col gap-3 border-2 p-3">
           <legend className="px-1 font-semibold">{field.label}</legend>
           <Help id={helpId} field={field} />
           <SettingsFields
@@ -348,13 +348,13 @@ function SettingControl({
           </legend>
           <Help id={helpId} field={field} />
           {items.length === 0 ? (
-            <p className="text-lv-text-2 m-0 text-sm">None yet.</p>
+            <p className="text-lv-text-2 text-small m-0">None yet.</p>
           ) : null}
           <ol className="m-0 flex list-none flex-col gap-3 p-0">
             {items.map((item, i) => (
               <li
                 key={i}
-                className="border-lv-border flex flex-col gap-3 rounded-xl border-2 p-3"
+                className="border-lv-border rounded-tile flex flex-col gap-3 border-2 p-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold">
@@ -488,7 +488,7 @@ function PictureUpload({
       </label>
       <p
         role="status"
-        className={`m-0 text-sm empty:hidden ${state.kind === 'error' ? 'text-lv-danger font-semibold' : 'text-lv-text-2'}`}
+        className={`text-small m-0 empty:hidden ${state.kind === 'error' ? 'text-lv-danger font-semibold' : 'text-lv-text-2'}`}
       >
         {state.kind === 'uploading'
           ? 'Uploading…'

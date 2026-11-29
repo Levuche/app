@@ -322,7 +322,7 @@ export function PageEditor({
     <button
       type="button"
       onClick={() => setSelected(id)}
-      className="border-site-border text-site-text-2 w-full cursor-pointer rounded-xl border-2 border-dashed bg-transparent p-4 text-start font-[inherit]"
+      className="border-site-border text-site-text-2 rounded-tile w-full cursor-pointer border-2 border-dashed bg-transparent p-4 text-start font-[inherit]"
     >
       <span className="text-site-text block font-semibold">
         {blockPanel(blocks.find((b) => b.id === id)?.type ?? '')?.label}
@@ -369,7 +369,7 @@ export function PageEditor({
             <div
               role="group"
               aria-label={`Remove ${name}?`}
-              className="border-lv-border bg-lv-card text-lv-text mt-3 flex flex-wrap items-center gap-2 rounded-xl border-2 p-3 font-sans text-sm"
+              className="border-lv-border bg-lv-card text-lv-text rounded-tile text-small mt-3 flex flex-wrap items-center gap-2 border-2 p-3 font-sans"
             >
               <span className="flex-1 font-semibold">Remove {name}?</span>
               <button
@@ -392,7 +392,7 @@ export function PageEditor({
             <div
               role="group"
               aria-label={`Blocks to insert after ${name}`}
-              className="border-lv-border bg-lv-card text-lv-text mt-6 flex flex-wrap items-center gap-2 rounded-xl border-2 p-3 font-sans text-sm"
+              className="border-lv-border bg-lv-card text-lv-text rounded-tile text-small mt-6 flex flex-wrap items-center gap-2 border-2 p-3 font-sans"
             >
               <span className="w-full font-semibold">Insert a block here</span>
               {EDITOR_BLOCKS.map((type) => (
@@ -429,7 +429,7 @@ export function PageEditor({
         className="flex w-full flex-col gap-4 lg:max-w-md xl:max-w-lg"
       >
         <div className="min-h-control flex flex-wrap items-center justify-between gap-2">
-          <h2 id="editor-blocks" className="text-section m-0">
+          <h2 id="editor-blocks" className="text-lead m-0 font-bold">
             Blocks
           </h2>
           <div className="flex items-center gap-2">
@@ -438,8 +438,8 @@ export function PageEditor({
               data-save={save.kind}
               className={
                 save.kind === 'error'
-                  ? 'text-lv-danger m-0 text-sm font-semibold'
-                  : 'text-lv-text-2 m-0 flex items-center gap-1.5 text-sm'
+                  ? 'text-lv-danger text-small m-0 font-semibold'
+                  : 'text-lv-text-2 text-small m-0 flex items-center gap-1.5'
               }
             >
               {save.kind === 'saved' && !readOnly ? (
@@ -475,7 +475,7 @@ export function PageEditor({
               <li
                 key={block.id}
                 data-editor-block={block.type}
-                className={`flex flex-wrap items-center gap-1 rounded-xl border-2 p-1.5 transition-colors ${
+                className={`rounded-tile flex flex-wrap items-center gap-1 border-2 p-1.5 transition-colors ${
                   chosen
                     ? 'border-lv-primary bg-lv-surface-2'
                     : 'border-lv-border bg-lv-card hover:border-lv-link'
@@ -489,7 +489,7 @@ export function PageEditor({
                 >
                   <span
                     aria-hidden
-                    className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold ${
+                    className={`text-small grid size-6 shrink-0 place-items-center rounded-full font-bold ${
                       chosen
                         ? 'bg-lv-primary text-lv-on-primary'
                         : 'bg-lv-surface-2 text-lv-text-2'
@@ -501,7 +501,7 @@ export function PageEditor({
                 </button>
                 {readOnly ? null : confirmRemove === block.id ? (
                   <span className="flex flex-wrap items-center gap-1">
-                    <span className="px-1 text-sm">Remove {name}?</span>
+                    <span className="text-body px-1">Remove {name}?</span>
                     <button
                       type="button"
                       className={buttonClasses('danger', 'px-3')}
@@ -554,16 +554,16 @@ export function PageEditor({
         ) : null}
 
         {readOnly ? null : (
-          <div className="border-lv-border flex flex-wrap items-end gap-2 rounded-xl border-2 border-dashed p-3">
+          <div className="border-lv-border rounded-tile flex flex-wrap items-end gap-2 border-2 border-dashed p-3">
             <div className="flex min-w-48 flex-1 flex-col gap-1.5">
-              <label htmlFor="add-block" className="text-sm font-semibold">
+              <label htmlFor="add-block" className="text-body font-semibold">
                 Add a block
               </label>
               <select
                 id="add-block"
                 value={adding}
                 onChange={(e) => setAdding(e.target.value)}
-                className="min-h-control border-lv-border bg-lv-card text-lv-text hover:border-lv-link w-full cursor-pointer rounded-xl border-2 px-3 text-base transition-colors sm:text-sm"
+                className="min-h-control border-lv-field-border bg-lv-card text-lv-text hover:border-lv-link rounded-tile sm:text-body w-full cursor-pointer border-2 px-3 text-base transition-colors"
               >
                 {EDITOR_BLOCKS.map((type) => (
                   <option key={type} value={type}>
@@ -587,9 +587,13 @@ export function PageEditor({
           <section
             ref={settingsRef}
             aria-labelledby="editor-settings"
-            className="bg-lv-card border-lv-border rounded-box p-box flex flex-col gap-4 border-2"
+            className="bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-4 border-2"
           >
-            <h2 id="editor-settings" tabIndex={-1} className="text-section m-0">
+            <h2
+              id="editor-settings"
+              tabIndex={-1}
+              className="text-lead m-0 font-bold"
+            >
               {panel.label}
             </h2>
             <PictureUploads.Provider value={uploadPicture}>
@@ -624,7 +628,10 @@ export function PageEditor({
         className="flex min-w-0 flex-1 scroll-mt-4 flex-col gap-4 lg:sticky lg:top-4"
       >
         <div className="min-h-control flex flex-wrap items-center justify-between gap-2">
-          <h2 id="editor-preview" className="text-section m-0 scroll-mt-4">
+          <h2
+            id="editor-preview"
+            className="text-lead m-0 scroll-mt-4 font-bold"
+          >
             Preview
           </h2>
           <div
@@ -650,10 +657,10 @@ export function PageEditor({
             })}
           </div>
         </div>
-        <div className="bg-lv-surface border-lv-border rounded-box border-2 p-2 sm:p-4">
+        <div className="bg-lv-surface border-lv-border rounded-card border-2 p-2 sm:p-4">
           <div
             data-preview-screen={screen}
-            className="bg-lv-bg mx-auto w-full overflow-x-auto rounded-2xl text-base shadow-sm transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
+            className="bg-lv-bg rounded-card mx-auto w-full overflow-x-auto text-base shadow-sm transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
             style={{ maxWidth: SCREENS[screen].width }}
           >
             {readOnly ? (

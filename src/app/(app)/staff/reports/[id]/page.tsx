@@ -35,7 +35,7 @@ export default async function ReportedPage({ params }: Props) {
     <div className="flex flex-col">
       <div
         role="note"
-        className="bg-lv-surface-2 text-lv-text px-gutter flex flex-col gap-1 py-3 text-sm"
+        className="bg-lv-surface-2 text-lv-text px-gutter text-small flex flex-col gap-1 py-3"
       >
         <p className="m-0 font-semibold">
           {siteAddress(copy.handle)}
@@ -51,7 +51,7 @@ export default async function ReportedPage({ params }: Props) {
       </div>
       {page ? (
         // Back to the size the page has on levuche.page, out of the app's.
-        <div className="text-base">
+        <div className="text-body">
           <CreatorPage
             blocks={pageBlocks(page.blocks)}
             frame={page.frame}

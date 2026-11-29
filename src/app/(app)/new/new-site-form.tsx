@@ -42,7 +42,7 @@ function useHandleCheck(handle: string) {
 }
 
 const field =
-  'min-h-control border-lv-border bg-lv-card text-lv-text w-full rounded-xl border-2 px-3 text-base focus-visible:border-lv-primary sm:text-sm';
+  'min-h-control border-lv-field-border bg-lv-card text-lv-text w-full rounded-tile border-2 px-3 text-base focus-visible:border-lv-primary sm:text-body';
 
 /**
  * The site's name and address, starting from `handle` when the visitor came
@@ -98,11 +98,11 @@ export function NewSiteForm({ handle: asked = '' }: { handle?: string }) {
           />
           <span className="text-lv-text-2 shrink-0">.levuche.page</span>
         </div>
-        <p id={`${id}-handle-hint`} className="text-lv-text-2 m-0 text-sm">
+        <p id={`${id}-handle-hint`} className="text-lv-text-2 text-small m-0">
           3 to 30 lowercase letters and numbers, with single hyphens between
           them.
         </p>
-        <div id={`${id}-handle-check`} role="status" className="text-sm">
+        <div id={`${id}-handle-check`} role="status" className="text-small">
           {check?.available && (
             <p className="text-lv-success m-0 font-semibold">
               {siteAddress(check.handle)} is free.
@@ -114,7 +114,7 @@ export function NewSiteForm({ handle: asked = '' }: { handle?: string }) {
         </div>
         {check && check.suggestions.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-lv-text-2 text-sm">Free instead:</span>
+            <span className="text-lv-text-2 text-small">Free instead:</span>
             {check.suggestions.map((name) => (
               <button
                 key={name}
