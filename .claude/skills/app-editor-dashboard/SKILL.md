@@ -46,6 +46,13 @@ flex w-full flex-1 flex-col gap-6">`. Form step: `max-w-form`. Editor:
   `h1.text-title` per screen, `h2.text-lead.font-bold` inside,
   `text-lead font-semibold` for card titles, `text-body` for text,
   `text-small` for hints and badges. No `text-sm`, `text-xs` or 14 px.
+- The app's old presets (`text-section`, `text-item`, `text-copy`,
+  `rounded-box`, `p-box`) are gone since app#85 and draw nothing. A branch
+  started before that must remap them after merging `dev`: `text-section` to
+  `text-lead font-bold`, `text-item` to `text-lead font-semibold`,
+  `text-copy` to `text-body`, `rounded-box p-box` to `rounded-card p-card`,
+  `rounded-xl` to `rounded-tile`. `grep -rnE 'text-(section|item|copy|sm|xs)|rounded-box|p-box' src`
+  should find nothing (app#87 merged with them and needed a fix).
 - Fields: `border-lv-field-border` (3:1), never `border-lv-border`, which is
   for cards and dividers. Kit sets the focus ring; don't add one.
 - Card: `bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3

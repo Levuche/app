@@ -43,7 +43,7 @@ export function pastedText(data: DataTransfer | null): string {
 const FLOATING =
   'fixed inset-x-0 bottom-4 z-40 flex justify-center px-4 pointer-events-none';
 const CARD =
-  'bg-lv-card border-lv-border rounded-box p-box pointer-events-auto flex w-full max-w-md flex-col gap-3 border-2 shadow-lg';
+  'bg-lv-card border-lv-border rounded-card p-card pointer-events-auto flex w-full max-w-md flex-col gap-3 border-2 shadow-lg';
 
 /**
  * The blocks a pasted link can become, when more than one fits (#12). A
@@ -123,10 +123,10 @@ export function LinkMenu({
         }}
       >
         <div className="flex min-w-0 flex-col gap-0.5">
-          <p id={`${id}-title`} className="text-item m-0">
+          <p id={`${id}-title`} className="text-lead m-0 font-semibold">
             Add this link as
           </p>
-          <p className="text-lv-text-2 m-0 truncate text-sm">{link}</p>
+          <p className="text-lv-text-2 text-small m-0 truncate">{link}</p>
         </div>
         <div
           role="menu"
@@ -144,12 +144,12 @@ export function LinkMenu({
               tabIndex={index === active ? 0 : -1}
               onClick={() => onPick(choice)}
               onFocus={() => setActive(index)}
-              className="text-lv-text hover:bg-lv-surface-2 focus-visible:bg-lv-surface-2 min-h-control flex cursor-pointer flex-col items-start justify-center rounded-xl border-0 bg-transparent px-3 py-2 text-start font-[inherit]"
+              className="text-lv-text hover:bg-lv-surface-2 focus-visible:bg-lv-surface-2 min-h-control rounded-tile flex cursor-pointer flex-col items-start justify-center border-0 bg-transparent px-3 py-2 text-start font-[inherit]"
             >
               {/* The name is the visible label and hint together, so it
                   matches what is on screen (WCAG 2.5.3). */}
               <span className="font-semibold">{choice.label}</span>{' '}
-              <span className="text-lv-text-2 text-sm">{choice.hint}</span>
+              <span className="text-lv-text-2 text-small">{choice.hint}</span>
             </button>
           ))}
         </div>

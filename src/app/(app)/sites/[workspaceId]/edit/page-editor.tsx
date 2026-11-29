@@ -752,7 +752,7 @@ export function PageEditor({
               }}
             >
               <div className="flex min-w-48 flex-1 flex-col gap-1.5">
-                <label htmlFor="paste-link" className="text-sm font-semibold">
+                <label htmlFor="paste-link" className="font-semibold">
                   Or paste a link
                 </label>
                 <input
@@ -777,7 +777,7 @@ export function PageEditor({
                       setLinkFieldError(false);
                     }
                   }}
-                  className="min-h-control border-lv-border bg-lv-card text-lv-text hover:border-lv-link aria-invalid:border-lv-danger w-full rounded-xl border-2 px-3 text-base transition-colors sm:text-sm"
+                  className="min-h-control border-lv-field-border bg-lv-card text-lv-text hover:border-lv-link aria-invalid:border-lv-danger rounded-tile sm:text-body w-full border-2 px-3 text-base transition-colors"
                 />
               </div>
               <button type="submit" className={buttonClasses('outline')}>
@@ -789,8 +789,8 @@ export function PageEditor({
                 role={linkFieldError ? 'alert' : undefined}
                 className={
                   linkFieldError
-                    ? 'text-lv-danger m-0 w-full text-sm font-semibold'
-                    : 'text-lv-text-2 m-0 w-full text-sm'
+                    ? 'text-lv-danger text-small m-0 w-full font-semibold'
+                    : 'text-lv-text-2 text-small m-0 w-full'
                 }
               >
                 {linkFieldError
