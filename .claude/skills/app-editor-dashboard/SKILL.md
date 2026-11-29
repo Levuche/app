@@ -93,9 +93,18 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   fields and no buttons),
   "Your policies" (which policy links the page has, and "Add policies" /
   "Change policies" / "See policies" for viewers),
-  "Take your page down" / "Bring your page back" for admins. Right:
+  "Take your page down" / "Bring your page back" for admins, then
+  "Delete this site" for admins (`delete-site.tsx`, #26: a closed
+  `<details data-delete-site>`; type the handle, checked by `pattern` and
+  again in the `deleteSite` action; says the 30 days and, when bought,
+  that deleting doesn't refund). Right:
   `<aside aria-label="Preview" className="hidden flex-col gap-3 lg:sticky
 lg:top-4 lg:flex">` with `PagePreview`.
+- A deleted site (#26): the overview calls `getSite(id, true)` and shows
+  `deleted-site.tsx` (`[data-deleted-site]`, "<name> is deleted", the date
+  it goes for good, "Bring it back" for admins via `restoreSite`, "Make
+  another site"). Every other screen's `getSite(id)` redirects there. The
+  overview runs `after(purgeOldSites)` to empty sites past the 30 days.
 - `page-preview.tsx` draws the page at 390 px and scales it into a
   300×520 box, inside `<PreviewMode>`, `aria-hidden` **and** `inert`, with
   a bottom fade.
@@ -240,6 +249,8 @@ versions with "Make live", private preview link toggle. Outcome via
   stays in view while settings scroll (#73), edit in place on the preview
   (#74).
 - Don't redesign Buildbase screens (account, teammates, billing); open them.
+- Deleting a site holds it for 30 days: offline at once, can be brought
+  back, then removed for good (#26).
 
 ## Checking your change
 

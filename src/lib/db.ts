@@ -29,7 +29,22 @@ export interface Site {
   tagLinks: boolean;
   /** The live site asks search engines not to list it (#7). Applies at once. */
   hideFromSearch: boolean;
+  /** When it was deleted (#26); null unless its status is 'deleted'. */
+  deletedAt: string | null;
 }
+
+/** How long a deleted site can be brought back as it was (#26). */
+export const RESTORE_DAYS = 30;
+
+/** The last moment a site deleted at `deletedAt` can be brought back. */
+export const restoreUntil = (deletedAt: string) =>
+  new Date(Date.parse(deletedAt) + RESTORE_DAYS * 86_400_000).toISOString();
+
+/** A deleted site that can still be brought back. */
+export const canRestore = (site: Pick<Site, 'status' | 'deletedAt'>) =>
+  site.status === 'deleted' &&
+  site.deletedAt !== null &&
+  restoreUntil(site.deletedAt) > new Date().toISOString();
 
 export interface Page {
   id: string;
@@ -65,6 +80,7 @@ type PageRow = Omit<Page, 'isHome' | 'hidden' | 'removed'> &
 const SITES = `SELECT s.id, h.handle, s.status, s.live_version AS liveVersion,
   s.draft_changed_at AS draftChangedAt, s.created_at AS createdAt,
   s.tag_links AS tagLinks, s.hide_from_search AS hideFromSearch,
+  s.deleted_at AS deletedAt,
   (SELECT v.published_at FROM versions v WHERE v.site_id = s.id
    AND v.number = s.live_version) AS livePublishedAt
   FROM sites s JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
@@ -231,6 +247,79 @@ export function siteStore(
           .bind(workspaceId)
           .all<SiteRow>()
       ).results.map(toSite),
+
+    /**
+     * The workspace's site, a deleted one too until its content is removed
+     * for good (#26), when its address goes with it. Undefined when none.
+     */
+    current: async () => {
+      const row = await db
+        .prepare(`${SITES} ORDER BY s.created_at LIMIT 1`)
+        .bind(workspaceId)
+        .first<SiteRow>();
+      return row ? toSite(row) : undefined;
+    },
+
+    /**
+     * Whether the workspace's site was deleted and its content removed for
+     * good (#26), so the Buildbase workspace has nothing left to hold.
+     */
+    async purged() {
+      const row = await db
+        .prepare(
+          `SELECT 1 AS yes FROM sites WHERE workspace_id = ?1
+           AND purged_at IS NOT NULL`
+        )
+        .bind(workspaceId)
+        .first<{ yes: 1 }>();
+      return row !== null;
+    },
+
+    /**
+     * Deletes a site (#26): visitors see at once that it was removed, and
+     * nothing of it can be changed until it's brought back. Its address,
+     * pages, versions and pictures stay for RESTORE_DAYS, then go for good.
+     * False when the site isn't this workspace's or is already deleted.
+     */
+    async deleteSite(siteId: string) {
+      const [{ meta }] = await db.batch([
+        db
+          .prepare(
+            `UPDATE sites SET status_before_delete = status,
+             status = 'deleted',
+             deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+             WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'`
+          )
+          .bind(workspaceId, siteId),
+        db
+          .prepare(`DELETE FROM uploads WHERE ${OWN_SITE} AND site_id = ?2`)
+          .bind(workspaceId, siteId),
+      ]);
+      return meta.changes > 0;
+    },
+
+    /**
+     * Brings a deleted site back as it was: the status it had, so a live
+     * site is live again. Only within RESTORE_DAYS of deleting it. False
+     * when the site isn't this workspace's, isn't deleted or is too old.
+     */
+    async restoreSite(siteId: string) {
+      const since = new Date(
+        Date.now() - RESTORE_DAYS * 86_400_000
+      ).toISOString();
+      const { meta } = await db
+        .prepare(
+          `UPDATE sites SET status = coalesce(status_before_delete, 'unpublished'),
+           status_before_delete = NULL, deleted_at = NULL,
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?2 AND workspace_id = ?1 AND status = 'deleted'
+           AND purged_at IS NULL AND deleted_at > ?3`
+        )
+        .bind(workspaceId, siteId, since)
+        .run();
+      return meta.changes > 0;
+    },
 
     /**
      * A new, unpublished site at `handle` (already checked against the

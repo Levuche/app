@@ -10,9 +10,12 @@ import { after, before, test } from 'node:test';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import {
+  canRestore,
   draftByPreviewToken,
   hasDraftChanges,
   MAX_BLOCKS,
+  RESTORE_DAYS,
+  restoreUntil,
   siteStore,
   takenHandles,
 } from './db.ts';
@@ -519,4 +522,65 @@ test('sharing and search: title, description and tags go out with a publish; hid
   assert.equal(after.tagLinks, true);
   assert.equal(after.hideFromSearch, true);
   assert.equal((await store.pages(site.id))[0].shareTitle, 'Sam’s shop');
+});
+
+test('a deleted site keeps its address and comes back as it was', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-delete' });
+  const site = await store.create('delete-me', starterBlocks('Gone'));
+  assert.ok(site);
+  await store.publish(site.id, 'u', null);
+  await store.previewToken(site.id);
+
+  assert.equal(
+    await siteStore(db, { workspaceId: 'ws-not-theirs' }).deleteSite(site.id),
+    false
+  );
+  assert.equal(await store.deleteSite(site.id), true);
+  assert.equal(await store.deleteSite(site.id), false);
+
+  const deleted = await store.current();
+  assert.ok(deleted);
+  assert.equal(deleted.status, 'deleted');
+  assert.ok(deleted.deletedAt);
+  assert.equal(canRestore(deleted), true);
+  assert.equal(
+    Date.parse(restoreUntil(deleted.deletedAt)) - Date.parse(deleted.deletedAt),
+    RESTORE_DAYS * 86_400_000
+  );
+  // Out of the list and out of reach, but the address isn't free.
+  assert.deepEqual(await store.list(), []);
+  assert.equal(await store.publish(site.id, 'u', null), null);
+  assert.equal(await store.setOffline(site.id, true), false);
+  assert.deepEqual([...(await takenHandles(db, ['delete-me']))], ['delete-me']);
+  assert.equal(await store.purged(), false);
+
+  assert.equal(
+    await siteStore(db, { workspaceId: 'ws-not-theirs' }).restoreSite(site.id),
+    false
+  );
+  assert.equal(await store.restoreSite(site.id), true);
+  const back = await store.get(site.id);
+  assert.equal(back?.status, 'live');
+  assert.equal(back?.liveVersion, 1);
+  assert.equal(back?.deletedAt, null);
+  assert.equal(await store.restoreSite(site.id), false);
+});
+
+test("a site deleted longer ago than RESTORE_DAYS can't come back", async () => {
+  const store = siteStore(db, { workspaceId: 'ws-delete-old' });
+  const site = await store.create('deleted-long-ago');
+  assert.ok(site);
+  await store.deleteSite(site.id);
+  await db
+    .prepare('UPDATE sites SET deleted_at = ?2 WHERE id = ?1')
+    .bind(
+      site.id,
+      new Date(Date.now() - (RESTORE_DAYS + 1) * 86_400_000).toISOString()
+    )
+    .run();
+  const old = await store.current();
+  assert.ok(old);
+  assert.equal(canRestore(old), false);
+  assert.equal(await store.restoreSite(site.id), false);
+  assert.equal((await store.get(site.id))?.status, 'deleted');
 });

@@ -37,8 +37,10 @@ for reports and the team's pauses, `0005_files.sql` for pictures,
 `0006_sharing_and_search.sql` for a page's own title and description
 (`pages.share_title`, `pages.share_description`), tagging links
 (`sites.tag_links`, part of the draft) and hiding a site from search
-(`sites.hide_from_search`, applied at once), and `0007_legal_links.sql`
-for a site's own policy links (`sites.legal`, #10):
+(`sites.hide_from_search`, applied at once), `0007_legal_links.sql`
+for a site's own policy links (`sites.legal`, #10), and
+`0008_delete_site.sql` for deleting a site (`sites.deleted_at`,
+`status_before_delete` and `purged_at`, #26):
 
 | Table            | One row per                                                                          |
 | ---------------- | ------------------------------------------------------------------------------------ |
@@ -58,6 +60,17 @@ the creator), `paused` (by the Levuche team) or `deleted`. Any change to a
 page, block or layout moves the site's `draft_changed_at` (by triggers), so
 a live site whose draft is newer than its live version shows as "live with
 draft changes".
+
+Deleting a site (#26) sets it `deleted` at once and keeps everything for
+30 days (`RESTORE_DAYS`), its address included, so it can be brought back
+with the status it had. After that, `purgeDeletedSites`
+(`src/lib/delete-site.ts`) removes its pages, blocks, layouts, versions,
+pictures (rows and R2 bytes), upload addresses and reports, and deletes its
+handle, so the address is free. The `sites` row stays, emptied, with
+`purged_at` set, so the moderation log keeps its history. There's no
+scheduled job: a site's overview calls it after answering, a few sites at a
+time. The Buildbase workspace is deleted when one of its admins next opens
+the app (`listSites`), since only their session can.
 
 Form entries and short links get their own tables in later migrations.
 

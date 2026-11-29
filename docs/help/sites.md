@@ -54,6 +54,18 @@ offline**. Visitors see that your page isn't available, and nothing is
 deleted. Choose **Put back online** to bring your last published version
 back at the same link.
 
+## Delete a site
+
+Admins can delete a site: on the site's page, open **Delete this site**,
+type the site's address to confirm and choose **Delete site**. Visitors see
+straight away that your page was removed.
+
+You can change your mind for 30 days: open the site and choose **Bring it
+back**. It comes back as it was, live if it was live. After 30 days, its
+pages, versions and pictures are removed for good and the address is free
+for anyone to take. Deleting doesn't refund a page you bought; brought back
+within 30 days, it's still bought.
+
 ## If something goes wrong
 
 - **"… is taken. Try another."**: another site has that address. Pick a

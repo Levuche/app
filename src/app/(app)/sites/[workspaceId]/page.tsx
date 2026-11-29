@@ -1,6 +1,7 @@
 import { isSafeHref } from '@levuche/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { after } from 'next/server';
 import {
   ExternalIcon,
   PencilIcon,
@@ -21,15 +22,19 @@ import { pauseNotice } from '@/lib/moderation';
 import { shareCard, shareText } from '@/lib/sharing';
 import { SITE_STATUS } from '@/lib/site-status';
 import { setSiteOffline } from './actions';
+import { DeleteSite } from './delete-site';
+import { DeletedSite } from './deleted-site';
 import { PagePreview } from './page-preview';
 import { PausedNotice } from './paused-notice';
 import { SharingSettings } from './sharing-settings';
-import { database, getSite, SITE_EDIT } from '@/lib/sites';
+import { database, getSite, purgeOldSites, SITE_EDIT } from '@/lib/sites';
 
 type Props = { params: Promise<{ workspaceId: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return { title: (await getSite((await params).workspaceId)).site.name };
+  return {
+    title: (await getSite((await params).workspaceId, true)).site.name,
+  };
 }
 
 const card =
@@ -49,14 +54,21 @@ const ROLES: Record<string, string> = {
 
 /**
  * A site's overview: its status, its address with a way to copy it, taking
- * it offline and back (admins), editing (#20) and publishing (#21), and who
- * you are on it. Stats come later (#27).
+ * it offline and back or deleting it (admins), editing (#20) and publishing
+ * (#21), and who you are on it. A deleted site's overview offers to bring it
+ * back (#26). Stats come later (#27).
  */
 export default async function SitePage({ params }: Props) {
-  const { site, role, can } = await getSite((await params).workspaceId);
+  const { site, role, can, paid } = await getSite(
+    (await params).workspaceId,
+    true
+  );
+  // Now and then, sites deleted long enough ago go for good (#26).
+  after(purgeOldSites);
+  if (site.status === 'deleted')
+    return <DeletedSite site={site} isAdmin={role === 'admin'} />;
   const address = siteAddress(site.handle);
-  const status =
-    SITE_STATUS[site.status === 'deleted' ? 'offline' : site.status];
+  const status = SITE_STATUS[site.status];
   const paused =
     site.status === 'paused'
       ? await pauseNotice(await database(), site.workspaceId, site.id)
@@ -267,6 +279,15 @@ export default async function SitePage({ params }: Props) {
               </button>
             </form>
           )}
+
+          {role === 'admin' ? (
+            <DeleteSite
+              workspaceId={site.workspaceId}
+              handle={site.handle}
+              paid={paid}
+              className={card}
+            />
+          ) : null}
         </div>
 
         <aside
