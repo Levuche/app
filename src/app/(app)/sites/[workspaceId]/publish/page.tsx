@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CopyAddress } from '@/components/copy-address';
+import { GuideLink } from '@/components/guide-link';
 import {
   BILLING_MANAGE,
   formatPrice,
@@ -110,14 +111,17 @@ export default async function PublishPage({ params, searchParams }: Props) {
 
   return (
     <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <Link
-          href={`/sites/${workspaceId}`}
-          className={`${link} text-body self-start`}
-        >
-          Back to {site.name}
-        </Link>
-        <h1 className="text-title m-0 break-words">Publish</h1>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div className="flex min-w-0 flex-col gap-1">
+          <Link
+            href={`/sites/${workspaceId}`}
+            className={`${link} text-body self-start`}
+          >
+            Back to {site.name}
+          </Link>
+          <h1 className="text-title m-0 break-words">Publish</h1>
+        </div>
+        <GuideLink guide="publishing" />
       </div>
 
       <p role="status" className="m-0 font-semibold empty:hidden">

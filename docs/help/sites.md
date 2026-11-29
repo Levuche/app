@@ -41,6 +41,19 @@ they can do:
 
 Your role on a site is shown on its page.
 
+## Share your link
+
+On the site's page, under **Your link**, choose **Copy link**, then paste
+it wherever you like, such as your social profiles. The link opens your page
+once it's [published](publishing.md).
+
+## Take your page down
+
+Admins can take a live page offline: on the site's page, choose **Take
+offline**. Visitors see that your page isn't available, and nothing is
+deleted. Choose **Put back online** to bring your last published version
+back at the same link.
+
 ## If something goes wrong
 
 - **"… is taken. Try another."**: another site has that address. Pick a
