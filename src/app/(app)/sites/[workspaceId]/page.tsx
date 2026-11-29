@@ -11,9 +11,11 @@ import {
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
 import { IconLink } from '@/components/icon-button';
+import { SiteFrame } from '@/components/site-nav';
 import { OpenSiteSettings } from '@/components/site-switcher';
 import { BILLING_VIEW } from '@/lib/billing';
 import { hasDraftChanges, siteStore } from '@/lib/db';
+import { firstSteps } from '@/lib/first-steps';
 import { siteAddress } from '@/lib/handle';
 import { buttonClasses } from '@/lib/button';
 import { legalLinks } from '@/lib/legal';
@@ -22,6 +24,7 @@ import { shareCard, shareText } from '@/lib/sharing';
 import { SITE_STATUS } from '@/lib/site-status';
 import { setSiteOffline } from './actions';
 import { PagePreview } from './page-preview';
+import { FirstSteps } from './first-steps';
 import { PausedNotice } from './paused-notice';
 import { SharingSettings } from './sharing-settings';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
@@ -74,11 +77,22 @@ export default async function SitePage({ params }: Props) {
   const theme = draft?.theme ?? {};
   const policies = legalLinks(legal, isSafeHref).map((one) => one.label);
   const live = site.status === 'live';
+  const steps = firstSteps({
+    blocks,
+    policies: policies.length,
+    published: site.liveVersion !== null,
+  });
+  const editSteps =
+    can(SITE_EDIT) && steps.some((step) => !step.done) ? steps : null;
   const badge =
     'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-small font-bold';
 
   return (
-    <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
+    <SiteFrame
+      workspaceId={site.workspaceId}
+      current="overview"
+      canEdit={can(SITE_EDIT)}
+    >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-2">
           <h1 className="text-title m-0 break-words">{site.name}</h1>
@@ -126,6 +140,10 @@ export default async function SitePage({ params }: Props) {
         </div>
       </div>
 
+      {editSteps ? (
+        <FirstSteps workspaceId={site.workspaceId} steps={editSteps} />
+      ) : null}
+
       {paused ? (
         <PausedNotice
           workspaceId={site.workspaceId}
@@ -134,7 +152,7 @@ export default async function SitePage({ params }: Props) {
         />
       ) : null}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-5">
           <section aria-labelledby="site-link" className={card}>
             <h2 id="site-link" className="text-lead m-0 font-semibold">
@@ -271,7 +289,7 @@ export default async function SitePage({ params }: Props) {
 
         <aside
           aria-label="Preview"
-          className="hidden flex-col gap-3 lg:sticky lg:top-4 lg:flex"
+          className="hidden flex-col gap-3 xl:sticky xl:top-4 xl:flex"
         >
           <p className="text-lv-text-2 text-small m-0">
             Your draft, as it looks on a phone.
@@ -284,6 +302,6 @@ export default async function SitePage({ params }: Props) {
         <PlusIcon />
         Make another site
       </Link>
-    </main>
+    </SiteFrame>
   );
 }

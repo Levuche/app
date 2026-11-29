@@ -1,6 +1,6 @@
 import { isSafeHref } from '@levuche/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { SiteFrame } from '@/components/site-nav';
 import { siteStore } from '@/lib/db';
 import { emptyLegalForm, legalLinks, readLegal } from '@/lib/legal';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
@@ -12,8 +12,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { site } = await getSite((await params).workspaceId);
   return { title: `Policies for ${site.name}` };
 }
-
-const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 
 /**
  * The site's own policies (#10): links to the Privacy policy, Terms, Refund
@@ -31,16 +29,13 @@ export default async function PoliciesPage({ params }: Props) {
   const links = legalLinks(saved, isSafeHref);
 
   return (
-    <main className="px-gutter max-w-form py-page mx-auto flex w-full flex-1 flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <Link
-          href={`/sites/${workspaceId}`}
-          className={`${link} text-small self-start`}
-        >
-          Back to {site.name}
-        </Link>
-        <h1 className="text-title m-0 break-words">Your policies</h1>
-      </div>
+    <SiteFrame
+      workspaceId={workspaceId}
+      current="policies"
+      canEdit={can(SITE_EDIT)}
+      narrow
+    >
+      <h1 className="text-title m-0 break-words">Your policies</h1>
       <p className="m-0">
         Link to the policies you already have, on your own website or in a
         shared document. Your page lists them at the bottom, and Levuche’s own
@@ -79,6 +74,6 @@ export default async function PoliciesPage({ params }: Props) {
           )}
         </section>
       )}
-    </main>
+    </SiteFrame>
   );
 }

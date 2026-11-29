@@ -70,7 +70,10 @@ test('a draft that needs a fix is listed, with a link to the block', async ({
 }) => {
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'Not ready');
-  await page.getByRole('link', { name: 'Publish' }).click();
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: 'Publish', exact: true })
+    .click();
 
   await expect(
     page.getByRole('heading', { name: 'Needs a fix', level: 2 })

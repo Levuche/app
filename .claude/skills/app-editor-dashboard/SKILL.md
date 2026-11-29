@@ -72,14 +72,34 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
 - Every section has a heading (`aria-labelledby`); outcome lines are
   `role="status"`; toggles use `aria-pressed`.
 
+## Site menu (#25)
+
+- Overview, Publish and Policies render inside `SiteFrame`
+  (`src/components/site-nav.tsx`): a 200 px column menu beside `<main>` from
+  `lg`, a wrapping row above it below `lg`. Pass `current`; `narrow` keeps a
+  form screen at `max-w-form`. The editor stays full width, without it.
+- Menu: Overview, Edit site (editors), Publish (viewers: Versions),
+  Policies, Help. `<nav aria-label="Site">`, `aria-current="page"`,
+  `[data-site-nav]`. Screens from later releases (inbox, products, sales,
+  handle and domain) join when built; team and billing stay Buildbase's
+  screens from Settings. No "Back to" links on menu screens.
+- In e2e, "Publish" is in the menu, the overview's actions and the first
+  steps: scope locators (`getByRole('main')`, the `Site` navigation).
+
 ## Overview (`/sites/[workspaceId]`)
 
 - Top row: `h1` site name + status badge ("Live, version N", "Not live
   yet", "Offline", "Paused by Levuche"; from `src/lib/site-status.ts`) and
   "Draft has changes"; actions: primary "Edit your page" (editors), outline
   "Publish" (viewers see quiet "Versions").
+- "First steps" card (`first-steps.tsx`, logic in `src/lib/first-steps.ts`):
+  claim your address (always done), add your links (`hasOwnContent`: a
+  block other than the header with a filled prop), link to your policies,
+  publish. Editors only; hidden once all are done. A product and a first
+  sale join when selling opens (#28).
 - `PausedNotice` when paused.
-- Grid `grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]`. Left
+- Grid `grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]` (xl,
+  because the menu takes 200 px from lg). Left
   cards: "Your link" (address + open and copy icon buttons, the copy one is
   `CopyAddress` in `src/components/copy-address.tsx`, shared with Publish),
   "Settings"
@@ -94,8 +114,8 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   "Your policies" (which policy links the page has, and "Add policies" /
   "Change policies" / "See policies" for viewers),
   "Take your page down" / "Bring your page back" for admins. Right:
-  `<aside aria-label="Preview" className="hidden flex-col gap-3 lg:sticky
-lg:top-4 lg:flex">` with `PagePreview`.
+  `<aside aria-label="Preview" className="hidden flex-col gap-3 xl:sticky
+xl:top-4 xl:flex">` with `PagePreview`.
 - `page-preview.tsx` draws the page at 390 px and scales it into a
   300×520 box, inside `<PreviewMode>`, `aria-hidden` **and** `inert`, with
   a bottom fade.
@@ -249,7 +269,8 @@ app-dev after merge: phone and desktop, light and dark, signed in
 `data-preview-screen`, `data-status`, `data-overview-preview`,
 `data-setting`, `data-sharing`, `data-share-preview`, `data-search-state`
 (`e2e/sharing.spec.ts`), `data-guide`, `data-guide-link`, `data-help-guides`,
-`data-link-menu`, `data-pasted-notice`. Paste in e2e by
+`data-link-menu`, `data-pasted-notice`, `data-site-nav`, `data-first-steps`,
+`data-step`. Paste in e2e by
 dispatching a `ClipboardEvent('paste')` with a `DataTransfer`
 (`e2e/paste-link.spec.ts`): headless Chromium doesn't paste on Ctrl+V.
 

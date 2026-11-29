@@ -301,3 +301,56 @@ test('the switcher moves between sites', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Bakery' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Bakery' })).toBeVisible();
 });
+
+test("a site's menu and first steps lead to each screen", async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'First steps');
+  const menu = page.getByRole('navigation', { name: 'Site' });
+  await expect(menu.getByRole('link', { name: 'Overview' })).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
+
+  // A new site has its address and nothing else yet.
+  const steps = page.getByRole('region', { name: 'First steps' });
+  await expect(steps.getByText('1 of 4 done')).toBeVisible();
+  await expect(steps.getByText('Claim your address, done')).toBeVisible();
+  await expectNoA11yViolations(page);
+
+  await steps.getByRole('link', { name: 'Link to your policies' }).click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/policies$`));
+  await expect(menu.getByRole('link', { name: 'Policies' })).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
+  const form = page.getByRole('form', { name: 'Your policy links' });
+  await form.getByLabel('Terms').fill('https://steps.example/terms');
+  await form.getByRole('button', { name: 'Save links' }).click();
+  await expect(form.getByRole('status')).toHaveText(/^Saved\./);
+  await expectNoA11yViolations(page);
+
+  await menu.getByRole('link', { name: 'Overview' }).click();
+  await expect(steps.getByText('2 of 4 done')).toBeVisible();
+  await expect(steps.getByText('Link to your policies, done')).toBeVisible();
+
+  await menu.getByRole('link', { name: 'Publish' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Publish', level: 1 })
+  ).toBeVisible();
+  await expectNoA11yViolations(page);
+
+  // Viewers get no first steps and no Edit site.
+  const viewer = newCreator();
+  const added = await request.post(`${MOCK}/e2e/members`, {
+    data: { workspaceId: id, session: viewer, role: 'viewer' },
+  });
+  expect(added.ok()).toBe(true);
+  await signInAs(page, viewer);
+  await page.goto(`/sites/${id}`);
+  await expect(menu.getByRole('link', { name: 'Versions' })).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'Edit site' })).toHaveCount(0);
+  await expect(steps).toHaveCount(0);
+});

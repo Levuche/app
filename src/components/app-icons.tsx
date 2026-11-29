@@ -154,3 +154,18 @@ export const SearchIcon = (p: IconProps) => (
     <path d="M20 20l-4-4" />
   </Svg>
 );
+export const HomeIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 10.5 12 3l9 7.5M5 9v11h5v-6h4v6h5V9" />
+  </Svg>
+);
+export const ShieldIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 2.5 4 5.5v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10v-6l-8-3z" />
+  </Svg>
+);
+export const CheckIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4.5 12.5 9.5 17.5 19.5 6.5" />
+  </Svg>
+);

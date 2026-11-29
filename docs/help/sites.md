@@ -14,6 +14,15 @@ teammates. You can have up to 5 sites.
 
 If the address is taken, pick another; your site name stays filled in.
 
+## Find your way around a site
+
+A site's page opens on its **Overview**. The menu beside it (above it on a
+phone) opens **Edit site**, **Publish**, **Policies** and **Help**.
+
+Until your page is out, the overview lists your **First steps**: add your
+links, link to your policies and publish. Choose a step to open the screen
+that does it. The list goes away once every step is done.
+
 ## Make another site
 
 On a site's page, or on the list of your sites, choose **Make another

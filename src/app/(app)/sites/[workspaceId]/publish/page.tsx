@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
 import { PrivacyReminder } from '@/components/privacy-reminder';
+import { SiteFrame } from '@/components/site-nav';
 import {
   BILLING_MANAGE,
   formatPrice,
@@ -112,17 +113,11 @@ export default async function PublishPage({ params, searchParams }: Props) {
     id === user.id ? 'you' : (memberNames.get(id) ?? 'a teammate');
 
   return (
-    <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
+    <SiteFrame workspaceId={workspaceId} current="publish" canEdit={editable}>
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <div className="flex min-w-0 flex-col gap-1">
-          <Link
-            href={`/sites/${workspaceId}`}
-            className={`${link} text-body self-start`}
-          >
-            Back to {site.name}
-          </Link>
-          <h1 className="text-title m-0 break-words">Publish</h1>
-        </div>
+        <h1 className="text-title m-0 break-words">
+          {editable ? 'Publish' : 'Versions'}
+        </h1>
         <GuideLink guide="publishing" />
       </div>
 
@@ -344,6 +339,6 @@ export default async function PublishPage({ params, searchParams }: Props) {
           </ol>
         )}
       </section>
-    </main>
+    </SiteFrame>
   );
 }
