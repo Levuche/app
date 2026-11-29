@@ -1,14 +1,14 @@
 ---
 name: app-editor-dashboard
-description: The Levuche app's screens and how they are laid out - app shell and header, the sites list, the site overview (dashboard), the page editor (blocks list, settings panel, preview with phone/tablet/desktop, EditMode and BlockFrame), the Publish screen, Make a site, staff screens - with their files, layout classes, sizing presets, shared buttons and icons, saving, and the layout decisions the owner made. Use before changing or adding any screen, panel, card, button or layout in the app.
+description: The Levuche app's screens and how they are laid out - app shell and header, the sites list, the site overview (dashboard), the page editor (blocks list, settings panel, preview with phone/tablet/desktop, EditMode and BlockFrame), the Publish screen, Make a site, staff screens, the public Help screen and its guides in docs/help - with their files, layout classes, sizing presets, shared buttons and icons, saving, and the layout decisions the owner made. Use before changing or adding any screen, panel, card, button or layout in the app.
 ---
 
 # App screens: dashboard and editor
 
 Read `levuche-design-system` for tokens and presets and `levuche-brand` for
 copy. Issues: overview #25 (polished #73, #76), editor #20 (#52, #73, #74,
-paste a link #12),
-publish #21, first run #18. Docs: `docs/SITES.md`.
+paste a link #12), publish #21, first run #18, help #37. Docs:
+`docs/SITES.md`, `docs/help/`.
 
 ## Routes
 
@@ -22,6 +22,7 @@ publish #21, first run #18. Docs: `docs/SITES.md`.
 | `/staff`, `/staff/reports/[id]` | `(app)/staff/…`                              | moderation (staff only)                                      |
 | `/report/[handle]`              | `report/[handle]/…`                          | public report form, no sign-in                               |
 | `/draft/[token]`, `/preview`    |                                              | private draft, sample page                                   |
+| `/help`, `/help/[guide]`        | `help/{layout,page}.tsx`, `help/[guide]/…`   | public help guides from `docs/help/`, with search            |
 
 ## Shell
 
@@ -31,7 +32,9 @@ publish #21, first run #18. Docs: `docs/SITES.md`.
 justify-between gap-4 border-b border-lv-border` with the `levuche`
   wordmark, `SiteSwitcher` (Buildbase workspace switcher kept in step with
   `/sites/<id>`), `AccountMenu` (native `popover`: Account, Security and
-  devices, Cookie settings, Sign out). Text is `text-body` from here down.
+  devices, Help, Cookie settings, Sign out). Text is `text-body` from here
+  down. Help is a `<Link>` that hides the popover in its `onClick` (a link
+  can't take `popoverTarget`).
 - Simple pages (sign in, errors, 404): `PageShell`, centred `max-w-form`.
 
 ## Layout rules
@@ -162,6 +165,44 @@ paid (`levuche-sign-in-billing`), publish form with optional note (≤200),
 versions with "Make live", private preview link toggle. Outcome via
 `?done=`.
 
+## Help (`/help`, `/help/[guide]`)
+
+- **Public.** `src/app/help/` sits outside `(app)`, with its own header
+  (wordmark, "Help", outline "Dashboard"); it calls neither `requireUser()`
+  nor `getUser()`. Don't move it under `(app)`: that layout asks for a
+  session.
+- **Guides are `docs/help/*.md`**, imported as text at build time
+  (`turbopack.rules['*.md'] = { type: 'text' }` in `next.config.ts`, types
+  in `src/markdown.d.ts`). Nothing reads the disk at run time (the Worker
+  has none). A new guide is listed by hand in `src/lib/help-guides.ts`
+  (`SOURCES`, in list order); `src/lib/help.test.ts` fails while a file is
+  missing there, a guide has no `#` title, first paragraph or "If something
+  goes wrong" section, or a link to another guide or heading is broken.
+- **Reader** `src/lib/help.ts` (no dependency): headings, paragraphs,
+  lists, strong, emphasis, code, code blocks, links. It builds a tree that
+  `src/components/help-markdown.tsx` draws as React elements, never
+  `dangerouslySetInnerHTML`; HTML in a file is shown as words. Links open
+  only for https, `other-guide.md` (→ `/help/other-guide`), `#heading` and
+  `/app-path`; anything else keeps its words and loses the link. Straight
+  quotes become curly ones outside code. The file's `#` is the screen's h1
+  (`text-title`), `##` is h2 (`text-section`), `###` h3 (`text-item`).
+- **Search** `searchGuides` matches every word against the starts of words
+  (title 3, summary and headings 2, the rest 1), ignoring case, accents and
+  apostrophes. `HelpSearch` (client) filters as you type and keeps
+  `?q=` in the address with `history.replaceState`; without JavaScript the
+  same box is a GET form and the server filters by `?q=`. The count line
+  is `role="status"`; the list is `[data-help-guides]`, each card a
+  stretched link inside an h2.
+- **Links from screens**: `<GuideLink guide="…" />`
+  (`src/components/guide-link.tsx`), a quiet "Help" button whose name is
+  "Help: <guide title>". Sites list and Make a site → `sites`, overview →
+  `sites`, editor → `editing`, publish → `publishing`. A new screen with a
+  guide adds one.
+- Writing a guide: the voice of the others (plain, short, second person,
+  steps, then "If something goes wrong" quoting the screen's own messages).
+  Name buttons exactly as the screen does, in bold. Only features that are
+  on `dev`. Pictures or recordings of the steps are still to come (#37).
+
 ## Decisions the owner made (keep them)
 
 - The app uses the product scale (20/17/15 px), not levuche.com's page
@@ -179,7 +220,8 @@ versions with "Make live", private preview link toggle. Outcome via
 app-dev after merge: phone and desktop, light and dark, signed in
 (`levuche-live-check`). Test hooks: `data-save`, `data-editor-block`,
 `data-preview-screen`, `data-status`, `data-overview-preview`,
-`data-setting`, `data-link-menu`, `data-pasted-notice`. Paste in e2e by
+`data-setting`, `data-guide`, `data-guide-link`, `data-help-guides`,
+`data-link-menu`, `data-pasted-notice`. Paste in e2e by
 dispatching a `ClipboardEvent('paste')` with a `DataTransfer`
 (`e2e/paste-link.spec.ts`): headless Chromium doesn't paste on Ctrl+V.
 

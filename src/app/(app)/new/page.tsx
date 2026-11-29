@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { GuideLink } from '@/components/guide-link';
 import { requireUser } from '@/lib/buildbase';
 import { isHandle } from '@/lib/handle';
 import { NewSiteForm } from './new-site-form';
@@ -24,6 +25,7 @@ export default async function NewSite({ searchParams }: Props) {
         </p>
       </div>
       <NewSiteForm handle={isHandle(wanted) ? wanted : ''} />
+      <GuideLink guide="sites" className="-ms-4 self-start" />
     </main>
   );
 }
