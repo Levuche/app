@@ -44,8 +44,12 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 | `error`    | "Something went wrong", Try again                             | 500  |
 
 Non-live states: `no-store`, `noindex`, Levuche wordmark to levuche.com. 5. Live: drawn from the live version's snapshot, static HTML, **no
-JavaScript**, CSS inlined. Footer "Made with Levuche" and "Report this
-page" (`${APP_URL}/report/<handle>`, `nofollow`). 6. Cache: Cache API key includes handle, live version, path, in-app flag
+JavaScript**, CSS inlined. Foot: `SiteFooter` (CreatorPage's `footer`,
+inside the creator's theme): the creator's policy links from
+`snapshot.legal`, then small print "Made with Levuche", Levuche Terms,
+Levuche Privacy, Cookie policy (levuche.com, `LEVUCHE_LEGAL`, can't be
+removed) and "Report this page" (`${APP_URL}/report/<handle>`, `nofollow`).
+See "Policies" below. 6. Cache: Cache API key includes handle, live version, path, in-app flag
 and `BUILD_ID`; weak ETag; `max-age=0, must-revalidate`; header
 `X-Levuche-Cache: hit`. A publish or rollback changes the version, so
 nothing is ever purged by hand. 7. In-app browsers (Instagram, TikTok, …) get an "open in your browser" bar.
@@ -90,6 +94,25 @@ layouts, preview })` inside `CreatorTheme`.
   block missing required fields is left off the live page).
 - `preview` renders a `div`, not `main`.
 
+## Policies (#10)
+
+- Creator links: Privacy policy, Terms, Refund policy, Legal notice, links
+  only (https and ui's `isSafeHref`), in `sites.legal`, published with the
+  draft. Logic in `src/lib/legal.ts` (pure, tested), drawing in
+  `src/components/site-footer.tsx`. Pages written on the site wait for
+  multi-page editing.
+- Decided by the owner's team (2026-11-26): the creator's links first;
+  Levuche's Terms, Privacy and Cookie links in small print beside the
+  credit line, never removable.
+- `legal-note.tsx`: `FormPrivacyNote` goes right under any form or
+  newsletter sign-up, `CheckoutTermsNote` just above a buy button
+  (PackCheckout's `consent` slot sits there). Not drawn anywhere yet: no
+  form or shop block is offered and live pages run no forms. Wire them in
+  when such a block is added.
+- The privacy reminder (editor, Publish) uses `detailsKind` (ui registry:
+  `onSubmit` = collects details, `sellState`/`renderBuy` or a selling form
+  = sells). It never blocks a publish.
+
 ## The separate CSS build
 
 Live pages use `sites/src/site.css`, not the app's `globals.css`. If a live
@@ -116,6 +139,12 @@ page starts using classes from a new app component, add that file to the
   which only a paid publish sets. Refunds don't take a page down yet.
 - Live pages run no JavaScript; don't ship a block feature that needs it
   without a plan for live pages.
+- ui's `CreatorFooter` draws its policy `<nav>` even with no links, so a
+  page with no creator policies has an empty "Site policies" landmark.
+  Fixing that is a ui change (skip the nav when `links` is empty).
+- Small print links in the footer are `min-h-6` (24 px): axe's
+  `target-size` (WCAG 2.5.8, in our wcag22aa run) fails rows of 12 px links
+  that wrap closer than 24 px.
 - Social apps don't take SVG for `og:image`: the picture must be PNG.
 - @vercel/og's edge file fetches its font with `new URL(..., import.meta.url)`,
   which breaks in a Worker; `build-og.mjs` swaps it for a `.bin` import and

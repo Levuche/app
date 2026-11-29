@@ -7,6 +7,7 @@ import type { PageLayouts } from '@levuche/ui';
 import type { ReactNode } from 'react';
 import { CreatorPage } from '../../src/components/creator-page';
 import { pageBlocks } from '../../src/components/page-blocks';
+import { SiteFooter } from '../../src/components/site-footer';
 import { SharePicture } from '../../src/components/share-picture';
 import {
   SHARE_PICTURE,
@@ -306,29 +307,9 @@ function Intro({ app, free }: { app: string; free?: string }) {
   );
 }
 
-/** The foot of every live page: who made it, and a way to report it (#33). */
-function SiteFoot({
-  handle,
-  path,
-  app,
-}: {
-  handle: string;
-  path: string;
-  app: string;
-}) {
-  const report = `${app}/report/${encodeURIComponent(handle)}${path ? `?page=${encodeURIComponent(path)}` : ''}`;
-  const linkClass = 'text-lv-text-2 underline-offset-4 hover:underline';
-  return (
-    <footer className="flex flex-wrap justify-center gap-x-6 gap-y-2 px-4 pt-4 pb-8 text-sm">
-      <a href={WEBSITE} className={linkClass}>
-        Made with Levuche
-      </a>
-      <a href={report} className={linkClass} rel="nofollow">
-        Report this page
-      </a>
-    </footer>
-  );
-}
+/** Where "Report this page" (#33) opens, for this page of the site. */
+const reportUrl = (app: string, handle: string, path: string) =>
+  `${app}/report/${encodeURIComponent(handle)}${path ? `?page=${encodeURIComponent(path)}` : ''}`;
 
 /** The longest a profile photo can be, for the sharing picture. */
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -399,14 +380,17 @@ export const render: Renderer = {
       noindex,
       inApp,
       children: (
-        <>
-          <CreatorPage
-            blocks={pageBlocks(blocks)}
-            frame={page.frame}
-            layouts={page.layouts as PageLayouts}
-          />
-          <SiteFoot handle={site.handle} path={page.path} app={app} />
-        </>
+        <CreatorPage
+          blocks={pageBlocks(blocks)}
+          frame={page.frame}
+          layouts={page.layouts as PageLayouts}
+          footer={
+            <SiteFooter
+              legal={snapshot.legal}
+              report={reportUrl(app, site.handle, page.path)}
+            />
+          }
+        />
       ),
     });
   },

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
+import { PrivacyReminder } from '@/components/privacy-reminder';
 import {
   BILLING_MANAGE,
   formatPrice,
@@ -13,7 +14,7 @@ import { requireUser } from '@/lib/buildbase';
 import { buttonClasses } from '@/lib/button';
 import { hasDraftChanges, siteStore } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
-import { publishProblems } from '@/lib/publish';
+import { draftPrivacyReminder, publishProblems } from '@/lib/publish';
 import { appUrl } from '@/lib/site';
 import { database, getSite, SITE_EDIT, siteAddOn } from '@/lib/sites';
 import { buySite, publishSite, rollbackSite, setPreviewLink } from './actions';
@@ -93,6 +94,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
     store.previewToken(site.id),
   ]);
   const fixes = draft ? publishProblems(draft) : [];
+  const remind = draft ? draftPrivacyReminder(draft) : null;
   const editable = can(SITE_EDIT);
   const canPublish = ['unpublished', 'live', 'offline'].includes(site.status);
   const said = outcome(Array.isArray(done) ? done[0] : done, {
@@ -135,6 +137,9 @@ export default async function PublishPage({ params, searchParams }: Props) {
         <h2 id="publish-now" className="text-lead m-0 font-bold">
           {fixes.length ? 'Needs a fix' : 'Your draft'}
         </h2>
+        {editable && canPublish ? (
+          <PrivacyReminder why={remind} workspaceId={workspaceId} />
+        ) : null}
         {site.status === 'paused' ? (
           <p className="m-0">
             The Levuche team paused this site after a report, so it can&apos;t

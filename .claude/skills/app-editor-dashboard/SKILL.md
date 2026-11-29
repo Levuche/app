@@ -19,6 +19,7 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | `/sites/[workspaceId]`          | `(app)/sites/[workspaceId]/page.tsx`         | **overview (the dashboard)**                                 |
 | `/sites/[workspaceId]/edit`     | `edit/{page.tsx,page-editor.tsx,actions.ts}` | page editor                                                  |
 | `/sites/[workspaceId]/publish`  | `publish/{page.tsx,actions.ts}`              | checks, buy, publish, versions, preview link                 |
+| `/sites/[workspaceId]/policies` | `policies/{page,policies-form,actions}.tsx`  | the creator's policy links (#10); viewers see them read-only |
 | `/staff`, `/staff/reports/[id]` | `(app)/staff/…`                              | moderation (staff only)                                      |
 | `/report/[handle]`              | `report/[handle]/…`                          | public report form, no sign-in                               |
 | `/draft/[token]`, `/preview`    |                                              | private draft, sample page                                   |
@@ -90,6 +91,8 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   search"/"Show in search" that applies at once; status lines
   `[data-sharing-status]`, `[data-search-status]`; viewers get disabled
   fields and no buttons),
+  "Your policies" (which policy links the page has, and "Add policies" /
+  "Change policies" / "See policies" for viewers),
   "Take your page down" / "Bring your page back" for admins. Right:
   `<aside aria-label="Preview" className="hidden flex-col gap-3 lg:sticky
 lg:top-4 lg:flex">` with `PagePreview`.
@@ -170,6 +173,16 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   so players, maps, calendars and booking pop-ups show only their cover
   there until that changes. Packs aren't checked by the app yet: the media
   pack's players are offered to everyone.
+
+## Policies (`/sites/[workspaceId]/policies`)
+
+`max-w-form` step: a box per policy (`type="url"`, `noValidate`, so the
+server's message is the one shown), hint under each label, errors per box
+with `aria-invalid`, `role="status"` / `role="alert"` scoped to the form
+(`aria-label="Your policy links"`). `savePolicies` checks `SITE_EDIT`.
+`PrivacyReminder` (`src/components/privacy-reminder.tsx`) shows on the
+editor and on Publish when a block sells or collects details and there's no
+Privacy policy link; it never hides Publish.
 
 ## Publish (`/sites/[workspaceId]/publish`)
 

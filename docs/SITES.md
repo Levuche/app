@@ -118,7 +118,9 @@ by the app. It reads the app's database and never writes to it.
 - **The page.** The live version's snapshot, drawn with the same blocks and
   frame as the editor's preview, as static HTML with the stylesheet inlined
   (`sites/src/site.css`, built by `npm run sites:css`). No scripts run, so
-  "Back to top" isn't on live sites.
+  "Back to top" isn't on live sites. Its foot is `SiteFooter`, in the
+  creator's colours: the creator's own policy links, then Levuche's in
+  small print ([Policies](#policies)).
 - **States.** A handle nobody has says it's free, with the same intro as
   `levuche.page` and Make it yours, which opens the app with the name
   filled in. A name kept for Levuche, or an address no handle
@@ -283,6 +285,40 @@ viewers see the same screen with nothing to change.
 
 Nothing reaches visitors until the site is published (see Publishing).
 
+## Policies
+
+A creator links their own Privacy policy, Terms, Refund policy and Legal
+notice at `/sites/<workspace id>/policies` (#10), reached from "Your
+policies" on the overview. Each is a link to a page they already have:
+a full `https://` link that @levuche/ui's `isSafeHref` also passes
+(`checkLegalForm` in `src/lib/legal.ts`); an empty box takes that link off.
+Writing a policy page on the site itself waits for pages beyond the home
+page in the editor, so it isn't here yet. Admins and editors save
+(`savePolicies` checks `SITE_EDIT` on every call); viewers see the links.
+
+- **Kept with the draft.** The links are `sites.legal`
+  (`0007_legal_links.sql`). Saving marks the draft as changed, and a publish
+  copies them into the version's snapshot, so visitors see them with the
+  next publish, like any other change.
+- **The foot of every page** (`src/components/site-footer.tsx`, ui's
+  `CreatorFooter`): the creator's links first, always in the order Privacy
+  policy, Terms, Refund policy, Legal notice; then, in small print beside
+  "Made with Levuche", Levuche's Terms, Privacy and Cookie policy on
+  levuche.com (`LEVUCHE_LEGAL`), which a creator can't take off, and, on
+  the live page, "Report this page". The private preview link shows the
+  same foot with the draft's links; a version published before policies
+  came shows Levuche's links only.
+- **Beside forms and at checkout.** `FormPrivacyNote` (the Privacy policy,
+  under a form or newsletter sign-up) and `CheckoutTermsNote` (the Terms and
+  Refund policy, just above the buy button) are in
+  `src/components/legal-note.tsx`. The editor offers no form, newsletter or
+  shop block yet, and live pages run no forms, so nothing draws them yet:
+  the block that brings one puts the note there.
+- **A reminder, not a block.** When a page has a block that sells or
+  collects visitors' details (from ui's registry: `detailsKind` in
+  `src/lib/blocks.ts`) and no Privacy policy link, the editor and the
+  Publish screen say so and link to the policies. Publishing still works.
+
 ## Pictures
 
 A picture field has an "Upload" button beside its address (#24). The
@@ -339,3 +375,7 @@ outside the creator's workspaces, a viewer, and the switcher.
 removes blocks, and checks a viewer can't change anything.
 `e2e/publish.spec.ts` lists what needs a fix, publishes, rolls back,
 turns the preview link on and off, and checks a viewer can't publish.
+`e2e/policies.spec.ts` saves policy links (and refuses one that isn't
+https), checks the foot of the preview lists the creator's links before
+Levuche's, and checks a viewer can't change them; `src/lib/legal.test.ts`
+covers the link checks, the order and the reminder.

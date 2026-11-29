@@ -15,6 +15,7 @@ import {
   type BlockKind,
   type SettingField,
 } from '@levuche/ui';
+import { detailsKindOf } from './legal.ts';
 import { appUrl } from './site.ts';
 
 /**
@@ -142,6 +143,13 @@ export function blockPanel(type: string): BlockPanel | undefined {
     ),
   };
 }
+
+/**
+ * Whether a block sells or collects visitors' details, from its registry
+ * entry, for the reminder to add a Privacy policy (#10). Any block ui knows,
+ * offered in the editor or not.
+ */
+export const detailsKind = (type: string) => detailsKindOf(blockInfo(type));
 
 /** What a new block of `type` starts with: empty lists, nothing made up. */
 export function newBlockProps(type: EditorBlockType): Record<string, unknown> {

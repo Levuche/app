@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0006, siteStore and the workspace-scoping rule, publish/rollback/offline as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0007, siteStore and the workspace-scoping rule, publish/rollback/offline as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -20,6 +20,7 @@ payment details.
 | `0004_reports_and_pauses`   | `reports`, `moderation_log` (append-only)                                                                                                                                                                                                |
 | `0005_files`                | `files`, `uploads` (token hash, expiry)                                                                                                                                                                                                  |
 | `0006_sharing_and_search`   | `pages.share_title`, `pages.share_description` (draft), `sites.tag_links` (draft), `sites.hide_from_search` (applies at once)                                                                                                            |
+| `0007_legal_links`          | `sites.legal` (JSON, the creator's policy links by kind; part of the draft and the snapshot).                                                                                                                                            |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -34,6 +35,9 @@ Conventions: TEXT ids, ISO timestamps
   next `versions` row and points `live_version` at it in one batch;
   rollback only moves `live_version`; offline only switches live ↔ offline.
 - Block positions stay 0, 1, 2… through add, move and remove.
+- `setLegal` writes `sites.legal` and moves `draft_changed_at` itself (no
+  trigger watches `sites`), so policy changes show as "Draft has changes".
+  Old snapshots have no `legal`: read it with `readLegal`, never directly.
 - Sharing (#7): `setPageSharing(pageId, { title, description })` (null =
   profile's; only a real change touches the row, so saving the same words
   doesn't mark the draft changed), `setTagLinks(siteId, on)` (bumps
@@ -98,7 +102,10 @@ owner's call.
 
 `src/lib/db.test.ts`, `files.test.ts`, `moderation.test.ts` run migrations
 into a temp dir and use `getPlatformProxy`. Files they import must run in
-plain Node (relative `.ts` imports, no Next).
+plain Node (relative `.ts` imports, no Next). Plain Node can't load
+@levuche/ui on `dev` (its loader comes with app#87), so a pure helper that
+needs ui's link check takes it as a parameter: `src/lib/legal.ts` takes
+`isSafe`, and the app passes ui's `isSafeHref`.
 
 ## When you learn something
 

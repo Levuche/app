@@ -1,11 +1,15 @@
 import type { Metadata } from 'next';
+import { isSafeHref } from '@levuche/ui';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeftIcon, PublishIcon } from '@/components/app-icons';
 import { GuideLink } from '@/components/guide-link';
 import { IconLink } from '@/components/icon-button';
+import { PrivacyReminder } from '@/components/privacy-reminder';
+import { detailsKind } from '@/lib/blocks';
 import { buttonClasses } from '@/lib/button';
 import { siteStore } from '@/lib/db';
+import { privacyReminder } from '@/lib/legal';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
 import { PageEditor } from './page-editor';
 
@@ -30,7 +34,16 @@ export default async function EditPage({ params, searchParams }: Props) {
   const store = siteStore(await database(), { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   if (!home) notFound();
-  const blocks = await store.blocks(home.id);
+  const [blocks, legal] = await Promise.all([
+    store.blocks(home.id),
+    store.legal(site.id),
+  ]);
+  const remind = privacyReminder(
+    blocks.map((one) => one.type),
+    legal,
+    detailsKind,
+    isSafeHref
+  );
 
   return (
     <main className="px-gutter py-page mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-6">
@@ -65,6 +78,7 @@ export default async function EditPage({ params, searchParams }: Props) {
           ) : null}
         </div>
       </div>
+      <PrivacyReminder why={remind} workspaceId={workspaceId} />
       <PageEditor
         workspaceId={workspaceId}
         pageId={home.id}

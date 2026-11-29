@@ -6,6 +6,7 @@ import {
   type SiteGridBlock,
   type SiteTheme,
 } from '@levuche/ui';
+import type { ReactNode } from 'react';
 import { BackToTop } from '@/components/back-to-top';
 import { besideLayouts, isSideBlock, type PageFrame } from '@/lib/page-layout';
 
@@ -23,6 +24,7 @@ export const PAGE_TOP_ID = 'top';
  *
  * Either way, screen readers and the Tab key follow the order of `blocks`,
  * and a "Back to top" button shows up once the visitor has scrolled.
+ * `footer` (SiteFooter) goes under the page, as wide as its frame.
  */
 export function CreatorPage({
   blocks,
@@ -30,6 +32,7 @@ export function CreatorPage({
   theme,
   layouts,
   preview = false,
+  footer,
 }: {
   blocks: SiteGridBlock[];
   frame: PageFrame;
@@ -40,6 +43,8 @@ export function CreatorPage({
    * so it isn't the <main> and has no "Back to top".
    */
   preview?: boolean;
+  /** The foot of the page, in the creator's theme: SiteFooter. */
+  footer?: ReactNode;
 }) {
   return (
     <CreatorTheme
@@ -51,6 +56,13 @@ export function CreatorPage({
       ) : (
         <BesideGrid blocks={blocks} layouts={layouts} preview={preview} />
       )}
+      {footer ? (
+        <div
+          className={`mx-auto mt-10 w-full ${frame === 'column' ? 'max-w-site' : 'max-w-6xl'}`}
+        >
+          {footer}
+        </div>
+      ) : null}
       {preview ? null : <BackToTop targetId={PAGE_TOP_ID} />}
     </CreatorTheme>
   );
