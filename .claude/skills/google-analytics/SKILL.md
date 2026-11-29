@@ -25,7 +25,33 @@ Tag Manager `https://support.google.com/tagmanager`.
   SDK `CookieBanner`, and a **Cookie settings** entry (website footer, app
   account menu) that calls `openCookieBanner()`.
 - Google tags start in Consent Mode with cookies off; other vendors wait for
-  a yes. The banner asks only about what is on the page.
+  a yes. The banner asks only about what is on the page. Before an answer
+  the visitor's regional default applies (the client's **Consent** block in
+  the console; a client nobody saved it on is denied everywhere): GA4/GTM
+  load at once and send cookieless pings; Accept (analytics) sends a
+  `consent update` granting `analytics_storage`, marketing grants all four.
+  The answer is kept in the `bb_consent` cookie and restored on later pages.
+- Website: `saas-provider.tsx` mounts the banner only while
+  `useConsentCategories()` has something to ask. Production has Buildbase
+  web analytics on (website#26), so the banner shows there.
+
+## The cookie banner's look (Levuche/design#6)
+
+- The banner is Buildbase's (`CookieBanner`, `@buildbase/sdk/react`) inside
+  its own `.saas-os-ui` div, so it takes the SDK's `.saas-os-ui` colour
+  variables (HSL triplets). Read the SDK's theming doc before styling it.
+- **The SDK's dark mode keys off a `.dark` class; Levuche uses
+  `data-lv="dark"`.** The website maps it in `globals.css`
+  (`[data-lv='dark'] .saas-os-ui`). The app has no `.saas-os-ui` overrides
+  (2026-11-29), so its banner and dialogs are Buildbase's slate, light only.
+- As shipped it is a full-width strip in the page colour, with 32 to 36 px
+  buttons, a 2 px ring and an "off" switch near 1.3:1, and it covers the
+  footer. The website's axe check excludes `.saas-os-ui`, so it was never
+  checked.
+- The SDK's own classes (`.saas-os-ui .h-9`…) are unlayered and two classes
+  deep: Tailwind utilities passed in `className` lose to them, so style it
+  in plain CSS starting `.saas-os-ui` with one more class. Such rules depend
+  on the SDK's markup, so retest after an SDK update.
 - Buildbase's own web analytics is separate (`NEXT_PUBLIC_BUILDBASE_ANALYTICS`
   on the website; Settings > Analytics domains, "Only listed domains").
 - Website goals (`src/lib/goals.ts`): `get_started`, `pricing_view`,

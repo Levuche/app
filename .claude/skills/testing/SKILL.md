@@ -84,7 +84,8 @@ plugin.
 `e2e/a11y.ts` `expectNoA11yViolations(page, include?)`: axe tags wcag2a,
 wcag2aa, wcag21a, wcag21aa, wcag22aa; fails on serious and critical. Wait
 for a non-empty title first. The website excludes `.saas-os-ui` (the
-Buildbase widget). axe counts opacity, so a button caught in its 150 ms
+Buildbase widget), so nothing Buildbase draws, the cookie banner included,
+is checked; test anything of ours inside it with its own axe call. axe counts opacity, so a button caught in its 150 ms
 fade from `disabled:opacity-60` fails colour contrast (app#46): wait for the
 control to be enabled, or for `document.getAnimations()` to finish, before
 running axe.

@@ -160,6 +160,10 @@ outline, destructive, ghost, link`, `loading` prop.
   and the other states already exist.
 - tailwind-merge must know custom utilities (kit and ui `cn.ts`), or
   `text-h1 text-lv-text-2` drops the colour.
+- In CSS, use `var(--levuche-control)` (and `-md`, `-lg`), not
+  `var(--spacing-control)`: kit defines the `--spacing-*` names in
+  `@theme inline`, which Tailwind inlines into its utilities and never
+  outputs as variables.
 - Opacity on text fails contrast on strong tones; use the full "on" colour.
 - Draw previews at a real device width and scale them down (overview: 390
   px into a 300 px box); drawing at column width wraps words mid-line.
