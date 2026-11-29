@@ -18,9 +18,9 @@ const FRAME_NAMES: Record<PageFrame, string> = {
 
 const LINK_CLASSES = {
   current:
-    'bg-lv-primary text-lv-on-primary min-h-control rounded-tile inline-flex items-center px-3 text-sm font-semibold',
+    'bg-lv-primary text-lv-on-primary min-h-control rounded-full inline-flex items-center px-3 text-body font-semibold',
   other:
-    'text-lv-link min-h-control rounded-tile inline-flex items-center px-3 text-sm font-semibold underline-offset-4 hover:underline',
+    'text-lv-link min-h-control rounded-full inline-flex items-center px-3 text-body font-semibold underline-offset-4 hover:underline',
 };
 
 type Scheme = 'light' | 'dark';
@@ -55,7 +55,7 @@ export default async function PreviewPage({
         aria-label="Page layout"
         className="border-lv-border px-gutter flex flex-wrap items-center gap-x-4 gap-y-2 border-b py-2"
       >
-        <p className="text-lv-text-2 m-0 text-sm font-semibold">
+        <p className="text-lv-text-2 text-small m-0 font-semibold">
           Sample page layout
         </p>
         <ul className="m-0 flex list-none flex-wrap gap-1 p-0">

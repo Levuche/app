@@ -12,7 +12,7 @@ import {
 import { saveSharing, setHiddenFromSearch } from './actions';
 
 const control =
-  'min-h-control border-lv-border bg-lv-card text-lv-text hover:border-lv-link w-full rounded-xl border-2 px-3 text-base transition-colors focus-visible:border-lv-primary disabled:hover:border-lv-border motion-reduce:transition-none sm:text-sm';
+  'min-h-control border-lv-field-border bg-lv-card text-lv-text hover:border-lv-link w-full rounded-tile border-2 px-3 text-base transition-colors focus-visible:border-lv-primary disabled:hover:border-lv-border motion-reduce:transition-none sm:text-body';
 
 /**
  * How the site shows up when its link is shared and in search (#7), on the
@@ -56,13 +56,13 @@ export function SharingSettings({
     <section
       aria-labelledby={`${id}-heading`}
       data-sharing
-      className="bg-lv-card border-lv-border rounded-box p-box flex flex-col gap-5 border-2"
+      className="bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-5 border-2"
     >
       <div className="flex flex-col gap-1">
-        <h2 id={`${id}-heading`} className="text-item m-0">
+        <h2 id={`${id}-heading`} className="text-lead m-0 font-semibold">
           Sharing and search
         </h2>
-        <p className="text-lv-text-2 m-0 text-sm">
+        <p className="text-lv-text-2 text-small m-0">
           How your page looks when its link is shared, and in search results.
         </p>
       </div>
@@ -72,13 +72,13 @@ export function SharingSettings({
           aria-hidden="true"
           inert
           data-share-preview
-          className="border-lv-border relative h-[158px] w-[300px] max-w-full overflow-hidden rounded-xl border-2"
+          className="border-lv-border rounded-tile relative h-[158px] w-[300px] max-w-full overflow-hidden border-2"
         >
           <div className="absolute top-0 left-0 origin-top-left scale-25">
             <SharePicture card={card} />
           </div>
         </div>
-        <figcaption className="text-lv-text-2 text-sm">
+        <figcaption className="text-lv-text-2 text-small">
           Your sharing picture, made from your page’s colours, name, tagline and
           photo. It changes when they do, once you publish.
         </figcaption>
@@ -102,7 +102,7 @@ export function SharingSettings({
             aria-describedby={`${id}-title-help`}
             className={control}
           />
-          <p id={`${id}-title-help`} className="text-lv-text-2 m-0 text-sm">
+          <p id={`${id}-title-help`} className="text-lv-text-2 text-small m-0">
             Shown in search results and when your link is shared. Left empty,
             it’s your name.
           </p>
@@ -124,7 +124,7 @@ export function SharingSettings({
           />
           <p
             id={`${id}-description-help`}
-            className="text-lv-text-2 m-0 text-sm"
+            className="text-lv-text-2 text-small m-0"
           >
             {defaults.description
               ? 'A line or two under the title. Left empty, it’s your tagline.'
@@ -146,7 +146,7 @@ export function SharingSettings({
               Tag links to other sites
             </label>
           </div>
-          <p id={`${id}-tag-help`} className="text-lv-text-2 m-0 text-sm">
+          <p id={`${id}-tag-help`} className="text-lv-text-2 text-small m-0">
             Adds <code className="break-all">{tag}</code> to your links, so the
             sites you link to can see visitors came from your page. Paid or
             affiliate links, and links that already carry a tag, stay as they
@@ -166,7 +166,7 @@ export function SharingSettings({
             <p
               role="status"
               data-sharing-status
-              className={`m-0 text-sm empty:hidden ${saved?.ok === false ? 'text-lv-danger' : ''}`}
+              className={`text-small m-0 empty:hidden ${saved?.ok === false ? 'text-lv-danger' : ''}`}
             >
               {saved?.message ?? ''}
             </p>
@@ -182,10 +182,10 @@ export function SharingSettings({
         <input type="hidden" name="workspaceId" value={workspaceId} />
         <input type="hidden" name="hidden" value={String(!hideFromSearch)} />
         <div className="flex flex-col gap-1">
-          <h3 id={`${id}-search`} className="text-item m-0">
+          <h3 id={`${id}-search`} className="text-lead m-0 font-semibold">
             Search engines
           </h3>
-          <p data-search-state className="text-lv-text-2 m-0 text-sm">
+          <p data-search-state className="text-lv-text-2 text-small m-0">
             {hideFromSearch
               ? 'Hidden: your page asks search engines not to list it. People with the link can still open it.'
               : 'Search engines can list your page.'}{' '}
@@ -195,7 +195,7 @@ export function SharingSettings({
             <p
               role="status"
               data-search-status
-              className={`m-0 text-sm empty:hidden ${searched?.ok === false ? 'text-lv-danger' : ''}`}
+              className={`text-small m-0 empty:hidden ${searched?.ok === false ? 'text-lv-danger' : ''}`}
             >
               {searched?.message ?? ''}
             </p>

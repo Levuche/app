@@ -31,7 +31,7 @@ export default async function DraftPreview({ params }: Props) {
     <>
       <p
         role="note"
-        className="bg-lv-surface-2 text-lv-text m-0 px-4 py-2 text-center text-sm font-semibold"
+        className="bg-lv-surface-2 text-lv-text text-small m-0 px-4 py-2 text-center font-semibold"
       >
         A preview of {siteAddress(found.handle)} before it&apos;s published.
       </p>
