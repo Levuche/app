@@ -1,0 +1,189 @@
+/*
+ * How a creator's page shows up when its link is shared, in search, and on
+ * the sites it links to (#7):
+ *
+ * - its title and description, set by the creator or taken from the
+ *   profile block (its name and tagline);
+ * - its sharing picture, drawn from the page's theme, name, tagline and
+ *   photo, at an address that holds a hash of those, so a new picture gets a
+ *   new address and apps fetch it again;
+ * - an optional tag on links to other sites (utm_source), so those sites
+ *   can tell the visit came from the creator's page.
+ *
+ * Plain data and functions, with no React and no @levuche/ui, so the app,
+ * the levuche.page Worker and the tests all run them.
+ */
+
+/** The longest title a creator can set; search engines show about 60. */
+export const MAX_SHARE_TITLE = 70;
+/** The longest description a creator can set; search engines show about 160. */
+export const MAX_SHARE_DESCRIPTION = 200;
+
+/** The sharing picture's size: what social apps show best. */
+export const SHARE_PICTURE = { width: 1200, height: 630 } as const;
+
+/**
+ * Bump when the picture's design changes, so every page gets a new address
+ * and apps fetch the new picture.
+ */
+const PICTURE_DESIGN = 1;
+
+/**
+ * What tagged links carry. They go to `utm_source` and `utm_medium`, which
+ * every common analytics tool reads, so the visit shows up as a referral
+ * from Levuche.
+ */
+export const LINK_TAG = { utm_source: 'levuche', utm_medium: 'referral' };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const text = (value: unknown) =>
+  typeof value === 'string' && value.trim() ? value.trim() : null;
+
+/** The parts of a page this file reads. */
+interface SharedPage {
+  blocks: { type: string; props: Record<string, unknown> }[];
+  shareTitle?: string | null;
+  shareDescription?: string | null;
+}
+
+/** The profile block's name, tagline and photo, where the page has one. */
+export function profile(page: Pick<SharedPage, 'blocks'>) {
+  const header = page.blocks.find((block) => block.type === 'creator-header');
+  const props = isRecord(header?.props) ? header.props : {};
+  const avatar = text(props.avatar);
+  return {
+    name: text(props.name),
+    tagline: text(props.tagline),
+    photo: avatar && /^https:\/\/\S+$/i.test(avatar) ? avatar : null,
+  };
+}
+
+/**
+ * A title or description as the creator typed it: one line, trimmed, cut
+ * to `max`. Null when it's empty, so the profile's is used.
+ */
+export function cleanShareText(value: unknown, max: number): string | null {
+  if (typeof value !== 'string') return null;
+  const line = value.replace(/\s+/g, ' ').trim();
+  return line ? line.slice(0, max) : null;
+}
+
+/**
+ * The page's title and description: the creator's own, or else the
+ * profile's name (or the handle) and tagline.
+ */
+export function shareText(page: SharedPage, handle: string) {
+  const { name, tagline } = profile(page);
+  return {
+    title: text(page.shareTitle) ?? name ?? handle,
+    description: text(page.shareDescription) ?? tagline,
+  };
+}
+
+/** Everything the sharing picture is drawn from. */
+export interface ShareCard {
+  name: string;
+  tagline: string | null;
+  /** The profile photo, on https; null shows the name's initials. */
+  photo: string | null;
+  /** The page's address as visitors type it, without https://. */
+  address: string;
+  /** The creator's theme, as saved (SiteTheme in @levuche/ui). */
+  theme: Record<string, unknown>;
+}
+
+export function shareCard(
+  page: SharedPage,
+  theme: Record<string, unknown>,
+  { handle, base }: { handle: string; base: string }
+): ShareCard {
+  const { name, tagline, photo } = profile(page);
+  return {
+    name: name ?? handle,
+    tagline,
+    photo,
+    address: base.replace(/^https?:\/\//, ''),
+    theme: isRecord(theme) ? theme : {},
+  };
+}
+
+/**
+ * A short hash of what the picture is drawn from: the same card gives the
+ * same address, and any change gives a new one.
+ */
+export async function shareHash(card: ShareCard): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(JSON.stringify([PICTURE_DESIGN, card]))
+  );
+  return Array.from(new Uint8Array(digest).slice(0, 8), (b) =>
+    b.toString(16).padStart(2, '0')
+  ).join('');
+}
+
+/** The sharing picture's path inside a site: share-<hash>.png. */
+export const sharePicturePath = (hash: string) => `share-${hash}.png`;
+
+/** The hash in a sharing picture's path, or null for any other path. */
+export function sharePictureHash(path: string): string | null {
+  return /^share-([0-9a-f]{16})\.png$/.exec(path)?.[1] ?? null;
+}
+
+/**
+ * Whether a link may carry the tag: a page on another site, not one of
+ * Levuche's own, and not one the creator already tagged (any utm_ part or a
+ * ref=). Null when it may not; otherwise the tagged address.
+ */
+export function taggedHref(href: string, ownHosts: readonly string[]) {
+  let url: URL;
+  try {
+    url = new URL(href.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+  const host = url.hostname.toLowerCase();
+  if (
+    ownHosts.includes(host) ||
+    host === 'levuche.com' ||
+    host.endsWith('.levuche.com') ||
+    host === 'levuche.page' ||
+    host.endsWith('.levuche.page')
+  )
+    return null;
+  for (const key of url.searchParams.keys())
+    if (/^utm_/i.test(key) || key.toLowerCase() === 'ref') return null;
+  for (const [key, value] of Object.entries(LINK_TAG))
+    url.searchParams.set(key, value);
+  return url.href;
+}
+
+/**
+ * A page's blocks with the tag on every link to another site (taggedHref).
+ * A link marked paid or affiliate (`sponsored`, on the link or its whole
+ * block) is left as it is: those links usually carry their own code, which
+ * extra parts can break. Nothing else in the blocks changes.
+ */
+export function tagOutboundLinks<T extends { props: Record<string, unknown> }>(
+  blocks: T[],
+  ownHosts: readonly string[]
+): T[] {
+  const walk = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(walk);
+    if (!isRecord(value) || value.sponsored === true) return value;
+    return Object.fromEntries(
+      Object.entries(value).map(([key, inner]) => [
+        key,
+        key === 'href' && typeof inner === 'string'
+          ? (taggedHref(inner, ownHosts) ?? inner)
+          : walk(inner),
+      ])
+    );
+  };
+  return blocks.map((block) => ({
+    ...block,
+    props: walk(block.props) as Record<string, unknown>,
+  }));
+}

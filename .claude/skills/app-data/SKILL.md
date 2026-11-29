@@ -19,7 +19,8 @@ payment details.
 | `0003_preview_link`         | `sites.preview_token`                                                                                                                                                                                                                    |
 | `0004_reports_and_pauses`   | `reports`, `moderation_log` (append-only)                                                                                                                                                                                                |
 | `0005_files`                | `files`, `uploads` (token hash, expiry)                                                                                                                                                                                                  |
-| `0007_legal_links`          | `sites.legal` (JSON, the creator's policy links by kind; part of the draft and the snapshot). `0006_sharing_and_search` comes with app#88; renumber whichever merges second if they clash                                                |
+| `0006_sharing_and_search`   | `pages.share_title`, `pages.share_description` (draft), `sites.tag_links` (draft), `sites.hide_from_search` (applies at once)                                                                                                            |
+| `0007_legal_links`          | `sites.legal` (JSON, the creator's policy links by kind; part of the draft and the snapshot).                                                                                                                                            |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -37,6 +38,14 @@ Conventions: TEXT ids, ISO timestamps
 - `setLegal` writes `sites.legal` and moves `draft_changed_at` itself (no
   trigger watches `sites`), so policy changes show as "Draft has changes".
   Old snapshots have no `legal`: read it with `readLegal`, never directly.
+- Sharing (#7): `setPageSharing(pageId, { title, description })` (null =
+  profile's; only a real change touches the row, so saving the same words
+  doesn't mark the draft changed), `setTagLinks(siteId, on)` (bumps
+  `draft_changed_at` itself: it's a `sites` column, no trigger),
+  `setHiddenFromSearch(siteId, on)` (no draft bump). `Site` has
+  `tagLinks`/`hideFromSearch` booleans (mapped from 0/1 by `toSite`);
+  snapshots carry `settings.tagLinks` and per page `shareTitle`/
+  `shareDescription` (optional: older versions lack them).
 - Limits: `MAX_BLOCKS = 60`.
 
 ## Handles

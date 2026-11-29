@@ -18,10 +18,12 @@ import { siteAddress } from '@/lib/handle';
 import { buttonClasses } from '@/lib/button';
 import { legalLinks } from '@/lib/legal';
 import { pauseNotice } from '@/lib/moderation';
+import { shareCard, shareText } from '@/lib/sharing';
 import { SITE_STATUS } from '@/lib/site-status';
 import { setSiteOffline } from './actions';
 import { PagePreview } from './page-preview';
 import { PausedNotice } from './paused-notice';
+import { SharingSettings } from './sharing-settings';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
 
 type Props = { params: Promise<{ workspaceId: string }> };
@@ -64,10 +66,12 @@ export default async function SitePage({ params }: Props) {
     workspaceId: site.workspaceId,
   });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
-  const [blocks, legal] = await Promise.all([
+  const [blocks, legal, draft] = await Promise.all([
     home ? store.blocks(home.id) : [],
     store.legal(site.id),
+    store.draft(site.id),
   ]);
+  const theme = draft?.theme ?? {};
   const policies = legalLinks(legal, isSafeHref).map((one) => one.label);
   const live = site.status === 'live';
   const badge =
@@ -182,6 +186,20 @@ export default async function SitePage({ params }: Props) {
             </div>
             <OpenSiteSettings billing={can(BILLING_VIEW)} />
           </section>
+
+          <SharingSettings
+            workspaceId={site.workspaceId}
+            editable={can(SITE_EDIT)}
+            card={shareCard({ blocks }, theme, {
+              handle: site.handle,
+              base: `https://${address}`,
+            })}
+            defaults={shareText({ blocks }, site.handle)}
+            title={home?.shareTitle ?? null}
+            description={home?.shareDescription ?? null}
+            tagLinks={site.tagLinks}
+            hideFromSearch={site.hideFromSearch}
+          />
 
           <section
             aria-labelledby="site-policies"

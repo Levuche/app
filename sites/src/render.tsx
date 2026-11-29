@@ -8,20 +8,26 @@ import type { ReactNode } from 'react';
 import { CreatorPage } from '../../src/components/creator-page';
 import { pageBlocks } from '../../src/components/page-blocks';
 import { SiteFooter } from '../../src/components/site-footer';
+import { SharePicture } from '../../src/components/share-picture';
+import {
+  SHARE_PICTURE,
+  shareText,
+  tagOutboundLinks,
+} from '../../src/lib/sharing';
+import { ImageResponse } from '../generated/og/index.edge.js';
 import css from '../generated/site.css';
 import type { InApp, Missing, Renderer } from './serve';
 import { androidOpenUrl } from './visitor';
 
 const WEBSITE = 'https://levuche.com';
 
-const text = (value: unknown) =>
-  typeof value === 'string' && value.trim() ? value.trim() : null;
-
 function document({
   title,
   description,
   url,
   image,
+  imageAlt,
+  noindex = false,
   inApp,
   children,
 }: {
@@ -29,6 +35,8 @@ function document({
   description?: string | null;
   url: string;
   image?: string | null;
+  imageAlt?: string;
+  noindex?: boolean;
   inApp: InApp;
   children: ReactNode;
 }) {
@@ -44,6 +52,7 @@ function document({
       <meta name="viewport" content="width=device-width, initial-scale=1" />
       <title>{title}</title>
       {description ? <meta name="description" content={description} /> : null}
+      {noindex ? <meta name="robots" content="noindex" /> : null}
       <link rel="canonical" href={url} />
       <meta property="og:type" content="profile" />
       <meta property="og:title" content={title} />
@@ -51,8 +60,27 @@ function document({
       {description ? (
         <meta property="og:description" content={description} />
       ) : null}
-      {image ? <meta property="og:image" content={image} /> : null}
-      <meta name="twitter:card" content="summary" />
+      {image ? (
+        <>
+          <meta property="og:image" content={image} />
+          <meta property="og:image:type" content="image/png" />
+          <meta
+            property="og:image:width"
+            content={String(SHARE_PICTURE.width)}
+          />
+          <meta
+            property="og:image:height"
+            content={String(SHARE_PICTURE.height)}
+          />
+          {imageAlt ? (
+            <meta property="og:image:alt" content={imageAlt} />
+          ) : null}
+        </>
+      ) : null}
+      <meta
+        name="twitter:card"
+        content={image ? 'summary_large_image' : 'summary'}
+      />
       <meta name="color-scheme" content="light" />
     </>
   );
@@ -283,7 +311,47 @@ function Intro({ app, free }: { app: string; free?: string }) {
 const reportUrl = (app: string, handle: string, path: string) =>
   `${app}/report/${encodeURIComponent(handle)}${path ? `?page=${encodeURIComponent(path)}` : ''}`;
 
+/** The longest a profile photo can be, for the sharing picture. */
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
+/**
+ * The profile photo as a data: address the picture drawer can read, or
+ * null to show initials. Pictures uploaded here are WebP, which the drawer
+ * can't read, so Cloudflare is asked for a JPEG (Images transformations on
+ * the levuche.page zone, docs/DEPLOY.md); where that's off, a photo that
+ * isn't already a JPEG or PNG gives initials.
+ */
+async function photoData(photo: string | null) {
+  if (!photo?.startsWith('https://')) return null;
+  try {
+    const response = await fetch(photo, {
+      signal: AbortSignal.timeout(4000),
+      cf: { image: { width: 400, height: 400, fit: 'cover', format: 'jpeg' } },
+    } as RequestInit);
+    const type = response.headers.get('Content-Type')?.split(';')[0].trim();
+    if (!response.ok || (type !== 'image/jpeg' && type !== 'image/png'))
+      return null;
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.byteLength > MAX_PHOTO_BYTES) return null;
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000)
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return `data:${type};base64,${btoa(binary)}`;
+  } catch {
+    return null;
+  }
+}
+
 export const render: Renderer = {
+  async share({ card }) {
+    const photo = await photoData(card.photo);
+    const response = new ImageResponse(
+      <SharePicture card={card} photo={photo} />,
+      SHARE_PICTURE
+    );
+    if (!response.ok) throw new Error('The sharing picture was not drawn');
+    return response.arrayBuffer();
+  },
   intro({ inApp, url, app }) {
     return document({
       title: 'Levuche: your link in bio, now a shop',
@@ -294,20 +362,26 @@ export const render: Renderer = {
       children: <Intro app={app} />,
     });
   },
-  page({ site, page, snapshot, inApp, app }) {
-    const header = page.blocks.find((block) => block.type === 'creator-header')
-      ?.props as Record<string, unknown> | undefined;
-    const name = text(header?.name) ?? site.handle;
-    const avatar = text(header?.avatar);
+  page({ site, page, snapshot, inApp, app, noindex, sharePicture }) {
+    const { title, description } = shareText(page, site.handle);
+    const home = snapshot.pages.find((one) => one.path === '') ?? page;
+    const { title: siteName } = shareText(home, site.handle);
+    // Tagging links to other sites (#7) is the creator's choice, published
+    // with the page; links to this site itself are never tagged.
+    const blocks = snapshot.settings?.tagLinks
+      ? tagOutboundLinks(page.blocks, [new URL(site.base).hostname])
+      : page.blocks;
     return document({
-      title: page.path ? `${page.title} | ${name}` : name,
-      description: text(header?.tagline),
+      title: page.path && !page.shareTitle ? `${page.title} | ${title}` : title,
+      description,
       url: page.path ? `${site.base}/${page.path}` : `${site.base}/`,
-      image: avatar?.startsWith('https://') ? avatar : null,
+      image: sharePicture,
+      imageAlt: siteName,
+      noindex,
       inApp,
       children: (
         <CreatorPage
-          blocks={pageBlocks(page.blocks)}
+          blocks={pageBlocks(blocks)}
           frame={page.frame}
           layouts={page.layouts as PageLayouts}
           footer={

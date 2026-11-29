@@ -138,7 +138,9 @@ by the app. It reads the app's database and never writes to it.
   needs a purge. Browsers keep it with an ETag of the version.
   `npm run sites:speed -- <address>` times the first and later requests.
 - **Search.** `robots.txt` and `sitemap.xml` for live sites; pages kept to
-  their link are left out of the sitemap and sent with `noindex`.
+  their link are left out of the sitemap and sent with `noindex`. A site
+  hidden from search sends `noindex` on every page and has no sitemap (see
+  [Sharing and search](#sharing-and-search)).
 - **Safety.** A strict Content Security Policy (no scripts, no forms,
   pictures and videos from https only), HSTS and no cookies. The app's
   session cookie is for levuche.com, so it never reaches levuche.page.
@@ -149,8 +151,47 @@ by the app. It reads the app's database and never writes to it.
   dispute doesn't take a site down yet; that needs Buildbase's billing
   events.
 
-Run it locally with `npm run sites:dev` after `npm run sites:css`; its
-tests are in `sites/src/serve.test.ts` (`npm test`).
+Run it locally with `npm run sites:dev` (it builds the stylesheet and the
+picture drawer first); its tests are in `sites/src/serve.test.ts`
+(`npm test`).
+
+## Sharing and search
+
+The "Sharing and search" card on a site's overview (#7), for admins and
+editors (viewers see it with nothing to change). The rules are in
+`src/lib/sharing.ts`.
+
+- **Title and description** for search results and shared links. Left
+  empty, the profile block's name (or the handle) and tagline are used.
+  Up to 70 and 200 characters, one line each. They're part of the home
+  page's draft (`pages.share_title`, `pages.share_description`), so they
+  go live with the next publish.
+- **Sharing picture.** Every live site has one, 1200 × 630, drawn by the
+  sites Worker from the home page's profile (photo or initials, name,
+  tagline), the site's address and the theme's colours
+  (`src/components/share-picture.tsx`, the same element the overview shows
+  scaled down). Its address is `<site>/share-<hash>.png`, where the hash
+  covers everything it's drawn from, so a change gives a new address and
+  apps fetch it again; an old address redirects to the current one. Each
+  picture is drawn once per data centre and kept for a year. The drawer is
+  the @vercel/og build inside Next.js, copied by `npm run sites:og`
+  (`sites/build-og.mjs`), not a package of its own. Uploaded photos are
+  WebP, which it can't read, so the Worker asks Cloudflare Images for a
+  JPEG; where that's off, the picture shows initials
+  ([DEPLOY.md](DEPLOY.md)). The default font covers Latin scripts.
+- **Tag links to other sites** (off by default). Links to other sites get
+  `utm_source=levuche&utm_medium=referral`, so the sites they point to can
+  see the visit came from the creator's page (visitors' browsers send no
+  referrer: links open with `noreferrer`). Links marked paid or affiliate,
+  links that already carry a `utm_` part or `ref=`, mail and phone links,
+  and Levuche's own addresses stay as they are. Part of the draft
+  (`sites.tag_links`), so it goes live with the next publish.
+- **Hide from search engines.** Every page of the live site says
+  `noindex` (a meta tag and `X-Robots-Tag`) and the sitemap is gone;
+  `robots.txt` still lets crawlers in, so they read the `noindex` and drop
+  the page. Not part of the draft: it applies at once, like taking a site
+  offline (`sites.hide_from_search`). People with the link can still open
+  the page.
 
 ## Reports and pauses
 

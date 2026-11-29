@@ -22,6 +22,13 @@ export interface Site {
   /** When the live version was published; null before the first publish. */
   livePublishedAt: string | null;
   createdAt: string;
+  /**
+   * Links to other sites carry a tag saying the visit came from this page
+   * (#7). Part of the draft: it goes live with the next publish.
+   */
+  tagLinks: boolean;
+  /** The live site asks search engines not to list it (#7). Applies at once. */
+  hideFromSearch: boolean;
 }
 
 export interface Page {
@@ -36,6 +43,10 @@ export interface Page {
   /** Gone from the site at the next publish. */
   removed: boolean;
   frame: PageFrame;
+  /** The title search engines and apps show; null: the profile's name. */
+  shareTitle: string | null;
+  /** The description they show; null: the profile's tagline. */
+  shareDescription: string | null;
 }
 
 export interface Block {
@@ -53,12 +64,22 @@ type PageRow = Omit<Page, 'isHome' | 'hidden' | 'removed'> &
 
 const SITES = `SELECT s.id, h.handle, s.status, s.live_version AS liveVersion,
   s.draft_changed_at AS draftChangedAt, s.created_at AS createdAt,
+  s.tag_links AS tagLinks, s.hide_from_search AS hideFromSearch,
   (SELECT v.published_at FROM versions v WHERE v.site_id = s.id
    AND v.number = s.live_version) AS livePublishedAt
   FROM sites s JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
   WHERE s.workspace_id = ?1`;
 
 const OWN_SITE = 'site_id IN (SELECT id FROM sites WHERE workspace_id = ?1)';
+
+type SiteRow = Omit<Site, 'tagLinks' | 'hideFromSearch'> &
+  Record<'tagLinks' | 'hideFromSearch', 0 | 1>;
+
+const toSite = (row: SiteRow): Site => ({
+  ...row,
+  tagLinks: row.tagLinks === 1,
+  hideFromSearch: row.hideFromSearch === 1,
+});
 
 /** The most blocks one page can hold. */
 export const MAX_BLOCKS = 60;
@@ -68,6 +89,9 @@ export interface PageSnapshot extends Pick<
   Page,
   'id' | 'path' | 'title' | 'frame' | 'hidden'
 > {
+  /** Missing from versions published before #7: the profile's are used. */
+  shareTitle?: string | null;
+  shareDescription?: string | null;
   blocks: Pick<Block, 'id' | 'type' | 'props'>[];
   /** The creator's own grid arrangements, by screen, where they saved any. */
   layouts: Record<string, unknown>;
@@ -83,6 +107,8 @@ export interface SiteSnapshot {
    * have none.
    */
   legal?: LegalLinks;
+  /** Site-wide settings that go live with a publish (#7). */
+  settings?: { tagLinks?: boolean };
 }
 
 export interface VersionInfo {
@@ -112,14 +138,17 @@ async function readDraft(
   siteId: string
 ): Promise<SiteSnapshot | null> {
   const site = await db
-    .prepare('SELECT theme, legal FROM sites WHERE id = ?1')
+    .prepare(
+      'SELECT theme, legal, tag_links AS tagLinks FROM sites WHERE id = ?1'
+    )
     .bind(siteId)
-    .first<{ theme: string; legal: string }>();
+    .first<{ theme: string; legal: string; tagLinks: 0 | 1 }>();
   if (!site) return null;
   const [pages, blocks, layouts] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
-        `SELECT id, path, title, frame, hidden FROM pages
+        `SELECT id, path, title, frame, hidden, share_title AS shareTitle,
+         share_description AS shareDescription FROM pages
          WHERE site_id = ?1 AND removed = 0 ORDER BY position`
       )
       .bind(siteId),
@@ -141,6 +170,7 @@ async function readDraft(
   return {
     theme: JSON.parse(site.theme),
     legal: JSON.parse(site.legal),
+    settings: { tagLinks: site.tagLinks === 1 },
     pages: (
       pages.results as unknown as (Omit<PageSnapshot, 'hidden'> & {
         hidden: 0 | 1;
@@ -151,6 +181,8 @@ async function readDraft(
       title: page.title,
       frame: page.frame,
       hidden: page.hidden === 1,
+      shareTitle: page.shareTitle ?? null,
+      shareDescription: page.shareDescription ?? null,
       blocks: (
         blocks.results as unknown as {
           id: string;
@@ -180,11 +212,13 @@ export function siteStore(
   db: D1Database,
   { workspaceId }: { workspaceId: string }
 ) {
-  const get = (siteId: string) =>
-    db
+  const get = async (siteId: string) => {
+    const row = await db
       .prepare(`${SITES} AND s.id = ?2`)
       .bind(workspaceId, siteId)
-      .first<Site>();
+      .first<SiteRow>();
+    return row ? toSite(row) : null;
+  };
 
   return {
     get,
@@ -195,8 +229,8 @@ export function siteStore(
         await db
           .prepare(`${SITES} AND s.status != 'deleted' ORDER BY s.created_at`)
           .bind(workspaceId)
-          .all<Site>()
-      ).results,
+          .all<SiteRow>()
+      ).results.map(toSite),
 
     /**
      * A new, unpublished site at `handle` (already checked against the
@@ -249,7 +283,9 @@ export function siteStore(
         await db
           .prepare(
             `SELECT id, path, title, position, is_home AS isHome, hidden,
-             removed, frame FROM pages WHERE ${OWN_SITE} AND site_id = ?2
+             removed, frame, share_title AS shareTitle,
+             share_description AS shareDescription
+             FROM pages WHERE ${OWN_SITE} AND site_id = ?2
              ORDER BY position`
           )
           .bind(workspaceId, siteId)
@@ -546,6 +582,72 @@ export function siteStore(
            WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'`
         )
         .bind(workspaceId, siteId, JSON.stringify(links))
+        .run();
+      return meta.changes > 0;
+    },
+
+    /**
+     * Sets a page's own title and description for search and sharing (#7),
+     * as the draft; null goes back to the profile's. False when it isn't
+     * this workspace's page.
+     */
+    async setPageSharing(
+      pageId: string,
+      {
+        title,
+        description,
+      }: { title: string | null; description: string | null }
+    ) {
+      const own = await db
+        .prepare(`SELECT 1 AS own FROM pages WHERE id = ?2 AND ${OWN_SITE}`)
+        .bind(workspaceId, pageId)
+        .first<{ own: 1 }>();
+      if (!own) return false;
+      // Only a real change touches the page, so saving the same words
+      // doesn't mark the draft as changed.
+      await db
+        .prepare(
+          `UPDATE pages SET share_title = ?3, share_description = ?4,
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?2 AND ${OWN_SITE}
+           AND (share_title IS NOT ?3 OR share_description IS NOT ?4)`
+        )
+        .bind(workspaceId, pageId, title, description)
+        .run();
+      return true;
+    },
+
+    /**
+     * Turns tagging links to other sites on or off (#7), as the draft: it
+     * goes live with the next publish, so the draft shows as changed. False
+     * when the site isn't this workspace's.
+     */
+    async setTagLinks(siteId: string, on: boolean) {
+      await db
+        .prepare(
+          `UPDATE sites SET tag_links = ?3,
+           draft_changed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?2 AND workspace_id = ?1 AND tag_links != ?3`
+        )
+        .bind(workspaceId, siteId, Number(on))
+        .run();
+      return (await get(siteId)) !== null;
+    },
+
+    /**
+     * Hides the site from search engines, or lets them list it again (#7).
+     * Not part of the draft: the live site follows at once. False when the
+     * site isn't this workspace's.
+     */
+    async setHiddenFromSearch(siteId: string, hidden: boolean) {
+      const { meta } = await db
+        .prepare(
+          `UPDATE sites SET hide_from_search = ?3,
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?2 AND workspace_id = ?1`
+        )
+        .bind(workspaceId, siteId, Number(hidden))
         .run();
       return meta.changes > 0;
     },
