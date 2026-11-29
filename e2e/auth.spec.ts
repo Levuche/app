@@ -101,6 +101,37 @@ test('signing out ends the session on levuche.com too', async ({
   ).toBeVisible();
 });
 
+// The browser's own call that ends the session can fail (a dropped
+// connection), and the SDK signs out locally all the same. The sign-out route
+// ends the session at Buildbase itself, so it can't outlive signing out on
+// levuche.com or in a copy of the cookie.
+test('the sign-out route ends the session at Buildbase', async ({
+  page,
+  context,
+}) => {
+  const session = `e2e-route-signout-${Date.now()}-${Math.random()}`;
+  const theirs = { ...signedIn, value: session };
+  await context.addCookies([theirs]);
+  // context.request sends the context's cookies, as the browser's call does.
+  const response = await context.request.post('/api/auth/signout', {
+    headers: { Origin: 'http://localhost:3100' },
+    data: {},
+  });
+  expect(response.status()).toBe(200);
+  const cleared = response
+    .headersArray()
+    .filter((h) => h.name.toLowerCase() === 'set-cookie')
+    .map((h) => h.value)
+    .join('\n');
+  expect(cleared).toContain(`${COOKIE}=;`);
+
+  await context.addCookies([theirs]);
+  await page.goto('/');
+  await expect(
+    page.getByRole('heading', { name: 'Sign in to Levuche' })
+  ).toBeVisible();
+});
+
 test('another site cannot post to the sign-in routes', async ({ request }) => {
   for (const route of ['token', 'signout']) {
     const response = await request.post(`/api/auth/${route}`, {
