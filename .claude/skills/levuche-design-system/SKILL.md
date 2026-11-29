@@ -147,13 +147,17 @@ outline, destructive, ghost, link`, `loading` prop.
    boards on the old blob (fine; say so in the PR).
 2. Same change in `kit/src/theme.css` (`--lv-*`) or `ui/src/tokens.css`
    (`--site-*`), with a CHANGELOG line under Unreleased. Kit's tests check
-   light and dark carry the same tokens and every token is mapped.
+   light and dark carry the same tokens and every token is mapped. Kit's
+   `theme.css` header and its README also name the token version; bump
+   both.
 3. Release kit/ui (`levuche-release`), then bump the tag in app and website.
 4. Presets that aren't tokens (type scale, spacing names, control sizes)
    live in kit and ui; keep `cn.ts` in both repos in step when you add one.
 
 ## Pitfalls
 
+- Check the colour table before adding a token: `success`, `success-bg`
+  and the other states already exist.
 - tailwind-merge must know custom utilities (kit and ui `cn.ts`), or
   `text-h1 text-lv-text-2` drops the colour.
 - Opacity on text fails contrast on strong tones; use the full "on" colour.

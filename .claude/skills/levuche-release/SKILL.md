@@ -67,19 +67,32 @@ Before a release, check things that only bite in production:
 3. PR `dev` → `main`, merge commit.
 4. Tag the merge commit on `main`:
    `git switch main && git pull && git tag -a vX.Y.Z -m "@levuche/<package> X.Y.Z" && git push origin vX.Y.Z`.
+   Kit's `docs/RELEASING.md` uses this annotated form; ui's README and
+   every tag so far (ui v0.1.0 to v0.5.0, kit v0.1.0, v0.2.0) are plain
+   `git tag vX.Y.Z`. Installs work the same; don't redo old tags.
    Pushing tags is the owner's (or an agent the owner asked). Kit's release
    workflow then publishes the GitHub release and checks the tag equals
    `package.json` and sits on `main`.
 5. Tags are never moved or deleted once used; fix with a new patch.
-6. Bump each consumer in its own PR: `npm install github:Levuche/ui#vX.Y.Z`,
-   read the release's "An app must change", apply it, run that app's tests.
+6. Bump each consumer in its own PR (`chore/ui-x.y.z`, title "Use
+   @levuche/ui x.y.z"): `npm install github:Levuche/ui#vX.Y.Z`, read the
+   release's "An app must change", apply it, run that app's tests. Check
+   `package-lock.json` now resolves the package to the tag's commit, not a
+   `#dev` commit.
 
 ## Order across repos
 
 ui/kit change merged → package release and tag → app/website bump PR into
-dev → app/website release. Right now the app sits on `ui#dev`; cut ui 0.6.0
-(EditMode, BlockFrame) and repin the app to the tag before or with the app
-release (app#77).
+dev → app/website release. The app still pins `ui#dev`, and the app
+release app#77 (merged 2026-11-29) shipped ui from a dev commit to
+production. Cut ui 0.6.0 (EditMode, BlockFrame) and repin the app to the tag
+before the next app release.
+
+## Who approves
+
+README and CONTRIBUTING say someone other than the author approves. In
+practice the owner merges with the bypass box (`github`). Agents never
+approve or merge.
 
 ## What to tell the owner
 

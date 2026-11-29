@@ -65,7 +65,9 @@ text-sm font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   "Publish" (viewers see quiet "Versions").
 - `PausedNotice` when paused.
 - Grid `grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]`. Left
-  cards: "Your link" (address + open and copy icon buttons), "Settings"
+  cards: "Your link" (address + open and copy icon buttons, the copy one is
+  `CopyAddress` in `src/components/copy-address.tsx`, shared with Publish),
+  "Settings"
   (role sentence + `OpenSiteSettings`: name, picture, teammates, billing),
   "Take your page down" / "Bring your page back" for admins. Right:
   `<aside aria-label="Preview" className="hidden flex-col gap-3 lg:sticky

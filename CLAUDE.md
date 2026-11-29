@@ -5,7 +5,9 @@ account ids, emails or anyone's personal data.
 
 ## Start here
 
-1. Read the skill `levuche-skills`, then `levuche-map`.
+1. Read the skill `levuche-skills`, then `levuche-map`. If your Skill tool
+   doesn't list them (a session started above the repo doesn't see them),
+   read `.claude/skills/<name>/SKILL.md` in this repo directly.
 2. Read README "Start here", then `docs/` (AUTH, BRANCHES, DATABASE, DEPLOY, SITES).
 3. Load the skills for the job (each one's description says when).
 

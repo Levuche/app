@@ -103,7 +103,9 @@ and `report-to csp`, `Reporting-Endpoints`, HSTS 2 years, `nosniff`,
   (`static.cloudflareinsights.com` script, `cloudflareinsights.com`
   connect).
 - The website has no `media-src`, so outside `<video>` hosts in markdown are
-  blocked in production.
+  blocked in production. Buildbase assets take images only, so a video
+  lives on some other host: confirm its exact host from a real post before
+  adding it, and test the header value in `e2e/site.spec.ts`.
 - Static files in `public/` bypass the Worker, so `next.config.ts` headers
   don't reach them (the website writes `public/_headers`, never committed).
 - Host checks must be exact: `host === 'levuche.com' ||
@@ -118,6 +120,9 @@ host.endsWith('.levuche.com')` (CodeQL flagged a bare `endsWith`). Compare
   Node: relative imports with `.ts` extensions, no Next imports. Put
   Next-dependent wrappers in a separate file.
 - Hydration: format numbers and dates with a fixed locale until hydrated.
+  Even a fixed locale can differ between Node and browsers (Node 22 writes
+  en-GB September as "Sept"); for a date that must match, use a fixed month
+  list in UTC.
 - Upgrading Next or React: exact pins; held-back majors are listed in each
   repo's `dependabot.yml`.
 

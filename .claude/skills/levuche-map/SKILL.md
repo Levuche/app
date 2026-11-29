@@ -28,7 +28,8 @@ sees block classes. Change a block or the theme in `ui`/`kit`, never in an
 app or `node_modules`.
 
 Known drift (check before relying on it): the app pins `@levuche/ui#dev`
-until ui 0.6.0 is released (app#74, release PR app#77); the website is on
+until ui 0.6.0 is released (app#74; app#77 shipped that to production on
+2026-11-29, so repin before the next app release); the website is on
 `ui#v0.2.0`; both on `kit#v0.2.0`.
 
 ## Buildbase vs ours

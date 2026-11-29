@@ -48,6 +48,14 @@ Every repo has `.claude/skills/<name>/SKILL.md`. Claude Code reads the
 `name` and `description` of each one and loads the full skill when a task
 matches, so the description must say **when** to use it.
 
+**If your Skill tool doesn't list them, read the files.** A session that
+starts above the repos (cloud sessions with several repos start in their
+parent folder) gets each repo's `CLAUDE.md` but none of its skills in the
+Skill tool, even while working inside the repo (seen 2026-11-29). Then read
+`<repo>/.claude/skills/<name>/SKILL.md` with your file tools: this one,
+`levuche-map`, then the ones the tables below name for the job. Sessions
+that did this found what they needed in 5 to 75 seconds.
+
 - **Shared skills** apply to every repo: the owner's ways of working and
   the providers we use. Their canonical copy is in `Levuche/design`
   (default branch `main`, no `dev`, no build), and each other repo carries
@@ -109,6 +117,9 @@ Repo skills (only in their repo; each repo's `CLAUDE.md` lists them):
 ## Working habits every skill assumes
 
 - Read the skill before the code, and the repo's `docs/` before guessing.
+- Before building something, search for one that exists (`grep -ri` the
+  name and its synonyms). Asked for a new block or button, test sessions
+  found the Quote block and the Copy link button were already there.
 - Look at the real thing (the live page, the console, the deploy log)
   before saying how it is. Say when something is inferred.
 - Finish the outcome, not the step: merged, released, checked live

@@ -29,6 +29,13 @@ why it can't be fixed.
 First time: `npx playwright install --with-deps chromium`. Where Chromium
 won't install, push and read CI. Prettier checks Markdown too.
 
+Without `node_modules` (installing needs the owner's yes in a new session),
+a global `prettier` fails in app, ui and website: their `.prettierrc` loads
+`prettier-plugin-tailwindcss`. Check with
+`prettier --no-config --semi --single-quote --tab-width 2 --trailing-comma es5 --print-width 80`
+and say that Tailwind class order wasn't checked. Kit's config has no
+plugin.
+
 ## App
 
 - Unit: `node --test "src/**/*.test.ts" "sites/**/*.test.ts"` with
@@ -40,7 +47,8 @@ won't install, push and read CI. Prettier checks Markdown too.
 - e2e: **`npm run e2e:build`** (not `build`; CONTRIBUTING is wrong) loads
   `e2e/e2e.env` (made-up values) so sign-in goes to the stand-in Buildbase
   `e2e/mock-buildbase.mjs` (:3101); app on :3100.
-- Sign in by setting the cookie: `signInAs(page, 'e2e-<uuid>')`; any
+- Sign in by setting the cookie: `signInAs(page, 'e2e-<uuid>')` (each spec
+  defines its own copy; there is no shared helper file); any
   `e2e-` session is a new creator with no sites; `e2e-staff` is staff.
   Helpers on the mock: `POST /e2e/members`, `POST /e2e/paid`.
 - Against a preview: `E2E_BASE_URL=<preview> npm run e2e`; mock-only specs
@@ -89,6 +97,9 @@ Buildbase widget).
   anchor patterns ("Unpaused" matched "Paused").
 - After pressing Publish, wait for the result before the next step.
 - Read `Set-Cookie` with `response.allHeaders()`, not `headers()`.
+- Clipboard: `context.grantPermissions(['clipboard-read', 'clipboard-write'])`
+  before reading `navigator.clipboard`; the app's copy test is in
+  `e2e/sites.spec.ts`.
 - Wait for the checkout page before pressing Pay in the buy test.
 - No sideways scroll at phone, tablet and desktop is a tested rule.
 - No test sends a real message, sign-up or payment, or reaches a real
