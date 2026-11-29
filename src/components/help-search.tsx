@@ -63,11 +63,11 @@ export function HelpSearch({
             enterKeyHint="search"
             aria-describedby={`${id}-count`}
             onChange={(event) => search(event.target.value)}
-            className="border-lv-border bg-lv-card text-lv-text hover:border-lv-link min-h-12 min-w-0 flex-1 basis-56 rounded-xl border-2 px-3 text-base transition-colors"
+            className="border-lv-field-border bg-lv-card text-lv-text hover:border-lv-link min-h-control rounded-tile min-w-0 flex-1 basis-56 border-2 px-3 text-base transition-colors"
           />
           <button
             type="submit"
-            className={buttonClasses('outline', 'min-h-12')}
+            className={buttonClasses('outline', 'min-h-control')}
           >
             <SearchIcon />
             Search
@@ -78,7 +78,7 @@ export function HelpSearch({
       <p
         id={`${id}-count`}
         role="status"
-        className="text-lv-text-2 m-0 text-sm"
+        className="text-lv-text-2 text-small m-0"
       >
         {found.length
           ? searching
@@ -93,9 +93,9 @@ export function HelpSearch({
             <li
               key={guide.slug}
               data-guide={guide.slug}
-              className="bg-lv-card border-lv-border hover:border-lv-link rounded-box p-box relative flex flex-col gap-1 border-2 transition-[border-color,box-shadow] duration-150 hover:shadow-md motion-reduce:transition-none"
+              className="bg-lv-card border-lv-border hover:border-lv-link rounded-card p-card relative flex flex-col gap-1 border-2 transition-[border-color,box-shadow] duration-150 hover:shadow-md motion-reduce:transition-none"
             >
-              <h2 className="text-item m-0">
+              <h2 className="text-lead m-0 font-semibold">
                 {/* The whole card opens the guide; the link's name stays the title. */}
                 <Link
                   href={`/help/${guide.slug}`}
@@ -105,7 +105,7 @@ export function HelpSearch({
                 </Link>
               </h2>
               {guide.summary ? (
-                <p className="text-lv-text-2 m-0 text-sm">{guide.summary}</p>
+                <p className="text-lv-text-2 text-small m-0">{guide.summary}</p>
               ) : null}
             </li>
           ))}

@@ -68,7 +68,7 @@ export function HelpMarkdown({ blocks }: { blocks: Block[] }) {
           <Heading
             key={i}
             id={block.id}
-            className={`${level === 2 ? 'text-section mt-4' : 'text-item mt-2'} mb-0 scroll-mt-4`}
+            className={`${level === 2 ? 'text-lead mt-4 font-bold' : 'text-lead mt-2 font-semibold'} mb-0 scroll-mt-4`}
           >
             <Inlines inlines={block.children} />
           </Heading>
@@ -100,7 +100,7 @@ export function HelpMarkdown({ blocks }: { blocks: Block[] }) {
         return (
           <pre
             key={i}
-            className="bg-lv-surface-2 rounded-box p-box m-0 overflow-x-auto text-sm"
+            className="bg-lv-surface-2 rounded-tile text-small m-0 overflow-x-auto p-3"
           >
             <code className="font-mono">{block.text}</code>
           </pre>

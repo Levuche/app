@@ -29,7 +29,7 @@ export default async function GuidePage({ params }: Props) {
 
   return (
     <main className="px-gutter max-w-measure py-page mx-auto flex w-full flex-1 flex-col gap-4">
-      <Link href="/help" className={`${link} text-sm`}>
+      <Link href="/help" className={`${link} text-body`}>
         <ArrowLeftIcon size={16} />
         All guides
       </Link>

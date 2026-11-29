@@ -6,8 +6,9 @@ description: The Levuche app's screens and how they are laid out - app shell and
 # App screens: dashboard and editor
 
 Read `levuche-design-system` for tokens and presets and `levuche-brand` for
-copy. Issues: overview #25 (polished #73, #76), editor #20 (#52, #73, #74),
-publish #21, first run #18, help #37. Docs: `docs/SITES.md`, `docs/help/`.
+copy. Issues: overview #25 (polished #73, #76), editor #20 (#52, #73, #74,
+paste a link #12), publish #21, first run #18, help #37. Docs:
+`docs/SITES.md`, `docs/help/`.
 
 ## Routes
 
@@ -31,7 +32,7 @@ publish #21, first run #18, help #37. Docs: `docs/SITES.md`, `docs/help/`.
 justify-between gap-4 border-b border-lv-border` with the `levuche`
   wordmark, `SiteSwitcher` (Buildbase workspace switcher kept in step with
   `/sites/<id>`), `AccountMenu` (native `popover`: Account, Security and
-  devices, Help, Cookie settings, Sign out). Text is `text-copy` from here
+  devices, Help, Cookie settings, Sign out). Text is `text-body` from here
   down. Help is a `<Link>` that hides the popover in its `onClick` (a link
   can't take `popoverTarget`).
 - Simple pages (sign in, errors, 404): `PageShell`, centred `max-w-form`.
@@ -41,13 +42,16 @@ justify-between gap-4 border-b border-lv-border` with the `levuche`
 - Standard screen: `<main className="px-gutter max-w-layout py-page mx-auto
 flex w-full flex-1 flex-col gap-6">`. Form step: `max-w-form`. Editor:
   `max-w-[1600px]`.
-- Type: one `h1.text-title` per screen (`text-title-lg` for a step on its
-  own), `h2.text-section` inside, `text-item` for card titles. These
-  presets go in plain `className` strings, never through `cn()`.
-- Card: `bg-lv-card border-lv-border rounded-box p-box flex flex-col gap-3
-border-2`.
+- Type: kit's one scale (look A, `levuche-design-system`). One
+  `h1.text-title` per screen, `h2.text-lead.font-bold` inside,
+  `text-lead font-semibold` for card titles, `text-body` for text,
+  `text-small` for hints and badges. No `text-sm`, `text-xs` or 14 px.
+- Fields: `border-lv-field-border` (3:1), never `border-lv-border`, which is
+  for cards and dividers. Kit sets the focus ring; don't add one.
+- Card: `bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3
+border-2`. Inner boxes and fields `rounded-tile`.
 - Status badge: `inline-flex items-center gap-1.5 rounded-full px-3 py-1
-text-sm font-bold`; live `bg-lv-success-bg text-lv-success`, draft
+text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   changes `bg-lv-accent-soft text-lv-on-accent-soft`; `data-status`.
 - Buttons: `buttonClasses('primary'|'outline'|'quiet'|'danger')` from
   `src/lib/button.ts` on `<button>` or `<Link>`. One primary action per
@@ -96,10 +100,17 @@ lg:gap-8`.
   - The preview is `@levuche/ui` `<EditMode onEdit onPick readValue>`; each
     block sits in `<BlockFrame>` (drag, move, duplicate, settings, delete,
     insert below). Read-only users get `<PreviewMode>` and no frame
-    handlers. The editor owns the block list and undo; blocks never draw
-    their own editor buttons.
+    handlers. The editor owns the block list; blocks never draw their own
+    editor buttons. **There is no general undo yet**: removing asks first,
+    and a pasted link's "Added X" note has its own Undo (below).
 - Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (creator-header,
-  social-icons, link-list, text-block, site-image). The settings panel is
+  social-icons, link-list, text-block, site-image) are the "Add a block"
+  and "Insert a block here" menus. `LINK_BLOCKS` (players, social card,
+  calendar, tickets, booking page, map, QR code) are added only from a
+  pasted link; `OFFERED_BLOCKS` is both, and is what `isEditorBlock`,
+  `blockPanel`, the save actions and `pageBlocks` accept. A block in
+  `LINK_BLOCKS` is drawn from `LINK_BLOCK_COMPONENTS` in
+  `src/components/page-blocks.tsx` with readyProps as they are. The settings panel is
   generated from ui's registry (`blockInfo`, `LOOK_SETTINGS`); a new ui prop
   shows up by itself. Fields carry `data-setting` paths;
   `src/lib/edit-paths.ts` reads and sets values by path, so a part picked on
@@ -111,6 +122,40 @@ lg:gap-8`.
   and stripped on the server, stored in R2 (see `app-data`).
 - `creator-header` renders `headingAs="p"` in the app so the screen's h1
   stays unique; creator pages inside the app reset to `text-base`.
+
+### Pasting a link (#12)
+
+- `src/lib/paste-link.ts` `linkChoices(text)` picks the blocks, best first,
+  **only with ui's own checks**: `isSafeHref` (is it a link at all; only
+  one absolute http(s) address, no words around it), `embedFor(link, {
+youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
+  `socialProfileHref` round-tripped (the platform's address for the handle
+  in the link must be the same address) for profiles. Keep no list of
+  sites in the app: a site ui doesn't know becomes a link. If a booking or
+  map link should be told apart, that parser belongs in ui first.
+- One choice (player, calendar, tickets) is added at once; more (profile:
+  card or link; any other page: link, booking page, map, QR code) open
+  `LinkMenu` (`edit/link-menu.tsx`): `role="menu"` with `menuitem`s named
+  by their label and described by their hint, first item focused, arrows,
+  Home/End, Escape, Cancel or a click outside close it and focus goes back.
+- Where: right after the selected block (the profile when the editor
+  opens), at the end when none is. `addAt` returns the new block. The grid
+  places it on every screen (`besideLayouts`; a saved arrangement goes
+  through ui's `fitLayout`, which adds new blocks at the bottom).
+- The paste listener is on `document` and ignores pastes into inputs,
+  textareas, selects and contenteditable (the page's own words). The "Or
+  paste a link" field in the Add card does the same for touch screens,
+  where there's no paste outside a field (`noValidate`, its own error).
+- `PastedNotice` (fixed, bottom, `role="status"`): "Added X." with Undo
+  (`aria-label` "Undo adding X"), "Add <missing field>" (focuses it) and
+  Dismiss; Ctrl/Cmd+Z outside a field also undoes while it shows.
+  "Removed X." goes after 5 s. Blocks start with only the link: titles are
+  left for the creator (fetching them is #5), so most show "Add what it
+  is to show this block." until typed.
+- Live pages (levuche.page) run no script and frame nothing (`app-sites`),
+  so players, maps, calendars and booking pop-ups show only their cover
+  there until that changes. Packs aren't checked by the app yet: the media
+  pack's players are offered to everyone.
 
 ## Publish (`/sites/[workspaceId]/publish`)
 
@@ -175,8 +220,18 @@ versions with "Make live", private preview link toggle. Outcome via
 app-dev after merge: phone and desktop, light and dark, signed in
 (`levuche-live-check`). Test hooks: `data-save`, `data-editor-block`,
 `data-preview-screen`, `data-status`, `data-overview-preview`,
-`data-setting`, `data-guide`, `data-guide-link`, `data-help-guides`.
-Copy tests: grant `clipboard-read`/`clipboard-write`
+`data-setting`, `data-guide`, `data-guide-link`, `data-help-guides`,
+`data-link-menu`, `data-pasted-notice`. Paste in e2e by
+dispatching a `ClipboardEvent('paste')` with a `DataTransfer`
+(`e2e/paste-link.spec.ts`): headless Chromium doesn't paste on Ctrl+V.
+
+Unit tests that need `@levuche/ui` (it ships `.ts`/`.tsx` with imports
+without extensions, which node can't load from node_modules) import
+`../test/load-ui.ts` first and then the code under test with `await
+import(...)`; `src/test/ui-hooks.mjs` compiles ui's files with the
+TypeScript already installed (`paste-link.test.ts`, `page-layout.test.ts`).
+App files imported that way use relative `.ts` imports (`blocks.ts` now
+imports `./site.ts`). Copy tests: grant `clipboard-read`/`clipboard-write`
 and scope the status to `getByRole('region', { name: 'Your link' })`
 (`e2e/sites.spec.ts`). `CopyAddress` empties its status line before
 saying "Copied." so a second press is heard (app#79).

@@ -71,7 +71,7 @@ export function CopyAddress({
           Copy link
         </button>
       )}
-      <span role="status" className="text-lv-text-2 text-sm">
+      <span role="status" className="text-lv-text-2 text-small">
         {said}
       </span>
     </span>

@@ -210,7 +210,17 @@ see it, on a phone, a tablet or a computer. Admins and editors change it;
 viewers see the same screen with nothing to change.
 
 - **Which blocks:** `EDITOR_BLOCKS` in `src/lib/blocks.ts`, the core blocks
-  from @levuche/ui (profile, social icons, links, text and a picture).
+  from @levuche/ui (profile, social icons, links, text and a picture), in
+  the "Add a block" menu; and `LINK_BLOCKS`, which a pasted link adds.
+- **Pasting a link (#12):** a link pasted anywhere in the editor (outside a
+  text field), or into "Or paste a link", adds the block it fits, right
+  after the selected block: a video or song plays in a player, a public
+  calendar or an event page shows as itself, a social profile becomes a
+  card or a link, and any other page a link, booking page, map or QR code.
+  When more than one fits, a menu asks which. `linkChoices` in
+  `src/lib/paste-link.ts` picks them with @levuche/ui's own link checks
+  and parsers only. The editor has no undo of its own yet, so the "Added …"
+  note has an Undo button (and Ctrl+Z) that takes the block off again.
 - **The settings panel** is drawn from each block's settings in the
   @levuche/ui registry (`blockPanel`, drawn by
   `src/components/settings-fields.tsx`), plus a few of the shared look
