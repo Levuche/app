@@ -113,6 +113,11 @@ menu path:
   production (dev hosts in development) and turn on "Only listed domains".
 - Moving catalog/config between environments: Environments > Changes or
   `npx @buildbase/sdk env diff` / `env push`; check add-ons by hand.
+- **Ending a session**: the SDK's `signOut()` posts to
+  `/api/v1/public/logout` with the session in `x-session-id`, then clears
+  local state even if that call failed. A server route that must end the
+  session itself calls the same endpoint; read the operation's contract with
+  the docs tools rather than guess an SDK method.
 - Assets (`/api/assets`, end-user uploads) take images only: anything
   else is refused at upload. Video for the website has to come from
   another host. Nothing in our repos records the host Buildbase serves

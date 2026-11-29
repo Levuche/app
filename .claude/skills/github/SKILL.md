@@ -70,9 +70,9 @@ old one). Start from the current `dev`:
 - Branch rules: the branch name (above).
 - Check and build: `npm run check` (lint, Prettier, typecheck, unit tests in
   kit) then the build. Prettier also checks Markdown, including skills.
-- End-to-end: Playwright on desktop and phone projects. Download the report
-  or read the job log; reproduce with `npm run e2e:build && npm run e2e`
-  (see `testing`).
+- End-to-end: Playwright on desktop and phone projects. Read the job log
+  (the app uploads no report or trace artifacts); reproduce with
+  `npm run e2e:build && npm run e2e` (see `testing`).
 - dependency-review: a new dependency with a known vulnerability or a
   disallowed licence.
 - A green PR can still break `dev` when two PRs merge together (app once
@@ -88,7 +88,11 @@ in website's `dependabot.yml`). Merge them after checking the preview.
 ## What an agent can use
 
 - The GitHub MCP tools for PRs, files, branches, workflow runs and logs.
-- `gh api -X GET search/...` only for search. No other `gh` use.
+- `gh api -X GET search/...` for search, and `gh api` REST reads where the
+  MCP tools fall short: open issues
+  (`repos/Levuche/<repo>/issues?state=open&per_page=100`), `compare/main...dev`,
+  `commits/<sha>/check-runs`, and run or job logs under `actions/`.
+  GraphQL is blocked here, so `gh pr list` and `gh issue list` fail.
 - Never force-push or rewrite someone else's branch; never skip or disable a
   test to get green; never push empty commits to retrigger CI.
 - Settings (rulesets, environments, secrets, variables) are the owner's

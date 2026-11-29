@@ -27,10 +27,11 @@ apps list them in `transpilePackages` and add an `@source` line so Tailwind
 sees block classes. Change a block or the theme in `ui`/`kit`, never in an
 app or `node_modules`.
 
-Known drift (check before relying on it): the app pins `@levuche/ui#dev`
-until ui 0.6.0 is released (app#74; app#77 shipped that to production on
-2026-11-29, so repin before the next app release); the website is on
-`ui#v0.2.0`; both on `kit#v0.2.0`.
+Known drift (check before relying on it): the app pinned `@levuche/ui#dev`
+from app#74 (app#77 shipped that to production on 2026-11-29); ui 0.6.0 is
+the release to repin it to, before the next app release. The website is on
+`ui#v0.2.0`; both on `kit#v0.2.0`. Read the real pin with
+`git show origin/dev:package.json | grep levuche`.
 
 ## Buildbase vs ours
 

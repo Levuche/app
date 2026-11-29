@@ -18,7 +18,11 @@ description: How a Levuche change goes from a work branch to production - branch
    branch, one PR. Don't stack branches: squashes repeat every earlier
    message.
 3. PR into `dev` with the template filled: Before/After, `Closes #N`, how to
-   check it, checklist. Title is a plain sentence of what changes for the
+   check it, checklist. `Closes` works only in a PR into the default branch
+   (`dev`): in a `dev` → `main` release PR it closes nothing (app#44 and
+   web#80 stayed open), so close shipped issues by hand after a release. A
+   PR that does part of an issue says `Part of #N`; move the rest of that
+   issue to the next milestone yourself, with a comment on what shipped. Title is a plain sentence of what changes for the
    person ("Draw the overview's phone preview at a phone's width"); it
    becomes the squash commit.
 4. CI and the preview: app and website upload a preview version
@@ -60,10 +64,15 @@ Before a release, check things that only bite in production:
 
 1. Every PR adds a CHANGELOG line under `## Unreleased` (ui groups:
    Added, Changed, Fixed, **An app must change**).
-2. Release PR into `dev` from `chore/release-x.y.z`: bump `package.json`,
+2. Release PR into `dev` from `chore/release-x.y.z`: bump `version` in
+   `package.json` **and** `package-lock.json` (its top and `packages[""]`),
    turn Unreleased into `## x.y.z (YYYY-MM-DD)` (ui) or `## x.y.z` (kit; its
-   release workflow matches exactly), point README install lines at the new
-   tag. Titles: ui "Prepare the x.y.z release", kit "Release x.y.z".
+   release workflow matches exactly) with a one-line summary and "An app
+   must change" (write "Nothing is required" rather than drop it), and point
+   every install line at the new tag: `git grep -n 'ui#v'` (ui has two,
+   README and `stories/docs/GettingStarted.mdx`). Sweep the README for
+   stale "work in flight" notes. Titles: ui "Prepare the x.y.z release",
+   kit "Release x.y.z". ui#102 is a model.
 3. PR `dev` → `main`, merge commit.
 4. Tag the merge commit on `main`:
    `git switch main && git pull && git tag -a vX.Y.Z -m "@levuche/<package> X.Y.Z" && git push origin vX.Y.Z`.
@@ -76,17 +85,29 @@ Before a release, check things that only bite in production:
 5. Tags are never moved or deleted once used; fix with a new patch.
 6. Bump each consumer in its own PR (`chore/ui-x.y.z`, title "Use
    @levuche/ui x.y.z"): `npm install github:Levuche/ui#vX.Y.Z`, read the
-   release's "An app must change", apply it, run that app's tests. Check
-   `package-lock.json` now resolves the package to the tag's commit, not a
-   `#dev` commit.
+   release's "An app must change", apply it, run that app's tests. Two
+   lines move in `package.json` and three in `package-lock.json`: the
+   `packages[""]` dependency spec, and under `node_modules/@levuche/ui` its
+   `version` and `resolved` (`git+ssh://git@github.com/Levuche/ui.git#<sha>`).
+   Prove the sha is the tag's commit:
+   `git ls-remote https://github.com/Levuche/ui 'refs/tags/vX.Y.Z*' refs/heads/dev`
+   prints the tag's sha (the `^{}` line, for an annotated tag); `resolved`
+   must equal it, not the dev line, and `git grep -n 'ui#dev'` finds
+   nothing.
+
+Console work (Buildbase, Stripe, Cloudflare) leaves nothing in the repos.
+After a console step, tick its box on the plan issue and comment on its
+issue in plain words; never copy client or account ids, secrets or emails
+into an issue or a skill. Before reporting a release's status, check the
+issues against the merged PRs: the plan issues' boxes lag (app#45, web#83).
 
 ## Order across repos
 
 ui/kit change merged → package release and tag → app/website bump PR into
-dev → app/website release. The app still pins `ui#dev`, and the app
-release app#77 (merged 2026-11-29) shipped ui from a dev commit to
-production. Cut ui 0.6.0 (EditMode, BlockFrame) and repin the app to the tag
-before the next app release.
+dev → app/website release. Never release an app that pins a package to
+`#dev`: app#74 did, and app#77 (2026-11-29) shipped ui from a dev commit to
+production. ui 0.6.0 (EditMode, BlockFrame) carries that code; the app moves
+to `#v0.6.0` in its own PR before its next release.
 
 ## Who approves
 

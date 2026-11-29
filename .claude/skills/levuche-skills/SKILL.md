@@ -54,7 +54,9 @@ parent folder) gets each repo's `CLAUDE.md` but none of its skills in the
 Skill tool, even while working inside the repo (seen 2026-11-29). Then read
 `<repo>/.claude/skills/<name>/SKILL.md` with your file tools: this one,
 `levuche-map`, then the ones the tables below name for the job. Sessions
-that did this found what they needed in 5 to 75 seconds.
+that did this found what they needed in 5 to 200 seconds. A checkout on a
+branch cut before the skills merged has no `.claude/`: read them with
+`git show origin/dev:.claude/skills/<name>/SKILL.md`.
 
 - **Shared skills** apply to every repo: the owner's ways of working and
   the providers we use. Their canonical copy is in `Levuche/design`

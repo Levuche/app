@@ -29,6 +29,27 @@ Website: header shows "Sign in" + "Get started" (a real link to
 `/dashboard` that also calls `signIn`), or "Dashboard" when signed in.
 `/dashboard` 307s to the app, carrying `?ref=`.
 
+## Sign-out (both sites)
+
+1. App account menu → SDK `signOut()`: revokes the session at Buildbase
+   from the browser (`POST /api/v1/public/logout`, `x-session-id`), then
+   calls `onSignOut` → `POST /api/auth/signout`. The SDK clears local state
+   **even when its revoke fails**.
+2. App `/api/auth/signout` only clears the cookie, with
+   `Domain=levuche.com` + `Max-Age=0` and the old host-only one. It doesn't
+   end the session at Buildbase itself, so if the browser's revoke fails the
+   session stays valid (up to 30 days) in any copy of the cookie (app#15).
+3. levuche.com reads no cookie (or a 401 from Buildbase if a copy remains)
+   and shows signed out on its next load. An open tab updates only on reload.
+4. levuche.com has the same `/api/auth/signout` (cookie only, no server
+   revoke) but **no Sign out control**: signed in, its header shows only
+   "Dashboard". Signing out "on levuche.com" needs a button there first.
+5. Tests: app `e2e/auth.spec.ts` (cookie cleared, session ended); the
+   stand-in's `.../logout` ends any `e2e-` session but
+   the shared `e2e-session`. Localhost cookies have no `Domain`, so the
+   `Domain=levuche.com` part is only provable on app-dev / dev.levuche.com
+   (`levuche-live-check`).
+
 ## The shared cookie (don't break it)
 
 - Name, domain and options come from `@levuche/kit/server`:
@@ -111,6 +132,11 @@ successUrl, cancelUrl, metadata })`. `checkout` → redirect to Stripe;
 - The e2e stand-in Buildbase must answer auth routes and `permissions/me`
   in the `{ success, data }` wrapper and the org settings, or the SDK's
   button and switcher hang.
+- Before website#65 (2026-11-26) levuche.com set a **host-only**
+  `bb-session-id` (30 days). The app can't clear another host's host-only
+  cookie, so for someone holding one, app sign-out leaves levuche.com
+  signed in with that older session until it lapses or they sign in again
+  there (the website's sign-in expires it).
 - Referral codes live in each site's local storage; links into the app must
   carry `?ref=` (kit `withReferral`, `forwardReferral`).
 

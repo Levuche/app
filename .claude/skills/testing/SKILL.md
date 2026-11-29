@@ -84,7 +84,10 @@ plugin.
 `e2e/a11y.ts` `expectNoA11yViolations(page, include?)`: axe tags wcag2a,
 wcag2aa, wcag21a, wcag21aa, wcag22aa; fails on serious and critical. Wait
 for a non-empty title first. The website excludes `.saas-os-ui` (the
-Buildbase widget).
+Buildbase widget). axe counts opacity, so a button caught in its 150 ms
+fade from `disabled:opacity-60` fails colour contrast (app#46): wait for the
+control to be enabled, or for `document.getAnimations()` to finish, before
+running axe.
 
 ## Writing good tests (lessons)
 
@@ -104,14 +107,24 @@ Buildbase widget).
 - No sideways scroll at phone, tablet and desktop is a tested rule.
 - No test sends a real message, sign-up or payment, or reaches a real
   service.
-- Known flake: dark-mode contrast on the app's signed-out page in previews
-  (app#46).
+- Before axe, wait for the state you mean to check. axe skips disabled
+  controls, so a button still off while a request runs isn't measured, and
+  one that has just turned on is mid-fade. The app's sign-in button is off
+  ("Signing in…") until Buildbase's session check answers, which on a
+  preview comes over the network: wait for `toBeEnabled()` first (app#46).
+- A check that passes "on the second try" is a bug, not a flake: CI retries
+  twice and prints `(retry #1)`, so grep the job log for `retry #` to find
+  the ones that retries hid.
 
 ## Reading a failed check
 
-Open the job log; Playwright keeps a trace on failure (download the
-artifact, `npx playwright show-trace`). Reproduce locally with the same
-project (`--project=phone`). A Dependabot PR failing `npm ci` with "Missing
+Open the job log: the app's Preview workflow runs the e2e in the job
+"Preview link", step "Run the end-to-end tests on the preview"; axe's
+failures are printed there as JSON (rule and nodes). The app's workflows
+upload no artifacts, so the traces Playwright keeps on failure are lost
+with the runner; to see one, reproduce locally (`npx playwright
+show-trace`) with the same project (`--project=phone`). A re-run job's
+first attempt is at `actions/runs/<id>/attempts/1/jobs`. A Dependabot PR failing `npm ci` with "Missing
 … from lock file": merge `dev` in, `npm install`, commit the lock.
 
 ## When you learn something
