@@ -10,6 +10,23 @@ export async function expectNoA11yViolations(page: Page, include?: string) {
   // The page's title can arrive just after its content; wait for it, so axe
   // checks the finished page.
   await expect(page).toHaveTitle(/\S/);
+  // Let the transitions under way end, so axe measures the colours people
+  // are left with, not one frame of a fade. A button that turns on fades from
+  // 60% to full opacity in 150 ms (src/lib/button.ts), and axe counts
+  // opacity: caught mid-fade, the sign-in button read as too faint (app#46).
+  // Endless or paused animations are left alone, or this would never end.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation.playState === 'running' &&
+            animation.effect?.getComputedTiming().endTime !== Infinity
+        )
+        .map((animation) => animation.finished.catch(() => undefined))
+    )
+  );
   let builder = new AxeBuilder({ page }).withTags([
     'wcag2a',
     'wcag2aa',
