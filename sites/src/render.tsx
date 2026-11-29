@@ -7,6 +7,7 @@ import type { PageLayouts } from '@levuche/ui';
 import type { ReactNode } from 'react';
 import { CreatorPage } from '../../src/components/creator-page';
 import { pageBlocks } from '../../src/components/page-blocks';
+import { SiteFooter } from '../../src/components/site-footer';
 import css from '../generated/site.css';
 import type { InApp, Missing, Renderer } from './serve';
 import { androidOpenUrl } from './visitor';
@@ -278,29 +279,9 @@ function Intro({ app, free }: { app: string; free?: string }) {
   );
 }
 
-/** The foot of every live page: who made it, and a way to report it (#33). */
-function SiteFoot({
-  handle,
-  path,
-  app,
-}: {
-  handle: string;
-  path: string;
-  app: string;
-}) {
-  const report = `${app}/report/${encodeURIComponent(handle)}${path ? `?page=${encodeURIComponent(path)}` : ''}`;
-  const linkClass = 'text-lv-text-2 underline-offset-4 hover:underline';
-  return (
-    <footer className="flex flex-wrap justify-center gap-x-6 gap-y-2 px-4 pt-4 pb-8 text-sm">
-      <a href={WEBSITE} className={linkClass}>
-        Made with Levuche
-      </a>
-      <a href={report} className={linkClass} rel="nofollow">
-        Report this page
-      </a>
-    </footer>
-  );
-}
+/** Where "Report this page" (#33) opens, for this page of the site. */
+const reportUrl = (app: string, handle: string, path: string) =>
+  `${app}/report/${encodeURIComponent(handle)}${path ? `?page=${encodeURIComponent(path)}` : ''}`;
 
 export const render: Renderer = {
   intro({ inApp, url, app }) {
@@ -313,7 +294,7 @@ export const render: Renderer = {
       children: <Intro app={app} />,
     });
   },
-  page({ site, page, inApp, app }) {
+  page({ site, page, snapshot, inApp, app }) {
     const header = page.blocks.find((block) => block.type === 'creator-header')
       ?.props as Record<string, unknown> | undefined;
     const name = text(header?.name) ?? site.handle;
@@ -325,14 +306,17 @@ export const render: Renderer = {
       image: avatar?.startsWith('https://') ? avatar : null,
       inApp,
       children: (
-        <>
-          <CreatorPage
-            blocks={pageBlocks(page.blocks)}
-            frame={page.frame}
-            layouts={page.layouts as PageLayouts}
-          />
-          <SiteFoot handle={site.handle} path={page.path} app={app} />
-        </>
+        <CreatorPage
+          blocks={pageBlocks(page.blocks)}
+          frame={page.frame}
+          layouts={page.layouts as PageLayouts}
+          footer={
+            <SiteFooter
+              legal={snapshot.legal}
+              report={reportUrl(app, site.handle, page.path)}
+            />
+          }
+        />
       ),
     });
   },

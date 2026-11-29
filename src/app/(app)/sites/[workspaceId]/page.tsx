@@ -1,3 +1,4 @@
+import { isSafeHref } from '@levuche/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
@@ -14,6 +15,7 @@ import { BILLING_VIEW } from '@/lib/billing';
 import { hasDraftChanges, siteStore } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
 import { buttonClasses } from '@/lib/button';
+import { legalLinks } from '@/lib/legal';
 import { pauseNotice } from '@/lib/moderation';
 import { SITE_STATUS } from '@/lib/site-status';
 import { setSiteOffline } from './actions';
@@ -29,6 +31,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 const card =
   'bg-lv-card border-lv-border rounded-box p-box flex flex-col gap-3 border-2';
+
+/** "Privacy policy, Terms and Refund policy". */
+const listed = (names: string[]) =>
+  names.length > 1
+    ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+    : names[0];
 
 const ROLES: Record<string, string> = {
   admin: 'an admin',
@@ -55,7 +63,11 @@ export default async function SitePage({ params }: Props) {
     workspaceId: site.workspaceId,
   });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
-  const blocks = home ? await store.blocks(home.id) : [];
+  const [blocks, legal] = await Promise.all([
+    home ? store.blocks(home.id) : [],
+    store.legal(site.id),
+  ]);
+  const policies = legalLinks(legal, isSafeHref).map((one) => one.label);
   const live = site.status === 'live';
   const badge =
     'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold';
@@ -167,6 +179,35 @@ export default async function SitePage({ params }: Props) {
               </p>
             </div>
             <OpenSiteSettings billing={can(BILLING_VIEW)} />
+          </section>
+
+          <section
+            aria-labelledby="site-policies"
+            className={`${card} sm:flex-row sm:items-center sm:justify-between`}
+          >
+            <div className="flex flex-col gap-1">
+              <h2 id="site-policies" className="text-item m-0">
+                Your policies
+              </h2>
+              <p data-policies className="text-lv-text-2 m-0 text-sm">
+                {policies.length
+                  ? `Your page links to your ${listed(policies)}.`
+                  : 'Link to your Privacy policy, Terms, Refund policy or Legal notice. Your page lists them at the bottom.'}
+              </p>
+            </div>
+            <Link
+              href={`/sites/${site.workspaceId}/policies`}
+              className={buttonClasses(
+                'outline',
+                'shrink-0 self-start sm:self-auto'
+              )}
+            >
+              {!can(SITE_EDIT)
+                ? 'See policies'
+                : policies.length
+                  ? 'Change policies'
+                  : 'Add policies'}
+            </Link>
           </section>
 
           {role === 'admin' && (live || site.status === 'offline') && (

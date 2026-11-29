@@ -3,6 +3,7 @@
 // only ever sees one Buildbase workspace's rows, so one creator can't read
 // or change another's.
 import type { D1Database } from '@cloudflare/workers-types';
+import type { LegalLinks } from './legal';
 import type { PageFrame } from './page-layout';
 import type { StarterBlock } from './starter';
 
@@ -76,6 +77,12 @@ export interface PageSnapshot extends Pick<
 export interface SiteSnapshot {
   theme: Record<string, unknown>;
   pages: PageSnapshot[];
+  /**
+   * The creator's own policy links (#10), as saved: read them with
+   * readLegal (src/lib/legal.ts). Versions published before policies came
+   * have none.
+   */
+  legal?: LegalLinks;
 }
 
 export interface VersionInfo {
@@ -105,9 +112,9 @@ async function readDraft(
   siteId: string
 ): Promise<SiteSnapshot | null> {
   const site = await db
-    .prepare('SELECT theme FROM sites WHERE id = ?1')
+    .prepare('SELECT theme, legal FROM sites WHERE id = ?1')
     .bind(siteId)
-    .first<{ theme: string }>();
+    .first<{ theme: string; legal: string }>();
   if (!site) return null;
   const [pages, blocks, layouts] = await db.batch<Record<string, unknown>>([
     db
@@ -133,6 +140,7 @@ async function readDraft(
   ]);
   return {
     theme: JSON.parse(site.theme),
+    legal: JSON.parse(site.legal),
     pages: (
       pages.results as unknown as (Omit<PageSnapshot, 'hidden'> & {
         hidden: 0 | 1;
@@ -510,6 +518,36 @@ export function siteStore(
         .bind(workspaceId, siteId, token)
         .run();
       return token;
+    },
+
+    /**
+     * The site's own policy links (#10) as saved in the draft; empty for
+     * another workspace's site. Read them with readLegal before showing.
+     */
+    async legal(siteId: string): Promise<LegalLinks> {
+      const row = await db
+        .prepare('SELECT legal FROM sites WHERE id = ?2 AND workspace_id = ?1')
+        .bind(workspaceId, siteId)
+        .first<{ legal: string }>();
+      return row ? JSON.parse(row.legal) : {};
+    },
+
+    /**
+     * Replaces the site's policy links in the draft (checked by
+     * checkLegalForm first), so they go live with the next publish. False
+     * when the site isn't this workspace's or is deleted.
+     */
+    async setLegal(siteId: string, links: LegalLinks) {
+      const { meta } = await db
+        .prepare(
+          `UPDATE sites SET legal = ?3,
+           draft_changed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'`
+        )
+        .bind(workspaceId, siteId, JSON.stringify(links))
+        .run();
+      return meta.changes > 0;
     },
 
     /** Changes a page's draft. False when it isn't this workspace's page. */

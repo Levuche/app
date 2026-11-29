@@ -415,3 +415,54 @@ test('the preview link opens the draft until it is turned off', async () => {
   assert.equal(await draftByPreviewToken(db, again ?? ''), null);
   assert.equal(await draftByPreviewToken(db, 'not-a-token'), null);
 });
+
+test('policy links are part of the draft and go live with a publish', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-legal' });
+  const site = await store.create('legal-me', starterBlocks('Legal'));
+  assert.ok(site);
+  assert.deepEqual(await store.legal(site.id), {});
+  assert.deepEqual((await store.draft(site.id))?.legal, {});
+  assert.equal(await store.publish(site.id, 'u', null), 1);
+
+  // Saving links marks the draft as changed, until the next publish.
+  await tick();
+  const links = {
+    privacy: 'https://legal.example/privacy',
+    terms: 'https://legal.example/terms',
+  };
+  assert.equal(await store.setLegal(site.id, links), true);
+  assert.deepEqual(await store.legal(site.id), links);
+  assert.equal(hasDraftChanges((await store.get(site.id))!), true);
+  assert.deepEqual((await store.draft(site.id))?.legal, links);
+
+  assert.equal(await store.publish(site.id, 'u', null), 2);
+  const stored = await db
+    .prepare('SELECT number, snapshot FROM versions WHERE site_id = ?1')
+    .bind(site.id)
+    .all<{ number: number; snapshot: string }>();
+  const legalOf = (number: number) =>
+    JSON.parse(stored.results.find((v) => v.number === number)!.snapshot).legal;
+  assert.deepEqual(legalOf(1), {});
+  assert.deepEqual(legalOf(2), links);
+
+  // Taking every link off saves an empty set.
+  assert.equal(await store.setLegal(site.id, {}), true);
+  assert.deepEqual(await store.legal(site.id), {});
+});
+
+test("one workspace can't read or change another's policy links", async () => {
+  const mine = siteStore(db, { workspaceId: 'ws-legal-mine' });
+  const theirs = siteStore(db, { workspaceId: 'ws-legal-theirs' });
+  const site = await mine.create('legal-mine');
+  assert.ok(site);
+  await mine.setLegal(site.id, { terms: 'https://mine.example/terms' });
+
+  assert.deepEqual(await theirs.legal(site.id), {});
+  assert.equal(
+    await theirs.setLegal(site.id, { terms: 'https://theirs.example/terms' }),
+    false
+  );
+  assert.deepEqual(await mine.legal(site.id), {
+    terms: 'https://mine.example/terms',
+  });
+});

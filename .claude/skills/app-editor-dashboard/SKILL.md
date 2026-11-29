@@ -18,6 +18,7 @@ publish #21, first run #18. Docs: `docs/SITES.md`.
 | `/sites/[workspaceId]`          | `(app)/sites/[workspaceId]/page.tsx`         | **overview (the dashboard)**                                 |
 | `/sites/[workspaceId]/edit`     | `edit/{page.tsx,page-editor.tsx,actions.ts}` | page editor                                                  |
 | `/sites/[workspaceId]/publish`  | `publish/{page.tsx,actions.ts}`              | checks, buy, publish, versions, preview link                 |
+| `/sites/[workspaceId]/policies` | `policies/{page,policies-form,actions}.tsx`  | the creator's policy links (#10); viewers see them read-only |
 | `/staff`, `/staff/reports/[id]` | `(app)/staff/…`                              | moderation (staff only)                                      |
 | `/report/[handle]`              | `report/[handle]/…`                          | public report form, no sign-in                               |
 | `/draft/[token]`, `/preview`    |                                              | private draft, sample page                                   |
@@ -69,6 +70,8 @@ text-sm font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   `CopyAddress` in `src/components/copy-address.tsx`, shared with Publish),
   "Settings"
   (role sentence + `OpenSiteSettings`: name, picture, teammates, billing),
+  "Your policies" (which policy links the page has, and "Add policies" /
+  "Change policies" / "See policies" for viewers),
   "Take your page down" / "Bring your page back" for admins. Right:
   `<aside aria-label="Preview" className="hidden flex-col gap-3 lg:sticky
 lg:top-4 lg:flex">` with `PagePreview`.
@@ -108,6 +111,16 @@ lg:gap-8`.
   and stripped on the server, stored in R2 (see `app-data`).
 - `creator-header` renders `headingAs="p"` in the app so the screen's h1
   stays unique; creator pages inside the app reset to `text-base`.
+
+## Policies (`/sites/[workspaceId]/policies`)
+
+`max-w-form` step: a box per policy (`type="url"`, `noValidate`, so the
+server's message is the one shown), hint under each label, errors per box
+with `aria-invalid`, `role="status"` / `role="alert"` scoped to the form
+(`aria-label="Your policy links"`). `savePolicies` checks `SITE_EDIT`.
+`PrivacyReminder` (`src/components/privacy-reminder.tsx`) shows on the
+editor and on Publish when a block sells or collects details and there's no
+Privacy policy link; it never hides Publish.
 
 ## Publish (`/sites/[workspaceId]/publish`)
 

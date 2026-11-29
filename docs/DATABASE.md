@@ -33,11 +33,12 @@ migration reaches it only once the pull request is merged.
 From `migrations/0001_sites_pages_versions.sql`, `0002_block_order.sql`
 for the order of blocks, `0003_preview_link.sql` for a site's private
 preview link (`sites.preview_token`), `0004_reports_and_pauses.sql`
-for reports and the team's pauses, and `0005_files.sql` for pictures:
+for reports and the team's pauses, `0005_files.sql` for pictures, and
+`0007_legal_links.sql` for a site's own policy links (`sites.legal`, #10):
 
 | Table            | One row per                                                                          |
 | ---------------- | ------------------------------------------------------------------------------------ |
-| `sites`          | creator site (one per Buildbase workspace), with its status and live version         |
+| `sites`          | creator site (one per Buildbase workspace): status, live version, its policy links   |
 | `handles`        | name on levuche.page: a site's current one, an old one held for a while, or reserved |
 | `pages`          | page of a site's draft: address, title, order, home, hidden, removed at next publish |
 | `blocks`         | block on a page: its @levuche/ui type, settings and reading order                    |
@@ -70,7 +71,8 @@ private preview link's token is the key. Reports and pauses
 reads only whether a handle is live, the staff screens read every site's
 reports, and a creator's view of a pause is kept to their workspace.
 
-Publishing copies the whole draft (pages, blocks, layouts and theme) into
+Publishing copies the whole draft (pages, blocks, layouts, theme and
+policy links) into
 the next row of `versions` and points `live_version` at it, in one batch;
 two publishes at once each get their own number. Rolling back only moves
 `live_version`, so the draft stays as it is.

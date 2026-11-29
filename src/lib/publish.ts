@@ -3,8 +3,10 @@
  * listed here shows as "Needs a fix", with a link to the block in the
  * editor, and publishing waits until the list is empty.
  */
-import { blockPanel, blockProblems } from './blocks';
+import { isSafeHref } from '@levuche/ui';
+import { blockPanel, blockProblems, detailsKind } from './blocks';
 import type { SiteSnapshot } from './db';
+import { privacyReminder } from './legal';
 
 export interface NeedsFix {
   /** The block to fix, or null for the page as a whole. */
@@ -35,3 +37,17 @@ export function publishProblems(draft: SiteSnapshot): NeedsFix[] {
   }
   return fixes;
 }
+
+/**
+ * Whether to remind the creator to link a Privacy policy before the draft
+ * goes live (#10): 'sells' or 'collects' when a block takes payments or
+ * visitors' details and the site has no Privacy policy link. Never a reason
+ * to hold back a publish.
+ */
+export const draftPrivacyReminder = (draft: SiteSnapshot) =>
+  privacyReminder(
+    draft.pages.flatMap((page) => page.blocks.map((block) => block.type)),
+    draft.legal,
+    detailsKind,
+    isSafeHref
+  );
