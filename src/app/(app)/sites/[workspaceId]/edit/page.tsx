@@ -3,6 +3,7 @@ import { isSafeHref } from '@levuche/ui';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeftIcon, PublishIcon } from '@/components/app-icons';
+import { GuideLink } from '@/components/guide-link';
 import { IconLink } from '@/components/icon-button';
 import { PrivacyReminder } from '@/components/privacy-reminder';
 import { detailsKind } from '@/lib/blocks';
@@ -64,15 +65,18 @@ export default async function EditPage({ params, searchParams }: Props) {
             </p>
           </div>
         </div>
-        {can(SITE_EDIT) ? (
-          <Link
-            href={`/sites/${workspaceId}/publish`}
-            className={buttonClasses('primary')}
-          >
-            <PublishIcon />
-            Publish
-          </Link>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <GuideLink guide="editing" />
+          {can(SITE_EDIT) ? (
+            <Link
+              href={`/sites/${workspaceId}/publish`}
+              className={buttonClasses('primary')}
+            >
+              <PublishIcon />
+              Publish
+            </Link>
+          ) : null}
+        </div>
       </div>
       <PrivacyReminder why={remind} workspaceId={workspaceId} />
       <PageEditor

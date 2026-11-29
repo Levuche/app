@@ -9,6 +9,7 @@ import {
   PublishIcon,
 } from '@/components/app-icons';
 import { CopyAddress } from '@/components/copy-address';
+import { GuideLink } from '@/components/guide-link';
 import { IconLink } from '@/components/icon-button';
 import { OpenSiteSettings } from '@/components/site-switcher';
 import { BILLING_VIEW } from '@/lib/billing';
@@ -117,6 +118,7 @@ export default async function SitePage({ params }: Props) {
             <PublishIcon />
             {can(SITE_EDIT) ? 'Publish' : 'Versions'}
           </Link>
+          <GuideLink guide="sites" />
         </div>
       </div>
 

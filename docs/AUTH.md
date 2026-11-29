@@ -104,3 +104,9 @@ On a deployed preview (`E2E_BASE_URL=...`), the sign-in tests are skipped.
 
 `/preview` shows the creator page layout with sample content only. The
 editor's own preview replaces it.
+
+`/help` and `/help/<guide>` are the public help guides (from `docs/help/`).
+They sit outside the `(app)` layout in `src/app/help/`, call neither
+`requireUser()` nor `getUser()`, and show nothing of anyone's account.
+`/report/<handle>` (reporting a page) and `/draft/<token>` (a private
+preview link) need no session either.
