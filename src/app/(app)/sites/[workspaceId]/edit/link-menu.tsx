@@ -144,19 +144,12 @@ export function LinkMenu({
               tabIndex={index === active ? 0 : -1}
               onClick={() => onPick(choice)}
               onFocus={() => setActive(index)}
-              aria-labelledby={`${id}-${index}`}
-              aria-describedby={`${id}-${index}-hint`}
               className="text-lv-text hover:bg-lv-surface-2 focus-visible:bg-lv-surface-2 min-h-control flex cursor-pointer flex-col items-start justify-center rounded-xl border-0 bg-transparent px-3 py-2 text-start font-[inherit]"
             >
-              <span id={`${id}-${index}`} className="font-semibold">
-                {choice.label}
-              </span>
-              <span
-                id={`${id}-${index}-hint`}
-                className="text-lv-text-2 text-sm"
-              >
-                {choice.hint}
-              </span>
+              {/* The name is the visible label and hint together, so it
+                  matches what is on screen (WCAG 2.5.3). */}
+              <span className="font-semibold">{choice.label}</span>{' '}
+              <span className="text-lv-text-2 text-sm">{choice.hint}</span>
             </button>
           ))}
         </div>

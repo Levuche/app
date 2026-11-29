@@ -143,19 +143,17 @@ test('a page that fits more than one block offers a menu', async ({ page }) => {
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('menuitem')).toHaveCount(4);
   // The first choice has the keyboard; the arrow keys move between them.
-  await expect(
-    menu.getByRole('menuitem', { name: 'Link', exact: true })
-  ).toBeFocused();
+  await expect(menu.getByRole('menuitem', { name: /^Link\b/ })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(
-    menu.getByRole('menuitem', { name: 'Booking page' })
+    menu.getByRole('menuitem', { name: /^Booking page\b/ })
   ).toBeFocused();
   await page.keyboard.press('End');
-  await expect(menu.getByRole('menuitem', { name: 'QR code' })).toBeFocused();
-  await page.keyboard.press('ArrowDown');
   await expect(
-    menu.getByRole('menuitem', { name: 'Link', exact: true })
+    menu.getByRole('menuitem', { name: /^QR code\b/ })
   ).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: /^Link\b/ })).toBeFocused();
   await expectNoA11yViolations(page);
 
   // Escape closes it and adds nothing.
@@ -170,9 +168,7 @@ test('a page that fits more than one block offers a menu', async ({ page }) => {
   // Picked with Enter: a list holding the link, named for its site.
   await focusNothing(page);
   await paste(page, link);
-  await expect(
-    menu.getByRole('menuitem', { name: 'Link', exact: true })
-  ).toBeFocused();
+  await expect(menu.getByRole('menuitem', { name: /^Link\b/ })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(notice(page)).toContainText('Added Links.');
   await saved(page);
