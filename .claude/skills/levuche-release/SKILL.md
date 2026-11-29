@@ -1,0 +1,103 @@
+---
+name: levuche-release
+description: How a Levuche change goes from a work branch to production - branch, PR into dev, preview link, squash merge, dev deploy, release PR dev to main with a merge commit, production deploy, tagging ui and kit releases, bumping consumers, what to hand the owner, and the order across repos. Use before opening a release PR, cutting a ui or kit version, bumping a package in app or website, or planning a launch.
+---
+
+# Levuche release and deploy
+
+> Shared skill. Canonical copy: `Levuche/design` `.claude/skills/levuche-release/`.
+> Change it there too (see `levuche-skills`). GitHub mechanics (rulesets,
+> checks, bypass) are in `github`.
+
+## One change
+
+1. Issue first, with a milestone, a priority (`P0: before launch`,
+   `P1: soon after`, `P2: later`) and an area label.
+2. Branch from current `dev`: `git switch -c fix/short-name origin/dev`
+   (types feature, fix, hotfix, chore, docs, ci; lower case). One issue, one
+   branch, one PR. Don't stack branches: squashes repeat every earlier
+   message.
+3. PR into `dev` with the template filled: Before/After, `Closes #N`, how to
+   check it, checklist. Title is a plain sentence of what changes for the
+   person ("Draw the overview's phone preview at a phone's width"); it
+   becomes the squash commit.
+4. CI and the preview: app and website upload a preview version
+   `pr-<n>` of the dev Worker and comment the link. Previews can't show
+   signed-in screens (cookie is on levuche.com); check those on the dev site
+   after merge.
+5. Merge: **squash** into `dev`. The push deploys the dev Worker
+   (app-dev / dev.levuche.com / sites-dev) and, in the app, applies D1
+   migrations to the dev database first.
+6. Check it live on dev (`levuche-live-check`).
+
+## A release of app or website (dev → main)
+
+1. Make sure `dev` is green and checked on the dev site, signed in, phone and
+   desktop, light and dark.
+2. PR from `dev` into `main`. App title `Release: <plain summary>`; body
+   lists the PRs released and says "Merge with a merge commit; that runs
+   the production deploy."
+3. **Merge commit**, never squash, so dev and main stay in step.
+4. The push to `main` deploys production (and applies migrations to the
+   production D1). Watch the Deploy to Cloudflare run, then check the live
+   site.
+5. If `dev` was deleted by the merge (auto-delete head branch), recreate it
+   from `main`.
+6. Redeploy without a change: Actions > Deploy to Cloudflare > Run workflow
+   on the branch. Prefer that over `npm run cf:deploy` by hand, which reads
+   your `.env.local`.
+
+Before a release, check things that only bite in production:
+
+- CSP is enforced only on the production host; dev and previews are
+  report-only. Read the dev console and `csp-violation` logs; add hosts.
+- Production uses its own Buildbase client and an empty environment key.
+- Buildbase production must have the same setup as development (clients,
+  redirect URLs, add-on, content, forms); `npx @buildbase/sdk env diff`.
+- Worker secrets exist on the production Worker.
+
+## A release of ui or kit (packages)
+
+1. Every PR adds a CHANGELOG line under `## Unreleased` (ui groups:
+   Added, Changed, Fixed, **An app must change**).
+2. Release PR into `dev` from `chore/release-x.y.z`: bump `package.json`,
+   turn Unreleased into `## x.y.z (YYYY-MM-DD)` (ui) or `## x.y.z` (kit; its
+   release workflow matches exactly), point README install lines at the new
+   tag. Titles: ui "Prepare the x.y.z release", kit "Release x.y.z".
+3. PR `dev` → `main`, merge commit.
+4. Tag the merge commit on `main`:
+   `git switch main && git pull && git tag -a vX.Y.Z -m "@levuche/<package> X.Y.Z" && git push origin vX.Y.Z`.
+   Pushing tags is the owner's (or an agent the owner asked). Kit's release
+   workflow then publishes the GitHub release and checks the tag equals
+   `package.json` and sits on `main`.
+5. Tags are never moved or deleted once used; fix with a new patch.
+6. Bump each consumer in its own PR: `npm install github:Levuche/ui#vX.Y.Z`,
+   read the release's "An app must change", apply it, run that app's tests.
+
+## Order across repos
+
+ui/kit change merged → package release and tag → app/website bump PR into
+dev → app/website release. Right now the app sits on `ui#dev`; cut ui 0.6.0
+(EditMode, BlockFrame) and repin the app to the tag before or with the app
+release (app#77).
+
+## What to tell the owner
+
+Give the link and the exact action: "Tick 'Merge without waiting for
+requirements to be met (bypass rules)', then Squash and merge" for a PR into
+dev; "…then Create a merge commit" for a release PR. Then say what to check
+afterwards.
+
+## Pitfalls
+
+- A green PR can still break `dev` when two merge together; check the dev
+  deploy after a batch.
+- Previews share the dev D1: a PR's new migration reaches it only after
+  merge, so a preview needing a new column can fail until then.
+- The first merge into dev creates the dev Worker; before that, previews
+  skip with a warning.
+- Don't connect Cloudflare Workers Builds as well: every push deploys twice.
+
+## When you learn something
+
+Add any release trap here in the same PR (see `levuche-skills`).
