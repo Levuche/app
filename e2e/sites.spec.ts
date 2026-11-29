@@ -46,7 +46,10 @@ test('a new creator makes a site and lands on it', async ({ page }) => {
 
   const handle = newHandle();
   const id = await makeSite(page, "Sam's studio", handle);
-  await expect(page.getByText(`${handle}.levuche.page`)).toBeVisible();
+  // The address shows on the link card and in the sharing picture preview.
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: `${handle}.levuche.page` })
+  ).toBeVisible();
   await expect(page.getByText("You're an admin on this site.")).toBeVisible();
   await expect(page.getByRole('button', { name: 'Teammates' })).toBeEnabled();
   await expectNoA11yViolations(page);
@@ -110,7 +113,10 @@ test("the overview shows the site's status and copies its link", async ({
   await makeSite(page, 'Overview', handle);
 
   await expect(page.getByText('Not live yet', { exact: true })).toBeVisible();
-  await expect(page.getByText(`${handle}.levuche.page`)).toBeVisible();
+  // The address shows on the link card and in the sharing picture preview.
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: `${handle}.levuche.page` })
+  ).toBeVisible();
   // Not live: the address is shown, not linked.
   await expect(
     page.getByRole('link', { name: `${handle}.levuche.page` })
