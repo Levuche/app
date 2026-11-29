@@ -1,0 +1,240 @@
+import { randomUUID } from 'node:crypto';
+import { expect, type Page, test } from '@playwright/test';
+import { expectNoA11yViolations } from './a11y';
+
+// Pasting a link in the page editor adds the block it fits (#12), against
+// the stand-in Buildbase server and a local D1 database: skipped on a
+// deployed preview.
+test.skip(
+  Boolean(process.env.E2E_BASE_URL),
+  'needs the stand-in Buildbase server'
+);
+
+const COOKIE = 'bb-session-id-testtest';
+const APP = 'http://localhost:3100';
+
+const newCreator = () => `e2e-${randomUUID()}`;
+const newHandle = () => `t-${randomUUID().slice(0, 8)}`;
+
+async function signInAs(page: Page, session: string) {
+  await page.context().clearCookies();
+  await page.context().addCookies([{ name: COOKIE, value: session, url: APP }]);
+}
+
+/** A new site, with its editor open. */
+async function openEditor(page: Page, name: string) {
+  await signInAs(page, newCreator());
+  await page.goto('/new');
+  await page.getByLabel('Site name').fill(name);
+  await page.getByLabel('Address').fill(newHandle());
+  await page.getByRole('button', { name: 'Make the site' }).click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+  await page.goto(`${page.url()}/edit`);
+  await expect(
+    page.getByRole('heading', { name: 'Edit your page', level: 1 })
+  ).toBeVisible();
+}
+
+/**
+ * Pastes `text` where the keyboard is, as the browser does for Ctrl+V: a
+ * paste event carrying the text. (Headless browsers don't paste from the
+ * system clipboard on a key press.)
+ */
+async function paste(page: Page, text: string) {
+  await page.evaluate((words) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', words);
+    (document.activeElement ?? document.body).dispatchEvent(
+      new ClipboardEvent('paste', {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+  }, text);
+}
+
+/** Leaves the keyboard on the page itself, outside any field. */
+const focusNothing = (page: Page) =>
+  page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+const saved = (page: Page) =>
+  expect(page.locator('[data-save]')).toHaveText('All changes saved.');
+
+const blockList = (page: Page) =>
+  page
+    .locator('[data-editor-block]')
+    .evaluateAll((items) =>
+      items.map((item) => item.getAttribute('data-editor-block'))
+    );
+
+const notice = (page: Page) => page.locator('[data-pasted-notice]');
+
+test('a pasted video link adds a video under the selected block, and Undo takes it away', async ({
+  page,
+}) => {
+  await openEditor(page, 'Pasted video');
+  const link = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+
+  // The profile is selected when the editor opens, so it goes under it.
+  await focusNothing(page);
+  await paste(page, link);
+  await expect(notice(page)).toContainText('Added Video.');
+  await saved(page);
+  expect(await blockList(page)).toEqual([
+    'creator-header',
+    'youtube-video',
+    'social-icons',
+    'link-list',
+  ]);
+  // Filled in with the link; it asks for what the video is before it shows.
+  await expect(
+    page.getByRole('heading', { name: 'Video', level: 2 })
+  ).toBeVisible();
+  await expect(page.locator('[data-setting="video"] input')).toHaveValue(link);
+  await expect(page.locator('[data-preview-screen]')).toContainText(
+    'Add what it is to show this block.'
+  );
+  await expectNoA11yViolations(page);
+
+  // "Add what it is" takes the keyboard to that field.
+  await notice(page).getByRole('button', { name: 'Add what it is' }).click();
+  await expect(page.locator('[data-setting="title"] input')).toBeFocused();
+  await page.keyboard.type('A song I love');
+  await expect(
+    page.locator('[data-preview-screen] [data-block="youtube-video"]')
+  ).toBeVisible();
+  await saved(page);
+
+  // One press of Undo takes the block off, and it stays off.
+  await notice(page).getByRole('button', { name: 'Undo adding Video' }).click();
+  await expect(notice(page)).toContainText('Removed Video.');
+  await saved(page);
+  await page.reload();
+  expect(await blockList(page)).toEqual([
+    'creator-header',
+    'social-icons',
+    'link-list',
+  ]);
+});
+
+test('Ctrl+Z right after a paste takes the block back', async ({ page }) => {
+  await openEditor(page, 'Pasted song');
+  await focusNothing(page);
+  await paste(page, 'https://open.spotify.com/album/1A2GTWGtFfWp7KSQTwWOyo');
+  await expect(notice(page)).toContainText('Added Spotify.');
+  await saved(page);
+  expect(await blockList(page)).toContain('spotify-embed');
+
+  await focusNothing(page);
+  await page.keyboard.press('Control+z');
+  await expect(notice(page)).toContainText('Removed Spotify.');
+  await saved(page);
+  expect(await blockList(page)).not.toContain('spotify-embed');
+});
+
+test('a page that fits more than one block offers a menu', async ({ page }) => {
+  await openEditor(page, 'Pasted shop');
+  const link = 'https://www.example.com/cakes';
+
+  await focusNothing(page);
+  await paste(page, link);
+  const menu = page.getByRole('menu', { name: 'Add this link as' });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem')).toHaveCount(4);
+  // The first choice has the keyboard; the arrow keys move between them.
+  await expect(
+    menu.getByRole('menuitem', { name: 'Link', exact: true })
+  ).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(
+    menu.getByRole('menuitem', { name: 'Booking page' })
+  ).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(menu.getByRole('menuitem', { name: 'QR code' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(
+    menu.getByRole('menuitem', { name: 'Link', exact: true })
+  ).toBeFocused();
+  await expectNoA11yViolations(page);
+
+  // Escape closes it and adds nothing.
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  expect(await blockList(page)).toEqual([
+    'creator-header',
+    'social-icons',
+    'link-list',
+  ]);
+
+  // Picked with Enter: a list holding the link, named for its site.
+  await focusNothing(page);
+  await paste(page, link);
+  await expect(
+    menu.getByRole('menuitem', { name: 'Link', exact: true })
+  ).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(notice(page)).toContainText('Added Links.');
+  await saved(page);
+  await expect(
+    page
+      .locator('[data-preview-screen]')
+      .getByRole('link', { name: /example\.com/ })
+  ).toBeVisible();
+  expect(await blockList(page)).toEqual([
+    'creator-header',
+    'link-list',
+    'social-icons',
+    'link-list',
+  ]);
+});
+
+test('a social profile can become a card', async ({ page }) => {
+  await openEditor(page, 'Pasted profile');
+  await focusNothing(page);
+  await paste(page, 'https://www.instagram.com/riya.bakes/');
+  const menu = page.getByRole('menu', { name: 'Add this link as' });
+  await menu.getByRole('menuitem', { name: 'Instagram card' }).click();
+  await expect(notice(page)).toContainText('Added Social card.');
+  await saved(page);
+  await expect(
+    page.locator('[data-preview-screen] [data-block="social-card"]')
+  ).toBeVisible();
+});
+
+test('a paste into a text field stays the creator’s own text', async ({
+  page,
+}) => {
+  await openEditor(page, 'Typing a link');
+  await page.getByLabel(/^Name \(needed\)$/).focus();
+  await paste(page, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(notice(page)).toHaveText('');
+  expect(await blockList(page)).toEqual([
+    'creator-header',
+    'social-icons',
+    'link-list',
+  ]);
+});
+
+test('a link typed into "Or paste a link" adds its block too', async ({
+  page,
+}) => {
+  await openEditor(page, 'Typed link');
+  const field = page.getByLabel('Or paste a link');
+
+  await field.fill('not a link');
+  await page.getByRole('button', { name: 'Add from link' }).click();
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  // (Next's route announcer is an alert too, so this one is found by id.)
+  const help = page.locator('#paste-link-help');
+  await expect(help).toHaveAttribute('role', 'alert');
+  await expect(help).toContainText('isn’t a full link');
+
+  await field.fill('https://vimeo.com/76979871');
+  await page.getByRole('button', { name: 'Add from link' }).click();
+  await expect(notice(page)).toContainText('Added Player.');
+  await expect(field).toHaveValue('');
+  await saved(page);
+  expect(await blockList(page)).toContain('link-embed');
+});
