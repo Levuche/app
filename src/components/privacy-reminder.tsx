@@ -24,7 +24,7 @@ export function PrivacyReminder({
     <p
       role="note"
       data-privacy-reminder={why}
-      className="bg-lv-accent-soft text-lv-on-accent-soft rounded-box p-box m-0"
+      className="bg-lv-accent-soft text-lv-on-accent-soft rounded-card p-card m-0"
     >
       {SAY[why]}{' '}
       <Link

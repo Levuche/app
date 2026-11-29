@@ -35,7 +35,7 @@ export default async function PoliciesPage({ params }: Props) {
       <div className="flex flex-col gap-1">
         <Link
           href={`/sites/${workspaceId}`}
-          className={`${link} self-start text-sm`}
+          className={`${link} text-small self-start`}
         >
           Back to {site.name}
         </Link>
@@ -54,7 +54,7 @@ export default async function PoliciesPage({ params }: Props) {
         />
       ) : (
         <section aria-labelledby="policy-links" className="flex flex-col gap-3">
-          <h2 id="policy-links" className="text-section m-0">
+          <h2 id="policy-links" className="text-lead m-0 font-bold">
             Policy links
           </h2>
           <p className="m-0">You can look at this site, but not change it.</p>

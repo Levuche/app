@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const card =
-  'bg-lv-card border-lv-border rounded-box p-box flex flex-col gap-3 border-2';
+  'bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3 border-2';
 
 /** "Privacy policy, Terms and Refund policy". */
 const listed = (names: string[]) =>
@@ -70,7 +70,7 @@ export default async function SitePage({ params }: Props) {
   const policies = legalLinks(legal, isSafeHref).map((one) => one.label);
   const live = site.status === 'live';
   const badge =
-    'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold';
+    'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-small font-bold';
 
   return (
     <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
@@ -131,11 +131,11 @@ export default async function SitePage({ params }: Props) {
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-5">
           <section aria-labelledby="site-link" className={card}>
-            <h2 id="site-link" className="text-item m-0">
+            <h2 id="site-link" className="text-lead m-0 font-semibold">
               Your link
             </h2>
-            <div className="border-lv-border bg-lv-surface flex flex-wrap items-center gap-2 rounded-xl border-2 py-1.5 ps-3 pe-1.5">
-              <p className="m-0 min-w-0 flex-1 text-base font-semibold break-all">
+            <div className="border-lv-border bg-lv-surface rounded-tile flex flex-wrap items-center gap-2 border-2 py-1.5 ps-3 pe-1.5">
+              <p className="text-lead m-0 min-w-0 flex-1 font-semibold break-all">
                 {live ? (
                   <a
                     href={`https://${address}`}
@@ -170,10 +170,10 @@ export default async function SitePage({ params }: Props) {
             className={`${card} sm:flex-row sm:items-center sm:justify-between`}
           >
             <div className="flex flex-col gap-1">
-              <h2 id="site-settings" className="text-item m-0">
+              <h2 id="site-settings" className="text-lead m-0 font-semibold">
                 Settings
               </h2>
-              <p className="text-lv-text-2 m-0 text-sm">
+              <p className="text-lv-text-2 text-small m-0">
                 You&apos;re {ROLES[role] ?? `a ${role}`} on this site.
                 {!can(SITE_EDIT) && ' You can look at it, but not change it.'}
               </p>
@@ -186,10 +186,10 @@ export default async function SitePage({ params }: Props) {
             className={`${card} sm:flex-row sm:items-center sm:justify-between`}
           >
             <div className="flex flex-col gap-1">
-              <h2 id="site-policies" className="text-item m-0">
+              <h2 id="site-policies" className="text-lead m-0 font-semibold">
                 Your policies
               </h2>
-              <p data-policies className="text-lv-text-2 m-0 text-sm">
+              <p data-policies className="text-lv-text-2 text-small m-0">
                 {policies.length
                   ? `Your page links to your ${listed(policies)}.`
                   : 'Link to your Privacy policy, Terms, Refund policy or Legal notice. Your page lists them at the bottom.'}
@@ -223,10 +223,13 @@ export default async function SitePage({ params }: Props) {
               />
               <input type="hidden" name="offline" value={String(live)} />
               <div className="flex flex-col gap-1">
-                <h2 id="site-visibility" className="text-item m-0">
+                <h2
+                  id="site-visibility"
+                  className="text-lead m-0 font-semibold"
+                >
                   {live ? 'Take your page down' : 'Bring your page back'}
                 </h2>
-                <p className="text-lv-text-2 m-0 text-sm">
+                <p className="text-lv-text-2 text-small m-0">
                   {live
                     ? 'Visitors see that your page isn’t available until you put it back. Nothing is deleted.'
                     : 'Your last published version goes live again at the same link.'}
@@ -250,7 +253,7 @@ export default async function SitePage({ params }: Props) {
           aria-label="Preview"
           className="hidden flex-col gap-3 lg:sticky lg:top-4 lg:flex"
         >
-          <p className="text-lv-text-2 m-0 text-sm">
+          <p className="text-lv-text-2 text-small m-0">
             Your draft, as it looks on a phone.
           </p>
           <PagePreview blocks={blocks} frame={home?.frame ?? 'column'} />

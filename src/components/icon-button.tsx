@@ -34,7 +34,7 @@ export function Tooltip({
     <span
       aria-hidden
       className={cn(
-        'bg-lv-text text-lv-bg pointer-events-none absolute z-30 rounded-md px-2 py-1 text-xs font-semibold whitespace-nowrap opacity-0 shadow-md transition-opacity delay-0 duration-150 group-hover/tip:opacity-100 group-hover/tip:delay-300 group-focus-visible/tip:opacity-100 motion-reduce:transition-none',
+        'bg-lv-text text-lv-bg text-small pointer-events-none absolute z-30 rounded-md px-2 py-1 font-semibold whitespace-nowrap opacity-0 shadow-md transition-opacity delay-0 duration-150 group-hover/tip:opacity-100 group-hover/tip:delay-300 group-focus-visible/tip:opacity-100 motion-reduce:transition-none',
         tipPlace[side],
         tipAlign[align]
       )}

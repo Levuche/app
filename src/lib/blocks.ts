@@ -15,8 +15,8 @@ import {
   type BlockKind,
   type SettingField,
 } from '@levuche/ui';
-import { detailsKindOf } from './legal';
-import { appUrl } from './site';
+import { detailsKindOf } from './legal.ts';
+import { appUrl } from './site.ts';
 
 /**
  * The blocks R1 offers, in the order the "Add a block" menu lists them: the
@@ -30,10 +30,36 @@ export const EDITOR_BLOCKS = [
   'text-block',
   'site-image',
 ] as const;
-export type EditorBlockType = (typeof EDITOR_BLOCKS)[number];
+
+/**
+ * The blocks a pasted link can add (#12), on top of the menu's: players,
+ * profiles, booking pages, maps and codes. They aren't in the "Add a block"
+ * menu, because each one starts from a link (see paste-link.ts), but once on
+ * a page they're edited, saved and drawn like any other block.
+ */
+export const LINK_BLOCKS = [
+  'youtube-video',
+  'spotify-embed',
+  'soundcloud-embed',
+  'apple-music-embed',
+  'deezer-embed',
+  'tiktok-video',
+  'instagram-post',
+  'link-embed',
+  'calendar-embed',
+  'ticket-embed',
+  'social-card',
+  'booking-embed',
+  'map-card',
+  'qr-code',
+] as const;
+
+/** Every block the editor can put on a page, and save. */
+export const OFFERED_BLOCKS = [...EDITOR_BLOCKS, ...LINK_BLOCKS] as const;
+export type EditorBlockType = (typeof OFFERED_BLOCKS)[number];
 
 export const isEditorBlock = (type: string): type is EditorBlockType =>
-  (EDITOR_BLOCKS as readonly string[]).includes(type);
+  (OFFERED_BLOCKS as readonly string[]).includes(type);
 
 /** The field types the panel can show. */
 const EDITABLE_TYPES: ReadonlySet<SettingField['type']> = new Set([
@@ -88,6 +114,20 @@ const LABELS: Record<EditorBlockType, string> = {
   'link-list': 'Links',
   'text-block': 'Text',
   'site-image': 'Picture',
+  'youtube-video': 'Video',
+  'spotify-embed': 'Spotify',
+  'soundcloud-embed': 'SoundCloud',
+  'apple-music-embed': 'Apple Music',
+  'deezer-embed': 'Deezer',
+  'tiktok-video': 'TikTok video',
+  'instagram-post': 'Instagram post',
+  'link-embed': 'Player',
+  'calendar-embed': 'Calendar',
+  'ticket-embed': 'Tickets',
+  'social-card': 'Social card',
+  'booking-embed': 'Booking page',
+  'map-card': 'Map',
+  'qr-code': 'QR code',
 };
 
 /** A block's settings panel, or undefined for a block R1 doesn't offer. */

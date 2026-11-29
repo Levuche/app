@@ -23,7 +23,7 @@ export function buttonClasses(
   className?: string
 ) {
   return cn(
-    'min-h-control inline-flex cursor-pointer items-center justify-center gap-2 rounded-full border-2 px-4 font-[inherit] text-sm font-bold no-underline transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-150 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100 aria-busy:cursor-progress motion-reduce:transition-none motion-reduce:active:scale-100',
+    'min-h-control inline-flex cursor-pointer items-center justify-center gap-2 rounded-full border-2 px-4 font-[inherit] text-body font-bold no-underline transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-150 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100 aria-busy:cursor-progress motion-reduce:transition-none motion-reduce:active:scale-100',
     looks[look],
     className
   );
