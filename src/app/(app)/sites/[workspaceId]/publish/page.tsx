@@ -113,7 +113,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
       <div className="flex flex-col gap-1">
         <Link
           href={`/sites/${workspaceId}`}
-          className={`${link} self-start text-sm`}
+          className={`${link} text-body self-start`}
         >
           Back to {site.name}
         </Link>
@@ -128,7 +128,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
       ) : null}
 
       <section aria-labelledby="publish-now" className="flex flex-col gap-4">
-        <h2 id="publish-now" className="text-section m-0">
+        <h2 id="publish-now" className="text-lead m-0 font-bold">
           {fixes.length ? 'Needs a fix' : 'Your draft'}
         </h2>
         {site.status === 'paused' ? (
@@ -172,9 +172,11 @@ export default async function PublishPage({ params, searchParams }: Props) {
             {mustBuy ? (
               <div
                 data-buy
-                className="border-lv-border rounded-box p-box flex flex-col gap-3 border-2"
+                className="border-lv-border rounded-card p-card flex flex-col gap-3 border-2"
               >
-                <h3 className="text-item m-0">Buy your page to publish it</h3>
+                <h3 className="text-lead m-0 font-semibold">
+                  Buy your page to publish it
+                </h3>
                 <p className="m-0">
                   Building and the preview link are free. Putting your page at{' '}
                   {siteAddress(site.handle)} for everyone to see takes buying it
@@ -193,7 +195,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
                     >
                       Buy for {cost}
                     </button>
-                    <p className="text-lv-text-2 m-0 text-sm">
+                    <p className="text-lv-text-2 text-small m-0">
                       You pay on a secure checkout page, then come back here to
                       publish. Your receipt is kept under Billing and receipts
                       in your site&apos;s settings.
@@ -215,11 +217,11 @@ export default async function PublishPage({ params, searchParams }: Props) {
                     name="note"
                     maxLength={200}
                     aria-describedby="publish-note-help"
-                    className="min-h-control border-lv-border bg-lv-card text-lv-text w-full max-w-xl rounded-xl border-2 px-3 text-base sm:text-sm"
+                    className="min-h-control border-lv-field-border bg-lv-card text-lv-text rounded-tile sm:text-body w-full max-w-xl border-2 px-3 text-base"
                   />
                   <p
                     id="publish-note-help"
-                    className="text-lv-text-2 m-0 text-sm"
+                    className="text-lv-text-2 text-small m-0"
                   >
                     What changed, for your version history.
                   </p>
@@ -237,7 +239,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
       </section>
 
       <section aria-labelledby="preview-link" className="flex flex-col gap-3">
-        <h2 id="preview-link" className="text-section m-0">
+        <h2 id="preview-link" className="text-lead m-0 font-bold">
           Private preview link
         </h2>
         <p className="m-0">
@@ -273,7 +275,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
       </section>
 
       <section aria-labelledby="versions" className="flex flex-col gap-3">
-        <h2 id="versions" className="text-section m-0">
+        <h2 id="versions" className="text-lead m-0 font-bold">
           Versions
         </h2>
         {versions.length === 0 ? (
@@ -286,13 +288,13 @@ export default async function PublishPage({ params, searchParams }: Props) {
                 <li
                   key={version.number}
                   data-version={version.number}
-                  className="border-lv-border flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 p-3"
+                  className="border-lv-border rounded-tile flex flex-wrap items-center justify-between gap-3 border-2 p-3"
                 >
                   <div className="flex flex-col gap-1">
                     <p className="m-0 font-semibold">
                       Version {version.number}
                       {isLive ? (
-                        <span className="bg-lv-success-bg text-lv-success ml-2 rounded-full px-3 py-0.5 text-sm font-bold">
+                        <span className="bg-lv-success-bg text-lv-success text-small ml-2 rounded-full px-3 py-0.5 font-bold">
                           {site.status === 'offline' ? 'Ready' : 'Live'}
                         </span>
                       ) : null}
@@ -300,7 +302,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
                     {version.note ? (
                       <p className="m-0">{version.note}</p>
                     ) : null}
-                    <p className="text-lv-text-2 m-0 text-sm">
+                    <p className="text-lv-text-2 text-small m-0">
                       Published by {who(version.publishedBy)},{' '}
                       <time dateTime={version.publishedAt}>
                         {when(version.publishedAt)}

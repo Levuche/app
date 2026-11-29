@@ -30,7 +30,7 @@ publish #21, first run #18. Docs: `docs/SITES.md`.
 justify-between gap-4 border-b border-lv-border` with the `levuche`
   wordmark, `SiteSwitcher` (Buildbase workspace switcher kept in step with
   `/sites/<id>`), `AccountMenu` (native `popover`: Account, Security and
-  devices, Cookie settings, Sign out). Text is `text-copy` from here down.
+  devices, Cookie settings, Sign out). Text is `text-body` from here down.
 - Simple pages (sign in, errors, 404): `PageShell`, centred `max-w-form`.
 
 ## Layout rules
@@ -38,13 +38,16 @@ justify-between gap-4 border-b border-lv-border` with the `levuche`
 - Standard screen: `<main className="px-gutter max-w-layout py-page mx-auto
 flex w-full flex-1 flex-col gap-6">`. Form step: `max-w-form`. Editor:
   `max-w-[1600px]`.
-- Type: one `h1.text-title` per screen (`text-title-lg` for a step on its
-  own), `h2.text-section` inside, `text-item` for card titles. These
-  presets go in plain `className` strings, never through `cn()`.
-- Card: `bg-lv-card border-lv-border rounded-box p-box flex flex-col gap-3
-border-2`.
+- Type: kit's one scale (look A, `levuche-design-system`). One
+  `h1.text-title` per screen, `h2.text-lead.font-bold` inside,
+  `text-lead font-semibold` for card titles, `text-body` for text,
+  `text-small` for hints and badges. No `text-sm`, `text-xs` or 14 px.
+- Fields: `border-lv-field-border` (3:1), never `border-lv-border`, which is
+  for cards and dividers. Kit sets the focus ring; don't add one.
+- Card: `bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3
+border-2`. Inner boxes and fields `rounded-tile`.
 - Status badge: `inline-flex items-center gap-1.5 rounded-full px-3 py-1
-text-sm font-bold`; live `bg-lv-success-bg text-lv-success`, draft
+text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   changes `bg-lv-accent-soft text-lv-on-accent-soft`; `data-status`.
 - Buttons: `buttonClasses('primary'|'outline'|'quiet'|'danger')` from
   `src/lib/button.ts` on `<button>` or `<Link>`. One primary action per
