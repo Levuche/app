@@ -14,6 +14,7 @@ import {
   ArrowUpIcon,
   ComputerIcon,
   EyeIcon,
+  LinkIcon,
   PhoneIcon,
   PlusIcon,
   TabletIcon,
@@ -27,11 +28,12 @@ import {
   SettingsFields,
   type UploadPicture,
 } from '@/components/settings-fields';
-import { blockPanel, EDITOR_BLOCKS } from '@/lib/blocks';
+import { blockPanel, EDITOR_BLOCKS, readyProps } from '@/lib/blocks';
 import { buttonClasses } from '@/lib/button';
 import type { Block } from '@/lib/db';
 import { pathsUp, readAt, setAt } from '@/lib/edit-paths';
 import type { PageFrame } from '@/lib/page-layout';
+import { linkChoices, linkFromPaste, type LinkChoice } from '@/lib/paste-link';
 import { pictureSide } from '@/lib/pictures';
 import { NotAPicture, shrinkPicture } from '@/lib/shrink-picture';
 import {
@@ -42,6 +44,7 @@ import {
   saveBlock,
   startPictureUpload,
 } from './actions';
+import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
 
 /** How long typing has to stop before a block is saved. */
 const SAVE_AFTER_MS = 700;
@@ -104,6 +107,30 @@ const FRAME_LABELS = { add: 'Insert a block below' };
 type SaveState =
   { kind: 'saved' } | { kind: 'saving' } | { kind: 'error'; message: string };
 
+/** What the last pasted link did, for the note that can take it back. */
+type Pasted =
+  | {
+      kind: 'added';
+      id: string;
+      label: string;
+      /** The first setting it still needs, by name and label. */
+      needs?: { name: string; label: string };
+    }
+  | { kind: 'removed'; label: string };
+
+/** The menu of blocks a pasted link can become, while it's open. */
+type OpenLinkMenu = {
+  /** A new one for each paste, so the menu opens fresh. */
+  id: number;
+  link: string;
+  choices: LinkChoice[];
+  /** Where the keyboard was, to give it back when the menu closes. */
+  from: HTMLElement | null;
+};
+
+/** How long "Removed" stays, once Undo has done its work. */
+const REMOVED_NOTE_MS = 5000;
+
 /**
  * The page editor (#20): the page's blocks in reading order, the selected
  * block's settings, and the page as visitors will see it on a phone, a
@@ -141,6 +168,13 @@ export function PageEditor({
   const [deleting, setDeleting] = useState<string | null>(null);
   /** The block whose "Add a block below" menu is open on the page. */
   const [addingAfter, setAddingAfter] = useState<string | null>(null);
+  /** A pasted link's choices (#12), and what the last one added. */
+  const [linkMenu, setLinkMenu] = useState<OpenLinkMenu | null>(null);
+  const [pasted, setPasted] = useState<Pasted | null>(null);
+  const [linkField, setLinkField] = useState('');
+  const [linkFieldError, setLinkFieldError] = useState(false);
+  const menus = useRef(0);
+  const linkFieldRef = useRef<HTMLInputElement>(null);
   /**
    * A setting picked on the page, to bring the settings panel to ('' for
    * the panel itself), and a count that asks for it once it's drawn.
@@ -201,16 +235,17 @@ export function PageEditor({
   };
 
   /**
-   * Adds a block of `type`, with `props` when it's a copy, at the end of the
-   * page or right after the block `after`.
+   * Adds a block of `type`, with `props` when it's a copy or comes from a
+   * pasted link, at the end of the page or right after the block `after`.
+   * Gives back the new block, or null when it wasn't added.
    */
   const addAt = async (
     type: string,
     after?: string,
     props?: Record<string, unknown>
-  ) => {
+  ): Promise<Block | null> => {
     const block = await run(addBlock(workspaceId, pageId, type));
-    if (!block) return;
+    if (!block) return null;
     const made = props ? { ...block, props } : block;
     const at = after ? blocks.findIndex((b) => b.id === after) + 1 : -1;
     setBlocks((all) => {
@@ -222,9 +257,150 @@ export function PageEditor({
     setSelected(block.id);
     if (props) await run(saveBlock(workspaceId, block.id, type, props));
     if (at > 0) await run(moveBlock(workspaceId, block.id, at));
+    return made;
   };
 
   const add = () => addAt(adding);
+
+  /** Takes a block off the page; true once it's gone. */
+  const remove = async (id: string) => {
+    const waiting = timers.current.get(id);
+    if (waiting) clearTimeout(waiting);
+    timers.current.delete(id);
+    setConfirmRemove(null);
+    setDeleting(null);
+    setAddingAfter((current) => (current === id ? null : current));
+    if (!(await run(removeBlock(workspaceId, id)))) return false;
+    setBlocks((all) => all.filter((b) => b.id !== id));
+    setSelected((current) => (current === id ? null : current));
+    return true;
+  };
+
+  /**
+   * Adds the block a pasted link becomes (#12), right after the selected
+   * block (at the end when none is), filled in with the link. The grid
+   * places it on every screen as it places any block (page-layout.ts).
+   */
+  const addFromLink = async (choice: LinkChoice) => {
+    setLinkMenu(null);
+    const after = blocks.some((b) => b.id === selected)
+      ? (selected ?? undefined)
+      : undefined;
+    const block = await addAt(choice.type, after, choice.props);
+    if (!block) return;
+    const missing = new Set(readyProps(choice.type, choice.props).missing);
+    const needs = blockPanel(choice.type)?.settings.find((field) =>
+      missing.has(field.label)
+    );
+    setPasted({
+      kind: 'added',
+      id: block.id,
+      label: blockPanel(choice.type)?.label ?? choice.label,
+      needs: needs && { name: needs.name, label: needs.label },
+    });
+  };
+
+  /**
+   * Text pasted into the editor: a link adds its block, or opens the menu
+   * when more than one block fits. False when the text isn't a link, so
+   * the paste goes on as usual.
+   */
+  const pasteLink = (text: string, from: HTMLElement | null) => {
+    const choices = linkChoices(text);
+    if (choices.length === 0) return false;
+    if (choices.length === 1) {
+      void addFromLink(choices[0]);
+    } else {
+      setPasted(null);
+      menus.current += 1;
+      setLinkMenu({
+        id: menus.current,
+        link: linkFromPaste(text) ?? text.trim(),
+        choices,
+        from,
+      });
+    }
+    return true;
+  };
+
+  // A pasted block removed some other way has nothing left to undo.
+  const pastedNote =
+    pasted?.kind === 'added' && !blocks.some((b) => b.id === pasted.id)
+      ? null
+      : pasted;
+
+  /** Takes the pasted block off the page again. */
+  const undoPaste = async () => {
+    if (pastedNote?.kind !== 'added') return;
+    const { id, label } = pastedNote;
+    if (await remove(id)) setPasted({ kind: 'removed', label });
+  };
+
+  // The latest handlers, for the listeners below, which are set up once.
+  const latest = useRef({ pasteLink, undoPaste, pasted, linkMenu });
+  useEffect(() => {
+    latest.current = { pasteLink, undoPaste, pasted: pastedNote, linkMenu };
+  });
+
+  /** Closes the menu and gives the keyboard back to where it was. */
+  const closeLinkMenu = useCallback(() => {
+    const from = latest.current.linkMenu?.from;
+    setLinkMenu(null);
+    if (from?.isConnected) from.focus({ preventScroll: true });
+  }, []);
+
+  // A link pasted anywhere in the editor, outside a text field, adds its
+  // block; Ctrl+Z (Cmd+Z on a Mac) right after takes it back.
+  useEffect(() => {
+    if (readOnly) return;
+    const onPaste = (event: ClipboardEvent) => {
+      if (event.defaultPrevented || isTextField(event.target)) return;
+      const from =
+        document.activeElement instanceof HTMLElement &&
+        document.activeElement !== document.body
+          ? document.activeElement
+          : null;
+      if (latest.current.pasteLink(pastedText(event.clipboardData), from))
+        event.preventDefault();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      const { pasted: last, linkMenu: open } = latest.current;
+      if (
+        last?.kind === 'added' &&
+        !open &&
+        (event.ctrlKey || event.metaKey) &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === 'z' &&
+        !isTextField(event.target)
+      ) {
+        event.preventDefault();
+        void latest.current.undoPaste();
+      }
+    };
+    document.addEventListener('paste', onPaste);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('paste', onPaste);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [readOnly]);
+
+  // "Removed" goes by itself; "Added" stays while Undo can still be used.
+  useEffect(() => {
+    if (pasted?.kind !== 'removed') return;
+    const timer = setTimeout(() => setPasted(null), REMOVED_NOTE_MS);
+    return () => clearTimeout(timer);
+  }, [pasted]);
+
+  /** The "Paste a link" field: a link pasted or typed there adds its block. */
+  const submitLinkField = () => {
+    if (pasteLink(linkField, linkFieldRef.current)) {
+      setLinkField('');
+      setLinkFieldError(false);
+    } else {
+      setLinkFieldError(true);
+    }
+  };
 
   /** Puts block `id` at `to` in the page's reading order, and saves it. */
   const place = (id: string, to: number) => {
@@ -301,19 +477,6 @@ export function PageEditor({
     target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     target?.focus({ preventScroll: true });
   }, [asked]);
-
-  const remove = async (id: string) => {
-    const waiting = timers.current.get(id);
-    if (waiting) clearTimeout(waiting);
-    timers.current.delete(id);
-    setConfirmRemove(null);
-    setDeleting(null);
-    setAddingAfter((current) => (current === id ? null : current));
-    if (await run(removeBlock(workspaceId, id))) {
-      setBlocks((all) => all.filter((b) => b.id !== id));
-      setSelected((current) => (current === id ? null : current));
-    }
-  };
 
   const current = blocks.find((b) => b.id === selected);
   const panel = current && blockPanel(current.type);
@@ -580,6 +743,61 @@ export function PageEditor({
               <PlusIcon />
               Add
             </button>
+            <form
+              noValidate
+              className="flex w-full flex-wrap items-end gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                submitLinkField();
+              }}
+            >
+              <div className="flex min-w-48 flex-1 flex-col gap-1.5">
+                <label htmlFor="paste-link" className="text-sm font-semibold">
+                  Or paste a link
+                </label>
+                <input
+                  ref={linkFieldRef}
+                  id="paste-link"
+                  type="url"
+                  inputMode="url"
+                  autoComplete="off"
+                  placeholder="https://"
+                  value={linkField}
+                  aria-invalid={linkFieldError || undefined}
+                  aria-describedby="paste-link-help"
+                  onChange={(event) => {
+                    setLinkField(event.target.value);
+                    setLinkFieldError(false);
+                  }}
+                  onPaste={(event) => {
+                    const text = pastedText(event.clipboardData);
+                    if (pasteLink(text, event.currentTarget)) {
+                      event.preventDefault();
+                      setLinkField('');
+                      setLinkFieldError(false);
+                    }
+                  }}
+                  className="min-h-control border-lv-border bg-lv-card text-lv-text hover:border-lv-link aria-invalid:border-lv-danger w-full rounded-xl border-2 px-3 text-base transition-colors sm:text-sm"
+                />
+              </div>
+              <button type="submit" className={buttonClasses('outline')}>
+                <LinkIcon />
+                Add from link
+              </button>
+              <p
+                id="paste-link-help"
+                role={linkFieldError ? 'alert' : undefined}
+                className={
+                  linkFieldError
+                    ? 'text-lv-danger m-0 w-full text-sm font-semibold'
+                    : 'text-lv-text-2 m-0 w-full text-sm'
+                }
+              >
+                {linkFieldError
+                  ? 'That isn’t a full link. Paste one that starts with https://.'
+                  : 'A video, song, profile or any page. You can also paste a link anywhere on this screen.'}
+              </p>
+            </form>
           </div>
         )}
 
@@ -687,6 +905,61 @@ export function PageEditor({
           </div>
         </div>
       </section>
+
+      {readOnly ? null : (
+        <>
+          {linkMenu ? (
+            <LinkMenu
+              key={linkMenu.id}
+              link={linkMenu.link}
+              choices={linkMenu.choices}
+              onPick={(choice) => {
+                void addFromLink(choice);
+                closeLinkMenu();
+              }}
+              onClose={closeLinkMenu}
+            />
+          ) : null}
+          <PastedNotice
+            onDismiss={() => setPasted(null)}
+            actions={
+              pastedNote?.kind === 'added' ? (
+                <>
+                  {pastedNote.needs ? (
+                    <button
+                      type="button"
+                      className={buttonClasses('quiet', 'px-3')}
+                      onClick={() => {
+                        setSelected(pastedNote.id);
+                        showSetting.current = pastedNote.needs?.name ?? '';
+                        setAsked((n) => n + 1);
+                      }}
+                    >
+                      Add {pastedNote.needs.label.toLowerCase()}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    aria-label={`Undo adding ${pastedNote.label}`}
+                    className={buttonClasses('outline', 'px-3')}
+                    onClick={() => void undoPaste()}
+                  >
+                    Undo
+                  </button>
+                </>
+              ) : null
+            }
+          >
+            {linkMenu
+              ? null
+              : pastedNote?.kind === 'added'
+                ? `Added ${pastedNote.label}.`
+                : pastedNote?.kind === 'removed'
+                  ? `Removed ${pastedNote.label}.`
+                  : null}
+          </PastedNotice>
+        </>
+      )}
     </div>
   );
 }
