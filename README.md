@@ -11,7 +11,20 @@ database for sites and pages ([docs/DATABASE.md](docs/DATABASE.md)), sites
 as Buildbase workspaces with teammates and roles
 ([docs/SITES.md](docs/SITES.md)) and the creator page layout. The dashboard
 and the editor come next; the plan is issue #36. Help for creators is in
-[docs/help](docs/help).
+[docs/help](docs/help), shown in the app at `/help`.
+
+## Help guides
+
+The guides creators read at `/help` (and `/help/<guide>`) are the Markdown
+files in [docs/help](docs/help), built into the app, so a guide changes in
+the same pull request as the screen it describes. Anyone can read them,
+signed in or not. To add one, write `docs/help/<guide>.md` in the voice of
+the others (a `#` title, a first paragraph that says what it's for, the
+steps, and an "If something goes wrong" section) and list it in
+`src/lib/help-guides.ts`; `npm test` checks both. Only headings,
+paragraphs, lists, bold, emphasis, code and links (https, another
+guide's `name.md`, or `#a-heading`) are shown; HTML in a file is shown as
+plain text.
 
 ## Creator pages
 

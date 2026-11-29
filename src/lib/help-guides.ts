@@ -1,0 +1,46 @@
+/*
+ * The guides the Help screen shows, read from docs/help/ when the app is
+ * built: next.config.ts imports `.md` files as plain text, so the guides
+ * travel inside the Worker and nothing is read from disk at run time.
+ *
+ * To add a guide, write docs/help/<slug>.md and add it here, in the order
+ * the Help screen lists them. src/lib/help.test.ts fails while a file in
+ * docs/help/ is missing from this list.
+ */
+import editing from '../../docs/help/editing.md';
+import previewLink from '../../docs/help/preview-link.md';
+import publishing from '../../docs/help/publishing.md';
+import signingIn from '../../docs/help/signing-in.md';
+import sites from '../../docs/help/sites.md';
+import versions from '../../docs/help/versions.md';
+import { readGuide, type Guide, type GuideEntry } from './help';
+
+const SOURCES = {
+  'signing-in': signingIn,
+  sites,
+  editing,
+  publishing,
+  'preview-link': previewLink,
+  versions,
+} as const;
+
+export type GuideSlug = keyof typeof SOURCES;
+
+export const GUIDES: readonly Guide[] = Object.entries(SOURCES).map(
+  ([slug, source]) => readGuide(slug, source)
+);
+
+/** A guide by its slug, or undefined. */
+export const findGuide = (slug: string) =>
+  GUIDES.find((guide) => guide.slug === slug);
+
+/** What the list and its search need, without the drawn blocks. */
+export const GUIDE_ENTRIES: GuideEntry[] = GUIDES.map(
+  ({ slug, title, summary, headings, body }) => ({
+    slug,
+    title,
+    summary,
+    headings,
+    body,
+  })
+);

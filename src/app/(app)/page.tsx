@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { GuideLink } from '@/components/guide-link';
 import { siteAddress } from '@/lib/handle';
 import { listSites } from '@/lib/sites';
 
@@ -14,7 +15,10 @@ export default async function Home() {
 
   return (
     <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-5">
-      <h1 className="text-title m-0">Your sites</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-title m-0">Your sites</h1>
+        <GuideLink guide="sites" />
+      </div>
       <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
         {sites.map((site) => (
           <li key={site.workspaceId}>
