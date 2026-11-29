@@ -10,6 +10,7 @@
 //   no sites; any other session gets 401, as Buildbase does for an ended one.
 // - POST .../logout ends the session behind x-session-id: from then on it
 //   gets 401, as an ended session does on Buildbase and so on levuche.com.
+//   The SDK calls it from the browser and /api/auth/signout from the server.
 // - GET .../<org>/settings answers the organization's settings as the
 //   Buildbase development environment has them. The SDK's workspace switcher
 //   waits for these: without them it keeps asking and never opens.

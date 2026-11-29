@@ -35,6 +35,21 @@ never trusted.
 | Sign-in button                              | `src/components/sign-in.tsx`                                |
 | Account menu, sign-out                      | `src/components/account-menu.tsx`                           |
 
+## Signing out
+
+**Sign out** in the account menu calls the SDK's `signOut()`, which ends the
+session at Buildbase from the browser (`POST /api/v1/public/logout`) and then
+calls `/api/auth/signout`. That route ends the session at Buildbase again
+(`endSession()` in `src/lib/buildbase.ts`), because the SDK clears the
+browser's state even when its own call fails, and then clears the shared
+cookie (`Domain=levuche.com`, `Max-Age=0`) and any old host-only one.
+
+Either step alone signs the creator out of levuche.com: the cookie is gone
+for every levuche.com host, and an ended session answers 401 wherever it is
+still sent. levuche.com's own `/api/auth/signout` clears the same cookie,
+but levuche.com has no Sign out button yet (signed in, its header shows
+only Dashboard).
+
 ## Writing a page or server function
 
 Call `requireUser()` in every page, layout and server function that shows or
