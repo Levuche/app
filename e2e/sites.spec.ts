@@ -126,6 +126,37 @@ test("the overview shows the site's status and copies its link", async ({
   );
 });
 
+test('the link is copied with the keyboard, and said each time', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const handle = newHandle();
+  await signInAs(page, newCreator());
+  await makeSite(page, 'Keys', handle);
+
+  const yourLink = page.getByRole('region', { name: 'Your link' });
+  const copy = yourLink.getByRole('button', { name: 'Copy link', exact: true });
+  const said = yourLink.getByRole('status');
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+
+  await copy.focus();
+  await page.keyboard.press('Enter');
+  await expect(said).toHaveText('Copied.');
+  expect(await clipboard()).toBe(`https://${handle}.levuche.page`);
+
+  // A second press, while it still says so, copies and says it again.
+  await page.evaluate(() => navigator.clipboard.writeText(''));
+  await page.keyboard.press('Space');
+  await expect.poll(clipboard).toBe(`https://${handle}.levuche.page`);
+  await expect(said).toHaveText('Copied.');
+  await expectNoA11yViolations(page);
+
+  // Then the line empties, and focus stays on the button.
+  await expect(said).toHaveText('', { timeout: 6000 });
+  await expect(copy).toBeFocused();
+});
+
 /**
  * Marks a site live in the local database, quicker than filling in its
  * blocks to publish (e2e/publish.spec.ts publishes for real).
