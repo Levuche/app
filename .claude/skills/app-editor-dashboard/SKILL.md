@@ -134,7 +134,10 @@ versions with "Make live", private preview link toggle. Outcome via
 app-dev after merge: phone and desktop, light and dark, signed in
 (`levuche-live-check`). Test hooks: `data-save`, `data-editor-block`,
 `data-preview-screen`, `data-status`, `data-overview-preview`,
-`data-setting`.
+`data-setting`. Copy tests: grant `clipboard-read`/`clipboard-write`
+and scope the status to `getByRole('region', { name: 'Your link' })`
+(`e2e/sites.spec.ts`). `CopyAddress` empties its status line before
+saying "Copied." so a second press is heard (app#79).
 
 ## When you learn something
 
