@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0005, siteStore and the workspace-scoping rule, publish/rollback/offline as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0006, siteStore and the workspace-scoping rule, publish/rollback/offline as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -19,6 +19,7 @@ payment details.
 | `0003_preview_link`         | `sites.preview_token`                                                                                                                                                                                                                    |
 | `0004_reports_and_pauses`   | `reports`, `moderation_log` (append-only)                                                                                                                                                                                                |
 | `0005_files`                | `files`, `uploads` (token hash, expiry)                                                                                                                                                                                                  |
+| `0006_sharing_and_search`   | `pages.share_title`, `pages.share_description` (draft), `sites.tag_links` (draft), `sites.hide_from_search` (applies at once)                                                                                                            |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -33,6 +34,14 @@ Conventions: TEXT ids, ISO timestamps
   next `versions` row and points `live_version` at it in one batch;
   rollback only moves `live_version`; offline only switches live ↔ offline.
 - Block positions stay 0, 1, 2… through add, move and remove.
+- Sharing (#7): `setPageSharing(pageId, { title, description })` (null =
+  profile's; only a real change touches the row, so saving the same words
+  doesn't mark the draft changed), `setTagLinks(siteId, on)` (bumps
+  `draft_changed_at` itself: it's a `sites` column, no trigger),
+  `setHiddenFromSearch(siteId, on)` (no draft bump). `Site` has
+  `tagLinks`/`hideFromSearch` booleans (mapped from 0/1 by `toSite`);
+  snapshots carry `settings.tagLinks` and per page `shareTitle`/
+  `shareDescription` (optional: older versions lack them).
 - Limits: `MAX_BLOCKS = 60`.
 
 ## Handles

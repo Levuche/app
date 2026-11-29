@@ -16,10 +16,12 @@ import { hasDraftChanges, siteStore } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
 import { buttonClasses } from '@/lib/button';
 import { pauseNotice } from '@/lib/moderation';
+import { shareCard, shareText } from '@/lib/sharing';
 import { SITE_STATUS } from '@/lib/site-status';
 import { setSiteOffline } from './actions';
 import { PagePreview } from './page-preview';
 import { PausedNotice } from './paused-notice';
+import { SharingSettings } from './sharing-settings';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
 
 type Props = { params: Promise<{ workspaceId: string }> };
@@ -57,6 +59,7 @@ export default async function SitePage({ params }: Props) {
   });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   const blocks = home ? await store.blocks(home.id) : [];
+  const theme = (await store.draft(site.id))?.theme ?? {};
   const live = site.status === 'live';
   const badge =
     'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-small font-bold';
@@ -171,6 +174,19 @@ export default async function SitePage({ params }: Props) {
             <OpenSiteSettings billing={can(BILLING_VIEW)} />
           </section>
 
+          <SharingSettings
+            workspaceId={site.workspaceId}
+            editable={can(SITE_EDIT)}
+            card={shareCard({ blocks }, theme, {
+              handle: site.handle,
+              base: `https://${address}`,
+            })}
+            defaults={shareText({ blocks }, site.handle)}
+            title={home?.shareTitle ?? null}
+            description={home?.shareDescription ?? null}
+            tagLinks={site.tagLinks}
+            hideFromSearch={site.hideFromSearch}
+          />
           {role === 'admin' && (live || site.status === 'offline') && (
             <form
               action={setSiteOffline}

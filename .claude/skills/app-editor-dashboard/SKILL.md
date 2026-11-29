@@ -83,6 +83,13 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   `CopyAddress` in `src/components/copy-address.tsx`, shared with Publish),
   "Settings"
   (role sentence + `OpenSiteSettings`: name, picture, teammates, billing),
+  "Sharing and search" (`sharing-settings.tsx`, client, #7: scaled
+  `SharePicture` preview at 0.25 in a 300×158 box, `aria-hidden` and
+  `inert`; title, description, "Tag links to other sites" saved with one
+  form via `useActionState(saveSharing)`; a second form "Hide from
+  search"/"Show in search" that applies at once; status lines
+  `[data-sharing-status]`, `[data-search-status]`; viewers get disabled
+  fields and no buttons),
   "Take your page down" / "Bring your page back" for admins. Right:
   `<aside aria-label="Preview" className="hidden flex-col gap-3 lg:sticky
 lg:top-4 lg:flex">` with `PagePreview`.
@@ -227,7 +234,8 @@ versions with "Make live", private preview link toggle. Outcome via
 app-dev after merge: phone and desktop, light and dark, signed in
 (`levuche-live-check`). Test hooks: `data-save`, `data-editor-block`,
 `data-preview-screen`, `data-status`, `data-overview-preview`,
-`data-setting`, `data-guide`, `data-guide-link`, `data-help-guides`,
+`data-setting`, `data-sharing`, `data-share-preview`, `data-search-state`
+(`e2e/sharing.spec.ts`), `data-guide`, `data-guide-link`, `data-help-guides`,
 `data-link-menu`, `data-pasted-notice`. Paste in e2e by
 dispatching a `ClipboardEvent('paste')` with a `DataTransfer`
 (`e2e/paste-link.spec.ts`): headless Chromium doesn't paste on Ctrl+V.

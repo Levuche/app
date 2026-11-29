@@ -415,3 +415,57 @@ test('the preview link opens the draft until it is turned off', async () => {
   assert.equal(await draftByPreviewToken(db, again ?? ''), null);
   assert.equal(await draftByPreviewToken(db, 'not-a-token'), null);
 });
+
+test('sharing and search: title, description and tags go out with a publish; hiding applies at once', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-sharing' });
+  const site = await store.create('sharing');
+  assert.ok(site);
+  assert.equal(site.tagLinks, false);
+  assert.equal(site.hideFromSearch, false);
+  const [home] = await store.pages(site.id);
+  assert.equal(home.shareTitle, null);
+  assert.equal(home.shareDescription, null);
+  assert.equal(await store.publish(site.id, 'user-1', null), 1);
+  assert.equal(hasDraftChanges((await store.get(site.id))!), false);
+
+  // Saving the same (empty) words changes nothing.
+  assert.ok(
+    await store.setPageSharing(home.id, { title: null, description: null })
+  );
+  assert.equal(hasDraftChanges((await store.get(site.id))!), false);
+
+  assert.ok(
+    await store.setPageSharing(home.id, {
+      title: 'Sam’s shop',
+      description: 'Packs and guides',
+    })
+  );
+  assert.ok(await store.setTagLinks(site.id, true));
+  const changed = (await store.get(site.id))!;
+  assert.equal(changed.tagLinks, true);
+  assert.equal(hasDraftChanges(changed), true);
+  const draft = (await store.draft(site.id))!;
+  assert.deepEqual(draft.settings, { tagLinks: true });
+  assert.equal(draft.pages[0].shareTitle, 'Sam’s shop');
+  assert.equal(draft.pages[0].shareDescription, 'Packs and guides');
+
+  // Hiding from search isn't part of the draft.
+  assert.equal(await store.publish(site.id, 'user-1', null), 2);
+  assert.ok(await store.setHiddenFromSearch(site.id, true));
+  const hidden = (await store.get(site.id))!;
+  assert.equal(hidden.hideFromSearch, true);
+  assert.equal(hasDraftChanges(hidden), false);
+
+  // Another workspace can't change any of it.
+  const other = siteStore(db, { workspaceId: 'ws-sharing-other' });
+  assert.equal(
+    await other.setPageSharing(home.id, { title: 'x', description: null }),
+    false
+  );
+  assert.equal(await other.setTagLinks(site.id, false), false);
+  assert.equal(await other.setHiddenFromSearch(site.id, false), false);
+  const after = (await store.get(site.id))!;
+  assert.equal(after.tagLinks, true);
+  assert.equal(after.hideFromSearch, true);
+  assert.equal((await store.pages(site.id))[0].shareTitle, 'Sam’s shop');
+});
