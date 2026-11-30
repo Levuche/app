@@ -219,8 +219,13 @@ test('blocks are typed on, moved, added, removed and copied on the page itself',
     .getByRole('group', { name: 'Sections to add after Profile' })
     .getByRole('button', { name: 'Text', exact: true })
     .click();
+  // It opens in the list; a phone stays on the preview, where it was added.
   await expect(
-    page.getByRole('button', { name: 'Text', exact: true })
+    page.getByRole('button', {
+      name: 'Text',
+      exact: true,
+      includeHidden: true,
+    })
   ).toHaveAttribute('aria-expanded', 'true');
   await saved(page);
   expect(await blockList(page)).toEqual([
