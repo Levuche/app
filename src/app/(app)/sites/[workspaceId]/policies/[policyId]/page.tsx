@@ -6,10 +6,11 @@ import { requireUser } from '@/lib/buildbase';
 import { buttonClasses } from '@/lib/button';
 import { siteAddress } from '@/lib/handle';
 import { policyDay } from '@/lib/policies';
-import { policyStore } from '@/lib/policy-store';
+import { canRepublish, policyStore } from '@/lib/policy-store';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
 import {
   discardPolicyDraft,
+  putOnLivePage,
   removePolicy,
   startPolicyVersion,
 } from '../policy-actions';
@@ -27,11 +28,11 @@ const first = (value: string | string[] | undefined) =>
   Array.isArray(value) ? value[0] : value;
 
 const load = async (workspaceId: string, policyId: string) => {
-  const { site, can } = await getSite(workspaceId);
+  const { site, can, paid } = await getSite(workspaceId);
   const store = policyStore(await database(), { workspaceId });
   const policy = await store.get(site.id, policyId);
   if (!policy) notFound();
-  return { site, can, store, policy };
+  return { site, can, paid, store, policy };
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -48,7 +49,13 @@ const DONE: Record<string, string> = {
   started: 'A new draft is started from the newest version.',
   discarded: 'The draft is thrown away.',
   'on-page':
-    'Your live page shows this policy, so it can’t be removed yet. Publish your page without it first.',
+    'Your live page shows this policy, so it can’t be removed yet. Take it off your live page first.',
+  'on-page-now':
+    'Published, and your live page shows it now. Nothing else on your page changed.',
+  'off-page-now':
+    'Your live page doesn’t show this policy any more. Nothing else on your page changed.',
+  'not-on-page':
+    'That didn’t reach your live page. Reload the page and try again.',
   'read-only': 'You can look at this page, but not change it.',
 };
 
@@ -62,11 +69,13 @@ const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 export default async function PolicyPage({ params, searchParams }: Props) {
   const { workspaceId, policyId } = await params;
   const query = await searchParams;
-  const [{ site, can, store, policy }, user] = await Promise.all([
+  const [{ site, can, paid, store, policy }, user] = await Promise.all([
     load(workspaceId, policyId),
     requireUser(),
   ]);
   const editable = can(SITE_EDIT);
+  // "Put it on my live page now" makes a new page version from the live one.
+  const live = editable && paid && canRepublish(site);
   const asked = Number(first(query.version));
   const reading = Number.isInteger(asked) && asked > 0 ? asked : null;
   const newest = policy.history[0];
@@ -78,6 +87,12 @@ export default async function PolicyPage({ params, searchParams }: Props) {
   const here = `/sites/${workspaceId}/policies/${policyId}`;
   const address = siteAddress(site.handle);
   const by = (id: string | null) => (id === user.id ? 'you' : 'a teammate');
+  const ids = (
+    <>
+      <input type="hidden" name="workspaceId" value={workspaceId} />
+      <input type="hidden" name="policyId" value={policyId} />
+    </>
+  );
 
   return (
     <>
@@ -151,6 +166,14 @@ export default async function PolicyPage({ params, searchParams }: Props) {
                     </button>
                   </form>
                 ) : null}
+                {live && !reading && version.number !== policy.liveNumber ? (
+                  <form action={putOnLivePage}>
+                    {ids}
+                    <button type="submit" className={buttonClasses('outline')}>
+                      Put it on my live page now
+                    </button>
+                  </form>
+                ) : null}
                 {reading ? (
                   <Link href={here} className={buttonClasses('outline')}>
                     {policy.draft ? 'Back to your draft' : 'Back to the newest'}
@@ -165,6 +188,7 @@ export default async function PolicyPage({ params, searchParams }: Props) {
               draft={policy.draft}
               next={(newest?.number ?? 0) + 1}
               address={address}
+              live={live}
             />
           ) : policy.draft ? (
             <section
@@ -250,9 +274,18 @@ export default async function PolicyPage({ params, searchParams }: Props) {
               </h2>
               <p className="m-0">
                 {policy.liveNumber
-                  ? 'Your live page shows this policy. Publish your page without it first, then remove it here.'
+                  ? 'Your live page shows this policy. Take it off your live page first, then remove it here.'
                   : 'It comes off this list. Earlier versions of your page that showed it keep it.'}
               </p>
+              {policy.liveNumber && live ? (
+                <form action={putOnLivePage}>
+                  {ids}
+                  <input type="hidden" name="keep" value="false" />
+                  <button type="submit" className={buttonClasses('outline')}>
+                    Take it off my live page now
+                  </button>
+                </form>
+              ) : null}
               {!policy.liveNumber ? (
                 <form action={removePolicy}>
                   <input type="hidden" name="workspaceId" value={workspaceId} />

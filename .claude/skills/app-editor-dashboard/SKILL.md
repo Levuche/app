@@ -319,7 +319,12 @@ failed axe's `label-content-name-mismatch`, so the lists are icons. Bold and ita
 spaces at the selection's ends outside the marks (`**Who **` isn't bold, and
 a double-click takes the trailing space). "Publish this version" is a `<dialog>`
 inside the same form: its submit sends `intent=publish`, which saves and
-publishes in one action. A policy with no draft shows its newest version
+publishes in one action. When the page is live and bought
+(`canRepublish`), it has two buttons instead: "Put it on my live page now"
+(`intent=publish-now`, then `siteStore.republish`) and "Wait for my next
+page publish". A published version the live page doesn't show offers "Put
+it on my live page now" (`putOnLivePage`); a live one offers "Take it off
+my live page now" (`keep=false`) before it can be removed. A policy with no draft shows its newest version
 with Start a new version; `?version=N` reads an older one. Every policy
 screen says it's a starting point and not legal advice; never call a
 policy "compliant".
@@ -338,7 +343,12 @@ Under the Page tab; h1 always "Publish". `publishProblems(draft)` lists
 "Needs a fix" items linking to `edit?block=<id>`; Publish shows only when
 none. Then the buy box if not paid (`levuche-sign-in-billing`), then the
 publish form with an optional note (≤200), only when never published or
-the draft has changes. Right after publishing, a `data-live-link` card
+the draft has changes or `policiesChanged`. The form, and the editor's
+Publish sheet, list the policies (`PolicyPins`, `policies/policy-pins.tsx`):
+each published one ticked at its newest version, drafts as "not included,
+publish it first". A hidden `policies` field marks that a choice was made,
+so `chosenPolicies(form)` reads none ticked as none, and no field as all.
+Earlier versions (Settings → More) list each version's policies. Right after publishing, a `data-live-link` card
 "Your page is live" with the link and a primary Share. Earlier versions
 and the private link are in Settings → More. Outcome via `?done=`.
 

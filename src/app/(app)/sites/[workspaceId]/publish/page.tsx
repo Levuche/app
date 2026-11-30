@@ -13,9 +13,11 @@ import {
 import { buttonClasses } from '@/lib/button';
 import { hasDraftChanges, siteStore } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
+import { policiesChanged, policyStore } from '@/lib/policy-store';
 import { draftPrivacyReminder, publishProblems } from '@/lib/publish';
 import { database, getSite, SITE_EDIT, siteAddOn } from '@/lib/sites';
 import { buySite, publishSite } from './actions';
+import { PolicyPins } from '../policies/policy-pins';
 import { outcome } from './outcome';
 
 type Props = {
@@ -43,9 +45,12 @@ export default async function PublishPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const { done, why } = await searchParams;
   const { site, can, paid } = await getSite(workspaceId);
-  const draft = await siteStore(await database(), { workspaceId }).draft(
-    site.id
-  );
+  const db = await database();
+  const [draft, policies] = await Promise.all([
+    siteStore(db, { workspaceId }).draft(site.id),
+    policyStore(db, { workspaceId }).list(site.id),
+  ]);
+  const changed = hasDraftChanges(site) || policiesChanged(policies);
   const fixes = draft ? publishProblems(draft) : [];
   const remind = draft ? draftPrivacyReminder(draft) : null;
   const editable = can(SITE_EDIT);
@@ -151,7 +156,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
               <p className="m-0">
                 {site.liveVersion === null
                   ? 'Your page isn’t live yet. Publishing puts it at your link for anyone to see.'
-                  : hasDraftChanges(site)
+                  : changed
                     ? `Your draft has changes that visitors don’t see yet. Version ${site.liveVersion} is live.`
                     : `Nothing has changed since version ${site.liveVersion}.`}
               </p>
@@ -194,9 +199,10 @@ export default async function PublishPage({ params, searchParams }: Props) {
                 </div>
               ) : editable &&
                 canPublish &&
-                (site.liveVersion === null || hasDraftChanges(site)) ? (
+                (site.liveVersion === null || changed) ? (
                 <form action={publishSite} className="flex flex-col gap-3">
                   {hidden}
+                  <PolicyPins workspaceId={workspaceId} policies={policies} />
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="publish-note" className="font-semibold">
                       Note (optional)

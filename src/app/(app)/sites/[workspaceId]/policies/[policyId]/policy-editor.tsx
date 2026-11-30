@@ -62,6 +62,7 @@ export function PolicyEditor({
   draft,
   next,
   address,
+  live = false,
 }: {
   workspaceId: string;
   policyId: string;
@@ -70,6 +71,11 @@ export function PolicyEditor({
   next: number;
   /** The page's address, before the policy's own. */
   address: string;
+  /**
+   * Whether the page is live, so publishing can offer "Put it on my live
+   * page now" beside waiting for the next page publish.
+   */
+  live?: boolean;
 }) {
   const [state, action, pending] = useActionState(savePolicy, {});
   const [changed, setChanged] = useState(false);
@@ -315,7 +321,10 @@ export function PolicyEditor({
           </h2>
           <p className="m-0">
             It can’t be changed after this. To change it later, you start a new
-            version. Visitors see it once your page is published with it.
+            version.{' '}
+            {live
+              ? 'Put it on your live page now, with nothing else changed, or let it go out with your next page publish.'
+              : 'Visitors see it once your page is published with it.'}
           </p>
           <div className="flex flex-col gap-2">
             <label htmlFor={`${id}-note`} className="font-semibold">
@@ -331,16 +340,41 @@ export function PolicyEditor({
             />
           </div>
           <div className="flex flex-wrap gap-3">
-            <button
-              type="submit"
-              name="intent"
-              value="publish"
-              aria-busy={pending}
-              disabled={pending}
-              className={buttonClasses('primary')}
-            >
-              {pending ? 'Publishing…' : `Publish version ${next}`}
-            </button>
+            {live ? (
+              <>
+                <button
+                  type="submit"
+                  name="intent"
+                  value="publish-now"
+                  aria-busy={pending}
+                  disabled={pending}
+                  className={buttonClasses('primary')}
+                >
+                  Put it on my live page now
+                </button>
+                <button
+                  type="submit"
+                  name="intent"
+                  value="publish"
+                  aria-busy={pending}
+                  disabled={pending}
+                  className={buttonClasses('outline')}
+                >
+                  Wait for my next page publish
+                </button>
+              </>
+            ) : (
+              <button
+                type="submit"
+                name="intent"
+                value="publish"
+                aria-busy={pending}
+                disabled={pending}
+                className={buttonClasses('primary')}
+              >
+                {pending ? 'Publishing…' : `Publish version ${next}`}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => publish.current?.close()}

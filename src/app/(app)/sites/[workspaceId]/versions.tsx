@@ -55,6 +55,14 @@ export function EarlierVersions({
                 ) : null}
               </p>
               {version.note ? <p className="m-0">{version.note}</p> : null}
+              {version.policies.length ? (
+                <p data-version-policies className="text-small m-0">
+                  Policies:{' '}
+                  {version.policies
+                    .map((one) => `${one.title}, version ${one.number}`)
+                    .join('; ')}
+                </p>
+              ) : null}
               <p className="text-lv-text-2 text-small m-0">
                 Published by {who(version.publishedBy)},{' '}
                 <time dateTime={version.publishedAt}>

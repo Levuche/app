@@ -152,15 +152,29 @@ export async function openReports(db: D1Database): Promise<ReportedSite[]> {
   );
 }
 
-/** The copy of the site a report was made against. */
+/** A policy version a reported page version showed (#10). */
+export interface ReportedPolicy {
+  title: string;
+  description: string;
+  slug: string;
+  number: number;
+  body: string;
+}
+
+/**
+ * The copy of the site a report was made against, with the policy versions
+ * that page version showed (#10), in footer order.
+ */
 export async function reportCopy(db: D1Database, id: string) {
   const row = await db
     .prepare(
-      `SELECT handle, path, reason, version, created_at AS createdAt, snapshot
+      `SELECT site_id AS siteId, handle, path, reason, version,
+       created_at AS createdAt, snapshot
        FROM reports WHERE id = ?1`
     )
     .bind(id)
     .first<{
+      siteId: string;
       handle: string;
       path: string;
       reason: ReportReason;
@@ -168,9 +182,27 @@ export async function reportCopy(db: D1Database, id: string) {
       createdAt: string;
       snapshot: string;
     }>();
-  return row
-    ? { ...row, snapshot: JSON.parse(row.snapshot) as SiteSnapshot }
-    : null;
+  if (!row) return null;
+  const { results: policies } = await db
+    .prepare(
+      `SELECT pv.title, pv.description, pv.slug, pv.number, pv.body
+       FROM version_policies vp
+       JOIN policies p ON p.id = vp.policy_id
+       JOIN policy_versions pv ON pv.id = vp.policy_version_id
+       WHERE vp.site_id = ?1 AND vp.version = ?2
+       ORDER BY p.position, p.created_at`
+    )
+    .bind(row.siteId, row.version)
+    .all<ReportedPolicy>();
+  return {
+    handle: row.handle,
+    path: row.path,
+    reason: row.reason,
+    version: row.version,
+    createdAt: row.createdAt,
+    snapshot: JSON.parse(row.snapshot) as SiteSnapshot,
+    policies,
+  };
 }
 
 const PAUSABLE = `('unpublished', 'live', 'offline')`;

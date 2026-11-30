@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type Page, test } from '@playwright/test';
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 
 // A creator's own policy links (#10) against the stand-in Buildbase server
@@ -361,4 +366,110 @@ test('a viewer reads a written policy but cannot change it', async ({
   await expect(
     page.getByText('You can look at this page, but not change it.')
   ).toBeVisible();
+});
+
+/** Takes the empty social icons and links off, so the page can publish. */
+async function removeEmptyBlocks(page: Page, id: string) {
+  await page.goto(`/sites/${id}/edit`);
+  for (const name of ['Social icons', 'Links']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await page.getByRole('button', { name: `Remove ${name}` }).click();
+    await expect(page.locator('[data-save]')).toHaveText('Saved');
+  }
+}
+
+/** Marks the site bought (#19) in the stand-in Buildbase, without paying. */
+async function markPaid(request: APIRequestContext, id: string) {
+  const paid = await request.post(`${MOCK}/e2e/paid`, {
+    data: { workspaceId: id },
+  });
+  expect(paid.ok()).toBe(true);
+}
+
+/** Starts a policy of `kind`, and publishes its first version if asked. */
+async function newPolicy(page: Page, id: string, kind: RegExp, publish = true) {
+  await page.goto(`/sites/${id}/policies/new`);
+  await page.getByRole('radio', { name: kind }).check();
+  await page.getByRole('button', { name: 'Start writing' }).click();
+  await expect(page).toHaveURL(/\?done=created$/);
+  const address = page.url().split('?')[0];
+  if (publish) {
+    await page.getByRole('button', { name: 'Publish this version' }).click();
+    await page
+      .getByRole('dialog', { name: 'Publish version 1?' })
+      .getByRole('button', { name: 'Publish version 1' })
+      .click();
+    await expect(page).toHaveURL(/\?done=published$/);
+  }
+  return address;
+}
+
+test('a page publish takes the ticked policies, and one can go on the live page now', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Pinned policies');
+  const terms = await newPolicy(page, id, /^Terms/);
+  await newPolicy(page, id, /^Refund policy/, false);
+  await removeEmptyBlocks(page, id);
+  await markPaid(request, id);
+
+  // Publish lists each policy at its newest version, ticked; a draft can't go.
+  await page.goto(`/sites/${id}/publish`);
+  const pins = page.locator('[data-policy-pins]');
+  await expect(
+    pins.getByRole('checkbox', { name: /^Terms, version 1/ })
+  ).toBeChecked();
+  await expect(pins.locator('[data-policy-draft]')).toContainText(
+    'Refund policy: not included, publish it first.'
+  );
+  await expectNoA11yViolations(page);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.waitForURL(/[?&]done=published-1/);
+
+  // With the page live, a new version can go on it now, or wait.
+  await page.goto(terms);
+  await expect(page.getByText('Your live page shows version 1.')).toBeVisible();
+  await page.getByRole('button', { name: 'Start a new version' }).click();
+  await expect(page).toHaveURL(/\?done=started$/);
+  await page.getByRole('button', { name: 'Publish this version' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Publish version 2?' });
+  await expect(
+    dialog.getByRole('button', { name: 'Put it on my live page now' })
+  ).toBeVisible();
+  await expectNoA11yViolations(page);
+  await dialog
+    .getByRole('button', { name: 'Wait for my next page publish' })
+    .click();
+  await expect(page).toHaveURL(/\?done=published$/);
+  await expect(page.getByText('Your live page shows version 1.')).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Put it on my live page now' })
+    .click();
+  await expect(page).toHaveURL(/\?done=on-page-now$/);
+  await expect(page.getByText('Your live page shows version 2.')).toBeVisible();
+
+  // Each page version keeps the policies it showed.
+  await page.goto(`/sites/${id}/settings?open=versions#versions`);
+  await expect(
+    page.locator('[data-version="2"] [data-version-policies]')
+  ).toHaveText('Policies: Terms, version 2');
+  await expect(
+    page.locator('[data-version="1"] [data-version-policies]')
+  ).toHaveText('Policies: Terms, version 1');
+
+  // Taking it off the live page now leaves the next publish to put it back.
+  await page.goto(terms);
+  await page
+    .getByRole('button', { name: 'Take it off my live page now' })
+    .click();
+  await expect(page).toHaveURL(/\?done=off-page-now$/);
+  await expect(page.getByText('Not on your page yet.')).toBeVisible();
+  await page.goto(`/sites/${id}/publish`);
+  await expect(
+    page.locator('[data-policy-pins]').getByRole('checkbox', {
+      name: 'Terms, version 2 (new on your page)',
+    })
+  ).toBeChecked();
 });

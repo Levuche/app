@@ -49,6 +49,18 @@ store.takenSlugs(siteId, policyId))` before `create` or `saveDraft`.
   refuses while the live version pins it, deletes outright when nothing
   pins it, and otherwise only sets `removed_at`. Purging a site deletes
   `version_policies` before `policies`.
+- Pins: `siteStore.publish(siteId, by, note, policyIds?)` pins each listed
+  policy at its newest published version in the same batch (left out:
+  every published one). `republish(siteId, by, note, { policyId, keep })`
+  is "Put it on my live page now": a new version copying the live
+  snapshot and pins with only that policy changed or dropped. It moves
+  `draft_changed_at` a second ahead when the draft already differed, and
+  `publish` clamps `draft_changed_at` to its own `published_at`, so
+  `hasDraftChanges` stays right both ways. Rollback only moves
+  `live_version`; the pins go with the version. `versions()` lists each
+  version's policies; `reportCopy` gives a report's pinned policy versions
+  (staff see the policy when the report's path is its address).
+  `policiesChanged(list)` says a page publish would change the policies.
 - Sharing (#7): `setPageSharing(pageId, { title, description })` (null =
   profile's; only a real change touches the row, so saving the same words
   doesn't mark the draft changed), `setTagLinks(siteId, on)` (bumps
