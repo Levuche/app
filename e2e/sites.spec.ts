@@ -31,6 +31,9 @@ async function makeSite(page: Page, name: string, handle = newHandle()) {
   await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
+  // A new page opens in the editor (#18); these tests start from Home.
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit$/);
+  await page.goto(page.url().replace(/\/edit$/, ''));
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   return page.url().split('/sites/')[1];
 }
@@ -67,6 +70,35 @@ test('a new creator makes a site and lands on it', async ({ page }) => {
   // With one site, signing in goes straight to it.
   await page.goto('/');
   await expect(page).toHaveURL(new RegExp(`/sites/${id}$`));
+});
+
+test('a new page opens in the editor, with how far setup has got', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  await page.goto('/new');
+  await page.getByLabel('Page name').fill('Straight in');
+  await page.getByLabel('Address').fill(newHandle());
+  await page.getByRole('button', { name: 'Make the page' }).click();
+
+  // The editor, with the first section open and the setup strip above.
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit$/);
+  await expect(
+    page.getByRole('heading', { name: 'Edit your page', level: 1 })
+  ).toBeVisible();
+  const strip = page.locator('[data-setup-strip]');
+  await expect(strip).toContainText('Fill in your page, then publish.');
+  await expect(strip.locator('[data-setup-count]')).toHaveText(
+    '1 of 4 steps done'
+  );
+  await expect(
+    page.locator('[data-editor-block] button[aria-expanded="true"]')
+  ).toHaveCount(1);
+  await expectNoA11yViolations(page);
+
+  // Its link goes back to the full list on Home.
+  await strip.getByRole('link', { name: 'See your steps' }).click();
+  await expect(page.locator('[data-first-steps]')).toBeVisible();
 });
 
 test('the address is checked as it is typed', async ({ page }) => {

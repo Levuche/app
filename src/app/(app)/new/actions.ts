@@ -64,5 +64,6 @@ export async function createSite(
     await bb.workspace.delete(workspaceId);
     return { ...typed, error: `${siteAddress(handle)} is taken. Try another.` };
   }
-  redirect(`/sites/${workspaceId}`);
+  // A new page opens where the work is: the editor, with its setup strip.
+  redirect(`/sites/${workspaceId}/edit`);
 }

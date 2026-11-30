@@ -154,6 +154,15 @@ what's my link. Visits and clicks join as a fourth with #27.
 
 ## Editor (`/sites/[workspaceId]/edit`)
 
+- Making a page (`new/actions.ts`) redirects to the editor, not Home (#18).
+  e2e `makeSite` helpers wait for `/edit` and then `goto` Home, so tests
+  that start on Home keep working; new tests can stay in the editor.
+- Until the first publish, `edit/page.tsx` passes `setup` (the policy link
+  count) and the editor draws `SetupStrip` (`[data-setup-strip]`,
+  `[data-setup-count]` "n of 4 steps done", "See your steps" to Home). It
+  counts `firstSteps` from the editor's current blocks, so it moves as soon
+  as a link is added. Not shown to viewers.
+
 Owner's picks (30 Nov 2026): sections open in place, one Add, Publish as a
 sheet, a phone bar, creators' words on screen ("section", "Style",
 "Saved", "Update your page").

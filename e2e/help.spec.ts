@@ -182,10 +182,12 @@ test.describe('from the app', () => {
     await page.getByLabel('Page name').fill('Help test');
     await page.getByLabel('Address').fill(`t-${randomUUID().slice(0, 8)}`);
     await page.getByRole('button', { name: 'Make the page' }).click();
+    await expect(page).toHaveURL(/\/sites\/[^/]+\/edit$/);
+    const overview = page.url().replace(/\/edit$/, '');
+    await page.goto(overview);
     await expect(
       page.getByRole('heading', { name: 'Help test', level: 1 })
     ).toBeVisible();
-    const overview = page.url();
     await expect(
       page.getByRole('link', { name: 'Help: Your pages' })
     ).toHaveAttribute('href', '/help/sites');

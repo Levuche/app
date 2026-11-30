@@ -49,6 +49,7 @@ import {
 import { buttonClasses } from '@/lib/button';
 import type { Block } from '@/lib/db';
 import { pathsUp, readAt, setAt } from '@/lib/edit-paths';
+import { firstSteps } from '@/lib/first-steps';
 import type { PageFrame } from '@/lib/page-layout';
 import { linkChoices, linkFromPaste, type LinkChoice } from '@/lib/paste-link';
 import { pictureSide } from '@/lib/pictures';
@@ -63,6 +64,7 @@ import {
 } from './actions';
 import { publishSite } from '../publish/actions';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
+import { SetupStrip } from './setup-strip';
 
 /** How long typing has to stop before a block is saved. */
 const SAVE_AFTER_MS = 700;
@@ -186,6 +188,7 @@ export function PageEditor({
   heading,
   help,
   notice,
+  setup,
   publishing,
 }: {
   workspaceId: string;
@@ -201,6 +204,11 @@ export function PageEditor({
   help: ReactNode;
   /** A note to show under the heading, such as the privacy reminder. */
   notice?: ReactNode;
+  /**
+   * Until the page is first published, for an editor: how many policy links
+   * it has, so the setup strip can count the first steps.
+   */
+  setup?: { policies: number };
   publishing: Publishing;
 }) {
   const [uploadPicture] = useState(() => pictureUploader(workspaceId));
@@ -746,6 +754,17 @@ export function PageEditor({
       </div>
 
       {notice}
+
+      {setup && !readOnly && !publishing.published ? (
+        <SetupStrip
+          workspaceId={workspaceId}
+          steps={firstSteps({
+            blocks,
+            policies: setup.policies,
+            published: false,
+          })}
+        />
+      ) : null}
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
         <section
