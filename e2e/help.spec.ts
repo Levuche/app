@@ -14,6 +14,7 @@ const GUIDES = [
   'Editing your page',
   'Publishing your page',
   'Your policies',
+  'Short links and QR codes',
   'Sharing a preview link',
   'Versions of your page',
 ];
@@ -43,7 +44,9 @@ test.describe('the guides, signed out', () => {
       await expect(
         page.getByRole('heading', { level: 2, name: title, exact: true })
       ).toBeVisible();
-    await expect(page.getByRole('status')).toHaveText('7 guides');
+    await expect(page.getByRole('status')).toHaveText(
+      `${GUIDES.length} guides`
+    );
     await expectNoSidewaysScroll(page);
   });
 
