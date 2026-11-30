@@ -1,14 +1,11 @@
 import type { Metadata } from 'next';
 import { isSafeHref } from '@levuche/ui';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { PublishIcon } from '@/components/app-icons';
 import { GuideLink } from '@/components/guide-link';
 import { SiteTabs } from '@/components/site-tabs';
 import { PrivacyReminder } from '@/components/privacy-reminder';
 import { detailsKind } from '@/lib/blocks';
-import { buttonClasses } from '@/lib/button';
-import { siteStore } from '@/lib/db';
+import { hasDraftChanges, siteStore } from '@/lib/db';
 import { privacyReminder } from '@/lib/legal';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
 import { PageEditor } from './page-editor';
@@ -24,13 +21,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * The page editor (#20) for a site's home page. `?block=<id>` opens with
- * that block selected, as the publish checks' "Fix" links do.
+ * The page editor (#20) for a site's home page, under the Page tab.
+ * `?block=<id>` opens with that section open, as the publish checks' "Fix"
+ * links do. Publish is a sheet in the editor; the publish screen stays for
+ * buying the page and for what happened after.
  */
 export default async function EditPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const { block } = await searchParams;
-  const { site, can } = await getSite(workspaceId);
+  const { site, can, paid } = await getSite(workspaceId);
   const store = siteStore(await database(), { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   if (!home) notFound();
@@ -49,27 +48,6 @@ export default async function EditPage({ params, searchParams }: Props) {
     <>
       <SiteTabs workspaceId={workspaceId} current="page" />
       <main className="px-gutter py-page mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="text-title m-0 break-words">Edit your page</h1>
-            <p className="text-lv-text-2 m-0">
-              Changes save as you go. Visitors see them once you publish.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <GuideLink guide="editing" />
-            {can(SITE_EDIT) ? (
-              <Link
-                href={`/sites/${workspaceId}/publish`}
-                className={buttonClasses('primary')}
-              >
-                <PublishIcon />
-                Publish
-              </Link>
-            ) : null}
-          </div>
-        </div>
-        <PrivacyReminder why={remind} workspaceId={workspaceId} />
         <PageEditor
           workspaceId={workspaceId}
           pageId={home.id}
@@ -77,6 +55,15 @@ export default async function EditPage({ params, searchParams }: Props) {
           initialBlocks={blocks}
           initialSelected={typeof block === 'string' ? block : undefined}
           readOnly={!can(SITE_EDIT)}
+          heading={<h1 className="text-title m-0">Edit your page</h1>}
+          help={<GuideLink guide="editing" />}
+          notice={<PrivacyReminder why={remind} workspaceId={workspaceId} />}
+          publishing={{
+            published: site.liveVersion !== null,
+            changes: site.liveVersion !== null && hasDraftChanges(site),
+            paid,
+            status: site.status,
+          }}
         />
       </main>
     </>

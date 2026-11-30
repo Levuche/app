@@ -59,7 +59,7 @@ const focusNothing = (page: Page) =>
   page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
 const saved = (page: Page) =>
-  expect(page.locator('[data-save]')).toHaveText('All changes saved.');
+  expect(page.locator('[data-save]')).toHaveText('Saved');
 
 const blockList = (page: Page) =>
   page
@@ -89,8 +89,8 @@ test('a pasted video link adds a video under the selected block, and Undo takes 
   ]);
   // Filled in with the link; it asks for what the video is before it shows.
   await expect(
-    page.getByRole('heading', { name: 'Video', level: 2 })
-  ).toBeVisible();
+    page.getByRole('button', { name: 'Video', exact: true })
+  ).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('[data-setting="video"] input')).toHaveValue(link);
   await expect(page.locator('[data-preview-screen]')).toContainText(
     'Add what it is to show this block.'
@@ -213,11 +213,14 @@ test('a paste into a text field stays the creator’s own text', async ({
   ]);
 });
 
-test('a link typed into "Or paste a link" adds its block too', async ({
+test('a link typed into "Paste a link" adds its block too', async ({
   page,
 }) => {
   await openEditor(page, 'Typed link');
-  const field = page.getByLabel('Or paste a link');
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  const field = page.getByLabel('Paste a link');
 
   await field.fill('not a link');
   await page.getByRole('button', { name: 'Add from link' }).click();
@@ -230,6 +233,9 @@ test('a link typed into "Or paste a link" adds its block too', async ({
   await field.fill('https://vimeo.com/76979871');
   await page.getByRole('button', { name: 'Add from link' }).click();
   await expect(notice(page)).toContainText('Added Player.');
+  await expect(
+    page.getByRole('dialog', { name: 'Add a section', exact: true })
+  ).toBeHidden();
   await expect(field).toHaveValue('');
   await saved(page);
   expect(await blockList(page)).toContain('link-embed');

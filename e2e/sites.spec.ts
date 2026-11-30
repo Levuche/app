@@ -362,7 +362,13 @@ test("a site's tabs and first steps lead to each screen", async ({
   await expect(
     page.getByRole('heading', { name: 'Edit your page', level: 1 })
   ).toBeVisible();
-  await page.getByRole('main').getByRole('link', { name: 'Publish' }).click();
+  // Publish is a sheet in the editor; buying the page is on its own screen.
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Publish your page' });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toBeHidden();
+  await page.goto(page.url().replace(/\/edit$/, '/publish'));
   await expect(
     page.getByRole('heading', { name: 'Publish', level: 1 })
   ).toBeVisible();

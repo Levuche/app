@@ -31,7 +31,7 @@ async function makeSite(page: Page, name: string) {
 }
 
 const saved = (page: Page) =>
-  expect(page.locator('[data-save]')).toHaveText('All changes saved.');
+  expect(page.locator('[data-save]')).toHaveText('Saved');
 
 const blockList = (page: Page) =>
   page
@@ -93,11 +93,21 @@ test('blocks are added, moved and removed', async ({ page }) => {
   const id = await makeSite(page, 'Moving blocks');
   await page.goto(`/sites/${id}/edit`);
 
-  await page.getByLabel('Add a block').selectOption({ label: 'Text' });
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  // One "Add a section" opens a sheet of sections; the new one opens.
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  const sheet = page.getByRole('dialog', {
+    name: 'Add a section',
+    exact: true,
+  });
+  await expect(sheet.getByLabel('Paste a link')).toBeVisible();
+  await expectNoA11yViolations(page);
+  await sheet.getByRole('button', { name: 'Text', exact: true }).click();
+  await expect(sheet).toBeHidden();
   await expect(
-    page.getByRole('heading', { name: 'Text', level: 2 })
-  ).toBeVisible();
+    page.getByRole('button', { name: 'Text', exact: true })
+  ).toHaveAttribute('aria-expanded', 'true');
   await page
     .getByRole('textbox', { name: /^Text/ })
     .fill('Fresh bread every **Saturday**.');
@@ -115,8 +125,22 @@ test('blocks are added, moved and removed', async ({ page }) => {
     'link-list',
   ]);
 
+  // Removed at once, with Undo in the note.
+  await page.getByRole('button', { name: 'Social icons', exact: true }).click();
   await page.getByRole('button', { name: 'Remove Social icons' }).click();
-  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await saved(page);
+  await page
+    .getByRole('button', { name: 'Undo removing Social icons' })
+    .click();
+  await saved(page);
+  expect(await blockList(page)).toEqual([
+    'creator-header',
+    'social-icons',
+    'text-block',
+    'link-list',
+  ]);
+  await page.getByRole('button', { name: 'Social icons', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove Social icons' }).click();
   await saved(page);
 
   // The new order and the removal were saved.
@@ -164,15 +188,15 @@ test('blocks are typed on, moved, added, removed and copied on the page itself',
   // A block put right under the profile, from the frame's menu.
   await frame('Profile').focus();
   await frame('Profile')
-    .getByRole('button', { name: 'Insert a block below' })
+    .getByRole('button', { name: 'Add a section below' })
     .click();
   await preview
-    .getByRole('group', { name: 'Blocks to insert after Profile' })
+    .getByRole('group', { name: 'Sections to add after Profile' })
     .getByRole('button', { name: 'Text', exact: true })
     .click();
   await expect(
-    page.getByRole('heading', { name: 'Text', level: 2 })
-  ).toBeVisible();
+    page.getByRole('button', { name: 'Text', exact: true })
+  ).toHaveAttribute('aria-expanded', 'true');
   await saved(page);
   expect(await blockList(page)).toEqual([
     'creator-header',
@@ -181,13 +205,14 @@ test('blocks are typed on, moved, added, removed and copied on the page itself',
     'social-icons',
   ]);
 
-  // Removed from the page, after asking.
+  // Removed from the page at once; the note can put it back.
   await frame('Social icons').focus();
-  await frame('Social icons').getByRole('button', { name: 'Delete' }).click();
-  await preview
-    .getByRole('group', { name: 'Remove Social icons?' })
+  await frame('Social icons')
     .getByRole('button', { name: 'Remove', exact: true })
     .click();
+  await expect(page.locator('[data-pasted-notice]')).toContainText(
+    'Removed Social icons.'
+  );
   await saved(page);
 
   // Copied, right after itself.
@@ -201,11 +226,13 @@ test('blocks are typed on, moved, added, removed and copied on the page itself',
     'link-list',
   ]);
 
-  // The Settings button brings the panel to the block.
+  // The Edit button opens the section in the list.
   await frame('Text').focus();
-  await frame('Text').getByRole('button', { name: 'Settings' }).click();
+  await frame('Text')
+    .getByRole('button', { name: 'Edit', exact: true })
+    .click();
   await expect(
-    page.getByRole('heading', { name: 'Text', level: 2 })
+    page.getByRole('button', { name: 'Text', exact: true })
   ).toBeFocused();
   await expectNoA11yViolations(page);
 
@@ -220,6 +247,36 @@ test('blocks are typed on, moved, added, removed and copied on the page itself',
   await expect(
     page.locator('[data-preview-screen] [data-block="creator-header"]')
   ).toContainText('Riya’s bakery');
+});
+
+test('on a phone, a bar switches between the sections and the preview', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Phone first');
+  await page.goto(`/sites/${id}/edit`);
+
+  const bar = page.locator('[data-editor-bar]');
+  const preview = page.locator('[data-preview-screen]');
+  await expect(bar.getByRole('button', { name: 'Publish' })).toBeVisible();
+  await expect(bar.locator('[data-save]')).toHaveText('Saved');
+  await expect(preview).toBeHidden();
+  // Only the phone preview here, so no screen switch.
+  await expect(page.getByRole('group', { name: 'Screen' })).toBeHidden();
+
+  await bar.getByRole('button', { name: 'Preview' }).click();
+  await expect(preview).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Sections', level: 2 })
+  ).toBeHidden();
+  await expectNoA11yViolations(page);
+
+  await bar.getByRole('button', { name: 'Edit' }).click();
+  await expect(preview).toBeHidden();
+  await expect(
+    page.getByRole('heading', { name: 'Sections', level: 2 })
+  ).toBeVisible();
 });
 
 test('a viewer sees the page but cannot change it', async ({
@@ -239,9 +296,12 @@ test('a viewer sees the page but cannot change it', async ({
   await expect(page.locator('[data-first-steps]')).toHaveCount(0);
   await page.goto(`/sites/${id}/edit`);
   await expect(page.locator('[data-save]')).toHaveText(
-    'You can look, but not change this page.'
+    'You can look at this page, but not change it.'
   );
-  await expect(page.getByLabel('Add a block')).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Add a section', exact: true })
+  ).toHaveCount(0);
+  await expect(page.locator('[data-open-publish]')).toHaveCount(0);
   await expect(
     page.locator('[data-preview-screen] [data-block-frame-bar] button')
   ).toHaveCount(0);

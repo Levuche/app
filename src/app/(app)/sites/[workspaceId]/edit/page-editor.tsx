@@ -8,15 +8,26 @@ import {
   type EditChange,
   type EditPick,
 } from '@levuche/ui';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   ArrowDownIcon,
   ArrowUpIcon,
+  ChevronDownIcon,
   ComputerIcon,
+  CopyIcon,
   EyeIcon,
   LinkIcon,
+  PencilIcon,
   PhoneIcon,
   PlusIcon,
+  PublishIcon,
   TabletIcon,
   TrashIcon,
 } from '@/components/app-icons';
@@ -28,7 +39,13 @@ import {
   SettingsFields,
   type UploadPicture,
 } from '@/components/settings-fields';
-import { blockPanel, EDITOR_BLOCKS, readyProps } from '@/lib/blocks';
+import { Sheet } from '@/components/sheet';
+import {
+  blockPanel,
+  blockProblems,
+  EDITOR_BLOCKS,
+  readyProps,
+} from '@/lib/blocks';
 import { buttonClasses } from '@/lib/button';
 import type { Block } from '@/lib/db';
 import { pathsUp, readAt, setAt } from '@/lib/edit-paths';
@@ -44,6 +61,7 @@ import {
   saveBlock,
   startPictureUpload,
 } from './actions';
+import { publishSite } from '../publish/actions';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
 
 /** How long typing has to stop before a block is saved. */
@@ -98,16 +116,20 @@ const SCREENS = {
 } as const;
 type Screen = keyof typeof SCREENS;
 
-/**
- * The frame's own words, apart from "Add a block below": the panel's menu is
- * already "Add a block", and the two would read alike.
- */
-const FRAME_LABELS = { add: 'Insert a block below' };
+/** The frame's own words, in creators' words ("section", not "block"). */
+const FRAME_LABELS = {
+  add: 'Add a section below',
+  settings: 'Edit',
+  delete: 'Remove',
+};
 
 type SaveState =
   { kind: 'saved' } | { kind: 'saving' } | { kind: 'error'; message: string };
 
-/** What the last pasted link did, for the note that can take it back. */
+/**
+ * What the last pasted link or removal did, for the note that can take it
+ * back.
+ */
 type Pasted =
   | {
       kind: 'added';
@@ -116,7 +138,19 @@ type Pasted =
       /** The first setting it still needs, by name and label. */
       needs?: { name: string; label: string };
     }
-  | { kind: 'removed'; label: string };
+  | { kind: 'removed'; label: string }
+  /** A section taken off the page, with what it said, to put back. */
+  | { kind: 'deleted'; block: Block; at: number; label: string };
+
+/** What the Publish sheet needs from the server, as the page was loaded. */
+export type Publishing = {
+  /** Whether a version has gone live before: then it's "Update your page". */
+  published: boolean;
+  /** Whether the draft differed from the live version on load. */
+  changes: boolean;
+  paid: boolean;
+  status: 'unpublished' | 'live' | 'offline' | 'paused' | 'deleted';
+};
 
 /** The menu of blocks a pasted link can become, while it's open. */
 type OpenLinkMenu = {
@@ -130,12 +164,17 @@ type OpenLinkMenu = {
 
 /** How long "Removed" stays, once Undo has done its work. */
 const REMOVED_NOTE_MS = 5000;
+/** How long a removed section can be put back from its note. */
+const UNDO_REMOVE_MS = 10000;
 
 /**
- * The page editor (#20): the page's blocks in reading order, the selected
- * block's settings, and the page as visitors will see it on a phone, a
- * tablet or a computer. Every change saves itself as the draft; nothing
- * goes live until the site is published.
+ * The page editor (#20): the page's sections in reading order, each
+ * opening in place with its settings, and the page as visitors will see it.
+ * One "Add a section" opens a sheet of sections and the paste-a-link box;
+ * Publish opens a sheet that says what's left before it goes out. On a
+ * phone, a bar at the bottom switches between editing and the preview and
+ * holds Publish. Every change saves itself as the draft; nothing goes live
+ * until it's published.
  */
 export function PageEditor({
   workspaceId,
@@ -144,6 +183,10 @@ export function PageEditor({
   initialBlocks,
   initialSelected,
   readOnly,
+  heading,
+  help,
+  notice,
+  publishing,
 }: {
   workspaceId: string;
   pageId: string;
@@ -152,6 +195,13 @@ export function PageEditor({
   /** The block to open with, when it's on the page. */
   initialSelected?: string;
   readOnly: boolean;
+  /** The screen's h1, beside the save line and Publish. */
+  heading: ReactNode;
+  /** The Help link, beside them. */
+  help: ReactNode;
+  /** A note to show under the heading, such as the privacy reminder. */
+  notice?: ReactNode;
+  publishing: Publishing;
 }) {
   const [uploadPicture] = useState(() => pictureUploader(workspaceId));
   const [blocks, setBlocks] = useState(initialBlocks);
@@ -162,11 +212,13 @@ export function PageEditor({
   );
   const [screen, setScreen] = useState<Screen>('phone');
   const [save, setSave] = useState<SaveState>({ kind: 'saved' });
-  const [adding, setAdding] = useState<string>(EDITOR_BLOCKS[0]);
-  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
-  /** The block asking "Remove it?" on the page, from its frame. */
-  const [deleting, setDeleting] = useState<string | null>(null);
-  /** The block whose "Add a block below" menu is open on the page. */
+  /** On a phone, which half shows: the sections or the preview. */
+  const [view, setView] = useState<'edit' | 'preview'>('edit');
+  /** Whether anything was saved since the page loaded. */
+  const [changedHere, setChangedHere] = useState(false);
+  const addSheet = useRef<HTMLDialogElement>(null);
+  const publishSheet = useRef<HTMLDialogElement>(null);
+  /** The block whose "Add a section below" menu is open on the page. */
   const [addingAfter, setAddingAfter] = useState<string | null>(null);
   /** A pasted link's choices (#12), and what the last one added. */
   const [linkMenu, setLinkMenu] = useState<OpenLinkMenu | null>(null);
@@ -196,6 +248,7 @@ export function PageEditor({
         return null;
       }
       if (pending.current === 1) setSave({ kind: 'saved' });
+      setChangedHere(true);
       return result.ok;
     } catch {
       setSave({
@@ -260,15 +313,20 @@ export function PageEditor({
     return made;
   };
 
-  const add = () => addAt(adding);
+  /** Adds a section picked in the Add sheet at the end, and opens it. */
+  const add = async (type: string) => {
+    addSheet.current?.close();
+    if (await addAt(type)) {
+      showSetting.current = '';
+      setAsked((n) => n + 1);
+    }
+  };
 
   /** Takes a block off the page; true once it's gone. */
   const remove = async (id: string) => {
     const waiting = timers.current.get(id);
     if (waiting) clearTimeout(waiting);
     timers.current.delete(id);
-    setConfirmRemove(null);
-    setDeleting(null);
     setAddingAfter((current) => (current === id ? null : current));
     if (!(await run(removeBlock(workspaceId, id)))) return false;
     setBlocks((all) => all.filter((b) => b.id !== id));
@@ -323,14 +381,49 @@ export function PageEditor({
     return true;
   };
 
+  /**
+   * Removes a section at once, with Undo in the note instead of asking
+   * first: what it said is kept until the note goes.
+   */
+  const removeSection = async (id: string) => {
+    const at = blocks.findIndex((b) => b.id === id);
+    if (at < 0) return;
+    const block = blocks[at];
+    if (await remove(id))
+      setPasted({
+        kind: 'deleted',
+        block,
+        at,
+        label: blockPanel(block.type)?.label ?? block.type,
+      });
+  };
+
+  /** Puts a removed section back where it was, with what it said. */
+  const restore = async (gone: { block: Block; at: number }) => {
+    setPasted(null);
+    const block = await run(addBlock(workspaceId, pageId, gone.block.type));
+    if (!block) return;
+    const made = { ...block, props: gone.block.props };
+    const at = Math.min(gone.at, blocks.length);
+    setBlocks((all) => {
+      const next = [...all];
+      next.splice(Math.min(at, next.length), 0, made);
+      return next;
+    });
+    setSelected(block.id);
+    await run(saveBlock(workspaceId, block.id, made.type, made.props));
+    if (at < blocks.length) await run(moveBlock(workspaceId, block.id, at));
+  };
+
   // A pasted block removed some other way has nothing left to undo.
   const pastedNote =
     pasted?.kind === 'added' && !blocks.some((b) => b.id === pasted.id)
       ? null
       : pasted;
 
-  /** Takes the pasted block off the page again. */
+  /** Takes back what the note is about: a pasted block, or a removal. */
   const undoPaste = async () => {
+    if (pastedNote?.kind === 'deleted') return restore(pastedNote);
     if (pastedNote?.kind !== 'added') return;
     const { id, label } = pastedNote;
     if (await remove(id)) setPasted({ kind: 'removed', label });
@@ -350,7 +443,8 @@ export function PageEditor({
   }, []);
 
   // A link pasted anywhere in the editor, outside a text field, adds its
-  // block; Ctrl+Z (Cmd+Z on a Mac) right after takes it back.
+  // block; Ctrl+Z (Cmd+Z on a Mac) right after takes it back, as it takes
+  // back a removed section.
   useEffect(() => {
     if (readOnly) return;
     const onPaste = (event: ClipboardEvent) => {
@@ -366,7 +460,7 @@ export function PageEditor({
     const onKey = (event: KeyboardEvent) => {
       const { pasted: last, linkMenu: open } = latest.current;
       if (
-        last?.kind === 'added' &&
+        (last?.kind === 'added' || last?.kind === 'deleted') &&
         !open &&
         (event.ctrlKey || event.metaKey) &&
         !event.shiftKey &&
@@ -385,16 +479,21 @@ export function PageEditor({
     };
   }, [readOnly]);
 
-  // "Removed" goes by itself; "Added" stays while Undo can still be used.
+  // "Removed" goes by itself, after a while longer when it can still be
+  // undone; "Added" stays while Undo can still be used.
   useEffect(() => {
-    if (pasted?.kind !== 'removed') return;
-    const timer = setTimeout(() => setPasted(null), REMOVED_NOTE_MS);
+    if (pasted?.kind !== 'removed' && pasted?.kind !== 'deleted') return;
+    const timer = setTimeout(
+      () => setPasted(null),
+      pasted.kind === 'deleted' ? UNDO_REMOVE_MS : REMOVED_NOTE_MS
+    );
     return () => clearTimeout(timer);
   }, [pasted]);
 
   /** The "Paste a link" field: a link pasted or typed there adds its block. */
   const submitLinkField = () => {
-    if (pasteLink(linkField, linkFieldRef.current)) {
+    if (pasteLink(linkField, null)) {
+      addSheet.current?.close();
       setLinkField('');
       setLinkFieldError(false);
     } else {
@@ -443,19 +542,22 @@ export function PageEditor({
 
   /** A link, picture or other part picked on the page: open its field. */
   const picked = ({ block: id, path }: EditPick) => {
+    setView('edit');
     setSelected(id);
     showSetting.current = path;
     setAsked((n) => n + 1);
   };
 
   const showSettings = (id: string) => {
+    setView('edit');
     setSelected(id);
     showSetting.current = '';
     setAsked((n) => n + 1);
   };
 
-  // Once the picked block's panel is drawn, bring its field into view and
-  // give it the keyboard: the nearest field the setting has, or the panel.
+  // Once the picked section is open, bring its field into view and give it
+  // the keyboard: the nearest field the setting has, or the section's own
+  // button.
   useEffect(() => {
     const path = showSetting.current;
     showSetting.current = null;
@@ -473,13 +575,11 @@ export function PageEditor({
     const control = field?.querySelector<HTMLElement>(
       'input:not([type="file"]), textarea, select, button'
     );
-    const target = control ?? panel.querySelector<HTMLElement>('h2');
+    const target =
+      control ?? panel.querySelector<HTMLElement>('button[aria-expanded]');
     target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     target?.focus({ preventScroll: true });
   }, [asked]);
-
-  const current = blocks.find((b) => b.id === selected);
-  const panel = current && blockPanel(current.type);
 
   const drawn = pageBlocks(blocks, ({ id, missing }) => (
     <button
@@ -520,7 +620,7 @@ export function PageEditor({
                   drop(from, block.id, where),
                 onDuplicate: () => duplicate(block),
                 onSettings: () => showSettings(block.id),
-                onDelete: () => setDeleting(block.id),
+                onDelete: () => void removeSection(block.id),
                 onAdd: () =>
                   setAddingAfter((open) =>
                     open === block.id ? null : block.id
@@ -528,36 +628,13 @@ export function PageEditor({
               })}
         >
           {shown.children}
-          {!readOnly && deleting === block.id ? (
-            <div
-              role="group"
-              aria-label={`Remove ${name}?`}
-              className="border-lv-border bg-lv-card text-lv-text rounded-tile text-small mt-3 flex flex-wrap items-center gap-2 border-2 p-3 font-sans"
-            >
-              <span className="flex-1 font-semibold">Remove {name}?</span>
-              <button
-                type="button"
-                className={buttonClasses('danger', 'px-3')}
-                onClick={() => remove(block.id)}
-              >
-                Remove
-              </button>
-              <button
-                type="button"
-                className={buttonClasses('quiet', 'px-3')}
-                onClick={() => setDeleting(null)}
-              >
-                Keep
-              </button>
-            </div>
-          ) : null}
           {!readOnly && addingAfter === block.id ? (
             <div
               role="group"
-              aria-label={`Blocks to insert after ${name}`}
+              aria-label={`Sections to add after ${name}`}
               className="border-lv-border bg-lv-card text-lv-text rounded-tile text-small mt-6 flex flex-wrap items-center gap-2 border-2 p-3 font-sans"
             >
-              <span className="w-full font-semibold">Insert a block here</span>
+              <span className="w-full font-semibold">Add a section here</span>
               {EDITOR_BLOCKS.map((type) => (
                 <button
                   key={type}
@@ -565,7 +642,11 @@ export function PageEditor({
                   className={buttonClasses('outline', 'px-3')}
                   onClick={() => {
                     setAddingAfter(null);
-                    void addAt(type, block.id);
+                    void addAt(type, block.id).then((made) => {
+                      if (!made) return;
+                      showSetting.current = '';
+                      setAsked((n) => n + 1);
+                    });
                   }}
                 >
                   {blockPanel(type)?.label}
@@ -585,167 +666,315 @@ export function PageEditor({
     };
   });
 
+  // What the Publish sheet lists before it lets the page go out, read from
+  // the sections as they are now, as the publish screen's checks do.
+  const fixes = blocks.flatMap((block) => {
+    const problems = blockProblems(block.type, block.props);
+    return problems.length
+      ? [
+          {
+            id: block.id,
+            label: blockPanel(block.type)?.label ?? block.type,
+            problems,
+          },
+        ]
+      : [];
+  });
+  const { published, paid, status } = publishing;
+  const changes = publishing.changes || changedHere || !published;
+  const publishWord = published ? 'Update your page' : 'Publish';
+  const settled = save.kind === 'saved';
+  const sectionAction = buttonClasses('quiet', 'px-3');
+
   return (
-    <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
-      <section
-        aria-labelledby="editor-blocks"
-        className="flex w-full flex-col gap-4 lg:max-w-md xl:max-w-lg"
-      >
-        <div className="min-h-control flex flex-wrap items-center justify-between gap-2">
-          <h2 id="editor-blocks" className="text-lead m-0 font-bold">
-            Blocks
-          </h2>
-          <div className="flex items-center gap-2">
+    <div className="flex flex-col gap-6 max-lg:pb-24">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        {heading}
+        <div className="flex items-center gap-3">
+          {help}
+          <div
+            data-editor-bar
+            className="max-lg:border-lv-border max-lg:bg-lv-card max-lg:px-gutter flex items-center gap-3 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:border-t-2 max-lg:pt-2 max-lg:pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+          >
+            <button
+              type="button"
+              className={buttonClasses('outline', 'px-3 lg:hidden')}
+              onClick={() => {
+                setView((now) => (now === 'edit' ? 'preview' : 'edit'));
+                window.scrollTo({ top: 0 });
+              }}
+            >
+              {view === 'edit' ? <EyeIcon /> : <PencilIcon />}
+              {view === 'edit' ? 'Preview' : 'Edit'}
+            </button>
             <p
               role="status"
               data-save={save.kind}
               className={
                 save.kind === 'error'
-                  ? 'text-lv-danger text-small m-0 font-semibold'
-                  : 'text-lv-text-2 text-small m-0 flex items-center gap-1.5'
+                  ? 'text-lv-danger text-small m-0 min-w-0 flex-1 font-semibold'
+                  : 'text-lv-text-2 text-small m-0 flex min-w-0 flex-1 items-center gap-1.5'
               }
             >
               {save.kind === 'saved' && !readOnly ? (
                 <span
                   aria-hidden
-                  className="bg-lv-success inline-block size-2 rounded-full"
+                  className="bg-lv-success inline-block size-2 shrink-0 rounded-full"
                 />
               ) : null}
               {readOnly
-                ? 'You can look, but not change this page.'
+                ? 'You can look at this page, but not change it.'
                 : save.kind === 'saving'
                   ? 'Saving…'
                   : save.kind === 'error'
                     ? save.message
-                    : 'All changes saved.'}
+                    : 'Saved'}
             </p>
-            <a
-              href="#editor-preview"
-              className={buttonClasses('outline', 'px-3 lg:hidden')}
-            >
-              <EyeIcon />
-              See preview
-            </a>
+            {readOnly ? null : (
+              <button
+                type="button"
+                data-open-publish
+                className={buttonClasses('primary', 'px-4')}
+                onClick={() => publishSheet.current?.showModal()}
+              >
+                <PublishIcon />
+                {publishWord}
+              </button>
+            )}
           </div>
         </div>
+      </div>
 
-        <ol className="m-0 flex list-none flex-col gap-2 p-0">
-          {blocks.map((block, i) => {
-            const info = blockPanel(block.type);
-            const name = info?.label ?? block.type;
-            const chosen = block.id === selected;
-            return (
-              <li
-                key={block.id}
-                data-editor-block={block.type}
-                className={`rounded-tile flex flex-wrap items-center gap-1 border-2 p-1.5 transition-colors ${
-                  chosen
-                    ? 'border-lv-primary bg-lv-surface-2'
-                    : 'border-lv-border bg-lv-card hover:border-lv-link'
-                }`}
-              >
-                <button
-                  type="button"
-                  aria-pressed={chosen}
-                  className="text-lv-text min-h-control flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg bg-transparent px-2 text-start font-[inherit] font-semibold"
-                  onClick={() => setSelected(block.id)}
+      {notice}
+
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
+        <section
+          aria-labelledby="editor-sections"
+          className={`flex w-full flex-col gap-3 lg:max-w-md xl:max-w-lg ${
+            view === 'preview' ? 'max-lg:hidden' : ''
+          }`}
+        >
+          <h2 id="editor-sections" className="text-lead m-0 font-bold">
+            Sections
+          </h2>
+          <ol className="m-0 flex list-none flex-col gap-2 p-0">
+            {blocks.map((block, i) => {
+              const info = blockPanel(block.type);
+              const name = info?.label ?? block.type;
+              const open = block.id === selected;
+              return (
+                <li
+                  key={block.id}
+                  ref={
+                    open
+                      ? (element) => void (settingsRef.current = element)
+                      : undefined
+                  }
+                  data-editor-block={block.type}
+                  data-open={open || undefined}
+                  className={`rounded-tile bg-lv-card border-2 transition-colors ${
+                    open
+                      ? 'border-lv-primary'
+                      : 'border-lv-border hover:border-lv-link'
+                  }`}
                 >
-                  <span
-                    aria-hidden
-                    className={`text-small grid size-6 shrink-0 place-items-center rounded-full font-bold ${
-                      chosen
-                        ? 'bg-lv-primary text-lv-on-primary'
-                        : 'bg-lv-surface-2 text-lv-text-2'
-                    }`}
-                  >
-                    {i + 1}
-                  </span>
-                  <span className="truncate">{name}</span>
-                </button>
-                {readOnly ? null : confirmRemove === block.id ? (
-                  <span className="flex flex-wrap items-center gap-1">
-                    <span className="text-body px-1">Remove {name}?</span>
+                  <h3 className="m-0">
                     <button
                       type="button"
-                      className={buttonClasses('danger', 'px-3')}
-                      onClick={() => remove(block.id)}
+                      aria-expanded={open}
+                      aria-controls={`section-${block.id}`}
+                      className="text-lv-text text-body flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-[inherit] bg-transparent px-3 text-start font-[inherit] font-semibold"
+                      onClick={() => setSelected(open ? null : block.id)}
                     >
-                      Remove
+                      <span
+                        aria-hidden
+                        className={`text-small grid size-6 shrink-0 place-items-center rounded-full font-bold ${
+                          open
+                            ? 'bg-lv-primary text-lv-on-primary'
+                            : 'bg-lv-surface-2 text-lv-text-2'
+                        }`}
+                      >
+                        {i + 1}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">{name}</span>
+                      <ChevronDownIcon
+                        aria-hidden
+                        className={`shrink-0 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+                      />
                     </button>
-                    <button
-                      type="button"
-                      className={buttonClasses('quiet', 'px-3')}
-                      onClick={() => setConfirmRemove(null)}
+                  </h3>
+                  {open && info ? (
+                    <div
+                      id={`section-${block.id}`}
+                      className="border-lv-border flex flex-col gap-4 border-t-2 p-4"
                     >
-                      Keep
-                    </button>
-                  </span>
-                ) : (
-                  <span className="flex items-center">
-                    <IconButton
-                      label={`Move ${name} up`}
-                      tip="Move up"
-                      icon={<ArrowUpIcon />}
-                      disabled={i === 0}
-                      onClick={() => move(block.id, -1)}
-                    />
-                    <IconButton
-                      label={`Move ${name} down`}
-                      tip="Move down"
-                      icon={<ArrowDownIcon />}
-                      disabled={i === blocks.length - 1}
-                      onClick={() => move(block.id, 1)}
-                    />
-                    <IconButton
-                      label={`Remove ${name}`}
-                      tip="Remove"
-                      align="end"
-                      icon={<TrashIcon />}
-                      className="hover:text-lv-danger"
-                      onClick={() => setConfirmRemove(block.id)}
-                    />
-                  </span>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-        {blocks.length === 0 ? (
-          <p className="text-lv-text-2 m-0">
-            Your page is empty. Add a block to start.
-          </p>
-        ) : null}
-
-        {readOnly ? null : (
-          <div className="border-lv-border rounded-tile flex flex-wrap items-end gap-2 border-2 border-dashed p-3">
-            <div className="flex min-w-48 flex-1 flex-col gap-1.5">
-              <label htmlFor="add-block" className="text-body font-semibold">
-                Add a block
-              </label>
-              <select
-                id="add-block"
-                value={adding}
-                onChange={(e) => setAdding(e.target.value)}
-                className="min-h-control border-lv-field-border bg-lv-card text-lv-text hover:border-lv-link rounded-tile sm:text-body w-full cursor-pointer border-2 px-3 text-base transition-colors"
-              >
-                {EDITOR_BLOCKS.map((type) => (
-                  <option key={type} value={type}>
-                    {blockPanel(type)?.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+                      <PictureUploads.Provider value={uploadPicture}>
+                        <SettingsFields
+                          fields={info.settings}
+                          values={block.props}
+                          disabled={readOnly}
+                          onChange={(props) => change(block, props)}
+                        />
+                      </PictureUploads.Provider>
+                      {info.look.length ? (
+                        <details className="group/look border-lv-border flex flex-col gap-4 border-t-2 pt-3">
+                          <summary className="hover:text-lv-link min-h-control flex cursor-pointer list-none items-center justify-between gap-2 font-semibold transition-colors [&::-webkit-details-marker]:hidden">
+                            Style
+                            <ChevronDownIcon className="transition-transform group-open/look:rotate-180 motion-reduce:transition-none" />
+                          </summary>
+                          <div className="pt-4">
+                            <SettingsFields
+                              fields={info.look}
+                              values={block.props}
+                              disabled={readOnly}
+                              unsetLabel="As the section has it"
+                              onChange={(props) => change(block, props)}
+                            />
+                          </div>
+                        </details>
+                      ) : null}
+                      {readOnly ? null : (
+                        <div className="border-lv-border -mx-1 flex flex-wrap gap-1 border-t-2 pt-3">
+                          <button
+                            type="button"
+                            aria-label={`Move ${name} up`}
+                            disabled={i === 0}
+                            className={sectionAction}
+                            onClick={() => move(block.id, -1)}
+                          >
+                            <ArrowUpIcon />
+                            Up
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Move ${name} down`}
+                            disabled={i === blocks.length - 1}
+                            className={sectionAction}
+                            onClick={() => move(block.id, 1)}
+                          >
+                            <ArrowDownIcon />
+                            Down
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Duplicate ${name}`}
+                            className={sectionAction}
+                            onClick={() => duplicate(block)}
+                          >
+                            <CopyIcon />
+                            Duplicate
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${name}`}
+                            className={buttonClasses(
+                              'quiet',
+                              'hover:text-lv-danger ml-auto px-3'
+                            )}
+                            onClick={() => void removeSection(block.id)}
+                          >
+                            <TrashIcon />
+                            Remove
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ol>
+          {blocks.length === 0 ? (
+            <p className="text-lv-text-2 m-0">
+              Your page is empty. Add a section to start.
+            </p>
+          ) : null}
+          {readOnly ? null : (
             <button
               type="button"
-              className={buttonClasses('primary')}
-              onClick={add}
+              className="border-lv-field-border text-lv-link hover:border-lv-link rounded-tile flex min-h-12 cursor-pointer items-center justify-center gap-2 border-2 border-dashed bg-transparent px-3 font-[inherit] font-semibold transition-colors"
+              onClick={() => addSheet.current?.showModal()}
             >
               <PlusIcon />
-              Add
+              Add a section
             </button>
+          )}
+        </section>
+
+        <section
+          aria-labelledby="editor-preview"
+          className={`flex min-w-0 flex-1 scroll-mt-4 flex-col gap-4 lg:sticky lg:top-4 ${
+            view === 'edit' ? 'max-lg:hidden' : ''
+          }`}
+        >
+          <div className="min-h-control flex flex-wrap items-center justify-between gap-2">
+            <h2
+              id="editor-preview"
+              className="text-lead m-0 scroll-mt-4 font-bold"
+            >
+              Preview
+            </h2>
+            <div
+              role="group"
+              aria-label="Screen"
+              className="border-lv-border bg-lv-card hidden gap-0.5 rounded-full border-2 p-0.5 lg:flex"
+            >
+              {(Object.keys(SCREENS) as Screen[]).map((key) => {
+                const Icon = SCREENS[key].icon;
+                return (
+                  <IconButton
+                    key={key}
+                    label={SCREENS[key].label}
+                    aria-pressed={screen === key}
+                    look={screen === key ? 'primary' : 'quiet'}
+                    side="bottom"
+                    align={key === 'desktop' ? 'end' : 'center'}
+                    className="border-0 shadow-none hover:shadow-none"
+                    icon={<Icon />}
+                    onClick={() => setScreen(key)}
+                  />
+                );
+              })}
+            </div>
+          </div>
+          <div className="bg-lv-surface border-lv-border rounded-card border-2 p-2 sm:p-4">
+            <div
+              data-preview-screen={screen}
+              className="bg-lv-bg rounded-card mx-auto w-full overflow-x-auto text-base shadow-sm transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
+              style={{ maxWidth: SCREENS[screen].width }}
+            >
+              {readOnly ? (
+                <PreviewMode>
+                  <CreatorPage blocks={preview} frame={frame} preview />
+                </PreviewMode>
+              ) : (
+                // Words are typed on the page itself; a link, picture or other
+                // setting picked there opens its field in the panel.
+                <EditMode
+                  onEdit={edited}
+                  onPick={picked}
+                  readValue={({ block: id, path }) => {
+                    const value = readAt(
+                      blocks.find((b) => b.id === id)?.props ?? {},
+                      path
+                    );
+                    return typeof value === 'string' ? value : undefined;
+                  }}
+                >
+                  <CreatorPage blocks={preview} frame={frame} preview />
+                </EditMode>
+              )}
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {readOnly ? null : (
+        <>
+          <Sheet ref={addSheet} id="add-section" title="Add a section">
             <form
               noValidate
-              className="flex w-full flex-wrap items-end gap-2"
+              className="flex flex-wrap items-end gap-2"
               onSubmit={(event) => {
                 event.preventDefault();
                 submitLinkField();
@@ -753,7 +982,7 @@ export function PageEditor({
             >
               <div className="flex min-w-48 flex-1 flex-col gap-1.5">
                 <label htmlFor="paste-link" className="font-semibold">
-                  Or paste a link
+                  Paste a link
                 </label>
                 <input
                   ref={linkFieldRef}
@@ -771,10 +1000,11 @@ export function PageEditor({
                   }}
                   onPaste={(event) => {
                     const text = pastedText(event.clipboardData);
-                    if (pasteLink(text, event.currentTarget)) {
+                    if (pasteLink(text, null)) {
                       event.preventDefault();
                       setLinkField('');
                       setLinkFieldError(false);
+                      addSheet.current?.close();
                     }
                   }}
                   className="min-h-control border-lv-field-border bg-lv-card text-lv-text hover:border-lv-link aria-invalid:border-lv-danger rounded-tile sm:text-body w-full border-2 px-3 text-base transition-colors"
@@ -795,119 +1025,142 @@ export function PageEditor({
               >
                 {linkFieldError
                   ? 'That isn’t a full link. Paste one that starts with https://.'
-                  : 'A video, song, profile or any page. You can also paste a link anywhere on this screen.'}
+                  : 'A video, song, profile or any page. You can also paste a link anywhere on the editor.'}
               </p>
             </form>
-          </div>
-        )}
-
-        {current && panel ? (
-          <section
-            ref={settingsRef}
-            aria-labelledby="editor-settings"
-            className="bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-4 border-2"
-          >
-            <h2
-              id="editor-settings"
-              tabIndex={-1}
-              className="text-lead m-0 font-bold"
+            <div
+              role="group"
+              aria-labelledby="add-section-pick"
+              className="flex flex-col gap-2"
             >
-              {panel.label}
-            </h2>
-            <PictureUploads.Provider value={uploadPicture}>
-              <SettingsFields
-                fields={panel.settings}
-                values={current.props}
-                disabled={readOnly}
-                onChange={(props) => change(current, props)}
-              />
-            </PictureUploads.Provider>
-            <details className="group/look border-lv-border flex flex-col gap-4 border-t-2 pt-3">
-              <summary className="hover:text-lv-link flex cursor-pointer list-none items-center justify-between gap-2 font-semibold transition-colors [&::-webkit-details-marker]:hidden">
-                Look
-                <ArrowDownIcon className="transition-transform group-open/look:rotate-180 motion-reduce:transition-none" />
-              </summary>
-              <div className="pt-4">
-                <SettingsFields
-                  fields={panel.look}
-                  values={current.props}
-                  disabled={readOnly}
-                  unsetLabel="As the block has it"
-                  onChange={(props) => change(current, props)}
-                />
+              <h3 id="add-section-pick" className="text-body m-0 font-bold">
+                Or pick a section
+              </h3>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {EDITOR_BLOCKS.map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    className="border-lv-border text-lv-text hover:border-lv-link rounded-tile min-h-12 cursor-pointer border-2 bg-transparent px-3 py-2 text-start font-[inherit] font-semibold transition-colors"
+                    onClick={() => void add(type)}
+                  >
+                    {blockPanel(type)?.label}
+                  </button>
+                ))}
               </div>
-            </details>
-          </section>
-        ) : null}
-      </section>
+            </div>
+          </Sheet>
 
-      <section
-        aria-labelledby="editor-preview"
-        className="flex min-w-0 flex-1 scroll-mt-4 flex-col gap-4 lg:sticky lg:top-4"
-      >
-        <div className="min-h-control flex flex-wrap items-center justify-between gap-2">
-          <h2
-            id="editor-preview"
-            className="text-lead m-0 scroll-mt-4 font-bold"
+          <Sheet
+            ref={publishSheet}
+            id="publish-page"
+            title={
+              publishWord === 'Publish' ? 'Publish your page' : publishWord
+            }
           >
-            Preview
-          </h2>
-          <div
-            role="group"
-            aria-label="Screen"
-            className="border-lv-border bg-lv-card flex gap-0.5 rounded-full border-2 p-0.5"
-          >
-            {(Object.keys(SCREENS) as Screen[]).map((key) => {
-              const Icon = SCREENS[key].icon;
-              return (
-                <IconButton
-                  key={key}
-                  label={SCREENS[key].label}
-                  aria-pressed={screen === key}
-                  look={screen === key ? 'primary' : 'quiet'}
-                  side="bottom"
-                  align={key === 'desktop' ? 'end' : 'center'}
-                  className="border-0 shadow-none hover:shadow-none"
-                  icon={<Icon />}
-                  onClick={() => setScreen(key)}
-                />
-              );
-            })}
-          </div>
-        </div>
-        <div className="bg-lv-surface border-lv-border rounded-card border-2 p-2 sm:p-4">
-          <div
-            data-preview-screen={screen}
-            className="bg-lv-bg rounded-card mx-auto w-full overflow-x-auto text-base shadow-sm transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
-            style={{ maxWidth: SCREENS[screen].width }}
-          >
-            {readOnly ? (
-              <PreviewMode>
-                <CreatorPage blocks={preview} frame={frame} preview />
-              </PreviewMode>
+            {status === 'paused' ? (
+              <p className="m-0">
+                The Levuche team paused this page after a report, so it
+                can&apos;t be published.{' '}
+                <Link
+                  href={`/sites/${workspaceId}`}
+                  className="text-lv-link font-semibold underline-offset-4 hover:underline"
+                >
+                  See why, and ask us to look again
+                </Link>
+              </p>
+            ) : blocks.length === 0 || fixes.length ? (
+              <>
+                <p className="m-0">
+                  Fix these first. Nothing changes for visitors until you
+                  publish.
+                </p>
+                <ul className="m-0 flex flex-col gap-3 pl-5">
+                  {blocks.length === 0 ? (
+                    <li data-needs-fix>
+                      Add at least one section to your page.
+                    </li>
+                  ) : null}
+                  {fixes.map((fix) => (
+                    <li key={fix.id} data-needs-fix>
+                      <span className="font-semibold">{fix.label}:</span>{' '}
+                      {fix.problems.join(' ')}{' '}
+                      <button
+                        type="button"
+                        className="text-lv-link cursor-pointer border-0 bg-transparent p-0 font-[inherit] font-semibold underline-offset-4 hover:underline"
+                        onClick={() => {
+                          publishSheet.current?.close();
+                          showSettings(fix.id);
+                        }}
+                      >
+                        Fix {fix.label.toLowerCase()}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : !paid ? (
+              <>
+                <p className="m-0">
+                  Building your page and the private link are free. To put it at
+                  your link for everyone to see, buy your page first.
+                </p>
+                <Link
+                  href={`/sites/${workspaceId}/publish`}
+                  className={buttonClasses('primary', 'self-start')}
+                >
+                  Buy your page
+                </Link>
+              </>
+            ) : !changes ? (
+              <p className="m-0">
+                Nothing has changed since you last published. Your page is up to
+                date.
+              </p>
             ) : (
-              // Words are typed on the page itself; a link, picture or other
-              // setting picked there opens its field in the panel.
-              <EditMode
-                onEdit={edited}
-                onPick={picked}
-                readValue={({ block: id, path }) => {
-                  const value = readAt(
-                    blocks.find((b) => b.id === id)?.props ?? {},
-                    path
-                  );
-                  return typeof value === 'string' ? value : undefined;
-                }}
-              >
-                <CreatorPage blocks={preview} frame={frame} preview />
-              </EditMode>
+              <form action={publishSite} className="flex flex-col gap-3">
+                <input type="hidden" name="workspaceId" value={workspaceId} />
+                {status === 'offline' ? (
+                  <p className="m-0">
+                    Your page is taken down, so visitors see this version once
+                    you put it back.
+                  </p>
+                ) : (
+                  <p className="m-0">
+                    {published
+                      ? 'Visitors see your changes as soon as you update.'
+                      : 'Your page goes up at your link for anyone to see.'}
+                  </p>
+                )}
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="publish-sheet-note" className="font-semibold">
+                    What changed? (optional)
+                  </label>
+                  <input
+                    id="publish-sheet-note"
+                    name="note"
+                    maxLength={200}
+                    aria-describedby="publish-sheet-note-help"
+                    className="min-h-control border-lv-field-border bg-lv-card text-lv-text rounded-tile sm:text-body w-full border-2 px-3 text-base"
+                  />
+                  <p
+                    id="publish-sheet-note-help"
+                    className="text-lv-text-2 text-small m-0"
+                  >
+                    Kept with your earlier versions, in Settings.
+                  </p>
+                </div>
+                <button
+                  type="submit"
+                  disabled={!settled}
+                  className={buttonClasses('primary', 'self-start')}
+                >
+                  {settled ? publishWord : 'Saving your last change…'}
+                </button>
+              </form>
             )}
-          </div>
-        </div>
-      </section>
+          </Sheet>
 
-      {readOnly ? null : (
-        <>
           {linkMenu ? (
             <LinkMenu
               key={linkMenu.id}
@@ -923,7 +1176,16 @@ export function PageEditor({
           <PastedNotice
             onDismiss={() => setPasted(null)}
             actions={
-              pastedNote?.kind === 'added' ? (
+              pastedNote?.kind === 'deleted' ? (
+                <button
+                  type="button"
+                  aria-label={`Undo removing ${pastedNote.label}`}
+                  className={buttonClasses('outline', 'px-3')}
+                  onClick={() => void undoPaste()}
+                >
+                  Undo
+                </button>
+              ) : pastedNote?.kind === 'added' ? (
                 <>
                   {pastedNote.needs ? (
                     <button
@@ -954,7 +1216,8 @@ export function PageEditor({
               ? null
               : pastedNote?.kind === 'added'
                 ? `Added ${pastedNote.label}.`
-                : pastedNote?.kind === 'removed'
+                : pastedNote?.kind === 'removed' ||
+                    pastedNote?.kind === 'deleted'
                   ? `Removed ${pastedNote.label}.`
                   : null}
           </PastedNotice>

@@ -36,14 +36,14 @@ async function makeSite(page: Page, name: string, handle = newHandle()) {
 }
 
 const saved = (page: Page) =>
-  expect(page.locator('[data-save]')).toHaveText('All changes saved.');
+  expect(page.locator('[data-save]')).toHaveText('Saved');
 
 /** Takes the empty social icons and links off, leaving the profile. */
 async function removeEmptyBlocks(page: Page, id: string) {
   await page.goto(`/sites/${id}/edit`);
   for (const name of ['Social icons', 'Links']) {
+    await page.getByRole('button', { name, exact: true }).click();
     await page.getByRole('button', { name: `Remove ${name}` }).click();
-    await page.getByRole('button', { name: 'Remove', exact: true }).click();
     await saved(page);
   }
 }
@@ -85,8 +85,59 @@ test('a draft that needs a fix is listed, with a link to the block', async ({
   await page.getByRole('link', { name: 'Fix links' }).click();
   await expect(page).toHaveURL(new RegExp(`/sites/${id}/edit\\?block=`));
   await expect(
-    page.getByRole('heading', { name: 'Links', level: 2 })
+    page.getByRole('button', { name: 'Links', exact: true })
+  ).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('Publish is a sheet in the editor, and says "Update" after the first time', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'From the editor');
+  await page.goto(`/sites/${id}/edit`);
+  const open = () => page.locator('[data-open-publish]').click();
+
+  // Empty sections are listed first, each with a way to it.
+  await open();
+  let sheet = page.getByRole('dialog', { name: 'Publish your page' });
+  await expect(sheet.locator('[data-needs-fix]')).toHaveCount(2);
+  await expectNoA11yViolations(page);
+  await sheet.getByRole('button', { name: 'Fix links' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(
+    page.getByRole('button', { name: 'Links', exact: true })
+  ).toHaveAttribute('aria-expanded', 'true');
+
+  // Not bought yet: buying is on the publish screen.
+  await removeEmptyBlocks(page, id);
+  await open();
+  await expect(
+    sheet.getByRole('link', { name: 'Buy your page' })
   ).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Bought: published from the sheet, with a note.
+  await markPaid(request, id);
+  await page.reload();
+  await open();
+  await sheet.getByLabel('What changed? (optional)').fill('First go');
+  await sheet.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.waitForURL(/[?&]done=published-1/);
+  await expect(
+    page.getByRole('region', { name: 'Your page is live' })
+  ).toBeVisible();
+
+  // After that it's "Update your page", and it says when nothing changed.
+  await page.goto(`/sites/${id}/edit`);
+  await expect(page.locator('[data-open-publish]')).toHaveText(
+    'Update your page'
+  );
+  await open();
+  sheet = page.getByRole('dialog', { name: 'Update your page' });
+  await expect(sheet).toContainText(
+    'Nothing has changed since you last published.'
+  );
 });
 
 test('a page is bought before it first goes live', async ({ page }) => {
