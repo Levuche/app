@@ -102,10 +102,13 @@ what's my link. Visits and clicks join as a fourth with #27.
   "Changes not live yet" badge for viewers only, `GuideLink sites`.
 - One next-step card, editors only, first that applies: `back-online` when
   taken down and admin (`data-next="back-online"`, primary "Put back
-  online"); `setup` while first steps aren't done (and not paused) →
-  `FirstSteps`; `publish` when live or taken down with changes
-  (`data-next="publish"`, primary link "Review and publish"). None when all
-  is done.
+  online"); `publish` when live or taken down with changes
+  (`data-next="publish"`, primary link "Review and publish"); `setup` while
+  first steps aren't done (and not paused) → `FirstSteps`. None when all is
+  done. Changes waiting to go live beat optional setup (a live page with
+  no policies yet still says "Review and publish" first). Tests that mean
+  "no publish card" check `[data-next="publish"]`, not `[data-next]`:
+  `FirstSteps` marks its own next step with `data-next` too.
 - `FirstSteps` (`first-steps.tsx`, logic and `action` words in
   `src/lib/first-steps.ts`): "Get your page out", "N of 4 done"; done steps
   ticked, the next one bold with a filled number (`data-next`), later ones

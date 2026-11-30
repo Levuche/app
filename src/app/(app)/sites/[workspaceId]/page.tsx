@@ -64,16 +64,16 @@ export default async function SitePage({ params }: Props) {
     published: site.liveVersion !== null,
   });
 
-  // The one next step, in order of what matters most: a page taken down
-  // comes before setting up the rest.
+  // The one next step, in order of what matters most: a page taken down,
+  // then changes visitors don't see yet, then setting up the rest.
   const next: 'setup' | 'back-online' | 'publish' | null = !editor
     ? null
     : offline && role === 'admin'
       ? 'back-online'
-      : steps.some((step) => !step.done) && !paused
-        ? 'setup'
-        : changes && (live || offline)
-          ? 'publish'
+      : changes && (live || offline)
+        ? 'publish'
+        : steps.some((step) => !step.done) && !paused
+          ? 'setup'
           : null;
 
   return (

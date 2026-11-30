@@ -223,7 +223,9 @@ test('publishing makes a version live, and an older one can go live again', asyn
 
   await page.goto(`/sites/${id}`);
   await expect(page.locator('[data-status="live"]')).toHaveText('Live');
-  await expect(page.locator('[data-next]')).toHaveCount(0);
+  // Nothing new to publish: setting up the rest is the next step, not
+  // publishing.
+  await expect(page.locator('[data-next="publish"]')).toHaveCount(0);
 
   // A change to the draft makes publishing Home's next step.
   await page.goto(`/sites/${id}/edit`);
