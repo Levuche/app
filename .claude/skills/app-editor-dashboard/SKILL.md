@@ -170,6 +170,11 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   (`view` state hides one column with `max-lg:hidden`); the editor adds
   `max-lg:pb-24`, and the pasted notice sits above it. **One** status
   element serves both places, so e2e's `[data-save]` stays unique.
+  In e2e's phone project only one column shows: call the spec's
+  `seePreview(page)` (clicks the bar's Preview when it's visible) before a
+  `toBeVisible`, `getByRole` or click in `[data-preview-screen]`, and again
+  after a reload. Anything that opens a field ("Add what it is", a part
+  picked on the page, a frame's Edit) switches back to the list.
 - Columns `flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8`.
   - Left (`w-full lg:max-w-md xl:max-w-lg`): h2 "Sections", an `<ol>` of
     accordion items: `<h3><button aria-expanded aria-controls>` with the
@@ -178,7 +183,9 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     when it has look fields, and Up, Down, Duplicate, Remove (labelled
     "Move X up", "Remove X"…). Remove is immediate; the note says "Removed
     X." with Undo (and Ctrl+Z) for 10 s, which re-adds the block with its
-    props at its place. Then one dashed "Add a section" button.
+    props at its place, open. Profile is open on load and a restored or
+    added section opens, so a test that clicks its button **closes** it:
+    check `aria-expanded` instead. Then one dashed "Add a section" button.
   - Right (`flex-1 lg:sticky lg:top-4`): screen switch (lg only: a phone
     shows the phone preview), preview at phone 390, tablet 820, desktop
     1200 max width, scrolls inside `lg:max-h-[calc(100dvh-7rem)]`. **Sticky

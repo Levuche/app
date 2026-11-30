@@ -68,6 +68,18 @@ const blockList = (page: Page) =>
       items.map((item) => item.getAttribute('data-editor-block'))
     );
 
+/**
+ * Below the editor's wide layout (the phone project), the sections and the
+ * preview take turns, switched in the bottom bar; on a computer both show,
+ * and there's no switch.
+ */
+async function seePreview(page: Page) {
+  const show = page
+    .locator('[data-editor-bar]')
+    .getByRole('button', { name: 'Preview', exact: true });
+  if (await show.isVisible()) await show.click();
+}
+
 const notice = (page: Page) => page.locator('[data-pasted-notice]');
 
 test('a pasted video link adds a video under the selected block, and Undo takes it away', async ({
@@ -101,6 +113,7 @@ test('a pasted video link adds a video under the selected block, and Undo takes 
   await notice(page).getByRole('button', { name: 'Add what it is' }).click();
   await expect(page.locator('[data-setting="title"] input')).toBeFocused();
   await page.keyboard.type('A song I love');
+  await seePreview(page);
   await expect(
     page.locator('[data-preview-screen] [data-block="youtube-video"]')
   ).toBeVisible();
@@ -172,6 +185,7 @@ test('a page that fits more than one block offers a menu', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(notice(page)).toContainText('Added Links.');
   await saved(page);
+  await seePreview(page);
   await expect(
     page
       .locator('[data-preview-screen]')
@@ -193,6 +207,7 @@ test('a social profile can become a card', async ({ page }) => {
   await menu.getByRole('menuitem', { name: 'Instagram card' }).click();
   await expect(notice(page)).toContainText('Added Social card.');
   await saved(page);
+  await seePreview(page);
   await expect(
     page.locator('[data-preview-screen] [data-block="social-card"]')
   ).toBeVisible();

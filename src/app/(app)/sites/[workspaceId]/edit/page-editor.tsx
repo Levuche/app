@@ -1192,6 +1192,7 @@ export function PageEditor({
                       type="button"
                       className={buttonClasses('quiet', 'px-3')}
                       onClick={() => {
+                        setView('edit');
                         setSelected(pastedNote.id);
                         showSetting.current = pastedNote.needs?.name ?? '';
                         setAsked((n) => n + 1);

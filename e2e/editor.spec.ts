@@ -33,6 +33,18 @@ async function makeSite(page: Page, name: string) {
 const saved = (page: Page) =>
   expect(page.locator('[data-save]')).toHaveText('Saved');
 
+/**
+ * Below the editor's wide layout (the phone project), the sections and the
+ * preview take turns, switched in the bottom bar; on a computer both show,
+ * and there's no switch.
+ */
+async function seePreview(page: Page) {
+  const show = page
+    .locator('[data-editor-bar]')
+    .getByRole('button', { name: 'Preview', exact: true });
+  if (await show.isVisible()) await show.click();
+}
+
 const blockList = (page: Page) =>
   page
     .locator('[data-editor-block]')
@@ -42,6 +54,7 @@ const blockList = (page: Page) =>
 
 test('a creator fills in their links and sees them in the preview', async ({
   page,
+  isMobile,
 }) => {
   await signInAs(page, newCreator());
   await makeSite(page, 'Riya bakes');
@@ -67,6 +80,7 @@ test('a creator fills in their links and sees them in the preview', async ({
   await page.getByRole('button', { name: 'Add link', exact: true }).click();
   await page.getByLabel(/^Title/).fill('Order a cake');
   await page.getByLabel(/^Address/).fill('https://example.com/cakes');
+  await seePreview(page);
   await expect(
     preview.getByRole('link', { name: /Order a cake/ })
   ).toBeVisible();
@@ -74,14 +88,21 @@ test('a creator fills in their links and sees them in the preview', async ({
 
   // Still there after a reload: it was saved as the draft.
   await page.reload();
+  await seePreview(page);
   await expect(
     page
       .locator('[data-preview-screen]')
       .getByRole('link', { name: /Order a cake/ })
   ).toBeVisible();
 
-  // The preview takes the width of each screen.
-  await page.getByRole('button', { name: 'Computer' }).click();
+  // The preview takes the width of each screen. A phone has room for its
+  // own width only, so it has no switch.
+  const computer = page.getByRole('button', { name: 'Computer' });
+  if (isMobile) {
+    await expect(computer).toBeHidden();
+    return;
+  }
+  await computer.click();
   await expect(page.locator('[data-preview-screen]')).toHaveAttribute(
     'data-preview-screen',
     'desktop'
@@ -139,7 +160,10 @@ test('blocks are added, moved and removed', async ({ page }) => {
     'text-block',
     'link-list',
   ]);
-  await page.getByRole('button', { name: 'Social icons', exact: true }).click();
+  // It comes back open, where it was.
+  await expect(
+    page.getByRole('button', { name: 'Social icons', exact: true })
+  ).toHaveAttribute('aria-expanded', 'true');
   await page.getByRole('button', { name: 'Remove Social icons' }).click();
   await saved(page);
 
@@ -158,6 +182,7 @@ test('blocks are typed on, moved, added, removed and copied on the page itself',
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'On the page');
   await page.goto(`/sites/${id}/edit`);
+  await seePreview(page);
   const preview = page.locator('[data-preview-screen]');
   // Each block in the preview is in a frame named for it, with its buttons.
   const frame = (name: string) =>
@@ -322,11 +347,13 @@ test('a creator uploads a profile picture (#24)', async ({ page, request }) => {
     .getByRole('navigation', { name: 'Your page' })
     .getByRole('link', { name: 'Page' })
     .click();
-  await page
-    .locator('[data-editor-block="creator-header"]')
-    .getByRole('button')
-    .first()
-    .click();
+  // The first section, the profile, opens with the editor.
+  await expect(
+    page
+      .locator('[data-editor-block="creator-header"]')
+      .getByRole('button')
+      .first()
+  ).toHaveAttribute('aria-expanded', 'true');
 
   // Something that isn't a picture is turned away in plain words.
   await page.getByLabel('Upload profile picture').setInputFiles({
