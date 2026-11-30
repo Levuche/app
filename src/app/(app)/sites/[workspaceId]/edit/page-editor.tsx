@@ -51,6 +51,7 @@ import type { Block } from '@/lib/db';
 import { designTheme, type PageDesign } from '@/lib/design';
 import { pathsUp, readAt, setAt } from '@/lib/edit-paths';
 import { firstSteps } from '@/lib/first-steps';
+import { fillLinkCard } from '@/lib/link-details';
 import type { PageFrame } from '@/lib/page-layout';
 import { linkChoices, linkFromPaste, type LinkChoice } from '@/lib/paste-link';
 import { pictureSide } from '@/lib/pictures';
@@ -64,6 +65,7 @@ import {
   saveBlock,
   saveDesign,
   savePageFrame,
+  readLinkCard,
   startPictureUpload,
 } from './actions';
 import { publishSite } from '../publish/actions';
@@ -145,6 +147,8 @@ type Pasted =
       label: string;
       /** The first setting it still needs, by name and label. */
       needs?: { name: string; label: string };
+      /** A link card reading its page (#5): while it does, and how it went. */
+      reading?: 'busy' | 'filled' | 'failed';
     }
   | { kind: 'removed'; label: string }
   /** A section taken off the page, with what it said, to put back. */
@@ -233,6 +237,11 @@ export function PageEditor({
 }) {
   const [uploadPicture] = useState(() => pictureUploader(workspaceId));
   const [blocks, setBlocks] = useState(initialBlocks);
+  // The blocks as they are now, for work that finishes later (#5).
+  const blocksNow = useRef(blocks);
+  useEffect(() => {
+    blocksNow.current = blocks;
+  });
   const [selected, setSelected] = useState<string | null>(
     initialBlocks.find((b) => b.id === initialSelected)?.id ??
       initialBlocks[0]?.id ??
@@ -408,12 +417,44 @@ export function PageEditor({
     const needs = blockPanel(choice.type)?.settings.find((field) =>
       missing.has(field.label)
     );
+    const card = choice.type === 'link-card';
     setPasted({
       kind: 'added',
       id: block.id,
       label: blockPanel(choice.type)?.label ?? choice.label,
       needs: needs && { name: needs.name, label: needs.label },
+      ...(card ? { reading: 'busy' as const } : {}),
     });
+    if (card) await fillFromPage(block, choice.props);
+  };
+
+  /**
+   * Fills a link card in from the page it links to (#5): its title, line,
+   * picture and icon, only where the creator hasn't typed anything since.
+   */
+  const fillFromPage = async (
+    block: Block,
+    started: Record<string, unknown>
+  ) => {
+    const href = String(started.href ?? '');
+    let read: Awaited<ReturnType<typeof readLinkCard>> | null = null;
+    try {
+      read = await readLinkCard(workspaceId, href);
+    } catch {
+      read = null;
+    }
+    const ok = read && 'ok' in read ? read.ok : null;
+    const current = blocksNow.current.find((b) => b.id === block.id);
+    const next =
+      ok && current
+        ? fillLinkCard(current.props, ok, String(started.title ?? ''))
+        : null;
+    if (current && next) change(current, next);
+    setPasted((note) =>
+      note?.kind === 'added' && note.id === block.id
+        ? { ...note, reading: next ? 'filled' : 'failed' }
+        : note
+    );
   };
 
   /**
@@ -1373,7 +1414,13 @@ export function PageEditor({
             {linkMenu
               ? null
               : pastedNote?.kind === 'added'
-                ? `Added ${pastedNote.label}.`
+                ? pastedNote.reading === 'busy'
+                  ? `Added ${pastedNote.label}. Reading the page…`
+                  : pastedNote.reading === 'filled'
+                    ? `Added ${pastedNote.label}, filled in from the page.`
+                    : pastedNote.reading === 'failed'
+                      ? `Added ${pastedNote.label}. The page couldn’t be read, so check its title.`
+                      : `Added ${pastedNote.label}.`
                 : pastedNote?.kind === 'removed' ||
                     pastedNote?.kind === 'deleted'
                   ? `Removed ${pastedNote.label}.`

@@ -137,18 +137,24 @@ test('a page that only looks like a profile is a plain link', () => {
   assert.equal(socialProfile('https://example.com/@riya'), null);
 });
 
-test('any other page is a link first, or a booking page, map or code', () => {
+test('any other page is a link first, or a card, booking page, map or code', () => {
   const choices = linkChoices('https://www.example.com/cakes');
   assert.deepEqual(
     choices.map((c) => c.type),
-    ['link-list', 'booking-embed', 'map-card', 'qr-code']
+    ['link-list', 'link-card', 'booking-embed', 'map-card', 'qr-code']
   );
   assert.deepEqual(choices[0].props, {
     links: [{ label: 'example.com', href: 'https://www.example.com/cakes' }],
   });
+  // The card starts with the site's name; the page fills in the rest (#5).
+  assert.deepEqual(choices[1].props, {
+    href: 'https://www.example.com/cakes',
+    title: 'example.com',
+  });
   // A booking page shows in a frame, which takes https only.
   assert.deepEqual(types('http://example.com/book'), [
     'link-list',
+    'link-card',
     'map-card',
     'qr-code',
   ]);

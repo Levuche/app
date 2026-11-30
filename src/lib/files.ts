@@ -168,15 +168,39 @@ export async function finishUpload(
   )
     return { error: 'too-big' };
 
+  const kept = await keepPicture(db, bucket, {
+    siteId: upload.siteId,
+    by: upload.uploadedBy,
+    bytes: sent,
+    type: upload.type,
+  });
+  return kept;
+}
+
+/**
+ * Keeps a picture's bytes for a site: once they read as a JPEG, PNG or WebP
+ * (of `type`, when given), no bigger than MAX_SIDE, with their camera and
+ * location data out, and only while the site has room. Uploads end here,
+ * and so do pictures copied from a linked page (#5).
+ */
+export async function keepPicture(
+  db: D1Database,
+  bucket: FileBucket,
+  picture: { siteId: string; by: string; bytes: Uint8Array; type?: PictureType }
+): Promise<FinishResult> {
+  const sent = picture.bytes;
+  if (sent.length === 0 || sent.length > MAX_PICTURE_BYTES)
+    return { error: 'too-big' };
   const info = readPicture(sent);
-  if (!info || info.type !== upload.type) return { error: 'wrong-type' };
+  if (!info || (picture.type && info.type !== picture.type))
+    return { error: 'wrong-type' };
   if (info.width < 1 || info.height < 1) return { error: 'broken' };
   if (info.width > MAX_SIDE || info.height > MAX_SIDE)
     return { error: 'too-large' };
   const clean = stripPictureData(sent, info.type);
   if (!clean) return { error: 'broken' };
   if (
-    (await storageUsed(db, upload.siteId)) + clean.length >
+    (await storageUsed(db, picture.siteId)) + clean.length >
     SITE_STORAGE_BYTES
   )
     return { error: 'full' };
@@ -192,18 +216,18 @@ export async function finishUpload(
     )
     .bind(
       id,
-      upload.siteId,
+      picture.siteId,
       info.type,
       clean.length,
       info.width,
       info.height,
-      upload.uploadedBy
+      picture.by
     )
     .run();
   return {
     file: {
       id,
-      siteId: upload.siteId,
+      siteId: picture.siteId,
       type: info.type,
       bytes: clean.length,
       width: info.width,

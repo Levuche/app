@@ -13,13 +13,14 @@ import {
   type FileBucket,
   fileKey,
   finishUpload,
+  keepPicture,
   keptFiles,
   startUpload,
   storageUsed,
   storedFile,
   sweepFiles,
 } from './files.ts';
-import { MAX_PICTURE_BYTES, SITE_STORAGE_BYTES } from './pictures.ts';
+import { MAX_PICTURE_BYTES, MAX_SIDE, SITE_STORAGE_BYTES } from './pictures.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-files-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -291,4 +292,42 @@ test("a page's own pictures are kept for it, and only for it", async () => {
   ]);
   assert.deepEqual([...kept], [mine.file.id]);
   assert.equal((await keptFiles(db, site.id, [])).size, 0);
+});
+
+test('a picture copied from a linked page is kept like an upload (#5)', async () => {
+  const site = await newSite('files-copied');
+  const { bucket, objects } = memoryBucket();
+  const kept = await keepPicture(db, bucket, {
+    siteId: site.id,
+    by: 'creator-1',
+    bytes: png(30, 15),
+  });
+  assert.ok('file' in kept);
+  assert.equal(kept.file.siteId, site.id);
+  assert.deepEqual([kept.file.width, kept.file.height], [30, 15]);
+  // Its text data is out, as with an upload.
+  const saved = objects.get(fileKey(kept.file.id));
+  assert.ok(saved);
+  assert.ok(!Buffer.from(saved).includes('Location'));
+  assert.equal((await storedFile(db, kept.file.id))?.id, kept.file.id);
+
+  // Anything that isn't a JPEG, PNG or WebP is turned away.
+  assert.deepEqual(
+    await keepPicture(db, bucket, {
+      siteId: site.id,
+      by: 'creator-1',
+      bytes: new TextEncoder().encode(
+        '<svg xmlns="http://www.w3.org/2000/svg"/>'
+      ),
+    }),
+    { error: 'wrong-type' }
+  );
+  assert.deepEqual(
+    await keepPicture(db, bucket, {
+      siteId: site.id,
+      by: 'creator-1',
+      bytes: png(MAX_SIDE + 1, 10),
+    }),
+    { error: 'too-large' }
+  );
 });

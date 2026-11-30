@@ -12,6 +12,8 @@ test.skip(
 
 const COOKIE = 'bb-session-id-testtest';
 const APP = 'http://localhost:3100';
+/** The menu's Link choice, by its name and hint (not "Link card"). */
+const LINK = /^Link A button/;
 
 const newCreator = () => `e2e-${randomUUID()}`;
 const newHandle = () => `t-${randomUUID().slice(0, 8)}`;
@@ -157,19 +159,19 @@ test('a page that fits more than one block offers a menu', async ({ page }) => {
   await paste(page, link);
   const menu = page.getByRole('menu', { name: 'Add this link as' });
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole('menuitem')).toHaveCount(4);
+  await expect(menu.getByRole('menuitem')).toHaveCount(5);
   // The first choice has the keyboard; the arrow keys move between them.
-  await expect(menu.getByRole('menuitem', { name: /^Link\b/ })).toBeFocused();
+  await expect(menu.getByRole('menuitem', { name: LINK })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(
-    menu.getByRole('menuitem', { name: /^Booking page\b/ })
+    menu.getByRole('menuitem', { name: /^Link card\b/ })
   ).toBeFocused();
   await page.keyboard.press('End');
   await expect(
     menu.getByRole('menuitem', { name: /^QR code\b/ })
   ).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(menu.getByRole('menuitem', { name: /^Link\b/ })).toBeFocused();
+  await expect(menu.getByRole('menuitem', { name: LINK })).toBeFocused();
   await expectNoA11yViolations(page);
 
   // Escape closes it and adds nothing.
@@ -184,7 +186,7 @@ test('a page that fits more than one block offers a menu', async ({ page }) => {
   // Picked with Enter: a list holding the link, named for its site.
   await focusNothing(page);
   await paste(page, link);
-  await expect(menu.getByRole('menuitem', { name: /^Link\b/ })).toBeFocused();
+  await expect(menu.getByRole('menuitem', { name: LINK })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(notice(page)).toContainText('Added Links.');
   await saved(page);
@@ -257,4 +259,29 @@ test('a link typed into "Paste a link" adds its block too', async ({
   await expect(field).toHaveValue('');
   await saved(page);
   expect(await blockList(page)).toContain('link-embed');
+});
+
+test('a link card starts with the site’s name and fills in from the page (#5)', async ({
+  page,
+}) => {
+  await openEditor(page, 'Pasted card');
+  // A name that never reaches the web (.example), so the page can't be read
+  // and the card keeps what it started with.
+  const link = 'https://bakery.example/cakes';
+
+  await focusNothing(page);
+  await paste(page, link);
+  const menu = page.getByRole('menu', { name: 'Add this link as' });
+  await menu.getByRole('menuitem', { name: /^Link card\b/ }).click();
+  await expect(notice(page)).toContainText(
+    'Added Link card. The page couldn’t be read, so check its title.'
+  );
+  await saved(page);
+  expect(await blockList(page)).toContain('link-card');
+  await seePreview(page);
+  await expect(
+    page
+      .locator('[data-preview-screen]')
+      .getByRole('link', { name: /bakery\.example/ })
+  ).toBeVisible();
 });

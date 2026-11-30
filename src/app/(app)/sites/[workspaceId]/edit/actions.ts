@@ -4,14 +4,22 @@ import { savedProps, isEditorBlock, newBlockProps } from '@/lib/blocks';
 import { requireUser } from '@/lib/buildbase';
 import { type Block, MAX_BLOCKS, siteStore } from '@/lib/db';
 import { readDesign } from '@/lib/design';
-import { startUpload } from '@/lib/files';
+import { fileUrl, keepPicture, startUpload } from '@/lib/files';
+import {
+  canFetchLink,
+  fetchLinkPage,
+  fetchLinkPicture,
+  readLinkDetails,
+} from '@/lib/link-details';
 import { isPageFrame } from '@/lib/page-layout';
 import {
   megabytes,
   MAX_PICTURE_BYTES,
   SITE_STORAGE_BYTES,
 } from '@/lib/pictures';
-import { database, getSite, SITE_EDIT } from '@/lib/sites';
+import { linkReadsUsedUp } from '@/lib/rate-limit';
+import { appUrl } from '@/lib/site';
+import { database, fileBucket, getSite, SITE_EDIT } from '@/lib/sites';
 
 /*
  * What the page editor (#20) saves. Each action checks, through Buildbase,
@@ -148,4 +156,65 @@ export async function savePageFrame(
   return saved
     ? { ok: true }
     : { error: 'This page is gone. Reload to see the latest.' };
+}
+
+/** What a link card can be filled in with, read from its page (#5). */
+export type LinkCardDetails = {
+  title?: string;
+  detail?: string;
+  image?: string;
+  imageAlt?: string;
+  favicon?: string;
+};
+
+/**
+ * Reads the page a link card points to (#5): its title, description,
+ * preview picture and icon. The pictures are copied into the site's own
+ * pictures, so the live page never loads from the other site. Anything that
+ * can't be read is left out; the card keeps what the creator gave it.
+ */
+export async function readLinkCard(
+  workspaceId: string,
+  link: string
+): Promise<EditResult<LinkCardDetails>> {
+  const edit = await editableStore(workspaceId);
+  if (!edit) return { error: NOT_ALLOWED };
+  if (typeof link !== 'string' || !canFetchLink(link))
+    return { error: 'That link’s page can’t be read.' };
+  const user = await requireUser();
+  if (await linkReadsUsedUp(user.id))
+    return {
+      error: 'Too many links read at once. Wait a minute and try again.',
+    };
+
+  const page = await fetchLinkPage(link);
+  if (!page) return { error: 'That link’s page couldn’t be read.' };
+  const read = readLinkDetails(page.html, page.url);
+
+  const db = await database();
+  const bucket = await fileBucket();
+  const keep = async (address: string | undefined) => {
+    if (!address) return undefined;
+    const bytes = await fetchLinkPicture(address, MAX_PICTURE_BYTES);
+    if (!bytes) return undefined;
+    const kept = await keepPicture(db, bucket, {
+      siteId: edit.site.id,
+      by: user.id,
+      bytes,
+    });
+    return 'file' in kept ? fileUrl(appUrl, kept.file.id) : undefined;
+  };
+  const [image, favicon] = await Promise.all([
+    keep(read.image),
+    keep(read.icon),
+  ]);
+  return {
+    ok: {
+      title: read.title,
+      detail: read.detail,
+      image,
+      imageAlt: image ? read.imageAlt : undefined,
+      favicon,
+    },
+  };
 }
