@@ -7,7 +7,9 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
 } from 'react';
+import { BulletListIcon, NumberedListIcon } from '@/components/app-icons';
 import { buttonClasses } from '@/lib/button';
 import {
   MAX_POLICY_DESCRIPTION,
@@ -31,13 +33,17 @@ const control =
 /** How long typing has to stop for before the draft saves. */
 const SAVE_AFTER_MS = 1200;
 
-/** What each formatting button shows. */
-const FORMAT_FACES: Record<Format, string> = {
+/**
+ * What each formatting button shows. The lists are drawn, not typed: a
+ * typed "1." would be words missing from the button's name (axe's
+ * label-content-name-mismatch).
+ */
+const FORMAT_FACES: Record<Format, ReactNode> = {
   heading: 'H',
   bold: 'B',
   italic: 'I',
-  bullets: '•',
-  numbers: '1.',
+  bullets: <BulletListIcon />,
+  numbers: <NumberedListIcon />,
   link: 'Link',
 };
 
