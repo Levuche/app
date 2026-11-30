@@ -46,9 +46,9 @@ async function liveSite(page: Page, request: APIRequestContext, name: string) {
   const id = page.url().split('/sites/')[1];
   await page.goto(`/sites/${id}/edit`);
   for (const block of ['Social icons', 'Links']) {
+    await page.getByRole('button', { name: block, exact: true }).click();
     await page.getByRole('button', { name: `Remove ${block}` }).click();
-    await page.getByRole('button', { name: 'Remove', exact: true }).click();
-    await expect(page.locator('[data-save]')).toHaveText('All changes saved.');
+    await expect(page.locator('[data-save]')).toHaveText('Saved');
   }
   expect(
     (await request.post(`${MOCK}/e2e/paid`, { data: { workspaceId: id } })).ok()

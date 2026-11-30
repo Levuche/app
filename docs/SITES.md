@@ -247,31 +247,36 @@ editor's do (`src/app/(app)/sites/[workspaceId]/edit/actions.ts`).
 
 ## The page editor
 
-`/sites/<workspace id>/edit` edits the site's home page (#20). On the left,
-the page's blocks in reading order (Up, Down, Remove, and "Add a block"),
-and the selected block's settings; on the right, the page as visitors will
-see it, on a phone, a tablet or a computer. Admins and editors change it;
-viewers see the same screen with nothing to change.
+`/sites/<workspace id>/edit` edits the site's home page (#20), under the
+Page tab. On the left, the page's blocks ("sections" on screen) in reading
+order, each opening in place with its settings, Up, Down, Duplicate and
+Remove (at once, with Undo), and one "Add a section" that opens a sheet; on
+the right, the page as visitors will see it, on a phone, a tablet or a
+computer. On a phone, a bar at the bottom switches between the list and the
+preview and holds Publish. Publish opens a sheet with what's left to fix,
+buying, or the publish form, which posts to the publish screen's
+`publishSite`. Admins and editors change it; viewers see the same screen
+with nothing to change.
 
 - **Which blocks:** `EDITOR_BLOCKS` in `src/lib/blocks.ts`, the core blocks
   from @levuche/ui (profile, social icons, links, text and a picture), in
-  the "Add a block" menu; and `LINK_BLOCKS`, which a pasted link adds.
+  the "Add a section" sheet; and `LINK_BLOCKS`, which a pasted link adds.
 - **Pasting a link (#12):** a link pasted anywhere in the editor (outside a
-  text field), or into "Or paste a link", adds the block it fits, right
+  text field), or into "Paste a link" in the Add sheet, adds the block it fits, right
   after the selected block: a video or song plays in a player, a public
   calendar or an event page shows as itself, a social profile becomes a
   card or a link, and any other page a link, booking page, map or QR code.
   When more than one fits, a menu asks which. `linkChoices` in
   `src/lib/paste-link.ts` picks them with @levuche/ui's own link checks
   and parsers only. The editor has no undo of its own yet, so the "Added …"
-  note has an Undo button (and Ctrl+Z) that takes the block off again.
+  note has an Undo button (and Ctrl+Z) that takes the block off again; a
+  removed section's "Removed …" note puts it back the same way.
 - **The settings panel** is drawn from each block's settings in the
   @levuche/ui registry (`blockPanel`, drawn by
   `src/components/settings-fields.tsx`), plus a few of the shared look
-  fields under "Look". A new prop in ui shows up in the panel by itself.
+  fields under "Style". A new prop in ui shows up in the panel by itself.
 - **Saving:** each change saves the block's settings as the draft once
-  typing stops (`saveBlock`), and the status line says "Saving…", "All
-  changes saved." or what went wrong. Only the fields the panel has are
+  typing stops (`saveBlock`), and the status line says "Saving…", "Saved" or what went wrong. Only the fields the panel has are
   kept (`savedProps`), up to 20,000 characters a block and 60 blocks a page.
 - **What shows:** `readyProps` checks every value as the page is drawn: a
   link must be safe, a picture an https address or one uploaded here (see

@@ -19,7 +19,7 @@ import { detailsKindOf } from './legal.ts';
 import { appUrl } from './site.ts';
 
 /**
- * The blocks R1 offers, in the order the "Add a block" menu lists them: the
+ * The blocks R1 offers, in the order the "Add a section" sheet lists them: the
  * core blocks every link-in-bio page is made of. More come from the registry
  * as the editor grows.
  */
@@ -33,7 +33,7 @@ export const EDITOR_BLOCKS = [
 
 /**
  * The blocks a pasted link can add (#12), on top of the menu's: players,
- * profiles, booking pages, maps and codes. They aren't in the "Add a block"
+ * profiles, booking pages, maps and codes. They aren't in the "Add a section"
  * menu, because each one starts from a link (see paste-link.ts), but once on
  * a page they're edited, saved and drawn like any other block.
  */

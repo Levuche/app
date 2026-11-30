@@ -5,11 +5,11 @@ your changes are a draft that only you and your teammates see.
 
 ## Publish
 
-1. On the **Page** tab, choose **Publish**. When your page is live and has
-   changes visitors don't see yet, **Review and publish** on **Home** opens
-   it too.
-2. If anything is listed under **Needs a fix**, choose its **Fix** link,
-   fix it in the editor, then come back.
+1. On the **Page** tab, choose **Publish** (after the first time it's
+   **Update your page**). When your page is live and has changes visitors
+   don't see yet, **Review and publish** on **Home** opens it too.
+2. If anything needs a fix, it's listed with a **Fix** button that opens
+   that section. Fix it, then choose **Publish** again.
 3. The first time, [buy your page](#buy-your-page).
 4. Add a note about what changed if you like. It shows in your
    [versions](versions.md).
@@ -24,7 +24,8 @@ draft, and a new version is kept.
 Building your page and sharing a [preview link](preview-link.md) are free.
 Putting it at your link for everyone takes buying it once.
 
-1. On the Publish screen, choose **Buy for** and the price.
+1. Choose **Buy your page** when Publish asks, then **Buy for** and the
+   price.
 2. Pay on the secure checkout page.
 3. You come back to the Publish screen. Choose **Publish**.
 

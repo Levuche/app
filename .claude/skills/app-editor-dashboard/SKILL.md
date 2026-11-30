@@ -161,27 +161,64 @@ what's my link. Visits and clicks join as a fourth with #27.
 
 ## Editor (`/sites/[workspaceId]/edit`)
 
-- Header: back `IconLink`, `h1` "Edit your page", "Changes save as you go.
-  Visitors see them once you publish.", primary Publish link.
-- `page-editor.tsx`: `flex flex-col gap-6 lg:flex-row lg:items-start
-lg:gap-8`.
-  - Left (`w-full lg:max-w-md xl:max-w-lg`): blocks list with save status
-    (`[data-save]`), rows with up/down/remove icon buttons and an inline
-    "Remove X?" confirm, "Add a block", then the selected block's settings
-    card with a `<details>` "Look" group.
-  - Right (`flex-1 lg:sticky lg:top-4`): screen switch (icon buttons with
-    `aria-pressed`), preview at phone 390, tablet 820, desktop 1200 max
-    width, scrolls inside `lg:max-h-[calc(100dvh-7rem)]`. **Sticky goes on
-    the preview column, not the long settings column.**
+Owner's picks (30 Nov 2026): sections open in place, one Add, Publish as a
+sheet, a phone bar, creators' words on screen ("section", "Style",
+"Saved", "Update your page").
+
+- Page (`edit/page.tsx`): `SiteTabs current="page"`, then `PageEditor` with
+  `heading` (h1 "Edit your page"), `help` (`GuideLink editing`), `notice`
+  (`PrivacyReminder`) and `publishing` (`published`, `changes`, `paid`,
+  `status` from the server).
+- Top row: heading left; Help, then `[data-editor-bar]`: the save line
+  (`[data-save]`, "Saving…", "Saved" or the error; viewers "You can look at
+  this page, but not change it.") and Publish (`[data-open-publish]`,
+  "Publish" until the first version, then "Update your page"). Below `lg`
+  the bar is `max-lg:fixed` at the bottom with a Preview / Edit switch
+  (`view` state hides one column with `max-lg:hidden`); the editor adds
+  `max-lg:pb-24`, and the pasted notice sits above it. **One** status
+  element serves both places, so e2e's `[data-save]` stays unique.
+  In e2e's phone project only one column shows: call the spec's
+  `seePreview(page)` (clicks the bar's Preview when it's visible) before a
+  `toBeVisible`, `getByRole` or click in `[data-preview-screen]`, and again
+  after a reload. Anything that opens a field ("Add what it is", a part
+  picked on the page, a frame's Edit) switches back to the list.
+- Columns `flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8`.
+  - Left (`w-full lg:max-w-md xl:max-w-lg`): h2 "Sections", an `<ol>` of
+    accordion items: `<h3><button aria-expanded aria-controls>` with the
+    number, name and a chevron; the open one (`data-open`, the selected
+    block, Profile on load) holds its fields, a closed `<details>` "Style"
+    when it has look fields, and Up, Down, Duplicate, Remove (labelled
+    "Move X up", "Remove X"…). Remove is immediate; the note says "Removed
+    X." with Undo (and Ctrl+Z) for 10 s, which re-adds the block with its
+    props at its place, open. Profile is open on load and a restored or
+    added section opens, so a test that clicks its button **closes** it:
+    check `aria-expanded` instead. Then one dashed "Add a section" button.
+  - Right (`flex-1 lg:sticky lg:top-4`): screen switch (lg only: a phone
+    shows the phone preview), preview at phone 390, tablet 820, desktop
+    1200 max width, scrolls inside `lg:max-h-[calc(100dvh-7rem)]`. **Sticky
+    goes on the preview column, not the long settings column.** A part
+    picked on the preview switches a phone back to the list.
   - The preview is `@levuche/ui` `<EditMode onEdit onPick readValue>`; each
-    block sits in `<BlockFrame>` (drag, move, duplicate, settings, delete,
-    insert below). Read-only users get `<PreviewMode>` and no frame
-    handlers. The editor owns the block list; blocks never draw their own
-    editor buttons. **There is no general undo yet**: removing asks first,
-    and a pasted link's "Added X" note has its own Undo (below).
+    block sits in `<BlockFrame>` with `FRAME_LABELS` (add "Add a section
+    below", settings "Edit", delete "Remove", which removes at once).
+    Read-only users get `<PreviewMode>` and no frame handlers. The editor
+    owns the block list; blocks never draw their own editor buttons.
+- Sheets: `Sheet` (`src/components/sheet.tsx`), a native modal `<dialog>`
+  (`showModal()` on a ref), bottom sheet on a phone, centred above `sm`,
+  closes on Escape, Close or a backdrop tap. Never put `flex` on the
+  dialog itself (it would show while closed); lay out the inner div.
+  - "Add a section" (`#add-section`): "Paste a link" form first, then
+    "Or pick a section" tiles from `EDITOR_BLOCKS`; a pick adds at the end
+    and opens it.
+  - Publish (`#publish-page`, "Publish your page" / "Update your page"),
+    first that applies: paused; fixes from `blockProblems` on the blocks as
+    they are now, each with "Fix x" that opens the section; not bought →
+    "Buy your page" link to `/publish`; nothing changed → says so; else a
+    form posting `publishSite` with "What changed? (optional)", disabled
+    while a save is pending. It lands on `/publish?done=published-N`.
 - Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (creator-header,
-  social-icons, link-list, text-block, site-image) are the "Add a block"
-  and "Insert a block here" menus. `LINK_BLOCKS` (players, social card,
+  social-icons, link-list, text-block, site-image) are the "Add a section"
+  sheet and the frame's "Add a section here" menu. `LINK_BLOCKS` (players, social card,
   calendar, tickets, booking page, map, QR code) are added only from a
   pasted link; `OFFERED_BLOCKS` is both, and is what `isEditorBlock`,
   `blockPanel`, the save actions and `pageBlocks` accept. A block in
@@ -300,9 +337,10 @@ and the private link are in Settings → More. Outcome via `?done=`.
   More; Home shows status, one next step and the link; land in the editor
   after making a site; creators' words ("page", "section", "Update your
   page" after the first publish). Phone preview on the right of Home (#73).
-- Editor: icon rows for block actions, a segmented screen switch, preview
-  stays in view while settings scroll (#73), edit in place on the preview
-  (#74).
+- Editor: sections open in place with their actions inside, one Add
+  sheet, Remove with Undo instead of a confirm, Publish as a sheet, a phone
+  bar (30 Nov 2026, app#93); a segmented screen switch and the preview in
+  view while settings scroll (#73); edit in place on the preview (#74).
 - Don't redesign Buildbase screens (account, teammates, billing); open them.
 
 ## Checking your change
@@ -314,7 +352,8 @@ app-dev after merge: phone and desktop, light and dark, signed in
 `data-setting`, `data-sharing`, `data-share-preview`, `data-search-state`
 (`e2e/sharing.spec.ts`), `data-guide`, `data-guide-link`, `data-help-guides`,
 `data-link-menu`, `data-pasted-notice`, `data-site-tabs`, `data-tab`,
-`data-first-steps`, `data-step`, `data-next`, `data-next-step`,
+`data-first-steps`, `data-step`, `data-next`, `data-editor-bar`, `data-open-publish`,
+`data-open`, `data-sheet`, `data-next-step`,
 `data-settings`, `data-setting-row`, `data-more`, `data-live-link`,
 `data-share`, `data-tag-links`. Paste in e2e by
 dispatching a `ClipboardEvent('paste')` with a `DataTransfer`
