@@ -62,11 +62,14 @@ export const LINK_TAG_LABELS: Record<
   campaign: { label: 'Campaign', example: 'spring-sale' },
 };
 
-/** The fields of a short link the creator writes. */
-export interface ShortLinkFields extends Record<LinkTag, string> {
+/**
+ * The fields of a short link the creator writes. A type, not an interface,
+ * so it can be read as a plain form (checkShortLink).
+ */
+export type ShortLinkFields = Record<LinkTag, string> & {
   name: string;
   target: string;
-}
+};
 
 export type ShortLinkErrors = Partial<Record<keyof ShortLinkFields, string>>;
 
