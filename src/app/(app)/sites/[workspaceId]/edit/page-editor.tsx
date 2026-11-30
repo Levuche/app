@@ -67,6 +67,7 @@ import {
   startPictureUpload,
 } from './actions';
 import { publishSite } from '../publish/actions';
+import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
 import { DesignPanel } from './design-panel';
 import { SetupStrip } from './setup-strip';
@@ -157,6 +158,8 @@ export type Publishing = {
   changes: boolean;
   paid: boolean;
   status: 'unpublished' | 'live' | 'offline' | 'paused' | 'deleted';
+  /** The page's policies (#10), to choose which go out. */
+  policies: PinChoice[];
 };
 
 /** The menu of blocks a pasted link can become, while it's open. */
@@ -1282,6 +1285,10 @@ export function PageEditor({
                       : 'Your page goes up at your link for anyone to see.'}
                   </p>
                 )}
+                <PolicyPins
+                  workspaceId={workspaceId}
+                  policies={publishing.policies}
+                />
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="publish-sheet-note" className="font-semibold">
                     What changed? (optional)

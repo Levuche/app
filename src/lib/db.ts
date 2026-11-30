@@ -133,11 +133,18 @@ export interface VersionInfo {
   /** The Buildbase user who published it. */
   publishedBy: string;
   publishedAt: string;
+  /** The policy versions it shows (#10), in footer order. */
+  policies: { title: string; number: number }[];
 }
 
 /** True while the draft differs from what visitors see (or nothing is live). */
 export const hasDraftChanges = (site: Site) =>
   !site.livePublishedAt || site.draftChangedAt > site.livePublishedAt;
+
+/** Policy p's newest published version (#10), or null. */
+const NEWEST_PUBLISHED = `(SELECT pv.id FROM policy_versions pv
+  WHERE pv.policy_id = p.id AND pv.status = 'published'
+  ORDER BY pv.number DESC LIMIT 1)`;
 
 /** Sites a version can be published to or made live on. */
 const PUBLISHABLE = "('unpublished', 'live', 'offline')";
@@ -536,7 +543,12 @@ export function siteStore(
     async publish(
       siteId: string,
       publishedBy: string,
-      note: string | null
+      note: string | null,
+      /**
+       * The policies it shows (#10), each at its newest published version.
+       * Left out: every policy that has a published version.
+       */
+      policyIds?: string[]
     ): Promise<number | null> {
       for (let attempt = 0; attempt < 3; attempt++) {
         const site = await get(siteId);
@@ -571,11 +583,32 @@ export function siteStore(
               .prepare(
                 `UPDATE sites SET live_version = ?3,
                  status = CASE status WHEN 'offline' THEN 'offline' ELSE 'live' END,
+                 -- The draft is what just went out, even after republish
+                 -- moved this a moment ahead.
+                 draft_changed_at = min(draft_changed_at, (SELECT published_at
+                   FROM versions WHERE site_id = ?2 AND number = ?3)),
                  updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
                  WHERE id = ?2 AND workspace_id = ?1 AND status IN ${PUBLISHABLE}
                  AND EXISTS (SELECT 1 FROM versions WHERE site_id = ?2 AND number = ?3)`
               )
               .bind(workspaceId, siteId, number),
+            db
+              .prepare(
+                `INSERT INTO version_policies (site_id, version, policy_id, policy_version_id)
+                 SELECT p.site_id, ?3, p.id, ${NEWEST_PUBLISHED}
+                 FROM policies p
+                 WHERE p.site_id = ?2 AND p.removed_at IS NULL
+                 AND p.site_id IN (SELECT id FROM sites WHERE workspace_id = ?1)
+                 AND ${NEWEST_PUBLISHED} IS NOT NULL
+                 AND (?4 IS NULL OR p.id IN (SELECT value FROM json_each(?4)))
+                 AND EXISTS (SELECT 1 FROM versions WHERE site_id = ?2 AND number = ?3)`
+              )
+              .bind(
+                workspaceId,
+                siteId,
+                number,
+                policyIds ? JSON.stringify(policyIds) : null
+              ),
           ]);
           return inserted.meta.changes > 0 ? number : null;
         } catch (error) {
@@ -587,10 +620,13 @@ export function siteStore(
       throw new Error('Too many publishes at once. Try again.');
     },
 
-    /** The site's versions, newest first; none for another's site. */
-    versions: async (siteId: string): Promise<VersionInfo[]> =>
-      (
-        await db
+    /**
+     * The site's versions, newest first, each with the policy versions it
+     * shows; none for another's site.
+     */
+    async versions(siteId: string): Promise<VersionInfo[]> {
+      const [versions, pins] = await db.batch([
+        db
           .prepare(
             `SELECT v.number, v.note, v.published_by AS publishedBy,
              v.published_at AS publishedAt FROM versions v
@@ -598,9 +634,114 @@ export function siteStore(
              WHERE v.site_id = ?2 AND s.workspace_id = ?1
              ORDER BY v.number DESC`
           )
-          .bind(workspaceId, siteId)
-          .all<VersionInfo>()
-      ).results,
+          .bind(workspaceId, siteId),
+        db
+          .prepare(
+            `SELECT vp.version, pv.title, pv.number FROM version_policies vp
+             JOIN sites s ON s.id = vp.site_id
+             JOIN policies p ON p.id = vp.policy_id
+             JOIN policy_versions pv ON pv.id = vp.policy_version_id
+             WHERE vp.site_id = ?2 AND s.workspace_id = ?1
+             ORDER BY p.position, p.created_at`
+          )
+          .bind(workspaceId, siteId),
+      ]);
+      const shown = new Map<number, VersionInfo['policies']>();
+      for (const pin of pins.results as {
+        version: number;
+        title: string;
+        number: number;
+      }[])
+        shown.set(pin.version, [
+          ...(shown.get(pin.version) ?? []),
+          { title: pin.title, number: pin.number },
+        ]);
+      return (versions.results as Omit<VersionInfo, 'policies'>[]).map(
+        (version) => ({ ...version, policies: shown.get(version.number) ?? [] })
+      );
+    },
+
+    /**
+     * "Put it on my live page now" (#10): a new version that is the live
+     * one with only `policyId` changed, at its newest published version, or
+     * taken off when `keep` is false. Unfinished page edits never go out
+     * this way, and the draft still shows as changed if it was. Null when
+     * nothing is live, the site isn't this workspace's or can't change, or
+     * the live version moved meanwhile.
+     */
+    async republish(
+      siteId: string,
+      publishedBy: string,
+      note: string | null,
+      { policyId, keep }: { policyId: string; keep: boolean }
+    ): Promise<number | null> {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const site = await get(siteId);
+        if (!site || site.liveVersion === null) return null;
+        if (!['live', 'offline'].includes(site.status)) return null;
+        const live = site.liveVersion;
+        const row = await db
+          .prepare(
+            'SELECT coalesce(max(number), 0) + 1 AS next FROM versions WHERE site_id = ?1'
+          )
+          .bind(siteId)
+          .first<{ next: number }>();
+        const number = row?.next ?? 1;
+        const made = `EXISTS (SELECT 1 FROM versions WHERE site_id = ?2 AND number = ?3)`;
+        try {
+          const [inserted] = await db.batch([
+            db
+              .prepare(
+                `INSERT INTO versions (site_id, number, snapshot, note, published_by)
+                 SELECT s.id, ?3, v.snapshot, ?5, ?6 FROM sites s
+                 JOIN versions v ON v.site_id = s.id AND v.number = s.live_version
+                 WHERE s.id = ?2 AND s.workspace_id = ?1 AND s.live_version = ?4
+                 AND s.status IN ('live', 'offline')`
+              )
+              .bind(workspaceId, siteId, number, live, note, publishedBy),
+            db
+              .prepare(
+                `INSERT INTO version_policies (site_id, version, policy_id, policy_version_id)
+                 SELECT site_id, ?3, policy_id, policy_version_id
+                 FROM version_policies
+                 WHERE site_id = ?2 AND version = ?4 AND policy_id != ?5
+                 AND ?1 IS NOT NULL AND ${made}`
+              )
+              .bind(workspaceId, siteId, number, live, policyId),
+            db
+              .prepare(
+                `INSERT INTO version_policies (site_id, version, policy_id, policy_version_id)
+                 SELECT p.site_id, ?3, p.id, ${NEWEST_PUBLISHED}
+                 FROM policies p
+                 WHERE p.id = ?4 AND p.site_id = ?2 AND p.removed_at IS NULL
+                 AND ?5 = 1 AND ${NEWEST_PUBLISHED} IS NOT NULL
+                 AND ?1 IS NOT NULL AND ${made}`
+              )
+              .bind(workspaceId, siteId, number, policyId, keep ? 1 : 0),
+            // A draft that differed from the live version still differs
+            // from the new one, which is published a moment after it.
+            db
+              .prepare(
+                `UPDATE sites SET live_version = ?3,
+                 draft_changed_at = CASE
+                   WHEN draft_changed_at > (SELECT published_at FROM versions
+                     WHERE site_id = ?2 AND number = ?4)
+                   THEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+1 seconds')
+                   ELSE draft_changed_at END,
+                 updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+                 WHERE id = ?2 AND workspace_id = ?1 AND live_version = ?4
+                 AND ${made}`
+              )
+              .bind(workspaceId, siteId, number, live),
+          ]);
+          return inserted.meta.changes > 0 ? number : null;
+        } catch (error) {
+          if (!/UNIQUE constraint failed: versions/.test(String(error)))
+            throw error;
+        }
+      }
+      throw new Error('Too many publishes at once. Try again.');
+    },
 
     /**
      * Makes an older (or newer) version the live one. The draft stays as it

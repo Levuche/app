@@ -9,6 +9,7 @@ import { hasDraftChanges, siteStore } from '@/lib/db';
 import { readDesign } from '@/lib/design';
 import { keptFiles } from '@/lib/files';
 import { legalLinks, privacyReminder } from '@/lib/legal';
+import { policiesChanged, policyStore } from '@/lib/policy-store';
 import { ownFiles } from '@/lib/publish';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
 import { PageEditor } from './page-editor';
@@ -40,10 +41,11 @@ export default async function EditPage({ params, searchParams }: Props) {
   const store = siteStore(db, { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   if (!home) notFound();
-  const [blocks, legal, theme] = await Promise.all([
+  const [blocks, legal, theme, policies] = await Promise.all([
     store.blocks(home.id),
     store.legal(site.id),
     store.theme(site.id),
+    policyStore(db, { workspaceId }).list(site.id),
   ]);
   // Uploaded pictures no longer kept for this page, for Publish's checks.
   const shown = blocks.flatMap((one) => ownFiles(one.props));
@@ -80,9 +82,12 @@ export default async function EditPage({ params, searchParams }: Props) {
           }
           publishing={{
             published: site.liveVersion !== null,
-            changes: site.liveVersion !== null && hasDraftChanges(site),
+            changes:
+              site.liveVersion !== null &&
+              (hasDraftChanges(site) || policiesChanged(policies)),
             paid,
             status: site.status,
+            policies,
           }}
         />
       </main>

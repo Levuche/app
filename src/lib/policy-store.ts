@@ -5,6 +5,7 @@
  * deleted site's policies can't be changed until it's brought back.
  */
 import type { D1Database } from '@cloudflare/workers-types';
+import type { Site } from './db.ts';
 import {
   MAX_POLICIES,
   type PolicyFields,
@@ -49,6 +50,21 @@ export type PolicyHistoryEntry = Pick<
   'id' | 'title' | 'slug' | 'note' | 'publishedBy'
 > &
   PolicyStamp;
+
+/**
+ * Whether "Put it on my live page now" can make a new page version: the
+ * page has a live version and is live or taken down, ready to go back.
+ */
+export const canRepublish = (site: Pick<Site, 'status' | 'liveVersion'>) =>
+  site.liveVersion !== null && ['live', 'offline'].includes(site.status);
+
+/**
+ * Whether the next page publish would change the policies visitors see:
+ * a policy whose newest published version isn't the one the live page
+ * shows. Ticking one off in the Publish sheet is a change too.
+ */
+export const policiesChanged = (policies: PolicySummary[]) =>
+  policies.some((one) => one.newest?.number !== one.live?.number);
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 

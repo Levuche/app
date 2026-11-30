@@ -12,7 +12,8 @@ import {
   slugFrom,
   STARTING_TEXT,
 } from '@/lib/policies';
-import { policyStore } from '@/lib/policy-store';
+import { siteStore } from '@/lib/db';
+import { canRepublish, policyStore } from '@/lib/policy-store';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
 
 /*
@@ -26,7 +27,7 @@ const READ_ONLY = 'You can look at this page, but not change it.';
 
 async function editable(form: FormData) {
   const workspaceId = String(form.get('workspaceId') ?? '');
-  const [{ site, can }, user] = await Promise.all([
+  const [{ site, can, paid }, user] = await Promise.all([
     getSite(workspaceId),
     requireUser(),
   ]);
@@ -35,8 +36,41 @@ async function editable(form: FormData) {
     site,
     user,
     allowed: can(SITE_EDIT),
+    // "Put it on my live page now" makes a new page version, so the page
+    // has to be live (or taken down, ready to go back) and bought.
+    onLivePage: paid && canRepublish(site),
     store: policyStore(await database(), { workspaceId }),
   };
+}
+
+/**
+ * "Put it on my live page now" (#10): a new page version that is the live
+ * one with only this policy changed, at its newest published version, or
+ * taken off with keep false. Answers the outcome for ?done=.
+ */
+async function republish(
+  workspaceId: string,
+  siteId: string,
+  userId: string,
+  policyId: string,
+  keep: boolean
+) {
+  const policy = await policyStore(await database(), { workspaceId }).get(
+    siteId,
+    policyId
+  );
+  const newest = policy?.history[0];
+  if (!policy || (keep && !newest)) return 'not-on-page';
+  const title = newest?.title ?? policy.draft?.title ?? 'Policy';
+  const number = await siteStore(await database(), {
+    workspaceId,
+  }).republish(
+    siteId,
+    userId,
+    keep ? `${title}, version ${newest?.number}` : `${title} taken off`,
+    { policyId, keep }
+  );
+  return number ? (keep ? 'on-page-now' : 'off-page-now') : 'not-on-page';
 }
 
 const policyPath = (workspaceId: string, policyId: string) =>
@@ -126,8 +160,10 @@ export async function savePolicy(
   _: PolicyState,
   form: FormData
 ): Promise<PolicyState> {
-  const { workspaceId, site, user, allowed, store } = await editable(form);
+  const { workspaceId, site, user, allowed, onLivePage, store } =
+    await editable(form);
   const policyId = String(form.get('policyId') ?? '');
+  const intent = form.get('intent');
   if (!allowed) return { failed: READ_ONLY };
   const taken = await store.takenSlugs(site.id, policyId);
   const checked = checkPolicyFields(Object.fromEntries(form), taken);
@@ -138,14 +174,44 @@ export async function savePolicy(
     };
   if (!(await store.saveDraft(site.id, policyId, checked.fields)))
     return { failed: 'That didn’t save. Reload the page and try again.' };
-  if (form.get('intent') !== 'publish') return { said: 'Saved' };
+  if (intent !== 'publish' && intent !== 'publish-now')
+    return { said: 'Saved' };
   const number = await store.publish(site.id, policyId, {
     note: policyNote(form.get('note')),
     by: user.id,
   });
   if (!number)
     return { failed: 'That didn’t publish. Reload the page and try again.' };
+  if (intent === 'publish-now' && onLivePage)
+    back(
+      workspaceId,
+      policyId,
+      await republish(workspaceId, site.id, user.id, policyId, true)
+    );
   back(workspaceId, policyId, 'published');
+}
+
+/**
+ * "Put it on my live page now" for a policy's newest published version,
+ * or "Take it off my live page now" with keep=false: a new page version
+ * with only this policy changed. Unfinished page edits never go out.
+ */
+export async function putOnLivePage(form: FormData) {
+  const { workspaceId, site, user, allowed, onLivePage } = await editable(form);
+  const policyId = String(form.get('policyId') ?? '');
+  if (!allowed) back(workspaceId, policyId, 'read-only');
+  if (!onLivePage) back(workspaceId, policyId, 'not-on-page');
+  back(
+    workspaceId,
+    policyId,
+    await republish(
+      workspaceId,
+      site.id,
+      user.id,
+      policyId,
+      form.get('keep') !== 'false'
+    )
+  );
 }
 
 /** "Start a new version": a draft copied from the newest published one. */

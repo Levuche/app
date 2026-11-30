@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
-import { siteStore } from './db.ts';
+import { hasDraftChanges, siteStore } from './db.ts';
 import { MAX_POLICIES, STARTING_TEXT, type PolicyFields } from './policies.ts';
 import { policyStore } from './policy-store.ts';
 
@@ -196,14 +196,6 @@ test('a policy the live page shows is taken off with a publish first', async () 
     null
   );
   assert.equal(number, 1);
-  const pinned = await db
-    .prepare(
-      `INSERT INTO version_policies (site_id, version, policy_id, policy_version_id)
-       SELECT ?1, 1, policy_id, id FROM policy_versions WHERE policy_id = ?2`
-    )
-    .bind(site.id, made.id)
-    .run();
-  assert.equal(pinned.meta.changes, 1);
   const [listed] = await store.list(site.id);
   assert.equal(listed?.live?.number, 1);
   assert.equal((await store.get(site.id, made.id))?.liveNumber, 1);
@@ -213,7 +205,8 @@ test('a policy the live page shows is taken off with a publish first', async () 
   await siteStore(db, { workspaceId: 'ws-pol-live' }).publish(
     site.id,
     'user-1',
-    null
+    null,
+    []
   );
   assert.equal(await store.remove(site.id, made.id), 'removed');
   assert.deepEqual(await store.list(site.id), []);
@@ -270,4 +263,156 @@ test("a deleted page's policies can't change until it's back", async () => {
   );
   assert.equal(await store.saveDraft(site.id, made.id, privacy), false);
   assert.equal(await store.create(site.id, 'terms', privacy), null);
+});
+
+/** A site with a published Privacy policy and Terms, and a draft-only one. */
+async function siteWithPolicies(workspaceId: string, handle: string) {
+  const { site, store } = await newSite(workspaceId, handle);
+  const pages = siteStore(db, { workspaceId });
+  const made = async (kind: 'privacy' | 'terms' | 'refund', title: string) => {
+    const one = await store.create(site.id, kind, {
+      ...privacy,
+      title,
+      slug: kind,
+    });
+    assert.ok(one && typeof one === 'object');
+    return one.id;
+  };
+  const ids = {
+    privacy: await made('privacy', 'Privacy policy'),
+    terms: await made('terms', 'Terms'),
+    refund: await made('refund', 'Refund policy'),
+  };
+  await store.publish(site.id, ids.privacy, { note: null, by: 'user-1' });
+  await store.publish(site.id, ids.terms, { note: null, by: 'user-1' });
+  return { site, store, pages, ids };
+}
+
+const liveNumbers = async (
+  store: ReturnType<typeof policyStore>,
+  siteId: string
+) =>
+  Object.fromEntries(
+    (await store.list(siteId)).map((one) => [one.title, one.live?.number])
+  );
+
+test('a page version pins the ticked policies at their newest version', async () => {
+  const { site, store, pages, ids } = await siteWithPolicies(
+    'ws-pol-pins',
+    'polpins'
+  );
+  // Every published one, by default; a draft-only one can't go out.
+  assert.equal(await pages.publish(site.id, 'user-1', null), 1);
+  assert.deepEqual(await liveNumbers(store, site.id), {
+    'Privacy policy': 1,
+    Terms: 1,
+    'Refund policy': undefined,
+  });
+  // Only the ticked ones, and another site's policy is never pinned.
+  const other = await siteWithPolicies('ws-pol-pins-2', 'polpins2');
+  await store.startDraft(site.id, ids.privacy);
+  await store.publish(site.id, ids.privacy, { note: null, by: 'user-1' });
+  assert.equal(
+    await pages.publish(site.id, 'user-1', null, [
+      ids.privacy,
+      ids.refund,
+      other.ids.terms,
+    ]),
+    2
+  );
+  assert.deepEqual(await liveNumbers(store, site.id), {
+    'Privacy policy': 2,
+    Terms: undefined,
+    'Refund policy': undefined,
+  });
+  const [second, first] = await pages.versions(site.id);
+  assert.deepEqual(second?.policies, [{ title: 'Privacy policy', number: 2 }]);
+  assert.deepEqual(first?.policies, [
+    { title: 'Privacy policy', number: 1 },
+    { title: 'Terms', number: 1 },
+  ]);
+
+  // Going back to version 1 brings back its policies too.
+  assert.equal(await pages.rollback(site.id, 1), true);
+  assert.deepEqual(await liveNumbers(store, site.id), {
+    'Privacy policy': 1,
+    Terms: 1,
+    'Refund policy': undefined,
+  });
+});
+
+test('"Put it on my live page now" changes only that policy', async () => {
+  const { site, store, pages, ids } = await siteWithPolicies(
+    'ws-pol-now',
+    'polnow'
+  );
+  // Nothing is live yet, so there's nothing to put it on.
+  assert.equal(
+    await pages.republish(site.id, 'user-1', null, {
+      policyId: ids.privacy,
+      keep: true,
+    }),
+    null
+  );
+  assert.equal(await pages.publish(site.id, 'user-1', null), 1);
+  const before = await pages.current();
+  assert.ok(before);
+
+  // An unfinished page edit stays in the draft.
+  const [page] = await pages.pages(site.id);
+  assert.ok(page);
+  await pages.addBlock(page.id, 'text', { text: 'Not yet' });
+  await store.startDraft(site.id, ids.privacy);
+  await store.publish(site.id, ids.privacy, {
+    note: 'Added EU visitors',
+    by: 'user-1',
+  });
+  assert.equal(
+    await pages.republish(site.id, 'user-2', 'Privacy policy, version 2', {
+      policyId: ids.privacy,
+      keep: true,
+    }),
+    2
+  );
+  assert.deepEqual(await liveNumbers(store, site.id), {
+    'Privacy policy': 2,
+    Terms: 1,
+    'Refund policy': undefined,
+  });
+  const snapshots = await db
+    .prepare('SELECT number, snapshot FROM versions WHERE site_id = ?1')
+    .bind(site.id)
+    .all<{ number: number; snapshot: string }>();
+  const [one, two] = snapshots.results;
+  assert.equal(two?.snapshot, one?.snapshot);
+  const after = await pages.current();
+  assert.ok(after && hasDraftChanges(after));
+
+  // Taking one off leaves the rest; a draft that matched still matches.
+  await pages.publish(site.id, 'user-1', null);
+  assert.equal(
+    await pages.republish(site.id, 'user-1', null, {
+      policyId: ids.terms,
+      keep: false,
+    }),
+    4
+  );
+  assert.deepEqual(await liveNumbers(store, site.id), {
+    'Privacy policy': 2,
+    Terms: undefined,
+    'Refund policy': undefined,
+  });
+  const latest = await pages.current();
+  assert.ok(latest && !hasDraftChanges(latest));
+
+  // Another workspace can't.
+  assert.equal(
+    await siteStore(db, { workspaceId: 'ws-someone-else' }).republish(
+      site.id,
+      'user-9',
+      null,
+      { policyId: ids.terms, keep: true }
+    ),
+    null
+  );
 });

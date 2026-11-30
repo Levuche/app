@@ -81,13 +81,11 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
     by: 'u',
   });
   await store.publish(site.id, 'u', null);
-  await db
-    .prepare(
-      `INSERT INTO version_policies (site_id, version, policy_id, policy_version_id)
-       SELECT ?1, 1, policy_id, id FROM policy_versions WHERE policy_id = ?2`
-    )
-    .bind(site.id, policy.id)
-    .run();
+  const pinned = await db
+    .prepare('SELECT count(*) AS n FROM version_policies WHERE site_id = ?1')
+    .bind(site.id)
+    .first<{ n: number }>();
+  assert.equal(pinned?.n, 1);
   const fileId = crypto.randomUUID();
   await db
     .prepare(

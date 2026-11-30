@@ -106,8 +106,12 @@ reports, and a creator's view of a pause is kept to their workspace.
 Publishing copies the whole draft (pages with their title and description,
 blocks, layouts, theme, tagging links and policy links) into
 the next row of `versions` and points `live_version` at it, in one batch;
-two publishes at once each get their own number. Rolling back only moves
-`live_version`, so the draft stays as it is.
+two publishes at once each get their own number. The same batch pins the
+policies the creator ticked, each at its newest published version, in
+`version_policies`. "Put it on my live page now" makes a new version from
+the live one with only one policy's pin changed, so unfinished page edits
+never go out. Rolling back only moves `live_version`, so the draft stays
+as it is and the older version's policies come back with it.
 
 `npm test` runs `src/lib/db.test.ts` against a local D1 with every
 migration applied, and checks that one workspace can't read or change

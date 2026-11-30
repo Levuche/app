@@ -8,6 +8,7 @@ import { siteStore } from '@/lib/db';
 import { keptFiles, sweepFiles } from '@/lib/files';
 import { draftFiles, publishProblems } from '@/lib/publish';
 import { appUrl } from '@/lib/site';
+import { chosenPolicies } from '../policies/policy-pins';
 import {
   database,
   fileBucket,
@@ -73,7 +74,12 @@ export async function publishSite(form: FormData) {
     String(form.get('note') ?? '')
       .trim()
       .slice(0, 200) || null;
-  const number = await store.publish(site.id, user.id, note);
+  const number = await store.publish(
+    site.id,
+    user.id,
+    note,
+    chosenPolicies(form)
+  );
   // Pictures the new version and the draft no longer use can go (#24).
   if (number) await sweepFiles(await database(), await fileBucket(), site.id);
   done(workspaceId, number ? `published-${number}` : 'not-published');
