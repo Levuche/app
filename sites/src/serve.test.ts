@@ -10,6 +10,7 @@ import { after, before, test } from 'node:test';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from '../../src/lib/db.ts';
+import { policyStore } from '../../src/lib/policy-store.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { locate } from './locate.ts';
 import { failed, type Renderer, serve, type SitesEnv } from './serve.ts';
@@ -52,9 +53,13 @@ after(async () => {
 const renderer: Renderer & { drawn: number; pictures: number } = {
   drawn: 0,
   pictures: 0,
-  page({ site, page, inApp, noindex, sharePicture }) {
+  page({ site, page, inApp, noindex, sharePicture, policies }) {
     renderer.drawn += 1;
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} inApp=${inApp}`;
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}`;
+  },
+  policy({ site, policy, noindex, policies }) {
+    renderer.drawn += 1;
+    return `policy ${site.handle}/${policy.slug} v${policy.number} ${policy.title}: ${policy.body} noindex=${noindex} footer=${policies.map((one) => one.slug).join(',')}`;
   },
   async share({ card }) {
     renderer.pictures += 1;
@@ -244,6 +249,7 @@ test('when answering fails, the visitor gets the error page', async () => {
   // And plain text if even that page can't be drawn.
   const broken: Renderer = {
     page: () => '',
+    policy: () => '',
     share: async () => new ArrayBuffer(0),
     intro: () => '',
     missing: () => {
@@ -358,7 +364,7 @@ test('a social app’s own browser is told apart, and gets its own copy', async 
   const page = await get('https://in-app.levuche.page/', {
     headers: { 'User-Agent': instagram },
   });
-  assert.match(await page.text(), /inApp=android$/);
+  assert.match(await page.text(), /inApp=android policies=$/);
   assert.match(page.headers.get('ETag') ?? '', /-android-/);
 });
 
@@ -472,4 +478,125 @@ test('a site hidden from search says noindex at once, with no sitemap', async ()
   const back = await get('https://hide-me.levuche.page/', {}, cache);
   assert.equal(back.headers.get('X-Robots-Tag'), null);
   assert.equal(back.headers.get('X-Levuche-Cache'), 'hit');
+});
+
+/** A written policy on `siteId`, published once with `body`. */
+async function writtenPolicy(
+  workspaceId: string,
+  siteId: string,
+  slug: string,
+  body: string
+) {
+  const policies = policyStore(env.DB, { workspaceId });
+  const made = await policies.create(siteId, 'privacy', {
+    title: 'Privacy policy',
+    description: 'How I use your details',
+    slug,
+    body,
+  });
+  assert.ok(made && typeof made === 'object');
+  assert.equal(
+    await policies.publish(siteId, made.id, { note: null, by: 'user-1' }),
+    1
+  );
+  return { policies, id: made.id };
+}
+
+test('a live site shows the policies its page version pins, at their own addresses', async () => {
+  const { store, site } = await liveSite('ws-pol', 'pol-one');
+  const { policies, id } = await writtenPolicy(
+    'ws-pol',
+    site.id,
+    'privacy',
+    'First words'
+  );
+  const cache = memoryCache();
+
+  // Published, but not on the live page until a page publish pins it.
+  assert.equal(
+    (await get('https://pol-one.levuche.page/privacy', {}, cache)).status,
+    404
+  );
+  assert.equal(await store.publish(site.id, 'user-1', null), 2);
+
+  const shown = await get('https://pol-one.levuche.page/privacy', {}, cache);
+  assert.equal(shown.status, 200);
+  assert.equal(
+    await shown.text(),
+    'policy pol-one/privacy v1 Privacy policy: First words noindex=false footer=privacy'
+  );
+  assert.equal(shown.headers.get('X-Levuche-Cache'), 'miss');
+  assert.equal(
+    (await get('https://pol-one.levuche.page/privacy', {}, cache)).headers.get(
+      'X-Levuche-Cache'
+    ),
+    'hit'
+  );
+  // Every page's footer lists it.
+  assert.match(
+    await (await get('https://pol-one.levuche.page/', {}, cache)).text(),
+    /policies=privacy@1$/
+  );
+  // And the sitemap.
+  assert.match(
+    await (await get('https://pol-one.levuche.page/sitemap.xml')).text(),
+    /<loc>https:\/\/pol-one\.levuche\.page\/privacy<\/loc>/
+  );
+
+  // A new version with a new address reaches visitors only with the next
+  // page publish; the old address then sends them on.
+  assert.ok(await policies.startDraft(site.id, id));
+  assert.ok(
+    await policies.saveDraft(site.id, id, {
+      title: 'Privacy policy',
+      description: '',
+      slug: 'privacy-policy',
+      body: 'Second words',
+    })
+  );
+  assert.equal(
+    await policies.publish(site.id, id, { note: null, by: 'user-1' }),
+    2
+  );
+  assert.match(
+    await (await get('https://pol-one.levuche.page/privacy', {}, cache)).text(),
+    /First words/
+  );
+  assert.equal(await store.publish(site.id, 'user-1', null), 3);
+  const moved = await get('https://pol-one.levuche.page/privacy', {}, cache);
+  assert.equal(moved.status, 301);
+  assert.equal(
+    moved.headers.get('Location'),
+    'https://pol-one.levuche.page/privacy-policy'
+  );
+  assert.match(
+    await (
+      await get('https://pol-one.levuche.page/privacy-policy', {}, cache)
+    ).text(),
+    /^policy pol-one\/privacy-policy v2 Privacy policy: Second words/
+  );
+  assert.equal(
+    (await get('https://pol-one.levuche.page/terms', {}, cache)).status,
+    404
+  );
+
+  // Going back to version 2 brings back the first words at the first address.
+  assert.ok(await store.rollback(site.id, 2));
+  assert.match(
+    await (await get('https://pol-one.levuche.page/privacy', {}, cache)).text(),
+    /First words/
+  );
+
+  // A site hidden from search hides its policies too; one taken offline
+  // takes them down.
+  assert.ok(await store.setHiddenFromSearch(site.id, true));
+  assert.match(
+    await (await get('https://pol-one.levuche.page/privacy', {}, cache)).text(),
+    /noindex=true/
+  );
+  await store.setOffline(site.id, true);
+  assert.equal(
+    (await get('https://pol-one.levuche.page/privacy', {}, cache)).status,
+    404
+  );
 });

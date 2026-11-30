@@ -973,7 +973,7 @@ export async function takenHandles(
 export async function draftByPreviewToken(
   db: D1Database,
   token: string
-): Promise<{ handle: string; draft: SiteSnapshot } | null> {
+): Promise<{ siteId: string; handle: string; draft: SiteSnapshot } | null> {
   if (!/^[0-9a-z]{64}$/.test(token)) return null;
   const site = await db
     .prepare(
@@ -985,5 +985,5 @@ export async function draftByPreviewToken(
     .first<{ id: string; handle: string }>();
   if (!site) return null;
   const draft = await readDraft(db, site.id);
-  return draft && { handle: site.handle, draft };
+  return draft && { siteId: site.id, handle: site.handle, draft };
 }

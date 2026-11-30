@@ -11,6 +11,11 @@ import type {
 } from '../../src/lib/db.ts';
 import { RESERVED_HANDLES } from '../../src/lib/handle.ts';
 import {
+  movedPolicy,
+  pinnedPolicies,
+  type ShownPolicy,
+} from '../../src/lib/policy-pins.ts';
+import {
   shareCard,
   shareHash,
   sharePictureHash,
@@ -70,6 +75,19 @@ export interface Renderer {
     noindex: boolean;
     /** The site's sharing picture, as a full address (#7). */
     sharePicture: string;
+    /** The written policies this page version shows, for the footer (#10). */
+    policies: ShownPolicy[];
+  }): string | Promise<string>;
+  /** One of the site's policies on a page of its own, at `/{slug}` (#10). */
+  policy(input: {
+    site: Located;
+    policy: ShownPolicy;
+    snapshot: SiteSnapshot;
+    inApp: InApp;
+    app: string;
+    noindex: boolean;
+    sharePicture: string;
+    policies: ShownPolicy[];
   }): string | Promise<string>;
   /** The sharing picture, as PNG bytes (#7). */
   share(input: { card: ShareCard }): Promise<ArrayBuffer>;
@@ -431,9 +449,20 @@ export async function serve(
 
   if (site.path === 'sitemap.xml') {
     if (noindex || hidden) return missing('no-page');
-    const snapshot = await versionSnapshot(env.DB, live.siteId, version);
+    const [snapshot, policies] = await Promise.all([
+      versionSnapshot(env.DB, live.siteId, version),
+      pinnedPolicies(env.DB, live.siteId, version),
+    ]);
+    const policyPages = policies.map((one) => ({
+      path: one.slug,
+      hidden: false,
+    }));
     return answer(
-      sitemapXml(site.base, snapshot?.pages ?? [], live.publishedAt ?? ''),
+      sitemapXml(
+        site.base,
+        [...(snapshot?.pages ?? []), ...policyPages],
+        live.publishedAt ?? ''
+      ),
       200,
       headers(env, 'application/xml; charset=utf-8', {
         'Cache-Control': 'public, max-age=300',
@@ -455,22 +484,57 @@ export async function serve(
     return answer(await kept.text(), kept.status, pageHeaders);
   }
 
-  const snapshot = await versionSnapshot(env.DB, live.siteId, version);
-  const page = snapshot?.pages.find((one) => one.path === site.path);
-  if (!snapshot || !page) return missing('no-page');
+  const [snapshot, policies] = await Promise.all([
+    versionSnapshot(env.DB, live.siteId, version),
+    pinnedPolicies(env.DB, live.siteId, version),
+  ]);
+  if (!snapshot) return missing('no-page');
+  const page = snapshot.pages.find((one) => one.path === site.path);
+  // A page's address comes first; a policy can't take one (#10).
+  const policy = page
+    ? undefined
+    : policies.find((one) => site.path && one.slug === site.path);
+  if (!page && !policy) {
+    // A policy whose address changed keeps its old one, sending visitors on.
+    const moved = site.path
+      ? await movedPolicy(env.DB, live.siteId, version, site.path)
+      : null;
+    if (moved)
+      return new Response(null, {
+        status: 301,
+        headers: headers(env, 'text/plain', {
+          Location: `${site.base}/${moved}`,
+          'Cache-Control': 'public, max-age=300',
+        }),
+      });
+    return missing('no-page');
+  }
 
   const picture = await sitePicture(snapshot, site, page);
-  const unlisted = page.hidden || hidden;
-  const html = await render.page({
-    site,
-    page,
-    snapshot,
-    inApp,
-    url: url.href,
-    app,
-    noindex: unlisted,
-    sharePicture: `${site.base}/${sharePicturePath(picture!.hash)}`,
-  });
+  const unlisted = (page?.hidden ?? false) || hidden;
+  const sharePicture = `${site.base}/${sharePicturePath(picture!.hash)}`;
+  const html = page
+    ? await render.page({
+        site,
+        page,
+        snapshot,
+        inApp,
+        url: url.href,
+        app,
+        noindex: unlisted,
+        sharePicture,
+        policies,
+      })
+    : await render.policy({
+        site,
+        policy: policy!,
+        snapshot,
+        inApp,
+        app,
+        noindex: unlisted,
+        sharePicture,
+        policies,
+      });
   if (unlisted && !noindex) pageHeaders.set('X-Robots-Tag', 'noindex');
   await cache?.put(
     key,

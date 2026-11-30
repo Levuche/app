@@ -99,8 +99,20 @@ layouts, preview })` inside `CreatorTheme`.
 - Creator links: Privacy policy, Terms, Refund policy, Legal notice, links
   only (https and ui's `isSafeHref`), in `sites.legal`, published with the
   draft. Logic in `src/lib/legal.ts` (pure, tested), drawing in
-  `src/components/site-footer.tsx`. Pages written on the site wait for
-  multi-page editing.
+  `src/components/site-footer.tsx`.
+- Written policies: `serve.ts` reads the version's pins
+  (`pinnedPolicies`, `src/lib/policy-pins.ts`, no React) beside the
+  snapshot. A page path wins; else a pinned policy with that slug is drawn
+  by `Renderer.policy` (`PolicyView`, cached like a page); else an old slug
+  of a pinned policy 301s to its new one (`movedPolicy`); else 404.
+  Sitemap adds each pinned slug. Pause, offline, delete and hide from
+  search apply as for pages because they're checked before.
+- Footer order (`footerPolicyLinks`): written policies at
+  `${base}/${slug}`, then links for kinds no written one covers. `base` is
+  `site.base` live and `/draft/<token>` on the preview, where
+  `/draft/<token>/<slug>` shows `newestPolicies` (drafts marked).
+- Adding a component a live page draws (like `policy-view.tsx`) needs an
+  `@source` line in `sites/src/site.css`.
 - Decided by the owner's team (2026-11-26): the creator's links first;
   Levuche's Terms, Privacy and Cookie links in small print beside the
   credit line, never removable.
