@@ -100,7 +100,9 @@ Browser shrinks to WebP (640 px avatar, 2000 otherwise) →
 ≤4096 px a side, strips Exif/XMP/IPTC → `files/<id>` + `files` row →
 served at `/files/<id>` (immutable, `CSP: sandbox`). `sweepFiles` removes
 unused pictures after uploads and publishes (keeps anything a draft,
-version or theme names, and anything under an hour old). Buckets must exist
+version or theme names, and anything under an hour old). `keptFiles(db,
+siteId, ids)` says which pictures are this site's (publish checks: one
+uploaded for another page, or gone, needs a fix). Buckets must exist
 before a deploy; turning R2 on needs the owner's card.
 
 ## Reports and pauses

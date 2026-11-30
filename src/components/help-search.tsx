@@ -14,15 +14,20 @@ import {
 /**
  * The list of help guides with a search box. With JavaScript the list
  * narrows as the creator types; without it, the box is a plain form that
- * asks /help?q=… and the server draws the same narrowed list.
+ * asks /help?q=… and the server draws the same narrowed list. `inPanel` is
+ * the help panel's list (help-panel.tsx): it leaves the address alone, and
+ * the panel opens a guide in place when its card is chosen.
  */
 export function HelpSearch({
   guides,
   initialQuery,
+  inPanel = false,
 }: {
   guides: GuideEntry[];
   initialQuery: string;
+  inPanel?: boolean;
 }) {
+  const Title = inPanel ? 'h3' : 'h2';
   const [query, setQuery] = useState(initialQuery);
   const id = useId();
   const found = searchGuides(guides, query);
@@ -31,6 +36,7 @@ export function HelpSearch({
   const search = (next: string) => {
     const value = next.slice(0, MAX_QUERY);
     setQuery(value);
+    if (inPanel) return;
     // Keep the address in step, so reloading or going back shows the same
     // list, without a new entry in the history for every letter.
     const url = value.trim()
@@ -95,7 +101,7 @@ export function HelpSearch({
               data-guide={guide.slug}
               className="bg-lv-card border-lv-border hover:border-lv-link rounded-card p-card relative flex flex-col gap-1 border-2 transition-[border-color,box-shadow] duration-150 hover:shadow-md motion-reduce:transition-none"
             >
-              <h2 className="text-lead m-0 font-semibold">
+              <Title className="text-lead m-0 font-semibold">
                 {/* The whole card opens the guide; the link's name stays the title. */}
                 <Link
                   href={`/help/${guide.slug}`}
@@ -103,7 +109,7 @@ export function HelpSearch({
                 >
                   {guide.title}
                 </Link>
-              </h2>
+              </Title>
               {guide.summary ? (
                 <p className="text-lv-text-2 text-small m-0">{guide.summary}</p>
               ) : null}

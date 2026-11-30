@@ -4,6 +4,7 @@ import { openCookieBanner, useSaaSAuth } from '@buildbase/sdk/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId } from 'react';
+import { useHelpPanel } from '@/components/help-panel';
 import { useConsentCategories } from '@/hooks/use-consent-categories';
 import { buttonClasses } from '@/lib/button';
 
@@ -11,13 +12,14 @@ const item = buttonClasses('quiet', 'w-full justify-start');
 
 /**
  * Who is signed in, Buildbase's own account and security screens, the help
- * guides (/help), and signing out (of the app and levuche.com together). A native popover: it closes on
+ * guides (in the help panel, or /help in a new tab), and signing out (of the app and levuche.com together). A native popover: it closes on
  * Escape or a tap outside, with no script of its own.
  */
 export function AccountMenu({ name, email }: { name: string; email: string }) {
   const { openWorkspaceSettings, signOut } = useSaaSAuth();
   const router = useRouter();
   const id = useId();
+  const help = useHelpPanel();
   // Only while a tag attached in the console needs consent.
   const hasCookieChoices = useConsentCategories().length > 0;
   // Every item closes the menu as it acts.
@@ -65,8 +67,27 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
         </Link>
         <Link
           href="/help"
+          aria-haspopup={help ? 'dialog' : undefined}
           className={item}
-          onClick={() => document.getElementById(id)?.hidePopover()}
+          onClick={(event) => {
+            document.getElementById(id)?.hidePopover();
+            // The guides open in the help panel, over this screen; a new
+            // tab still gets the Help page.
+            if (
+              !help ||
+              event.button !== 0 ||
+              event.metaKey ||
+              event.ctrlKey ||
+              event.shiftKey ||
+              event.altKey
+            )
+              return;
+            event.preventDefault();
+            help.openHelp(
+              undefined,
+              document.querySelector<HTMLElement>(`[popovertarget="${id}"]`)
+            );
+          }}
         >
           Help
         </Link>

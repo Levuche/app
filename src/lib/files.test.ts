@@ -13,6 +13,7 @@ import {
   type FileBucket,
   fileKey,
   finishUpload,
+  keptFiles,
   startUpload,
   storageUsed,
   storedFile,
@@ -271,4 +272,23 @@ test('pictures nothing uses are removed, once an hour old', async () => {
   assert.equal(objects.has(fileKey(unused.file.id)), false);
   for (const kept of [used, published, fresh])
     assert.ok(await storedFile(db, kept.file.id));
+});
+
+test("a page's own pictures are kept for it, and only for it", async () => {
+  const site = await newSite('files-kept');
+  const other = await newSite('files-kept-other');
+  const { bucket } = memoryBucket();
+  const mine = await upload(site.id, png(), bucket);
+  const theirs = await upload(other.id, png(), bucket);
+  assert.ok('file' in mine && 'file' in theirs);
+  const gone = crypto.randomUUID();
+  const kept = await keptFiles(db, site.id, [
+    mine.file.id,
+    mine.file.id,
+    theirs.file.id,
+    gone,
+    'not-an-id',
+  ]);
+  assert.deepEqual([...kept], [mine.file.id]);
+  assert.equal((await keptFiles(db, site.id, [])).size, 0);
 });

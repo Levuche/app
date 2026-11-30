@@ -13,8 +13,14 @@ import {
 import { buttonClasses } from '@/lib/button';
 import { hasDraftChanges, siteStore } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
+import { keptFiles } from '@/lib/files';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
-import { draftPrivacyReminder, publishProblems } from '@/lib/publish';
+import {
+  DESIGN_FIX,
+  draftFiles,
+  draftPrivacyReminder,
+  publishProblems,
+} from '@/lib/publish';
 import { database, getSite, SITE_EDIT, siteAddOn } from '@/lib/sites';
 import { buySite, publishSite } from './actions';
 import { PolicyPins } from '../policies/policy-pins';
@@ -51,7 +57,9 @@ export default async function PublishPage({ params, searchParams }: Props) {
     policyStore(db, { workspaceId }).list(site.id),
   ]);
   const changed = hasDraftChanges(site) || policiesChanged(policies);
-  const fixes = draft ? publishProblems(draft) : [];
+  const fixes = draft
+    ? publishProblems(draft, await keptFiles(db, site.id, draftFiles(draft)))
+    : [];
   const remind = draft ? draftPrivacyReminder(draft) : null;
   const editable = can(SITE_EDIT);
   const canPublish = ['unpublished', 'live', 'offline'].includes(site.status);
@@ -143,9 +151,12 @@ export default async function PublishPage({ params, searchParams }: Props) {
                     {fix.problems.join(' ')}{' '}
                     <Link
                       className={link}
-                      href={`/sites/${workspaceId}/edit${fix.blockId ? `?block=${fix.blockId}` : ''}`}
+                      href={`/sites/${workspaceId}/edit${fix.blockId ? `?block=${fix.blockId}` : fix.label === DESIGN_FIX ? '?tab=design' : ''}`}
                     >
-                      Fix {fix.blockId ? fix.label.toLowerCase() : 'it'}
+                      Fix{' '}
+                      {fix.blockId || fix.label === DESIGN_FIX
+                        ? fix.label.toLowerCase()
+                        : 'it'}
                     </Link>
                   </li>
                 ))}

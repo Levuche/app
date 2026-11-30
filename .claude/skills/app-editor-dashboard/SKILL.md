@@ -36,8 +36,9 @@ justify-between gap-4 border-b border-lv-border` with the `levuche`
   wordmark, `SiteSwitcher` (Buildbase workspace switcher kept in step with
   `/sites/<id>`), `AccountMenu` (native `popover`: Account, Security and
   devices, Help, Cookie settings, Sign out). Text is `text-body` from here
-  down. Help is a `<Link>` that hides the popover in its `onClick` (a link
-  can't take `popoverTarget`).
+  down. Help is a `<Link href="/help">` that hides the popover in its
+  `onClick` (a link can't take `popoverTarget`) and opens the help panel
+  (below); a new tab still gets the page.
 - Simple pages (sign in, errors, 404): `PageShell`, centred `max-w-form`.
 
 ## Layout rules
@@ -101,6 +102,10 @@ what's my link. Visits and clicks join as a fourth with #27.
 - Top: `h1` site name, status badge (`data-status`, label only: "Live",
   "Not live yet", "Taken down", "Paused by Levuche"; `src/lib/site-status.ts`),
   "Changes not live yet" badge for viewers only, `GuideLink sites`.
+- Under the badge, once a version is live (also taken down or paused):
+  `[data-live-version]` "Version N, published 30 Nov 2026, 08:40 UTC"
+  from `site.liveVersion` and `site.livePublishedAt` (#21, #25). The badge
+  keeps its label alone: tests check `toHaveText('Live')`.
 - One next-step card, editors only, first that applies: `back-online` when
   taken down and admin (`data-next="back-online"`, primary "Put back
   online"); `publish` when live or taken down with changes
@@ -207,6 +212,11 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   shows only when no save is in flight **and** no debounced change waits
   in `timers` (a quick save must not report Saved while another change is
   still waiting; e2e reloads on "Saved").
+  Beside it, a screen-reader-only `role="status"` `[data-moved]` says where
+  the last moved block went ("Text moved to 3 of 4."), set in `place()`, so
+  Up/Down, the frame's arrows and drag all announce (#9). Scope e2e status
+  checks to `[data-save]` or `[data-moved]`, never a bare
+  `getByRole('status')` in the editor.
   In e2e's phone project only one column shows: call the spec's
   `seePreview(page)` (clicks the bar's Preview when it's visible) before a
   `toBeVisible`, `getByRole` or click in `[data-preview-screen]`, and again
@@ -339,9 +349,15 @@ Privacy policy link; it never hides Publish.
 
 ## Publish (`/sites/[workspaceId]/publish`)
 
-Under the Page tab; h1 always "Publish". `publishProblems(draft)` lists
-"Needs a fix" items linking to `edit?block=<id>`; Publish shows only when
-none. Then the buy box if not paid (`levuche-sign-in-billing`), then the
+Under the Page tab; h1 always "Publish". `publishProblems(draft, kept)`
+(`src/lib/publish.ts`) lists "Needs a fix" items linking to
+`edit?block=<id>`; Publish shows only when none. It also flags an uploaded
+picture no longer kept for the page (`kept` from `keptFiles` over
+`draftFiles`; `MISSING_PICTURE` on that block) and colours too faint to
+read (`designProblems`, ui's `contrastIssues`, one `Design` item linking to
+`edit?tab=design`). The editor's Publish sheet runs the same checks
+client-side: `missingFiles` comes from `edit/page.tsx`, the design from
+its state. `publishSite` re-runs them on the server. Then the buy box if not paid (`levuche-sign-in-billing`), then the
 publish form with an optional note (≤200), only when never published or
 the draft has changes or `policiesChanged`. The form, and the editor's
 Publish sheet, list the policies (`PolicyPins`, `policies/policy-pins.tsx`):
@@ -381,10 +397,26 @@ and the private link are in Settings → More. Outcome via `?done=`.
   is `role="status"`; the list is `[data-help-guides]`, each card a
   stretched link inside an h2.
 - **Links from screens**: `<GuideLink guide="…" />`
-  (`src/components/guide-link.tsx`), a quiet "Help" button whose name is
-  "Help: <guide title>". Sites list and Make a site → `sites`, Home and
+  (`src/components/guide-link.tsx`, client), a quiet "Help" button whose
+  name is "Help: <guide title>". Sites list and Make a site → `sites`, Home and
   Settings → `sites`, editor → `editing`, publish → `publishing`. A new screen with a
   guide adds one.
+- **Help opens in place** (owner, 30 Nov 2026: "moving to other pages for
+  help is not a good idea"). `HelpPanelProvider` (`src/components/
+help-panel.tsx`) wraps the `(app)` layout with `GUIDES` (about 10 KB of
+  guides, sent once) and draws one `<dialog data-help-panel>`. From
+  Tailwind's `lg` (64rem) it's a side panel at the right under the header,
+  opened with `show()` so the screen beside it still works; below `lg` a
+  full-screen sheet opened with `showModal()`. Both close with "Close help"
+  or Escape (the side panel handles Escape itself, inside the panel) and
+  give focus back to what opened them; each view focuses its h2 title.
+  `GuideLink` and the account menu's Help call `useHelpPanel().openHelp()`
+  on a plain click and stay real links to `/help…` for a new tab. In the
+  panel, links to `/help` or `/help/<slug>#place` swap the view, links to
+  an app path navigate and close it; `HelpSearch inPanel` leaves the
+  address alone and its cards are h3; `HelpMarkdown headingLevel={3}`
+  moves a guide's headings down one. The public `/help` pages stay for
+  people signed out and for links shared elsewhere.
 - Writing a guide: the voice of the others (plain, short, second person,
   steps, then "If something goes wrong" quoting the screen's own messages).
   Name buttons exactly as the screen does, in bold. Only features that are

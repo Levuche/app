@@ -54,6 +54,7 @@ import { firstSteps } from '@/lib/first-steps';
 import type { PageFrame } from '@/lib/page-layout';
 import { linkChoices, linkFromPaste, type LinkChoice } from '@/lib/paste-link';
 import { pictureSide } from '@/lib/pictures';
+import { designProblems, MISSING_PICTURE, ownFiles } from '@/lib/publish';
 import { NotAPicture, shrinkPicture } from '@/lib/shrink-picture';
 import {
   addBlock,
@@ -192,6 +193,8 @@ export function PageEditor({
   initialDesign,
   initialBlocks,
   initialSelected,
+  initialTab = 'sections',
+  missingFiles,
   readOnly,
   heading,
   help,
@@ -207,6 +210,13 @@ export function PageEditor({
   initialBlocks: Block[];
   /** The block to open with, when it's on the page. */
   initialSelected?: string;
+  /** The left column to open with: Design for the publish checks' colours. */
+  initialTab?: 'sections' | 'design';
+  /**
+   * Uploaded pictures the page shows that are no longer kept for it
+   * (keptFiles), for the Publish sheet's checks.
+   */
+  missingFiles?: readonly string[];
   readOnly: boolean;
   /** The screen's h1, beside the save line and Publish. */
   heading: ReactNode;
@@ -230,7 +240,7 @@ export function PageEditor({
   );
   const [screen, setScreen] = useState<Screen>('phone');
   /** The left column: the page's sections, or its design (#3). */
-  const [tab, setTab] = useState<'sections' | 'design'>('sections');
+  const [tab, setTab] = useState(initialTab);
   const [design, setDesign] = useState(initialDesign);
   const [frame, setFrame] = useState(initialFrame);
   const [save, setSave] = useState<SaveState>({ kind: 'saved' });
@@ -245,6 +255,8 @@ export function PageEditor({
   /** A pasted link's choices (#12), and what the last one added. */
   const [linkMenu, setLinkMenu] = useState<OpenLinkMenu | null>(null);
   const [pasted, setPasted] = useState<Pasted | null>(null);
+  /** Where the last moved block went, for screen readers (#9). */
+  const [moved, setMoved] = useState('');
   const [linkField, setLinkField] = useState('');
   const [linkFieldError, setLinkFieldError] = useState(false);
   const menus = useRef(0);
@@ -554,6 +566,8 @@ export function PageEditor({
     const next = blocks.filter((b) => b.id !== id);
     next.splice(to, 0, blocks[from]);
     setBlocks(next);
+    const name = blockPanel(blocks[from].type)?.label ?? blocks[from].type;
+    setMoved(`${name} moved to ${to + 1} of ${blocks.length}.`);
     void run(moveBlock(workspaceId, id, to));
   };
 
@@ -715,7 +729,9 @@ export function PageEditor({
   // What the Publish sheet lists before it lets the page go out, read from
   // the sections as they are now, as the publish screen's checks do.
   const fixes = blocks.flatMap((block) => {
-    const problems = blockProblems(block.type, block.props);
+    const problems = [...blockProblems(block.type, block.props)];
+    if (ownFiles(block.props).some((id) => missingFiles?.includes(id)))
+      problems.push(MISSING_PICTURE);
     return problems.length
       ? [
           {
@@ -726,6 +742,7 @@ export function PageEditor({
         ]
       : [];
   });
+  const designFixes = designProblems(design);
   const { published, paid, status } = publishing;
   const changes = publishing.changes || changedHere || !published;
   const publishWord = published ? 'Update your page' : 'Publish';
@@ -753,6 +770,9 @@ export function PageEditor({
               {view === 'edit' ? <EyeIcon /> : <PencilIcon />}
               {view === 'edit' ? 'Preview' : 'Edit'}
             </button>
+            <p role="status" data-moved className="sr-only">
+              {moved}
+            </p>
             <p
               role="status"
               data-save={save.kind}
@@ -1186,7 +1206,7 @@ export function PageEditor({
                   See why, and ask us to look again
                 </Link>
               </p>
-            ) : blocks.length === 0 || fixes.length ? (
+            ) : blocks.length === 0 || fixes.length || designFixes.length ? (
               <>
                 <p className="m-0">
                   Fix these first. Nothing changes for visitors until you
@@ -1214,6 +1234,22 @@ export function PageEditor({
                       </button>
                     </li>
                   ))}
+                  {designFixes.length ? (
+                    <li data-needs-fix>
+                      <span className="font-semibold">Design:</span>{' '}
+                      {designFixes.join(' ')}{' '}
+                      <button
+                        type="button"
+                        className="text-lv-link cursor-pointer border-0 bg-transparent p-0 font-[inherit] font-semibold underline-offset-4 hover:underline"
+                        onClick={() => {
+                          publishSheet.current?.close();
+                          setTab('design');
+                        }}
+                      >
+                        Fix design
+                      </button>
+                    </li>
+                  ) : null}
                 </ul>
               </>
             ) : !paid ? (

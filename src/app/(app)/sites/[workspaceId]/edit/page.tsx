@@ -7,14 +7,19 @@ import { PrivacyReminder } from '@/components/privacy-reminder';
 import { detailsKind } from '@/lib/blocks';
 import { hasDraftChanges, siteStore } from '@/lib/db';
 import { readDesign } from '@/lib/design';
+import { keptFiles } from '@/lib/files';
 import { legalLinks, privacyReminder } from '@/lib/legal';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
+import { ownFiles } from '@/lib/publish';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
 import { PageEditor } from './page-editor';
 
 type Props = {
   params: Promise<{ workspaceId: string }>;
-  searchParams: Promise<{ block?: string | string[] }>;
+  searchParams: Promise<{
+    block?: string | string[];
+    tab?: string | string[];
+  }>;
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -24,13 +29,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * The page editor (#20) for a site's home page, under the Page tab.
- * `?block=<id>` opens with that section open, as the publish checks' "Fix"
- * links do. Publish is a sheet in the editor; the publish screen stays for
+ * `?block=<id>` opens with that section open, and `?tab=design` on the
+ * Design tab, as the publish checks' "Fix" links do. Publish is a sheet in the editor; the publish screen stays for
  * buying the page and for what happened after.
  */
 export default async function EditPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
-  const { block } = await searchParams;
+  const { block, tab } = await searchParams;
   const { site, can, paid } = await getSite(workspaceId);
   const db = await database();
   const store = siteStore(db, { workspaceId });
@@ -42,6 +47,10 @@ export default async function EditPage({ params, searchParams }: Props) {
     store.theme(site.id),
     policyStore(db, { workspaceId }).list(site.id),
   ]);
+  // Uploaded pictures no longer kept for this page, for Publish's checks.
+  const shown = blocks.flatMap((one) => ownFiles(one.props));
+  const kept = await keptFiles(db, site.id, shown);
+  const missingFiles = shown.filter((id) => !kept.has(id));
   const remind = privacyReminder(
     blocks.map((one) => one.type),
     legal,
@@ -60,6 +69,8 @@ export default async function EditPage({ params, searchParams }: Props) {
           initialDesign={readDesign(theme)}
           initialBlocks={blocks}
           initialSelected={typeof block === 'string' ? block : undefined}
+          initialTab={tab === 'design' ? 'design' : 'sections'}
+          missingFiles={missingFiles}
           readOnly={!can(SITE_EDIT)}
           heading={<h1 className="text-title m-0">Edit your page</h1>}
           help={<GuideLink guide="editing" />}
