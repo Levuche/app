@@ -32,7 +32,7 @@ list opens the next step; you can choose a later one first. The list goes
 away once every step is done.
 
 When your page is live and has changes visitors don't see yet, Home's next
-step is **Review and publish**.
+step is **Review and publish**, ahead of any steps left in the list.
 
 ## Make another site
 

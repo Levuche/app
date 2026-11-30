@@ -130,7 +130,7 @@ export default async function SitePage({ params }: Props) {
                 className={card}
               >
                 <h2 id="next-step" className="text-lead m-0 font-bold">
-                  Your changes aren&apos;t live yet
+                  Your changes aren’t live yet
                 </h2>
                 <p className="m-0">
                   Visitors still see the page as you last published it.
