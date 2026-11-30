@@ -266,7 +266,9 @@ export function PageEditor({
         setSave({ kind: 'error', message: result.error });
         return null;
       }
-      if (pending.current === 1) setSave({ kind: 'saved' });
+      // Saved only once nothing else is in flight or waiting to go out.
+      if (pending.current === 1 && timers.current.size === 0)
+        setSave({ kind: 'saved' });
       setChangedHere(true);
       return result.ok;
     } catch {

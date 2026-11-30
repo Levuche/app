@@ -195,7 +195,10 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   the bar is `max-lg:fixed` at the bottom with a Preview / Edit switch
   (`view` state hides one column with `max-lg:hidden`); the editor adds
   `max-lg:pb-24`, and the pasted notice sits above it. **One** status
-  element serves both places, so e2e's `[data-save]` stays unique.
+  element serves both places, so e2e's `[data-save]` stays unique. "Saved"
+  shows only when no save is in flight **and** no debounced change waits
+  in `timers` (a quick save must not report Saved while another change is
+  still waiting; e2e reloads on "Saved").
   In e2e's phone project only one column shows: call the spec's
   `seePreview(page)` (clicks the bar's Preview when it's visible) before a
   `toBeVisible`, `getByRole` or click in `[data-preview-screen]`, and again
