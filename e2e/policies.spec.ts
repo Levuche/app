@@ -245,6 +245,8 @@ test('a creator writes a policy, publishes a version and starts the next', async
   await form.getByRole('button', { name: 'Bold' }).click();
   await expect(text).toHaveValue(/^## \*\*Who\*\* runs this page\n/);
   await expect(form.getByRole('status')).toHaveText('Saved');
+  // Saving leaves what was typed in the box.
+  await expect(text).toHaveValue(/^## \*\*Who\*\* runs this page\n/);
 
   // An address it can't have isn't saved, and says why.
   await form.getByLabel('Address').fill('Not OK!');

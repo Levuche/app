@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  startTransition,
   useActionState,
   useEffect,
   useId,
@@ -91,10 +92,17 @@ export function PolicyEditor({
 
   const submitted = (event: FormEvent<HTMLFormElement>) => {
     clearTimeout(timer.current);
+    const { submitter } = event.nativeEvent as SubmitEvent;
     // The dialog's button publishes; any other submit only saves.
-    if ((event.nativeEvent as SubmitEvent).submitter !== save.current)
-      publish.current?.close();
+    if (submitter !== save.current) publish.current?.close();
     setChanged(false);
+    // React empties a form's fields back to where they started after its
+    // action, which would undo every autosave and anything typed while it
+    // ran. Sending it from here keeps the text; without script the form's
+    // own action still saves.
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget, submitter);
+    startTransition(() => action(fields));
   };
 
   const format = (kind: Format) => {

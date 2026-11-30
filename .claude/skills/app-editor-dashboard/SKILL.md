@@ -309,7 +309,10 @@ site". New policy offers the four suggested kinds the page doesn't have,
 then Something else with a title (`createPolicy` picks a free address).
 The editor (`policy-editor.tsx`, `aria-label="Your policy"`) saves the
 draft 1.2 s after typing stops by `requestSubmit(save)`, so Save draft
-works without script too. Its buttons type the rich text marks
+works without script too. With script, `onSubmit` prevents the default
+and sends the `FormData` through `startTransition`: a form's own action
+makes React reset uncontrolled fields to `defaultValue`, which undid every
+autosave and anything typed while it ran. Its buttons type the rich text marks
 (`src/lib/policy-format.ts`). A button's face is a letter or an icon,
 never words missing from its `aria-label`: a typed "1." on Numbered list
 failed axe's `label-content-name-mismatch`, so the lists are icons. Bold and italic leave
