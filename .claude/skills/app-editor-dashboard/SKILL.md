@@ -100,10 +100,10 @@ what's my link. Visits and clicks join as a fourth with #27.
 - Top: `h1` site name, status badge (`data-status`, label only: "Live",
   "Not live yet", "Taken down", "Paused by Levuche"; `src/lib/site-status.ts`),
   "Changes not live yet" badge for viewers only, `GuideLink sites`.
-- One next-step card, editors only, first that applies: `setup` while first
-  steps aren't done (and not paused) → `FirstSteps`; `back-online` when
+- One next-step card, editors only, first that applies: `back-online` when
   taken down and admin (`data-next="back-online"`, primary "Put back
-  online"); `publish` when live or taken down with changes
+  online"); `setup` while first steps aren't done (and not paused) →
+  `FirstSteps`; `publish` when live or taken down with changes
   (`data-next="publish"`, primary link "Review and publish"). None when all
   is done.
 - `FirstSteps` (`first-steps.tsx`, logic and `action` words in
@@ -341,6 +341,11 @@ app-dev after merge: phone and desktop, light and dark, signed in
 `data-share`, `data-tag-links`. Paste in e2e by
 dispatching a `ClipboardEvent('paste')` with a `DataTransfer`
 (`e2e/paste-link.spec.ts`): headless Chromium doesn't paste on Ctrl+V.
+
+Settings' rows are closed `<details>`, and Chrome doesn't run a
+transition inside one until it opens (a `SiteSettingButton` turning on is
+one). `e2e/a11y.ts` waits only for animations on what's drawn
+(`checkVisibility()`), or it would wait forever (app#91).
 
 Unit tests that need `@levuche/ui` (it ships `.ts`/`.tsx` with imports
 without extensions, which node can't load from node_modules) import
