@@ -15,6 +15,7 @@ import { shareCard, shareText } from '@/lib/sharing';
 import { appUrl } from '@/lib/site';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
 import { setSiteOffline } from '../actions';
+import { DeleteSite } from '../delete-site';
 import { PoliciesForm } from '../policies/policies-form';
 import { outcome } from '../publish/outcome';
 import {
@@ -39,7 +40,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /** The rows a link can open, and the parts of More that open More. */
 type Row = 'name' | 'sharing' | 'policies' | 'payment' | 'more';
-const IN_MORE = ['team', 'versions', 'private', 'tags', 'search', 'visibility'];
+const IN_MORE = [
+  'team',
+  'versions',
+  'private',
+  'tags',
+  'search',
+  'visibility',
+  'delete',
+];
 
 const ROLES: Record<string, string> = {
   admin: 'an admin',
@@ -242,7 +251,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
           <SettingRow
             id="more"
             title="More"
-            value="Team, earlier versions, private link, search and taking your page down"
+            value="Team, earlier versions, private link, search, taking your page down and deleting it"
             open={open('more')}
           >
             <Part id="team" title="Team">
@@ -314,6 +323,16 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                     {live ? 'Take your page down' : 'Put back online'}
                   </button>
                 </form>
+              </Part>
+            ) : null}
+
+            {role === 'admin' ? (
+              <Part id="delete" title="Delete this page">
+                <DeleteSite
+                  workspaceId={workspaceId}
+                  handle={site.handle}
+                  paid={paid}
+                />
               </Part>
             ) : null}
           </SettingRow>

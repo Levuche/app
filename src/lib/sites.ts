@@ -4,11 +4,12 @@
 import type { IWorkspace } from '@buildbase/sdk';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getCloudflareContext } from '@opennextjs/cloudflare';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { isPaid, siteOffer } from '@/lib/billing';
 import { bb, requireUser } from '@/lib/buildbase';
 import { type Site, siteStore } from '@/lib/db';
+import { purgeDeletedSites } from '@/lib/delete-site';
 import type { FileBucket } from '@/lib/files';
 
 /** The app's own Buildbase permission to change a site: admins and editors. */
@@ -34,25 +35,56 @@ const withWorkspace = (
   { _id, name, image }: IWorkspace
 ): CreatorSite => ({ ...site, workspaceId: _id, name, image });
 
-/** The signed-in creator's sites, in the order Buildbase lists them. */
+/**
+ * The signed-in creator's sites, in the order Buildbase lists them,
+ * deleted ones included while they can be brought back (#26). A workspace
+ * whose deleted site is gone for good is deleted in Buildbase here, when
+ * the creator is one of its admins, since only their session can.
+ */
 export const listSites = cache(async () => {
   await requireUser();
   const [workspaces, db] = await Promise.all([bb.workspace.list(), database()]);
   const sites = await Promise.all(
     workspaces.map(async (workspace) => {
-      const [site] = await siteStore(db, { workspaceId: workspace._id }).list();
-      return site && withWorkspace(site, workspace);
+      const store = siteStore(db, { workspaceId: workspace._id });
+      const site = await store.current();
+      if (site) return withWorkspace(site, workspace);
+      if (await store.purged())
+        await bb.workspace.delete(workspace._id).catch(() => {
+          // Not an admin, or Buildbase is busy: the next admin visit tries again.
+        });
+      return undefined;
     })
   );
   return sites.filter((site) => site !== undefined);
 });
 
 /**
+ * Removes, for good, a few sites deleted longer ago than they can be
+ * brought back (#26). Called now and then while creators use the app;
+ * never stops the page that calls it.
+ */
+export async function purgeOldSites() {
+  try {
+    await purgeDeletedSites(await database(), await fileBucket());
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        message: 'Could not remove deleted sites',
+        error: error instanceof Error ? error.message : 'unknown',
+      })
+    );
+  }
+}
+
+/**
  * The site at /sites/<workspace id> and what the signed-in creator may do
  * there, asked of Buildbase once per request. To anyone who isn't a member
- * of its workspace, it's "not found", as if it didn't exist.
+ * of its workspace, it's "not found", as if it didn't exist. A deleted
+ * site (#26) only comes back with `deleted: true`, for its overview, which
+ * offers to bring it back; anywhere else it goes to that overview.
  */
-export const getSite = cache(async (workspaceId: string) => {
+export const getSite = cache(async (workspaceId: string, deleted = false) => {
   if (!/^[0-9a-f]{24}$/.test(workspaceId)) notFound();
   await requireUser();
   const [workspace, me, db] = await Promise.all([
@@ -64,8 +96,9 @@ export const getSite = cache(async (workspaceId: string) => {
     throw error;
   });
   if (!me.role) notFound();
-  const [site] = await siteStore(db, { workspaceId }).list();
+  const site = await siteStore(db, { workspaceId }).current();
   if (!site) notFound();
+  if (site.status === 'deleted' && !deleted) redirect(`/sites/${workspaceId}`);
 
   return {
     site: withWorkspace(site, workspace),

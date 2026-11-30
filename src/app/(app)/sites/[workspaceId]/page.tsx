@@ -1,6 +1,7 @@
 import { isSafeHref } from '@levuche/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { after } from 'next/server';
 import { PowerIcon, PublishIcon } from '@/components/app-icons';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
@@ -12,8 +13,9 @@ import { siteAddress } from '@/lib/handle';
 import { legalLinks } from '@/lib/legal';
 import { pauseNotice } from '@/lib/moderation';
 import { SITE_STATUS } from '@/lib/site-status';
-import { database, getSite, SITE_EDIT } from '@/lib/sites';
+import { database, getSite, purgeOldSites, SITE_EDIT } from '@/lib/sites';
 import { setSiteOffline } from './actions';
+import { DeletedSite } from './deleted-site';
 import { FirstSteps } from './first-steps';
 import { PagePreview } from './page-preview';
 import { PausedNotice } from './paused-notice';
@@ -21,7 +23,9 @@ import { PausedNotice } from './paused-notice';
 type Props = { params: Promise<{ workspaceId: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return { title: (await getSite((await params).workspaceId)).site.name };
+  return {
+    title: (await getSite((await params).workspaceId, true)).site.name,
+  };
 }
 
 const card =
@@ -38,11 +42,14 @@ const badge =
  * clicks join as a fourth answer with #27.
  */
 export default async function SitePage({ params }: Props) {
-  const { site, role, can } = await getSite((await params).workspaceId);
+  const { site, role, can } = await getSite((await params).workspaceId, true);
+  // Now and then, pages deleted long enough ago go for good (#26).
+  after(purgeOldSites);
+  if (site.status === 'deleted')
+    return <DeletedSite site={site} isAdmin={role === 'admin'} />;
   const workspaceId = site.workspaceId;
   const address = siteAddress(site.handle);
-  const status =
-    SITE_STATUS[site.status === 'deleted' ? 'offline' : site.status];
+  const status = SITE_STATUS[site.status];
   const paused =
     site.status === 'paused'
       ? await pauseNotice(await database(), workspaceId, site.id)

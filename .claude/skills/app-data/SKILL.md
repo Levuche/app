@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0007, siteStore and the workspace-scoping rule, publish/rollback/offline as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0008, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -21,6 +21,7 @@ payment details.
 | `0005_files`                | `files`, `uploads` (token hash, expiry)                                                                                                                                                                                                  |
 | `0006_sharing_and_search`   | `pages.share_title`, `pages.share_description` (draft), `sites.tag_links` (draft), `sites.hide_from_search` (applies at once)                                                                                                            |
 | `0007_legal_links`          | `sites.legal` (JSON, the creator's policy links by kind; part of the draft and the snapshot).                                                                                                                                            |
+| `0008_delete_site`          | `sites.deleted_at`, `status_before_delete`, `purged_at` (#26: deleted, restorable for 30 days, then emptied).                                                                                                                            |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -46,6 +47,18 @@ Conventions: TEXT ids, ISO timestamps
   `tagLinks`/`hideFromSearch` booleans (mapped from 0/1 by `toSite`);
   snapshots carry `settings.tagLinks` and per page `shareTitle`/
   `shareDescription` (optional: older versions lack them).
+- Deleting (#26): `deleteSite` saves the status in `status_before_delete`
+  and sets `deleted`; `restoreSite` gives it back within `RESTORE_DAYS`
+  (30). Until purged the handle stays kind `site`, so `takenHandles` still
+  counts it and the sites Worker shows "removed". `list()` leaves deleted
+  sites out; `current()` includes them (listSites and the overview use it).
+  `getSite(id)` redirects a deleted site to its overview; only
+  `getSite(id, true)` returns it. `purgeDeletedSites(db, bucket)` in
+  `src/lib/delete-site.ts` empties sites past the window (5 per call, R2
+  bytes first), deletes the handle and sets `purged_at`; the row stays for
+  `moderation_log`. It runs from the overview with `after()`, there's no
+  cron. A workspace whose site is purged is deleted in Buildbase by
+  `listSites` with the admin's session.
 - Limits: `MAX_BLOCKS = 60`.
 
 ## Handles
@@ -100,7 +113,8 @@ owner's call.
 
 ## Tests
 
-`src/lib/db.test.ts`, `files.test.ts`, `moderation.test.ts` run migrations
+`src/lib/db.test.ts`, `files.test.ts`, `moderation.test.ts`,
+`delete-site.test.ts` run migrations
 into a temp dir and use `getPlatformProxy`. Files they import must run in
 plain Node (relative `.ts` imports, no Next). Plain Node can't load
 @levuche/ui on `dev` (its loader comes with app#87), so a pure helper that
