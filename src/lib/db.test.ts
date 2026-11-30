@@ -13,7 +13,9 @@ import {
   canRestore,
   draftByPreviewToken,
   hasDraftChanges,
+  HOLD_DAYS,
   MAX_BLOCKS,
+  MAX_HELD_HANDLES,
   RESTORE_DAYS,
   restoreUntil,
   siteStore,
@@ -612,4 +614,80 @@ test("a site deleted longer ago than RESTORE_DAYS can't come back", async () => 
   assert.equal(canRestore(old), false);
   assert.equal(await store.restoreSite(site.id), false);
   assert.equal((await store.get(site.id))?.status, 'deleted');
+});
+
+test('a new handle takes over, and the old one is held, then freed (#31)', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-rename' });
+  const site = await store.create('old-name');
+  assert.ok(site);
+
+  assert.equal(await store.changeHandle(site.id, 'new-name'), true);
+  assert.equal((await store.get(site.id))?.handle, 'new-name');
+  const [held] = await store.heldHandles(site.id);
+  assert.equal(held?.handle, 'old-name');
+  const days = (Date.parse(held!.freeAt) - Date.now()) / 86_400_000;
+  assert.ok(Math.abs(days - HOLD_DAYS) < 1, String(days));
+  // Both are taken while the old one is held.
+  assert.deepEqual(
+    [...(await takenHandles(db, ['old-name', 'new-name']))].sort(),
+    ['new-name', 'old-name']
+  );
+  assert.equal(
+    await siteStore(db, { workspaceId: 'ws-other' }).create('old-name'),
+    null
+  );
+
+  assert.equal(await store.changeHandle(site.id, 'new-name'), 'same');
+
+  // The site can take its old handle back.
+  assert.equal(await store.changeHandle(site.id, 'old-name'), true);
+  assert.equal((await store.get(site.id))?.handle, 'old-name');
+  assert.deepEqual(
+    (await store.heldHandles(site.id)).map((one) => one.handle),
+    ['new-name']
+  );
+
+  // Past its time, a held handle is free for anyone.
+  await db
+    .prepare(
+      `UPDATE handles SET free_at = '2000-01-01T00:00:00.000Z' WHERE handle = 'new-name'`
+    )
+    .run();
+  assert.deepEqual(await store.heldHandles(site.id), []);
+  assert.deepEqual([...(await takenHandles(db, ['new-name']))], []);
+  assert.ok(
+    await siteStore(db, { workspaceId: 'ws-takes-it' }).create('new-name')
+  );
+});
+
+test('a handle change can’t take a taken name, nor hold too many (#31)', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-rename-limits' });
+  const site = await store.create('limits-a');
+  assert.ok(site);
+  assert.ok(
+    await siteStore(db, { workspaceId: 'ws-has-it' }).create('limits-taken')
+  );
+  assert.equal(await store.changeHandle(site.id, 'limits-taken'), 'taken');
+  assert.equal((await store.get(site.id))?.handle, 'limits-a');
+  assert.deepEqual(await store.heldHandles(site.id), []);
+
+  for (let i = 1; i <= MAX_HELD_HANDLES; i += 1)
+    assert.equal(await store.changeHandle(site.id, `limits-${i}`), true);
+  assert.equal(await store.changeHandle(site.id, 'limits-more'), 'too-many');
+  // Taking one back is still allowed.
+  assert.equal(await store.changeHandle(site.id, 'limits-a'), true);
+
+  // Another workspace can't change it, and a paused page can't.
+  assert.equal(
+    await siteStore(db, { workspaceId: 'ws-stranger' }).changeHandle(
+      site.id,
+      'x-y-z'
+    ),
+    null
+  );
+  await db
+    .prepare(`UPDATE sites SET status = 'paused' WHERE id = ?1`)
+    .bind(site.id)
+    .run();
+  assert.equal(await store.changeHandle(site.id, 'limits-b'), 'not-now');
 });

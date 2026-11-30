@@ -28,7 +28,13 @@ import {
   shortLinkName,
   shortLinkTarget,
 } from '../../src/lib/short-links.ts';
-import { isApex, locate, type Located, type SitesConfig } from './locate.ts';
+import {
+  isApex,
+  locate,
+  movedTo,
+  type Located,
+  type SitesConfig,
+} from './locate.ts';
 import {
   inAppBrowser,
   robotsTxt,
@@ -114,6 +120,8 @@ export interface Renderer {
 
 type SiteState =
   | { kind: 'free' | 'none' | 'removed' }
+  /** An old handle of a site that has a new one (#31), still held. */
+  | { kind: 'moved'; handle: string }
   | {
       kind: 'site';
       siteId: string;
@@ -131,8 +139,11 @@ export async function findSite(
 ): Promise<SiteState> {
   const row = await db
     .prepare(
-      `SELECT h.kind, h.site_id AS siteId, s.status, s.live_version AS liveVersion,
+      `SELECT h.kind, h.site_id AS siteId, h.free_at AS freeAt,
+         s.status, s.live_version AS liveVersion,
          s.hide_from_search AS hideFromSearch,
+         (SELECT c.handle FROM handles c WHERE c.site_id = h.site_id
+          AND c.kind = 'site') AS current,
          (SELECT v.published_at FROM versions v
           WHERE v.site_id = s.id AND v.number = s.live_version) AS publishedAt
        FROM handles h LEFT JOIN sites s ON s.id = h.site_id
@@ -142,6 +153,8 @@ export async function findSite(
     .first<{
       kind: 'site' | 'held' | 'reserved';
       siteId: string | null;
+      freeAt: string | null;
+      current: string | null;
       status: SiteStatus | null;
       liveVersion: number | null;
       publishedAt: string | null;
@@ -150,6 +163,15 @@ export async function findSite(
   // Names kept for Levuche in code can't be claimed, so they aren't free.
   if (!row) return { kind: RESERVED_HANDLES.has(handle) ? 'none' : 'free' };
   if (row.kind === 'reserved') return { kind: 'none' };
+  // An old handle past its time is free, though its row may still be there.
+  if (
+    row.kind === 'held' &&
+    row.freeAt &&
+    row.freeAt <= new Date().toISOString()
+  )
+    return { kind: RESERVED_HANDLES.has(handle) ? 'none' : 'free' };
+  if (row.kind === 'held' && row.current)
+    return { kind: 'moved', handle: row.current };
   if (row.kind === 'held' || !row.siteId || !row.status)
     return { kind: 'removed' };
   return {
@@ -348,6 +370,18 @@ export async function serve(
   }
 
   const state = await findSite(env.DB, site.handle);
+
+  // The site's old handle (#31): the same page at its new address, for as
+  // long as the old one is held. Kept an hour, as the old name is freed in
+  // the end and someone else may take it.
+  if (state.kind === 'moved')
+    return new Response(null, {
+      status: 301,
+      headers: headers(env, 'text/plain', {
+        Location: movedTo(site, state.handle, url),
+        'Cache-Control': 'public, max-age=3600',
+      }),
+    });
   const live =
     state.kind === 'site' &&
     state.status === 'live' &&

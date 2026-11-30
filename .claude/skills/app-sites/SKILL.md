@@ -40,6 +40,7 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 | `offline`  | "Not available" (owner took it offline)                       | 404  |
 | `paused`   | "Not available"                                               | 404  |
 | `removed`  | "Page removed"                                                | 410  |
+| `moved`    | old handle still held (#31): 301 to `movedTo(site, new, url)` | 301  |
 | `no-page`  | live site, unknown path: "Page not found"                     | 404  |
 | `error`    | "Something went wrong", Try again                             | 500  |
 
@@ -152,6 +153,10 @@ page starts using classes from a new app component, add that file to the
 ## Pitfalls
 
 - Bare `levuche.page` needs its own route and DNS record (d0582b3).
+- A held handle past its `free_at` reads as free in `findSite` even before
+  its row is removed (rows go only when a handle is next claimed). The 301
+  from an old handle carries `max-age=3600`, never a long cache, since the
+  name is freed in the end.
 - `locate` lowercases the path, so `/go/Spring` reaches `spring`. Short
   link names are lowercase for that reason, and `go` is in
   `RESERVED_POLICY_SLUGS`. Policy addresses have no slash, so they never

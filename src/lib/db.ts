@@ -36,6 +36,21 @@ export interface Site {
 /** How long a deleted site can be brought back as it was (#26). */
 export const RESTORE_DAYS = 30;
 
+/**
+ * How long a site's old address sends visitors on to its new one after
+ * the handle changes (#31), before anyone can take it.
+ */
+export const HOLD_DAYS = 90;
+
+/** How many old addresses a site holds at once (#31). */
+export const MAX_HELD_HANDLES = 3;
+
+/** Why a handle change didn't happen. */
+export type HandleChangeProblem = 'same' | 'taken' | 'too-many' | 'not-now';
+
+/** Frees handles held past their time (?1 is now), so they can be taken. */
+const FREE_HELD = `DELETE FROM handles WHERE kind = 'held' AND free_at <= ?1`;
+
 /** The last moment a site deleted at `deletedAt` can be brought back. */
 export const restoreUntil = (deletedAt: string) =>
   new Date(Date.parse(deletedAt) + RESTORE_DAYS * 86_400_000).toISOString();
@@ -338,6 +353,7 @@ export function siteStore(
       const homeId = crypto.randomUUID();
       try {
         await db.batch([
+          db.prepare(FREE_HELD).bind(new Date().toISOString()),
           db
             .prepare('INSERT INTO sites (id, workspace_id) VALUES (?1, ?2)')
             .bind(id, workspaceId),
@@ -371,6 +387,76 @@ export function siteStore(
         throw error;
       }
       return get(id);
+    },
+
+    /**
+     * The site's old addresses that still send visitors on (#31), with
+     * when each is freed, soonest first.
+     */
+    async heldHandles(siteId: string) {
+      const { results } = await db
+        .prepare(
+          `SELECT handle, free_at AS freeAt FROM handles
+           WHERE kind = 'held' AND site_id = ?2 AND free_at > ?3
+           AND ${OWN_SITE} ORDER BY free_at`
+        )
+        .bind(workspaceId, siteId, new Date().toISOString())
+        .all<{ handle: string; freeAt: string }>();
+      return results;
+    },
+
+    /**
+     * Gives the site a new handle (already checked against the handle
+     * rules) (#31). The old one is held for HOLD_DAYS, sending visitors on
+     * to the new address, then freed. One of the site's own held handles
+     * can be taken back. Null when the site isn't this workspace's; 'not-now'
+     * while it's paused or deleted.
+     */
+    async changeHandle(
+      siteId: string,
+      handle: string
+    ): Promise<true | HandleChangeProblem | null> {
+      const site = await get(siteId);
+      if (!site) return null;
+      if (site.status === 'paused' || site.status === 'deleted')
+        return 'not-now';
+      if (site.handle === handle) return 'same';
+      const held = await this.heldHandles(siteId);
+      const takingBack = held.some((one) => one.handle === handle);
+      if (!takingBack && held.length >= MAX_HELD_HANDLES) return 'too-many';
+      const now = new Date();
+      const freeAt = new Date(
+        now.getTime() + HOLD_DAYS * 86_400_000
+      ).toISOString();
+      try {
+        const results = await db.batch([
+          db.prepare(FREE_HELD).bind(now.toISOString()),
+          db
+            .prepare(
+              `DELETE FROM handles WHERE handle = ?3 AND kind = 'held'
+               AND site_id = ?2 AND ${OWN_SITE}`
+            )
+            .bind(workspaceId, siteId, handle),
+          db
+            .prepare(
+              `UPDATE handles SET kind = 'held', free_at = ?3
+               WHERE site_id = ?2 AND kind = 'site' AND ${OWN_SITE}`
+            )
+            .bind(workspaceId, siteId, freeAt),
+          db
+            .prepare(
+              `INSERT INTO handles (handle, site_id, kind)
+               SELECT ?3, ?2, 'site' WHERE ?2 IN (
+                 SELECT id FROM sites WHERE workspace_id = ?1)`
+            )
+            .bind(workspaceId, siteId, handle),
+        ]);
+        return results[3].meta.changes > 0 ? true : null;
+      } catch (error) {
+        if (/UNIQUE constraint failed: handles\.handle/.test(String(error)))
+          return 'taken';
+        throw error;
+      }
     },
 
     /** A site's pages in menu order; none for another workspace's site. */
@@ -945,21 +1031,24 @@ export function siteStore(
 }
 
 /**
- * Which of `handles` are already in use: a site's, held after a site was
- * deleted, or reserved by the Levuche team. Handles are public addresses,
- * so this is the one read that isn't kept to one workspace; it returns
- * nothing else about the sites behind them.
+ * Which of `handles` are already in use: a site's, an old one still held
+ * after its site changed handle (#31), or reserved by the Levuche team. A
+ * held handle past its time is free. Handles are public addresses, so this
+ * is the one read that isn't kept to one workspace; it returns nothing else
+ * about the sites behind them.
  */
 export async function takenHandles(
   db: D1Database,
   handles: string[]
 ): Promise<Set<string>> {
   if (handles.length === 0) return new Set();
+  const now = handles.length + 1;
   const { results } = await db
     .prepare(
-      `SELECT handle FROM handles WHERE handle IN (${handles.map((_, i) => `?${i + 1}`).join(', ')})`
+      `SELECT handle FROM handles WHERE handle IN (${handles.map((_, i) => `?${i + 1}`).join(', ')})
+       AND NOT (kind = 'held' AND free_at <= ?${now})`
     )
-    .bind(...handles)
+    .bind(...handles, new Date().toISOString())
     .all<{ handle: string }>();
   return new Set(results.map((row) => row.handle));
 }

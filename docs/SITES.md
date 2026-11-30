@@ -42,6 +42,19 @@ after a short pause and says whether the address is free, taken or kept
 back; for a taken one it offers up to three free names close to it. The
 form still works without its script, and `createSite` checks again.
 
+### Changing a handle
+
+An admin can change the handle in Settings, under Name, picture and
+address (#31). `siteStore.changeHandle` makes the new one the site's and
+keeps the old one as a `held` row for 90 days (`HOLD_DAYS`): the sites
+Worker answers the old address with a 301 to the same page and query at
+the new one (cached for an hour only, as the name is freed in the end).
+After that the held row counts as free, and the next handle claimed or
+changed removes it. A site can take one of its own held handles back, and
+holds at most three (`MAX_HELD_HANDLES`), so names can't be hoarded. A
+paused or deleted site can't change its handle. Own domains (the rest of
+#31) need Cloudflare custom hostnames and come later.
+
 ### The starting layout
 
 Every new home page opens with a profile header (named after the site), a

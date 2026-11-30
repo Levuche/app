@@ -9,7 +9,7 @@ import { SiteTabs } from '@/components/site-tabs';
 import { BILLING_VIEW } from '@/lib/billing';
 import { requireUser } from '@/lib/buildbase';
 import { buttonClasses } from '@/lib/button';
-import { siteStore } from '@/lib/db';
+import { HOLD_DAYS, siteStore } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
 import { emptyLegalForm, legalLinks, readLegal } from '@/lib/legal';
 import { policyStanding } from '@/lib/policies';
@@ -20,6 +20,7 @@ import { clicksText, shortLinkAddress } from '@/lib/short-links';
 import { appUrl } from '@/lib/site';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
 import { setSiteOffline } from '../actions';
+import { ChangeHandle } from '../change-handle';
 import { DeleteSite } from '../delete-site';
 import { PoliciesForm } from '../policies/policies-form';
 import { outcome } from '../publish/outcome';
@@ -111,7 +112,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   ]);
   const store = siteStore(await database(), { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
-  const [blocks, legal, draft, versions, token, written, shortLinks] =
+  const [blocks, legal, draft, versions, token, written, shortLinks, held] =
     await Promise.all([
       home ? store.blocks(home.id) : [],
       store.legal(site.id),
@@ -120,6 +121,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
       store.previewToken(site.id),
       policyStore(await database(), { workspaceId }).list(site.id),
       shortLinkStore(await database(), { workspaceId }).list(site.id),
+      store.heldHandles(site.id),
     ]);
   const editable = can(SITE_EDIT);
   const address = siteAddress(site.handle);
@@ -173,8 +175,8 @@ export default async function SettingsPage({ params, searchParams }: Props) {
         >
           <SettingRow
             id="name"
-            title="Name and picture"
-            value={site.name}
+            title="Name, picture and address"
+            value={`${site.name}, ${address}`}
             open={open('name')}
           >
             <p className="m-0">
@@ -188,6 +190,13 @@ export default async function SettingsPage({ params, searchParams }: Props) {
             <SiteSettingButton tab="general">
               Change name or picture
             </SiteSettingButton>
+            <ChangeHandle
+              workspaceId={workspaceId}
+              handle={site.handle}
+              held={held}
+              holdDays={HOLD_DAYS}
+              admin={role === 'admin' && site.status !== 'paused'}
+            />
           </SettingRow>
 
           <SettingRow

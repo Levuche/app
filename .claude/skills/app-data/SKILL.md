@@ -103,6 +103,15 @@ batch (site, handle, home page with starter blocks); if the handle is
 taken the workspace is deleted again. `/api/handles?handle=` answers
 availability and up to 3 suggestions.
 
+Changing a handle (#31): `changeHandle(siteId, handle)` in one batch frees
+expired held rows, takes back one of the site's own held rows if that's
+the name, turns the current row into `held` with `free_at` = now +
+`HOLD_DAYS` (90), and inserts the new `site` row. Answers true, `'same'`,
+`'taken'`, `'too-many'` (`MAX_HELD_HANDLES`, 3), `'not-now'` (paused or
+deleted) or null. `takenHandles` treats an expired held row as free and
+`create` deletes expired held rows first, as the row is still in the
+table. `heldHandles(siteId)` lists the ones still forwarding.
+
 ## Pictures (R2 `FILES`)
 
 Browser shrinks to WebP (640 px avatar, 2000 otherwise) →
