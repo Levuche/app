@@ -12,19 +12,20 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 
 ## Routes
 
-| Route                           | File(s) in `src/app/`                        | What                                                              |
-| ------------------------------- | -------------------------------------------- | ----------------------------------------------------------------- |
-| `/`                             | `(app)/page.tsx`                             | 0 sites → `/new`; 1 → its Home; more → "Your sites" grid          |
-| `/new`                          | `(app)/new/{page,new-site-form,actions}.tsx` | name + handle with live check, `createSite`                       |
-| `/sites/[workspaceId]`          | `(app)/sites/[workspaceId]/page.tsx`         | **Home tab** (the dashboard)                                      |
-| `/sites/[workspaceId]/edit`     | `edit/{page.tsx,page-editor.tsx,actions.ts}` | page editor                                                       |
-| `/sites/[workspaceId]/publish`  | `publish/{page,outcome,actions}.ts(x)`       | checks, buy, publish, the live link to share (Page tab)           |
-| `/sites/[workspaceId]/settings` | `settings/page.tsx`                          | **Settings tab**: every setting, one row each, More closed        |
-| `/sites/[workspaceId]/policies` | `policies/{page,policies-form,actions}.tsx`  | redirects to Settings `?open=policies`; form and action live here |
-| `/staff`, `/staff/reports/[id]` | `(app)/staff/…`                              | moderation (staff only)                                           |
-| `/report/[handle]`              | `report/[handle]/…`                          | public report form, no sign-in                                    |
-| `/draft/[token]`, `/preview`    |                                              | private draft, sample page                                        |
-| `/help`, `/help/[guide]`        | `help/{layout,page}.tsx`, `help/[guide]/…`   | public help guides from `docs/help/`, with search                 |
+| Route                                     | File(s) in `src/app/`                                       | What                                                              |
+| ----------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------- |
+| `/`                                       | `(app)/page.tsx`                                            | 0 sites → `/new`; 1 → its Home; more → "Your sites" grid          |
+| `/new`                                    | `(app)/new/{page,new-site-form,actions}.tsx`                | name + handle with live check, `createSite`                       |
+| `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                      |
+| `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                       |
+| `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)           |
+| `/sites/[workspaceId]/settings`           | `settings/page.tsx`                                         | **Settings tab**: every setting, one row each, More closed        |
+| `/sites/[workspaceId]/policies`           | `policies/{page,policies-form,actions}.tsx`                 | redirects to Settings `?open=policies`; form and action live here |
+| `…/policies/new`, `…/policies/[policyId]` | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | a written policy (#10): pick a kind, then its editor and versions |
+| `/staff`, `/staff/reports/[id]`           | `(app)/staff/…`                                             | moderation (staff only)                                           |
+| `/report/[handle]`                        | `report/[handle]/…`                                         | public report form, no sign-in                                    |
+| `/draft/[token]`, `/preview`              |                                                             | private draft, sample page                                        |
+| `/help`, `/help/[guide]`                  | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                 |
 
 ## Shell
 
@@ -301,6 +302,28 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   pack's players are offered to everyone.
 
 ## Policies (Settings → "Your policies")
+
+The row lists the policies written in Levuche first (`policyStore.list`,
+each with `policyStanding`: what the live page shows and anything newer),
+then New policy, then the links form under "Links to policies on another
+site". New policy offers the four suggested kinds the page doesn't have,
+then Something else with a title (`createPolicy` picks a free address).
+The editor (`policy-editor.tsx`, `aria-label="Your policy"`) saves the
+draft 1.2 s after typing stops by `requestSubmit(save)`, so Save draft
+works without script too. With script, `onSubmit` prevents the default
+and sends the `FormData` through `startTransition`: a form's own action
+makes React reset uncontrolled fields to `defaultValue`, which undid every
+autosave and anything typed while it ran. Its buttons type the rich text marks
+(`src/lib/policy-format.ts`). A button's face is a letter or an icon,
+never words missing from its `aria-label`: a typed "1." on Numbered list
+failed axe's `label-content-name-mismatch`, so the lists are icons. Bold and italic leave
+spaces at the selection's ends outside the marks (`**Who **` isn't bold, and
+a double-click takes the trailing space). "Publish this version" is a `<dialog>`
+inside the same form: its submit sends `intent=publish`, which saves and
+publishes in one action. A policy with no draft shows its newest version
+with Start a new version; `?version=N` reads an older one. Every policy
+screen says it's a starting point and not legal advice; never call a
+policy "compliant".
 
 The old `/policies` route only redirects. `PoliciesForm`: a box per policy (`type="url"`, `noValidate`, so the
 server's message is the one shown), hint under each label, errors per box

@@ -31,5 +31,6 @@ export function outcome(
     return 'That didn’t publish. Reload the page and try again.';
   if (done === 'not-changed')
     return 'That version didn’t go live. Reload the page and try again.';
+  if (done === 'policy-removed') return 'The policy is removed.';
   return null;
 }

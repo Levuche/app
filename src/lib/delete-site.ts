@@ -53,6 +53,9 @@ export async function purgeDeletedSites(
       db.prepare(`DELETE FROM layouts WHERE page_id IN (${pages})`).bind(id),
       db.prepare(`DELETE FROM blocks WHERE page_id IN (${pages})`).bind(id),
       db.prepare('DELETE FROM pages WHERE site_id = ?1').bind(id),
+      // The pins first, as they point at policy versions.
+      db.prepare('DELETE FROM version_policies WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM policies WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM versions WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM files WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM uploads WHERE site_id = ?1').bind(id),

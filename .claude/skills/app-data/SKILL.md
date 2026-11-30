@@ -22,6 +22,7 @@ payment details.
 | `0006_sharing_and_search`   | `pages.share_title`, `pages.share_description` (draft), `sites.tag_links` (draft), `sites.hide_from_search` (applies at once)                                                                                                            |
 | `0007_legal_links`          | `sites.legal` (JSON, the creator's policy links by kind; part of the draft and the snapshot).                                                                                                                                            |
 | `0008_delete_site`          | `sites.deleted_at`, `status_before_delete`, `purged_at` (#26: deleted, restorable for 30 days, then emptied).                                                                                                                            |
+| `0009_policies`             | `policies` (kind, position, `removed_at`), `policy_versions` (draft or published, number, title, slug, body, note; a trigger freezes published rows), `version_policies` (a page version's pins).                                        |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -39,6 +40,15 @@ Conventions: TEXT ids, ISO timestamps
 - `setLegal` writes `sites.legal` and moves `draft_changed_at` itself (no
   trigger watches `sites`), so policy changes show as "Draft has changes".
   Old snapshots have no `legal`: read it with `readLegal`, never directly.
+- Policies (#10) go through `policyStore(db, { workspaceId })`
+  (`src/lib/policy-store.ts`), scoped the same way; writes refuse a deleted
+  site. Check fields with `checkPolicyFields(form, await
+store.takenSlugs(siteId, policyId))` before `create` or `saveDraft`.
+  Publishing a version is `UPDATE … SET status = 'published'` on the
+  draft; never update a published row (the trigger aborts). `remove`
+  refuses while the live version pins it, deletes outright when nothing
+  pins it, and otherwise only sets `removed_at`. Purging a site deletes
+  `version_policies` before `policies`.
 - Sharing (#7): `setPageSharing(pageId, { title, description })` (null =
   profile's; only a real change touches the row, so saving the same words
   doesn't mark the draft changed), `setTagLinks(siteId, on)` (bumps
