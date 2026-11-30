@@ -1,0 +1,126 @@
+/*
+ * The policies a page shows to visitors (#10): the versions a published
+ * page version pins, read by levuche.page, reports and the footer; and the
+ * newest version of each, drafts included, for the private preview link.
+ * Plain TS with no React, so the sites Worker can use it too.
+ */
+import type { D1Database } from '@cloudflare/workers-types';
+import type { PolicyKind } from './policies.ts';
+
+/** One policy as a visitor reads it, at the version a page shows. */
+export interface ShownPolicy {
+  policyId: string;
+  kind: PolicyKind;
+  title: string;
+  description: string;
+  /** Its address after the page's handle, such as 'privacy'. */
+  slug: string;
+  /** The text, in @levuche/ui's rich text format with headings. */
+  body: string;
+  /** Null for a draft (the preview link only). */
+  number: number | null;
+  /** When it was published; null for a draft. */
+  publishedAt: string | null;
+}
+
+const SHOWN = `p.id AS policyId, p.kind, pv.title, pv.description, pv.slug,
+  pv.body, pv.number, pv.published_at AS publishedAt`;
+
+/** The policy versions a page version shows, in footer order. */
+export async function pinnedPolicies(
+  db: D1Database,
+  siteId: string,
+  version: number
+): Promise<ShownPolicy[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT ${SHOWN}
+       FROM version_policies vp
+       JOIN policies p ON p.id = vp.policy_id
+       JOIN policy_versions pv ON pv.id = vp.policy_version_id
+       WHERE vp.site_id = ?1 AND vp.version = ?2
+       ORDER BY p.position, p.created_at`
+    )
+    .bind(siteId, version)
+    .all<ShownPolicy>();
+  return results;
+}
+
+/**
+ * Where a policy the page shows lives now, when `slug` was its address in
+ * an earlier published version: a live policy whose address changed keeps
+ * its old one, which sends visitors on (#10). Null when no shown policy
+ * ever had it.
+ */
+export async function movedPolicy(
+  db: D1Database,
+  siteId: string,
+  version: number,
+  slug: string
+): Promise<string | null> {
+  const row = await db
+    .prepare(
+      `SELECT now.slug FROM version_policies vp
+       JOIN policy_versions now ON now.id = vp.policy_version_id
+       JOIN policy_versions old ON old.policy_id = vp.policy_id
+         AND old.status = 'published' AND old.slug = ?3
+       WHERE vp.site_id = ?1 AND vp.version = ?2 AND now.slug != ?3
+       LIMIT 1`
+    )
+    .bind(siteId, version, slug)
+    .first<{ slug: string }>();
+  return row?.slug ?? null;
+}
+
+/**
+ * Each policy's newest version, its draft where it has one, for the
+ * private preview link (#21): what the page would show once both are
+ * published. Removed policies are left out.
+ */
+export async function newestPolicies(
+  db: D1Database,
+  siteId: string
+): Promise<ShownPolicy[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT ${SHOWN}
+       FROM policies p
+       JOIN policy_versions pv ON pv.id = (
+         SELECT id FROM policy_versions
+         WHERE policy_id = p.id
+         ORDER BY status = 'draft' DESC, number DESC
+         LIMIT 1
+       )
+       WHERE p.site_id = ?1 AND p.removed_at IS NULL
+       ORDER BY p.position, p.created_at`
+    )
+    .bind(siteId)
+    .all<ShownPolicy>();
+  return results;
+}
+
+/** A link in the page's footer. */
+export interface FooterLink {
+  label: string;
+  href: string;
+}
+
+/**
+ * The footer's policy links (#10): the written policies a page shows, at
+ * `${base}/${slug}`, then the creator's links to their own pages for the
+ * kinds no written policy covers, so a written Privacy policy takes the
+ * place of a linked one.
+ */
+export function footerPolicyLinks(
+  shown: Pick<ShownPolicy, 'kind' | 'title' | 'slug'>[],
+  linked: { kind: string; label: string; href: string }[],
+  base: string
+): FooterLink[] {
+  const written = new Set(shown.map((one) => one.kind));
+  return [
+    ...shown.map((one) => ({ label: one.title, href: `${base}/${one.slug}` })),
+    ...linked
+      .filter((one) => !written.has(one.kind as PolicyKind))
+      .map(({ label, href }) => ({ label, href })),
+  ];
+}

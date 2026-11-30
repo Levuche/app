@@ -137,8 +137,8 @@ by the app. It reads the app's database and never writes to it.
   Cache API under its version number, so a publish or a rollback never
   needs a purge. Browsers keep it with an ETag of the version.
   `npm run sites:speed -- <address>` times the first and later requests.
-- **Search.** `robots.txt` and `sitemap.xml` for live sites; pages kept to
-  their link are left out of the sitemap and sent with `noindex`. A site
+- **Search.** `robots.txt` and `sitemap.xml` for live sites, policy pages
+  included; pages kept to their link are left out of the sitemap and sent with `noindex`. A site
   hidden from search sends `noindex` on every page and has no sitemap (see
   [Sharing and search](#sharing-and-search)).
 - **Safety.** A strict Content Security Policy (no scripts, no forms,
@@ -293,27 +293,44 @@ Nothing reaches visitors until the site is published (see Publishing).
 
 ## Policies
 
-A creator links their own Privacy policy, Terms, Refund policy and Legal
-notice in Settings, "Your policies" (#10; the old `/policies` address redirects
-there). Each is a link to a page they already have:
+A creator writes policies in Levuche (Settings, "Your policies"; the
+tables are in [DATABASE](DATABASE.md)) and can also link Privacy policy,
+Terms, Refund policy and Legal notice pages they already have elsewhere
+(#10; the old `/policies` address redirects there). A link is
 a full `https://` link that @levuche/ui's `isSafeHref` also passes
 (`checkLegalForm` in `src/lib/legal.ts`); an empty box takes that link off.
-Writing a policy page on the site itself waits for pages beyond the home
-page in the editor, so it isn't here yet. Admins and editors save
-(`savePolicies` checks `SITE_EDIT` on every call); viewers see the links.
+Admins and editors save (`savePolicies` checks `SITE_EDIT` on every call);
+viewers see the links.
+
+- **Written policies on levuche.page.** Each policy a live page version
+  pins (`version_policies`, read with `pinnedPolicies` in
+  `src/lib/policy-pins.ts`) has its own page at
+  `<handle>.levuche.page/<slug>`, in the page's look: its title,
+  description, "Last updated" and text (ui's `PolicyPage`, drawn by
+  `src/components/policy-view.tsx`), with "Back to {name}" and the page's
+  foot. A page address wins over a policy address. It follows the page's
+  search setting, joins the sitemap, and goes when the page is paused,
+  offline or deleted. A policy whose address changed keeps its old
+  addresses, which send visitors on with a 301 (`movedPolicy`). Rolling
+  back brings back the policies that version pinned.
+- **On the private preview link.** `/draft/<token>/<slug>` shows each
+  policy's newest version, its draft where it has one (`newestPolicies`),
+  marked as a draft.
 
 - **Kept with the draft.** The links are `sites.legal`
   (`0007_legal_links.sql`). Saving marks the draft as changed, and a publish
   copies them into the version's snapshot, so visitors see them with the
   next publish, like any other change.
 - **The foot of every page** (`src/components/site-footer.tsx`, ui's
-  `CreatorFooter`): the creator's links first, always in the order Privacy
-  policy, Terms, Refund policy, Legal notice; then, in small print beside
+  `CreatorFooter`, links from `footerPolicyLinks`): the written policies
+  the page shows first, in their order, then the creator's links for the
+  kinds no written policy covers, in the order Privacy policy, Terms,
+  Refund policy, Legal notice; then, in small print beside
   "Made with Levuche", Levuche's Terms, Privacy and Cookie policy on
   levuche.com (`LEVUCHE_LEGAL`), which a creator can't take off, and, on
   the live page, "Report this page". The private preview link shows the
-  same foot with the draft's links; a version published before policies
-  came shows Levuche's links only.
+  same foot with the draft's links and every policy's newest version; a
+  version published before policies came shows Levuche's links only.
 - **Beside forms and at checkout.** `FormPrivacyNote` (the Privacy policy,
   under a form or newsletter sign-up) and `CheckoutTermsNote` (the Terms and
   Refund policy, just above the buy button) are in

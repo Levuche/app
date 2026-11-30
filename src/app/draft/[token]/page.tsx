@@ -6,6 +6,7 @@ import { SiteFooter } from '@/components/site-footer';
 import { draftByPreviewToken } from '@/lib/db';
 import { designTheme, readDesign } from '@/lib/design';
 import { siteAddress } from '@/lib/handle';
+import { newestPolicies } from '@/lib/policy-pins';
 import { database } from '@/lib/sites';
 
 type Props = { params: Promise<{ token: string }> };
@@ -22,13 +23,16 @@ export const metadata: Metadata = {
  * A site's draft at its private preview link (#21), for anyone with the
  * link, signed in or not. It shows the home page as it would go live:
  * blocks still being filled in are left out, and the foot of the page has
- * the creator's policy links and Levuche's (#10).
+ * the creator's policies and Levuche's (#10). Each written policy shows at
+ * its newest version, drafts included, under this link (`[slug]/page.tsx`).
  */
 export default async function DraftPreview({ params }: Props) {
   const { token } = await params;
-  const found = await draftByPreviewToken(await database(), token);
+  const db = await database();
+  const found = await draftByPreviewToken(db, token);
   const home = found?.draft.pages.find((page) => page.path === '');
   if (!found || !home) notFound();
+  const policies = await newestPolicies(db, found.siteId);
 
   return (
     <>
@@ -42,7 +46,13 @@ export default async function DraftPreview({ params }: Props) {
         blocks={pageBlocks(home.blocks)}
         frame={home.frame}
         theme={designTheme(readDesign(found.draft.theme))}
-        footer={<SiteFooter legal={found.draft.legal} />}
+        footer={
+          <SiteFooter
+            legal={found.draft.legal}
+            policies={policies}
+            base={`/draft/${token}`}
+          />
+        }
       />
     </>
   );

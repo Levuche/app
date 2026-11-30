@@ -9,6 +9,7 @@ import { CreatorPage } from '../../src/components/creator-page';
 import { pageBlocks } from '../../src/components/page-blocks';
 import { designTheme, readDesign } from '../../src/lib/design';
 import { SiteFooter } from '../../src/components/site-footer';
+import { PolicyView } from '../../src/components/policy-view';
 import { SharePicture } from '../../src/components/share-picture';
 import {
   SHARE_PICTURE,
@@ -363,7 +364,7 @@ export const render: Renderer = {
       children: <Intro app={app} />,
     });
   },
-  page({ site, page, snapshot, inApp, app, noindex, sharePicture }) {
+  page({ site, page, snapshot, inApp, app, noindex, sharePicture, policies }) {
     const { title, description } = shareText(page, site.handle);
     const home = snapshot.pages.find((one) => one.path === '') ?? page;
     const { title: siteName } = shareText(home, site.handle);
@@ -389,7 +390,49 @@ export const render: Renderer = {
           footer={
             <SiteFooter
               legal={snapshot.legal}
+              policies={policies}
+              base={site.base}
               report={reportUrl(app, site.handle, page.path)}
+            />
+          }
+        />
+      ),
+    });
+  },
+  policy({
+    site,
+    policy,
+    snapshot,
+    inApp,
+    app,
+    noindex,
+    sharePicture,
+    policies,
+  }) {
+    const home = snapshot.pages.find((one) => one.path === '');
+    const { title: siteName } = home
+      ? shareText(home, site.handle)
+      : { title: site.handle };
+    return document({
+      title: `${policy.title} | ${siteName}`,
+      description: policy.description || null,
+      url: `${site.base}/${policy.slug}`,
+      image: sharePicture,
+      imageAlt: siteName,
+      noindex,
+      inApp,
+      children: (
+        <PolicyView
+          policy={policy}
+          theme={designTheme(readDesign(snapshot.theme))}
+          pageName={siteName}
+          home={`${site.base}/`}
+          footer={
+            <SiteFooter
+              legal={snapshot.legal}
+              policies={policies}
+              base={site.base}
+              report={reportUrl(app, site.handle, policy.slug)}
             />
           }
         />

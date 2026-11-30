@@ -473,3 +473,64 @@ test('a page publish takes the ticked policies, and one can go on the live page 
     })
   ).toBeChecked();
 });
+
+test('the private link shows each written policy on its own page, drafts marked', async ({
+  page,
+  browser,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Rules of the house');
+
+  // A Privacy policy, still a draft, and a link for Terms.
+  await page.goto(`/sites/${id}/settings?open=policies`);
+  await page.getByRole('link', { name: 'New policy' }).click();
+  await page.getByRole('button', { name: 'Start writing' }).click();
+  await expect(page).toHaveURL(/\?done=created$/);
+  await page.goto(`/sites/${id}/policies`);
+  const links = page.getByRole('form', { name: 'Your policy links' });
+  await links.getByLabel('Terms').fill('https://house.example/terms');
+  await links
+    .getByLabel('Privacy policy')
+    .fill('https://house.example/privacy');
+  await links.getByRole('button', { name: 'Save links' }).click();
+  await expect(links.getByRole('status')).toHaveText(/^Saved\./);
+
+  await page.goto(`/sites/${id}/settings?open=private`);
+  await page.getByRole('button', { name: 'Turn on a private link' }).click();
+  const url =
+    (await page
+      .getByRole('link', { name: /\/draft\// })
+      .getAttribute('href')) ?? '';
+
+  // The written Privacy policy takes the linked one's place in the foot.
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(url);
+  const own = visitor
+    .locator('[data-block="creator-footer"]')
+    .getByRole('navigation', { name: 'Site policies' });
+  await expect(own.getByRole('link')).toHaveText(['Privacy policy', 'Terms']);
+  const draftPath = new URL(url).pathname;
+  await expect(
+    own.getByRole('link', { name: 'Privacy policy' })
+  ).toHaveAttribute('href', `${draftPath}/privacy`);
+
+  // Its page: the draft note, the title, and the way back.
+  await own.getByRole('link', { name: 'Privacy policy' }).click();
+  await expect(visitor).toHaveURL(new RegExp(`${draftPath}/privacy$`));
+  await expect(visitor.locator('[data-policy-draft-note]')).toBeVisible();
+  await expect(
+    visitor.getByRole('heading', { name: 'Privacy policy', level: 1 })
+  ).toBeVisible();
+  await expect(
+    visitor.getByRole('heading', { name: 'Who runs this page', level: 2 })
+  ).toBeVisible();
+  await expectNoA11yViolations(visitor);
+  await visitor
+    .getByRole('link', { name: 'Back to Rules of the house' })
+    .click();
+  await expect(visitor).toHaveURL(new RegExp(`${draftPath}$`));
+
+  // An address no policy has is not found.
+  const missing = await visitor.goto(`${url}/no-such-policy`);
+  expect(missing?.status()).toBe(404);
+});
