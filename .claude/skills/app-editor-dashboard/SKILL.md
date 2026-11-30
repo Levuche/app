@@ -344,9 +344,15 @@ Privacy policy link; it never hides Publish.
 
 ## Publish (`/sites/[workspaceId]/publish`)
 
-Under the Page tab; h1 always "Publish". `publishProblems(draft)` lists
-"Needs a fix" items linking to `edit?block=<id>`; Publish shows only when
-none. Then the buy box if not paid (`levuche-sign-in-billing`), then the
+Under the Page tab; h1 always "Publish". `publishProblems(draft, kept)`
+(`src/lib/publish.ts`) lists "Needs a fix" items linking to
+`edit?block=<id>`; Publish shows only when none. It also flags an uploaded
+picture no longer kept for the page (`kept` from `keptFiles` over
+`draftFiles`; `MISSING_PICTURE` on that block) and colours too faint to
+read (`designProblems`, ui's `contrastIssues`, one `Design` item linking to
+`edit?tab=design`). The editor's Publish sheet runs the same checks
+client-side: `missingFiles` comes from `edit/page.tsx`, the design from
+its state. `publishSite` re-runs them on the server. Then the buy box if not paid (`levuche-sign-in-billing`), then the
 publish form with an optional note (≤200), only when never published or
 the draft has changes. Right after publishing, a `data-live-link` card
 "Your page is live" with the link and a primary Share. Earlier versions
