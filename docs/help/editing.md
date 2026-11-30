@@ -11,6 +11,10 @@ pictures and more. Changes save as you go, and visitors see them once you
    On a phone, the bar at the bottom has **Preview** to see your page and
    **Edit** to come back to the list.
 
+Until your page is first published, a line above your sections says how
+many of your first steps are done. **See your steps** opens the full list on
+**Home**.
+
 ## Change what a section says
 
 - Type straight on the preview to change words, like your name or a link's

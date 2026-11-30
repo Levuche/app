@@ -6,7 +6,7 @@ import { SiteTabs } from '@/components/site-tabs';
 import { PrivacyReminder } from '@/components/privacy-reminder';
 import { detailsKind } from '@/lib/blocks';
 import { hasDraftChanges, siteStore } from '@/lib/db';
-import { privacyReminder } from '@/lib/legal';
+import { legalLinks, privacyReminder } from '@/lib/legal';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
 import { PageEditor } from './page-editor';
 
@@ -58,6 +58,11 @@ export default async function EditPage({ params, searchParams }: Props) {
           heading={<h1 className="text-title m-0">Edit your page</h1>}
           help={<GuideLink guide="editing" />}
           notice={<PrivacyReminder why={remind} workspaceId={workspaceId} />}
+          setup={
+            site.liveVersion === null
+              ? { policies: legalLinks(legal, isSafeHref).length }
+              : undefined
+          }
           publishing={{
             published: site.liveVersion !== null,
             changes: site.liveVersion !== null && hasDraftChanges(site),
