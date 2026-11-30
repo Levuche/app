@@ -11,8 +11,9 @@ import { hasDraftChanges, siteStore } from '@/lib/db';
 import { designTheme, readDesign } from '@/lib/design';
 import { firstSteps } from '@/lib/first-steps';
 import { siteAddress } from '@/lib/handle';
-import { legalLinks } from '@/lib/legal';
+import { policyCount } from '@/lib/legal';
 import { pauseNotice } from '@/lib/moderation';
+import { policiesChanged, policyStore } from '@/lib/policy-store';
 import { SITE_STATUS } from '@/lib/site-status';
 import { database, getSite, purgeOldSites, SITE_EDIT } from '@/lib/sites';
 import { setSiteOffline } from './actions';
@@ -65,20 +66,26 @@ export default async function SitePage({ params }: Props) {
       ? await pauseNotice(await database(), workspaceId, site.id)
       : null;
 
-  const store = siteStore(await database(), { workspaceId });
+  const db = await database();
+  const store = siteStore(db, { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
-  const [blocks, legal, theme] = await Promise.all([
+  const [blocks, legal, theme, written] = await Promise.all([
     home ? store.blocks(home.id) : [],
     store.legal(site.id),
     store.theme(site.id),
+    policyStore(db, { workspaceId }).list(site.id),
   ]);
   const editor = can(SITE_EDIT);
   const live = site.status === 'live';
   const offline = site.status === 'offline';
-  const changes = site.liveVersion !== null && hasDraftChanges(site);
+  // A policy published but not on the live page yet counts as a change, as
+  // on the Publish screen.
+  const changes =
+    site.liveVersion !== null &&
+    (hasDraftChanges(site) || policiesChanged(written));
   const steps = firstSteps({
     blocks,
-    policies: legalLinks(legal, isSafeHref).length,
+    policies: policyCount(legal, isSafeHref, written),
     published: site.liveVersion !== null,
   });
 

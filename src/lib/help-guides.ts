@@ -8,6 +8,7 @@
  * docs/help/ is missing from this list.
  */
 import editing from '../../docs/help/editing.md';
+import policies from '../../docs/help/policies.md';
 import previewLink from '../../docs/help/preview-link.md';
 import publishing from '../../docs/help/publishing.md';
 import signingIn from '../../docs/help/signing-in.md';
@@ -20,6 +21,7 @@ const SOURCES = {
   sites,
   editing,
   publishing,
+  policies,
   'preview-link': previewLink,
   versions,
 } as const;

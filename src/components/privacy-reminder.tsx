@@ -8,7 +8,7 @@ const SAY = {
 };
 
 /**
- * A reminder (#10), on the editor and the Publish screen, to link a
+ * A reminder (#10), on the editor and the Publish screen, to add a
  * Privacy policy when the page sells or collects visitors' details
  * (draftPrivacyReminder in src/lib/publish.ts). It never stops a publish.
  */

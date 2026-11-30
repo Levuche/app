@@ -412,7 +412,9 @@ test("a site's tabs and first steps lead to each screen", async ({
   await expectNoA11yViolations(page);
 
   // A later step can be done first: policies open in Settings.
-  await steps.getByRole('link', { name: 'Link to your policies' }).click();
+  await steps
+    .getByRole('link', { name: 'Write or link your policies' })
+    .click();
   await expect(page).toHaveURL(
     new RegExp(`/sites/${id}/settings\\?open=policies#policies$`)
   );
@@ -428,7 +430,9 @@ test("a site's tabs and first steps lead to each screen", async ({
 
   await tabs.getByRole('link', { name: 'Home' }).click();
   await expect(steps.getByText('2 of 4 done')).toBeVisible();
-  await expect(steps.getByText('Link to your policies, done')).toBeVisible();
+  await expect(
+    steps.getByText('Write or link your policies, done')
+  ).toBeVisible();
 
   await tabs.getByRole('link', { name: 'Page' }).click();
   await expect(

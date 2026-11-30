@@ -58,7 +58,7 @@ export function firstSteps(site: {
     },
     {
       id: 'policies',
-      label: 'Link to your policies',
+      label: 'Write or link your policies',
       action: 'Add your policies',
       path: '/settings?open=policies#policies',
       done: site.policies > 0,

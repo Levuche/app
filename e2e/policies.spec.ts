@@ -331,6 +331,14 @@ test('a creator writes a policy, publishes a version and starts the next', async
   await expect(page).toHaveURL(/\/settings\?open=policies&done=policy-removed/);
   await expect(page.getByText('The policy is removed.')).toBeVisible();
   await expect(page.locator('[data-policies] li')).toHaveCount(1);
+
+  // Home's first steps count a written policy as well as a link.
+  await page.goto(`/sites/${id}`);
+  await expect(
+    page
+      .getByRole('region', { name: 'Get your page out' })
+      .getByText('Write or link your policies, done')
+  ).toBeVisible();
 });
 
 test('a viewer reads a written policy but cannot change it', async ({

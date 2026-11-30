@@ -177,17 +177,47 @@ export function detailsKindOf(
 }
 
 /**
+ * A policy written in Levuche, as much as the checks here need: its kind
+ * and its newest published version, if it has one (PolicySummary in
+ * src/lib/policy-store.ts).
+ */
+export interface WrittenPolicy {
+  kind: string;
+  newest: object | null;
+}
+
+/**
+ * How many policies the site has, for First steps: the written ones, and
+ * the links for kinds it hasn't written, as the footer shows them.
+ */
+export function policyCount(
+  legal: unknown,
+  isSafe: HrefCheck,
+  written: readonly Pick<WrittenPolicy, 'kind'>[] = []
+): number {
+  const kinds = new Set(written.map((one) => one.kind));
+  return (
+    written.length +
+    legalLinks(legal, isSafe).filter((one) => !kinds.has(one.kind)).length
+  );
+}
+
+/**
  * What the creator is reminded of before publishing: a page that sells or
- * collects visitors' details with no Privacy policy to link to. A reminder,
- * never a block on publishing. Null when there's nothing to say.
+ * collects visitors' details with no Privacy policy, linked or written, to
+ * show. A written one counts once a version of it is published, as only
+ * those go out with the page. A reminder, never a block on publishing.
+ * Null when there's nothing to say.
  */
 export function privacyReminder(
   blockTypes: readonly string[],
   legal: unknown,
   kindOf: (type: string) => DetailsKind,
-  isSafe: HrefCheck
+  isSafe: HrefCheck,
+  written: readonly WrittenPolicy[] = []
 ): 'sells' | 'collects' | null {
   if (formLinks(legal, isSafe).length) return null;
+  if (written.some((one) => one.kind === 'privacy' && one.newest)) return null;
   const kinds = blockTypes.map(kindOf);
   if (kinds.includes('sells')) return 'sells';
   return kinds.includes('collects') ? 'collects' : null;

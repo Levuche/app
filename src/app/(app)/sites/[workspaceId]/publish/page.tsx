@@ -60,7 +60,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
   const fixes = draft
     ? publishProblems(draft, await keptFiles(db, site.id, draftFiles(draft)))
     : [];
-  const remind = draft ? draftPrivacyReminder(draft) : null;
+  const remind = draft ? draftPrivacyReminder(draft, policies) : null;
   const editable = can(SITE_EDIT);
   const canPublish = ['unpublished', 'live', 'offline'].includes(site.status);
   const said = outcome(Array.isArray(done) ? done[0] : done, {
