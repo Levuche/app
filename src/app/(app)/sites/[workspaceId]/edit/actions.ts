@@ -19,7 +19,7 @@ import { database, getSite, SITE_EDIT } from '@/lib/sites';
 
 export type EditResult<T = true> = { ok: T } | { error: string };
 
-const NOT_ALLOWED = 'You can look at this site, but not change it.';
+const NOT_ALLOWED = 'You can look at this page, but not change it.';
 
 async function editableStore(workspaceId: string) {
   const { site, can } = await getSite(workspaceId);
@@ -36,7 +36,7 @@ export async function addBlock(
 ): Promise<EditResult<Block>> {
   const edit = await editableStore(workspaceId);
   if (!edit) return { error: NOT_ALLOWED };
-  if (!isEditorBlock(type)) return { error: 'That block isn’t offered yet.' };
+  if (!isEditorBlock(type)) return { error: 'That section isn’t offered yet.' };
   const block = await edit.store.addBlock(pageId, type, newBlockProps(type));
   return block
     ? { ok: block }
@@ -53,13 +53,13 @@ export async function saveBlock(
   const edit = await editableStore(workspaceId);
   if (!edit) return { error: NOT_ALLOWED };
   const saved = savedProps(type, props);
-  if (!saved) return { error: 'This block holds too much to save.' };
+  if (!saved) return { error: 'This section holds too much to save.' };
   const page = await edit.store.blockPage(blockId);
   const current = page
     ? (await edit.store.blocks(page)).find((b) => b.id === blockId)
     : undefined;
   if (!current || current.type !== type)
-    return { error: 'This block is gone. Reload the page.' };
+    return { error: 'This section is gone. Reload to see the latest.' };
   await edit.store.updateBlock(blockId, saved);
   return { ok: true };
 }
@@ -73,7 +73,7 @@ export async function removeBlock(
   if (!edit) return { error: NOT_ALLOWED };
   return (await edit.store.removeBlock(blockId))
     ? { ok: true }
-    : { error: 'This block is gone. Reload the page.' };
+    : { error: 'This section is gone. Reload to see the latest.' };
 }
 
 /** Moves a block to `to` in the page's reading order. */
@@ -87,14 +87,14 @@ export async function moveBlock(
   if (!Number.isInteger(to)) return { error: 'Pick a place on the page.' };
   return (await edit.store.moveBlock(blockId, to))
     ? { ok: true }
-    : { error: 'This block is gone. Reload the page.' };
+    : { error: 'This section is gone. Reload to see the latest.' };
 }
 
 const UPLOAD_ERRORS = {
   'wrong-type':
     'This picture’s type can’t be used. Use a JPEG, PNG or WebP picture.',
   'too-big': `This picture is too big. Use one under ${megabytes(MAX_PICTURE_BYTES)}.`,
-  full: `Your site’s ${megabytes(SITE_STORAGE_BYTES)} of pictures is full. Take out pictures you don’t use and publish, then try again.`,
+  full: `Your page’s ${megabytes(SITE_STORAGE_BYTES)} of pictures is full. Take out pictures you don’t use and publish, then try again.`,
 };
 
 /**

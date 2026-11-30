@@ -23,7 +23,7 @@ export async function setSiteOffline(form: FormData) {
   const offline = form.get('offline') === 'true';
   const { site, role, paid } = await getSite(workspaceId);
   if (role !== 'admin')
-    throw new Error('Only a site’s admins can take it offline.');
+    throw new Error('Only admins of this page can take it offline.');
   // Back online is going live again, which a site has to be bought for (#19).
   if (!offline && !paid)
     redirect(`/sites/${workspaceId}/publish?done=needs-buying`);
@@ -81,7 +81,7 @@ export async function askToLookAgain(form: FormData) {
   ]);
   if (!can(SITE_EDIT))
     throw new Error(
-      'Only a site’s admins and editors can ask us to look again.'
+      'Only admins and editors of this page can ask us to look again.'
     );
   await appeal(await database(), {
     workspaceId,
@@ -95,7 +95,7 @@ export async function askToLookAgain(form: FormData) {
 /** What a sharing setting's save did, for the line under its button. */
 export type SharingResult = { ok: boolean; message: string } | null;
 
-const NOT_ALLOWED = 'Only a site’s admins and editors can change this.';
+const NOT_ALLOWED = 'Only admins and editors of this page can change this.';
 
 /**
  * Saves the home page's title and description for search and sharing (#7).

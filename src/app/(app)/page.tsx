@@ -17,7 +17,7 @@ export default async function Home() {
   return (
     <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-title m-0">Your sites</h1>
+        <h1 className="text-title m-0">Your pages</h1>
         <GuideLink guide="sites" />
       </div>
       <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
@@ -43,7 +43,7 @@ export default async function Home() {
         href="/new"
         className="text-lv-link self-start font-semibold underline-offset-4 hover:underline"
       >
-        Make another site
+        Make another page
       </Link>
     </main>
   );

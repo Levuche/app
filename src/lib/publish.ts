@@ -32,7 +32,7 @@ export function publishProblems(draft: SiteSnapshot): NeedsFix[] {
       fixes.push({
         blockId: null,
         label: page.title,
-        problems: ['Add at least one block to your page.'],
+        problems: ['Add at least one section to your page.'],
       });
   }
   return fixes;

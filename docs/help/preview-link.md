@@ -5,12 +5,12 @@ signing in. Search engines never show it.
 
 ## Turn it on
 
-1. In your site's **Settings**, open **More**.
+1. In your page's **Settings**, open **More**.
 2. Under **Private link to show someone**, choose **Turn on a private
    link**.
 3. Choose **Copy link** and send it to whoever you want to see your draft.
 
-The link always shows your latest draft. Blocks that aren't filled in yet
+The link always shows your latest draft. Sections that aren't filled in yet
 are left out, as they would be on your live page.
 
 ## Turn it off
@@ -22,7 +22,7 @@ If you turn it on again, you get a new link, and the old one stays off.
 
 - **"Page not found"** when opening the link: the link was turned off, or
   it's an old one from before it was turned on again. Send the new one.
-- **The link stopped working and your site is paused**: the Levuche team
-  paused it after a report. Your site's page says why.
-- **There's no button to turn it on**: you're a viewer on this site. Ask an
+- **The link stopped working and your page is paused**: the Levuche team
+  paused it after a report. Home says why.
+- **There's no button to turn it on**: you're a viewer on this page. Ask an
   admin or an editor to turn it on; you'll see the link there once they do.

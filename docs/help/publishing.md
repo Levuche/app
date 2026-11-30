@@ -29,15 +29,15 @@ Putting it at your link for everyone takes buying it once.
 2. Pay on the secure checkout page.
 3. You come back to the Publish screen. Choose **Publish**.
 
-Only a site's admins can buy. Your receipt is in **Settings**, under
+Only a page's admins can buy. Your receipt is in **Settings**, under
 **Payment**.
 
 ## If something goes wrong
 
-- **Needs a fix**: a block has something missing, or a link that doesn't
+- **Needs a fix**: a section has something missing, or a link that doesn't
   start with https://. Each item says what to do.
-- **"Add at least one block to your page."**: an empty page can't go live.
-- **"Ask an admin of this site to buy it."**: only admins can buy. Once it's
+- **"Add at least one section to your page."**: an empty page can't go live.
+- **"Ask an admin of this page to buy it."**: only admins can buy. Once it's
   bought, you can publish.
 - **"You didn't finish paying, so nothing was charged."**: choose **Buy
   for** again when you're ready.
@@ -46,5 +46,5 @@ Only a site's admins can buy. Your receipt is in **Settings**, under
 - **"Your page is taken down"**: the new version is ready, and visitors see it
   once an admin chooses **Put back online** (see
   [taking your page down](sites.md#take-your-page-down)).
-- **"The Levuche team paused this site"**: it can't be published while it's
-  paused. Your site's page says why and how to ask us to look again.
+- **"The Levuche team paused this page"**: it can't be published while it's
+  paused. Home says why and how to ask us to look again.

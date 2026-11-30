@@ -50,7 +50,7 @@ export function formatPrice(price: { amount: number; currency: string }) {
 /** Why an add-on can't be bought now, in words for the creator. */
 export function whyNotForSale(offer: Pick<IAddOnOffer, 'reason'> | null) {
   if (offer?.reason === 'max_per_subject_reached')
-    return 'This site has already been bought. If it still says it isn’t, reload the page in a moment.';
+    return 'This page has already been bought. If it still says it isn’t, reload in a moment.';
   return 'Buying a page isn’t open right now, so this one can’t go live yet. Your draft and preview link still work.';
 }
 

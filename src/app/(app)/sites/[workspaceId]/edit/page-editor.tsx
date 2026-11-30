@@ -590,7 +590,7 @@ export function PageEditor({
       <span className="text-site-text block font-semibold">
         {blockPanel(blocks.find((b) => b.id === id)?.type ?? '')?.label}
       </span>
-      Add {missing.join(' and ').toLowerCase()} to show this block.
+      Add {missing.join(' and ').toLowerCase()} to show this section.
     </button>
   ));
 

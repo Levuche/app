@@ -28,9 +28,9 @@ async function signInAs(page: Page, session: string) {
 /** Fills in /new and makes the site; answers its workspace id. */
 async function makeSite(page: Page, name: string, handle = newHandle()) {
   await page.goto('/new');
-  await page.getByLabel('Site name').fill(name);
+  await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(handle);
-  await page.getByRole('button', { name: 'Make the site' }).click();
+  await page.getByRole('button', { name: 'Make the page' }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   return page.url().split('/sites/')[1];
 }
@@ -40,7 +40,7 @@ test('a new creator makes a site and lands on it', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveURL(/\/new$/);
   await expect(
-    page.getByRole('heading', { name: 'Make a site' })
+    page.getByRole('heading', { name: 'Make a page' })
   ).toBeVisible();
   await expectNoA11yViolations(page);
 
@@ -100,9 +100,9 @@ test('the address is checked as it is typed', async ({ page }) => {
 test('a kept-back address is refused when sent', async ({ page }) => {
   await signInAs(page, newCreator());
   await page.goto('/new');
-  await page.getByLabel('Site name').fill('Help desk');
+  await page.getByLabel('Page name').fill('Help desk');
   await page.getByLabel('Address').fill('help');
-  await page.getByRole('button', { name: 'Make the site' }).click();
+  await page.getByRole('button', { name: 'Make the page' }).click();
   await expect(
     page.getByRole('alert').filter({ hasText: 'help is kept' })
   ).toHaveText('help is kept for Levuche.');
@@ -288,14 +288,14 @@ test('a taken address is refused and leaves nothing behind', async ({
 
   await signInAs(page, newCreator());
   await page.goto('/new');
-  await page.getByLabel('Site name').fill('Second');
+  await page.getByLabel('Page name').fill('Second');
   await page.getByLabel('Address').fill(handle);
-  await page.getByRole('button', { name: 'Make the site' }).click();
+  await page.getByRole('button', { name: 'Make the page' }).click();
   // The form's alert, not Next's route announcer (also an alert).
   await expect(page.getByRole('alert').filter({ hasText: handle })).toHaveText(
     `${handle}.levuche.page is taken. Try another.`
   );
-  await expect(page.getByLabel('Site name')).toHaveValue('Second');
+  await expect(page.getByLabel('Page name')).toHaveValue('Second');
 
   // The workspace made for it was deleted again: still no sites.
   await page.goto('/');
@@ -342,7 +342,7 @@ test('the switcher moves between sites', async ({ page }) => {
   const second = await makeSite(page, 'Bookshop');
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your sites' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your pages' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Bakery/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Bookshop/ })).toBeVisible();
   await expectNoA11yViolations(page);

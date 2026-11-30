@@ -63,7 +63,7 @@ export function NewSiteForm({ handle: asked = '' }: { handle?: string }) {
     <form action={action} className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
         <label htmlFor={`${id}-name`} className="font-semibold">
-          Site name
+          Page name
         </label>
         <input
           id={`${id}-name`}
@@ -146,7 +146,7 @@ export function NewSiteForm({ handle: asked = '' }: { handle?: string }) {
         disabled={pending}
         className={buttonClasses('primary', 'self-start')}
       >
-        {pending ? 'Making your site…' : 'Make the site'}
+        {pending ? 'Making your page…' : 'Make the page'}
       </button>
     </form>
   );

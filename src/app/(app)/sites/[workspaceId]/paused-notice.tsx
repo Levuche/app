@@ -33,7 +33,7 @@ export function PausedNotice({
       className="bg-lv-surface-2 rounded-card p-card flex flex-col gap-3"
     >
       <h2 id="paused" className="text-lead m-0 font-bold">
-        The Levuche team paused your site
+        The Levuche team paused your page
       </h2>
       <p className="m-0">
         {notice.reason
@@ -75,7 +75,7 @@ export function PausedNotice({
         </form>
       ) : (
         <p className="m-0">
-          An admin or editor of this site can ask us to look again.
+          An admin or editor of this page can ask us to look again.
         </p>
       )}
     </section>
