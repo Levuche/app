@@ -13,7 +13,13 @@ import {
 import { buttonClasses } from '@/lib/button';
 import { hasDraftChanges, siteStore } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
-import { draftPrivacyReminder, publishProblems } from '@/lib/publish';
+import { keptFiles } from '@/lib/files';
+import {
+  DESIGN_FIX,
+  draftFiles,
+  draftPrivacyReminder,
+  publishProblems,
+} from '@/lib/publish';
 import { database, getSite, SITE_EDIT, siteAddOn } from '@/lib/sites';
 import { buySite, publishSite } from './actions';
 import { outcome } from './outcome';
@@ -43,10 +49,11 @@ export default async function PublishPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const { done, why } = await searchParams;
   const { site, can, paid } = await getSite(workspaceId);
-  const draft = await siteStore(await database(), { workspaceId }).draft(
-    site.id
-  );
-  const fixes = draft ? publishProblems(draft) : [];
+  const db = await database();
+  const draft = await siteStore(db, { workspaceId }).draft(site.id);
+  const fixes = draft
+    ? publishProblems(draft, await keptFiles(db, site.id, draftFiles(draft)))
+    : [];
   const remind = draft ? draftPrivacyReminder(draft) : null;
   const editable = can(SITE_EDIT);
   const canPublish = ['unpublished', 'live', 'offline'].includes(site.status);
@@ -138,9 +145,12 @@ export default async function PublishPage({ params, searchParams }: Props) {
                     {fix.problems.join(' ')}{' '}
                     <Link
                       className={link}
-                      href={`/sites/${workspaceId}/edit${fix.blockId ? `?block=${fix.blockId}` : ''}`}
+                      href={`/sites/${workspaceId}/edit${fix.blockId ? `?block=${fix.blockId}` : fix.label === DESIGN_FIX ? '?tab=design' : ''}`}
                     >
-                      Fix {fix.blockId ? fix.label.toLowerCase() : 'it'}
+                      Fix{' '}
+                      {fix.blockId || fix.label === DESIGN_FIX
+                        ? fix.label.toLowerCase()
+                        : 'it'}
                     </Link>
                   </li>
                 ))}

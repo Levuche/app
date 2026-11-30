@@ -222,6 +222,27 @@ export async function storedFile(db: D1Database, id: string) {
 }
 
 /**
+ * Which of `ids` are pictures kept for `siteId` (#21): an id missing here
+ * was uploaded for another page, or has gone, and would show nothing.
+ */
+export async function keptFiles(
+  db: D1Database,
+  siteId: string,
+  ids: readonly string[]
+): Promise<Set<string>> {
+  const wanted = [...new Set(ids)].filter(isFileId);
+  if (wanted.length === 0) return new Set();
+  const { results } = await db
+    .prepare(
+      `SELECT id FROM files WHERE site_id = ?1
+       AND id IN (SELECT value FROM json_each(?2))`
+    )
+    .bind(siteId, JSON.stringify(wanted))
+    .all<{ id: string }>();
+  return new Set(results.map((row) => row.id));
+}
+
+/**
  * Removes a site's pictures that nothing uses: not its draft (on any page,
  * removed ones too, so a page brought back keeps its pictures), not any
  * published version, not its theme. Pictures newer than an hour stay, as

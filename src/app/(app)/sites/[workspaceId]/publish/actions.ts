@@ -5,8 +5,8 @@ import { redirect } from 'next/navigation';
 import { BILLING_MANAGE, checkoutRefusal, refusalTag } from '@/lib/billing';
 import { bb, requireUser } from '@/lib/buildbase';
 import { siteStore } from '@/lib/db';
-import { sweepFiles } from '@/lib/files';
-import { publishProblems } from '@/lib/publish';
+import { keptFiles, sweepFiles } from '@/lib/files';
+import { draftFiles, publishProblems } from '@/lib/publish';
 import { appUrl } from '@/lib/site';
 import {
   database,
@@ -64,7 +64,10 @@ export async function publishSite(form: FormData) {
   const { workspaceId, site, paid, user, store } = await editable(form);
   if (!paid) done(workspaceId, 'needs-buying');
   const draft = await store.draft(site.id);
-  if (!draft || publishProblems(draft).length > 0)
+  const kept = draft
+    ? await keptFiles(await database(), site.id, draftFiles(draft))
+    : null;
+  if (!draft || publishProblems(draft, kept ?? undefined).length > 0)
     redirect(`/sites/${workspaceId}/publish`);
   const note =
     String(form.get('note') ?? '')
