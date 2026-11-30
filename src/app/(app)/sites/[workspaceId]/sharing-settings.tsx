@@ -9,27 +9,42 @@ import {
   MAX_SHARE_TITLE,
   type ShareCard,
 } from '@/lib/sharing';
-import { saveSharing, setHiddenFromSearch } from './actions';
+import {
+  saveSharing,
+  saveTagLinks,
+  setHiddenFromSearch,
+  type SharingResult,
+} from './actions';
 
 const control =
   'min-h-control border-lv-field-border bg-lv-card text-lv-text hover:border-lv-link w-full rounded-tile border-2 px-3 text-base transition-colors focus-visible:border-lv-primary disabled:hover:border-lv-border motion-reduce:transition-none sm:text-body';
 
+/** The line under a save button: what the save did, red when it failed. */
+function Outcome({ result, name }: { result: SharingResult; name: string }) {
+  return (
+    <p
+      role="status"
+      {...{ [`data-${name}-status`]: '' }}
+      className={`text-small m-0 empty:hidden ${result?.ok === false ? 'text-lv-danger' : ''}`}
+    >
+      {result?.message ?? ''}
+    </p>
+  );
+}
+
 /**
- * How the site shows up when its link is shared and in search (#7), on the
- * overview: the sharing picture as it's drawn now, the home page's title
- * and description, tagging links to other sites, and hiding the site from
- * search engines. The first three go out with the next publish; hiding
- * applies at once. Viewers see the settings with nothing to change.
+ * How the page's link looks when it's shared and in search results (#7), in
+ * Settings: the sharing picture as it's drawn now, and the home page's
+ * title and description. They go out with the next publish. Viewers see
+ * them with nothing to change.
  */
-export function SharingSettings({
+export function ShareLookSettings({
   workspaceId,
   editable,
   card,
   defaults,
   title,
   description,
-  tagLinks,
-  hideFromSearch,
 }: {
   workspaceId: string;
   editable: boolean;
@@ -39,34 +54,12 @@ export function SharingSettings({
   defaults: { title: string; description: string | null };
   title: string | null;
   description: string | null;
-  tagLinks: boolean;
-  hideFromSearch: boolean;
 }) {
   const id = useId();
   const [saved, save, saving] = useActionState(saveSharing, null);
-  const [searched, setSearch, switching] = useActionState(
-    setHiddenFromSearch,
-    null
-  );
-  const tag = Object.entries(LINK_TAG)
-    .map(([key, value]) => `${key}=${value}`)
-    .join('&');
 
   return (
-    <section
-      aria-labelledby={`${id}-heading`}
-      data-sharing
-      className="bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-5 border-2"
-    >
-      <div className="flex flex-col gap-1">
-        <h2 id={`${id}-heading`} className="text-lead m-0 font-semibold">
-          Sharing and search
-        </h2>
-        <p className="text-lv-text-2 text-small m-0">
-          How your page looks when its link is shared, and in search results.
-        </p>
-      </div>
-
+    <div data-sharing className="flex flex-col gap-5">
       <figure className="m-0 flex flex-col gap-2">
         <div
           aria-hidden="true"
@@ -79,8 +72,8 @@ export function SharingSettings({
           </div>
         </div>
         <figcaption className="text-lv-text-2 text-small">
-          Your sharing picture, made from your page’s colours, name, tagline and
-          photo. It changes when they do, once you publish.
+          The picture people see with your link, made from your page’s colours,
+          name, tagline and photo. It changes when they do, once you publish.
         </figcaption>
       </figure>
 
@@ -103,8 +96,8 @@ export function SharingSettings({
             className={control}
           />
           <p id={`${id}-title-help`} className="text-lv-text-2 text-small m-0">
-            Shown in search results and when your link is shared. Left empty,
-            it’s your name.
+            Shown with your link and in search results. Left empty, it’s your
+            name.
           </p>
         </div>
         <div className="flex flex-col gap-1.5">
@@ -131,28 +124,6 @@ export function SharingSettings({
               : 'A line or two under the title. Left empty, none is shown.'}
           </p>
         </div>
-        <div className="flex flex-col gap-1.5">
-          <div className="flex min-h-11 items-center gap-3">
-            <input
-              id={`${id}-tag`}
-              name="tagLinks"
-              type="checkbox"
-              defaultChecked={tagLinks}
-              disabled={!editable}
-              aria-describedby={`${id}-tag-help`}
-              className="accent-lv-primary size-5 shrink-0"
-            />
-            <label htmlFor={`${id}-tag`} className="font-semibold">
-              Tag links to other sites
-            </label>
-          </div>
-          <p id={`${id}-tag-help`} className="text-lv-text-2 text-small m-0">
-            Adds <code className="break-all">{tag}</code> to your links, so the
-            sites you link to can see visitors came from your page. Paid or
-            affiliate links, and links that already carry a tag, stay as they
-            are.
-          </p>
-        </div>
         {editable ? (
           <div className="flex flex-wrap items-center gap-3">
             <button
@@ -163,58 +134,113 @@ export function SharingSettings({
             >
               {saving ? 'Saving…' : 'Save'}
             </button>
-            <p
-              role="status"
-              data-sharing-status
-              className={`text-small m-0 empty:hidden ${saved?.ok === false ? 'text-lv-danger' : ''}`}
-            >
-              {saved?.message ?? ''}
-            </p>
+            <Outcome result={saved} name="sharing" />
           </div>
         ) : null}
       </form>
+    </div>
+  );
+}
 
-      <form
-        action={setSearch}
-        aria-labelledby={`${id}-search`}
-        className="border-lv-border flex flex-col gap-3 border-t-2 pt-4 sm:flex-row sm:items-center sm:justify-between"
-      >
-        <input type="hidden" name="workspaceId" value={workspaceId} />
-        <input type="hidden" name="hidden" value={String(!hideFromSearch)} />
-        <div className="flex flex-col gap-1">
-          <h3 id={`${id}-search`} className="text-lead m-0 font-semibold">
-            Search engines
-          </h3>
-          <p data-search-state className="text-lv-text-2 text-small m-0">
-            {hideFromSearch
-              ? 'Hidden: your page asks search engines not to list it. People with the link can still open it.'
-              : 'Search engines can list your page.'}{' '}
-            This changes your live page straight away.
-          </p>
-          {editable ? (
-            <p
-              role="status"
-              data-search-status
-              className={`text-small m-0 empty:hidden ${searched?.ok === false ? 'text-lv-danger' : ''}`}
-            >
-              {searched?.message ?? ''}
-            </p>
-          ) : null}
+/**
+ * Tagging links to other sites (#7): adds a tag to the creator's links so
+ * the sites they link to can see visitors came from their page. Goes out
+ * with the next publish.
+ */
+export function TagLinksSetting({
+  workspaceId,
+  editable,
+  tagLinks,
+}: {
+  workspaceId: string;
+  editable: boolean;
+  tagLinks: boolean;
+}) {
+  const id = useId();
+  const [saved, save, saving] = useActionState(saveTagLinks, null);
+  const tag = Object.entries(LINK_TAG)
+    .map(([key, value]) => `${key}=${value}`)
+    .join('&');
+
+  return (
+    <form action={save} data-tag-links className="flex flex-col gap-3">
+      <input type="hidden" name="workspaceId" value={workspaceId} />
+      <div className="flex min-h-11 items-center gap-3">
+        <input
+          id={`${id}-tag`}
+          name="tagLinks"
+          type="checkbox"
+          defaultChecked={tagLinks}
+          disabled={!editable}
+          aria-describedby={`${id}-tag-help`}
+          className="accent-lv-primary size-5 shrink-0"
+        />
+        <label htmlFor={`${id}-tag`} className="font-semibold">
+          Tell the sites you link to that people came from your page
+        </label>
+      </div>
+      <p id={`${id}-tag-help`} className="text-lv-text-2 text-small m-0">
+        Adds <code className="break-all">{tag}</code> to your links. Paid or
+        affiliate links, and links that already carry a tag, stay as they are.
+      </p>
+      {editable ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            disabled={saving}
+            aria-busy={saving || undefined}
+            className={buttonClasses('outline')}
+          >
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+          <Outcome result={saved} name="tag-links" />
         </div>
-        {editable ? (
+      ) : null}
+    </form>
+  );
+}
+
+/**
+ * Hiding the page from search engines, or letting them list it again (#7).
+ * It changes the live page at once, with no publish.
+ */
+export function SearchSetting({
+  workspaceId,
+  editable,
+  hideFromSearch,
+}: {
+  workspaceId: string;
+  editable: boolean;
+  hideFromSearch: boolean;
+}) {
+  const [searched, setSearch, switching] = useActionState(
+    setHiddenFromSearch,
+    null
+  );
+
+  return (
+    <form action={setSearch} className="flex flex-col gap-3">
+      <input type="hidden" name="workspaceId" value={workspaceId} />
+      <input type="hidden" name="hidden" value={String(!hideFromSearch)} />
+      <p data-search-state className="m-0">
+        {hideFromSearch
+          ? 'Hidden: your page asks search engines not to list it. People with the link can still open it.'
+          : 'Search engines like Google can list your page.'}{' '}
+        This changes your live page straight away.
+      </p>
+      {editable ? (
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="submit"
             disabled={switching}
             aria-busy={switching || undefined}
-            className={buttonClasses(
-              'outline',
-              'shrink-0 self-start sm:self-auto'
-            )}
+            className={buttonClasses('outline')}
           >
             {hideFromSearch ? 'Show in search' : 'Hide from search'}
           </button>
-        ) : null}
-      </form>
-    </section>
+          <Outcome result={searched} name="search" />
+        </div>
+      ) : null}
+    </form>
   );
 }

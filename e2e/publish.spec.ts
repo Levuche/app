@@ -70,7 +70,8 @@ test('a draft that needs a fix is listed, with a link to the block', async ({
 }) => {
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'Not ready');
-  await page.getByRole('link', { name: 'Publish' }).click();
+  // Home's first steps lead there.
+  await page.getByRole('link', { name: 'Publish your page' }).click();
 
   await expect(
     page.getByRole('heading', { name: 'Needs a fix', level: 2 })
@@ -154,6 +155,15 @@ test('publishing makes a version live, and an older one can go live again', asyn
   await expect(page.getByRole('status').first()).toHaveText(
     'Version 1 is live.'
   );
+  // Straight after publishing, the live link to share.
+  await expect(
+    page.getByRole('region', { name: 'Your page is live' })
+  ).toBeVisible();
+  await expect(page.locator('[data-share]')).toBeVisible();
+  await expectNoA11yViolations(page);
+
+  // Earlier versions are in Settings, under More.
+  await page.goto(`/sites/${id}/settings?open=versions`);
   const first = page.locator('[data-version="1"]');
   await expect(first).toContainText('Live');
   await expect(first).toContainText('First go');
@@ -161,25 +171,27 @@ test('publishing makes a version live, and an older one can go live again', asyn
   await expectNoA11yViolations(page);
 
   await page.goto(`/sites/${id}`);
-  await expect(
-    page.getByText('Live, version 1', { exact: true })
-  ).toBeVisible();
-  await expect(page.locator('[data-draft-changes]')).toHaveCount(0);
+  await expect(page.locator('[data-status="live"]')).toHaveText('Live');
+  // Nothing new to publish: setting up the rest is the next step, not
+  // publishing.
+  await expect(page.locator('[data-next="publish"]')).toHaveCount(0);
 
-  // A change to the draft shows on the overview until it's published.
+  // A change to the draft makes publishing Home's next step.
   await page.goto(`/sites/${id}/edit`);
   await page.getByLabel(/^Name \(needed\)$/).fill('Going live again');
   await saved(page);
   await page.goto(`/sites/${id}`);
-  await expect(page.locator('[data-draft-changes]')).toHaveText(
-    'Draft has changes'
-  );
+  const next = page.locator('[data-next="publish"]');
+  await expect(next).toContainText('Your changes aren’t live yet');
+  await next.getByRole('link', { name: 'Review and publish' }).click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/publish$`));
 
   await publish(page, id);
   await expect(page.getByRole('status').first()).toHaveText(
     'Version 2 is live.'
   );
-  await page.getByRole('button', { name: 'Make version 1 live' }).click();
+  await page.goto(`/sites/${id}/settings?open=versions`);
+  await page.getByRole('button', { name: 'Go back to version 1' }).click();
   await expect(page.getByRole('status').first()).toHaveText(
     'Version 1 is live again.'
   );
@@ -193,8 +205,8 @@ test('the private preview link shows the draft until it is turned off', async ({
   await signInAs(page, newCreator());
   const handle = newHandle();
   const id = await makeSite(page, 'Sneak peek', handle);
-  await page.goto(`/sites/${id}/publish`);
-  await page.getByRole('button', { name: 'Turn on a preview link' }).click();
+  await page.goto(`/sites/${id}/settings?open=private`);
+  await page.getByRole('button', { name: 'Turn on a private link' }).click();
   const link = page.getByRole('link', { name: /\/draft\// });
   const url = (await link.getAttribute('href')) ?? '';
   expect(url).toMatch(/\/draft\/[0-9a-z]{64}$/);
@@ -212,9 +224,9 @@ test('the private preview link shows the draft until it is turned off', async ({
   );
   await expectNoA11yViolations(visitor);
 
-  await page.getByRole('button', { name: 'Turn off the preview link' }).click();
+  await page.getByRole('button', { name: 'Turn off the private link' }).click();
   await expect(page.getByRole('status').first()).toHaveText(
-    'Your preview link is off.'
+    'Your private link is off.'
   );
   expect((await visitor.goto(url))?.status()).toBe(404);
 });
@@ -237,10 +249,14 @@ test('a viewer sees the versions but cannot publish', async ({
   await signInAs(page, viewer);
   await page.goto(`/sites/${id}/publish`);
   await expect(
-    page.getByText('You can look at this site, but not change it.')
+    page.getByText('You can look at this page, but not change it.')
   ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Publish' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'See earlier versions' }).click();
   await expect(page.locator('[data-version="1"]')).toContainText(
     'Published by'
   );
-  await expect(page.getByRole('button', { name: 'Publish' })).toHaveCount(0);
+  await expect(
+    page.locator('[data-version="1"]').getByRole('button')
+  ).toHaveCount(0);
 });

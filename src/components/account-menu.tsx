@@ -57,6 +57,13 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
           Security and devices
         </button>
         <Link
+          href="/new"
+          className={item}
+          onClick={() => document.getElementById(id)?.hidePopover()}
+        >
+          Make another site
+        </Link>
+        <Link
           href="/help"
           className={item}
           onClick={() => document.getElementById(id)?.hidePopover()}

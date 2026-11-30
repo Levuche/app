@@ -50,8 +50,18 @@ test('a new creator makes a site and lands on it', async ({ page }) => {
   await expect(
     page.getByRole('paragraph').filter({ hasText: `${handle}.levuche.page` })
   ).toBeVisible();
-  await expect(page.getByText("You're an admin on this site.")).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Teammates' })).toBeEnabled();
+  await expectNoA11yViolations(page);
+
+  // Teammates are in Settings, under More.
+  await page.goto(`/sites/${id}/settings?open=more`);
+  await expect(
+    page.getByText(
+      'Only you work on this page. Invite someone to help edit it.'
+    )
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Invite a teammate' })
+  ).toBeEnabled();
   await expectNoA11yViolations(page);
 
   // With one site, signing in goes straight to it.
@@ -183,42 +193,50 @@ function makeLive(handle: string) {
   );
 }
 
-test('an admin takes a live site offline and puts it back', async ({
+test('an admin takes a live site down and puts it back', async ({
   page,
   request,
 }) => {
   const handle = newHandle();
   await signInAs(page, newCreator());
-  // Not live yet: nothing to take offline.
+  // Not live yet: nothing to take down.
   const id = await makeSite(page, 'On and off', handle);
-  await expect(page.getByRole('button', { name: 'Take offline' })).toHaveCount(
-    0
-  );
+  await page.goto(`/sites/${id}/settings?open=more`);
+  await expect(
+    page.getByRole('button', { name: 'Take your page down' })
+  ).toHaveCount(0);
 
   makeLive(handle);
   // A live site has been bought (#19); going back online checks again.
   expect(
     (await request.post(`${MOCK}/e2e/paid`, { data: { workspaceId: id } })).ok()
   ).toBe(true);
-  await page.reload();
-  await expect(
-    page.getByText('Live, version 1', { exact: true })
-  ).toBeVisible();
+  await page.goto(`/sites/${id}`);
+  await expect(page.locator('[data-status="live"]')).toHaveText('Live');
   await expect(
     page.getByRole('link', { name: `${handle}.levuche.page` })
   ).toBeVisible();
+  // Live with nothing to do: sharing is the main button.
+  await expect(page.locator('[data-share]')).toHaveText('Share');
 
-  await page.getByRole('button', { name: 'Take offline' }).click();
-  await expect(page.getByText('Offline', { exact: true })).toBeVisible();
+  await page.goto(`/sites/${id}/settings?open=more`);
+  await page.getByRole('button', { name: 'Take your page down' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Put back online' })
+  ).toBeVisible();
+
+  // Home says so, and putting it back is the next step.
+  await page.goto(`/sites/${id}`);
+  await expect(page.locator('[data-status="offline"]')).toHaveText(
+    'Taken down'
+  );
   await expect(
     page.getByRole('link', { name: `${handle}.levuche.page` })
   ).toHaveCount(0);
   await expectNoA11yViolations(page);
 
   await page.getByRole('button', { name: 'Put back online' }).click();
-  await expect(
-    page.getByText('Live, version 1', { exact: true })
-  ).toBeVisible();
+  await expect(page.locator('[data-status="live"]')).toHaveText('Live');
 });
 
 test('a taken address is refused and leaves nothing behind', async ({
@@ -274,9 +292,7 @@ test('a viewer can look at a site but not change it', async ({
   await page.goto(`/sites/${id}`);
   await expect(page.getByRole('heading', { name: 'Shared' })).toBeVisible();
   await expect(
-    page.getByText(
-      "You're a viewer on this site. You can look at it, but not change it."
-    )
+    page.getByText('You can look at this page, but not change it.')
   ).toBeVisible();
 });
 
@@ -300,4 +316,74 @@ test('the switcher moves between sites', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/sites/${first}$`));
   await expect(page.getByRole('heading', { name: 'Bakery' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Bakery' })).toBeVisible();
+});
+
+test("a site's tabs and first steps lead to each screen", async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'First steps');
+  const tabs = page.getByRole('navigation', { name: 'Your page' });
+  await expect(tabs.getByRole('link', { name: 'Home' })).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
+
+  // A new site has its link and nothing else yet; adding links is next.
+  const steps = page.getByRole('region', { name: 'Get your page out' });
+  await expect(steps.getByText('1 of 4 done')).toBeVisible();
+  await expect(steps.getByText('Claim your link, done')).toBeVisible();
+  await expect(
+    steps.getByRole('link', { name: 'Add your links' })
+  ).toHaveAttribute('href', `/sites/${id}/edit`);
+  await expectNoA11yViolations(page);
+
+  // A later step can be done first: policies open in Settings.
+  await steps.getByRole('link', { name: 'Link to your policies' }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`/sites/${id}/settings\\?open=policies#policies$`)
+  );
+  await expect(tabs.getByRole('link', { name: 'Settings' })).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
+  const form = page.getByRole('form', { name: 'Your policy links' });
+  await form.getByLabel('Terms').fill('https://steps.example/terms');
+  await form.getByRole('button', { name: 'Save links' }).click();
+  await expect(form.getByRole('status')).toHaveText(/^Saved\./);
+  await expectNoA11yViolations(page);
+
+  await tabs.getByRole('link', { name: 'Home' }).click();
+  await expect(steps.getByText('2 of 4 done')).toBeVisible();
+  await expect(steps.getByText('Link to your policies, done')).toBeVisible();
+
+  await tabs.getByRole('link', { name: 'Page' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Edit your page', level: 1 })
+  ).toBeVisible();
+  await page.getByRole('main').getByRole('link', { name: 'Publish' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Publish', level: 1 })
+  ).toBeVisible();
+  await expect(tabs.getByRole('link', { name: 'Page' })).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
+  await expectNoA11yViolations(page);
+
+  // The old policies address still leads there.
+  await page.goto(`/sites/${id}/policies`);
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/settings`));
+
+  // Viewers get the same tabs, and no first steps.
+  const viewer = newCreator();
+  const added = await request.post(`${MOCK}/e2e/members`, {
+    data: { workspaceId: id, session: viewer, role: 'viewer' },
+  });
+  expect(added.ok()).toBe(true);
+  await signInAs(page, viewer);
+  await page.goto(`/sites/${id}`);
+  await expect(tabs.getByRole('link', { name: 'Settings' })).toBeVisible();
+  await expect(steps).toHaveCount(0);
 });

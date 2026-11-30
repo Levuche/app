@@ -5,8 +5,9 @@ signing in. Search engines never show it.
 
 ## Turn it on
 
-1. On your site's page, choose **Publish**.
-2. Under **Private preview link**, choose **Turn on a preview link**.
+1. In your site's **Settings**, open **More**.
+2. Under **Private link to show someone**, choose **Turn on a private
+   link**.
 3. Choose **Copy link** and send it to whoever you want to see your draft.
 
 The link always shows your latest draft. Blocks that aren't filled in yet
@@ -14,7 +15,7 @@ are left out, as they would be on your live page.
 
 ## Turn it off
 
-Choose **Turn off the preview link**. The link stops working straight away.
+Choose **Turn off the private link**. The link stops working straight away.
 If you turn it on again, you get a new link, and the old one stays off.
 
 ## If something goes wrong

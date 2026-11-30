@@ -10,11 +10,12 @@ to a workspace work on that site with the role they were given.
 
 ## Addresses
 
-| Address                 | Page                                                                          |
-| ----------------------- | ----------------------------------------------------------------------------- |
-| `/`                     | No sites: on to `/new`. One site: on to it. More: the list of sites.          |
-| `/new`                  | Make a site: its name and its handle on levuche.page.                         |
-| `/sites/<workspace id>` | The site's overview: status, link and Copy. "Page not found" for non-members. |
+| Address                          | Page                                                                                      |
+| -------------------------------- | ----------------------------------------------------------------------------------------- |
+| `/`                              | No sites: on to `/new`. One site: on to it. More: the list of sites.                      |
+| `/new`                           | Make a site: its name and its handle on levuche.page.                                     |
+| `/sites/<workspace id>`          | The site's Home: status, the next step, link and Share. "Page not found" for non-members. |
+| `/sites/<workspace id>/settings` | The site's Settings: name, sharing, policies, payment, and More.                          |
 
 ## Making a site
 
@@ -56,8 +57,8 @@ is made through `/new` with a handle.
 
 ## Taking a site offline
 
-A site's admins can take a live site offline from its overview, and put it
-back: `setSiteOffline` (`src/app/(app)/sites/[workspaceId]/actions.ts`)
+A site's admins can take a live site offline ("Take your page down" in
+Settings, under More), and put it back (on Home or in Settings): `setSiteOffline` (`src/app/(app)/sites/[workspaceId]/actions.ts`)
 checks the role with Buildbase on every call, and `siteStore.setOffline()`
 only moves a site between `live` and `offline`, keeping its live version.
 A site the Levuche team paused, or one never published, doesn't move.
@@ -65,8 +66,7 @@ Visitors see an "offline" page meanwhile (#23). Deleting a site comes later.
 
 ## Publishing
 
-`/sites/<workspace id>/publish` (#21), reached from "Publish" on the
-overview. Admins and editors publish; viewers see the versions.
+`/sites/<workspace id>/publish` (#21), under the Page tab. Admins and editors publish; viewers see the versions in Settings, under More.
 
 - **Checks first:** `publishProblems` (`src/lib/publish.ts`) lists every
   block that isn't ready as "Needs a fix", with a link that opens the
@@ -84,18 +84,18 @@ overview. Admins and editors publish; viewers see the versions.
   who hold `workspace:billing:manage`) opens Buildbase's checkout and
   comes back to the publish page with `?done=paid` or `?done=not-paid`;
   editors are asked to get an admin to buy it. Building, editing and the
-  private preview link stay free. Receipts are under "Billing and
-  receipts" on the overview, Buildbase's own subscription screen. The
+  private preview link stay free. Receipts are under "Payment and
+  receipts" in Settings, Buildbase's own subscription screen. The
   levuche.page Worker checks the same feature before serving a live site
   (#23).
 - **Publishing** copies the draft into the next numbered version with an
   optional note and makes it live (`siteStore.publish`). An offline site
   stays offline, with the new version ready for when it's put back; a
   paused one can't be published.
-- **Versions** lists each publish with its note, who published it and
-  when; "Make live" on an older one makes it live again and keeps the
-  draft. The overview says "Live, version N", and "Draft has changes" while
-  the draft differs from the live version.
+- **Versions** (Settings, under More) lists each publish with its note, who published it and
+  when; "Go back to this one" on an older one makes it live again and keeps the
+  draft. Home says "Live", and offers "Review and publish" while the draft
+  differs from the live version.
 - **Private preview link:** `/draft/<token>` on the app shows the draft's
   home page to anyone with the link, signed in or not, as it would go live.
   It's sent with `noindex`, `no-store` and `no-referrer`. Turning it off
@@ -157,7 +157,8 @@ picture drawer first); its tests are in `sites/src/serve.test.ts`
 
 ## Sharing and search
 
-The "Sharing and search" card on a site's overview (#7), for admins and
+"How your link looks when shared" in a site's Settings, and "See which
+apps people came from" and "Search engines" under More (#7), for admins and
 editors (viewers see it with nothing to change). The rules are in
 `src/lib/sharing.ts`.
 
@@ -169,7 +170,7 @@ editors (viewers see it with nothing to change). The rules are in
 - **Sharing picture.** Every live site has one, 1200 × 630, drawn by the
   sites Worker from the home page's profile (photo or initials, name,
   tagline), the site's address and the theme's colours
-  (`src/components/share-picture.tsx`, the same element the overview shows
+  (`src/components/share-picture.tsx`, the same element Settings shows
   scaled down). Its address is `<site>/share-<hash>.png`, where the hash
   covers everything it's drawn from, so a change gives a new address and
   apps fetch it again; an old address redirects to the current one. Each
@@ -213,7 +214,7 @@ log. Every pause, unpause, closed report and appeal is logged in
 `moderation_log` and never changed.
 
 A paused site's visitors see that it isn't available. Its creator sees why
-on the overview, and an admin or editor can ask the team to look again,
+on the site's Home, and an admin or editor can ask the team to look again,
 once per pause. Unpausing gives back the status the site had (live,
 offline or not live yet).
 
@@ -288,8 +289,8 @@ Nothing reaches visitors until the site is published (see Publishing).
 ## Policies
 
 A creator links their own Privacy policy, Terms, Refund policy and Legal
-notice at `/sites/<workspace id>/policies` (#10), reached from "Your
-policies" on the overview. Each is a link to a page they already have:
+notice in Settings, "Your policies" (#10; the old `/policies` address redirects
+there). Each is a link to a page they already have:
 a full `https://` link that @levuche/ui's `isSafeHref` also passes
 (`checkLegalForm` in `src/lib/legal.ts`); an empty box takes that link off.
 Writing a policy page on the site itself waits for pages beyond the home
@@ -356,8 +357,9 @@ pictures and uploads still on their way.
 `SiteSwitcher` (`src/components/site-switcher.tsx`) is Buildbase's
 workspace switcher in the header. Buildbase's current workspace follows the
 page, so the switcher marks the open site and Buildbase's settings open for
-it; picking another site opens its page. `OpenSiteSettings` opens
-Buildbase's screens for the site's name and picture, and its teammates.
+it; picking another site opens its page. `SiteSettingButton` opens
+Buildbase's screens for the site's name and picture, its teammates and
+payment, from the site's Settings.
 
 When something changes in those screens (a rename, a teammate, a role), the
 provider re-renders the server's pages (`handleEvent` in

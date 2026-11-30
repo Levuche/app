@@ -30,8 +30,9 @@ async function makeSite(page: Page, name: string, handle = newHandle()) {
   return page.url().split('/sites/')[1];
 }
 
+// The Your policies row in Settings, which says what it's set to.
 const policies = (page: Page) =>
-  page.getByRole('region', { name: 'Your policies' });
+  page.locator('[data-setting-row="policies"] summary');
 
 test('a creator links their policies, and fixes a link that isn’t https', async ({
   page,
@@ -39,14 +40,9 @@ test('a creator links their policies, and fixes a link that isn’t https', asyn
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'Fine print');
 
-  await expect(policies(page).locator('[data-policies]')).toContainText(
-    'Link to your Privacy policy'
-  );
-  await policies(page).getByRole('link', { name: 'Add policies' }).click();
-  await expect(page).toHaveURL(new RegExp(`/sites/${id}/policies$`));
-  await expect(
-    page.getByRole('heading', { name: 'Your policies', level: 1 })
-  ).toBeVisible();
+  await page.goto(`/sites/${id}/settings`);
+  await expect(policies(page)).toContainText('None yet');
+  await policies(page).click();
   await expectNoA11yViolations(page);
 
   const form = page.getByRole('form', { name: 'Your policy links' });
@@ -75,24 +71,17 @@ test('a creator links their policies, and fixes a link that isn’t https', asyn
   );
   await expect(privacy).not.toHaveAttribute('aria-invalid', 'true');
 
-  // The overview says which policies the page links to.
-  await page.goto(`/sites/${id}`);
-  await expect(policies(page).locator('[data-policies]')).toHaveText(
-    'Your page links to your Privacy policy and Terms.'
-  );
-  await expect(
-    policies(page).getByRole('link', { name: 'Change policies' })
-  ).toBeVisible();
+  // The row says which policies the page links to.
+  await page.goto(`/sites/${id}/settings`);
+  await expect(policies(page)).toContainText('Privacy policy and Terms linked');
 
   // Emptying a box takes that link off.
   await page.goto(`/sites/${id}/policies`);
   await form.getByLabel('Terms').fill('');
   await form.getByRole('button', { name: 'Save links' }).click();
   await expect(form.getByRole('status')).toHaveText(/^Saved\./);
-  await page.goto(`/sites/${id}`);
-  await expect(policies(page).locator('[data-policies]')).toHaveText(
-    'Your page links to your Privacy policy.'
-  );
+  await page.goto(`/sites/${id}/settings`);
+  await expect(policies(page)).toContainText('Privacy policy linked');
 });
 
 test('the page’s foot lists the creator’s policies first, then Levuche’s', async ({
@@ -109,8 +98,8 @@ test('the page’s foot lists the creator’s policies first, then Levuche’s',
   await form.getByRole('button', { name: 'Save links' }).click();
   await expect(form.getByRole('status')).toHaveText(/^Saved\./);
 
-  await page.goto(`/sites/${id}/publish`);
-  await page.getByRole('button', { name: 'Turn on a preview link' }).click();
+  await page.goto(`/sites/${id}/settings?open=private`);
+  await page.getByRole('button', { name: 'Turn on a private link' }).click();
   const url =
     (await page
       .getByRole('link', { name: /\/draft\// })
@@ -162,8 +151,8 @@ test('a page with no policies of its own still carries Levuche’s', async ({
 }) => {
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'Bare foot');
-  await page.goto(`/sites/${id}/publish`);
-  await page.getByRole('button', { name: 'Turn on a preview link' }).click();
+  await page.goto(`/sites/${id}/settings?open=private`);
+  await page.getByRole('button', { name: 'Turn on a private link' }).click();
   const url =
     (await page
       .getByRole('link', { name: /\/draft\// })
@@ -201,10 +190,11 @@ test('a viewer sees the policies but cannot change them', async ({
   });
   expect(added.ok()).toBe(true);
   await signInAs(page, viewer);
-  await page.goto(`/sites/${id}`);
-  await policies(page).getByRole('link', { name: 'See policies' }).click();
+  await page.goto(`/sites/${id}/settings`);
+  await expect(policies(page)).toContainText('Terms linked');
+  await policies(page).click();
   await expect(
-    page.getByText('You can look at this site, but not change it.')
+    page.getByText('You can look at this page, but not change it.')
   ).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'https://look.example/terms' })

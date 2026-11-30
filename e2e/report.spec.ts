@@ -27,6 +27,10 @@ const newVisitor = () =>
   `198.51.100.${Math.floor(Math.random() * 250) + 1}, 10.0.0.${Math.floor(Math.random() * 250) + 1}`;
 
 async function signInAs(page: Page, session: string) {
+  // Leave the app first: a page still open reacts to its session ending
+  // (the sign-in check navigates), which aborted the next page.goto now and
+  // then ("net::ERR_ABORTED at /staff").
+  await page.goto('about:blank');
   await page.context().clearCookies();
   await page.context().addCookies([{ name: COOKIE, value: session, url: APP }]);
 }
@@ -180,5 +184,5 @@ test('the team pauses a reported site, the creator appeals, the team unpauses', 
 
   await signInAs(page, creator);
   await page.goto(`/sites/${id}`);
-  await expect(page.locator('[data-status]')).toHaveText('Live, version 1');
+  await expect(page.locator('[data-status]')).toHaveText('Live');
 });
