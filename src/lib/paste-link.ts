@@ -195,8 +195,10 @@ const linkChoice = (link: string, title = linkTitle(link)): LinkChoice => ({
  *   that player.
  * - A public calendar, or an event's ticket page: the calendar or tickets.
  * - A social profile: a card with a follow button, or a link.
- * - Any other web page: a link, or a booking page, a map's directions or a
- *   QR code, since ui can't tell those apart from the address alone.
+ * - Any other web page: a link, a card that shows the page's own picture
+ *   and title (read from the page once added, #5), or a booking page, a
+ *   map's directions or a QR code, since ui can't tell those apart from the
+ *   address alone.
  */
 export function linkChoices(text: string): LinkChoice[] {
   const link = linkFromPaste(text);
@@ -244,6 +246,12 @@ export function linkChoices(text: string): LinkChoice[] {
 
   return [
     linkChoice(link),
+    {
+      type: 'link-card',
+      label: 'Link card',
+      hint: 'The page’s picture and title, filled in from the link',
+      props: { href: link, title: linkTitle(link) },
+    },
     // A booking page shows in a frame, which takes https only.
     ...(/^https:/i.test(link)
       ? [

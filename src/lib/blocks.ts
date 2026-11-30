@@ -52,6 +52,7 @@ export const LINK_BLOCKS = [
   'booking-embed',
   'map-card',
   'qr-code',
+  'link-card',
 ] as const;
 
 /** Every block the editor can put on a page, and save. */
@@ -128,6 +129,7 @@ const LABELS: Record<EditorBlockType, string> = {
   'booking-embed': 'Booking page',
   'map-card': 'Map',
   'qr-code': 'QR code',
+  'link-card': 'Link card',
 };
 
 /** A block's settings panel, or undefined for a block R1 doesn't offer. */

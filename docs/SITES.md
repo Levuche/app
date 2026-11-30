@@ -265,7 +265,10 @@ with nothing to change.
   text field), or into "Paste a link" in the Add sheet, adds the block it fits, right
   after the selected block: a video or song plays in a player, a public
   calendar or an event page shows as itself, a social profile becomes a
-  card or a link, and any other page a link, booking page, map or QR code.
+  card or a link, and any other page a link, a link card, a booking page,
+  map or QR code. A link card reads the page's title, description, preview
+  picture and icon on the server (#5, `src/lib/link-details.ts`) and keeps
+  copies of the pictures, so the live page loads nothing from that site.
   When more than one fits, a menu asks which. `linkChoices` in
   `src/lib/paste-link.ts` picks them with @levuche/ui's own link checks
   and parsers only. The editor has no undo of its own yet, so the "Added …"

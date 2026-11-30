@@ -46,7 +46,11 @@ new design once you publish.
 
 - **Add**: choose **Add a section** under the list, then pick one. It goes
   at the end of your page and opens. You can also paste a link there, or
-  anywhere on the editor, to add the video, song or page it points to. To
+  anywhere on the editor, to add the video, song or page it points to. A
+  **Link card** fills in the page's own title, line, picture and icon for
+  you; change any of them, or leave the picture out, in the section's
+  settings. Some sites don't let their page be read, and then the card
+  keeps the site's name for you to change. To
   put a section in a certain place, choose **Add a section below** on the
   section above it in the preview.
 - **Move**: open the section and choose **Up** or **Down**, or drag a section

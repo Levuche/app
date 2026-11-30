@@ -293,7 +293,8 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   sites in the app: a site ui doesn't know becomes a link. If a booking or
   map link should be told apart, that parser belongs in ui first.
 - One choice (player, calendar, tickets) is added at once; more (profile:
-  card or link; any other page: link, booking page, map, QR code) open
+  card or link; any other page: link, link card, booking page, map, QR
+  code) open
   `LinkMenu` (`edit/link-menu.tsx`): `role="menu"` with `menuitem`s named
   by their label and described by their hint, first item focused, arrows,
   Home/End, Escape, Cancel or a click outside close it and focus goes back.
@@ -308,9 +309,18 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
 - `PastedNotice` (fixed, bottom, `role="status"`): "Added X." with Undo
   (`aria-label` "Undo adding X"), "Add <missing field>" (focuses it) and
   Dismiss; Ctrl/Cmd+Z outside a field also undoes while it shows.
-  "Removed X." goes after 5 s. Blocks start with only the link: titles are
-  left for the creator (fetching them is #5), so most show "Add what it
-  is to show this block." until typed.
+  "Removed X." goes after 5 s. Blocks start with only the link, so most
+  show "Add what it is to show this block." until typed.
+- Link card (#5): starts with `{ href, title: site name }`, then
+  `fillFromPage` calls the server action `readLinkCard`, which reads the
+  page's head (`src/lib/link-details.ts`: open-web addresses only, every
+  redirect checked, 5 s, 512 KB, `LINK_LIMITER` 30 a minute per creator)
+  and copies its preview picture and PNG/JPEG/WebP icon into the site's
+  pictures (`keepPicture`; .ico and SVG icons are skipped). `fillLinkCard`
+  fills only fields still empty or the starting site name, so typing
+  during the read wins. The note says "Reading the page…", then "filled in
+  from the page" or "couldn't be read, so check its title". e2e pastes a
+  `.example` address, which is never fetched, so CI needs no web.
 - Live pages (levuche.page) run no script and frame nothing (`app-sites`),
   so players, maps, calendars and booking pop-ups show only their cover
   there until that changes. Packs aren't checked by the app yet: the media

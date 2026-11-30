@@ -98,7 +98,11 @@ Browser shrinks to WebP (640 px avatar, 2000 otherwise) →
 `startPictureUpload` (JPEG/PNG/WebP, ≤5 MB, ≤100 MB a site) → one-time
 `/api/uploads/<token>` (10 min, only a hash stored) → server re-reads,
 ≤4096 px a side, strips Exif/XMP/IPTC → `files/<id>` + `files` row →
-served at `/files/<id>` (immutable, `CSP: sandbox`). `sweepFiles` removes
+served at `/files/<id>` (immutable, `CSP: sandbox`). A picture copied from a
+linked page for a link card (#5) skips the upload address and goes
+straight to `keepPicture(db, bucket, { siteId, by, bytes })`, the same
+checks `finishUpload` ends with (type from the bytes, ≤5 MB, ≤4096 px,
+metadata out, room left). `sweepFiles` removes
 unused pictures after uploads and publishes (keeps anything a draft,
 version or theme names, and anything under an hour old). `keptFiles(db,
 siteId, ids)` says which pictures are this site's (publish checks: one
