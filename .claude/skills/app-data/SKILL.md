@@ -90,6 +90,12 @@ a daily hash of the address; each stores a copy of the live version.
 a reason the creator sees, close, unpause (restores the previous status),
 log. Logic in `src/lib/moderation.ts`; `requireStaff()` → `notFound()`.
 
+e2e: a signed-out visit to any app page (the report page) makes the
+Buildbase SDK save the address as its sign-in return note in localStorage
+(10 minutes); the next page with a session follows it. A test that switches
+people in one browser clears localStorage too (`signInAs` in
+`e2e/report.spec.ts`), or the jump interrupts its next `page.goto`.
+
 ## Changing a table
 
 1. `npx wrangler d1 migrations create DB short-name`. Never edit a

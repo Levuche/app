@@ -6,6 +6,7 @@ import { SiteTabs } from '@/components/site-tabs';
 import { PrivacyReminder } from '@/components/privacy-reminder';
 import { detailsKind } from '@/lib/blocks';
 import { hasDraftChanges, siteStore } from '@/lib/db';
+import { readDesign } from '@/lib/design';
 import { legalLinks, privacyReminder } from '@/lib/legal';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
 import { PageEditor } from './page-editor';
@@ -33,9 +34,10 @@ export default async function EditPage({ params, searchParams }: Props) {
   const store = siteStore(await database(), { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   if (!home) notFound();
-  const [blocks, legal] = await Promise.all([
+  const [blocks, legal, theme] = await Promise.all([
     store.blocks(home.id),
     store.legal(site.id),
+    store.theme(site.id),
   ]);
   const remind = privacyReminder(
     blocks.map((one) => one.type),
@@ -52,6 +54,7 @@ export default async function EditPage({ params, searchParams }: Props) {
           workspaceId={workspaceId}
           pageId={home.id}
           frame={home.frame}
+          initialDesign={readDesign(theme)}
           initialBlocks={blocks}
           initialSelected={typeof block === 'string' ? block : undefined}
           readOnly={!can(SITE_EDIT)}

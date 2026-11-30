@@ -7,6 +7,7 @@ import type { PageLayouts } from '@levuche/ui';
 import type { ReactNode } from 'react';
 import { CreatorPage } from '../../src/components/creator-page';
 import { pageBlocks } from '../../src/components/page-blocks';
+import { designTheme, readDesign } from '../../src/lib/design';
 import { SiteFooter } from '../../src/components/site-footer';
 import { SharePicture } from '../../src/components/share-picture';
 import {
@@ -383,6 +384,7 @@ export const render: Renderer = {
         <CreatorPage
           blocks={pageBlocks(blocks)}
           frame={page.frame}
+          theme={designTheme(readDesign(snapshot.theme))}
           layouts={page.layouts as PageLayouts}
           footer={
             <SiteFooter

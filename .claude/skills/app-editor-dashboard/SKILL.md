@@ -169,6 +169,23 @@ what's my link. Visits and clicks join as a fourth with #27.
   `[data-setup-count]` "n of 4 steps done", "See your steps" to Home). It
   counts `firstSteps` from the editor's current blocks, so it moves as soon
   as a link is added. Not shown to viewers.
+- Design tab (#3): a "Sections | Design" switch (`[data-editor-tabs]`,
+  `aria-pressed` buttons) above the left column swaps the section list for
+  `edit/design-panel.tsx` (h2 "Design"; the h2 "Sections" only shows on its
+  tab). It picks a look (`[data-look]` tiles over `SITE_LOOK_NAMES`), two
+  colours ("Buttons and links", "Page background"), a font (`DESIGN_FONTS`)
+  and the frame. Design saves through `saveDesign` (debounced on the
+  `'design'` timer key) into `sites.theme`; the frame through
+  `savePageFrame` into `pages.frame`. Both go live with the next publish.
+- `src/lib/design.ts` owns the theme: `readDesign` is the only way a saved
+  theme reaches CSS (render, draft link, Home, editor all call it), and
+  `designTheme(readDesign(raw))` is what `CreatorPage` gets. A page that
+  never picked a look stores `{}` and `designTheme({})` is `{}`, so old
+  pages keep ui's default look; never default it to a look. `withAccent`
+  and `withBackground` run `fixContrast`, and `design.test.ts` checks every
+  look × colour passes `contrastIssues`. Fonts are device stacks only (the
+  live CSP allows no font files). `serve.ts` and the share picture still
+  read the raw theme.
 
 Owner's picks (30 Nov 2026): sections open in place, one Add, Publish as a
 sheet, a phone bar, creators' words on screen ("section", "Style",
@@ -185,7 +202,10 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   the bar is `max-lg:fixed` at the bottom with a Preview / Edit switch
   (`view` state hides one column with `max-lg:hidden`); the editor adds
   `max-lg:pb-24`, and the pasted notice sits above it. **One** status
-  element serves both places, so e2e's `[data-save]` stays unique.
+  element serves both places, so e2e's `[data-save]` stays unique. "Saved"
+  shows only when no save is in flight **and** no debounced change waits
+  in `timers` (a quick save must not report Saved while another change is
+  still waiting; e2e reloads on "Saved").
   In e2e's phone project only one column shows: call the spec's
   `seePreview(page)` (clicks the bar's Preview when it's visible) before a
   `toBeVisible`, `getByRole` or click in `[data-preview-screen]`, and again

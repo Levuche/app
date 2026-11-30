@@ -1,6 +1,6 @@
 'use client';
 
-import { PreviewMode } from '@levuche/ui';
+import { PreviewMode, type SiteTheme } from '@levuche/ui';
 import { CreatorPage } from '@/components/creator-page';
 import { pageBlocks } from '@/components/page-blocks';
 import type { Block } from '@/lib/db';
@@ -24,9 +24,12 @@ const SCALE = BOX_WIDTH / PHONE_WIDTH;
 export function PagePreview({
   blocks,
   frame,
+  theme,
 }: {
   blocks: Pick<Block, 'id' | 'type' | 'props'>[];
   frame: PageFrame;
+  /** The page's design (#3), as designTheme gives it. */
+  theme?: SiteTheme;
 }) {
   return (
     <div
@@ -44,7 +47,12 @@ export function PagePreview({
         }}
       >
         <PreviewMode>
-          <CreatorPage blocks={pageBlocks(blocks)} frame={frame} preview />
+          <CreatorPage
+            blocks={pageBlocks(blocks)}
+            frame={frame}
+            theme={theme}
+            preview
+          />
         </PreviewMode>
       </div>
       <div className="from-lv-bg pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t to-transparent" />

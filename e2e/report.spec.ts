@@ -32,6 +32,17 @@ async function signInAs(page: Page, session: string) {
   // then ("net::ERR_ABORTED at /staff").
   await page.goto('about:blank');
   await page.context().clearCookies();
+  // Start as a new person in this browser. A signed-out visit (the report
+  // page) leaves Buildbase's "come back here after sign-in" note in
+  // localStorage for 10 minutes, and the next signed-in page followed it
+  // back to /report/<handle>, interrupting page.goto('/staff'). The session
+  // route is plain JSON, so no Buildbase script runs while it's cleared.
+  await page.goto(`${APP}/api/auth/session`);
+  await page.evaluate(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  await page.goto('about:blank');
   await page.context().addCookies([{ name: COOKIE, value: session, url: APP }]);
 }
 

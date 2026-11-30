@@ -8,6 +8,7 @@ import { GuideLink } from '@/components/guide-link';
 import { SiteTabs } from '@/components/site-tabs';
 import { buttonClasses } from '@/lib/button';
 import { hasDraftChanges, siteStore } from '@/lib/db';
+import { designTheme, readDesign } from '@/lib/design';
 import { firstSteps } from '@/lib/first-steps';
 import { siteAddress } from '@/lib/handle';
 import { legalLinks } from '@/lib/legal';
@@ -57,9 +58,10 @@ export default async function SitePage({ params }: Props) {
 
   const store = siteStore(await database(), { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
-  const [blocks, legal] = await Promise.all([
+  const [blocks, legal, theme] = await Promise.all([
     home ? store.blocks(home.id) : [],
     store.legal(site.id),
+    store.theme(site.id),
   ]);
   const editor = can(SITE_EDIT);
   const live = site.status === 'live';
@@ -209,7 +211,11 @@ export default async function SitePage({ params }: Props) {
             <p className="text-lv-text-2 text-small m-0">
               Your page with your latest changes, as it looks on a phone.
             </p>
-            <PagePreview blocks={blocks} frame={home?.frame ?? 'column'} />
+            <PagePreview
+              blocks={blocks}
+              frame={home?.frame ?? 'column'}
+              theme={designTheme(readDesign(theme))}
+            />
           </aside>
         </div>
       </main>

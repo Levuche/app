@@ -3,7 +3,9 @@
 import { savedProps, isEditorBlock, newBlockProps } from '@/lib/blocks';
 import { requireUser } from '@/lib/buildbase';
 import { type Block, MAX_BLOCKS, siteStore } from '@/lib/db';
+import { readDesign } from '@/lib/design';
 import { startUpload } from '@/lib/files';
+import { isPageFrame } from '@/lib/page-layout';
 import {
   megabytes,
   MAX_PICTURE_BYTES,
@@ -40,7 +42,7 @@ export async function addBlock(
   const block = await edit.store.addBlock(pageId, type, newBlockProps(type));
   return block
     ? { ok: block }
-    : { error: `A page holds up to ${MAX_BLOCKS} blocks.` };
+    : { error: `A page holds up to ${MAX_BLOCKS} sections.` };
 }
 
 /** Saves a block's settings, as the creator types them. */
@@ -117,4 +119,33 @@ export async function startPictureUpload(
   });
   if ('error' in started) return { error: UPLOAD_ERRORS[started.error] };
   return { ok: { address: `/api/uploads/${started.token}` } };
+}
+
+/**
+ * Saves the page's design from the Design tab (#3): a look, its colours and
+ * font. Only what readDesign keeps is saved, so nothing else reaches CSS.
+ */
+export async function saveDesign(
+  workspaceId: string,
+  design: unknown
+): Promise<EditResult> {
+  const edit = await editableStore(workspaceId);
+  if (!edit) return { error: NOT_ALLOWED };
+  const saved = await edit.store.setTheme(edit.site.id, readDesign(design));
+  return saved ? { ok: true } : { error: 'This page can’t be changed now.' };
+}
+
+/** Saves how the page is laid out on bigger screens: beside or one column. */
+export async function savePageFrame(
+  workspaceId: string,
+  pageId: string,
+  frame: string
+): Promise<EditResult> {
+  const edit = await editableStore(workspaceId);
+  if (!edit) return { error: NOT_ALLOWED };
+  if (!isPageFrame(frame)) return { error: 'That layout isn’t offered.' };
+  const saved = await edit.store.updatePage(pageId, { frame });
+  return saved
+    ? { ok: true }
+    : { error: 'This page is gone. Reload to see the latest.' };
 }
