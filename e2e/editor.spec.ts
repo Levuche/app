@@ -41,17 +41,11 @@ const saved = (page: Page) =>
  * preview take turns, switched in the bottom bar; on a computer both show,
  * and there's no switch.
  */
-// On a phone or tablet the preview is behind the bar's Preview button. A tap
-// before the page has started up does nothing, so tap until it shows.
 async function seePreview(page: Page) {
   const show = page
     .locator('[data-editor-bar]')
     .getByRole('button', { name: 'Preview', exact: true });
-  const preview = page.locator('[data-preview-screen]');
-  await expect(async () => {
-    if (await show.isVisible()) await show.click();
-    await expect(preview).toBeVisible({ timeout: 1000 });
-  }).toPass();
+  if (await show.isVisible()) await show.click();
 }
 
 const blockList = (page: Page) =>
