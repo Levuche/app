@@ -12,7 +12,7 @@ import { getPlatformProxy } from 'wrangler';
 import { siteStore } from '../../src/lib/db.ts';
 import { policyStore } from '../../src/lib/policy-store.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
-import { locate } from './locate.ts';
+import { locate, movedTo } from './locate.ts';
 import { failed, type Renderer, serve, type SitesEnv } from './serve.ts';
 import { androidOpenUrl, inAppBrowser, sitemapXml } from './visitor.ts';
 
@@ -124,6 +124,18 @@ test('addresses: a handle per subdomain, or per path on the dev host', () => {
     }
   );
   assert.equal(locate(new URL('https://sites-dev.levuche.com/'), config), null);
+
+  // An old handle's page at the new one, with its query (#31).
+  const old = new URL('https://sam.levuche.page/Shop/?utm_source=x');
+  assert.equal(
+    movedTo(locate(old, config)!, 'sam-rivera', old),
+    'https://sam-rivera.levuche.page/shop?utm_source=x'
+  );
+  const dev = new URL('https://sites-dev.levuche.com/sam/go/spring');
+  assert.equal(
+    movedTo(locate(dev, config)!, 'sam-rivera', dev),
+    'https://sites-dev.levuche.com/sam-rivera/go/spring'
+  );
 });
 
 test('a live site serves its published home page, cached by version', async () => {
@@ -599,4 +611,26 @@ test('a live site shows the policies its page version pins, at their own address
     (await get('https://pol-one.levuche.page/privacy', {}, cache)).status,
     404
   );
+});
+
+test('an old handle sends visitors to the same page at the new one, then is freed', async () => {
+  const { store, site } = await liveSite('ws-renamed', 'first-name');
+  assert.equal(await store.changeHandle(site.id, 'second-name'), true);
+
+  const moved = await get('https://first-name.levuche.page/privacy?ref=bio');
+  assert.equal(moved.status, 301);
+  assert.equal(
+    moved.headers.get('Location'),
+    'https://second-name.levuche.page/privacy?ref=bio'
+  );
+  assert.equal(moved.headers.get('Cache-Control'), 'public, max-age=3600');
+  assert.equal((await get('https://second-name.levuche.page/')).status, 200);
+
+  // Once its time is past, the old name says it's free.
+  await env.DB.prepare(
+    `UPDATE handles SET free_at = '2000-01-01T00:00:00.000Z' WHERE handle = 'first-name'`
+  ).run();
+  const freed = await get('https://first-name.levuche.page/');
+  assert.equal(freed.status, 404);
+  assert.equal(await freed.text(), 'missing free');
 });

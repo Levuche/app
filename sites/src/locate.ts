@@ -49,6 +49,22 @@ export function locate(url: URL, config: SitesConfig): Located | null {
   return { handle, path: pagePath(parts), base: `https://${host}` };
 }
 
+/**
+ * The same page under another handle, with the same query, for an old
+ * address that sends visitors on (#31).
+ */
+export function movedTo(site: Located, handle: string, url: URL): string {
+  const base = site.base.endsWith(`/${site.handle}`)
+    ? `${site.base.slice(0, -site.handle.length)}${handle}`
+    : site.base.replace(`//${site.handle}.`, `//${handle}.`);
+  const path = site.path
+    .split('/')
+    .filter(Boolean)
+    .map(encodeURIComponent)
+    .join('/');
+  return `${base}/${path}${url.search}`;
+}
+
 /** The bare domain and www, which belong to Levuche itself, not a site. */
 export function isApex(url: URL, config: SitesConfig) {
   const host = url.hostname.toLowerCase();

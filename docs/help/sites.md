@@ -47,8 +47,20 @@ them.
 
 ## Rename a page or change its picture
 
-In **Settings**, open **Name and picture** and choose **Change name or
-picture**.
+In **Settings**, open **Name, picture and address** and choose **Change
+name or picture**.
+
+## Change your page's address
+
+Admins can give a page a new address: in **Settings**, open **Name, picture
+and address**, type the new one under **New address** and choose **Change
+address**. Your page moves there at once.
+
+Your old address sends visitors to the same page at the new one for 90
+days, so links and QR codes you've shared keep working until then. After
+that, anyone can take it, so update your links. Until then you can take the
+old address back the same way. A page keeps up to three old addresses at a
+time.
 
 ## Work with teammates
 

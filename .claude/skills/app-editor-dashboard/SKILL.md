@@ -141,8 +141,11 @@ what's my link. Visits and clicks join as a fourth with #27.
 
 - One card (`data-settings`, `max-w-2xl`) of `SettingRow`s
   (`src/components/setting-row.tsx`, native `<details>`, `data-setting-row`,
-  title plus what it's set to now, chevron). In view: **name** ("Name and
-  picture", Buildbase's general settings via `SiteSettingButton`),
+  title plus what it's set to now, chevron). In view: **name** ("Name, picture
+  and address", Buildbase's general settings via `SiteSettingButton`, then
+  `change-handle.tsx` for admins: `[data-held-handles]` and the "Change
+  your address" form, checked as typed by `useHandleCheck` in
+  `src/components/handle-check.ts`, shared with `/new`),
   **sharing** (`ShareLookSettings`), **policies** (`PoliciesForm`; viewers a
   read-only list), **payment** (`BILLING_VIEW` only, "Bought" / "Not bought
   yet", Buildbase's subscription tab). Then **More**, closed, holding
