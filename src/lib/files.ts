@@ -86,8 +86,7 @@ export async function storageUsed(db: D1Database, siteId: string) {
 }
 
 export type StartResult =
-  | { token: string }
-  | { error: 'wrong-type' | 'too-big' | 'full' };
+  { token: string } | { error: 'wrong-type' | 'too-big' | 'full' };
 
 /**
  * An upload address for one picture of `type` and `bytes`, if the site has
@@ -134,12 +133,7 @@ export type FinishResult =
   | { file: StoredFile }
   | {
       error:
-        | 'expired'
-        | 'wrong-type'
-        | 'too-big'
-        | 'too-large'
-        | 'broken'
-        | 'full';
+        'expired' | 'wrong-type' | 'too-big' | 'too-large' | 'broken' | 'full';
     };
 
 /**

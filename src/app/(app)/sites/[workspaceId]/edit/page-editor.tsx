@@ -134,9 +134,7 @@ const FRAME_LABELS = {
 };
 
 type SaveState =
-  | { kind: 'saved' }
-  | { kind: 'saving' }
-  | { kind: 'error'; message: string };
+  { kind: 'saved' } | { kind: 'saving' } | { kind: 'error'; message: string };
 
 /**
  * What the last pasted link or removal did, for the note that can take it

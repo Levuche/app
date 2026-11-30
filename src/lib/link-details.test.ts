@@ -116,7 +116,7 @@ function fakeFetch(
     {
       status?: number;
       type?: string;
-      body?: string | Uint8Array;
+      body?: string | Uint8Array<ArrayBuffer>;
       location?: string;
     }
   >
