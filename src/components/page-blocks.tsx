@@ -8,6 +8,7 @@ import {
   EmailIcon,
   GlobeIcon,
   InstagramPost,
+  LinkCard,
   LinkEmbed,
   LinkList,
   MapCard,
@@ -69,6 +70,7 @@ const LINK_BLOCK_COMPONENTS: Record<
   'booking-embed': BookingEmbed,
   'map-card': MapCard,
   'qr-code': QrCode,
+  'link-card': LinkCard,
 };
 
 /** One block, drawn from what was checked by readyProps. */

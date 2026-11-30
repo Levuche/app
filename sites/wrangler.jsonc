@@ -2,7 +2,7 @@
   "$schema": "../node_modules/wrangler/config-schema.json",
   // The sites Worker (#23): every published creator site, apart from the
   // app (docs/SITES.md, "Serving sites"). It reads the app's database and
-  // never writes to it. Deployed by .github/workflows/deploy.yml; no
+  // writes only a short link's click count. Deployed by .github/workflows/deploy.yml; no
   // secrets belong in this file.
   "name": "levuche-sites",
   "main": "src/worker.ts",

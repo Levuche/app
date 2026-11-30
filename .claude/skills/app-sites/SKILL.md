@@ -44,7 +44,12 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 | `no-page`  | live site, unknown path: "Page not found"                     | 404  |
 | `error`    | "Something went wrong", Try again                             | 500  |
 
-Non-live states: `no-store`, `noindex`, Levuche wordmark to levuche.com. 5. Live: drawn from the live version's snapshot, static HTML, **no
+Non-live states: `no-store`, `noindex`, Levuche wordmark to levuche.com. 4b. Live and the path is `go/<name>` (`shortLinkName`, #30): 302 to
+`shortLinkTarget(link)` with `no-store` and `X-Robots-Tag: noindex`; a GET
+from a person adds a click (`isCountedVisit` leaves out HEAD and preview
+robots, and a failed count never stops the visitor); an unknown name is
+`no-page`. Short links follow the site's state, so they stop when it's
+taken down or paused. 5. Live: drawn from the live version's snapshot, static HTML, **no
 JavaScript**, CSS inlined. Foot: `SiteFooter` (CreatorPage's `footer`,
 inside the creator's theme): the creator's policy links from
 `snapshot.legal`, then small print "Made with Levuche", Levuche Terms,
@@ -152,6 +157,10 @@ page starts using classes from a new app component, add that file to the
   its row is removed (rows go only when a handle is next claimed). The 301
   from an old handle carries `max-age=3600`, never a long cache, since the
   name is freed in the end.
+- `locate` lowercases the path, so `/go/Spring` reaches `spring`. Short
+  link names are lowercase for that reason, and `go` is in
+  `RESERVED_POLICY_SLUGS`. Policy addresses have no slash, so they never
+  meet a `go/<name>` path.
 - The sites Worker can't ask Buildbase about payment; it trusts `live`,
   which only a paid publish sets. Refunds don't take a page down yet.
 - Live pages run no JavaScript; don't ship a block feature that needs it

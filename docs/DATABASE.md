@@ -40,8 +40,9 @@ for reports and the team's pauses, `0005_files.sql` for pictures,
 (`sites.hide_from_search`, applied at once), `0007_legal_links.sql`
 for a site's own policy links (`sites.legal`, #10), and
 `0008_delete_site.sql` for deleting a site (`sites.deleted_at`,
-`status_before_delete` and `purged_at`, #26), and `0009_policies.sql`
-for the policies a creator writes in Levuche, with versions (#10):
+`status_before_delete` and `purged_at`, #26), `0009_policies.sql`
+for the policies a creator writes in Levuche, with versions (#10), and
+`0010_short_links.sql` for short links under a site's address (#30):
 
 | Table              | One row per                                                                          |
 | ------------------ | ------------------------------------------------------------------------------------ |
@@ -58,6 +59,7 @@ for the policies a creator writes in Levuche, with versions (#10):
 | `policies`         | policy a creator writes: its kind, place in the footer, and when it was removed      |
 | `policy_versions`  | policy's draft (at most one) or published version: title, address, text, note        |
 | `version_policies` | pin: which version of each policy a page version shows                               |
+| `short_links`      | short link at `/go/<name>`: where it goes, its tracking tags and its clicks          |
 
 A site's status is one of `unpublished`, `live`, `offline` (taken down by
 the creator), `paused` (by the Levuche team) or `deleted`. Any change to a
@@ -69,7 +71,7 @@ Deleting a site (#26) sets it `deleted` at once and keeps everything for
 30 days (`RESTORE_DAYS`), its address included, so it can be brought back
 with the status it had. After that, `purgeDeletedSites`
 (`src/lib/delete-site.ts`) removes its pages, blocks, layouts, versions,
-pictures (rows and R2 bytes), upload addresses, reports and policies, and deletes its
+pictures (rows and R2 bytes), upload addresses, reports, policies and short links, and deletes its
 handle, so the address is free. The `sites` row stays, emptied, with
 `purged_at` set, so the moderation log keeps its history. There's no
 scheduled job: a site's overview calls it after answering, a few sites at a
@@ -87,7 +89,15 @@ most 30 policies and one each of privacy, terms, refund and notice. A
 removed policy goes for good unless an older page version pins it; then it
 stays, hidden, for going back to that version.
 
-Form entries and short links get their own tables in later migrations.
+Short links (#30, `src/lib/short-links.ts`, `src/lib/short-link-store.ts`)
+aren't part of a version: a change works at once while the site is live.
+A name is small letters, digits and dashes, unique on its site and fixed
+once made; the target is a full https address that `isSafeHref` passes,
+never another `/go/` link on levuche.page. A site has at most 50. The
+sites Worker reads one by name (`shortLinkFor`) and adds to its `clicks`
+(`countClick`), the one write it makes.
+
+Form entries get their own table in a later migration.
 
 ## Reading and changing data
 

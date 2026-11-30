@@ -11,6 +11,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from '../../src/lib/db.ts';
 import { policyStore } from '../../src/lib/policy-store.ts';
+import { shortLinkStore } from '../../src/lib/short-link-store.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { locate, movedTo } from './locate.ts';
 import { failed, type Renderer, serve, type SitesEnv } from './serve.ts';
@@ -633,4 +634,72 @@ test('an old handle sends visitors to the same page at the new one, then is free
   const freed = await get('https://first-name.levuche.page/');
   assert.equal(freed.status, 404);
   assert.equal(await freed.text(), 'missing free');
+});
+
+test('a short link sends the visitor straight on, tagged, and counts it', async () => {
+  const { store, site } = await liveSite('ws-go', 'goes-places');
+  const links = shortLinkStore(env.DB, { workspaceId: 'ws-go' });
+  const made = await links.create(
+    site.id,
+    {
+      name: 'spring',
+      target: 'https://shop.example.com/sale?size=m',
+      source: 'instagram',
+      medium: 'bio',
+      campaign: '',
+    },
+    'user-1'
+  );
+  assert.ok(made && typeof made === 'object');
+  const phone = {
+    headers: {
+      'User-Agent':
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148',
+    },
+  };
+
+  const response = await get(
+    'https://goes-places.levuche.page/go/spring',
+    phone
+  );
+  assert.equal(response.status, 302);
+  assert.equal(
+    response.headers.get('Location'),
+    'https://shop.example.com/sale?size=m&utm_source=instagram&utm_medium=bio'
+  );
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  assert.equal(response.headers.get('X-Robots-Tag'), 'noindex');
+
+  // A link preview's robot and a HEAD go on too, but aren't counted.
+  await get('https://goes-places.levuche.page/go/spring', {
+    headers: { 'User-Agent': 'facebookexternalhit/1.1' },
+  });
+  await get('https://goes-places.levuche.page/go/spring', {
+    ...phone,
+    method: 'HEAD',
+  });
+  assert.equal((await links.list(site.id))[0]?.clicks, 1);
+
+  // A name with no link, or a deeper address, is the page's not-found.
+  for (const path of ['go/autumn', 'go/spring/more', 'go'])
+    assert.equal(
+      (await get(`https://goes-places.levuche.page/${path}`)).status,
+      404,
+      path
+    );
+
+  // On the dev host the handle comes first.
+  const dev = await serve(
+    new Request('https://sites-dev.levuche.com/goes-places/go/spring', phone),
+    { ...env, SITES_PATH_HOST: 'sites-dev.levuche.com' },
+    renderer
+  );
+  assert.equal(dev.status, 302);
+
+  // Taken down, the link stops with the page.
+  await store.setOffline(site.id, true);
+  const off = await get('https://goes-places.levuche.page/go/spring', phone);
+  assert.equal(off.status, 404);
+  assert.equal(await off.text(), 'missing offline');
+  assert.equal((await links.list(site.id))[0]?.clicks, 2);
 });

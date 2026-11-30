@@ -19,11 +19,18 @@
   // sign-in limit (src/lib/rate-limit.ts). Namespace ids are per account, so
   // the app keeps its own counters apart from the website's (471xx, 472xx).
   // Bindings aren't inherited, so env.dev repeats it with its own id.
+  // Reading a linked page for a link card (#5): 30 a minute per creator, so
+  // the app can't be made to fetch pages in bulk.
   "ratelimits": [
     {
       "name": "AUTH_LIMITER",
       "namespace_id": "47103",
       "simple": { "limit": 20, "period": 60 },
+    },
+    {
+      "name": "LINK_LIMITER",
+      "namespace_id": "47104",
+      "simple": { "limit": 30, "period": 60 },
     },
   ],
   // The app's own database: sites, pages, blocks, layouts and published
@@ -61,6 +68,11 @@
           "name": "AUTH_LIMITER",
           "namespace_id": "47203",
           "simple": { "limit": 20, "period": 60 },
+        },
+        {
+          "name": "LINK_LIMITER",
+          "namespace_id": "47204",
+          "simple": { "limit": 30, "period": 60 },
         },
       ],
       "d1_databases": [

@@ -23,6 +23,7 @@ payment details.
 | `0007_legal_links`          | `sites.legal` (JSON, the creator's policy links by kind; part of the draft and the snapshot).                                                                                                                                            |
 | `0008_delete_site`          | `sites.deleted_at`, `status_before_delete`, `purged_at` (#26: deleted, restorable for 30 days, then emptied).                                                                                                                            |
 | `0009_policies`             | `policies` (kind, position, `removed_at`), `policy_versions` (draft or published, number, title, slug, body, note; a trigger freezes published rows), `version_policies` (a page version's pins).                                        |
+| `0010_short_links`          | `short_links` (#30: `name` unique per site, `target` https only, `source`/`medium`/`campaign` tags, `clicks`). Not versioned: works at once while live.                                                                                  |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -32,7 +33,9 @@ Conventions: TEXT ids, ISO timestamps
 
 - **Every query goes through `siteStore(db, { workspaceId })`**, which sees
   only that workspace's rows. Never query a table by id alone elsewhere.
-  Exceptions: `takenHandles`, `draftByPreviewToken`, `src/lib/moderation.ts`.
+  Exceptions: `takenHandles`, `draftByPreviewToken`, `src/lib/moderation.ts`,
+  and the sites Worker's `shortLinkFor`/`countClick` (only for a site it
+  found live).
 - Publish copies the whole draft (pages, blocks, layouts, theme) into the
   next `versions` row and points `live_version` at it in one batch;
   rollback only moves `live_version`; offline only switches live ↔ offline.
@@ -81,7 +84,15 @@ store.takenSlugs(siteId, policyId))` before `create` or `saveDraft`.
   `moderation_log`. It runs from the overview with `after()`, there's no
   cron. A workspace whose site is purged is deleted in Buildbase by
   `listSites` with the admin's session.
-- Limits: `MAX_BLOCKS = 60`.
+- Short links (#30) go through `shortLinkStore(db, { workspaceId })`
+  (`src/lib/short-link-store.ts`), scoped like `policyStore`. Check with
+  `checkShortLink(form, { isSafeHref, taken: await store.names(siteId) })`
+  (`withName: false` when changing one: a name is fixed once made, as it
+  may be printed). `create` answers `'full'` (50), `'taken'` or null (not
+  this workspace's). The rules (`src/lib/short-links.ts`) have no imports,
+  so the sites Worker uses them too; `shortLinkTarget` adds the tags as
+  `utm_*` and refuses anything not https. Purging a site deletes them.
+- Limits: `MAX_BLOCKS = 60`, `MAX_SHORT_LINKS = 50`.
 
 ## Handles
 
@@ -107,7 +118,11 @@ Browser shrinks to WebP (640 px avatar, 2000 otherwise) →
 `startPictureUpload` (JPEG/PNG/WebP, ≤5 MB, ≤100 MB a site) → one-time
 `/api/uploads/<token>` (10 min, only a hash stored) → server re-reads,
 ≤4096 px a side, strips Exif/XMP/IPTC → `files/<id>` + `files` row →
-served at `/files/<id>` (immutable, `CSP: sandbox`). `sweepFiles` removes
+served at `/files/<id>` (immutable, `CSP: sandbox`). A picture copied from a
+linked page for a link card (#5) skips the upload address and goes
+straight to `keepPicture(db, bucket, { siteId, by, bytes })`, the same
+checks `finishUpload` ends with (type from the bytes, ≤5 MB, ≤4096 px,
+metadata out, room left). `sweepFiles` removes
 unused pictures after uploads and publishes (keeps anything a draft,
 version or theme names, and anything under an hour old). `keptFiles(db,
 siteId, ids)` says which pictures are this site's (publish checks: one

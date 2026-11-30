@@ -120,7 +120,8 @@ Visitors see an "offline" page meanwhile (#23). Deleting a site comes later.
 ## Serving sites
 
 Live sites are served by their own Worker, `levuche-sites` (`sites/`), not
-by the app. It reads the app's database and never writes to it.
+by the app. It reads the app's database and writes to it only to count a
+short link's clicks.
 
 - **Addresses.** `<handle>.levuche.page` in production. The dev Worker
   answers on one address, `sites-dev.levuche.com/<handle>`, and is never
@@ -159,6 +160,15 @@ by the app. It reads the app's database and never writes to it.
   session cookie is for levuche.com, so it never reaches levuche.page.
 - **Social apps.** In Instagram's, TikTok's and Facebook's own browsers a
   slim bar offers to open the page in the phone's browser.
+- **Short links.** `/go/<name>` on a live site answers 302 to the link's
+  target with its tracking tags (`utm_source`, `utm_medium`,
+  `utm_campaign`) added, with `no-store`, so a change works at once (#30).
+  A GET from a person adds one to its clicks; a HEAD and the robots apps
+  send to preview a link don't (`isCountedVisit`). A name with no link is
+  the site's not-found page, and a site that isn't live says why, as for
+  any other address. `go` is kept back from policy addresses. Creators
+  make them under Settings, Short links and QR codes, with a QR code each
+  (drawn with @levuche/ui's `qrEncode` and `qrSvg`) to save as SVG.
 - **Paying.** The Worker can't ask Buildbase about a site's plan, so it goes
   by the live status, which only a paid publish sets (#19). A refund or a
   dispute doesn't take a site down yet; that needs Buildbase's billing
@@ -278,7 +288,10 @@ with nothing to change.
   text field), or into "Paste a link" in the Add sheet, adds the block it fits, right
   after the selected block: a video or song plays in a player, a public
   calendar or an event page shows as itself, a social profile becomes a
-  card or a link, and any other page a link, booking page, map or QR code.
+  card or a link, and any other page a link, a link card, a booking page,
+  map or QR code. A link card reads the page's title, description, preview
+  picture and icon on the server (#5, `src/lib/link-details.ts`) and keeps
+  copies of the pictures, so the live page loads nothing from that site.
   When more than one fits, a menu asks which. `linkChoices` in
   `src/lib/paste-link.ts` picks them with @levuche/ui's own link checks
   and parsers only. The editor has no undo of its own yet, so the "Added …"

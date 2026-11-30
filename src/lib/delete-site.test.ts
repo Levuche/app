@@ -11,6 +11,7 @@ import { getPlatformProxy } from 'wrangler';
 import { RESTORE_DAYS, siteStore, takenHandles } from './db.ts';
 import { PURGE_BATCH, purgeDeletedSites } from './delete-site.ts';
 import { policyStore } from './policy-store.ts';
+import { shortLinkStore } from './short-link-store.ts';
 import { type FileBucket, fileKey } from './files.ts';
 import { starterBlocks } from './starter.ts';
 
@@ -86,6 +87,20 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
     .bind(site.id)
     .first<{ n: number }>();
   assert.equal(pinned?.n, 1);
+  // A short link (#30).
+  assert.ok(
+    await shortLinkStore(db, { workspaceId }).create(
+      site.id,
+      {
+        name: 'spring',
+        target: 'https://shop.example.com',
+        source: '',
+        medium: '',
+        campaign: '',
+      },
+      'u'
+    )
+  );
   const fileId = crypto.randomUUID();
   await db
     .prepare(
@@ -129,6 +144,7 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
     'handles',
     'policies',
     'version_policies',
+    'short_links',
   ])
     assert.equal(await count(table, old.site.id), 0, table);
   assert.equal(await old.store.current(), undefined);
@@ -140,6 +156,7 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
   assert.equal(objects.has(fileKey(recent.fileId)), true);
   assert.equal(await count('pages', recent.site.id), 1);
   assert.equal(await count('policies', recent.site.id), 1);
+  assert.equal(await count('short_links', recent.site.id), 1);
   assert.equal(await recent.store.restoreSite(recent.site.id), true);
 
   // Nothing left to remove.
