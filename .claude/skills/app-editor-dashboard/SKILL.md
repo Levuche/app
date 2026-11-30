@@ -109,7 +109,9 @@ what's my link. Visits and clicks join as a fourth with #27.
 - One next-step card, editors only, first that applies: `back-online` when
   taken down and admin (`data-next="back-online"`, primary "Put back
   online"); `publish` when live or taken down with changes
-  (`data-next="publish"`, primary link "Review and publish"); `setup` while
+  (`data-next="publish"`, primary link "Review and publish"; changes are
+  `hasDraftChanges(site) || policiesChanged(written)`, as on Publish, so a
+  policy published but not live yet counts); `setup` while
   first steps aren't done (and not paused) → `FirstSteps`. None when all is
   done. Changes waiting to go live beat optional setup (a live page with
   no policies yet still says "Review and publish" first). Tests that mean
@@ -119,7 +121,11 @@ what's my link. Visits and clicks join as a fourth with #27.
   `src/lib/first-steps.ts`): "Get your page out", "N of 4 done"; done steps
   ticked, the next one bold with a filled number (`data-next`), later ones
   links; one primary link under it (`data-next-step`, the step's
-  `action`). Policies' step links to `settings?open=policies#policies`.
+  `action`). Policies' step ("Write or link your policies") links to
+  `settings?open=policies#policies` and is done when `policyCount`
+  (`src/lib/legal.ts`) is above 0: written policies, plus links for kinds
+  not written, as the footer counts them. Home and the editor's setup strip
+  both pass the written ones from `policyStore.list`.
 - "Your link" card: address (a link when live), `status.detail`,
   `CopyAddress` with `share` (primary when nothing else is next, outline
   otherwise; none until live). `PausedNotice` when paused.
@@ -345,7 +351,10 @@ with `aria-invalid`, `role="status"` / `role="alert"` scoped to the form
 (`aria-label="Your policy links"`). `savePolicies` checks `SITE_EDIT`.
 `PrivacyReminder` (`src/components/privacy-reminder.tsx`) shows on the
 editor and on Publish when a block sells or collects details and there's no
-Privacy policy link; it never hides Publish.
+Privacy policy link and no written Privacy policy with a published version
+(a draft doesn't go out with the page). Both screens pass `policyStore.list`
+as `written` (`privacyReminder`, `draftPrivacyReminder`). It never hides
+Publish.
 
 ## Publish (`/sites/[workspaceId]/publish`)
 
@@ -399,8 +408,10 @@ and the private link are in Settings → More. Outcome via `?done=`.
 - **Links from screens**: `<GuideLink guide="…" />`
   (`src/components/guide-link.tsx`, client), a quiet "Help" button whose
   name is "Help: <guide title>". Sites list and Make a site → `sites`, Home and
-  Settings → `sites`, editor → `editing`, publish → `publishing`. A new screen with a
-  guide adds one.
+  Settings → `sites`, editor → `editing`, publish → `publishing`, New
+  policy and a policy's screen → `policies`. A new screen with a guide adds
+  one. A new guide's words must not match an existing search test in
+  `e2e/help.spec.ts` (such as "older version", which expects one guide).
 - **Help opens in place** (owner, 30 Nov 2026: "moving to other pages for
   help is not a good idea"). `HelpPanelProvider` (`src/components/
 help-panel.tsx`) wraps the `(app)` layout with `GUIDES` (about 10 KB of

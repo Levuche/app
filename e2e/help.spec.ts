@@ -13,6 +13,7 @@ const GUIDES = [
   'Your pages',
   'Editing your page',
   'Publishing your page',
+  'Your policies',
   'Sharing a preview link',
   'Versions of your page',
 ];
@@ -42,7 +43,7 @@ test.describe('the guides, signed out', () => {
       await expect(
         page.getByRole('heading', { level: 2, name: title, exact: true })
       ).toBeVisible();
-    await expect(page.getByRole('status')).toHaveText('6 guides');
+    await expect(page.getByRole('status')).toHaveText('7 guides');
     await expectNoSidewaysScroll(page);
   });
 
@@ -251,6 +252,11 @@ test.describe('from the app', () => {
     await panel(page).getByRole('button', { name: 'Close help' }).click();
     await expect(panel(page)).toBeHidden();
     await expect(help).toBeFocused();
+
+    await page.goto(`${overview}/policies/new`);
+    await expect(
+      page.getByRole('link', { name: 'Help: Your policies' })
+    ).toHaveAttribute('href', '/help/policies');
   });
 
   test('beside the screen on a computer, over it on a phone', async ({

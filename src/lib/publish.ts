@@ -7,7 +7,7 @@ import { contrastIssues, isSafeHref } from '@levuche/ui';
 import { blockPanel, blockProblems, detailsKind } from './blocks.ts';
 import type { SiteSnapshot } from './db.ts';
 import { designTheme, readDesign, type PageDesign } from './design.ts';
-import { privacyReminder } from './legal.ts';
+import { privacyReminder, type WrittenPolicy } from './legal.ts';
 import { appUrl } from './site.ts';
 
 export interface NeedsFix {
@@ -92,15 +92,19 @@ export function publishProblems(
 }
 
 /**
- * Whether to remind the creator to link a Privacy policy before the draft
+ * Whether to remind the creator to add a Privacy policy before the draft
  * goes live (#10): 'sells' or 'collects' when a block takes payments or
- * visitors' details and the site has no Privacy policy link. Never a reason
- * to hold back a publish.
+ * visitors' details and the site has no Privacy policy link, and no written
+ * one with a published version. Never a reason to hold back a publish.
  */
-export const draftPrivacyReminder = (draft: SiteSnapshot) =>
+export const draftPrivacyReminder = (
+  draft: SiteSnapshot,
+  written: readonly WrittenPolicy[] = []
+) =>
   privacyReminder(
     draft.pages.flatMap((page) => page.blocks.map((block) => block.type)),
     draft.legal,
     detailsKind,
-    isSafeHref
+    isSafeHref,
+    written
   );

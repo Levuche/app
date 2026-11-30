@@ -8,7 +8,7 @@ import { detailsKind } from '@/lib/blocks';
 import { hasDraftChanges, siteStore } from '@/lib/db';
 import { readDesign } from '@/lib/design';
 import { keptFiles } from '@/lib/files';
-import { legalLinks, privacyReminder } from '@/lib/legal';
+import { policyCount, privacyReminder } from '@/lib/legal';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
 import { ownFiles } from '@/lib/publish';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
@@ -55,7 +55,8 @@ export default async function EditPage({ params, searchParams }: Props) {
     blocks.map((one) => one.type),
     legal,
     detailsKind,
-    isSafeHref
+    isSafeHref,
+    policies
   );
 
   return (
@@ -77,7 +78,7 @@ export default async function EditPage({ params, searchParams }: Props) {
           notice={<PrivacyReminder why={remind} workspaceId={workspaceId} />}
           setup={
             site.liveVersion === null
-              ? { policies: legalLinks(legal, isSafeHref).length }
+              ? { policies: policyCount(legal, isSafeHref, policies) }
               : undefined
           }
           publishing={{

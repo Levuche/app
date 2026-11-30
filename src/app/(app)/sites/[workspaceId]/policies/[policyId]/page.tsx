@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { GuideLink } from '@/components/guide-link';
 import { SiteTabs } from '@/components/site-tabs';
 import { requireUser } from '@/lib/buildbase';
 import { buttonClasses } from '@/lib/button';
@@ -105,7 +106,10 @@ export default async function PolicyPage({ params, searchParams }: Props) {
           Back to Settings
         </Link>
         <div className="flex max-w-3xl flex-col gap-2">
-          <h1 className="text-title m-0 break-words">{title}</h1>
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <h1 className="text-title m-0 break-words">{title}</h1>
+            <GuideLink guide="policies" />
+          </div>
           <p className="text-lv-text-2 m-0">
             {policy.liveNumber
               ? `Your live page shows version ${policy.liveNumber}.`

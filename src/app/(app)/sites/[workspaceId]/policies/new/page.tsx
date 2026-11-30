@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { GuideLink } from '@/components/guide-link';
 import { SiteTabs } from '@/components/site-tabs';
 import { MAX_POLICIES, SUGGESTED_KINDS } from '@/lib/policies';
 import { policyStore } from '@/lib/policy-store';
@@ -34,7 +35,10 @@ export default async function NewPolicyPage({ params }: Props) {
         >
           Back to Settings
         </Link>
-        <h1 className="text-title m-0">New policy</h1>
+        <div className="flex max-w-2xl flex-wrap items-end justify-between gap-2">
+          <h1 className="text-title m-0">New policy</h1>
+          <GuideLink guide="policies" />
+        </div>
         {!can(SITE_EDIT) ? (
           <p className="m-0">You can look at this page, but not change it.</p>
         ) : full ? (

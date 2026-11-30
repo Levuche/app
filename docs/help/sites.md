@@ -27,7 +27,7 @@ Each page has three tabs under the top bar:
   **More**.
 
 Until your page is out, Home shows **Get your page out**: claim your link,
-add your links, link to your policies and publish. The button under the
+add your links, write or link your policies and publish. The button under the
 list opens the next step; you can choose a later one first. The list goes
 away once every step is done.
 

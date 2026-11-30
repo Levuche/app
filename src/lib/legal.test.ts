@@ -12,6 +12,7 @@ import {
   legalLinks,
   LEVUCHE_LEGAL,
   MAX_LEGAL_HREF,
+  policyCount,
   privacyReminder,
   readLegal,
 } from './legal.ts';
@@ -208,4 +209,46 @@ test('the reminder asks for a Privacy policy only where a page needs one', () =>
     ),
     'collects'
   );
+});
+
+test('a written Privacy policy ends the reminder once it has a published version', () => {
+  const kindOf = () => 'collects' as const;
+  const stamp = { number: 1, publishedAt: '2026-11-30T09:00:00.000Z' };
+  // Only a draft: it doesn't go out with the page yet.
+  assert.equal(
+    privacyReminder(['form'], {}, kindOf, safe, [
+      { kind: 'privacy', newest: null },
+    ]),
+    'collects'
+  );
+  // Other kinds don't count.
+  assert.equal(
+    privacyReminder(['form'], {}, kindOf, safe, [
+      { kind: 'terms', newest: stamp },
+      { kind: 'other', newest: stamp },
+    ]),
+    'collects'
+  );
+  assert.equal(
+    privacyReminder(['form'], {}, kindOf, safe, [
+      { kind: 'privacy', newest: stamp },
+    ]),
+    null
+  );
+});
+
+test('policies count each kind once, written before linked', () => {
+  const links = {
+    privacy: 'https://sam.example/privacy',
+    terms: 'https://sam.example/terms',
+  };
+  assert.equal(policyCount({}, safe), 0);
+  assert.equal(policyCount(links, safe), 2);
+  // A written Privacy policy stands in for the link, as in the footer.
+  assert.equal(policyCount(links, safe, [{ kind: 'privacy' }]), 2);
+  assert.equal(
+    policyCount(links, safe, [{ kind: 'privacy' }, { kind: 'other' }]),
+    3
+  );
+  assert.equal(policyCount(links, refuseAll, [{ kind: 'other' }]), 1);
 });
