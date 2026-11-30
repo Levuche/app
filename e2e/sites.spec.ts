@@ -271,6 +271,46 @@ test('an admin takes a live site down and puts it back', async ({
   await expect(page.locator('[data-status="live"]')).toHaveText('Live');
 });
 
+test('an admin deletes the page and brings it back within 30 days', async ({
+  page,
+}) => {
+  const handle = newHandle();
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Short lived', handle);
+  makeLive(handle);
+
+  // Deleting is last under Settings, More.
+  await page.goto(`/sites/${id}/settings?open=delete`);
+  const confirm = page.getByLabel(`Type ${handle} to confirm`);
+  await expect(confirm).toBeVisible();
+  await expect(page.locator('[data-more]').last()).toHaveAttribute(
+    'data-more',
+    'delete'
+  );
+  // The wrong address doesn't delete it.
+  await confirm.fill('not-it');
+  await page.getByRole('button', { name: 'Delete page' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
+
+  await confirm.fill(handle);
+  await page.getByRole('button', { name: 'Delete page' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Short lived is deleted'
+  );
+  await expect(page.getByText(/bring it back as it was until/)).toBeVisible();
+  await expectNoA11yViolations(page);
+
+  // Its other screens lead back to this one.
+  await page.goto(`/sites/${id}/edit`);
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}$`));
+
+  await page.getByRole('button', { name: 'Bring it back' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Short lived'
+  );
+  await expect(page.locator('[data-status="live"]')).toHaveText('Live');
+});
+
 test('a taken address is refused and leaves nothing behind', async ({
   page,
 }) => {

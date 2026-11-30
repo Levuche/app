@@ -35,6 +35,41 @@ export async function setSiteOffline(form: FormData) {
 }
 
 /**
+ * Deletes the site at /sites/<workspace id> (#26) once its admin has typed
+ * its handle to confirm. Visitors see at once that it was removed; it can
+ * be brought back as it was for RESTORE_DAYS, then it's removed for good.
+ * Only the site's admins can, checked here with Buildbase on every call.
+ */
+export async function deleteSite(form: FormData) {
+  const workspaceId = String(form.get('workspaceId') ?? '');
+  const { site, role } = await getSite(workspaceId);
+  if (role !== 'admin')
+    throw new Error('Only admins of this page can delete it.');
+  const typed = String(form.get('confirm') ?? '')
+    .trim()
+    .toLowerCase();
+  if (typed !== site.handle)
+    throw new Error('Type the page’s address to delete it.');
+  await siteStore(await database(), { workspaceId }).deleteSite(site.id);
+  revalidatePath('/', 'layout');
+  redirect(`/sites/${workspaceId}`);
+}
+
+/**
+ * Brings a deleted site back as it was (#26), within RESTORE_DAYS of
+ * deleting it. Only the site's admins can, checked with Buildbase.
+ */
+export async function restoreSite(form: FormData) {
+  const workspaceId = String(form.get('workspaceId') ?? '');
+  const { site, role } = await getSite(workspaceId, true);
+  if (role !== 'admin')
+    throw new Error('Only admins of this page can bring it back.');
+  await siteStore(await database(), { workspaceId }).restoreSite(site.id);
+  revalidatePath('/', 'layout');
+  redirect(`/sites/${workspaceId}`);
+}
+
+/**
  * Asks the Levuche team to look again at a paused site (#33), once per
  * pause. Admins and editors can, checked with Buildbase on every call.
  */

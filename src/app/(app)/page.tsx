@@ -6,7 +6,8 @@ import { listSites } from '@/lib/sites';
 
 /**
  * Where signing in lands: a new creator goes on to make a site, and someone
- * with one site goes straight to it.
+ * with one site goes straight to it. Deleted sites are listed until they go
+ * for good (#26), so they can be brought back.
  */
 export default async function Home() {
   const sites = await listSites();
@@ -30,7 +31,9 @@ export default async function Home() {
                 {site.name}
               </span>
               <span className="text-lv-text-2 text-small">
-                {siteAddress(site.handle)}
+                {site.status === 'deleted'
+                  ? `Deleted, ${siteAddress(site.handle)}`
+                  : siteAddress(site.handle)}
               </span>
             </Link>
           </li>
