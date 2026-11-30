@@ -37,7 +37,8 @@ async function makeSite(page: Page, name: string, handle = newHandle()) {
 }
 
 // The Short links row in Settings, which says how many and their clicks.
-const row = (page: Page) => page.locator('[data-setting-row="links"] summary');
+const row = (page: Page) =>
+  page.locator('[data-setting-row="links"] > summary');
 
 test('a creator makes a short link, fixes it, changes it and removes it', async ({
   page,
