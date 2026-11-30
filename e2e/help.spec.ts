@@ -161,35 +161,65 @@ test.describe('from the app', () => {
       .addCookies([{ name: COOKIE, value: `e2e-${randomUUID()}`, url: APP }]);
   }
 
-  test('the account menu opens Help', async ({ page }) => {
+  const panel = (page: Page) =>
+    page
+      .getByRole('dialog', { name: /./ })
+      .and(page.locator('[data-help-panel]'));
+
+  test('the account menu opens Help over the screen', async ({ page }) => {
     await signIn(page);
     await page.goto('/new');
     await page.getByRole('button', { name: 'Sam Rivera' }).click();
-    await page.getByRole('link', { name: 'Help', exact: true }).click();
-    await expect(page).toHaveURL(/\/help$/);
+    const link = page.getByRole('link', { name: 'Help', exact: true });
+    await expect(link).toHaveAttribute('href', '/help');
+    await link.click();
+    await expect(panel(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/new$/);
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Help' })
+      panel(page).getByRole('heading', { level: 2, name: 'Help' })
+    ).toBeFocused();
+    // The list and its search work in the panel, and leave the address alone.
+    await panel(page)
+      .getByRole('searchbox', { name: 'Search the guides' })
+      .fill('older version');
+    await expect(panel(page).locator('[data-help-guides] > li')).toHaveCount(1);
+    await expect(page).toHaveURL(/\/new$/);
+    await panel(page)
+      .getByRole('link', { name: 'Versions of your page' })
+      .click();
+    await expect(
+      panel(page).getByRole('heading', {
+        level: 2,
+        name: 'Versions of your page',
+      })
+    ).toBeFocused();
+    await panel(page).getByRole('button', { name: 'All guides' }).click();
+    await expect(
+      panel(page).getByRole('heading', { level: 2, name: 'Help' })
     ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toBeHidden();
+    await expect(
+      page.getByRole('button', { name: 'Sam Rivera' })
+    ).toBeFocused();
   });
 
-  test('each main screen links to its guide', async ({ page }) => {
+  test('each main screen opens its guide beside it', async ({ page }) => {
     await signIn(page);
     await page.goto('/new');
     await expect(
-      page.getByRole('link', { name: 'Help: Your pages' })
+      page.getByRole('link', { name: 'Help: Your sites' })
     ).toHaveAttribute('href', '/help/sites');
 
-    await page.getByLabel('Page name').fill('Help test');
+    await page.getByLabel('Site name').fill('Help test');
     await page.getByLabel('Address').fill(`t-${randomUUID().slice(0, 8)}`);
-    await page.getByRole('button', { name: 'Make the page' }).click();
-    await expect(page).toHaveURL(/\/sites\/[^/]+\/edit$/);
-    const overview = page.url().replace(/\/edit$/, '');
-    await page.goto(overview);
+    await page.getByRole('button', { name: 'Make the site' }).click();
     await expect(
       page.getByRole('heading', { name: 'Help test', level: 1 })
     ).toBeVisible();
+    const overview = page.url();
     await expect(
-      page.getByRole('link', { name: 'Help: Your pages' })
+      page.getByRole('link', { name: 'Help: Your sites' })
     ).toHaveAttribute('href', '/help/sites');
 
     await page.goto(`${overview}/edit`);
@@ -201,8 +231,59 @@ test.describe('from the app', () => {
     const help = page.getByRole('link', { name: 'Help: Publishing your page' });
     await expect(help).toHaveAttribute('href', '/help/publishing');
     await help.click();
+    // In place: the screen stays, with the guide beside it.
+    await expect(page).toHaveURL(/\/publish$/);
+    const guide = panel(page).getByRole('article', {
+      name: 'Publishing your page',
+    });
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Publishing your page' })
+      guide.getByRole('heading', { level: 3, name: 'If something goes wrong' })
     ).toBeVisible();
+    // A link to another guide opens it in the panel too.
+    await guide.getByRole('link', { name: 'versions', exact: true }).click();
+    await expect(page).toHaveURL(/\/publish$/);
+    await expect(
+      panel(page).getByRole('heading', {
+        level: 2,
+        name: 'Versions of your page',
+      })
+    ).toBeVisible();
+    await panel(page).getByRole('button', { name: 'Close help' }).click();
+    await expect(panel(page)).toBeHidden();
+    await expect(help).toBeFocused();
+  });
+
+  test('beside the screen on a computer, over it on a phone', async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/new');
+    const help = page.getByRole('link', { name: 'Help: Your sites' });
+    await help.click();
+    await expect(panel(page)).toBeVisible();
+    // A side panel: the screen beside it can still be used.
+    const box = await panel(page).boundingBox();
+    expect(box?.x).toBeGreaterThan(600);
+    await page.getByLabel('Site name').fill('Still works');
+    await expect(page.getByLabel('Site name')).toHaveValue('Still works');
+    await expectNoA11yViolations(page);
+    await page.getByLabel('Site name').press('Escape');
+    await expect(panel(page)).toBeVisible();
+    await panel(page).getByRole('button', { name: 'Close help' }).click();
+    await expect(panel(page)).toBeHidden();
+
+    await page.setViewportSize({ width: 390, height: 800 });
+    await help.click();
+    const sheet = await panel(page).boundingBox();
+    expect(sheet?.x).toBe(0);
+    expect(sheet?.width).toBe(390);
+    expect(
+      await panel(page).evaluate((element) => element.matches(':modal'))
+    ).toBe(true);
+    await expectNoSidewaysScroll(page);
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toBeHidden();
+    await expect(help).toBeFocused();
   });
 });
