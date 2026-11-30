@@ -31,6 +31,14 @@ export default defineConfig({
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'phone', use: { ...devices['Pixel 7'] } },
+    // A tablet held upright (#25): touch, and the editor's narrow layout
+    // at 810 px. In Chromium, the one browser CI installs. Only the
+    // screens creators use most, so the run stays inside CI's time.
+    {
+      name: 'tablet',
+      use: { ...devices['iPad (gen 7)'], defaultBrowserType: 'chromium' },
+      testMatch: /(sites|editor|publish)\.spec\.ts$/,
+    },
   ],
   webServer: baseURL
     ? undefined
