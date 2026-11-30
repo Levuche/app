@@ -107,7 +107,8 @@ Visitors see an "offline" page meanwhile (#23). Deleting a site comes later.
 ## Serving sites
 
 Live sites are served by their own Worker, `levuche-sites` (`sites/`), not
-by the app. It reads the app's database and never writes to it.
+by the app. It reads the app's database and writes to it only to count a
+short link's clicks.
 
 - **Addresses.** `<handle>.levuche.page` in production. The dev Worker
   answers on one address, `sites-dev.levuche.com/<handle>`, and is never
@@ -146,6 +147,15 @@ by the app. It reads the app's database and never writes to it.
   session cookie is for levuche.com, so it never reaches levuche.page.
 - **Social apps.** In Instagram's, TikTok's and Facebook's own browsers a
   slim bar offers to open the page in the phone's browser.
+- **Short links.** `/go/<name>` on a live site answers 302 to the link's
+  target with its tracking tags (`utm_source`, `utm_medium`,
+  `utm_campaign`) added, with `no-store`, so a change works at once (#30).
+  A GET from a person adds one to its clicks; a HEAD and the robots apps
+  send to preview a link don't (`isCountedVisit`). A name with no link is
+  the site's not-found page, and a site that isn't live says why, as for
+  any other address. `go` is kept back from policy addresses. Creators
+  make them under Settings, Short links and QR codes, with a QR code each
+  (drawn with @levuche/ui's `qrEncode` and `qrSvg`) to save as SVG.
 - **Paying.** The Worker can't ask Buildbase about a site's plan, so it goes
   by the live status, which only a paid publish sets (#19). A refund or a
   dispute doesn't take a site down yet; that needs Buildbase's billing

@@ -147,6 +147,7 @@ export const RESERVED_POLICY_SLUGS: ReadonlySet<string> = new Set([
   'admin',
   'api',
   'app',
+  'go',
   'help',
   'login',
   'p',

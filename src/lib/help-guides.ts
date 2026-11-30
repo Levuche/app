@@ -11,6 +11,7 @@ import editing from '../../docs/help/editing.md';
 import policies from '../../docs/help/policies.md';
 import previewLink from '../../docs/help/preview-link.md';
 import publishing from '../../docs/help/publishing.md';
+import shortLinks from '../../docs/help/short-links.md';
 import signingIn from '../../docs/help/signing-in.md';
 import sites from '../../docs/help/sites.md';
 import versions from '../../docs/help/versions.md';
@@ -22,6 +23,7 @@ const SOURCES = {
   editing,
   publishing,
   policies,
+  'short-links': shortLinks,
   'preview-link': previewLink,
   versions,
 } as const;

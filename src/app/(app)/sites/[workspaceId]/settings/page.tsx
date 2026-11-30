@@ -1,4 +1,4 @@
-import { isSafeHref } from '@levuche/ui';
+import { isSafeHref, qrEncode, qrSvg } from '@levuche/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PowerIcon } from '@/components/app-icons';
@@ -15,6 +15,8 @@ import { emptyLegalForm, legalLinks, readLegal } from '@/lib/legal';
 import { policyStanding } from '@/lib/policies';
 import { policyStore } from '@/lib/policy-store';
 import { shareCard, shareText } from '@/lib/sharing';
+import { shortLinkStore } from '@/lib/short-link-store';
+import { clicksText, shortLinkAddress } from '@/lib/short-links';
 import { appUrl } from '@/lib/site';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
 import { setSiteOffline } from '../actions';
@@ -26,6 +28,7 @@ import {
   ShareLookSettings,
   TagLinksSetting,
 } from '../sharing-settings';
+import { ShortLinks } from '../short-links';
 import { EarlierVersions, PrivateLink } from '../versions';
 
 type Props = {
@@ -42,7 +45,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** The rows a link can open, and the parts of More that open More. */
-type Row = 'name' | 'sharing' | 'policies' | 'payment' | 'more';
+type Row = 'name' | 'sharing' | 'links' | 'policies' | 'payment' | 'more';
 const IN_MORE = [
   'team',
   'versions',
@@ -95,7 +98,7 @@ function Part({
 
 /**
  * A site's Settings (#25): everything set once or rarely, in one list,
- * each row saying what it's set to now. Four rows most creators need stay
+ * each row saying what it's set to now. The rows most creators need stay
  * in view; the rest wait under More, closed. Other screens link to a row
  * with ?open=<row>, as First steps does for policies.
  */
@@ -108,20 +111,34 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   ]);
   const store = siteStore(await database(), { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
-  const [blocks, legal, draft, versions, token, written] = await Promise.all([
-    home ? store.blocks(home.id) : [],
-    store.legal(site.id),
-    store.draft(site.id),
-    store.versions(site.id),
-    store.previewToken(site.id),
-    policyStore(await database(), { workspaceId }).list(site.id),
-  ]);
+  const [blocks, legal, draft, versions, token, written, shortLinks] =
+    await Promise.all([
+      home ? store.blocks(home.id) : [],
+      store.legal(site.id),
+      store.draft(site.id),
+      store.versions(site.id),
+      store.previewToken(site.id),
+      policyStore(await database(), { workspaceId }).list(site.id),
+      shortLinkStore(await database(), { workspaceId }).list(site.id),
+    ]);
   const editable = can(SITE_EDIT);
   const address = siteAddress(site.handle);
   const saved = readLegal(legal, isSafeHref);
   const policies = legalLinks(saved, isSafeHref);
   const defaults = shareText({ blocks }, site.handle);
   const live = site.status === 'live';
+  // Each short link with its QR code, drawn here so the page sends no
+  // encoder to the browser.
+  const links = shortLinks.map((link) => {
+    const at = shortLinkAddress(address, link.name);
+    const svg = qrSvg(qrEncode(at), { title: at });
+    return {
+      ...link,
+      address: at,
+      qr: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
+    };
+  });
+  const clicks = links.reduce((sum, link) => sum + link.clicks, 0);
 
   const asked = first(query.open) ?? '';
   const open = (row: Row) =>
@@ -189,6 +206,25 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               defaults={defaults}
               title={home?.shareTitle ?? null}
               description={home?.shareDescription ?? null}
+            />
+          </SettingRow>
+
+          <SettingRow
+            id="links"
+            title="Short links and QR codes"
+            value={
+              links.length
+                ? `${links.length} ${links.length === 1 ? 'link' : 'links'}, ${clicksText(clicks)}`
+                : 'None yet'
+            }
+            open={open('links')}
+          >
+            <ShortLinks
+              workspaceId={workspaceId}
+              editable={editable}
+              address={address}
+              live={live}
+              links={links}
             />
           </SettingRow>
 

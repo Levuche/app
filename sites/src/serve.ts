@@ -22,6 +22,12 @@ import {
   sharePicturePath,
   type ShareCard,
 } from '../../src/lib/sharing.ts';
+import { countClick, shortLinkFor } from '../../src/lib/short-link-store.ts';
+import {
+  isCountedVisit,
+  shortLinkName,
+  shortLinkTarget,
+} from '../../src/lib/short-links.ts';
 import { isApex, locate, type Located, type SitesConfig } from './locate.ts';
 import {
   inAppBrowser,
@@ -385,6 +391,26 @@ export async function serve(
 
   const version = live.liveVersion!;
   const hidden = live.hideFromSearch;
+
+  // A short link (#30): straight on to its target, with no page between.
+  // Never kept, so a changed target works at once and each visit counts.
+  const linkName = shortLinkName(site.path);
+  if (linkName !== null) {
+    const link = await shortLinkFor(env.DB, live.siteId, linkName);
+    const target = link && shortLinkTarget(link);
+    if (!link || !target) return missing('no-page');
+    if (!head && isCountedVisit(request.headers.get('User-Agent')))
+      // A count that fails mustn't stop the visitor.
+      await countClick(env.DB, link.id).catch(() => undefined);
+    return new Response(null, {
+      status: 302,
+      headers: headers(env, 'text/plain', {
+        ...NO_CACHE,
+        Location: target,
+        'X-Robots-Tag': 'noindex',
+      }),
+    });
+  }
 
   // The sharing picture (#7): its address holds a hash of what it's drawn
   // from, so it's drawn once per data centre and kept for good. An old
