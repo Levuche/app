@@ -242,6 +242,8 @@ export function PageEditor({
   /** A pasted link's choices (#12), and what the last one added. */
   const [linkMenu, setLinkMenu] = useState<OpenLinkMenu | null>(null);
   const [pasted, setPasted] = useState<Pasted | null>(null);
+  /** Where the last moved block went, for screen readers (#9). */
+  const [moved, setMoved] = useState('');
   const [linkField, setLinkField] = useState('');
   const [linkFieldError, setLinkFieldError] = useState(false);
   const menus = useRef(0);
@@ -551,6 +553,8 @@ export function PageEditor({
     const next = blocks.filter((b) => b.id !== id);
     next.splice(to, 0, blocks[from]);
     setBlocks(next);
+    const name = blockPanel(blocks[from].type)?.label ?? blocks[from].type;
+    setMoved(`${name} moved to ${to + 1} of ${blocks.length}.`);
     void run(moveBlock(workspaceId, id, to));
   };
 
@@ -750,6 +754,9 @@ export function PageEditor({
               {view === 'edit' ? <EyeIcon /> : <PencilIcon />}
               {view === 'edit' ? 'Preview' : 'Edit'}
             </button>
+            <p role="status" data-moved className="sr-only">
+              {moved}
+            </p>
             <p
               role="status"
               data-save={save.kind}
