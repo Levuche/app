@@ -4,6 +4,7 @@ import { CreatorPage } from '@/components/creator-page';
 import { pageBlocks } from '@/components/page-blocks';
 import { SiteFooter } from '@/components/site-footer';
 import { draftByPreviewToken } from '@/lib/db';
+import { designTheme, readDesign } from '@/lib/design';
 import { siteAddress } from '@/lib/handle';
 import { database } from '@/lib/sites';
 
@@ -40,6 +41,7 @@ export default async function DraftPreview({ params }: Props) {
       <CreatorPage
         blocks={pageBlocks(home.blocks)}
         frame={home.frame}
+        theme={designTheme(readDesign(found.draft.theme))}
         footer={<SiteFooter legal={found.draft.legal} />}
       />
     </>

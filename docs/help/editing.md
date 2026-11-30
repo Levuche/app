@@ -25,6 +25,23 @@ many of your first steps are done. **See your steps** opens the full list on
 - Open **Style** in a section to change its colours, size, corners, how it
   lines up and its shadow, or to hide it on some screens.
 
+## Change how your page looks
+
+Choose **Design** above your sections (**Sections** takes you back).
+
+- **Look**: start from a ready-made look, like Clean, Night or Paper. It sets
+  your page's colours, font, corners and buttons in one go.
+- **Colours**: pick the colour of your buttons and links, and of your page's
+  background. If words would be hard to read on your colours, they change
+  on their own. **Use … colours again** puts the look's own colours back.
+- **Font**: Plain, Rounded, Book or Code. Each one is a font your visitors'
+  phones and computers already have, so your page loads fast.
+- **Layout on tablets and computers**: your profile beside the rest, or
+  everything in one column. On phones, everything is one column.
+
+The preview changes as you pick. Like everything else, visitors see your
+new design once you publish.
+
 ## Add, move and remove sections
 
 - **Add**: choose **Add a section** under the list, then pick one. It goes

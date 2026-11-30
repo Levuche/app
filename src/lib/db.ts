@@ -617,6 +617,43 @@ export function siteStore(
       return true;
     },
 
+    /** The site's theme as saved in the draft (#3); read it with readDesign. */
+    async theme(siteId: string): Promise<unknown> {
+      const row = await db
+        .prepare('SELECT theme FROM sites WHERE id = ?2 AND workspace_id = ?1')
+        .bind(workspaceId, siteId)
+        .first<{ theme: string }>();
+      return row ? JSON.parse(row.theme) : {};
+    },
+
+    /**
+     * Replaces the site's theme in the draft (#3), as readDesign
+     * (src/lib/design.ts) leaves it, so it goes live with the next publish.
+     * Saving the same theme again doesn't mark the draft as changed. False
+     * when the site isn't this workspace's or is deleted.
+     */
+    async setTheme(siteId: string, theme: Record<string, unknown>) {
+      const json = JSON.stringify(theme);
+      await db
+        .prepare(
+          `UPDATE sites SET theme = ?3,
+           draft_changed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'
+           AND theme != ?3`
+        )
+        .bind(workspaceId, siteId, json)
+        .run();
+      const row = await db
+        .prepare(
+          `SELECT 1 AS own FROM sites
+           WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'`
+        )
+        .bind(workspaceId, siteId)
+        .first<{ own: 1 }>();
+      return row !== null;
+    },
+
     /**
      * Turns tagging links to other sites on or off (#7), as the draft: it
      * goes live with the next publish, so the draft shows as changed. False

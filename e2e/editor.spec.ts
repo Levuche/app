@@ -309,6 +309,66 @@ test('on a phone, a bar switches between the sections and the preview', async ({
   ).toBeVisible();
 });
 
+test('a creator picks a look, a colour and a layout on the Design tab (#3)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Made to look');
+  await page.goto(`/sites/${id}/edit`);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  const backToEditing = async () => {
+    const edit = page
+      .locator('[data-editor-bar]')
+      .getByRole('button', { name: 'Edit', exact: true });
+    if (await edit.isVisible()) await edit.click();
+  };
+
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Design', level: 2 })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Sections', level: 2 })
+  ).toHaveCount(0);
+  await expectNoA11yViolations(page);
+
+  // A dark look makes the page dark.
+  await page.locator('[data-look="night"]').click();
+  await expect(page.getByRole('radio', { name: 'Night' })).toBeChecked();
+  await seePreview(page);
+  await expect(preview).toHaveAttribute('data-site', 'dark');
+  await backToEditing();
+
+  // Another look, then a colour of the creator's own and one column.
+  await page.locator('[data-look="clean"]').click();
+  await page.getByLabel('Buttons and links').fill('#1d4ed8');
+  await expect(
+    page.getByRole('button', { name: 'Use Clean’s colours again' })
+  ).toBeVisible();
+  await page.getByRole('radio', { name: /One column/ }).check();
+  await saved(page);
+  await seePreview(page);
+  await expect(preview).toHaveAttribute('data-site', 'light');
+  await expect(preview).toHaveAttribute('style', /--site-accent:\s*#1d4ed8/);
+  await expect(
+    page.locator('[data-preview-screen] [data-frame="column"]')
+  ).toBeVisible();
+
+  // It was saved as the draft.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'Clean' })).toBeChecked();
+  await expect(page.getByLabel('Buttons and links')).toHaveValue('#1d4ed8');
+  await expect(page.getByRole('radio', { name: /One column/ })).toBeChecked();
+
+  // Its look's own colours come back in one press.
+  await page.getByRole('button', { name: 'Use Clean’s colours again' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Use Clean’s colours again' })
+  ).toHaveCount(0);
+  await saved(page);
+});
+
 test('a viewer sees the page but cannot change it', async ({
   page,
   request,
@@ -337,6 +397,9 @@ test('a viewer sees the page but cannot change it', async ({
   ).toHaveCount(0);
   await expect(page.locator('[data-edit-mode]')).toHaveCount(0);
   await expect(page.getByLabel(/^Name \(needed\)$/)).toBeDisabled();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'Clean' })).toBeDisabled();
+  await expect(page.getByLabel('Buttons and links')).toBeDisabled();
 });
 
 // A 1×1 PNG, as a camera roll might hand it over.

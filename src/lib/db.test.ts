@@ -116,6 +116,35 @@ test('changing a page marks the draft as changed', async () => {
   assert.ok((await store.get(site.id))!.draftChangedAt > before);
 });
 
+test('the design saves to the draft, and only for its own site (#3)', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-design' });
+  const theirs = siteStore(db, { workspaceId: 'ws-design-theirs' });
+  const site = await store.create('design');
+  assert.ok(site);
+  assert.deepEqual(await store.theme(site.id), {});
+  const before = '2026-01-01T00:00:00.000Z';
+  const mark = () =>
+    db
+      .prepare('UPDATE sites SET draft_changed_at = ?1 WHERE id = ?2')
+      .bind(before, site.id)
+      .run();
+  await mark();
+
+  const night = { look: 'night', scheme: 'dark' };
+  assert.equal(await store.setTheme(site.id, night), true);
+  assert.deepEqual(await store.theme(site.id), night);
+  assert.ok((await store.get(site.id))!.draftChangedAt > before);
+
+  // The same design again changes nothing.
+  await mark();
+  assert.equal(await store.setTheme(site.id, night), true);
+  assert.equal((await store.get(site.id))!.draftChangedAt, before);
+
+  assert.equal(await theirs.setTheme(site.id, { look: 'paper' }), false);
+  assert.deepEqual(await theirs.theme(site.id), {});
+  assert.deepEqual(await store.theme(site.id), night);
+});
+
 test('a workspace holds one site', async () => {
   const store = siteStore(db, { workspaceId: 'ws-one' });
   assert.ok(await store.create('first'));
