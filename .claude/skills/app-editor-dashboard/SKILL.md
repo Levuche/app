@@ -137,7 +137,15 @@ what's my link. Visits and clicks join as a fourth with #27.
   `Part`s (`data-more`, h2): team, versions (`EarlierVersions`), private
   (`PrivateLink`, both in `versions.tsx`), tags (`TagLinksSetting`), search
   (`SearchSetting`), visibility (admins, live or taken down: "Take your
-  page down" danger / "Put back online").
+  page down" danger / "Put back online"), then delete last (admins,
+  "Delete this page", `delete-site.tsx`, #26: `[data-delete-site]` form,
+  type the handle, checked by `pattern` and again in the `deleteSite`
+  action; says the 30 days and, when bought, that deleting doesn't refund).
+- A deleted page (#26): Home calls `getSite(id, true)` and shows
+  `deleted-site.tsx` (`[data-deleted-site]`, "<name> is deleted", the date
+  it goes for good, "Bring it back" for admins via `restoreSite`, "Make
+  another page"). Every other screen's `getSite(id)` redirects there. Home
+  runs `after(purgeOldSites)` to empty pages past the 30 days.
 - Deep links: `?open=<row>`; a part of More (`IN_MORE`) opens More. Add
   `#<id>` to scroll. Actions that land here (rollback, private link) use
   `done(..., 'versions')` in `publish/actions.ts`, which redirects to
@@ -150,7 +158,6 @@ what's my link. Visits and clicks join as a fourth with #27.
 - Settings actions revalidate with `revalidatePath(path, 'layout')`, and a
   row's `<details>` stays open across the re-render because `open` doesn't
   change.
-- When app#92 (delete a site) merges: its card goes last in More.
 
 ## Editor (`/sites/[workspaceId]/edit`)
 

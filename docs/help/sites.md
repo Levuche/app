@@ -78,6 +78,18 @@ choose **Take your page down**. Visitors see that your page isn't
 available, and nothing is deleted. To bring your last published version back
 at the same link, choose **Put back online** on **Home**.
 
+## Delete your page
+
+Admins can delete the page: in **Settings**, open **More**, then under
+**Delete this page** type the page's address to confirm and choose **Delete
+page**. Visitors see straight away that your page was removed.
+
+You can change your mind for 30 days: open the page and choose **Bring it
+back**. It comes back as it was, live if it was live. After 30 days, its
+sections, versions and pictures are removed for good and the address is
+free for anyone to take. Deleting doesn't refund a page you bought; brought
+back within 30 days, it's still bought.
+
 ## If something goes wrong
 
 - **"… is taken. Try another."**: another site has that address. Pick a
