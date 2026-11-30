@@ -463,6 +463,12 @@ app-dev after merge: phone and desktop, light and dark, signed in
 dispatching a `ClipboardEvent('paste')` with a `DataTransfer`
 (`e2e/paste-link.spec.ts`): headless Chromium doesn't paste on Ctrl+V.
 
+On a phone or tablet the editor's preview is behind the bar's Preview
+button, which toggles. A tap before React has started up does nothing, so
+`seePreview` in `e2e/editor.spec.ts` taps inside `expect(...).toPass()`
+until `[data-preview-screen]` shows (app#104: a bigger ui made the race
+lose every time).
+
 Settings' rows are closed `<details>`, and Chrome doesn't run a
 transition inside one until it opens (a `SiteSettingButton` turning on is
 one). `e2e/a11y.ts` waits only for animations on what's drawn
