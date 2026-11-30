@@ -12,7 +12,7 @@ const ERRORS = {
   'too-large':
     'This picture is too large. Use one under 4096 pixels on each side.',
   broken: 'This picture couldn’t be read. Try saving it again, then upload it.',
-  full: 'Your site’s storage is full. Take out pictures you don’t use, publish, then try again.',
+  full: 'Your page’s room for pictures is full. Take out pictures you don’t use, publish, then try again.',
 } as const;
 
 const answer = (body: object, status = 200) =>

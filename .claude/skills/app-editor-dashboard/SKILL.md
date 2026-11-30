@@ -330,6 +330,16 @@ and the private link are in Settings → More. Outcome via `?done=`.
   More; Home shows status, one next step and the link; land in the editor
   after making a site; creators' words ("page", "section", "Update your
   page" after the first publish). Phone preview on the right of Home (#73).
+- Words on screen (30 Nov 2026): a creator has **pages** made of
+  **sections**. Never show "site" or "block" to a creator: not in buttons,
+  headings, errors, page titles or the help guides (`docs/help/`). Code,
+  routes (`/sites/…`), tables and the `sites` guide slug keep their names.
+  Staff screens (`/staff`) and the visitor-facing "Site policies" nav keep
+  "site". Before you push, check with
+  `grep -rnE "\b([Tt]his|[Tt]he|[Aa]|[Yy]our|[Aa]nother|[Ee]ach|[Nn]ew|[Oo]ne) (site|block)s?\b|\b(Site|Block)s? name|(site|block)’s" src --include=*.ts --include=*.tsx`
+  and read what's left: comments, `/staff/` and "the sites you link to"
+  (other websites) are fine. e2e makes a page with `getByLabel('Page name')` and
+  `getByRole('button', { name: 'Make the page' })`.
 - Editor: sections open in place with their actions inside, one Add
   sheet, Remove with Undo instead of a confirm, Publish as a sheet, a phone
   bar (30 Nov 2026, app#93); a segmented screen switch and the preview in

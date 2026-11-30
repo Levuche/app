@@ -119,7 +119,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
           ) : null}
           {site.status === 'paused' ? (
             <p className="m-0">
-              The Levuche team paused this site after a report, so it can&apos;t
+              The Levuche team paused this page after a report, so it can&apos;t
               be published.{' '}
               <Link href={`/sites/${workspaceId}`} className={link}>
                 See why, and ask us to look again
@@ -171,7 +171,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
                   </p>
                   {!can(BILLING_MANAGE) ? (
                     <p className="m-0">
-                      Ask an admin of this site to buy it. Then you can publish.
+                      Ask an admin of this page to buy it. Then you can publish.
                     </p>
                   ) : offer?.purchasable && cost ? (
                     <form action={buySite} className="flex flex-col gap-2">

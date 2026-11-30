@@ -28,9 +28,9 @@ async function signInAs(page: Page, session: string) {
 
 async function makeSite(page: Page, name: string, handle = newHandle()) {
   await page.goto('/new');
-  await page.getByLabel('Site name').fill(name);
+  await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(handle);
-  await page.getByRole('button', { name: 'Make the site' }).click();
+  await page.getByRole('button', { name: 'Make the page' }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   return page.url().split('/sites/')[1];
 }

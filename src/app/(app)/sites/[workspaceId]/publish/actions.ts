@@ -31,7 +31,7 @@ async function editable(form: FormData) {
     requireUser(),
   ]);
   if (!can(SITE_EDIT))
-    throw new Error('You can look at this site, but not change it.');
+    throw new Error('You can look at this page, but not change it.');
   return {
     workspaceId,
     site,
@@ -106,7 +106,8 @@ const backTo = (workspaceId: string, outcome: string) =>
 export async function buySite(form: FormData) {
   const { workspaceId, paid, can } = await editable(form);
   if (paid) done(workspaceId, 'paid');
-  if (!can(BILLING_MANAGE)) throw new Error('Only a site’s admins can buy it.');
+  if (!can(BILLING_MANAGE))
+    throw new Error('Only admins of this page can buy it.');
   const offer = await siteAddOn(workspaceId);
   if (!offer?.purchasable) done(workspaceId, 'not-for-sale');
 

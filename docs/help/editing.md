@@ -39,7 +39,7 @@ A page holds up to 60 sections.
 ## Add a picture
 
 Choose the picture's setting and pick a JPEG, PNG or WebP file under 5 MB.
-It's made smaller before it uploads. Each site has room for 100 MB of
+It's made smaller before it uploads. Each page has room for 100 MB of
 pictures.
 
 ## See it on other screens
@@ -60,12 +60,12 @@ note. After the first time it's called **Update your page**. See
   you're online, then make the change again. While a change is waiting to
   save, your browser asks before you leave the page.
 - **"You can look at this page, but not change it."**: you're a viewer on
-  this site. Ask an admin to make you an editor.
+  this page. Ask an admin to make you an editor.
 - **"This picture is too big"** or **"couldn't be opened"**: use a JPEG, PNG
   or WebP picture under 5 MB.
-- **"Your site's 100 MB of pictures is full"**: take out pictures you don't
+- **"Your page's 100 MB of pictures is full"**: take out pictures you don't
   use and publish, then try again.
-- **"This block is gone. Reload the page."**: a teammate removed it. Reload
-  to see the page as it is now.
+- **"This section is gone. Reload to see the latest."**: a teammate removed
+  it.
 - **A section doesn't show on your live page**: a section that isn't filled
   in yet stays off your page. **Publish** lists what needs a fix.

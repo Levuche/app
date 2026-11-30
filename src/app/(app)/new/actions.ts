@@ -29,7 +29,7 @@ export async function createSite(
     .toLowerCase();
   const typed = { name, handle };
   if (!name || name.length > 60)
-    return { ...typed, error: 'Give your site a name of up to 60 characters.' };
+    return { ...typed, error: 'Give your page a name of up to 60 characters.' };
   const problem = handleProblem(handle);
   if (problem) return { ...typed, error: problem };
 
@@ -43,13 +43,13 @@ export async function createSite(
         ...typed,
         error:
           code === 'BUSY'
-            ? 'Your last site is still being made. Try again in a moment.'
-            : 'You already have a site with that name. Pick another.',
+            ? 'Your last page is still being made. Try again in a moment.'
+            : 'You already have a page with that name. Pick another.',
       };
     if (status === 402 || status === 403)
       return {
         ...typed,
-        error: "You've made as many sites as your account allows.",
+        error: "You've made as many pages as your account allows.",
       };
     throw error;
   }

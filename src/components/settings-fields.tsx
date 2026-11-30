@@ -39,7 +39,7 @@ export function SettingsFields({
   values: Values;
   onChange: (values: Values) => void;
   disabled?: boolean;
-  /** The empty choice of a field with no default, as "As the block has it". */
+  /** The empty choice of a field with no default, as "As the section has it". */
   unsetLabel?: string;
   /** Where these fields sit in the block's settings, as "links.0.". */
   path?: string;

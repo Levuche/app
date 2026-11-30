@@ -61,7 +61,7 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
           className={item}
           onClick={() => document.getElementById(id)?.hidePopover()}
         >
-          Make another site
+          Make another page
         </Link>
         <Link
           href="/help"

@@ -78,7 +78,7 @@ export function SiteSwitcher() {
           <span className="truncate">
             {workspace && workspace._id === pageWorkspace
               ? workspace.name
-              : 'Your sites'}
+              : 'Your pages'}
           </span>
         </span>
       )}

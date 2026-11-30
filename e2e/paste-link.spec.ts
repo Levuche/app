@@ -25,9 +25,9 @@ async function signInAs(page: Page, session: string) {
 async function openEditor(page: Page, name: string) {
   await signInAs(page, newCreator());
   await page.goto('/new');
-  await page.getByLabel('Site name').fill(name);
+  await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(newHandle());
-  await page.getByRole('button', { name: 'Make the site' }).click();
+  await page.getByRole('button', { name: 'Make the page' }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   await page.goto(`${page.url()}/edit`);
   await expect(
@@ -105,7 +105,7 @@ test('a pasted video link adds a video under the selected block, and Undo takes 
   ).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('[data-setting="video"] input')).toHaveValue(link);
   await expect(page.locator('[data-preview-screen]')).toContainText(
-    'Add what it is to show this block.'
+    'Add what it is to show this section.'
   );
   await expectNoA11yViolations(page);
 

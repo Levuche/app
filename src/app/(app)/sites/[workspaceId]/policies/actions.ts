@@ -40,7 +40,7 @@ export async function savePolicies(
     LEGAL_KINDS.map((kind) => [kind, String(form.get(kind) ?? '').trim()])
   ) as LegalForm;
   if (!can(SITE_EDIT))
-    return { values, failed: 'You can look at this site, but not change it.' };
+    return { values, failed: 'You can look at this page, but not change it.' };
   const checked = checkLegalForm(values, isSafeHref);
   if (checked.errors)
     return {

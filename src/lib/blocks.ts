@@ -273,7 +273,7 @@ export interface ReadyBlock {
  */
 export function readyProps(type: string, props: unknown): ReadyBlock {
   const panel = blockPanel(type);
-  if (!panel) return { props: {}, missing: ['A block Levuche knows'] };
+  if (!panel) return { props: {}, missing: ['A section Levuche knows'] };
   const value = isRecord(props) ? props : {};
   const shown = readFields(panel.settings, value);
   const look = readFields(panel.look, value);
@@ -317,7 +317,7 @@ function addresses(
  */
 export function blockProblems(type: string, props: unknown): string[] {
   const panel = blockPanel(type);
-  if (!panel) return ['Levuche doesn’t know this block. Remove it.'];
+  if (!panel) return ['Levuche doesn’t know this section. Remove it.'];
   const value = isRecord(props) ? props : {};
   const problems: string[] = [];
   const started = new Set<string>();

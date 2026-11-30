@@ -10,7 +10,7 @@ import { expectNoA11yViolations } from './a11y';
 
 const GUIDES = [
   'Signing in to Levuche',
-  'Your sites',
+  'Your pages',
   'Editing your page',
   'Publishing your page',
   'Sharing a preview link',
@@ -136,7 +136,7 @@ test.describe('without JavaScript', () => {
       .fill('teammates');
     await page.getByRole('button', { name: 'Search' }).click();
     await expect(page).toHaveURL(/\/help\?q=teammates$/);
-    await expect(guideList(page).first()).toContainText('Your sites');
+    await expect(guideList(page).first()).toContainText('Your pages');
     await expect(
       page.getByRole('searchbox', { name: 'Search the guides' })
     ).toHaveValue('teammates');
@@ -176,18 +176,18 @@ test.describe('from the app', () => {
     await signIn(page);
     await page.goto('/new');
     await expect(
-      page.getByRole('link', { name: 'Help: Your sites' })
+      page.getByRole('link', { name: 'Help: Your pages' })
     ).toHaveAttribute('href', '/help/sites');
 
-    await page.getByLabel('Site name').fill('Help test');
+    await page.getByLabel('Page name').fill('Help test');
     await page.getByLabel('Address').fill(`t-${randomUUID().slice(0, 8)}`);
-    await page.getByRole('button', { name: 'Make the site' }).click();
+    await page.getByRole('button', { name: 'Make the page' }).click();
     await expect(
       page.getByRole('heading', { name: 'Help test', level: 1 })
     ).toBeVisible();
     const overview = page.url();
     await expect(
-      page.getByRole('link', { name: 'Help: Your sites' })
+      page.getByRole('link', { name: 'Help: Your pages' })
     ).toHaveAttribute('href', '/help/sites');
 
     await page.goto(`${overview}/edit`);

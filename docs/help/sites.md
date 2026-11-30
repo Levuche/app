@@ -1,22 +1,22 @@
-# Your sites
+# Your pages
 
-Each site has its own name, its own address on levuche.page and its own
-teammates. You can have up to 5 sites.
+Each page has its own name, its own address on levuche.page and its own
+teammates. You can have up to 5 pages.
 
-## Make your first site
+## Make your first page
 
-1. Sign in. If you have no site yet, you go straight to **Make a site**.
+1. Sign in. If you have no page yet, you go straight to **Make a page**.
 2. Give it a name. You can change it later.
 3. Pick its address: 3 to 30 lowercase letters and numbers, with single
-   hyphens between them, like `sam-rivera`. Your site will be at
+   hyphens between them, like `sam-rivera`. Your page will be at
    `sam-rivera.levuche.page`.
-4. Choose **Make the site**.
+4. Choose **Make the page**.
 
-If the address is taken, pick another; your site name stays filled in.
+If the address is taken, pick another; your page name stays filled in.
 
-## Find your way around a site
+## Find your way around
 
-Each site has three tabs under the top bar:
+Each page has three tabs under the top bar:
 
 - **Home**: whether your page is live, your link to copy or share, and what
   to do next.
@@ -34,18 +34,18 @@ away once every step is done.
 When your page is live and has changes visitors don't see yet, Home's next
 step is **Review and publish**, ahead of any steps left in the list.
 
-## Make another site
+## Make another page
 
-Choose your name at the top right, then **Make another site**. The list of
-your sites has the same button.
+Choose your name at the top right, then **Make another page**. The list of
+your pages has the same button.
 
-## Switch between sites
+## Switch between pages
 
-Choose the site's name at the top, next to the Levuche logo, then pick
-another site. With more than one site, the Levuche logo opens the list of
+Choose the page's name at the top, next to the Levuche logo, then pick
+another page. With more than one page, the Levuche logo opens the list of
 them.
 
-## Rename a site or change its picture
+## Rename a page or change its picture
 
 In **Settings**, open **Name and picture** and choose **Change name or
 picture**.
@@ -57,11 +57,11 @@ In **Settings**, open **More**. Under **Team**, choose **Invite a teammate**
 can do:
 
 - **Admin**: everything, including teammates and billing.
-- **Editor**: change the site.
-- **Viewer**: look at the site without changing it. New teammates start as
+- **Editor**: change the page.
+- **Viewer**: look at the page without changing it. New teammates start as
   viewers.
 
-Your role on a site is shown under **Team** once it has teammates.
+Your role on a page is shown under **Team** once it has teammates.
 
 ## Share your link
 
@@ -80,9 +80,9 @@ at the same link, choose **Put back online** on **Home**.
 
 ## If something goes wrong
 
-- **"… is taken. Try another."**: another site has that address. Pick a
+- **"… is taken. Try another."**: another page has that address. Pick a
   different one.
-- **"You already have a site with that name"**: give this one another name.
-- **"You've made as many sites as your account allows"**: you have 5 sites.
-- **"Page not found"** on a site's page: you aren't a teammate on that site,
-  or it was removed. Ask its admin to invite you.
+- **"You already have a page with that name"**: give this one another name.
+- **"You've made as many pages as your account allows"**: you have 5 pages.
+- **"Page not found"** in the app: you aren't a teammate on that page, or it
+  was removed. Ask its admin to invite you.

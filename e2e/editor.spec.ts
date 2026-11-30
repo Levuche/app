@@ -23,9 +23,9 @@ async function signInAs(page: Page, session: string) {
 
 async function makeSite(page: Page, name: string) {
   await page.goto('/new');
-  await page.getByLabel('Site name').fill(name);
+  await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(newHandle());
-  await page.getByRole('button', { name: 'Make the site' }).click();
+  await page.getByRole('button', { name: 'Make the page' }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   return page.url().split('/sites/')[1];
 }
@@ -71,8 +71,8 @@ test('a creator fills in their links and sees them in the preview', async ({
   await expect(preview.locator('[data-block="creator-header"]')).toContainText(
     'Riya bakes'
   );
-  await expect(preview).toContainText('Add accounts to show this block.');
-  await expect(preview).toContainText('Add links to show this block.');
+  await expect(preview).toContainText('Add accounts to show this section.');
+  await expect(preview).toContainText('Add links to show this section.');
   await expectNoA11yViolations(page);
 
   // Fill in a link: it shows in the preview and saves by itself.

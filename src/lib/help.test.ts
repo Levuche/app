@@ -284,7 +284,7 @@ const entry = (slug: string, title: string, summary = '', body = '') => ({
 
 const SAMPLE = [
   entry('signing-in', 'Signing in to Levuche', 'One account.', 'Sign out too.'),
-  entry('sites', 'Your sites', 'Each site has an address.', 'Teammates.'),
+  entry('sites', 'Your pages', 'Each page has an address.', 'Teammates.'),
   entry('publishing', 'Publishing your page', 'Put it live.', 'Café.'),
 ];
 
