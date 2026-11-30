@@ -208,7 +208,7 @@ test.describe('from the app', () => {
     await signIn(page);
     await page.goto('/new');
     await expect(
-      page.getByRole('link', { name: 'Help: Your sites' })
+      page.getByRole('link', { name: 'Help: Your pages' })
     ).toHaveAttribute('href', '/help/sites');
 
     await page.getByLabel('Site name').fill('Help test');
@@ -219,7 +219,7 @@ test.describe('from the app', () => {
     ).toBeVisible();
     const overview = page.url();
     await expect(
-      page.getByRole('link', { name: 'Help: Your sites' })
+      page.getByRole('link', { name: 'Help: Your pages' })
     ).toHaveAttribute('href', '/help/sites');
 
     await page.goto(`${overview}/edit`);
@@ -259,7 +259,7 @@ test.describe('from the app', () => {
     await signIn(page);
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/new');
-    const help = page.getByRole('link', { name: 'Help: Your sites' });
+    const help = page.getByRole('link', { name: 'Help: Your pages' });
     await help.click();
     await expect(panel(page)).toBeVisible();
     // A side panel: the screen beside it can still be used.

@@ -113,9 +113,10 @@ export function HelpPanelProvider({
     : undefined;
 
   // Guide links stay in the panel; links to a screen go there and close it.
+  // On the way down (capture), before next/link's own click handler, which
+  // would otherwise take the guide's address as a page to go to.
   const followLink = (event: MouseEvent<HTMLElement>) => {
     if (
-      event.defaultPrevented ||
       event.button !== 0 ||
       event.metaKey ||
       event.ctrlKey ||
@@ -127,6 +128,8 @@ export function HelpPanelProvider({
     const href = link?.getAttribute('href');
     if (!href || href.startsWith('#') || link?.target) return;
     const next = helpView(href, guides);
+    // "See all guides" under an empty search clears the search itself.
+    if (next && !next.guide && !guide) return;
     if (next) {
       event.preventDefault();
       setView(next);
@@ -182,7 +185,7 @@ export function HelpPanelProvider({
         </div>
         <div
           ref={body}
-          onClick={followLink}
+          onClickCapture={followLink}
           className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-5 lg:px-5"
         >
           <h2
