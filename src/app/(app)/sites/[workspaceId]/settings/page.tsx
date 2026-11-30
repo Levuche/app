@@ -1,5 +1,6 @@
 import { isSafeHref } from '@levuche/ui';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { PowerIcon } from '@/components/app-icons';
 import { GuideLink } from '@/components/guide-link';
 import { SettingRow } from '@/components/setting-row';
@@ -11,6 +12,8 @@ import { buttonClasses } from '@/lib/button';
 import { siteStore } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
 import { emptyLegalForm, legalLinks, readLegal } from '@/lib/legal';
+import { policyStanding } from '@/lib/policies';
+import { policyStore } from '@/lib/policy-store';
 import { shareCard, shareText } from '@/lib/sharing';
 import { appUrl } from '@/lib/site';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
@@ -105,12 +108,13 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   ]);
   const store = siteStore(await database(), { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
-  const [blocks, legal, draft, versions, token] = await Promise.all([
+  const [blocks, legal, draft, versions, token, written] = await Promise.all([
     home ? store.blocks(home.id) : [],
     store.legal(site.id),
     store.draft(site.id),
     store.versions(site.id),
     store.previewToken(site.id),
+    policyStore(await database(), { workspaceId }).list(site.id),
   ]);
   const editable = can(SITE_EDIT);
   const address = siteAddress(site.handle);
@@ -192,18 +196,66 @@ export default async function SettingsPage({ params, searchParams }: Props) {
             id="policies"
             title="Your policies"
             value={
-              policies.length
-                ? `${listed(policies.map((one) => one.label))} linked`
-                : 'None yet'
+              [
+                written.length ? listed(written.map((one) => one.title)) : null,
+                policies.length
+                  ? `${listed(policies.map((one) => one.label))} linked`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join('. ') || 'None yet'
             }
             open={open('policies')}
           >
             <p className="m-0">
-              Link to the policies you already have, on your own website or in a
-              shared document. Your page lists them at the bottom, and Levuche’s
-              own terms, privacy and cookie policy follow in small print.
-              Changes show on your page once you publish.
+              Write your policies here, such as a Privacy policy and Terms, or
+              link to ones you already have. Your page lists them at the bottom,
+              and Levuche’s own terms, privacy and cookie policy follow in small
+              print. Changes show on your page once you publish.
             </p>
+            {written.length ? (
+              <ul
+                data-policies
+                className="m-0 flex list-none flex-col gap-2 p-0"
+              >
+                {written.map((one) => {
+                  const standing = policyStanding(one);
+                  return (
+                    <li
+                      key={one.id}
+                      className="border-lv-border rounded-tile flex flex-col gap-1 border-2 p-3"
+                    >
+                      <Link
+                        href={`/sites/${workspaceId}/policies/${one.id}`}
+                        className="text-lv-link font-semibold break-words underline-offset-4 hover:underline"
+                      >
+                        {one.title}
+                      </Link>
+                      <span className="text-lv-text-2 text-small break-all">
+                        {address}/{one.slug}
+                      </span>
+                      <span className="text-small">{standing.live}</span>
+                      {standing.newer ? (
+                        <span className="text-lv-text-2 text-small">
+                          Newer: {standing.newer}
+                        </span>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+            {editable ? (
+              <Link
+                href={`/sites/${workspaceId}/policies/new`}
+                className={buttonClasses('outline', 'self-start')}
+              >
+                New policy
+              </Link>
+            ) : null}
+            <h3 className="text-body m-0 mt-2 font-semibold">
+              Links to policies on another site
+            </h3>
             {editable ? (
               <PoliciesForm
                 workspaceId={workspaceId}

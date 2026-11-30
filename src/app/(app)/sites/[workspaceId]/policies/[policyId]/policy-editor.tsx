@@ -1,0 +1,342 @@
+'use client';
+
+import {
+  useActionState,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
+import { buttonClasses } from '@/lib/button';
+import {
+  MAX_POLICY_DESCRIPTION,
+  MAX_POLICY_NOTE,
+  MAX_POLICY_SLUG,
+  MAX_POLICY_TEXT,
+  MAX_POLICY_TITLE,
+  type PolicyFields,
+} from '@/lib/policies';
+import {
+  applyFormat,
+  FORMAT_LABELS,
+  FORMATS,
+  type Format,
+} from '@/lib/policy-format';
+import { savePolicy } from '../policy-actions';
+
+const control =
+  'min-h-control border-lv-field-border bg-lv-card text-lv-text aria-invalid:border-lv-danger w-full rounded-tile border-2 px-3 text-base focus-visible:border-lv-primary sm:text-body';
+
+/** How long typing has to stop for before the draft saves. */
+const SAVE_AFTER_MS = 1200;
+
+/** What each formatting button shows. */
+const FORMAT_FACES: Record<Format, string> = {
+  heading: 'H',
+  bold: 'B',
+  italic: 'I',
+  bullets: '•',
+  numbers: '1.',
+  link: 'Link',
+};
+
+/**
+ * A policy's draft: its title, description, address and text, saved as
+ * it's typed, like the page editor. The text is the rich text format the
+ * policy page reads; the buttons above it type its marks. "Publish this
+ * version" asks for an optional note, then saves and freezes the draft as
+ * the next version. Without script, Save draft and the dialog's own form
+ * still work.
+ */
+export function PolicyEditor({
+  workspaceId,
+  policyId,
+  draft,
+  next,
+  address,
+}: {
+  workspaceId: string;
+  policyId: string;
+  draft: PolicyFields;
+  /** The number publishing gives it. */
+  next: number;
+  /** The page's address, before the policy's own. */
+  address: string;
+}) {
+  const [state, action, pending] = useActionState(savePolicy, {});
+  const [changed, setChanged] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const save = useRef<HTMLButtonElement>(null);
+  const body = useRef<HTMLTextAreaElement>(null);
+  const publish = useRef<HTMLDialogElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const id = useId();
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const edited = () => {
+    setChanged(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      form.current?.requestSubmit(save.current);
+    }, SAVE_AFTER_MS);
+  };
+
+  const submitted = (event: FormEvent<HTMLFormElement>) => {
+    clearTimeout(timer.current);
+    // The dialog's button publishes; any other submit only saves.
+    if ((event.nativeEvent as SubmitEvent).submitter !== save.current)
+      publish.current?.close();
+    setChanged(false);
+  };
+
+  const format = (kind: Format) => {
+    const box = body.current;
+    if (!box) return;
+    const next = applyFormat(
+      kind,
+      box.value,
+      box.selectionStart,
+      box.selectionEnd
+    );
+    box.focus();
+    box.value = next.value;
+    box.setSelectionRange(next.start, next.end);
+    edited();
+  };
+
+  const error = (name: keyof PolicyFields) => state.errors?.[name];
+  const described = (name: keyof PolicyFields, help?: string) =>
+    [help, error(name) ? `${id}-${name}-error` : null]
+      .filter(Boolean)
+      .join(' ') || undefined;
+  const problem = (name: keyof PolicyFields) =>
+    error(name) ? (
+      <p
+        id={`${id}-${name}-error`}
+        data-policy-error={name}
+        className="text-lv-danger text-small m-0 font-semibold"
+      >
+        {error(name)}
+      </p>
+    ) : null;
+
+  return (
+    <form
+      ref={form}
+      action={action}
+      onInput={edited}
+      onSubmit={submitted}
+      noValidate
+      aria-label="Your policy"
+      className="flex flex-col gap-5"
+    >
+      <input type="hidden" name="workspaceId" value={workspaceId} />
+      <input type="hidden" name="policyId" value={policyId} />
+
+      <div className="flex flex-col gap-2">
+        <label htmlFor={`${id}-title`} className="font-semibold">
+          Title
+        </label>
+        <input
+          id={`${id}-title`}
+          name="title"
+          required
+          maxLength={MAX_POLICY_TITLE}
+          autoComplete="off"
+          defaultValue={draft.title}
+          aria-invalid={error('title') ? true : undefined}
+          aria-describedby={described('title')}
+          className={control}
+        />
+        {problem('title')}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <label htmlFor={`${id}-description`} className="font-semibold">
+          Description
+        </label>
+        <input
+          id={`${id}-description`}
+          name="description"
+          maxLength={MAX_POLICY_DESCRIPTION}
+          autoComplete="off"
+          defaultValue={draft.description}
+          aria-invalid={error('description') ? true : undefined}
+          aria-describedby={described('description', `${id}-description-help`)}
+          className={control}
+        />
+        <p
+          id={`${id}-description-help`}
+          className="text-lv-text-2 text-small m-0"
+        >
+          A line under the title, saying what the policy is about.
+        </p>
+        {problem('description')}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <label htmlFor={`${id}-slug`} className="font-semibold">
+          Address
+        </label>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-2">
+          <span className="text-lv-text-2 break-all" aria-hidden="true">
+            {address}/
+          </span>
+          <input
+            id={`${id}-slug`}
+            name="slug"
+            required
+            maxLength={MAX_POLICY_SLUG}
+            autoCapitalize="none"
+            autoComplete="off"
+            spellCheck={false}
+            defaultValue={draft.slug}
+            aria-invalid={error('slug') ? true : undefined}
+            aria-describedby={described('slug', `${id}-slug-help`)}
+            className={`${control} min-w-40 flex-1`}
+          />
+        </div>
+        <p id={`${id}-slug-help`} className="text-lv-text-2 text-small m-0">
+          After {address}/. Small letters, numbers and dashes.
+        </p>
+        {problem('slug')}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <label htmlFor={`${id}-body`} className="font-semibold">
+          Text
+        </label>
+        <div
+          role="toolbar"
+          aria-label="Format the text"
+          aria-controls={`${id}-body`}
+          className="flex flex-wrap gap-1"
+        >
+          {FORMATS.map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              aria-label={FORMAT_LABELS[kind]}
+              title={FORMAT_LABELS[kind]}
+              data-format={kind}
+              onClick={() => format(kind)}
+              className={buttonClasses('outline', 'min-w-11 px-3')}
+            >
+              <span
+                aria-hidden="true"
+                className={
+                  kind === 'bold'
+                    ? 'font-black'
+                    : kind === 'italic'
+                      ? 'italic'
+                      : undefined
+                }
+              >
+                {FORMAT_FACES[kind]}
+              </span>
+            </button>
+          ))}
+        </div>
+        <textarea
+          ref={body}
+          id={`${id}-body`}
+          name="body"
+          rows={18}
+          maxLength={MAX_POLICY_TEXT}
+          defaultValue={draft.body}
+          aria-invalid={error('body') ? true : undefined}
+          aria-describedby={described('body', `${id}-body-help`)}
+          className={`${control} py-2 font-mono leading-relaxed`}
+        />
+        <p id={`${id}-body-help`} className="text-lv-text-2 text-small m-0">
+          Start a line with ## for a heading and - for a list. Put words between
+          ** for bold and * for italic.
+        </p>
+        {problem('body')}
+      </div>
+
+      <p
+        role="status"
+        className="text-lv-text-2 m-0 font-semibold empty:hidden"
+      >
+        {pending ? 'Saving…' : changed ? '' : state.said}
+      </p>
+      {state.failed && !pending ? (
+        <p role="alert" className="text-lv-danger m-0 font-semibold">
+          {state.failed}
+        </p>
+      ) : null}
+
+      <div className="flex flex-wrap gap-3">
+        <button
+          type="button"
+          onClick={() => publish.current?.showModal()}
+          className={buttonClasses('primary')}
+        >
+          Publish this version
+        </button>
+        <button
+          ref={save}
+          type="submit"
+          name="intent"
+          value="save"
+          aria-busy={pending}
+          disabled={pending}
+          className={buttonClasses('outline')}
+        >
+          Save draft
+        </button>
+      </div>
+
+      <dialog
+        ref={publish}
+        aria-labelledby={`${id}-publish-title`}
+        className="bg-lv-card text-lv-text rounded-card border-lv-border m-auto w-[min(32rem,calc(100%-2rem))] border-2 p-6 backdrop:bg-black/40"
+      >
+        <div className="flex flex-col gap-4">
+          <h2 id={`${id}-publish-title`} className="text-heading m-0">
+            Publish version {next}?
+          </h2>
+          <p className="m-0">
+            It can’t be changed after this. To change it later, you start a new
+            version. Visitors see it once your page is published with it.
+          </p>
+          <div className="flex flex-col gap-2">
+            <label htmlFor={`${id}-note`} className="font-semibold">
+              What changed (optional)
+            </label>
+            <input
+              id={`${id}-note`}
+              name="note"
+              maxLength={MAX_POLICY_NOTE}
+              autoComplete="off"
+              placeholder="Added EU visitors"
+              className={control}
+            />
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="submit"
+              name="intent"
+              value="publish"
+              aria-busy={pending}
+              disabled={pending}
+              className={buttonClasses('primary')}
+            >
+              {pending ? 'Publishing…' : `Publish version ${next}`}
+            </button>
+            <button
+              type="button"
+              onClick={() => publish.current?.close()}
+              className={buttonClasses('quiet')}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </form>
+  );
+}

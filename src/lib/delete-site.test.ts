@@ -10,6 +10,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { RESTORE_DAYS, siteStore, takenHandles } from './db.ts';
 import { PURGE_BATCH, purgeDeletedSites } from './delete-site.ts';
+import { policyStore } from './policy-store.ts';
 import { type FileBucket, fileKey } from './files.ts';
 import { starterBlocks } from './starter.ts';
 
@@ -68,7 +69,25 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
   const store = siteStore(db, { workspaceId });
   const site = await store.create(handle, starterBlocks('Gone'));
   assert.ok(site);
+  // A policy, published and pinned by the page version.
+  const policy = await policyStore(db, { workspaceId }).create(
+    site.id,
+    'privacy',
+    { title: 'Privacy policy', description: '', slug: 'privacy', body: '' }
+  );
+  assert.ok(policy && typeof policy === 'object');
+  await policyStore(db, { workspaceId }).publish(site.id, policy.id, {
+    note: null,
+    by: 'u',
+  });
   await store.publish(site.id, 'u', null);
+  await db
+    .prepare(
+      `INSERT INTO version_policies (site_id, version, policy_id, policy_version_id)
+       SELECT ?1, 1, policy_id, id FROM policy_versions WHERE policy_id = ?2`
+    )
+    .bind(site.id, policy.id)
+    .run();
   const fileId = crypto.randomUUID();
   await db
     .prepare(
@@ -105,7 +124,14 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
 
   // The old one: content, picture and address gone; the row stays, emptied.
   assert.equal(objects.has(fileKey(old.fileId)), false);
-  for (const table of ['pages', 'versions', 'files', 'handles'])
+  for (const table of [
+    'pages',
+    'versions',
+    'files',
+    'handles',
+    'policies',
+    'version_policies',
+  ])
     assert.equal(await count(table, old.site.id), 0, table);
   assert.equal(await old.store.current(), undefined);
   assert.equal(await old.store.purged(), true);
@@ -115,6 +141,7 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
   // The recent one is untouched and can still come back.
   assert.equal(objects.has(fileKey(recent.fileId)), true);
   assert.equal(await count('pages', recent.site.id), 1);
+  assert.equal(await count('policies', recent.site.id), 1);
   assert.equal(await recent.store.restoreSite(recent.site.id), true);
 
   // Nothing left to remove.

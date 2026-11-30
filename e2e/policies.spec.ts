@@ -205,3 +205,158 @@ test('a viewer sees the policies but cannot change them', async ({
   await expect(page.getByRole('button', { name: 'Save links' })).toHaveCount(0);
   await expectNoA11yViolations(page);
 });
+
+test('a creator writes a policy, publishes a version and starts the next', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Written down');
+
+  await page.goto(`/sites/${id}/settings?open=policies`);
+  await page.getByRole('link', { name: 'New policy' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'New policy', level: 1 })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('radio', { name: /^Privacy policy/ })
+  ).toBeChecked();
+  await expectNoA11yViolations(page);
+  await page.getByRole('button', { name: 'Start writing' }).click();
+
+  // It starts as a draft with headings and hints, never legal wording.
+  await expect(page).toHaveURL(/\/policies\/[^/?]+\?done=created$/);
+  await expect(
+    page.getByRole('heading', { name: 'Privacy policy', level: 1 })
+  ).toBeVisible();
+  await expect(
+    page.getByText('This is a starting point, not legal advice.')
+  ).toBeVisible();
+  const form = page.getByRole('form', { name: 'Your policy' });
+  await expect(form.getByLabel('Address')).toHaveValue('privacy');
+  const text = form.getByLabel('Text', { exact: true });
+  await expect(text).toHaveValue(/^## Who runs this page\n/);
+  await expectNoA11yViolations(page);
+
+  // The buttons type the format's marks, and the draft saves by itself.
+  await text.evaluate((box: HTMLTextAreaElement) => {
+    box.focus();
+    box.setSelectionRange(3, 7);
+  });
+  await form.getByRole('button', { name: 'Bold' }).click();
+  await expect(text).toHaveValue(/^## \*\*Who\*\* runs this page\n/);
+  await expect(form.getByRole('status')).toHaveText('Saved');
+
+  // An address it can't have isn't saved, and says why.
+  await form.getByLabel('Address').fill('Not OK!');
+  await form.getByRole('button', { name: 'Save draft' }).click();
+  await expect(form.getByRole('alert')).toHaveText(
+    'Not saved yet. Fix what’s marked below.'
+  );
+  await expect(form.locator('[data-policy-error="slug"]')).toContainText(
+    'small letters'
+  );
+  await form.getByLabel('Address').fill('my-privacy');
+
+  // Publishing asks for a note, then freezes it as version 1.
+  await form.getByRole('button', { name: 'Publish this version' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Publish version 1?' });
+  await expect(dialog).toBeVisible();
+  await expectNoA11yViolations(page);
+  await dialog.getByLabel('What changed (optional)').fill('First go');
+  await dialog.getByRole('button', { name: 'Publish version 1' }).click();
+  await expect(page).toHaveURL(/\?done=published$/);
+  await expect(
+    page.getByRole('heading', { name: 'Version 1', level: 2 })
+  ).toBeVisible();
+  await expect(page.locator('[data-policy-text]')).toContainText(
+    '## **Who** runs this page'
+  );
+  await expect(page.getByText(/by you: First go/).first()).toBeVisible();
+  await expect(page.getByRole('form', { name: 'Your policy' })).toHaveCount(0);
+
+  // A new version starts from it, and can be thrown away again.
+  await page.getByRole('button', { name: 'Start a new version' }).click();
+  await expect(page).toHaveURL(/\?done=started$/);
+  await expect(form.getByLabel('Text', { exact: true })).toHaveValue(
+    /^## \*\*Who\*\*/
+  );
+  await expect(
+    form.getByRole('button', { name: 'Publish this version' })
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Throw away this draft' }).click();
+  await expect(page).toHaveURL(/\?done=discarded$/);
+  await expect(
+    page.getByRole('heading', { name: 'Version 1', level: 2 })
+  ).toBeVisible();
+
+  // Settings lists it, with where it stands.
+  await page.goto(`/sites/${id}/settings`);
+  await expect(policies(page)).toContainText('Privacy policy');
+  await policies(page).click();
+  const listed = page.locator('[data-policies] li');
+  await expect(listed).toHaveCount(1);
+  await expect(listed).toContainText('.levuche.page/my-privacy');
+  await expect(listed).toContainText('Not on your page yet');
+  await expect(listed).toContainText('Version 1, published');
+  await expectNoA11yViolations(page);
+
+  // A second Privacy policy isn't offered; anything else is.
+  await page.getByRole('link', { name: 'New policy' }).click();
+  await expect(
+    page.getByRole('radio', { name: /^Privacy policy/ })
+  ).toHaveCount(0);
+  await page
+    .getByLabel('Title for something else')
+    .fill('Shipping and returns');
+  await expect(
+    page.getByRole('radio', { name: /^Something else/ })
+  ).toBeChecked();
+  await page.getByRole('button', { name: 'Start writing' }).click();
+  await expect(page).toHaveURL(/\?done=created$/);
+  await expect(
+    page.getByRole('form', { name: 'Your policy' }).getByLabel('Address')
+  ).toHaveValue('shipping-and-returns');
+
+  // Removing it takes it off the list.
+  await page
+    .getByRole('button', { name: 'Remove Shipping and returns' })
+    .click();
+  await expect(page).toHaveURL(/\/settings\?open=policies&done=policy-removed/);
+  await expect(page.getByText('The policy is removed.')).toBeVisible();
+  await expect(page.locator('[data-policies] li')).toHaveCount(1);
+});
+
+test('a viewer reads a written policy but cannot change it', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Read only policy');
+  await page.goto(`/sites/${id}/policies/new`);
+  await page.getByRole('radio', { name: /^Terms/ }).check();
+  await page.getByRole('button', { name: 'Start writing' }).click();
+  await expect(page).toHaveURL(/\?done=created$/);
+  const policy = page.url().split('?')[0];
+
+  const viewer = newCreator();
+  const added = await request.post(`${MOCK}/e2e/members`, {
+    data: { workspaceId: id, session: viewer, role: 'viewer' },
+  });
+  expect(added.ok()).toBe(true);
+  await signInAs(page, viewer);
+  await page.goto(policy);
+  await expect(
+    page.getByRole('heading', { name: 'Draft', level: 2 })
+  ).toBeVisible();
+  await expect(page.locator('[data-policy-text]')).toContainText(
+    '## What I sell'
+  );
+  await expect(page.getByRole('form', { name: 'Your policy' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Remove/ })).toHaveCount(0);
+  await page.goto(`/sites/${id}/settings?open=policies`);
+  await expect(page.getByRole('link', { name: 'New policy' })).toHaveCount(0);
+  await page.goto(`/sites/${id}/policies/new`);
+  await expect(
+    page.getByText('You can look at this page, but not change it.')
+  ).toBeVisible();
+});

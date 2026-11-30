@@ -40,20 +40,24 @@ for reports and the team's pauses, `0005_files.sql` for pictures,
 (`sites.hide_from_search`, applied at once), `0007_legal_links.sql`
 for a site's own policy links (`sites.legal`, #10), and
 `0008_delete_site.sql` for deleting a site (`sites.deleted_at`,
-`status_before_delete` and `purged_at`, #26):
+`status_before_delete` and `purged_at`, #26), and `0009_policies.sql`
+for the policies a creator writes in Levuche, with versions (#10):
 
-| Table            | One row per                                                                          |
-| ---------------- | ------------------------------------------------------------------------------------ |
-| `sites`          | creator site (one per Buildbase workspace): status, live version, its policy links   |
-| `handles`        | name on levuche.page: a site's current one, an old one held for a while, or reserved |
-| `pages`          | page of a site's draft: address, title, order, home, hidden, removed at next publish |
-| `blocks`         | block on a page: its @levuche/ui type, settings and reading order                    |
-| `layouts`        | page and screen (phone, tablet, desktop): where each block sits on the grid          |
-| `versions`       | publish: the whole site as published, with a note, who published it and when         |
-| `reports`        | visitor's report: reason, details and a copy of the live version at that moment      |
-| `moderation_log` | pause, unpause, closed reports or creator's appeal: who, when and why                |
-| `files`          | uploaded picture: its site, type, size in bytes and pixels; the bytes are in R2      |
-| `uploads`        | upload address not yet used: the hash of its token, the site, type and size promised |
+| Table              | One row per                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------ |
+| `sites`            | creator site (one per Buildbase workspace): status, live version, its policy links   |
+| `handles`          | name on levuche.page: a site's current one, an old one held for a while, or reserved |
+| `pages`            | page of a site's draft: address, title, order, home, hidden, removed at next publish |
+| `blocks`           | block on a page: its @levuche/ui type, settings and reading order                    |
+| `layouts`          | page and screen (phone, tablet, desktop): where each block sits on the grid          |
+| `versions`         | publish: the whole site as published, with a note, who published it and when         |
+| `reports`          | visitor's report: reason, details and a copy of the live version at that moment      |
+| `moderation_log`   | pause, unpause, closed reports or creator's appeal: who, when and why                |
+| `files`            | uploaded picture: its site, type, size in bytes and pixels; the bytes are in R2      |
+| `uploads`          | upload address not yet used: the hash of its token, the site, type and size promised |
+| `policies`         | policy a creator writes: its kind, place in the footer, and when it was removed      |
+| `policy_versions`  | policy's draft (at most one) or published version: title, address, text, note        |
+| `version_policies` | pin: which version of each policy a page version shows                               |
 
 A site's status is one of `unpublished`, `live`, `offline` (taken down by
 the creator), `paused` (by the Levuche team) or `deleted`. Any change to a
@@ -65,12 +69,23 @@ Deleting a site (#26) sets it `deleted` at once and keeps everything for
 30 days (`RESTORE_DAYS`), its address included, so it can be brought back
 with the status it had. After that, `purgeDeletedSites`
 (`src/lib/delete-site.ts`) removes its pages, blocks, layouts, versions,
-pictures (rows and R2 bytes), upload addresses and reports, and deletes its
+pictures (rows and R2 bytes), upload addresses, reports and policies, and deletes its
 handle, so the address is free. The `sites` row stays, emptied, with
 `purged_at` set, so the moderation log keeps its history. There's no
 scheduled job: a site's overview calls it after answering, a few sites at a
 time. The Buildbase workspace is deleted when one of its admins next opens
 the app (`listSites`), since only their session can.
+
+Policies (#10, `src/lib/policies.ts`, `src/lib/policy-store.ts`) have
+versions of their own. A draft is edited freely; publishing it gives it
+the next number, a date and an optional note, and a trigger refuses any
+change to it after that ("Start a new version" copies it into a draft).
+Title, description, address and text are on each version, so a page
+version that pins one shows exactly what was published. The text is
+@levuche/ui's rich text format with headings, never HTML. A page has at
+most 30 policies and one each of privacy, terms, refund and notice. A
+removed policy goes for good unless an older page version pins it; then it
+stays, hidden, for going back to that version.
 
 Form entries and short links get their own tables in later migrations.
 
