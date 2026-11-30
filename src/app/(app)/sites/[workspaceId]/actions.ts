@@ -31,7 +31,7 @@ export async function setSiteOffline(form: FormData) {
     site.id,
     offline
   );
-  revalidatePath(`/sites/${workspaceId}`);
+  revalidatePath(`/sites/${workspaceId}`, 'layout');
 }
 
 /**
@@ -43,12 +43,13 @@ export async function setSiteOffline(form: FormData) {
 export async function deleteSite(form: FormData) {
   const workspaceId = String(form.get('workspaceId') ?? '');
   const { site, role } = await getSite(workspaceId);
-  if (role !== 'admin') throw new Error('Only a site’s admins can delete it.');
+  if (role !== 'admin')
+    throw new Error('Only admins of this page can delete it.');
   const typed = String(form.get('confirm') ?? '')
     .trim()
     .toLowerCase();
   if (typed !== site.handle)
-    throw new Error('Type the site’s address to delete it.');
+    throw new Error('Type the page’s address to delete it.');
   await siteStore(await database(), { workspaceId }).deleteSite(site.id);
   revalidatePath('/', 'layout');
   redirect(`/sites/${workspaceId}`);
@@ -62,7 +63,7 @@ export async function restoreSite(form: FormData) {
   const workspaceId = String(form.get('workspaceId') ?? '');
   const { site, role } = await getSite(workspaceId, true);
   if (role !== 'admin')
-    throw new Error('Only a site’s admins can bring it back.');
+    throw new Error('Only admins of this page can bring it back.');
   await siteStore(await database(), { workspaceId }).restoreSite(site.id);
   revalidatePath('/', 'layout');
   redirect(`/sites/${workspaceId}`);
@@ -97,10 +98,9 @@ export type SharingResult = { ok: boolean; message: string } | null;
 const NOT_ALLOWED = 'Only a site’s admins and editors can change this.';
 
 /**
- * Saves the home page's title and description for search and sharing, and
- * whether links to other sites are tagged (#7). All three are part of the
- * draft, so visitors see them once the site is published. Admins and
- * editors can, checked with Buildbase on every call.
+ * Saves the home page's title and description for search and sharing (#7).
+ * Both are part of the draft, so visitors see them once the site is
+ * published. Admins and editors can, checked with Buildbase on every call.
  */
 export async function saveSharing(
   _previous: SharingResult,
@@ -119,9 +119,30 @@ export async function saveSharing(
         form.get('description'),
         MAX_SHARE_DESCRIPTION
       ),
-    })) &&
-    (await store.setTagLinks(site.id, form.get('tagLinks') === 'on'));
-  revalidatePath(`/sites/${workspaceId}`);
+    }));
+  revalidatePath(`/sites/${workspaceId}`, 'layout');
+  return saved
+    ? { ok: true, message: 'Saved. Visitors see it once you publish.' }
+    : { ok: false, message: 'That didn’t save. Reload and try again.' };
+}
+
+/**
+ * Turns tagging links to other sites on or off (#7), so the sites a creator
+ * links to can see which visitors came from their page. Part of the draft,
+ * so it reaches visitors with the next publish. Admins and editors can,
+ * checked with Buildbase on every call.
+ */
+export async function saveTagLinks(
+  _previous: SharingResult,
+  form: FormData
+): Promise<SharingResult> {
+  const workspaceId = String(form.get('workspaceId') ?? '');
+  const { site, can } = await getSite(workspaceId);
+  if (!can(SITE_EDIT)) return { ok: false, message: NOT_ALLOWED };
+  const saved = await siteStore(await database(), {
+    workspaceId,
+  }).setTagLinks(site.id, form.get('tagLinks') === 'on');
+  revalidatePath(`/sites/${workspaceId}`, 'layout');
   return saved
     ? { ok: true, message: 'Saved. Visitors see it once you publish.' }
     : { ok: false, message: 'That didn’t save. Reload and try again.' };
@@ -143,7 +164,7 @@ export async function setHiddenFromSearch(
   const done = await siteStore(await database(), {
     workspaceId,
   }).setHiddenFromSearch(site.id, hidden);
-  revalidatePath(`/sites/${workspaceId}`);
+  revalidatePath(`/sites/${workspaceId}`, 'layout');
   if (!done)
     return { ok: false, message: 'That didn’t change. Reload and try again.' };
   return {

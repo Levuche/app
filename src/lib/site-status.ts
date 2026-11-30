@@ -14,8 +14,8 @@ export const SITE_STATUS: Record<
     detail: 'Anyone with the link can see your page.',
   },
   offline: {
-    label: 'Offline',
-    detail: 'You took it offline. Visitors see that it isn’t available.',
+    label: 'Taken down',
+    detail: 'You took it down. Visitors see that it isn’t available.',
   },
   paused: {
     label: 'Paused by Levuche',

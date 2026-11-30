@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import { isSafeHref } from '@levuche/ui';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeftIcon, PublishIcon } from '@/components/app-icons';
+import { PublishIcon } from '@/components/app-icons';
 import { GuideLink } from '@/components/guide-link';
-import { IconLink } from '@/components/icon-button';
+import { SiteTabs } from '@/components/site-tabs';
 import { PrivacyReminder } from '@/components/privacy-reminder';
 import { detailsKind } from '@/lib/blocks';
 import { buttonClasses } from '@/lib/button';
@@ -46,47 +46,39 @@ export default async function EditPage({ params, searchParams }: Props) {
   );
 
   return (
-    <main className="px-gutter py-page mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 items-start gap-2">
-          <IconLink
-            href={`/sites/${workspaceId}`}
-            label={`Back to ${site.name}`}
-            tip="Back"
-            side="bottom"
-            align="start"
-            icon={<ArrowLeftIcon />}
-            className="-ms-2 shrink-0"
-          />
+    <>
+      <SiteTabs workspaceId={workspaceId} current="page" />
+      <main className="px-gutter py-page mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-1">
             <h1 className="text-title m-0 break-words">Edit your page</h1>
             <p className="text-lv-text-2 m-0">
               Changes save as you go. Visitors see them once you publish.
             </p>
           </div>
+          <div className="flex flex-wrap gap-2">
+            <GuideLink guide="editing" />
+            {can(SITE_EDIT) ? (
+              <Link
+                href={`/sites/${workspaceId}/publish`}
+                className={buttonClasses('primary')}
+              >
+                <PublishIcon />
+                Publish
+              </Link>
+            ) : null}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <GuideLink guide="editing" />
-          {can(SITE_EDIT) ? (
-            <Link
-              href={`/sites/${workspaceId}/publish`}
-              className={buttonClasses('primary')}
-            >
-              <PublishIcon />
-              Publish
-            </Link>
-          ) : null}
-        </div>
-      </div>
-      <PrivacyReminder why={remind} workspaceId={workspaceId} />
-      <PageEditor
-        workspaceId={workspaceId}
-        pageId={home.id}
-        frame={home.frame}
-        initialBlocks={blocks}
-        initialSelected={typeof block === 'string' ? block : undefined}
-        readOnly={!can(SITE_EDIT)}
-      />
-    </main>
+        <PrivacyReminder why={remind} workspaceId={workspaceId} />
+        <PageEditor
+          workspaceId={workspaceId}
+          pageId={home.id}
+          frame={home.frame}
+          initialBlocks={blocks}
+          initialSelected={typeof block === 'string' ? block : undefined}
+          readOnly={!can(SITE_EDIT)}
+        />
+      </main>
+    </>
   );
 }

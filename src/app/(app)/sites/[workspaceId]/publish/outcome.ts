@@ -1,0 +1,35 @@
+import { whyNoCheckout, whyNotForSale } from '@/lib/billing';
+
+/** What the last action did, from ?done= (set by ./actions.ts). */
+export function outcome(
+  done: string | undefined,
+  {
+    offline,
+    paid,
+    why,
+  }: { offline: boolean; paid: boolean; why: string | undefined }
+) {
+  const [kind, number] = done?.split(/-(?=\d+$)/) ?? [];
+  if (done === 'paid')
+    return paid
+      ? 'Thanks, your page is bought. Publish it whenever you’re ready.'
+      : 'Thanks. Your payment is still being confirmed, so reload this page in a moment.';
+  if (done === 'not-paid')
+    return 'You didn’t finish paying, so nothing was charged.';
+  if (done === 'needs-buying')
+    return 'Buy your page first, then it can go live.';
+  if (done === 'not-for-sale') return whyNotForSale(null);
+  if (done === 'not-bought') return whyNoCheckout(why);
+  if (kind === 'published')
+    return offline
+      ? `Version ${number} is ready. Your page is taken down, so visitors see it once you put it back.`
+      : `Version ${number} is live.`;
+  if (kind === 'live') return `Version ${number} is live again.`;
+  if (done === 'preview-on') return 'Your private link is on.';
+  if (done === 'preview-off') return 'Your private link is off.';
+  if (done === 'not-published')
+    return 'That didn’t publish. Reload the page and try again.';
+  if (done === 'not-changed')
+    return 'That version didn’t go live. Reload the page and try again.';
+  return null;
+}

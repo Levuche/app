@@ -13,7 +13,7 @@ const day = (iso: string) =>
   });
 
 /**
- * The overview of a deleted site (#26): when it goes for good, and a way
+ * Home for a deleted page (#26): when it goes for good, and a way
  * for its admins to bring it back as it was until then.
  */
 export function DeletedSite({
@@ -52,7 +52,7 @@ export function DeletedSite({
             </form>
           ) : (
             <p className="text-lv-text-2 m-0">
-              Only the site&apos;s admins can bring it back.
+              Only admins of this page can bring it back.
             </p>
           )}
         </>
@@ -64,7 +64,7 @@ export function DeletedSite({
       )}
       <Link href="/new" className={buttonClasses('quiet', '-ms-4 self-start')}>
         <PlusIcon />
-        Make another site
+        Make another page
       </Link>
     </main>
   );

@@ -14,10 +14,30 @@ teammates. You can have up to 5 sites.
 
 If the address is taken, pick another; your site name stays filled in.
 
+## Find your way around a site
+
+Each site has three tabs under the top bar:
+
+- **Home**: whether your page is live, your link to copy or share, and what
+  to do next.
+- **Page**: change what's on your page, then publish.
+- **Settings**: things you set once or rarely, like how your link looks when
+  it's shared, your policies and payment. Teammates, earlier versions, the
+  private link, search engines and taking your page down are under
+  **More**.
+
+Until your page is out, Home shows **Get your page out**: claim your link,
+add your links, link to your policies and publish. The button under the
+list opens the next step; you can choose a later one first. The list goes
+away once every step is done.
+
+When your page is live and has changes visitors don't see yet, Home's next
+step is **Review and publish**, ahead of any steps left in the list.
+
 ## Make another site
 
-On a site's page, or on the list of your sites, choose **Make another
-site**.
+Choose your name at the top right, then **Make another site**. The list of
+your sites has the same button.
 
 ## Switch between sites
 
@@ -27,44 +47,48 @@ them.
 
 ## Rename a site or change its picture
 
-On the site's page, choose **Name and picture**.
+In **Settings**, open **Name and picture** and choose **Change name or
+picture**.
 
 ## Work with teammates
 
-On the site's page, choose **Teammates** to invite people and choose what
-they can do:
+In **Settings**, open **More**. Under **Team**, choose **Invite a teammate**
+(or **Teammates** once you have some) to invite people and choose what they
+can do:
 
 - **Admin**: everything, including teammates and billing.
 - **Editor**: change the site.
 - **Viewer**: look at the site without changing it. New teammates start as
   viewers.
 
-Your role on a site is shown on its page.
+Your role on a site is shown under **Team** once it has teammates.
 
 ## Share your link
 
-On the site's page, under **Your link**, choose **Copy link**, then paste
-it wherever you like, such as your social profiles. The link opens your page
-once it's [published](publishing.md).
+On **Home**, under **Your link**, choose **Copy link**, then paste it
+wherever you like, such as your social profiles. Once your page is live,
+**Share** opens your phone's share sheet, so the link goes straight into a
+post or a message. The link opens your page once it's
+[published](publishing.md).
 
 ## Take your page down
 
-Admins can take a live page offline: on the site's page, choose **Take
-offline**. Visitors see that your page isn't available, and nothing is
-deleted. Choose **Put back online** to bring your last published version
-back at the same link.
+Admins can take a live page down: in **Settings**, open **More**, then
+choose **Take your page down**. Visitors see that your page isn't
+available, and nothing is deleted. To bring your last published version back
+at the same link, choose **Put back online** on **Home**.
 
-## Delete a site
+## Delete your page
 
-Admins can delete a site: on the site's page, open **Delete this site**,
-type the site's address to confirm and choose **Delete site**. Visitors see
-straight away that your page was removed.
+Admins can delete the page: in **Settings**, open **More**, then under
+**Delete this page** type the page's address to confirm and choose **Delete
+page**. Visitors see straight away that your page was removed.
 
-You can change your mind for 30 days: open the site and choose **Bring it
+You can change your mind for 30 days: open the page and choose **Bring it
 back**. It comes back as it was, live if it was live. After 30 days, its
-pages, versions and pictures are removed for good and the address is free
-for anyone to take. Deleting doesn't refund a page you bought; brought back
-within 30 days, it's still bought.
+sections, versions and pictures are removed for good and the address is
+free for anyone to take. Deleting doesn't refund a page you bought; brought
+back within 30 days, it's still bought.
 
 ## If something goes wrong
 

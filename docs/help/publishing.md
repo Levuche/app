@@ -5,15 +5,16 @@ your changes are a draft that only you and your teammates see.
 
 ## Publish
 
-1. On your site's page, choose **Publish**. It's also at the top of the
-   editor.
+1. On the **Page** tab, choose **Publish**. When your page is live and has
+   changes visitors don't see yet, **Review and publish** on **Home** opens
+   it too.
 2. If anything is listed under **Needs a fix**, choose its **Fix** link,
    fix it in the editor, then come back.
 3. The first time, [buy your page](#buy-your-page).
 4. Add a note about what changed if you like. It shows in your
    [versions](versions.md).
 5. Choose **Publish**. You'll see "Version 1 is live.", or the number of the
-   new version.
+   new version, with your link to copy or share.
 
 Each time you publish, the page your visitors see is replaced with your
 draft, and a new version is kept.
@@ -27,8 +28,8 @@ Putting it at your link for everyone takes buying it once.
 2. Pay on the secure checkout page.
 3. You come back to the Publish screen. Choose **Publish**.
 
-Only a site's admins can buy. Your receipt is under **Billing and receipts**
-in your site's settings.
+Only a site's admins can buy. Your receipt is in **Settings**, under
+**Payment**.
 
 ## If something goes wrong
 
@@ -41,7 +42,7 @@ in your site's settings.
   for** again when you're ready.
 - **"Your payment is still being confirmed"**: reload the page in a moment.
 - **"That didn't publish."**: reload the page and try again.
-- **"Your site is offline"**: the new version is ready, and visitors see it
+- **"Your page is taken down"**: the new version is ready, and visitors see it
   once an admin chooses **Put back online** (see
   [taking your page down](sites.md#take-your-page-down)).
 - **"The Levuche team paused this site"**: it can't be published while it's

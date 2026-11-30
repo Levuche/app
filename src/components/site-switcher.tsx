@@ -8,7 +8,6 @@ import {
 import { useParams, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { CardIcon, UserIcon, UsersIcon } from '@/components/app-icons';
-import { IconButton } from '@/components/icon-button';
 import { buttonClasses } from '@/lib/button';
 
 /** The workspace (site) of the page, from /sites/<workspace id>. */
@@ -88,44 +87,39 @@ export function SiteSwitcher() {
 }
 
 /**
- * Buildbase's settings for the page's site: its name and picture, its
- * teammates, and for those who may see them its billing and receipts (#19).
+ * Opens one of Buildbase's settings for the page's site, as a button with
+ * words: its name and picture, its teammates, or, for those who may see
+ * them, its payment and receipts (#19). Settings open for Buildbase's
+ * current workspace, so the button waits until that's this site.
  */
-export function OpenSiteSettings({ billing = false }: { billing?: boolean }) {
+export function SiteSettingButton({
+  tab,
+  children,
+}: {
+  tab: 'general' | 'users' | 'subscription';
+  children: ReactNode;
+}) {
   const pageWorkspace = usePageWorkspace();
   const { currentWorkspace } = useSaaSWorkspaces();
   const { openWorkspaceSettings } = useSaaSAuth();
-  // Settings open for Buildbase's current workspace, so wait until it's this one.
   const ready = currentWorkspace?._id === pageWorkspace;
-
-  const settings: {
-    tab: Parameters<typeof openWorkspaceSettings>[0];
-    label: string;
-    icon: ReactNode;
-  }[] = [
-    { tab: 'general', label: 'Name and picture', icon: <UserIcon /> },
-    { tab: 'users', label: 'Teammates', icon: <UsersIcon /> },
-  ];
-  if (billing)
-    settings.push({
-      tab: 'subscription',
-      label: 'Billing and receipts',
-      icon: <CardIcon />,
-    });
+  const icon = {
+    general: <UserIcon />,
+    users: <UsersIcon />,
+    subscription: <CardIcon />,
+  }[tab];
 
   return (
-    <div className="flex flex-wrap gap-1">
-      {settings.map(({ tab, label, icon }, i) => (
-        <IconButton
-          key={tab}
-          label={label}
-          icon={icon}
-          look="outline"
-          align={i === settings.length - 1 ? 'end' : 'center'}
-          disabled={!ready}
-          onClick={() => openWorkspaceSettings(tab)}
-        />
-      ))}
-    </div>
+    <button
+      type="button"
+      data-site-setting={tab}
+      className={buttonClasses('outline', 'self-start')}
+      disabled={!ready}
+      aria-busy={!ready || undefined}
+      onClick={() => openWorkspaceSettings(tab)}
+    >
+      {icon}
+      {children}
+    </button>
   );
 }
