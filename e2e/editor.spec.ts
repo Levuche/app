@@ -220,12 +220,9 @@ test('blocks are typed on, moved, added, removed and copied on the page itself',
     .getByRole('button', { name: 'Text', exact: true })
     .click();
   // It opens in the list; a phone stays on the preview, where it was added.
+  // (By its place in the list: the closed Add sheet has a Text button too.)
   await expect(
-    page.getByRole('button', {
-      name: 'Text',
-      exact: true,
-      includeHidden: true,
-    })
+    page.locator('[data-editor-block="text-block"] button[aria-expanded]')
   ).toHaveAttribute('aria-expanded', 'true');
   await saved(page);
   expect(await blockList(page)).toEqual([
