@@ -18,24 +18,33 @@ export async function expectNoA11yViolations(page: Page, include?: string) {
   // So are ones on what isn't drawn, such as a button inside a closed
   // <details> (Settings' rows): the browser doesn't run them until it opens,
   // and axe doesn't check what isn't shown.
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((animation) => {
-          const target =
-            animation.effect instanceof KeyframeEffect
-              ? animation.effect.target
-              : null;
-          return (
-            animation.playState === 'running' &&
-            animation.effect?.getComputedTiming().endTime !== Infinity &&
-            !(target && !target.checkVisibility())
-          );
-        })
-        .map((animation) => animation.finished.catch(() => undefined))
-    )
-  );
+  // A transition can also start a frame after the step before: focus that
+  // scrolls the page moves it under the pointer, and the hover fades in a
+  // section's frame bar (caught mid-fade, its name read as too faint). So
+  // let two frames pass, wait, and look again until nothing is moving.
+  await page.evaluate(async () => {
+    const frame = () =>
+      new Promise((done) => requestAnimationFrame(() => done(undefined)));
+    for (let round = 0; round < 5; round += 1) {
+      await frame();
+      await frame();
+      const moving = document.getAnimations().filter((animation) => {
+        const target =
+          animation.effect instanceof KeyframeEffect
+            ? animation.effect.target
+            : null;
+        return (
+          animation.playState === 'running' &&
+          animation.effect?.getComputedTiming().endTime !== Infinity &&
+          !(target && !target.checkVisibility())
+        );
+      });
+      if (moving.length === 0) return;
+      await Promise.all(
+        moving.map((animation) => animation.finished.catch(() => undefined))
+      );
+    }
+  });
   let builder = new AxeBuilder({ page }).withTags([
     'wcag2a',
     'wcag2aa',
