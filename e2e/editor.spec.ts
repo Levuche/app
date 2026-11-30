@@ -141,6 +141,10 @@ test('blocks are added, moved and removed', async ({ page }) => {
   await saved(page);
 
   await page.getByRole('button', { name: 'Move Text up' }).click();
+  // Screen readers hear where it went.
+  await expect(page.locator('[data-moved]')).toHaveText(
+    'Text moved to 3 of 4.'
+  );
   await saved(page);
   expect(await blockList(page)).toEqual([
     'creator-header',

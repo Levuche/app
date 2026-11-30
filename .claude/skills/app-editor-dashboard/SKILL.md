@@ -206,6 +206,11 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   shows only when no save is in flight **and** no debounced change waits
   in `timers` (a quick save must not report Saved while another change is
   still waiting; e2e reloads on "Saved").
+  Beside it, a screen-reader-only `role="status"` `[data-moved]` says where
+  the last moved block went ("Text moved to 3 of 4."), set in `place()`, so
+  Up/Down, the frame's arrows and drag all announce (#9). Scope e2e status
+  checks to `[data-save]` or `[data-moved]`, never a bare
+  `getByRole('status')` in the editor.
   In e2e's phone project only one column shows: call the spec's
   `seePreview(page)` (clicks the bar's Preview when it's visible) before a
   `toBeVisible`, `getByRole` or click in `[data-preview-screen]`, and again
