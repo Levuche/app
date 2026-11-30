@@ -190,7 +190,7 @@ test('an editor asks an admin to buy the page', async ({ page, request }) => {
   await signInAs(page, editor);
   await page.goto(`/sites/${id}/publish`);
   await expect(page.locator('[data-buy]')).toContainText(
-    'Ask an admin of this site to buy it.'
+    'Ask an admin of this page to buy it.'
   );
   await expect(page.getByRole('button', { name: /^Buy for/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Publish' })).toHaveCount(0);
