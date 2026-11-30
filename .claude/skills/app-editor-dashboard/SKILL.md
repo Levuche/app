@@ -102,6 +102,10 @@ what's my link. Visits and clicks join as a fourth with #27.
 - Top: `h1` site name, status badge (`data-status`, label only: "Live",
   "Not live yet", "Taken down", "Paused by Levuche"; `src/lib/site-status.ts`),
   "Changes not live yet" badge for viewers only, `GuideLink sites`.
+- Under the badge, once a version is live (also taken down or paused):
+  `[data-live-version]` "Version N, published 30 Nov 2026, 08:40 UTC"
+  from `site.liveVersion` and `site.livePublishedAt` (#21, #25). The badge
+  keeps its label alone: tests check `toHaveText('Live')`.
 - One next-step card, editors only, first that applies: `back-online` when
   taken down and admin (`data-next="back-online"`, primary "Put back
   online"); `publish` when live or taken down with changes

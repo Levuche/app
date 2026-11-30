@@ -226,6 +226,10 @@ test('publishing makes a version live, and an older one can go live again', asyn
 
   await page.goto(`/sites/${id}`);
   await expect(page.locator('[data-status="live"]')).toHaveText('Live');
+  // Which version visitors see, and when it went live.
+  await expect(page.locator('[data-live-version]')).toContainText(
+    'Version 1, published'
+  );
   // Nothing new to publish: setting up the rest is the next step, not
   // publishing.
   await expect(page.locator('[data-next="publish"]')).toHaveCount(0);
@@ -250,6 +254,10 @@ test('publishing makes a version live, and an older one can go live again', asyn
     'Version 1 is live again.'
   );
   await expect(page.locator('[data-version="1"]')).toContainText('Live');
+  await page.goto(`/sites/${id}`);
+  await expect(page.locator('[data-live-version]')).toContainText(
+    'Version 1, published'
+  );
 });
 
 test('the private preview link shows the draft until it is turned off', async ({
