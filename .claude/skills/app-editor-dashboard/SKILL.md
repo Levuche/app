@@ -312,7 +312,9 @@ draft 1.2 s after typing stops by `requestSubmit(save)`, so Save draft
 works without script too. Its buttons type the rich text marks
 (`src/lib/policy-format.ts`). A button's face is a letter or an icon,
 never words missing from its `aria-label`: a typed "1." on Numbered list
-failed axe's `label-content-name-mismatch`, so the lists are icons. "Publish this version" is a `<dialog>`
+failed axe's `label-content-name-mismatch`, so the lists are icons. Bold and italic leave
+spaces at the selection's ends outside the marks (`**Who **` isn't bold, and
+a double-click takes the trailing space). "Publish this version" is a `<dialog>`
 inside the same form: its submit sends `intent=publish`, which saves and
 publishes in one action. A policy with no draft shows its newest version
 with Start a new version; `?version=N` reads an older one. Every policy

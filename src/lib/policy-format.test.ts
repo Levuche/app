@@ -64,3 +64,12 @@ test('a link selects its address, ready to type', () => {
 test('every button has a label', () => {
   for (const format of FORMATS) assert.ok(FORMAT_LABELS[format]);
 });
+
+test('spaces at the ends of the selection stay outside the marks', () => {
+  const text = '## Who runs this page';
+  const bold = applyFormat('bold', text, 3, 7);
+  assert.equal(bold.value, '## **Who** runs this page');
+  assert.equal(bold.value.slice(bold.start, bold.end), 'Who');
+  const back = applyFormat('bold', bold.value, bold.start, bold.end);
+  assert.equal(back.value, text);
+});

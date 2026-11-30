@@ -57,6 +57,10 @@ function wrap(
   after: string,
   placeholder: string
 ): Edited {
+  // Markdown ignores ** with a space just inside it, and a double-click
+  // often takes the space after a word, so spaces stay outside the marks.
+  while (start < end && /\s/.test(value[start])) start++;
+  while (end > start && /\s/.test(value[end - 1])) end--;
   const chosen = value.slice(start, end);
   if (
     value.slice(start - before.length, start) === before &&
