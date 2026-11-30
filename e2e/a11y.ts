@@ -15,15 +15,24 @@ export async function expectNoA11yViolations(page: Page, include?: string) {
   // 60% to full opacity in 150 ms (src/lib/button.ts), and axe counts
   // opacity: caught mid-fade, the sign-in button read as too faint (app#46).
   // Endless or paused animations are left alone, or this would never end.
+  // So are ones on what isn't drawn, such as a button inside a closed
+  // <details> (Settings' rows): the browser doesn't run them until it opens,
+  // and axe doesn't check what isn't shown.
   await page.evaluate(() =>
     Promise.all(
       document
         .getAnimations()
-        .filter(
-          (animation) =>
+        .filter((animation) => {
+          const target =
+            animation.effect instanceof KeyframeEffect
+              ? animation.effect.target
+              : null;
+          return (
             animation.playState === 'running' &&
-            animation.effect?.getComputedTiming().endTime !== Infinity
-        )
+            animation.effect?.getComputedTiming().endTime !== Infinity &&
+            !(target && !target.checkVisibility())
+          );
+        })
         .map((animation) => animation.finished.catch(() => undefined))
     )
   );
