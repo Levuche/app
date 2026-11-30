@@ -143,7 +143,13 @@ what's my link. Visits and clicks join as a fourth with #27.
   (`src/components/setting-row.tsx`, native `<details>`, `data-setting-row`,
   title plus what it's set to now, chevron). In view: **name** ("Name and
   picture", Buildbase's general settings via `SiteSettingButton`),
-  **sharing** (`ShareLookSettings`), **policies** (`PoliciesForm`; viewers a
+  **sharing** (`ShareLookSettings`), **links** ("Short links and QR codes",
+  `short-links.tsx`, #30: a `[data-short-link=<name>]` row each with its
+  QR code drawn on the server with ui's `qrEncode`/`qrSvg` as an SVG data
+  address, Copy link, Download QR code and "Change where it goes"
+  (`changeShortLink`, intent save or remove); then the "New short link"
+  form (`addShortLink`); a note when the page isn't live),
+  **policies** (`PoliciesForm`; viewers a
   read-only list), **payment** (`BILLING_VIEW` only, "Bought" / "Not bought
   yet", Buildbase's subscription tab). Then **More**, closed, holding
   `Part`s (`data-more`, h2): team, versions (`EarlierVersions`), private
