@@ -53,17 +53,25 @@ function Inlines({ inlines }: { inlines: Inline[] }) {
 
 /**
  * A help guide's blocks (src/lib/help.ts), below the page's own h1: a
- * guide's `##` is an h2 and `###` an h3, with ids to link to.
+ * guide's `##` is an h2 and `###` an h3, with ids to link to. In the help
+ * panel, whose title is an h2, `headingLevel={3}` moves each one down.
  */
-export function HelpMarkdown({ blocks }: { blocks: Block[] }) {
+export function HelpMarkdown({
+  blocks,
+  headingLevel = 2,
+}: {
+  blocks: Block[];
+  /** The element for a guide's `##`. */
+  headingLevel?: 2 | 3;
+}) {
   return blocks.map((block, i) => {
     switch (block.type) {
       case 'heading': {
         // The screen's h1 is the guide's title; any other `#` heading in
         // the file sits under it.
         const level = Math.max(block.level, 2);
-        const Heading = (level === 2 ? 'h2' : level === 3 ? 'h3' : 'h4') as
-          'h2' | 'h3' | 'h4';
+        const Heading = `h${Math.min(level + headingLevel - 2, 6)}` as
+          'h2' | 'h3' | 'h4' | 'h5';
         return (
           <Heading
             key={i}

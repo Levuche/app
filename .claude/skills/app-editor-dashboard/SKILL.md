@@ -35,8 +35,9 @@ justify-between gap-4 border-b border-lv-border` with the `levuche`
   wordmark, `SiteSwitcher` (Buildbase workspace switcher kept in step with
   `/sites/<id>`), `AccountMenu` (native `popover`: Account, Security and
   devices, Help, Cookie settings, Sign out). Text is `text-body` from here
-  down. Help is a `<Link>` that hides the popover in its `onClick` (a link
-  can't take `popoverTarget`).
+  down. Help is a `<Link href="/help">` that hides the popover in its
+  `onClick` (a link can't take `popoverTarget`) and opens the help panel
+  (below); a new tab still gets the page.
 - Simple pages (sign in, errors, 404): `PageShell`, centred `max-w-form`.
 
 ## Layout rules
@@ -348,10 +349,26 @@ and the private link are in Settings → More. Outcome via `?done=`.
   is `role="status"`; the list is `[data-help-guides]`, each card a
   stretched link inside an h2.
 - **Links from screens**: `<GuideLink guide="…" />`
-  (`src/components/guide-link.tsx`), a quiet "Help" button whose name is
-  "Help: <guide title>". Sites list and Make a site → `sites`, Home and
+  (`src/components/guide-link.tsx`, client), a quiet "Help" button whose
+  name is "Help: <guide title>". Sites list and Make a site → `sites`, Home and
   Settings → `sites`, editor → `editing`, publish → `publishing`. A new screen with a
   guide adds one.
+- **Help opens in place** (owner, 30 Nov 2026: "moving to other pages for
+  help is not a good idea"). `HelpPanelProvider` (`src/components/
+help-panel.tsx`) wraps the `(app)` layout with `GUIDES` (about 10 KB of
+  guides, sent once) and draws one `<dialog data-help-panel>`. From
+  Tailwind's `lg` (64rem) it's a side panel at the right under the header,
+  opened with `show()` so the screen beside it still works; below `lg` a
+  full-screen sheet opened with `showModal()`. Both close with "Close help"
+  or Escape (the side panel handles Escape itself, inside the panel) and
+  give focus back to what opened them; each view focuses its h2 title.
+  `GuideLink` and the account menu's Help call `useHelpPanel().openHelp()`
+  on a plain click and stay real links to `/help…` for a new tab. In the
+  panel, links to `/help` or `/help/<slug>#place` swap the view, links to
+  an app path navigate and close it; `HelpSearch inPanel` leaves the
+  address alone and its cards are h3; `HelpMarkdown headingLevel={3}`
+  moves a guide's headings down one. The public `/help` pages stay for
+  people signed out and for links shared elsewhere.
 - Writing a guide: the voice of the others (plain, short, second person,
   steps, then "If something goes wrong" quoting the screen's own messages).
   Name buttons exactly as the screen does, in bold. Only features that are
