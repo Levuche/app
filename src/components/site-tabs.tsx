@@ -1,0 +1,65 @@
+import Link from 'next/link';
+import { GearIcon, HomeIcon, PencilIcon } from '@/components/app-icons';
+import { cn } from '@levuche/kit';
+
+export type SiteTab = 'home' | 'page' | 'settings';
+
+const TABS: {
+  tab: SiteTab;
+  label: string;
+  path: string;
+  icon: React.ReactNode;
+}[] = [
+  { tab: 'home', label: 'Home', path: '', icon: <HomeIcon /> },
+  { tab: 'page', label: 'Page', path: '/edit', icon: <PencilIcon /> },
+  { tab: 'settings', label: 'Settings', path: '/settings', icon: <GearIcon /> },
+];
+
+/**
+ * A site's three places (#25), as tabs under the header: Home (is the page
+ * up, its link, the next step), Page (the editor) and Settings (everything
+ * set once or rarely). Three places don't earn a side menu; when later
+ * releases add more (inbox, products, sales), they join as tabs, and past
+ * about seven a desktop gets a side menu. Publishing is an action, so it's a
+ * button on the Page tab and the next step on Home, not a tab. Help is in
+ * the account menu and each screen's own guide link.
+ */
+export function SiteTabs({
+  workspaceId,
+  current,
+}: {
+  workspaceId: string;
+  current: SiteTab;
+}) {
+  return (
+    <nav
+      aria-label="Your page"
+      data-site-tabs
+      className="px-gutter border-lv-border border-b"
+    >
+      <ul className="m-0 flex list-none gap-1 p-0">
+        {TABS.map(({ tab, label, path, icon }) => {
+          const here = tab === current;
+          return (
+            <li key={tab} className="flex-1 sm:flex-none">
+              <Link
+                href={`/sites/${workspaceId}${path}`}
+                aria-current={here ? 'page' : undefined}
+                data-tab={tab}
+                className={cn(
+                  'text-body -mb-px flex min-h-12 items-center justify-center gap-2 border-b-[3px] px-3 font-semibold no-underline transition-colors duration-150 motion-reduce:transition-none sm:px-4',
+                  here
+                    ? 'border-lv-primary text-lv-text font-bold'
+                    : 'text-lv-text-2 hover:text-lv-text hover:border-lv-border border-transparent'
+                )}
+              >
+                {icon}
+                {label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}

@@ -55,6 +55,6 @@ test('steps follow the site, and the address is always claimed', () => {
   assert.ok(done.every((step) => step.done));
   assert.deepEqual(
     fresh.map((step) => step.path),
-    ['', '/edit', '/policies', '/publish']
+    ['', '/edit', '/settings?open=policies#policies', '/publish']
   );
 });

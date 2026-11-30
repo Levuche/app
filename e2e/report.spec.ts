@@ -180,5 +180,5 @@ test('the team pauses a reported site, the creator appeals, the team unpauses', 
 
   await signInAs(page, creator);
   await page.goto(`/sites/${id}`);
-  await expect(page.locator('[data-status]')).toHaveText('Live, version 1');
+  await expect(page.locator('[data-status]')).toHaveText('Live');
 });

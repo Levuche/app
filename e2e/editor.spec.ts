@@ -45,7 +45,10 @@ test('a creator fills in their links and sees them in the preview', async ({
 }) => {
   await signInAs(page, newCreator());
   await makeSite(page, 'Riya bakes');
-  await page.getByRole('link', { name: 'Edit your page' }).click();
+  await page
+    .getByRole('navigation', { name: 'Your page' })
+    .getByRole('link', { name: 'Page' })
+    .click();
   await expect(
     page.getByRole('heading', { name: 'Edit your page', level: 1 })
   ).toBeVisible();
@@ -233,9 +236,7 @@ test('a viewer sees the page but cannot change it', async ({
 
   await signInAs(page, viewer);
   await page.goto(`/sites/${id}`);
-  await expect(page.getByRole('link', { name: 'Edit your page' })).toHaveCount(
-    0
-  );
+  await expect(page.locator('[data-first-steps]')).toHaveCount(0);
   await page.goto(`/sites/${id}/edit`);
   await expect(page.locator('[data-save]')).toHaveText(
     'You can look, but not change this page.'
@@ -257,7 +258,10 @@ const PNG = Buffer.from(
 test('a creator uploads a profile picture (#24)', async ({ page, request }) => {
   await signInAs(page, newCreator());
   await makeSite(page, 'Asha paints');
-  await page.getByRole('link', { name: 'Edit your page' }).click();
+  await page
+    .getByRole('navigation', { name: 'Your page' })
+    .getByRole('link', { name: 'Page' })
+    .click();
   await page
     .locator('[data-editor-block="creator-header"]')
     .getByRole('button')

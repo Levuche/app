@@ -42,9 +42,21 @@ async function editable(form: FormData) {
   };
 }
 
-function done(workspaceId: string, outcome: string): never {
+/**
+ * Back to where the action was taken, saying what it did: Publish, or the
+ * row of Settings that holds earlier versions and the private link.
+ */
+function done(
+  workspaceId: string,
+  outcome: string,
+  from: 'publish' | 'versions' = 'publish'
+): never {
   revalidatePath(`/sites/${workspaceId}`, 'layout');
-  redirect(`/sites/${workspaceId}/publish?done=${outcome}`);
+  redirect(
+    from === 'publish'
+      ? `/sites/${workspaceId}/publish?done=${outcome}`
+      : `/sites/${workspaceId}/settings?open=versions&done=${outcome}#versions`
+  );
 }
 
 /** Publishes the draft as the next version, when it passes every check. */
@@ -71,7 +83,7 @@ export async function rollbackSite(form: FormData) {
   const number = Number(form.get('number'));
   const changed =
     Number.isInteger(number) && (await store.rollback(site.id, number));
-  done(workspaceId, changed ? `live-${number}` : 'not-changed');
+  done(workspaceId, changed ? `live-${number}` : 'not-changed', 'versions');
 }
 
 /** Turns the private preview link on, with a new address, or off. */
@@ -79,7 +91,7 @@ export async function setPreviewLink(form: FormData) {
   const { workspaceId, site, store } = await editable(form);
   const on = form.get('on') === 'true';
   await store.setPreview(site.id, on);
-  done(workspaceId, on ? 'preview-on' : 'preview-off');
+  done(workspaceId, on ? 'preview-on' : 'preview-off', 'versions');
 }
 
 const backTo = (workspaceId: string, outcome: string) =>

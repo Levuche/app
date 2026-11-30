@@ -1,6 +1,6 @@
 ---
 name: app-editor-dashboard
-description: The Levuche app's screens and how they are laid out - app shell and header, the sites list, the site overview (dashboard), the page editor (blocks list, settings panel, preview with phone/tablet/desktop, EditMode and BlockFrame), the Publish screen, Make a site, staff screens, the public Help screen and its guides in docs/help - with their files, layout classes, sizing presets, shared buttons and icons, saving, and the layout decisions the owner made. Use before changing or adding any screen, panel, card, button or layout in the app.
+description: The Levuche app's screens and how they are laid out - app shell and header, the sites list, a site's three tabs (Home, Page, Settings), the page editor (blocks list, settings panel, preview with phone/tablet/desktop, EditMode and BlockFrame), the Publish screen, Make a site, staff screens, the public Help screen and its guides in docs/help - with their files, layout classes, sizing presets, shared buttons and icons, saving, and the layout decisions the owner made. Use before changing or adding any screen, panel, card, button or layout in the app.
 ---
 
 # App screens: dashboard and editor
@@ -12,18 +12,19 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 
 ## Routes
 
-| Route                           | File(s) in `src/app/`                        | What                                                         |
-| ------------------------------- | -------------------------------------------- | ------------------------------------------------------------ |
-| `/`                             | `(app)/page.tsx`                             | 0 sites → `/new`; 1 → its overview; more → "Your sites" grid |
-| `/new`                          | `(app)/new/{page,new-site-form,actions}.tsx` | name + handle with live check, `createSite`                  |
-| `/sites/[workspaceId]`          | `(app)/sites/[workspaceId]/page.tsx`         | **overview (the dashboard)**                                 |
-| `/sites/[workspaceId]/edit`     | `edit/{page.tsx,page-editor.tsx,actions.ts}` | page editor                                                  |
-| `/sites/[workspaceId]/publish`  | `publish/{page.tsx,actions.ts}`              | checks, buy, publish, versions, preview link                 |
-| `/sites/[workspaceId]/policies` | `policies/{page,policies-form,actions}.tsx`  | the creator's policy links (#10); viewers see them read-only |
-| `/staff`, `/staff/reports/[id]` | `(app)/staff/…`                              | moderation (staff only)                                      |
-| `/report/[handle]`              | `report/[handle]/…`                          | public report form, no sign-in                               |
-| `/draft/[token]`, `/preview`    |                                              | private draft, sample page                                   |
-| `/help`, `/help/[guide]`        | `help/{layout,page}.tsx`, `help/[guide]/…`   | public help guides from `docs/help/`, with search            |
+| Route                           | File(s) in `src/app/`                        | What                                                              |
+| ------------------------------- | -------------------------------------------- | ----------------------------------------------------------------- |
+| `/`                             | `(app)/page.tsx`                             | 0 sites → `/new`; 1 → its Home; more → "Your sites" grid          |
+| `/new`                          | `(app)/new/{page,new-site-form,actions}.tsx` | name + handle with live check, `createSite`                       |
+| `/sites/[workspaceId]`          | `(app)/sites/[workspaceId]/page.tsx`         | **Home tab** (the dashboard)                                      |
+| `/sites/[workspaceId]/edit`     | `edit/{page.tsx,page-editor.tsx,actions.ts}` | page editor                                                       |
+| `/sites/[workspaceId]/publish`  | `publish/{page,outcome,actions}.ts(x)`       | checks, buy, publish, the live link to share (Page tab)           |
+| `/sites/[workspaceId]/settings` | `settings/page.tsx`                          | **Settings tab**: every setting, one row each, More closed        |
+| `/sites/[workspaceId]/policies` | `policies/{page,policies-form,actions}.tsx`  | redirects to Settings `?open=policies`; form and action live here |
+| `/staff`, `/staff/reports/[id]` | `(app)/staff/…`                              | moderation (staff only)                                           |
+| `/report/[handle]`              | `report/[handle]/…`                          | public report form, no sign-in                                    |
+| `/draft/[token]`, `/preview`    |                                              | private draft, sample page                                        |
+| `/help`, `/help/[guide]`        | `help/{layout,page}.tsx`, `help/[guide]/…`   | public help guides from `docs/help/`, with search                 |
 
 ## Shell
 
@@ -72,53 +73,81 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
 - Every section has a heading (`aria-labelledby`); outcome lines are
   `role="status"`; toggles use `aria-pressed`.
 
-## Site menu (#25)
+## A site's tabs (#25, owner's picks 30 Nov 2026)
 
-- Overview, Publish and Policies render inside `SiteFrame`
-  (`src/components/site-nav.tsx`): a 200 px column menu beside `<main>` from
-  `lg`, a wrapping row above it below `lg`. Pass `current`; `narrow` keeps a
-  form screen at `max-w-form`. The editor stays full width, without it.
-- Menu: Overview, Edit site (editors), Publish (viewers: Versions),
-  Policies, Help. `<nav aria-label="Site">`, `aria-current="page"`,
-  `[data-site-nav]`. Screens from later releases (inbox, products, sales,
-  handle and domain) join when built; team and billing stay Buildbase's
-  screens from Settings. No "Back to" links on menu screens.
-- In e2e, "Publish" is in the menu, the overview's actions and the first
-  steps: scope locators (`getByRole('main')`, the `Site` navigation).
+Written for creators, not developers: few places, plain words, one main
+button per screen.
 
-## Overview (`/sites/[workspaceId]`)
+- Three tabs, `SiteTabs` (`src/components/site-tabs.tsx`), drawn by each
+  screen above its `<main>` (not in a layout, so `getSite` redirects stay
+  simple): **Home** `/sites/id`, **Page** `/sites/id/edit` (Publish counts
+  as Page), **Settings** `/sites/id/settings`. `<nav aria-label="Your
+page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
+  one, full width on a phone. No side menu: the old `SiteFrame`/`site-nav`
+  is gone. Add a tab only when a screen is used weekly (Design #3, Inbox,
+  Sales later); rarer things go in Settings. No "Back to" links on tab
+  screens.
+- "Make another site" is in the account menu (`AccountMenu`), not on a
+  site's screens.
+- In e2e, scope locators: `getByRole('navigation', { name: 'Your page' })`
+  for tabs, `getByRole('main')` for a screen's own buttons.
 
-- Top row: `h1` site name + status badge ("Live, version N", "Not live
-  yet", "Offline", "Paused by Levuche"; from `src/lib/site-status.ts`) and
-  "Draft has changes"; actions: primary "Edit your page" (editors), outline
-  "Publish" (viewers see quiet "Versions").
-- "First steps" card (`first-steps.tsx`, logic in `src/lib/first-steps.ts`):
-  claim your address (always done), add your links (`hasOwnContent`: a
-  block other than the header with a filled prop), link to your policies,
-  publish. Editors only; hidden once all are done. A product and a first
-  sale join when selling opens (#28).
-- `PausedNotice` when paused.
-- Grid `grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]` (xl,
-  because the menu takes 200 px from lg). Left
-  cards: "Your link" (address + open and copy icon buttons, the copy one is
-  `CopyAddress` in `src/components/copy-address.tsx`, shared with Publish),
-  "Settings"
-  (role sentence + `OpenSiteSettings`: name, picture, teammates, billing),
-  "Sharing and search" (`sharing-settings.tsx`, client, #7: scaled
-  `SharePicture` preview at 0.25 in a 300×158 box, `aria-hidden` and
-  `inert`; title, description, "Tag links to other sites" saved with one
-  form via `useActionState(saveSharing)`; a second form "Hide from
-  search"/"Show in search" that applies at once; status lines
-  `[data-sharing-status]`, `[data-search-status]`; viewers get disabled
-  fields and no buttons),
-  "Your policies" (which policy links the page has, and "Add policies" /
-  "Change policies" / "See policies" for viewers),
-  "Take your page down" / "Bring your page back" for admins. Right:
-  `<aside aria-label="Preview" className="hidden flex-col gap-3 xl:sticky
-xl:top-4 xl:flex">` with `PagePreview`.
-- `page-preview.tsx` draws the page at 390 px and scales it into a
-  300×520 box, inside `<PreviewMode>`, `aria-hidden` **and** `inert`, with
-  a bottom fade.
+## Home (`/sites/[workspaceId]`)
+
+Answers three things and nothing else: is my page up, what do I do next,
+what's my link. Visits and clicks join as a fourth with #27.
+
+- Top: `h1` site name, status badge (`data-status`, label only: "Live",
+  "Not live yet", "Taken down", "Paused by Levuche"; `src/lib/site-status.ts`),
+  "Changes not live yet" badge for viewers only, `GuideLink sites`.
+- One next-step card, editors only, first that applies: `setup` while first
+  steps aren't done (and not paused) → `FirstSteps`; `back-online` when
+  taken down and admin (`data-next="back-online"`, primary "Put back
+  online"); `publish` when live or taken down with changes
+  (`data-next="publish"`, primary link "Review and publish"). None when all
+  is done.
+- `FirstSteps` (`first-steps.tsx`, logic and `action` words in
+  `src/lib/first-steps.ts`): "Get your page out", "N of 4 done"; done steps
+  ticked, the next one bold with a filled number (`data-next`), later ones
+  links; one primary link under it (`data-next-step`, the step's
+  `action`). Policies' step links to `settings?open=policies#policies`.
+- "Your link" card: address (a link when live), `status.detail`,
+  `CopyAddress` with `share` (primary when nothing else is next, outline
+  otherwise; none until live). `PausedNotice` when paused.
+- Grid `grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]`; the
+  right `<aside aria-label="Preview">` (xl only) holds `PagePreview`, which
+  draws the page at 390 px into a 300×520 box inside `<PreviewMode>`,
+  `aria-hidden` **and** `inert`, with a bottom fade.
+- Not on Home (moved to Settings): name, teammates, billing, sharing look,
+  policies, search, taking the page down. No Edit or Publish buttons: the
+  Page tab is one tap away.
+
+## Settings (`/sites/[workspaceId]/settings`)
+
+- One card (`data-settings`, `max-w-2xl`) of `SettingRow`s
+  (`src/components/setting-row.tsx`, native `<details>`, `data-setting-row`,
+  title plus what it's set to now, chevron). In view: **name** ("Name and
+  picture", Buildbase's general settings via `SiteSettingButton`),
+  **sharing** (`ShareLookSettings`), **policies** (`PoliciesForm`; viewers a
+  read-only list), **payment** (`BILLING_VIEW` only, "Bought" / "Not bought
+  yet", Buildbase's subscription tab). Then **More**, closed, holding
+  `Part`s (`data-more`, h2): team, versions (`EarlierVersions`), private
+  (`PrivateLink`, both in `versions.tsx`), tags (`TagLinksSetting`), search
+  (`SearchSetting`), visibility (admins, live or taken down: "Take your
+  page down" danger / "Put back online").
+- Deep links: `?open=<row>`; a part of More (`IN_MORE`) opens More. Add
+  `#<id>` to scroll. Actions that land here (rollback, private link) use
+  `done(..., 'versions')` in `publish/actions.ts`, which redirects to
+  `settings?open=versions&done=…`; `outcome()` (`publish/outcome.ts`) words
+  the status line for both screens.
+- `SiteSettingButton` (`site-switcher.tsx`) is an outline button that opens
+  a Buildbase settings tab ('general', 'users', 'subscription'), disabled
+  until Buildbase's current workspace is this site. Don't redesign those
+  screens.
+- Settings actions revalidate with `revalidatePath(path, 'layout')`, and a
+  row's `<details>` stays open across the re-render because `open` doesn't
+  change.
+- When app#92 (delete a site) merges: its card goes last in More.
 
 ## Editor (`/sites/[workspaceId]/edit`)
 
@@ -194,9 +223,9 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   there until that changes. Packs aren't checked by the app yet: the media
   pack's players are offered to everyone.
 
-## Policies (`/sites/[workspaceId]/policies`)
+## Policies (Settings → "Your policies")
 
-`max-w-form` step: a box per policy (`type="url"`, `noValidate`, so the
+The old `/policies` route only redirects. `PoliciesForm`: a box per policy (`type="url"`, `noValidate`, so the
 server's message is the one shown), hint under each label, errors per box
 with `aria-invalid`, `role="status"` / `role="alert"` scoped to the form
 (`aria-label="Your policy links"`). `savePolicies` checks `SITE_EDIT`.
@@ -206,11 +235,13 @@ Privacy policy link; it never hides Publish.
 
 ## Publish (`/sites/[workspaceId]/publish`)
 
-`publishProblems(draft)` lists "Needs a fix" items linking to
-`edit?block=<id>`; Publish shows only when none. Then the buy box if not
-paid (`levuche-sign-in-billing`), publish form with optional note (≤200),
-versions with "Make live", private preview link toggle. Outcome via
-`?done=`.
+Under the Page tab; h1 always "Publish". `publishProblems(draft)` lists
+"Needs a fix" items linking to `edit?block=<id>`; Publish shows only when
+none. Then the buy box if not paid (`levuche-sign-in-billing`), then the
+publish form with an optional note (≤200), only when never published or
+the draft has changes. Right after publishing, a `data-live-link` card
+"Your page is live" with the link and a primary Share. Earlier versions
+and the private link are in Settings → More. Outcome via `?done=`.
 
 ## Help (`/help`, `/help/[guide]`)
 
@@ -242,8 +273,8 @@ versions with "Make live", private preview link toggle. Outcome via
   stretched link inside an h2.
 - **Links from screens**: `<GuideLink guide="…" />`
   (`src/components/guide-link.tsx`), a quiet "Help" button whose name is
-  "Help: <guide title>". Sites list and Make a site → `sites`, overview →
-  `sites`, editor → `editing`, publish → `publishing`. A new screen with a
+  "Help: <guide title>". Sites list and Make a site → `sites`, Home and
+  Settings → `sites`, editor → `editing`, publish → `publishing`. A new screen with a
   guide adds one.
 - Writing a guide: the voice of the others (plain, short, second person,
   steps, then "If something goes wrong" quoting the screen's own messages).
@@ -254,8 +285,11 @@ versions with "Make live", private preview link toggle. Outcome via
 
 - The app uses the product scale (20/17/15 px), not levuche.com's page
   scale (app#62).
-- Actions at the top of the overview, link row with icon buttons, settings
-  as icons with tooltips, phone preview on the right (#73).
+- For creators, not developers (30 Nov 2026, app#91): three tabs not a side
+  menu; one Settings screen with four rows in view and the rest under
+  More; Home shows status, one next step and the link; land in the editor
+  after making a site; creators' words ("page", "section", "Update your
+  page" after the first publish). Phone preview on the right of Home (#73).
 - Editor: icon rows for block actions, a segmented screen switch, preview
   stays in view while settings scroll (#73), edit in place on the preview
   (#74).
@@ -269,8 +303,10 @@ app-dev after merge: phone and desktop, light and dark, signed in
 `data-preview-screen`, `data-status`, `data-overview-preview`,
 `data-setting`, `data-sharing`, `data-share-preview`, `data-search-state`
 (`e2e/sharing.spec.ts`), `data-guide`, `data-guide-link`, `data-help-guides`,
-`data-link-menu`, `data-pasted-notice`, `data-site-nav`, `data-first-steps`,
-`data-step`. Paste in e2e by
+`data-link-menu`, `data-pasted-notice`, `data-site-tabs`, `data-tab`,
+`data-first-steps`, `data-step`, `data-next`, `data-next-step`,
+`data-settings`, `data-setting-row`, `data-more`, `data-live-link`,
+`data-share`, `data-tag-links`. Paste in e2e by
 dispatching a `ClipboardEvent('paste')` with a `DataTransfer`
 (`e2e/paste-link.spec.ts`): headless Chromium doesn't paste on Ctrl+V.
 

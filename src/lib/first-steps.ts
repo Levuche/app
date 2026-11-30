@@ -7,6 +7,8 @@
 export interface FirstStep {
   id: 'address' | 'links' | 'policies' | 'publish';
   label: string;
+  /** The words on the button when it's the next step. */
+  action: string;
   /** Where the step is done, after /sites/<workspace id>. */
   path: string;
   done: boolean;
@@ -40,22 +42,31 @@ export function firstSteps(site: {
   published: boolean;
 }): FirstStep[] {
   return [
-    { id: 'address', label: 'Claim your address', path: '', done: true },
+    {
+      id: 'address',
+      label: 'Claim your link',
+      action: 'Claim your link',
+      path: '',
+      done: true,
+    },
     {
       id: 'links',
       label: 'Add your links to your page',
+      action: 'Add your links',
       path: '/edit',
       done: hasOwnContent(site.blocks),
     },
     {
       id: 'policies',
       label: 'Link to your policies',
-      path: '/policies',
+      action: 'Add your policies',
+      path: '/settings?open=policies#policies',
       done: site.policies > 0,
     },
     {
       id: 'publish',
       label: 'Publish your page',
+      action: 'Publish your page',
       path: '/publish',
       done: site.published,
     },

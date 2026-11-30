@@ -16,17 +16,28 @@ If the address is taken, pick another; your site name stays filled in.
 
 ## Find your way around a site
 
-A site's page opens on its **Overview**. The menu beside it (above it on a
-phone) opens **Edit site**, **Publish**, **Policies** and **Help**.
+Each site has three tabs under the top bar:
 
-Until your page is out, the overview lists your **First steps**: add your
-links, link to your policies and publish. Choose a step to open the screen
-that does it. The list goes away once every step is done.
+- **Home**: whether your page is live, your link to copy or share, and what
+  to do next.
+- **Page**: change what's on your page, then publish.
+- **Settings**: things you set once or rarely, like how your link looks when
+  it's shared, your policies and payment. Teammates, earlier versions, the
+  private link, search engines and taking your page down are under
+  **More**.
+
+Until your page is out, Home shows **Get your page out**: claim your link,
+add your links, link to your policies and publish. The button under the
+list opens the next step; you can choose a later one first. The list goes
+away once every step is done.
+
+When your page is live and has changes visitors don't see yet, Home's next
+step is **Review and publish**.
 
 ## Make another site
 
-On a site's page, or on the list of your sites, choose **Make another
-site**.
+Choose your name at the top right, then **Make another site**. The list of
+your sites has the same button.
 
 ## Switch between sites
 
@@ -36,32 +47,36 @@ them.
 
 ## Rename a site or change its picture
 
-On the site's page, choose **Name and picture**.
+In **Settings**, open **Name and picture** and choose **Change name or
+picture**.
 
 ## Work with teammates
 
-On the site's page, choose **Teammates** to invite people and choose what
-they can do:
+In **Settings**, open **More**. Under **Team**, choose **Invite a teammate**
+(or **Teammates** once you have some) to invite people and choose what they
+can do:
 
 - **Admin**: everything, including teammates and billing.
 - **Editor**: change the site.
 - **Viewer**: look at the site without changing it. New teammates start as
   viewers.
 
-Your role on a site is shown on its page.
+Your role on a site is shown under **Team** once it has teammates.
 
 ## Share your link
 
-On the site's page, under **Your link**, choose **Copy link**, then paste
-it wherever you like, such as your social profiles. The link opens your page
-once it's [published](publishing.md).
+On **Home**, under **Your link**, choose **Copy link**, then paste it
+wherever you like, such as your social profiles. Once your page is live,
+**Share** opens your phone's share sheet, so the link goes straight into a
+post or a message. The link opens your page once it's
+[published](publishing.md).
 
 ## Take your page down
 
-Admins can take a live page offline: on the site's page, choose **Take
-offline**. Visitors see that your page isn't available, and nothing is
-deleted. Choose **Put back online** to bring your last published version
-back at the same link.
+Admins can take a live page down: in **Settings**, open **More**, then
+choose **Take your page down**. Visitors see that your page isn't
+available, and nothing is deleted. To bring your last published version back
+at the same link, choose **Put back online** on **Home**.
 
 ## If something goes wrong
 
