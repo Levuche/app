@@ -211,9 +211,9 @@ test.describe('from the app', () => {
       page.getByRole('link', { name: 'Help: Your pages' })
     ).toHaveAttribute('href', '/help/sites');
 
-    await page.getByLabel('Site name').fill('Help test');
+    await page.getByLabel('Page name').fill('Help test');
     await page.getByLabel('Address').fill(`t-${randomUUID().slice(0, 8)}`);
-    await page.getByRole('button', { name: 'Make the site' }).click();
+    await page.getByRole('button', { name: 'Make the page' }).click();
     await expect(
       page.getByRole('heading', { name: 'Help test', level: 1 })
     ).toBeVisible();
@@ -265,10 +265,10 @@ test.describe('from the app', () => {
     // A side panel: the screen beside it can still be used.
     const box = await panel(page).boundingBox();
     expect(box?.x).toBeGreaterThan(600);
-    await page.getByLabel('Site name').fill('Still works');
-    await expect(page.getByLabel('Site name')).toHaveValue('Still works');
+    await page.getByLabel('Page name').fill('Still works');
+    await expect(page.getByLabel('Page name')).toHaveValue('Still works');
     await expectNoA11yViolations(page);
-    await page.getByLabel('Site name').press('Escape');
+    await page.getByLabel('Page name').press('Escape');
     await expect(panel(page)).toBeVisible();
     await panel(page).getByRole('button', { name: 'Close help' }).click();
     await expect(panel(page)).toBeHidden();
