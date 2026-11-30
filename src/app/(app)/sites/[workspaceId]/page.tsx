@@ -34,13 +34,22 @@ const card =
 const badge =
   'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-small font-bold';
 
+/** When a version went live, as a day and time in UTC. */
+const when = (iso: string) =>
+  `${new Date(iso).toLocaleString('en-GB', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'UTC',
+  })} UTC`;
+
 /**
  * A site's Home (#25), for creators rather than developers: it answers
  * three things at a glance and nothing else. Is my page up (the status),
  * what should I do next (one card with the screen's one main button, or
  * none when all is done), and what's my link (to copy or share). Everything
- * set once or rarely is in Settings; editing is the Page tab. Visits and
- * clicks join as a fourth answer with #27.
+ * set once or rarely is in Settings; editing is the Page tab. Under the
+ * status, which version visitors see and when it was published (#21,
+ * #25). Visits and clicks join as a fourth answer with #27.
  */
 export default async function SitePage({ params }: Props) {
   const { site, role, can } = await getSite((await params).workspaceId, true);
@@ -112,6 +121,14 @@ export default async function SitePage({ params }: Props) {
                 </span>
               ) : null}
             </p>
+            {site.liveVersion !== null && site.livePublishedAt ? (
+              <p data-live-version className="text-lv-text-2 m-0">
+                Version {site.liveVersion}, published{' '}
+                <time dateTime={site.livePublishedAt}>
+                  {when(site.livePublishedAt)}
+                </time>
+              </p>
+            ) : null}
           </div>
           <GuideLink guide="sites" />
         </div>
