@@ -42,24 +42,27 @@ for a site's own policy links (`sites.legal`, #10), and
 `0008_delete_site.sql` for deleting a site (`sites.deleted_at`,
 `status_before_delete` and `purged_at`, #26), `0009_policies.sql`
 for the policies a creator writes in Levuche, with versions (#10), and
-`0010_short_links.sql` for short links under a site's address (#30):
+`0010_short_links.sql` for short links under a site's address (#30), and
+`0011_agent_revocations.sql` for AI agents a creator disconnected
+([AGENTS.md](AGENTS.md)):
 
-| Table              | One row per                                                                          |
-| ------------------ | ------------------------------------------------------------------------------------ |
-| `sites`            | creator site (one per Buildbase workspace): status, live version, its policy links   |
-| `handles`          | name on levuche.page: a site's current one, an old one held for a while, or reserved |
-| `pages`            | page of a site's draft: address, title, order, home, hidden, removed at next publish |
-| `blocks`           | block on a page: its @levuche/ui type, settings and reading order                    |
-| `layouts`          | page and screen (phone, tablet, desktop): where each block sits on the grid          |
-| `versions`         | publish: the whole site as published, with a note, who published it and when         |
-| `reports`          | visitor's report: reason, details and a copy of the live version at that moment      |
-| `moderation_log`   | pause, unpause, closed reports or creator's appeal: who, when and why                |
-| `files`            | uploaded picture: its site, type, size in bytes and pixels; the bytes are in R2      |
-| `uploads`          | upload address not yet used: the hash of its token, the site, type and size promised |
-| `policies`         | policy a creator writes: its kind, place in the footer, and when it was removed      |
-| `policy_versions`  | policy's draft (at most one) or published version: title, address, text, note        |
-| `version_policies` | pin: which version of each policy a page version shows                               |
-| `short_links`      | short link at `/go/<name>`: where it goes, its tracking tags and its clicks          |
+| Table               | One row per                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------ |
+| `sites`             | creator site (one per Buildbase workspace): status, live version, its policy links   |
+| `handles`           | name on levuche.page: a site's current one, an old one held for a while, or reserved |
+| `pages`             | page of a site's draft: address, title, order, home, hidden, removed at next publish |
+| `blocks`            | block on a page: its @levuche/ui type, settings and reading order                    |
+| `layouts`           | page and screen (phone, tablet, desktop): where each block sits on the grid          |
+| `versions`          | publish: the whole site as published, with a note, who published it and when         |
+| `reports`           | visitor's report: reason, details and a copy of the live version at that moment      |
+| `moderation_log`    | pause, unpause, closed reports or creator's appeal: who, when and why                |
+| `files`             | uploaded picture: its site, type, size in bytes and pixels; the bytes are in R2      |
+| `uploads`           | upload address not yet used: the hash of its token, the site, type and size promised |
+| `policies`          | policy a creator writes: its kind, place in the footer, and when it was removed      |
+| `policy_versions`   | policy's draft (at most one) or published version: title, address, text, note        |
+| `version_policies`  | pin: which version of each policy a page version shows                               |
+| `short_links`       | short link at `/go/<name>`: where it goes, its tracking tags and its clicks          |
+| `agent_revocations` | creator and AI agent: when the agent was disconnected; older tokens are refused      |
 
 A site's status is one of `unpublished`, `live`, `offline` (taken down by
 the creator), `paused` (by the Levuche team) or `deleted`. Any change to a

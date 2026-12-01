@@ -13,7 +13,7 @@ import { purgeDeletedSites } from '@/lib/delete-site';
 import type { FileBucket } from '@/lib/files';
 
 /** The app's own Buildbase permission to change a site: admins and editors. */
-export const SITE_EDIT = 'app:site:edit';
+export { SITE_EDIT } from '@/lib/ops/access';
 
 export type CreatorSite = Site &
   Pick<IWorkspace, 'name' | 'image'> & { workspaceId: string };

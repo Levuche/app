@@ -14,7 +14,7 @@ account ids, emails or anyone's personal data.
    `gh api repos/Levuche/design/contents/.claude/skills/<name>/SKILL.md -H "Accept: application/vnd.github.raw"`.
    This repo's own skills are in `.claude/skills/`; if your Skill tool
    doesn't list them, read the files.
-2. Read README "Start here", then `docs/` (AUTH, BRANCHES, DATABASE, DEPLOY, SITES).
+2. Read README "Start here", then `docs/` (AGENTS, AUTH, BRANCHES, DATABASE, DEPLOY, SITES).
 3. Load the skills for the job (each one's description says when).
 
 ## The rule
@@ -28,11 +28,12 @@ from this one (see `levuche-skills`).
 
 ## This repo's own skills
 
-| Skill                  | Use it for                                                                       |
-| ---------------------- | -------------------------------------------------------------------------------- |
-| `app-editor-dashboard` | The overview (dashboard), page editor, publish screen and app layout             |
-| `app-sites`            | levuche.page: request handling, visitor states, cache, CSP, creator page drawing |
-| `app-data`             | D1 tables and migrations, `siteStore`, picture uploads in R2, reports and pauses |
+| Skill                  | Use it for                                                                        |
+| ---------------------- | --------------------------------------------------------------------------------- |
+| `app-editor-dashboard` | The overview (dashboard), page editor, publish screen and app layout              |
+| `app-sites`            | levuche.page: request handling, visitor states, cache, CSP, creator page drawing  |
+| `app-data`             | D1 tables and migrations, `siteStore`, picture uploads in R2, reports and pauses  |
+| `app-agents`           | The MCP server for AI agents at /mcp: tokens, revoke, Actor and siteAccess, tools |
 
 Shared skills (in `Levuche/design`, used by every repo): `levuche-skills`, `levuche-map`,
 `levuche-brand`, `levuche-design-system`, `levuche-release`,

@@ -1,0 +1,56 @@
+// Buildbase calls this when a creator lets an AI agent in, and on every
+// refresh (docs/AGENTS.md): it proves the call is Buildbase's with the
+// Levuche agent client's secret, and the app answers with the agent's
+// token for /mcp, sealing the creator's Buildbase session inside it.
+import { handleAppTokenRequest } from '@buildbase/sdk';
+import { mintAgentToken } from '@buildbase/sdk/mcp';
+import { isAgentId } from '@/lib/agent/revocations';
+import { agentSecrets, notSetUp } from '@/lib/agent/stack';
+
+export const dynamic = 'force-dynamic';
+
+/** An agent's token lasts an hour; the agent refreshes it through Buildbase. */
+const TOKEN_SECONDS = 3600;
+
+export async function POST(request: Request) {
+  const { systemSecret, clientSecret } = await agentSecrets();
+  if (!systemSecret || !clientSecret) return notSetUp();
+  let refused = false;
+  const result = await handleAppTokenRequest({
+    authorization: request.headers.get('authorization'),
+    clientSecret,
+    mintToken: async (claims) => {
+      // A blocked creator gets no token. Nor does a grant without a
+      // Buildbase session to act as: this also keeps Buildbase's revoke
+      // calls, signed with the same secret, from minting one here. And
+      // every token must name its agent, so a disconnect can end it.
+      if (
+        claims.blocked ||
+        typeof claims.sessionId !== 'string' ||
+        !claims.sessionId ||
+        !isAgentId(claims.clientId)
+      ) {
+        refused = true;
+        return { token: '', message: 'refused' };
+      }
+      return mintAgentToken({
+        claims,
+        secret: systemSecret,
+        expiresInSec: TOKEN_SECONDS,
+      });
+    },
+  });
+  if (refused)
+    return Response.json(
+      {
+        success: false,
+        token: '',
+        message: 'This account cannot connect agents.',
+      },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } }
+    );
+  return Response.json(result.body, {
+    status: result.status,
+    headers: { 'Cache-Control': 'no-store' },
+  });
+}
