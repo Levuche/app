@@ -270,24 +270,51 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
 - Sheets: `Sheet` (`src/components/sheet.tsx`), a native modal `<dialog>`
   (`showModal()` on a ref), bottom sheet on a phone, centred above `sm`,
   closes on Escape, Close or a backdrop tap. Never put `flex` on the
-  dialog itself (it would show while closed); lay out the inner div.
-  - "Add a section" (`#add-section`): "Paste a link" form first, then
-    "Or pick a section" tiles from `EDITOR_BLOCKS`; a pick adds at the end
-    and opens it.
+  dialog itself (it would show while closed); lay out the inner div, or use
+  `open:flex` as the `side` variant and the help panel do.
+  - "Add a section" (`#add-section`) is a **sidebar** (owner, 1 Dec 2026:
+    room for more sections, and later a small preview of each): `Sheet`
+    with `side`, from `sm` up the whole height at the left (`sm:w-[28rem]`),
+    on a phone a sheet nearly to the top; its title stays while the rest
+    scrolls. "Paste a link" form first, then `SectionPicker`
+    (`edit/section-picker.tsx`, `[data-section-picker]`): "Find a section"
+    search and the "Groups" buttons (`aria-pressed`, `[data-section-group]`)
+    in a sticky top, a `role="status"` count ("23 sections", "2 sections in
+    Trust", "No sections match …"), then rows (`[data-section=<type>]`):
+    a picture slot (`[data-section-preview]`, a group icon until real
+    previews come), the name and a line on what it's for. With All and no
+    search the list is headed by group (h3). A button's name is its name and
+    line ("Text Paragraphs and lists, …"), so e2e clicks
+    `[data-section=…]`. A pick adds at the end and opens it. The frame's
+    "Add a section below" opens the same sidebar with `addingAfter` set
+    (`[data-add-after]` "It goes below Profile.") and selects that section,
+    so a pick or a pasted link lands below it. The picker remounts on each
+    opening (`key`), so the search starts empty.
   - Publish (`#publish-page`, "Publish your page" / "Update your page"),
     first that applies: paused; fixes from `blockProblems` on the blocks as
     they are now, each with "Fix x" that opens the section; not bought →
     "Buy your page" link to `/publish`; nothing changed → says so; else a
     form posting `publishSite` with "What changed? (optional)", disabled
     while a save is pending. It lands on `/publish?done=published-N`.
-- Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (creator-header,
-  social-icons, link-list, text-block, site-image) are the "Add a section"
-  sheet and the frame's "Add a section here" menu. `LINK_BLOCKS` (players, social card,
-  calendar, tickets, booking page, map, QR code) are added only from a
-  pasted link; `OFFERED_BLOCKS` is both, and is what `isEditorBlock`,
-  `blockPanel`, the save actions and `pageBlocks` accept. A block in
-  `LINK_BLOCKS` is drawn from `LINK_BLOCK_COMPONENTS` in
-  `src/components/page-blocks.tsx` with readyProps as they are. The settings panel is
+- Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (23, in panel
+  order) are the "Add a section" sidebar. `src/lib/section-menu.ts` gives
+  each its line (`HINTS`, creators' words) and group (ui's registry
+  `group`, named in `SECTION_GROUPS`: Profile, Links, Offers, Pictures and
+  video, Text, Trust, Contact, Places and codes), and `findSections` (word
+  starts, names first, `searchWords` from help). Only blocks that draw the
+  same on a live page, which runs no script: `section-menu.test.ts` fails
+  for one that is `client`, needs fetched data or a form, has a needed
+  setting the panel can't show, or draws a `<button>`, `<form>` or
+  `<iframe>` (Profile's motion pause button aside). Selling cards
+  (booking, membership) link to `href` while `sell` waits on #28.
+  Left out for now: players and embeds (dead on live pages), forms,
+  `client` blocks, feeds, products, and paid packs (growth, media, feeds,
+  developer; #32). `LINK_BLOCKS` (players, calendar, tickets, booking page)
+  are added only from a pasted link; `OFFERED_BLOCKS` is both, and is what
+  `isEditorBlock`, `blockPanel`, the save actions and `pageBlocks` accept.
+  A new offered block needs a `LABELS` name, a `HINTS` line and a
+  `PLAIN_BLOCKS` component in `src/components/page-blocks.tsx` (drawn with
+  readyProps as they are). The settings panel is
   generated from ui's registry (`blockInfo`, `LOOK_SETTINGS`); a new ui prop
   shows up by itself. Fields carry `data-setting` paths;
   `src/lib/edit-paths.ts` reads and sets values by path, so a part picked on
@@ -481,7 +508,7 @@ help-panel.tsx`) wraps the `(app)` layout with `GUIDES` (about 10 KB of
   (other websites) are fine. e2e makes a page with `getByLabel('Page name')` and
   `getByRole('button', { name: 'Make the page' })`.
 - Editor: sections open in place with their actions inside, one Add
-  sheet, Remove with Undo instead of a confirm, Publish as a sheet, a phone
+  sidebar (a centred sheet until 1 Dec 2026), Remove with Undo instead of a confirm, Publish as a sheet, a phone
   bar (30 Nov 2026, app#93); a segmented screen switch and the preview in
   view while settings scroll (#73); edit in place on the preview (#74).
 - Don't redesign Buildbase screens (account, teammates, billing); open them.
@@ -496,7 +523,9 @@ app-dev after merge: phone and desktop, light and dark, signed in
 (`e2e/sharing.spec.ts`), `data-guide`, `data-guide-link`, `data-help-guides`,
 `data-link-menu`, `data-pasted-notice`, `data-site-tabs`, `data-tab`,
 `data-first-steps`, `data-step`, `data-next`, `data-editor-bar`, `data-open-publish`,
-`data-open`, `data-sheet`, `data-next-step`,
+`data-open`, `data-sheet`, `data-next-step`, `data-section`,
+`data-section-picker`, `data-section-group`, `data-section-preview`,
+`data-add-after`,
 `data-settings`, `data-setting-row`, `data-more`, `data-live-link`,
 `data-share`, `data-tag-links`. Paste in e2e by
 dispatching a `ClipboardEvent('paste')` with a `DataTransfer`

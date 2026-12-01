@@ -117,7 +117,7 @@ test('blocks are added, moved and removed', async ({ page }) => {
   const id = await makeSite(page, 'Moving blocks');
   await page.goto(`/sites/${id}/edit`);
 
-  // One "Add a section" opens a sheet of sections; the new one opens.
+  // One "Add a section" opens a sidebar of sections; the new one opens.
   await page
     .getByRole('button', { name: 'Add a section', exact: true })
     .click();
@@ -127,7 +127,12 @@ test('blocks are added, moved and removed', async ({ page }) => {
   });
   await expect(sheet.getByLabel('Paste a link')).toBeVisible();
   await expectNoA11yViolations(page);
-  await sheet.getByRole('button', { name: 'Text', exact: true }).click();
+  // Each section says what it's for, under its name.
+  await sheet
+    .getByRole('button', {
+      name: 'Text Paragraphs and lists, with bold and links',
+    })
+    .click();
   await expect(sheet).toBeHidden();
   await expect(
     page.getByRole('button', { name: 'Text', exact: true })
@@ -183,6 +188,76 @@ test('blocks are added, moved and removed', async ({ page }) => {
   ]);
 });
 
+test('the Add sidebar finds sections by group and by search', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Finding sections');
+  await page.goto(`/sites/${id}/edit`);
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  const sheet = page.getByRole('dialog', {
+    name: 'Add a section',
+    exact: true,
+  });
+  const count = sheet.locator('[data-section-picker] [role="status"]');
+  const sections = sheet.locator('[data-section]');
+
+  // Every section, under its group's heading, each with room for a picture.
+  await expect(count).toHaveText('23 sections');
+  await expect(sections).toHaveCount(23);
+  await expect(sheet.getByRole('heading', { name: 'Trust' })).toBeVisible();
+  await expect(
+    sheet.locator('[data-section="faq-list"] [data-section-preview]')
+  ).toHaveCount(1);
+
+  // A group narrows the list.
+  const groups = sheet.getByRole('group', { name: 'Groups' });
+  await groups.getByRole('button', { name: 'Trust' }).click();
+  await expect(groups.getByRole('button', { name: 'Trust' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await expect(count).toHaveText('2 sections in Trust');
+  await expect(sections).toHaveCount(2);
+
+  // Search looks at names and what each one is for, inside the group.
+  await sheet.getByLabel('Find a section').fill('fans');
+  await expect(count).toHaveText('1 section found in Trust');
+  await sheet.getByLabel('Find a section').fill('picture');
+  await expect(count).toHaveText(
+    'No sections match “picture” in Trust. Try other words or All.'
+  );
+  await groups.getByRole('button', { name: 'All' }).click();
+  await expect(sections.first()).toHaveAttribute('data-section', 'site-image');
+  await expectNoA11yViolations(page);
+
+  // A new search each time it opens.
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toBeHidden();
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  await expect(sheet.getByLabel('Find a section')).toHaveValue('');
+  await expect(count).toHaveText('23 sections');
+
+  // A section that was only added from a link before, filled in from the list.
+  await sheet.getByLabel('Find a section').fill('questions');
+  await sheet.locator('[data-section="faq-list"]').click();
+  await expect(sheet).toBeHidden();
+  await expect(
+    page.getByRole('button', { name: 'Questions and answers', exact: true })
+  ).toHaveAttribute('aria-expanded', 'true');
+  await saved(page);
+  expect(await blockList(page)).toEqual([
+    'creator-header',
+    'social-icons',
+    'link-list',
+    'faq-list',
+  ]);
+});
+
 test('blocks are typed on, moved, added, removed and copied on the page itself', async ({
   page,
 }) => {
@@ -222,10 +297,15 @@ test('blocks are typed on, moved, added, removed and copied on the page itself',
   await frame('Profile')
     .getByRole('button', { name: 'Add a section below' })
     .click();
-  await preview
-    .getByRole('group', { name: 'Sections to add after Profile' })
-    .getByRole('button', { name: 'Text', exact: true })
-    .click();
+  const sheet = page.getByRole('dialog', {
+    name: 'Add a section',
+    exact: true,
+  });
+  await expect(sheet.locator('[data-add-after]')).toHaveText(
+    'It goes below Profile.'
+  );
+  await sheet.locator('[data-section="text-block"]').click();
+  await expect(sheet).toBeHidden();
   // It opens in the list; a phone stays on the preview, where it was added.
   // (By its place in the list: the closed Add sheet has a Text button too.)
   await expect(

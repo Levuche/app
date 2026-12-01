@@ -40,12 +40,7 @@ import {
   type UploadPicture,
 } from '@/components/settings-fields';
 import { Sheet } from '@/components/sheet';
-import {
-  blockPanel,
-  blockProblems,
-  EDITOR_BLOCKS,
-  readyProps,
-} from '@/lib/blocks';
+import { blockPanel, blockProblems, readyProps } from '@/lib/blocks';
 import { buttonClasses } from '@/lib/button';
 import type { Block } from '@/lib/db';
 import { designTheme, type PageDesign } from '@/lib/design';
@@ -71,6 +66,7 @@ import {
 import { publishSite } from '../publish/actions';
 import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
+import { SectionPicker } from './section-picker';
 import { DesignPanel } from './design-panel';
 import { SetupStrip } from './setup-strip';
 
@@ -259,8 +255,14 @@ export function PageEditor({
   const [changedHere, setChangedHere] = useState(false);
   const addSheet = useRef<HTMLDialogElement>(null);
   const publishSheet = useRef<HTMLDialogElement>(null);
-  /** The block whose "Add a section below" menu is open on the page. */
+  /**
+   * The block whose "Add a section below" opened the Add sidebar: what's
+   * picked goes right after it. Null when Add was opened from the list, so
+   * it goes at the end.
+   */
   const [addingAfter, setAddingAfter] = useState<string | null>(null);
+  /** Counts the sidebar's openings, so each one starts with a fresh search. */
+  const [addOpened, setAddOpened] = useState(0);
   /** A pasted link's choices (#12), and what the last one added. */
   const [linkMenu, setLinkMenu] = useState<OpenLinkMenu | null>(null);
   const [pasted, setPasted] = useState<Pasted | null>(null);
@@ -380,10 +382,25 @@ export function PageEditor({
     return made;
   };
 
-  /** Adds a section picked in the Add sheet at the end, and opens it. */
+  /** Opens the Add sidebar, to add at the end or after the block `after`. */
+  const openAdd = (after: string | null = null) => {
+    setAddingAfter(after);
+    if (after) setSelected(after);
+    setAddOpened((n) => n + 1);
+    addSheet.current?.showModal();
+  };
+
+  /**
+   * Adds a section picked in the Add sidebar at the end, or after the
+   * section whose "Add a section below" opened it, and opens it.
+   */
   const add = async (type: string) => {
     addSheet.current?.close();
-    if (await addAt(type)) {
+    const after = blocks.some((b) => b.id === addingAfter)
+      ? (addingAfter ?? undefined)
+      : undefined;
+    setAddingAfter(null);
+    if (await addAt(type, after)) {
       showSetting.current = '';
       setAsked((n) => n + 1);
     }
@@ -394,7 +411,6 @@ export function PageEditor({
     const waiting = timers.current.get(id);
     if (waiting) clearTimeout(waiting);
     timers.current.delete(id);
-    setAddingAfter((current) => (current === id ? null : current));
     if (!(await run(removeBlock(workspaceId, id)))) return false;
     setBlocks((all) => all.filter((b) => b.id !== id));
     setSelected((current) => (current === id ? null : current));
@@ -722,46 +738,10 @@ export function PageEditor({
                 onDuplicate: () => duplicate(block),
                 onSettings: () => showSettings(block.id),
                 onDelete: () => void removeSection(block.id),
-                onAdd: () =>
-                  setAddingAfter((open) =>
-                    open === block.id ? null : block.id
-                  ),
+                onAdd: () => openAdd(block.id),
               })}
         >
           {shown.children}
-          {!readOnly && addingAfter === block.id ? (
-            <div
-              role="group"
-              aria-label={`Sections to add after ${name}`}
-              className="border-lv-border bg-lv-card text-lv-text rounded-tile text-small mt-6 flex flex-wrap items-center gap-2 border-2 p-3 font-sans"
-            >
-              <span className="w-full font-semibold">Add a section here</span>
-              {EDITOR_BLOCKS.map((type) => (
-                <button
-                  key={type}
-                  type="button"
-                  className={buttonClasses('outline', 'px-3')}
-                  onClick={() => {
-                    setAddingAfter(null);
-                    void addAt(type, block.id).then((made) => {
-                      if (!made) return;
-                      showSetting.current = '';
-                      setAsked((n) => n + 1);
-                    });
-                  }}
-                >
-                  {blockPanel(type)?.label}
-                </button>
-              ))}
-              <button
-                type="button"
-                className={buttonClasses('quiet', 'px-3')}
-                onClick={() => setAddingAfter(null)}
-              >
-                Cancel
-              </button>
-            </div>
-          ) : null}
         </BlockFrame>
       ),
     };
@@ -1059,7 +1039,7 @@ export function PageEditor({
                 <button
                   type="button"
                   className="border-lv-field-border text-lv-link hover:border-lv-link rounded-tile flex min-h-12 cursor-pointer items-center justify-center gap-2 border-2 border-dashed bg-transparent px-3 font-[inherit] font-semibold transition-colors"
-                  onClick={() => addSheet.current?.showModal()}
+                  onClick={() => openAdd()}
                 >
                   <PlusIcon />
                   Add a section
@@ -1149,7 +1129,24 @@ export function PageEditor({
 
       {readOnly ? null : (
         <>
-          <Sheet ref={addSheet} id="add-section" title="Add a section">
+          <Sheet
+            ref={addSheet}
+            id="add-section"
+            title="Add a section"
+            side
+            onClose={() => setAddingAfter(null)}
+            under={
+              addingAfter && blocks.some((b) => b.id === addingAfter) ? (
+                <p className="text-lv-text-2 m-0" data-add-after>
+                  It goes below{' '}
+                  {blockPanel(
+                    blocks.find((b) => b.id === addingAfter)?.type ?? ''
+                  )?.label ?? 'the section you picked'}
+                  .
+                </p>
+              ) : null
+            }
+          >
             <form
               noValidate
               className="flex flex-wrap items-end gap-2"
@@ -1206,27 +1203,7 @@ export function PageEditor({
                   : 'A video, song, profile or any page. You can also paste a link anywhere on the editor.'}
               </p>
             </form>
-            <div
-              role="group"
-              aria-labelledby="add-section-pick"
-              className="flex flex-col gap-2"
-            >
-              <h3 id="add-section-pick" className="text-body m-0 font-bold">
-                Or pick a section
-              </h3>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {EDITOR_BLOCKS.map((type) => (
-                  <button
-                    key={type}
-                    type="button"
-                    className="border-lv-border text-lv-text hover:border-lv-link rounded-tile min-h-12 cursor-pointer border-2 bg-transparent px-3 py-2 text-start font-[inherit] font-semibold transition-colors"
-                    onClick={() => void add(type)}
-                  >
-                    {blockPanel(type)?.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <SectionPicker key={addOpened} onPick={(type) => void add(type)} />
           </Sheet>
 
           <Sheet

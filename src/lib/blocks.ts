@@ -19,23 +19,46 @@ import { detailsKindOf } from './legal.ts';
 import { appUrl } from './site.ts';
 
 /**
- * The blocks R1 offers, in the order the "Add a section" sheet lists them: the
- * core blocks every link-in-bio page is made of. More come from the registry
- * as the editor grows.
+ * The blocks the "Add a section" panel offers, in its order: grouped as ui's
+ * registry groups them (section-menu.ts names the groups). Each one draws
+ * the same on a live page, which runs no script, as in the editor: no
+ * player, form, copy button or anything that waits for a click to work
+ * (section-menu.test.ts draws each one to check). Sections that need
+ * selling (#28), packs (#32) or script on live pages come later.
  */
 export const EDITOR_BLOCKS = [
   'creator-header',
   'social-icons',
+  'social-card',
+  'save-contact',
   'link-list',
-  'text-block',
+  'link-card',
+  'featured-link',
+  'logo-tile',
+  'link-chip',
+  'app-badges',
+  'booking-card',
+  'membership-card',
   'site-image',
+  'image-grid',
+  'text-block',
+  'section-heading',
+  'quote-block',
+  'spacer',
+  'testimonials',
+  'faq-list',
+  'message-card',
+  'map-card',
+  'qr-code',
 ] as const;
 
 /**
- * The blocks a pasted link can add (#12), on top of the menu's: players,
- * profiles, booking pages, maps and codes. They aren't in the "Add a section"
- * menu, because each one starts from a link (see paste-link.ts), but once on
- * a page they're edited, saved and drawn like any other block.
+ * The blocks only a pasted link adds (#12): players, calendars, tickets and
+ * booking pages. They aren't in the "Add a section" panel, because each one
+ * starts from a link (see paste-link.ts) and plays only in the editor for
+ * now (live pages show their cover), but once on a page they're edited,
+ * saved and drawn like any other block. A pasted link can add some of the
+ * panel's blocks too (a link card, a social card, a map, a QR code).
  */
 export const LINK_BLOCKS = [
   'youtube-video',
@@ -48,11 +71,7 @@ export const LINK_BLOCKS = [
   'link-embed',
   'calendar-embed',
   'ticket-embed',
-  'social-card',
   'booking-embed',
-  'map-card',
-  'qr-code',
-  'link-card',
 ] as const;
 
 /** Every block the editor can put on a page, and save. */
@@ -130,6 +149,20 @@ const LABELS: Record<EditorBlockType, string> = {
   'map-card': 'Map',
   'qr-code': 'QR code',
   'link-card': 'Link card',
+  'save-contact': 'Save contact',
+  'featured-link': 'Featured link',
+  'logo-tile': 'Logo tile',
+  'link-chip': 'Link chip',
+  'app-badges': 'App badges',
+  'booking-card': 'Booking',
+  'membership-card': 'Membership',
+  'image-grid': 'Picture grid',
+  'section-heading': 'Heading',
+  'quote-block': 'Quote',
+  spacer: 'Space',
+  testimonials: 'Testimonials',
+  'faq-list': 'Questions and answers',
+  'message-card': 'Message button',
 };
 
 /** A block's settings panel, or undefined for a block R1 doesn't offer. */

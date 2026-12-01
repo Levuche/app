@@ -1,0 +1,132 @@
+// The "Add a section" panel's list: every section it offers works on a live
+// page, which runs no script, and search finds them. Run with `npm test`.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import '../test/load-ui.ts';
+
+const ui = await import('@levuche/ui');
+const { createElement } = await import('react');
+const { renderToStaticMarkup } = await import('react-dom/server');
+const { EDITOR_BLOCKS, blockPanel, readyProps, newBlockProps } =
+  await import('./blocks.ts');
+const { SECTION_CHOICES, SHOWN_GROUPS, findSections } =
+  await import('./section-menu.ts');
+
+type Field = import('@levuche/ui').SettingField;
+
+/** A filled-in value for a setting, as a creator might type it. */
+function sample(field: Field): unknown {
+  switch (field.type) {
+    case 'text':
+      return field.name === 'to' ? '+15551234567' : `Sample ${field.name}`;
+    case 'longText':
+      return 'Some words.';
+    case 'link':
+      return 'https://example.com/page';
+    case 'picture':
+      return 'https://example.com/picture.png';
+    case 'toggle':
+      return false;
+    case 'number':
+      return field.min ?? 1;
+    case 'choice':
+      return field.multiple ? [field.options[0]] : field.options[0];
+    case 'colour':
+      return '#336699';
+    case 'dateTime':
+      return '2027-01-01T10:00';
+    case 'list':
+      return Array.from({ length: Math.max(field.min ?? 0, 2) }, () =>
+        field.fields
+          ? filled(field.fields)
+          : sample({ name: 'item', label: 'Item', type: field.of ?? 'text' })
+      );
+    case 'group':
+      return filled(field.fields);
+    default:
+      return undefined;
+  }
+}
+
+function filled(fields: readonly Field[]) {
+  return Object.fromEntries(
+    fields.map((field) => [field.name, sample(field)] as const)
+  );
+}
+
+test('the panel offers every section once, named, explained and grouped', () => {
+  assert.deepEqual(
+    [...SECTION_CHOICES.map((c) => c.type)].sort(),
+    [...EDITOR_BLOCKS].sort()
+  );
+  for (const choice of SECTION_CHOICES) {
+    assert.ok(choice.label && choice.hint, choice.type);
+    // Creators' words: pages are made of sections.
+    assert.doesNotMatch(
+      `${choice.label} ${choice.hint}`,
+      /\b(block|site)s?\b/i,
+      choice.type
+    );
+  }
+  assert.equal(SHOWN_GROUPS[0].id, 'profile');
+  assert.equal(SECTION_CHOICES[0].type, 'creator-header');
+});
+
+test('every section in the panel works on a live page, which runs no script', () => {
+  for (const type of EDITOR_BLOCKS) {
+    const info = ui.blockInfo(type);
+    assert.ok(info, type);
+    assert.equal(info.client, false, `${type} needs the browser`);
+    // Nothing the app would have to fetch or send for it. (Selling cards
+    // take a buy button from the app, and without one link to `href`.)
+    for (const prop of ['data', 'onSubmit', 'action'])
+      assert.ok(!info.appOnly.includes(prop), `${type} needs ${prop}`);
+    // Every needed setting can be filled in on the panel.
+    const panel = blockPanel(type);
+    assert.ok(panel, type);
+    for (const field of info.settings.filter((f) => f.required))
+      assert.ok(
+        panel.settings.some((f) => f.name === field.name),
+        `${type}: ${field.name} can't be filled in`
+      );
+
+    // Filled in, it draws as plain HTML: no button that waits for a script,
+    // no form and no frame from another site.
+    const ready = readyProps(type, filled(panel.settings));
+    assert.deepEqual(ready.missing, [], type);
+    const Component = (ui as unknown as Record<string, unknown>)[
+      info.component
+    ] as Parameters<typeof createElement>[0];
+    const html = renderToStaticMarkup(createElement(Component, ready.props))
+      // Profile's turning words keep a pause button, which does nothing on
+      // a live page yet; there the visitor's reduced motion stops them.
+      .replace(/<button[^>]*data-action="motion_pause"/g, '');
+    assert.match(html, new RegExp(`data-block="${type}"`), type);
+    assert.doesNotMatch(html, /<(button|form|iframe|script)\b/, type);
+  }
+});
+
+test('a new section from the panel starts empty', () => {
+  for (const type of EDITOR_BLOCKS) {
+    const props = newBlockProps(type);
+    for (const value of Object.values(props)) assert.deepEqual(value, []);
+  }
+});
+
+test('search finds sections by name, what they are for and group', () => {
+  const types = (query: string, group?: Parameters<typeof findSections>[1]) =>
+    findSections(query, group).map((c) => c.type);
+  assert.equal(types('').length, EDITOR_BLOCKS.length);
+  // Names come first.
+  assert.equal(types('picture')[0], 'site-image');
+  assert.ok(types('picture').includes('image-grid'));
+  // Starts of words, any case, accents and apostrophes left out.
+  assert.deepEqual(types('QUEST'), ['faq-list']);
+  assert.deepEqual(types('whats'), ['message-card']);
+  assert.ok(types('fans').includes('testimonials'));
+  // Every word has to match.
+  assert.deepEqual(types('picture zebra'), []);
+  // Groups filter, with or without words.
+  assert.deepEqual(types('', 'trust'), ['testimonials', 'faq-list']);
+  assert.deepEqual(types('fans', 'links'), []);
+});

@@ -281,7 +281,7 @@ editor's do (`src/app/(app)/sites/[workspaceId]/edit/actions.ts`).
 `/sites/<workspace id>/edit` edits the site's home page (#20), under the
 Page tab. On the left, the page's blocks ("sections" on screen) in reading
 order, each opening in place with its settings, Up, Down, Duplicate and
-Remove (at once, with Undo), and one "Add a section" that opens a sheet; on
+Remove (at once, with Undo), and one "Add a section" that opens a sidebar; on
 the right, the page as visitors will see it, on a phone, a tablet or a
 computer. On a phone, a bar at the bottom switches between the list and the
 preview and holds Publish. Publish opens a sheet with what's left to fix,
@@ -289,9 +289,11 @@ buying, or the publish form, which posts to the publish screen's
 `publishSite`. Admins and editors change it; viewers see the same screen
 with nothing to change.
 
-- **Which blocks:** `EDITOR_BLOCKS` in `src/lib/blocks.ts`, the core blocks
-  from @levuche/ui (profile, social icons, links, text and a picture), in
-  the "Add a section" sheet; and `LINK_BLOCKS`, which a pasted link adds.
+- **Which blocks:** `EDITOR_BLOCKS` in `src/lib/blocks.ts`, 23 core blocks
+  from @levuche/ui that draw the same on a live page (no script), in the
+  "Add a section" sidebar, grouped and searchable (`src/lib/section-menu.ts`);
+  and `LINK_BLOCKS`, players, calendars, tickets and booking pages, which only
+  a pasted link adds.
 - **Pasting a link (#12):** a link pasted anywhere in the editor (outside a
   text field), or into "Paste a link" in the Add sheet, adds the block it fits, right
   after the selected block: a video or song plays in a player, a public
