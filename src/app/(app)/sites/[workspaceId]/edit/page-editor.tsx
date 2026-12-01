@@ -239,6 +239,9 @@ export function PageEditor({
   useEffect(() => {
     blocksNow.current = blocks;
   });
+  // Sections taken off the page, so work that finishes later (a link card
+  // reading its page) doesn't change or save one that's gone.
+  const removed = useRef(new Set<string>());
   const [selected, setSelected] = useState<string | null>(
     initialBlocks.find((b) => b.id === initialSelected)?.id ??
       initialBlocks[0]?.id ??
@@ -325,6 +328,7 @@ export function PageEditor({
   }, []);
 
   const change = (block: Block, props: Record<string, unknown>) => {
+    if (removed.current.has(block.id)) return;
     setBlocks((all) =>
       all.map((b) => (b.id === block.id ? { ...b, props } : b))
     );
@@ -412,15 +416,30 @@ export function PageEditor({
     }
   };
 
-  /** Takes a block off the page; true once it's gone. */
+  /**
+   * Takes a block off the page at once, and puts it back where it was if
+   * the server refuses; true once it's gone. Saves go out one at a time,
+   * so the removal may wait behind a slower one (a link card reading its
+   * page): the page shouldn't show the section meanwhile.
+   */
   const remove = async (id: string) => {
     const waiting = timers.current.get(id);
     if (waiting) clearTimeout(waiting);
     timers.current.delete(id);
-    if (!(await run(removeBlock(workspaceId, id)))) return false;
+    const at = blocks.findIndex((b) => b.id === id);
+    const block = blocks[at];
+    removed.current.add(id);
     setBlocks((all) => all.filter((b) => b.id !== id));
     setSelected((current) => (current === id ? null : current));
-    return true;
+    if (await run(removeBlock(workspaceId, id))) return true;
+    removed.current.delete(id);
+    if (block)
+      setBlocks((all) =>
+        all.some((b) => b.id === id)
+          ? all
+          : [...all.slice(0, at), block, ...all.slice(at)]
+      );
+    return false;
   };
 
   /**
@@ -666,6 +685,9 @@ export function PageEditor({
   /** A link, picture or other part picked on the page: open its field. */
   const picked = ({ block: id, path }: EditPick) => {
     setView('edit');
+    // The section's settings are on the Sections tab: show it, or nothing
+    // visible happens from the Design tab.
+    setTab('sections');
     setSelected(id);
     showSetting.current = path;
     setAsked((n) => n + 1);
@@ -673,6 +695,7 @@ export function PageEditor({
 
   const showSettings = (id: string) => {
     setView('edit');
+    setTab('sections');
     setSelected(id);
     showSetting.current = '';
     setAsked((n) => n + 1);
@@ -857,7 +880,11 @@ export function PageEditor({
             view === 'preview' ? 'max-lg:hidden' : ''
           }`}
         >
-          <div
+          {/* A form, so a click that lands before the editor's script has
+              loaded still switches tabs: it reloads on ?tab=, which
+              page.tsx reads. Once loaded, the click switches in place. */}
+          <form
+            method="get"
             role="group"
             aria-label="What to change"
             data-editor-tabs
@@ -871,18 +898,23 @@ export function PageEditor({
             ).map(([key, label]) => (
               <button
                 key={key}
-                type="button"
+                type="submit"
+                name="tab"
+                value={key}
                 aria-pressed={tab === key}
                 className={buttonClasses(
                   tab === key ? 'primary' : 'quiet',
                   'border-0 shadow-none hover:shadow-none'
                 )}
-                onClick={() => setTab(key)}
+                onClick={(event) => {
+                  event.preventDefault();
+                  setTab(key);
+                }}
               >
                 {label}
               </button>
             ))}
-          </div>
+          </form>
           {tab === 'design' ? (
             <section
               aria-labelledby="editor-design"
