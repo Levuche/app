@@ -404,6 +404,70 @@ test('a creator picks a look, a colour and a layout on the Design tab (#3)', asy
   await saved(page);
 });
 
+test('a creator picks light, dark or the visitor’s device (#3)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Day and night');
+  await page.goto(`/sites/${id}/edit`);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  const schemes = page.locator('[data-design-schemes]');
+  const backToEditing = async () => {
+    const edit = page
+      .locator('[data-editor-bar]')
+      .getByRole('button', { name: 'Edit', exact: true });
+    if (await edit.isVisible()) await edit.click();
+  };
+
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await page.locator('[data-look="clean"]').click();
+  await expect(schemes.getByRole('radio', { name: /^Light/ })).toBeChecked();
+  await expect(page.locator('[data-design-versions]')).toHaveCount(0);
+
+  // Clean's dark version.
+  await schemes.getByRole('radio', { name: /^Dark/ }).check();
+  await saved(page);
+  await seePreview(page);
+  await expect(preview).toHaveAttribute('data-site', 'dark');
+  await expect(preview).toHaveAttribute('style', /--site-bg:\s*#0b1120/);
+  await backToEditing();
+
+  // Both versions: the colour fields change the one the preview shows.
+  await schemes
+    .getByRole('radio', { name: /^Match the visitor’s device/ })
+    .check();
+  const versions = page.getByRole('group', { name: 'Colours for' });
+  await expect(
+    versions.getByRole('radio', { name: 'Dark version' })
+  ).toBeChecked();
+  await page.getByLabel('Page background').fill('#101828');
+  await saved(page);
+  await seePreview(page);
+  await expect(preview).toHaveAttribute('data-site', 'dark');
+  await expect(preview).toHaveAttribute('style', /--site-bg:\s*#101828/);
+  await backToEditing();
+  await versions.getByRole('radio', { name: 'Light version' }).check();
+  await expect(page.getByLabel('Page background')).toHaveValue('#ffffff');
+  await seePreview(page);
+  await expect(preview).toHaveAttribute('data-site', 'light');
+  await backToEditing();
+  await expectNoA11yViolations(page);
+
+  // Saved as the draft, both versions.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(
+    page
+      .locator('[data-design-schemes]')
+      .getByRole('radio', { name: /^Match the visitor’s device/ })
+  ).toBeChecked();
+  await page
+    .getByRole('group', { name: 'Colours for' })
+    .getByRole('radio', { name: 'Dark version' })
+    .check();
+  await expect(page.getByLabel('Page background')).toHaveValue('#101828');
+});
+
 test('a viewer sees the page but cannot change it', async ({
   page,
   request,

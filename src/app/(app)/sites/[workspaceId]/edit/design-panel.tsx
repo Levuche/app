@@ -5,9 +5,12 @@ import type { ReactNode } from 'react';
 import { buttonClasses } from '@/lib/button';
 import {
   DESIGN_FONTS,
+  DESIGN_SCHEMES,
   designColors,
   designFont,
   designPageBackground,
+  designScheme,
+  type DesignVersion,
   GLOW_CORNERS,
   glowCorner,
   hasOwnColors,
@@ -20,6 +23,7 @@ import {
   withLook,
   withLookColors,
   withPageBackground,
+  withScheme,
 } from '@/lib/design';
 import type { PageFrame } from '@/lib/page-layout';
 
@@ -43,26 +47,42 @@ const FRAMES: { value: PageFrame; label: string; hint: string }[] = [
   },
 ];
 
+const VERSIONS: { value: DesignVersion; label: string }[] = [
+  { value: 'light', label: 'Light version' },
+  { value: 'dark', label: 'Dark version' },
+];
+
 /**
  * The editor's Design tab (#3): how the whole page looks, top to bottom in
- * the order people decide. A ready-made look first, then two colours, the
- * font and the layout on bigger screens. Each change shows in the preview at
- * once and saves as the draft; the editor does the saving.
+ * the order people decide. A ready-made look first, then light, dark or the
+ * visitor's device, two colours, the font and the layout on bigger screens.
+ * Each change shows in the preview at once and saves as the draft; the
+ * editor does the saving.
+ *
+ * A page that follows the device has a light and a dark version of its
+ * colours. `version` is the one the colour fields change and the preview
+ * shows; the editor keeps it.
  */
 export function DesignPanel({
   design,
   frame,
   readOnly,
+  version,
   onDesign,
   onFrame,
+  onVersion,
 }: {
   design: PageDesign;
   frame: PageFrame;
   readOnly: boolean;
+  version: DesignVersion;
   onDesign: (design: PageDesign) => void;
   onFrame: (frame: PageFrame) => void;
+  onVersion: (version: DesignVersion) => void;
 }) {
-  const colors = designColors(design);
+  const scheme = designScheme(design);
+  const both = scheme === 'auto';
+  const colors = designColors(design, both ? version : 'light');
   const font = designFont(design);
   const background = designPageBackground(design);
   const corner = glowCorner(design);
@@ -115,25 +135,75 @@ export function DesignPanel({
         </div>
       </fieldset>
 
+      <fieldset
+        disabled={readOnly}
+        className="m-0 border-0 p-0"
+        data-design-schemes
+      >
+        <legend className={`${legend} mb-3`}>Light or dark</legend>
+        <div className="flex flex-col gap-2">
+          {DESIGN_SCHEMES.map((one) => (
+            <Choice
+              key={one.id}
+              name="design-scheme"
+              value={one.id}
+              checked={scheme === one.id}
+              onChange={() => {
+                onDesign(withScheme(design, one.id));
+                if (one.id !== 'auto') onVersion(one.id);
+              }}
+            >
+              <span className="font-semibold">{one.label}</span>
+              <span className={hint}>{one.hint}</span>
+            </Choice>
+          ))}
+        </div>
+      </fieldset>
+
       <fieldset disabled={readOnly} className="m-0 border-0 p-0">
         <legend className={legend}>Colours</legend>
         <p className={`${hint} mb-3`}>
           Words change colour on their own if they’d be hard to read.
         </p>
+        {both ? (
+          <fieldset className="mb-4 border-0 p-0" data-design-versions>
+            <legend className={legend}>Colours for</legend>
+            <p className={`${hint} mb-2`}>
+              The preview shows the version you’re changing.
+            </p>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {VERSIONS.map((one) => (
+                <Choice
+                  key={one.value}
+                  name="design-version"
+                  value={one.value}
+                  checked={version === one.value}
+                  onChange={() => onVersion(one.value)}
+                >
+                  <span className="font-semibold">{one.label}</span>
+                </Choice>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
         <div className="flex flex-col gap-3">
           <ColorField
             id="design-accent"
             label="Buttons and links"
             value={colors.accent}
-            fallback="#2563eb"
-            onChange={(hex) => onDesign(withAccent(design, hex))}
+            fallback={version === 'dark' && both ? '#60a5fa' : '#2563eb'}
+            onChange={(hex) =>
+              onDesign(withAccent(design, hex, both ? version : 'light'))
+            }
           />
           <ColorField
             id="design-bg"
             label="Page background"
             value={colors.bg}
-            fallback="#ffffff"
-            onChange={(hex) => onDesign(withBackground(design, hex))}
+            fallback={version === 'dark' && both ? '#0f1020' : '#ffffff'}
+            onChange={(hex) =>
+              onDesign(withBackground(design, hex, both ? version : 'light'))
+            }
           />
           {design.look && hasOwnColors(design) && !readOnly ? (
             <button

@@ -4,6 +4,7 @@ import {
   BlockFrame,
   EditMode,
   PreviewMode,
+  schemeTheme,
   type BlockDropPlace,
   type EditChange,
   type EditPick,
@@ -48,7 +49,7 @@ import {
 } from '@/lib/blocks';
 import { buttonClasses } from '@/lib/button';
 import type { Block } from '@/lib/db';
-import { designTheme, type PageDesign } from '@/lib/design';
+import { designTheme, type DesignVersion, type PageDesign } from '@/lib/design';
 import { pathsUp, readAt, setAt } from '@/lib/edit-paths';
 import { firstSteps } from '@/lib/first-steps';
 import { fillLinkCard } from '@/lib/link-details';
@@ -251,6 +252,11 @@ export function PageEditor({
   /** The left column: the page's sections, or its design (#3). */
   const [tab, setTab] = useState(initialTab);
   const [design, setDesign] = useState(initialDesign);
+  /**
+   * For a page that follows the visitor's device: which version of its
+   * colours the Design tab changes and the preview shows.
+   */
+  const [version, setVersion] = useState<DesignVersion>('light');
   const [frame, setFrame] = useState(initialFrame);
   const [save, setSave] = useState<SaveState>({ kind: 'saved' });
   /** On a phone, which half shows: the sections or the preview. */
@@ -352,7 +358,7 @@ export function PageEditor({
     void run(savePageFrame(workspaceId, pageId, next));
   };
 
-  const theme = designTheme(design);
+  const theme = schemeTheme(designTheme(design), version);
 
   /**
    * Adds a block of `type`, with `props` when it's a copy or comes from a
@@ -909,8 +915,10 @@ export function PageEditor({
                 design={design}
                 frame={frame}
                 readOnly={readOnly}
+                version={version}
                 onDesign={changeDesign}
                 onFrame={changeFrame}
+                onVersion={setVersion}
               />
             </section>
           ) : (

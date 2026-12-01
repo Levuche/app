@@ -213,7 +213,16 @@ what's my link. Visits and clicks join as a fourth with #27.
   Every change that touches colours, the look or the background runs
   `fitBackground` (ui's `fixPageBackground`, a fainter glow or pattern), so
   pick a look with `withLook`, not `lookDesign`, to keep the background.
-  `designProblems` adds ui's `pageBackgroundIssues` to `contrastIssues`. Fonts are device stacks only (the
+  `designProblems` adds ui's `pageBackgroundIssues` to `contrastIssues`.
+  Light, dark or the visitor's device (ui 0.9.0, `[data-design-schemes]`,
+  `DESIGN_SCHEMES`): `withScheme` swaps in the look's version for that
+  scheme (`lookDesign(look, scheme)` is ui's `lookTheme`) and carries the
+  creator's own accent over. `'auto'` keeps `colors` (light) and
+  `darkColors`; `readDesign` keeps `darkColors` only with auto. Colour
+  helpers take a `DesignVersion` and change one version (`inVersion`), and
+  the editor's `version` state picks it: "Colours for" (`[data-design-versions]`)
+  and the preview, drawn with ui's `schemeTheme(theme, version)`. `withLook`
+  keeps auto and otherwise takes the look's own light or dark. Fonts are device stacks only (the
   live CSP allows no font files). `serve.ts` and the share picture still
   read the raw theme.
 
