@@ -1,0 +1,100 @@
+# Editing your page
+
+Your page is made of sections: your profile, social icons, links, text,
+pictures and more. Changes save as you go, and visitors see them once you
+[publish](publishing.md).
+
+## Open the editor
+
+1. Choose the **Page** tab.
+2. Your sections are listed first, with a preview of your page beside them.
+   On a phone, the bar at the bottom has **Preview** to see your page and
+   **Edit** to come back to the list.
+
+Until your page is first published, a line above your sections says how
+many of your first steps are done. **See your steps** opens the full list on
+**Home**.
+
+## Change what a section says
+
+- Type straight on the preview to change words, like your name or a link's
+  title.
+- Choose a section in the list to open it in place, with its settings under
+  its name. Choosing a part of it on the preview opens it too. Choose its
+  name again to close it.
+- Open **Style** in a section to change its colours, size, corners, how it
+  lines up and its shadow, or to hide it on some screens.
+
+## Change how your page looks
+
+Choose **Design** above your sections (**Sections** takes you back).
+
+- **Look**: start from a ready-made look, like Clean, Night or Paper. It sets
+  your page's colours, font, corners and buttons in one go.
+- **Colours**: pick the colour of your buttons and links, and of your page's
+  background. If words would be hard to read on your colours, they change
+  on their own. **Use … colours again** puts the look's own colours back.
+- **Background**: plain, a soft glow of your buttons' colour, a fade, faint
+  dots or a faint grid, drawn behind your sections. For a glow, choose
+  where it starts. If words would be hard to read on a glow or a pattern,
+  it turns fainter on its own. Cards keep their own colour.
+- **Font**: Plain, Rounded, Book or Code. Each one is a font your visitors'
+  phones and computers already have, so your page loads fast.
+- **Layout on tablets and computers**: your profile beside the rest, or
+  everything in one column. On phones, everything is one column.
+
+The preview changes as you pick. Like everything else, visitors see your
+new design once you publish.
+
+## Add, move and remove sections
+
+- **Add**: choose **Add a section** under the list, then pick one. It goes
+  at the end of your page and opens. You can also paste a link there, or
+  anywhere on the editor, to add the video, song or page it points to. A
+  **Link card** fills in the page's own title, line, picture and icon for
+  you; change any of them, or leave the picture out, in the section's
+  settings. Some sites don't let their page be read, and then the card
+  keeps the site's name for you to change. To
+  put a section in a certain place, choose **Add a section below** on the
+  section above it in the preview.
+- **Move**: open the section and choose **Up** or **Down**, or drag a section
+  on the preview.
+- **Copy**: open the section and choose **Duplicate**.
+- **Remove**: open the section and choose **Remove**. It goes at once, and
+  **Undo** in the note at the bottom puts it back with what it said.
+
+A page holds up to 60 sections.
+
+## Add a picture
+
+Choose the picture's setting and pick a JPEG, PNG or WebP file under 5 MB.
+It's made smaller before it uploads. Each page has room for 100 MB of
+pictures.
+
+## See it on other screens
+
+On a computer, choose **Phone**, **Tablet** or **Computer** above the
+preview to see your page as visitors will on each one.
+
+## Publish from the editor
+
+Choose **Publish** at the top (on a phone, in the bar at the bottom). It
+says what's left before your page can go out, or lets you publish it with a
+note. After the first time it's called **Update your page**. See
+[Publishing your page](publishing.md).
+
+## If something goes wrong
+
+- **"Your last change didn't save. Check your connection."**: check that
+  you're online, then make the change again. While a change is waiting to
+  save, your browser asks before you leave the page.
+- **"You can look at this page, but not change it."**: you're a viewer on
+  this page. Ask an admin to make you an editor.
+- **"This picture is too big"** or **"couldn't be opened"**: use a JPEG, PNG
+  or WebP picture under 5 MB.
+- **"Your page's 100 MB of pictures is full"**: take out pictures you don't
+  use and publish, then try again.
+- **"This section is gone. Reload to see the latest."**: a teammate removed
+  it.
+- **A section doesn't show on your live page**: a section that isn't filled
+  in yet stays off your page. **Publish** lists what needs a fix.

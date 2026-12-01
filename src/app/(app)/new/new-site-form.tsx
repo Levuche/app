@@ -1,48 +1,13 @@
 'use client';
 
-import { useActionState, useEffect, useId, useRef, useState } from 'react';
-import type { HandleCheck } from '@/app/api/handles/route';
+import { useActionState, useId, useRef, useState } from 'react';
+import { useHandleCheck } from '@/components/handle-check';
 import { buttonClasses } from '@/lib/button';
 import { HANDLE, siteAddress } from '@/lib/handle';
 import { createSite } from './actions';
 
-/** How long typing pauses before the address is checked. */
-const CHECK_AFTER_MS = 400;
-
-/**
- * Checks the address as it's typed, after a pause: free, taken or kept
- * back, with free names to pick when it isn't. Says nothing until there's
- * an answer, and nothing at all without the page's script; the server
- * checks again when the form is sent.
- */
-function useHandleCheck(handle: string) {
-  const [check, setCheck] = useState<HandleCheck | null>(null);
-  useEffect(() => {
-    const wanted = handle.trim().toLowerCase();
-    if (wanted.length < HANDLE.min) return;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const res = await fetch(
-          `/api/handles?handle=${encodeURIComponent(wanted)}`,
-          { signal: controller.signal }
-        );
-        if (res.ok) setCheck((await res.json()) as HandleCheck);
-      } catch {
-        // Aborted by the next key, or offline: the server checks on send.
-      }
-    }, CHECK_AFTER_MS);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [handle]);
-  // An answer for what's in the box now, never for an earlier value.
-  return check?.handle === handle.trim().toLowerCase() ? check : null;
-}
-
 const field =
-  'min-h-control border-lv-border bg-lv-card text-lv-text w-full rounded-xl border-2 px-3 text-base focus-visible:border-lv-primary sm:text-sm';
+  'min-h-control border-lv-field-border bg-lv-card text-lv-text w-full rounded-tile border-2 px-3 text-base focus-visible:border-lv-primary sm:text-body';
 
 /**
  * The site's name and address, starting from `handle` when the visitor came
@@ -63,7 +28,7 @@ export function NewSiteForm({ handle: asked = '' }: { handle?: string }) {
     <form action={action} className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
         <label htmlFor={`${id}-name`} className="font-semibold">
-          Site name
+          Page name
         </label>
         <input
           id={`${id}-name`}
@@ -98,11 +63,11 @@ export function NewSiteForm({ handle: asked = '' }: { handle?: string }) {
           />
           <span className="text-lv-text-2 shrink-0">.levuche.page</span>
         </div>
-        <p id={`${id}-handle-hint`} className="text-lv-text-2 m-0 text-sm">
+        <p id={`${id}-handle-hint`} className="text-lv-text-2 text-small m-0">
           3 to 30 lowercase letters and numbers, with single hyphens between
           them.
         </p>
-        <div id={`${id}-handle-check`} role="status" className="text-sm">
+        <div id={`${id}-handle-check`} role="status" className="text-small">
           {check?.available && (
             <p className="text-lv-success m-0 font-semibold">
               {siteAddress(check.handle)} is free.
@@ -114,7 +79,7 @@ export function NewSiteForm({ handle: asked = '' }: { handle?: string }) {
         </div>
         {check && check.suggestions.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-lv-text-2 text-sm">Free instead:</span>
+            <span className="text-lv-text-2 text-small">Free instead:</span>
             {check.suggestions.map((name) => (
               <button
                 key={name}
@@ -146,7 +111,7 @@ export function NewSiteForm({ handle: asked = '' }: { handle?: string }) {
         disabled={pending}
         className={buttonClasses('primary', 'self-start')}
       >
-        {pending ? 'Making your site…' : 'Make the site'}
+        {pending ? 'Making your page…' : 'Make the page'}
       </button>
     </form>
   );

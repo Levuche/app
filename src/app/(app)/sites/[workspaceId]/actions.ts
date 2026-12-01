@@ -5,6 +5,11 @@ import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/buildbase';
 import { siteStore } from '@/lib/db';
 import { appeal } from '@/lib/moderation';
+import {
+  cleanShareText,
+  MAX_SHARE_DESCRIPTION,
+  MAX_SHARE_TITLE,
+} from '@/lib/sharing';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
 
 /**
@@ -18,7 +23,7 @@ export async function setSiteOffline(form: FormData) {
   const offline = form.get('offline') === 'true';
   const { site, role, paid } = await getSite(workspaceId);
   if (role !== 'admin')
-    throw new Error('Only a site’s admins can take it offline.');
+    throw new Error('Only admins of this page can take it offline.');
   // Back online is going live again, which a site has to be bought for (#19).
   if (!offline && !paid)
     redirect(`/sites/${workspaceId}/publish?done=needs-buying`);
@@ -26,7 +31,42 @@ export async function setSiteOffline(form: FormData) {
     site.id,
     offline
   );
-  revalidatePath(`/sites/${workspaceId}`);
+  revalidatePath(`/sites/${workspaceId}`, 'layout');
+}
+
+/**
+ * Deletes the site at /sites/<workspace id> (#26) once its admin has typed
+ * its handle to confirm. Visitors see at once that it was removed; it can
+ * be brought back as it was for RESTORE_DAYS, then it's removed for good.
+ * Only the site's admins can, checked here with Buildbase on every call.
+ */
+export async function deleteSite(form: FormData) {
+  const workspaceId = String(form.get('workspaceId') ?? '');
+  const { site, role } = await getSite(workspaceId);
+  if (role !== 'admin')
+    throw new Error('Only admins of this page can delete it.');
+  const typed = String(form.get('confirm') ?? '')
+    .trim()
+    .toLowerCase();
+  if (typed !== site.handle)
+    throw new Error('Type the page’s address to delete it.');
+  await siteStore(await database(), { workspaceId }).deleteSite(site.id);
+  revalidatePath('/', 'layout');
+  redirect(`/sites/${workspaceId}`);
+}
+
+/**
+ * Brings a deleted site back as it was (#26), within RESTORE_DAYS of
+ * deleting it. Only the site's admins can, checked with Buildbase.
+ */
+export async function restoreSite(form: FormData) {
+  const workspaceId = String(form.get('workspaceId') ?? '');
+  const { site, role } = await getSite(workspaceId, true);
+  if (role !== 'admin')
+    throw new Error('Only admins of this page can bring it back.');
+  await siteStore(await database(), { workspaceId }).restoreSite(site.id);
+  revalidatePath('/', 'layout');
+  redirect(`/sites/${workspaceId}`);
 }
 
 /**
@@ -41,7 +81,7 @@ export async function askToLookAgain(form: FormData) {
   ]);
   if (!can(SITE_EDIT))
     throw new Error(
-      'Only a site’s admins and editors can ask us to look again.'
+      'Only admins and editors of this page can ask us to look again.'
     );
   await appeal(await database(), {
     workspaceId,
@@ -50,4 +90,87 @@ export async function askToLookAgain(form: FormData) {
     actor: user.id,
   });
   revalidatePath(`/sites/${workspaceId}`);
+}
+
+/** What a sharing setting's save did, for the line under its button. */
+export type SharingResult = { ok: boolean; message: string } | null;
+
+const NOT_ALLOWED = 'Only admins and editors of this page can change this.';
+
+/**
+ * Saves the home page's title and description for search and sharing (#7).
+ * Both are part of the draft, so visitors see them once the site is
+ * published. Admins and editors can, checked with Buildbase on every call.
+ */
+export async function saveSharing(
+  _previous: SharingResult,
+  form: FormData
+): Promise<SharingResult> {
+  const workspaceId = String(form.get('workspaceId') ?? '');
+  const { site, can } = await getSite(workspaceId);
+  if (!can(SITE_EDIT)) return { ok: false, message: NOT_ALLOWED };
+  const store = siteStore(await database(), { workspaceId });
+  const home = (await store.pages(site.id)).find((page) => page.isHome);
+  const saved =
+    home &&
+    (await store.setPageSharing(home.id, {
+      title: cleanShareText(form.get('title'), MAX_SHARE_TITLE),
+      description: cleanShareText(
+        form.get('description'),
+        MAX_SHARE_DESCRIPTION
+      ),
+    }));
+  revalidatePath(`/sites/${workspaceId}`, 'layout');
+  return saved
+    ? { ok: true, message: 'Saved. Visitors see it once you publish.' }
+    : { ok: false, message: 'That didn’t save. Reload and try again.' };
+}
+
+/**
+ * Turns tagging links to other sites on or off (#7), so the sites a creator
+ * links to can see which visitors came from their page. Part of the draft,
+ * so it reaches visitors with the next publish. Admins and editors can,
+ * checked with Buildbase on every call.
+ */
+export async function saveTagLinks(
+  _previous: SharingResult,
+  form: FormData
+): Promise<SharingResult> {
+  const workspaceId = String(form.get('workspaceId') ?? '');
+  const { site, can } = await getSite(workspaceId);
+  if (!can(SITE_EDIT)) return { ok: false, message: NOT_ALLOWED };
+  const saved = await siteStore(await database(), {
+    workspaceId,
+  }).setTagLinks(site.id, form.get('tagLinks') === 'on');
+  revalidatePath(`/sites/${workspaceId}`, 'layout');
+  return saved
+    ? { ok: true, message: 'Saved. Visitors see it once you publish.' }
+    : { ok: false, message: 'That didn’t save. Reload and try again.' };
+}
+
+/**
+ * Hides the site from search engines, or lets them list it again (#7). It
+ * applies to the live site at once, with no publish. Admins and editors
+ * can, checked with Buildbase on every call.
+ */
+export async function setHiddenFromSearch(
+  _previous: SharingResult,
+  form: FormData
+): Promise<SharingResult> {
+  const workspaceId = String(form.get('workspaceId') ?? '');
+  const hidden = form.get('hidden') === 'true';
+  const { site, can } = await getSite(workspaceId);
+  if (!can(SITE_EDIT)) return { ok: false, message: NOT_ALLOWED };
+  const done = await siteStore(await database(), {
+    workspaceId,
+  }).setHiddenFromSearch(site.id, hidden);
+  revalidatePath(`/sites/${workspaceId}`, 'layout');
+  if (!done)
+    return { ok: false, message: 'That didn’t change. Reload and try again.' };
+  return {
+    ok: true,
+    message: hidden
+      ? 'Your page now asks search engines not to list it.'
+      : 'Search engines can list your page again.',
+  };
 }

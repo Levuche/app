@@ -1,26 +1,31 @@
 ---
 name: app-editor-dashboard
-description: The Levuche app's screens and how they are laid out - app shell and header, the sites list, the site overview (dashboard), the page editor (blocks list, settings panel, preview with phone/tablet/desktop, EditMode and BlockFrame), the Publish screen, Make a site, staff screens - with their files, layout classes, sizing presets, shared buttons and icons, saving, and the layout decisions the owner made. Use before changing or adding any screen, panel, card, button or layout in the app.
+description: The Levuche app's screens and how they are laid out - app shell and header, the sites list, a site's three tabs (Home, Page, Settings), the page editor (blocks list, settings panel, preview with phone/tablet/desktop, EditMode and BlockFrame), the Publish screen, Make a site, staff screens, the public Help screen and its guides in docs/help - with their files, layout classes, sizing presets, shared buttons and icons, saving, and the layout decisions the owner made. Use before changing or adding any screen, panel, card, button or layout in the app.
 ---
 
 # App screens: dashboard and editor
 
 Read `levuche-design-system` for tokens and presets and `levuche-brand` for
-copy. Issues: overview #25 (polished #73, #76), editor #20 (#52, #73, #74),
-publish #21, first run #18. Docs: `docs/SITES.md`.
+copy. Issues: overview #25 (polished #73, #76), editor #20 (#52, #73, #74,
+paste a link #12), publish #21, first run #18, help #37. Docs:
+`docs/SITES.md`, `docs/help/`.
 
 ## Routes
 
-| Route                           | File(s) in `src/app/`                        | What                                                         |
-| ------------------------------- | -------------------------------------------- | ------------------------------------------------------------ |
-| `/`                             | `(app)/page.tsx`                             | 0 sites → `/new`; 1 → its overview; more → "Your sites" grid |
-| `/new`                          | `(app)/new/{page,new-site-form,actions}.tsx` | name + handle with live check, `createSite`                  |
-| `/sites/[workspaceId]`          | `(app)/sites/[workspaceId]/page.tsx`         | **overview (the dashboard)**                                 |
-| `/sites/[workspaceId]/edit`     | `edit/{page.tsx,page-editor.tsx,actions.ts}` | page editor                                                  |
-| `/sites/[workspaceId]/publish`  | `publish/{page.tsx,actions.ts}`              | checks, buy, publish, versions, preview link                 |
-| `/staff`, `/staff/reports/[id]` | `(app)/staff/…`                              | moderation (staff only)                                      |
-| `/report/[handle]`              | `report/[handle]/…`                          | public report form, no sign-in                               |
-| `/draft/[token]`, `/preview`    |                                              | private draft, sample page                                   |
+| Route                                     | File(s) in `src/app/`                                       | What                                                              |
+| ----------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------- |
+| `/`                                       | `(app)/page.tsx`                                            | 0 sites → `/new`; 1 → its Home; more → "Your sites" grid          |
+| `/new`                                    | `(app)/new/{page,new-site-form,actions}.tsx`                | name + handle with live check, `createSite`                       |
+| `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                      |
+| `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                       |
+| `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)           |
+| `/sites/[workspaceId]/settings`           | `settings/page.tsx`                                         | **Settings tab**: every setting, one row each, More closed        |
+| `/sites/[workspaceId]/policies`           | `policies/{page,policies-form,actions}.tsx`                 | redirects to Settings `?open=policies`; form and action live here |
+| `…/policies/new`, `…/policies/[policyId]` | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | a written policy (#10): pick a kind, then its editor and versions |
+| `/staff`, `/staff/reports/[id]`           | `(app)/staff/…`                                             | moderation (staff only)                                           |
+| `/report/[handle]`                        | `report/[handle]/…`                                         | public report form, no sign-in                                    |
+| `/draft/[token]`, `/preview`              |                                                             | private draft, sample page                                        |
+| `/help`, `/help/[guide]`                  | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                 |
 
 ## Shell
 
@@ -30,7 +35,10 @@ publish #21, first run #18. Docs: `docs/SITES.md`.
 justify-between gap-4 border-b border-lv-border` with the `levuche`
   wordmark, `SiteSwitcher` (Buildbase workspace switcher kept in step with
   `/sites/<id>`), `AccountMenu` (native `popover`: Account, Security and
-  devices, Cookie settings, Sign out). Text is `text-copy` from here down.
+  devices, Help, Cookie settings, Sign out). Text is `text-body` from here
+  down. Help is a `<Link href="/help">` that hides the popover in its
+  `onClick` (a link can't take `popoverTarget`) and opens the help panel
+  (below); a new tab still gets the page.
 - Simple pages (sign in, errors, 404): `PageShell`, centred `max-w-form`.
 
 ## Layout rules
@@ -38,13 +46,23 @@ justify-between gap-4 border-b border-lv-border` with the `levuche`
 - Standard screen: `<main className="px-gutter max-w-layout py-page mx-auto
 flex w-full flex-1 flex-col gap-6">`. Form step: `max-w-form`. Editor:
   `max-w-[1600px]`.
-- Type: one `h1.text-title` per screen (`text-title-lg` for a step on its
-  own), `h2.text-section` inside, `text-item` for card titles. These
-  presets go in plain `className` strings, never through `cn()`.
-- Card: `bg-lv-card border-lv-border rounded-box p-box flex flex-col gap-3
-border-2`.
+- Type: kit's one scale (look A, `levuche-design-system`). One
+  `h1.text-title` per screen, `h2.text-lead.font-bold` inside,
+  `text-lead font-semibold` for card titles, `text-body` for text,
+  `text-small` for hints and badges. No `text-sm`, `text-xs` or 14 px.
+- The app's old presets (`text-section`, `text-item`, `text-copy`,
+  `rounded-box`, `p-box`) are gone since app#85 and draw nothing. A branch
+  started before that must remap them after merging `dev`: `text-section` to
+  `text-lead font-bold`, `text-item` to `text-lead font-semibold`,
+  `text-copy` to `text-body`, `rounded-box p-box` to `rounded-card p-card`,
+  `rounded-xl` to `rounded-tile`. `grep -rnE 'text-(section|item|copy|sm|xs)|rounded-box|p-box' src`
+  should find nothing (app#87 merged with them and needed a fix).
+- Fields: `border-lv-field-border` (3:1), never `border-lv-border`, which is
+  for cards and dividers. Kit sets the focus ring; don't add one.
+- Card: `bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3
+border-2`. Inner boxes and fields `rounded-tile`.
 - Status badge: `inline-flex items-center gap-1.5 rounded-full px-3 py-1
-text-sm font-bold`; live `bg-lv-success-bg text-lv-success`, draft
+text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   changes `bg-lv-accent-soft text-lv-on-accent-soft`; `data-status`.
 - Buttons: `buttonClasses('primary'|'outline'|'quiet'|'danger')` from
   `src/lib/button.ts` on `<button>` or `<Link>`. One primary action per
@@ -57,46 +75,219 @@ text-sm font-bold`; live `bg-lv-success-bg text-lv-success`, draft
 - Every section has a heading (`aria-labelledby`); outcome lines are
   `role="status"`; toggles use `aria-pressed`.
 
-## Overview (`/sites/[workspaceId]`)
+## A site's tabs (#25, owner's picks 30 Nov 2026)
 
-- Top row: `h1` site name + status badge ("Live, version N", "Not live
-  yet", "Offline", "Paused by Levuche"; from `src/lib/site-status.ts`) and
-  "Draft has changes"; actions: primary "Edit your page" (editors), outline
-  "Publish" (viewers see quiet "Versions").
-- `PausedNotice` when paused.
-- Grid `grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]`. Left
-  cards: "Your link" (address + open and copy icon buttons, the copy one is
-  `CopyAddress` in `src/components/copy-address.tsx`, shared with Publish),
-  "Settings"
-  (role sentence + `OpenSiteSettings`: name, picture, teammates, billing),
-  "Take your page down" / "Bring your page back" for admins. Right:
-  `<aside aria-label="Preview" className="hidden flex-col gap-3 lg:sticky
-lg:top-4 lg:flex">` with `PagePreview`.
-- `page-preview.tsx` draws the page at 390 px and scales it into a
-  300×520 box, inside `<PreviewMode>`, `aria-hidden` **and** `inert`, with
-  a bottom fade.
+Written for creators, not developers: few places, plain words, one main
+button per screen.
+
+- Three tabs, `SiteTabs` (`src/components/site-tabs.tsx`), drawn by each
+  screen above its `<main>` (not in a layout, so `getSite` redirects stay
+  simple): **Home** `/sites/id`, **Page** `/sites/id/edit` (Publish counts
+  as Page), **Settings** `/sites/id/settings`. `<nav aria-label="Your
+page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
+  one, full width on a phone. No side menu: the old `SiteFrame`/`site-nav`
+  is gone. Add a tab only when a screen is used weekly (Design #3, Inbox,
+  Sales later); rarer things go in Settings. No "Back to" links on tab
+  screens.
+- "Make another site" is in the account menu (`AccountMenu`), not on a
+  site's screens.
+- In e2e, scope locators: `getByRole('navigation', { name: 'Your page' })`
+  for tabs, `getByRole('main')` for a screen's own buttons.
+
+## Home (`/sites/[workspaceId]`)
+
+Answers three things and nothing else: is my page up, what do I do next,
+what's my link. Visits and clicks join as a fourth with #27.
+
+- Top: `h1` site name, status badge (`data-status`, label only: "Live",
+  "Not live yet", "Taken down", "Paused by Levuche"; `src/lib/site-status.ts`),
+  "Changes not live yet" badge for viewers only, `GuideLink sites`.
+- Under the badge, once a version is live (also taken down or paused):
+  `[data-live-version]` "Version N, published 30 Nov 2026, 08:40 UTC"
+  from `site.liveVersion` and `site.livePublishedAt` (#21, #25). The badge
+  keeps its label alone: tests check `toHaveText('Live')`.
+- One next-step card, editors only, first that applies: `back-online` when
+  taken down and admin (`data-next="back-online"`, primary "Put back
+  online"); `publish` when live or taken down with changes
+  (`data-next="publish"`, primary link "Review and publish"; changes are
+  `hasDraftChanges(site) || policiesChanged(written)`, as on Publish, so a
+  policy published but not live yet counts); `setup` while
+  first steps aren't done (and not paused) → `FirstSteps`. None when all is
+  done. Changes waiting to go live beat optional setup (a live page with
+  no policies yet still says "Review and publish" first). Tests that mean
+  "no publish card" check `[data-next="publish"]`, not `[data-next]`:
+  `FirstSteps` marks its own next step with `data-next` too.
+- `FirstSteps` (`first-steps.tsx`, logic and `action` words in
+  `src/lib/first-steps.ts`): "Get your page out", "N of 4 done"; done steps
+  ticked, the next one bold with a filled number (`data-next`), later ones
+  links; one primary link under it (`data-next-step`, the step's
+  `action`). Policies' step ("Write or link your policies") links to
+  `settings?open=policies#policies` and is done when `policyCount`
+  (`src/lib/legal.ts`) is above 0: written policies, plus links for kinds
+  not written, as the footer counts them. Home and the editor's setup strip
+  both pass the written ones from `policyStore.list`.
+- "Your link" card: address (a link when live), `status.detail`,
+  `CopyAddress` with `share` (primary when nothing else is next, outline
+  otherwise; none until live). `PausedNotice` when paused.
+- Grid `grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]`; the
+  right `<aside aria-label="Preview">` (xl only) holds `PagePreview`, which
+  draws the page at 390 px into a 300×520 box inside `<PreviewMode>`,
+  `aria-hidden` **and** `inert`, with a bottom fade.
+- Not on Home (moved to Settings): name, teammates, billing, sharing look,
+  policies, search, taking the page down. No Edit or Publish buttons: the
+  Page tab is one tap away.
+
+## Settings (`/sites/[workspaceId]/settings`)
+
+- One card (`data-settings`, `max-w-2xl`) of `SettingRow`s
+  (`src/components/setting-row.tsx`, native `<details>`, `data-setting-row`,
+  title plus what it's set to now, chevron). In view: **name** ("Name, picture
+  and address", Buildbase's general settings via `SiteSettingButton`, then
+  `change-handle.tsx` for admins: `[data-held-handles]` and the "Change
+  your address" form, checked as typed by `useHandleCheck` in
+  `src/components/handle-check.ts`, shared with `/new`),
+  **sharing** (`ShareLookSettings`), **links** ("Short links and QR codes",
+  `short-links.tsx`, #30: a `[data-short-link=<name>]` row each with its
+  QR code drawn on the server with ui's `qrEncode`/`qrSvg` as an SVG data
+  address, Copy link, Download QR code and "Change where it goes"
+  (`changeShortLink`, intent save or remove); then the "New short link"
+  form (`addShortLink`); a note when the page isn't live),
+  **policies** (`PoliciesForm`; viewers a
+  read-only list), **payment** (`BILLING_VIEW` only, "Bought" / "Not bought
+  yet", Buildbase's subscription tab). Then **More**, closed, holding
+  `Part`s (`data-more`, h2): team, versions (`EarlierVersions`), private
+  (`PrivateLink`, both in `versions.tsx`), tags (`TagLinksSetting`), search
+  (`SearchSetting`), visibility (admins, live or taken down: "Take your
+  page down" danger / "Put back online"), then delete last (admins,
+  "Delete this page", `delete-site.tsx`, #26: `[data-delete-site]` form,
+  type the handle, checked by `pattern` and again in the `deleteSite`
+  action; says the 30 days and, when bought, that deleting doesn't refund).
+- A deleted page (#26): Home calls `getSite(id, true)` and shows
+  `deleted-site.tsx` (`[data-deleted-site]`, "<name> is deleted", the date
+  it goes for good, "Bring it back" for admins via `restoreSite`, "Make
+  another page"). Every other screen's `getSite(id)` redirects there. Home
+  runs `after(purgeOldSites)` to empty pages past the 30 days.
+- Deep links: `?open=<row>`; a part of More (`IN_MORE`) opens More. Add
+  `#<id>` to scroll. Actions that land here (rollback, private link) use
+  `done(..., 'versions')` in `publish/actions.ts`, which redirects to
+  `settings?open=versions&done=…`; `outcome()` (`publish/outcome.ts`) words
+  the status line for both screens.
+- `SiteSettingButton` (`site-switcher.tsx`) is an outline button that opens
+  a Buildbase settings tab ('general', 'users', 'subscription'), disabled
+  until Buildbase's current workspace is this site. Don't redesign those
+  screens.
+- Settings actions revalidate with `revalidatePath(path, 'layout')`, and a
+  row's `<details>` stays open across the re-render because `open` doesn't
+  change.
 
 ## Editor (`/sites/[workspaceId]/edit`)
 
-- Header: back `IconLink`, `h1` "Edit your page", "Changes save as you go.
-  Visitors see them once you publish.", primary Publish link.
-- `page-editor.tsx`: `flex flex-col gap-6 lg:flex-row lg:items-start
-lg:gap-8`.
-  - Left (`w-full lg:max-w-md xl:max-w-lg`): blocks list with save status
-    (`[data-save]`), rows with up/down/remove icon buttons and an inline
-    "Remove X?" confirm, "Add a block", then the selected block's settings
-    card with a `<details>` "Look" group.
-  - Right (`flex-1 lg:sticky lg:top-4`): screen switch (icon buttons with
-    `aria-pressed`), preview at phone 390, tablet 820, desktop 1200 max
-    width, scrolls inside `lg:max-h-[calc(100dvh-7rem)]`. **Sticky goes on
-    the preview column, not the long settings column.**
+- Making a page (`new/actions.ts`) redirects to the editor, not Home (#18).
+  e2e `makeSite` helpers wait for `/edit` and then `goto` Home, so tests
+  that start on Home keep working; new tests can stay in the editor.
+- Until the first publish, `edit/page.tsx` passes `setup` (the policy link
+  count) and the editor draws `SetupStrip` (`[data-setup-strip]`,
+  `[data-setup-count]` "n of 4 steps done", "See your steps" to Home). It
+  counts `firstSteps` from the editor's current blocks, so it moves as soon
+  as a link is added. Not shown to viewers.
+- Design tab (#3): a "Sections | Design" switch (`[data-editor-tabs]`,
+  `aria-pressed` buttons) above the left column swaps the section list for
+  `edit/design-panel.tsx` (h2 "Design"; the h2 "Sections" only shows on its
+  tab). It picks a look (`[data-look]` tiles over `SITE_LOOK_NAMES`), two
+  colours ("Buttons and links", "Page background"), a page background
+  (`[data-page-backgrounds]`, `PAGE_BACKGROUNDS`: Plain, Glow, Fade, Dots,
+  Grid, and "Where the glow starts" for a glow), a font (`DESIGN_FONTS`)
+  and the frame. Design saves through `saveDesign` (debounced on the
+  `'design'` timer key) into `sites.theme`; the frame through
+  `savePageFrame` into `pages.frame`. Both go live with the next publish.
+- `src/lib/design.ts` owns the theme: `readDesign` is the only way a saved
+  theme reaches CSS (render, draft link, Home, editor all call it), and
+  `designTheme(readDesign(raw))` is what `CreatorPage` gets. A page that
+  never picked a look stores `{}` and `designTheme({})` is `{}`, so old
+  pages keep ui's default look; never default it to a look. `withAccent`
+  and `withBackground` run `fixContrast`, and `design.test.ts` checks every
+  look × colour passes `contrastIssues`. The page background is
+  `SiteTheme.background` (ui 0.8.0): `readDesign` keeps glow, gradient and
+  pattern through ui's `cleanPageBackground` and drops a picture until page
+  picture uploads exist (it would need `keptFiles` and the publish check).
+  Every change that touches colours, the look or the background runs
+  `fitBackground` (ui's `fixPageBackground`, a fainter glow or pattern), so
+  pick a look with `withLook`, not `lookDesign`, to keep the background.
+  `designProblems` adds ui's `pageBackgroundIssues` to `contrastIssues`. Fonts are device stacks only (the
+  live CSP allows no font files). `serve.ts` and the share picture still
+  read the raw theme.
+
+Owner's picks (30 Nov 2026): sections open in place, one Add, Publish as a
+sheet, a phone bar, creators' words on screen ("section", "Style",
+"Saved", "Update your page").
+
+- Page (`edit/page.tsx`): `SiteTabs current="page"`, then `PageEditor` with
+  `heading` (h1 "Edit your page"), `help` (`GuideLink editing`), `notice`
+  (`PrivacyReminder`) and `publishing` (`published`, `changes`, `paid`,
+  `status` from the server).
+- Top row: heading left; Help, then `[data-editor-bar]`: the save line
+  (`[data-save]`, "Saving…", "Saved" or the error; viewers "You can look at
+  this page, but not change it.") and Publish (`[data-open-publish]`,
+  "Publish" until the first version, then "Update your page"). Below `lg`
+  the bar is `max-lg:fixed` at the bottom with a Preview / Edit switch
+  (`view` state hides one column with `max-lg:hidden`); the editor adds
+  `max-lg:pb-24`, and the pasted notice sits above it. **One** status
+  element serves both places, so e2e's `[data-save]` stays unique. "Saved"
+  shows only when no save is in flight **and** no debounced change waits
+  in `timers` (a quick save must not report Saved while another change is
+  still waiting; e2e reloads on "Saved").
+  Beside it, a screen-reader-only `role="status"` `[data-moved]` says where
+  the last moved block went ("Text moved to 3 of 4."), set in `place()`, so
+  Up/Down, the frame's arrows and drag all announce (#9). Scope e2e status
+  checks to `[data-save]` or `[data-moved]`, never a bare
+  `getByRole('status')` in the editor.
+  In e2e's phone project only one column shows: call the spec's
+  `seePreview(page)` (clicks the bar's Preview when it's visible) before a
+  `toBeVisible`, `getByRole` or click in `[data-preview-screen]`, and again
+  after a reload. Anything that opens a field ("Add what it is", a part
+  picked on the page, a frame's Edit) switches back to the list.
+- Columns `flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8`.
+  - Left (`w-full lg:max-w-md xl:max-w-lg`): h2 "Sections", an `<ol>` of
+    accordion items: `<h3><button aria-expanded aria-controls>` with the
+    number, name and a chevron; the open one (`data-open`, the selected
+    block, Profile on load) holds its fields, a closed `<details>` "Style"
+    when it has look fields, and Up, Down, Duplicate, Remove (labelled
+    "Move X up", "Remove X"…). Remove is immediate; the note says "Removed
+    X." with Undo (and Ctrl+Z) for 10 s, which re-adds the block with its
+    props at its place, open. Profile is open on load and a restored or
+    added section opens, so a test that clicks its button **closes** it:
+    check `aria-expanded` instead. Then one dashed "Add a section" button.
+  - Right (`flex-1 lg:sticky lg:top-4`): screen switch (lg only: a phone
+    shows the phone preview), preview at phone 390, tablet 820, desktop
+    1200 max width, scrolls inside `lg:max-h-[calc(100dvh-7rem)]`. **Sticky
+    goes on the preview column, not the long settings column.** A part
+    picked on the preview switches a phone back to the list.
   - The preview is `@levuche/ui` `<EditMode onEdit onPick readValue>`; each
-    block sits in `<BlockFrame>` (drag, move, duplicate, settings, delete,
-    insert below). Read-only users get `<PreviewMode>` and no frame
-    handlers. The editor owns the block list and undo; blocks never draw
-    their own editor buttons.
+    block sits in `<BlockFrame>` with `FRAME_LABELS` (add "Add a section
+    below", settings "Edit", delete "Remove", which removes at once).
+    Read-only users get `<PreviewMode>` and no frame handlers. The editor
+    owns the block list; blocks never draw their own editor buttons.
+- Sheets: `Sheet` (`src/components/sheet.tsx`), a native modal `<dialog>`
+  (`showModal()` on a ref), bottom sheet on a phone, centred above `sm`,
+  closes on Escape, Close or a backdrop tap. Never put `flex` on the
+  dialog itself (it would show while closed); lay out the inner div.
+  - "Add a section" (`#add-section`): "Paste a link" form first, then
+    "Or pick a section" tiles from `EDITOR_BLOCKS`; a pick adds at the end
+    and opens it.
+  - Publish (`#publish-page`, "Publish your page" / "Update your page"),
+    first that applies: paused; fixes from `blockProblems` on the blocks as
+    they are now, each with "Fix x" that opens the section; not bought →
+    "Buy your page" link to `/publish`; nothing changed → says so; else a
+    form posting `publishSite` with "What changed? (optional)", disabled
+    while a save is pending. It lands on `/publish?done=published-N`.
 - Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (creator-header,
-  social-icons, link-list, text-block, site-image). The settings panel is
+  social-icons, link-list, text-block, site-image) are the "Add a section"
+  sheet and the frame's "Add a section here" menu. `LINK_BLOCKS` (players, social card,
+  calendar, tickets, booking page, map, QR code) are added only from a
+  pasted link; `OFFERED_BLOCKS` is both, and is what `isEditorBlock`,
+  `blockPanel`, the save actions and `pageBlocks` accept. A block in
+  `LINK_BLOCKS` is drawn from `LINK_BLOCK_COMPONENTS` in
+  `src/components/page-blocks.tsx` with readyProps as they are. The settings panel is
   generated from ui's registry (`blockInfo`, `LOOK_SETTINGS`); a new ui prop
   shows up by itself. Fields carry `data-setting` paths;
   `src/lib/edit-paths.ts` reads and sets values by path, so a part picked on
@@ -109,23 +300,190 @@ lg:gap-8`.
 - `creator-header` renders `headingAs="p"` in the app so the screen's h1
   stays unique; creator pages inside the app reset to `text-base`.
 
+### Pasting a link (#12)
+
+- `src/lib/paste-link.ts` `linkChoices(text)` picks the blocks, best first,
+  **only with ui's own checks**: `isSafeHref` (is it a link at all; only
+  one absolute http(s) address, no words around it), `embedFor(link, {
+youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
+  `socialProfileHref` round-tripped (the platform's address for the handle
+  in the link must be the same address) for profiles. Keep no list of
+  sites in the app: a site ui doesn't know becomes a link. If a booking or
+  map link should be told apart, that parser belongs in ui first.
+- One choice (player, calendar, tickets) is added at once; more (profile:
+  card or link; any other page: link, link card, booking page, map, QR
+  code) open
+  `LinkMenu` (`edit/link-menu.tsx`): `role="menu"` with `menuitem`s named
+  by their label and described by their hint, first item focused, arrows,
+  Home/End, Escape, Cancel or a click outside close it and focus goes back.
+- Where: right after the selected block (the profile when the editor
+  opens), at the end when none is. `addAt` returns the new block. The grid
+  places it on every screen (`besideLayouts`; a saved arrangement goes
+  through ui's `fitLayout`, which adds new blocks at the bottom).
+- The paste listener is on `document` and ignores pastes into inputs,
+  textareas, selects and contenteditable (the page's own words). The "Or
+  paste a link" field in the Add card does the same for touch screens,
+  where there's no paste outside a field (`noValidate`, its own error).
+- `PastedNotice` (fixed, bottom, `role="status"`): "Added X." with Undo
+  (`aria-label` "Undo adding X"), "Add <missing field>" (focuses it) and
+  Dismiss; Ctrl/Cmd+Z outside a field also undoes while it shows.
+  "Removed X." goes after 5 s. Blocks start with only the link, so most
+  show "Add what it is to show this block." until typed.
+- Link card (#5): starts with `{ href, title: site name }`, then
+  `fillFromPage` calls the server action `readLinkCard`, which reads the
+  page's head (`src/lib/link-details.ts`: open-web addresses only, every
+  redirect checked, 5 s, 512 KB, `LINK_LIMITER` 30 a minute per creator)
+  and copies its preview picture and PNG/JPEG/WebP icon into the site's
+  pictures (`keepPicture`; .ico and SVG icons are skipped). `fillLinkCard`
+  fills only fields still empty or the starting site name, so typing
+  during the read wins. The note says "Reading the page…", then "filled in
+  from the page" or "couldn't be read, so check its title". e2e pastes a
+  `.example` address, which is never fetched, so CI needs no web.
+- Live pages (levuche.page) run no script and frame nothing (`app-sites`),
+  so players, maps, calendars and booking pop-ups show only their cover
+  there until that changes. Packs aren't checked by the app yet: the media
+  pack's players are offered to everyone.
+
+## Policies (Settings → "Your policies")
+
+The row lists the policies written in Levuche first (`policyStore.list`,
+each with `policyStanding`: what the live page shows and anything newer),
+then New policy, then the links form under "Links to policies on another
+site". New policy offers the four suggested kinds the page doesn't have,
+then Something else with a title (`createPolicy` picks a free address).
+The editor (`policy-editor.tsx`, `aria-label="Your policy"`) saves the
+draft 1.2 s after typing stops by `requestSubmit(save)`, so Save draft
+works without script too. With script, `onSubmit` prevents the default
+and sends the `FormData` through `startTransition`: a form's own action
+makes React reset uncontrolled fields to `defaultValue`, which undid every
+autosave and anything typed while it ran. Its buttons type the rich text marks
+(`src/lib/policy-format.ts`). A button's face is a letter or an icon,
+never words missing from its `aria-label`: a typed "1." on Numbered list
+failed axe's `label-content-name-mismatch`, so the lists are icons. Bold and italic leave
+spaces at the selection's ends outside the marks (`**Who **` isn't bold, and
+a double-click takes the trailing space). "Publish this version" is a `<dialog>`
+inside the same form: its submit sends `intent=publish`, which saves and
+publishes in one action. When the page is live and bought
+(`canRepublish`), it has two buttons instead: "Put it on my live page now"
+(`intent=publish-now`, then `siteStore.republish`) and "Wait for my next
+page publish". A published version the live page doesn't show offers "Put
+it on my live page now" (`putOnLivePage`); a live one offers "Take it off
+my live page now" (`keep=false`) before it can be removed. A policy with no draft shows its newest version
+with Start a new version; `?version=N` reads an older one. Every policy
+screen says it's a starting point and not legal advice; never call a
+policy "compliant".
+
+The old `/policies` route only redirects. `PoliciesForm`: a box per policy (`type="url"`, `noValidate`, so the
+server's message is the one shown), hint under each label, errors per box
+with `aria-invalid`, `role="status"` / `role="alert"` scoped to the form
+(`aria-label="Your policy links"`). `savePolicies` checks `SITE_EDIT`.
+`PrivacyReminder` (`src/components/privacy-reminder.tsx`) shows on the
+editor and on Publish when a block sells or collects details and there's no
+Privacy policy link and no written Privacy policy with a published version
+(a draft doesn't go out with the page). Both screens pass `policyStore.list`
+as `written` (`privacyReminder`, `draftPrivacyReminder`). It never hides
+Publish.
+
 ## Publish (`/sites/[workspaceId]/publish`)
 
-`publishProblems(draft)` lists "Needs a fix" items linking to
-`edit?block=<id>`; Publish shows only when none. Then the buy box if not
-paid (`levuche-sign-in-billing`), publish form with optional note (≤200),
-versions with "Make live", private preview link toggle. Outcome via
-`?done=`.
+Under the Page tab; h1 always "Publish". `publishProblems(draft, kept)`
+(`src/lib/publish.ts`) lists "Needs a fix" items linking to
+`edit?block=<id>`; Publish shows only when none. It also flags an uploaded
+picture no longer kept for the page (`kept` from `keptFiles` over
+`draftFiles`; `MISSING_PICTURE` on that block) and colours too faint to
+read (`designProblems`, ui's `contrastIssues`, one `Design` item linking to
+`edit?tab=design`). The editor's Publish sheet runs the same checks
+client-side: `missingFiles` comes from `edit/page.tsx`, the design from
+its state. `publishSite` re-runs them on the server. Then the buy box if not paid (`levuche-sign-in-billing`), then the
+publish form with an optional note (≤200), only when never published or
+the draft has changes or `policiesChanged`. The form, and the editor's
+Publish sheet, list the policies (`PolicyPins`, `policies/policy-pins.tsx`):
+each published one ticked at its newest version, drafts as "not included,
+publish it first". A hidden `policies` field marks that a choice was made,
+so `chosenPolicies(form)` reads none ticked as none, and no field as all.
+Earlier versions (Settings → More) list each version's policies. Right after publishing, a `data-live-link` card
+"Your page is live" with the link and a primary Share. Earlier versions
+and the private link are in Settings → More. Outcome via `?done=`.
+
+## Help (`/help`, `/help/[guide]`)
+
+- **Public.** `src/app/help/` sits outside `(app)`, with its own header
+  (wordmark, "Help", outline "Dashboard"); it calls neither `requireUser()`
+  nor `getUser()`. Don't move it under `(app)`: that layout asks for a
+  session.
+- **Guides are `docs/help/*.md`**, imported as text at build time
+  (`turbopack.rules['*.md'] = { type: 'text' }` in `next.config.ts`, types
+  in `src/markdown.d.ts`). Nothing reads the disk at run time (the Worker
+  has none). A new guide is listed by hand in `src/lib/help-guides.ts`
+  (`SOURCES`, in list order); `src/lib/help.test.ts` fails while a file is
+  missing there, a guide has no `#` title, first paragraph or "If something
+  goes wrong" section, or a link to another guide or heading is broken.
+- **Reader** `src/lib/help.ts` (no dependency): headings, paragraphs,
+  lists, strong, emphasis, code, code blocks, links. It builds a tree that
+  `src/components/help-markdown.tsx` draws as React elements, never
+  `dangerouslySetInnerHTML`; HTML in a file is shown as words. Links open
+  only for https, `other-guide.md` (→ `/help/other-guide`), `#heading` and
+  `/app-path`; anything else keeps its words and loses the link. Straight
+  quotes become curly ones outside code. The file's `#` is the screen's h1
+  (`text-title`), `##` is h2 (`text-section`), `###` h3 (`text-item`).
+- **Search** `searchGuides` matches every word against the starts of words
+  (title 3, summary and headings 2, the rest 1), ignoring case, accents and
+  apostrophes. `HelpSearch` (client) filters as you type and keeps
+  `?q=` in the address with `history.replaceState`; without JavaScript the
+  same box is a GET form and the server filters by `?q=`. The count line
+  is `role="status"`; the list is `[data-help-guides]`, each card a
+  stretched link inside an h2.
+- **Links from screens**: `<GuideLink guide="…" />`
+  (`src/components/guide-link.tsx`, client), a quiet "Help" button whose
+  name is "Help: <guide title>". Sites list and Make a site → `sites`, Home and
+  Settings → `sites`, editor → `editing`, publish → `publishing`, New
+  policy and a policy's screen → `policies`. A new screen with a guide adds
+  one. A new guide's words must not match an existing search test in
+  `e2e/help.spec.ts` (such as "older version", which expects one guide).
+- **Help opens in place** (owner, 30 Nov 2026: "moving to other pages for
+  help is not a good idea"). `HelpPanelProvider` (`src/components/
+help-panel.tsx`) wraps the `(app)` layout with `GUIDES` (about 10 KB of
+  guides, sent once) and draws one `<dialog data-help-panel>`. From
+  Tailwind's `lg` (64rem) it's a side panel at the right under the header,
+  opened with `show()` so the screen beside it still works; below `lg` a
+  full-screen sheet opened with `showModal()`. Both close with "Close help"
+  or Escape (the side panel handles Escape itself, inside the panel) and
+  give focus back to what opened them; each view focuses its h2 title.
+  `GuideLink` and the account menu's Help call `useHelpPanel().openHelp()`
+  on a plain click and stay real links to `/help…` for a new tab. In the
+  panel, links to `/help` or `/help/<slug>#place` swap the view, links to
+  an app path navigate and close it; `HelpSearch inPanel` leaves the
+  address alone and its cards are h3; `HelpMarkdown headingLevel={3}`
+  moves a guide's headings down one. The public `/help` pages stay for
+  people signed out and for links shared elsewhere.
+- Writing a guide: the voice of the others (plain, short, second person,
+  steps, then "If something goes wrong" quoting the screen's own messages).
+  Name buttons exactly as the screen does, in bold. Only features that are
+  on `dev`. Pictures or recordings of the steps are still to come (#37).
 
 ## Decisions the owner made (keep them)
 
 - The app uses the product scale (20/17/15 px), not levuche.com's page
   scale (app#62).
-- Actions at the top of the overview, link row with icon buttons, settings
-  as icons with tooltips, phone preview on the right (#73).
-- Editor: icon rows for block actions, a segmented screen switch, preview
-  stays in view while settings scroll (#73), edit in place on the preview
-  (#74).
+- For creators, not developers (30 Nov 2026, app#91): three tabs not a side
+  menu; one Settings screen with four rows in view and the rest under
+  More; Home shows status, one next step and the link; land in the editor
+  after making a site; creators' words ("page", "section", "Update your
+  page" after the first publish). Phone preview on the right of Home (#73).
+- Words on screen (30 Nov 2026): a creator has **pages** made of
+  **sections**. Never show "site" or "block" to a creator: not in buttons,
+  headings, errors, page titles or the help guides (`docs/help/`). Code,
+  routes (`/sites/…`), tables and the `sites` guide slug keep their names.
+  Staff screens (`/staff`) and the visitor-facing "Site policies" nav keep
+  "site". Before you push, check with
+  `grep -rnE "\b([Tt]his|[Tt]he|[Aa]|[Yy]our|[Aa]nother|[Ee]ach|[Nn]ew|[Oo]ne) (site|block)s?\b|\b(Site|Block)s? name|(site|block)’s" src --include=*.ts --include=*.tsx`
+  and read what's left: comments, `/staff/` and "the sites you link to"
+  (other websites) are fine. e2e makes a page with `getByLabel('Page name')` and
+  `getByRole('button', { name: 'Make the page' })`.
+- Editor: sections open in place with their actions inside, one Add
+  sheet, Remove with Undo instead of a confirm, Publish as a sheet, a phone
+  bar (30 Nov 2026, app#93); a segmented screen switch and the preview in
+  view while settings scroll (#73); edit in place on the preview (#74).
 - Don't redesign Buildbase screens (account, teammates, billing); open them.
 
 ## Checking your change
@@ -134,7 +492,28 @@ versions with "Make live", private preview link toggle. Outcome via
 app-dev after merge: phone and desktop, light and dark, signed in
 (`levuche-live-check`). Test hooks: `data-save`, `data-editor-block`,
 `data-preview-screen`, `data-status`, `data-overview-preview`,
-`data-setting`. Copy tests: grant `clipboard-read`/`clipboard-write`
+`data-setting`, `data-sharing`, `data-share-preview`, `data-search-state`
+(`e2e/sharing.spec.ts`), `data-guide`, `data-guide-link`, `data-help-guides`,
+`data-link-menu`, `data-pasted-notice`, `data-site-tabs`, `data-tab`,
+`data-first-steps`, `data-step`, `data-next`, `data-editor-bar`, `data-open-publish`,
+`data-open`, `data-sheet`, `data-next-step`,
+`data-settings`, `data-setting-row`, `data-more`, `data-live-link`,
+`data-share`, `data-tag-links`. Paste in e2e by
+dispatching a `ClipboardEvent('paste')` with a `DataTransfer`
+(`e2e/paste-link.spec.ts`): headless Chromium doesn't paste on Ctrl+V.
+
+Settings' rows are closed `<details>`, and Chrome doesn't run a
+transition inside one until it opens (a `SiteSettingButton` turning on is
+one). `e2e/a11y.ts` waits only for animations on what's drawn
+(`checkVisibility()`), or it would wait forever (app#91).
+
+Unit tests that need `@levuche/ui` (it ships `.ts`/`.tsx` with imports
+without extensions, which node can't load from node_modules) import
+`../test/load-ui.ts` first and then the code under test with `await
+import(...)`; `src/test/ui-hooks.mjs` compiles ui's files with the
+TypeScript already installed (`paste-link.test.ts`, `page-layout.test.ts`).
+App files imported that way use relative `.ts` imports (`blocks.ts` now
+imports `./site.ts`). Copy tests: grant `clipboard-read`/`clipboard-write`
 and scope the status to `getByRole('region', { name: 'Your link' })`
 (`e2e/sites.spec.ts`). `CopyAddress` empties its status line before
 saying "Copied." so a second press is heard (app#79).

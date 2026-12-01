@@ -10,10 +10,18 @@ import { after, before, test } from 'node:test';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from '../../src/lib/db.ts';
+import { policyStore } from '../../src/lib/policy-store.ts';
+import { shortLinkStore } from '../../src/lib/short-link-store.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
-import { locate } from './locate.ts';
+import { locate, movedTo } from './locate.ts';
 import { failed, type Renderer, serve, type SitesEnv } from './serve.ts';
-import { androidOpenUrl, inAppBrowser, sitemapXml } from './visitor.ts';
+import {
+  androidOpenUrl,
+  finish,
+  inAppBrowser,
+  pickEncoding,
+  sitemapXml,
+} from './visitor.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-sites-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -45,15 +53,31 @@ after(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-/** Draws a page as its path and block count, and a missing page as why. */
-const renderer: Renderer & { drawn: number } = {
+/**
+ * Draws a page as its path, block count, noindex and sharing picture, a
+ * missing page as why, and a sharing picture as the name it shows.
+ */
+const renderer: Renderer & { drawn: number; pictures: number } = {
   drawn: 0,
-  page({ site, page, inApp }) {
+  pictures: 0,
+  page({ site, page, inApp, noindex, sharePicture, policies }) {
     renderer.drawn += 1;
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} inApp=${inApp}`;
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}`;
+  },
+  policy({ site, policy, noindex, policies }) {
+    renderer.drawn += 1;
+    return `policy ${site.handle}/${policy.slug} v${policy.number} ${policy.title}: ${policy.body} noindex=${noindex} footer=${policies.map((one) => one.slug).join(',')}`;
+  },
+  async share({ card }) {
+    renderer.pictures += 1;
+    return new TextEncoder().encode(`picture of ${card.name}`)
+      .buffer as ArrayBuffer;
   },
   intro({ url }) {
     return `intro ${url}`;
+  },
+  icon(name) {
+    return `icon ${name}`;
   },
   missing({ why }) {
     return `missing ${why}`;
@@ -110,6 +134,18 @@ test('addresses: a handle per subdomain, or per path on the dev host', () => {
     }
   );
   assert.equal(locate(new URL('https://sites-dev.levuche.com/'), config), null);
+
+  // An old handle's page at the new one, with its query (#31).
+  const old = new URL('https://sam.levuche.page/Shop/?utm_source=x');
+  assert.equal(
+    movedTo(locate(old, config)!, 'sam-rivera', old),
+    'https://sam-rivera.levuche.page/shop?utm_source=x'
+  );
+  const dev = new URL('https://sites-dev.levuche.com/sam/go/spring');
+  assert.equal(
+    movedTo(locate(dev, config)!, 'sam-rivera', dev),
+    'https://sites-dev.levuche.com/sam-rivera/go/spring'
+  );
 });
 
 test('a live site serves its published home page, cached by version', async () => {
@@ -218,6 +254,128 @@ test('an address no handle could have gets a page, not bare text', async () => {
   }
 });
 
+test('every host has Levuche’s icons at its root, whatever its site’s state', async () => {
+  await liveSite('ws-icons', 'icon-look');
+  const dev: SitesEnv = {
+    ...env,
+    SITES_PATH_HOST: 'sites-dev.levuche.com',
+    SITES_NOINDEX: 'true',
+  };
+  for (const [name, type] of [
+    ['favicon.ico', 'image/x-icon'],
+    ['favicon.svg', 'image/svg+xml'],
+    ['apple-touch-icon.png', 'image/png'],
+  ]) {
+    for (const host of [
+      'https://icon-look.levuche.page',
+      'https://not-taken-yet.levuche.page',
+      'https://sa.levuche.page',
+      'https://levuche.page',
+      'https://www.levuche.page',
+    ]) {
+      const response = await get(`${host}/${name}`);
+      assert.equal(response.status, 200, `${host}/${name}`);
+      assert.equal(await response.text(), `icon ${name}`);
+      assert.equal(response.headers.get('Content-Type'), type);
+      assert.equal(
+        response.headers.get('Cache-Control'),
+        'public, max-age=86400'
+      );
+    }
+    const onDev = await serve(
+      new Request(`https://sites-dev.levuche.com/${name}`),
+      dev,
+      renderer
+    );
+    assert.equal(onDev.status, 200);
+    assert.equal(onDev.headers.get('X-Robots-Tag'), 'noindex, nofollow');
+  }
+  // Only at the root: a page's own address under a site is still its own.
+  assert.equal(
+    (await get('https://icon-look.levuche.page/shop/favicon.ico')).status,
+    404
+  );
+});
+
+test('answers carry no-transform, and text is compressed by the Worker', async () => {
+  assert.equal(pickEncoding('gzip, deflate, br, zstd'), 'br');
+  assert.equal(pickEncoding('gzip;q=1.0, br;q=0'), 'gzip');
+  assert.equal(pickEncoding('*'), 'gzip');
+  assert.equal(pickEncoding('identity'), null);
+  assert.equal(pickEncoding(null), null);
+
+  const browser = { method: 'GET', acceptEncoding: 'gzip, br' };
+  const page = finish(
+    new Response('<p>hi</p>', {
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'public, max-age=0, must-revalidate',
+        Vary: 'User-Agent',
+      },
+    }),
+    browser
+  );
+  assert.equal(
+    page.headers.get('Cache-Control'),
+    'public, max-age=0, must-revalidate, no-transform'
+  );
+  assert.equal(page.headers.get('Content-Encoding'), 'br');
+  assert.equal(page.headers.get('Vary'), 'User-Agent, Accept-Encoding');
+  assert.equal(await page.text(), '<p>hi</p>');
+
+  // A page with no caching says so, and a browser that takes no
+  // compression gets the page as it is.
+  const missing = finish(
+    new Response('<p>gone</p>', {
+      status: 404,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+      },
+    }),
+    { method: 'GET', acceptEncoding: null }
+  );
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get('Cache-Control'), 'no-store, no-transform');
+  assert.equal(missing.headers.get('Content-Encoding'), null);
+  assert.equal(missing.headers.get('Vary'), 'Accept-Encoding');
+
+  // Pictures aren't compressed again; redirects and 304s have no body to.
+  const png = finish(
+    new Response(new Uint8Array([1, 2]), {
+      headers: { 'Content-Type': 'image/png' },
+    }),
+    browser
+  );
+  assert.equal(png.headers.get('Cache-Control'), 'no-transform');
+  assert.equal(png.headers.get('Content-Encoding'), null);
+  const moved = finish(
+    Response.redirect('https://levuche.page/', 301),
+    browser
+  );
+  assert.equal(moved.status, 301);
+  assert.equal(moved.headers.get('Location'), 'https://levuche.page/');
+  assert.equal(moved.headers.get('Content-Encoding'), null);
+  const same = finish(
+    new Response(null, {
+      status: 304,
+      headers: { 'Content-Type': 'text/html; charset=utf-8', ETag: 'W/"v1"' },
+    }),
+    browser
+  );
+  assert.equal(same.status, 304);
+  assert.equal(same.headers.get('Content-Encoding'), null);
+
+  // A HEAD answer says what the GET would send.
+  const head = finish(
+    new Response(null, {
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    }),
+    { method: 'HEAD', acceptEncoding: 'gzip' }
+  );
+  assert.equal(head.headers.get('Content-Encoding'), 'gzip');
+});
+
 test('when answering fails, the visitor gets the error page', async () => {
   const response = await failed(
     new Request('https://sam.levuche.page/shop'),
@@ -235,7 +393,10 @@ test('when answering fails, the visitor gets the error page', async () => {
   // And plain text if even that page can't be drawn.
   const broken: Renderer = {
     page: () => '',
+    policy: () => '',
+    share: async () => new ArrayBuffer(0),
     intro: () => '',
+    icon: () => '',
     missing: () => {
       throw new Error('no');
     },
@@ -348,7 +509,7 @@ test('a social app’s own browser is told apart, and gets its own copy', async 
   const page = await get('https://in-app.levuche.page/', {
     headers: { 'User-Agent': instagram },
   });
-  assert.match(await page.text(), /inApp=android$/);
+  assert.match(await page.text(), /inApp=android policies=$/);
   assert.match(page.headers.get('ETag') ?? '', /-android-/);
 });
 
@@ -365,4 +526,312 @@ test('the sitemap leaves out pages kept to their link, and escapes addresses', (
   assert.match(xml, /<loc>https:\/\/sam\.levuche\.page\/<\/loc>/);
   assert.doesNotMatch(xml, /secret/);
   assert.match(xml, /a&#38;b/);
+});
+
+test('a live site has a sharing picture, at an address that changes with it', async () => {
+  const { store, site } = await liveSite('ws-share', 'share-me');
+  const cache = memoryCache();
+  const page = await (
+    await get('https://share-me.levuche.page/', {}, cache)
+  ).text();
+  const picture =
+    /picture=(https:\/\/share-me\.levuche\.page\/share-([0-9a-f]{16})\.png)/.exec(
+      page
+    );
+  assert.ok(picture, page);
+  const [, address, hash] = picture;
+
+  const drawn = renderer.pictures;
+  const first = await get(address, {}, cache);
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get('Content-Type'), 'image/png');
+  assert.equal(
+    first.headers.get('Cache-Control'),
+    'public, max-age=31536000, immutable'
+  );
+  assert.equal(
+    first.headers.get('Cross-Origin-Resource-Policy'),
+    'cross-origin'
+  );
+  assert.equal(await first.text(), 'picture of share-me');
+  assert.equal(first.headers.get('X-Levuche-Cache'), 'miss');
+  const again = await get(address, {}, cache);
+  assert.equal(again.headers.get('X-Levuche-Cache'), 'hit');
+  assert.equal(renderer.pictures, drawn + 1);
+
+  // A publish that changes nothing the picture shows keeps its address.
+  assert.equal(await store.publish(site.id, 'user-1', null), 2);
+  assert.match(
+    await (await get('https://share-me.levuche.page/', {}, cache)).text(),
+    new RegExp(`share-${hash}\\.png`)
+  );
+
+  // A new name is a new picture, and the old address leads to it.
+  const [home] = await store.pages(site.id);
+  const [header] = await store.blocks(home.id);
+  assert.ok(await store.updateBlock(header.id, { name: 'Sam Rivers' }));
+  assert.equal(await store.publish(site.id, 'user-1', null), 3);
+  const moved = await get(address, {}, cache);
+  assert.equal(moved.status, 302);
+  const now = moved.headers.get('Location') ?? '';
+  assert.match(
+    now,
+    /^https:\/\/share-me\.levuche\.page\/share-[0-9a-f]{16}\.png$/
+  );
+  assert.notEqual(now, address);
+  assert.equal(
+    await (await get(now, {}, cache)).text(),
+    'picture of Sam Rivers'
+  );
+
+  // A site that isn't live has none.
+  await store.setOffline(site.id, true);
+  assert.equal((await get(now)).status, 404);
+});
+
+test('a site hidden from search says noindex at once, with no sitemap', async () => {
+  const { store, site } = await liveSite('ws-hide', 'hide-me');
+  const cache = memoryCache();
+  const listed = await get('https://hide-me.levuche.page/', {}, cache);
+  assert.equal(listed.headers.get('X-Robots-Tag'), null);
+  assert.match(await listed.text(), /noindex=false/);
+
+  // No publish needed: the next visit is told not to list the page.
+  assert.ok(await store.setHiddenFromSearch(site.id, true));
+  const hidden = await get('https://hide-me.levuche.page/', {}, cache);
+  assert.equal(hidden.headers.get('X-Robots-Tag'), 'noindex');
+  assert.equal(hidden.headers.get('X-Levuche-Cache'), 'miss');
+  assert.match(await hidden.text(), /noindex=true/);
+  assert.notEqual(hidden.headers.get('ETag'), listed.headers.get('ETag'));
+  const kept = await get('https://hide-me.levuche.page/', {}, cache);
+  assert.equal(kept.headers.get('X-Levuche-Cache'), 'hit');
+  assert.equal(kept.headers.get('X-Robots-Tag'), 'noindex');
+
+  // Search engines may still crawl it, to read the noindex, but get no sitemap.
+  const robots = await (
+    await get('https://hide-me.levuche.page/robots.txt')
+  ).text();
+  assert.match(robots, /Allow: \//);
+  assert.doesNotMatch(robots, /Sitemap/);
+  assert.equal(
+    (await get('https://hide-me.levuche.page/sitemap.xml')).status,
+    404
+  );
+
+  // Shown again, the listed copy comes back.
+  assert.ok(await store.setHiddenFromSearch(site.id, false));
+  const back = await get('https://hide-me.levuche.page/', {}, cache);
+  assert.equal(back.headers.get('X-Robots-Tag'), null);
+  assert.equal(back.headers.get('X-Levuche-Cache'), 'hit');
+});
+
+/** A written policy on `siteId`, published once with `body`. */
+async function writtenPolicy(
+  workspaceId: string,
+  siteId: string,
+  slug: string,
+  body: string
+) {
+  const policies = policyStore(env.DB, { workspaceId });
+  const made = await policies.create(siteId, 'privacy', {
+    title: 'Privacy policy',
+    description: 'How I use your details',
+    slug,
+    body,
+  });
+  assert.ok(made && typeof made === 'object');
+  assert.equal(
+    await policies.publish(siteId, made.id, { note: null, by: 'user-1' }),
+    1
+  );
+  return { policies, id: made.id };
+}
+
+test('a live site shows the policies its page version pins, at their own addresses', async () => {
+  const { store, site } = await liveSite('ws-pol', 'pol-one');
+  const { policies, id } = await writtenPolicy(
+    'ws-pol',
+    site.id,
+    'privacy',
+    'First words'
+  );
+  const cache = memoryCache();
+
+  // Published, but not on the live page until a page publish pins it.
+  assert.equal(
+    (await get('https://pol-one.levuche.page/privacy', {}, cache)).status,
+    404
+  );
+  assert.equal(await store.publish(site.id, 'user-1', null), 2);
+
+  const shown = await get('https://pol-one.levuche.page/privacy', {}, cache);
+  assert.equal(shown.status, 200);
+  assert.equal(
+    await shown.text(),
+    'policy pol-one/privacy v1 Privacy policy: First words noindex=false footer=privacy'
+  );
+  assert.equal(shown.headers.get('X-Levuche-Cache'), 'miss');
+  assert.equal(
+    (await get('https://pol-one.levuche.page/privacy', {}, cache)).headers.get(
+      'X-Levuche-Cache'
+    ),
+    'hit'
+  );
+  // Every page's footer lists it.
+  assert.match(
+    await (await get('https://pol-one.levuche.page/', {}, cache)).text(),
+    /policies=privacy@1$/
+  );
+  // And the sitemap.
+  assert.match(
+    await (await get('https://pol-one.levuche.page/sitemap.xml')).text(),
+    /<loc>https:\/\/pol-one\.levuche\.page\/privacy<\/loc>/
+  );
+
+  // A new version with a new address reaches visitors only with the next
+  // page publish; the old address then sends them on.
+  assert.ok(await policies.startDraft(site.id, id));
+  assert.ok(
+    await policies.saveDraft(site.id, id, {
+      title: 'Privacy policy',
+      description: '',
+      slug: 'privacy-policy',
+      body: 'Second words',
+    })
+  );
+  assert.equal(
+    await policies.publish(site.id, id, { note: null, by: 'user-1' }),
+    2
+  );
+  assert.match(
+    await (await get('https://pol-one.levuche.page/privacy', {}, cache)).text(),
+    /First words/
+  );
+  assert.equal(await store.publish(site.id, 'user-1', null), 3);
+  const moved = await get('https://pol-one.levuche.page/privacy', {}, cache);
+  assert.equal(moved.status, 301);
+  assert.equal(
+    moved.headers.get('Location'),
+    'https://pol-one.levuche.page/privacy-policy'
+  );
+  assert.match(
+    await (
+      await get('https://pol-one.levuche.page/privacy-policy', {}, cache)
+    ).text(),
+    /^policy pol-one\/privacy-policy v2 Privacy policy: Second words/
+  );
+  assert.equal(
+    (await get('https://pol-one.levuche.page/terms', {}, cache)).status,
+    404
+  );
+
+  // Going back to version 2 brings back the first words at the first address.
+  assert.ok(await store.rollback(site.id, 2));
+  assert.match(
+    await (await get('https://pol-one.levuche.page/privacy', {}, cache)).text(),
+    /First words/
+  );
+
+  // A site hidden from search hides its policies too; one taken offline
+  // takes them down.
+  assert.ok(await store.setHiddenFromSearch(site.id, true));
+  assert.match(
+    await (await get('https://pol-one.levuche.page/privacy', {}, cache)).text(),
+    /noindex=true/
+  );
+  await store.setOffline(site.id, true);
+  assert.equal(
+    (await get('https://pol-one.levuche.page/privacy', {}, cache)).status,
+    404
+  );
+});
+
+test('an old handle sends visitors to the same page at the new one, then is freed', async () => {
+  const { store, site } = await liveSite('ws-renamed', 'first-name');
+  assert.equal(await store.changeHandle(site.id, 'second-name'), true);
+
+  const moved = await get('https://first-name.levuche.page/privacy?ref=bio');
+  assert.equal(moved.status, 301);
+  assert.equal(
+    moved.headers.get('Location'),
+    'https://second-name.levuche.page/privacy?ref=bio'
+  );
+  assert.equal(moved.headers.get('Cache-Control'), 'public, max-age=3600');
+  assert.equal((await get('https://second-name.levuche.page/')).status, 200);
+
+  // Once its time is past, the old name says it's free.
+  await env.DB.prepare(
+    `UPDATE handles SET free_at = '2000-01-01T00:00:00.000Z' WHERE handle = 'first-name'`
+  ).run();
+  const freed = await get('https://first-name.levuche.page/');
+  assert.equal(freed.status, 404);
+  assert.equal(await freed.text(), 'missing free');
+});
+
+test('a short link sends the visitor straight on, tagged, and counts it', async () => {
+  const { store, site } = await liveSite('ws-go', 'goes-places');
+  const links = shortLinkStore(env.DB, { workspaceId: 'ws-go' });
+  const made = await links.create(
+    site.id,
+    {
+      name: 'spring',
+      target: 'https://shop.example.com/sale?size=m',
+      source: 'instagram',
+      medium: 'bio',
+      campaign: '',
+    },
+    'user-1'
+  );
+  assert.ok(made && typeof made === 'object');
+  const phone = {
+    headers: {
+      'User-Agent':
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148',
+    },
+  };
+
+  const response = await get(
+    'https://goes-places.levuche.page/go/spring',
+    phone
+  );
+  assert.equal(response.status, 302);
+  assert.equal(
+    response.headers.get('Location'),
+    'https://shop.example.com/sale?size=m&utm_source=instagram&utm_medium=bio'
+  );
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  assert.equal(response.headers.get('X-Robots-Tag'), 'noindex');
+
+  // A link preview's robot and a HEAD go on too, but aren't counted.
+  await get('https://goes-places.levuche.page/go/spring', {
+    headers: { 'User-Agent': 'facebookexternalhit/1.1' },
+  });
+  await get('https://goes-places.levuche.page/go/spring', {
+    ...phone,
+    method: 'HEAD',
+  });
+  assert.equal((await links.list(site.id))[0]?.clicks, 1);
+
+  // A name with no link, or a deeper address, is the page's not-found.
+  for (const path of ['go/autumn', 'go/spring/more', 'go'])
+    assert.equal(
+      (await get(`https://goes-places.levuche.page/${path}`)).status,
+      404,
+      path
+    );
+
+  // On the dev host the handle comes first.
+  const dev = await serve(
+    new Request('https://sites-dev.levuche.com/goes-places/go/spring', phone),
+    { ...env, SITES_PATH_HOST: 'sites-dev.levuche.com' },
+    renderer
+  );
+  assert.equal(dev.status, 302);
+
+  // Taken down, the link stops with the page.
+  await store.setOffline(site.id, true);
+  const off = await get('https://goes-places.levuche.page/go/spring', phone);
+  assert.equal(off.status, 404);
+  assert.equal(await off.text(), 'missing offline');
+  assert.equal((await links.list(site.id))[0]?.clicks, 2);
 });

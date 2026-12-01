@@ -1,0 +1,75 @@
+/*
+ * Removing deleted sites for good (#26). A site the creator deleted stays,
+ * whole, for RESTORE_DAYS so it can be brought back (siteStore.deleteSite
+ * and restoreSite in src/lib/db.ts). After that, purgeDeletedSites removes
+ * its pages, blocks, layouts, versions, pictures (rows and R2 bytes),
+ * upload addresses and reports, and frees its address. The site row stays,
+ * emptied, so the moderation log keeps its history; the Buildbase workspace
+ * is deleted the next time one of its admins signs in (listSites), since
+ * only their session can.
+ *
+ * There's no scheduled job: the app calls this now and then while creators
+ * use it, a few sites at a time. The database and the bucket are passed in,
+ * so this runs in tests too.
+ */
+import type { D1Database } from '@cloudflare/workers-types';
+import { RESTORE_DAYS } from './db.ts';
+import { type FileBucket, fileKey } from './files.ts';
+
+/** How many sites one call removes, so a page load never waits long. */
+export const PURGE_BATCH = 5;
+
+/**
+ * Removes the content of up to PURGE_BATCH sites deleted more than
+ * RESTORE_DAYS before `now`, oldest first. Returns how many went.
+ */
+export async function purgeDeletedSites(
+  db: D1Database,
+  bucket: FileBucket,
+  now = new Date()
+): Promise<number> {
+  const before = new Date(
+    now.getTime() - RESTORE_DAYS * 86_400_000
+  ).toISOString();
+  const { results: sites } = await db
+    .prepare(
+      `SELECT id FROM sites WHERE status = 'deleted' AND purged_at IS NULL
+       AND deleted_at <= ?1 ORDER BY deleted_at LIMIT ?2`
+    )
+    .bind(before, PURGE_BATCH)
+    .all<{ id: string }>();
+
+  for (const { id } of sites) {
+    const { results: files } = await db
+      .prepare('SELECT id FROM files WHERE site_id = ?1')
+      .bind(id)
+      .all<{ id: string }>();
+    // The bytes first: if this stops halfway, the rows are still there to
+    // find them by next time.
+    if (files.length)
+      await bucket.delete(files.map((file) => fileKey(file.id)));
+    const pages = 'SELECT id FROM pages WHERE site_id = ?1';
+    await db.batch([
+      db.prepare(`DELETE FROM layouts WHERE page_id IN (${pages})`).bind(id),
+      db.prepare(`DELETE FROM blocks WHERE page_id IN (${pages})`).bind(id),
+      db.prepare('DELETE FROM pages WHERE site_id = ?1').bind(id),
+      // The pins first, as they point at policy versions.
+      db.prepare('DELETE FROM version_policies WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM policies WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM short_links WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM versions WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM files WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM uploads WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM reports WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM handles WHERE site_id = ?1').bind(id),
+      db
+        .prepare(
+          `UPDATE sites SET purged_at = ?2, live_version = NULL,
+           theme = '{}', legal = '{}', preview_token = NULL,
+           updated_at = ?2 WHERE id = ?1`
+        )
+        .bind(id, now.toISOString()),
+    ]);
+  }
+  return sites.length;
+}

@@ -1,0 +1,122 @@
+// Policies a creator writes (#10): fields, addresses and where each stands.
+// Run with `npm test`.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  checkPolicyFields,
+  isPolicyKind,
+  MAX_POLICY_TEXT,
+  MAX_POLICY_TITLE,
+  POLICY_KINDS,
+  POLICY_SUGGESTIONS,
+  policyNote,
+  policyStanding,
+  RESERVED_POLICY_SLUGS,
+  slugError,
+  slugFrom,
+  STARTING_TEXT,
+  SUGGESTED_KINDS,
+} from './policies.ts';
+
+test('a title makes an address of small letters, numbers and dashes', () => {
+  assert.equal(slugFrom('Shipping & Returns!'), 'shipping-returns');
+  assert.equal(slugFrom('  Política de privacidad '), 'politica-de-privacidad');
+  assert.equal(slugFrom('Über uns 2026'), 'uber-uns-2026');
+  assert.equal(slugFrom('!!!'), '');
+  assert.equal(slugFrom('a'.repeat(60)).length, 40);
+  assert.equal(slugFrom(`${'a'.repeat(39)} b`), 'a'.repeat(39));
+});
+
+test('an address has to be free and well formed', () => {
+  assert.equal(slugError('privacy'), null);
+  assert.equal(slugError('shipping-and-returns'), null);
+  assert.match(slugError('') ?? '', /address/);
+  assert.match(slugError('Privacy') ?? '', /small letters/);
+  assert.match(slugError('robots.txt') ?? '', /small letters/);
+  assert.match(slugError('-privacy') ?? '', /small letters/);
+  assert.match(slugError('a--b') ?? '', /small letters/);
+  assert.match(slugError('a'.repeat(41)) ?? '', /40/);
+  assert.match(slugError('report') ?? '', /kept for Levuche/);
+  assert.match(slugError('shop', new Set(['shop'])) ?? '', /Another/);
+  for (const slug of RESERVED_POLICY_SLUGS)
+    assert.notEqual(slugError(slug), null);
+});
+
+test('every suggested policy has a free address and starting text', () => {
+  assert.deepEqual(SUGGESTED_KINDS, ['privacy', 'terms', 'refund', 'notice']);
+  for (const kind of SUGGESTED_KINDS) {
+    const suggestion = POLICY_SUGGESTIONS[kind];
+    assert.equal(slugError(suggestion.slug), null, kind);
+    assert.ok(
+      checkPolicyFields({ ...suggestion, body: STARTING_TEXT[kind] }).fields
+    );
+  }
+  for (const kind of POLICY_KINDS) {
+    assert.equal(isPolicyKind(kind), true);
+    // Headings and hints, never legal wording or HTML.
+    assert.match(STARTING_TEXT[kind], /^## /);
+    assert.doesNotMatch(STARTING_TEXT[kind], /<|compliant/i);
+  }
+  assert.equal(isPolicyKind('cookies'), false);
+});
+
+test('the form keeps tidy fields, or says what to fix', () => {
+  const ok = checkPolicyFields({
+    title: '  Shipping   and returns ',
+    description: ' Where it goes\n and when. ',
+    slug: ' Shipping ',
+    body: '## Where\r\nEverywhere.\n\n\n',
+  });
+  assert.deepEqual(ok.fields, {
+    title: 'Shipping and returns',
+    description: 'Where it goes and when.',
+    slug: 'shipping',
+    body: '## Where\nEverywhere.',
+  });
+  const bad = checkPolicyFields(
+    {
+      title: 'x'.repeat(MAX_POLICY_TITLE + 1),
+      description: 'x'.repeat(301),
+      slug: 'terms',
+      body: 'x'.repeat(MAX_POLICY_TEXT + 1),
+    },
+    new Set(['terms'])
+  );
+  assert.deepEqual(Object.keys(bad.errors ?? {}).sort(), [
+    'body',
+    'description',
+    'slug',
+    'title',
+  ]);
+  assert.match(checkPolicyFields({ slug: 'a' }).errors?.title ?? '', /title/);
+  // Anything that isn't text reads as empty.
+  assert.ok(checkPolicyFields({ title: 3, slug: 'a' }).errors?.title);
+});
+
+test('a note is one line, or none', () => {
+  assert.equal(policyNote('  Added\nEU visitors '), 'Added EU visitors');
+  assert.equal(policyNote('   '), null);
+  assert.equal(policyNote(undefined), null);
+  assert.equal(policyNote('x'.repeat(300))?.length, 200);
+});
+
+test('the list says what the page shows and what is newer', () => {
+  const v1 = { number: 1, publishedAt: '2026-12-01T10:00:00.000Z' };
+  const v2 = { number: 2, publishedAt: '2026-12-12T23:30:00.000Z' };
+  assert.deepEqual(policyStanding({ draft: true, newest: null, live: null }), {
+    live: 'Not on your page yet',
+    newer: 'Draft',
+  });
+  assert.deepEqual(policyStanding({ draft: false, newest: v1, live: null }), {
+    live: 'Not on your page yet',
+    newer: 'Version 1, published 1 Dec 2026',
+  });
+  assert.deepEqual(policyStanding({ draft: false, newest: v1, live: v1 }), {
+    live: 'Version 1, from 1 Dec 2026',
+    newer: null,
+  });
+  assert.deepEqual(policyStanding({ draft: true, newest: v2, live: v1 }), {
+    live: 'Version 1, from 1 Dec 2026',
+    newer: 'Version 2, published 12 Dec 2026, not on your page yet · Draft',
+  });
+});

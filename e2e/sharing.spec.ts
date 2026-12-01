@@ -1,0 +1,132 @@
+import { randomUUID } from 'node:crypto';
+import { expect, type Page, test } from '@playwright/test';
+import { expectNoA11yViolations } from './a11y';
+
+// Sharing and search in Settings (#7), against the stand-in Buildbase
+// server and a local D1 database: skipped on a deployed preview. What the
+// live site does with these settings is tested in sites/src/serve.test.ts.
+test.skip(
+  Boolean(process.env.E2E_BASE_URL),
+  'needs the stand-in Buildbase server'
+);
+
+const COOKIE = 'bb-session-id-testtest';
+const APP = 'http://localhost:3100';
+const MOCK = 'http://localhost:3101';
+
+const newCreator = () => `e2e-${randomUUID()}`;
+const newHandle = () => `t-${randomUUID().slice(0, 8)}`;
+
+async function signInAs(page: Page, session: string) {
+  await page.context().clearCookies();
+  await page.context().addCookies([{ name: COOKIE, value: session, url: APP }]);
+}
+
+async function makeSite(page: Page, name: string, handle = newHandle()) {
+  await page.goto('/new');
+  await page.getByLabel('Page name').fill(name);
+  await page.getByLabel('Address').fill(handle);
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  // A new page opens in the editor (#18); these tests start from Home.
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit$/);
+  await page.goto(page.url().replace(/\/edit$/, ''));
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+  return page.url().split('/sites/')[1];
+}
+
+// In Settings: the look of the link in its own row, tags and search under More.
+const sharing = (page: Page) => page.locator('[data-setting-row="sharing"]');
+const more = (page: Page) => page.locator('[data-setting-row="more"]');
+const TAG = 'Tell the sites you link to that people came from your page';
+
+test('a creator sets the title, description and link tags, and hides the page from search', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Share me');
+  await page.goto(`/sites/${id}/settings`);
+  const card = sharing(page);
+  // Closed until opened; it says what it's set to now.
+  await expect(card.getByLabel('Title')).toBeHidden();
+  await expect(card.locator('summary')).toContainText('Share me');
+  await card.locator('summary').click();
+
+  // The picture is drawn from the profile, and the title falls back to it.
+  await expect(card.locator('[data-share-preview]')).toContainText('Share me');
+  await expect(card.getByLabel('Title')).toHaveAttribute(
+    'placeholder',
+    'Share me'
+  );
+  await expectNoA11yViolations(page);
+
+  await card.getByLabel('Title').fill('Share me: packs and guides');
+  await card.getByLabel('Description').fill('Prompt packs for makers.');
+  await card.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(card.locator('[data-sharing-status]')).toHaveText(
+    'Saved. Visitors see it once you publish.'
+  );
+
+  const tags = more(page).locator('[data-more="tags"]');
+  await more(page).locator('summary').click();
+  await expect(tags.getByLabel(TAG)).not.toBeChecked();
+  await tags.getByLabel(TAG).check();
+  await tags.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(tags.locator('[data-tag-links-status]')).toHaveText(
+    'Saved. Visitors see it once you publish.'
+  );
+
+  await page.goto(`/sites/${id}/settings?open=sharing`);
+  await expect(card.getByLabel('Title')).toHaveValue(
+    'Share me: packs and guides'
+  );
+  await expect(card.getByLabel('Description')).toHaveValue(
+    'Prompt packs for makers.'
+  );
+  await expect(card.locator('summary')).toContainText(
+    'Share me: packs and guides'
+  );
+
+  // Hiding from search applies at once, and can be undone.
+  await page.goto(`/sites/${id}/settings?open=search`);
+  await expect(tags.getByLabel(TAG)).toBeChecked();
+  const search = more(page).locator('[data-more="search"]');
+  await expect(search.locator('[data-search-state]')).toContainText(
+    'Search engines like Google can list your page.'
+  );
+  await search.getByRole('button', { name: 'Hide from search' }).click();
+  await expect(search.locator('[data-search-status]')).toHaveText(
+    'Your page now asks search engines not to list it.'
+  );
+  await expect(search.locator('[data-search-state]')).toContainText('Hidden');
+  await search.getByRole('button', { name: 'Show in search' }).click();
+  await expect(search.locator('[data-search-status]')).toHaveText(
+    'Search engines can list your page again.'
+  );
+  await expect(
+    search.getByRole('button', { name: 'Hide from search' })
+  ).toBeVisible();
+  await expectNoA11yViolations(page);
+});
+
+test('a viewer sees the sharing settings but cannot change them', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Viewer share');
+
+  const viewer = newCreator();
+  const added = await request.post(`${MOCK}/e2e/members`, {
+    data: { workspaceId: id, session: viewer, role: 'viewer' },
+  });
+  expect(added.ok()).toBe(true);
+  await signInAs(page, viewer);
+  await page.goto(`/sites/${id}/settings?open=sharing`);
+  const card = sharing(page);
+  await expect(card.getByLabel('Title')).toBeDisabled();
+  await expect(card.getByRole('button')).toHaveCount(0);
+  await page.goto(`/sites/${id}/settings?open=tags`);
+  const tags = more(page).locator('[data-more="tags"]');
+  await expect(tags.getByLabel(TAG)).toBeDisabled();
+  await expect(tags.getByRole('button')).toHaveCount(0);
+});

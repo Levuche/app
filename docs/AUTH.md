@@ -31,6 +31,7 @@ never trusted.
 | Code exchange, session, sign-out            | `src/app/api/auth/*/route.ts`                               |
 | Cookie writing                              | `src/lib/session-cookie.ts`                                 |
 | 20 tries a minute per address               | `src/lib/rate-limit.ts`, `AUTH_LIMITER` in `wrangler.jsonc` |
+| 30 linked pages read a minute per creator   | `src/lib/rate-limit.ts`, `LINK_LIMITER` in `wrangler.jsonc` |
 | Browser side, referrals                     | `src/components/buildbase-provider.tsx`                     |
 | Sign-in button                              | `src/components/sign-in.tsx`                                |
 | Account menu, sign-out                      | `src/components/account-menu.tsx`                           |
@@ -104,3 +105,9 @@ On a deployed preview (`E2E_BASE_URL=...`), the sign-in tests are skipped.
 
 `/preview` shows the creator page layout with sample content only. The
 editor's own preview replaces it.
+
+`/help` and `/help/<guide>` are the public help guides (from `docs/help/`).
+They sit outside the `(app)` layout in `src/app/help/`, call neither
+`requireUser()` nor `getUser()`, and show nothing of anyone's account.
+`/report/<handle>` (reporting a page) and `/draft/<token>` (a private
+preview link) need no session either.

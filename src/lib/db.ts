@@ -3,6 +3,7 @@
 // only ever sees one Buildbase workspace's rows, so one creator can't read
 // or change another's.
 import type { D1Database } from '@cloudflare/workers-types';
+import type { LegalLinks } from './legal';
 import type { PageFrame } from './page-layout';
 import type { StarterBlock } from './starter';
 
@@ -21,7 +22,44 @@ export interface Site {
   /** When the live version was published; null before the first publish. */
   livePublishedAt: string | null;
   createdAt: string;
+  /**
+   * Links to other sites carry a tag saying the visit came from this page
+   * (#7). Part of the draft: it goes live with the next publish.
+   */
+  tagLinks: boolean;
+  /** The live site asks search engines not to list it (#7). Applies at once. */
+  hideFromSearch: boolean;
+  /** When it was deleted (#26); null unless its status is 'deleted'. */
+  deletedAt: string | null;
 }
+
+/** How long a deleted site can be brought back as it was (#26). */
+export const RESTORE_DAYS = 30;
+
+/**
+ * How long a site's old address sends visitors on to its new one after
+ * the handle changes (#31), before anyone can take it.
+ */
+export const HOLD_DAYS = 90;
+
+/** How many old addresses a site holds at once (#31). */
+export const MAX_HELD_HANDLES = 3;
+
+/** Why a handle change didn't happen. */
+export type HandleChangeProblem = 'same' | 'taken' | 'too-many' | 'not-now';
+
+/** Frees handles held past their time (?1 is now), so they can be taken. */
+const FREE_HELD = `DELETE FROM handles WHERE kind = 'held' AND free_at <= ?1`;
+
+/** The last moment a site deleted at `deletedAt` can be brought back. */
+export const restoreUntil = (deletedAt: string) =>
+  new Date(Date.parse(deletedAt) + RESTORE_DAYS * 86_400_000).toISOString();
+
+/** A deleted site that can still be brought back. */
+export const canRestore = (site: Pick<Site, 'status' | 'deletedAt'>) =>
+  site.status === 'deleted' &&
+  site.deletedAt !== null &&
+  restoreUntil(site.deletedAt) > new Date().toISOString();
 
 export interface Page {
   id: string;
@@ -35,6 +73,10 @@ export interface Page {
   /** Gone from the site at the next publish. */
   removed: boolean;
   frame: PageFrame;
+  /** The title search engines and apps show; null: the profile's name. */
+  shareTitle: string | null;
+  /** The description they show; null: the profile's tagline. */
+  shareDescription: string | null;
 }
 
 export interface Block {
@@ -52,12 +94,23 @@ type PageRow = Omit<Page, 'isHome' | 'hidden' | 'removed'> &
 
 const SITES = `SELECT s.id, h.handle, s.status, s.live_version AS liveVersion,
   s.draft_changed_at AS draftChangedAt, s.created_at AS createdAt,
+  s.tag_links AS tagLinks, s.hide_from_search AS hideFromSearch,
+  s.deleted_at AS deletedAt,
   (SELECT v.published_at FROM versions v WHERE v.site_id = s.id
    AND v.number = s.live_version) AS livePublishedAt
   FROM sites s JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
   WHERE s.workspace_id = ?1`;
 
 const OWN_SITE = 'site_id IN (SELECT id FROM sites WHERE workspace_id = ?1)';
+
+type SiteRow = Omit<Site, 'tagLinks' | 'hideFromSearch'> &
+  Record<'tagLinks' | 'hideFromSearch', 0 | 1>;
+
+const toSite = (row: SiteRow): Site => ({
+  ...row,
+  tagLinks: row.tagLinks === 1,
+  hideFromSearch: row.hideFromSearch === 1,
+});
 
 /** The most blocks one page can hold. */
 export const MAX_BLOCKS = 60;
@@ -67,6 +120,9 @@ export interface PageSnapshot extends Pick<
   Page,
   'id' | 'path' | 'title' | 'frame' | 'hidden'
 > {
+  /** Missing from versions published before #7: the profile's are used. */
+  shareTitle?: string | null;
+  shareDescription?: string | null;
   blocks: Pick<Block, 'id' | 'type' | 'props'>[];
   /** The creator's own grid arrangements, by screen, where they saved any. */
   layouts: Record<string, unknown>;
@@ -76,6 +132,14 @@ export interface PageSnapshot extends Pick<
 export interface SiteSnapshot {
   theme: Record<string, unknown>;
   pages: PageSnapshot[];
+  /**
+   * The creator's own policy links (#10), as saved: read them with
+   * readLegal (src/lib/legal.ts). Versions published before policies came
+   * have none.
+   */
+  legal?: LegalLinks;
+  /** Site-wide settings that go live with a publish (#7). */
+  settings?: { tagLinks?: boolean };
 }
 
 export interface VersionInfo {
@@ -84,11 +148,18 @@ export interface VersionInfo {
   /** The Buildbase user who published it. */
   publishedBy: string;
   publishedAt: string;
+  /** The policy versions it shows (#10), in footer order. */
+  policies: { title: string; number: number }[];
 }
 
 /** True while the draft differs from what visitors see (or nothing is live). */
 export const hasDraftChanges = (site: Site) =>
   !site.livePublishedAt || site.draftChangedAt > site.livePublishedAt;
+
+/** Policy p's newest published version (#10), or null. */
+const NEWEST_PUBLISHED = `(SELECT pv.id FROM policy_versions pv
+  WHERE pv.policy_id = p.id AND pv.status = 'published'
+  ORDER BY pv.number DESC LIMIT 1)`;
 
 /** Sites a version can be published to or made live on. */
 const PUBLISHABLE = "('unpublished', 'live', 'offline')";
@@ -105,14 +176,17 @@ async function readDraft(
   siteId: string
 ): Promise<SiteSnapshot | null> {
   const site = await db
-    .prepare('SELECT theme FROM sites WHERE id = ?1')
+    .prepare(
+      'SELECT theme, legal, tag_links AS tagLinks FROM sites WHERE id = ?1'
+    )
     .bind(siteId)
-    .first<{ theme: string }>();
+    .first<{ theme: string; legal: string; tagLinks: 0 | 1 }>();
   if (!site) return null;
   const [pages, blocks, layouts] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
-        `SELECT id, path, title, frame, hidden FROM pages
+        `SELECT id, path, title, frame, hidden, share_title AS shareTitle,
+         share_description AS shareDescription FROM pages
          WHERE site_id = ?1 AND removed = 0 ORDER BY position`
       )
       .bind(siteId),
@@ -133,6 +207,8 @@ async function readDraft(
   ]);
   return {
     theme: JSON.parse(site.theme),
+    legal: JSON.parse(site.legal),
+    settings: { tagLinks: site.tagLinks === 1 },
     pages: (
       pages.results as unknown as (Omit<PageSnapshot, 'hidden'> & {
         hidden: 0 | 1;
@@ -143,6 +219,8 @@ async function readDraft(
       title: page.title,
       frame: page.frame,
       hidden: page.hidden === 1,
+      shareTitle: page.shareTitle ?? null,
+      shareDescription: page.shareDescription ?? null,
       blocks: (
         blocks.results as unknown as {
           id: string;
@@ -172,11 +250,13 @@ export function siteStore(
   db: D1Database,
   { workspaceId }: { workspaceId: string }
 ) {
-  const get = (siteId: string) =>
-    db
+  const get = async (siteId: string) => {
+    const row = await db
       .prepare(`${SITES} AND s.id = ?2`)
       .bind(workspaceId, siteId)
-      .first<Site>();
+      .first<SiteRow>();
+    return row ? toSite(row) : null;
+  };
 
   return {
     get,
@@ -187,8 +267,81 @@ export function siteStore(
         await db
           .prepare(`${SITES} AND s.status != 'deleted' ORDER BY s.created_at`)
           .bind(workspaceId)
-          .all<Site>()
-      ).results,
+          .all<SiteRow>()
+      ).results.map(toSite),
+
+    /**
+     * The workspace's site, a deleted one too until its content is removed
+     * for good (#26), when its address goes with it. Undefined when none.
+     */
+    current: async () => {
+      const row = await db
+        .prepare(`${SITES} ORDER BY s.created_at LIMIT 1`)
+        .bind(workspaceId)
+        .first<SiteRow>();
+      return row ? toSite(row) : undefined;
+    },
+
+    /**
+     * Whether the workspace's site was deleted and its content removed for
+     * good (#26), so the Buildbase workspace has nothing left to hold.
+     */
+    async purged() {
+      const row = await db
+        .prepare(
+          `SELECT 1 AS yes FROM sites WHERE workspace_id = ?1
+           AND purged_at IS NOT NULL`
+        )
+        .bind(workspaceId)
+        .first<{ yes: 1 }>();
+      return row !== null;
+    },
+
+    /**
+     * Deletes a site (#26): visitors see at once that it was removed, and
+     * nothing of it can be changed until it's brought back. Its address,
+     * pages, versions and pictures stay for RESTORE_DAYS, then go for good.
+     * False when the site isn't this workspace's or is already deleted.
+     */
+    async deleteSite(siteId: string) {
+      const [{ meta }] = await db.batch([
+        db
+          .prepare(
+            `UPDATE sites SET status_before_delete = status,
+             status = 'deleted',
+             deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+             WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'`
+          )
+          .bind(workspaceId, siteId),
+        db
+          .prepare(`DELETE FROM uploads WHERE ${OWN_SITE} AND site_id = ?2`)
+          .bind(workspaceId, siteId),
+      ]);
+      return meta.changes > 0;
+    },
+
+    /**
+     * Brings a deleted site back as it was: the status it had, so a live
+     * site is live again. Only within RESTORE_DAYS of deleting it. False
+     * when the site isn't this workspace's, isn't deleted or is too old.
+     */
+    async restoreSite(siteId: string) {
+      const since = new Date(
+        Date.now() - RESTORE_DAYS * 86_400_000
+      ).toISOString();
+      const { meta } = await db
+        .prepare(
+          `UPDATE sites SET status = coalesce(status_before_delete, 'unpublished'),
+           status_before_delete = NULL, deleted_at = NULL,
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?2 AND workspace_id = ?1 AND status = 'deleted'
+           AND purged_at IS NULL AND deleted_at > ?3`
+        )
+        .bind(workspaceId, siteId, since)
+        .run();
+      return meta.changes > 0;
+    },
 
     /**
      * A new, unpublished site at `handle` (already checked against the
@@ -200,6 +353,7 @@ export function siteStore(
       const homeId = crypto.randomUUID();
       try {
         await db.batch([
+          db.prepare(FREE_HELD).bind(new Date().toISOString()),
           db
             .prepare('INSERT INTO sites (id, workspace_id) VALUES (?1, ?2)')
             .bind(id, workspaceId),
@@ -235,13 +389,85 @@ export function siteStore(
       return get(id);
     },
 
+    /**
+     * The site's old addresses that still send visitors on (#31), with
+     * when each is freed, soonest first.
+     */
+    async heldHandles(siteId: string) {
+      const { results } = await db
+        .prepare(
+          `SELECT handle, free_at AS freeAt FROM handles
+           WHERE kind = 'held' AND site_id = ?2 AND free_at > ?3
+           AND ${OWN_SITE} ORDER BY free_at`
+        )
+        .bind(workspaceId, siteId, new Date().toISOString())
+        .all<{ handle: string; freeAt: string }>();
+      return results;
+    },
+
+    /**
+     * Gives the site a new handle (already checked against the handle
+     * rules) (#31). The old one is held for HOLD_DAYS, sending visitors on
+     * to the new address, then freed. One of the site's own held handles
+     * can be taken back. Null when the site isn't this workspace's; 'not-now'
+     * while it's paused or deleted.
+     */
+    async changeHandle(
+      siteId: string,
+      handle: string
+    ): Promise<true | HandleChangeProblem | null> {
+      const site = await get(siteId);
+      if (!site) return null;
+      if (site.status === 'paused' || site.status === 'deleted')
+        return 'not-now';
+      if (site.handle === handle) return 'same';
+      const held = await this.heldHandles(siteId);
+      const takingBack = held.some((one) => one.handle === handle);
+      if (!takingBack && held.length >= MAX_HELD_HANDLES) return 'too-many';
+      const now = new Date();
+      const freeAt = new Date(
+        now.getTime() + HOLD_DAYS * 86_400_000
+      ).toISOString();
+      try {
+        const results = await db.batch([
+          db.prepare(FREE_HELD).bind(now.toISOString()),
+          db
+            .prepare(
+              `DELETE FROM handles WHERE handle = ?3 AND kind = 'held'
+               AND site_id = ?2 AND ${OWN_SITE}`
+            )
+            .bind(workspaceId, siteId, handle),
+          db
+            .prepare(
+              `UPDATE handles SET kind = 'held', free_at = ?3
+               WHERE site_id = ?2 AND kind = 'site' AND ${OWN_SITE}`
+            )
+            .bind(workspaceId, siteId, freeAt),
+          db
+            .prepare(
+              `INSERT INTO handles (handle, site_id, kind)
+               SELECT ?3, ?2, 'site' WHERE ?2 IN (
+                 SELECT id FROM sites WHERE workspace_id = ?1)`
+            )
+            .bind(workspaceId, siteId, handle),
+        ]);
+        return results[3].meta.changes > 0 ? true : null;
+      } catch (error) {
+        if (/UNIQUE constraint failed: handles\.handle/.test(String(error)))
+          return 'taken';
+        throw error;
+      }
+    },
+
     /** A site's pages in menu order; none for another workspace's site. */
     pages: async (siteId: string): Promise<Page[]> =>
       (
         await db
           .prepare(
             `SELECT id, path, title, position, is_home AS isHome, hidden,
-             removed, frame FROM pages WHERE ${OWN_SITE} AND site_id = ?2
+             removed, frame, share_title AS shareTitle,
+             share_description AS shareDescription
+             FROM pages WHERE ${OWN_SITE} AND site_id = ?2
              ORDER BY position`
           )
           .bind(workspaceId, siteId)
@@ -403,7 +629,12 @@ export function siteStore(
     async publish(
       siteId: string,
       publishedBy: string,
-      note: string | null
+      note: string | null,
+      /**
+       * The policies it shows (#10), each at its newest published version.
+       * Left out: every policy that has a published version.
+       */
+      policyIds?: string[]
     ): Promise<number | null> {
       for (let attempt = 0; attempt < 3; attempt++) {
         const site = await get(siteId);
@@ -438,11 +669,32 @@ export function siteStore(
               .prepare(
                 `UPDATE sites SET live_version = ?3,
                  status = CASE status WHEN 'offline' THEN 'offline' ELSE 'live' END,
+                 -- The draft is what just went out, even after republish
+                 -- moved this a moment ahead.
+                 draft_changed_at = min(draft_changed_at, (SELECT published_at
+                   FROM versions WHERE site_id = ?2 AND number = ?3)),
                  updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
                  WHERE id = ?2 AND workspace_id = ?1 AND status IN ${PUBLISHABLE}
                  AND EXISTS (SELECT 1 FROM versions WHERE site_id = ?2 AND number = ?3)`
               )
               .bind(workspaceId, siteId, number),
+            db
+              .prepare(
+                `INSERT INTO version_policies (site_id, version, policy_id, policy_version_id)
+                 SELECT p.site_id, ?3, p.id, ${NEWEST_PUBLISHED}
+                 FROM policies p
+                 WHERE p.site_id = ?2 AND p.removed_at IS NULL
+                 AND p.site_id IN (SELECT id FROM sites WHERE workspace_id = ?1)
+                 AND ${NEWEST_PUBLISHED} IS NOT NULL
+                 AND (?4 IS NULL OR p.id IN (SELECT value FROM json_each(?4)))
+                 AND EXISTS (SELECT 1 FROM versions WHERE site_id = ?2 AND number = ?3)`
+              )
+              .bind(
+                workspaceId,
+                siteId,
+                number,
+                policyIds ? JSON.stringify(policyIds) : null
+              ),
           ]);
           return inserted.meta.changes > 0 ? number : null;
         } catch (error) {
@@ -454,10 +706,13 @@ export function siteStore(
       throw new Error('Too many publishes at once. Try again.');
     },
 
-    /** The site's versions, newest first; none for another's site. */
-    versions: async (siteId: string): Promise<VersionInfo[]> =>
-      (
-        await db
+    /**
+     * The site's versions, newest first, each with the policy versions it
+     * shows; none for another's site.
+     */
+    async versions(siteId: string): Promise<VersionInfo[]> {
+      const [versions, pins] = await db.batch([
+        db
           .prepare(
             `SELECT v.number, v.note, v.published_by AS publishedBy,
              v.published_at AS publishedAt FROM versions v
@@ -465,9 +720,114 @@ export function siteStore(
              WHERE v.site_id = ?2 AND s.workspace_id = ?1
              ORDER BY v.number DESC`
           )
-          .bind(workspaceId, siteId)
-          .all<VersionInfo>()
-      ).results,
+          .bind(workspaceId, siteId),
+        db
+          .prepare(
+            `SELECT vp.version, pv.title, pv.number FROM version_policies vp
+             JOIN sites s ON s.id = vp.site_id
+             JOIN policies p ON p.id = vp.policy_id
+             JOIN policy_versions pv ON pv.id = vp.policy_version_id
+             WHERE vp.site_id = ?2 AND s.workspace_id = ?1
+             ORDER BY p.position, p.created_at`
+          )
+          .bind(workspaceId, siteId),
+      ]);
+      const shown = new Map<number, VersionInfo['policies']>();
+      for (const pin of pins.results as {
+        version: number;
+        title: string;
+        number: number;
+      }[])
+        shown.set(pin.version, [
+          ...(shown.get(pin.version) ?? []),
+          { title: pin.title, number: pin.number },
+        ]);
+      return (versions.results as Omit<VersionInfo, 'policies'>[]).map(
+        (version) => ({ ...version, policies: shown.get(version.number) ?? [] })
+      );
+    },
+
+    /**
+     * "Put it on my live page now" (#10): a new version that is the live
+     * one with only `policyId` changed, at its newest published version, or
+     * taken off when `keep` is false. Unfinished page edits never go out
+     * this way, and the draft still shows as changed if it was. Null when
+     * nothing is live, the site isn't this workspace's or can't change, or
+     * the live version moved meanwhile.
+     */
+    async republish(
+      siteId: string,
+      publishedBy: string,
+      note: string | null,
+      { policyId, keep }: { policyId: string; keep: boolean }
+    ): Promise<number | null> {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const site = await get(siteId);
+        if (!site || site.liveVersion === null) return null;
+        if (!['live', 'offline'].includes(site.status)) return null;
+        const live = site.liveVersion;
+        const row = await db
+          .prepare(
+            'SELECT coalesce(max(number), 0) + 1 AS next FROM versions WHERE site_id = ?1'
+          )
+          .bind(siteId)
+          .first<{ next: number }>();
+        const number = row?.next ?? 1;
+        const made = `EXISTS (SELECT 1 FROM versions WHERE site_id = ?2 AND number = ?3)`;
+        try {
+          const [inserted] = await db.batch([
+            db
+              .prepare(
+                `INSERT INTO versions (site_id, number, snapshot, note, published_by)
+                 SELECT s.id, ?3, v.snapshot, ?5, ?6 FROM sites s
+                 JOIN versions v ON v.site_id = s.id AND v.number = s.live_version
+                 WHERE s.id = ?2 AND s.workspace_id = ?1 AND s.live_version = ?4
+                 AND s.status IN ('live', 'offline')`
+              )
+              .bind(workspaceId, siteId, number, live, note, publishedBy),
+            db
+              .prepare(
+                `INSERT INTO version_policies (site_id, version, policy_id, policy_version_id)
+                 SELECT site_id, ?3, policy_id, policy_version_id
+                 FROM version_policies
+                 WHERE site_id = ?2 AND version = ?4 AND policy_id != ?5
+                 AND ?1 IS NOT NULL AND ${made}`
+              )
+              .bind(workspaceId, siteId, number, live, policyId),
+            db
+              .prepare(
+                `INSERT INTO version_policies (site_id, version, policy_id, policy_version_id)
+                 SELECT p.site_id, ?3, p.id, ${NEWEST_PUBLISHED}
+                 FROM policies p
+                 WHERE p.id = ?4 AND p.site_id = ?2 AND p.removed_at IS NULL
+                 AND ?5 = 1 AND ${NEWEST_PUBLISHED} IS NOT NULL
+                 AND ?1 IS NOT NULL AND ${made}`
+              )
+              .bind(workspaceId, siteId, number, policyId, keep ? 1 : 0),
+            // A draft that differed from the live version still differs
+            // from the new one, which is published a moment after it.
+            db
+              .prepare(
+                `UPDATE sites SET live_version = ?3,
+                 draft_changed_at = CASE
+                   WHEN draft_changed_at > (SELECT published_at FROM versions
+                     WHERE site_id = ?2 AND number = ?4)
+                   THEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+1 seconds')
+                   ELSE draft_changed_at END,
+                 updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+                 WHERE id = ?2 AND workspace_id = ?1 AND live_version = ?4
+                 AND ${made}`
+              )
+              .bind(workspaceId, siteId, number, live),
+          ]);
+          return inserted.meta.changes > 0 ? number : null;
+        } catch (error) {
+          if (!/UNIQUE constraint failed: versions/.test(String(error)))
+            throw error;
+        }
+      }
+      throw new Error('Too many publishes at once. Try again.');
+    },
 
     /**
      * Makes an older (or newer) version the live one. The draft stays as it
@@ -512,6 +872,139 @@ export function siteStore(
       return token;
     },
 
+    /**
+     * The site's own policy links (#10) as saved in the draft; empty for
+     * another workspace's site. Read them with readLegal before showing.
+     */
+    async legal(siteId: string): Promise<LegalLinks> {
+      const row = await db
+        .prepare('SELECT legal FROM sites WHERE id = ?2 AND workspace_id = ?1')
+        .bind(workspaceId, siteId)
+        .first<{ legal: string }>();
+      return row ? JSON.parse(row.legal) : {};
+    },
+
+    /**
+     * Replaces the site's policy links in the draft (checked by
+     * checkLegalForm first), so they go live with the next publish. False
+     * when the site isn't this workspace's or is deleted.
+     */
+    async setLegal(siteId: string, links: LegalLinks) {
+      const { meta } = await db
+        .prepare(
+          `UPDATE sites SET legal = ?3,
+           draft_changed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'`
+        )
+        .bind(workspaceId, siteId, JSON.stringify(links))
+        .run();
+      return meta.changes > 0;
+    },
+
+    /**
+     * Sets a page's own title and description for search and sharing (#7),
+     * as the draft; null goes back to the profile's. False when it isn't
+     * this workspace's page.
+     */
+    async setPageSharing(
+      pageId: string,
+      {
+        title,
+        description,
+      }: { title: string | null; description: string | null }
+    ) {
+      const own = await db
+        .prepare(`SELECT 1 AS own FROM pages WHERE id = ?2 AND ${OWN_SITE}`)
+        .bind(workspaceId, pageId)
+        .first<{ own: 1 }>();
+      if (!own) return false;
+      // Only a real change touches the page, so saving the same words
+      // doesn't mark the draft as changed.
+      await db
+        .prepare(
+          `UPDATE pages SET share_title = ?3, share_description = ?4,
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?2 AND ${OWN_SITE}
+           AND (share_title IS NOT ?3 OR share_description IS NOT ?4)`
+        )
+        .bind(workspaceId, pageId, title, description)
+        .run();
+      return true;
+    },
+
+    /** The site's theme as saved in the draft (#3); read it with readDesign. */
+    async theme(siteId: string): Promise<unknown> {
+      const row = await db
+        .prepare('SELECT theme FROM sites WHERE id = ?2 AND workspace_id = ?1')
+        .bind(workspaceId, siteId)
+        .first<{ theme: string }>();
+      return row ? JSON.parse(row.theme) : {};
+    },
+
+    /**
+     * Replaces the site's theme in the draft (#3), as readDesign
+     * (src/lib/design.ts) leaves it, so it goes live with the next publish.
+     * Saving the same theme again doesn't mark the draft as changed. False
+     * when the site isn't this workspace's or is deleted.
+     */
+    async setTheme(siteId: string, theme: Record<string, unknown>) {
+      const json = JSON.stringify(theme);
+      await db
+        .prepare(
+          `UPDATE sites SET theme = ?3,
+           draft_changed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'
+           AND theme != ?3`
+        )
+        .bind(workspaceId, siteId, json)
+        .run();
+      const row = await db
+        .prepare(
+          `SELECT 1 AS own FROM sites
+           WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'`
+        )
+        .bind(workspaceId, siteId)
+        .first<{ own: 1 }>();
+      return row !== null;
+    },
+
+    /**
+     * Turns tagging links to other sites on or off (#7), as the draft: it
+     * goes live with the next publish, so the draft shows as changed. False
+     * when the site isn't this workspace's.
+     */
+    async setTagLinks(siteId: string, on: boolean) {
+      await db
+        .prepare(
+          `UPDATE sites SET tag_links = ?3,
+           draft_changed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?2 AND workspace_id = ?1 AND tag_links != ?3`
+        )
+        .bind(workspaceId, siteId, Number(on))
+        .run();
+      return (await get(siteId)) !== null;
+    },
+
+    /**
+     * Hides the site from search engines, or lets them list it again (#7).
+     * Not part of the draft: the live site follows at once. False when the
+     * site isn't this workspace's.
+     */
+    async setHiddenFromSearch(siteId: string, hidden: boolean) {
+      const { meta } = await db
+        .prepare(
+          `UPDATE sites SET hide_from_search = ?3,
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?2 AND workspace_id = ?1`
+        )
+        .bind(workspaceId, siteId, Number(hidden))
+        .run();
+      return meta.changes > 0;
+    },
+
     /** Changes a page's draft. False when it isn't this workspace's page. */
     async updatePage(
       pageId: string,
@@ -538,21 +1031,24 @@ export function siteStore(
 }
 
 /**
- * Which of `handles` are already in use: a site's, held after a site was
- * deleted, or reserved by the Levuche team. Handles are public addresses,
- * so this is the one read that isn't kept to one workspace; it returns
- * nothing else about the sites behind them.
+ * Which of `handles` are already in use: a site's, an old one still held
+ * after its site changed handle (#31), or reserved by the Levuche team. A
+ * held handle past its time is free. Handles are public addresses, so this
+ * is the one read that isn't kept to one workspace; it returns nothing else
+ * about the sites behind them.
  */
 export async function takenHandles(
   db: D1Database,
   handles: string[]
 ): Promise<Set<string>> {
   if (handles.length === 0) return new Set();
+  const now = handles.length + 1;
   const { results } = await db
     .prepare(
-      `SELECT handle FROM handles WHERE handle IN (${handles.map((_, i) => `?${i + 1}`).join(', ')})`
+      `SELECT handle FROM handles WHERE handle IN (${handles.map((_, i) => `?${i + 1}`).join(', ')})
+       AND NOT (kind = 'held' AND free_at <= ?${now})`
     )
-    .bind(...handles)
+    .bind(...handles, new Date().toISOString())
     .all<{ handle: string }>();
   return new Set(results.map((row) => row.handle));
 }
@@ -566,7 +1062,7 @@ export async function takenHandles(
 export async function draftByPreviewToken(
   db: D1Database,
   token: string
-): Promise<{ handle: string; draft: SiteSnapshot } | null> {
+): Promise<{ siteId: string; handle: string; draft: SiteSnapshot } | null> {
   if (!/^[0-9a-z]{64}$/.test(token)) return null;
   const site = await db
     .prepare(
@@ -578,5 +1074,5 @@ export async function draftByPreviewToken(
     .first<{ id: string; handle: string }>();
   if (!site) return null;
   const draft = await readDraft(db, site.id);
-  return draft && { handle: site.handle, draft };
+  return draft && { siteId: site.id, handle: site.handle, draft };
 }

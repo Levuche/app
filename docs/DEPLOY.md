@@ -75,6 +75,19 @@ The sites Worker (`sites/`, [SITES.md](SITES.md)) deploys with the app:
    it the bare domain doesn't load at all). Universal SSL covers both.
 2. The API token also needs, on the `levuche.page` zone, Workers Routes:
    Edit and Zone: Read.
+3. For profile photos in sharing pictures (#7), turn on Images >
+   Transformations for the `levuche.page` zone (and the `levuche.com` zone
+   for `sites-dev`), allowing the app's address as a source. Uploaded
+   photos are WebP, which the picture drawer can't read, so the Worker
+   asks Cloudflare for a JPEG. Without it, sharing pictures show the
+   creator's initials instead of their photo; nothing else breaks. The
+   Images free allowance covers a few thousand pictures a month; past
+   that it's billed, so this is the owner's call.
+4. Leave Web Analytics off for `levuche.page` (Analytics & Logs > Web
+   Analytics: no site for the zone, or its automatic setup disabled).
+   Creator pages run no scripts, so the beacon it adds would only be
+   blocked. The Worker sends `no-transform`, which stops it being added
+   anyway, so this keeps the dashboard honest rather than fixing pages.
 
 ## Security headers
 

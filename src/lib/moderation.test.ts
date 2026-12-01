@@ -23,6 +23,7 @@ import {
   unpauseSite,
   visitorKey,
 } from './moderation.ts';
+import { policyStore } from './policy-store.ts';
 import { starterBlocks } from './starter.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-moderation-'));
@@ -317,4 +318,57 @@ test('a creator sees why their site is paused and can appeal once', async () => 
     (one) => one.siteId === site.id
   );
   assert.equal(paused.appeal?.note, 'It is my stage name.');
+});
+
+test('a report shows the policy versions its page version showed', async () => {
+  const workspaceId = 'ws-reported-policy';
+  const store = siteStore(db, { workspaceId });
+  const site = await store.create('reported-policy', starterBlocks('Policy'));
+  assert.ok(site);
+  const policies = policyStore(db, { workspaceId });
+  const made = await policies.create(site.id, 'terms', {
+    title: 'Terms',
+    description: '',
+    slug: 'terms',
+    body: 'First terms',
+  });
+  assert.ok(made && typeof made === 'object');
+  await policies.publish(site.id, made.id, { note: null, by: 'creator-1' });
+  assert.equal(await store.publish(site.id, 'creator-1', null), 1);
+  assert.equal(
+    await fileReport(db, {
+      handle: 'reported-policy',
+      path: 'terms',
+      reason: 'other',
+      details: '',
+      visitor: await visitorKey('198.51.100.7'),
+    }),
+    'sent'
+  );
+
+  // A newer version of the policy doesn't change what was reported.
+  await policies.startDraft(site.id, made.id);
+  await policies.saveDraft(site.id, made.id, {
+    title: 'Terms',
+    description: '',
+    slug: 'terms',
+    body: 'Second terms',
+  });
+  await policies.publish(site.id, made.id, { note: null, by: 'creator-1' });
+  assert.equal(
+    await store.republish(site.id, 'creator-1', null, {
+      policyId: made.id,
+      keep: true,
+    }),
+    2
+  );
+  const [reported] = (await openReports(db)).filter(
+    (one) => one.siteId === site.id
+  );
+  const copy = await reportCopy(db, reported.reports[0].id);
+  assert.equal(copy?.path, 'terms');
+  assert.deepEqual(
+    copy?.policies.map((one) => [one.slug, one.number, one.body]),
+    [['terms', 1, 'First terms']]
+  );
 });

@@ -3,13 +3,23 @@
 import { savedProps, isEditorBlock, newBlockProps } from '@/lib/blocks';
 import { requireUser } from '@/lib/buildbase';
 import { type Block, MAX_BLOCKS, siteStore } from '@/lib/db';
-import { startUpload } from '@/lib/files';
+import { readDesign } from '@/lib/design';
+import { fileUrl, keepPicture, startUpload } from '@/lib/files';
+import {
+  canFetchLink,
+  fetchLinkPage,
+  fetchLinkPicture,
+  readLinkDetails,
+} from '@/lib/link-details';
+import { isPageFrame } from '@/lib/page-layout';
 import {
   megabytes,
   MAX_PICTURE_BYTES,
   SITE_STORAGE_BYTES,
 } from '@/lib/pictures';
-import { database, getSite, SITE_EDIT } from '@/lib/sites';
+import { linkReadsUsedUp } from '@/lib/rate-limit';
+import { appUrl } from '@/lib/site';
+import { database, fileBucket, getSite, SITE_EDIT } from '@/lib/sites';
 
 /*
  * What the page editor (#20) saves. Each action checks, through Buildbase,
@@ -19,7 +29,7 @@ import { database, getSite, SITE_EDIT } from '@/lib/sites';
 
 export type EditResult<T = true> = { ok: T } | { error: string };
 
-const NOT_ALLOWED = 'You can look at this site, but not change it.';
+const NOT_ALLOWED = 'You can look at this page, but not change it.';
 
 async function editableStore(workspaceId: string) {
   const { site, can } = await getSite(workspaceId);
@@ -36,11 +46,11 @@ export async function addBlock(
 ): Promise<EditResult<Block>> {
   const edit = await editableStore(workspaceId);
   if (!edit) return { error: NOT_ALLOWED };
-  if (!isEditorBlock(type)) return { error: 'That block isn’t offered yet.' };
+  if (!isEditorBlock(type)) return { error: 'That section isn’t offered yet.' };
   const block = await edit.store.addBlock(pageId, type, newBlockProps(type));
   return block
     ? { ok: block }
-    : { error: `A page holds up to ${MAX_BLOCKS} blocks.` };
+    : { error: `A page holds up to ${MAX_BLOCKS} sections.` };
 }
 
 /** Saves a block's settings, as the creator types them. */
@@ -53,13 +63,13 @@ export async function saveBlock(
   const edit = await editableStore(workspaceId);
   if (!edit) return { error: NOT_ALLOWED };
   const saved = savedProps(type, props);
-  if (!saved) return { error: 'This block holds too much to save.' };
+  if (!saved) return { error: 'This section holds too much to save.' };
   const page = await edit.store.blockPage(blockId);
   const current = page
     ? (await edit.store.blocks(page)).find((b) => b.id === blockId)
     : undefined;
   if (!current || current.type !== type)
-    return { error: 'This block is gone. Reload the page.' };
+    return { error: 'This section is gone. Reload to see the latest.' };
   await edit.store.updateBlock(blockId, saved);
   return { ok: true };
 }
@@ -73,7 +83,7 @@ export async function removeBlock(
   if (!edit) return { error: NOT_ALLOWED };
   return (await edit.store.removeBlock(blockId))
     ? { ok: true }
-    : { error: 'This block is gone. Reload the page.' };
+    : { error: 'This section is gone. Reload to see the latest.' };
 }
 
 /** Moves a block to `to` in the page's reading order. */
@@ -87,14 +97,14 @@ export async function moveBlock(
   if (!Number.isInteger(to)) return { error: 'Pick a place on the page.' };
   return (await edit.store.moveBlock(blockId, to))
     ? { ok: true }
-    : { error: 'This block is gone. Reload the page.' };
+    : { error: 'This section is gone. Reload to see the latest.' };
 }
 
 const UPLOAD_ERRORS = {
   'wrong-type':
     'This picture’s type can’t be used. Use a JPEG, PNG or WebP picture.',
   'too-big': `This picture is too big. Use one under ${megabytes(MAX_PICTURE_BYTES)}.`,
-  full: `Your site’s ${megabytes(SITE_STORAGE_BYTES)} of pictures is full. Take out pictures you don’t use and publish, then try again.`,
+  full: `Your page’s ${megabytes(SITE_STORAGE_BYTES)} of pictures is full. Take out pictures you don’t use and publish, then try again.`,
 };
 
 /**
@@ -117,4 +127,94 @@ export async function startPictureUpload(
   });
   if ('error' in started) return { error: UPLOAD_ERRORS[started.error] };
   return { ok: { address: `/api/uploads/${started.token}` } };
+}
+
+/**
+ * Saves the page's design from the Design tab (#3): a look, its colours and
+ * font. Only what readDesign keeps is saved, so nothing else reaches CSS.
+ */
+export async function saveDesign(
+  workspaceId: string,
+  design: unknown
+): Promise<EditResult> {
+  const edit = await editableStore(workspaceId);
+  if (!edit) return { error: NOT_ALLOWED };
+  const saved = await edit.store.setTheme(edit.site.id, readDesign(design));
+  return saved ? { ok: true } : { error: 'This page can’t be changed now.' };
+}
+
+/** Saves how the page is laid out on bigger screens: beside or one column. */
+export async function savePageFrame(
+  workspaceId: string,
+  pageId: string,
+  frame: string
+): Promise<EditResult> {
+  const edit = await editableStore(workspaceId);
+  if (!edit) return { error: NOT_ALLOWED };
+  if (!isPageFrame(frame)) return { error: 'That layout isn’t offered.' };
+  const saved = await edit.store.updatePage(pageId, { frame });
+  return saved
+    ? { ok: true }
+    : { error: 'This page is gone. Reload to see the latest.' };
+}
+
+/** What a link card can be filled in with, read from its page (#5). */
+export type LinkCardDetails = {
+  title?: string;
+  detail?: string;
+  image?: string;
+  imageAlt?: string;
+  favicon?: string;
+};
+
+/**
+ * Reads the page a link card points to (#5): its title, description,
+ * preview picture and icon. The pictures are copied into the site's own
+ * pictures, so the live page never loads from the other site. Anything that
+ * can't be read is left out; the card keeps what the creator gave it.
+ */
+export async function readLinkCard(
+  workspaceId: string,
+  link: string
+): Promise<EditResult<LinkCardDetails>> {
+  const edit = await editableStore(workspaceId);
+  if (!edit) return { error: NOT_ALLOWED };
+  if (typeof link !== 'string' || !canFetchLink(link))
+    return { error: 'That link’s page can’t be read.' };
+  const user = await requireUser();
+  if (await linkReadsUsedUp(user.id))
+    return {
+      error: 'Too many links read at once. Wait a minute and try again.',
+    };
+
+  const page = await fetchLinkPage(link);
+  if (!page) return { error: 'That link’s page couldn’t be read.' };
+  const read = readLinkDetails(page.html, page.url);
+
+  const db = await database();
+  const bucket = await fileBucket();
+  const keep = async (address: string | undefined) => {
+    if (!address) return undefined;
+    const bytes = await fetchLinkPicture(address, MAX_PICTURE_BYTES);
+    if (!bytes) return undefined;
+    const kept = await keepPicture(db, bucket, {
+      siteId: edit.site.id,
+      by: user.id,
+      bytes,
+    });
+    return 'file' in kept ? fileUrl(appUrl, kept.file.id) : undefined;
+  };
+  const [image, favicon] = await Promise.all([
+    keep(read.image),
+    keep(read.icon),
+  ]);
+  return {
+    ok: {
+      title: read.title,
+      detail: read.detail,
+      image,
+      imageAlt: image ? read.imageAlt : undefined,
+      favicon,
+    },
+  };
 }

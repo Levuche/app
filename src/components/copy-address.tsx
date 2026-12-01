@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { CopyIcon } from '@/components/app-icons';
+import { CopyIcon, ShareIcon } from '@/components/app-icons';
 import { IconButton } from '@/components/icon-button';
-import { buttonClasses } from '@/lib/button';
+import { type ButtonLook, buttonClasses } from '@/lib/button';
 
 /** How long "Copied." stays, long enough for a screen reader to say it. */
 const SHOWN_FOR = 4000;
@@ -18,12 +18,19 @@ export function CopyAddress({
   address,
   url = `https://${address}`,
   compact = false,
+  share,
 }: {
   address: string;
   /** What's copied, when it isn't the address on https. */
   url?: string;
   /** Just the copy icon, with "Copy link" in its tooltip. */
   compact?: boolean;
+  /**
+   * Also a Share button, in this look: the phone's own share sheet where
+   * there is one, so the link goes straight into a post or a message, and a
+   * copy where there isn't.
+   */
+  share?: ButtonLook;
 }) {
   const [said, setSaid] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -52,8 +59,31 @@ export function CopyAddress({
     }
   };
 
+  const shareIt = async () => {
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ url });
+      } catch {
+        // Closed without sharing: nothing to say.
+      }
+      return;
+    }
+    await copy();
+  };
+
   return (
     <span className="inline-flex flex-wrap items-center gap-3">
+      {share ? (
+        <button
+          type="button"
+          className={buttonClasses(share)}
+          onClick={shareIt}
+          data-share
+        >
+          <ShareIcon />
+          Share
+        </button>
+      ) : null}
       {compact ? (
         <IconButton
           label="Copy link"
@@ -71,7 +101,7 @@ export function CopyAddress({
           Copy link
         </button>
       )}
-      <span role="status" className="text-lv-text-2 text-sm">
+      <span role="status" className="text-lv-text-2 text-small">
         {said}
       </span>
     </span>

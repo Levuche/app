@@ -19,7 +19,7 @@ test('a signed-out visitor sees only the sign-in screen', async ({ page }) => {
     page.getByRole('heading', { name: 'Sign in to Levuche' })
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeEnabled();
-  await expect(page.getByRole('heading', { name: 'Make a site' })).toHaveCount(
+  await expect(page.getByRole('heading', { name: 'Make a page' })).toHaveCount(
     0
   );
   await expectNoA11yViolations(page);
@@ -31,7 +31,7 @@ test('signing in comes back to the app', async ({ page, context }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(
-    page.getByRole('heading', { name: 'Make a site' })
+    page.getByRole('heading', { name: 'Make a page' })
   ).toBeVisible();
   const cookie = (await context.cookies()).find((c) => c.name === COOKIE);
   expect(cookie).toMatchObject({ value: SESSION, httpOnly: true });
@@ -41,7 +41,7 @@ test('a session shows the app and account menu', async ({ page, context }) => {
   await context.addCookies([signedIn]);
   await page.goto('/');
   await expect(
-    page.getByRole('heading', { name: 'Make a site' })
+    page.getByRole('heading', { name: 'Make a page' })
   ).toBeVisible();
 
   await page.getByRole('button', { name: 'Sam Rivera' }).click();

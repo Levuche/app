@@ -33,20 +33,33 @@ migration reaches it only once the pull request is merged.
 From `migrations/0001_sites_pages_versions.sql`, `0002_block_order.sql`
 for the order of blocks, `0003_preview_link.sql` for a site's private
 preview link (`sites.preview_token`), `0004_reports_and_pauses.sql`
-for reports and the team's pauses, and `0005_files.sql` for pictures:
+for reports and the team's pauses, `0005_files.sql` for pictures,
+`0006_sharing_and_search.sql` for a page's own title and description
+(`pages.share_title`, `pages.share_description`), tagging links
+(`sites.tag_links`, part of the draft) and hiding a site from search
+(`sites.hide_from_search`, applied at once), `0007_legal_links.sql`
+for a site's own policy links (`sites.legal`, #10), and
+`0008_delete_site.sql` for deleting a site (`sites.deleted_at`,
+`status_before_delete` and `purged_at`, #26), `0009_policies.sql`
+for the policies a creator writes in Levuche, with versions (#10), and
+`0010_short_links.sql` for short links under a site's address (#30):
 
-| Table            | One row per                                                                          |
-| ---------------- | ------------------------------------------------------------------------------------ |
-| `sites`          | creator site (one per Buildbase workspace), with its status and live version         |
-| `handles`        | name on levuche.page: a site's current one, an old one held for a while, or reserved |
-| `pages`          | page of a site's draft: address, title, order, home, hidden, removed at next publish |
-| `blocks`         | block on a page: its @levuche/ui type, settings and reading order                    |
-| `layouts`        | page and screen (phone, tablet, desktop): where each block sits on the grid          |
-| `versions`       | publish: the whole site as published, with a note, who published it and when         |
-| `reports`        | visitor's report: reason, details and a copy of the live version at that moment      |
-| `moderation_log` | pause, unpause, closed reports or creator's appeal: who, when and why                |
-| `files`          | uploaded picture: its site, type, size in bytes and pixels; the bytes are in R2      |
-| `uploads`        | upload address not yet used: the hash of its token, the site, type and size promised |
+| Table              | One row per                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------ |
+| `sites`            | creator site (one per Buildbase workspace): status, live version, its policy links   |
+| `handles`          | name on levuche.page: a site's current one, an old one held for a while, or reserved |
+| `pages`            | page of a site's draft: address, title, order, home, hidden, removed at next publish |
+| `blocks`           | block on a page: its @levuche/ui type, settings and reading order                    |
+| `layouts`          | page and screen (phone, tablet, desktop): where each block sits on the grid          |
+| `versions`         | publish: the whole site as published, with a note, who published it and when         |
+| `reports`          | visitor's report: reason, details and a copy of the live version at that moment      |
+| `moderation_log`   | pause, unpause, closed reports or creator's appeal: who, when and why                |
+| `files`            | uploaded picture: its site, type, size in bytes and pixels; the bytes are in R2      |
+| `uploads`          | upload address not yet used: the hash of its token, the site, type and size promised |
+| `policies`         | policy a creator writes: its kind, place in the footer, and when it was removed      |
+| `policy_versions`  | policy's draft (at most one) or published version: title, address, text, note        |
+| `version_policies` | pin: which version of each policy a page version shows                               |
+| `short_links`      | short link at `/go/<name>`: where it goes, its tracking tags and its clicks          |
 
 A site's status is one of `unpublished`, `live`, `offline` (taken down by
 the creator), `paused` (by the Levuche team) or `deleted`. Any change to a
@@ -54,7 +67,37 @@ page, block or layout moves the site's `draft_changed_at` (by triggers), so
 a live site whose draft is newer than its live version shows as "live with
 draft changes".
 
-Form entries and short links get their own tables in later migrations.
+Deleting a site (#26) sets it `deleted` at once and keeps everything for
+30 days (`RESTORE_DAYS`), its address included, so it can be brought back
+with the status it had. After that, `purgeDeletedSites`
+(`src/lib/delete-site.ts`) removes its pages, blocks, layouts, versions,
+pictures (rows and R2 bytes), upload addresses, reports, policies and short links, and deletes its
+handle, so the address is free. The `sites` row stays, emptied, with
+`purged_at` set, so the moderation log keeps its history. There's no
+scheduled job: a site's overview calls it after answering, a few sites at a
+time. The Buildbase workspace is deleted when one of its admins next opens
+the app (`listSites`), since only their session can.
+
+Policies (#10, `src/lib/policies.ts`, `src/lib/policy-store.ts`) have
+versions of their own. A draft is edited freely; publishing it gives it
+the next number, a date and an optional note, and a trigger refuses any
+change to it after that ("Start a new version" copies it into a draft).
+Title, description, address and text are on each version, so a page
+version that pins one shows exactly what was published. The text is
+@levuche/ui's rich text format with headings, never HTML. A page has at
+most 30 policies and one each of privacy, terms, refund and notice. A
+removed policy goes for good unless an older page version pins it; then it
+stays, hidden, for going back to that version.
+
+Short links (#30, `src/lib/short-links.ts`, `src/lib/short-link-store.ts`)
+aren't part of a version: a change works at once while the site is live.
+A name is small letters, digits and dashes, unique on its site and fixed
+once made; the target is a full https address that `isSafeHref` passes,
+never another `/go/` link on levuche.page. A site has at most 50. The
+sites Worker reads one by name (`shortLinkFor`) and adds to its `clicks`
+(`countClick`), the one write it makes.
+
+Form entries get their own table in a later migration.
 
 ## Reading and changing data
 
@@ -70,10 +113,15 @@ private preview link's token is the key. Reports and pauses
 reads only whether a handle is live, the staff screens read every site's
 reports, and a creator's view of a pause is kept to their workspace.
 
-Publishing copies the whole draft (pages, blocks, layouts and theme) into
+Publishing copies the whole draft (pages with their title and description,
+blocks, layouts, theme, tagging links and policy links) into
 the next row of `versions` and points `live_version` at it, in one batch;
-two publishes at once each get their own number. Rolling back only moves
-`live_version`, so the draft stays as it is.
+two publishes at once each get their own number. The same batch pins the
+policies the creator ticked, each at its newest published version, in
+`version_policies`. "Put it on my live page now" makes a new version from
+the live one with only one policy's pin changed, so unfinished page edits
+never go out. Rolling back only moves `live_version`, so the draft stays
+as it is and the older version's policies come back with it.
 
 `npm test` runs `src/lib/db.test.ts` against a local D1 with every
 migration applied, and checks that one workspace can't read or change

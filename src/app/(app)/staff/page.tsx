@@ -45,9 +45,9 @@ const when = (iso: string | null) =>
 
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 const card =
-  'bg-lv-card border-lv-border rounded-box p-box flex flex-col gap-4 border-2';
+  'bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-4 border-2';
 const field =
-  'border-lv-border bg-lv-bg text-lv-text rounded-xl border-2 p-3 font-[inherit]';
+  'border-lv-field-border bg-lv-bg text-lv-text rounded-tile border-2 p-3 font-[inherit]';
 
 const reasonWords = (reason: ReportReason | null) =>
   reason ? REPORT_REASONS[reason] : 'No reason given';
@@ -75,7 +75,7 @@ export default async function StaffPage({ searchParams }: Props) {
       </p>
 
       <section aria-labelledby="reported" className="flex flex-col gap-4">
-        <h2 id="reported" className="text-section m-0">
+        <h2 id="reported" className="text-lead m-0 font-bold">
           Open reports
         </h2>
         {reported.length === 0 ? (
@@ -90,10 +90,10 @@ export default async function StaffPage({ searchParams }: Props) {
             >
               <h3
                 id={`site-${site.siteId}`}
-                className="text-item m-0 break-all"
+                className="text-lead m-0 font-semibold break-all"
               >
                 {siteAddress(site.handle)}{' '}
-                <span className="text-lv-text-2 text-sm font-normal">
+                <span className="text-lv-text-2 text-small font-normal">
                   {site.reports.length === 1
                     ? '1 report'
                     : `${site.reports.length} reports`}
@@ -193,7 +193,7 @@ export default async function StaffPage({ searchParams }: Props) {
       </section>
 
       <section aria-labelledby="paused" className="flex flex-col gap-4">
-        <h2 id="paused" className="text-section m-0">
+        <h2 id="paused" className="text-lead m-0 font-bold">
           Paused sites
         </h2>
         {paused.length === 0 ? (
@@ -208,7 +208,7 @@ export default async function StaffPage({ searchParams }: Props) {
             >
               <h3
                 id={`paused-${site.siteId}`}
-                className="text-item m-0 break-all"
+                className="text-lead m-0 font-semibold break-all"
               >
                 {siteAddress(site.handle)}
               </h3>
@@ -219,7 +219,7 @@ export default async function StaffPage({ searchParams }: Props) {
               {site.appeal ? (
                 <p
                   data-appeal
-                  className="bg-lv-surface-2 m-0 rounded-xl p-3 break-words whitespace-pre-line"
+                  className="bg-lv-surface-2 rounded-tile m-0 p-3 break-words whitespace-pre-line"
                 >
                   <span className="font-semibold">
                     The creator asked to look again, {when(site.appeal.at)}:
@@ -256,7 +256,7 @@ export default async function StaffPage({ searchParams }: Props) {
       </section>
 
       <section aria-labelledby="log" className="flex flex-col gap-4">
-        <h2 id="log" className="text-section m-0">
+        <h2 id="log" className="text-lead m-0 font-bold">
           Log
         </h2>
         {log.length === 0 ? (

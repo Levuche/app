@@ -27,7 +27,22 @@ const newVisitor = () =>
   `198.51.100.${Math.floor(Math.random() * 250) + 1}, 10.0.0.${Math.floor(Math.random() * 250) + 1}`;
 
 async function signInAs(page: Page, session: string) {
+  // Leave the app first: a page still open reacts to its session ending
+  // (the sign-in check navigates), which aborted the next page.goto now and
+  // then ("net::ERR_ABORTED at /staff").
+  await page.goto('about:blank');
   await page.context().clearCookies();
+  // Start as a new person in this browser. A signed-out visit (the report
+  // page) leaves Buildbase's "come back here after sign-in" note in
+  // localStorage for 10 minutes, and the next signed-in page followed it
+  // back to /report/<handle>, interrupting page.goto('/staff'). The session
+  // route is plain JSON, so no Buildbase script runs while it's cleared.
+  await page.goto(`${APP}/api/auth/session`);
+  await page.evaluate(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  await page.goto('about:blank');
   await page.context().addCookies([{ name: COOKIE, value: session, url: APP }]);
 }
 
@@ -35,16 +50,19 @@ async function signInAs(page: Page, session: string) {
 async function liveSite(page: Page, request: APIRequestContext, name: string) {
   const handle = newHandle();
   await page.goto('/new');
-  await page.getByLabel('Site name').fill(name);
+  await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(handle);
-  await page.getByRole('button', { name: 'Make the site' }).click();
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  // A new page opens in the editor (#18); these tests start from Home.
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit$/);
+  await page.goto(page.url().replace(/\/edit$/, ''));
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   const id = page.url().split('/sites/')[1];
   await page.goto(`/sites/${id}/edit`);
   for (const block of ['Social icons', 'Links']) {
+    await page.getByRole('button', { name: block, exact: true }).click();
     await page.getByRole('button', { name: `Remove ${block}` }).click();
-    await page.getByRole('button', { name: 'Remove', exact: true }).click();
-    await expect(page.locator('[data-save]')).toHaveText('All changes saved.');
+    await expect(page.locator('[data-save]')).toHaveText('Saved');
   }
   expect(
     (await request.post(`${MOCK}/e2e/paid`, { data: { workspaceId: id } })).ok()
@@ -180,5 +198,5 @@ test('the team pauses a reported site, the creator appeals, the team unpauses', 
 
   await signInAs(page, creator);
   await page.goto(`/sites/${id}`);
-  await expect(page.locator('[data-status]')).toHaveText('Live, version 1');
+  await expect(page.locator('[data-status]')).toHaveText('Live');
 });

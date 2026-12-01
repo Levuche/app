@@ -168,15 +168,39 @@ export async function finishUpload(
   )
     return { error: 'too-big' };
 
+  const kept = await keepPicture(db, bucket, {
+    siteId: upload.siteId,
+    by: upload.uploadedBy,
+    bytes: sent,
+    type: upload.type,
+  });
+  return kept;
+}
+
+/**
+ * Keeps a picture's bytes for a site: once they read as a JPEG, PNG or WebP
+ * (of `type`, when given), no bigger than MAX_SIDE, with their camera and
+ * location data out, and only while the site has room. Uploads end here,
+ * and so do pictures copied from a linked page (#5).
+ */
+export async function keepPicture(
+  db: D1Database,
+  bucket: FileBucket,
+  picture: { siteId: string; by: string; bytes: Uint8Array; type?: PictureType }
+): Promise<FinishResult> {
+  const sent = picture.bytes;
+  if (sent.length === 0 || sent.length > MAX_PICTURE_BYTES)
+    return { error: 'too-big' };
   const info = readPicture(sent);
-  if (!info || info.type !== upload.type) return { error: 'wrong-type' };
+  if (!info || (picture.type && info.type !== picture.type))
+    return { error: 'wrong-type' };
   if (info.width < 1 || info.height < 1) return { error: 'broken' };
   if (info.width > MAX_SIDE || info.height > MAX_SIDE)
     return { error: 'too-large' };
   const clean = stripPictureData(sent, info.type);
   if (!clean) return { error: 'broken' };
   if (
-    (await storageUsed(db, upload.siteId)) + clean.length >
+    (await storageUsed(db, picture.siteId)) + clean.length >
     SITE_STORAGE_BYTES
   )
     return { error: 'full' };
@@ -192,18 +216,18 @@ export async function finishUpload(
     )
     .bind(
       id,
-      upload.siteId,
+      picture.siteId,
       info.type,
       clean.length,
       info.width,
       info.height,
-      upload.uploadedBy
+      picture.by
     )
     .run();
   return {
     file: {
       id,
-      siteId: upload.siteId,
+      siteId: picture.siteId,
       type: info.type,
       bytes: clean.length,
       width: info.width,
@@ -219,6 +243,27 @@ export async function storedFile(db: D1Database, id: string) {
     .prepare('SELECT id, type, bytes FROM files WHERE id = ?1')
     .bind(id)
     .first<{ id: string; type: PictureType; bytes: number }>();
+}
+
+/**
+ * Which of `ids` are pictures kept for `siteId` (#21): an id missing here
+ * was uploaded for another page, or has gone, and would show nothing.
+ */
+export async function keptFiles(
+  db: D1Database,
+  siteId: string,
+  ids: readonly string[]
+): Promise<Set<string>> {
+  const wanted = [...new Set(ids)].filter(isFileId);
+  if (wanted.length === 0) return new Set();
+  const { results } = await db
+    .prepare(
+      `SELECT id FROM files WHERE site_id = ?1
+       AND id IN (SELECT value FROM json_each(?2))`
+    )
+    .bind(siteId, JSON.stringify(wanted))
+    .all<{ id: string }>();
+  return new Set(results.map((row) => row.id));
 }
 
 /**

@@ -2,7 +2,7 @@
   "$schema": "../node_modules/wrangler/config-schema.json",
   // The sites Worker (#23): every published creator site, apart from the
   // app (docs/SITES.md, "Serving sites"). It reads the app's database and
-  // never writes to it. Deployed by .github/workflows/deploy.yml; no
+  // writes only a short link's click count. Deployed by .github/workflows/deploy.yml; no
   // secrets belong in this file.
   "name": "levuche-sites",
   "main": "src/worker.ts",
@@ -10,8 +10,14 @@
   "tsconfig": "tsconfig.json",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
-  // The stylesheet sites/build-css.mjs builds is inlined as text.
-  "rules": [{ "type": "Text", "globs": ["**/*.css"], "fallthrough": false }],
+  // The stylesheet sites/build-css.mjs builds is inlined as text; the app's
+  // icons (public/) are bundled so every site address serves them.
+  "rules": [
+    { "type": "Text", "globs": ["**/*.css", "**/*.svg"], "fallthrough": false },
+    // fallthrough keeps wrangler's own Data rule (**/*.bin) for the picture
+    // drawer's font (sites/build-og.mjs).
+    { "type": "Data", "globs": ["**/*.ico", "**/*.png"], "fallthrough": true },
+  ],
   "observability": { "enabled": true },
   // Production: <handle>.levuche.page, and levuche.page itself, which sends
   // visitors on to levuche.com. The levuche.page zone, its DNS records (the

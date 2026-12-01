@@ -8,6 +8,9 @@
 @source '../../src/components/creator-page.tsx';
 @source '../../src/components/page-blocks.tsx';
 @source '../../src/components/back-to-top.tsx';
+@source '../../src/components/site-footer.tsx';
+@source '../../src/components/policy-view.tsx';
+@source '../../src/components/legal-note.tsx';
 @source './';
 
 html {

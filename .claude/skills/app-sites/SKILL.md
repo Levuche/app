@@ -1,24 +1,28 @@
 ---
 name: app-sites
-description: The levuche.page Worker in the app repo (sites/) - how a request becomes a creator page, every visitor state and its HTTP code, the version-keyed cache, the strict no-script CSP, the separate Tailwind build, in-app browser bar, robots and sitemap, reports link, local dev and deploy. Also how creator pages are drawn (CreatorPage, pageBlocks, beside vs column frames) everywhere in the app. Use before changing anything a visitor sees on levuche.page or how pages are drawn.
+description: The levuche.page Worker in the app repo (sites/) - how a request becomes a creator page, every visitor state and its HTTP code, the version-keyed cache, the strict no-script CSP, the separate Tailwind build, in-app browser bar, robots and sitemap, sharing pictures (og:image), hide from search, tagged outbound links, reports link, local dev and deploy. Also how creator pages are drawn (CreatorPage, pageBlocks, beside vs column frames) everywhere in the app. Use before changing anything a visitor sees on levuche.page or how pages are drawn.
 ---
 
 # Creator sites on levuche.page
 
-Doc: `docs/SITES.md` "Serving sites" (#23, #69, #71). Code: `sites/src/`.
+Doc: `docs/SITES.md` "Serving sites" and "Sharing and search" (#23, #69,
+#71, #7). Code: `sites/src/`.
 Cloudflare side (routes, DNS, token) is in `cloudflare`.
 
 ## Files
 
-| File                  | Role                                                                           |
-| --------------------- | ------------------------------------------------------------------------------ |
-| `sites/src/worker.ts` | `fetch` → `serve(...)`; on throw logs and returns `failed()`                   |
-| `serve.ts`            | routing, state lookup, cache, headers; no React (`serve.test.ts`)              |
-| `locate.ts`           | host/path → `{ handle, path, base }`; `isApex`                                 |
-| `render.tsx`          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS |
-| `visitor.ts`          | security headers, in-app browser detection, robots, sitemap                    |
-| `site.css`            | Tailwind entry with explicit `@source` lines                                   |
-| `build-css.mjs`       | builds `sites/generated/site.css` (gitignored)                                 |
+| File                                  | Role                                                                           |
+| ------------------------------------- | ------------------------------------------------------------------------------ |
+| `sites/src/worker.ts`                 | `fetch` → `serve(...)`; on throw logs and returns `failed()`                   |
+| `serve.ts`                            | routing, state lookup, cache, headers; no React (`serve.test.ts`)              |
+| `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                 |
+| `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS |
+| `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap        |
+| `site.css`                            | Tailwind entry with explicit `@source` lines                                   |
+| `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                 |
+| `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched   |
+| `../src/lib/sharing.ts`               | titles, picture hash and path, link tagging; plain TS (`sharing.test.ts`)      |
+| `../src/components/share-picture.tsx` | the 1200×630 picture, inline styles only (satori)                              |
 
 ## Request → page
 
@@ -36,15 +40,45 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 | `offline`  | "Not available" (owner took it offline)                       | 404  |
 | `paused`   | "Not available"                                               | 404  |
 | `removed`  | "Page removed"                                                | 410  |
+| `moved`    | old handle still held (#31): 301 to `movedTo(site, new, url)` | 301  |
 | `no-page`  | live site, unknown path: "Page not found"                     | 404  |
 | `error`    | "Something went wrong", Try again                             | 500  |
 
-Non-live states: `no-store`, `noindex`, Levuche wordmark to levuche.com. 5. Live: drawn from the live version's snapshot, static HTML, **no
-JavaScript**, CSS inlined. Footer "Made with Levuche" and "Report this
-page" (`${APP_URL}/report/<handle>`, `nofollow`). 6. Cache: Cache API key includes handle, live version, path, in-app flag
+Non-live states: `no-store`, `noindex`, Levuche wordmark to levuche.com. 4b. Live and the path is `go/<name>` (`shortLinkName`, #30): 302 to
+`shortLinkTarget(link)` with `no-store` and `X-Robots-Tag: noindex`; a GET
+from a person adds a click (`isCountedVisit` leaves out HEAD and preview
+robots, and a failed count never stops the visitor); an unknown name is
+`no-page`. Short links follow the site's state, so they stop when it's
+taken down or paused. 5. Live: drawn from the live version's snapshot, static HTML, **no
+JavaScript**, CSS inlined. Foot: `SiteFooter` (CreatorPage's `footer`,
+inside the creator's theme): the creator's policy links from
+`snapshot.legal`, then small print "Made with Levuche", Levuche Terms,
+Levuche Privacy, Cookie policy (levuche.com, `LEVUCHE_LEGAL`, can't be
+removed) and "Report this page" (`${APP_URL}/report/<handle>`, `nofollow`).
+See "Policies" below. 6. Cache: Cache API key includes handle, live version, path, in-app flag
 and `BUILD_ID`; weak ETag; `max-age=0, must-revalidate`; header
 `X-Levuche-Cache: hit`. A publish or rollback changes the version, so
 nothing is ever purged by hand. 7. In-app browsers (Instagram, TikTok, …) get an "open in your browser" bar.
+
+## Sharing and search (#7)
+
+- `share-<16 hex>.png` at the site's root: `sitePicture()` builds the
+  card from the live version's home page profile + theme; the hash
+  (`shareHash`, includes `PICTURE_DESIGN`) is in the path. Wrong hash →
+  302 to the current one. Cached in the Cache API by hash + `BUILD_ID`,
+  `max-age=31536000, immutable`, CORP `cross-origin`, `noindex`. Every
+  page's `og:image` points at it (`summary_large_image`).
+- Title/description: `shareText()` = page's own `shareTitle` /
+  `shareDescription`, else profile name (or handle) / tagline.
+- `hideFromSearch` comes from `findSite` (the `sites` row, not the
+  version): page gets `<meta name="robots" content="noindex">` and
+  `X-Robots-Tag: noindex`, sitemap 404s, robots.txt still `Allow: /` with
+  no Sitemap line (crawlers must read the noindex). The page cache key and
+  ETag carry `h=0|1`, so flipping it needs no purge or publish.
+- Tagging: `snapshot.settings.tagLinks` → `tagOutboundLinks()` on the
+  blocks before drawing: any `href` to another host gets
+  `utm_source=levuche&utm_medium=referral`; skipped for `sponsored: true`
+  (link or block), existing `utm_*`/`ref`, mailto/tel, Levuche's hosts.
 
 ## Security
 
@@ -53,6 +87,24 @@ media-src https:; base-uri 'none'; form-action 'none'; frame-ancestors
 'none'` plus HSTS, nosniff, COOP, CORP. No cookies; the app's cookie never
 reaches levuche.page. A live page can't run scripts, so interactive blocks
 (Back to top, forms) don't work there yet.
+
+`worker.ts` passes every answer through `finish()` (`visitor.ts`): it adds
+`no-transform` to `Cache-Control`, so Cloudflare injects nothing (Web
+Analytics beacon, email obfuscation, Rocket Loader all add scripts the CSP
+blocks), and, since `no-transform` also turns off Cloudflare's own
+compression, it sets `Content-Encoding` br or gzip (from `Accept-Encoding`)
+on text so the Workers runtime compresses the body, plus
+`Vary: Accept-Encoding`. `serve()` returns plain responses; tests call
+`finish` directly.
+
+## Icons
+
+`/favicon.ico`, `/favicon.svg`, `/apple-touch-icon.png` (`ICONS` in
+`serve.ts`) answer at the root of every host before any routing, whatever
+the site's state, `max-age=86400`. The bytes are the app's `public/` files,
+bundled by the Text (svg) and Data (ico, png) rules in `wrangler.jsonc`
+and returned by `Renderer.icon`. `document()` in `render.tsx` links all
+three on every page. Creators can't set their own icon yet.
 
 ## Drawing creator pages (shared by editor, overview, draft, live)
 
@@ -66,6 +118,37 @@ layouts, preview })` inside `CreatorTheme`.
   block missing required fields is left off the live page).
 - `preview` renders a `div`, not `main`.
 
+## Policies (#10)
+
+- Creator links: Privacy policy, Terms, Refund policy, Legal notice, links
+  only (https and ui's `isSafeHref`), in `sites.legal`, published with the
+  draft. Logic in `src/lib/legal.ts` (pure, tested), drawing in
+  `src/components/site-footer.tsx`.
+- Written policies: `serve.ts` reads the version's pins
+  (`pinnedPolicies`, `src/lib/policy-pins.ts`, no React) beside the
+  snapshot. A page path wins; else a pinned policy with that slug is drawn
+  by `Renderer.policy` (`PolicyView`, cached like a page); else an old slug
+  of a pinned policy 301s to its new one (`movedPolicy`); else 404.
+  Sitemap adds each pinned slug. Pause, offline, delete and hide from
+  search apply as for pages because they're checked before.
+- Footer order (`footerPolicyLinks`): written policies at
+  `${base}/${slug}`, then links for kinds no written one covers. `base` is
+  `site.base` live and `/draft/<token>` on the preview, where
+  `/draft/<token>/<slug>` shows `newestPolicies` (drafts marked).
+- Adding a component a live page draws (like `policy-view.tsx`) needs an
+  `@source` line in `sites/src/site.css`.
+- Decided by the owner's team (2026-11-26): the creator's links first;
+  Levuche's Terms, Privacy and Cookie links in small print beside the
+  credit line, never removable.
+- `legal-note.tsx`: `FormPrivacyNote` goes right under any form or
+  newsletter sign-up, `CheckoutTermsNote` just above a buy button
+  (PackCheckout's `consent` slot sits there). Not drawn anywhere yet: no
+  form or shop block is offered and live pages run no forms. Wire them in
+  when such a block is added.
+- The privacy reminder (editor, Publish) uses `detailsKind` (ui registry:
+  `onSubmit` = collects details, `sellState`/`renderBuy` or a selling form
+  = sells). It never blocks a publish.
+
 ## The separate CSS build
 
 Live pages use `sites/src/site.css`, not the app's `globals.css`. If a live
@@ -75,7 +158,9 @@ page starts using classes from a new app component, add that file to the
 
 ## Local and deploy
 
-- `npm run sites:dev` builds the CSS and runs `wrangler dev --env dev`.
+- `npm run sites:dev` builds the CSS and the picture drawer (`sites:og`)
+  and runs `wrangler dev --env dev`. The bundle is ~1 MB gzipped with the
+  drawer's WebAssembly.
   `npm run sites:build` is CI's dry run.
 - Deploy runs from `deploy.yml` with `--var BUILD_ID:<sha>` so old cached
   HTML isn't reused. The sites Worker reads the app's D1 and has no
@@ -85,11 +170,51 @@ page starts using classes from a new app component, add that file to the
 
 ## Pitfalls
 
+- Cloudflare Web Analytics on the `levuche.page` zone injects
+  `static.cloudflareinsights.com/beacon.min.js` into every page, which the
+  CSP blocks (console error, seen 2026-12-01). `no-transform` stops it;
+  keep the zone's Web Analytics off too (`docs/DEPLOY.md`). Don't loosen
+  the CSP for it: tracking for pages is planned separately.
+- A Data rule in `wrangler.jsonc` must keep `"fallthrough": true`, or
+  wrangler drops its own `**/*.bin` Data rule and the picture drawer's font
+  (`Geist-Regular.ttf.bin`) fails to bundle.
+- Local `wrangler dev` compresses some types itself (it gzips
+  `image/x-icon`), so check `Content-Encoding` on the edge, not locally.
+
 - Bare `levuche.page` needs its own route and DNS record (d0582b3).
+- A held handle past its `free_at` reads as free in `findSite` even before
+  its row is removed (rows go only when a handle is next claimed). The 301
+  from an old handle carries `max-age=3600`, never a long cache, since the
+  name is freed in the end.
+- `locate` lowercases the path, so `/go/Spring` reaches `spring`. Short
+  link names are lowercase for that reason, and `go` is in
+  `RESERVED_POLICY_SLUGS`. Policy addresses have no slash, so they never
+  meet a `go/<name>` path.
 - The sites Worker can't ask Buildbase about payment; it trusts `live`,
   which only a paid publish sets. Refunds don't take a page down yet.
 - Live pages run no JavaScript; don't ship a block feature that needs it
   without a plan for live pages.
+- ui's `CreatorFooter` draws its policy `<nav>` even with no links, so a
+  page with no creator policies has an empty "Site policies" landmark.
+  Fixing that is a ui change (skip the nav when `links` is empty).
+- Small print links in the footer are `min-h-6` (24 px): axe's
+  `target-size` (WCAG 2.5.8, in our wcag22aa run) fails rows of 12 px links
+  that wrap closer than 24 px.
+- Social apps don't take SVG for `og:image`: the picture must be PNG.
+- @vercel/og's edge file fetches its font with `new URL(..., import.meta.url)`,
+  which breaks in a Worker; `build-og.mjs` swaps it for a `.bin` import and
+  fails loudly if a Next update changes that line. Don't import
+  `next/og` in the sites Worker directly.
+- resvg draws no WebP (it leaves a blank), and every upload is WebP. The
+  Worker fetches the photo with `cf.image` `format: 'jpeg'` (needs Images
+  Transformations on the zone, `docs/DEPLOY.md`); anything not JPEG/PNG
+  falls back to initials. Local `wrangler dev` ignores `cf.image`.
+- Satori only does flex: every element with more than one child in
+  `SharePicture` needs `display: 'flex'`; inline styles only.
+- Smoke test locally: apply migrations with `--env dev --persist-to <dir>`,
+  seed a live site with `wrangler d1 execute`, then
+  `cd sites && npx wrangler dev --env dev --persist-to <dir>` and curl with
+  `-H "Host: sites-dev.levuche.com" http://127.0.0.1:8787/<handle>`.
 
 ## When you learn something
 

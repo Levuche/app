@@ -30,10 +30,10 @@ export function PausedNotice({
     <section
       aria-labelledby="paused"
       data-paused-notice
-      className="bg-lv-surface-2 rounded-box p-box flex flex-col gap-3"
+      className="bg-lv-surface-2 rounded-card p-card flex flex-col gap-3"
     >
-      <h2 id="paused" className="text-section m-0">
-        The Levuche team paused your site
+      <h2 id="paused" className="text-lead m-0 font-bold">
+        The Levuche team paused your page
       </h2>
       <p className="m-0">
         {notice.reason
@@ -64,7 +64,7 @@ export function PausedNotice({
             required
             rows={3}
             maxLength={MAX_NOTE}
-            className="border-lv-border bg-lv-bg text-lv-text rounded-xl border-2 p-3 font-[inherit]"
+            className="border-lv-field-border bg-lv-bg text-lv-text rounded-tile border-2 p-3 font-[inherit]"
           />
           <button
             type="submit"
@@ -75,7 +75,7 @@ export function PausedNotice({
         </form>
       ) : (
         <p className="m-0">
-          An admin or editor of this site can ask us to look again.
+          An admin or editor of this page can ask us to look again.
         </p>
       )}
     </section>

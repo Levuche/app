@@ -10,11 +10,12 @@ to a workspace work on that site with the role they were given.
 
 ## Addresses
 
-| Address                 | Page                                                                          |
-| ----------------------- | ----------------------------------------------------------------------------- |
-| `/`                     | No sites: on to `/new`. One site: on to it. More: the list of sites.          |
-| `/new`                  | Make a site: its name and its handle on levuche.page.                         |
-| `/sites/<workspace id>` | The site's overview: status, link and Copy. "Page not found" for non-members. |
+| Address                          | Page                                                                                      |
+| -------------------------------- | ----------------------------------------------------------------------------------------- |
+| `/`                              | No sites: on to `/new`. One site: on to it. More: the list of sites.                      |
+| `/new`                           | Make a site: its name and its handle on levuche.page.                                     |
+| `/sites/<workspace id>`          | The site's Home: status, the next step, link and Share. "Page not found" for non-members. |
+| `/sites/<workspace id>/settings` | The site's Settings: name, sharing, policies, payment, and More.                          |
 
 ## Making a site
 
@@ -41,6 +42,19 @@ after a short pause and says whether the address is free, taken or kept
 back; for a taken one it offers up to three free names close to it. The
 form still works without its script, and `createSite` checks again.
 
+### Changing a handle
+
+An admin can change the handle in Settings, under Name, picture and
+address (#31). `siteStore.changeHandle` makes the new one the site's and
+keeps the old one as a `held` row for 90 days (`HOLD_DAYS`): the sites
+Worker answers the old address with a 301 to the same page and query at
+the new one (cached for an hour only, as the name is freed in the end).
+After that the held row counts as free, and the next handle claimed or
+changed removes it. A site can take one of its own held handles back, and
+holds at most three (`MAX_HELD_HANDLES`), so names can't be hoarded. A
+paused or deleted site can't change its handle. Own domains (the rest of
+#31) need Cloudflare custom hostnames and come later.
+
 ### The starting layout
 
 Every new home page opens with a profile header (named after the site), a
@@ -56,8 +70,8 @@ is made through `/new` with a handle.
 
 ## Taking a site offline
 
-A site's admins can take a live site offline from its overview, and put it
-back: `setSiteOffline` (`src/app/(app)/sites/[workspaceId]/actions.ts`)
+A site's admins can take a live site offline ("Take your page down" in
+Settings, under More), and put it back (on Home or in Settings): `setSiteOffline` (`src/app/(app)/sites/[workspaceId]/actions.ts`)
 checks the role with Buildbase on every call, and `siteStore.setOffline()`
 only moves a site between `live` and `offline`, keeping its live version.
 A site the Levuche team paused, or one never published, doesn't move.
@@ -65,8 +79,7 @@ Visitors see an "offline" page meanwhile (#23). Deleting a site comes later.
 
 ## Publishing
 
-`/sites/<workspace id>/publish` (#21), reached from "Publish" on the
-overview. Admins and editors publish; viewers see the versions.
+`/sites/<workspace id>/publish` (#21), under the Page tab. Admins and editors publish; viewers see the versions in Settings, under More.
 
 - **Checks first:** `publishProblems` (`src/lib/publish.ts`) lists every
   block that isn't ready as "Needs a fix", with a link that opens the
@@ -84,18 +97,18 @@ overview. Admins and editors publish; viewers see the versions.
   who hold `workspace:billing:manage`) opens Buildbase's checkout and
   comes back to the publish page with `?done=paid` or `?done=not-paid`;
   editors are asked to get an admin to buy it. Building, editing and the
-  private preview link stay free. Receipts are under "Billing and
-  receipts" on the overview, Buildbase's own subscription screen. The
+  private preview link stay free. Receipts are under "Payment and
+  receipts" in Settings, Buildbase's own subscription screen. The
   levuche.page Worker checks the same feature before serving a live site
   (#23).
 - **Publishing** copies the draft into the next numbered version with an
   optional note and makes it live (`siteStore.publish`). An offline site
   stays offline, with the new version ready for when it's put back; a
   paused one can't be published.
-- **Versions** lists each publish with its note, who published it and
-  when; "Make live" on an older one makes it live again and keeps the
-  draft. The overview says "Live, version N", and "Draft has changes" while
-  the draft differs from the live version.
+- **Versions** (Settings, under More) lists each publish with its note, who published it and
+  when; "Go back to this one" on an older one makes it live again and keeps the
+  draft. Home says "Live", and offers "Review and publish" while the draft
+  differs from the live version.
 - **Private preview link:** `/draft/<token>` on the app shows the draft's
   home page to anyone with the link, signed in or not, as it would go live.
   It's sent with `noindex`, `no-store` and `no-referrer`. Turning it off
@@ -107,7 +120,8 @@ overview. Admins and editors publish; viewers see the versions.
 ## Serving sites
 
 Live sites are served by their own Worker, `levuche-sites` (`sites/`), not
-by the app. It reads the app's database and never writes to it.
+by the app. It reads the app's database and writes to it only to count a
+short link's clicks.
 
 - **Addresses.** `<handle>.levuche.page` in production. The dev Worker
   answers on one address, `sites-dev.levuche.com/<handle>`, and is never
@@ -118,7 +132,9 @@ by the app. It reads the app's database and never writes to it.
 - **The page.** The live version's snapshot, drawn with the same blocks and
   frame as the editor's preview, as static HTML with the stylesheet inlined
   (`sites/src/site.css`, built by `npm run sites:css`). No scripts run, so
-  "Back to top" isn't on live sites.
+  "Back to top" isn't on live sites. Its foot is `SiteFooter`, in the
+  creator's colours: the creator's own policy links, then Levuche's in
+  small print ([Policies](#policies)).
 - **States.** A handle nobody has says it's free, with the same intro as
   `levuche.page` and Make it yours, which opens the app with the name
   filled in. A name kept for Levuche, or an address no handle
@@ -135,20 +151,79 @@ by the app. It reads the app's database and never writes to it.
   Cache API under its version number, so a publish or a rollback never
   needs a purge. Browsers keep it with an ETag of the version.
   `npm run sites:speed -- <address>` times the first and later requests.
-- **Search.** `robots.txt` and `sitemap.xml` for live sites; pages kept to
-  their link are left out of the sitemap and sent with `noindex`.
+- **Search.** `robots.txt` and `sitemap.xml` for live sites, policy pages
+  included; pages kept to their link are left out of the sitemap and sent with `noindex`. A site
+  hidden from search sends `noindex` on every page and has no sitemap (see
+  [Sharing and search](#sharing-and-search)).
 - **Safety.** A strict Content Security Policy (no scripts, no forms,
   pictures and videos from https only), HSTS and no cookies. The app's
   session cookie is for levuche.com, so it never reaches levuche.page.
+  Every answer carries `Cache-Control: no-transform`, so Cloudflare adds
+  nothing on the way out (its Web Analytics beacon, email obfuscation),
+  which the policy would only block; the Worker compresses text itself
+  (`finish` in `sites/src/visitor.ts`).
+- **Icons.** `/favicon.ico`, `/favicon.svg` and `/apple-touch-icon.png`,
+  the app's own from `public/`, at the root of every site address,
+  levuche.page and the dev host, whatever the site's state; every page
+  links them.
 - **Social apps.** In Instagram's, TikTok's and Facebook's own browsers a
   slim bar offers to open the page in the phone's browser.
+- **Short links.** `/go/<name>` on a live site answers 302 to the link's
+  target with its tracking tags (`utm_source`, `utm_medium`,
+  `utm_campaign`) added, with `no-store`, so a change works at once (#30).
+  A GET from a person adds one to its clicks; a HEAD and the robots apps
+  send to preview a link don't (`isCountedVisit`). A name with no link is
+  the site's not-found page, and a site that isn't live says why, as for
+  any other address. `go` is kept back from policy addresses. Creators
+  make them under Settings, Short links and QR codes, with a QR code each
+  (drawn with @levuche/ui's `qrEncode` and `qrSvg`) to save as SVG.
 - **Paying.** The Worker can't ask Buildbase about a site's plan, so it goes
   by the live status, which only a paid publish sets (#19). A refund or a
   dispute doesn't take a site down yet; that needs Buildbase's billing
   events.
 
-Run it locally with `npm run sites:dev` after `npm run sites:css`; its
-tests are in `sites/src/serve.test.ts` (`npm test`).
+Run it locally with `npm run sites:dev` (it builds the stylesheet and the
+picture drawer first); its tests are in `sites/src/serve.test.ts`
+(`npm test`).
+
+## Sharing and search
+
+"How your link looks when shared" in a site's Settings, and "See which
+apps people came from" and "Search engines" under More (#7), for admins and
+editors (viewers see it with nothing to change). The rules are in
+`src/lib/sharing.ts`.
+
+- **Title and description** for search results and shared links. Left
+  empty, the profile block's name (or the handle) and tagline are used.
+  Up to 70 and 200 characters, one line each. They're part of the home
+  page's draft (`pages.share_title`, `pages.share_description`), so they
+  go live with the next publish.
+- **Sharing picture.** Every live site has one, 1200 × 630, drawn by the
+  sites Worker from the home page's profile (photo or initials, name,
+  tagline), the site's address and the theme's colours
+  (`src/components/share-picture.tsx`, the same element Settings shows
+  scaled down). Its address is `<site>/share-<hash>.png`, where the hash
+  covers everything it's drawn from, so a change gives a new address and
+  apps fetch it again; an old address redirects to the current one. Each
+  picture is drawn once per data centre and kept for a year. The drawer is
+  the @vercel/og build inside Next.js, copied by `npm run sites:og`
+  (`sites/build-og.mjs`), not a package of its own. Uploaded photos are
+  WebP, which it can't read, so the Worker asks Cloudflare Images for a
+  JPEG; where that's off, the picture shows initials
+  ([DEPLOY.md](DEPLOY.md)). The default font covers Latin scripts.
+- **Tag links to other sites** (off by default). Links to other sites get
+  `utm_source=levuche&utm_medium=referral`, so the sites they point to can
+  see the visit came from the creator's page (visitors' browsers send no
+  referrer: links open with `noreferrer`). Links marked paid or affiliate,
+  links that already carry a `utm_` part or `ref=`, mail and phone links,
+  and Levuche's own addresses stay as they are. Part of the draft
+  (`sites.tag_links`), so it goes live with the next publish.
+- **Hide from search engines.** Every page of the live site says
+  `noindex` (a meta tag and `X-Robots-Tag`) and the sitemap is gone;
+  `robots.txt` still lets crawlers in, so they read the `noindex` and drop
+  the page. Not part of the draft: it applies at once, like taking a site
+  offline (`sites.hide_from_search`). People with the link can still open
+  the page.
 
 ## Reports and pauses
 
@@ -170,7 +245,7 @@ log. Every pause, unpause, closed report and appeal is logged in
 `moderation_log` and never changed.
 
 A paused site's visitors see that it isn't available. Its creator sees why
-on the overview, and an admin or editor can ask the team to look again,
+on the site's Home, and an admin or editor can ask the team to look again,
 once per pause. Unpausing gives back the status the site had (live,
 offline or not live yet).
 
@@ -203,21 +278,39 @@ editor's do (`src/app/(app)/sites/[workspaceId]/edit/actions.ts`).
 
 ## The page editor
 
-`/sites/<workspace id>/edit` edits the site's home page (#20). On the left,
-the page's blocks in reading order (Up, Down, Remove, and "Add a block"),
-and the selected block's settings; on the right, the page as visitors will
-see it, on a phone, a tablet or a computer. Admins and editors change it;
-viewers see the same screen with nothing to change.
+`/sites/<workspace id>/edit` edits the site's home page (#20), under the
+Page tab. On the left, the page's blocks ("sections" on screen) in reading
+order, each opening in place with its settings, Up, Down, Duplicate and
+Remove (at once, with Undo), and one "Add a section" that opens a sheet; on
+the right, the page as visitors will see it, on a phone, a tablet or a
+computer. On a phone, a bar at the bottom switches between the list and the
+preview and holds Publish. Publish opens a sheet with what's left to fix,
+buying, or the publish form, which posts to the publish screen's
+`publishSite`. Admins and editors change it; viewers see the same screen
+with nothing to change.
 
 - **Which blocks:** `EDITOR_BLOCKS` in `src/lib/blocks.ts`, the core blocks
-  from @levuche/ui (profile, social icons, links, text and a picture).
+  from @levuche/ui (profile, social icons, links, text and a picture), in
+  the "Add a section" sheet; and `LINK_BLOCKS`, which a pasted link adds.
+- **Pasting a link (#12):** a link pasted anywhere in the editor (outside a
+  text field), or into "Paste a link" in the Add sheet, adds the block it fits, right
+  after the selected block: a video or song plays in a player, a public
+  calendar or an event page shows as itself, a social profile becomes a
+  card or a link, and any other page a link, a link card, a booking page,
+  map or QR code. A link card reads the page's title, description, preview
+  picture and icon on the server (#5, `src/lib/link-details.ts`) and keeps
+  copies of the pictures, so the live page loads nothing from that site.
+  When more than one fits, a menu asks which. `linkChoices` in
+  `src/lib/paste-link.ts` picks them with @levuche/ui's own link checks
+  and parsers only. The editor has no undo of its own yet, so the "Added …"
+  note has an Undo button (and Ctrl+Z) that takes the block off again; a
+  removed section's "Removed …" note puts it back the same way.
 - **The settings panel** is drawn from each block's settings in the
   @levuche/ui registry (`blockPanel`, drawn by
   `src/components/settings-fields.tsx`), plus a few of the shared look
-  fields under "Look". A new prop in ui shows up in the panel by itself.
+  fields under "Style". A new prop in ui shows up in the panel by itself.
 - **Saving:** each change saves the block's settings as the draft once
-  typing stops (`saveBlock`), and the status line says "Saving…", "All
-  changes saved." or what went wrong. Only the fields the panel has are
+  typing stops (`saveBlock`), and the status line says "Saving…", "Saved" or what went wrong. Only the fields the panel has are
   kept (`savedProps`), up to 20,000 characters a block and 60 blocks a page.
 - **What shows:** `readyProps` checks every value as the page is drawn: a
   link must be safe, a picture an https address or one uploaded here (see
@@ -231,6 +324,57 @@ viewers see the same screen with nothing to change.
   each screen; moving blocks by hand on the grid comes later.
 
 Nothing reaches visitors until the site is published (see Publishing).
+
+## Policies
+
+A creator writes policies in Levuche (Settings, "Your policies"; the
+tables are in [DATABASE](DATABASE.md)) and can also link Privacy policy,
+Terms, Refund policy and Legal notice pages they already have elsewhere
+(#10; the old `/policies` address redirects there). A link is
+a full `https://` link that @levuche/ui's `isSafeHref` also passes
+(`checkLegalForm` in `src/lib/legal.ts`); an empty box takes that link off.
+Admins and editors save (`savePolicies` checks `SITE_EDIT` on every call);
+viewers see the links.
+
+- **Written policies on levuche.page.** Each policy a live page version
+  pins (`version_policies`, read with `pinnedPolicies` in
+  `src/lib/policy-pins.ts`) has its own page at
+  `<handle>.levuche.page/<slug>`, in the page's look: its title,
+  description, "Last updated" and text (ui's `PolicyPage`, drawn by
+  `src/components/policy-view.tsx`), with "Back to {name}" and the page's
+  foot. A page address wins over a policy address. It follows the page's
+  search setting, joins the sitemap, and goes when the page is paused,
+  offline or deleted. A policy whose address changed keeps its old
+  addresses, which send visitors on with a 301 (`movedPolicy`). Rolling
+  back brings back the policies that version pinned.
+- **On the private preview link.** `/draft/<token>/<slug>` shows each
+  policy's newest version, its draft where it has one (`newestPolicies`),
+  marked as a draft.
+
+- **Kept with the draft.** The links are `sites.legal`
+  (`0007_legal_links.sql`). Saving marks the draft as changed, and a publish
+  copies them into the version's snapshot, so visitors see them with the
+  next publish, like any other change.
+- **The foot of every page** (`src/components/site-footer.tsx`, ui's
+  `CreatorFooter`, links from `footerPolicyLinks`): the written policies
+  the page shows first, in their order, then the creator's links for the
+  kinds no written policy covers, in the order Privacy policy, Terms,
+  Refund policy, Legal notice; then, in small print beside
+  "Made with Levuche", Levuche's Terms, Privacy and Cookie policy on
+  levuche.com (`LEVUCHE_LEGAL`), which a creator can't take off, and, on
+  the live page, "Report this page". The private preview link shows the
+  same foot with the draft's links and every policy's newest version; a
+  version published before policies came shows Levuche's links only.
+- **Beside forms and at checkout.** `FormPrivacyNote` (the Privacy policy,
+  under a form or newsletter sign-up) and `CheckoutTermsNote` (the Terms and
+  Refund policy, just above the buy button) are in
+  `src/components/legal-note.tsx`. The editor offers no form, newsletter or
+  shop block yet, and live pages run no forms, so nothing draws them yet:
+  the block that brings one puts the note there.
+- **A reminder, not a block.** When a page has a block that sells or
+  collects visitors' details (from ui's registry: `detailsKind` in
+  `src/lib/blocks.ts`) and no Privacy policy link, the editor and the
+  Publish screen say so and link to the policies. Publishing still works.
 
 ## Pictures
 
@@ -269,8 +413,9 @@ pictures and uploads still on their way.
 `SiteSwitcher` (`src/components/site-switcher.tsx`) is Buildbase's
 workspace switcher in the header. Buildbase's current workspace follows the
 page, so the switcher marks the open site and Buildbase's settings open for
-it; picking another site opens its page. `OpenSiteSettings` opens
-Buildbase's screens for the site's name and picture, and its teammates.
+it; picking another site opens its page. `SiteSettingButton` opens
+Buildbase's screens for the site's name and picture, its teammates and
+payment, from the site's Settings.
 
 When something changes in those screens (a rename, a teammate, a role), the
 provider re-renders the server's pages (`handleEvent` in
@@ -288,3 +433,7 @@ outside the creator's workspaces, a viewer, and the switcher.
 removes blocks, and checks a viewer can't change anything.
 `e2e/publish.spec.ts` lists what needs a fix, publishes, rolls back,
 turns the preview link on and off, and checks a viewer can't publish.
+`e2e/policies.spec.ts` saves policy links (and refuses one that isn't
+https), checks the foot of the preview lists the creator's links before
+Levuche's, and checks a viewer can't change them; `src/lib/legal.test.ts`
+covers the link checks, the order and the reminder.

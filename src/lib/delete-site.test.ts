@@ -1,0 +1,172 @@
+// Removing deleted sites for good (#26), against a local D1 with the real
+// migrations and an R2 bucket in memory. Run with `npm test`.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import type { D1Database } from '@cloudflare/workers-types';
+import { getPlatformProxy } from 'wrangler';
+import { RESTORE_DAYS, siteStore, takenHandles } from './db.ts';
+import { PURGE_BATCH, purgeDeletedSites } from './delete-site.ts';
+import { policyStore } from './policy-store.ts';
+import { shortLinkStore } from './short-link-store.ts';
+import { type FileBucket, fileKey } from './files.ts';
+import { starterBlocks } from './starter.ts';
+
+const dir = mkdtempSync(join(tmpdir(), 'levuche-delete-'));
+let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
+let db: D1Database;
+
+before(async () => {
+  execFileSync(
+    'npx',
+    [
+      'wrangler',
+      'd1',
+      'migrations',
+      'apply',
+      'DB',
+      '--local',
+      '--persist-to',
+      dir,
+    ],
+    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
+  );
+  proxy = await getPlatformProxy<{ DB: D1Database }>({
+    persist: { path: join(dir, 'v3') },
+  });
+  db = proxy.env.DB;
+});
+
+after(async () => {
+  await proxy?.dispose();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+/** The keys an R2 bucket in memory holds, and the bucket. */
+function memoryBucket(keys: string[]) {
+  const objects = new Set(keys);
+  const bucket: FileBucket = {
+    async put(key) {
+      objects.add(key);
+    },
+    async get() {
+      return null;
+    },
+    async delete(keys) {
+      for (const key of [keys].flat()) objects.delete(key);
+    },
+  };
+  return { bucket, objects };
+}
+
+const daysAgo = (days: number) =>
+  new Date(Date.now() - days * 86_400_000).toISOString();
+
+/** A published site with a picture, deleted `days` ago. */
+async function deletedSite(workspaceId: string, handle: string, days: number) {
+  const store = siteStore(db, { workspaceId });
+  const site = await store.create(handle, starterBlocks('Gone'));
+  assert.ok(site);
+  // A policy, published and pinned by the page version.
+  const policy = await policyStore(db, { workspaceId }).create(
+    site.id,
+    'privacy',
+    { title: 'Privacy policy', description: '', slug: 'privacy', body: '' }
+  );
+  assert.ok(policy && typeof policy === 'object');
+  await policyStore(db, { workspaceId }).publish(site.id, policy.id, {
+    note: null,
+    by: 'u',
+  });
+  await store.publish(site.id, 'u', null);
+  const pinned = await db
+    .prepare('SELECT count(*) AS n FROM version_policies WHERE site_id = ?1')
+    .bind(site.id)
+    .first<{ n: number }>();
+  assert.equal(pinned?.n, 1);
+  // A short link (#30).
+  assert.ok(
+    await shortLinkStore(db, { workspaceId }).create(
+      site.id,
+      {
+        name: 'spring',
+        target: 'https://shop.example.com',
+        source: '',
+        medium: '',
+        campaign: '',
+      },
+      'u'
+    )
+  );
+  const fileId = crypto.randomUUID();
+  await db
+    .prepare(
+      `INSERT INTO files (id, site_id, type, bytes, width, height, uploaded_by)
+       VALUES (?1, ?2, 'image/png', 10, 1, 1, 'u')`
+    )
+    .bind(fileId, site.id)
+    .run();
+  await store.deleteSite(site.id);
+  await db
+    .prepare('UPDATE sites SET deleted_at = ?2 WHERE id = ?1')
+    .bind(site.id, daysAgo(days))
+    .run();
+  return { store, site, fileId };
+}
+
+const count = async (table: string, siteId: string) =>
+  (
+    await db
+      .prepare(`SELECT count(*) AS n FROM ${table} WHERE site_id = ?1`)
+      .bind(siteId)
+      .first<{ n: number }>()
+  )?.n;
+
+test('a site past RESTORE_DAYS is removed for good and its address freed', async () => {
+  const old = await deletedSite('ws-purge-old', 'purge-old', RESTORE_DAYS + 1);
+  const recent = await deletedSite('ws-purge-new', 'purge-new', 2);
+  const { bucket, objects } = memoryBucket([
+    fileKey(old.fileId),
+    fileKey(recent.fileId),
+  ]);
+
+  assert.equal(await purgeDeletedSites(db, bucket), 1);
+
+  // The old one: content, picture and address gone; the row stays, emptied.
+  assert.equal(objects.has(fileKey(old.fileId)), false);
+  for (const table of [
+    'pages',
+    'versions',
+    'files',
+    'handles',
+    'policies',
+    'version_policies',
+    'short_links',
+  ])
+    assert.equal(await count(table, old.site.id), 0, table);
+  assert.equal(await old.store.current(), undefined);
+  assert.equal(await old.store.purged(), true);
+  assert.equal(await old.store.restoreSite(old.site.id), false);
+  assert.deepEqual([...(await takenHandles(db, ['purge-old']))], []);
+
+  // The recent one is untouched and can still come back.
+  assert.equal(objects.has(fileKey(recent.fileId)), true);
+  assert.equal(await count('pages', recent.site.id), 1);
+  assert.equal(await count('policies', recent.site.id), 1);
+  assert.equal(await count('short_links', recent.site.id), 1);
+  assert.equal(await recent.store.restoreSite(recent.site.id), true);
+
+  // Nothing left to remove.
+  assert.equal(await purgeDeletedSites(db, bucket), 0);
+});
+
+test('one call removes at most PURGE_BATCH sites', async () => {
+  for (let i = 0; i <= PURGE_BATCH; i += 1)
+    await deletedSite(`ws-batch-${i}`, `batch-${i}`, RESTORE_DAYS + 3);
+  const { bucket } = memoryBucket([]);
+  assert.equal(await purgeDeletedSites(db, bucket), PURGE_BATCH);
+  assert.equal(await purgeDeletedSites(db, bucket), 1);
+});

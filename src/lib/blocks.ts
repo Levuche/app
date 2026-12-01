@@ -15,10 +15,11 @@ import {
   type BlockKind,
   type SettingField,
 } from '@levuche/ui';
-import { appUrl } from './site';
+import { detailsKindOf } from './legal.ts';
+import { appUrl } from './site.ts';
 
 /**
- * The blocks R1 offers, in the order the "Add a block" menu lists them: the
+ * The blocks R1 offers, in the order the "Add a section" sheet lists them: the
  * core blocks every link-in-bio page is made of. More come from the registry
  * as the editor grows.
  */
@@ -29,10 +30,37 @@ export const EDITOR_BLOCKS = [
   'text-block',
   'site-image',
 ] as const;
-export type EditorBlockType = (typeof EDITOR_BLOCKS)[number];
+
+/**
+ * The blocks a pasted link can add (#12), on top of the menu's: players,
+ * profiles, booking pages, maps and codes. They aren't in the "Add a section"
+ * menu, because each one starts from a link (see paste-link.ts), but once on
+ * a page they're edited, saved and drawn like any other block.
+ */
+export const LINK_BLOCKS = [
+  'youtube-video',
+  'spotify-embed',
+  'soundcloud-embed',
+  'apple-music-embed',
+  'deezer-embed',
+  'tiktok-video',
+  'instagram-post',
+  'link-embed',
+  'calendar-embed',
+  'ticket-embed',
+  'social-card',
+  'booking-embed',
+  'map-card',
+  'qr-code',
+  'link-card',
+] as const;
+
+/** Every block the editor can put on a page, and save. */
+export const OFFERED_BLOCKS = [...EDITOR_BLOCKS, ...LINK_BLOCKS] as const;
+export type EditorBlockType = (typeof OFFERED_BLOCKS)[number];
 
 export const isEditorBlock = (type: string): type is EditorBlockType =>
-  (EDITOR_BLOCKS as readonly string[]).includes(type);
+  (OFFERED_BLOCKS as readonly string[]).includes(type);
 
 /** The field types the panel can show. */
 const EDITABLE_TYPES: ReadonlySet<SettingField['type']> = new Set([
@@ -87,6 +115,21 @@ const LABELS: Record<EditorBlockType, string> = {
   'link-list': 'Links',
   'text-block': 'Text',
   'site-image': 'Picture',
+  'youtube-video': 'Video',
+  'spotify-embed': 'Spotify',
+  'soundcloud-embed': 'SoundCloud',
+  'apple-music-embed': 'Apple Music',
+  'deezer-embed': 'Deezer',
+  'tiktok-video': 'TikTok video',
+  'instagram-post': 'Instagram post',
+  'link-embed': 'Player',
+  'calendar-embed': 'Calendar',
+  'ticket-embed': 'Tickets',
+  'social-card': 'Social card',
+  'booking-embed': 'Booking page',
+  'map-card': 'Map',
+  'qr-code': 'QR code',
+  'link-card': 'Link card',
 };
 
 /** A block's settings panel, or undefined for a block R1 doesn't offer. */
@@ -102,6 +145,13 @@ export function blockPanel(type: string): BlockPanel | undefined {
     ),
   };
 }
+
+/**
+ * Whether a block sells or collects visitors' details, from its registry
+ * entry, for the reminder to add a Privacy policy (#10). Any block ui knows,
+ * offered in the editor or not.
+ */
+export const detailsKind = (type: string) => detailsKindOf(blockInfo(type));
 
 /** What a new block of `type` starts with: empty lists, nothing made up. */
 export function newBlockProps(type: EditorBlockType): Record<string, unknown> {
@@ -225,7 +275,7 @@ export interface ReadyBlock {
  */
 export function readyProps(type: string, props: unknown): ReadyBlock {
   const panel = blockPanel(type);
-  if (!panel) return { props: {}, missing: ['A block Levuche knows'] };
+  if (!panel) return { props: {}, missing: ['A section Levuche knows'] };
   const value = isRecord(props) ? props : {};
   const shown = readFields(panel.settings, value);
   const look = readFields(panel.look, value);
@@ -269,7 +319,7 @@ function addresses(
  */
 export function blockProblems(type: string, props: unknown): string[] {
   const panel = blockPanel(type);
-  if (!panel) return ['Levuche doesn’t know this block. Remove it.'];
+  if (!panel) return ['Levuche doesn’t know this section. Remove it.'];
   const value = isRecord(props) ? props : {};
   const problems: string[] = [];
   const started = new Set<string>();

@@ -7,20 +7,32 @@ import type { PageLayouts } from '@levuche/ui';
 import type { ReactNode } from 'react';
 import { CreatorPage } from '../../src/components/creator-page';
 import { pageBlocks } from '../../src/components/page-blocks';
+import { designTheme, readDesign } from '../../src/lib/design';
+import { SiteFooter } from '../../src/components/site-footer';
+import { PolicyView } from '../../src/components/policy-view';
+import { SharePicture } from '../../src/components/share-picture';
+import {
+  SHARE_PICTURE,
+  shareText,
+  tagOutboundLinks,
+} from '../../src/lib/sharing';
+import { ImageResponse } from '../generated/og/index.edge.js';
 import css from '../generated/site.css';
+import faviconIco from '../../public/favicon.ico';
+import faviconSvg from '../../public/favicon.svg';
+import appleTouchIcon from '../../public/apple-touch-icon.png';
 import type { InApp, Missing, Renderer } from './serve';
 import { androidOpenUrl } from './visitor';
 
 const WEBSITE = 'https://levuche.com';
-
-const text = (value: unknown) =>
-  typeof value === 'string' && value.trim() ? value.trim() : null;
 
 function document({
   title,
   description,
   url,
   image,
+  imageAlt,
+  noindex = false,
   inApp,
   children,
 }: {
@@ -28,6 +40,8 @@ function document({
   description?: string | null;
   url: string;
   image?: string | null;
+  imageAlt?: string;
+  noindex?: boolean;
   inApp: InApp;
   children: ReactNode;
 }) {
@@ -43,15 +57,39 @@ function document({
       <meta name="viewport" content="width=device-width, initial-scale=1" />
       <title>{title}</title>
       {description ? <meta name="description" content={description} /> : null}
+      {noindex ? <meta name="robots" content="noindex" /> : null}
       <link rel="canonical" href={url} />
+      {/* Levuche's icons, at the root of every host (serve.ts, ICONS). */}
+      <link rel="icon" href="/favicon.ico" sizes="48x48" />
+      <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+      <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
       <meta property="og:type" content="profile" />
       <meta property="og:title" content={title} />
       <meta property="og:url" content={url} />
       {description ? (
         <meta property="og:description" content={description} />
       ) : null}
-      {image ? <meta property="og:image" content={image} /> : null}
-      <meta name="twitter:card" content="summary" />
+      {image ? (
+        <>
+          <meta property="og:image" content={image} />
+          <meta property="og:image:type" content="image/png" />
+          <meta
+            property="og:image:width"
+            content={String(SHARE_PICTURE.width)}
+          />
+          <meta
+            property="og:image:height"
+            content={String(SHARE_PICTURE.height)}
+          />
+          {imageAlt ? (
+            <meta property="og:image:alt" content={imageAlt} />
+          ) : null}
+        </>
+      ) : null}
+      <meta
+        name="twitter:card"
+        content={image ? 'summary_large_image' : 'summary'}
+      />
       <meta name="color-scheme" content="light" />
     </>
   );
@@ -278,31 +316,51 @@ function Intro({ app, free }: { app: string; free?: string }) {
   );
 }
 
-/** The foot of every live page: who made it, and a way to report it (#33). */
-function SiteFoot({
-  handle,
-  path,
-  app,
-}: {
-  handle: string;
-  path: string;
-  app: string;
-}) {
-  const report = `${app}/report/${encodeURIComponent(handle)}${path ? `?page=${encodeURIComponent(path)}` : ''}`;
-  const linkClass = 'text-lv-text-2 underline-offset-4 hover:underline';
-  return (
-    <footer className="flex flex-wrap justify-center gap-x-6 gap-y-2 px-4 pt-4 pb-8 text-sm">
-      <a href={WEBSITE} className={linkClass}>
-        Made with Levuche
-      </a>
-      <a href={report} className={linkClass} rel="nofollow">
-        Report this page
-      </a>
-    </footer>
-  );
+/** Where "Report this page" (#33) opens, for this page of the site. */
+const reportUrl = (app: string, handle: string, path: string) =>
+  `${app}/report/${encodeURIComponent(handle)}${path ? `?page=${encodeURIComponent(path)}` : ''}`;
+
+/** The longest a profile photo can be, for the sharing picture. */
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
+/**
+ * The profile photo as a data: address the picture drawer can read, or
+ * null to show initials. Pictures uploaded here are WebP, which the drawer
+ * can't read, so Cloudflare is asked for a JPEG (Images transformations on
+ * the levuche.page zone, docs/DEPLOY.md); where that's off, a photo that
+ * isn't already a JPEG or PNG gives initials.
+ */
+async function photoData(photo: string | null) {
+  if (!photo?.startsWith('https://')) return null;
+  try {
+    const response = await fetch(photo, {
+      signal: AbortSignal.timeout(4000),
+      cf: { image: { width: 400, height: 400, fit: 'cover', format: 'jpeg' } },
+    } as RequestInit);
+    const type = response.headers.get('Content-Type')?.split(';')[0].trim();
+    if (!response.ok || (type !== 'image/jpeg' && type !== 'image/png'))
+      return null;
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.byteLength > MAX_PHOTO_BYTES) return null;
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000)
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return `data:${type};base64,${btoa(binary)}`;
+  } catch {
+    return null;
+  }
 }
 
 export const render: Renderer = {
+  async share({ card }) {
+    const photo = await photoData(card.photo);
+    const response = new ImageResponse(
+      <SharePicture card={card} photo={photo} />,
+      SHARE_PICTURE
+    );
+    if (!response.ok) throw new Error('The sharing picture was not drawn');
+    return response.arrayBuffer();
+  },
   intro({ inApp, url, app }) {
     return document({
       title: 'Levuche: your link in bio, now a shop',
@@ -313,28 +371,88 @@ export const render: Renderer = {
       children: <Intro app={app} />,
     });
   },
-  page({ site, page, inApp, app }) {
-    const header = page.blocks.find((block) => block.type === 'creator-header')
-      ?.props as Record<string, unknown> | undefined;
-    const name = text(header?.name) ?? site.handle;
-    const avatar = text(header?.avatar);
+  page({ site, page, snapshot, inApp, app, noindex, sharePicture, policies }) {
+    const { title, description } = shareText(page, site.handle);
+    const home = snapshot.pages.find((one) => one.path === '') ?? page;
+    const { title: siteName } = shareText(home, site.handle);
+    // Tagging links to other sites (#7) is the creator's choice, published
+    // with the page; links to this site itself are never tagged.
+    const blocks = snapshot.settings?.tagLinks
+      ? tagOutboundLinks(page.blocks, [new URL(site.base).hostname])
+      : page.blocks;
     return document({
-      title: page.path ? `${page.title} | ${name}` : name,
-      description: text(header?.tagline),
+      title: page.path && !page.shareTitle ? `${page.title} | ${title}` : title,
+      description,
       url: page.path ? `${site.base}/${page.path}` : `${site.base}/`,
-      image: avatar?.startsWith('https://') ? avatar : null,
+      image: sharePicture,
+      imageAlt: siteName,
+      noindex,
       inApp,
       children: (
-        <>
-          <CreatorPage
-            blocks={pageBlocks(page.blocks)}
-            frame={page.frame}
-            layouts={page.layouts as PageLayouts}
-          />
-          <SiteFoot handle={site.handle} path={page.path} app={app} />
-        </>
+        <CreatorPage
+          blocks={pageBlocks(blocks)}
+          frame={page.frame}
+          theme={designTheme(readDesign(snapshot.theme))}
+          layouts={page.layouts as PageLayouts}
+          footer={
+            <SiteFooter
+              legal={snapshot.legal}
+              policies={policies}
+              base={site.base}
+              report={reportUrl(app, site.handle, page.path)}
+            />
+          }
+        />
       ),
     });
+  },
+  policy({
+    site,
+    policy,
+    snapshot,
+    inApp,
+    app,
+    noindex,
+    sharePicture,
+    policies,
+  }) {
+    const home = snapshot.pages.find((one) => one.path === '');
+    const { title: siteName } = home
+      ? shareText(home, site.handle)
+      : { title: site.handle };
+    return document({
+      title: `${policy.title} | ${siteName}`,
+      description: policy.description || null,
+      url: `${site.base}/${policy.slug}`,
+      image: sharePicture,
+      imageAlt: siteName,
+      noindex,
+      inApp,
+      children: (
+        <PolicyView
+          policy={policy}
+          theme={designTheme(readDesign(snapshot.theme))}
+          pageName={siteName}
+          home={`${site.base}/`}
+          footer={
+            <SiteFooter
+              legal={snapshot.legal}
+              policies={policies}
+              base={site.base}
+              report={reportUrl(app, site.handle, policy.slug)}
+            />
+          }
+        />
+      ),
+    });
+  },
+  icon(name) {
+    // Bundled by the Data and Text rules in sites/wrangler.jsonc; typed
+    // loosely because Next.js has its own types for these imports.
+    if (name === 'favicon.svg') return faviconSvg as unknown as string;
+    return (name === 'favicon.ico'
+      ? faviconIco
+      : appleTouchIcon) as unknown as ArrayBuffer;
   },
   missing({ why, site, inApp, url, app }) {
     const here = site.path ? `${site.base}/${site.path}` : `${site.base}/`;

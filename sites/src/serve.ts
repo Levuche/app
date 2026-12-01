@@ -10,7 +10,31 @@ import type {
   SiteStatus,
 } from '../../src/lib/db.ts';
 import { RESERVED_HANDLES } from '../../src/lib/handle.ts';
-import { isApex, locate, type Located, type SitesConfig } from './locate.ts';
+import {
+  movedPolicy,
+  pinnedPolicies,
+  type ShownPolicy,
+} from '../../src/lib/policy-pins.ts';
+import {
+  shareCard,
+  shareHash,
+  sharePictureHash,
+  sharePicturePath,
+  type ShareCard,
+} from '../../src/lib/sharing.ts';
+import { countClick, shortLinkFor } from '../../src/lib/short-link-store.ts';
+import {
+  isCountedVisit,
+  shortLinkName,
+  shortLinkTarget,
+} from '../../src/lib/short-links.ts';
+import {
+  isApex,
+  locate,
+  movedTo,
+  type Located,
+  type SitesConfig,
+} from './locate.ts';
 import {
   inAppBrowser,
   robotsTxt,
@@ -51,6 +75,22 @@ export type Missing =
 
 export type InApp = ReturnType<typeof inAppBrowser>;
 
+/**
+ * Levuche's icons, the same as the app's, at the root of every site address
+ * (and of levuche.page and the dev host), so a browser's tab and a phone's
+ * home screen show one, and nothing asks for an address that isn't there.
+ */
+export const ICONS = {
+  'favicon.ico': 'image/x-icon',
+  'favicon.svg': 'image/svg+xml',
+  'apple-touch-icon.png': 'image/png',
+} as const;
+
+export type IconName = keyof typeof ICONS;
+
+const isIcon = (name: string): name is IconName =>
+  Object.prototype.hasOwnProperty.call(ICONS, name);
+
 export interface Renderer {
   page(input: {
     site: Located;
@@ -59,7 +99,28 @@ export interface Renderer {
     inApp: InApp;
     url: string;
     app: string;
+    /** Ask search engines not to list the page (#7). */
+    noindex: boolean;
+    /** The site's sharing picture, as a full address (#7). */
+    sharePicture: string;
+    /** The written policies this page version shows, for the footer (#10). */
+    policies: ShownPolicy[];
   }): string | Promise<string>;
+  /** One of the site's policies on a page of its own, at `/{slug}` (#10). */
+  policy(input: {
+    site: Located;
+    policy: ShownPolicy;
+    snapshot: SiteSnapshot;
+    inApp: InApp;
+    app: string;
+    noindex: boolean;
+    sharePicture: string;
+    policies: ShownPolicy[];
+  }): string | Promise<string>;
+  /** The sharing picture, as PNG bytes (#7). */
+  share(input: { card: ShareCard }): Promise<ArrayBuffer>;
+  /** One of Levuche's icons (`ICONS`), as bytes or SVG text. */
+  icon(name: IconName): ArrayBuffer | string;
   /** levuche.page itself: what Levuche is, and where to start. */
   intro(input: {
     inApp: InApp;
@@ -77,12 +138,16 @@ export interface Renderer {
 
 type SiteState =
   | { kind: 'free' | 'none' | 'removed' }
+  /** An old handle of a site that has a new one (#31), still held. */
+  | { kind: 'moved'; handle: string }
   | {
       kind: 'site';
       siteId: string;
       status: SiteStatus;
       liveVersion: number | null;
       publishedAt: string | null;
+      /** The creator hid the site from search engines (#7). */
+      hideFromSearch: boolean;
     };
 
 /** A handle's site and its state, in one read. */
@@ -92,7 +157,11 @@ export async function findSite(
 ): Promise<SiteState> {
   const row = await db
     .prepare(
-      `SELECT h.kind, h.site_id AS siteId, s.status, s.live_version AS liveVersion,
+      `SELECT h.kind, h.site_id AS siteId, h.free_at AS freeAt,
+         s.status, s.live_version AS liveVersion,
+         s.hide_from_search AS hideFromSearch,
+         (SELECT c.handle FROM handles c WHERE c.site_id = h.site_id
+          AND c.kind = 'site') AS current,
          (SELECT v.published_at FROM versions v
           WHERE v.site_id = s.id AND v.number = s.live_version) AS publishedAt
        FROM handles h LEFT JOIN sites s ON s.id = h.site_id
@@ -102,13 +171,25 @@ export async function findSite(
     .first<{
       kind: 'site' | 'held' | 'reserved';
       siteId: string | null;
+      freeAt: string | null;
+      current: string | null;
       status: SiteStatus | null;
       liveVersion: number | null;
       publishedAt: string | null;
+      hideFromSearch: 0 | 1 | null;
     }>();
   // Names kept for Levuche in code can't be claimed, so they aren't free.
   if (!row) return { kind: RESERVED_HANDLES.has(handle) ? 'none' : 'free' };
   if (row.kind === 'reserved') return { kind: 'none' };
+  // An old handle past its time is free, though its row may still be there.
+  if (
+    row.kind === 'held' &&
+    row.freeAt &&
+    row.freeAt <= new Date().toISOString()
+  )
+    return { kind: RESERVED_HANDLES.has(handle) ? 'none' : 'free' };
+  if (row.kind === 'held' && row.current)
+    return { kind: 'moved', handle: row.current };
   if (row.kind === 'held' || !row.siteId || !row.status)
     return { kind: 'removed' };
   return {
@@ -117,7 +198,24 @@ export async function findSite(
     status: row.status,
     liveVersion: row.liveVersion,
     publishedAt: row.publishedAt,
+    hideFromSearch: row.hideFromSearch === 1,
   };
+}
+
+/**
+ * What a site's sharing picture is drawn from: its home page's profile and
+ * its theme (#7), so every page of a site shares one picture.
+ */
+export async function sitePicture(
+  snapshot: SiteSnapshot,
+  site: Located,
+  page?: PageSnapshot
+) {
+  const home =
+    snapshot.pages.find((one) => one.path === '') ?? page ?? snapshot.pages[0];
+  if (!home) return null;
+  const card = shareCard(home, snapshot.theme, site);
+  return { card, hash: await shareHash(card) };
 }
 
 /** A published version's snapshot. */
@@ -233,13 +331,25 @@ export async function serve(
       status: 405,
       headers: headers(env, 'text/plain', { Allow: 'GET, HEAD' }),
     });
-  const answer = (body: string | null, status: number, init: Headers) =>
+  const answer = (body: BodyInit | null, status: number, init: Headers) =>
     new Response(head ? null : body, { status, headers: init });
 
   const url = new URL(request.url);
   const noindex = env.SITES_NOINDEX === 'true';
   const inApp = inAppBrowser(request.headers.get('User-Agent'));
   const app = appUrl(env);
+
+  // The icons, at the root of every host, whatever state its site is in.
+  const iconName = url.pathname.slice(1);
+  if (isIcon(iconName))
+    return answer(
+      render.icon(iconName),
+      200,
+      headers(env, ICONS[iconName], {
+        'Cache-Control': 'public, max-age=86400',
+        'X-Robots-Tag': 'noindex',
+      })
+    );
 
   // levuche.page itself (and the dev host's root) introduces Levuche, with
   // a way to start and a way to read more. www and any other path go to it.
@@ -290,6 +400,18 @@ export async function serve(
   }
 
   const state = await findSite(env.DB, site.handle);
+
+  // The site's old handle (#31): the same page at its new address, for as
+  // long as the old one is held. Kept an hour, as the old name is freed in
+  // the end and someone else may take it.
+  if (state.kind === 'moved')
+    return new Response(null, {
+      status: 301,
+      headers: headers(env, 'text/plain', {
+        Location: movedTo(site, state.handle, url),
+        'Cache-Control': 'public, max-age=3600',
+      }),
+    });
   const live =
     state.kind === 'site' &&
     state.status === 'live' &&
@@ -297,9 +419,11 @@ export async function serve(
       ? state
       : null;
 
+  // A site its creator hid from search can still be crawled, so search
+  // engines read its noindex and drop it; it just offers no sitemap.
   if (site.path === 'robots.txt')
     return answer(
-      robotsTxt(live && !noindex ? site.base : null),
+      robotsTxt(live && !noindex ? site.base : null, !live?.hideFromSearch),
       200,
       headers(env, 'text/plain; charset=utf-8', {
         'Cache-Control': 'public, max-age=300',
@@ -329,11 +453,84 @@ export async function serve(
     );
   }
 
+  const version = live.liveVersion!;
+  const hidden = live.hideFromSearch;
+
+  // A short link (#30): straight on to its target, with no page between.
+  // Never kept, so a changed target works at once and each visit counts.
+  const linkName = shortLinkName(site.path);
+  if (linkName !== null) {
+    const link = await shortLinkFor(env.DB, live.siteId, linkName);
+    const target = link && shortLinkTarget(link);
+    if (!link || !target) return missing('no-page');
+    if (!head && isCountedVisit(request.headers.get('User-Agent')))
+      // A count that fails mustn't stop the visitor.
+      await countClick(env.DB, link.id).catch(() => undefined);
+    return new Response(null, {
+      status: 302,
+      headers: headers(env, 'text/plain', {
+        ...NO_CACHE,
+        Location: target,
+        'X-Robots-Tag': 'noindex',
+      }),
+    });
+  }
+
+  // The sharing picture (#7): its address holds a hash of what it's drawn
+  // from, so it's drawn once per data centre and kept for good. An old
+  // address goes on to the current picture.
+  const pictureHash = sharePictureHash(site.path);
+  if (pictureHash !== null) {
+    const snapshot = await versionSnapshot(env.DB, live.siteId, version);
+    const picture = snapshot && (await sitePicture(snapshot, site));
+    if (!picture) return missing('no-page');
+    const at = `${site.base}/${sharePicturePath(picture.hash)}`;
+    if (picture.hash !== pictureHash)
+      return new Response(null, {
+        status: 302,
+        headers: headers(env, 'text/plain', {
+          Location: at,
+          'Cache-Control': 'public, max-age=300',
+        }),
+      });
+    const imageHeaders = headers(env, 'image/png', {
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      // Apps that show a link's picture fetch it from their own sites.
+      'Cross-Origin-Resource-Policy': 'cross-origin',
+      'X-Robots-Tag': 'noindex',
+    });
+    const key = new Request(
+      `https://cache.levuche.invalid/${site.handle}/share/${picture.hash}?build=${env.BUILD_ID ?? 'dev'}`
+    );
+    const kept = await cache?.match(key);
+    if (kept) {
+      imageHeaders.set('X-Levuche-Cache', 'hit');
+      return new Response(head ? null : await kept.arrayBuffer(), {
+        status: 200,
+        headers: imageHeaders,
+      });
+    }
+    const png = await render.share({ card: picture.card });
+    await cache?.put(
+      key,
+      new Response(png, {
+        headers: {
+          'Content-Type': 'image/png',
+          'Cache-Control': 'public, max-age=31536000, immutable',
+        },
+      })
+    );
+    imageHeaders.set('X-Levuche-Cache', 'miss');
+    return new Response(head ? null : png, {
+      status: 200,
+      headers: imageHeaders,
+    });
+  }
+
   // Each version is drawn once per data centre and browser kind, then kept:
   // a publish or a rollback changes the version, so the old copy is never
-  // asked for again.
-  const version = live.liveVersion!;
-  const etag = `W/"v${version}-${inApp ?? 'web'}-${env.BUILD_ID ?? 'dev'}"`;
+  // asked for again. Hiding the site from search gets its own copy.
+  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}-${env.BUILD_ID ?? 'dev'}"`;
   const pageHeaders = headers(env, 'text/html; charset=utf-8', {
     'Cache-Control': 'public, max-age=0, must-revalidate',
     ETag: etag,
@@ -341,10 +538,21 @@ export async function serve(
   });
 
   if (site.path === 'sitemap.xml') {
-    if (noindex) return missing('no-page');
-    const snapshot = await versionSnapshot(env.DB, live.siteId, version);
+    if (noindex || hidden) return missing('no-page');
+    const [snapshot, policies] = await Promise.all([
+      versionSnapshot(env.DB, live.siteId, version),
+      pinnedPolicies(env.DB, live.siteId, version),
+    ]);
+    const policyPages = policies.map((one) => ({
+      path: one.slug,
+      hidden: false,
+    }));
     return answer(
-      sitemapXml(site.base, snapshot?.pages ?? [], live.publishedAt ?? ''),
+      sitemapXml(
+        site.base,
+        [...(snapshot?.pages ?? []), ...policyPages],
+        live.publishedAt ?? ''
+      ),
       200,
       headers(env, 'application/xml; charset=utf-8', {
         'Cache-Control': 'public, max-age=300',
@@ -356,7 +564,7 @@ export async function serve(
     return new Response(null, { status: 304, headers: pageHeaders });
 
   const key = new Request(
-    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}`
+    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}`
   );
   const kept = await cache?.match(key);
   if (kept) {
@@ -366,26 +574,65 @@ export async function serve(
     return answer(await kept.text(), kept.status, pageHeaders);
   }
 
-  const snapshot = await versionSnapshot(env.DB, live.siteId, version);
-  const page = snapshot?.pages.find((one) => one.path === site.path);
-  if (!snapshot || !page) return missing('no-page');
+  const [snapshot, policies] = await Promise.all([
+    versionSnapshot(env.DB, live.siteId, version),
+    pinnedPolicies(env.DB, live.siteId, version),
+  ]);
+  if (!snapshot) return missing('no-page');
+  const page = snapshot.pages.find((one) => one.path === site.path);
+  // A page's address comes first; a policy can't take one (#10).
+  const policy = page
+    ? undefined
+    : policies.find((one) => site.path && one.slug === site.path);
+  if (!page && !policy) {
+    // A policy whose address changed keeps its old one, sending visitors on.
+    const moved = site.path
+      ? await movedPolicy(env.DB, live.siteId, version, site.path)
+      : null;
+    if (moved)
+      return new Response(null, {
+        status: 301,
+        headers: headers(env, 'text/plain', {
+          Location: `${site.base}/${moved}`,
+          'Cache-Control': 'public, max-age=300',
+        }),
+      });
+    return missing('no-page');
+  }
 
-  const html = await render.page({
-    site,
-    page,
-    snapshot,
-    inApp,
-    url: url.href,
-    app,
-  });
-  if (page.hidden && !noindex) pageHeaders.set('X-Robots-Tag', 'noindex');
+  const picture = await sitePicture(snapshot, site, page);
+  const unlisted = (page?.hidden ?? false) || hidden;
+  const sharePicture = `${site.base}/${sharePicturePath(picture!.hash)}`;
+  const html = page
+    ? await render.page({
+        site,
+        page,
+        snapshot,
+        inApp,
+        url: url.href,
+        app,
+        noindex: unlisted,
+        sharePicture,
+        policies,
+      })
+    : await render.policy({
+        site,
+        policy: policy!,
+        snapshot,
+        inApp,
+        app,
+        noindex: unlisted,
+        sharePicture,
+        policies,
+      });
+  if (unlisted && !noindex) pageHeaders.set('X-Robots-Tag', 'noindex');
   await cache?.put(
     key,
     new Response(html, {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'public, max-age=86400',
-        ...(page.hidden ? { 'X-Robots-Tag': 'noindex' } : {}),
+        ...(unlisted ? { 'X-Robots-Tag': 'noindex' } : {}),
       },
     })
   );

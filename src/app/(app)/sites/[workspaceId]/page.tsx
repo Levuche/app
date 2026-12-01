@@ -1,129 +1,212 @@
+import { isSafeHref } from '@levuche/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import {
-  ExternalIcon,
-  PencilIcon,
-  PlusIcon,
-  PowerIcon,
-  PublishIcon,
-} from '@/components/app-icons';
+import { after } from 'next/server';
+import { PowerIcon, PublishIcon } from '@/components/app-icons';
 import { CopyAddress } from '@/components/copy-address';
-import { IconLink } from '@/components/icon-button';
-import { OpenSiteSettings } from '@/components/site-switcher';
-import { BILLING_VIEW } from '@/lib/billing';
-import { hasDraftChanges, siteStore } from '@/lib/db';
-import { siteAddress } from '@/lib/handle';
+import { GuideLink } from '@/components/guide-link';
+import { SiteTabs } from '@/components/site-tabs';
 import { buttonClasses } from '@/lib/button';
+import { hasDraftChanges, siteStore } from '@/lib/db';
+import { designTheme, readDesign } from '@/lib/design';
+import { firstSteps } from '@/lib/first-steps';
+import { siteAddress } from '@/lib/handle';
+import { policyCount } from '@/lib/legal';
 import { pauseNotice } from '@/lib/moderation';
+import { policiesChanged, policyStore } from '@/lib/policy-store';
 import { SITE_STATUS } from '@/lib/site-status';
+import { database, getSite, purgeOldSites, SITE_EDIT } from '@/lib/sites';
 import { setSiteOffline } from './actions';
+import { DeletedSite } from './deleted-site';
+import { FirstSteps } from './first-steps';
 import { PagePreview } from './page-preview';
 import { PausedNotice } from './paused-notice';
-import { database, getSite, SITE_EDIT } from '@/lib/sites';
 
 type Props = { params: Promise<{ workspaceId: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return { title: (await getSite((await params).workspaceId)).site.name };
+  return {
+    title: (await getSite((await params).workspaceId, true)).site.name,
+  };
 }
 
 const card =
-  'bg-lv-card border-lv-border rounded-box p-box flex flex-col gap-3 border-2';
+  'bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3 border-2';
+const badge =
+  'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-small font-bold';
 
-const ROLES: Record<string, string> = {
-  admin: 'an admin',
-  editor: 'an editor',
-  viewer: 'a viewer',
-};
+/** When a version went live, as a day and time in UTC. */
+const when = (iso: string) =>
+  `${new Date(iso).toLocaleString('en-GB', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'UTC',
+  })} UTC`;
 
 /**
- * A site's overview: its status, its address with a way to copy it, taking
- * it offline and back (admins), editing (#20) and publishing (#21), and who
- * you are on it. Stats come later (#27).
+ * A site's Home (#25), for creators rather than developers: it answers
+ * three things at a glance and nothing else. Is my page up (the status),
+ * what should I do next (one card with the screen's one main button, or
+ * none when all is done), and what's my link (to copy or share). Everything
+ * set once or rarely is in Settings; editing is the Page tab. Under the
+ * status, which version visitors see and when it was published (#21,
+ * #25). Visits and clicks join as a fourth answer with #27.
  */
 export default async function SitePage({ params }: Props) {
-  const { site, role, can } = await getSite((await params).workspaceId);
+  const { site, role, can } = await getSite((await params).workspaceId, true);
+  // Now and then, pages deleted long enough ago go for good (#26).
+  after(purgeOldSites);
+  if (site.status === 'deleted')
+    return <DeletedSite site={site} isAdmin={role === 'admin'} />;
+  const workspaceId = site.workspaceId;
   const address = siteAddress(site.handle);
-  const status =
-    SITE_STATUS[site.status === 'deleted' ? 'offline' : site.status];
+  const status = SITE_STATUS[site.status];
   const paused =
     site.status === 'paused'
-      ? await pauseNotice(await database(), site.workspaceId, site.id)
+      ? await pauseNotice(await database(), workspaceId, site.id)
       : null;
 
-  const store = siteStore(await database(), {
-    workspaceId: site.workspaceId,
-  });
+  const db = await database();
+  const store = siteStore(db, { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
-  const blocks = home ? await store.blocks(home.id) : [];
+  const [blocks, legal, theme, written] = await Promise.all([
+    home ? store.blocks(home.id) : [],
+    store.legal(site.id),
+    store.theme(site.id),
+    policyStore(db, { workspaceId }).list(site.id),
+  ]);
+  const editor = can(SITE_EDIT);
   const live = site.status === 'live';
-  const badge =
-    'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold';
+  const offline = site.status === 'offline';
+  // A policy published but not on the live page yet counts as a change, as
+  // on the Publish screen.
+  const changes =
+    site.liveVersion !== null &&
+    (hasDraftChanges(site) || policiesChanged(written));
+  const steps = firstSteps({
+    blocks,
+    policies: policyCount(legal, isSafeHref, written),
+    published: site.liveVersion !== null,
+  });
+
+  // The one next step, in order of what matters most: a page taken down,
+  // then changes visitors don't see yet, then setting up the rest.
+  const next: 'setup' | 'back-online' | 'publish' | null = !editor
+    ? null
+    : offline && role === 'admin'
+      ? 'back-online'
+      : changes && (live || offline)
+        ? 'publish'
+        : steps.some((step) => !step.done) && !paused
+          ? 'setup'
+          : null;
 
   return (
-    <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="text-title m-0 break-words">{site.name}</h1>
-          <p className="m-0 flex flex-wrap items-center gap-2">
-            <span
-              data-status={site.status}
-              className={
-                live
-                  ? `${badge} bg-lv-success-bg text-lv-success`
-                  : `${badge} bg-lv-surface-2 text-lv-text`
-              }
-            >
-              {live && site.liveVersion !== null
-                ? `${status.label}, version ${site.liveVersion}`
-                : status.label}
-            </span>
-            {site.liveVersion !== null && hasDraftChanges(site) ? (
+    <>
+      <SiteTabs workspaceId={workspaceId} current="home" />
+      <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-2">
+            <h1 className="text-title m-0 break-words">{site.name}</h1>
+            <p className="m-0 flex flex-wrap items-center gap-2">
               <span
-                data-draft-changes
-                className={`${badge} bg-lv-accent-soft text-lv-on-accent-soft`}
+                data-status={site.status}
+                className={
+                  live
+                    ? `${badge} bg-lv-success-bg text-lv-success`
+                    : `${badge} bg-lv-surface-2 text-lv-text`
+                }
               >
-                Draft has changes
+                {status.label}
               </span>
+              {changes && !editor ? (
+                <span
+                  data-draft-changes
+                  className={`${badge} bg-lv-accent-soft text-lv-on-accent-soft`}
+                >
+                  Changes not live yet
+                </span>
+              ) : null}
+            </p>
+            {site.liveVersion !== null && site.livePublishedAt ? (
+              <p data-live-version className="text-lv-text-2 m-0">
+                Version {site.liveVersion}, published{' '}
+                <time dateTime={site.livePublishedAt}>
+                  {when(site.livePublishedAt)}
+                </time>
+              </p>
             ) : null}
-          </p>
+          </div>
+          <GuideLink guide="sites" />
         </div>
-        <div className="flex flex-wrap gap-2">
-          {can(SITE_EDIT) ? (
-            <Link
-              href={`/sites/${site.workspaceId}/edit`}
-              className={buttonClasses('primary')}
-            >
-              <PencilIcon />
-              Edit your page
-            </Link>
-          ) : null}
-          <Link
-            href={`/sites/${site.workspaceId}/publish`}
-            className={buttonClasses(can(SITE_EDIT) ? 'outline' : 'quiet')}
-          >
-            <PublishIcon />
-            {can(SITE_EDIT) ? 'Publish' : 'Versions'}
-          </Link>
-        </div>
-      </div>
 
-      {paused ? (
-        <PausedNotice
-          workspaceId={site.workspaceId}
-          notice={paused}
-          canAppeal={can(SITE_EDIT)}
-        />
-      ) : null}
+        {!editor ? (
+          <p className="m-0">You can look at this page, but not change it.</p>
+        ) : null}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="flex min-w-0 flex-col gap-5">
-          <section aria-labelledby="site-link" className={card}>
-            <h2 id="site-link" className="text-item m-0">
-              Your link
-            </h2>
-            <div className="border-lv-border bg-lv-surface flex flex-wrap items-center gap-2 rounded-xl border-2 py-1.5 ps-3 pe-1.5">
-              <p className="m-0 min-w-0 flex-1 text-base font-semibold break-all">
+        {paused ? (
+          <PausedNotice
+            workspaceId={workspaceId}
+            notice={paused}
+            canAppeal={editor}
+          />
+        ) : null}
+
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="flex min-w-0 flex-col gap-5">
+            {next === 'setup' ? (
+              <FirstSteps workspaceId={workspaceId} steps={steps} />
+            ) : next === 'publish' ? (
+              <section
+                aria-labelledby="next-step"
+                data-next="publish"
+                className={card}
+              >
+                <h2 id="next-step" className="text-lead m-0 font-bold">
+                  Your changes aren’t live yet
+                </h2>
+                <p className="m-0">
+                  Visitors still see the page as you last published it.
+                </p>
+                <Link
+                  href={`/sites/${workspaceId}/publish`}
+                  className={buttonClasses('primary', 'self-start')}
+                >
+                  <PublishIcon />
+                  Review and publish
+                </Link>
+              </section>
+            ) : next === 'back-online' ? (
+              <form
+                action={setSiteOffline}
+                aria-labelledby="next-step"
+                data-next="back-online"
+                className={card}
+              >
+                <input type="hidden" name="workspaceId" value={workspaceId} />
+                <input type="hidden" name="offline" value="false" />
+                <h2 id="next-step" className="text-lead m-0 font-bold">
+                  Your page is taken down
+                </h2>
+                <p className="m-0">
+                  Visitors see that it isn&apos;t available. Nothing is deleted,
+                  and it comes back at the same link.
+                </p>
+                <button
+                  type="submit"
+                  className={buttonClasses('primary', 'self-start')}
+                >
+                  <PowerIcon />
+                  Put back online
+                </button>
+              </form>
+            ) : null}
+
+            <section aria-labelledby="site-link" className={card}>
+              <h2 id="site-link" className="text-lead m-0 font-semibold">
+                Your link
+              </h2>
+              <p className="text-lead m-0 font-semibold break-all">
                 {live ? (
                   <a
                     href={`https://${address}`}
@@ -137,89 +220,29 @@ export default async function SitePage({ params }: Props) {
                   address
                 )}
               </p>
-              <span className="flex items-center gap-1">
-                {live ? (
-                  <IconLink
-                    href={`https://${address}`}
-                    external
-                    label="Open your page"
-                    look="outline"
-                    icon={<ExternalIcon />}
-                  />
-                ) : null}
-                <CopyAddress address={address} compact />
-              </span>
-            </div>
-            <p className="text-lv-text-2 m-0">{status.detail}</p>
-          </section>
-
-          <section
-            aria-labelledby="site-settings"
-            className={`${card} sm:flex-row sm:items-center sm:justify-between`}
-          >
-            <div className="flex flex-col gap-1">
-              <h2 id="site-settings" className="text-item m-0">
-                Settings
-              </h2>
-              <p className="text-lv-text-2 m-0 text-sm">
-                You&apos;re {ROLES[role] ?? `a ${role}`} on this site.
-                {!can(SITE_EDIT) && ' You can look at it, but not change it.'}
-              </p>
-            </div>
-            <OpenSiteSettings billing={can(BILLING_VIEW)} />
-          </section>
-
-          {role === 'admin' && (live || site.status === 'offline') && (
-            <form
-              action={setSiteOffline}
-              aria-labelledby="site-visibility"
-              className={`${card} sm:flex-row sm:items-center sm:justify-between`}
-            >
-              <input
-                type="hidden"
-                name="workspaceId"
-                value={site.workspaceId}
+              <p className="text-lv-text-2 m-0">{status.detail}</p>
+              <CopyAddress
+                address={address}
+                share={live ? (next ? 'outline' : 'primary') : undefined}
               />
-              <input type="hidden" name="offline" value={String(live)} />
-              <div className="flex flex-col gap-1">
-                <h2 id="site-visibility" className="text-item m-0">
-                  {live ? 'Take your page down' : 'Bring your page back'}
-                </h2>
-                <p className="text-lv-text-2 m-0 text-sm">
-                  {live
-                    ? 'Visitors see that your page isn’t available until you put it back. Nothing is deleted.'
-                    : 'Your last published version goes live again at the same link.'}
-                </p>
-              </div>
-              <button
-                type="submit"
-                className={buttonClasses(
-                  live ? 'danger' : 'outline',
-                  'shrink-0 self-start sm:self-auto'
-                )}
-              >
-                <PowerIcon />
-                {live ? 'Take offline' : 'Put back online'}
-              </button>
-            </form>
-          )}
+            </section>
+          </div>
+
+          <aside
+            aria-label="Preview"
+            className="hidden flex-col gap-3 xl:sticky xl:top-4 xl:flex"
+          >
+            <p className="text-lv-text-2 text-small m-0">
+              Your page with your latest changes, as it looks on a phone.
+            </p>
+            <PagePreview
+              blocks={blocks}
+              frame={home?.frame ?? 'column'}
+              theme={designTheme(readDesign(theme))}
+            />
+          </aside>
         </div>
-
-        <aside
-          aria-label="Preview"
-          className="hidden flex-col gap-3 lg:sticky lg:top-4 lg:flex"
-        >
-          <p className="text-lv-text-2 m-0 text-sm">
-            Your draft, as it looks on a phone.
-          </p>
-          <PagePreview blocks={blocks} frame={home?.frame ?? 'column'} />
-        </aside>
-      </div>
-
-      <Link href="/new" className={buttonClasses('quiet', '-ms-4 self-start')}>
-        <PlusIcon />
-        Make another site
-      </Link>
-    </main>
+      </main>
+    </>
   );
 }

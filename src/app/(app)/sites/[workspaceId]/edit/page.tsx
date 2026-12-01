@@ -1,16 +1,25 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { isSafeHref } from '@levuche/ui';
 import { notFound } from 'next/navigation';
-import { ArrowLeftIcon, PublishIcon } from '@/components/app-icons';
-import { IconLink } from '@/components/icon-button';
-import { buttonClasses } from '@/lib/button';
-import { siteStore } from '@/lib/db';
+import { GuideLink } from '@/components/guide-link';
+import { SiteTabs } from '@/components/site-tabs';
+import { PrivacyReminder } from '@/components/privacy-reminder';
+import { detailsKind } from '@/lib/blocks';
+import { hasDraftChanges, siteStore } from '@/lib/db';
+import { readDesign } from '@/lib/design';
+import { keptFiles } from '@/lib/files';
+import { policyCount, privacyReminder } from '@/lib/legal';
+import { policiesChanged, policyStore } from '@/lib/policy-store';
+import { ownFiles } from '@/lib/publish';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
 import { PageEditor } from './page-editor';
 
 type Props = {
   params: Promise<{ workspaceId: string }>;
-  searchParams: Promise<{ block?: string | string[] }>;
+  searchParams: Promise<{
+    block?: string | string[];
+    tab?: string | string[];
+  }>;
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -19,56 +28,70 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * The page editor (#20) for a site's home page. `?block=<id>` opens with
- * that block selected, as the publish checks' "Fix" links do.
+ * The page editor (#20) for a site's home page, under the Page tab.
+ * `?block=<id>` opens with that section open, and `?tab=design` on the
+ * Design tab, as the publish checks' "Fix" links do. Publish is a sheet in the editor; the publish screen stays for
+ * buying the page and for what happened after.
  */
 export default async function EditPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
-  const { block } = await searchParams;
-  const { site, can } = await getSite(workspaceId);
-  const store = siteStore(await database(), { workspaceId });
+  const { block, tab } = await searchParams;
+  const { site, can, paid } = await getSite(workspaceId);
+  const db = await database();
+  const store = siteStore(db, { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   if (!home) notFound();
-  const blocks = await store.blocks(home.id);
+  const [blocks, legal, theme, policies] = await Promise.all([
+    store.blocks(home.id),
+    store.legal(site.id),
+    store.theme(site.id),
+    policyStore(db, { workspaceId }).list(site.id),
+  ]);
+  // Uploaded pictures no longer kept for this page, for Publish's checks.
+  const shown = blocks.flatMap((one) => ownFiles(one.props));
+  const kept = await keptFiles(db, site.id, shown);
+  const missingFiles = shown.filter((id) => !kept.has(id));
+  const remind = privacyReminder(
+    blocks.map((one) => one.type),
+    legal,
+    detailsKind,
+    isSafeHref,
+    policies
+  );
 
   return (
-    <main className="px-gutter py-page mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 items-start gap-2">
-          <IconLink
-            href={`/sites/${workspaceId}`}
-            label={`Back to ${site.name}`}
-            tip="Back"
-            side="bottom"
-            align="start"
-            icon={<ArrowLeftIcon />}
-            className="-ms-2 shrink-0"
-          />
-          <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="text-title m-0 break-words">Edit your page</h1>
-            <p className="text-lv-text-2 m-0">
-              Changes save as you go. Visitors see them once you publish.
-            </p>
-          </div>
-        </div>
-        {can(SITE_EDIT) ? (
-          <Link
-            href={`/sites/${workspaceId}/publish`}
-            className={buttonClasses('primary')}
-          >
-            <PublishIcon />
-            Publish
-          </Link>
-        ) : null}
-      </div>
-      <PageEditor
-        workspaceId={workspaceId}
-        pageId={home.id}
-        frame={home.frame}
-        initialBlocks={blocks}
-        initialSelected={typeof block === 'string' ? block : undefined}
-        readOnly={!can(SITE_EDIT)}
-      />
-    </main>
+    <>
+      <SiteTabs workspaceId={workspaceId} current="page" />
+      <main className="px-gutter py-page mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-6">
+        <PageEditor
+          workspaceId={workspaceId}
+          pageId={home.id}
+          frame={home.frame}
+          initialDesign={readDesign(theme)}
+          initialBlocks={blocks}
+          initialSelected={typeof block === 'string' ? block : undefined}
+          initialTab={tab === 'design' ? 'design' : 'sections'}
+          missingFiles={missingFiles}
+          readOnly={!can(SITE_EDIT)}
+          heading={<h1 className="text-title m-0">Edit your page</h1>}
+          help={<GuideLink guide="editing" />}
+          notice={<PrivacyReminder why={remind} workspaceId={workspaceId} />}
+          setup={
+            site.liveVersion === null
+              ? { policies: policyCount(legal, isSafeHref, policies) }
+              : undefined
+          }
+          publishing={{
+            published: site.liveVersion !== null,
+            changes:
+              site.liveVersion !== null &&
+              (hasDraftChanges(site) || policiesChanged(policies)),
+            paid,
+            status: site.status,
+            policies,
+          }}
+        />
+      </main>
+    </>
   );
 }

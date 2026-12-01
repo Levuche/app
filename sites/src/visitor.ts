@@ -63,11 +63,16 @@ export interface SitemapPage {
   hidden: boolean;
 }
 
-/** robots.txt: a live site can be crawled, with its sitemap; any other address can't. */
-export function robotsTxt(base: string | null) {
-  return base
+/**
+ * robots.txt: a live site can be crawled, with its sitemap (left out for a
+ * site hidden from search, whose pages say noindex); any other address
+ * can't.
+ */
+export function robotsTxt(base: string | null, sitemap = true) {
+  if (!base) return 'User-agent: *\nDisallow: /\n';
+  return sitemap
     ? `User-agent: *\nAllow: /\n\nSitemap: ${base}/sitemap.xml\n`
-    : 'User-agent: *\nDisallow: /\n';
+    : 'User-agent: *\nAllow: /\n';
 }
 
 /** sitemap.xml: a live site's pages, leaving out the ones kept to their link (hidden). */
@@ -85,4 +90,70 @@ export function sitemapXml(
         `  <url><loc>${escape(page.path ? `${base}/${page.path}` : `${base}/`)}</loc><lastmod>${escape(lastModified)}</lastmod></url>`
     );
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
+}
+
+/** The types worth compressing: pages, robots.txt, the sitemap and the SVG icon. */
+const COMPRESSIBLE = /^(text\/|application\/xml|image\/svg\+xml)/;
+
+/** The best encoding the browser takes, of the two the Worker can make. */
+export function pickEncoding(
+  acceptEncoding: string | null
+): 'br' | 'gzip' | null {
+  const taken = new Set(
+    (acceptEncoding ?? '')
+      .split(',')
+      .map((part) => part.trim().toLowerCase().split(';'))
+      .filter(([, q]) => !/^\s*q\s*=\s*0(\.0*)?\s*$/.test(q ?? ''))
+      .map(([name]) => name.trim())
+  );
+  if (taken.has('br')) return 'br';
+  if (taken.has('gzip') || taken.has('*')) return 'gzip';
+  return null;
+}
+
+/**
+ * The last touch on every answer. `no-transform` tells Cloudflare not to
+ * change it on the way out, so nothing a zone setting adds (the Web
+ * Analytics beacon, email obfuscation, Rocket Loader) lands on a page whose
+ * policy runs no scripts, where the browser would only block it. That also
+ * turns off Cloudflare's own compression, so the Worker compresses text
+ * itself: the runtime encodes the body to match the Content-Encoding set
+ * here.
+ */
+export function finish(
+  response: Response,
+  request: { method: string; acceptEncoding: string | null }
+): Response {
+  const headers = new Headers(response.headers);
+  const cacheControl = headers.get('Cache-Control');
+  if (!/\bno-transform\b/i.test(cacheControl ?? ''))
+    headers.set(
+      'Cache-Control',
+      cacheControl ? `${cacheControl}, no-transform` : 'no-transform'
+    );
+  const hasBody = response.body !== null || request.method === 'HEAD';
+  const encoding =
+    hasBody &&
+    response.status !== 304 &&
+    !headers.has('Content-Encoding') &&
+    COMPRESSIBLE.test(headers.get('Content-Type') ?? '')
+      ? pickEncoding(request.acceptEncoding)
+      : null;
+  if (hasBody && COMPRESSIBLE.test(headers.get('Content-Type') ?? '')) {
+    const vary = headers.get('Vary');
+    if (!/\baccept-encoding\b/i.test(vary ?? ''))
+      headers.set(
+        'Vary',
+        vary ? `${vary}, Accept-Encoding` : 'Accept-Encoding'
+      );
+  }
+  if (encoding) {
+    headers.set('Content-Encoding', encoding);
+    headers.delete('Content-Length');
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }

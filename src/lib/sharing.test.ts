@@ -1,0 +1,138 @@
+// Titles, descriptions, sharing picture addresses and tagged links (#7).
+// Run with `npm test`.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  cleanShareText,
+  MAX_SHARE_TITLE,
+  shareCard,
+  shareHash,
+  sharePictureHash,
+  sharePicturePath,
+  shareText,
+  taggedHref,
+  tagOutboundLinks,
+} from './sharing.ts';
+
+const header = (props: Record<string, unknown>) => ({
+  blocks: [{ type: 'creator-header', props }],
+});
+
+test('the title and description come from the profile unless the creator sets them', () => {
+  const page = header({ name: ' Sam Rivers ', tagline: 'Prompt packs' });
+  assert.deepEqual(shareText(page, 'sam'), {
+    title: 'Sam Rivers',
+    description: 'Prompt packs',
+  });
+  assert.deepEqual(
+    shareText(
+      {
+        ...page,
+        shareTitle: 'Sam’s shop',
+        shareDescription: 'Packs and guides',
+      },
+      'sam'
+    ),
+    { title: 'Sam’s shop', description: 'Packs and guides' }
+  );
+  // No profile: the handle, and no description.
+  assert.deepEqual(shareText({ blocks: [] }, 'sam'), {
+    title: 'sam',
+    description: null,
+  });
+});
+
+test('a typed title is one trimmed line, cut to its limit, and empty means none', () => {
+  assert.equal(
+    cleanShareText('  Sam\n  Rivers ', MAX_SHARE_TITLE),
+    'Sam Rivers'
+  );
+  assert.equal(cleanShareText('   ', MAX_SHARE_TITLE), null);
+  assert.equal(cleanShareText(undefined, MAX_SHARE_TITLE), null);
+  assert.equal(cleanShareText('x'.repeat(100), MAX_SHARE_TITLE)?.length, 70);
+});
+
+test('the picture’s address changes when its name, photo or theme does', async () => {
+  const site = { handle: 'sam', base: 'https://sam.levuche.page' };
+  const card = shareCard(
+    header({ name: 'Sam', avatar: 'https://example.com/sam.jpg' }),
+    {},
+    site
+  );
+  assert.equal(card.address, 'sam.levuche.page');
+  assert.equal(card.photo, 'https://example.com/sam.jpg');
+  const hash = await shareHash(card);
+  assert.match(hash, /^[0-9a-f]{16}$/);
+  assert.equal(await shareHash({ ...card }), hash);
+  assert.notEqual(await shareHash({ ...card, name: 'Sam R' }), hash);
+  assert.notEqual(await shareHash({ ...card, photo: null }), hash);
+  assert.notEqual(
+    await shareHash({ ...card, theme: { scheme: 'dark' } }),
+    hash
+  );
+  // A photo not on https isn't drawn.
+  assert.equal(
+    shareCard(header({ name: 'Sam', avatar: 'http://x.test/a.png' }), {}, site)
+      .photo,
+    null
+  );
+
+  assert.equal(sharePicturePath(hash), `share-${hash}.png`);
+  assert.equal(sharePictureHash(`share-${hash}.png`), hash);
+  assert.equal(sharePictureHash('share-xyz.png'), null);
+  assert.equal(sharePictureHash('shop'), null);
+});
+
+test('links to other sites get the tag; the rest stay as they are', () => {
+  const own = ['sam.levuche.page'];
+  assert.equal(
+    taggedHref('https://shop.example.com/packs?size=a#top', own),
+    'https://shop.example.com/packs?size=a&utm_source=levuche&utm_medium=referral#top'
+  );
+  for (const href of [
+    'mailto:sam@example.com',
+    'tel:+15550100',
+    'https://sam.levuche.page/shop',
+    'https://other.levuche.page/',
+    'https://levuche.com/',
+    'https://example.com/?utm_source=newsletter',
+    'https://example.com/?ref=sam',
+    'not a link',
+  ])
+    assert.equal(taggedHref(href, own), null, href);
+
+  const blocks = tagOutboundLinks(
+    [
+      {
+        id: 'a',
+        type: 'link-list',
+        props: {
+          links: [
+            { label: 'Shop', href: 'https://shop.example.com' },
+            {
+              label: 'Paid',
+              href: 'https://partner.example.com',
+              sponsored: true,
+            },
+          ],
+        },
+      },
+      {
+        id: 'b',
+        type: 'featured-link',
+        props: { href: 'https://partner.example.com', sponsored: true },
+      },
+      { id: 'c', type: 'text-block', props: { text: 'https://example.com' } },
+    ],
+    own
+  );
+  const links = blocks[0].props.links as { href: string }[];
+  assert.equal(
+    links[0].href,
+    'https://shop.example.com/?utm_source=levuche&utm_medium=referral'
+  );
+  assert.equal(links[1].href, 'https://partner.example.com');
+  assert.equal(blocks[1].props.href, 'https://partner.example.com');
+  assert.equal(blocks[2].props.text, 'https://example.com');
+  assert.equal(blocks[0].id, 'a');
+});

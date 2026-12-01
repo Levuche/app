@@ -28,9 +28,12 @@ async function signInAs(page: Page, session: string) {
 /** Fills in /new and makes the site; answers its workspace id. */
 async function makeSite(page: Page, name: string, handle = newHandle()) {
   await page.goto('/new');
-  await page.getByLabel('Site name').fill(name);
+  await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(handle);
-  await page.getByRole('button', { name: 'Make the site' }).click();
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  // A new page opens in the editor (#18); these tests start from Home.
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit$/);
+  await page.goto(page.url().replace(/\/edit$/, ''));
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   return page.url().split('/sites/')[1];
 }
@@ -40,20 +43,62 @@ test('a new creator makes a site and lands on it', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveURL(/\/new$/);
   await expect(
-    page.getByRole('heading', { name: 'Make a site' })
+    page.getByRole('heading', { name: 'Make a page' })
   ).toBeVisible();
   await expectNoA11yViolations(page);
 
   const handle = newHandle();
   const id = await makeSite(page, "Sam's studio", handle);
-  await expect(page.getByText(`${handle}.levuche.page`)).toBeVisible();
-  await expect(page.getByText("You're an admin on this site.")).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Teammates' })).toBeEnabled();
+  // The address shows on the link card and in the sharing picture preview.
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: `${handle}.levuche.page` })
+  ).toBeVisible();
+  await expectNoA11yViolations(page);
+
+  // Teammates are in Settings, under More.
+  await page.goto(`/sites/${id}/settings?open=more`);
+  await expect(
+    page.getByText(
+      'Only you work on this page. Invite someone to help edit it.'
+    )
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Invite a teammate' })
+  ).toBeEnabled();
   await expectNoA11yViolations(page);
 
   // With one site, signing in goes straight to it.
   await page.goto('/');
   await expect(page).toHaveURL(new RegExp(`/sites/${id}$`));
+});
+
+test('a new page opens in the editor, with how far setup has got', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  await page.goto('/new');
+  await page.getByLabel('Page name').fill('Straight in');
+  await page.getByLabel('Address').fill(newHandle());
+  await page.getByRole('button', { name: 'Make the page' }).click();
+
+  // The editor, with the first section open and the setup strip above.
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit$/);
+  await expect(
+    page.getByRole('heading', { name: 'Edit your page', level: 1 })
+  ).toBeVisible();
+  const strip = page.locator('[data-setup-strip]');
+  await expect(strip).toContainText('Fill in your page, then publish.');
+  await expect(strip.locator('[data-setup-count]')).toHaveText(
+    '1 of 4 steps done'
+  );
+  await expect(
+    page.locator('[data-editor-block] button[aria-expanded="true"]')
+  ).toHaveCount(1);
+  await expectNoA11yViolations(page);
+
+  // Its link goes back to the full list on Home.
+  await strip.getByRole('link', { name: 'See your steps' }).click();
+  await expect(page.locator('[data-first-steps]')).toBeVisible();
 });
 
 test('the address is checked as it is typed', async ({ page }) => {
@@ -87,9 +132,9 @@ test('the address is checked as it is typed', async ({ page }) => {
 test('a kept-back address is refused when sent', async ({ page }) => {
   await signInAs(page, newCreator());
   await page.goto('/new');
-  await page.getByLabel('Site name').fill('Help desk');
+  await page.getByLabel('Page name').fill('Help desk');
   await page.getByLabel('Address').fill('help');
-  await page.getByRole('button', { name: 'Make the site' }).click();
+  await page.getByRole('button', { name: 'Make the page' }).click();
   await expect(
     page.getByRole('alert').filter({ hasText: 'help is kept' })
   ).toHaveText('help is kept for Levuche.');
@@ -110,7 +155,10 @@ test("the overview shows the site's status and copies its link", async ({
   await makeSite(page, 'Overview', handle);
 
   await expect(page.getByText('Not live yet', { exact: true })).toBeVisible();
-  await expect(page.getByText(`${handle}.levuche.page`)).toBeVisible();
+  // The address shows on the link card and in the sharing picture preview.
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: `${handle}.levuche.page` })
+  ).toBeVisible();
   // Not live: the address is shown, not linked.
   await expect(
     page.getByRole('link', { name: `${handle}.levuche.page` })
@@ -177,42 +225,90 @@ function makeLive(handle: string) {
   );
 }
 
-test('an admin takes a live site offline and puts it back', async ({
+test('an admin takes a live site down and puts it back', async ({
   page,
   request,
 }) => {
   const handle = newHandle();
   await signInAs(page, newCreator());
-  // Not live yet: nothing to take offline.
+  // Not live yet: nothing to take down.
   const id = await makeSite(page, 'On and off', handle);
-  await expect(page.getByRole('button', { name: 'Take offline' })).toHaveCount(
-    0
-  );
+  await page.goto(`/sites/${id}/settings?open=more`);
+  await expect(
+    page.getByRole('button', { name: 'Take your page down' })
+  ).toHaveCount(0);
 
   makeLive(handle);
   // A live site has been bought (#19); going back online checks again.
   expect(
     (await request.post(`${MOCK}/e2e/paid`, { data: { workspaceId: id } })).ok()
   ).toBe(true);
-  await page.reload();
-  await expect(
-    page.getByText('Live, version 1', { exact: true })
-  ).toBeVisible();
+  await page.goto(`/sites/${id}`);
+  await expect(page.locator('[data-status="live"]')).toHaveText('Live');
   await expect(
     page.getByRole('link', { name: `${handle}.levuche.page` })
   ).toBeVisible();
+  // Live with nothing to do: sharing is the main button.
+  await expect(page.locator('[data-share]')).toHaveText('Share');
 
-  await page.getByRole('button', { name: 'Take offline' }).click();
-  await expect(page.getByText('Offline', { exact: true })).toBeVisible();
+  await page.goto(`/sites/${id}/settings?open=more`);
+  await page.getByRole('button', { name: 'Take your page down' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Put back online' })
+  ).toBeVisible();
+
+  // Home says so, and putting it back is the next step.
+  await page.goto(`/sites/${id}`);
+  await expect(page.locator('[data-status="offline"]')).toHaveText(
+    'Taken down'
+  );
   await expect(
     page.getByRole('link', { name: `${handle}.levuche.page` })
   ).toHaveCount(0);
   await expectNoA11yViolations(page);
 
   await page.getByRole('button', { name: 'Put back online' }).click();
-  await expect(
-    page.getByText('Live, version 1', { exact: true })
-  ).toBeVisible();
+  await expect(page.locator('[data-status="live"]')).toHaveText('Live');
+});
+
+test('an admin deletes the page and brings it back within 30 days', async ({
+  page,
+}) => {
+  const handle = newHandle();
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Short lived', handle);
+  makeLive(handle);
+
+  // Deleting is last under Settings, More.
+  await page.goto(`/sites/${id}/settings?open=delete`);
+  const confirm = page.getByLabel(`Type ${handle} to confirm`);
+  await expect(confirm).toBeVisible();
+  await expect(page.locator('[data-more]').last()).toHaveAttribute(
+    'data-more',
+    'delete'
+  );
+  // The wrong address doesn't delete it.
+  await confirm.fill('not-it');
+  await page.getByRole('button', { name: 'Delete page' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
+
+  await confirm.fill(handle);
+  await page.getByRole('button', { name: 'Delete page' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Short lived is deleted'
+  );
+  await expect(page.getByText(/bring it back as it was until/)).toBeVisible();
+  await expectNoA11yViolations(page);
+
+  // Its other screens lead back to this one.
+  await page.goto(`/sites/${id}/edit`);
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}$`));
+
+  await page.getByRole('button', { name: 'Bring it back' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Short lived'
+  );
+  await expect(page.locator('[data-status="live"]')).toHaveText('Live');
 });
 
 test('a taken address is refused and leaves nothing behind', async ({
@@ -224,14 +320,14 @@ test('a taken address is refused and leaves nothing behind', async ({
 
   await signInAs(page, newCreator());
   await page.goto('/new');
-  await page.getByLabel('Site name').fill('Second');
+  await page.getByLabel('Page name').fill('Second');
   await page.getByLabel('Address').fill(handle);
-  await page.getByRole('button', { name: 'Make the site' }).click();
+  await page.getByRole('button', { name: 'Make the page' }).click();
   // The form's alert, not Next's route announcer (also an alert).
   await expect(page.getByRole('alert').filter({ hasText: handle })).toHaveText(
     `${handle}.levuche.page is taken. Try another.`
   );
-  await expect(page.getByLabel('Site name')).toHaveValue('Second');
+  await expect(page.getByLabel('Page name')).toHaveValue('Second');
 
   // The workspace made for it was deleted again: still no sites.
   await page.goto('/');
@@ -268,9 +364,7 @@ test('a viewer can look at a site but not change it', async ({
   await page.goto(`/sites/${id}`);
   await expect(page.getByRole('heading', { name: 'Shared' })).toBeVisible();
   await expect(
-    page.getByText(
-      "You're a viewer on this site. You can look at it, but not change it."
-    )
+    page.getByText('You can look at this page, but not change it.')
   ).toBeVisible();
 });
 
@@ -280,7 +374,7 @@ test('the switcher moves between sites', async ({ page }) => {
   const second = await makeSite(page, 'Bookshop');
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your sites' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your pages' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Bakery/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Bookshop/ })).toBeVisible();
   await expectNoA11yViolations(page);
@@ -294,4 +388,84 @@ test('the switcher moves between sites', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/sites/${first}$`));
   await expect(page.getByRole('heading', { name: 'Bakery' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Bakery' })).toBeVisible();
+});
+
+test("a site's tabs and first steps lead to each screen", async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'First steps');
+  const tabs = page.getByRole('navigation', { name: 'Your page' });
+  await expect(tabs.getByRole('link', { name: 'Home' })).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
+
+  // A new site has its link and nothing else yet; adding links is next.
+  const steps = page.getByRole('region', { name: 'Get your page out' });
+  await expect(steps.getByText('1 of 4 done')).toBeVisible();
+  await expect(steps.getByText('Claim your link, done')).toBeVisible();
+  await expect(
+    steps.getByRole('link', { name: 'Add your links' })
+  ).toHaveAttribute('href', `/sites/${id}/edit`);
+  await expectNoA11yViolations(page);
+
+  // A later step can be done first: policies open in Settings.
+  await steps
+    .getByRole('link', { name: 'Write or link your policies' })
+    .click();
+  await expect(page).toHaveURL(
+    new RegExp(`/sites/${id}/settings\\?open=policies#policies$`)
+  );
+  await expect(tabs.getByRole('link', { name: 'Settings' })).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
+  const form = page.getByRole('form', { name: 'Your policy links' });
+  await form.getByLabel('Terms').fill('https://steps.example/terms');
+  await form.getByRole('button', { name: 'Save links' }).click();
+  await expect(form.getByRole('status')).toHaveText(/^Saved\./);
+  await expectNoA11yViolations(page);
+
+  await tabs.getByRole('link', { name: 'Home' }).click();
+  await expect(steps.getByText('2 of 4 done')).toBeVisible();
+  await expect(
+    steps.getByText('Write or link your policies, done')
+  ).toBeVisible();
+
+  await tabs.getByRole('link', { name: 'Page' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Edit your page', level: 1 })
+  ).toBeVisible();
+  // Publish is a sheet in the editor; buying the page is on its own screen.
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Publish your page' });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toBeHidden();
+  await page.goto(page.url().replace(/\/edit$/, '/publish'));
+  await expect(
+    page.getByRole('heading', { name: 'Publish', level: 1 })
+  ).toBeVisible();
+  await expect(tabs.getByRole('link', { name: 'Page' })).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
+  await expectNoA11yViolations(page);
+
+  // The old policies address still leads there.
+  await page.goto(`/sites/${id}/policies`);
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/settings`));
+
+  // Viewers get the same tabs, and no first steps.
+  const viewer = newCreator();
+  const added = await request.post(`${MOCK}/e2e/members`, {
+    data: { workspaceId: id, session: viewer, role: 'viewer' },
+  });
+  expect(added.ok()).toBe(true);
+  await signInAs(page, viewer);
+  await page.goto(`/sites/${id}`);
+  await expect(tabs.getByRole('link', { name: 'Settings' })).toBeVisible();
+  await expect(steps).toHaveCount(0);
 });

@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0005, siteStore and the workspace-scoping rule, publish/rollback/offline as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0008, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -19,6 +19,11 @@ payment details.
 | `0003_preview_link`         | `sites.preview_token`                                                                                                                                                                                                                    |
 | `0004_reports_and_pauses`   | `reports`, `moderation_log` (append-only)                                                                                                                                                                                                |
 | `0005_files`                | `files`, `uploads` (token hash, expiry)                                                                                                                                                                                                  |
+| `0006_sharing_and_search`   | `pages.share_title`, `pages.share_description` (draft), `sites.tag_links` (draft), `sites.hide_from_search` (applies at once)                                                                                                            |
+| `0007_legal_links`          | `sites.legal` (JSON, the creator's policy links by kind; part of the draft and the snapshot).                                                                                                                                            |
+| `0008_delete_site`          | `sites.deleted_at`, `status_before_delete`, `purged_at` (#26: deleted, restorable for 30 days, then emptied).                                                                                                                            |
+| `0009_policies`             | `policies` (kind, position, `removed_at`), `policy_versions` (draft or published, number, title, slug, body, note; a trigger freezes published rows), `version_policies` (a page version's pins).                                        |
+| `0010_short_links`          | `short_links` (#30: `name` unique per site, `target` https only, `source`/`medium`/`campaign` tags, `clicks`). Not versioned: works at once while live.                                                                                  |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -28,12 +33,66 @@ Conventions: TEXT ids, ISO timestamps
 
 - **Every query goes through `siteStore(db, { workspaceId })`**, which sees
   only that workspace's rows. Never query a table by id alone elsewhere.
-  Exceptions: `takenHandles`, `draftByPreviewToken`, `src/lib/moderation.ts`.
+  Exceptions: `takenHandles`, `draftByPreviewToken`, `src/lib/moderation.ts`,
+  and the sites Worker's `shortLinkFor`/`countClick` (only for a site it
+  found live).
 - Publish copies the whole draft (pages, blocks, layouts, theme) into the
   next `versions` row and points `live_version` at it in one batch;
   rollback only moves `live_version`; offline only switches live ↔ offline.
 - Block positions stay 0, 1, 2… through add, move and remove.
-- Limits: `MAX_BLOCKS = 60`.
+- `setLegal` writes `sites.legal` and moves `draft_changed_at` itself (no
+  trigger watches `sites`), so policy changes show as "Draft has changes".
+  Old snapshots have no `legal`: read it with `readLegal`, never directly.
+- Policies (#10) go through `policyStore(db, { workspaceId })`
+  (`src/lib/policy-store.ts`), scoped the same way; writes refuse a deleted
+  site. Check fields with `checkPolicyFields(form, await
+store.takenSlugs(siteId, policyId))` before `create` or `saveDraft`.
+  Publishing a version is `UPDATE … SET status = 'published'` on the
+  draft; never update a published row (the trigger aborts). `remove`
+  refuses while the live version pins it, deletes outright when nothing
+  pins it, and otherwise only sets `removed_at`. Purging a site deletes
+  `version_policies` before `policies`.
+- Pins: `siteStore.publish(siteId, by, note, policyIds?)` pins each listed
+  policy at its newest published version in the same batch (left out:
+  every published one). `republish(siteId, by, note, { policyId, keep })`
+  is "Put it on my live page now": a new version copying the live
+  snapshot and pins with only that policy changed or dropped. It moves
+  `draft_changed_at` a second ahead when the draft already differed, and
+  `publish` clamps `draft_changed_at` to its own `published_at`, so
+  `hasDraftChanges` stays right both ways. Rollback only moves
+  `live_version`; the pins go with the version. `versions()` lists each
+  version's policies; `reportCopy` gives a report's pinned policy versions
+  (staff see the policy when the report's path is its address).
+  `policiesChanged(list)` says a page publish would change the policies.
+- Sharing (#7): `setPageSharing(pageId, { title, description })` (null =
+  profile's; only a real change touches the row, so saving the same words
+  doesn't mark the draft changed), `setTagLinks(siteId, on)` (bumps
+  `draft_changed_at` itself: it's a `sites` column, no trigger),
+  `setHiddenFromSearch(siteId, on)` (no draft bump). `Site` has
+  `tagLinks`/`hideFromSearch` booleans (mapped from 0/1 by `toSite`);
+  snapshots carry `settings.tagLinks` and per page `shareTitle`/
+  `shareDescription` (optional: older versions lack them).
+- Deleting (#26): `deleteSite` saves the status in `status_before_delete`
+  and sets `deleted`; `restoreSite` gives it back within `RESTORE_DAYS`
+  (30). Until purged the handle stays kind `site`, so `takenHandles` still
+  counts it and the sites Worker shows "removed". `list()` leaves deleted
+  sites out; `current()` includes them (listSites and the overview use it).
+  `getSite(id)` redirects a deleted site to its overview; only
+  `getSite(id, true)` returns it. `purgeDeletedSites(db, bucket)` in
+  `src/lib/delete-site.ts` empties sites past the window (5 per call, R2
+  bytes first), deletes the handle and sets `purged_at`; the row stays for
+  `moderation_log`. It runs from the overview with `after()`, there's no
+  cron. A workspace whose site is purged is deleted in Buildbase by
+  `listSites` with the admin's session.
+- Short links (#30) go through `shortLinkStore(db, { workspaceId })`
+  (`src/lib/short-link-store.ts`), scoped like `policyStore`. Check with
+  `checkShortLink(form, { isSafeHref, taken: await store.names(siteId) })`
+  (`withName: false` when changing one: a name is fixed once made, as it
+  may be printed). `create` answers `'full'` (50), `'taken'` or null (not
+  this workspace's). The rules (`src/lib/short-links.ts`) have no imports,
+  so the sites Worker uses them too; `shortLinkTarget` adds the tags as
+  `utm_*` and refuses anything not https. Purging a site deletes them.
+- Limits: `MAX_BLOCKS = 60`, `MAX_SHORT_LINKS = 50`.
 
 ## Handles
 
@@ -44,15 +103,30 @@ batch (site, handle, home page with starter blocks); if the handle is
 taken the workspace is deleted again. `/api/handles?handle=` answers
 availability and up to 3 suggestions.
 
+Changing a handle (#31): `changeHandle(siteId, handle)` in one batch frees
+expired held rows, takes back one of the site's own held rows if that's
+the name, turns the current row into `held` with `free_at` = now +
+`HOLD_DAYS` (90), and inserts the new `site` row. Answers true, `'same'`,
+`'taken'`, `'too-many'` (`MAX_HELD_HANDLES`, 3), `'not-now'` (paused or
+deleted) or null. `takenHandles` treats an expired held row as free and
+`create` deletes expired held rows first, as the row is still in the
+table. `heldHandles(siteId)` lists the ones still forwarding.
+
 ## Pictures (R2 `FILES`)
 
 Browser shrinks to WebP (640 px avatar, 2000 otherwise) →
 `startPictureUpload` (JPEG/PNG/WebP, ≤5 MB, ≤100 MB a site) → one-time
 `/api/uploads/<token>` (10 min, only a hash stored) → server re-reads,
 ≤4096 px a side, strips Exif/XMP/IPTC → `files/<id>` + `files` row →
-served at `/files/<id>` (immutable, `CSP: sandbox`). `sweepFiles` removes
+served at `/files/<id>` (immutable, `CSP: sandbox`). A picture copied from a
+linked page for a link card (#5) skips the upload address and goes
+straight to `keepPicture(db, bucket, { siteId, by, bytes })`, the same
+checks `finishUpload` ends with (type from the bytes, ≤5 MB, ≤4096 px,
+metadata out, room left). `sweepFiles` removes
 unused pictures after uploads and publishes (keeps anything a draft,
-version or theme names, and anything under an hour old). Buckets must exist
+version or theme names, and anything under an hour old). `keptFiles(db,
+siteId, ids)` says which pictures are this site's (publish checks: one
+uploaded for another page, or gone, needs a fix). Buckets must exist
 before a deploy; turning R2 on needs the owner's card.
 
 ## Reports and pauses
@@ -63,6 +137,12 @@ a daily hash of the address; each stores a copy of the live version.
 `/staff` (only `STAFF_USER_IDS`, a Worker secret): open reports, pause with
 a reason the creator sees, close, unpause (restores the previous status),
 log. Logic in `src/lib/moderation.ts`; `requireStaff()` → `notFound()`.
+
+e2e: a signed-out visit to any app page (the report page) makes the
+Buildbase SDK save the address as its sign-in return note in localStorage
+(10 minutes); the next page with a session follows it. A test that switches
+people in one browser clears localStorage too (`signInAs` in
+`e2e/report.spec.ts`), or the jump interrupts its next `page.goto`.
 
 ## Changing a table
 
@@ -87,9 +167,13 @@ owner's call.
 
 ## Tests
 
-`src/lib/db.test.ts`, `files.test.ts`, `moderation.test.ts` run migrations
+`src/lib/db.test.ts`, `files.test.ts`, `moderation.test.ts`,
+`delete-site.test.ts` run migrations
 into a temp dir and use `getPlatformProxy`. Files they import must run in
-plain Node (relative `.ts` imports, no Next).
+plain Node (relative `.ts` imports, no Next). Plain Node can't load
+@levuche/ui on `dev` (its loader comes with app#87), so a pure helper that
+needs ui's link check takes it as a parameter: `src/lib/legal.ts` takes
+`isSafe`, and the app passes ui's `isSafeHref`.
 
 ## When you learn something
 

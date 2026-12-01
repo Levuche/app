@@ -10,9 +10,14 @@ import { after, before, test } from 'node:test';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import {
+  canRestore,
   draftByPreviewToken,
   hasDraftChanges,
+  HOLD_DAYS,
   MAX_BLOCKS,
+  MAX_HELD_HANDLES,
+  RESTORE_DAYS,
+  restoreUntil,
   siteStore,
   takenHandles,
 } from './db.ts';
@@ -114,6 +119,35 @@ test('changing a page marks the draft as changed', async () => {
   assert.equal(changed.hidden, true);
   assert.equal(changed.frame, 'beside');
   assert.ok((await store.get(site.id))!.draftChangedAt > before);
+});
+
+test('the design saves to the draft, and only for its own site (#3)', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-design' });
+  const theirs = siteStore(db, { workspaceId: 'ws-design-theirs' });
+  const site = await store.create('design');
+  assert.ok(site);
+  assert.deepEqual(await store.theme(site.id), {});
+  const before = '2026-01-01T00:00:00.000Z';
+  const mark = () =>
+    db
+      .prepare('UPDATE sites SET draft_changed_at = ?1 WHERE id = ?2')
+      .bind(before, site.id)
+      .run();
+  await mark();
+
+  const night = { look: 'night', scheme: 'dark' };
+  assert.equal(await store.setTheme(site.id, night), true);
+  assert.deepEqual(await store.theme(site.id), night);
+  assert.ok((await store.get(site.id))!.draftChangedAt > before);
+
+  // The same design again changes nothing.
+  await mark();
+  assert.equal(await store.setTheme(site.id, night), true);
+  assert.equal((await store.get(site.id))!.draftChangedAt, before);
+
+  assert.equal(await theirs.setTheme(site.id, { look: 'paper' }), false);
+  assert.deepEqual(await theirs.theme(site.id), {});
+  assert.deepEqual(await store.theme(site.id), night);
 });
 
 test('a workspace holds one site', async () => {
@@ -414,4 +448,246 @@ test('the preview link opens the draft until it is turned off', async () => {
   assert.equal(await store.setPreview(site.id, false), null);
   assert.equal(await draftByPreviewToken(db, again ?? ''), null);
   assert.equal(await draftByPreviewToken(db, 'not-a-token'), null);
+});
+
+test('policy links are part of the draft and go live with a publish', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-legal' });
+  const site = await store.create('legal-me', starterBlocks('Legal'));
+  assert.ok(site);
+  assert.deepEqual(await store.legal(site.id), {});
+  assert.deepEqual((await store.draft(site.id))?.legal, {});
+  assert.equal(await store.publish(site.id, 'u', null), 1);
+
+  // Saving links marks the draft as changed, until the next publish.
+  await tick();
+  const links = {
+    privacy: 'https://legal.example/privacy',
+    terms: 'https://legal.example/terms',
+  };
+  assert.equal(await store.setLegal(site.id, links), true);
+  assert.deepEqual(await store.legal(site.id), links);
+  assert.equal(hasDraftChanges((await store.get(site.id))!), true);
+  assert.deepEqual((await store.draft(site.id))?.legal, links);
+
+  assert.equal(await store.publish(site.id, 'u', null), 2);
+  const stored = await db
+    .prepare('SELECT number, snapshot FROM versions WHERE site_id = ?1')
+    .bind(site.id)
+    .all<{ number: number; snapshot: string }>();
+  const legalOf = (number: number) =>
+    JSON.parse(stored.results.find((v) => v.number === number)!.snapshot).legal;
+  assert.deepEqual(legalOf(1), {});
+  assert.deepEqual(legalOf(2), links);
+
+  // Taking every link off saves an empty set.
+  assert.equal(await store.setLegal(site.id, {}), true);
+  assert.deepEqual(await store.legal(site.id), {});
+});
+
+test("one workspace can't read or change another's policy links", async () => {
+  const mine = siteStore(db, { workspaceId: 'ws-legal-mine' });
+  const theirs = siteStore(db, { workspaceId: 'ws-legal-theirs' });
+  const site = await mine.create('legal-mine');
+  assert.ok(site);
+  await mine.setLegal(site.id, { terms: 'https://mine.example/terms' });
+
+  assert.deepEqual(await theirs.legal(site.id), {});
+  assert.equal(
+    await theirs.setLegal(site.id, { terms: 'https://theirs.example/terms' }),
+    false
+  );
+  assert.deepEqual(await mine.legal(site.id), {
+    terms: 'https://mine.example/terms',
+  });
+});
+
+test('sharing and search: title, description and tags go out with a publish; hiding applies at once', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-sharing' });
+  const site = await store.create('sharing');
+  assert.ok(site);
+  assert.equal(site.tagLinks, false);
+  assert.equal(site.hideFromSearch, false);
+  const [home] = await store.pages(site.id);
+  assert.equal(home.shareTitle, null);
+  assert.equal(home.shareDescription, null);
+  assert.equal(await store.publish(site.id, 'user-1', null), 1);
+  assert.equal(hasDraftChanges((await store.get(site.id))!), false);
+
+  // Saving the same (empty) words changes nothing.
+  assert.ok(
+    await store.setPageSharing(home.id, { title: null, description: null })
+  );
+  assert.equal(hasDraftChanges((await store.get(site.id))!), false);
+
+  assert.ok(
+    await store.setPageSharing(home.id, {
+      title: 'Sam’s shop',
+      description: 'Packs and guides',
+    })
+  );
+  assert.ok(await store.setTagLinks(site.id, true));
+  const changed = (await store.get(site.id))!;
+  assert.equal(changed.tagLinks, true);
+  assert.equal(hasDraftChanges(changed), true);
+  const draft = (await store.draft(site.id))!;
+  assert.deepEqual(draft.settings, { tagLinks: true });
+  assert.equal(draft.pages[0].shareTitle, 'Sam’s shop');
+  assert.equal(draft.pages[0].shareDescription, 'Packs and guides');
+
+  // Hiding from search isn't part of the draft.
+  assert.equal(await store.publish(site.id, 'user-1', null), 2);
+  assert.ok(await store.setHiddenFromSearch(site.id, true));
+  const hidden = (await store.get(site.id))!;
+  assert.equal(hidden.hideFromSearch, true);
+  assert.equal(hasDraftChanges(hidden), false);
+
+  // Another workspace can't change any of it.
+  const other = siteStore(db, { workspaceId: 'ws-sharing-other' });
+  assert.equal(
+    await other.setPageSharing(home.id, { title: 'x', description: null }),
+    false
+  );
+  assert.equal(await other.setTagLinks(site.id, false), false);
+  assert.equal(await other.setHiddenFromSearch(site.id, false), false);
+  const after = (await store.get(site.id))!;
+  assert.equal(after.tagLinks, true);
+  assert.equal(after.hideFromSearch, true);
+  assert.equal((await store.pages(site.id))[0].shareTitle, 'Sam’s shop');
+});
+
+test('a deleted site keeps its address and comes back as it was', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-delete' });
+  const site = await store.create('delete-me', starterBlocks('Gone'));
+  assert.ok(site);
+  await store.publish(site.id, 'u', null);
+  await store.previewToken(site.id);
+
+  assert.equal(
+    await siteStore(db, { workspaceId: 'ws-not-theirs' }).deleteSite(site.id),
+    false
+  );
+  assert.equal(await store.deleteSite(site.id), true);
+  assert.equal(await store.deleteSite(site.id), false);
+
+  const deleted = await store.current();
+  assert.ok(deleted);
+  assert.equal(deleted.status, 'deleted');
+  assert.ok(deleted.deletedAt);
+  assert.equal(canRestore(deleted), true);
+  assert.equal(
+    Date.parse(restoreUntil(deleted.deletedAt)) - Date.parse(deleted.deletedAt),
+    RESTORE_DAYS * 86_400_000
+  );
+  // Out of the list and out of reach, but the address isn't free.
+  assert.deepEqual(await store.list(), []);
+  assert.equal(await store.publish(site.id, 'u', null), null);
+  assert.equal(await store.setOffline(site.id, true), false);
+  assert.deepEqual([...(await takenHandles(db, ['delete-me']))], ['delete-me']);
+  assert.equal(await store.purged(), false);
+
+  assert.equal(
+    await siteStore(db, { workspaceId: 'ws-not-theirs' }).restoreSite(site.id),
+    false
+  );
+  assert.equal(await store.restoreSite(site.id), true);
+  const back = await store.get(site.id);
+  assert.equal(back?.status, 'live');
+  assert.equal(back?.liveVersion, 1);
+  assert.equal(back?.deletedAt, null);
+  assert.equal(await store.restoreSite(site.id), false);
+});
+
+test("a site deleted longer ago than RESTORE_DAYS can't come back", async () => {
+  const store = siteStore(db, { workspaceId: 'ws-delete-old' });
+  const site = await store.create('deleted-long-ago');
+  assert.ok(site);
+  await store.deleteSite(site.id);
+  await db
+    .prepare('UPDATE sites SET deleted_at = ?2 WHERE id = ?1')
+    .bind(
+      site.id,
+      new Date(Date.now() - (RESTORE_DAYS + 1) * 86_400_000).toISOString()
+    )
+    .run();
+  const old = await store.current();
+  assert.ok(old);
+  assert.equal(canRestore(old), false);
+  assert.equal(await store.restoreSite(site.id), false);
+  assert.equal((await store.get(site.id))?.status, 'deleted');
+});
+
+test('a new handle takes over, and the old one is held, then freed (#31)', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-rename' });
+  const site = await store.create('old-name');
+  assert.ok(site);
+
+  assert.equal(await store.changeHandle(site.id, 'new-name'), true);
+  assert.equal((await store.get(site.id))?.handle, 'new-name');
+  const [held] = await store.heldHandles(site.id);
+  assert.equal(held?.handle, 'old-name');
+  const days = (Date.parse(held!.freeAt) - Date.now()) / 86_400_000;
+  assert.ok(Math.abs(days - HOLD_DAYS) < 1, String(days));
+  // Both are taken while the old one is held.
+  assert.deepEqual(
+    [...(await takenHandles(db, ['old-name', 'new-name']))].sort(),
+    ['new-name', 'old-name']
+  );
+  assert.equal(
+    await siteStore(db, { workspaceId: 'ws-other' }).create('old-name'),
+    null
+  );
+
+  assert.equal(await store.changeHandle(site.id, 'new-name'), 'same');
+
+  // The site can take its old handle back.
+  assert.equal(await store.changeHandle(site.id, 'old-name'), true);
+  assert.equal((await store.get(site.id))?.handle, 'old-name');
+  assert.deepEqual(
+    (await store.heldHandles(site.id)).map((one) => one.handle),
+    ['new-name']
+  );
+
+  // Past its time, a held handle is free for anyone.
+  await db
+    .prepare(
+      `UPDATE handles SET free_at = '2000-01-01T00:00:00.000Z' WHERE handle = 'new-name'`
+    )
+    .run();
+  assert.deepEqual(await store.heldHandles(site.id), []);
+  assert.deepEqual([...(await takenHandles(db, ['new-name']))], []);
+  assert.ok(
+    await siteStore(db, { workspaceId: 'ws-takes-it' }).create('new-name')
+  );
+});
+
+test('a handle change can’t take a taken name, nor hold too many (#31)', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-rename-limits' });
+  const site = await store.create('limits-a');
+  assert.ok(site);
+  assert.ok(
+    await siteStore(db, { workspaceId: 'ws-has-it' }).create('limits-taken')
+  );
+  assert.equal(await store.changeHandle(site.id, 'limits-taken'), 'taken');
+  assert.equal((await store.get(site.id))?.handle, 'limits-a');
+  assert.deepEqual(await store.heldHandles(site.id), []);
+
+  for (let i = 1; i <= MAX_HELD_HANDLES; i += 1)
+    assert.equal(await store.changeHandle(site.id, `limits-${i}`), true);
+  assert.equal(await store.changeHandle(site.id, 'limits-more'), 'too-many');
+  // Taking one back is still allowed.
+  assert.equal(await store.changeHandle(site.id, 'limits-a'), true);
+
+  // Another workspace can't change it, and a paused page can't.
+  assert.equal(
+    await siteStore(db, { workspaceId: 'ws-stranger' }).changeHandle(
+      site.id,
+      'x-y-z'
+    ),
+    null
+  );
+  await db
+    .prepare(`UPDATE sites SET status = 'paused' WHERE id = ?1`)
+    .bind(site.id)
+    .run();
+  assert.equal(await store.changeHandle(site.id, 'limits-b'), 'not-now');
 });
