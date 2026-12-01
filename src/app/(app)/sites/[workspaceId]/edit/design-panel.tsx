@@ -7,13 +7,19 @@ import {
   DESIGN_FONTS,
   designColors,
   designFont,
+  designPageBackground,
+  GLOW_CORNERS,
+  glowCorner,
   hasOwnColors,
-  lookDesign,
+  PAGE_BACKGROUNDS,
   type PageDesign,
   withAccent,
   withBackground,
   withFont,
+  withGlowCorner,
+  withLook,
   withLookColors,
+  withPageBackground,
 } from '@/lib/design';
 import type { PageFrame } from '@/lib/page-layout';
 
@@ -58,6 +64,8 @@ export function DesignPanel({
 }) {
   const colors = designColors(design);
   const font = designFont(design);
+  const background = designPageBackground(design);
+  const corner = glowCorner(design);
 
   return (
     <div className="flex flex-col gap-6" data-design-panel>
@@ -77,7 +85,7 @@ export function DesignPanel({
                   name="design-look"
                   value={name}
                   checked={design.look === name}
-                  onChange={() => onDesign(lookDesign(name))}
+                  onChange={() => onDesign(withLook(design, name))}
                   className="peer sr-only"
                 />
                 <span className={tile}>
@@ -137,6 +145,49 @@ export function DesignPanel({
             </button>
           ) : null}
         </div>
+      </fieldset>
+
+      <fieldset
+        disabled={readOnly}
+        className="m-0 border-0 p-0"
+        data-page-backgrounds
+      >
+        <legend className={legend}>Background</legend>
+        <p className={`${hint} mb-3`}>
+          Drawn behind your sections, in your colours. Cards keep their own.
+        </p>
+        <div className="flex flex-col gap-2">
+          {PAGE_BACKGROUNDS.map((one) => (
+            <Choice
+              key={one.id}
+              name="design-background"
+              value={one.id}
+              checked={background === one.id}
+              onChange={() => onDesign(withPageBackground(design, one.id))}
+            >
+              <span className="font-semibold">{one.label}</span>
+              <span className={hint}>{one.hint}</span>
+            </Choice>
+          ))}
+        </div>
+        {corner ? (
+          <fieldset className="mt-4 ml-8 border-0 p-0">
+            <legend className={legend}>Where the glow starts</legend>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {GLOW_CORNERS.map((one) => (
+                <Choice
+                  key={one.id}
+                  name="design-glow-corner"
+                  value={one.id}
+                  checked={corner === one.id}
+                  onChange={() => onDesign(withGlowCorner(design, one.id))}
+                >
+                  <span className="font-semibold">{one.label}</span>
+                </Choice>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
       </fieldset>
 
       <fieldset disabled={readOnly} className="m-0 border-0 p-0">

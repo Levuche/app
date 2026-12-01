@@ -3,7 +3,7 @@
  * listed here shows as "Needs a fix", with a link to the block in the
  * editor (or its Design tab), and publishing waits until the list is empty.
  */
-import { contrastIssues, isSafeHref } from '@levuche/ui';
+import { contrastIssues, isSafeHref, pageBackgroundIssues } from '@levuche/ui';
 import { blockPanel, blockProblems, detailsKind } from './blocks.ts';
 import type { SiteSnapshot } from './db.ts';
 import { designTheme, readDesign, type PageDesign } from './design.ts';
@@ -50,7 +50,8 @@ export const draftFiles = (draft: SiteSnapshot) =>
  * look changed since, can still have some.
  */
 export function designProblems(design: PageDesign): string[] {
-  return contrastIssues(designTheme(design)).map(
+  const theme = designTheme(design);
+  return [...contrastIssues(theme), ...pageBackgroundIssues(theme)].map(
     (issue) =>
       // "Links on cards are…", "Text on cards is…": the first word decides.
       `${issue.label} ${/^\S+s /.test(issue.label) ? 'are' : 'is'} too faint to read.`
