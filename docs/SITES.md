@@ -218,6 +218,14 @@ editors (viewers see it with nothing to change). The rules are in
   links that already carry a `utm_` part or `ref=`, mail and phone links,
   and Levuche's own addresses stay as they are. Part of the draft
   (`sites.tag_links`), so it goes live with the next publish.
+- **Levuche's own links carry campaign tags** (always on, not a
+  setting). The footer's Made with Levuche, Levuche Terms, Privacy, Cookie
+  policy and Report this page, and the logo, Make it yours and Learn more
+  on levuche.page's own screens, add `utm_source=levuche_page`,
+  `utm_medium=creator_page`, `utm_campaign` naming the link, and on a
+  published site `utm_content` with its handle, so Levuche's analytics
+  show which creator pages send people to levuche.com and the app. Nothing
+  is stored on the visitor's device.
 - **Hide from search engines.** Every page of the live site says
   `noindex` (a meta tag and `X-Robots-Tag`) and the sitemap is gone;
   `robots.txt` still lets crawlers in, so they read the `noindex` and drop
@@ -235,6 +243,15 @@ or something else, with optional details. One report per site per visitor
 a day and ten a day in all, counted by a daily hash of the visitor's address,
 never the address itself. Each report keeps a copy of the live version at
 that moment.
+
+The team hears about it two ways. Staff see **Reports (N)** in the app's
+header, with the number of open reports, linking to `/staff`. And, once
+`BUILDBASE_API_TOKEN` and `REPORT_ALERT_TO` are set ([DEPLOY.md](DEPLOY.md)),
+the first report on a site each day emails the team inbox through
+Buildbase's transactional email API, at most 20 sites a day
+(`report_alerts`, migration 0011). The email names the site, the reason and
+the open count, never the visitor's words or anything about them. It's
+sent after the visitor's answer, so a failed email loses no report.
 
 `/staff` is the Levuche team's screen, "not found" to anyone whose
 Buildbase user id isn't in the `STAFF_USER_IDS` secret

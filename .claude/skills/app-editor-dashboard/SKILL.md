@@ -466,6 +466,14 @@ Earlier versions (Settings → More) list each version's policies. Right after p
 "Your page is live" with the link and a primary Share. Earlier versions
 and the private link are in Settings → More. Outcome via `?done=`.
 
+The buy box's button is `BuyButton` (`src/components/buy-button.tsx`): a
+plain submit for `buySite` that also sends the analytics event
+`checkout_opened` (`value` in major units from `priceValue`, `currency`).
+The checkout starts on the server, so the Buildbase SDK's own
+`checkout_started` never fires for it; keep this event, it's the second
+step of the staff funnel (`docs/FUNNEL.md`). Ids and amounts only, never
+a name, email or page address.
+
 ## Help (`/help`, `/help/[guide]`)
 
 - **Public.** `src/app/help/` sits outside `(app)`, with its own header

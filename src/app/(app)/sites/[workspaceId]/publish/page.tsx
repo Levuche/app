@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { BuyButton } from '@/components/buy-button';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
 import { PrivacyReminder } from '@/components/privacy-reminder';
@@ -7,6 +8,7 @@ import { SiteTabs } from '@/components/site-tabs';
 import {
   BILLING_MANAGE,
   formatPrice,
+  priceValue,
   priceWords,
   whyNotForSale,
 } from '@/lib/billing';
@@ -189,15 +191,16 @@ export default async function PublishPage({ params, searchParams }: Props) {
                     <p className="m-0">
                       Ask an admin of this page to buy it. Then you can publish.
                     </p>
-                  ) : offer?.purchasable && cost ? (
+                  ) : offer?.purchasable && offer.price && cost ? (
                     <form action={buySite} className="flex flex-col gap-2">
                       {hidden}
-                      <button
-                        type="submit"
+                      <BuyButton
                         className={buttonClasses('primary', 'self-start')}
+                        value={priceValue(offer.price)}
+                        currency={offer.price.currency}
                       >
                         Buy for {cost}
-                      </button>
+                      </BuyButton>
                       <p className="text-lv-text-2 text-small m-0">
                         You pay on a secure checkout page, then come back here
                         to publish. Your receipt is kept in Settings, under

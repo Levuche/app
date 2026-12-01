@@ -2,8 +2,9 @@
   "$schema": "../node_modules/wrangler/config-schema.json",
   // The sites Worker (#23): every published creator site, apart from the
   // app (docs/SITES.md, "Serving sites"). It reads the app's database and
-  // writes only a short link's click count. Deployed by .github/workflows/deploy.yml; no
-  // secrets belong in this file.
+  // writes only a short link's click count; it keeps no request logs.
+  // Deployed by .github/workflows/deploy.yml; no secrets belong in this
+  // file.
   "name": "levuche-sites",
   "main": "src/worker.ts",
   // sites/tsconfig.json, the app's settings, for every file it bundles.
@@ -18,7 +19,11 @@
     // drawer's font (sites/build-og.mjs).
     { "type": "Data", "globs": ["**/*.ico", "**/*.png"], "fallthrough": true },
   ],
-  "observability": { "enabled": true },
+  // Workers Logs keeps console.error output (worker.ts), but no invocation
+  // logs: those store every visitor request's headers (IP, user agent) for
+  // 7 days, and creator pages keep no visitor's IP. The dev env inherits
+  // this (observability is an inheritable key). Keep invocation logs off.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   // Production: <handle>.levuche.page, and levuche.page itself, which sends
   // visitors on to levuche.com. The levuche.page zone, its DNS records (the
   // wildcard and the bare domain) and certificate are set up by the owner

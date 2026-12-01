@@ -41,8 +41,9 @@ for reports and the team's pauses, `0005_files.sql` for pictures,
 for a site's own policy links (`sites.legal`, #10), and
 `0008_delete_site.sql` for deleting a site (`sites.deleted_at`,
 `status_before_delete` and `purged_at`, #26), `0009_policies.sql`
-for the policies a creator writes in Levuche, with versions (#10), and
-`0010_short_links.sql` for short links under a site's address (#30):
+for the policies a creator writes in Levuche, with versions (#10),
+`0010_short_links.sql` for short links under a site's address (#30), and
+`0011_report_alerts.sql` for the team's one email per reported site a day:
 
 | Table              | One row per                                                                          |
 | ------------------ | ------------------------------------------------------------------------------------ |
@@ -60,6 +61,7 @@ for the policies a creator writes in Levuche, with versions (#10), and
 | `policy_versions`  | policy's draft (at most one) or published version: title, address, text, note        |
 | `version_policies` | pin: which version of each policy a page version shows                               |
 | `short_links`      | short link at `/go/<name>`: where it goes, its tracking tags and its clicks          |
+| `report_alerts`    | reported site and UTC day the team was emailed about; cleared after a week           |
 
 A site's status is one of `unpublished`, `live`, `offline` (taken down by
 the creator), `paused` (by the Levuche team) or `deleted`. Any change to a
