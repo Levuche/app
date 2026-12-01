@@ -1,4 +1,4 @@
-// Agents a creator has disconnected (migration 0011). Agent tokens are
+// Agents a creator has disconnected (migration 0012). Agent tokens are
 // signed, not stored, so ending one means noting when its grant ended and
 // refusing any token minted before then. Not site data, so it doesn't go
 // through siteStore; it holds only Buildbase ids.

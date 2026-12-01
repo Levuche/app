@@ -19,7 +19,7 @@ built with Buildbase's agent kit (`@buildbase/sdk/mcp`).
    `/mcp` only (its audience), lasting an hour, with the creator's
    Buildbase session sealed inside. Blocked accounts get none.
 4. On every call to `/mcp` the token is checked (signature, audience,
-   expiry), then `agent_revocations` (migration 0011): a token minted before
+   expiry), then `agent_revocations` (migration 0012): a token minted before
    the creator disconnected that agent is refused.
 5. When the creator disconnects the agent, Buildbase calls
    `POST /api/agent/token/revoke` and the app notes the time.

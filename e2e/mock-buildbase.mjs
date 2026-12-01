@@ -25,6 +25,10 @@
 //   /checkout page, whose Pay and Cancel buttons send the browser back as
 //   Stripe's page does; paying switches the feature on.
 // - POST /e2e/paid { workspaceId } switches it on without paying. Test only.
+// - POST /api/v1/server/emails/send queues a transactional email (the
+//   report alert, src/lib/report-alert.ts) for the org API key in e2e.env,
+//   keeping each Idempotency-Key once as Buildbase does. GET /e2e/emails
+//   lists what was sent. Test only.
 //
 // Answers have Buildbase's shapes: the auth routes and permissions/me in its
 // { success, data } wrapper, the rest bare. Anything else answers 404. Every request is logged, so the
@@ -41,6 +45,11 @@ const CREATOR = {
   email: 'sam@example.com',
   role: 'user',
 };
+
+// The org API key in e2e/e2e.env (a made-up value).
+const API_TOKEN = '000000000000000000000e2e:e2e-not-a-key';
+/** Transactional emails sent, by Idempotency-Key. */
+const emails = new Map();
 
 /** Sessions signed out through .../logout, which Buildbase no longer knows. */
 const ended = new Set();
@@ -197,6 +206,22 @@ createServer(async (req, res) => {
       ? send(res, 200, { success: true, data: { sessionId: SESSION } })
       : send(res, 400, { message: 'That sign-in code has expired' });
   }
+  if (req.method === 'POST' && path === '/api/v1/server/emails/send') {
+    if (req.headers.authorization !== `Bearer ${API_TOKEN}`)
+      return send(res, 401, { message: 'Unauthorized' });
+    const body = await readJson(req);
+    if (!body.to?.email || !body.subject) return send(res, 400, {});
+    const key = req.headers['idempotency-key'] ?? `none-${emails.size}`;
+    const first = !emails.has(key);
+    if (first) emails.set(key, body);
+    return send(res, first ? 202 : 200, {
+      id: String(emails.size).padStart(24, '0'),
+      status: 'queued',
+      replayed: !first,
+    });
+  }
+  if (req.method === 'GET' && path === '/e2e/emails')
+    return send(res, 200, [...emails.values()]);
   if (req.method === 'POST' && path === '/e2e/paid') {
     const { workspaceId } = await readJson(req);
     if (!workspaces.has(workspaceId)) return send(res, 404, {});

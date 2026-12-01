@@ -138,6 +138,20 @@ npx wrangler secret put STAFF_USER_IDS --env dev
 npx wrangler secret put STAFF_USER_IDS
 ```
 
+To email the team when a page is reported (one email per site a day,
+`src/lib/report-alert.ts`), create an API role in the Buildbase console
+(**Settings > API roles**) that may create `emails_api_sends`, then an API
+key with that role (**Settings > API keys**), check the organization has a
+working email sender, and set the key and the team's inbox. With either
+unset, no email is sent and reports still reach `/staff`:
+
+```sh
+npx wrangler secret put BUILDBASE_API_TOKEN --env dev
+npx wrangler secret put REPORT_ALERT_TO --env dev
+npx wrangler secret put BUILDBASE_API_TOKEN
+npx wrangler secret put REPORT_ALERT_TO
+```
+
 ## Deploying again
 
 **Actions** > **Deploy to Cloudflare** > **Run workflow**, then pick `dev` or

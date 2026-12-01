@@ -658,3 +658,84 @@ test('a creator uploads a profile picture (#24)', async ({ page, request }) => {
   const missing = await request.get(`${APP}/files/${randomUUID()}`);
   expect(missing.status()).toBe(404);
 });
+
+test('a section’s Edit button on the page brings back the Sections tab', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Back to sections');
+  await page.goto(`/sites/${id}/edit?tab=design`);
+  await expect(
+    page.getByRole('heading', { name: 'Design', level: 2 })
+  ).toBeVisible();
+  await seePreview(page);
+  const frame = page
+    .locator('[data-preview-screen]')
+    .getByRole('group', { name: 'Links', exact: true });
+  await frame.focus();
+  await frame.getByRole('button', { name: 'Edit', exact: true }).click();
+
+  await expect(
+    page.getByRole('heading', { name: 'Sections', level: 2 })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Design', exact: true })
+  ).toHaveAttribute('aria-pressed', 'false');
+  await expect(
+    page.locator('[data-editor-block="link-list"] button[aria-expanded]')
+  ).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('the Design tab opens even when clicked before the page’s script loads', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Clicked early');
+  // Hold the editor's script, so the click lands on the page as the server
+  // drew it, before React has taken it over.
+  await page.route('**/_next/static/chunks/**', async (route) => {
+    await new Promise((done) => setTimeout(done, 2_000));
+    await route.continue();
+  });
+  await page.goto(`/sites/${id}/edit`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Design', level: 2 })
+  ).toBeVisible();
+});
+
+test('two sections removed one after the other both stay gone', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Removed quickly');
+  await page.goto(`/sites/${id}/edit`);
+  await seePreview(page);
+  const frame = (name: string) =>
+    page
+      .locator('[data-preview-screen]')
+      .getByRole('group', { name, exact: true });
+  // Slow saves, so the second removal goes out while the first waits.
+  await page.route('**/*', async (route) => {
+    if (route.request().headers()['next-action'])
+      await new Promise((done) => setTimeout(done, 1_500));
+    await route.continue();
+  });
+
+  await frame('Social icons').focus();
+  await frame('Social icons')
+    .getByRole('button', { name: 'Remove', exact: true })
+    .click();
+  // Off the page at once, before the server answers.
+  await expect(frame('Social icons')).toHaveCount(0);
+  await frame('Links').focus();
+  await frame('Links')
+    .getByRole('button', { name: 'Remove', exact: true })
+    .click();
+  await expect(frame('Links')).toHaveCount(0);
+  await saved(page);
+
+  await page.unrouteAll({ behavior: 'wait' });
+  await page.reload();
+  expect(await blockList(page)).toEqual(['creator-header']);
+});

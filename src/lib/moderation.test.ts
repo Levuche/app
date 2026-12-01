@@ -10,10 +10,14 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from './db.ts';
 import {
+  ALERTS_PER_DAY,
   appeal,
+  claimReportAlert,
   closeReports,
   fileReport,
+  releaseReportAlert,
   moderationLog,
+  openReportCount,
   openReports,
   pausedSites,
   pauseNotice,
@@ -371,4 +375,53 @@ test('a report shows the policy versions its page version showed', async () => {
     copy?.policies.map((one) => [one.slug, one.number, one.body]),
     [['terms', 1, 'First terms']]
   );
+});
+
+test('the team is alerted once per reported site a day, up to a daily cap', async () => {
+  const { site } = await liveSite('ws-alerted', 'alerted-one');
+  const before = await openReportCount(db);
+  assert.equal(
+    await fileReport(db, {
+      handle: 'alerted-one',
+      path: '',
+      reason: 'spam',
+      details: null,
+      visitor: await visitorKey('198.51.100.80'),
+    }),
+    'sent'
+  );
+  assert.equal(await openReportCount(db), before + 1);
+
+  const day = '2026-12-01';
+  assert.deepEqual(await claimReportAlert(db, 'alerted-one', day), {
+    siteId: site.id,
+    openReports: 1,
+  });
+  assert.equal(await claimReportAlert(db, 'alerted-one', day), null);
+  assert.ok(await claimReportAlert(db, 'alerted-one', '2026-12-02'));
+  assert.equal(await claimReportAlert(db, 'nobody-here', day), null);
+
+  // A week on, old days are cleared as new alerts go out.
+  assert.ok(await claimReportAlert(db, 'alerted-one', '2026-12-10'));
+  const kept = await db
+    .prepare('SELECT day FROM report_alerts WHERE site_id = ?1 ORDER BY day')
+    .bind(site.id)
+    .all<{ day: string }>();
+  assert.deepEqual(
+    kept.results.map((row) => row.day),
+    ['2026-12-10']
+  );
+
+  // A claim whose email failed is given back, so the next report tries again.
+  await releaseReportAlert(db, site.id, '2026-12-10');
+  assert.ok(await claimReportAlert(db, 'alerted-one', '2026-12-10'));
+
+  // Past the cap, no more sites are alerted that day.
+  const capDay = '2026-12-20';
+  assert.equal(ALERTS_PER_DAY, 20);
+  await liveSite('ws-capped', 'capped-one');
+  assert.ok(await claimReportAlert(db, 'capped-one', capDay, 2));
+  assert.ok(await claimReportAlert(db, 'alerted-one', capDay, 2));
+  await liveSite('ws-capped-two', 'capped-two');
+  assert.equal(await claimReportAlert(db, 'capped-two', capDay, 2), null);
 });

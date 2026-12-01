@@ -191,8 +191,13 @@ what's my link. Visits and clicks join as a fourth with #27.
   counts `firstSteps` from the editor's current blocks, so it moves as soon
   as a link is added. Not shown to viewers.
 - Design tab (#3): a "Sections | Design" switch (`[data-editor-tabs]`,
-  `aria-pressed` buttons) above the left column swaps the section list for
-  `edit/design-panel.tsx` (h2 "Design"; the h2 "Sections" only shows on its
+  `aria-pressed` buttons) above the left column. It is a `<form method="get">`
+  of submit buttons `name="tab"`: once the script runs a click switches in
+  place (`preventDefault`), and a click before hydration reloads on `?tab=`,
+  which `page.tsx` reads (a click before hydration was lost, 1 Dec 2026).
+  A section's Edit on the page and a setting picked there (`showSettings`,
+  `picked`) switch back to Sections, or nothing shows from Design. The
+  switch swaps the section list for `edit/design-panel.tsx` (h2 "Design"; the h2 "Sections" only shows on its
   tab). It picks a look (`[data-look]` tiles over `SITE_LOOK_NAMES`), two
   colours ("Buttons and links", "Page background"), a page background
   (`[data-page-backgrounds]`, `PAGE_BACKGROUNDS`: Plain, Glow, Fade, Dots,
@@ -261,7 +266,12 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     number, name and a chevron; the open one (`data-open`, the selected
     block, Profile on load) holds its fields, a closed `<details>` "Style"
     when it has look fields, and Up, Down, Duplicate, Remove (labelled
-    "Move X up", "Remove X"…). Remove is immediate; the note says "Removed
+    "Move X up", "Remove X"…). Remove is immediate: `remove()` takes the
+    block out of the list before the server answers and puts it back where
+    it was if `removeBlock` fails, because server actions go out one at a
+    time and a removal can wait behind a slow `readLinkCard`. Its id goes
+    in `removed`, so a late `change()` (a link card's fill) skips it. The
+    note says "Removed
     X." with Undo (and Ctrl+Z) for 10 s, which re-adds the block with its
     props at its place, open. Profile is open on load and a restored or
     added section opens, so a test that clicks its button **closes** it:
@@ -455,6 +465,14 @@ so `chosenPolicies(form)` reads none ticked as none, and no field as all.
 Earlier versions (Settings → More) list each version's policies. Right after publishing, a `data-live-link` card
 "Your page is live" with the link and a primary Share. Earlier versions
 and the private link are in Settings → More. Outcome via `?done=`.
+
+The buy box's button is `BuyButton` (`src/components/buy-button.tsx`): a
+plain submit for `buySite` that also sends the analytics event
+`checkout_opened` (`value` in major units from `priceValue`, `currency`).
+The checkout starts on the server, so the Buildbase SDK's own
+`checkout_started` never fires for it; keep this event, it's the second
+step of the staff funnel (`docs/FUNNEL.md`). Ids and amounts only, never
+a name, email or page address.
 
 ## Help (`/help`, `/help/[guide]`)
 

@@ -79,6 +79,14 @@ nothing is ever purged by hand. 7. In-app browsers (Instagram, TikTok, …) get 
   blocks before drawing: any `href` to another host gets
   `utm_source=levuche&utm_medium=referral`; skipped for `sponsored: true`
   (link or block), existing `utm_*`/`ref`, mailto/tel, Levuche's hosts.
+- Levuche's own links (always on): `levucheLink()` (src/lib/sharing.ts)
+  tags every link from levuche.page to levuche.com or the app with
+  `utm_source=levuche_page&utm_medium=creator_page&utm_campaign=<slot>`
+  (logo, made_with, terms, privacy, cookies, report, claim, learn_more)
+  and, in a published site's footer, `utm_content=<handle>`. `SiteFooter`
+  tags only when given `handle`, so the app's draft previews stay plain.
+  Tags live in the address only: never write analytics ids to the
+  visitor's storage or cookies on levuche.page (that would need consent).
 
 ## Security
 
@@ -96,6 +104,13 @@ compression, it sets `Content-Encoding` br or gzip (from `Accept-Encoding`)
 on text so the Workers runtime compresses the body, plus
 `Vary: Accept-Encoding`. `serve()` returns plain responses; tests call
 `finish` directly.
+
+Workers Logs keeps only what the code logs (`console.error` in
+`worker.ts`): `wrangler.jsonc` sets `logs.invocation_logs: false`, because
+invocation logs store each visitor request's headers, IP and user agent
+included, for 7 days. Keep it off; never log a request's headers, IP or
+query string from the code either. Page stats are planned separately and
+count on the server without keeping any of these.
 
 ## Icons
 
