@@ -279,7 +279,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     scrolls. "Paste a link" form first, then `SectionPicker`
     (`edit/section-picker.tsx`, `[data-section-picker]`): "Find a section"
     search and the "Groups" buttons (`aria-pressed`, `[data-section-group]`)
-    in a sticky top, a `role="status"` count ("23 sections", "2 sections in
+    in a sticky top, a `role="status"` count ("52 sections", "7 sections in
     Trust", "No sections match …"), then rows (`[data-section=<type>]`):
     a picture slot (`[data-section-preview]`, a group icon until real
     previews come), the name and a line on what it's for. With All and no
@@ -290,6 +290,18 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     (`[data-add-after]` "It goes below Profile.") and selects that section,
     so a pick or a pasted link lands below it. The picker remounts on each
     opening (`key`), so the search starts empty.
+  - **Locked sections** (owner, 1 Dec 2026: "Show them locked", as
+    PacksFlow draws them): every section in a paid pack (growth, media,
+    feeds, developer) that isn't offered is listed after the free ones in
+    its group, with a lock and its pack's name (`[data-section-locked=
+<pack>]`). Picking one adds nothing: the list gives way to a note
+    (`[data-section-note=<type>]`, focus on its name) saying which pack
+    holds it, the pack's sections, and that packs aren't on sale yet;
+    "Back to sections" returns focus to its row with the search kept.
+    When packs are built (#32), the note grows PacksFlow's "Add to your
+    draft" and "Buy the pack" and Publish checks the pack; until then
+    nothing locked can reach a page. The Media pack's players stay
+    unlocked, added from a pasted link as before.
   - Publish (`#publish-page`, "Publish your page" / "Update your page"),
     first that applies: paused; fixes from `blockProblems` on the blocks as
     they are now, each with "Fix x" that opens the section; not bought →
@@ -308,8 +320,11 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `<iframe>` (Profile's motion pause button aside). Selling cards
   (booking, membership) link to `href` while `sell` waits on #28.
   Left out for now: players and embeds (dead on live pages), forms,
-  `client` blocks, feeds, products, and paid packs (growth, media, feeds,
-  developer; #32). `LINK_BLOCKS` (players, calendar, tickets, booking page)
+  `client` blocks, feeds and products; paid-pack sections are listed
+  locked (`LOCKED_LABELS` names each, `LOCKED_HINTS` rewords a registry
+  `summary` that isn't in creators' words, `packSections` names a pack's
+  sections; a new ui pack section needs a `LOCKED_LABELS` name or the test
+  fails). `LINK_BLOCKS` (players, calendar, tickets, booking page)
   are added only from a pasted link; `OFFERED_BLOCKS` is both, and is what
   `isEditorBlock`, `blockPanel`, the save actions and `pageBlocks` accept.
   A new offered block needs a `LABELS` name, a `HINTS` line and a

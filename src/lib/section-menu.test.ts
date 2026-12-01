@@ -9,8 +9,16 @@ const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { EDITOR_BLOCKS, blockPanel, readyProps, newBlockProps } =
   await import('./blocks.ts');
-const { SECTION_CHOICES, SHOWN_GROUPS, findSections } =
-  await import('./section-menu.ts');
+const {
+  SECTION_CHOICES,
+  SHOWN_GROUPS,
+  PACK_NAMES,
+  PAID_PACKS,
+  canAdd,
+  findSections,
+  packSections,
+} = await import('./section-menu.ts');
+const { isEditorBlock } = await import('./blocks.ts');
 
 type Field = import('@levuche/ui').SettingField;
 
@@ -56,11 +64,17 @@ function filled(fields: readonly Field[]) {
 
 test('the panel offers every section once, named, explained and grouped', () => {
   assert.deepEqual(
-    [...SECTION_CHOICES.map((c) => c.type)].sort(),
+    SECTION_CHOICES.filter(canAdd)
+      .map((c) => c.type)
+      .sort(),
     [...EDITOR_BLOCKS].sort()
   );
+  const types = SECTION_CHOICES.map((c) => c.type);
+  assert.equal(new Set(types).size, types.length);
   for (const choice of SECTION_CHOICES) {
     assert.ok(choice.label && choice.hint, choice.type);
+    assert.notEqual(choice.label, choice.type, `${choice.type} has no name`);
+    assert.equal(choice.group, ui.blockInfo(choice.type)?.group, choice.type);
     // Creators' words: pages are made of sections.
     assert.doesNotMatch(
       `${choice.label} ${choice.hint}`,
@@ -106,6 +120,39 @@ test('every section in the panel works on a live page, which runs no script', ()
   }
 });
 
+test('every section in a paid pack is listed locked, unless a link adds it', () => {
+  assert.deepEqual(PAID_PACKS, ['growth', 'media', 'feeds', 'developer']);
+  for (const pack of PAID_PACKS) {
+    assert.ok(PACK_NAMES[pack], pack);
+    const inPack = ui.blocksInPack(pack).map((info) => info.id);
+    assert.deepEqual(
+      SECTION_CHOICES.filter((c) => c.pack === pack)
+        .map((c) => c.type)
+        .sort(),
+      inPack.filter((type) => !isEditorBlock(type)).sort(),
+      pack
+    );
+    // The note names every section in the pack, the ones links add too.
+    assert.equal(packSections(pack).length, inPack.length, pack);
+    assert.ok(!packSections(pack).some((name) => inPack.includes(name)), pack);
+  }
+  // Core sections have no lock, and a locked one is never added.
+  for (const choice of SECTION_CHOICES)
+    assert.equal(
+      Boolean(choice.pack),
+      ui.blockInfo(choice.type)?.pack !== 'core',
+      choice.type
+    );
+  assert.ok(!SECTION_CHOICES.some((c) => c.pack && canAdd(c)));
+  // Locked sections sit after the free ones in their group.
+  const media = findSections('', 'media');
+  assert.deepEqual(
+    media.slice(0, 2).map((c) => c.type),
+    ['site-image', 'image-grid']
+  );
+  assert.ok(media.slice(2).every((c) => c.pack === 'media'));
+});
+
 test('a new section from the panel starts empty', () => {
   for (const type of EDITOR_BLOCKS) {
     const props = newBlockProps(type);
@@ -116,7 +163,7 @@ test('a new section from the panel starts empty', () => {
 test('search finds sections by name, what they are for and group', () => {
   const types = (query: string, group?: Parameters<typeof findSections>[1]) =>
     findSections(query, group).map((c) => c.type);
-  assert.equal(types('').length, EDITOR_BLOCKS.length);
+  assert.equal(types('').length, SECTION_CHOICES.length);
   // Names come first.
   assert.equal(types('picture')[0], 'site-image');
   assert.ok(types('picture').includes('image-grid'));
@@ -127,6 +174,14 @@ test('search finds sections by name, what they are for and group', () => {
   // Every word has to match.
   assert.deepEqual(types('picture zebra'), []);
   // Groups filter, with or without words.
-  assert.deepEqual(types('', 'trust'), ['testimonials', 'faq-list']);
+  assert.deepEqual(
+    findSections('', 'trust')
+      .filter(canAdd)
+      .map((c) => c.type),
+    ['testimonials', 'faq-list']
+  );
   assert.deepEqual(types('fans', 'links'), []);
+  // A pack's name finds its sections.
+  assert.ok(types('developer pack').includes('tech-stack'));
+  assert.deepEqual(types('swipe'), ['image-carousel']);
 });
