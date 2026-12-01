@@ -97,6 +97,13 @@ on text so the Workers runtime compresses the body, plus
 `Vary: Accept-Encoding`. `serve()` returns plain responses; tests call
 `finish` directly.
 
+Workers Logs keeps only what the code logs (`console.error` in
+`worker.ts`): `wrangler.jsonc` sets `logs.invocation_logs: false`, because
+invocation logs store each visitor request's headers, IP and user agent
+included, for 7 days. Keep it off; never log a request's headers, IP or
+query string from the code either. Page stats are planned separately and
+count on the server without keeping any of these.
+
 ## Icons
 
 `/favicon.ico`, `/favicon.svg`, `/apple-touch-icon.png` (`ICONS` in
