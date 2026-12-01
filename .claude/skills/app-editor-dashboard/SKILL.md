@@ -200,6 +200,12 @@ what's my link. Visits and clicks join as a fourth with #27.
   and the frame. Design saves through `saveDesign` (debounced on the
   `'design'` timer key) into `sites.theme`; the frame through
   `savePageFrame` into `pages.frame`. Both go live with the next publish.
+  The tab is kept in the address by `chooseTab` (`history.replaceState`,
+  `?tab=design`, which `page.tsx` reads), so a reload or a fresh read stays
+  on it; always switch through `chooseTab`, never `setTab`. The buttons are
+  `type="submit"` for a hidden GET form (`#editor-tab`, `name="tab"`) and
+  `preventDefault` once the script runs, so a press before then still opens
+  `edit?tab=…`.
 - `src/lib/design.ts` owns the theme: `readDesign` is the only way a saved
   theme reaches CSS (render, draft link, Home, editor all call it), and
   `designTheme(readDesign(raw))` is what `CreatorPage` gets. A page that
@@ -245,7 +251,10 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `seePreview(page)` (clicks the bar's Preview when it's visible) before a
   `toBeVisible`, `getByRole` or click in `[data-preview-screen]`, and again
   after a reload. Anything that opens a field ("Add what it is", a part
-  picked on the page, a frame's Edit) switches back to the list.
+  picked on the page, a frame's Edit, a publish fix) goes through
+  `openSection(id, path)`, which switches back to the list **and** to the
+  Sections tab (Design would hide the open section); a section added from
+  the Add sidebar switches to Sections too.
 - Columns `flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8`.
   - Left (`w-full lg:max-w-md xl:max-w-lg`): h2 "Sections", an `<ol>` of
     accordion items: `<h3><button aria-expanded aria-controls>` with the
@@ -337,6 +346,20 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
 - Saving: debounce 700 ms per block, `beforeunload` warning while pending,
   actions return `EditResult`. Limits: 60 blocks a page, 20,000 chars a
   block.
+- Coming back (`edit/fresh-editor.tsx`): Next.js draws a page again from
+  its router cache on Back and Forward, with the props it had when it was
+  read; the edit actions don't `revalidatePath` (they run on every typing
+  pause), so that copy has the old sections, and a removed one shows again
+  until a reload. `page.tsx` passes `FreshEditor` a new `rendered` id each
+  server render; a render this tab already showed is that copy, so it calls
+  `router.refresh()` once and remounts the editor (`key`) from the new
+  render; the old copy is `inert` and `aria-busy` until then, so a press on
+  it (Design, typing) isn't lost to the remount. Every render id is
+  recorded, also ones that don't redraw (publish's `revalidatePath`). Other
+  refreshes (Buildbase events) keep the editor as it is. No
+  server path brings a removed block back: only Undo or Ctrl+Z in the 10 s
+  note re-adds it (as a new block), and so does pasting the same link again
+  outside a text field. e2e: `e2e/editor-panels.spec.ts`.
 - Pictures: shrunk in the browser to WebP, one-time upload token, re-read
   and stripped on the server, stored in R2 (see `app-data`).
 - `creator-header` renders `headingAs="p"` in the app so the screen's h1

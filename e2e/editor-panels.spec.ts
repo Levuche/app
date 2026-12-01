@@ -64,6 +64,10 @@ test('a section’s Edit on the page brings the Sections list back from Design',
   await expect(
     page.getByRole('heading', { name: 'Design', level: 2 })
   ).toBeVisible();
+  // The tab is kept in the address, so a reload stays on it.
+  await expect(page).toHaveURL(/\/edit\?tab=design$/);
+  await page.reload();
+  await expect(designTab(page)).toHaveAttribute('aria-pressed', 'true');
 
   await seePreview(page);
   const links = page
@@ -79,6 +83,7 @@ test('a section’s Edit on the page brings the Sections list back from Design',
   await expect(
     page.getByRole('button', { name: 'Links', exact: true })
   ).toBeFocused();
+  await expect(page).toHaveURL(/\/edit$/);
 });
 
 test('Design opens on the first press, even before the editor is ready', async ({
@@ -119,6 +124,16 @@ test('a removed section stays removed after leaving the editor and going back', 
   await expect(
     page.getByRole('heading', { name: 'Edit your page', level: 1 })
   ).toBeVisible();
+  // Design, pressed at once, opens and stays open while the page is read
+  // again.
+  await designTab(page).click();
+  await expect(
+    page.getByRole('heading', { name: 'Design', level: 2 })
+  ).toBeVisible();
+  await page
+    .locator('[data-editor-tabs]')
+    .getByRole('button', { name: 'Sections', exact: true })
+    .click();
   await expect(page.locator('[data-editor-block="link-list"]')).toBeVisible();
   await expect(page.locator('[data-editor-block="social-icons"]')).toHaveCount(
     0
