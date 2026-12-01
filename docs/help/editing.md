@@ -48,15 +48,21 @@ new design once you publish.
 
 ## Add, move and remove sections
 
-- **Add**: choose **Add a section** under the list, then pick one. It goes
-  at the end of your page and opens. You can also paste a link there, or
+- **Add**: choose **Add a section** under the list. A panel opens at the
+  side with every section, in groups such as **Links**, **Offers** and
+  **Trust**, each with a line on what it's for. Choose a group, or type in
+  **Find a section** (try "questions" or "picture"), then pick one. It goes
+  at the end of your page and opens. Sections with a lock are in a paid
+  pack, such as the **Media pack**; packs aren't on sale yet, so picking one
+  shows what's in its pack. You can also paste a link there, or
   anywhere on the editor, to add the video, song or page it points to. A
   **Link card** fills in the page's own title, line, picture and icon for
   you; change any of them, or leave the picture out, in the section's
   settings. Some sites don't let their page be read, and then the card
   keeps the site's name for you to change. To
   put a section in a certain place, choose **Add a section below** on the
-  section above it in the preview.
+  section above it in the preview: the same panel opens, and what you pick
+  goes below that section.
 - **Move**: open the section and choose **Up** or **Down**, or drag a section
   on the preview.
 - **Copy**: open the section and choose **Duplicate**.
