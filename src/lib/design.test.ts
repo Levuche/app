@@ -6,7 +6,9 @@ import '../test/load-ui.ts';
 
 const {
   designFont,
+  designPageBackground,
   designTheme,
+  glowCorner,
   hasOwnColors,
   lookDesign,
   mix,
@@ -15,9 +17,15 @@ const {
   withAccent,
   withBackground,
   withFont,
+  withGlowCorner,
+  withLook,
   withLookColors,
+  withPageBackground,
+  PAGE_BACKGROUNDS,
 } = await import('./design.ts');
-const { contrastIssues, SITE_LOOK_NAMES } = await import('@levuche/ui');
+const { designProblems } = await import('./publish.ts');
+const { contrastIssues, pageBackgroundIssues, SITE_LOOK_NAMES } =
+  await import('@levuche/ui');
 
 test('a saved theme keeps only what the page may use', () => {
   assert.deepEqual(readDesign(null), {});
@@ -127,4 +135,92 @@ test('colours mix and pick readable words', () => {
   assert.equal(mix('#ff0000', '#ff0000', 0.3), '#ff0000');
   assert.equal(readableOn('#000000'), '#ffffff');
   assert.equal(readableOn('#ffff00'), '#111111');
+});
+
+test('a saved page background keeps only what can be drawn', () => {
+  assert.deepEqual(readDesign({ background: { type: 'glow' } }), {
+    background: { type: 'glow', corner: 'top', color: 'accent', strength: 24 },
+  });
+  assert.deepEqual(
+    readDesign({
+      background: { type: 'glow', corner: 'middle', strength: 99 },
+    }).background,
+    { type: 'glow', corner: 'top', color: 'accent', strength: 40 }
+  );
+  // A picture waits for page picture uploads; nothing else is drawn.
+  assert.deepEqual(
+    readDesign({ background: { type: 'image', src: 'https://x.test/a.png' } }),
+    {}
+  );
+  assert.deepEqual(readDesign({ background: { type: 'video' } }), {});
+  assert.deepEqual(readDesign({ background: 'url(x)' }), {});
+  assert.deepEqual(
+    readDesign({ background: { type: 'pattern', pattern: 'smoke' } }),
+    {}
+  );
+});
+
+test('every background reads well on every look', () => {
+  for (const name of SITE_LOOK_NAMES) {
+    for (const one of PAGE_BACKGROUNDS) {
+      const design = withPageBackground(lookDesign(name), one.id);
+      assert.equal(designPageBackground(design), one.id, `${name} ${one.id}`);
+      assert.deepEqual(
+        pageBackgroundIssues(designTheme(design)),
+        [],
+        `${name} ${one.id}`
+      );
+      assert.deepEqual(designProblems(design), [], `${name} ${one.id}`);
+      // It's saved as readDesign reads it back.
+      assert.equal(
+        designPageBackground(readDesign(JSON.parse(JSON.stringify(design)))),
+        one.id
+      );
+    }
+  }
+});
+
+test('plain takes the background away', () => {
+  const glow = withPageBackground(lookDesign('clean'), 'glow');
+  assert.equal(glow.background?.type, 'glow');
+  const plain = withPageBackground(glow, 'plain');
+  assert.equal('background' in plain, false);
+  assert.equal(designPageBackground(plain), 'plain');
+});
+
+test('a glow keeps its corner, and the background follows a new look', () => {
+  const glow = withGlowCorner(
+    withPageBackground(lookDesign('clean'), 'glow'),
+    'top-right'
+  );
+  assert.equal(glowCorner(glow), 'top-right');
+  assert.equal(glowCorner(withPageBackground(glow, 'glow')), 'top-right');
+  assert.equal(glowCorner(withPageBackground(glow, 'dots')), undefined);
+  const night = withLook(glow, 'night');
+  assert.equal(night.look, 'night');
+  assert.equal(glowCorner(night), 'top-right');
+  assert.equal(
+    designPageBackground(withLook(lookDesign('clean'), 'night')),
+    'plain'
+  );
+});
+
+test('a strong glow is made fainter when the colours change', () => {
+  const design = {
+    ...lookDesign('clean'),
+    background: { type: 'glow' as const, strength: 40 },
+  };
+  const tooStrong = {
+    ...design,
+    colors: { ...design.colors, accent: '#000000' },
+  };
+  assert.notDeepEqual(pageBackgroundIssues(designTheme(tooStrong)), []);
+  const black = withAccent(design, '#000000');
+  assert.equal(black.background?.type, 'glow');
+  assert.ok(
+    black.background?.type === 'glow' && (black.background.strength ?? 0) < 40
+  );
+  assert.deepEqual(pageBackgroundIssues(designTheme(black)), []);
+  const fainter = withBackground(black, '#eeeeee');
+  assert.deepEqual(pageBackgroundIssues(designTheme(fainter)), []);
 });

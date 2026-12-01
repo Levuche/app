@@ -350,10 +350,23 @@ test('a creator picks a look, a colour and a layout on the Design tab (#3)', asy
     page.getByRole('button', { name: 'Use Clean’s colours again' })
   ).toBeVisible();
   await page.getByRole('radio', { name: /One column/ }).check();
+  // A glow from a corner behind every section.
+  const backgrounds = page.locator('[data-page-backgrounds]');
+  await expect(
+    backgrounds.getByRole('radio', { name: /^Plain/ })
+  ).toBeChecked();
+  await backgrounds.getByRole('radio', { name: /^Glow/ }).check();
+  const corners = page.getByRole('group', { name: 'Where the glow starts' });
+  await expect(
+    corners.getByRole('radio', { name: 'Top', exact: true })
+  ).toBeChecked();
+  await corners.getByRole('radio', { name: 'Top right' }).check();
   await saved(page);
   await seePreview(page);
   await expect(preview).toHaveAttribute('data-site', 'light');
   await expect(preview).toHaveAttribute('style', /--site-accent:\s*#1d4ed8/);
+  await expect(preview).toHaveAttribute('data-page-background', 'glow');
+  await expect(preview).toHaveAttribute('style', /--page-glow-at:\s*100% 0%/);
   await expect(
     page.locator('[data-preview-screen] [data-frame="column"]')
   ).toBeVisible();
@@ -364,6 +377,24 @@ test('a creator picks a look, a colour and a layout on the Design tab (#3)', asy
   await expect(page.getByRole('radio', { name: 'Clean' })).toBeChecked();
   await expect(page.getByLabel('Buttons and links')).toHaveValue('#1d4ed8');
   await expect(page.getByRole('radio', { name: /One column/ })).toBeChecked();
+  await expect(
+    page
+      .locator('[data-page-backgrounds]')
+      .getByRole('radio', { name: /^Glow/ })
+  ).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Top right' })).toBeChecked();
+  await expectNoA11yViolations(page);
+
+  // Dots in place of the glow; the corner choice goes with it.
+  await page
+    .locator('[data-page-backgrounds]')
+    .getByRole('radio', { name: /^Dots/ })
+    .check();
+  await expect(page.getByRole('radio', { name: 'Top right' })).toHaveCount(0);
+  await saved(page);
+  await seePreview(page);
+  await expect(preview).toHaveAttribute('data-page-pattern', 'dots');
+  await backToEditing();
 
   // Its look's own colours come back in one press.
   await page.getByRole('button', { name: 'Use Clean’s colours again' }).click();

@@ -1,13 +1,17 @@
 import {
+  cleanPageBackground,
   colorHex,
   contrastRatio,
   fixContrast,
+  fixPageBackground,
   isSafeColor,
   isSafeFont,
   SITE_CARD_STYLES,
   SITE_HOVERS,
   SITE_LOOK_NAMES,
   SITE_LOOKS,
+  type BackgroundCorner,
+  type PageBackground,
   type SiteColors,
   type SiteLookName,
   type SiteTheme,
@@ -31,6 +35,62 @@ export const DESIGN_FONTS = [
   { id: 'code', label: 'Code', font: SITE_LOOKS.terminal.theme.font! },
 ] as const;
 export type DesignFontId = (typeof DESIGN_FONTS)[number]['id'];
+
+/**
+ * The page backgrounds offered (SiteTheme.background), drawn behind every
+ * section from the design's own colours. Cards keep their own fill.
+ */
+export const PAGE_BACKGROUNDS = [
+  {
+    id: 'plain',
+    label: 'Plain',
+    hint: 'Just your page colour.',
+    background: undefined,
+  },
+  {
+    id: 'glow',
+    label: 'Glow',
+    hint: 'A soft glow of your buttons’ colour.',
+    background: { type: 'glow' },
+  },
+  {
+    id: 'fade',
+    label: 'Fade',
+    hint: 'Your page colour, a shade deeper toward the bottom.',
+    background: { type: 'gradient', stops: ['bg', 'surface2'], angle: 180 },
+  },
+  {
+    id: 'dots',
+    label: 'Dots',
+    hint: 'Faint dots.',
+    background: { type: 'pattern', pattern: 'dots' },
+  },
+  {
+    id: 'grid',
+    label: 'Grid',
+    hint: 'A faint grid.',
+    background: { type: 'pattern', pattern: 'grid' },
+  },
+] as const satisfies readonly {
+  id: string;
+  label: string;
+  hint: string;
+  background: PageBackground | undefined;
+}[];
+export type PageBackgroundId = (typeof PAGE_BACKGROUNDS)[number]['id'];
+
+/** Where a glow can start. */
+export const GLOW_CORNERS = [
+  { id: 'top-left', label: 'Top left' },
+  { id: 'top', label: 'Top' },
+  { id: 'top-right', label: 'Top right' },
+] as const satisfies readonly { id: BackgroundCorner; label: string }[];
+
+/**
+ * The kinds of page background a saved theme may keep. A picture waits for
+ * page picture uploads, so a saved one is dropped rather than drawn.
+ */
+const KEPT_BACKGROUNDS = ['glow', 'gradient', 'pattern'] as const;
 
 const COLOR_KEYS: readonly (keyof SiteColors)[] = [
   'bg',
@@ -89,6 +149,13 @@ export function readDesign(raw: unknown): PageDesign {
     if (typeof value === 'string' && isSafeFont(value)) design[key] = value;
   }
   if (
+    isRecord(raw.background) &&
+    oneOf(KEPT_BACKGROUNDS, raw.background.type)
+  ) {
+    const background = cleanPageBackground(raw.background as PageBackground);
+    if (background) design.background = background;
+  }
+  if (
     typeof raw.language === 'string' &&
     /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(raw.language)
   ) {
@@ -101,6 +168,17 @@ export function readDesign(raw: unknown): PageDesign {
 export function lookDesign(look: SiteLookName): PageDesign {
   const theme = SITE_LOOKS[look].theme;
   return { ...theme, colors: { ...theme.colors }, look };
+}
+
+/**
+ * The design moved to another look. Its page background stays, made
+ * readable on the new look's colours.
+ */
+export function withLook(design: PageDesign, look: SiteLookName): PageDesign {
+  const next = lookDesign(look);
+  return design.background
+    ? fitBackground({ ...next, background: design.background })
+    : next;
 }
 
 /**
@@ -167,7 +245,7 @@ export function withAccent(design: PageDesign, accent: string): PageDesign {
     link: accent,
     onAccent: readableOn(accent),
   };
-  return fixContrast({ ...design, colors }) as PageDesign;
+  return fitBackground(fixContrast({ ...design, colors }) as PageDesign);
 }
 
 /**
@@ -198,11 +276,13 @@ export function withBackground(design: PageDesign, bg: string): PageDesign {
         ? now.text2
         : mix(text, bg, 0.25),
   };
-  return fixContrast({
-    ...design,
-    scheme: dark ? 'dark' : 'light',
-    colors,
-  }) as PageDesign;
+  return fitBackground(
+    fixContrast({
+      ...design,
+      scheme: dark ? 'dark' : 'light',
+      colors,
+    }) as PageDesign
+  );
 }
 
 /** True when the design's colours differ from its look's own. */
@@ -220,11 +300,80 @@ export function withLookColors(design: PageDesign): PageDesign {
   delete rest.scheme;
   delete rest.colors;
   const look = baseOf(design);
-  return {
+  return fitBackground({
     ...rest,
     ...(look.scheme ? { scheme: look.scheme } : {}),
     ...(look.colors ? { colors: { ...look.colors } } : {}),
-  };
+  });
+}
+
+/** Which of PAGE_BACKGROUNDS the design has, if it's one of them. */
+export function designPageBackground(
+  design: PageDesign
+): PageBackgroundId | undefined {
+  const background = design.background;
+  if (!background) return 'plain';
+  if (background.type === 'glow') return 'glow';
+  if (background.type === 'gradient') return 'fade';
+  if (background.type === 'pattern') {
+    return PAGE_BACKGROUNDS.find(
+      (one) =>
+        one.background?.type === 'pattern' &&
+        one.background.pattern === background.pattern
+    )?.id;
+  }
+  return undefined;
+}
+
+/**
+ * The design with a page background from PAGE_BACKGROUNDS, made readable
+ * on its colours. A glow keeps the corner it had.
+ */
+export function withPageBackground(
+  design: PageDesign,
+  id: PageBackgroundId
+): PageDesign {
+  const choice = PAGE_BACKGROUNDS.find((one) => one.id === id);
+  if (!choice) return design;
+  const next: PageDesign = { ...design };
+  if (!choice.background) {
+    delete next.background;
+    return next;
+  }
+  const corner =
+    design.background?.type === 'glow' ? design.background.corner : undefined;
+  next.background =
+    choice.background.type === 'glow' && corner
+      ? { ...choice.background, corner }
+      : (structuredClone(choice.background) as PageBackground);
+  return fitBackground(next);
+}
+
+/** Where the design's glow starts, if it has one. */
+export function glowCorner(design: PageDesign): BackgroundCorner | undefined {
+  const background = design.background;
+  if (background?.type !== 'glow') return undefined;
+  return background.corner ?? 'top';
+}
+
+/** The design's glow from another corner. Anything else stays as it is. */
+export function withGlowCorner(
+  design: PageDesign,
+  corner: BackgroundCorner
+): PageDesign {
+  if (design.background?.type !== 'glow') return design;
+  return { ...design, background: { ...design.background, corner } };
+}
+
+/**
+ * The design with its page background made readable on its colours: a
+ * fainter glow or pattern if words on it would be hard to read
+ * (fixPageBackground). A fade can't be made fainter, so publishing flags it.
+ */
+export function fitBackground(design: PageDesign): PageDesign {
+  if (!design.background) return design;
+  const background = fixPageBackground(designTheme(design));
+  return background ? { ...design, background } : design;
 }
 
 /**

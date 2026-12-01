@@ -194,7 +194,9 @@ what's my link. Visits and clicks join as a fourth with #27.
   `aria-pressed` buttons) above the left column swaps the section list for
   `edit/design-panel.tsx` (h2 "Design"; the h2 "Sections" only shows on its
   tab). It picks a look (`[data-look]` tiles over `SITE_LOOK_NAMES`), two
-  colours ("Buttons and links", "Page background"), a font (`DESIGN_FONTS`)
+  colours ("Buttons and links", "Page background"), a page background
+  (`[data-page-backgrounds]`, `PAGE_BACKGROUNDS`: Plain, Glow, Fade, Dots,
+  Grid, and "Where the glow starts" for a glow), a font (`DESIGN_FONTS`)
   and the frame. Design saves through `saveDesign` (debounced on the
   `'design'` timer key) into `sites.theme`; the frame through
   `savePageFrame` into `pages.frame`. Both go live with the next publish.
@@ -204,7 +206,14 @@ what's my link. Visits and clicks join as a fourth with #27.
   never picked a look stores `{}` and `designTheme({})` is `{}`, so old
   pages keep ui's default look; never default it to a look. `withAccent`
   and `withBackground` run `fixContrast`, and `design.test.ts` checks every
-  look × colour passes `contrastIssues`. Fonts are device stacks only (the
+  look × colour passes `contrastIssues`. The page background is
+  `SiteTheme.background` (ui 0.8.0): `readDesign` keeps glow, gradient and
+  pattern through ui's `cleanPageBackground` and drops a picture until page
+  picture uploads exist (it would need `keptFiles` and the publish check).
+  Every change that touches colours, the look or the background runs
+  `fitBackground` (ui's `fixPageBackground`, a fainter glow or pattern), so
+  pick a look with `withLook`, not `lookDesign`, to keep the background.
+  `designProblems` adds ui's `pageBackgroundIssues` to `contrastIssues`. Fonts are device stacks only (the
   live CSP allows no font files). `serve.ts` and the share picture still
   read the raw theme.
 

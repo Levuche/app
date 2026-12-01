@@ -34,6 +34,10 @@ Choose **Design** above your sections (**Sections** takes you back).
 - **Colours**: pick the colour of your buttons and links, and of your page's
   background. If words would be hard to read on your colours, they change
   on their own. **Use … colours again** puts the look's own colours back.
+- **Background**: plain, a soft glow of your buttons' colour, a fade, faint
+  dots or a faint grid, drawn behind your sections. For a glow, choose
+  where it starts. If words would be hard to read on a glow or a pattern,
+  it turns fainter on its own. Cards keep their own colour.
 - **Font**: Plain, Rounded, Book or Code. Each one is a font your visitors'
   phones and computers already have, so your page loads fast.
 - **Layout on tablets and computers**: your profile beside the rest, or
