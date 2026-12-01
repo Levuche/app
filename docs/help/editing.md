@@ -31,9 +31,14 @@ Choose **Design** above your sections (**Sections** takes you back).
 
 - **Look**: start from a ready-made look, like Clean, Night or Paper. It sets
   your page's colours, font, corners and buttons in one go.
+- **Light or dark**: your page always light, always dark, or **Match the
+  visitor's device**, so each visitor sees it light or dark as their phone
+  or computer is set. Every look has a light and a dark version.
 - **Colours**: pick the colour of your buttons and links, and of your page's
   background. If words would be hard to read on your colours, they change
   on their own. **Use … colours again** puts the look's own colours back.
+  If your page matches the visitor's device, choose **Light version** or
+  **Dark version** to change that version's colours; the preview shows it.
 - **Background**: plain, a soft glow of your buttons' colour, a fade, faint
   dots or a faint grid, drawn behind your sections. For a glow, choose
   where it starts. If words would be hard to read on a glow or a pattern,
