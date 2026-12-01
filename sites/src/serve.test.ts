@@ -15,7 +15,13 @@ import { shortLinkStore } from '../../src/lib/short-link-store.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { locate, movedTo } from './locate.ts';
 import { failed, type Renderer, serve, type SitesEnv } from './serve.ts';
-import { androidOpenUrl, inAppBrowser, sitemapXml } from './visitor.ts';
+import {
+  androidOpenUrl,
+  finish,
+  inAppBrowser,
+  pickEncoding,
+  sitemapXml,
+} from './visitor.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-sites-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -69,6 +75,9 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
   },
   intro({ url }) {
     return `intro ${url}`;
+  },
+  icon(name) {
+    return `icon ${name}`;
   },
   missing({ why }) {
     return `missing ${why}`;
@@ -245,6 +254,128 @@ test('an address no handle could have gets a page, not bare text', async () => {
   }
 });
 
+test('every host has Levuche’s icons at its root, whatever its site’s state', async () => {
+  await liveSite('ws-icons', 'icon-look');
+  const dev: SitesEnv = {
+    ...env,
+    SITES_PATH_HOST: 'sites-dev.levuche.com',
+    SITES_NOINDEX: 'true',
+  };
+  for (const [name, type] of [
+    ['favicon.ico', 'image/x-icon'],
+    ['favicon.svg', 'image/svg+xml'],
+    ['apple-touch-icon.png', 'image/png'],
+  ]) {
+    for (const host of [
+      'https://icon-look.levuche.page',
+      'https://not-taken-yet.levuche.page',
+      'https://sa.levuche.page',
+      'https://levuche.page',
+      'https://www.levuche.page',
+    ]) {
+      const response = await get(`${host}/${name}`);
+      assert.equal(response.status, 200, `${host}/${name}`);
+      assert.equal(await response.text(), `icon ${name}`);
+      assert.equal(response.headers.get('Content-Type'), type);
+      assert.equal(
+        response.headers.get('Cache-Control'),
+        'public, max-age=86400'
+      );
+    }
+    const onDev = await serve(
+      new Request(`https://sites-dev.levuche.com/${name}`),
+      dev,
+      renderer
+    );
+    assert.equal(onDev.status, 200);
+    assert.equal(onDev.headers.get('X-Robots-Tag'), 'noindex, nofollow');
+  }
+  // Only at the root: a page's own address under a site is still its own.
+  assert.equal(
+    (await get('https://icon-look.levuche.page/shop/favicon.ico')).status,
+    404
+  );
+});
+
+test('answers carry no-transform, and text is compressed by the Worker', async () => {
+  assert.equal(pickEncoding('gzip, deflate, br, zstd'), 'br');
+  assert.equal(pickEncoding('gzip;q=1.0, br;q=0'), 'gzip');
+  assert.equal(pickEncoding('*'), 'gzip');
+  assert.equal(pickEncoding('identity'), null);
+  assert.equal(pickEncoding(null), null);
+
+  const browser = { method: 'GET', acceptEncoding: 'gzip, br' };
+  const page = finish(
+    new Response('<p>hi</p>', {
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'public, max-age=0, must-revalidate',
+        Vary: 'User-Agent',
+      },
+    }),
+    browser
+  );
+  assert.equal(
+    page.headers.get('Cache-Control'),
+    'public, max-age=0, must-revalidate, no-transform'
+  );
+  assert.equal(page.headers.get('Content-Encoding'), 'br');
+  assert.equal(page.headers.get('Vary'), 'User-Agent, Accept-Encoding');
+  assert.equal(await page.text(), '<p>hi</p>');
+
+  // A page with no caching says so, and a browser that takes no
+  // compression gets the page as it is.
+  const missing = finish(
+    new Response('<p>gone</p>', {
+      status: 404,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+      },
+    }),
+    { method: 'GET', acceptEncoding: null }
+  );
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get('Cache-Control'), 'no-store, no-transform');
+  assert.equal(missing.headers.get('Content-Encoding'), null);
+  assert.equal(missing.headers.get('Vary'), 'Accept-Encoding');
+
+  // Pictures aren't compressed again; redirects and 304s have no body to.
+  const png = finish(
+    new Response(new Uint8Array([1, 2]), {
+      headers: { 'Content-Type': 'image/png' },
+    }),
+    browser
+  );
+  assert.equal(png.headers.get('Cache-Control'), 'no-transform');
+  assert.equal(png.headers.get('Content-Encoding'), null);
+  const moved = finish(
+    Response.redirect('https://levuche.page/', 301),
+    browser
+  );
+  assert.equal(moved.status, 301);
+  assert.equal(moved.headers.get('Location'), 'https://levuche.page/');
+  assert.equal(moved.headers.get('Content-Encoding'), null);
+  const same = finish(
+    new Response(null, {
+      status: 304,
+      headers: { 'Content-Type': 'text/html; charset=utf-8', ETag: 'W/"v1"' },
+    }),
+    browser
+  );
+  assert.equal(same.status, 304);
+  assert.equal(same.headers.get('Content-Encoding'), null);
+
+  // A HEAD answer says what the GET would send.
+  const head = finish(
+    new Response(null, {
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    }),
+    { method: 'HEAD', acceptEncoding: 'gzip' }
+  );
+  assert.equal(head.headers.get('Content-Encoding'), 'gzip');
+});
+
 test('when answering fails, the visitor gets the error page', async () => {
   const response = await failed(
     new Request('https://sam.levuche.page/shop'),
@@ -265,6 +396,7 @@ test('when answering fails, the visitor gets the error page', async () => {
     policy: () => '',
     share: async () => new ArrayBuffer(0),
     intro: () => '',
+    icon: () => '',
     missing: () => {
       throw new Error('no');
     },

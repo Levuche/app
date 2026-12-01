@@ -10,3 +10,20 @@ declare module '*/generated/site.css' {
 declare module '*/generated/og/index.edge.js' {
   export { ImageResponse } from 'next/dist/compiled/@vercel/og/index.edge';
 }
+
+// The app's icons in public/, bundled into the sites Worker so every site
+// address has them too (the Data and Text rules in sites/wrangler.jsonc).
+// Next.js types *.ico, *.png and *.svg as its own image imports when its
+// types are loaded, so render.tsx casts what it imports.
+declare module '*/public/favicon.ico' {
+  const data: ArrayBuffer;
+  export default data;
+}
+declare module '*/public/apple-touch-icon.png' {
+  const data: ArrayBuffer;
+  export default data;
+}
+declare module '*/public/favicon.svg' {
+  const text: string;
+  export default text;
+}
