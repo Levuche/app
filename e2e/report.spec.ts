@@ -209,10 +209,10 @@ test('the team gets one email per reported site a day, and staff see the count',
   await signInAs(page, creator);
   const { handle } = await liveSite(page, request, 'Alerted shop');
 
-  // Two visitors report the same site.
+  // Two visitors report the same site, each with an address of its own.
   for (const reason of ['Spam or a scam', 'Adult content']) {
     await page.context().clearCookies();
-    await page.setExtraHTTPHeaders({ 'X-Forwarded-For': newVisitor() });
+    await page.setExtraHTTPHeaders({ 'X-Forwarded-For': randomUUID() });
     await report(page, handle, reason, 'Private words from the visitor.');
     await expect(page.getByRole('status')).toContainText(
       'reached the Levuche team'

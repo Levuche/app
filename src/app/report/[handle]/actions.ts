@@ -7,6 +7,7 @@ import { isHandle } from '@/lib/handle';
 import {
   claimReportAlert,
   fileReport,
+  releaseReportAlert,
   isReportReason,
   type ReportReason,
   visitorKey,
@@ -53,15 +54,16 @@ async function alertTeam(handle: string, reason: ReportReason) {
   const config = alertConfig();
   if (!config) return;
   const day = new Date().toISOString().slice(0, 10);
+  const db = await database();
   let claim: Awaited<ReturnType<typeof claimReportAlert>>;
   try {
-    claim = await claimReportAlert(await database(), handle, day);
+    claim = await claimReportAlert(db, handle, day, config.perDay);
   } catch {
     console.error('report-alert-failed', 'claim');
     return;
   }
   if (!claim) return;
-  await sendReportAlert(
+  const sent = await sendReportAlert(
     config,
     alertMessage({
       handle,
@@ -71,4 +73,8 @@ async function alertTeam(handle: string, reason: ReportReason) {
     }),
     `report-${claim.siteId}-${day}`
   );
+  if (!sent)
+    await releaseReportAlert(db, claim.siteId, day).catch(() => {
+      console.error('report-alert-failed', 'release');
+    });
 }

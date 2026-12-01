@@ -13,27 +13,40 @@ const env = {
   REPORT_ALERT_TO: 'team@example.com',
 };
 
+const urls = {
+  serverUrl: 'https://api.console.buildbase.app/',
+  appUrl: 'https://app.levuche.com',
+};
+
 test('alerts are off until both settings are there', () => {
-  assert.equal(alertConfig({}), null);
-  assert.equal(alertConfig({ REPORT_ALERT_TO: 'team@example.com' }), null);
+  assert.equal(alertConfig({}, urls), null);
   assert.equal(
-    alertConfig({ ...env, REPORT_ALERT_TO: 'not an address' }),
+    alertConfig({ REPORT_ALERT_TO: 'team@example.com' }, urls),
     null
   );
-  assert.equal(alertConfig({ ...env, BUILDBASE_API_TOKEN: 'no-colon' }), null);
-  assert.deepEqual(alertConfig(env), {
+  assert.equal(
+    alertConfig({ ...env, REPORT_ALERT_TO: 'not an address' }, urls),
+    null
+  );
+  assert.equal(
+    alertConfig({ ...env, BUILDBASE_API_TOKEN: 'no-colon' }, urls),
+    null
+  );
+  assert.deepEqual(alertConfig(env, urls), {
     serverUrl: 'https://api.console.buildbase.app',
     token: env.BUILDBASE_API_TOKEN,
     to: 'team@example.com',
     appUrl: 'https://app.levuche.com',
+    perDay: 20,
   });
+  // The daily cap can be raised, as the end-to-end tests do.
   assert.equal(
-    alertConfig({
-      ...env,
-      NEXT_PUBLIC_BUILDBASE_SERVER_URL: 'http://localhost:3101/',
-      NEXT_PUBLIC_APP_URL: 'http://localhost:3100/',
-    })?.serverUrl,
-    'http://localhost:3101'
+    alertConfig({ ...env, REPORT_ALERTS_PER_DAY: '500' }, urls)?.perDay,
+    500
+  );
+  assert.equal(
+    alertConfig({ ...env, REPORT_ALERTS_PER_DAY: 'lots' }, urls)?.perDay,
+    20
   );
 });
 
@@ -64,6 +77,7 @@ const config: AlertConfig = {
   token: 'org:secret',
   to: 'team@example.com',
   appUrl: 'https://app.example',
+  perDay: 20,
 };
 const message = { subject: 'Page reported', text: 'Body' };
 

@@ -15,6 +15,7 @@ import {
   claimReportAlert,
   closeReports,
   fileReport,
+  releaseReportAlert,
   moderationLog,
   openReportCount,
   openReports,
@@ -411,12 +412,16 @@ test('the team is alerted once per reported site a day, up to a daily cap', asyn
     ['2026-12-10']
   );
 
+  // A claim whose email failed is given back, so the next report tries again.
+  await releaseReportAlert(db, site.id, '2026-12-10');
+  assert.ok(await claimReportAlert(db, 'alerted-one', '2026-12-10'));
+
   // Past the cap, no more sites are alerted that day.
   const capDay = '2026-12-20';
-  for (let i = 0; i < ALERTS_PER_DAY; i += 1) {
-    const handle = `capped-${i}`;
-    await liveSite(`ws-capped-${i}`, handle);
-    assert.ok(await claimReportAlert(db, handle, capDay), handle);
-  }
-  assert.equal(await claimReportAlert(db, 'alerted-one', capDay), null);
+  assert.equal(ALERTS_PER_DAY, 20);
+  await liveSite('ws-capped', 'capped-one');
+  assert.ok(await claimReportAlert(db, 'capped-one', capDay, 2));
+  assert.ok(await claimReportAlert(db, 'alerted-one', capDay, 2));
+  await liveSite('ws-capped-two', 'capped-two');
+  assert.equal(await claimReportAlert(db, 'capped-two', capDay, 2), null);
 });

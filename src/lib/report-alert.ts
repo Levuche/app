@@ -6,7 +6,13 @@
 // email per site a day (claimReportAlert in ./moderation.ts). The email
 // names the site and the reason only: never the reporter's words, page or
 // key, so nothing that could point to who reported it leaves the app.
-import { REPORT_REASONS, type ReportReason } from './moderation.ts';
+import { buildbase } from './buildbase-config.ts';
+import {
+  ALERTS_PER_DAY,
+  REPORT_REASONS,
+  type ReportReason,
+} from './moderation.ts';
+import { appUrl } from './site.ts';
 
 export interface AlertConfig {
   /** Buildbase's API, as the app's sign-in uses. */
@@ -17,26 +23,31 @@ export interface AlertConfig {
   to: string;
   /** The app's address, for the link to the staff screen. */
   appUrl: string;
+  /** At most this many sites alerted a day (REPORT_ALERTS_PER_DAY). */
+  perDay: number;
 }
 
-/** The alert's settings, or null when alerts are off. */
+/**
+ * The alert's settings, or null when alerts are off. The secrets come from
+ * the Worker's environment at run time; the addresses are the ones built
+ * into the app (NEXT_PUBLIC_*), since a Worker's environment doesn't hold
+ * the build's settings.
+ */
 export function alertConfig(
-  env: Record<string, string | undefined> = process.env
+  env: Record<string, string | undefined> = process.env,
+  urls = { serverUrl: buildbase.serverUrl, appUrl }
 ): AlertConfig | null {
   const token = env.BUILDBASE_API_TOKEN?.trim();
   const to = env.REPORT_ALERT_TO?.trim();
   if (!token || !token.includes(':') || !to || !/^[^\s@]+@[^\s@]+$/.test(to))
     return null;
+  const perDay = Number(env.REPORT_ALERTS_PER_DAY);
   return {
-    serverUrl: (
-      env.NEXT_PUBLIC_BUILDBASE_SERVER_URL?.trim() ||
-      'https://api.console.buildbase.app'
-    ).replace(/\/+$/, ''),
+    serverUrl: urls.serverUrl.replace(/\/+$/, ''),
     token,
     to,
-    appUrl: (
-      env.NEXT_PUBLIC_APP_URL?.trim() || 'https://app.levuche.com'
-    ).replace(/\/+$/, ''),
+    appUrl: urls.appUrl.replace(/\/+$/, ''),
+    perDay: Number.isInteger(perDay) && perDay > 0 ? perDay : ALERTS_PER_DAY,
   };
 }
 
