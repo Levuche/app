@@ -1,11 +1,18 @@
 import { CreatorFooter, isSafeHref } from '@levuche/ui';
 import { LEVUCHE_LEGAL, legalLinks } from '@/lib/legal';
 import { footerPolicyLinks, type ShownPolicy } from '@/lib/policy-pins';
+import { levucheLink, type LevucheLinkSlot } from '@/lib/sharing';
 import { site } from '@/lib/site';
 
 // Small print, at least 24 px tall so each link is easy to tap (WCAG 2.5.8).
 const small =
   'text-site-text-2 hover:text-site-text inline-flex min-h-6 items-center underline underline-offset-2';
+
+/** Levuche's policy links by their page: /terms, /privacy, /cookies. */
+const legalSlot = (href: string): LevucheLinkSlot => {
+  const page = new URL(href).pathname.replace(/^\/+/, '');
+  return page === 'privacy' || page === 'cookies' ? page : 'terms';
+};
 
 /**
  * The foot of a creator's page (#10), drawn with @levuche/ui's
@@ -22,6 +29,7 @@ export function SiteFooter({
   policies = [],
   base = '',
   report,
+  handle,
 }: {
   /** The site's saved policy links (SiteSnapshot.legal). */
   legal: unknown;
@@ -30,22 +38,33 @@ export function SiteFooter({
   /** Where the policies' addresses start: the site's address, no slash at the end. */
   base?: string;
   report?: string;
+  /**
+   * The site's handle, on a published page: Levuche's own links then carry
+   * campaign tags naming it (levucheLink). Left out in the app's previews.
+   */
+  handle?: string;
 }) {
+  const own = (href: string, slot: LevucheLinkSlot) =>
+    handle ? levucheLink(href, slot, handle) : href;
   return (
     <CreatorFooter
       links={footerPolicyLinks(policies, legalLinks(legal, isSafeHref), base)}
       credit={
         <span className="flex flex-wrap items-center gap-x-3">
-          <a href={site.websiteUrl} className={small}>
+          <a href={own(site.websiteUrl, 'made_with')} className={small}>
             Made with Levuche
           </a>
           {LEVUCHE_LEGAL.map((link) => (
-            <a key={link.href} href={link.href} className={small}>
+            <a
+              key={link.href}
+              href={own(link.href, legalSlot(link.href))}
+              className={small}
+            >
               {link.label}
             </a>
           ))}
           {report ? (
-            <a href={report} rel="nofollow" className={small}>
+            <a href={own(report, 'report')} rel="nofollow" className={small}>
               Report this page
             </a>
           ) : null}

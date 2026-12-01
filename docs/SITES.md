@@ -218,6 +218,14 @@ editors (viewers see it with nothing to change). The rules are in
   links that already carry a `utm_` part or `ref=`, mail and phone links,
   and Levuche's own addresses stay as they are. Part of the draft
   (`sites.tag_links`), so it goes live with the next publish.
+- **Levuche's own links carry campaign tags** (always on, not a
+  setting). The footer's Made with Levuche, Levuche Terms, Privacy, Cookie
+  policy and Report this page, and the logo, Make it yours and Learn more
+  on levuche.page's own screens, add `utm_source=levuche_page`,
+  `utm_medium=creator_page`, `utm_campaign` naming the link, and on a
+  published site `utm_content` with its handle, so Levuche's analytics
+  show which creator pages send people to levuche.com and the app. Nothing
+  is stored on the visitor's device.
 - **Hide from search engines.** Every page of the live site says
   `noindex` (a meta tag and `X-Robots-Tag`) and the sitemap is gone;
   `robots.txt` still lets crawlers in, so they read the `noindex` and drop

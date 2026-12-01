@@ -28,6 +28,16 @@ offline or deleted.
 as the visitor's cookie choice allows and undercounts. Read it as a
 trend, not an exact number.
 
+## Visits from creator pages
+
+Links from levuche.page to levuche.com and the app carry
+`utm_source=levuche_page&utm_medium=creator_page`, with `utm_campaign`
+naming the link (made_with, terms, privacy, cookies, report, claim,
+learn_more, logo) and `utm_content` the site's handle ([SITES.md](SITES.md)).
+In Google Analytics on levuche.com and the app, filter by session source
+`levuche_page` to see how many visitors come from creator pages, from
+which link and which page, and how many go on to sign up.
+
 ## Definitions
 
 - **Add-on conversion:** pages created in a week that were paid for

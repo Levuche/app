@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   cleanShareText,
+  levucheLink,
   MAX_SHARE_TITLE,
   shareCard,
   shareHash,
@@ -135,4 +136,25 @@ test('links to other sites get the tag; the rest stay as they are', () => {
   assert.equal(blocks[1].props.href, 'https://partner.example.com');
   assert.equal(blocks[2].props.text, 'https://example.com');
   assert.equal(blocks[0].id, 'a');
+});
+
+test('links to Levuche’s own sites say they came from a creator page', () => {
+  assert.equal(
+    levucheLink('https://levuche.com', 'made_with', 'sam'),
+    'https://levuche.com/?utm_source=levuche_page&utm_medium=creator_page&utm_campaign=made_with&utm_content=sam'
+  );
+  assert.equal(
+    levucheLink(
+      'https://app.levuche.com/report/sam?page=shop',
+      'report',
+      'sam'
+    ),
+    'https://app.levuche.com/report/sam?page=shop&utm_source=levuche_page&utm_medium=creator_page&utm_campaign=report&utm_content=sam'
+  );
+  // Without a site, no utm_content; a bad address stays as it is.
+  assert.equal(
+    levucheLink('https://app.levuche.com/new', 'claim'),
+    'https://app.levuche.com/new?utm_source=levuche_page&utm_medium=creator_page&utm_campaign=claim'
+  );
+  assert.equal(levucheLink('not a link', 'logo'), 'not a link');
 });
