@@ -137,6 +137,20 @@ a daily hash of the address; each stores a copy of the live version.
 `/staff` (only `STAFF_USER_IDS`, a Worker secret): open reports, pause with
 a reason the creator sees, close, unpause (restores the previous status),
 log. Logic in `src/lib/moderation.ts`; `requireStaff()` → `notFound()`.
+Staff get a "Reports (N)" header link (`openReportCount`). Alerts:
+`claimReportAlert` (table `report_alerts`, one row per site per UTC day,
+one INSERT OR IGNORE that also checks the cap, `ALERTS_PER_DAY` = 20 or
+`REPORT_ALERTS_PER_DAY`, rows over a week old cleared; a failed send calls
+`releaseReportAlert` so the next report retries)
+then `sendReportAlert` (src/lib/report-alert.ts) POSTs to Buildbase
+`/api/v1/server/emails/send` with `BUILDBASE_API_TOKEN` and an
+`Idempotency-Key` of `report-<siteId>-<day>`, run in `after()` from the
+report action. Off unless `BUILDBASE_API_TOKEN` and `REPORT_ALERT_TO` are
+set. Addresses in it come from the built-in `appUrl` and
+`buildbase.serverUrl`, never `process.env.NEXT_PUBLIC_*` at run time (a
+Worker's env doesn't hold build settings). Never put the visitor's details,
+path or key in the email. The e2e
+mock answers that route and lists sends at `GET /e2e/emails`.
 
 e2e: a signed-out visit to any app page (the report page) makes the
 Buildbase SDK save the address as its sign-in return note in localStorage

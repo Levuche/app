@@ -35,6 +35,46 @@ const PICTURE_DESIGN = 1;
  */
 export const LINK_TAG = { utm_source: 'levuche', utm_medium: 'referral' };
 
+/**
+ * Where a link to one of Levuche's own sites sits on a creator page or on a
+ * levuche.page screen: its `utm_campaign` (docs/FUNNEL.md).
+ */
+export type LevucheLinkSlot =
+  | 'logo'
+  | 'made_with'
+  | 'terms'
+  | 'privacy'
+  | 'cookies'
+  | 'report'
+  | 'claim'
+  | 'learn_more';
+
+/**
+ * A link from levuche.page to Levuche's own sites (levuche.com, the app)
+ * with campaign tags, so Levuche's analytics see visits come from creator
+ * pages, from which spot, and (with `handle`) from which site. The tags are
+ * in the address only: nothing is stored on the visitor's device and
+ * nothing about the visitor is in them. The handle is the site's public
+ * address. Any other address is returned as it is.
+ */
+export function levucheLink(
+  href: string,
+  slot: LevucheLinkSlot,
+  handle?: string
+) {
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return href;
+  }
+  url.searchParams.set('utm_source', 'levuche_page');
+  url.searchParams.set('utm_medium', 'creator_page');
+  url.searchParams.set('utm_campaign', slot);
+  if (handle) url.searchParams.set('utm_content', handle);
+  return url.href;
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 

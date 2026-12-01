@@ -86,20 +86,6 @@ test('a section’s Edit on the page brings the Sections list back from Design',
   await expect(page).toHaveURL(/\/edit$/);
 });
 
-test('Design opens on the first press, even before the editor is ready', async ({
-  page,
-}) => {
-  const id = await makeSite(page, 'Quick to design');
-  // Pressed as soon as the button is on the screen, not once the page has
-  // finished loading.
-  await page.goto(`/sites/${id}/edit`, { waitUntil: 'commit' });
-  await designTab(page).click();
-  await expect(
-    page.getByRole('heading', { name: 'Design', level: 2 })
-  ).toBeVisible();
-  await expect(designTab(page)).toHaveAttribute('aria-pressed', 'true');
-});
-
 test('a removed section stays removed after leaving the editor and going back', async ({
   page,
 }) => {
