@@ -244,6 +244,15 @@ a day and ten a day in all, counted by a daily hash of the visitor's address,
 never the address itself. Each report keeps a copy of the live version at
 that moment.
 
+The team hears about it two ways. Staff see **Reports (N)** in the app's
+header, with the number of open reports, linking to `/staff`. And, once
+`BUILDBASE_API_TOKEN` and `REPORT_ALERT_TO` are set ([DEPLOY.md](DEPLOY.md)),
+the first report on a site each day emails the team inbox through
+Buildbase's transactional email API, at most 20 sites a day
+(`report_alerts`, migration 0011). The email names the site, the reason and
+the open count, never the visitor's words or anything about them. It's
+sent after the visitor's answer, so a failed email loses no report.
+
 `/staff` is the Levuche team's screen, "not found" to anyone whose
 Buildbase user id isn't in the `STAFF_USER_IDS` secret
 ([DEPLOY.md](DEPLOY.md)). It lists open reports by site, opens the copy

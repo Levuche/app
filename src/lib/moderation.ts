@@ -106,6 +106,67 @@ export async function fileReport(
   return meta.changes > 0 ? 'sent' : 'not-found';
 }
 
+/**
+ * At most this many alert emails go to the team in a day, in all, so a
+ * wave of reports can't flood the inbox; the staff screen still lists every
+ * report.
+ */
+export const ALERTS_PER_DAY = 20;
+
+/**
+ * Whether to email the team about a report just filed against `handle`:
+ * the site's open-report count for the first report on that site each UTC
+ * day, while fewer than ALERTS_PER_DAY sites were alerted that day; null
+ * otherwise. Claimed with INSERT OR IGNORE, so two reports at once still
+ * make one alert. Clears alert rows older than a week.
+ */
+export async function claimReportAlert(
+  db: D1Database,
+  handle: string,
+  day = now().slice(0, 10)
+): Promise<{ siteId: string; openReports: number } | null> {
+  const site = await db
+    .prepare(
+      `SELECT h.site_id AS siteId FROM handles h
+       WHERE h.handle = ?1 AND h.kind = 'site'`
+    )
+    .bind(handle)
+    .first<{ siteId: string }>();
+  if (!site) return null;
+  await db
+    .prepare(`DELETE FROM report_alerts WHERE day < date(?1, '-7 days')`)
+    .bind(day)
+    .run();
+  const sent = await db
+    .prepare('SELECT count(*) AS total FROM report_alerts WHERE day = ?1')
+    .bind(day)
+    .first<{ total: number }>();
+  if ((sent?.total ?? 0) >= ALERTS_PER_DAY) return null;
+  const { meta } = await db
+    .prepare(
+      'INSERT OR IGNORE INTO report_alerts (site_id, day) VALUES (?1, ?2)'
+    )
+    .bind(site.siteId, day)
+    .run();
+  if (meta.changes === 0) return null;
+  const open = await db
+    .prepare(
+      `SELECT count(*) AS total FROM reports
+       WHERE site_id = ?1 AND status = 'open'`
+    )
+    .bind(site.siteId)
+    .first<{ total: number }>();
+  return { siteId: site.siteId, openReports: open?.total ?? 0 };
+}
+
+/** How many reports are open across every site, for the staff link. */
+export async function openReportCount(db: D1Database) {
+  const row = await db
+    .prepare(`SELECT count(*) AS total FROM reports WHERE status = 'open'`)
+    .first<{ total: number }>();
+  return row?.total ?? 0;
+}
+
 export interface Report {
   id: string;
   siteId: string;
