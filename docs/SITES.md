@@ -158,6 +158,14 @@ short link's clicks.
 - **Safety.** A strict Content Security Policy (no scripts, no forms,
   pictures and videos from https only), HSTS and no cookies. The app's
   session cookie is for levuche.com, so it never reaches levuche.page.
+  Every answer carries `Cache-Control: no-transform`, so Cloudflare adds
+  nothing on the way out (its Web Analytics beacon, email obfuscation),
+  which the policy would only block; the Worker compresses text itself
+  (`finish` in `sites/src/visitor.ts`).
+- **Icons.** `/favicon.ico`, `/favicon.svg` and `/apple-touch-icon.png`,
+  the app's own from `public/`, at the root of every site address,
+  levuche.page and the dev host, whatever the site's state; every page
+  links them.
 - **Social apps.** In Instagram's, TikTok's and Facebook's own browsers a
   slim bar offers to open the page in the phone's browser.
 - **Short links.** `/go/<name>` on a live site answers 302 to the link's

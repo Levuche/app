@@ -75,6 +75,22 @@ export type Missing =
 
 export type InApp = ReturnType<typeof inAppBrowser>;
 
+/**
+ * Levuche's icons, the same as the app's, at the root of every site address
+ * (and of levuche.page and the dev host), so a browser's tab and a phone's
+ * home screen show one, and nothing asks for an address that isn't there.
+ */
+export const ICONS = {
+  'favicon.ico': 'image/x-icon',
+  'favicon.svg': 'image/svg+xml',
+  'apple-touch-icon.png': 'image/png',
+} as const;
+
+export type IconName = keyof typeof ICONS;
+
+const isIcon = (name: string): name is IconName =>
+  Object.prototype.hasOwnProperty.call(ICONS, name);
+
 export interface Renderer {
   page(input: {
     site: Located;
@@ -103,6 +119,8 @@ export interface Renderer {
   }): string | Promise<string>;
   /** The sharing picture, as PNG bytes (#7). */
   share(input: { card: ShareCard }): Promise<ArrayBuffer>;
+  /** One of Levuche's icons (`ICONS`), as bytes or SVG text. */
+  icon(name: IconName): ArrayBuffer | string;
   /** levuche.page itself: what Levuche is, and where to start. */
   intro(input: {
     inApp: InApp;
@@ -313,13 +331,25 @@ export async function serve(
       status: 405,
       headers: headers(env, 'text/plain', { Allow: 'GET, HEAD' }),
     });
-  const answer = (body: string | null, status: number, init: Headers) =>
+  const answer = (body: BodyInit | null, status: number, init: Headers) =>
     new Response(head ? null : body, { status, headers: init });
 
   const url = new URL(request.url);
   const noindex = env.SITES_NOINDEX === 'true';
   const inApp = inAppBrowser(request.headers.get('User-Agent'));
   const app = appUrl(env);
+
+  // The icons, at the root of every host, whatever state its site is in.
+  const iconName = url.pathname.slice(1);
+  if (isIcon(iconName))
+    return answer(
+      render.icon(iconName),
+      200,
+      headers(env, ICONS[iconName], {
+        'Cache-Control': 'public, max-age=86400',
+        'X-Robots-Tag': 'noindex',
+      })
+    );
 
   // levuche.page itself (and the dev host's root) introduces Levuche, with
   // a way to start and a way to read more. www and any other path go to it.

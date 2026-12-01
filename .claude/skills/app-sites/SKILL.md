@@ -17,7 +17,7 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 | `serve.ts`                            | routing, state lookup, cache, headers; no React (`serve.test.ts`)              |
 | `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                 |
 | `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS |
-| `visitor.ts`                          | security headers, in-app browser detection, robots, sitemap                    |
+| `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap        |
 | `site.css`                            | Tailwind entry with explicit `@source` lines                                   |
 | `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                 |
 | `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched   |
@@ -88,6 +88,24 @@ media-src https:; base-uri 'none'; form-action 'none'; frame-ancestors
 reaches levuche.page. A live page can't run scripts, so interactive blocks
 (Back to top, forms) don't work there yet.
 
+`worker.ts` passes every answer through `finish()` (`visitor.ts`): it adds
+`no-transform` to `Cache-Control`, so Cloudflare injects nothing (Web
+Analytics beacon, email obfuscation, Rocket Loader all add scripts the CSP
+blocks), and, since `no-transform` also turns off Cloudflare's own
+compression, it sets `Content-Encoding` br or gzip (from `Accept-Encoding`)
+on text so the Workers runtime compresses the body, plus
+`Vary: Accept-Encoding`. `serve()` returns plain responses; tests call
+`finish` directly.
+
+## Icons
+
+`/favicon.ico`, `/favicon.svg`, `/apple-touch-icon.png` (`ICONS` in
+`serve.ts`) answer at the root of every host before any routing, whatever
+the site's state, `max-age=86400`. The bytes are the app's `public/` files,
+bundled by the Text (svg) and Data (ico, png) rules in `wrangler.jsonc`
+and returned by `Renderer.icon`. `document()` in `render.tsx` links all
+three on every page. Creators can't set their own icon yet.
+
 ## Drawing creator pages (shared by editor, overview, draft, live)
 
 - `src/components/creator-page.tsx` `CreatorPage({ blocks, frame, theme,
@@ -151,6 +169,17 @@ page starts using classes from a new app component, add that file to the
 - Speed: `npm run sites:speed <address>`.
 
 ## Pitfalls
+
+- Cloudflare Web Analytics on the `levuche.page` zone injects
+  `static.cloudflareinsights.com/beacon.min.js` into every page, which the
+  CSP blocks (console error, seen 2026-12-01). `no-transform` stops it;
+  keep the zone's Web Analytics off too (`docs/DEPLOY.md`). Don't loosen
+  the CSP for it: tracking for pages is planned separately.
+- A Data rule in `wrangler.jsonc` must keep `"fallthrough": true`, or
+  wrangler drops its own `**/*.bin` Data rule and the picture drawer's font
+  (`Geist-Regular.ttf.bin`) fails to bundle.
+- Local `wrangler dev` compresses some types itself (it gzips
+  `image/x-icon`), so check `Content-Encoding` on the edge, not locally.
 
 - Bare `levuche.page` needs its own route and DNS record (d0582b3).
 - A held handle past its `free_at` reads as free in `findSite` even before
