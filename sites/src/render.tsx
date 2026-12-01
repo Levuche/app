@@ -18,6 +18,9 @@ import {
 } from '../../src/lib/sharing';
 import { ImageResponse } from '../generated/og/index.edge.js';
 import css from '../generated/site.css';
+import faviconIco from '../../public/favicon.ico';
+import faviconSvg from '../../public/favicon.svg';
+import appleTouchIcon from '../../public/apple-touch-icon.png';
 import type { InApp, Missing, Renderer } from './serve';
 import { androidOpenUrl } from './visitor';
 
@@ -56,6 +59,10 @@ function document({
       {description ? <meta name="description" content={description} /> : null}
       {noindex ? <meta name="robots" content="noindex" /> : null}
       <link rel="canonical" href={url} />
+      {/* Levuche's icons, at the root of every host (serve.ts, ICONS). */}
+      <link rel="icon" href="/favicon.ico" sizes="48x48" />
+      <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+      <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
       <meta property="og:type" content="profile" />
       <meta property="og:title" content={title} />
       <meta property="og:url" content={url} />
@@ -438,6 +445,14 @@ export const render: Renderer = {
         />
       ),
     });
+  },
+  icon(name) {
+    // Bundled by the Data and Text rules in sites/wrangler.jsonc; typed
+    // loosely because Next.js has its own types for these imports.
+    if (name === 'favicon.svg') return faviconSvg as unknown as string;
+    return (name === 'favicon.ico'
+      ? faviconIco
+      : appleTouchIcon) as unknown as ArrayBuffer;
   },
   missing({ why, site, inApp, url, app }) {
     const here = site.path ? `${site.base}/${site.path}` : `${site.base}/`;
