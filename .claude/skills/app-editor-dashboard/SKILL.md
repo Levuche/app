@@ -235,11 +235,15 @@ what's my link. Visits and clicks join as a fourth with #27.
   tab). It picks a look (`[data-look]` tiles over `SITE_LOOK_NAMES`), two
   colours ("Buttons and links", "Page background"), a page background
   (`[data-page-backgrounds]`, `PAGE_BACKGROUNDS`: Plain, Glow, Fade, Two
-  colours, Dots, Grid, and "Where the glow starts" for a glow, "Which way
+  colours, Dots, Grid, Stars, and "Where the glow starts" for a glow, "Which way
   it runs" (`GRADIENT_ANGLES`) and the checkbox "Drift across once as the
   page opens" (`[data-gradient-move]`, `withGradientMove`: ui's
   `move`, a 4.8 s drift behind `prefers-reduced-motion: no-preference`, so
-  it needs no pause button and no script) for Two colours; then "A picture", with
+  it needs no pause button and no script) for Two colours; the checkbox
+  "Twinkle as the page opens" (`[data-stars-twinkle]`, `withStarsTwinkle`,
+  on by default, at opacity 24) for Stars, ui's `stars` pattern drawn as a
+  mask on the page's `::before`, so its computed `background-image` stays
+  `none` and a test reads the `::before` mask instead; then "A picture", with
   `[data-page-picture]` holding "Pick one of ours" (`[data-ready-pictures]`,
   `BACKGROUND_PICTURES`), the upload, "Page colour over it" and "Which part
   shows"), a font (`DESIGN_FONTS`)
