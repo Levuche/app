@@ -22,11 +22,12 @@ import {
   savedProps,
   settingsProblems,
 } from '../blocks.ts';
-import { type Block, MAX_BLOCKS } from '../db.ts';
+import { type AgentChange, type Block, MAX_BLOCKS } from '../db.ts';
 import { fileUrl, isFileId, keptFiles } from '../files.ts';
 import { appUrl } from '../site.ts';
 import {
   type AgentContext,
+  agentActor,
   findPage,
   inputOf,
   openSite,
@@ -139,6 +140,20 @@ async function checked(
       details: { problems },
     });
   return saved;
+}
+
+/** Notes the change for the Publish sheet, as made by this agent. */
+async function noteChange(
+  ctx: Ctx,
+  site: Site,
+  change: Omit<AgentChange, 'changedAt' | 'clientId'>
+) {
+  const actor = agentActor(ctx);
+  await site.store.recordAgentChange(site.site.id, {
+    ...change,
+    clientId: actor.clientId ?? 'unknown',
+    userId: actor.userId,
+  });
 }
 
 /** A section as tools answer with it. */
@@ -288,6 +303,12 @@ export const addSection = defineMcpTool<never, AgentContext>({
         { code: 'page_full' }
       );
     if (position !== undefined) await site.store.moveBlock(block.id, position);
+    await noteChange(ctx, site, {
+      pageId: page.id,
+      blockId: block.id,
+      blockType: kind,
+      action: 'added',
+    });
     const added = (await site.store.blocks(page.id)).find(
       (b) => b.id === block.id
     );
@@ -350,6 +371,12 @@ export const updateSection = defineMcpTool<never, AgentContext>({
           : 'That section was just removed. Call get_page for the current ones.',
         { code: result.reason === 'changed' ? 'conflict' : 'not_found' }
       );
+    await noteChange(ctx, site, {
+      pageId,
+      blockId: block.id,
+      blockType: block.type,
+      action: 'changed',
+    });
     const now = (await site.store.blocks(pageId)).find(
       (b) => b.id === block.id
     );
@@ -381,8 +408,14 @@ export const removeSection = defineMcpTool<never, AgentContext>({
   async execute(input, ctx) {
     const { site_id, section_id } = inputOf(input, ['site_id', 'section_id']);
     const site = await openSite(ctx, site_id, true);
-    const { block } = await findSection(site, section_id);
+    const { pageId, block } = await findSection(site, section_id);
     await site.store.removeBlock(block.id);
+    await noteChange(ctx, site, {
+      pageId,
+      blockId: block.id,
+      blockType: block.type,
+      action: 'removed',
+    });
     return { site_id, removed: { section_id: block.id, type: block.type } };
   },
 });
@@ -435,6 +468,12 @@ export const reorderSections = defineMcpTool<never, AgentContext>({
         { code: 'invalid_arguments' }
       );
     await site.store.orderBlocks(page.id, ids as string[]);
+    await noteChange(ctx, site, {
+      pageId: page.id,
+      blockId: null,
+      blockType: null,
+      action: 'reordered',
+    });
     return { site_id, section_ids: ids };
   },
 });

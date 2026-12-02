@@ -532,6 +532,16 @@ Earlier versions (Settings → More) list each version's policies. Right after p
 "Your page is live" with the link and a primary Share. Earlier versions
 and the private link are in Settings → More. Outcome via `?done=`.
 
+What AI agents changed since the live version shows above the form, in a
+bordered `data-agent-changes` region "Changed by an AI agent"
+(`agentChangeLines`): one line per section with "See it"
+(`edit?block=<id>`) and each link written out ("Goes to …",
+`data-agent-link`), one line per page reordered. The form's hidden
+`agentSeen` is the newest change listed; `publishSite` answers
+`done=agent-changed` and publishes nothing when a newer one exists. The
+editor's sheet shows "Look over the changes" (a link here) instead of its
+form while `publishing.byAgents` (docs/AGENTS.md).
+
 The buy box's button is `BuyButton` (`src/components/buy-button.tsx`): a
 plain submit for `buySite` that also sends the analytics event
 `checkout_opened` (`value` in major units from `priceValue`, `currency`).

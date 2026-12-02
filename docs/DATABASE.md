@@ -44,8 +44,9 @@ for a site's own policy links (`sites.legal`, #10), and
 for the policies a creator writes in Levuche, with versions (#10),
 `0010_short_links.sql` for short links under a site's address (#30),
 `0011_report_alerts.sql` for the team's one email per reported site a day,
-and `0012_agent_revocations.sql` for AI agents a creator disconnected
-([AGENTS.md](AGENTS.md)):
+`0012_agent_revocations.sql` for AI agents a creator disconnected and
+`0013_agent_changes.sql` for what AI agents changed in a draft, for the
+Publish screen ([AGENTS.md](AGENTS.md)):
 
 | Table               | One row per                                                                          |
 | ------------------- | ------------------------------------------------------------------------------------ |
@@ -65,6 +66,7 @@ and `0012_agent_revocations.sql` for AI agents a creator disconnected
 | `short_links`       | short link at `/go/<name>`: where it goes, its tracking tags and its clicks          |
 | `report_alerts`     | reported site and UTC day the team was emailed about; cleared after a week           |
 | `agent_revocations` | creator and AI agent: when the agent was disconnected; older tokens are refused      |
+| `agent_changes`     | a section an AI agent added, changed or removed, or a page it reordered              |
 
 A site's status is one of `unpublished`, `live`, `offline` (taken down by
 the creator), `paused` (by the Levuche team) or `deleted`. Any change to a

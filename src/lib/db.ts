@@ -161,6 +161,17 @@ export interface SiteSnapshot {
   settings?: { tagLinks?: boolean };
 }
 
+/** A change an AI agent made to a draft (migration 0013). */
+export interface AgentChange {
+  pageId: string;
+  /** The section, or null when the change is the page's order. */
+  blockId: string | null;
+  blockType: string | null;
+  action: 'added' | 'changed' | 'removed' | 'reordered';
+  clientId: string;
+  changedAt: string;
+}
+
 export interface VersionInfo {
   number: number;
   note: string | null;
@@ -659,6 +670,55 @@ export function siteStore(
         .run();
       return meta.changes > 0;
     },
+
+    /**
+     * Notes a change an AI agent made to this workspace's site, for the
+     * Publish sheet. Never the settings themselves.
+     */
+    async recordAgentChange(
+      siteId: string,
+      change: Omit<AgentChange, 'changedAt'> & { userId: string }
+    ) {
+      await db
+        .prepare(
+          `INSERT INTO agent_changes
+           (site_id, page_id, block_id, block_type, action, client_id, user_id)
+           SELECT id, ?3, ?4, ?5, ?6, ?7, ?8 FROM sites
+           WHERE id = ?2 AND workspace_id = ?1`
+        )
+        .bind(
+          workspaceId,
+          siteId,
+          change.pageId,
+          change.blockId,
+          change.blockType,
+          change.action,
+          change.clientId,
+          change.userId
+        )
+        .run();
+    },
+
+    /**
+     * What AI agents changed in the draft after `since` (the live version's
+     * time; null for every change), oldest first: the newest 500.
+     */
+    agentChanges: async (
+      siteId: string,
+      since: string | null
+    ): Promise<AgentChange[]> =>
+      (
+        await db
+          .prepare(
+            `SELECT page_id AS pageId, block_id AS blockId,
+             block_type AS blockType, action, client_id AS clientId,
+             changed_at AS changedAt FROM agent_changes
+             WHERE ${OWN_SITE} AND site_id = ?2 AND changed_at > ?3
+             ORDER BY changed_at DESC, id DESC LIMIT 500`
+          )
+          .bind(workspaceId, siteId, since ?? '')
+          .all<AgentChange>()
+      ).results.reverse(),
 
     /** The site's draft as it would be published; null for another's site. */
     async draft(siteId: string) {
