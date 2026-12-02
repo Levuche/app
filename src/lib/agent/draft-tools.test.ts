@@ -18,6 +18,7 @@ import { siteStore } from '../db.ts';
 const {
   addSection,
   draftTools,
+  getSectionCatalog,
   getSectionSchema,
   listSections,
   removeSection,
@@ -171,6 +172,25 @@ test('get_section_schema gives a closed schema with required settings', async ()
   assert.match(settings.properties.src.description ?? '', /\/files\//);
   assert.ok(settings.properties.tone, 'the look is there too');
   await fails(getSectionSchema, { type: 'script-tag' }, 'invalid_arguments');
+});
+
+test('get_section_catalog gives every section with the settings get_section_schema gives', async () => {
+  const { sections } = await call<{
+    sections: { type: string; name: string; settings: unknown }[];
+  }>(getSectionCatalog, {});
+  assert.deepEqual(
+    sections.map((s) => s.type),
+    [...OFFERED_BLOCKS]
+  );
+  for (const section of sections) {
+    const one = await call<{ name: string; settings: unknown }>(
+      getSectionSchema,
+      { type: section.type }
+    );
+    assert.equal(section.name, one.name);
+    assert.deepEqual(section.settings, one.settings, section.type);
+  }
+  await fails(getSectionCatalog, { type: 'site-image' }, 'invalid_arguments');
 });
 
 test('add_section adds, says what it still needs, and goes where asked', async () => {

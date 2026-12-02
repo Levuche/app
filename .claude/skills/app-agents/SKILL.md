@@ -7,11 +7,12 @@ description: The app's MCP server for AI agents at /mcp (docs/AGENTS.md) - Build
 
 Doc: `docs/AGENTS.md`. Code: `src/lib/agent/` (stack, tools for reading,
 draft-tools for sections, design-tools for the design, layout and sharing,
-policy-tools for written policies and policy links,
-revocations),
+policy-tools for written policies and policy links, site-tools for
+versions, short links and link cards, catalog for the list `stack.ts`
+serves and `GET /api/agent/tools` publishes, revocations),
 `src/lib/ops/access.ts`, routes `src/app/mcp/[[...card]]`,
-`src/app/.well-known/[...path]`, `src/app/api/agent/token` and
-`src/app/api/agent/token/revoke`.
+`src/app/.well-known/[...path]`, `src/app/api/agent/token`,
+`src/app/api/agent/token/revoke` and `src/app/api/agent/tools` (public).
 
 ## Rules
 
@@ -75,10 +76,17 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   one on the live page now stay with the creator. Only link changes are
   noted (`policy`), because a written draft reaches nobody until the
   creator publishes its version.
-- **Pictures come in through `upload_picture` only**: `canFetchLink`,
-  `fetchLinkPicture` and `keepPicture`, never the kit's `fetchPublicUrl`
-  or a raw fetch. It counts on `LINK_LIMITER` and needs a `request_key`
+- **Pictures come in through `upload_picture` or `read_link_card` only**:
+  a file as base64 (`pictureBytes`), or an address through `canFetchLink`,
+  `fetchLinkPicture` (or `linkCardDetails`) and always `keepPicture`, never
+  the kit's `fetchPublicUrl` or a raw fetch. Fetching counts on
+  `LINK_LIMITER`; `upload_picture` needs a `request_key`
   (`agent_uploads`). The tool context's `files` is the R2 bucket.
+- **Every tool goes in `catalog.ts`** (`agentTools`, and a group in
+  `GROUP_OF`), never straight into `stack.ts`: the public list at
+  `GET /api/agent/tools` and levuche.com/agents/tools read it, and
+  `catalog.test.ts` fails on a tool with no group or a directory lint
+  failure. The list holds nothing about any creator; keep it that way.
 - **Limits**: `rateLimit` in `stack.ts` counts on `AGENT_LIMITER` (120 a
   minute per creator and agent). Limiters that run outside Next live in
   `src/lib/limiters.ts` (`rate-limit.ts` imports `next/server`, which node
@@ -124,6 +132,10 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   tools against local D1, and their Publish lines.
 - `src/lib/agent/policy-tools.test.ts`: the policy tools against local D1:
   the editor's checks, creator-only publish and remove, and links.
+- `src/lib/agent/site-tools.test.ts`: versions, short links and
+  `read_link_card` against local D1, with pages from a stand-in fetch.
+- `src/lib/agent/catalog.test.ts`: every served tool listed once, in a
+  group, with its schema, and `lintMcpTools` passing.
 - `src/lib/agent/draft-tools.test.ts`: the section tools against local D1,
   with a viewer workspace for `forbidden` and a kept picture row in `files`.
 - `src/lib/agent/agent.test.ts` (`npm test`): access, tools with a fake
