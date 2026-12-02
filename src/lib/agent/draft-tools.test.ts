@@ -185,7 +185,7 @@ test('with a site_id, list_sections and the catalog add the selling sections of 
         {
           type: 'featured-pack',
           name: 'Featured product',
-          shows: 'The main thing you sell, big, with a Buy button',
+          shows: 'One product with a Buy button',
           can_add: false,
           note: 'Putting things on sale comes next: this section can’t be added yet.',
         },

@@ -21,13 +21,14 @@ import {
   type EditorBlockType,
 } from './blocks.ts';
 import { searchWords } from './help.ts';
+import { CREATOR_SELLING_WORDS } from './selling-copy.ts';
 
 /** ui's groups in creators' words, in the panel's order. */
 export const SECTION_GROUPS: readonly { id: BlockGroup; label: string }[] = [
   { id: 'profile', label: 'Profile' },
   { id: 'links', label: 'Links' },
   { id: 'offers', label: 'Offers' },
-  { id: 'selling', label: 'Selling' },
+  { id: 'selling', label: CREATOR_SELLING_WORDS.section.group },
   { id: 'media', label: 'Pictures and video' },
   { id: 'text', label: 'Text' },
   { id: 'trust', label: 'Trust' },
@@ -158,8 +159,8 @@ export const canAdd = (
 export const SELLING_CHOICES: readonly SectionChoice[] = [
   {
     type: 'featured-pack',
-    label: 'Featured product',
-    hint: 'The main thing you sell, big, with a Buy button',
+    label: CREATOR_SELLING_WORDS.section.name,
+    hint: CREATOR_SELLING_WORDS.section.hint,
     group: 'selling',
     soon: true,
   },

@@ -10,8 +10,7 @@ export const appUrl = (
 
 export const site = {
   name: 'Levuche',
-  description:
-    'Connect your social accounts, build your pages, sell and get paid.',
+  description: 'Build your page in your own brand and share it with one link.',
   /** The marketing website, for links out of the app. */
   websiteUrl: 'https://levuche.com',
   themeColor: '#24257A',

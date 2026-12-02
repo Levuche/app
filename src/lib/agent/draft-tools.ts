@@ -25,6 +25,7 @@ import {
 import { type AgentChange, type Block, MAX_BLOCKS } from '../db.ts';
 import { fileUrl, isFileId, keptFiles } from '../files.ts';
 import { SELLING_CHOICES } from '../section-menu.ts';
+import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
 import { sellingVisible } from '../selling/switches.ts';
 import { appUrl } from '../site.ts';
 import {
@@ -232,7 +233,7 @@ async function sellingSections(ctx: Ctx, siteId: unknown) {
       name: choice.label,
       shows: choice.hint,
       can_add: false,
-      note: 'Putting things on sale comes next: this section can’t be added yet.',
+      note: CREATOR_SELLING_WORDS.section.agentComesNext,
     })),
   };
 }

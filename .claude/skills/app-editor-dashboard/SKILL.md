@@ -436,7 +436,9 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `sectionChoices`/`shownGroups`/`findSections` with `{ selling }`. They
   carry `soon: true`, so `canAdd` is false: picking one opens a note
   ("Putting things on sale comes next…", `data-section-soon`) with Back
-  to sections. The kill switch never hides them; it only stops orders.
+  to sections. Their name, line ("One product with a Buy button",
+  PackLockFlow), group label and that note come from
+  `src/lib/selling-copy.ts` (below). The kill switch never hides them; it only stops orders.
   Left out for now: players and embeds (dead on live pages), forms,
   `client` blocks, feeds and products; paid-pack sections are listed
   locked (`LOCKED_LABELS` names each, `LOCKED_HINTS` rewords a registry
@@ -703,6 +705,27 @@ help-panel.tsx`) wraps the `(app)` layout with `GUIDES` (about 10 KB of
   steps, then "If something goes wrong" quoting the screen's own messages).
   Name buttons exactly as the screen does, in bold. Only features that are
   on `dev`. Pictures or recordings of the steps are still to come (#37).
+
+## Selling words (`src/lib/selling-copy.ts`, #194)
+
+- Every selling string a creator or buyer reads lives there, word for word
+  from the selling boards (design PR #42: StartSellingFlow, SaleCardFlow,
+  BuyerPreviewFlow, BuyerJourneyFlow, SellingPublishFlow, PackLockFlow).
+  Don't write selling words in a component; add them there and import.
+- Placeholders on the boards (`$[PRICE]`, `[FEE]%`, `[Section]`) are
+  function parameters: prices from the product, fees from `feeSplit`. No
+  money number in the file; the test fails on one (`$1`, `5%`).
+- Exports: `CREATOR_SELLING_WORDS`, `BUYER_SELLING_WORDS` (banned words and
+  "pack" checked), `SECTION_PACK_WORDS` (Levuche's own packs, the one place
+  "pack" is right), `STAFF_SELLING_WORDS` (/staff, may say Buildbase),
+  `STRIPE_AGREEMENT_SENTENCE` (the one exemption). Codes: `SELL_STATES`
+  (the section's four states, kept here until the app's ui pin has them),
+  `BUY_STATES` (/buy), `SELLING_GATES` (a new gate needs its Needs a fix
+  words or the test fails).
+- Wording the boards' agent wrote and the owner hasn't read yet is listed
+  in the file's top comment (Start selling step titles; Needs a fix for
+  selling-off, holder-missing, sell-kind; payouts paused; can't check).
+  Change it there when the owner answers.
 
 ## Decisions the owner made (keep them)
 
