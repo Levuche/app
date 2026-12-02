@@ -58,17 +58,21 @@ test('a picture of each main screen, for the guides', async ({
     .context()
     .addCookies([{ name: COOKIE, value: `e2e-${randomUUID()}`, url: APP }]);
 
-  // Make the page, as a new creator would.
-  const name = 'Corner Bakery';
-  await page.goto('/new');
-  await page.getByLabel('Page name').fill(name);
-  await page.getByLabel('Address').fill(`t-${randomUUID().slice(0, 8)}`);
-  await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
-  const id = page
-    .url()
-    .split('/sites/')[1]
-    .replace(/\/brand\?start=1$/, '');
+  // Make two pages, as a new creator would: with one, the app opens it
+  // straight away, and the list of pages has nothing to show.
+  const makePage = async (name: string) => {
+    await page.goto('/new');
+    await page.getByLabel('Page name').fill(name);
+    await page.getByLabel('Address').fill(`t-${randomUUID().slice(0, 8)}`);
+    await page.getByRole('button', { name: 'Make the page' }).click();
+    await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+    return page
+      .url()
+      .split('/sites/')[1]
+      .replace(/\/brand\?start=1$/, '');
+  };
+  const id = await makePage('Corner Bakery');
+  await makePage('Weekend Market');
 
   await page.goto(`/sites/${id}/brand`);
   await expect(
