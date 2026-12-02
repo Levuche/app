@@ -126,7 +126,10 @@ or removes a row. Purging a deleted site keeps them (only its
 buyer's email, name or address. Agents never write them: `consents.via` can
 only be `dashboard`, and a write with an agent actor is refused with 403
 (`AgentRefused`). Whether a press or an acceptance still holds is worked
-out each time (`src/lib/selling/current.ts`), never stored.
+out each time (`src/lib/selling/current.ts`), never stored. Publishing a
+page that puts things on sale pins the Put on sale presses it went live
+with in `version_sales` (#192); a policy republish carries the live
+version's pins over.
 
 Three switches decide whether a page sells: the deploy's `SELLING=on`
 setting, the page's `sites.selling_allowed` (the pilot, which staff set on

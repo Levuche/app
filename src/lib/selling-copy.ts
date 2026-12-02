@@ -30,6 +30,11 @@
  *   (CREATOR_SELLING_WORDS.needsAFix).
  * - Payouts paused (CREATOR_SELLING_WORDS.publish.payoutsPaused).
  * - Can't check selling (CREATOR_SELLING_WORDS.publish.cantCheck).
+ * - Not on a board, added with the publish gates (#192): the fix buttons
+ *   when no price can be shown (publish.buyPage, the pack's fixNoPrice), the
+ *   refusals after a publish that didn't go out (publish.refused,
+ *   publish.changed) and the agent's lines (publish.agentRefused,
+ *   publish.agentFixFirst).
  * Also open with the owner: sale card version A or B (the "I confirm the
  * above" box, saleCard.confirmBox, is drawn only in version B).
  */
@@ -324,6 +329,26 @@ export const CREATOR_SELLING_WORDS = {
       nothingPublished: 'Nothing was published. Your draft is saved.',
       button: 'Try again',
     },
+    /**
+     * page-not-paid's fix button when the page's price can't be shown (the
+     * editor's sheet doesn't load it); the publish screen says "Buy for".
+     */
+    buyPage: 'Buy your page',
+    /** After a publish the server refused for a selling line. */
+    refused:
+      'Nothing was published. Fix what’s listed under Needs a fix, then publish.',
+    /** After a publish whose selling changed since the sheet was opened. */
+    changed:
+      'Selling on this page changed after you opened Publish, so nothing was published. Look it over again, then publish.',
+    /**
+     * What an AI agent is told when it tries to publish a page that sells
+     * or has sections still to buy: a person publishes those.
+     */
+    agentRefused:
+      'This page sells, or has sections still to buy, so only the creator can publish it, from the Publish screen in Levuche.',
+    /** An AI agent's next step (publish_site) while selling lines stand. */
+    agentFixFirst:
+      'Selling needs a fix before this page can go live, and only the creator can make it, in Levuche. Give them publish_url.',
     /** A warning, never a block: Publish stays on. */
     payoutsPaused: {
       line: 'Stripe has paused payouts for this page. Buyers can still pay; see Settings > Selling.',
@@ -444,6 +469,8 @@ export const SECTION_PACK_WORDS = {
       line: (section: string, pack: string) =>
         `${section}: it’s in the ${pack} pack, which this page hasn’t bought.`,
       fix: (pack: string, price: Money) => `Buy the ${pack} pack for ${price}`,
+      /** When the pack's price can't be shown. */
+      fixNoPrice: (pack: string) => `Buy the ${pack} pack`,
       remove: 'Remove the section',
     },
   },

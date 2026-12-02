@@ -201,6 +201,20 @@ export const SECTION_CHOICES: readonly SectionChoice[] = SECTION_GROUPS.flatMap(
   ]
 );
 
+/**
+ * A section's name in creators' words, whatever kind it is: one the panel
+ * offers, a selling section, or a locked one from a pack. For the Publish
+ * checks' lines (src/lib/selling/gates.ts).
+ */
+export function sectionName(type: string): string {
+  return (
+    blockPanel(type)?.label ??
+    SELLING_CHOICES.find((choice) => choice.type === type)?.label ??
+    LOCKED_LABELS[type] ??
+    type
+  );
+}
+
 /** The names of every section in a paid pack, for the locked section's note. */
 export function packSections(pack: PaidPack): string[] {
   return blocksInPack(pack).map(

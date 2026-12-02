@@ -642,6 +642,41 @@ bordered `data-agent-changes` region "Changed by an AI agent"
 editor's sheet shows "Look over the changes" (a link here) instead of its
 form while `publishing.byAgents` (docs/AGENTS.md).
 
+### Selling checks on Publish (#192)
+
+- One list, `sellingGates(draft, context)` (`src/lib/selling/gates.ts`,
+  pure), runs on the editor's Publish sheet, this screen, `publishSite` and
+  the agent's `publish_site`. Its context comes only from
+  `loadSellingContext` (`src/lib/selling.ts`), the one place that asks
+  Buildbase about selling (seller, items) with the creator's session.
+- Free sections go ahead (rule 14): `needsSellingCheck(draft)` is false for
+  a page with no `sell` ref, no `selling`-group section and no paid-pack
+  section (the pasted-link players in `KEPT_FREE` count as free). Then
+  nothing is loaded, no hidden `sellingSeen`, no lines, no summary, and the
+  button keeps its word. The e2e test `selling-gates.spec.ts` guards it,
+  with the stand-in's `/e2e/reads` showing no seller or item read.
+- Lines are `<li data-needs-fix data-selling-gate=<code>>` in the same list
+  as `publishProblems`, one fix each (`gateLine`, words from
+  `selling-copy.ts`). Fixes go to `sellingPaths(workspaceId)`: `/publish#buy`
+  (the buy box has `id="buy"`), `/selling` and `/settings?open=selling`
+  (Start selling and Settings > Selling, #187), `?open=policies`,
+  `?open=packs` (#196) or the section (`edit?block=<id>`; the sheet opens
+  it in place). `selling-off` opens the first selling section.
+- Anything unread fails closed: `SellingCantCheck` (`role=alert`,
+  `data-selling-cant-check`) instead of the form; payouts paused is only a
+  `PayoutsPaused` note (`data-payouts-paused`) above the form.
+- All clear: `SellingSummary` ("Selling on this page", one
+  `data-sale-row` per section) and the button reads "Publish and put N
+  things on sale" (`publishLabel`). "You get about" joins each row once kit
+  releases `feeSplit` (#189). The hidden `sellingSeen` is `salesSeen`;
+  `publishSite` answers `done=selling-changed` when the sales differ, and
+  `done=selling-<code>` / `selling-cant-check` when a gate holds
+  (`sellingRefusalWords` words them). It then pins the sales' confirmation
+  ids to the new version (`version_sales`, see `app-data`).
+- Start selling records the account holder and the Seller terms (#187):
+  until then `SELLER_TERMS_VERSIONS` is empty, every selling page shows
+  terms-stale, and the all-clear is covered by unit tests only.
+
 The buy box's button is `BuyButton` (`src/components/buy-button.tsx`): a
 plain submit for `buySite` that also sends the analytics event
 `checkout_opened` (`value` in major units from `priceValue`, `currency`).

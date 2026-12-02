@@ -54,3 +54,16 @@ export const isCreatorAgreement = (value: unknown): value is CreatorAgreement =>
 export const isBuyerConsentKind = (value: unknown): value is BuyerConsentKind =>
   typeof value === 'string' &&
   (BUYER_CONSENTS as readonly string[]).includes(value);
+
+/**
+ * The Seller terms versions levuche.com publishes (website, Levuche/website
+ * #139: each legal doc's version, effective date and text hash), for
+ * pageTermsCurrent. Empty until the first version is published and Start
+ * selling (#187) can show it: until then no page has agreed to a version
+ * in effect, so the terms-stale publish check holds every selling page.
+ */
+export const SELLER_TERMS_VERSIONS: readonly {
+  version: string;
+  effectiveAt: string;
+  textHash: string;
+}[] = [];

@@ -270,6 +270,14 @@ without asking" for their live page, by asking their agent to publish.
 the Publish checks and answers with `publish_url`, the Publish screen.
 Versions an agent published carry "(by an AI agent)" in their note.
 
+A page that sells, or has a section from a paid section pack, is published
+only by the creator on the Publish screen (#192). `publish_site` runs the
+same selling checks as that screen and adds `selling`: each held-back
+check's `code`, the line the creator reads and its fix, whether payouts are
+paused, and how many things would go on sale. `publish_draft` refuses such
+a page with `selling_needs_creator` and the Publish screen's address. A
+page of free sections gets the same answers as before.
+
 Every change a section or design tool makes is kept in `agent_changes`
 (migration 0013, widened by 0015 for `design`, `layout`, `sharing` and `policy`: the
 site, page, section, what happened, the agent's client id, the creator,

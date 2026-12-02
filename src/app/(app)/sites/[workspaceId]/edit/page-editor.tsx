@@ -64,6 +64,19 @@ import {
   savePageFrame,
 } from './actions';
 import { publishSite } from '../publish/actions';
+import {
+  PayoutsPaused,
+  publishLabel,
+  SellingCantCheck,
+  sellingBlocks,
+  SellingLines,
+  SellingSummary,
+} from '@/components/selling-publish';
+import {
+  salesSeen,
+  sellingGates,
+  type SellingContext,
+} from '@/lib/selling/gates';
 import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
 import { SectionPicker } from './section-picker';
@@ -125,6 +138,12 @@ export type Publishing = {
    * creator publishes from the publish screen, which lists those changes.
    */
   byAgents: boolean;
+  /**
+   * What the selling checks compare the page with (#192), read on the
+   * server when the page sells or has pack sections; null otherwise, or
+   * when it couldn't be read (the sheet then can't check, and says so).
+   */
+  selling: SellingContext | null;
 };
 
 /** The menu of blocks a pasted link can become, while it's open. */
@@ -827,6 +846,13 @@ export function PageEditor({
     ...designProblems(design),
   ];
   const { published, paid, status } = publishing;
+  // The selling checks on the sections as they are now: `free` for a page
+  // of free sections, which shows nothing of them.
+  const sellingCheck = sellingGates(
+    { pages: [{ blocks }] },
+    publishing.selling
+  );
+  const sellingHeld = sellingBlocks(sellingCheck);
   const changes = publishing.changes || changedHere || !published;
   const publishWord = published ? 'Update your page' : 'Publish';
   const settled = save.kind === 'saved';
@@ -1314,7 +1340,12 @@ export function PageEditor({
                   See why, and ask us to look again
                 </Link>
               </p>
-            ) : blocks.length === 0 || fixes.length || designFixes.length ? (
+            ) : sellingCheck.state === 'cant-check' ? (
+              <SellingCantCheck retry={`/sites/${workspaceId}/edit`} />
+            ) : blocks.length === 0 ||
+              fixes.length ||
+              designFixes.length ||
+              sellingHeld ? (
               <>
                 <p className="m-0">
                   Fix these first. Nothing changes for visitors until you
@@ -1358,6 +1389,15 @@ export function PageEditor({
                       </button>
                     </li>
                   ) : null}
+                  <SellingLines
+                    check={sellingCheck}
+                    context={publishing.selling}
+                    workspaceId={workspaceId}
+                    onOpenSection={(id) => {
+                      publishSheet.current?.close();
+                      showSettings(id);
+                    }}
+                  />
                 </ul>
               </>
             ) : !paid ? (
@@ -1394,6 +1434,14 @@ export function PageEditor({
             ) : (
               <form action={publishSite} className="flex flex-col gap-3">
                 <input type="hidden" name="workspaceId" value={workspaceId} />
+                {sellingCheck.state === 'free' ? null : (
+                  <input
+                    type="hidden"
+                    name="sellingSeen"
+                    value={salesSeen(sellingCheck)}
+                  />
+                )}
+                <PayoutsPaused check={sellingCheck} workspaceId={workspaceId} />
                 {status === 'offline' ? (
                   <p className="m-0">
                     Your page is taken down, so visitors see this version once
@@ -1406,6 +1454,10 @@ export function PageEditor({
                       : 'Your page goes up at your link for anyone to see.'}
                   </p>
                 )}
+                <SellingSummary
+                  check={sellingCheck}
+                  workspaceId={workspaceId}
+                />
                 <PolicyPins
                   workspaceId={workspaceId}
                   policies={publishing.policies}
@@ -1433,7 +1485,9 @@ export function PageEditor({
                   disabled={!settled}
                   className={buttonClasses('primary', 'self-start')}
                 >
-                  {settled ? publishWord : 'Saving your last change…'}
+                  {settled
+                    ? publishLabel(sellingCheck, publishWord)
+                    : 'Saving your last change…'}
                 </button>
               </form>
             )}

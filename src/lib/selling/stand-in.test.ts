@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import {
   createSelling,
   SELLER_STATES,
+  SELLING_STATES,
   STAND_IN_ORG,
 } from '../../../e2e/stand-in-selling.mjs';
 import { OPERATIONS, orgNotFound, type OperationId } from './contract.ts';
@@ -210,12 +211,12 @@ test('a cancelled checkout gives its stock back', async () => {
   fits('storefront.items.checkout.create', await checkout(id), 200);
 });
 
-test('only a ready seller sells', async () => {
+test('only a seller that can sell sells', async () => {
   for (const state of Object.keys(SELLER_STATES)) {
     const { id, workspaceId } = await shop();
     await call('POST', '/e2e/seller', { body: { workspaceId, state } });
     const answer = await checkout(id);
-    if (state === 'ready')
+    if (SELLING_STATES.includes(state))
       fits('storefront.items.checkout.create', answer, 200);
     else {
       fits('storefront.items.checkout.create', answer, 409);

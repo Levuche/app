@@ -211,6 +211,19 @@ DESC`: two flips in one millisecond keep their order.
   sellers); a 409 counts as already paused, and it never throws. Unpausing
   the page does not resume the seller.
 
+- Publishing pins what went on sale (#192): `publish(..., policyIds,
+  confirmationIds)` inserts `version_sales` rows for the selling checks'
+  current confirmations, only this site's and only when the version was
+  made; a policy republish copies the live version's pins. A free publish
+  pins nothing. `sites.selling_holder` is read as `Site.sellingHolder`; the
+  holder counts only while still a member of the workspace (no setter yet:
+  Start selling, #187, records it).
+- `SellingSources` (`src/lib/selling.ts`) are the checks' seams: Buildbase's
+  seller and items, `packs()` (`NO_PACKS_SOLD` until section packs, #196,
+  pass `ownedPacks(entitlement)`) and `termsVersions()`
+  (`SELLER_TERMS_VERSIONS`). Tests stub them; the D1 contract test is
+  `src/lib/selling/publish-gates.test.ts`.
+
 ## Changing a table
 
 1. `npx wrangler d1 migrations create DB short-name`. Never edit a
