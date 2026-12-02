@@ -8,6 +8,7 @@ import {
   type BlockDropPlace,
   type EditChange,
   type EditPick,
+  type PageLayouts,
 } from '@levuche/ui';
 import Link from 'next/link';
 import {
@@ -41,6 +42,7 @@ import { Sheet } from '@/components/sheet';
 import { blockPanel, blockProblems, readyProps } from '@/lib/blocks';
 import { buttonClasses } from '@/lib/button';
 import type { Block } from '@/lib/db';
+import type { ArrangeScreen, Place } from '@/lib/arrange';
 import { designTheme, type DesignVersion, type PageDesign } from '@/lib/design';
 import { pathsUp, readAt, setAt } from '@/lib/edit-paths';
 import { firstSteps } from '@/lib/first-steps';
@@ -63,12 +65,14 @@ import {
   removeBlock,
   saveBlock,
   saveDesign,
+  saveLayout,
   savePageFrame,
 } from './actions';
 import { publishSite } from '../publish/actions';
 import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
 import { SectionPicker } from './section-picker';
+import { ArrangeBoard } from './arrange-board';
 import { SectionSettings } from './section-settings';
 import { DesignPanel } from './design-panel';
 import { pictureUploader } from './picture-uploader';
@@ -161,6 +165,7 @@ export function PageEditor({
   frame: initialFrame,
   initialDesign,
   initialBlocks,
+  initialLayouts = {},
   initialSelected,
   initialTab = 'sections',
   missingFiles,
@@ -177,6 +182,8 @@ export function PageEditor({
   /** The page's saved design (#3): its look, colours and font. */
   initialDesign: PageDesign;
   initialBlocks: Block[];
+  /** Where the sections sit on each screen, where the creator arranged them (#9). */
+  initialLayouts?: PageLayouts;
   /** The block to open with, when it's on the page. */
   initialSelected?: string;
   /** The left column to open with: Design for the publish checks' colours. */
@@ -225,6 +232,9 @@ export function PageEditor({
    */
   const [version, setVersion] = useState<DesignVersion>('light');
   const [frame, setFrame] = useState(initialFrame);
+  /** The creator's own arrangement on each screen (#9), and whether it's being changed. */
+  const [layouts, setLayouts] = useState<PageLayouts>(initialLayouts);
+  const [arranging, setArranging] = useState(false);
   const [save, setSave] = useState<SaveState>({ kind: 'saved' });
   /** On a phone, which half shows: the sections or the preview. */
   const [view, setView] = useState<'edit' | 'preview'>('edit');
@@ -345,6 +355,36 @@ export function PageEditor({
       setTimeout(() => {
         timers.current.delete(block.id);
         void saveProps(block.id, block.type, props);
+      }, SAVE_AFTER_MS)
+    );
+  };
+
+  /**
+   * A new arrangement for one screen (#9), or null for the grid's own:
+   * it shows at once and saves once the moving stops.
+   */
+  const changeLayout = (on: ArrangeScreen, given: Place[] | null) => {
+    // Undo can bring back a place for a section removed since.
+    const places =
+      given &&
+      given.filter((place) =>
+        blocksNow.current.some((block) => block.id === place.i)
+      );
+    setLayouts((was) => {
+      const next = { ...was };
+      if (places) next[on] = places;
+      else delete next[on];
+      return next;
+    });
+    setSave({ kind: 'saving' });
+    const key = `layout:${on}`;
+    const waiting = timers.current.get(key);
+    if (waiting) clearTimeout(waiting);
+    timers.current.set(
+      key,
+      setTimeout(() => {
+        timers.current.delete(key);
+        void run(saveLayout(workspaceId, pageId, on, places));
       }, SAVE_AFTER_MS)
     );
   };
@@ -1190,6 +1230,17 @@ export function PageEditor({
             >
               Preview
             </h2>
+            {!readOnly && frame === 'beside' ? (
+              <button
+                type="button"
+                aria-pressed={arranging}
+                data-arrange-toggle
+                className={buttonClasses(arranging ? 'primary' : 'outline')}
+                onClick={() => setArranging((was) => !was)}
+              >
+                {arranging ? 'Done arranging' : 'Arrange'}
+              </button>
+            ) : null}
             <div
               role="group"
               aria-label="Screen"
@@ -1219,12 +1270,30 @@ export function PageEditor({
               className="bg-lv-bg rounded-card mx-auto w-full overflow-x-auto text-base shadow-sm transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
               style={{ maxWidth: SCREENS[screen].width }}
             >
-              {readOnly ? (
+              {arranging && !readOnly && frame === 'beside' ? (
+                <ArrangeBoard
+                  sections={drawn.map((shown) => ({
+                    id: shown.id,
+                    kind: shown.kind,
+                    side: shown.side,
+                    name:
+                      blockPanel(
+                        blocks.find((b) => b.id === shown.id)?.type ?? ''
+                      )?.label ?? 'Section',
+                  }))}
+                  layouts={layouts}
+                  screen={screen}
+                  onScreen={setScreen}
+                  onChange={changeLayout}
+                  onDone={() => setArranging(false)}
+                />
+              ) : readOnly ? (
                 <PreviewMode>
                   <CreatorPage
                     blocks={preview}
                     frame={frame}
                     theme={theme}
+                    layouts={layouts}
                     preview
                   />
                 </PreviewMode>
@@ -1246,6 +1315,7 @@ export function PageEditor({
                     blocks={preview}
                     frame={frame}
                     theme={theme}
+                    layouts={layouts}
                     preview
                   />
                 </EditMode>

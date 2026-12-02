@@ -1,0 +1,372 @@
+'use client';
+
+import {
+  type BlockKind,
+  fitLayout,
+  limitsFor,
+  type PageLayouts,
+} from '@levuche/ui';
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  useId,
+  useRef,
+  useState,
+} from 'react';
+import {
+  type ArrangeScreen,
+  type Nudge,
+  type Place,
+  nudge,
+  placeSection,
+  placeWords,
+  samePlaces,
+} from '@/lib/arrange';
+import { buttonClasses } from '@/lib/button';
+import { besideLayouts } from '@/lib/page-layout';
+
+/** A section as the board shows it. */
+export interface ArrangeSection {
+  id: string;
+  kind: BlockKind;
+  side?: boolean;
+  name: string;
+}
+
+const SCREEN_NAMES: Record<ArrangeScreen, string> = {
+  phone: 'Phone',
+  tablet: 'Tablet',
+  desktop: 'Computer',
+};
+
+/** A row on the board, and the space between rows and columns, in px. */
+const ROW = 40;
+const GAP = 8;
+
+const KEYS: Record<string, Nudge> = {
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+};
+const SIZE_KEYS: Record<string, Nudge> = {
+  ArrowLeft: 'narrower',
+  ArrowRight: 'wider',
+  ArrowUp: 'shorter',
+  ArrowDown: 'taller',
+};
+
+/** Where each section sits on `screen`: the saved one made safe, or the starting one. */
+export function placesOn(
+  sections: readonly ArrangeSection[],
+  layouts: PageLayouts,
+  screen: ArrangeScreen
+): Place[] {
+  const specs = sections.map(({ id, kind, side }) => ({ i: id, kind, side }));
+  const saved = layouts[screen];
+  return saved
+    ? fitLayout(saved, specs, screen)
+    : (besideLayouts(specs)[screen] ?? []);
+}
+
+type Drag = {
+  id: string;
+  /** Moving the whole section, or pulling its corner. */
+  how: 'move' | 'size';
+  from: { x: number; y: number };
+  base: Place[];
+  /** One column and one row, with the space after it, in px. */
+  step: { x: number; y: number };
+  moved: boolean;
+};
+
+/**
+ * Arranging the page's sections on the grid (#9), one screen at a time:
+ * drag a section to move it, pull its corner to resize it, or use the
+ * arrow keys (with Shift to resize). Sections rise to close any gap
+ * (src/lib/arrange.ts), and each one keeps to the sizes its kind allows.
+ * Every change goes to `onChange`, with null for "back to the starting
+ * arrangement"; undo and redo go back through what was done here.
+ */
+export function ArrangeBoard({
+  sections,
+  layouts,
+  screen,
+  onScreen,
+  onChange,
+  onDone,
+}: {
+  sections: readonly ArrangeSection[];
+  layouts: PageLayouts;
+  screen: ArrangeScreen;
+  onScreen: (screen: ArrangeScreen) => void;
+  onChange: (screen: ArrangeScreen, places: Place[] | null) => void;
+  onDone: () => void;
+}) {
+  const id = useId();
+  const board = useRef<HTMLDivElement>(null);
+  const [said, setSaid] = useState('');
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [dragged, setDragged] = useState<Place[] | null>(null);
+  const [history, setHistory] = useState<
+    Record<ArrangeScreen, { back: (Place[] | null)[]; on: (Place[] | null)[] }>
+  >({
+    phone: { back: [], on: [] },
+    tablet: { back: [], on: [] },
+    desktop: { back: [], on: [] },
+  });
+
+  const saved = layouts[screen] ? (layouts[screen] as Place[]) : null;
+  const places = dragged ?? placesOn(sections, layouts, screen);
+  const named = new Map(sections.map((section) => [section.id, section]));
+  const limits = (sectionId: string) => {
+    const kind = named.get(sectionId)?.kind ?? 'card';
+    return limitsFor(kind, screen);
+  };
+  const steps = history[screen];
+
+  /** Keeps `next` as the screen's arrangement, so undo can take it back. */
+  const keep = (next: Place[] | null, from: Place[] = places) => {
+    if (next && samePlaces(next, from)) return false;
+    setHistory((was) => ({
+      ...was,
+      [screen]: { back: [...was[screen].back, saved], on: [] },
+    }));
+    onChange(screen, next);
+    return true;
+  };
+
+  const tell = (sectionId: string, all: Place[]) => {
+    const place = all.find((item) => item.i === sectionId);
+    const name = named.get(sectionId)?.name ?? 'Section';
+    if (place) setSaid(placeWords(name, place));
+  };
+
+  const undo = () => {
+    const back = steps.back.at(-1);
+    if (back === undefined) return;
+    setHistory((was) => ({
+      ...was,
+      [screen]: {
+        back: was[screen].back.slice(0, -1),
+        on: [saved, ...was[screen].on],
+      },
+    }));
+    onChange(screen, back);
+    setSaid('Undone.');
+  };
+  const redo = () => {
+    const [next, ...rest] = steps.on;
+    if (next === undefined) return;
+    setHistory((was) => ({
+      ...was,
+      [screen]: { back: [...was[screen].back, saved], on: rest },
+    }));
+    onChange(screen, next);
+    setSaid('Done again.');
+  };
+
+  const onKey = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    sectionId: string
+  ) => {
+    const how = (event.shiftKey ? SIZE_KEYS : KEYS)[event.key];
+    if (!how) return;
+    event.preventDefault();
+    const next = nudge(places, sectionId, how, limits(sectionId));
+    if (keep(next)) tell(sectionId, next);
+    else setSaid('It can’t go further that way.');
+  };
+
+  const onBoardKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key === 'z' && !event.shiftKey) undo();
+    else if ((key === 'z' && event.shiftKey) || key === 'y') redo();
+    else return;
+    event.preventDefault();
+  };
+
+  const start = (
+    event: PointerEvent<HTMLElement>,
+    sectionId: string,
+    how: Drag['how']
+  ) => {
+    if (event.button !== 0 || !board.current) return;
+    const width = board.current.getBoundingClientRect().width;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setChosen(sectionId);
+    setDrag({
+      id: sectionId,
+      how,
+      from: { x: event.clientX, y: event.clientY },
+      base: places,
+      step: { x: (width + GAP) / 10, y: ROW + GAP },
+      moved: false,
+    });
+    if (how === 'size') event.stopPropagation();
+  };
+
+  const move = (event: PointerEvent<HTMLElement>) => {
+    if (!drag) return;
+    const dx = (event.clientX - drag.from.x) / drag.step.x;
+    const dy = (event.clientY - drag.from.y) / drag.step.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 0.25) return;
+    const item = drag.base.find((place) => place.i === drag.id);
+    if (!item) return;
+    const to =
+      drag.how === 'move'
+        ? { x: item.x + Math.round(dx), y: item.y + dy }
+        : { w: item.w + Math.round(dx), h: item.h + Math.round(dy) };
+    setDrag({ ...drag, moved: true });
+    setDragged(placeSection(drag.base, drag.id, to, limits(drag.id)));
+  };
+
+  const end = () => {
+    if (!drag) return;
+    if (drag.moved && dragged && keep(dragged, drag.base))
+      tell(drag.id, dragged);
+    setDrag(null);
+    setDragged(null);
+  };
+
+  const rows = Math.max(
+    8,
+    places.reduce((bottom, item) => Math.max(bottom, item.y + item.h), 0) + 2
+  );
+
+  return (
+    <div
+      className="flex flex-col gap-3 p-3"
+      data-arrange={screen}
+      onKeyDown={onBoardKey}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <div
+          role="group"
+          aria-label="Arrange for"
+          className="border-lv-border bg-lv-card flex gap-0.5 rounded-full border-2 p-0.5"
+        >
+          {(Object.keys(SCREEN_NAMES) as ArrangeScreen[]).map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={screen === key}
+              className={buttonClasses(
+                screen === key ? 'primary' : 'quiet',
+                'border-0 px-3 shadow-none hover:shadow-none'
+              )}
+              onClick={() => onScreen(key)}
+            >
+              {SCREEN_NAMES[key]}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className={buttonClasses('quiet', 'px-3')}
+          disabled={steps.back.length === 0}
+          onClick={undo}
+        >
+          Undo
+        </button>
+        <button
+          type="button"
+          className={buttonClasses('quiet', 'px-3')}
+          disabled={steps.on.length === 0}
+          onClick={redo}
+        >
+          Redo
+        </button>
+        <button
+          type="button"
+          className={buttonClasses('quiet', 'px-3')}
+          disabled={!saved}
+          onClick={() => {
+            if (keep(null)) setSaid('Back to the starting arrangement.');
+          }}
+        >
+          Start over
+        </button>
+        <button
+          type="button"
+          className={buttonClasses('primary', 'ml-auto')}
+          onClick={onDone}
+        >
+          Done
+        </button>
+      </div>
+      <p id={`${id}-how`} className="text-lv-text-2 text-small m-0">
+        Drag a section to move it, or its corner to resize it. With the
+        keyboard, the arrow keys move the section you’re on, and Shift with them
+        resizes it. Each screen keeps its own arrangement.
+      </p>
+      <div
+        ref={board}
+        data-arrange-board
+        className="relative grid grid-cols-10"
+        style={{
+          gap: GAP,
+          gridTemplateRows: `repeat(${rows}, ${ROW}px)`,
+        }}
+      >
+        {sections.map((section) => {
+          const place = places.find((item) => item.i === section.id);
+          if (!place) return null;
+          const active = chosen === section.id;
+          return (
+            <div
+              key={section.id}
+              className="relative min-w-0"
+              style={{
+                gridColumn: `${place.x + 1} / span ${place.w}`,
+                gridRow: `${place.y + 1} / span ${place.h}`,
+              }}
+            >
+              <button
+                type="button"
+                data-arrange-section={section.id}
+                aria-describedby={`${id}-how`}
+                data-place={placeWords(section.name, place)}
+                className={`bg-lv-card text-lv-text rounded-tile flex size-full cursor-grab touch-none flex-col items-start justify-start gap-0.5 overflow-hidden border-2 p-2 text-start select-none focus-visible:outline-2 focus-visible:outline-offset-2 active:cursor-grabbing ${
+                  active ? 'border-lv-primary' : 'border-lv-border'
+                }`}
+                onFocus={() => setChosen(section.id)}
+                onKeyDown={(event) => onKey(event, section.id)}
+                onPointerDown={(event) => start(event, section.id, 'move')}
+                onPointerMove={move}
+                onPointerUp={end}
+                onPointerCancel={end}
+              >
+                {/* Named by what it shows: the name, then where it is
+                    in words for screen readers, which the size stands for. */}
+                <span className="text-small max-w-full truncate font-semibold">
+                  {section.name}
+                  <span className="sr-only">
+                    {placeWords(section.name, place).slice(section.name.length)}
+                  </span>
+                </span>
+                <span aria-hidden className="text-lv-text-2 text-small">
+                  {place.w} × {place.h}
+                </span>
+              </button>
+              <span
+                aria-hidden
+                data-arrange-corner
+                className="bg-lv-primary absolute right-0.5 bottom-0.5 size-4 cursor-nwse-resize touch-none rounded-sm"
+                onPointerDown={(event) => start(event, section.id, 'size')}
+                onPointerMove={move}
+                onPointerUp={end}
+                onPointerCancel={end}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <p role="status" className="sr-only" data-arrange-said>
+        {said}
+      </p>
+    </div>
+  );
+}
