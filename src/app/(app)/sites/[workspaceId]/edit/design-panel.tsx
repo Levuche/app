@@ -1,7 +1,11 @@
 'use client';
 
 import { colorHex, SITE_LOOK_NAMES, SITE_LOOKS } from '@levuche/ui';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import {
+  PictureUpload,
+  type UploadPicture,
+} from '@/components/settings-fields';
 import { buttonClasses } from '@/lib/button';
 import {
   DESIGN_FONTS,
@@ -9,6 +13,7 @@ import {
   designColors,
   designFont,
   designPageBackground,
+  designPicture,
   designScheme,
   type DesignVersion,
   GLOW_CORNERS,
@@ -16,6 +21,9 @@ import {
   hasOwnColors,
   PAGE_BACKGROUNDS,
   type PageDesign,
+  PICTURE_COVERS,
+  PICTURE_POSITIONS,
+  pictureCover,
   withAccent,
   withBackground,
   withFont,
@@ -23,6 +31,9 @@ import {
   withLook,
   withLookColors,
   withPageBackground,
+  withPagePicture,
+  withPictureCover,
+  withPicturePosition,
   withScheme,
 } from '@/lib/design';
 import type { PageFrame } from '@/lib/page-layout';
@@ -61,13 +72,15 @@ const VERSIONS: { value: DesignVersion; label: string }[] = [
  *
  * A page that follows the device has a light and a dark version of its
  * colours. `version` is the one the colour fields change and the preview
- * shows; the editor keeps it.
+ * shows; the editor keeps it. `upload` sends a background picture (#24);
+ * without it, a picture can't be added.
  */
 export function DesignPanel({
   design,
   frame,
   readOnly,
   version,
+  upload,
   onDesign,
   onFrame,
   onVersion,
@@ -76,6 +89,7 @@ export function DesignPanel({
   frame: PageFrame;
   readOnly: boolean;
   version: DesignVersion;
+  upload?: UploadPicture;
   onDesign: (design: PageDesign) => void;
   onFrame: (frame: PageFrame) => void;
   onVersion: (version: DesignVersion) => void;
@@ -84,8 +98,13 @@ export function DesignPanel({
   const both = scheme === 'auto';
   const colors = designColors(design, both ? version : 'light');
   const font = designFont(design);
-  const background = designPageBackground(design);
   const corner = glowCorner(design);
+  const picture = designPicture(design);
+  // The last picture, so picking another background and back keeps it.
+  const [lastPicture, setLastPicture] = useState<string>();
+  // Picked "Your picture" with none yet: the upload button waits.
+  const [picking, setPicking] = useState(false);
+  const background = picking ? 'picture' : designPageBackground(design);
 
   return (
     <div className="flex flex-col gap-6" data-design-panel>
@@ -233,13 +252,102 @@ export function DesignPanel({
               name="design-background"
               value={one.id}
               checked={background === one.id}
-              onChange={() => onDesign(withPageBackground(design, one.id))}
+              onChange={() => {
+                if (picture) setLastPicture(picture.src);
+                setPicking(false);
+                onDesign(withPageBackground(design, one.id));
+              }}
             >
               <span className="font-semibold">{one.label}</span>
               <span className={hint}>{one.hint}</span>
             </Choice>
           ))}
+          <Choice
+            name="design-background"
+            value="picture"
+            checked={background === 'picture'}
+            onChange={() => {
+              if (lastPicture) onDesign(withPagePicture(design, lastPicture));
+              else setPicking(true);
+            }}
+          >
+            <span className="font-semibold">Your picture</span>
+            <span className={hint}>
+              A picture of yours, under your page colour so words stay readable.
+            </span>
+          </Choice>
         </div>
+        {background === 'picture' ? (
+          <div className="mt-4 ml-8 flex flex-col gap-4" data-page-picture>
+            {picture ? (
+              // eslint-disable-next-line @next/next/no-img-element -- the creator's own upload, shown small
+              <img
+                src={picture.src}
+                alt="Your background picture"
+                className="border-lv-border rounded-tile h-20 w-32 border-2 object-cover"
+              />
+            ) : (
+              <p className={hint}>
+                Upload a JPEG, PNG or WebP picture. A big one is made smaller
+                first.
+              </p>
+            )}
+            {upload && !readOnly ? (
+              <PictureUpload
+                name="background"
+                label={picture ? 'Another picture' : 'Picture'}
+                upload={upload}
+                onUploaded={(src) => {
+                  setPicking(false);
+                  onDesign(withPagePicture(design, src));
+                }}
+              />
+            ) : null}
+            {picture ? (
+              <>
+                <fieldset className="m-0 border-0 p-0">
+                  <legend className={legend}>Page colour over it</legend>
+                  <p className={`${hint} mb-2`}>
+                    It never gets so light that words are hard to read.
+                  </p>
+                  <div className="flex flex-wrap gap-x-5 gap-y-2">
+                    {PICTURE_COVERS.map((one) => (
+                      <Choice
+                        key={one.id}
+                        name="design-picture-cover"
+                        value={one.id}
+                        checked={pictureCover(design) === one.id}
+                        onChange={() =>
+                          onDesign(withPictureCover(design, one.id))
+                        }
+                      >
+                        <span className="font-semibold">{one.label}</span>
+                      </Choice>
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset className="m-0 border-0 p-0">
+                  <legend className={legend}>Which part shows</legend>
+                  <div className="flex flex-wrap gap-x-5 gap-y-2">
+                    {PICTURE_POSITIONS.map((one) => (
+                      <Choice
+                        key={one.id}
+                        name="design-picture-position"
+                        value={one.id}
+                        checked={picture.position === one.id}
+                        onChange={() =>
+                          onDesign(withPicturePosition(design, one.id))
+                        }
+                      >
+                        <span className="font-semibold">{one.label}</span>
+                      </Choice>
+                    ))}
+                  </div>
+                </fieldset>
+              </>
+            ) : null}
+          </div>
+        ) : null}
         {corner ? (
           <fieldset className="mt-4 ml-8 border-0 p-0">
             <legend className={legend}>Where the glow starts</legend>

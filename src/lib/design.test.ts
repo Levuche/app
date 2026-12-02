@@ -24,9 +24,16 @@ const {
   withLookColors,
   withPageBackground,
   withScheme,
+  designPicture,
+  pictureCover,
+  withPagePicture,
+  withPictureCover,
+  withPicturePosition,
   DESIGN_SCHEMES,
   PAGE_BACKGROUNDS,
+  PICTURE_COVERS,
 } = await import('./design.ts');
+const { appUrl } = await import('./site.ts');
 const { designProblems } = await import('./publish.ts');
 const {
   contrastIssues,
@@ -156,11 +163,26 @@ test('a saved page background keeps only what can be drawn', () => {
     }).background,
     { type: 'glow', corner: 'top', color: 'accent', strength: 40 }
   );
-  // A picture waits for page picture uploads; nothing else is drawn.
+  // A picture on https, or uploaded here, with its cover and position.
   assert.deepEqual(
     readDesign({ background: { type: 'image', src: 'https://x.test/a.png' } }),
-    {}
+    {
+      background: {
+        type: 'image',
+        src: 'https://x.test/a.png',
+        position: 'center',
+        dim: 80,
+      },
+    }
   );
+  for (const src of [
+    'http://x.test/a.png',
+    'javascript:alert(1)',
+    'data:image/png;base64,AAAA',
+    '/files/x',
+    42,
+  ])
+    assert.deepEqual(readDesign({ background: { type: 'image', src } }), {});
   assert.deepEqual(readDesign({ background: { type: 'video' } }), {});
   assert.deepEqual(readDesign({ background: 'url(x)' }), {});
   assert.deepEqual(
@@ -338,4 +360,54 @@ test('a dark page colour in the light version is checked as it is', () => {
   const odd = withBackground(auto, '#000000', 'light');
   assert.equal(odd.scheme, 'auto');
   assert.deepEqual(contrastIssues(designTheme(odd)), []);
+});
+
+test('a picture of the creator’s own goes behind the page (#3)', () => {
+  const src = `${appUrl}/files/0f8d6c1e-5b0a-4c55-9a3e-2b7f1d9c4e10`;
+  const withPicture = withPagePicture(lookDesign('clean'), src);
+  assert.equal(designPageBackground(withPicture), 'picture');
+  assert.equal(designPicture(withPicture)?.src, src);
+  assert.equal(designPicture(withPicture)?.position, 'center');
+  // The lightest cover words can still be read on, and it's saved as such.
+  assert.equal(pictureCover(withPicture), 'light');
+  assert.deepEqual(readDesign(withPicture), withPicture);
+  // Anything but a picture address changes nothing.
+  assert.equal(
+    withPagePicture(lookDesign('clean'), 'javascript:x').background,
+    undefined
+  );
+  // Cover and position stay with a new picture.
+  const strong = withPicturePosition(
+    withPictureCover(withPicture, 'strong'),
+    'top'
+  );
+  assert.equal(designPicture(strong)?.dim, 94);
+  assert.equal(pictureCover(strong), 'strong');
+  const next = withPagePicture(strong, 'https://x.test/b.png');
+  assert.equal(designPicture(next)?.dim, 94);
+  assert.equal(designPicture(next)?.position, 'top');
+  // Another background and back to plain take it away.
+  assert.equal(withPageBackground(strong, 'plain').background, undefined);
+  assert.equal(
+    designPageBackground(withPageBackground(strong, 'dots')),
+    'dots'
+  );
+});
+
+test('a picture can be read on every look, light, dark or the device', () => {
+  for (const look of SITE_LOOK_NAMES) {
+    for (const scheme of ['light', 'dark', 'auto'] as const) {
+      const design = withPagePicture(
+        withScheme(lookDesign(look), scheme),
+        'https://x.test/a.png'
+      );
+      for (const cover of PICTURE_COVERS) {
+        const covered = withPictureCover(design, cover.id);
+        const at = `${look} ${scheme} ${cover.id}`;
+        assert.deepEqual(designProblems(covered), [], at);
+        assert.ok((designPicture(covered)?.dim ?? 0) >= cover.dim, at);
+        assert.equal(pictureCover(covered), cover.id, at);
+      }
+    }
+  }
 });
