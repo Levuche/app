@@ -7,6 +7,7 @@
  * the Help screen lists them. src/lib/help.test.ts fails while a file in
  * docs/help/ is missing from this list.
  */
+import aiAgents from '../../docs/help/ai-agents.md';
 import editing from '../../docs/help/editing.md';
 import policies from '../../docs/help/policies.md';
 import previewLink from '../../docs/help/preview-link.md';
@@ -15,6 +16,7 @@ import shortLinks from '../../docs/help/short-links.md';
 import signingIn from '../../docs/help/signing-in.md';
 import sites from '../../docs/help/sites.md';
 import versions from '../../docs/help/versions.md';
+import { agentsOn } from './buildbase-config';
 import { readGuide, type Guide, type GuideEntry } from './help';
 
 const SOURCES = {
@@ -26,13 +28,15 @@ const SOURCES = {
   'short-links': shortLinks,
   'preview-link': previewLink,
   versions,
+  // Only where creators can connect agents (agentsOn).
+  'ai-agents': aiAgents,
 } as const;
 
 export type GuideSlug = keyof typeof SOURCES;
 
-export const GUIDES: readonly Guide[] = Object.entries(SOURCES).map(
-  ([slug, source]) => readGuide(slug, source)
-);
+export const GUIDES: readonly Guide[] = Object.entries(SOURCES)
+  .filter(([slug]) => agentsOn || slug !== 'ai-agents')
+  .map(([slug, source]) => readGuide(slug, source));
 
 /** A guide by its slug, or undefined. */
 export const findGuide = (slug: string) =>

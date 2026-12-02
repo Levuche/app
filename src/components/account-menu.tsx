@@ -5,13 +5,15 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId } from 'react';
 import { useHelpPanel } from '@/components/help-panel';
+import { agentsOn } from '@/lib/buildbase-config';
 import { useConsentCategories } from '@/hooks/use-consent-categories';
 import { buttonClasses } from '@/lib/button';
 
 const item = buttonClasses('quiet', 'w-full justify-start');
 
 /**
- * Who is signed in, Buildbase's own account and security screens, the help
+ * Who is signed in, Buildbase's own account, security and connected agents
+ * screens, the help
  * guides (in the help panel, or /help in a new tab), and signing out (of the app and levuche.com together). A native popover: it closes on
  * Escape or a tap outside, with no script of its own.
  */
@@ -58,6 +60,16 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
         >
           Security and devices
         </button>
+        {agentsOn && (
+          <button
+            type="button"
+            {...closes}
+            className={item}
+            onClick={() => openWorkspaceSettings('connected-agents')}
+          >
+            AI agents
+          </button>
+        )}
         <Link
           href="/new"
           className={item}

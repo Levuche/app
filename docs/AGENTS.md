@@ -29,6 +29,23 @@ set, `/mcp` answers 503 and the documents 404. The console steps are the
 owner's (agent client, token and revoke addresses, the permissions on the
 Agent readiness tab).
 
+## Where the creator connects and disconnects
+
+The creator sees their agents in Buildbase's own **Connected agents**
+screen, opened from the account menu's **AI agents**
+(`openWorkspaceSettings('connected-agents')`). It lists each agent with
+what it may do and when it was allowed, and **Disconnect** ends its grant
+(step 5 above). Its **Connect an agent** guide gives the address to paste
+into ChatGPT, Claude or another AI app: the `mcp` config on
+`SaaSOSProvider` in `src/components/buildbase-provider.tsx`, `appUrl` +
+`/mcp`, with the help guide `docs/help/ai-agents.md` as "Learn more".
+
+All of this (the screen, the menu item and the guide) shows only when the
+build sets `NEXT_PUBLIC_AGENTS=on` (`agentsOn` in
+`src/lib/buildbase-config.ts`): the dev and preview workflows and
+`e2e/e2e.env` do; production turns it on when its own agent client and
+secrets are set up.
+
 ## What an agent can do
 
 Each tool acts as the creator, through `src/lib/ops/access.ts`: `Actor`

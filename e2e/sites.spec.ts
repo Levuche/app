@@ -406,9 +406,10 @@ test("a site's tabs and first steps lead to each screen", async ({
   const steps = page.getByRole('region', { name: 'Get your page out' });
   await expect(steps.getByText('1 of 4 done')).toBeVisible();
   await expect(steps.getByText('Claim your link, done')).toBeVisible();
+  // It opens the editor on the list of links, not on the profile.
   await expect(
     steps.getByRole('link', { name: 'Add your links' })
-  ).toHaveAttribute('href', `/sites/${id}/edit`);
+  ).toHaveAttribute('href', new RegExp(`^/sites/${id}/edit\\?block=`));
   await expectNoA11yViolations(page);
 
   // A later step can be done first: policies open in Settings.
