@@ -43,8 +43,12 @@ Conventions: TEXT ids, ISO timestamps
   next `versions` row and points `live_version` at it in one batch;
   rollback only moves `live_version`; offline only switches live ↔ offline.
 - Block positions stay 0, 1, 2… through add, move and remove.
-- `setLegal` writes `sites.legal` and moves `draft_changed_at` itself (no
-  trigger watches `sites`), so policy changes show as "Draft has changes".
+- `setLegal` and `changeLegal` write `sites.legal` and move
+  `draft_changed_at` themselves (no trigger watches `sites`), so policy
+  changes show as "Draft has changes". Screens use `changeLegal`, which
+  compares and sets the JSON (retrying) so two tabs can't wipe each other's
+  links. `legal.custom` holds the creator's other linked pages
+  (`{id,title,href}`, up to 10, read with `customLinks`).
   Old snapshots have no `legal`: read it with `readLegal`, never directly.
 - Policies (#10) go through `policyStore(db, { workspaceId })`
   (`src/lib/policy-store.ts`), scoped the same way; writes refuse a deleted

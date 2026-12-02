@@ -11,6 +11,7 @@ import {
   POLICY_SUGGESTIONS,
   policyNote,
   policyStanding,
+  policyState,
   RESERVED_POLICY_SLUGS,
   slugError,
   slugFrom,
@@ -119,4 +120,31 @@ test('the list says what the page shows and what is newer', () => {
     live: 'Version 1, from 1 Dec 2026',
     newer: 'Version 2, published 12 Dec 2026, not on your page yet · Draft',
   });
+});
+
+test('a written policy’s card says where it stands in one line', () => {
+  const v = (number: number) => ({
+    number,
+    publishedAt: '2026-12-02T10:00:00Z',
+  });
+  assert.equal(
+    policyState({ draft: true, newest: null, live: null }),
+    'Draft, not on your page yet.'
+  );
+  assert.equal(
+    policyState({ draft: true, newest: null, live: null }, true),
+    'Draft, not on your page yet. Until it is, your page shows your link instead.'
+  );
+  assert.equal(
+    policyState({ draft: false, newest: v(1), live: v(1) }),
+    'On your page: version 1.'
+  );
+  assert.equal(
+    policyState({ draft: false, newest: v(1), live: null }),
+    'Version 1 is published, not on your page yet.'
+  );
+  assert.equal(
+    policyState({ draft: true, newest: v(3), live: v(2) }, true),
+    'On your page: version 2. Version 3 is published, not on your page yet. You’re writing a new draft.'
+  );
 });
