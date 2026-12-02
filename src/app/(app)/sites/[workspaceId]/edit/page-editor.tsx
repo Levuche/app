@@ -411,6 +411,8 @@ export function PageEditor({
       : undefined;
     setAddingAfter(null);
     if (await addAt(type, after)) {
+      // It opens in the list, which the Design tab would hide.
+      chooseTab('sections');
       showSetting.current = '';
       setAsked((n) => n + 1);
     }
@@ -682,24 +684,36 @@ export function PageEditor({
     if (block) change(block, setAt(block.props, path, value));
   };
 
-  /** A link, picture or other part picked on the page: open its field. */
-  const picked = ({ block: id, path }: EditPick) => {
+  /**
+   * Shows the Sections or the Design tab, and keeps it in the address
+   * (`?tab=design`), so a reload or a fresh read of the page stays on it.
+   */
+  const chooseTab = (next: 'sections' | 'design') => {
+    setTab(next);
+    const url = new URL(window.location.href);
+    if (next === 'design') url.searchParams.set('tab', 'design');
+    else url.searchParams.delete('tab');
+    if (url.href !== window.location.href)
+      window.history.replaceState(null, '', url);
+  };
+
+  /**
+   * Opens section `id` in the list and brings its field at `path` ('' for
+   * the section itself) into view: on the Sections tab, also when Design
+   * was showing, and on a phone in the list rather than the preview.
+   */
+  const openSection = (id: string | null, path = '') => {
     setView('edit');
-    // The section's settings are on the Sections tab: show it, or nothing
-    // visible happens from the Design tab.
-    setTab('sections');
+    chooseTab('sections');
     setSelected(id);
     showSetting.current = path;
     setAsked((n) => n + 1);
   };
 
-  const showSettings = (id: string) => {
-    setView('edit');
-    setTab('sections');
-    setSelected(id);
-    showSetting.current = '';
-    setAsked((n) => n + 1);
-  };
+  /** A link, picture or other part picked on the page: open its field. */
+  const picked = ({ block: id, path }: EditPick) => openSection(id, path);
+
+  const showSettings = (id: string) => openSection(id);
 
   // Once the picked section is open, bring its field into view and give it
   // the keyboard: the nearest field the setting has, or the section's own
@@ -908,7 +922,7 @@ export function PageEditor({
                 )}
                 onClick={(event) => {
                   event.preventDefault();
-                  setTab(key);
+                  chooseTab(key);
                 }}
               >
                 {label}
@@ -1301,7 +1315,7 @@ export function PageEditor({
                         className="text-lv-link cursor-pointer border-0 bg-transparent p-0 font-[inherit] font-semibold underline-offset-4 hover:underline"
                         onClick={() => {
                           publishSheet.current?.close();
-                          setTab('design');
+                          chooseTab('design');
                         }}
                       >
                         Fix design
@@ -1406,12 +1420,9 @@ export function PageEditor({
                     <button
                       type="button"
                       className={buttonClasses('quiet', 'px-3')}
-                      onClick={() => {
-                        setView('edit');
-                        setSelected(pastedNote.id);
-                        showSetting.current = pastedNote.needs?.name ?? '';
-                        setAsked((n) => n + 1);
-                      }}
+                      onClick={() =>
+                        openSection(pastedNote.id, pastedNote.needs?.name ?? '')
+                      }
                     >
                       Add {pastedNote.needs.label.toLowerCase()}
                     </button>

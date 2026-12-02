@@ -12,6 +12,7 @@ import { policyCount, privacyReminder } from '@/lib/legal';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
 import { ownFiles } from '@/lib/publish';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
+import { FreshEditor } from './fresh-editor';
 import { PageEditor } from './page-editor';
 
 type Props = {
@@ -63,34 +64,36 @@ export default async function EditPage({ params, searchParams }: Props) {
     <>
       <SiteTabs workspaceId={workspaceId} current="page" />
       <main className="px-gutter py-page mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-6">
-        <PageEditor
-          workspaceId={workspaceId}
-          pageId={home.id}
-          frame={home.frame}
-          initialDesign={readDesign(theme)}
-          initialBlocks={blocks}
-          initialSelected={typeof block === 'string' ? block : undefined}
-          initialTab={tab === 'design' ? 'design' : 'sections'}
-          missingFiles={missingFiles}
-          readOnly={!can(SITE_EDIT)}
-          heading={<h1 className="text-title m-0">Edit your page</h1>}
-          help={<GuideLink guide="editing" />}
-          notice={<PrivacyReminder why={remind} workspaceId={workspaceId} />}
-          setup={
-            site.liveVersion === null
-              ? { policies: policyCount(legal, isSafeHref, policies) }
-              : undefined
-          }
-          publishing={{
-            published: site.liveVersion !== null,
-            changes:
-              site.liveVersion !== null &&
-              (hasDraftChanges(site) || policiesChanged(policies)),
-            paid,
-            status: site.status,
-            policies,
-          }}
-        />
+        <FreshEditor rendered={crypto.randomUUID()}>
+          <PageEditor
+            workspaceId={workspaceId}
+            pageId={home.id}
+            frame={home.frame}
+            initialDesign={readDesign(theme)}
+            initialBlocks={blocks}
+            initialSelected={typeof block === 'string' ? block : undefined}
+            initialTab={tab === 'design' ? 'design' : 'sections'}
+            missingFiles={missingFiles}
+            readOnly={!can(SITE_EDIT)}
+            heading={<h1 className="text-title m-0">Edit your page</h1>}
+            help={<GuideLink guide="editing" />}
+            notice={<PrivacyReminder why={remind} workspaceId={workspaceId} />}
+            setup={
+              site.liveVersion === null
+                ? { policies: policyCount(legal, isSafeHref, policies) }
+                : undefined
+            }
+            publishing={{
+              published: site.liveVersion !== null,
+              changes:
+                site.liveVersion !== null &&
+                (hasDraftChanges(site) || policiesChanged(policies)),
+              paid,
+              status: site.status,
+              policies,
+            }}
+          />
+        </FreshEditor>
       </main>
     </>
   );
