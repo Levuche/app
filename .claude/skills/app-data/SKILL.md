@@ -95,6 +95,12 @@ store.takenSlugs(siteId, policyId))` before `create` or `saveDraft`.
   this workspace's). The rules (`src/lib/short-links.ts`) have no imports,
   so the sites Worker uses them too; `shortLinkTarget` adds the tags as
   `utm_*` and refuses anything not https. Purging a site deletes them.
+- `blocks.updated_at` is a block's version: `updateBlock` and
+  `updateBlockIf` set it with `NEXT_UPDATED_AT`, which always moves forward
+  (a millisecond past the last value if the clock hasn't). `updateBlockIf(id,
+props, savedAt)` saves only when it still equals `savedAt` and answers
+  `{ ok, updatedAt }` or `{ ok: false, reason: 'changed' | 'gone' }`. The
+  editor and agent tools use it, so neither overwrites the other unseen.
 - Limits: `MAX_BLOCKS = 60`, `MAX_SHORT_LINKS = 50`.
 
 ## Handles

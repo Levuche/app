@@ -317,6 +317,41 @@ export function PageEditor({
     }
   }, []);
 
+  /**
+   * Each section's saved time as this editor last saw it. A save sends it,
+   * so a change made elsewhere meanwhile (an AI agent, another tab) stops
+   * the save with a word instead of being overwritten.
+   */
+  const savedAt = useRef(
+    new Map(initialBlocks.map((b) => [b.id, b.updatedAt]))
+  );
+  /** Each section's saves go one after another, each with the last's time. */
+  const saving = useRef(new Map<string, Promise<unknown>>());
+  const saveProps = useCallback(
+    (id: string, type: string, props: Record<string, unknown>) => {
+      const next = (saving.current.get(id) ?? Promise.resolve()).then(
+        async () => {
+          const at = await run(
+            saveBlock(
+              workspaceId,
+              id,
+              type,
+              props,
+              savedAt.current.get(id) ?? ''
+            )
+          );
+          if (at) savedAt.current.set(id, at);
+          return at;
+        }
+      );
+      saving.current.set(id, next);
+      return next;
+    },
+    [run, workspaceId]
+  );
+  /** A section the server just made, with its first saved time. */
+  const seen = (block: Block) => savedAt.current.set(block.id, block.updatedAt);
+
   // Warn before leaving with a change still waiting to save.
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
@@ -339,7 +374,7 @@ export function PageEditor({
       block.id,
       setTimeout(() => {
         timers.current.delete(block.id);
-        void run(saveBlock(workspaceId, block.id, block.type, props));
+        void saveProps(block.id, block.type, props);
       }, SAVE_AFTER_MS)
     );
   };
@@ -378,6 +413,7 @@ export function PageEditor({
   ): Promise<Block | null> => {
     const block = await run(addBlock(workspaceId, pageId, type));
     if (!block) return null;
+    seen(block);
     const made = props ? { ...block, props } : block;
     const at = after ? blocks.findIndex((b) => b.id === after) + 1 : -1;
     setBlocks((all) => {
@@ -387,7 +423,7 @@ export function PageEditor({
       return next;
     });
     setSelected(block.id);
-    if (props) await run(saveBlock(workspaceId, block.id, type, props));
+    if (props) await saveProps(block.id, type, props);
     if (at > 0) await run(moveBlock(workspaceId, block.id, at));
     return made;
   };
@@ -545,6 +581,7 @@ export function PageEditor({
     setPasted(null);
     const block = await run(addBlock(workspaceId, pageId, gone.block.type));
     if (!block) return;
+    seen(block);
     const made = { ...block, props: gone.block.props };
     const at = Math.min(gone.at, blocks.length);
     setBlocks((all) => {
@@ -553,7 +590,7 @@ export function PageEditor({
       return next;
     });
     setSelected(block.id);
-    await run(saveBlock(workspaceId, block.id, made.type, made.props));
+    await saveProps(block.id, made.type, made.props);
     if (at < blocks.length) await run(moveBlock(workspaceId, block.id, at));
   };
 
@@ -673,7 +710,7 @@ export function PageEditor({
       // Save the original first, so the two don't differ.
       clearTimeout(waiting);
       timers.current.delete(block.id);
-      void run(saveBlock(workspaceId, block.id, block.type, block.props));
+      void saveProps(block.id, block.type, block.props);
     }
     void addAt(block.type, block.id, block.props);
   };
