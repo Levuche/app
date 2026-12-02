@@ -42,11 +42,12 @@ export default async function EditPage({ params, searchParams }: Props) {
   const store = siteStore(db, { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   if (!home) notFound();
-  const [blocks, legal, theme, policies] = await Promise.all([
+  const [blocks, legal, theme, policies, agentChanges] = await Promise.all([
     store.blocks(home.id),
     store.legal(site.id),
     store.theme(site.id),
     policyStore(db, { workspaceId }).list(site.id),
+    store.agentChanges(site.id, site.livePublishedAt),
   ]);
   // Uploaded pictures no longer kept for this page, for Publish's checks.
   const shown = [
@@ -94,6 +95,7 @@ export default async function EditPage({ params, searchParams }: Props) {
               paid,
               status: site.status,
               policies,
+              byAgents: agentChanges.length > 0,
             }}
           />
         </FreshEditor>

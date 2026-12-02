@@ -459,3 +459,12 @@ function hint(field: SettingField): string {
       return 'use text that isn’t empty.';
   }
 }
+
+/** Every link address typed into a block's settings, at any depth. */
+export function linkAddresses(type: string, props: unknown): string[] {
+  const panel = blockPanel(type);
+  if (!panel || !isRecord(props)) return [];
+  return addresses(panel.settings, props)
+    .filter(({ field }) => field.type === 'link')
+    .map(({ value }) => value.trim());
+}

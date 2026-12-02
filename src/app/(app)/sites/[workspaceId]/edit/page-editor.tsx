@@ -166,6 +166,11 @@ export type Publishing = {
   status: 'unpublished' | 'live' | 'offline' | 'paused' | 'deleted';
   /** The page's policies (#10), to choose which go out. */
   policies: PinChoice[];
+  /**
+   * Whether an AI agent changed the draft since the live version: then the
+   * creator publishes from the publish screen, which lists those changes.
+   */
+  byAgents: boolean;
 };
 
 /** The menu of blocks a pasted link can become, while it's open. */
@@ -1390,6 +1395,19 @@ export function PageEditor({
                 Nothing has changed since you last published. Your page is up to
                 date.
               </p>
+            ) : publishing.byAgents ? (
+              <div className="flex flex-col gap-3" data-agent-changes>
+                <p className="m-0">
+                  An AI agent you connected changed this draft. Look over what
+                  it changed, and where its links go, before you publish.
+                </p>
+                <Link
+                  href={`/sites/${workspaceId}/publish`}
+                  className={buttonClasses('primary', 'self-start')}
+                >
+                  Look over the changes
+                </Link>
+              </div>
             ) : (
               <form action={publishSite} className="flex flex-col gap-3">
                 <input type="hidden" name="workspaceId" value={workspaceId} />

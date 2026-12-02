@@ -4,8 +4,13 @@
  * editor (or its Design tab), and publishing waits until the list is empty.
  */
 import { contrastIssues, isSafeHref, pageBackgroundIssues } from '@levuche/ui';
-import { blockPanel, blockProblems, detailsKind } from './blocks.ts';
-import type { SiteSnapshot } from './db.ts';
+import {
+  blockPanel,
+  blockProblems,
+  detailsKind,
+  linkAddresses,
+} from './blocks.ts';
+import type { AgentChange, SiteSnapshot } from './db.ts';
 import { designTheme, readDesign, type PageDesign } from './design.ts';
 import { privacyReminder, type WrittenPolicy } from './legal.ts';
 import { appUrl } from './site.ts';
@@ -121,3 +126,93 @@ export const draftPrivacyReminder = (
     isSafeHref,
     written
   );
+
+/** One line of the Publish sheet's list of what AI agents changed. */
+export interface AgentChangeLine {
+  /** The section, to link to it in the editor; null for a page's order. */
+  blockId: string | null;
+  /** The section's name in the editor, or the page's title. */
+  label: string;
+  /** The page it's on, by title. */
+  page: string;
+  what: 'added' | 'changed' | 'removed' | 'reordered';
+  /** Where the section's links really go, so nothing hides behind words. */
+  links: string[];
+}
+
+/** The most links shown for one section on the Publish sheet. */
+export const AGENT_LINKS_SHOWN = 5;
+
+/**
+ * What AI agents changed since the live version, as the creator should see
+ * it before publishing (docs/AGENTS.md): one line per section, by what it
+ * comes to now (added, then changed, is "added"; added, then removed, is
+ * nothing), with each section's links, and one line per page put in a new
+ * order. `changes` come from siteStore.agentChanges, oldest first.
+ */
+export function agentChangeLines(
+  changes: readonly AgentChange[],
+  draft: SiteSnapshot
+): AgentChangeLine[] {
+  const pages = new Map(draft.pages.map((page) => [page.id, page]));
+  const blocks = new Map(
+    draft.pages.flatMap((page) =>
+      page.blocks.map((block) => [block.id, { block, page }] as const)
+    )
+  );
+  const lines = new Map<string, AgentChangeLine>();
+  // Sections an agent added since the live version: they aren't live yet.
+  const added = new Set<string>();
+  for (const change of changes) {
+    const page = pages.get(change.pageId);
+    if (change.action === 'reordered' || !change.blockId) {
+      if (page)
+        lines.set(`order:${page.id}`, {
+          blockId: null,
+          label: page.title,
+          page: page.title,
+          what: 'reordered',
+          links: [],
+        });
+      continue;
+    }
+    const key = `block:${change.blockId}`;
+    if (change.action === 'added') added.add(change.blockId);
+    const isNew = added.has(change.blockId);
+    const now = blocks.get(change.blockId);
+    if (!now) {
+      // Gone from the draft: nothing to say if an agent also added it.
+      if (isNew) lines.delete(key);
+      else
+        lines.set(key, {
+          blockId: null,
+          label:
+            blockPanel(change.blockType ?? '')?.label ??
+            change.blockType ??
+            'A section',
+          page: page?.title ?? '',
+          what: 'removed',
+          links: [],
+        });
+      continue;
+    }
+    lines.set(key, {
+      blockId: change.blockId,
+      label: blockPanel(now.block.type)?.label ?? now.block.type,
+      page: now.page.title,
+      what: isNew ? 'added' : 'changed',
+      links: [],
+    });
+  }
+  return [...lines.values()].map((line) => {
+    const now = line.blockId ? blocks.get(line.blockId) : undefined;
+    return now
+      ? {
+          ...line,
+          links: [
+            ...new Set(linkAddresses(now.block.type, now.block.props)),
+          ].slice(0, AGENT_LINKS_SHOWN),
+        }
+      : line;
+  });
+}

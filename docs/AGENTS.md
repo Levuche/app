@@ -46,6 +46,7 @@ never reads the dashboard's cookie.
 | `update_section`     | `sites:edit` | Changes some settings of a section; `null` empties one       |
 | `remove_section`     | `sites:edit` | Takes a section out of the draft                             |
 | `reorder_sections`   | `sites:edit` | Puts a page's sections in a new order (every id, once)       |
+| `publish_site`       | `sites:edit` | What still needs a fix, and where the creator publishes      |
 | `get_user_profile`   | (Buildbase)  | Who the agent is connected as                                |
 
 The section tools (`src/lib/agent/draft-tools.ts`) need `SITE_EDIT` on the
@@ -68,16 +69,35 @@ goes through `updateBlockIf`, which writes only over the version it read
 changed somewhere else" instead of putting its older copy back.
 
 A tool the agent has no permission for stays listed; calling it answers
-403 `insufficient_scope`, and the agent asks the creator for it. Nothing an
-agent does goes live: a page is published only when the creator presses
-Publish in the app. Buildbase's other built-in tools (workspaces, billing)
-are off.
+403 `insufficient_scope`, and the agent asks the creator for it. Buildbase's
+other built-in tools (workspaces, billing) are off.
+
+## The creator approves every publish
+
+Nothing an agent does goes live: a page is published only when the creator
+presses Publish in the app. `publish_site` (`src/lib/agent/publish-tool.ts`)
+changes nothing: it runs the Publish checks and answers with `publish_url`,
+the Publish screen, for the agent to give the creator.
+
+Every change a section tool makes is kept in `agent_changes` (migration
+0013: the site, page, section, what happened, the agent's client id, the
+creator, when). The Publish screen lists those since the live version
+(`agentChangeLines` in `src/lib/publish.ts`), one line per section as it
+comes to now (added then changed is "added", added then removed is
+nothing), each with a link to it in the editor and up to five of its
+links written out in full, so a link's words can't hide where it goes. The
+editor's Publish sheet sends the creator there instead of publishing while
+any agent change is waiting. The Publish form carries the time of the
+newest change it listed (`agentSeen`); if an agent changed the draft after
+that, `publishSite` publishes nothing and the screen says so
+(`done=agent-changed`). Publishing makes a new live version, so the list
+starts over.
 
 ## Testing
 
 `src/lib/agent/agent.test.ts` (with `npm test`) covers access, the read
 tools, tokens and disconnecting; `src/lib/agent/draft-tools.test.ts` the
-section tools. `e2e/agent.spec.ts` calls a local build's `/mcp`
+section tools, the change list and `publish_site`. `e2e/agent.spec.ts` calls a local build's `/mcp`
 with tokens minted with the test secret in `e2e/e2e.env`. On a deployed
 Worker, `npx @buildbase/sdk agent doctor --url https://app-dev.levuche.com/mcp`
 checks the sign-in documents and the tools.

@@ -354,3 +354,69 @@ test('the tools that change a draft need sites:edit; the others read', () => {
   }
   assert.equal(removeSection.annotations?.destructiveHint, true);
 });
+
+test('the Publish sheet lists what agents changed, as it comes to now', async () => {
+  const { agentChangeLines } = await import('../publish.ts');
+  const store = siteStore(db, { workspaceId: MINE });
+  const site = await store.current();
+  assert.ok(site);
+  const since = new Date().toISOString();
+  // Different from the last change before: changed_at has milliseconds.
+  await new Promise((done) => setTimeout(done, 5));
+
+  const { section: kept } = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'link-list',
+    settings: { links: [{ label: 'Shop', href: 'https://shop.example/maya' }] },
+  });
+  await call(updateSection, {
+    site_id: MINE,
+    section_id: kept.section_id,
+    settings: { links: [{ label: 'Shop', href: 'https://shop.example/new' }] },
+  });
+  const { section: brief } = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'section-heading',
+    settings: { title: 'Gone soon' },
+  });
+  await call(removeSection, { site_id: MINE, section_id: brief.section_id });
+
+  const changes = await store.agentChanges(site.id, since);
+  assert.deepEqual(
+    changes.map((c) => c.action),
+    ['added', 'changed', 'added', 'removed']
+  );
+  assert.ok(changes.every((c) => c.clientId === 'c1'));
+  // Another creator's store sees none of them.
+  const others = siteStore(db, { workspaceId: OTHERS });
+  assert.deepEqual(await others.agentChanges(site.id, null), []);
+
+  const draft = await store.draft(site.id);
+  assert.ok(draft);
+  const lines = agentChangeLines(changes, draft);
+  assert.deepEqual(
+    lines.map((l) => [l.blockId, l.what, l.links]),
+    [[kept.section_id, 'added', ['https://shop.example/new']]]
+  );
+});
+
+test('publish_site hands publishing to the creator and changes nothing', async () => {
+  const { publishSite } = await import('./publish-tool.ts');
+  const store = siteStore(db, { workspaceId: MINE });
+  const before = await store.current();
+  assert.ok(before);
+  const answer = await call<{
+    publish_url: string;
+    has_unpublished_changes: boolean;
+    needs_fixing: { section_id: string | null; problems: string[] }[];
+  }>(publishSite, { site_id: MINE });
+  assert.equal(answer.publish_url, `${appUrl}/sites/${MINE}/publish`);
+  assert.equal(answer.has_unpublished_changes, true);
+  assert.ok(Array.isArray(answer.needs_fixing));
+  const after = await store.current();
+  assert.equal(after?.status, before.status);
+  assert.equal(after?.liveVersion, before.liveVersion);
+  assert.deepEqual(publishSite.requiredScopes, ['sites:edit']);
+  await fails(publishSite, { site_id: VIEWING }, 'forbidden');
+  await fails(publishSite, { site_id: OTHERS }, 'not_found');
+});

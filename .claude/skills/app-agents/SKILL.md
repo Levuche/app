@@ -20,7 +20,12 @@ draft-tools for sections, revocations),
   use Next's `notFound()`/`redirect()` there: throw `McpToolError`.
 - **Nothing an agent does goes live.** Tools change the draft only; the
   creator publishes in the app. No tool publishes, takes a page offline,
-  deletes or pays.
+  deletes or pays: `publish_site` only checks and hands back `publish_url`.
+- **Every draft change is recorded**: a section tool that saves calls
+  `noteChange` (`agent_changes`), which the Publish screen lists for the
+  creator to approve. A new tool that changes a draft must call it too, or
+  its change goes live unseen. `publishSite` refuses when a change is newer
+  than the list the creator saw (`agentSeen`).
 - **Each tool names its permission** in `requiredScopes` (`SCOPES` in
   `tools.ts`): `sites:read` to read, `sites:edit` to change a draft. A new
   permission must also be added on the Buildbase console's Agent readiness
