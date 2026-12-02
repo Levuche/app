@@ -94,7 +94,11 @@ new design once you publish.
   **Link card** fills in the page's own title, line, picture and icon for
   you; change any of them, or leave the picture out, in the section's
   settings. Some sites don't let their page be read, and then the card
-  keeps the site's name for you to change. The [component
+  keeps the site's name for you to change. When the page changes, or you
+  change the card's link, choose **Read the page again** in the card's
+  settings: the title, line, picture and icon the page has now replace the
+  card's, and anything the page doesn't have stays as you left it. Your
+  live page changes when you next publish. The [component
   gallery](https://levuche.com/components) shows every section in each of
   its styles; press **Copy link** on one and paste it in the editor to add
   that section as shown, with your own pictures to add. To

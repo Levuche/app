@@ -41,6 +41,7 @@ export function agentActor(ctx: McpToolContext<AgentContext>): Actor {
     clientId: typeof clientId === 'string' ? clientId : undefined,
     workspace: ctx.bb.workspace,
     team: { users: ctx.bb.users, invitations: ctx.bb.invitations },
+    addOns: ctx.bb.addOns,
   };
 }
 
