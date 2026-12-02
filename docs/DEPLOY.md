@@ -192,6 +192,12 @@ cookie banner. It hides draft and upload tokens before anything leaves the
 page. `src/app/error.tsx` and `src/app/global-error.tsx` send the error
 with where it was caught and the code the page shows.
 
+Readable stack traces (#165): with the GitHub secret
+`NEW_RELIC_USER_API_KEY` (a New Relic **user** key) set, the dev build
+makes browser source maps, `scripts/new-relic-sourcemaps.mjs` sends them to
+New Relic, and deletes every `.map` before the deploy, so none is served.
+Without the secret no maps are built. A failed upload never stops a deploy.
+
 Server errors from the Workers stay in Cloudflare's Workers observability.
 Sending them to New Relic too is a Cloudflare setting, not code: see #204.
 
