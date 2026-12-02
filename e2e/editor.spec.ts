@@ -55,6 +55,42 @@ const blockList = (page: Page) =>
       items.map((item) => item.getAttribute('data-editor-block'))
     );
 
+test('a creator starts a page from the video layout (#18)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  await page.goto('/new');
+  const layouts = page.locator('[data-starting-layouts]');
+  // Links is picked to begin with, and every layout says what it holds.
+  await expect(
+    layouts.getByRole('radio', { name: 'Links', exact: true })
+  ).toBeChecked();
+  await expect(layouts.getByRole('radio')).toHaveCount(4);
+  await expectNoA11yViolations(page);
+
+  await page.getByLabel('Page name').fill('Theo films');
+  await page.getByLabel('Address').fill(newHandle());
+  // The drawing covers the radio itself, as the label it is.
+  await layouts.locator('[data-layout="video"]').click();
+  await expect(
+    layouts.getByRole('radio', { name: 'Video creator' })
+  ).toBeChecked();
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await page.goto(page.url().replace(/\/brand\?start=1$/, '/edit'));
+
+  // The video waits first, then the accounts and links, all empty.
+  expect(await blockList(page)).toEqual([
+    'creator-header',
+    'youtube-video',
+    'social-icons',
+    'link-list',
+  ]);
+  await expect(page.locator('[data-preview-screen]')).toContainText(
+    'Add links to show this section.'
+  );
+});
+
 test('a creator fills in their links and sees them in the preview', async ({
   page,
   isMobile,
