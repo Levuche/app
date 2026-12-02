@@ -428,7 +428,7 @@ test('a group is one row that says what it holds, and opens (#181)', async ({
     name: 'Add a section',
     exact: true,
   });
-  await sheet.getByLabel('Find a section').fill('contact card');
+  await sheet.getByLabel('Find a section').fill('save contact');
   await sheet.locator('[data-section="save-contact"]').click();
   await expect(sheet).toBeHidden();
   const section = page.locator('[data-editor-block="save-contact"]');

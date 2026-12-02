@@ -90,9 +90,9 @@ export function ColourControl({
   }, []);
 
   const close = () => panel.current?.hidePopover();
-  // Escape closes the colours and gives the swatch the keyboard back. The
-  // browser's own light dismiss doesn't always get the key (CI's Chrome
-  // kept it open), so this doesn't count on it.
+  // Escape closes the colours and gives the swatch the keyboard back.
+  // (The panel is `flex` only while open: a plain `flex` class beats the
+  // browser's display: none for a closed popover, so it stayed drawn.)
   const onEscape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || !panel.current?.matches(':popover-open'))
       return;
@@ -168,7 +168,7 @@ export function ColourControl({
         onKeyDown={onEscape}
         // Not the field's own label, so that names only the code box.
         aria-label={`Colours for ${field.label.toLowerCase()}`}
-        className="bg-lv-card text-lv-text border-lv-border rounded-card inset-auto m-0 flex max-h-[calc(100dvh-1rem)] w-64 max-w-[calc(100vw-1rem)] flex-col gap-3 overflow-y-auto border p-3 shadow-lg"
+        className="bg-lv-card text-lv-text border-lv-border rounded-card inset-auto m-0 max-h-[calc(100dvh-1rem)] w-64 max-w-[calc(100vw-1rem)] flex-col gap-3 overflow-y-auto border p-3 shadow-lg [&:popover-open]:flex"
       >
         <InPageColours>
           <div
