@@ -21,11 +21,9 @@ test('every tool is listed once, in a group, with its schema and scopes', () => 
   for (const tool of catalog.tools) {
     assert.ok(tool.group && tool.group in TOOL_GROUPS, tool.name);
     assert.ok(tool.description, tool.name);
-    assert.equal(
-      (tool.input_schema as { type?: string }).type,
-      'object',
-      tool.name
-    );
+    const schema = tool.input_schema as { type?: string; properties?: object };
+    assert.equal(schema.type, 'object', tool.name);
+    assert.equal(typeof schema.properties, 'object', tool.name);
     if (tool.name !== 'get_user_profile')
       assert.equal(tool.scopes.length, 1, tool.name);
   }

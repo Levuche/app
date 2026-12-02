@@ -78,6 +78,22 @@ type ToolWithSchema = McpToolInfo & {
   requiredScopes?: string[];
 };
 
+const NO_ARGUMENTS = { type: 'object', properties: {} } as const;
+
+/**
+ * A tool's arguments as JSON Schema. Buildbase's built-in tools carry a zod
+ * schema instead (get_user_profile takes none), which isn't JSON: they show
+ * as taking no arguments.
+ */
+function jsonSchemaOf(schema: unknown) {
+  const value = schema as { type?: unknown; properties?: unknown } | undefined;
+  return value?.type === 'object' &&
+    typeof value.properties === 'object' &&
+    value.properties !== null
+    ? value
+    : NO_ARGUMENTS;
+}
+
 /**
  * The public catalog: every tool with what it does, whether it changes
  * anything, the permission it needs and the arguments it takes, and the
@@ -113,10 +129,7 @@ export function agentToolCatalog(mcpUrl: string) {
         idempotent: entry.idempotent,
         open_world: entry.openWorld,
         scopes: tool?.requiredScopes ?? [],
-        input_schema: tool?.inputSchema ?? {
-          type: 'object',
-          properties: {},
-        },
+        input_schema: jsonSchemaOf(tool?.inputSchema),
       };
     }),
     prompts: agentPrompts.map((prompt) => ({
