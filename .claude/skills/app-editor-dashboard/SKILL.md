@@ -182,6 +182,14 @@ what's my link. Visits and clicks join as a fourth with #27.
 
 ## Editor (`/sites/[workspaceId]/edit`)
 
+- **Section saves are compare-and-set** (2 Dec 2026, for AI agents): each
+  block carries `updatedAt`, `page-editor.tsx` keeps the last one it saw per
+  block (`savedAt`, set from `initialBlocks` and by `seen()` after an add)
+  and chains each block's saves (`saving`), and `saveBlock(..., savedAt)`
+  writes through `updateBlockIf`. If an agent or another tab changed the
+  section since, nothing is saved and the editor shows "This section was
+  changed somewhere else… Reload to see the latest." Always save a block
+  through `saveProps`, never `saveBlock` directly.
 - Making a page (`new/actions.ts`) redirects to the editor, not Home (#18).
   e2e `makeSite` helpers wait for `/edit` and then `goto` Home, so tests
   that start on Home keep working; new tests can stay in the editor.

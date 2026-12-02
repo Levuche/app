@@ -87,7 +87,26 @@ export interface Block {
   props: Record<string, unknown>;
   /** Reading order on the page, from 0. */
   position: number;
+  /**
+   * When its settings were last saved. A save names the time it last saw,
+   * so a change made elsewhere meanwhile (an AI agent, another tab) isn't
+   * quietly overwritten (updateBlockIf).
+   */
+  updatedAt: string;
 }
+
+/** What a conditional block save did (updateBlockIf). */
+export type BlockSave =
+  { ok: true; updatedAt: string } | { ok: false; reason: 'gone' | 'changed' };
+
+/**
+ * A block's new saved time: now, or a millisecond after the last one when a
+ * save lands within the same millisecond, so each save gets its own time.
+ */
+const NEXT_UPDATED_AT = `CASE
+  WHEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now') > updated_at
+  THEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  ELSE strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds') END`;
 
 type PageRow = Omit<Page, 'isHome' | 'hidden' | 'removed'> &
   Record<'isHome' | 'hidden' | 'removed', 0 | 1>;
@@ -484,7 +503,8 @@ export function siteStore(
       (
         await db
           .prepare(
-            `SELECT b.id, b.type, b.props, b.position FROM blocks b
+            `SELECT b.id, b.type, b.props, b.position,
+             b.updated_at AS updatedAt FROM blocks b
              JOIN pages p ON p.id = b.page_id
              WHERE b.page_id = ?2 AND p.${OWN_SITE}
              ORDER BY b.position, b.created_at`
@@ -534,14 +554,40 @@ export function siteStore(
     async updateBlock(blockId: string, props: Record<string, unknown>) {
       const { meta } = await db
         .prepare(
-          `UPDATE blocks SET props = ?3,
-           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+          `UPDATE blocks SET props = ?3, updated_at = ${NEXT_UPDATED_AT}
            WHERE id = ?2 AND page_id IN
              (SELECT id FROM pages WHERE ${OWN_SITE})`
         )
         .bind(workspaceId, blockId, JSON.stringify(props))
         .run();
       return meta.changes > 0;
+    },
+
+    /**
+     * Replaces a block's settings only if it was last saved at `savedAt`,
+     * the time the one saving last saw (Block.updatedAt). Otherwise says
+     * whether the block is gone or was changed elsewhere meanwhile, and
+     * changes nothing.
+     */
+    async updateBlockIf(
+      blockId: string,
+      props: Record<string, unknown>,
+      savedAt: string
+    ): Promise<BlockSave> {
+      const row = await db
+        .prepare(
+          `UPDATE blocks SET props = ?3, updated_at = ${NEXT_UPDATED_AT}
+           WHERE id = ?2 AND updated_at = ?4 AND page_id IN
+             (SELECT id FROM pages WHERE ${OWN_SITE})
+           RETURNING updated_at AS updatedAt`
+        )
+        .bind(workspaceId, blockId, JSON.stringify(props), savedAt)
+        .first<{ updatedAt: string }>();
+      if (row) return { ok: true, updatedAt: row.updatedAt };
+      return {
+        ok: false,
+        reason: (await this.blockPage(blockId)) ? 'changed' : 'gone',
+      };
     },
 
     /** Takes a block off its page. False when it isn't this workspace's. */

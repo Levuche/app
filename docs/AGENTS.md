@@ -36,11 +36,36 @@ Each tool acts as the creator, through `src/lib/ops/access.ts`: `Actor`
 the creator's own Buildbase session, `not_found` for anyone else's). It
 never reads the dashboard's cookie.
 
-| Tool               | Permission   | Does                                                       |
-| ------------------ | ------------ | ---------------------------------------------------------- |
-| `list_sites`       | `sites:read` | The creator's pages: id, name, address, status, draft news |
-| `get_page`         | `sites:read` | One page of a draft: its sections, in order, with settings |
-| `get_user_profile` | (Buildbase)  | Who the agent is connected as                              |
+| Tool                 | Permission   | Does                                                         |
+| -------------------- | ------------ | ------------------------------------------------------------ |
+| `list_sites`         | `sites:read` | The creator's pages: id, name, address, status, draft news   |
+| `get_page`           | `sites:read` | One page of a draft: its sections, in order, with settings   |
+| `list_sections`      | `sites:read` | The sections a page can hold: type, name, what each shows    |
+| `get_section_schema` | `sites:read` | One section's settings as JSON Schema (from @levuche/ui)     |
+| `add_section`        | `sites:edit` | Adds a section to a page of the draft, at the end or a place |
+| `update_section`     | `sites:edit` | Changes some settings of a section; `null` empties one       |
+| `remove_section`     | `sites:edit` | Takes a section out of the draft                             |
+| `reorder_sections`   | `sites:edit` | Puts a page's sections in a new order (every id, once)       |
+| `get_user_profile`   | (Buildbase)  | Who the agent is connected as                                |
+
+The section tools (`src/lib/agent/draft-tools.ts`) need `SITE_EDIT` on the
+site as well, like the editor, and check strictly: a setting the section
+doesn't have, a value that doesn't fit (a link that won't open, a word
+outside a choice, a list item missing a part) or more items than a list
+takes is refused with `invalid_settings` and nothing is saved, where the
+editor keeps a half-typed value in the draft (`settingsProblems` in
+`src/lib/blocks.ts`). Required settings left empty aren't errors: the
+answer lists them as `still_needs`, and the section stays off the live
+page until they're filled. A picture must be one the site already keeps
+(`keptFiles`), or one the section already showed; an address from anywhere
+else is refused, so an agent can't put a stranger's picture or a tracking
+pixel on a page. Uploading pictures comes with `upload_picture`.
+
+An agent and the creator can change the same section at once. Each save
+goes through `updateBlockIf`, which writes only over the version it read
+(`blocks.updated_at`): an agent whose section changed meanwhile gets
+`conflict` and reads it again, and the editor shows "This section was
+changed somewhere else" instead of putting its older copy back.
 
 A tool the agent has no permission for stays listed; calling it answers
 403 `insufficient_scope`, and the agent asks the creator for it. Nothing an
@@ -50,8 +75,9 @@ are off.
 
 ## Testing
 
-`src/lib/agent/agent.test.ts` (with `npm test`) covers access, the tools,
-tokens and disconnecting. `e2e/agent.spec.ts` calls a local build's `/mcp`
+`src/lib/agent/agent.test.ts` (with `npm test`) covers access, the read
+tools, tokens and disconnecting; `src/lib/agent/draft-tools.test.ts` the
+section tools. `e2e/agent.spec.ts` calls a local build's `/mcp`
 with tokens minted with the test secret in `e2e/e2e.env`. On a deployed
 Worker, `npx @buildbase/sdk agent doctor --url https://app-dev.levuche.com/mcp`
 checks the sign-in documents and the tools.

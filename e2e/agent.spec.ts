@@ -124,8 +124,19 @@ test("an agent lists its tools and the creator's pages", async ({
     (tool) => tool.name
   );
   expect(names).toEqual(
-    expect.arrayContaining(['list_sites', 'get_page', 'get_user_profile'])
+    expect.arrayContaining([
+      'list_sites',
+      'get_page',
+      'list_sections',
+      'get_section_schema',
+      'add_section',
+      'update_section',
+      'remove_section',
+      'reorder_sections',
+      'get_user_profile',
+    ])
   );
+  expect(names).not.toContain('publish_site');
   expect(names).not.toContain('delete_workspace');
 
   const listed = await call(
@@ -222,4 +233,32 @@ test('a revoke call that names no agent is refused', async ({ request }) => {
     data: {},
   });
   expect(answer.status()).toBe(400);
+});
+
+test('an agent reads what a section takes, and changing a draft needs sites:edit', async ({
+  request,
+}) => {
+  const token = await tokenFor('e2e-agent-8');
+  const schema = await call(
+    request,
+    'tools/call',
+    { name: 'get_section_schema', arguments: { type: 'section-heading' } },
+    token
+  );
+  expect(schema.status()).toBe(200);
+  const result = (await schema.json()).result;
+  expect(result.isError ?? false).toBe(false);
+  expect(result.structuredContent.settings.required).toEqual(['title']);
+
+  const add = await call(
+    request,
+    'tools/call',
+    {
+      name: 'add_section',
+      arguments: { site_id: 'a'.repeat(24), type: 'section-heading' },
+    },
+    token
+  );
+  expect(add.status()).toBe(403);
+  expect(add.headers()['www-authenticate']).toContain('insufficient_scope');
 });
