@@ -15,7 +15,7 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | Route                                     | File(s) in `src/app/`                                       | What                                                                |
 | ----------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------- |
 | `/`                                       | `(app)/page.tsx`                                            | 0 sites → `/new`; 1 → its Home; more → "Your sites" grid            |
-| `/new`                                    | `(app)/new/{page,new-site-form,actions}.tsx`                | name + handle with live check, `createSite`                         |
+| `/new`                                    | `(app)/new/{page,new-site-form,actions}.tsx`                | name + handle with live check, `createSite`, then the Brand step    |
 | `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                        |
 | `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                         |
 | `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)             |
@@ -299,7 +299,14 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   700 ms, as the editor) and `savePageFrame`; its status line is
   `[data-brand-saving]`. Both screens share the draft theme, so a change on
   one shows on the other after a load. `pictureUploader` lives in
-  `edit/picture-uploader.ts` for both.
+  `edit/picture-uploader.ts` for both. Leaving the screen inside the app
+  saves a pick still waiting on its 700 ms.
+- First run (#18): `createSite` redirects to `/sites/id/brand?start=1`, the
+  Brand screen with h1 "Make it look like yours", `[data-first-run-step]`
+  "Step 2 of 2" (`/new` says "Step 1 of 2") and the primary link "Next:
+  fill in your page" to `/edit`. Nothing has to be picked. e2e helpers that
+  make a page expect `/brand\?start=1$` and strip it to get the id; a new
+  helper must too.
 - Page (`edit/page.tsx`): `SiteTabs current="page"`, then `PageEditor` with
   `heading` (h1 "Edit your page"), `help` (`GuideLink editing`), `notice`
   (`PrivacyReminder`) and `publishing` (`published`, `changes`, `paid`,

@@ -339,7 +339,7 @@ async function boughtSite(
     .getByLabel('Address')
     .fill(`a-${createHmac('sha256', session).digest('hex').slice(0, 8)}`);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
   const siteId = page.url().split('/sites/')[1].split('/')[0];
   const paid = await request.post('http://localhost:3101/e2e/paid', {
     data: { workspaceId: siteId },

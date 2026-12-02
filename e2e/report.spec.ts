@@ -53,9 +53,9 @@ async function liveSite(page: Page, request: APIRequestContext, name: string) {
   await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  // A new page opens in the editor (#18); these tests start from Home.
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit$/);
-  await page.goto(page.url().replace(/\/edit$/, ''));
+  // A new page opens on its brand step (#18); these tests start from Home.
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await page.goto(page.url().replace(/\/brand\?start=1$/, ''));
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   const id = page.url().split('/sites/')[1];
   await page.goto(`/sites/${id}/edit`);

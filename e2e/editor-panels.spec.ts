@@ -25,11 +25,11 @@ async function makeSite(page: Page, name: string) {
   await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
   return page
     .url()
     .split('/sites/')[1]
-    .replace(/\/edit$/, '');
+    .replace(/\/brand\?start=1$/, '');
 }
 
 const saved = (page: Page) =>
