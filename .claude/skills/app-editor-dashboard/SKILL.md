@@ -54,6 +54,9 @@ published). `ExampleThumb` (`src/components/example-thumb.tsx`) draws an
 example at 390 px and scales it, inert and hidden from screen readers,
 only once it nears the screen; pictures come from `examplesOrigin`
 (`src/lib/site.ts`: levuche.com for production, dev.levuche.com otherwise).
+It draws the example's own links and buttons, so never put it inside a
+link or button: it sits beside one whose `after:absolute after:inset-0`
+covers the card, and tests find cards with `getByRole`, which skips it.
 
 - `src/app/layout.tsx`: ThemeProvider (`data-lv`), BuildbaseProvider,
   `@buildbase/sdk/css` then `globals.css`; body `bg-lv-bg text-lv-text`.
