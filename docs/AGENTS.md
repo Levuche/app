@@ -45,8 +45,11 @@ into ChatGPT, Claude or another AI app: the `mcp` config on
 All of this (the screen, the menu item and the guide) shows only when the
 build sets `NEXT_PUBLIC_AGENTS=on` (`agentsOn` in
 `src/lib/buildbase-config.ts`): the dev and preview workflows and
-`e2e/e2e.env` do; production turns it on when its own agent client and
-secrets are set up.
+`e2e/e2e.env` do. Production builds with it only when the repository
+variable `PRODUCTION_AGENTS` is `on` (Settings > Secrets and variables >
+Actions > Variables). Set it after production's agent client and both
+Worker secrets are in place, then re-run the latest production deploy so
+the build picks it up. Clearing it and re-running turns agents off again.
 
 ## What an agent can do
 
@@ -55,51 +58,55 @@ Each tool acts as the creator, through `src/lib/ops/access.ts`: `Actor`
 the creator's own Buildbase session, `not_found` for anyone else's). It
 never reads the dashboard's cookie.
 
-| Tool                     | Permission      | Does                                                                 |
-| ------------------------ | --------------- | -------------------------------------------------------------------- |
-| `list_sites`             | `sites:read`    | The creator's pages: id, name, address, status, draft news           |
-| `get_page`               | `sites:read`    | One page of a draft: its sections, in order, with settings           |
-| `list_sections`          | `sites:read`    | The sections a page can hold: type, name, what each shows            |
-| `get_section_schema`     | `sites:read`    | One section's settings as JSON Schema (from @levuche/ui)             |
-| `get_section_catalog`    | `sites:read`    | Every section with all its settings, in one call                     |
-| `add_section`            | `sites:edit`    | Adds a section to a page of the draft, at the end or a place         |
-| `update_section`         | `sites:edit`    | Changes some settings of a section; `null` empties one               |
-| `remove_section`         | `sites:edit`    | Takes a section out of the draft                                     |
-| `reorder_sections`       | `sites:edit`    | Puts a page's sections in a new order (every id, once)               |
-| `upload_picture`         | `sites:edit`    | Keeps a picture with the site's own: its file, or an address         |
-| `read_link_card`         | `sites:edit`    | A link's title, description, picture and icon for a card             |
-| `get_design`             | `sites:read`    | The design, each page's layout, sharing words, every choice          |
-| `set_design`             | `sites:edit`    | Look, light or dark, two colours, font, page background              |
-| `set_page_layout`        | `sites:edit`    | A page beside (profile column) or in one column                      |
-| `set_sharing`            | `sites:edit`    | Search and sharing title and description, link tagging               |
-| `list_policies`          | `sites:read`    | Written policies, links to the creator's own, the kinds              |
-| `get_policy`             | `sites:read`    | One written policy's draft or newest version, its versions           |
-| `create_policy`          | `sites:edit`    | Starts a written policy as a draft (one of each kind)                |
-| `update_policy`          | `sites:edit`    | Changes a policy's draft: title, description, address, text          |
-| `discard_policy_draft`   | `sites:edit`    | Back to the newest published version                                 |
-| `remove_policy`          | `sites:edit`    | Removes a policy that was never published                            |
-| `set_policy_link`        | `sites:edit`    | Links (or unlinks) the creator's own policy page elsewhere           |
-| `list_versions`          | `sites:read`    | The published versions, newest first, and which one is live          |
-| `list_short_links`       | `sites:read`    | Short links: address, where each goes, tags and clicks               |
-| `publish_site`           | `sites:edit`    | What still needs a fix, and where the creator publishes              |
-| `publish_draft`          | `sites:live`    | Publishes the draft (Ask or Allow, below)                            |
-| `rollback_version`       | `sites:live`    | Makes another version the live one (Ask or Allow)                    |
-| `set_offline`            | `sites:live`    | Takes the page offline or back, admins only (Ask or Allow)           |
-| `set_hidden_from_search` | `sites:live`    | Hides the page from search or not (Ask or Allow)                     |
-| `create_site`            | `sites:manage`  | Makes a new, unpublished page with a name and address (Ask or Allow) |
-| `change_address`         | `sites:manage`  | Gives a page a new address, admins only (Ask or Allow)               |
-| `set_preview_link`       | `sites:manage`  | Turns the private preview link on or off (Ask or Allow)              |
-| `ask_to_look_again`      | `sites:manage`  | Asks the Levuche team to look again at a paused page                 |
-| `delete_site`            | `sites:delete`  | Deletes a page, back for 30 days, admins only (Ask or Allow)         |
-| `restore_site`           | `sites:delete`  | Brings a deleted page back, admins only (Ask or Allow)               |
-| `list_team`              | `sites:team`    | Who works on a page, and invitations waiting, admins only            |
-| `invite_to_team`         | `sites:team`    | Emails someone an invitation with a role (Ask or Allow)              |
-| `change_team_role`       | `sites:team`    | Gives a teammate another role (Ask or Allow)                         |
-| `remove_from_team`       | `sites:team`    | Takes a teammate off the page (Ask or Allow)                         |
-| `withdraw_invitation`    | `sites:team`    | Withdraws an invitation not yet accepted (Ask or Allow)              |
-| `buy_site`               | `sites:billing` | Asks the creator to buy a page; always waits, they pay themselves    |
-| `get_request`            | `sites:read`    | What came of a request that waited for the creator                   |
-| `get_user_profile`       | (Buildbase)     | Who the agent is connected as                                        |
+| Tool                      | Permission      | Does                                                                 |
+| ------------------------- | --------------- | -------------------------------------------------------------------- |
+| `list_sites`              | `sites:read`    | The creator's pages: id, name, address, status, draft news           |
+| `get_page`                | `sites:read`    | One page of a draft: its sections, in order, with settings           |
+| `list_sections`           | `sites:read`    | The sections a page can hold: type, name, what each shows            |
+| `get_section_schema`      | `sites:read`    | One section's settings as JSON Schema (from @levuche/ui)             |
+| `get_section_catalog`     | `sites:read`    | Every section with all its settings, in one call                     |
+| `add_section`             | `sites:edit`    | Adds a section to a page of the draft, at the end or a place         |
+| `update_section`          | `sites:edit`    | Changes some settings of a section; `null` empties one               |
+| `remove_section`          | `sites:edit`    | Takes a section out of the draft                                     |
+| `reorder_sections`        | `sites:edit`    | Puts a page's sections in a new order (every id, once)               |
+| `upload_picture`          | `sites:edit`    | Keeps a picture with the site's own: its file, or an address         |
+| `read_link_card`          | `sites:edit`    | A link's title, description, picture and icon for a card             |
+| `get_design`              | `sites:read`    | The design, each page's layout, sharing words, every choice          |
+| `set_design`              | `sites:edit`    | Look, light or dark, two colours, font, page background              |
+| `set_page_layout`         | `sites:edit`    | A page beside (profile column) or in one column                      |
+| `set_sharing`             | `sites:edit`    | Search and sharing title and description, link tagging               |
+| `list_policies`           | `sites:read`    | Written policies, links to the creator's own, the kinds              |
+| `get_policy`              | `sites:read`    | One written policy's draft or newest version, its versions           |
+| `create_policy`           | `sites:edit`    | Starts a written policy as a draft (one of each kind)                |
+| `update_policy`           | `sites:edit`    | Changes a policy's draft: title, description, address, text          |
+| `discard_policy_draft`    | `sites:edit`    | Back to the newest published version                                 |
+| `remove_policy`           | `sites:edit`    | Removes a policy that was never published                            |
+| `set_policy_link`         | `sites:edit`    | Links (or unlinks) the creator's own policy page elsewhere           |
+| `list_versions`           | `sites:read`    | The published versions, newest first, and which one is live          |
+| `list_short_links`        | `sites:read`    | Short links: address, where each goes, tags and clicks               |
+| `publish_site`            | `sites:edit`    | What still needs a fix, and where the creator publishes              |
+| `publish_draft`           | `sites:live`    | Publishes the draft (Ask or Allow, below)                            |
+| `rollback_version`        | `sites:live`    | Makes another version the live one (Ask or Allow)                    |
+| `set_offline`             | `sites:live`    | Takes the page offline or back, admins only (Ask or Allow)           |
+| `set_hidden_from_search`  | `sites:live`    | Hides the page from search or not (Ask or Allow)                     |
+| `create_short_link`       | `sites:live`    | Makes a short link under the page's address (Ask or Allow)           |
+| `change_short_link`       | `sites:live`    | Changes where a short link goes, or its tags (Ask or Allow)          |
+| `publish_policy`          | `sites:live`    | Publishes a policy's draft, for the next publish or now (Ask/Allow)  |
+| `set_policy_on_live_page` | `sites:live`    | Puts a policy on the live page now, or takes it off (Ask or Allow)   |
+| `create_site`             | `sites:manage`  | Makes a new, unpublished page with a name and address (Ask or Allow) |
+| `change_address`          | `sites:manage`  | Gives a page a new address, admins only (Ask or Allow)               |
+| `set_preview_link`        | `sites:manage`  | Turns the private preview link on or off (Ask or Allow)              |
+| `ask_to_look_again`       | `sites:manage`  | Asks the Levuche team to look again at a paused page                 |
+| `delete_site`             | `sites:delete`  | Deletes a page, back for 30 days, admins only (Ask or Allow)         |
+| `restore_site`            | `sites:delete`  | Brings a deleted page back, admins only (Ask or Allow)               |
+| `list_team`               | `sites:team`    | Who works on a page, and invitations waiting, admins only            |
+| `invite_to_team`          | `sites:team`    | Emails someone an invitation with a role (Ask or Allow)              |
+| `change_team_role`        | `sites:team`    | Gives a teammate another role (Ask or Allow)                         |
+| `remove_from_team`        | `sites:team`    | Takes a teammate off the page (Ask or Allow)                         |
+| `withdraw_invitation`     | `sites:team`    | Withdraws an invitation not yet accepted (Ask or Allow)              |
+| `buy_site`                | `sites:billing` | Asks the creator to buy a page; always waits, they pay themselves    |
+| `get_request`             | `sites:read`    | What came of a request that waited for the creator                   |
+| `get_user_profile`        | (Buildbase)     | Who the agent is connected as                                        |
 
 The section tools (`src/lib/agent/draft-tools.ts`) need `SITE_EDIT` on the
 site as well, like the editor, and check strictly: a setting the section
@@ -171,17 +178,15 @@ listed as a change.
 The policy tools (`src/lib/agent/policy-tools.ts`) do what the Policies
 screens do, through `checkPolicyFields`, `checkLegalHref` and
 `withLegalLink`: an agent writes and changes drafts and sets links to the
-creator's own policy pages. Publishing a policy's version stays with the
-creator, so a policy an agent wrote reaches visitors only once the creator
-publishes that version and then the page; only a policy that was never
-published can be removed. A link change is listed on Publish (`policy`).
+creator's own policy pages. Publishing a policy's version, and putting it
+on the live page now, are in the `live` group below
+(`src/lib/agent/link-policy-actions.ts`), so they ask the creator first by
+default; only a policy that was never published can be removed. A link
+change is listed on Publish (`policy`).
 
-Kept for the creator, in the app, because they reach visitors at once or
-can't be undone: publishing, buying, going back to an older version,
-publishing a policy's version, removing a published policy, putting a
-policy on the live page now, hiding from search engines, short
-links, changing the address, taking the page offline, deleting it, and the
-team.
+Everything beyond the draft goes through "Ask or Allow" below. Kept for the
+creator, in the app, because they can't be undone: removing a published
+policy and removing a short link (its clicks go with it).
 
 The server also offers one prompt, `build_my_page` (`src/lib/agent/prompts.ts`,
 `sites:read`): the creator says what the page is for (`about`, at most
@@ -203,7 +208,7 @@ The creator asked for agents to do everything they can do in Levuche, with
 the choice of being asked each time. These actions come in groups, each
 with its own permission: `live` (publish, roll back, offline, search,
 short links, policies), `manage` (new page, address, preview link, asking
-for a second look), `delete` (delete and restore, removing a policy),
+for a second look), `delete` (delete a page and bring it back),
 `team` (members and invitations) and `billing` (buying a page). For each
 of the first four the creator chooses "Ask me each time" (the default) or
 "Allow without asking"; buying always asks.

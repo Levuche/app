@@ -70,14 +70,14 @@ Use `getUser()` only where a signed-out visitor is fine, and handle `null`.
 
 ## Settings
 
-| Name                                 | Where                                                                                 | Value                                                           |
-| ------------------------------------ | ------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `NEXT_PUBLIC_BUILDBASE_ORG_ID`       | repository variable `BUILDBASE_ORG_ID`                                                | The org id from the Buildbase console                           |
-| `NEXT_PUBLIC_BUILDBASE_ENVIRONMENT`  | repository variable `BUILDBASE_ENVIRONMENT`                                           | The development environment's key; production leaves it empty   |
-| `NEXT_PUBLIC_BUILDBASE_CLIENT_ID`    | repository variables `BUILDBASE_CLIENT_ID` (dev) and `BUILDBASE_PRODUCTION_CLIENT_ID` | The app's own sign-in client                                    |
-| `NEXT_PUBLIC_BUILDBASE_REDIRECT_URL` | set in the workflows                                                                  | `https://app-dev.levuche.com` or `https://app.levuche.com`      |
-| `NEXT_PUBLIC_AGENTS`                 | set in the workflows                                                                  | `on` shows AI agents ([AGENTS.md](AGENTS.md)); dev only for now |
-| `BUILDBASE_CLIENT_SECRET`            | Worker secret                                                                         | The client's secret ([DEPLOY.md](DEPLOY.md#runtime-secrets))    |
+| Name                                 | Where                                                                                 | Value                                                         |
+| ------------------------------------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `NEXT_PUBLIC_BUILDBASE_ORG_ID`       | repository variable `BUILDBASE_ORG_ID`                                                | The org id from the Buildbase console                         |
+| `NEXT_PUBLIC_BUILDBASE_ENVIRONMENT`  | repository variable `BUILDBASE_ENVIRONMENT`                                           | The development environment's key; production leaves it empty |
+| `NEXT_PUBLIC_BUILDBASE_CLIENT_ID`    | repository variables `BUILDBASE_CLIENT_ID` (dev) and `BUILDBASE_PRODUCTION_CLIENT_ID` | The app's own sign-in client                                  |
+| `NEXT_PUBLIC_BUILDBASE_REDIRECT_URL` | set in the workflows                                                                  | `https://app-dev.levuche.com` or `https://app.levuche.com`    |
+| `NEXT_PUBLIC_AGENTS`                 | dev: set in the workflow; production: the `PRODUCTION_AGENTS` repository variable     | `on` shows AI agents ([AGENTS.md](AGENTS.md))                 |
+| `BUILDBASE_CLIENT_SECRET`            | Worker secret                                                                         | The client's secret ([DEPLOY.md](DEPLOY.md#runtime-secrets))  |
 
 The app's sign-in client is made in the Buildbase console by an owner, in the
 same environment, with these redirect URLs:
