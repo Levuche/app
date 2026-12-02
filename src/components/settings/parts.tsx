@@ -67,7 +67,8 @@ export function FieldRow({
   /** From useId(): the help line is `${id}-help`, the label `${id}-label`. */
   id: string;
   field: SettingField;
-  layout?: 'inline' | 'stacked';
+  /** `end`: the label, then the control at the row's end (a switch). */
+  layout?: 'inline' | 'stacked' | 'end';
   /** The control the label names; left out, the label is a plain span. */
   labelFor?: string;
   children: ReactNode;
@@ -94,7 +95,9 @@ export function FieldRow({
       className={
         layout === 'inline'
           ? 'grid grid-cols-1 gap-1.5 @min-[20rem]:grid-cols-[7.5rem_minmax(0,1fr)] @min-[20rem]:items-center @min-[20rem]:gap-x-3'
-          : 'flex flex-col gap-1.5'
+          : layout === 'end'
+            ? 'min-h-control grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5'
+            : 'flex flex-col gap-1.5'
       }
     >
       <div className="flex min-w-0 items-center gap-1">
@@ -123,15 +126,13 @@ export function FieldRow({
         <p
           id={ids.help}
           hidden={!shown}
-          className="text-lv-text-2 text-small m-0 @min-[20rem]:col-span-full"
+          className="text-lv-text-2 text-small col-span-full m-0"
         >
           {field.help}
         </p>
       ) : null}
       {after ? (
-        <div className="flex flex-col gap-1.5 @min-[20rem]:col-span-full">
-          {after}
-        </div>
+        <div className="col-span-full flex flex-col gap-1.5">{after}</div>
       ) : null}
     </div>
   );

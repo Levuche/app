@@ -37,6 +37,7 @@ const {
   withStarsTwinkle,
   ACCENT_PRESETS,
   BACKGROUND_PRESETS,
+  DESIGN_FONTS,
   DESIGN_SCHEMES,
   GRADIENT_ANGLES,
   PAGE_BACKGROUNDS,
@@ -152,9 +153,27 @@ test('going back to the look keeps the font', () => {
 test('a font replaces the look’s second font', () => {
   const bold = lookDesign('bold');
   assert.ok(bold.displayFont);
+  assert.equal(designFont(bold), 'heavy-plain');
   const book = withFont(bold, 'book');
   assert.equal(designFont(book), 'book');
-  assert.equal(book.displayFont, undefined);
+  // Drawn with Book for headings too, not the look's heavy font.
+  assert.equal(designTheme(book).displayFont, designTheme(book).font);
+});
+
+test('a pair puts its display font on headings over plain words', () => {
+  const pair = withFont(lookDesign('clean'), 'book-plain');
+  assert.equal(designFont(pair), 'book-plain');
+  const theme = designTheme(pair);
+  assert.equal(theme.font, designTheme(lookDesign('clean')).font);
+  assert.equal(theme.displayFont, designTheme(lookDesign('paper')).font);
+  // Back to one font for everything.
+  const plain = withFont(pair, 'plain');
+  assert.equal(designFont(plain), 'plain');
+  assert.equal(designTheme(plain).displayFont, theme.font);
+  // Every choice reads back as itself.
+  for (const one of DESIGN_FONTS)
+    assert.equal(designFont(withFont({}, one.id)), one.id, one.id);
+  assert.equal(withFont(pair, 'comic'), pair);
 });
 
 test('colours mix and pick readable words', () => {

@@ -37,6 +37,7 @@ import { CreatorPage } from '@/components/creator-page';
 import { IconButton } from '@/components/icon-button';
 import { pageBlocks } from '@/components/page-blocks';
 import { PictureUploads } from '@/components/settings-fields';
+import { SwatchThemeProvider } from '@/components/settings/swatch-theme';
 import { Sheet } from '@/components/sheet';
 import { blockPanel, blockProblems, readyProps } from '@/lib/blocks';
 import { buttonClasses } from '@/lib/button';
@@ -815,7 +816,7 @@ export function PageEditor({
     showSetting.current = null;
     const panel = settingsRef.current;
     if (path === null || !panel) return;
-    const field = path
+    let field = path
       ? pathsUp(path)
           .map((path) =>
             panel.querySelector<HTMLElement>(
@@ -824,6 +825,12 @@ export function PageEditor({
           )
           .find(Boolean)
       : null;
+    // A setting hidden until another is set (#177) opens that one instead.
+    const showsWith = field?.dataset.showsWith;
+    if (field && showsWith)
+      field = panel.querySelector<HTMLElement>(
+        `[data-setting="${CSS.escape(showsWith)}"]`
+      );
     const control = field?.querySelector<HTMLElement>(
       // Not a row's Help button, which sits before its control.
       'input:not([type="file"]), textarea, select, button:not([data-help])'
@@ -1140,21 +1147,23 @@ export function PageEditor({
                             />
                           ) : null}
                           <PictureUploads.Provider value={uploadPicture}>
-                            <SectionSettings
-                              id={`section-${block.id}`}
-                              settings={info.settings}
-                              look={info.look}
-                              values={block.props}
-                              disabled={readOnly}
-                              panel={panels[block.id]}
-                              onPanel={(panel) =>
-                                setPanels((was) => ({
-                                  ...was,
-                                  [block.id]: panel,
-                                }))
-                              }
-                              onChange={(props) => change(block, props)}
-                            />
+                            <SwatchThemeProvider value={theme}>
+                              <SectionSettings
+                                id={`section-${block.id}`}
+                                settings={info.settings}
+                                look={info.look}
+                                values={block.props}
+                                disabled={readOnly}
+                                panel={panels[block.id]}
+                                onPanel={(panel) =>
+                                  setPanels((was) => ({
+                                    ...was,
+                                    [block.id]: panel,
+                                  }))
+                                }
+                                onChange={(props) => change(block, props)}
+                              />
+                            </SwatchThemeProvider>
                           </PictureUploads.Provider>
                           {readOnly ? null : (
                             <div className="border-lv-border -mx-1 flex flex-wrap gap-1 border-t-2 pt-3">

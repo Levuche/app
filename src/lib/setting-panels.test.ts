@@ -54,12 +54,14 @@ test("Profile's settings sit where the plan says", () => {
     'highlight',
     'avatar',
     'verified',
+    'verifiedLabel',
     'badge',
     'wordRing',
   ]);
   assert.ok(names('style').includes('nameColor'));
   assert.ok(names('style').includes('wordRingSpeed'));
-  assert.deepEqual(names('more'), ['verifiedLabel']);
+  // The tick's words show under the tick (#177), so More has only Hide on.
+  assert.deepEqual(names('more'), []);
 });
 
 test('the shared look is on Style, and Hide on on More', () => {
