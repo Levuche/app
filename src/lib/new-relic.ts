@@ -107,6 +107,7 @@ export function newRelicBootstrap(config: NewRelicConfig): string {
 type Attributes = Record<string, string>;
 type Agent = {
   noticeError?: (error: Error, attributes?: Attributes) => void;
+  setUserId?: (id: string | null) => void;
 };
 type Scope = {
   newrelic?: Agent;
@@ -117,40 +118,36 @@ type Scope = {
 const RETRY_MS = 500;
 const RETRY_FOR_MS = 15_000;
 const MAX_QUEUED = 20;
-const queued: { error: Error; attributes: Attributes }[] = [];
+const queued: ((agent: Agent) => void)[] = [];
 let timer: ReturnType<typeof setInterval> | null = null;
 
+const browserScope = (): Scope | undefined =>
+  typeof window === 'undefined' ? undefined : (window as unknown as Scope);
+
 /**
- * Sends an error from one of the app's error pages to New Relic, with where
- * it was caught and Next.js's digest (the code the page shows the creator).
- * The agent loads after the page, so an early error waits up to 15 seconds
- * for it; with the agent off or blocked, nothing happens. Never throws.
+ * Runs `call` with the agent once it has loaded. The agent loads after the
+ * page, so a call made early waits up to 15 seconds for it; with the agent
+ * off or blocked, nothing happens. Never throws.
  */
-export function reportError(
-  error: Error & { digest?: string },
-  where: string,
-  scope: Scope | undefined = typeof window === 'undefined'
-    ? undefined
-    : (window as unknown as Scope)
-): void {
+function withAgent(scope: Scope | undefined, call: (agent: Agent) => void) {
   if (!scope) return;
-  try {
-    const attributes: Attributes = { boundary: where };
-    if (error.digest) attributes.digest = error.digest;
-    if (scope.newrelic?.noticeError) {
-      scope.newrelic.noticeError(error, attributes);
-      return;
+  const run = (agent: Agent) => {
+    try {
+      call(agent);
+    } catch {
+      // Reporting must never break the page itself.
     }
+  };
+  try {
+    if (scope.newrelic?.noticeError) return run(scope.newrelic);
     if (queued.length >= MAX_QUEUED) return;
-    queued.push({ error, attributes });
+    queued.push(run);
     if (timer) return;
     const started = Date.now();
     timer = scope.setInterval(() => {
       const agent = scope.newrelic;
-      if (agent?.noticeError) {
-        for (const item of queued.splice(0))
-          agent.noticeError(item.error, item.attributes);
-      }
+      if (agent?.noticeError)
+        for (const waiting of queued.splice(0)) waiting(agent);
       if (!queued.length || Date.now() - started > RETRY_FOR_MS) {
         queued.length = 0;
         if (timer) scope.clearInterval(timer);
@@ -158,6 +155,33 @@ export function reportError(
       }
     }, RETRY_MS);
   } catch {
-    // Reporting must never break the error page itself.
+    // As above.
   }
+}
+
+/**
+ * Sends an error from one of the app's error pages to New Relic, with where
+ * it was caught and Next.js's digest (the code the page shows the creator).
+ */
+export function reportError(
+  error: Error & { digest?: string },
+  where: string,
+  scope: Scope | undefined = browserScope()
+): void {
+  const attributes: Attributes = { boundary: where };
+  if (error.digest) attributes.digest = error.digest;
+  withAgent(scope, (agent) => agent.noticeError?.(error, attributes));
+}
+
+/**
+ * Ties what New Relic records from here on to the signed-in account (#168),
+ * so a creator's report can be matched to their errors. Only the Buildbase
+ * user id, never an email or a name; null on sign-out.
+ */
+export function setErrorUser(
+  userId: string | null,
+  scope: Scope | undefined = browserScope()
+): void {
+  const id = userId?.trim() || null;
+  withAgent(scope, (agent) => agent.setUserId?.(id));
 }
