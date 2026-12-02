@@ -46,7 +46,8 @@ for the policies a creator writes in Levuche, with versions (#10),
 `0011_report_alerts.sql` for the team's one email per reported site a day,
 `0012_agent_revocations.sql` for AI agents a creator disconnected and
 `0013_agent_changes.sql` for what AI agents changed in a draft, for the
-Publish screen ([AGENTS.md](AGENTS.md)):
+Publish screen, and `0014_agent_uploads.sql` for the pictures agents copied
+in, by their request key ([AGENTS.md](AGENTS.md)):
 
 | Table               | One row per                                                                          |
 | ------------------- | ------------------------------------------------------------------------------------ |
@@ -67,6 +68,7 @@ Publish screen ([AGENTS.md](AGENTS.md)):
 | `report_alerts`     | reported site and UTC day the team was emailed about; cleared after a week           |
 | `agent_revocations` | creator and AI agent: when the agent was disconnected; older tokens are refused      |
 | `agent_changes`     | a section an AI agent added, changed or removed, or a page it reordered              |
+| `agent_uploads`     | site and request key: the picture an agent's upload_picture kept                     |
 
 A site's status is one of `unpublished`, `live`, `offline` (taken down by
 the creator), `paused` (by the Levuche team) or `deleted`. Any change to a

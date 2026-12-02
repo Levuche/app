@@ -20,7 +20,8 @@
   // the app keeps its own counters apart from the website's (471xx, 472xx).
   // Bindings aren't inherited, so env.dev repeats it with its own id.
   // Reading a linked page for a link card (#5): 30 a minute per creator, so
-  // the app can't be made to fetch pages in bulk.
+  // the app can't be made to fetch pages in bulk. AI agents' calls to /mcp:
+  // 120 a minute per creator and agent (docs/AGENTS.md).
   "ratelimits": [
     {
       "name": "AUTH_LIMITER",
@@ -31,6 +32,11 @@
       "name": "LINK_LIMITER",
       "namespace_id": "47104",
       "simple": { "limit": 30, "period": 60 },
+    },
+    {
+      "name": "AGENT_LIMITER",
+      "namespace_id": "47105",
+      "simple": { "limit": 120, "period": 60 },
     },
   ],
   // The app's own database: sites, pages, blocks, layouts and published
@@ -73,6 +79,11 @@
           "name": "LINK_LIMITER",
           "namespace_id": "47204",
           "simple": { "limit": 30, "period": 60 },
+        },
+        {
+          "name": "AGENT_LIMITER",
+          "namespace_id": "47205",
+          "simple": { "limit": 120, "period": 60 },
         },
       ],
       "d1_databases": [

@@ -36,9 +36,9 @@ import {
   siteIdInput,
 } from './tools.ts';
 
-/** What a picture field takes from an agent, until upload_picture comes. */
+/** What a picture field takes from an agent. */
 export const PICTURE_NOTE =
-  'Only a picture this site already has: an address from get_page that starts with the app’s /files/ address.';
+  'Only a picture this site already has: an address from upload_picture, or one from get_page that starts with the app’s /files/ address.';
 
 const sectionIdInput = {
   type: 'string',

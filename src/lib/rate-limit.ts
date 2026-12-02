@@ -1,9 +1,7 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { NextResponse } from 'next/server';
 
-type Limiter = {
-  limit(options: { key: string }): Promise<{ success: boolean }>;
-};
+import type { Limiter } from './limiters.ts';
 
 /**
  * A 429 answer when this address has signed in or out too often (the
@@ -30,18 +28,6 @@ export async function authRateLimited(request: Request, route: string) {
   return null;
 }
 
-/**
- * Whether `key` has used up its tries on the LINK_LIMITER binding (reading a
- * linked page, #5). Off the Worker there is no binding, and a failing
- * binding never blocks anyone.
- */
-export async function linkReadsUsedUp(key: string) {
-  try {
-    const { env } = getCloudflareContext();
-    const limiter = (env as unknown as { LINK_LIMITER?: Limiter }).LINK_LIMITER;
-    const result = await limiter?.limit({ key });
-    return Boolean(result && !result.success);
-  } catch {
-    return false;
-  }
-}
+// The limits counted without an answer to send, apart so code that runs
+// outside Next (the agent tools, tests) can use them.
+export { agentCallsUsedUp, linkReadsUsedUp } from './limiters.ts';
