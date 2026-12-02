@@ -523,12 +523,21 @@ export function DesignPanel({
                 className="peer sr-only"
               />
               <span className={`${tile} items-start`}>
-                <span
-                  aria-hidden
-                  className="text-title leading-none font-bold"
-                  style={{ fontFamily: one.font }}
-                >
-                  Aa
+                <span aria-hidden className="flex items-baseline gap-1.5">
+                  <span
+                    className="text-title leading-none font-bold"
+                    style={{ fontFamily: one.display ?? one.font }}
+                  >
+                    Aa
+                  </span>
+                  {one.display ? (
+                    <span
+                      className="text-lv-text-2 leading-none"
+                      style={{ fontFamily: one.font }}
+                    >
+                      Aa
+                    </span>
+                  ) : null}
                 </span>
                 <span className="font-semibold">{one.label}</span>
               </span>

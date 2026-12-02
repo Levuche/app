@@ -61,6 +61,11 @@ Choose the page's name at the top, next to the Levuche logo, then pick
 another page. With more than one page, the Levuche logo opens the list of
 them.
 
+Each page in that list shows whether it's live, the version visitors see
+and when you published it, and **Changes not live yet** when you've changed
+it since. A live page's link opens it in a new tab, and **Edit** goes
+straight to its editor.
+
 ## Rename a page or change its picture
 
 In **Settings**, open **Name, picture and address** and choose **Change
