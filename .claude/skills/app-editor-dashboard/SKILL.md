@@ -591,6 +591,18 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   "Use the page's colour" (or "Use the default") to unset. Escape closes
   it and focus stays on the swatch. A code isSafeColor can't read says so
   under the row once the box is left; it is still saved as typed.
+- Pictures (#179): one row, `PictureControl` in `settings/picture.tsx`: a
+  48px thumbnail (a dashed tile when unset, a picture icon "Can't show
+  this picture" when it won't load), Upload or Replace (the file box drawn
+  as a button, named "Upload profile picture"), Remove, and "Use an
+  address" (`aria-pressed`, not `aria-expanded`), which shows the address
+  box, labelled "<label> address" so `getByLabel(/^Profile picture/)`
+  still reads the value. It starts open for an address not uploaded here.
+  A file dropped on `[data-picture-row]` uploads too. The status line is
+  the shared `usePictureUpload`/`UploadStatus`, which the Design tab's
+  `PictureUpload` uses as well. A part picked on the page focuses the first
+  shown control of its setting (hidden ones are skipped), so a picture
+  with no address gets its upload button.
 - Saving: debounce 700 ms per block, `beforeunload` warning while pending,
   actions return `EditResult`. Limits: 60 blocks a page, 20,000 chars a
   block.

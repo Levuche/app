@@ -207,7 +207,8 @@ test('an open section’s settings are in Content, Style and More tabs (#175)', 
     .locator('[data-edit="avatar"]')
     .click();
   await expect(tab('Content')).toHaveAttribute('aria-selected', 'true');
-  await expect(profile.getByLabel(/^Profile picture/)).toBeFocused();
+  // Its upload, the first part of its row with no address typed (#179).
+  await expect(profile.getByLabel('Upload profile picture')).toBeFocused();
 });
 
 test('a choice shows every option as buttons, and Auto leaves it out (#176)', async ({

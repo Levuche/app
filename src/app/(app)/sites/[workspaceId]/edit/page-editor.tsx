@@ -856,10 +856,13 @@ export function PageEditor({
       field = panel.querySelector<HTMLElement>(
         `[data-setting="${CSS.escape(showsWith)}"]`
       );
-    const control = field?.querySelector<HTMLElement>(
-      // Not a row's Help button, which sits before its control.
-      'input:not([type="file"]), textarea, select, button:not([data-help])'
-    );
+    // The first control shown (a picture's address box may be folded
+    // away, #179), but not a row's Help button, which sits before it.
+    const control = [
+      ...(field?.querySelectorAll<HTMLElement>(
+        'input, textarea, select, button:not([data-help])'
+      ) ?? []),
+    ].find((one) => !one.closest('[hidden]'));
     const target =
       control ?? panel.querySelector<HTMLElement>('button[aria-expanded]');
     target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
