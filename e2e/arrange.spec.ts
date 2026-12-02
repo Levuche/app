@@ -50,7 +50,7 @@ async function arrangeOnComputer(page: Page) {
 }
 
 const links = (page: Page) =>
-  page.locator('[data-arrange-section][aria-label^="Links:"]');
+  page.locator('[data-arrange-section][data-place^="Links:"]');
 
 test('a creator resizes a section on the computer screen, and it stays (#9)', async ({
   page,
@@ -65,21 +65,21 @@ test('a creator resizes a section on the computer screen, and it stays (#9)', as
   // screen readers hear where it is now.
   const wide = Number(
     /(\d+) columns wide/.exec(
-      (await links(page).getAttribute('aria-label'))!
+      (await links(page).getAttribute('data-place'))!
     )![1]
   );
   await links(page).focus();
   await page.keyboard.press('Shift+ArrowLeft');
   const narrower = new RegExp(`^Links: .*${wide - 1} columns wide`);
   await expect(page.locator('[data-arrange-said]')).toHaveText(narrower);
-  await expect(links(page)).toHaveAttribute('aria-label', narrower);
+  await expect(links(page)).toHaveAttribute('data-place', narrower);
   await expect(startOver).toBeEnabled();
   await saved(page);
 
   // Still so after a reload: it was saved with the draft.
   await page.reload();
   await arrangeOnComputer(page);
-  await expect(links(page)).toHaveAttribute('aria-label', narrower);
+  await expect(links(page)).toHaveAttribute('data-place', narrower);
 
   // The phone keeps its own arrangement.
   await page
@@ -93,18 +93,18 @@ test('a creator resizes a section on the computer screen, and it stays (#9)', as
 test('undo and Start over take an arrangement back (#9)', async ({ page }) => {
   await openEditor(page, 'Undone');
   await arrangeOnComputer(page);
-  const before = await links(page).getAttribute('aria-label');
+  const before = await links(page).getAttribute('data-place');
 
   await links(page).focus();
   await page.keyboard.press('Shift+ArrowLeft');
-  await expect(links(page)).not.toHaveAttribute('aria-label', before!);
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(links(page)).toHaveAttribute('aria-label', before!);
-  await page.getByRole('button', { name: 'Redo' }).click();
-  await expect(links(page)).not.toHaveAttribute('aria-label', before!);
+  await expect(links(page)).not.toHaveAttribute('data-place', before!);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(links(page)).toHaveAttribute('data-place', before!);
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect(links(page)).not.toHaveAttribute('data-place', before!);
 
   await page.getByRole('button', { name: 'Start over' }).click();
-  await expect(links(page)).toHaveAttribute('aria-label', before!);
+  await expect(links(page)).toHaveAttribute('data-place', before!);
   await expect(page.getByRole('button', { name: 'Start over' })).toBeDisabled();
   await saved(page);
 

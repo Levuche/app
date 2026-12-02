@@ -328,7 +328,7 @@ export function ArrangeBoard({
                 type="button"
                 data-arrange-section={section.id}
                 aria-describedby={`${id}-how`}
-                aria-label={placeWords(section.name, place)}
+                data-place={placeWords(section.name, place)}
                 className={`bg-lv-card text-lv-text rounded-tile flex size-full cursor-grab touch-none flex-col items-start justify-start gap-0.5 overflow-hidden border-2 p-2 text-start select-none focus-visible:outline-2 focus-visible:outline-offset-2 active:cursor-grabbing ${
                   active ? 'border-lv-primary' : 'border-lv-border'
                 }`}
@@ -339,10 +339,15 @@ export function ArrangeBoard({
                 onPointerUp={end}
                 onPointerCancel={end}
               >
-                <span className="text-small truncate font-semibold">
+                {/* Named by what it shows: the name, then where it is
+                    in words for screen readers, which the size stands for. */}
+                <span className="text-small max-w-full truncate font-semibold">
                   {section.name}
+                  <span className="sr-only">
+                    {placeWords(section.name, place).slice(section.name.length)}
+                  </span>
                 </span>
-                <span className="text-lv-text-2 text-small">
+                <span aria-hidden className="text-lv-text-2 text-small">
                   {place.w} × {place.h}
                 </span>
               </button>
