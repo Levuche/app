@@ -63,15 +63,20 @@ export function ExampleIdeas({ workspaceId }: { workspaceId: string }) {
       </p>
       <ul className="m-0 flex list-none flex-wrap gap-4 p-0">
         {ideas.map((example) => (
-          <li key={`${example.category}/${example.slug}`}>
+          <li
+            key={`${example.category}/${example.slug}`}
+            className="group relative flex flex-col items-center gap-2"
+          >
+            <ExampleThumb example={example} width={120} height={200} />
+            {/* The drawn page has buttons of its own, so it sits beside the
+                button, and the button covers the whole card. */}
             <button
               type="button"
               aria-haspopup="dialog"
-              className="text-lv-text hover:text-lv-link flex cursor-pointer flex-col items-center gap-2 border-0 bg-transparent p-0 font-[inherit] font-semibold"
+              className="text-lv-text group-hover:text-lv-link text-small cursor-pointer border-0 bg-transparent p-0 font-[inherit] font-semibold after:absolute after:inset-0"
               onClick={() => show(example)}
             >
-              <ExampleThumb example={example} width={120} height={200} />
-              <span className="text-small">{example.name}</span>
+              {example.name}
             </button>
           </li>
         ))}

@@ -164,7 +164,7 @@ test('a new page offers examples under the form, and one starts the page', async
   await expect(
     picker.getByRole('heading', { name: 'Or start from an example' })
   ).toBeVisible();
-  const examples = picker.locator('[data-example-list] a');
+  const examples = picker.locator('[data-example-list]').getByRole('link');
   await expect(examples).toHaveCount(6);
   await picker
     .getByRole('button', { name: 'Fitness and wellness', exact: true })
@@ -199,10 +199,10 @@ test('the overview shows ideas, and adds one’s sections only when asked', asyn
   await expect(
     ideas.getByRole('heading', { name: 'Ideas for your page' })
   ).toBeVisible();
-  await expect(ideas.locator('li button')).toHaveCount(3);
+  await expect(ideas.getByRole('listitem').getByRole('button')).toHaveCount(3);
 
   // Looking changes nothing.
-  await ideas.locator('li button').first().click();
+  await ideas.getByRole('listitem').getByRole('button').first().click();
   const sheet = page.locator('[data-sheet="example-idea"]');
   await expect(sheet).toBeVisible();
   await sheet.getByRole('button', { name: 'Use this layout' }).click();
@@ -221,7 +221,7 @@ test('the overview shows ideas, and adds one’s sections only when asked', asyn
 
   // Asked twice, it adds the sections, empty, after the page's own.
   await page.goto(`/sites/${id}`);
-  await ideas.locator('li button').first().click();
+  await ideas.getByRole('listitem').getByRole('button').first().click();
   await sheet.getByRole('button', { name: 'Use this layout' }).click();
   await sheet.getByRole('button', { name: 'Add the sections' }).click();
   const status = sheet.getByRole('status');

@@ -68,13 +68,18 @@ export function ExamplePicker({ handle }: { handle?: string }) {
         className="m-0 grid list-none grid-cols-2 gap-4 p-0 sm:grid-cols-3"
       >
         {examples.slice(0, shown).map((example) => (
-          <li key={example.slug}>
+          <li
+            key={example.slug}
+            className="group relative flex flex-col items-center gap-2"
+          >
+            <ExampleThumb example={example} width={140} height={240} />
+            {/* The drawn page has links of its own, so it sits beside the
+                link, and the link covers the whole card. */}
             <Link
               href={hrefFor(`${example.category}/${example.slug}`)}
-              className="text-lv-text hover:text-lv-link flex flex-col items-center gap-2 font-semibold no-underline"
+              className="text-lv-text group-hover:text-lv-link text-small text-center font-semibold no-underline after:absolute after:inset-0"
             >
-              <ExampleThumb example={example} width={140} height={240} />
-              <span className="text-small text-center">{example.name}</span>
+              {example.name}
             </Link>
           </li>
         ))}
