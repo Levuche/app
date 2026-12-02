@@ -601,12 +601,12 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   the row (Hide on has phone, tablet and computer icons). No checkbox is
   left in a section's settings.
 - Settings that show only once another is set: `fieldShows` and
-  `dependsOn` in `src/lib/field-shows.ts` (ui's `when` hint first, since
-  ui 0.12.0, then the `SHOWS_WITH` table for settings without one). The
-  hint is `{ field, is: [values] }` (`is` is a list, never one value) or
-  `{ field, filled: true }`; a field left unset counts as its default
-  (the QR code's download is on until turned off); a `../name` hint (a
-  field beside its group) isn't found, so that setting always shows: the tick's words with the tick, a turn's speed with
+  `dependsOn` in `src/lib/field-shows.ts`. ui's `when` hint (0.12.0) wins:
+  `{ field, is: [values] }` or `{ field, filled: true }`, with a field left
+  out read as its default (the download button is on until turned off);
+  `is` is a list, not one value. The table covers settings ui has no hint
+  for yet. `../name` (beside the group) isn't followed yet, so such a
+  setting always shows. Covered: the tick's words with the tick, a turn's speed with
   words to turn, Paid and nofollow with a link, the featured label, the
   download words, a picture's words with a picture, map style and caption
   with the map, the email subject with email. A hidden one keeps its
