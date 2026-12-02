@@ -66,6 +66,12 @@ export const PAGE_BACKGROUNDS = [
     background: { type: 'gradient', stops: ['bg', 'surface2'], angle: 180 },
   },
   {
+    id: 'gradient',
+    label: 'Two colours',
+    hint: 'Your page colour into your buttons’ colour, soft enough to read on.',
+    background: { type: 'gradient', stops: ['bg', 'accent'], angle: 135 },
+  },
+  {
     id: 'dots',
     label: 'Dots',
     hint: 'Faint dots.',
@@ -103,6 +109,13 @@ export const PICTURE_COVERS = [
   { id: 'strong', dim: 94, label: 'More colour' },
 ] as const;
 export type PictureCoverId = (typeof PICTURE_COVERS)[number]['id'];
+
+/** Which way a two-colour gradient runs, toward the buttons' colour. */
+export const GRADIENT_ANGLES = [
+  { angle: 180, label: 'Down' },
+  { angle: 135, label: 'Diagonal' },
+  { angle: 90, label: 'Across' },
+] as const;
 
 /** Which part of a background picture shows when it's cropped to fit. */
 export const PICTURE_POSITIONS = [
@@ -486,7 +499,8 @@ export function designPageBackground(
   if (!background) return 'plain';
   if (background.type === 'image') return 'picture';
   if (background.type === 'glow') return 'glow';
-  if (background.type === 'gradient') return 'fade';
+  if (background.type === 'gradient')
+    return background.stops?.includes('accent') ? 'gradient' : 'fade';
   if (background.type === 'pattern') {
     return PAGE_BACKGROUNDS.find(
       (one) =>
@@ -589,6 +603,25 @@ export function withPicturePosition(
   return { ...design, background: { ...picture, position } };
 }
 
+/** Which way the design's two-colour gradient runs, if it has one. */
+export function gradientAngle(design: PageDesign): number | undefined {
+  if (designPageBackground(design) !== 'gradient') return undefined;
+  const background = cleanPageBackground(design.background);
+  return background?.type === 'gradient' ? background.angle : undefined;
+}
+
+/** The design's two-colour gradient running another way. */
+export function withGradientAngle(
+  design: PageDesign,
+  angle: number
+): PageDesign {
+  if (designPageBackground(design) !== 'gradient') return design;
+  const background = design.background as PageBackground & {
+    type: 'gradient';
+  };
+  return { ...design, background: { ...background, angle } };
+}
+
 /** Where the design's glow starts, if it has one. */
 export function glowCorner(design: PageDesign): BackgroundCorner | undefined {
   const background = design.background;
@@ -607,12 +640,18 @@ export function withGlowCorner(
 
 /**
  * The design with its page background made readable on its colours: a
- * fainter glow or pattern if words on it would be hard to read
- * (fixPageBackground). A fade can't be made fainter, so publishing flags it.
+ * fainter glow, pattern or gradient, or a stronger layer over a picture, if
+ * words on it would be hard to read (fixPageBackground).
  */
 export function fitBackground(design: PageDesign): PageDesign {
   if (!design.background) return design;
-  const background = fixPageBackground(designTheme(design));
+  // A gradient starts again from full strength, so new colours that allow
+  // a stronger one get it, then softens until words read.
+  const start =
+    design.background.type === 'gradient'
+      ? { ...design, background: { ...design.background, strength: 100 } }
+      : design;
+  const background = fixPageBackground(designTheme(start));
   return background ? { ...design, background } : design;
 }
 

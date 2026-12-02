@@ -17,7 +17,9 @@ import {
   designScheme,
   type DesignVersion,
   GLOW_CORNERS,
+  GRADIENT_ANGLES,
   glowCorner,
+  gradientAngle,
   hasOwnColors,
   PAGE_BACKGROUNDS,
   type PageDesign,
@@ -28,6 +30,7 @@ import {
   withBackground,
   withFont,
   withGlowCorner,
+  withGradientAngle,
   withLook,
   withLookColors,
   withPageBackground,
@@ -99,6 +102,7 @@ export function DesignPanel({
   const colors = designColors(design, both ? version : 'light');
   const font = designFont(design);
   const corner = glowCorner(design);
+  const angle = gradientAngle(design);
   const picture = designPicture(design);
   // The last picture, so picking another background and back keeps it,
   // with its cover and position.
@@ -349,6 +353,26 @@ export function DesignPanel({
               </>
             ) : null}
           </div>
+        ) : null}
+        {angle !== undefined ? (
+          <fieldset className="mt-4 ml-8 border-0 p-0">
+            <legend className={legend}>Which way it runs</legend>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {GRADIENT_ANGLES.map((one) => (
+                <Choice
+                  key={one.angle}
+                  name="design-gradient-angle"
+                  value={String(one.angle)}
+                  checked={angle === one.angle}
+                  onChange={() =>
+                    onDesign(withGradientAngle(design, one.angle))
+                  }
+                >
+                  <span className="font-semibold">{one.label}</span>
+                </Choice>
+              ))}
+            </div>
+          </fieldset>
         ) : null}
         {corner ? (
           <fieldset className="mt-4 ml-8 border-0 p-0">

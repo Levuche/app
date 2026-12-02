@@ -29,7 +29,10 @@ const {
   withPagePicture,
   withPictureCover,
   withPicturePosition,
+  gradientAngle,
+  withGradientAngle,
   DESIGN_SCHEMES,
+  GRADIENT_ANGLES,
   PAGE_BACKGROUNDS,
   PICTURE_COVERS,
 } = await import('./design.ts');
@@ -415,4 +418,46 @@ test('a picture can be read on every look, light, dark or the device', () => {
       }
     }
   }
+});
+
+test('two colours run from the page colour into the buttons’ colour (#3)', () => {
+  for (const name of SITE_LOOK_NAMES) {
+    for (const scheme of ['light', 'dark', 'auto'] as const) {
+      const at = `${name} ${scheme}`;
+      const design = withPageBackground(
+        withScheme(lookDesign(name), scheme),
+        'gradient'
+      );
+      const background = design.background as {
+        stops: string[];
+        strength: number;
+      };
+      assert.deepEqual(background.stops, ['bg', 'accent'], at);
+      // As strong as words allow, never stronger.
+      assert.ok(background.strength < 100, at);
+      assert.deepEqual(designProblems(design), [], at);
+      for (const one of GRADIENT_ANGLES) {
+        const turned = withGradientAngle(design, one.angle);
+        assert.equal(gradientAngle(turned), one.angle, at);
+        assert.deepEqual(designProblems(turned), [], at);
+      }
+    }
+  }
+  // A fade has no direction to pick.
+  const fade = withPageBackground(lookDesign('clean'), 'fade');
+  assert.equal(gradientAngle(fade), undefined);
+  assert.equal(withGradientAngle(fade, 90), fade);
+});
+
+test('a gradient grows stronger again when the colours allow it', () => {
+  const dark = withAccent(
+    withPageBackground(lookDesign('clean'), 'gradient'),
+    '#111827'
+  );
+  const soft = (dark.background as { strength: number }).strength;
+  // A pale buttons' colour can show more of itself behind dark words.
+  const pale = withAccent(dark, '#fde68a');
+  const strength = (pale.background as { strength: number }).strength;
+  assert.ok(strength > soft, `${strength} > ${soft}`);
+  assert.deepEqual(designProblems(pale), []);
 });
