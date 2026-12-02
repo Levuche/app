@@ -1,7 +1,8 @@
 'use client';
 
-import { useActionState, useId, useState } from 'react';
+import { useActionState, useEffect, useId, useState } from 'react';
 import { useHandleCheck } from '@/components/handle-check';
+import { useTrackEvent } from '@/hooks/use-track-event';
 import { buttonClasses } from '@/lib/button';
 import { HANDLE, siteAddress } from '@/lib/handle';
 import { policyDay } from '@/lib/policies';
@@ -33,6 +34,11 @@ export function ChangeHandle({
   const [state, action, pending] = useActionState(changeHandle, {
     handle: '',
   });
+  const send = useTrackEvent();
+  useEffect(() => {
+    // Only a changed address comes back with a line to say (#166).
+    if (state.said) send('handle_claimed');
+  }, [state, send]);
   const [typed, setTyped] = useState(state.handle);
   const wanted = typed.trim().toLowerCase();
   const takingBack = held.some((one) => one.handle === wanted);

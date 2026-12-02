@@ -34,12 +34,14 @@ import {
   TrashIcon,
 } from '@/components/app-icons';
 import { CreatorPage } from '@/components/creator-page';
+import { useTrackEvent } from '@/hooks/use-track-event';
 import { IconButton } from '@/components/icon-button';
 import { pageBlocks } from '@/components/page-blocks';
 import { PictureUploads } from '@/components/settings-fields';
 import { SwatchThemeProvider } from '@/components/settings/swatch-theme';
 import { Sheet } from '@/components/sheet';
 import { blockPanel, blockProblems, readyProps } from '@/lib/blocks';
+import { sizeBucket } from '@/lib/editor-events';
 import { buttonClasses } from '@/lib/button';
 import type { Block } from '@/lib/db';
 import { ARRANGE_SCREENS, type ArrangeScreen, type Place } from '@/lib/arrange';
@@ -232,7 +234,12 @@ export function PageEditor({
    */
   selling?: boolean;
 }) {
-  const [uploadPicture] = useState(() => pictureUploader(workspaceId));
+  const send = useTrackEvent();
+  const [uploadPicture] = useState(() =>
+    pictureUploader(workspaceId, (bytes) =>
+      send('picture_uploaded', { size: sizeBucket(bytes) })
+    )
+  );
   const [blocks, setBlocks] = useState(initialBlocks);
   // The blocks as they are now, for work that finishes later (#5).
   const blocksNow = useRef(blocks);
@@ -451,6 +458,7 @@ export function PageEditor({
   ): Promise<Block | null> => {
     const block = await run(addBlock(workspaceId, pageId, type));
     if (!block) return null;
+    send('block_added', { type });
     seen(block);
     if (after) added.current.set(block.id, { after, copy });
     const made = props ? { ...block, props } : block;
@@ -508,7 +516,10 @@ export function PageEditor({
     removed.current.add(id);
     setBlocks((all) => all.filter((b) => b.id !== id));
     setSelected((current) => (current === id ? null : current));
-    if (await run(removeBlock(workspaceId, id))) return true;
+    if (await run(removeBlock(workspaceId, id))) {
+      if (block) send('block_removed', { type: block.type });
+      return true;
+    }
     removed.current.delete(id);
     if (block)
       setBlocks((all) =>
@@ -856,6 +867,13 @@ export function PageEditor({
       field = panel.querySelector<HTMLElement>(
         `[data-setting="${CSS.escape(showsWith)}"]`
       );
+    // A folded list item (#180) around it opens first.
+    for (
+      let fold = field?.closest('details:not([open])');
+      fold;
+      fold = fold.parentElement?.closest('details:not([open])')
+    )
+      (fold as HTMLDetailsElement).open = true;
     // The first control shown (a picture's address box may be folded
     // away, #179), but not a row's Help button, which sits before it.
     const control = [
