@@ -21,7 +21,8 @@ to a workspace work on that site with the role they were given.
 
 `createSite` (`src/app/(app)/new/actions.ts`) checks the name and the handle
 (`src/lib/handle.ts`), makes the Buildbase workspace, then the site, its
-handle and its home page with the starting layout (`src/lib/starter.ts`) in
+handle and its home page with the starting layout the creator picked
+(`STARTING_LAYOUTS` in `src/lib/starter.ts`) in
 one database batch. If the handle is taken, the
 workspace is deleted again, so a workspace never stands without its site.
 Buildbase's own refusals become plain messages: a name the creator already
@@ -321,6 +322,7 @@ with nothing to change.
   map or QR code. A link card reads the page's title, description, preview
   picture and icon on the server (#5, `src/lib/link-details.ts`) and keeps
   copies of the pictures, so the live page loads nothing from that site.
+  **Read the page again** in the card's settings reads it afresh.
   When more than one fits, a menu asks which. `linkChoices` in
   `src/lib/paste-link.ts` picks them with @levuche/ui's own link checks
   and parsers only. The editor has no undo of its own yet, so the "Added …"
