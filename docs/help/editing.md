@@ -70,6 +70,30 @@ the **Brand** tab, which has the same choices and your logo.
 The preview changes as you pick. Like everything else, visitors see your
 new design once you publish.
 
+## Arrange your sections on each screen
+
+With your profile beside the rest (the first **Layout** choice), you can
+place each section yourself, on a phone, a tablet and a computer
+separately. Above the preview, choose **Arrange**, then pick the screen
+under **Arrange for**.
+
+- **Move a section**: drag it. The others make room, and nothing leaves a
+  gap: sections rise as far as they can.
+- **Resize it**: drag the small square in its corner. Each kind of section
+  keeps to the sizes it looks right at.
+- **Put two side by side**: make one narrower, then move it beside the
+  other.
+- **With a keyboard**: Tab to a section, then use the arrow keys to move it,
+  or hold Shift with them to make it wider, narrower, taller or shorter.
+  Screen readers hear where it is now.
+- **Undo** and **Redo** (or Ctrl+Z and Ctrl+Shift+Z, Cmd on a Mac) step
+  through what you changed. **Start over** puts that screen back as
+  Levuche arranges it.
+
+Choose **Done** to see your page again. Your arrangement saves by itself,
+and visitors see it once you publish. Screen readers and the Tab key
+always go through your sections in the order of your Sections list.
+
 ## Add, move and remove sections
 
 - **Add**: choose **Add a section** under the list. A panel opens at the
