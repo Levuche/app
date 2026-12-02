@@ -45,7 +45,8 @@ Choose **Design** above your sections (**Sections** takes you back).
   into your buttons' colour, as softly as your words need; choose whether
   it runs down, diagonally or across. If words would be hard to read on a glow or a pattern,
   it turns fainter on its own. Cards keep their own colour.
-- **Your picture** as the background: upload a JPEG, PNG or WebP picture
+- **A picture** as the background: pick one of ours (soft colours, dunes,
+  paper or a night sky) or upload a JPEG, PNG or WebP picture of your own,
   and it goes behind your sections, under your page colour so words stay
   readable. Choose how much colour goes over it (**More picture**,
   **Even** or **More colour**) and which part shows (top, middle or

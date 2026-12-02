@@ -703,8 +703,8 @@ test('a creator puts their own picture behind the page (#3)', async ({
   const id = await makeSite(page, 'Behind the page');
   await page.goto(`/sites/${id}/edit?tab=design`);
   const backgrounds = page.locator('[data-page-backgrounds]');
-  await backgrounds.getByRole('radio', { name: /^Your picture/ }).check();
-  await page.getByLabel('Upload picture', { exact: true }).setInputFiles({
+  await backgrounds.getByRole('radio', { name: /^A picture/ }).check();
+  await page.getByLabel('Upload your picture', { exact: true }).setInputFiles({
     name: 'beach.png',
     mimeType: 'image/png',
     buffer: PNG,
@@ -741,15 +741,59 @@ test('a creator puts their own picture behind the page (#3)', async ({
   await page.reload();
   await page.getByRole('button', { name: 'Design', exact: true }).click();
   await expect(
-    backgrounds.getByRole('radio', { name: /^Your picture/ })
+    backgrounds.getByRole('radio', { name: /^A picture/ })
   ).toBeChecked();
   await expect(cover.getByRole('radio', { name: 'More colour' })).toBeChecked();
   await backgrounds.getByRole('radio', { name: /^Dots/ }).check();
   await expect(page.locator('[data-page-picture]')).toHaveCount(0);
-  await backgrounds.getByRole('radio', { name: /^Your picture/ }).check();
+  await backgrounds.getByRole('radio', { name: /^A picture/ }).check();
   await expect(
     backgrounds.getByRole('img', { name: 'Your background picture' })
   ).toBeVisible();
+  await expect(cover.getByRole('radio', { name: 'More colour' })).toBeChecked();
+});
+
+test('a creator picks one of our pictures for behind the page (#3)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Ready picture');
+  await page.goto(`/sites/${id}/edit?tab=design`);
+  const backgrounds = page.locator('[data-page-backgrounds]');
+  await backgrounds.getByRole('radio', { name: /^A picture/ }).check();
+  const ours = page.getByRole('group', { name: 'Pick one of ours' });
+  await expect(ours.getByRole('radio')).toHaveCount(9);
+  await ours.getByRole('radio', { name: 'Dunes' }).check();
+  await saved(page);
+  await expect(
+    backgrounds.getByRole('img', { name: 'Your background picture' })
+  ).toHaveCount(0);
+  await expectNoA11yViolations(page);
+
+  // Drawn behind every section, from the app, under the page colour.
+  await seePreview(page);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  await expect(preview).toHaveAttribute('data-page-background', 'image');
+  await expect(preview).toHaveAttribute(
+    'style',
+    /--page-picture:\s*url\(["']?[^)]*\/backgrounds\/dunes\.webp/
+  );
+  const edit = page
+    .locator('[data-editor-bar]')
+    .getByRole('button', { name: 'Edit', exact: true });
+  if (await edit.isVisible()) await edit.click();
+
+  // Another of ours keeps the cover picked for the first.
+  const cover = page.getByRole('group', { name: 'Page colour over it' });
+  await cover.getByRole('radio', { name: 'More colour' }).check();
+  await ours.getByRole('radio', { name: 'Night sky' }).check();
+  await expect(cover.getByRole('radio', { name: 'More colour' })).toBeChecked();
+  await saved(page);
+
+  // Saved as the draft.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(ours.getByRole('radio', { name: 'Night sky' })).toBeChecked();
   await expect(cover.getByRole('radio', { name: 'More colour' })).toBeChecked();
 });
 

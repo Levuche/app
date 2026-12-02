@@ -210,9 +210,10 @@ what's my link. Visits and clicks join as a fourth with #27.
   colours ("Buttons and links", "Page background"), a page background
   (`[data-page-backgrounds]`, `PAGE_BACKGROUNDS`: Plain, Glow, Fade, Two
   colours, Dots, Grid, and "Where the glow starts" for a glow, "Which way
-  it runs" (`GRADIENT_ANGLES`) for Two colours; then "Your picture", with
-  `[data-page-picture]` holding the upload, "Page colour over it" and
-  "Which part shows"), a font (`DESIGN_FONTS`)
+  it runs" (`GRADIENT_ANGLES`) for Two colours; then "A picture", with
+  `[data-page-picture]` holding "Pick one of ours" (`[data-ready-pictures]`,
+  `BACKGROUND_PICTURES`), the upload, "Page colour over it" and "Which part
+  shows"), a font (`DESIGN_FONTS`)
   and the frame. Design saves through `saveDesign` (debounced on the
   `'design'` timer key) into `sites.theme`; the frame through
   `savePageFrame` into `pages.frame`. Both go live with the next publish.
@@ -240,6 +241,16 @@ what's my link. Visits and clicks join as a fourth with #27.
   `page.tsx` include `ownFiles(theme.background)`, and a gone picture is
   `MISSING_BACKGROUND` under the Design fix; `sweepFiles` already keeps
   files named in `sites.theme`.
+  Ready pictures (`src/lib/background-pictures.ts`, `BACKGROUND_PICTURES`)
+  are our own, drawn by `scripts/backgrounds.py` (Python, Pillow, NumPy,
+  seeded) into `public/backgrounds/<id>.webp` (2000 × 1250, under 150 KB,
+  tested) and `public/backgrounds/small/` for the picker. A page keeps the
+  full address on the app (`backgroundPictureAddress`, `${appUrl}/…`), so
+  the live page loads it from the app like an upload, and no upload check
+  (`draftFiles`) looks for it. `isPictureAddress` takes those addresses on
+  http too, for local tests. A changed picture needs a new id, because
+  browsers keep the old file. Picking one keeps the cover and position of
+  the picture it replaces.
   Every change that touches colours, the look or the background runs
   `fitBackground` (ui's `fixPageBackground`: a fainter glow or pattern, a
   softer gradient through ui's gradient `strength`, or a stronger layer on

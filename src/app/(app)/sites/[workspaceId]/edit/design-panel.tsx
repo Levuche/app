@@ -6,6 +6,12 @@ import {
   PictureUpload,
   type UploadPicture,
 } from '@/components/settings-fields';
+import {
+  BACKGROUND_PICTURES,
+  backgroundPictureAddress,
+  backgroundPictureId,
+  backgroundPictureSmall,
+} from '@/lib/background-pictures';
 import { buttonClasses } from '@/lib/button';
 import {
   DESIGN_FONTS,
@@ -107,9 +113,10 @@ export function DesignPanel({
   // The last picture, so picking another background and back keeps it,
   // with its cover and position.
   const [lastPicture, setLastPicture] = useState<typeof picture>();
-  // Picked "Your picture" with none yet: the upload button waits.
+  // Picked "A picture" with none yet: the pictures to pick from wait.
   const [picking, setPicking] = useState(false);
   const background = picking ? 'picture' : designPageBackground(design);
+  const ready = backgroundPictureId(picture?.src);
 
   return (
     <div className="flex flex-col gap-6" data-design-panel>
@@ -277,37 +284,81 @@ export function DesignPanel({
               else setPicking(true);
             }}
           >
-            <span className="font-semibold">Your picture</span>
+            <span className="font-semibold">A picture</span>
             <span className={hint}>
-              A picture of yours, under your page colour so words stay readable.
+              One of ours or your own, under your page colour so words stay
+              readable.
             </span>
           </Choice>
         </div>
         {background === 'picture' ? (
           <div className="mt-4 ml-8 flex flex-col gap-4" data-page-picture>
-            {picture ? (
+            <fieldset className="m-0 border-0 p-0" data-ready-pictures>
+              <legend className={`${legend} mb-2`}>Pick one of ours</legend>
+              <div className="grid grid-cols-3 gap-2">
+                {BACKGROUND_PICTURES.map((one) => (
+                  <label key={one.id} className="relative">
+                    <input
+                      type="radio"
+                      name="design-ready-picture"
+                      value={one.id}
+                      checked={ready === one.id}
+                      onChange={() => {
+                        setPicking(false);
+                        onDesign(
+                          withPagePicture(
+                            design,
+                            backgroundPictureAddress(one.id),
+                            picture ?? lastPicture
+                          )
+                        );
+                      }}
+                      className="peer sr-only"
+                    />
+                    <span className={tile}>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- a small file of the app's own */}
+                      <img
+                        src={backgroundPictureSmall(one.id)}
+                        alt=""
+                        width={320}
+                        height={200}
+                        loading="lazy"
+                        className="aspect-[8/5] w-full rounded-[10px] object-cover"
+                      />
+                      <span className="text-small font-semibold">
+                        {one.label}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {picture && !ready ? (
               // eslint-disable-next-line @next/next/no-img-element -- the creator's own upload, shown small
               <img
                 src={picture.src}
                 alt="Your background picture"
                 className="border-lv-border rounded-tile h-20 w-32 border-2 object-cover"
               />
-            ) : (
-              <p className={hint}>
-                Upload a JPEG, PNG or WebP picture. A big one is made smaller
-                first.
-              </p>
-            )}
+            ) : null}
             {upload && !readOnly ? (
-              <PictureUpload
-                name="background"
-                label={picture ? 'Another picture' : 'Picture'}
-                upload={upload}
-                onUploaded={(src) => {
-                  setPicking(false);
-                  onDesign(withPagePicture(design, src));
-                }}
-              />
+              <div className="flex flex-col gap-2">
+                <p className={hint}>
+                  Or upload your own JPEG, PNG or WebP picture. A big one is
+                  made smaller first.
+                </p>
+                <PictureUpload
+                  name="background"
+                  label={picture && !ready ? 'Another picture' : 'Your picture'}
+                  upload={upload}
+                  onUploaded={(src) => {
+                    setPicking(false);
+                    onDesign(
+                      withPagePicture(design, src, picture ?? lastPicture)
+                    );
+                  }}
+                />
+              </div>
             ) : null}
             {picture ? (
               <>
