@@ -40,6 +40,13 @@ justify-between gap-4 border-b border-lv-border` with the `levuche`
   `onClick` (a link can't take `popoverTarget`) and opens the help panel
   (below); a new tab still gets the page.
 - Simple pages (sign in, errors, 404): `PageShell`, centred `max-w-form`.
+- The sign-in screen's button (`sign-in.tsx`) is off while the browser asks
+  Buildbase about a session, and reads "Signing in…" only once signing in
+  has started. Both words sit in one grid cell (the longer one invisible),
+  so the button keeps one width. Anything that waits on sign-in or loaded
+  data holds its final size meanwhile (`levuche-design-system`, Components).
+  The header is a fixed `h-14`, so the switcher's label settling never
+  moves the rest.
 
 ## Layout rules
 
