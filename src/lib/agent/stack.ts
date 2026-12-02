@@ -79,7 +79,13 @@ export async function agentStack(): Promise<AgentStack | null> {
       // catalog.ts lists them, so GET /api/agent/tools shows the same.
       tools: agentTools,
       builtinTools: { include: [...BUILTIN_TOOLS] },
-      scopes: [SCOPES.read, SCOPES.edit, GROUP_SCOPES.live],
+      scopes: [
+        SCOPES.read,
+        SCOPES.edit,
+        GROUP_SCOPES.live,
+        GROUP_SCOPES.manage,
+        GROUP_SCOPES.delete,
+      ],
       auth: {
         resourceMetadataUrl: verifier.resourceMetadataUrl,
         // A tool needing a permission the agent wasn't given stays listed,

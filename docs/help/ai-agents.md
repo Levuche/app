@@ -40,9 +40,14 @@ what your page is for, and the agent works through it step by step.
   hide it from search. By default it asks you first: it gives you a link,
   and nothing happens until you confirm it in Levuche. See **Choose what an
   agent may do without asking** below.
+- Make a new page, change a page's address, turn its private preview link
+  on or off, and ask us to look again at a paused page. It asks you first
+  in the same way. It never sees your preview link: you share that from
+  **Publish**.
+- Delete a page, which you can bring back for 30 days, and bring it back.
+  It asks you first in the same way, and has to name the page's address.
 
-It can't yet publish a policy, buy, delete a page, or change who works on
-it. An agent can make up to 120 requests a minute.
+It can't yet publish a policy, buy, or change who works on a page. An agent can make up to 120 requests a minute.
 
 ## Publish what it changed
 

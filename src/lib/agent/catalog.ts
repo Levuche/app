@@ -11,6 +11,7 @@ import { designTools } from './design-tools.ts';
 import { draftTools } from './draft-tools.ts';
 import { GROUP_SCOPES, getRequest } from './held.ts';
 import { liveTools } from './live-actions.ts';
+import { deleteTools, manageTools } from './manage-actions.ts';
 import { uploadPicture } from './picture-tool.ts';
 import { policyTools } from './policy-tools.ts';
 import { agentPrompts } from './prompts.ts';
@@ -31,6 +32,8 @@ export const agentTools = [
   uploadPicture,
   publishSite,
   ...liveTools,
+  ...manageTools,
+  ...deleteTools,
   getRequest,
 ];
 
@@ -48,6 +51,8 @@ export const TOOL_GROUPS = {
   media: 'Pictures and links',
   policies: 'Policies',
   live: 'Your live page',
+  manage: 'Making and changing pages',
+  delete: 'Deleting pages',
   account: 'Account',
 } as const;
 type Group = keyof typeof TOOL_GROUPS;
@@ -75,6 +80,12 @@ const GROUP_OF: Record<string, Group> = {
   rollback_version: 'live',
   set_offline: 'live',
   set_hidden_from_search: 'live',
+  create_site: 'manage',
+  change_address: 'manage',
+  set_preview_link: 'manage',
+  ask_to_look_again: 'manage',
+  delete_site: 'delete',
+  restore_site: 'delete',
   get_request: 'live',
   get_user_profile: 'account',
 };
@@ -127,6 +138,10 @@ export function agentToolCatalog(mcpUrl: string) {
         'Change the creator’s drafts. Nothing goes live until the creator publishes.',
       [GROUP_SCOPES.live]:
         'Publish, go back to another version, take a page offline or hide it from search. The creator chooses in Levuche whether each one waits for them to confirm (the default) or happens at once.',
+      [GROUP_SCOPES.manage]:
+        'Make a new page, change a page’s address, turn its private preview link on or off, and ask the Levuche team to look again at a paused page. Ask or Allow, as above.',
+      [GROUP_SCOPES.delete]:
+        'Delete a page, which can be brought back for 30 days, and bring a deleted page back. Ask or Allow, as above.',
     },
     groups: TOOL_GROUPS,
     tools: entries.map((entry) => {

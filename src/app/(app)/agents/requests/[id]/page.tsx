@@ -38,8 +38,21 @@ function outcomeWords(request: AgentRequest) {
       ? outcome.message
       : 'It didn’t work.';
   if (request.status !== 'done') return null;
+  const at = typeof outcome.address === 'string' ? outcome.address : null;
   if (typeof outcome.live_version === 'number')
-    return `Version ${outcome.live_version} is live${typeof outcome.address === 'string' ? ` at ${outcome.address}` : ''}.`;
+    return `Version ${outcome.live_version} is live${at ? ` at ${at}` : ''}.`;
+  if (outcome.deleted === true)
+    return `It can be brought back for ${outcome.restore_days ?? 30} days.`;
+  if (outcome.restored === true) return `It’s back${at ? ` at ${at}` : ''}.`;
+  if (typeof outcome.preview_on === 'boolean')
+    return outcome.preview_on
+      ? 'The private preview link is on. Find it on the Publish screen.'
+      : 'The private preview link is off.';
+  if (request.tool === 'create_site' && at) return `Your new page is at ${at}.`;
+  if (request.tool === 'change_address' && at)
+    return `Your page is now at ${at}.`;
+  if (outcome.asked === true)
+    return 'The Levuche team will look at your page again.';
   return 'Done.';
 }
 

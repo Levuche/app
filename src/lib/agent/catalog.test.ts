@@ -55,6 +55,26 @@ test('actions beyond the draft need their own permission, and say so', () => {
   );
 });
 
+test('making, changing and deleting pages each need their own permission', () => {
+  const scopesOf = (name: string) =>
+    catalog.tools.find((tool) => tool.name === name)?.scopes;
+  for (const name of [
+    'create_site',
+    'change_address',
+    'set_preview_link',
+    'ask_to_look_again',
+  ])
+    assert.deepEqual(scopesOf(name), ['sites:manage'], name);
+  for (const name of ['delete_site', 'restore_site'])
+    assert.deepEqual(scopesOf(name), ['sites:delete'], name);
+  assert.ok('sites:manage' in catalog.scopes);
+  assert.ok('sites:delete' in catalog.scopes);
+  assert.equal(
+    catalog.tools.find((tool) => tool.name === 'delete_site')?.destructive,
+    true
+  );
+});
+
 test('read tools say so, and nothing in the list is about a creator', () => {
   const byName = new Map(catalog.tools.map((tool) => [tool.name, tool]));
   assert.equal(byName.get('list_sites')?.read_only, true);
