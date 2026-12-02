@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0008, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0012, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -24,6 +24,8 @@ payment details.
 | `0008_delete_site`          | `sites.deleted_at`, `status_before_delete`, `purged_at` (#26: deleted, restorable for 30 days, then emptied).                                                                                                                            |
 | `0009_policies`             | `policies` (kind, position, `removed_at`), `policy_versions` (draft or published, number, title, slug, body, note; a trigger freezes published rows), `version_policies` (a page version's pins).                                        |
 | `0010_short_links`          | `short_links` (#30: `name` unique per site, `target` https only, `source`/`medium`/`campaign` tags, `clicks`). Not versioned: works at once while live.                                                                                  |
+| `0011_report_alerts`        | `report_alerts` (site, UTC day): the team was emailed about that reported site that day; cleared after a week (docs/SITES.md).                                                                                                           |
+| `0012_agent_revocations`    | `agent_revocations` (user id, agent client id, reason, `revoked_at`): an AI agent a creator disconnected; tokens minted before then are refused (docs/AGENTS.md). Buildbase ids only.                                                    |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -34,6 +36,7 @@ Conventions: TEXT ids, ISO timestamps
 - **Every query goes through `siteStore(db, { workspaceId })`**, which sees
   only that workspace's rows. Never query a table by id alone elsewhere.
   Exceptions: `takenHandles`, `draftByPreviewToken`, `src/lib/moderation.ts`,
+  `src/lib/agent/revocations.ts` (not site data, Buildbase ids only),
   and the sites Worker's `shortLinkFor`/`countClick` (only for a site it
   found live).
 - Publish copies the whole draft (pages, blocks, layouts, theme) into the

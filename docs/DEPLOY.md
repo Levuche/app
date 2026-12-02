@@ -116,6 +116,19 @@ npx wrangler secret put BUILDBASE_CLIENT_SECRET --env dev
 npx wrangler secret put BUILDBASE_CLIENT_SECRET
 ```
 
+AI agents at `/mcp` ([AGENTS.md](AGENTS.md)) need two more on each
+Worker, also never in the repo: the Levuche agent client's secret from the
+Buildbase console, and a new random value that signs agents' tokens (make
+it with `openssl rand -hex 32`, a different one per Worker; changing it
+signs every agent out). Until both are set, `/mcp` answers 503.
+
+```sh
+npx wrangler secret put BUILDBASE_AGENT_CLIENT_SECRET --env dev
+npx wrangler secret put SYSTEM_SECRET --env dev
+npx wrangler secret put BUILDBASE_AGENT_CLIENT_SECRET
+npx wrangler secret put SYSTEM_SECRET
+```
+
 The Levuche team's Buildbase user ids, separated by commas, open the
 reports and pauses screen at `/staff` ([SITES.md](SITES.md)). Kept out of
 the repo:
