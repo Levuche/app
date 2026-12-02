@@ -547,6 +547,9 @@ export const SECTION_PACK_WORDS = {
   /** Before packs go on sale (#32). Not on a board. */
   notOnSaleYet:
     'Packs aren’t on sale yet, so this section can’t go on a page yet. Everything without a lock is free.',
+  /** Under a pack section in Add a section until adding them lands (#197). */
+  addComesNext:
+    'Adding pack sections to a page comes next, so this section can’t go on a page yet.',
   inDraft: {
     title: (pack: string) => `Goes live once the ${pack} pack is bought`,
     body: 'You can edit and preview it now; buy the pack before you publish.',

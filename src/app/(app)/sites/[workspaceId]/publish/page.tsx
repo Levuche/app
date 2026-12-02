@@ -20,6 +20,7 @@ import {
   formatPrice,
   priceValue,
   priceWords,
+  SITE_FEATURE,
   whyNotForSale,
 } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
@@ -42,8 +43,9 @@ import {
   salesSeen,
   type SellingCheck,
 } from '@/lib/selling/gates';
-import { database, getSite, SITE_EDIT, siteAddOn } from '@/lib/sites';
-import { buySite, publishSite } from './actions';
+import { addOnFor, database, getSite, SITE_EDIT } from '@/lib/sites';
+import { buyAddOn } from '../buy-actions';
+import { publishSite } from './actions';
 import { PolicyPins } from '../policies/policy-pins';
 import { outcome } from './outcome';
 
@@ -71,7 +73,7 @@ const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 export default async function PublishPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const { done, why } = await searchParams;
-  const { site, can, paid, memberNames } = await getSite(workspaceId);
+  const { site, can, paid, packs, memberNames } = await getSite(workspaceId);
   const db = await database();
   const store = siteStore(db, { workspaceId });
   const [draft, policies, agentChanges] = await Promise.all([
@@ -96,7 +98,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
   // sections: a page of free sections reads and asks nothing more.
   const sells = Boolean(draft && needsSellingCheck(draft));
   const mustBuy = editable && canPublish && !paid && fixes.length === 0;
-  const offer = mustBuy ? await siteAddOn(workspaceId) : null;
+  const offer = mustBuy ? await addOnFor(workspaceId, SITE_FEATURE) : null;
   const price = offer ? priceWords(offer) : null;
   const cost = offer?.price ? formatPrice(offer.price) : null;
   const selling: { check: SellingCheck; context: unknown } =
@@ -114,6 +116,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
           sources: sellingSources({
             serverUrl: buildbase.serverUrl,
             sessionId: await currentSessionId(),
+            packs,
           }),
           prices: { page: cost },
         })
@@ -156,7 +159,10 @@ export default async function PublishPage({ params, searchParams }: Props) {
           Ask an admin of this page to buy it. Then you can publish.
         </p>
       ) : offer?.purchasable && offer.price && cost ? (
-        <form action={buySite} className="flex flex-col gap-2">
+        <form
+          action={buyAddOn.bind(null, SITE_FEATURE)}
+          className="flex flex-col gap-2"
+        >
           {hidden}
           <BuyButton
             className={buttonClasses('primary', 'self-start')}

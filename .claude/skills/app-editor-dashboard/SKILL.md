@@ -227,7 +227,9 @@ what's my link. Visits and clicks join as a fourth with #27.
   form (`addShortLink`); a note when the page isn't live),
   **policies** (`PolicyCards`, `policies/policy-cards.tsx`; viewers
   see the cards with no forms), **payment** (`BILLING_VIEW` only, "Bought" / "Not bought
-  yet", Buildbase's subscription tab). Then **More**, closed, holding
+  yet", Buildbase's subscription tab), **packs** ("Section packs",
+  `section-packs.tsx`, #196: owned and available packs; see Buying below).
+  Then **More**, closed, holding
   `Part`s (`data-more`, h2): team, versions (`EarlierVersions`), private
   (`PrivateLink`, both in `versions.tsx`), tags (`TagLinksSetting`), search
   (`SearchSetting`), visibility (admins, live or taken down: "Take your
@@ -244,7 +246,8 @@ what's my link. Visits and clicks join as a fourth with #27.
   `#<id>` to scroll. Actions that land here (rollback, private link) use
   `done(..., 'versions')` in `publish/actions.ts`, which redirects to
   `settings?open=versions&done=…`; `outcome()` (`publish/outcome.ts`) words
-  the status line for both screens.
+  the status line for both screens; a pack's `done=pack-…` is worded first
+  by `packOutcome` (`src/lib/packs.ts`).
 - `SiteSettingButton` (`site-switcher.tsx`) is an outline button that opens
   a Buildbase settings tab ('general', 'users', 'subscription'), disabled
   until Buildbase's current workspace is this site. Don't redesign those
@@ -471,12 +474,17 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     its group, with a lock and its pack's name (`[data-section-locked=
 <pack>]`). Picking one adds nothing: the list gives way to a note
     (`[data-section-note=<type>]`, focus on its name) saying which pack
-    holds it, the pack's sections, and that packs aren't on sale yet;
+    holds it, the pack's sections, and where to buy it;
     "Back to sections" returns focus to its row with the search kept.
-    When packs are built (#32), the note grows PacksFlow's "Add to your
-    draft" and "Buy the pack" and Publish checks the pack; until then
-    nothing locked can reach a page. The Media pack's players stay
-    unlocked, added from a pasted link as before.
+    The lock (`[data-pack-lock]`, PackLockFlow, #196) reads "[Pack] pack ·
+    [price] for this page" (`packLockLine`), the price from the pack's
+    Buildbase offer (`packsShown`), or the pack's name alone when there is
+    no offer or Buildbase couldn't list them; "[Pack] pack · on this page"
+    once owned. The note sends the creator to Settings > Section packs
+    ("See section packs") to buy. Adding locked sections to the draft and
+    Publish's `pack-missing` line come with #197; until then nothing locked
+    can reach a page. The Media pack's players stay unlocked, added from a
+    pasted link as before.
   - Publish (`#publish-page`, "Publish your page" / "Update your page"),
     first that applies: paused; fixes from `blockProblems` on the blocks as
     they are now, each with "Fix x" that opens the section; not bought →
@@ -761,8 +769,8 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   `.example` address, which is never fetched, so CI needs no web.
 - Live pages (levuche.page) run no script and frame nothing (`app-sites`),
   so players, maps, calendars and booking pop-ups show only their cover
-  there until that changes. Packs aren't checked by the app yet: the media
-  pack's players are offered to everyone.
+  there until that changes. Publish doesn't check packs yet (#197): the
+  media pack's players are offered to everyone.
 
 ## Policies (Settings → "Your policies")
 
@@ -901,12 +909,43 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   six keys only).
 
 The buy box's button is `BuyButton` (`src/components/buy-button.tsx`): a
-plain submit for `buySite` that also sends the analytics event
+plain submit for `buyAddOn.bind(null, 'site')` that also sends the analytics event
 `checkout_opened` (`value` in major units from `priceValue`, `currency`).
 The checkout starts on the server, so the Buildbase SDK's own
 `checkout_started` never fires for it; keep this event, it's the second
 step of the staff funnel (`docs/FUNNEL.md`). Ids and amounts only, never
 a name, email or page address.
+
+## Buying: the page and section packs (`buy-actions.ts`, #196)
+
+- One server action, `buyAddOn(slug, form)`, bound per form
+  (`buyAddOn.bind(null, 'pack-media')`). The slug comes from the browser,
+  so only `site` and the four `pack-<name>` features are taken
+  (`isAddOnFeature`). The offer is found by the feature it grants
+  (`addOnOffer`, `addOnFor`), never by slug, name or price; prices live in
+  Buildbase (Billing > Add-ons).
+- Needs `workspace:billing:manage` (admins), checked on every call: anyone
+  else lands on `done=not-allowed` (Publish) or `done=pack-not-allowed`
+  (Settings), and no checkout opens. e2e proves it by sending an admin's
+  form with an editor's cookie.
+- Owned packs come from `getSite().packs` (`ownedPacks` in
+  `src/lib/owned-packs.ts`, server only): the workspace's entitlement read
+  with `featureState(…, { strictAbsent: true })`. Buildbase fails open,
+  so only `granted` owns a pack. With no composed answer (no `standing`
+  and no plan) it's `known: false`: Settings says "Can't check right now",
+  locks show no price, nothing is sold (`done=pack-unknown`).
+- A pack's checkout comes back to `packsPath` (Settings, `?open=packs`,
+  `done=pack-paid|pack-not-paid|pack-owned|pack-not-for-sale|pack-not-bought`
+  and `pack=<name>`); `packOutcome` words it, and says "Thanks, the
+  [Pack] pack is yours for this page." only when the entitlement shows it.
+- Settings > Section packs (`section-packs.tsx`, row `packs`) lists each
+  pack, owned or with its price and "Buy the [Pack] pack for [price]"
+  (admins) or "Ask an admin of this page to buy it." Its Buy is a plain
+  submit, not `BuyButton`: `checkout_opened` counts pages only, for the
+  staff funnel.
+- `src/lib/packs.ts` has no Buildbase client and no @levuche/ui, so the
+  editor's client code imports it; keep `featureState` out of it (it
+  would bundle the SDK into the editor).
 
 ## Help (`/help`, `/help/[guide]`)
 

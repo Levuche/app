@@ -68,8 +68,10 @@ always go through your sections in the order of your Sections list.
   **Trust**, each with a line on what it's for. Choose a group, or type in
   **Find a section** (try "questions" or "picture"), then pick one. It goes
   at the end of your page and opens. Sections with a lock are in a paid
-  pack, such as the **Media pack**; packs aren't on sale yet, so picking one
-  shows what's in its pack. You can also paste a link there, or
+  pack, such as the **Media pack**, and show its price for your page.
+  Picking one shows what's in its pack; you buy a pack for your page in
+  **Settings**, under **Section packs**, and adding its sections to your
+  page comes next. You can also paste a link there, or
   anywhere on the editor, to add the video, song or page it points to. A
   **Link card** fills in the page's own title, line, picture and icon for
   you; change any of them, or leave the picture out, in the section's

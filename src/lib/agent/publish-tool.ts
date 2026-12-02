@@ -69,7 +69,11 @@ export const publishSite = defineMcpTool<never, AgentContext>({
             members: access.members,
             env: process.env,
             sources: sellingSources(
-              { serverUrl: buildbase.serverUrl, sessionId: ctx.auth.sessionId },
+              {
+                serverUrl: buildbase.serverUrl,
+                sessionId: ctx.auth.sessionId,
+                packs: access.packs,
+              },
               ctx.custom.selling
             ),
           })

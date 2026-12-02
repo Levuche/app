@@ -34,6 +34,7 @@ const BASIS_WORDS: Record<string, string> = {
   invited: 'Their invitation changed.',
   paid: 'The page was bought meanwhile.',
   price: 'The price changed.',
+  owned: 'The page got the pack meanwhile.',
   short_link: 'The short link changed.',
   policy_draft: 'The policy’s draft changed.',
   policy_newest: 'A newer version of the policy was published.',

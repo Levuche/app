@@ -355,8 +355,10 @@ with nothing to change.
 - **Which blocks:** `EDITOR_BLOCKS` in `src/lib/blocks.ts`, 23 core blocks
   from @levuche/ui that draw the same on a live page (no script), in the
   "Add a section" sidebar, grouped and searchable (`src/lib/section-menu.ts`),
-  which also lists the paid packs' sections locked, with their pack's name,
-  so none of them can reach a page until packs are built (#32);
+  which also lists the paid packs' sections locked, with their pack's name
+  and its price for the page (#196), so none of them can reach a page until
+  #197 adds them to the draft; a pack is bought per page in Settings >
+  Section packs, as a Buildbase add-on granting `pack-<name>`;
   and `LINK_BLOCKS`, players, calendars, tickets and booking pages, which only
   a pasted link adds.
 - **Pasting a link (#12):** a link pasted anywhere in the editor (outside a

@@ -283,14 +283,16 @@ test('the Add sidebar finds sections by group and by search', async ({
   await expect(sheet.getByLabel('Find a section')).toHaveValue('');
   await expect(count).toHaveText('52 sections');
 
-  // A locked section says which pack holds it, and adds nothing.
+  // A locked section says which pack holds it and where to buy it (the
+  // stand-in offers every pack, #196), and adds nothing yet.
   await sheet.getByLabel('Find a section').fill('countdown');
   await sheet.locator('[data-section="countdown"]').click();
   const note = sheet.locator('[data-section-note="countdown"]');
   await expect(note.getByRole('heading', { name: 'Countdown' })).toBeFocused();
   await expect(note).toContainText('It’s in the Growth pack.');
   await expect(note).toContainText('Growth pack: 11 sections');
-  await expect(note).toContainText('Packs aren’t on sale yet');
+  await expect(note).toContainText('Settings, under Section packs');
+  await expect(note).toContainText('Adding pack sections to a page comes next');
   await expectNoA11yViolations(page);
   await note.getByRole('button', { name: 'Back to sections' }).click();
   await expect(sheet.locator('[data-section="countdown"]')).toBeFocused();

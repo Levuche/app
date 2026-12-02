@@ -60,6 +60,7 @@ import {
 } from '@/lib/publish';
 import { panelOfPath, type Panel } from '@/lib/setting-panels';
 import { galleryUrl } from '@/lib/site';
+import type { PackShown } from '@/lib/packs';
 import {
   addBlock,
   type EditResult,
@@ -198,6 +199,7 @@ export function PageEditor({
   setup,
   publishing,
   selling = false,
+  packs,
   addedByAgents = [],
 }: {
   workspaceId: string;
@@ -235,6 +237,11 @@ export function PageEditor({
    * #186): on for pages in the selling pilot.
    */
   selling?: boolean;
+  /**
+   * Each paid pack: owned or not and its price, for the locks in Add a
+   * section (#196).
+   */
+  packs?: readonly PackShown[];
   /**
    * The sections an AI agent added since the live version: a selling one
    * reads "Not on sale yet · added by your assistant" (#193).
@@ -1513,6 +1520,8 @@ export function PageEditor({
             <SectionPicker
               key={addOpened}
               selling={selling}
+              packs={packs}
+              packsHref={`/sites/${workspaceId}/settings?open=packs#packs`}
               onPick={(type) => void add(type)}
             />
           </Sheet>

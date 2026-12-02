@@ -242,8 +242,12 @@ confirmationIds)` inserts `version_sales` rows for the selling checks'
   holder counts only while still a member of the workspace (no setter yet:
   Start selling, #187, records it).
 - `SellingSources` (`src/lib/selling.ts`) are the checks' seams: Buildbase's
-  seller and items, `packs()` (`NO_PACKS_SOLD` until section packs, #196,
-  pass `ownedPacks(entitlement)`) and `termsVersions()`
+  seller and items, `packs()` and `termsVersions()`. Pass `packs` (from
+  `getSite()` or the agent's site access, `ownedPacks(entitlement)`) to
+  `sellingSources` wherever the checks run (editor, Publish page and
+  action, `publish_site`, `get_selling_status`); the Seller terms card
+  reads no packs. Left out, it is `NO_PACKS_SOLD` and every pack
+  section is held back. `termsVersions()` reads
   (`SELLER_TERMS_VERSIONS`). Tests stub them; the D1 contract test is
   `src/lib/selling/publish-gates.test.ts`.
 

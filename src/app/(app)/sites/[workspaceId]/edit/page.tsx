@@ -12,12 +12,13 @@ import { readDesign } from '@/lib/design';
 import { keptFiles } from '@/lib/files';
 import { policyCount, privacyReminder } from '@/lib/legal';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
+import { PACKS, packsShown } from '@/lib/packs';
 import { ownFiles } from '@/lib/publish';
 import { loadSellingContext, sellingSources } from '@/lib/selling';
 import { needsSellingCheck } from '@/lib/selling/gates';
 import { addedByAgents } from '@/lib/selling/sale-note';
 import { sellingVisible } from '@/lib/selling/switches';
-import { database, getSite, SITE_EDIT } from '@/lib/sites';
+import { database, getSite, listAddOns, SITE_EDIT } from '@/lib/sites';
 import { FreshEditor } from './fresh-editor';
 import { PageEditor } from './page-editor';
 
@@ -43,12 +44,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function EditPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const { block, tab } = await searchParams;
-  const { site, can, paid, memberNames } = await getSite(workspaceId);
+  const { site, can, paid, memberNames, packs } = await getSite(workspaceId);
   const db = await database();
   const store = siteStore(db, { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   if (!home) notFound();
-  const [blocks, layouts, legal, theme, policies, agentChanges] =
+  // Prices for the locks in Add a section (#196), only for packs the page
+  // can still buy; none when what it owns can't be read (fail closed).
+  const pricesWanted =
+    packs.known && PACKS.some((pack) => !packs.owned.has(pack));
+  const [blocks, layouts, legal, theme, policies, agentChanges, offers] =
     await Promise.all([
       store.blocks(home.id),
       store.layouts(home.id),
@@ -56,6 +61,7 @@ export default async function EditPage({ params, searchParams }: Props) {
       store.theme(site.id),
       policyStore(db, { workspaceId }).list(site.id),
       store.agentChanges(site.id, site.livePublishedAt),
+      pricesWanted ? listAddOns(workspaceId) : null,
     ]);
   // Uploaded pictures no longer kept for this page, for Publish's checks.
   const shown = [
@@ -82,6 +88,7 @@ export default async function EditPage({ params, searchParams }: Props) {
           sources: sellingSources({
             serverUrl: buildbase.serverUrl,
             sessionId: await currentSessionId(),
+            packs,
           }),
         })
       ).context
@@ -111,6 +118,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             missingFiles={missingFiles}
             readOnly={!can(SITE_EDIT)}
             selling={sellingVisible(site, process.env)}
+            packs={packsShown(packs, offers)}
             addedByAgents={[...addedByAgents(agentChanges)]}
             heading={<h1 className="text-title m-0">Edit your page</h1>}
             help={<GuideLink guide="editing" />}

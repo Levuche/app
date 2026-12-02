@@ -41,10 +41,14 @@ serves and `GET /api/agent/tools` publishes, revocations),
   `actor.team` (`users`, `invitations`); the dashboard actor gets it from
   `bb`, the agent's from `ctx.bb`. Never let an agent change or remove the
   creator themselves, and send invitations to `buildbase.redirectUrl`.
-- **An agent never pays or sees a payment.** `buy_site` always asks;
+- **An agent never pays or sees a payment.** `buy_site` and
+  `buy_section_pack` (#196, same file and pattern) always ask;
   its `run` refuses unless `actor.via` is 'dashboard', and the confirm
   action redirects the creator to the checkout and keeps the request's
-  outcome without its address (`keptOutcome`).
+  outcome without its address (`keptOutcome`). `buy_section_pack` takes
+  an `http(s)` checkout address, as Settings > Section packs (`buyAddOn`)
+  does, because the e2e stand-in's checkout is `http://localhost:3101`;
+  `buy_site` still takes https only, so it can't be confirmed in e2e.
 - **Every draft change is recorded**: a section tool that saves calls
   `noteChange` (`agent_changes`), which the Publish screen lists for the
   creator to approve. A new tool that changes a draft must call it too, or

@@ -22,18 +22,22 @@ export const isPaid = (workspace: Pick<IWorkspace, 'entitlement'>) =>
   workspace.entitlement?.features?.[SITE_FEATURE] === true;
 
 /**
- * The add-on that switches the `site` feature on, among those Buildbase
- * offers a workspace: one that can be bought now if there is one. Found by
- * what it grants, so its slug and name can change in Buildbase.
+ * The add-on that switches `feature` on, among those Buildbase offers a
+ * workspace: one that can be bought now if there is one. Found by what it
+ * grants, so its slug, name and price can change in Buildbase.
  */
-export function siteOffer(offers: readonly IAddOnOffer[]) {
-  const grantsSite = offers.filter((offer) =>
+export function addOnOffer(offers: readonly IAddOnOffer[], feature: string) {
+  const grants = offers.filter((offer) =>
     offer.items.some(
-      (item) => item.itemSlug === SITE_FEATURE && item.itemKind === 'feature'
+      (item) => item.itemSlug === feature && item.itemKind === 'feature'
     )
   );
-  return grantsSite.find((offer) => offer.purchasable) ?? grantsSite[0] ?? null;
+  return grants.find((offer) => offer.purchasable) ?? grants[0] ?? null;
 }
+
+/** The add-on that switches the `site` feature on (#19). */
+export const siteOffer = (offers: readonly IAddOnOffer[]) =>
+  addOnOffer(offers, SITE_FEATURE);
 
 /** A price in a currency's smallest unit (cents), as people read it. */
 export function formatPrice(price: { amount: number; currency: string }) {
