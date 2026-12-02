@@ -457,7 +457,9 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   the panel is 20rem wide (`@container` on the `SettingsFields` root,
   label column 7.5rem), above it when narrower or for `layout="stacked"`
   (long words). Help sits under the row: always shown for a needed field,
-  otherwise behind a 32px Help button (`data-help`, `aria-label="Help"`,
+  otherwise behind a 32px Help toggle (`data-help`, `aria-pressed`, not
+  `aria-expanded`, which tests use to find a section's own button;
+  `aria-label="Help"`,
   not "About X", so `getByLabel('Title')` still finds only the box; the
   picked-part focus skips `button[data-help]`). The control names the help
   in `aria-describedby` even while it's hidden. Long text starts two lines
