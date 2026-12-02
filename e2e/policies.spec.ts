@@ -7,7 +7,7 @@ import {
 } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 
-// A creator's own policy links (#10) against the stand-in Buildbase server
+// A creator's own policies (#10): linked or written, in Settings, against the stand-in Buildbase server
 // and a local D1 database: skipped on a deployed preview.
 test.skip(
   Boolean(process.env.E2E_BASE_URL),
@@ -42,7 +42,21 @@ async function makeSite(page: Page, name: string, handle = newHandle()) {
 const policies = (page: Page) =>
   page.locator('[data-setting-row="policies"] summary');
 
-test('a creator links their policies, and fixes a link that isn’t https', async ({
+// One policy's card in that row: its form, named for the policy.
+const card = (page: Page, name: string) =>
+  page.getByRole('form', { name, exact: true });
+const LINK_BOX = 'Have one already? Link to it';
+
+/** Opens Your policies and links `name` to `href`. */
+async function linkPolicy(page: Page, id: string, name: string, href: string) {
+  await page.goto(`/sites/${id}/settings?open=policies#policies`);
+  const form = card(page, name);
+  await form.getByLabel(LINK_BOX).fill(href);
+  await form.getByRole('button', { name: 'Use my link' }).click();
+  await expect(form.getByRole('status')).toHaveText(/^Saved\./);
+}
+
+test('a creator links the policies they have, and fixes a link that isn’t https', async ({
   page,
 }) => {
   await signInAs(page, newCreator());
@@ -51,45 +65,163 @@ test('a creator links their policies, and fixes a link that isn’t https', asyn
   await page.goto(`/sites/${id}/settings`);
   await expect(policies(page)).toContainText('None yet');
   await policies(page).click();
+  // Each of the four is there, with the choice right on it.
+  for (const name of [
+    'Privacy policy',
+    'Terms',
+    'Refund policy',
+    'Legal notice',
+  ]) {
+    const form = card(page, name);
+    await expect(form.getByLabel(LINK_BOX)).toBeVisible();
+    await expect(
+      form.getByRole('button', { name: 'Use my link' })
+    ).toBeVisible();
+    await expect(
+      form.getByRole('button', { name: 'Write one here' })
+    ).toBeVisible();
+  }
+  await expect(page.locator('[data-policy="privacy"]')).toContainText(
+    'Not added yet.'
+  );
   await expectNoA11yViolations(page);
 
-  const form = page.getByRole('form', { name: 'Your policy links' });
-  const privacy = form.getByLabel('Privacy policy');
-  await privacy.fill('http://fine.example/privacy');
-  await form.getByLabel('Terms').fill('https://fine.example/terms');
-  await form.getByRole('button', { name: 'Save links' }).click();
-
-  // Nothing is saved while a link needs fixing, and what was typed stays.
-  await expect(form.getByRole('alert')).toHaveText(
-    'Nothing was saved. Fix the links marked below.'
+  // Nothing is saved while the link needs fixing, and what was typed stays.
+  const privacy = card(page, 'Privacy policy');
+  const box = privacy.getByLabel(LINK_BOX);
+  await box.fill('http://fine.example/privacy');
+  await privacy.getByRole('button', { name: 'Use my link' }).click();
+  await expect(privacy.getByRole('alert')).toHaveText(
+    'Nothing changed. Fix what’s marked below.'
   );
-  await expect(privacy).toHaveAttribute('aria-invalid', 'true');
-  await expect(form.locator('[data-legal-error="privacy"]')).toContainText(
+  await expect(box).toHaveAttribute('aria-invalid', 'true');
+  await expect(privacy.locator('[data-policy-error="href"]')).toContainText(
     'starting with https://'
   );
-  await expect(form.getByLabel('Terms')).toHaveValue(
-    'https://fine.example/terms'
-  );
+  await expect(box).toHaveValue('http://fine.example/privacy');
   await expectNoA11yViolations(page);
 
-  await privacy.fill('https://fine.example/privacy');
-  await form.getByRole('button', { name: 'Save links' }).click();
-  await expect(form.getByRole('status')).toHaveText(
-    'Saved. Your page shows these links once you publish.'
+  // An empty box says to paste a link or write one.
+  await box.fill('');
+  await privacy.getByRole('button', { name: 'Use my link' }).click();
+  await expect(privacy.locator('[data-policy-error="href"]')).toContainText(
+    'Write one here'
   );
-  await expect(privacy).not.toHaveAttribute('aria-invalid', 'true');
 
-  // The row says which policies the page links to.
+  await box.fill('https://fine.example/privacy');
+  await privacy.getByRole('button', { name: 'Use my link' }).click();
+  await expect(privacy.getByRole('status')).toHaveText(
+    'Saved. Your page shows this link once you publish.'
+  );
+
+  // A second card saves on its own, and keeps the first.
+  await linkPolicy(page, id, 'Terms', 'https://fine.example/terms');
   await page.goto(`/sites/${id}/settings`);
-  await expect(policies(page)).toContainText('Privacy policy and Terms linked');
+  await expect(policies(page)).toContainText('Privacy policy and Terms');
 
-  // Emptying a box takes that link off.
+  // A saved link stays in its box, to change or remove.
+  await policies(page).click();
+  const terms = card(page, 'Terms');
+  await expect(terms.getByLabel('Links to yours at')).toHaveValue(
+    'https://fine.example/terms'
+  );
+  await terms.getByRole('button', { name: 'Remove link' }).click();
+  await expect(terms.getByRole('status')).toHaveText(/^Link removed\./);
+  await page.goto(`/sites/${id}/settings`);
+  await expect(policies(page)).toContainText('Privacy policy');
+  await expect(policies(page)).not.toContainText('Terms');
+
+  // The old address of the links still lands here.
   await page.goto(`/sites/${id}/policies`);
-  await form.getByLabel('Terms').fill('');
-  await form.getByRole('button', { name: 'Save links' }).click();
-  await expect(form.getByRole('status')).toHaveText(/^Saved\./);
-  await page.goto(`/sites/${id}/settings`);
-  await expect(policies(page)).toContainText('Privacy policy linked');
+  await expect(page).toHaveURL(/\/settings\?open=policies#policies$/);
+  await expect(
+    card(page, 'Privacy policy').getByLabel('Links to yours at')
+  ).toHaveValue('https://fine.example/privacy');
+});
+
+test('another page of the creator’s own is linked or written, right in Settings', async ({
+  page,
+  browser,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Other pages');
+  await page.goto(`/sites/${id}/settings?open=policies#policies`);
+
+  // A title first: neither choice works without one.
+  const add = card(page, 'Add another page');
+  await add.getByLabel(LINK_BOX).fill('https://other.example/shipping');
+  await add.getByRole('button', { name: 'Use my link' }).click();
+  await expect(add.locator('[data-policy-error="title"]')).toContainText(
+    'Give this page a title'
+  );
+  await add.getByLabel('Title').fill('Shipping');
+  await add.getByRole('button', { name: 'Use my link' }).click();
+  await expect(add.getByRole('status')).toHaveText(/^Saved\./);
+
+  // It shows as a card of its own, to rename, change or remove.
+  const shipping = card(page, 'Shipping');
+  await expect(shipping.getByLabel('Links to yours at')).toHaveValue(
+    'https://other.example/shipping'
+  );
+  await shipping.getByLabel('Title').fill('Shipping and returns');
+  await shipping.getByRole('button', { name: 'Save link' }).click();
+  // The card takes its new title.
+  await expect(
+    card(page, 'Shipping and returns').getByRole('status')
+  ).toHaveText(/^Saved\./);
+  await expectNoA11yViolations(page);
+
+  // Or write one here: it opens in the editor with the title typed.
+  await page.goto(`/sites/${id}/settings?open=policies#policies`);
+  await card(page, 'Add another page').getByLabel('Title').fill('House rules');
+  await card(page, 'Add another page')
+    .getByRole('button', { name: 'Write one here' })
+    .click();
+  await expect(page).toHaveURL(/\/policies\/[^/?]+\?done=created$/);
+  await expect(
+    page.getByRole('heading', { name: 'House rules', level: 1 })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('form', { name: 'Your policy' }).getByLabel('Address')
+  ).toHaveValue('house-rules');
+  await page.getByRole('link', { name: 'Back to Settings' }).click();
+  await expect(policies(page)).toContainText('Shipping and returns');
+  await expect(policies(page)).toContainText('House rules');
+  await expect(page.locator('[data-policy-pages] > li')).toHaveCount(2);
+  await expect(
+    page
+      .locator('[data-policy-pages]')
+      .getByText('Draft, not on your page yet.')
+  ).toBeVisible();
+
+  // The preview's foot carries the linked page, after the four kinds.
+  await linkPolicy(page, id, 'Terms', 'https://other.example/terms');
+  await page.goto(`/sites/${id}/settings?open=private`);
+  await page.getByRole('button', { name: 'Turn on a private link' }).click();
+  const url =
+    (await page
+      .getByRole('link', { name: /\/draft\// })
+      .getAttribute('href')) ?? '';
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(url);
+  const own = visitor
+    .locator('[data-block="creator-footer"]')
+    .getByRole('navigation', { name: 'Site policies' });
+  await expect(own.getByRole('link')).toHaveText([
+    'Terms',
+    'House rules',
+    'Shipping and returns',
+  ]);
+  await expect(
+    own.getByRole('link', { name: 'Shipping and returns' })
+  ).toHaveAttribute('href', 'https://other.example/shipping');
+
+  // Removing the link takes its card away.
+  await page.goto(`/sites/${id}/settings?open=policies#policies`);
+  await card(page, 'Shipping and returns')
+    .getByRole('button', { name: 'Remove link' })
+    .click();
+  await expect(card(page, 'Shipping and returns')).toHaveCount(0);
 });
 
 test('the page’s foot lists the creator’s policies first, then Levuche’s', async ({
@@ -98,13 +230,9 @@ test('the page’s foot lists the creator’s policies first, then Levuche’s',
 }) => {
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'Footnotes');
-  await page.goto(`/sites/${id}/policies`);
-  const form = page.getByRole('form', { name: 'Your policy links' });
-  await form.getByLabel('Legal notice').fill('https://foot.example/imprint');
-  await form.getByLabel('Privacy policy').fill('https://foot.example/privacy');
-  await form.getByLabel('Refund policy').fill('https://foot.example/refunds');
-  await form.getByRole('button', { name: 'Save links' }).click();
-  await expect(form.getByRole('status')).toHaveText(/^Saved\./);
+  await linkPolicy(page, id, 'Legal notice', 'https://foot.example/imprint');
+  await linkPolicy(page, id, 'Privacy policy', 'https://foot.example/privacy');
+  await linkPolicy(page, id, 'Refund policy', 'https://foot.example/refunds');
 
   await page.goto(`/sites/${id}/settings?open=private`);
   await page.getByRole('button', { name: 'Turn on a private link' }).click();
@@ -186,11 +314,7 @@ test('a viewer sees the policies but cannot change them', async ({
 }) => {
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'Look only');
-  await page.goto(`/sites/${id}/policies`);
-  const form = page.getByRole('form', { name: 'Your policy links' });
-  await form.getByLabel('Terms').fill('https://look.example/terms');
-  await form.getByRole('button', { name: 'Save links' }).click();
-  await expect(form.getByRole('status')).toHaveText(/^Saved\./);
+  await linkPolicy(page, id, 'Terms', 'https://look.example/terms');
 
   const viewer = newCreator();
   const added = await request.post(`${MOCK}/e2e/members`, {
@@ -199,7 +323,7 @@ test('a viewer sees the policies but cannot change them', async ({
   expect(added.ok()).toBe(true);
   await signInAs(page, viewer);
   await page.goto(`/sites/${id}/settings`);
-  await expect(policies(page)).toContainText('Terms linked');
+  await expect(policies(page)).toContainText('Terms');
   await policies(page).click();
   await expect(
     page.getByText('You can look at this page, but not change it.')
@@ -207,7 +331,15 @@ test('a viewer sees the policies but cannot change them', async ({
   await expect(
     page.getByRole('link', { name: 'https://look.example/terms' })
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Save links' })).toHaveCount(0);
+  await expect(page.locator('[data-policy="privacy"]')).toContainText(
+    'Not added yet.'
+  );
+  await expect(
+    page.locator('[data-setting-row="policies"]').getByRole('form')
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: /Use my link|Write one here/ })
+  ).toHaveCount(0);
   await expectNoA11yViolations(page);
 });
 
@@ -217,16 +349,11 @@ test('a creator writes a policy, publishes a version and starts the next', async
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'Written down');
 
-  await page.goto(`/sites/${id}/settings?open=policies`);
-  await page.getByRole('link', { name: 'New policy' }).click();
-  await expect(
-    page.getByRole('heading', { name: 'New policy', level: 1 })
-  ).toBeVisible();
-  await expect(
-    page.getByRole('radio', { name: /^Privacy policy/ })
-  ).toBeChecked();
-  await expectNoA11yViolations(page);
-  await page.getByRole('button', { name: 'Start writing' }).click();
+  // A linked Privacy policy first: writing one here replaces it.
+  await linkPolicy(page, id, 'Privacy policy', 'https://mine.example/privacy');
+  await card(page, 'Privacy policy')
+    .getByRole('button', { name: 'Write one here instead' })
+    .click();
 
   // It starts as a draft with headings and hints, never legal wording.
   await expect(page).toHaveURL(/\/policies\/[^/?]+\?done=created$/);
@@ -296,29 +423,37 @@ test('a creator writes a policy, publishes a version and starts the next', async
     page.getByRole('heading', { name: 'Version 1', level: 2 })
   ).toBeVisible();
 
-  // Settings lists it, with where it stands.
+  // Settings shows it on its card, with where it stands, and the earlier
+  // link the page shows until this one is on it.
   await page.goto(`/sites/${id}/settings`);
   await expect(policies(page)).toContainText('Privacy policy');
   await policies(page).click();
-  const listed = page.locator('[data-policies] li');
-  await expect(listed).toHaveCount(1);
-  await expect(listed).toContainText('.levuche.page/my-privacy');
-  await expect(listed).toContainText('Not on your page yet');
-  await expect(listed).toContainText('Version 1, published');
+  const privacy = page.locator('[data-policy="privacy"]');
+  await expect(privacy).toContainText('Written here');
+  await expect(privacy).toContainText('.levuche.page/my-privacy');
+  await expect(privacy.locator('[data-policy-state]')).toHaveText(
+    'Version 1 is published, not on your page yet. Until it is, your page shows your link instead.'
+  );
+  await expect(
+    privacy.getByRole('link', { name: 'Open Privacy policy' })
+  ).toBeVisible();
+  // A written one offers no link box and no second Write.
+  await expect(privacy.getByLabel(LINK_BOX)).toHaveCount(0);
   await expectNoA11yViolations(page);
+  await card(page, 'Privacy policy')
+    .getByRole('button', { name: 'Remove the earlier link' })
+    .click();
+  await expect(card(page, 'Privacy policy').getByRole('status')).toHaveText(
+    /^Link removed\./
+  );
+  await expect(privacy.locator('[data-policy-state]')).toHaveText(
+    'Version 1 is published, not on your page yet.'
+  );
 
-  // A second Privacy policy isn't offered; anything else is.
-  await page.getByRole('link', { name: 'New policy' }).click();
-  await expect(
-    page.getByRole('radio', { name: /^Privacy policy/ })
-  ).toHaveCount(0);
-  await page
-    .getByLabel('Title for something else')
-    .fill('Shipping and returns');
-  await expect(
-    page.getByRole('radio', { name: /^Something else/ })
-  ).toBeChecked();
-  await page.getByRole('button', { name: 'Start writing' }).click();
+  // Another page is written the same way.
+  const add = card(page, 'Add another page');
+  await add.getByLabel('Title').fill('Shipping and returns');
+  await add.getByRole('button', { name: 'Write one here' }).click();
   await expect(page).toHaveURL(/\?done=created$/);
   await expect(
     page.getByRole('form', { name: 'Your policy' }).getByLabel('Address')
@@ -330,7 +465,7 @@ test('a creator writes a policy, publishes a version and starts the next', async
     .click();
   await expect(page).toHaveURL(/\/settings\?open=policies&done=policy-removed/);
   await expect(page.getByText('The policy is removed.')).toBeVisible();
-  await expect(page.locator('[data-policies] li')).toHaveCount(1);
+  await expect(page.locator('[data-policy-pages]')).toHaveCount(0);
 
   // Home's first steps count a written policy as well as a link.
   await page.goto(`/sites/${id}`);
@@ -347,9 +482,10 @@ test('a viewer reads a written policy but cannot change it', async ({
 }) => {
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'Read only policy');
-  await page.goto(`/sites/${id}/policies/new`);
-  await page.getByRole('radio', { name: /^Terms/ }).check();
-  await page.getByRole('button', { name: 'Start writing' }).click();
+  await page.goto(`/sites/${id}/settings?open=policies#policies`);
+  await card(page, 'Terms')
+    .getByRole('button', { name: 'Write one here' })
+    .click();
   await expect(page).toHaveURL(/\?done=created$/);
   const policy = page.url().split('?')[0];
 
@@ -369,11 +505,12 @@ test('a viewer reads a written policy but cannot change it', async ({
   await expect(page.getByRole('form', { name: 'Your policy' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Remove/ })).toHaveCount(0);
   await page.goto(`/sites/${id}/settings?open=policies`);
-  await expect(page.getByRole('link', { name: 'New policy' })).toHaveCount(0);
-  await page.goto(`/sites/${id}/policies/new`);
+  await expect(page.locator('[data-policy="terms"]')).toContainText(
+    'Draft, not on your page yet.'
+  );
   await expect(
-    page.getByText('You can look at this page, but not change it.')
-  ).toBeVisible();
+    page.getByRole('button', { name: /Write one here/ })
+  ).toHaveCount(0);
 });
 
 /** Takes the empty social icons and links off, so the page can publish. */
@@ -394,11 +531,12 @@ async function markPaid(request: APIRequestContext, id: string) {
   expect(paid.ok()).toBe(true);
 }
 
-/** Starts a policy of `kind`, and publishes its first version if asked. */
-async function newPolicy(page: Page, id: string, kind: RegExp, publish = true) {
-  await page.goto(`/sites/${id}/policies/new`);
-  await page.getByRole('radio', { name: kind }).check();
-  await page.getByRole('button', { name: 'Start writing' }).click();
+/** Writes a policy of `kind` here, and publishes its first version if asked. */
+async function newPolicy(page: Page, id: string, kind: string, publish = true) {
+  await page.goto(`/sites/${id}/settings?open=policies#policies`);
+  await card(page, kind)
+    .getByRole('button', { name: 'Write one here' })
+    .click();
   await expect(page).toHaveURL(/\?done=created$/);
   const address = page.url().split('?')[0];
   if (publish) {
@@ -418,8 +556,8 @@ test('a page publish takes the ticked policies, and one can go on the live page 
 }) => {
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'Pinned policies');
-  const terms = await newPolicy(page, id, /^Terms/);
-  await newPolicy(page, id, /^Refund policy/, false);
+  const terms = await newPolicy(page, id, 'Terms');
+  await newPolicy(page, id, 'Refund policy', false);
   await removeEmptyBlocks(page, id);
   await markPaid(request, id);
 
@@ -490,18 +628,12 @@ test('the private link shows each written policy on its own page, drafts marked'
   const id = await makeSite(page, 'Rules of the house');
 
   // A Privacy policy, still a draft, and a link for Terms.
-  await page.goto(`/sites/${id}/settings?open=policies`);
-  await page.getByRole('link', { name: 'New policy' }).click();
-  await page.getByRole('button', { name: 'Start writing' }).click();
+  await linkPolicy(page, id, 'Terms', 'https://house.example/terms');
+  await linkPolicy(page, id, 'Privacy policy', 'https://house.example/privacy');
+  await card(page, 'Privacy policy')
+    .getByRole('button', { name: 'Write one here instead' })
+    .click();
   await expect(page).toHaveURL(/\?done=created$/);
-  await page.goto(`/sites/${id}/policies`);
-  const links = page.getByRole('form', { name: 'Your policy links' });
-  await links.getByLabel('Terms').fill('https://house.example/terms');
-  await links
-    .getByLabel('Privacy policy')
-    .fill('https://house.example/privacy');
-  await links.getByRole('button', { name: 'Save links' }).click();
-  await expect(links.getByRole('status')).toHaveText(/^Saved\./);
 
   await page.goto(`/sites/${id}/settings?open=private`);
   await page.getByRole('button', { name: 'Turn on a private link' }).click();

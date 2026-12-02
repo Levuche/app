@@ -43,6 +43,12 @@ Choose **Design** above your sections (**Sections** takes you back).
   dots or a faint grid, drawn behind your sections. For a glow, choose
   where it starts. If words would be hard to read on a glow or a pattern,
   it turns fainter on its own. Cards keep their own colour.
+- **Your picture** as the background: upload a JPEG, PNG or WebP picture
+  and it goes behind your sections, under your page colour so words stay
+  readable. Choose how much colour goes over it (**More picture**,
+  **Even** or **More colour**) and which part shows (top, middle or
+  bottom). It never gets so light that words are hard to read. Pick
+  another background and back, and your picture is still there.
 - **Font**: Plain, Rounded, Book or Code. Each one is a font your visitors'
   phones and computers already have, so your page loads fast.
 - **Layout on tablets and computers**: your profile beside the rest, or

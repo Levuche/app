@@ -135,9 +135,12 @@ layouts, preview })` inside `CreatorTheme`.
 
 ## Policies (#10)
 
-- Creator links: Privacy policy, Terms, Refund policy, Legal notice, links
-  only (https and ui's `isSafeHref`), in `sites.legal`, published with the
-  draft. Logic in `src/lib/legal.ts` (pure, tested), drawing in
+- Creator links: Privacy policy, Terms, Refund policy, Legal notice, plus
+  other pages with their own title in `legal.custom`, links only (https and
+  ui's `isSafeHref`), in `sites.legal`, published with the draft. The foot
+  lists the four kinds in `LEGAL_KINDS` order, then written other pages,
+  then custom links (`footerPolicyLinks`). The Worker must be deployed with
+  the app for custom links to show; an older Worker ignores them. Logic in `src/lib/legal.ts` (pure, tested), drawing in
   `src/components/site-footer.tsx`.
 - Written policies: `serve.ts` reads the version's pins
   (`pinnedPolicies`, `src/lib/policy-pins.ts`, no React) beside the

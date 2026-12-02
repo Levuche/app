@@ -37,7 +37,7 @@ export default defineConfig({
     {
       name: 'tablet',
       use: { ...devices['iPad (gen 7)'], defaultBrowserType: 'chromium' },
-      testMatch: /(sites|editor|publish)\.spec\.ts$/,
+      testMatch: /(sites|editor|publish|policies)\.spec\.ts$/,
     },
   ],
   webServer: baseURL

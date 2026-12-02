@@ -49,7 +49,10 @@ export default async function EditPage({ params, searchParams }: Props) {
     policyStore(db, { workspaceId }).list(site.id),
   ]);
   // Uploaded pictures no longer kept for this page, for Publish's checks.
-  const shown = blocks.flatMap((one) => ownFiles(one.props));
+  const shown = [
+    ...ownFiles(readDesign(theme).background),
+    ...blocks.flatMap((one) => ownFiles(one.props)),
+  ];
   const kept = await keptFiles(db, site.id, shown);
   const missingFiles = shown.filter((id) => !kept.has(id));
   const remind = privacyReminder(

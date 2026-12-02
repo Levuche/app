@@ -280,3 +280,29 @@ export function policyStanding({ draft, newest, live }: PolicyStanding): {
   if (draft) parts.push('Draft');
   return { live: onPage, newer: parts.length ? parts.join(' · ') : null };
 }
+
+/**
+ * Where a written policy stands, in one line for its card in Settings:
+ * what the live page shows, then anything newer. `linked` says the page
+ * also has a link for its kind, which the page shows until this one is on
+ * it.
+ */
+export function policyState(
+  { draft, newest, live }: PolicyStanding,
+  linked = false
+): string {
+  const parts: string[] = [];
+  if (live) parts.push(`On your page: version ${live.number}`);
+  if (newest && (!live || newest.number > live.number))
+    parts.push(`Version ${newest.number} is published, not on your page yet`);
+  if (draft)
+    parts.push(
+      live || newest
+        ? 'You’re writing a new draft'
+        : 'Draft, not on your page yet'
+    );
+  let line = parts.join('. ');
+  if (linked && !live)
+    line += '. Until it is, your page shows your link instead';
+  return `${line}.`;
+}
