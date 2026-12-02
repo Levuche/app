@@ -36,7 +36,9 @@ the **Brand** tab, which has the same choices and your logo.
   visitor's device**, so each visitor sees it light or dark as their phone
   or computer is set. Every look has a light and a dark version.
 - **Colours**: pick the colour of your buttons and links, and of your page's
-  background. If words would be hard to read on your colours, they change
+  background, or tap one of the ready colours under each. The one in use
+  has a ring around it. Picking a dark page colour makes the page dark, and
+  the ready button colours turn brighter to suit it. If words would be hard to read on your colours, they change
   on their own. **Use … colours again** puts the look's own colours back.
   If your page matches the visitor's device, choose **Light version** or
   **Dark version** to change that version's colours; the preview shows it.
