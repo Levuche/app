@@ -212,3 +212,47 @@ test('only a public picture, and only by someone who can edit', async () => {
   );
   assert.deepEqual(uploadPicture.requiredScopes, ['sites:edit']);
 });
+
+test('a picture sent as its file is kept the same way, from base64', async () => {
+  const data = Buffer.from(png()).toString('base64');
+  const { result } = await withWeb(() =>
+    upload({ site_id: MINE, data, request_key: 'file-1' })
+  );
+  assert.equal(result.picture.type, 'image/png');
+  const id = result.picture.address.slice(fileUrl(appUrl, '').length);
+  const kept = objects.get(`files/${id}`);
+  assert.ok(kept);
+  assert.equal(new TextDecoder().decode(kept).includes('Location'), false);
+
+  const withStart = await withWeb(() =>
+    upload({
+      site_id: MINE,
+      data: `data:image/png;base64,${data}`,
+      request_key: 'file-2',
+    })
+  );
+  assert.equal(withStart.result.picture.width, 20);
+
+  await fails({ site_id: MINE, request_key: 'k4' }, 'invalid_arguments');
+  await fails(
+    {
+      site_id: MINE,
+      data,
+      url: 'https://photos.levuche-test.com/maya.png',
+      request_key: 'k5',
+    },
+    'invalid_arguments'
+  );
+  await fails(
+    { site_id: MINE, data: 'not base64!', request_key: 'k6' },
+    'invalid_arguments'
+  );
+  await fails(
+    {
+      site_id: MINE,
+      data: Buffer.from('<html></html>').toString('base64'),
+      request_key: 'k7',
+    },
+    'invalid_picture'
+  );
+});

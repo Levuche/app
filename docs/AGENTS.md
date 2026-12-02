@@ -61,11 +61,13 @@ never reads the dashboard's cookie.
 | `get_page`             | `sites:read` | One page of a draft: its sections, in order, with settings   |
 | `list_sections`        | `sites:read` | The sections a page can hold: type, name, what each shows    |
 | `get_section_schema`   | `sites:read` | One section's settings as JSON Schema (from @levuche/ui)     |
+| `get_section_catalog`  | `sites:read` | Every section with all its settings, in one call             |
 | `add_section`          | `sites:edit` | Adds a section to a page of the draft, at the end or a place |
 | `update_section`       | `sites:edit` | Changes some settings of a section; `null` empties one       |
 | `remove_section`       | `sites:edit` | Takes a section out of the draft                             |
 | `reorder_sections`     | `sites:edit` | Puts a page's sections in a new order (every id, once)       |
-| `upload_picture`       | `sites:edit` | Copies a public picture into the site's own, by its address  |
+| `upload_picture`       | `sites:edit` | Keeps a picture with the site's own: its file, or an address |
+| `read_link_card`       | `sites:edit` | A link's title, description, picture and icon for a card     |
 | `get_design`           | `sites:read` | The design, each page's layout, sharing words, every choice  |
 | `set_design`           | `sites:edit` | Look, light or dark, two colours, font, page background      |
 | `set_page_layout`      | `sites:edit` | A page beside (profile column) or in one column              |
@@ -77,6 +79,8 @@ never reads the dashboard's cookie.
 | `discard_policy_draft` | `sites:edit` | Back to the newest published version                         |
 | `remove_policy`        | `sites:edit` | Removes a policy that was never published                    |
 | `set_policy_link`      | `sites:edit` | Links (or unlinks) the creator's own policy page elsewhere   |
+| `list_versions`        | `sites:read` | The published versions, newest first, and which one is live  |
+| `list_short_links`     | `sites:read` | Short links: address, where each goes, tags and clicks       |
 | `publish_site`         | `sites:edit` | What still needs a fix, and where the creator publishes      |
 | `get_user_profile`     | (Buildbase)  | Who the agent is connected as                                |
 
@@ -94,16 +98,38 @@ else is refused, so an agent can't put a stranger's picture or a tracking
 pixel on a page.
 
 `upload_picture` (`src/lib/agent/picture-tool.ts`) is how an agent brings a
-picture in: it fetches a public address the way a link card does
+picture in. It takes the picture's file itself as `data` (base64, a
+`data:image/...;base64,` start is fine), or a public `url`, one of the two.
+An address is fetched the way a link card does
 (`canFetchLink`, `fetchLinkPicture`: no private or local addresses, every
 redirect checked, at most 5 MB) and keeps it with `keepPicture` (JPEG, PNG
 or WebP, at most 4096 pixels a side, camera and location data out, within
 the site's 100 MB). It counts against the creator's link reads
-(`LINK_LIMITER`). The agent sends a `request_key`; the same key again
+(`LINK_LIMITER`) when it fetches. The agent sends a `request_key`; the same key again
 answers with the same picture (`agent_uploads`, migration 0014), so a call
 sent twice after a dropped connection keeps one copy. A picture nothing
 uses is swept on the next publish once it's an hour old, as an upload from
 the editor is.
+
+`read_link_card` (`src/lib/agent/site-tools.ts`) reads a link's page as the
+editor's link card does, through `linkCardDetails`
+(`src/lib/link-card-details.ts`, shared with `readLinkCard`): its title,
+description, preview picture and icon, with the pictures kept for the site,
+so the agent can put them in a card's settings. It needs `SITE_EDIT` and
+counts on `LINK_LIMITER`. `list_versions` and `list_short_links` read what
+the Publish screen and Settings show: the versions with the live one
+marked, and each short link with its clicks. They name no user.
+
+### The public tool list
+
+`src/lib/agent/catalog.ts` holds every tool and prompt the server serves,
+with no secrets, and `stack.ts` serves that list. `GET /api/agent/tools`
+publishes it for anyone, without signing in and from any site (CORS `*`):
+each tool's name, title, description, group, whether it reads, changes,
+removes or reaches the open web, its permission and its JSON Schema
+arguments, and the prompts. levuche.com/agents/tools shows it, so the page
+can't list a tool the server doesn't serve. A new tool goes in a group in
+`GROUP_OF` (`catalog.test.ts` fails otherwise).
 
 An agent and the creator can change the same section at once. Each save
 goes through `updateBlockIf`, which writes only over the version it read

@@ -119,6 +119,34 @@ test('a token for another address is refused', async ({ request }) => {
   expect((await call(request, 'tools/list', {}, token)).status()).toBe(401);
 });
 
+test('the public tool list matches what the server serves, without signing in', async ({
+  request,
+}) => {
+  const listed = await request.get('/api/agent/tools');
+  expect(listed.status()).toBe(200);
+  expect(listed.headers()['access-control-allow-origin']).toBe('*');
+  const catalog = (await listed.json()) as {
+    mcp_url: string;
+    tools: { name: string; input_schema: { type: string } }[];
+    prompts: { name: string }[];
+  };
+  expect(catalog.mcp_url).toMatch(/\/mcp$/);
+  const token = await tokenFor('e2e-agent-2');
+  const served = (
+    (await (await call(request, 'tools/list', {}, token)).json()).result
+      .tools as { name: string }[]
+  ).map((tool) => tool.name);
+  expect(catalog.tools.map((tool) => tool.name).sort()).toEqual(
+    [...served].sort()
+  );
+  expect(
+    catalog.tools.every((tool) => tool.input_schema.type === 'object')
+  ).toBe(true);
+  expect(catalog.prompts.map((prompt) => prompt.name)).toContain(
+    'build_my_page'
+  );
+});
+
 test("an agent lists its tools and the creator's pages", async ({
   request,
 }) => {
@@ -134,11 +162,15 @@ test("an agent lists its tools and the creator's pages", async ({
       'get_page',
       'list_sections',
       'get_section_schema',
+      'get_section_catalog',
       'add_section',
       'update_section',
       'remove_section',
       'reorder_sections',
       'upload_picture',
+      'read_link_card',
+      'list_versions',
+      'list_short_links',
       'get_design',
       'set_design',
       'set_page_layout',

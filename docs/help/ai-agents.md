@@ -19,12 +19,15 @@ what your page is for, and the agent works through it step by step.
 
 ## What an agent can do
 
-- See your pages and their sections, and the kinds of section a page can
-  hold.
+- See your pages and their sections, and every kind of section a page can
+  hold with all its settings.
+- See your published versions, and your short links with their clicks.
 - Add, change, remove and reorder sections in your draft, as you can in the
   editor. It can't change anything in a page where you're a viewer.
-- Bring in a picture from a public web address, kept with your page's own
-  pictures.
+- Add a picture, sent as a file or from a public web address, kept with
+  your page's own pictures.
+- Fill a link card from the page it links to: its title, description and
+  picture, as the editor does.
 - Change your page's design, as on the **Design** tab: a look, light or
   dark, your colours, the font and the page background.
 - Change your page's layout on bigger screens, and the title and

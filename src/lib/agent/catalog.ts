@@ -1,0 +1,146 @@
+// Every tool and prompt an AI agent gets at /mcp, in one list that needs no
+// secrets: stack.ts serves it, and GET /api/agent/tools publishes it for
+// people to read (levuche.com/agents/tools), so the page can't list a tool
+// the server doesn't serve or miss one it does (docs/AGENTS.md).
+import {
+  buildMcpToolCatalog,
+  selectBuiltinTools,
+  type McpToolInfo,
+} from '@buildbase/sdk/mcp';
+import { designTools } from './design-tools.ts';
+import { draftTools } from './draft-tools.ts';
+import { uploadPicture } from './picture-tool.ts';
+import { policyTools } from './policy-tools.ts';
+import { agentPrompts } from './prompts.ts';
+import { publishSite } from './publish-tool.ts';
+import { siteTools } from './site-tools.ts';
+import { readTools, SCOPES } from './tools.ts';
+
+/** Where the MCP server answers. */
+export const MCP_PATH = '/mcp';
+
+/** The app's own tools. */
+export const agentTools = [
+  ...readTools,
+  ...draftTools,
+  ...designTools,
+  ...policyTools,
+  ...siteTools,
+  uploadPicture,
+  publishSite,
+];
+
+/**
+ * Buildbase's built-in tools the app serves: only the creator's own
+ * profile. The rest act on workspaces and billing outside the app's rules.
+ */
+export const BUILTIN_TOOLS = ['get_user_profile'] as const;
+
+/** The groups the tool page shows, in order. */
+export const TOOL_GROUPS = {
+  pages: 'Pages',
+  sections: 'Sections',
+  design: 'Design and sharing',
+  media: 'Pictures and links',
+  policies: 'Policies',
+  account: 'Account',
+} as const;
+type Group = keyof typeof TOOL_GROUPS;
+
+const GROUP_OF: Record<string, Group> = {
+  list_sites: 'pages',
+  get_page: 'pages',
+  list_versions: 'pages',
+  list_short_links: 'pages',
+  publish_site: 'pages',
+  list_sections: 'sections',
+  get_section_schema: 'sections',
+  get_section_catalog: 'sections',
+  add_section: 'sections',
+  update_section: 'sections',
+  remove_section: 'sections',
+  reorder_sections: 'sections',
+  get_design: 'design',
+  set_design: 'design',
+  set_page_layout: 'design',
+  set_sharing: 'design',
+  upload_picture: 'media',
+  read_link_card: 'media',
+  get_user_profile: 'account',
+};
+
+/** A tool's group: the policy tools by name, the rest from GROUP_OF. */
+export const toolGroup = (name: string): Group | undefined =>
+  GROUP_OF[name] ?? (name.includes('polic') ? 'policies' : undefined);
+
+type ToolWithSchema = McpToolInfo & {
+  inputSchema?: unknown;
+  requiredScopes?: string[];
+};
+
+const NO_ARGUMENTS = { type: 'object', properties: {} } as const;
+
+/**
+ * A tool's arguments as JSON Schema. Buildbase's built-in tools carry a zod
+ * schema instead (get_user_profile takes none), which isn't JSON: they show
+ * as taking no arguments.
+ */
+function jsonSchemaOf(schema: unknown) {
+  const value = schema as { type?: unknown; properties?: unknown } | undefined;
+  return value?.type === 'object' &&
+    typeof value.properties === 'object' &&
+    value.properties !== null
+    ? value
+    : NO_ARGUMENTS;
+}
+
+/**
+ * The public catalog: every tool with what it does, whether it changes
+ * anything, the permission it needs and the arguments it takes, and the
+ * prompts. Holds nothing about any creator.
+ */
+export function agentToolCatalog(mcpUrl: string) {
+  const tools: ToolWithSchema[] = [
+    ...agentTools,
+    ...selectBuiltinTools({ include: [...BUILTIN_TOOLS] }),
+  ];
+  const byName = new Map(tools.map((tool) => [tool.name, tool]));
+  const entries = buildMcpToolCatalog(tools, {
+    categorize: (tool) => toolGroup(tool.name),
+    categoryOrder: Object.keys(TOOL_GROUPS),
+  });
+  return {
+    mcp_url: mcpUrl,
+    scopes: {
+      [SCOPES.read]: 'Read the creator’s pages, drafts and settings.',
+      [SCOPES.edit]:
+        'Change the creator’s drafts. Nothing goes live until the creator presses Publish in Levuche.',
+    },
+    groups: TOOL_GROUPS,
+    tools: entries.map((entry) => {
+      const tool = byName.get(entry.name);
+      return {
+        name: entry.name,
+        title: entry.title ?? entry.name,
+        description: entry.description,
+        group: entry.category ?? null,
+        read_only: entry.readOnly,
+        destructive: entry.destructive,
+        idempotent: entry.idempotent,
+        open_world: entry.openWorld,
+        scopes: tool?.requiredScopes ?? [],
+        input_schema: jsonSchemaOf(tool?.inputSchema),
+      };
+    }),
+    prompts: agentPrompts.map((prompt) => ({
+      name: prompt.name,
+      title: prompt.title ?? prompt.name,
+      description: prompt.description ?? '',
+      arguments: (prompt.arguments ?? []).map((argument) => ({
+        name: argument.name,
+        description: argument.description ?? '',
+        required: Boolean(argument.required),
+      })),
+    })),
+  };
+}

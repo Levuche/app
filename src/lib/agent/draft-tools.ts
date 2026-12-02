@@ -187,6 +187,33 @@ async function findSection(site: Site, sectionId: unknown) {
   return { pageId, block };
 }
 
+/** One section type, as list_sections and get_section_catalog name it. */
+function sectionSummary(type: (typeof OFFERED_BLOCKS)[number]) {
+  return {
+    type,
+    name: blockPanel(type)?.label ?? type,
+    shows: blockInfo(type)?.summary ?? '',
+    ...((LINK_BLOCKS as readonly string[]).includes(type)
+      ? {
+          on_live_page:
+            'Shows its cover and opens the link; it plays only in the editor for now.',
+        }
+      : {}),
+  };
+}
+
+/**
+ * The settings a section type takes, as JSON Schema: its content settings
+ * and its look, from @levuche/ui, the same source the website's gallery
+ * (levuche.com/components) shows.
+ */
+export function sectionSettingsSchema(type: string) {
+  const panel = blockPanel(type)!;
+  return settingsToJsonSchema([...panel.settings, ...panel.look], {
+    notes: { picture: PICTURE_NOTE },
+  });
+}
+
 export const listSections = defineMcpTool<never, AgentContext>({
   name: 'list_sections',
   title: 'List the sections I can add',
@@ -197,19 +224,7 @@ export const listSections = defineMcpTool<never, AgentContext>({
   requiredScopes: [SCOPES.read],
   async execute(input) {
     inputOf(input, []);
-    return {
-      sections: OFFERED_BLOCKS.map((type) => ({
-        type,
-        name: blockPanel(type)?.label ?? type,
-        shows: blockInfo(type)?.summary ?? '',
-        ...((LINK_BLOCKS as readonly string[]).includes(type)
-          ? {
-              on_live_page:
-                'Shows its cover and opens the link; it plays only in the editor for now.',
-            }
-          : {}),
-      })),
-    };
+    return { sections: OFFERED_BLOCKS.map(sectionSummary) };
   },
 });
 
@@ -230,13 +245,29 @@ export const getSectionSchema = defineMcpTool<never, AgentContext>({
   requiredScopes: [SCOPES.read],
   async execute(input) {
     const type = sectionType(inputOf(input, ['type']).type);
-    const panel = blockPanel(type)!;
     return {
       type,
-      name: panel.label,
-      settings: settingsToJsonSchema([...panel.settings, ...panel.look], {
-        notes: { picture: PICTURE_NOTE },
-      }),
+      name: blockPanel(type)!.label,
+      settings: sectionSettingsSchema(type),
+    };
+  },
+});
+
+export const getSectionCatalog = defineMcpTool<never, AgentContext>({
+  name: 'get_section_catalog',
+  title: 'Read every section and its settings',
+  description:
+    'Gives every section a Levuche page can hold in one call: each one’s type, name, what it shows and all the settings it takes, as JSON Schema. The same as calling list_sections and then get_section_schema for each type.',
+  inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  annotations: { readOnlyHint: true, openWorldHint: false },
+  requiredScopes: [SCOPES.read],
+  async execute(input) {
+    inputOf(input, []);
+    return {
+      sections: OFFERED_BLOCKS.map((type) => ({
+        ...sectionSummary(type),
+        settings: sectionSettingsSchema(type),
+      })),
     };
   },
 });
@@ -478,10 +509,11 @@ export const reorderSections = defineMcpTool<never, AgentContext>({
   },
 });
 
-/** The section tools: the two that read need sites:read, the rest sites:edit. */
+/** The section tools: the three that read need sites:read, the rest sites:edit. */
 export const draftTools = [
   listSections,
   getSectionSchema,
+  getSectionCatalog,
   addSection,
   updateSection,
   removeSection,
