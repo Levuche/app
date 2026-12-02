@@ -15,7 +15,7 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | Route                                     | File(s) in `src/app/`                                       | What                                                                  |
 | ----------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
 | `/`                                       | `(app)/page.tsx`                                            | 0 sites → `/new`; 1 → its Home; more → "Your sites" grid              |
-| `/new`                                    | `(app)/new/{page,new-site-form,actions}.tsx`                | name + handle with live check, `createSite`, then the Brand step      |
+| `/new`                                    | `(app)/new/{page,new-site-form,example-choice,actions}.tsx` | name + handle with live check, `createSite`, then the Brand step      |
 | `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                          |
 | `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                           |
 | `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)               |
@@ -28,7 +28,19 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | `/draft/[token]`, `/preview`              |                                                             | private draft, sample page                                            |
 | `/help`, `/help/[guide]`                  | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                     |
 
-## Shell
+## Starting from an example (#171)
+
+`/new?example=<category>/<slug>` (levuche.com's "Make a page like this")
+shows `ExampleChoice` (name, theme colours, its sections, "Start blank
+instead") and sends `example` in a hidden field. `src/lib/example-start.ts`
+reads it (`exampleFrom`, anything unknown is the usual start) and
+`siteStart(name, example)` gives `exampleStarter` (sections and design,
+lists empty, words, links, pictures and the verified tick gone) and
+`exampleTheme`, which `createSite` saves through `readDesign` and
+`setTheme`. Keep @levuche/ui out of `starter.ts`: `db.test.ts` imports it
+without the ui loader. The form sends the Buildbase event
+`start_from_example` with only the category. Tests: `example-start.test.ts`
+and two in `e2e/editor.spec.ts`.
 
 - `src/app/layout.tsx`: ThemeProvider (`data-lv`), BuildbaseProvider,
   `@buildbase/sdk/css` then `globals.css`; body `bg-lv-bg text-lv-text`.

@@ -1,5 +1,6 @@
 'use client';
 
+import { useTracking } from '@buildbase/sdk/tracking';
 import { useActionState, useId, useRef, useState } from 'react';
 import { useHandleCheck } from '@/components/handle-check';
 import { buttonClasses } from '@/lib/button';
@@ -11,10 +12,20 @@ const field =
 
 /**
  * The site's name and address, starting from `handle` when the visitor came
- * from a free address. Works before the page's script loads, and keeps what
+ * from a free address, and from `example` (category/slug) when they came
+ * from an example page. Works before the page's script loads, and keeps what
  * was typed when the server sends it back with a problem.
  */
-export function NewSiteForm({ handle: asked = '' }: { handle?: string }) {
+export function NewSiteForm({
+  handle: asked = '',
+  example,
+  exampleCategory,
+}: {
+  handle?: string;
+  example?: string;
+  exampleCategory?: string;
+}) {
+  const { track } = useTracking();
   const [state, action, pending] = useActionState(createSite, {
     name: '',
     handle: asked,
@@ -25,7 +36,16 @@ export function NewSiteForm({ handle: asked = '' }: { handle?: string }) {
   const check = useHandleCheck(handle);
 
   return (
-    <form action={action} className="flex flex-col gap-5">
+    <form
+      action={action}
+      className="flex flex-col gap-5"
+      onSubmit={() => {
+        // Only the example's category: nothing about the creator.
+        if (exampleCategory)
+          track('start_from_example', { category: exampleCategory });
+      }}
+    >
+      {example && <input type="hidden" name="example" value={example} />}
       <div className="flex flex-col gap-2">
         <label htmlFor={`${id}-name`} className="font-semibold">
           Page name
