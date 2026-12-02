@@ -345,7 +345,10 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `[data-brand-saving]`. Both screens share the draft theme, so a change on
   one shows on the other after a load. `pictureUploader` lives in
   `edit/picture-uploader.ts` for both. Leaving the screen inside the app
-  saves a pick still waiting on its 700 ms.
+  saves a pick still waiting on its 700 ms. Its Help is `GuideLink brand`
+  (`docs/help/brand.md`, "Your brand"), which holds every Design choice in
+  detail; the editing guide only points there, so a new Design choice is
+  written up in brand.md and the editing guide is left alone.
 - First run (#18): `createSite` redirects to `/sites/id/brand?start=1`, the
   Brand screen with h1 "Make it look like yours", `[data-first-run-step]`
   "Step 2 of 2" (`/new` says "Step 1 of 2") and the primary link "Next:
