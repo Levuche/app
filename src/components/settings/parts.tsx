@@ -103,7 +103,9 @@ export function FieldRow({
           <button
             type="button"
             data-help
-            aria-expanded={open}
+            // A toggle, not aria-expanded: the section's own button is
+            // the one a section is found and opened by.
+            aria-pressed={open}
             aria-controls={ids.help}
             // Named "Help", not "About …", so the field's label names only
             // the field (getByLabel and voice control find the box).
