@@ -1,9 +1,11 @@
-// upload_picture (docs/AGENTS.md): copies a picture from a public web
-// address into the site's own pictures, so a section can show it. It takes
-// the same road as a link card's picture (#5): only an address the server
-// may fetch (canFetchLink), at most MAX_PICTURE_BYTES, kept by keepPicture,
-// which checks what the bytes are and takes camera and location data out.
-// The agent then puts the answer's address in a picture setting.
+// upload_picture (docs/AGENTS.md): keeps a picture in the site's own
+// pictures, so a section can show it. The agent sends the picture's file
+// itself (data, as base64) or a public web address to copy it from; an
+// address takes the same road as a link card's picture (#5): only one the
+// server may fetch (canFetchLink). Either way it is at most
+// MAX_PICTURE_BYTES and kept by keepPicture, which checks what the bytes
+// are and takes camera and location data out. The agent then puts the
+// answer's address in a picture setting.
 import { defineMcpTool, McpToolError } from '@buildbase/sdk/mcp';
 import {
   fileUrl,
@@ -29,6 +31,27 @@ import {
   SCOPES,
   siteIdInput,
 } from './tools.ts';
+
+/** The longest base64 a picture of MAX_PICTURE_BYTES takes, with room. */
+const MAX_DATA = Math.ceil(MAX_PICTURE_BYTES / 3) * 4 + 100;
+
+/**
+ * The bytes of a picture an agent sent as base64, with or without a
+ * `data:image/...;base64,` start and line breaks, or null when it isn't
+ * base64.
+ */
+export function pictureBytes(data: string): Uint8Array | null {
+  const body = data.replace(/^data:[\w/+.-]+;base64,/, '').replace(/\s+/g, '');
+  if (!body || !/^[A-Za-z0-9+/_-]+={0,2}$/.test(body)) return null;
+  try {
+    const text = atob(body.replace(/-/g, '+').replace(/_/g, '/'));
+    const bytes = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+    return bytes;
+  } catch {
+    return null;
+  }
+}
 
 /** Why a picture wasn't kept, for the agent to fix. */
 const REFUSED: Record<
@@ -57,16 +80,23 @@ const answer = (
 
 export const uploadPicture = defineMcpTool<never, AgentContext>({
   name: 'upload_picture',
-  title: 'Copy a picture to the page',
-  description: `Copies a picture from a public web address into the site's own pictures, and gives back its Levuche address for a picture setting. JPEG, PNG or WebP, at most ${megabytes(MAX_PICTURE_BYTES)} and ${MAX_SIDE} pixels a side; camera and location data are taken out. Use only a picture the creator owns or may use. Send the same request_key again after a dropped connection to get the same picture.`,
+  title: 'Add a picture to the page',
+  description: `Keeps a picture in the site's own pictures and gives back its Levuche address for a picture setting. Send the picture's file as data (base64), or a public web address as url to copy it from: one of the two. JPEG, PNG or WebP, at most ${megabytes(MAX_PICTURE_BYTES)} and ${MAX_SIDE} pixels a side; camera and location data are taken out. Use only a picture the creator owns or may use. Send the same request_key again after a dropped connection to get the same picture.`,
   inputSchema: {
     type: 'object',
     properties: {
       site_id: siteIdInput,
       url: {
         type: 'string',
-        description: 'The picture’s public http or https address.',
+        description:
+          'The picture’s public http or https address, to copy it from. Leave out when you send data.',
         maxLength: 2000,
+      },
+      data: {
+        type: 'string',
+        description:
+          'The picture’s file as base64 (a data:image/...;base64, start is fine). Leave out when you send url.',
+        maxLength: MAX_DATA,
       },
       request_key: {
         type: 'string',
@@ -75,10 +105,10 @@ export const uploadPicture = defineMcpTool<never, AgentContext>({
         pattern: '^[A-Za-z0-9_-]{1,100}$',
       },
     },
-    required: ['site_id', 'url', 'request_key'],
+    required: ['site_id', 'request_key'],
     additionalProperties: false,
   },
-  // It fetches from the open web, and calling it twice with one key is safe.
+  // It may fetch from the open web, and calling it twice with one key is safe.
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
@@ -87,9 +117,10 @@ export const uploadPicture = defineMcpTool<never, AgentContext>({
   },
   requiredScopes: [SCOPES.edit],
   async execute(input, ctx) {
-    const { site_id, url, request_key } = inputOf(input, [
+    const { site_id, url, data, request_key } = inputOf(input, [
       'site_id',
       'url',
+      'data',
       'request_key',
     ]);
     if (
@@ -100,7 +131,28 @@ export const uploadPicture = defineMcpTool<never, AgentContext>({
         'request_key is 1 to 100 letters, digits, - or _.',
         { code: 'invalid_arguments' }
       );
-    if (typeof url !== 'string' || url.length > 2000 || !canFetchLink(url))
+    if ((url === undefined) === (data === undefined))
+      throw new McpToolError(
+        'Send the picture as data (base64) or as url, one of the two.',
+        { code: 'invalid_arguments' }
+      );
+    let sent: Uint8Array | null = null;
+    if (data !== undefined) {
+      if (typeof data !== 'string' || data.length > MAX_DATA)
+        throw new McpToolError(
+          `data is the picture’s file as base64, at most ${megabytes(MAX_PICTURE_BYTES)}.`,
+          { code: 'invalid_arguments' }
+        );
+      sent = pictureBytes(data);
+      if (!sent)
+        throw new McpToolError('data isn’t base64.', {
+          code: 'invalid_arguments',
+        });
+    } else if (
+      typeof url !== 'string' ||
+      url.length > 2000 ||
+      !canFetchLink(url)
+    )
       throw new McpToolError(
         'Levuche can only copy a picture from a public http or https address.',
         { code: 'invalid_arguments' }
@@ -125,12 +177,15 @@ export const uploadPicture = defineMcpTool<never, AgentContext>({
     if (before) return answer(before);
 
     const actor = agentActor(ctx);
-    if (await linkReadsUsedUp(actor.userId))
-      throw new McpToolError(
-        'Too many pictures and links read at once. Wait a minute and try again.',
-        { code: 'rate_limited', details: { retry_after_seconds: 60 } }
-      );
-    const bytes = await fetchLinkPicture(url, MAX_PICTURE_BYTES);
+    let bytes = sent;
+    if (!bytes) {
+      if (await linkReadsUsedUp(actor.userId))
+        throw new McpToolError(
+          'Too many pictures and links read at once. Wait a minute and try again.',
+          { code: 'rate_limited', details: { retry_after_seconds: 60 } }
+        );
+      bytes = await fetchLinkPicture(url as string, MAX_PICTURE_BYTES);
+    }
     if (!bytes)
       throw new McpToolError(
         `No picture could be read at that address, or it is bigger than ${megabytes(MAX_PICTURE_BYTES)}.`,
