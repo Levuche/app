@@ -9,6 +9,8 @@ import {
   headingId,
   parseInline,
   parseMarkdown,
+  PICTURE_PATH,
+  PICTURE_SIZE,
   plainText,
   readGuide,
   safeHref,
@@ -255,6 +257,38 @@ test('a link that may not open keeps its words', () => {
   assert.equal(plainText(parseInline('[DATE] and [x] y')), '[DATE] and [x] y');
 });
 
+test('a picture line names a file in public/guide-pictures, with its words', () => {
+  assert.deepEqual(
+    parseMarkdown(
+      'Before.\n![The editor, with sections](pictures/editing-sections.png)\nAfter.'
+    ),
+    [
+      { type: 'paragraph', children: [{ type: 'text', text: 'Before.' }] },
+      {
+        type: 'picture',
+        src: '/guide-pictures/editing-sections.png',
+        alt: 'The editor, with sections',
+      },
+      { type: 'paragraph', children: [{ type: 'text', text: 'After.' }] },
+    ]
+  );
+  // Only a named picture of ours, with words: anything else is words.
+  for (const line of [
+    '![](pictures/a.png)',
+    '![ ](pictures/a.png)',
+    '![Away](https://example.com/a.png)',
+    '![Up](pictures/../secret.png)',
+    '![Other](pictures/a.svg)',
+    '![Folder](pictures/sub/a.png)',
+  ])
+    assert.equal(parseMarkdown(line)[0].type, 'paragraph', line);
+  // A picture adds nothing to what the search reads.
+  assert.equal(
+    readGuide('p', '# P\n\nWords.\n\n![Shown](pictures/p.png)').body,
+    'Words.'
+  );
+});
+
 test('a guide takes its title and summary from the file', () => {
   const guide = readGuide(
     'sample',
@@ -345,7 +379,7 @@ function links(inlines: Inline[]): string[] {
 const blockLinks = (block: Block) =>
   block.type === 'list'
     ? block.items.flatMap(links)
-    : block.type === 'code'
+    : block.type === 'code' || block.type === 'picture'
       ? []
       : links(block.children);
 
@@ -377,6 +411,39 @@ test('every guide has a title, a summary and what can go wrong', () => {
       `${guide.slug}: an "If something goes wrong" section`
     );
   }
+});
+
+const PICTURES = new URL(`../../public${PICTURE_PATH}`, import.meta.url);
+
+/** A PNG file's width and height, from its IHDR header. */
+function pngSize(file: Buffer) {
+  assert.equal(file.subarray(1, 4).toString('latin1'), 'PNG');
+  return { width: file.readUInt32BE(16), height: file.readUInt32BE(20) };
+}
+
+test('every guide picture is there, at its size, and every one is used', () => {
+  const used = new Set<string>();
+  for (const guide of guides)
+    for (const block of guide.blocks) {
+      if (block.type !== 'picture') continue;
+      const name = block.src.slice(PICTURE_PATH.length);
+      used.add(name);
+      let file: Buffer;
+      try {
+        file = readFileSync(new URL(name, PICTURES));
+      } catch {
+        assert.fail(`${guide.slug}: public${block.src} is missing`);
+      }
+      assert.deepEqual(pngSize(file), PICTURE_SIZE, `${name}: its size`);
+    }
+  let onDisk: string[] = [];
+  try {
+    onDisk = readdirSync(PICTURES);
+  } catch {
+    // No pictures yet.
+  }
+  for (const name of onDisk)
+    assert.ok(used.has(name), `public${PICTURE_PATH}${name} is in no guide`);
 });
 
 test('every link between guides goes to a guide and a heading that exist', () => {

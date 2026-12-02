@@ -814,6 +814,18 @@ a name, email or page address.
   `/app-path`; anything else keeps its words and loses the link. Straight
   quotes become curly ones outside code. The file's `#` is the screen's h1
   (`text-title`), `##` is h2 (`text-section`), `###` h3 (`text-item`).
+- **Pictures in guides**: a line that is only `![words](pictures/name.png)`
+  (lower-case, hyphens, PNG) is a picture, drawn as a bordered `<img>` from
+  `/guide-pictures/name.png` at 1280x800 (`PICTURE_SIZE`), lazy, with
+  `data-guide-picture`; any other image line stays words. Search leaves
+  pictures out. `help.test.ts` fails while a named file is missing from
+  `public/guide-pictures/`, isn't 1280x800, or sits there unused.
+- **Taking them**: `e2e/help-pictures.spec.ts` (desktop project, not on
+  previews) makes two pages and saves each screen at 1280x800, light, in
+  `test-results/help-pictures/`; CI keeps that folder as the `help-pictures`
+  artifact for 14 days. This sandbox can't download artifacts (the blob
+  host is refused), so copy them in from a machine that can, or run the
+  spec where Playwright's browser is installed.
 - **Search** `searchGuides` matches every word against the starts of words
   (title 3, summary and headings 2, the rest 1), ignoring case, accents and
   apostrophes. `HelpSearch` (client) filters as you type and keeps
