@@ -45,8 +45,11 @@ into ChatGPT, Claude or another AI app: the `mcp` config on
 All of this (the screen, the menu item and the guide) shows only when the
 build sets `NEXT_PUBLIC_AGENTS=on` (`agentsOn` in
 `src/lib/buildbase-config.ts`): the dev and preview workflows and
-`e2e/e2e.env` do; production turns it on when its own agent client and
-secrets are set up.
+`e2e/e2e.env` do. Production builds with it only when the repository
+variable `PRODUCTION_AGENTS` is `on` (Settings > Secrets and variables >
+Actions > Variables). Set it after production's agent client and both
+Worker secrets are in place, then re-run the latest production deploy so
+the build picks it up. Clearing it and re-running turns agents off again.
 
 ## What an agent can do
 
