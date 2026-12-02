@@ -415,3 +415,44 @@ test('a list is one line per item, moved by drag or Up and Down (#180)', async (
   ).toBeFocused();
   await expect(items.nth(2).locator('details')).toHaveAttribute('open', '');
 });
+
+test('a group is one row that says what it holds, and opens (#181)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Groups');
+  await page.goto(`/sites/${id}/edit`);
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  const sheet = page.getByRole('dialog', {
+    name: 'Add a section',
+    exact: true,
+  });
+  await sheet.getByLabel('Find a section').fill('contact card');
+  await sheet.locator('[data-section="save-contact"]').click();
+  await expect(sheet).toBeHidden();
+  const section = page.locator('[data-editor-block="save-contact"]');
+  const card = section.locator('[data-setting="contact"] details');
+  await expect(card.locator('summary')).toContainText('Contact card');
+  await expect(card.locator('summary')).toContainText('Not set');
+  await expect(card).not.toHaveAttribute('open', '');
+
+  await card.locator('summary').click();
+  await expect(card).toHaveAttribute('open', '');
+  await card.getByLabel(/^Name/).fill('Asha Rao');
+  await card.getByLabel(/^Phone/).fill('+91 98765 43210');
+  await expect(card.locator('summary')).toContainText('Asha Rao · 1 more set');
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  // Folded again, a part picked on the page opens it and focuses its box.
+  await card.locator('summary').click();
+  await expect(card).not.toHaveAttribute('open', '');
+  await seePreview(page);
+  await page
+    .locator('[data-preview-screen] [data-block="save-contact"]')
+    .locator('[data-edit="contact"]')
+    .click();
+  await expect(card).toHaveAttribute('open', '');
+  await expect(card.getByLabel(/^Name/)).toBeFocused();
+});
