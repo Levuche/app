@@ -944,6 +944,26 @@ help-panel.tsx`) wraps the `(app)` layout with `GUIDES` (about 10 KB of
   Name buttons exactly as the screen does, in bold. Only features that are
   on `dev`. Pictures or recordings of the steps are still to come (#37).
 
+## Analytics events (#166)
+
+The editor's steps go to Google Analytics through the Buildbase SDK's
+`track()`, as the creator's cookie choice allows. Names and props live in
+`src/lib/editor-events.ts` (listed in docs/FUNNEL.md); props are kinds,
+counts and size buckets only, never page text, links, names or emails.
+
+- Client code: `useTrackEvent()` (`src/hooks/use-track-event.ts`) gives a
+  stable `send(name, props)` that never throws. Call it after the action
+  succeeded, not before.
+- An action that redirects with `?done=` is tracked on the page it lands
+  on: `<TrackOutcome workspaceId done>` maps it with `outcomeEvent()`
+  (publish, rollback, preview link). `useTrackOnce` keeps it to once per
+  tab, so a re-render or reload doesn't send it again.
+- `useActionState` forms send in an effect on `[state]` when the state
+  carries `said` (handle, short link). `<TrackedSubmit event>` sends on
+  press for an action that returns nothing to read (taking a page down).
+- A new step: add its name to `EditorEvent`, send it after success, add a
+  line to docs/FUNNEL.md.
+
 ## Selling words (`src/lib/selling-copy.ts`, #194)
 
 - Every selling string a creator or buyer reads lives there, word for word
