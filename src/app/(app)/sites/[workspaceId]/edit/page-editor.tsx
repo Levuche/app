@@ -35,7 +35,7 @@ import {
 import { CreatorPage } from '@/components/creator-page';
 import { IconButton } from '@/components/icon-button';
 import { pageBlocks } from '@/components/page-blocks';
-import { PictureUploads, SettingsFields } from '@/components/settings-fields';
+import { PictureUploads } from '@/components/settings-fields';
 import { Sheet } from '@/components/sheet';
 import { blockPanel, blockProblems, readyProps } from '@/lib/blocks';
 import { buttonClasses } from '@/lib/button';
@@ -53,6 +53,7 @@ import {
   MISSING_PICTURE,
   ownFiles,
 } from '@/lib/publish';
+import { panelOfPath, type Panel } from '@/lib/setting-panels';
 import { galleryUrl } from '@/lib/site';
 import {
   addBlock,
@@ -67,6 +68,7 @@ import { publishSite } from '../publish/actions';
 import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
 import { SectionPicker } from './section-picker';
+import { SectionSettings } from './section-settings';
 import { DesignPanel } from './design-panel';
 import { pictureUploader } from './picture-uploader';
 import { ReadAgain, type Rereading } from './read-again';
@@ -251,6 +253,8 @@ export function PageEditor({
    * the panel itself), and a count that asks for it once it's drawn.
    */
   const showSetting = useRef<string | null>(null);
+  /** The settings tab open in each section, while the editor is open. */
+  const [panels, setPanels] = useState<Record<string, Panel>>({});
   const [asked, setAsked] = useState(0);
   const settingsRef = useRef<HTMLElement>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -745,6 +749,10 @@ export function PageEditor({
     setView('edit');
     chooseTab('sections');
     setSelected(id);
+    // Switch to the tab that holds the field (#175), so it can be focused.
+    const type = blocks.find((b) => b.id === id)?.type;
+    const panel = id && type && path ? panelOfPath(type, path) : undefined;
+    if (id && panel) setPanels((was) => ({ ...was, [id]: panel }));
     showSetting.current = path;
     setAsked((n) => n + 1);
   };
@@ -1064,30 +1072,22 @@ export function PageEditor({
                             />
                           ) : null}
                           <PictureUploads.Provider value={uploadPicture}>
-                            <SettingsFields
-                              fields={info.settings}
+                            <SectionSettings
+                              id={`section-${block.id}`}
+                              settings={info.settings}
+                              look={info.look}
                               values={block.props}
                               disabled={readOnly}
+                              panel={panels[block.id]}
+                              onPanel={(panel) =>
+                                setPanels((was) => ({
+                                  ...was,
+                                  [block.id]: panel,
+                                }))
+                              }
                               onChange={(props) => change(block, props)}
                             />
                           </PictureUploads.Provider>
-                          {info.look.length ? (
-                            <details className="group/look border-lv-border flex flex-col gap-4 border-t-2 pt-3">
-                              <summary className="hover:text-lv-link min-h-control flex cursor-pointer list-none items-center justify-between gap-2 font-semibold transition-colors [&::-webkit-details-marker]:hidden">
-                                Style
-                                <ChevronDownIcon className="transition-transform group-open/look:rotate-180 motion-reduce:transition-none" />
-                              </summary>
-                              <div className="pt-4">
-                                <SettingsFields
-                                  fields={info.look}
-                                  values={block.props}
-                                  disabled={readOnly}
-                                  unsetLabel="As the section has it"
-                                  onChange={(props) => change(block, props)}
-                                />
-                              </div>
-                            </details>
-                          ) : null}
                           {readOnly ? null : (
                             <div className="border-lv-border -mx-1 flex flex-wrap gap-1 border-t-2 pt-3">
                               <button
