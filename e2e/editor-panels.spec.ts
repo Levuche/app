@@ -287,3 +287,63 @@ test('switches, chips, and settings that show once another is set (#177)', async
   await saved(page);
   await expectNoA11yViolations(page);
 });
+
+test('a ranged number is a slider, and a colour opens the page’s colours (#178)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Sliders');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  await profile.getByRole('tab', { name: 'Style' }).click();
+
+  // The slider and its box move together; arrows move the slider.
+  const size = profile.getByRole('slider', { name: 'Picture size' });
+  const exact = profile
+    .locator('[data-setting="avatarSize"]')
+    .getByRole('spinbutton', { name: 'Exact value' });
+  await expect(size).toHaveValue('76');
+  await size.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(size).toHaveValue('80');
+  await expect(exact).toHaveValue('80');
+  await exact.fill('120');
+  await expect(size).toHaveValue('120');
+  await saved(page);
+
+  // The swatch opens the page's colours; Escape gives focus back.
+  const tint = profile.locator('[data-setting="nameTint"]');
+  const swatch = tint.getByRole('button', { name: 'Choose a colour' });
+  const code = profile.getByLabel('Own name colour', { exact: true });
+  await swatch.click();
+  const colours = page.getByRole('dialog', { name: 'Own name colour' });
+  await expect(colours).toBeVisible();
+  await expectNoA11yViolations(page);
+  await page.keyboard.press('Escape');
+  await expect(colours).toBeHidden();
+  await expect(swatch).toBeFocused();
+  await page.keyboard.press('Enter');
+  await colours.getByRole('button', { name: 'Accent' }).click();
+  await expect(colours).toBeHidden();
+  await expect(code).toHaveValue(/^#[0-9a-f]{6}$/);
+  await saved(page);
+
+  // A typed code is kept as typed; one that can't be read says so.
+  await code.fill('#zz0000');
+  await code.blur();
+  await expect(tint.getByText(/isn’t a colour code/)).toBeVisible();
+  await code.fill('#123456');
+  await saved(page);
+  await page.reload();
+  await profile.getByRole('tab', { name: 'Style' }).click();
+  await expect(code).toHaveValue('#123456');
+  await expect(
+    profile.getByRole('slider', { name: 'Picture size' })
+  ).toHaveValue('120');
+
+  await seePreview(page);
+  await expect(
+    page
+      .locator('[data-preview-screen] [data-block="creator-header"]')
+      .locator('[data-edit="avatar"]')
+  ).toHaveAttribute('style', /width:\s*120px/);
+});

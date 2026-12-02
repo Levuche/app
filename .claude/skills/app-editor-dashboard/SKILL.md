@@ -548,6 +548,18 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   value and is drawn as an empty `data-setting` with `data-shows-with`, so
   a part picked for it focuses the setting it waits on. The tick's words
   sit on Content, under the tick, not on More.
+- Numbers and colours (#178): a number with `min` and `max` is a slider
+  with a small "Exact value" box beside it, kept in step (`slides` in
+  `src/lib/number-slider.ts`; latitude and longitude stay boxes). The
+  field's label names the slider (`getByRole('slider', { name })`). A
+  colour is a swatch button ("Choose a colour") and the code box, which
+  the label names, so `getByLabel` still fills a code. The swatch opens a
+  native `popover` (`role="dialog"`, "Colours for …") with the page's
+  accent, band, text, links and background (read from the swatches'
+  computed colour and saved as a hex code), the browser's picker, and
+  "Use the page's colour" (or "Use the default") to unset. Escape closes
+  it and focus stays on the swatch. A code isSafeColor can't read says so
+  under the row once the box is left; it is still saved as typed.
 - Saving: debounce 700 ms per block, `beforeunload` warning while pending,
   actions return `EditResult`. Limits: 60 blocks a page, 20,000 chars a
   block.
