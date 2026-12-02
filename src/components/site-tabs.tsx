@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { GearIcon, HomeIcon, PencilIcon } from '@/components/app-icons';
+import { LinkPending } from '@/components/link-pending';
 import { cn } from '@levuche/kit';
 
 export type SiteTab = 'home' | 'page' | 'settings';
@@ -55,6 +56,7 @@ export function SiteTabs({
               >
                 {icon}
                 {label}
+                <LinkPending />
               </Link>
             </li>
           );

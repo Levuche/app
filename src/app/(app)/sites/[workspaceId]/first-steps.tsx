@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { CheckIcon } from '@/components/app-icons';
+import { LinkPending } from '@/components/link-pending';
 import { buttonClasses } from '@/lib/button';
 import type { FirstStep } from '@/lib/first-steps';
 
@@ -76,6 +77,7 @@ export function FirstSteps({
                   {index + 1}
                 </span>
                 {step.label}
+                <LinkPending />
               </Link>
             )}
           </li>
@@ -88,6 +90,7 @@ export function FirstSteps({
           className={buttonClasses('primary', 'self-start')}
         >
           {next.action}
+          <LinkPending />
         </Link>
       ) : null}
     </section>
