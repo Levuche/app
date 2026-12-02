@@ -159,6 +159,28 @@ test("an agent lists its tools and the creator's pages", async ({
   expect(result.structuredContent).toEqual({ sites: [] });
 });
 
+test('an agent gets the build_my_page prompt with the creator’s words', async ({
+  request,
+}) => {
+  const token = await tokenFor('e2e-agent-9');
+  const listed = await call(request, 'prompts/list', {}, token);
+  expect(listed.status()).toBe(200);
+  const names = (
+    (await listed.json()).result.prompts as { name: string }[]
+  ).map((prompt) => prompt.name);
+  expect(names).toContain('build_my_page');
+  const got = await call(
+    request,
+    'prompts/get',
+    { name: 'build_my_page', arguments: { about: 'A page for my band.' } },
+    token
+  );
+  expect(got.status()).toBe(200);
+  const text = (await got.json()).result.messages[0].content.text;
+  expect(text).toContain('A page for my band.');
+  expect(text).toContain('publish_site');
+});
+
 test("a tool needing a permission the agent wasn't given asks for it", async ({
   request,
 }) => {

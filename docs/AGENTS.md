@@ -85,6 +85,13 @@ A tool the agent has no permission for stays listed; calling it answers
 403 `insufficient_scope`, and the agent asks the creator for it. Buildbase's
 other built-in tools (workspaces, billing) are off.
 
+The server also offers one prompt, `build_my_page` (`src/lib/agent/prompts.ts`,
+`sites:read`): the creator says what the page is for (`about`, at most
+1000 characters, passed on as their words) and, if they like, which page;
+it walks the agent through the tools above and ends with `publish_site`,
+so the creator publishes. A prompt only gives the agent text; every tool
+still checks itself.
+
 Each creator and agent gets 120 calls a minute (`AGENT_LIMITER` in
 `wrangler.jsonc`, through the kit's `rateLimit` hook): past that, `/mcp`
 answers 429 with `Retry-After: 60`. Every tool call is logged with its
