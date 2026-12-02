@@ -233,6 +233,42 @@ test('a paste into a text field stays the creator’s own text', async ({
   ]);
 });
 
+test('a slow link card read doesn’t hold up other changes (#5)', async ({
+  page,
+}) => {
+  await openEditor(page, 'Slow card');
+  // Hold the card's page read until the end, as a slow site would.
+  let release: () => void = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  let reading = false;
+  await page.route('**/api/sites/*/link-card', async (route) => {
+    reading = true;
+    await held;
+    await route.continue();
+  });
+
+  await focusNothing(page);
+  await paste(page, 'https://bakery.example/cakes');
+  await page
+    .getByRole('menu', { name: 'Add this link as' })
+    .getByRole('menuitem', { name: /^Link card\b/ })
+    .click();
+  await expect.poll(() => reading).toBe(true);
+
+  // While the card's page is still being read, another section goes in and
+  // saves at once.
+  await focusNothing(page);
+  await paste(page, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  await expect(notice(page)).toContainText('Added Video.');
+  await saved(page);
+  const sections = await blockList(page);
+  expect(sections).toContain('link-card');
+  expect(sections).toContain('youtube-video');
+
+  release();
+  await saved(page);
+});
+
 test('a link typed into "Paste a link" adds its block too', async ({
   page,
 }) => {

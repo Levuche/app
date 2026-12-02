@@ -46,6 +46,7 @@ never reads the dashboard's cookie.
 | `update_section`     | `sites:edit` | Changes some settings of a section; `null` empties one       |
 | `remove_section`     | `sites:edit` | Takes a section out of the draft                             |
 | `reorder_sections`   | `sites:edit` | Puts a page's sections in a new order (every id, once)       |
+| `upload_picture`     | `sites:edit` | Copies a public picture into the site's own, by its address  |
 | `publish_site`       | `sites:edit` | What still needs a fix, and where the creator publishes      |
 | `get_user_profile`   | (Buildbase)  | Who the agent is connected as                                |
 
@@ -60,7 +61,19 @@ answer lists them as `still_needs`, and the section stays off the live
 page until they're filled. A picture must be one the site already keeps
 (`keptFiles`), or one the section already showed; an address from anywhere
 else is refused, so an agent can't put a stranger's picture or a tracking
-pixel on a page. Uploading pictures comes with `upload_picture`.
+pixel on a page.
+
+`upload_picture` (`src/lib/agent/picture-tool.ts`) is how an agent brings a
+picture in: it fetches a public address the way a link card does
+(`canFetchLink`, `fetchLinkPicture`: no private or local addresses, every
+redirect checked, at most 5 MB) and keeps it with `keepPicture` (JPEG, PNG
+or WebP, at most 4096 pixels a side, camera and location data out, within
+the site's 100 MB). It counts against the creator's link reads
+(`LINK_LIMITER`). The agent sends a `request_key`; the same key again
+answers with the same picture (`agent_uploads`, migration 0014), so a call
+sent twice after a dropped connection keeps one copy. A picture nothing
+uses is swept on the next publish once it's an hour old, as an upload from
+the editor is.
 
 An agent and the creator can change the same section at once. Each save
 goes through `updateBlockIf`, which writes only over the version it read
@@ -71,6 +84,20 @@ changed somewhere else" instead of putting its older copy back.
 A tool the agent has no permission for stays listed; calling it answers
 403 `insufficient_scope`, and the agent asks the creator for it. Buildbase's
 other built-in tools (workspaces, billing) are off.
+
+The server also offers one prompt, `build_my_page` (`src/lib/agent/prompts.ts`,
+`sites:read`): the creator says what the page is for (`about`, at most
+1000 characters, passed on as their words) and, if they like, which page;
+it walks the agent through the tools above and ends with `publish_site`,
+so the creator publishes. A prompt only gives the agent text; every tool
+still checks itself.
+
+Each creator and agent gets 120 calls a minute (`AGENT_LIMITER` in
+`wrangler.jsonc`, through the kit's `rateLimit` hook): past that, `/mcp`
+answers 429 with `Retry-After: 60`. Every tool call is logged with its
+tool, outcome, time taken, agent and error code, never the values sent
+(`onToolCall` in `stack.ts`, in the Worker's logs); changes to a draft are
+also kept in `agent_changes` for the Publish screen.
 
 ## The creator approves every publish
 

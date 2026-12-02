@@ -11,6 +11,7 @@ import {
   type McpToolContext,
 } from '@buildbase/sdk/mcp';
 import { hasDraftChanges, type Page } from '../db.ts';
+import type { FileBucket } from '../files.ts';
 import {
   type Actor,
   actorSites,
@@ -18,9 +19,11 @@ import {
   siteAccess,
 } from '../ops/access.ts';
 
-/** What every tool gets besides Buildbase: the app's database. */
+/** What every tool gets besides Buildbase: the database, the pictures. */
 export interface AgentContext {
   db: D1Database;
+  /** The pictures' bucket (R2 `FILES`), for upload_picture. */
+  files?: FileBucket;
 }
 
 /** The permissions agents ask for, as set in the Buildbase console. */

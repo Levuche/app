@@ -53,6 +53,18 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
 - Tests that import `blocks.ts` (anything from @levuche/ui) must
   `import '../../test/load-ui.ts'` first and then `await import(...)` the
   modules: node can't strip types inside node_modules.
+- **Pictures come in through `upload_picture` only**: `canFetchLink`,
+  `fetchLinkPicture` and `keepPicture`, never the kit's `fetchPublicUrl`
+  or a raw fetch. It counts on `LINK_LIMITER` and needs a `request_key`
+  (`agent_uploads`). The tool context's `files` is the R2 bucket.
+- **Limits**: `rateLimit` in `stack.ts` counts on `AGENT_LIMITER` (120 a
+  minute per creator and agent). Limiters that run outside Next live in
+  `src/lib/limiters.ts` (`rate-limit.ts` imports `next/server`, which node
+  tests can't load).
+- **Prompts** (`prompts.ts`, `handler.prompts` in `stack.ts`) are text
+  only: they grant nothing. `build_my_page` must keep ending with
+  `publish_site` and the creator publishing; pass the creator's words on
+  trimmed, and drop any argument that doesn't fit its pattern.
 - Buildbase's built-in tools are on by include list only
   (`get_user_profile`). Don't add workspace or billing ones.
 

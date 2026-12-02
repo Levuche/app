@@ -47,6 +47,7 @@ import type { Block } from '@/lib/db';
 import { designTheme, type DesignVersion, type PageDesign } from '@/lib/design';
 import { pathsUp, readAt, setAt } from '@/lib/edit-paths';
 import { firstSteps } from '@/lib/first-steps';
+import type { LinkCardRead } from '@/lib/link-card';
 import { fillLinkCard } from '@/lib/link-details';
 import type { PageFrame } from '@/lib/page-layout';
 import { linkChoices, linkFromPaste, type LinkChoice } from '@/lib/paste-link';
@@ -66,7 +67,6 @@ import {
   saveBlock,
   saveDesign,
   savePageFrame,
-  readLinkCard,
   startPictureUpload,
 } from './actions';
 import { publishSite } from '../publish/actions';
@@ -526,9 +526,16 @@ export function PageEditor({
     started: Record<string, unknown>
   ) => {
     const href = String(started.href ?? '');
-    let read: Awaited<ReturnType<typeof readLinkCard>> | null = null;
+    // A plain fetch, not a server action: those run one at a time, so a
+    // slow page here would hold up every save made meanwhile.
+    let read: LinkCardRead | null = null;
     try {
-      read = await readLinkCard(workspaceId, href);
+      const answer = await fetch(`/api/sites/${workspaceId}/link-card`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ link: href }),
+      });
+      read = answer.ok ? ((await answer.json()) as LinkCardRead) : null;
     } catch {
       read = null;
     }

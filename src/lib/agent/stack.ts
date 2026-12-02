@@ -12,9 +12,12 @@ import {
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { buildbase } from '@/lib/buildbase-config';
 import { appUrl } from '@/lib/site';
-import { database } from '@/lib/sites';
+import { agentCallsUsedUp } from '@/lib/limiters';
+import { database, fileBucket } from '@/lib/sites';
 import { agentRevocations } from './revocations';
 import { draftTools } from './draft-tools';
+import { uploadPicture } from './picture-tool';
+import { agentPrompts } from './prompts';
 import { publishSite } from './publish-tool';
 import { type AgentContext, readTools, SCOPES } from './tools';
 
@@ -75,7 +78,7 @@ export async function agentStack(): Promise<AgentStack | null> {
     mcp: {
       path: MCP_PATH,
       serverInfo: { name: 'levuche', version: '0.1.0' },
-      tools: [...readTools, ...draftTools, publishSite],
+      tools: [...readTools, ...draftTools, uploadPicture, publishSite],
       // Only the creator's own profile from Buildbase's built-in tools:
       // the rest act on workspaces and billing outside the app's rules.
       builtinTools: { include: ['get_user_profile'] },
@@ -106,7 +109,22 @@ export async function agentStack(): Promise<AgentStack | null> {
         },
       },
       handler: {
-        context: async (): Promise<AgentContext> => ({ db: await database() }),
+        prompts: agentPrompts,
+        context: async (): Promise<AgentContext> => ({
+          db: await database(),
+          files: await fileBucket().catch(() => undefined),
+        }),
+        // AGENT_LIMITER: calls a minute per creator and agent, so one agent
+        // in a loop can't wear the app down. Off the Worker, no limit.
+        rateLimit: async (auth) => {
+          const clientId = auth?.claims?.client_id;
+          if (!auth?.userId) return true;
+          return (await agentCallsUsedUp(
+            `${auth.userId}:${typeof clientId === 'string' ? clientId : ''}`
+          ))
+            ? { ok: false, retryAfter: 60 }
+            : true;
+        },
         // The agent sees a tool's own message; anything else (a database
         // or Buildbase error) stays in the logs.
         formatToolError: (error) =>

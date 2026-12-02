@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0013, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0014, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -27,6 +27,7 @@ payment details.
 | `0011_report_alerts`        | `report_alerts` (site, UTC day): the team was emailed about that reported site that day; cleared after a week (docs/SITES.md).                                                                                                                                                          |
 | `0012_agent_revocations`    | `agent_revocations` (user id, agent client id, reason, `revoked_at`): an AI agent a creator disconnected; tokens minted before then are refused (docs/AGENTS.md). Buildbase ids only.                                                                                                   |
 | `0013_agent_changes`        | `agent_changes` (site, page, section and its type, `added`/`changed`/`removed`/`reordered`, agent client id, user id, `changed_at`): what AI agents changed in a draft, listed on Publish since the live version (`siteStore.recordAgentChange`, `agentChanges`). Purged with the site. |
+| `0014_agent_uploads`        | `agent_uploads` (site, request key, file id, user id, `created_at`): the picture `upload_picture` kept for that key, so a retry answers with it; a swept picture drops out through the join. Purged with the site.                                                                      |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
