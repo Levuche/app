@@ -8,17 +8,22 @@ import { useHelpPanel } from '@/components/help-panel';
 import { agentsOn } from '@/lib/buildbase-config';
 import { useConsentCategories } from '@/hooks/use-consent-categories';
 import { buttonClasses } from '@/lib/button';
+import { crispWebsiteId, endChat, openChat } from '@/lib/crisp';
 
 const item = buttonClasses('quiet', 'w-full justify-start');
+
+/** Crisp live chat, only when its website id is set (src/lib/crisp.ts). */
+const chatId = crispWebsiteId(process.env.NEXT_PUBLIC_CRISP_WEBSITE_ID);
 
 /**
  * Who is signed in, Buildbase's own account and security screens, the AI
  * agents screen (/agents), the help
- * guides (in the help panel, or /help in a new tab), and signing out (of the app and levuche.com together). A native popover: it closes on
+ * guides (in the help panel, or /help in a new tab), live chat with us
+ * (Crisp, when it is set up), and signing out (of the app and levuche.com together). A native popover: it closes on
  * Escape or a tap outside, with no script of its own.
  */
 export function AccountMenu({ name, email }: { name: string; email: string }) {
-  const { openWorkspaceSettings, signOut } = useSaaSAuth();
+  const { openWorkspaceSettings, signOut, user } = useSaaSAuth();
   const router = useRouter();
   const id = useId();
   const help = useHelpPanel();
@@ -102,6 +107,16 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
         >
           Help
         </Link>
+        {chatId && (
+          <button
+            type="button"
+            {...closes}
+            className={item}
+            onClick={() => openChat(chatId, user?.id ?? null)}
+          >
+            Chat with us
+          </button>
+        )}
         {hasCookieChoices && (
           <button
             type="button"
@@ -117,6 +132,7 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
           {...closes}
           className={item}
           onClick={async () => {
+            endChat();
             await signOut();
             router.refresh();
           }}

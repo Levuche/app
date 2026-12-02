@@ -54,6 +54,8 @@ jobs:
       NEXT_PUBLIC_NEW_RELIC_LICENSE_KEY: ${{ vars.NEW_RELIC_BROWSER_KEY }}
       NEXT_PUBLIC_NEW_RELIC_APP_ID: ${{ vars.NEW_RELIC_APP_ID }}
       NEXT_PUBLIC_NEW_RELIC_REGION: ${{ vars.NEW_RELIC_REGION }}
+      # Crisp live chat (docs/DEPLOY.md): a public id. Unset, no chat.
+      NEXT_PUBLIC_CRISP_WEBSITE_ID: ${{ vars.CRISP_WEBSITE_ID }}
       # Optional: a Cloudflare Access service token, so the smoke test can
       # see past the team sign-in (docs/DEPLOY.md).
       CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}

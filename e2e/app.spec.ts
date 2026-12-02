@@ -74,6 +74,11 @@ test('sends the security policy, report-only off app.levuche.com', async ({
   expect(policy).toContain("frame-ancestors 'none'");
   expect(policy).toContain("object-src 'none'");
   expect(policy).toContain('report-uri /api/csp-report');
+  // New Relic (#161) and Crisp (#203) load from and talk to their own hosts.
+  expect(policy).toContain('https://js-agent.newrelic.com');
+  expect(policy).toContain('https://bam.nr-data.net');
+  expect(policy).toContain('https://client.crisp.chat');
+  expect(policy).toContain('wss://*.crisp.chat');
   expect(headers['reporting-endpoints']).toBe('csp="/api/csp-report"');
 });
 
