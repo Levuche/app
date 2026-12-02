@@ -157,6 +157,8 @@ test('a page started from an example opens with its sections and none of its wor
   await expect(
     page.getByRole('heading', { name: 'Starting from Maths Made Kind' })
   ).toBeVisible();
+  // The example decides the sections, so no starting layout is offered.
+  await expect(page.locator('[data-starting-layouts]')).toHaveCount(0);
   await expectNoA11yViolations(page);
   await page.getByLabel('Page name').fill('Priya tutors');
   await page.getByLabel('Address').fill(newHandle());
@@ -188,6 +190,7 @@ test('an unknown example starts the usual way', async ({ page }) => {
     page.getByRole('heading', { name: 'Make a page' })
   ).toBeVisible();
   await expect(page.getByTestId('example-choice')).toHaveCount(0);
+  await expect(page.locator('[data-starting-layouts]')).toBeVisible();
 });
 
 test('blocks are added, moved and removed', async ({ page }) => {
