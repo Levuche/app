@@ -11,6 +11,38 @@ test("a new site's starting layout has nothing of the creator's own yet", () => 
     hasOwnContent([{ type: 'link-list', props: { links: [], title: '  ' } }]),
     false
   );
+  // A link added and left empty isn't the creator's own yet.
+  assert.equal(
+    hasOwnContent([
+      { type: 'link-list', props: { links: [{}, { label: ' ', href: '' }] } },
+    ]),
+    false
+  );
+});
+
+test('"Add your links" opens the editor on the list of links', () => {
+  const path = (blocks: { id?: string; type: string }[]) =>
+    firstSteps({
+      blocks: blocks.map((block) => ({ ...block, props: {} })),
+      policies: 0,
+      published: false,
+    }).find((step) => step.id === 'links')?.path;
+  assert.equal(
+    path([
+      { id: 'h', type: 'creator-header' },
+      { id: 's', type: 'social-icons' },
+      { id: 'l', type: 'link-list' },
+    ]),
+    '/edit?block=l'
+  );
+  assert.equal(
+    path([
+      { id: 'h', type: 'creator-header' },
+      { id: 'v', type: 'video' },
+    ]),
+    '/edit?block=v'
+  );
+  assert.equal(path([{ type: 'creator-header' }]), '/edit');
 });
 
 test('a filled-in block counts, the header alone does not', () => {
@@ -54,7 +86,7 @@ test('steps follow the site, and the address is always claimed', () => {
   });
   assert.ok(done.every((step) => step.done));
   assert.deepEqual(
-    fresh.map((step) => step.path),
+    fresh.map((step) => step.path.replace(/\?block=.*/, '')),
     ['', '/edit', '/settings?open=policies#policies', '/publish']
   );
 });

@@ -155,7 +155,11 @@ export default async function PublishPage({ params, searchParams }: Props) {
                   <span className="font-semibold">{line.label}</span>
                   {line.what === 'reordered'
                     ? ': sections put in a new order.'
-                    : `${line.page ? ` on ${line.page}` : ''}: ${line.what}.`}{' '}
+                    : line.what === 'layout'
+                      ? ': layout on bigger screens changed.'
+                      : line.what === 'site'
+                        ? ': changed.'
+                        : `${line.page ? ` on ${line.page}` : ''}: ${line.what}.`}{' '}
                   {line.blockId ? (
                     <Link
                       className={link}

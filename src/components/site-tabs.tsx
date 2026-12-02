@@ -5,6 +5,7 @@ import {
   PaletteIcon,
   PencilIcon,
 } from '@/components/app-icons';
+import { LinkPending } from '@/components/link-pending';
 import { cn } from '@levuche/kit';
 
 export type SiteTab = 'home' | 'page' | 'brand' | 'settings';
@@ -55,7 +56,7 @@ export function SiteTabs({
                 aria-current={here ? 'page' : undefined}
                 data-tab={tab}
                 className={cn(
-                  'text-small sm:text-body -mb-px flex min-h-12 flex-col items-center justify-center gap-0.5 border-b-[3px] px-1 py-1 font-semibold no-underline transition-colors duration-150 motion-reduce:transition-none sm:flex-row sm:gap-2 sm:px-4 sm:py-0',
+                  'text-small sm:text-body relative -mb-px flex min-h-12 flex-col items-center justify-center gap-0.5 border-b-[3px] px-1 py-1 font-semibold no-underline transition-colors duration-150 motion-reduce:transition-none sm:flex-row sm:gap-2 sm:px-4 sm:py-0',
                   here
                     ? 'border-lv-primary text-lv-text font-bold'
                     : 'text-lv-text-2 hover:text-lv-text hover:border-lv-border border-transparent'
@@ -63,6 +64,11 @@ export function SiteTabs({
               >
                 {icon}
                 {label}
+                {/* Beside the name on a computer; in the corner on a phone,
+                    so the tab doesn't grow while the screen loads. */}
+                <span className="inline-flex empty:hidden max-sm:absolute max-sm:top-1 max-sm:right-1">
+                  <LinkPending />
+                </span>
               </Link>
             </li>
           );
