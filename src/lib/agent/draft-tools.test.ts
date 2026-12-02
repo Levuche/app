@@ -27,6 +27,9 @@ const {
 } = await import('./draft-tools.ts');
 const { OFFERED_BLOCKS } = await import('../blocks.ts');
 const { setSellingAllowed } = await import('../selling/switches.ts');
+const { CREATOR_SELLING_WORDS } = await import('../selling-copy.ts');
+const { sectionChoices, canAdd } = await import('../section-menu.ts');
+const { LINK_BLOCKS } = await import('../blocks.ts');
 const { fileUrl } = await import('../files.ts');
 const { appUrl } = await import('../site.ts');
 
@@ -163,7 +166,16 @@ test('list_sections offers every section the editor saves, by name', async () =>
 test('with a site_id, list_sections and the catalog add the selling sections of a page in the pilot', async () => {
   const site = await siteStore(db, { workspaceId: MINE }).current();
   assert.ok(site);
-  type Answer = { selling_sections?: { type: string; can_add: boolean }[] };
+  type Answer = {
+    selling_sections?: {
+      type: string;
+      name: string;
+      shows: string;
+      can_add: boolean;
+      note: string;
+      settings?: unknown;
+    }[];
+  };
   const was = process.env.SELLING;
   try {
     // Out of the pilot, or no site_id: nothing about selling.
@@ -178,19 +190,39 @@ test('with a site_id, list_sections and the catalog add the selling sections of 
       undefined
     );
 
-    // In the pilot: listed, and never addable yet.
+    // In the pilot: listed, and an agent may add one, never on sale.
     for (const tool of [listSections, getSectionCatalog]) {
       const answer: Answer = await call<Answer>(tool, { site_id: MINE });
-      assert.deepEqual(answer.selling_sections, [
-        {
-          type: 'featured-pack',
-          name: 'Featured product',
-          shows: 'One product with a Buy button',
-          can_add: false,
-          note: 'Putting things on sale comes next: this section can’t be added yet.',
-        },
-      ]);
+      assert.deepEqual(
+        answer.selling_sections?.map((one) => ({
+          type: one.type,
+          name: one.name,
+          shows: one.shows,
+          can_add: one.can_add,
+          note: one.note,
+        })),
+        [
+          {
+            type: 'featured-pack',
+            name: 'Featured product',
+            shows: 'One product with a Buy button',
+            can_add: true,
+            note: CREATOR_SELLING_WORDS.agent.canAdd,
+          },
+        ]
+      );
     }
+
+    // The catalog gives a selling section's settings, as for the others.
+    assert.ok(
+      (await call<Answer>(getSectionCatalog, { site_id: MINE }))
+        .selling_sections?.[0].settings
+    );
+    assert.equal(
+      (await call<Answer>(listSections, { site_id: MINE }))
+        .selling_sections?.[0].settings,
+      undefined
+    );
 
     // A deploy not built for selling shows none, pilot or not.
     delete process.env.SELLING;
@@ -485,4 +517,199 @@ test('publish_site hands publishing to the creator and changes nothing', async (
   assert.deepEqual(publishSite.requiredScopes, ['sites:edit']);
   await fails(publishSite, { site_id: VIEWING }, 'forbidden');
   await fails(publishSite, { site_id: OTHERS }, 'not_found');
+});
+
+/** Runs `body` with this deploy built for selling and MINE in the pilot. */
+async function inPilot(body: () => Promise<void>) {
+  const site = await siteStore(db, { workspaceId: MINE }).current();
+  assert.ok(site);
+  const was = process.env.SELLING;
+  process.env.SELLING = 'on';
+  assert.ok(await setSellingAllowed(db, site.id, true, 'staff-test'));
+  try {
+    await body();
+  } finally {
+    if (was === undefined) delete process.env.SELLING;
+    else process.env.SELLING = was;
+    await setSellingAllowed(db, site.id, false, 'staff-test');
+  }
+}
+
+/** The draft's home page as saved, to prove a refusal wrote nothing. */
+const homeNow = async () => {
+  const store = siteStore(db, { workspaceId: MINE });
+  const site = await store.current();
+  assert.ok(site);
+  const [home] = await store.pages(site.id);
+  return JSON.stringify(await store.blocks(home.id));
+};
+
+test('the catalog lists what the editor lists, for pages in and out of the pilot', async () => {
+  type Catalog = {
+    sections: { type: string }[];
+    selling_sections?: { type: string; can_add: boolean }[];
+  };
+  // The editor's list (Add a section), as the agent can add it: every
+  // section the panel adds, its selling sections when the page shows them,
+  // and the players only a pasted link adds. Never a locked pack section.
+  const expected = (selling: boolean) =>
+    [
+      ...sectionChoices({ selling })
+        .filter((choice) => canAdd(choice) || (selling && choice.soon))
+        .map((choice) => choice.type),
+      ...LINK_BLOCKS,
+    ].sort();
+  const listed = (answer: Catalog) =>
+    [
+      ...answer.sections.map((one) => one.type),
+      ...(answer.selling_sections ?? [])
+        .filter((one) => one.can_add)
+        .map((one) => one.type),
+    ].sort();
+  for (const tool of [listSections, getSectionCatalog])
+    assert.deepEqual(
+      listed(await call<Catalog>(tool, { site_id: MINE })),
+      expected(false),
+      tool.name
+    );
+  await inPilot(async () => {
+    for (const tool of [listSections, getSectionCatalog])
+      assert.deepEqual(
+        listed(await call<Catalog>(tool, { site_id: MINE })),
+        expected(true),
+        tool.name
+      );
+    const locked = sectionChoices({ selling: true }).filter((c) => c.pack);
+    assert.ok(locked.length > 0);
+    const { sections } = await call<Catalog>(getSectionCatalog, {
+      site_id: MINE,
+    });
+    for (const choice of locked)
+      assert.equal(
+        sections.some((one) => one.type === choice.type),
+        false,
+        choice.type
+      );
+  });
+});
+
+test('add_section adds Featured product to a page in the pilot, never on sale', async () => {
+  // Out of the pilot: refused, and nothing written.
+  const before = await homeNow();
+  await fails(
+    addSection,
+    { site_id: MINE, type: 'featured-pack', settings: { title: 'Guide' } },
+    'invalid_arguments'
+  );
+  await fails(getSectionSchema, { type: 'featured-pack' }, 'invalid_arguments');
+  assert.equal(await homeNow(), before);
+
+  await inPilot(async () => {
+    const { settings } = await call<{
+      settings: { properties: Record<string, unknown> };
+    }>(getSectionSchema, { type: 'featured-pack', site_id: MINE });
+    // The product's own settings aren't the agent's to send.
+    for (const name of ['sell', 'sellLabels', 'price', 'was', 'href'])
+      assert.equal(name in settings.properties, false, name);
+    assert.ok('title' in settings.properties);
+
+    const added = await call<{
+      section: Section & { on_sale: boolean };
+      note: string;
+      next: string;
+    }>(addSection, {
+      site_id: MINE,
+      type: 'featured-pack',
+      settings: { title: 'My guide', detail: 'Forty pages of tips.' },
+    });
+    assert.equal(added.section.type, 'featured-pack');
+    assert.equal(added.section.on_sale, false);
+    assert.deepEqual(added.section.still_needs, []);
+    assert.equal(added.note, 'Not on sale yet · added by your assistant');
+    assert.equal(added.next, CREATOR_SELLING_WORDS.agent.added);
+    assert.equal('sell' in added.section.settings, false);
+
+    // The Publish screen lists it under the agent's changes, not on sale.
+    const { agentChangeLines } = await import('../publish.ts');
+    const store = siteStore(db, { workspaceId: MINE });
+    const site = await store.current();
+    assert.ok(site);
+    const draft = await store.draft(site.id);
+    assert.ok(draft);
+    const line = agentChangeLines(
+      await store.agentChanges(site.id, null),
+      draft
+    ).find((one) => one.blockId === added.section.section_id);
+    assert.deepEqual(
+      line && { what: line.what, label: line.label, sale: line.sale },
+      {
+        what: 'added',
+        label: 'Featured product',
+        sale: 'Not on sale yet · added by your assistant',
+      }
+    );
+    await call(removeSection, {
+      site_id: MINE,
+      section_id: added.section.section_id,
+    });
+  });
+});
+
+test('settingsProblems refuses any sell an agent sends, and nothing is written', async () => {
+  await inPilot(async () => {
+    const before = await homeNow();
+    for (const settings of [
+      {
+        title: 'Guide',
+        sell: { itemId: 'i1', variantId: 'v1', priceId: 'p1' },
+      },
+      { title: 'Guide', price: 'Made-up price' },
+      { title: 'Guide', href: 'https://shop.example/buy' },
+      { title: 'Guide', sellLabels: { idle: 'Get it' } },
+    ])
+      await fails(
+        addSection,
+        { site_id: MINE, type: 'featured-pack', settings },
+        'invalid_settings'
+      );
+    // A section that already sells: an agent can't send a sell either.
+    await fails(
+      addSection,
+      {
+        site_id: MINE,
+        type: 'booking-card',
+        settings: { sell: { itemId: 'i1', variantId: 'v1', priceId: 'p1' } },
+      },
+      'invalid_settings'
+    );
+    assert.equal(await homeNow(), before);
+
+    // A selling section the creator put a product in: the agent changes
+    // its words, can't touch or empty its sell, and the sell stays.
+    const store = siteStore(db, { workspaceId: MINE });
+    const site = await store.current();
+    assert.ok(site);
+    const [home] = await store.pages(site.id);
+    const SELL = { itemId: 'i1', variantId: 'v1', priceId: 'p1' };
+    const block = await store.addBlock(home.id, 'featured-pack', {
+      title: 'Guide',
+      sell: SELL,
+    });
+    assert.ok(block);
+    const was = await homeNow();
+    for (const settings of [{ sell: null }, { sell: { itemId: 'i2' } }])
+      await fails(
+        updateSection,
+        { site_id: MINE, section_id: block.id, settings },
+        'invalid_settings'
+      );
+    assert.equal(await homeNow(), was);
+    const { section } = await call<{ section: Section & { on_sale: boolean } }>(
+      updateSection,
+      { site_id: MINE, section_id: block.id, settings: { title: 'New guide' } }
+    );
+    assert.deepEqual(section.settings, { title: 'New guide', sell: SELL });
+    assert.equal(section.on_sale, true);
+    await store.removeBlock(block.id);
+  });
 });

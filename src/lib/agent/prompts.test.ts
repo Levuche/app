@@ -33,3 +33,37 @@ test('it names a site only when given a real site_id, and keeps the words short'
   assert.equal(long.includes('y'.repeat(MAX_ABOUT + 1)), false);
   assert.deepEqual(buildMyPage.requiredScopes, ['sites:read']);
 });
+
+/**
+ * Selling steps only the creator takes (#193). A sentence that names one
+ * must say the creator (or "I", in the creator's own voice) takes it.
+ */
+const CREATOR_STEP =
+  /seller terms|set(s)? up payments|\bputs? (it|them|things|anything) on sale|refund|pick(s)? (the|each) product|\bbuy\b/i;
+
+const sentences = (text: string) =>
+  text.split(/(?<=[.:])\s+|\n+/).filter((one) => one.trim());
+
+test('build_my_page and the levuche instructions leave selling steps to the creator', async () => {
+  const { LEVUCHE_INSTRUCTIONS } = await import('./prompts.ts');
+  const prompt = (await get({ about: 'A shop for my prints.' })).messages[0]
+    .content.text;
+  for (const [text, creator] of [
+    [prompt, /\b(I|me|myself)\b/],
+    [LEVUCHE_INSTRUCTIONS, /\bthe creator\b/i],
+  ] as const) {
+    // What an agent may do about selling is named.
+    assert.match(text, /get_selling_status/);
+    assert.match(text, /Featured product/);
+    assert.match(text, /not on sale/);
+    for (const sentence of sentences(text))
+      if (CREATOR_STEP.test(sentence))
+        assert.match(sentence, creator, `“${sentence}” gives the agent a step`);
+  }
+  // Never an offer to do one, in either.
+  for (const text of [prompt, LEVUCHE_INSTRUCTIONS])
+    assert.doesNotMatch(
+      text,
+      /\byou (can|may|should) (accept|agree|buy|refund|put)|\b(accept|agree to) the seller terms for/i
+    );
+});
