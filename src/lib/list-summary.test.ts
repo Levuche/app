@@ -71,3 +71,22 @@ test('moving an item keeps the open one open', () => {
   assert.equal(openAfterMove(null, 0, 1), null);
   assert.equal(shortLink('mailto:hi@example.com'), 'hi@example.com');
 });
+
+test('a folded group says what it holds', async () => {
+  const { groupSummary } = await import('./list-summary.ts');
+  const contact: Field[] = [
+    { name: 'name', label: 'Name', type: 'text' },
+    { name: 'email', label: 'Email', type: 'text' },
+    { name: 'phone', label: 'Phone', type: 'text' },
+  ];
+  assert.equal(groupSummary(contact, undefined), 'Not set');
+  assert.equal(groupSummary(contact, { name: 'Asha Rao' }), 'Asha Rao');
+  assert.equal(
+    groupSummary(contact, { name: 'Asha Rao', email: 'a@b.c', phone: '1' }),
+    'Asha Rao · 2 more set'
+  );
+  assert.equal(
+    groupSummary([{ name: 'on', label: 'On', type: 'toggle' }], { on: true }),
+    '1 set'
+  );
+});

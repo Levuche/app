@@ -627,6 +627,14 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `aria-expanded` on anything inside a section's settings: e2e finds the
   section's own button by it. Plain lists (`of`) stay one box a line with
   a Remove icon.
+- Groups (#181): `settings/group.tsx` folds a group (Save contact's card)
+  to one `<details>` row: its label and `groupSummary` ("Asha Rao · 2 more
+  set", or "Not set"), with its fields in a `role="group"` under it. An
+  empty group still unsets the key. The focus effect picks the first shown
+  control of a picked setting, then opens every closed `<details>` around
+  it, so picking the whole card (`contact`) opens it on Name. When the
+  shared look's Background group is offered, its Kind can be a choice of
+  tiles with `fieldShows` hiding the other kinds' fields, inside this row.
 - Saving: debounce 700 ms per block, `beforeunload` warning while pending,
   actions return `EditResult`. Limits: 60 blocks a page, 20,000 chars a
   block.

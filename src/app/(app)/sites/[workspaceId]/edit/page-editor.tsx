@@ -888,6 +888,13 @@ export function PageEditor({
         'input, textarea, select, button:not([data-help])'
       ) ?? []),
     ].find((one) => !one.closest('[hidden]'));
+    // A folded list item or group (#180, #181) around it opens first.
+    for (
+      let fold = (control ?? field)?.closest('details:not([open])');
+      fold;
+      fold = fold.parentElement?.closest('details:not([open])')
+    )
+      (fold as HTMLDetailsElement).open = true;
     const target =
       control ?? panel.querySelector<HTMLElement>('button[aria-expanded]');
     target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
