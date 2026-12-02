@@ -384,8 +384,10 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   - Left (`w-full lg:max-w-md xl:max-w-lg`): h2 "Sections", an `<ol>` of
     accordion items: `<h3><button aria-expanded aria-controls>` with the
     number, name and a chevron; the open one (`data-open`, the selected
-    block, Profile on load) holds its fields, a closed `<details>` "Style"
-    when it has look fields, and Up, Down, Duplicate, Remove (labelled
+    block, Profile on load) holds its settings in tabs Content | Style |
+    More (`edit/section-settings.tsx`, #175; an ARIA tablist with arrow
+    keys, only the open tab's fields drawn), and Up, Down, Duplicate,
+    Remove under them in every tab (labelled
     "Move X up", "Remove X"…). Remove is immediate: `remove()` takes the
     block out of the list before the server answers and puts it back where
     it was if `removeBlock` fails, because server actions go out one at a
@@ -492,6 +494,18 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   tall and grows (`field-sizing-content`, up to `max-h-64`). Saved values
   must not change in this work; agents' schema (`settingsToJsonSchema`)
   isn't touched. Add a new field type as a new file plus one `case`.
+- Which tab a setting is on: `settingPanel(field)` in
+  `src/lib/setting-panels.ts` (ui's `panel` hint first, once ui#133
+  ships; then name lists; then type: colour, number and optional choices
+  are Style, the rest Content; screen-reader words, link behaviour and
+  `hideOn` are More). The shared look goes on Style (Hide on on More) with
+  the unset choice "As the section has it". Empty tabs aren't drawn and a
+  one-tab section draws no tabs (Space has no Content). The editor keeps
+  the open tab per section (`panels` state); `openSection(id, path)` sets
+  it from `panelOfPath(type, path)` before the focus effect runs, so a
+  part picked on the page lands on its field. `setting-panels.test.ts`
+  checks every offered section; a new setting that lands on the wrong tab
+  goes in one of the name lists there.
 - Saving: debounce 700 ms per block, `beforeunload` warning while pending,
   actions return `EditResult`. Limits: 60 blocks a page, 20,000 chars a
   block.

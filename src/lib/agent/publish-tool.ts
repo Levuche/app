@@ -19,7 +19,7 @@ export const publishSite = defineMcpTool<never, AgentContext>({
   name: 'publish_site',
   title: 'Ask the creator to publish',
   description:
-    'Gets a site ready to publish: says what still needs fixing and gives publish_url, where the creator looks over what changed and presses Publish themselves. Agents never publish. Give the creator publish_url and let them decide.',
+    'Gets a site ready to publish: says what still needs fixing and gives publish_url, where the creator looks over what changed and presses Publish themselves. It never publishes: give the creator publish_url, or publish with publish_draft, which asks them first unless they chose otherwise.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },

@@ -23,7 +23,7 @@ export const listVersions = defineMcpTool<never, AgentContext>({
   name: 'list_versions',
   title: 'List published versions',
   description:
-    'Lists the versions a site was published as, newest first: each one’s number, when it was published, its note, the policy versions it shows, and which one is live now. Only the creator can roll back to one, in Levuche.',
+    'Lists the versions a site was published as, newest first: each one’s number, when it was published, its note, the policy versions it shows, and which one is live now. Make one the live version with rollback_version.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -54,7 +54,7 @@ export const listShortLinks = defineMcpTool<never, AgentContext>({
   name: 'list_short_links',
   title: 'List short links and clicks',
   description:
-    'Lists a site’s short links, newest first: each one’s address under the page, where it sends visitors, its source, medium and campaign tags, and how many times it was clicked. Only the creator adds or changes them, in Levuche.',
+    'Lists a site’s short links, newest first: each one’s address under the page, where it sends visitors, its source, medium and campaign tags, and how many times it was clicked. Make one with create_short_link and change one with change_short_link; only the creator removes one, in Levuche.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
