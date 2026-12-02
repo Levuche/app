@@ -42,22 +42,23 @@
  * above" box, saleCard.confirmBox, is drawn only in version B).
  */
 
+import type { SellState } from '@levuche/ui';
+
 /** Money already written for people (the product's price, or a feeSplit line). */
 type Money = string;
 
 /**
- * The four states a selling section draws on the creator's page (ui's
- * SellState from the next ui release; the app's installed ui still has the
- * older list, so the codes live here until it moves up).
+ * The four states a selling section draws on the creator's page: ui's
+ * SellState (since ui 0.12.0), listed so tests can walk them.
  */
 export const SELL_STATES = [
   'idle',
   'sold_out',
   'unavailable',
   'not_taking_orders',
-] as const;
+] as const satisfies readonly SellState[];
 
-export type SellStateCode = (typeof SELL_STATES)[number];
+export type SellStateCode = SellState;
 
 /**
  * The states /buy decides every time it opens, because a cached page never

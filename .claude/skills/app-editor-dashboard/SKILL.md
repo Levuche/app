@@ -15,7 +15,7 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | Route                                     | File(s) in `src/app/`                                       | What                                                                  |
 | ----------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
 | `/`                                       | `(app)/page.tsx`                                            | 0 sites → `/new`; 1 → its Home; more → "Your sites" grid              |
-| `/new`                                    | `(app)/new/{page,new-site-form,actions}.tsx`                | name + handle with live check, starting layout, `createSite`, Brand   |
+| `/new`                                    | `(app)/new/{page,new-site-form,example-choice,actions}.tsx` | name + handle with live check, layout or example, `createSite`, Brand |
 | `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                          |
 | `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                           |
 | `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)               |
@@ -28,7 +28,21 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | `/draft/[token]`, `/preview`              |                                                             | private draft, sample page                                            |
 | `/help`, `/help/[guide]`                  | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                     |
 
-## Shell
+## Starting from an example (#171)
+
+`/new?example=<category>/<slug>` (levuche.com's "Make a page like this")
+shows `ExampleChoice` (name, theme colours, its sections, "Start blank
+instead") and sends `example` in a hidden field. `src/lib/example-start.ts`
+reads it (`exampleFrom`, anything unknown is the usual start) and
+`siteStart(name, example, layout)` gives `exampleStarter` (sections and design,
+lists empty, words, links, pictures and the verified tick gone) and
+`exampleTheme`, which `createSite` saves through `readDesign` and
+`setTheme`. Keep @levuche/ui out of `starter.ts`: `db.test.ts` imports it
+without the ui loader. The form sends the Buildbase event
+`start_from_example` with only the category. With an example the form
+leaves out the "Start with" layouts (the example decides the sections);
+without one, `siteStart` falls back to `starterBlocks(name, layout)`.
+Tests: `example-start.test.ts` and two in `e2e/editor.spec.ts`.
 
 - `src/app/layout.tsx`: ThemeProvider (`data-lv`), BuildbaseProvider,
   `@buildbase/sdk/css` then `globals.css`; body `bg-lv-bg text-lv-text`.
@@ -556,8 +570,8 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   must not change in this work; agents' schema (`settingsToJsonSchema`)
   isn't touched. Add a new field type as a new file plus one `case`.
 - Which tab a setting is on: `settingPanel(field)` in
-  `src/lib/setting-panels.ts` (ui's `panel` hint first, once ui#133
-  ships; then name lists; then type: colour, number and optional choices
+  `src/lib/setting-panels.ts` (ui's `panel` hint first, shipped in ui
+  0.12.0; then name lists; then type: colour, number and optional choices
   are Style, the rest Content; screen-reader words, link behaviour and
   `hideOn` are More). The shared look goes on Style (Hide on on More) with
   the unset choice "As the section has it". Empty tabs aren't drawn and a
@@ -588,8 +602,12 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   the row (Hide on has phone, tablet and computer icons). No checkbox is
   left in a section's settings.
 - Settings that show only once another is set: `fieldShows` and
-  `dependsOn` in `src/lib/field-shows.ts` (a table until ui's `when` hint,
-  Levuche/ui#133): the tick's words with the tick, a turn's speed with
+  `dependsOn` in `src/lib/field-shows.ts`. ui's `when` hint (0.12.0) wins:
+  `{ field, is: [values] }` or `{ field, filled: true }`, with a field left
+  out read as its default (the download button is on until turned off);
+  `is` is a list, not one value. The table covers settings ui has no hint
+  for yet. `../name` (beside the group) isn't followed yet, so such a
+  setting always shows. Covered: the tick's words with the tick, a turn's speed with
   words to turn, Paid and nofollow with a link, the featured label, the
   download words, a picture's words with a picture, map style and caption
   with the map, the email subject with email. A hidden one keeps its
@@ -1048,13 +1066,38 @@ counts and size buckets only, never page text, links, names or emails.
   "pack" checked), `SECTION_PACK_WORDS` (Levuche's own packs, the one place
   "pack" is right), `STAFF_SELLING_WORDS` (/staff, may say Buildbase),
   `STRIPE_AGREEMENT_SENTENCE` (the one exemption). Codes: `SELL_STATES`
-  (the section's four states, kept here until the app's ui pin has them),
+  (the section's four states, typed as ui's `SellState` since ui 0.12.0),
   `BUY_STATES` (/buy), `SELLING_GATES` (a new gate needs its Needs a fix
   words or the test fails).
 - Wording the boards' agent wrote and the owner hasn't read yet is listed
   in the file's top comment (Start selling step titles; Needs a fix for
   selling-off, holder-missing, sell-kind; payouts paused; can't check).
   Change it there when the owner answers.
+
+## @levuche/ui 0.12.0: what changed for the app
+
+- `SellState` is `idle`, `sold_out`, `unavailable`, `not_taking_orders`
+  (no `sending` or `error`); `SellLabels` is `soldOut`, `unavailable`,
+  `notTakingOrders`. `SELL_STATES` is checked against it.
+- A creator's page sells items only (`sell` is `ItemSell`), and the buy
+  press is a plain link: a selling block needs `buyHref`
+  (`/buy/<section>`) or it shows "Not on sale right now". Nothing may read
+  `data-sell` any more. `BuyRender` takes `sell: ItemSell` and `href`. The
+  app draws no buy link yet (no `/buy` route), so nothing passes
+  `buyHref` today: whoever adds `/buy` must pass it on the live page.
+- `cleanPageBackground` always returns a pattern's `move`; `design.ts`
+  already handles it.
+- The ui `when`, `panel` and `control` setting hints now ship (see
+  Editor). `choiceControl` reads only the app's own control names, so a
+  ui hint of `menu`, `tiles`, `slider` or `chips` falls back to the app's
+  own rule.
+- Moving the pin: `npm install` alone keeps the old git commit in
+  `package-lock.json`, so install the tag by name
+  (`npm install "@levuche/ui@github:Levuche/ui#vX.Y.Z"`) and check
+  `node_modules/@levuche/ui/package.json`. The package has no
+  `CHANGELOG.md`; read ui's on GitHub at the tag (`gh api` on
+  `repos/Levuche/ui/contents/CHANGELOG.md?ref=vX.Y.Z` with the raw
+  Accept header).
 
 ## Decisions the owner made (keep them)
 

@@ -3,13 +3,11 @@
 import { redirect } from 'next/navigation';
 import { bb, requireUser } from '@/lib/buildbase';
 import { siteStore } from '@/lib/db';
+import { readDesign } from '@/lib/design';
+import { exampleFrom, siteStart } from '@/lib/example-start';
 import { handleProblem, siteAddress } from '@/lib/handle';
 import { database } from '@/lib/sites';
-import {
-  type StartingLayoutId,
-  startingLayout,
-  starterBlocks,
-} from '@/lib/starter';
+import { type StartingLayoutId, startingLayout } from '@/lib/starter';
 
 export interface NewSiteState {
   name: string;
@@ -20,8 +18,11 @@ export interface NewSiteState {
 
 /**
  * Makes a site: a Buildbase workspace named after it, then its row, handle
- * and home page, with the starting layout they picked, in the database. If the handle is taken, the workspace is
- * deleted again, so a workspace never stands without its site.
+ * and home page, with the starting layout they picked, in the database.
+ * From an example (the form's `example`, #171), the home page starts with
+ * the example's sections instead, with nothing made up in them, and the site
+ * with its theme. If the handle is taken, the workspace is deleted again, so
+ * a workspace never stands without its site.
  */
 export async function createSite(
   _: NewSiteState,
@@ -60,8 +61,10 @@ export async function createSite(
     throw error;
   }
 
-  const site = await siteStore(await database(), { workspaceId })
-    .create(handle, starterBlocks(name, layout))
+  const start = siteStart(name, exampleFrom(form.get('example')), layout);
+  const store = siteStore(await database(), { workspaceId });
+  const site = await store
+    .create(handle, start.blocks)
     .catch(async (error: unknown) => {
       await bb.workspace.delete(workspaceId);
       throw error;
@@ -70,6 +73,8 @@ export async function createSite(
     await bb.workspace.delete(workspaceId);
     return { ...typed, error: `${siteAddress(handle)} is taken. Try another.` };
   }
+  // The example's look, read as the Brand tab saves one.
+  if (start.theme) await store.setTheme(site.id, readDesign(start.theme));
   // A new page asks for its look first (#18), on the Brand tab's own
   // controls, then goes on to the editor and its setup strip.
   redirect(`/sites/${workspaceId}/brand?start=1`);
