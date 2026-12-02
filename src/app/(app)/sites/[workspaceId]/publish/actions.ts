@@ -21,8 +21,10 @@ import {
  * Publishing (#21): each action checks with Buildbase, on every call, that
  * the signed-in creator may change this site (SITE_EDIT: admins and
  * editors), whatever the page showed, and nothing goes live on a site that
- * hasn't been bought (#19), checked with Buildbase the same way. The live site's cache is cleared on
- * publish and rollback once the levuche.page Worker serves sites (#23).
+ * hasn't been bought (#19), checked with Buildbase the same way. Nothing
+ * needs clearing after a publish or rollback: the levuche.page Worker caches
+ * each page under its version number (sites/src/serve.ts), so the next
+ * visit reads the new version.
  */
 
 async function editable(form: FormData) {
