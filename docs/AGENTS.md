@@ -178,6 +178,28 @@ tool, outcome, time taken, agent and error code, never the values sent
 (`onToolCall` in `stack.ts`, in the Worker's logs); changes to a draft are
 also kept in `agent_changes` for the Publish screen.
 
+## Actions beyond the draft: Ask or Allow
+
+The creator asked for agents to do everything they can do in Levuche, with
+the choice of being asked each time. These actions come in groups, each
+with its own permission: `live` (publish, roll back, offline, search,
+short links, policies), `manage` (new page, address, preview link, asking
+for a second look), `delete` (delete and restore, removing a policy),
+`team` (members and invitations) and `billing` (buying a page). For each
+of the first four the creator chooses "Ask me each time" (the default) or
+"Allow without asking"; buying always asks.
+
+Every such call is kept in `agent_requests` (migration 0016,
+`src/lib/agent/requests.ts`), as the record of what agents did: the
+checked arguments, a summary the app writes from them (never the agent's
+own words), what the request rested on (`basis`), and its status. An "ask"
+request waits up to 24 hours for the creator to open its confirm link in
+Levuche; a Confirm runs it once (`claim`), as the signed-in creator. Only
+the creator whose agent made a request can see it. One agent can keep at
+most 20 waiting, the same request key answers with the same request, and
+disconnecting an agent cancels what it left waiting. The creator's choices
+are in `agent_settings`. The tools themselves arrive group by group.
+
 ## The creator approves every publish
 
 Nothing an agent does goes live: a page is published only when the creator

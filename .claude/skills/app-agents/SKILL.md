@@ -32,6 +32,12 @@ serves and `GET /api/agent/tools` publishes, revocations),
   in `agentChangeLines` (`src/lib/publish.ts`). Don't note a call that
   changed nothing. `publishSite` refuses when a change is newer
   than the list the creator saw (`agentSeen`).
+- **Actions beyond the draft go through `agent_requests`**
+  (`src/lib/agent/requests.ts`, migration 0016): the group's mode from
+  `agent_settings` ("ask" unless the creator chose "allow"; `billing`
+  always asks), a summary written from the checked arguments, never the
+  agent's words, and `claim` before anything runs so a confirm runs once.
+  `siteAccess` gives `paid`, and `{ allowDeleted: true }` for restore.
 - **Each tool names its permission** in `requiredScopes` (`SCOPES` in
   `tools.ts`): `sites:read` to read, `sites:edit` to change a draft. A new
   permission must also be added on the Buildbase console's Agent readiness

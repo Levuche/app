@@ -1,0 +1,364 @@
+// What AI agents asked to do beyond the draft, and each creator's choice of
+// whether an agent asks first or acts at once (migration 0016, docs/AGENTS.md).
+// Not site data, so it doesn't go through siteStore. A request belongs to
+// the creator whose agent made it: nobody else can read, confirm or decline
+// it, and the same answer (nothing) comes back for a request that isn't
+// theirs as for one that doesn't exist.
+import type { D1Database } from '@cloudflare/workers-types';
+
+/** The kinds of action an agent can ask for, each with its own permission. */
+export const AGENT_GROUPS = [
+  'live',
+  'manage',
+  'delete',
+  'team',
+  'billing',
+] as const;
+export type AgentGroup = (typeof AGENT_GROUPS)[number];
+
+/** Groups the creator may let agents act in without asking. Buying never. */
+export const SETTABLE_GROUPS = ['live', 'manage', 'delete', 'team'] as const;
+export type SettableGroup = (typeof SETTABLE_GROUPS)[number];
+
+export type AgentMode = 'ask' | 'allow';
+
+export const isSettableGroup = (value: unknown): value is SettableGroup =>
+  (SETTABLE_GROUPS as readonly unknown[]).includes(value);
+
+export type RequestStatus =
+  | 'pending'
+  | 'running'
+  | 'done'
+  | 'failed'
+  | 'declined'
+  | 'expired'
+  | 'cancelled';
+
+/** How long a confirm link stays open. */
+export const REQUEST_HOURS = 24;
+/** Open requests one agent may have waiting for one creator. */
+export const MAX_WAITING = 20;
+/** Days a request is kept after it's made, as the record of agents' work. */
+export const KEEP_REQUEST_DAYS = 30;
+
+export interface AgentRequest {
+  id: string;
+  userId: string;
+  clientId: string;
+  workspaceId: string | null;
+  tool: string;
+  group: AgentGroup;
+  args: Record<string, unknown>;
+  summary: string;
+  basis: Record<string, unknown>;
+  requestKey: string;
+  mode: AgentMode;
+  /** 'expired' once a pending request is past expiresAt, read or not. */
+  status: RequestStatus;
+  outcome: Record<string, unknown> | null;
+  createdAt: string;
+  expiresAt: string;
+  decidedAt: string | null;
+}
+
+interface Row {
+  id: string;
+  user_id: string;
+  client_id: string;
+  workspace_id: string | null;
+  tool: string;
+  grp: AgentGroup;
+  args: string;
+  summary: string;
+  basis: string;
+  request_key: string;
+  mode: AgentMode;
+  status: RequestStatus;
+  outcome: string | null;
+  created_at: string;
+  expires_at: string;
+  decided_at: string | null;
+}
+
+const parse = (text: string | null): Record<string, unknown> | null => {
+  if (text === null) return null;
+  try {
+    const value: unknown = JSON.parse(text);
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+};
+
+const fromRow = (row: Row, now: Date): AgentRequest => ({
+  id: row.id,
+  userId: row.user_id,
+  clientId: row.client_id,
+  workspaceId: row.workspace_id,
+  tool: row.tool,
+  group: row.grp,
+  args: parse(row.args) ?? {},
+  summary: row.summary,
+  basis: parse(row.basis) ?? {},
+  requestKey: row.request_key,
+  mode: row.mode,
+  status:
+    row.status === 'pending' && Date.parse(row.expires_at) <= now.getTime()
+      ? 'expired'
+      : row.status,
+  outcome: parse(row.outcome),
+  createdAt: row.created_at,
+  expiresAt: row.expires_at,
+  decidedAt: row.decided_at,
+});
+
+/** A new request's id: 128 random bits, as hex. */
+export function newRequestId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join(
+    ''
+  );
+}
+
+export const isRequestId = (value: unknown): value is string =>
+  typeof value === 'string' && /^[0-9a-f]{32}$/.test(value);
+
+export interface NewRequest {
+  userId: string;
+  clientId: string;
+  workspaceId: string | null;
+  tool: string;
+  group: AgentGroup;
+  args: Record<string, unknown>;
+  summary: string;
+  basis?: Record<string, unknown>;
+  requestKey: string;
+  mode: AgentMode;
+}
+
+export type FileResult =
+  { request: AgentRequest; created: boolean } | { error: 'too-many' };
+
+export function agentRequests(db: D1Database) {
+  return {
+    /** The creator's choice for a group. Buying always asks. */
+    async mode(userId: string, group: AgentGroup): Promise<AgentMode> {
+      if (!isSettableGroup(group)) return 'ask';
+      const row = await db
+        .prepare(
+          'SELECT mode FROM agent_settings WHERE user_id = ?1 AND grp = ?2'
+        )
+        .bind(userId, group)
+        .first<{ mode: AgentMode }>();
+      return row?.mode === 'allow' ? 'allow' : 'ask';
+    },
+
+    /** Every group's choice, "ask" where none was made. */
+    async settings(userId: string): Promise<Record<AgentGroup, AgentMode>> {
+      const { results } = await db
+        .prepare('SELECT grp, mode FROM agent_settings WHERE user_id = ?1')
+        .bind(userId)
+        .all<{ grp: SettableGroup; mode: AgentMode }>();
+      const settings = Object.fromEntries(
+        AGENT_GROUPS.map((group) => [group, 'ask'])
+      ) as Record<AgentGroup, AgentMode>;
+      for (const row of results)
+        if (isSettableGroup(row.grp) && row.mode === 'allow')
+          settings[row.grp] = 'allow';
+      return settings;
+    },
+
+    /** Saves the creator's choice for a group. */
+    async setMode(userId: string, group: SettableGroup, mode: AgentMode) {
+      if (!isSettableGroup(group) || (mode !== 'ask' && mode !== 'allow'))
+        return false;
+      await db
+        .prepare(
+          `INSERT INTO agent_settings (user_id, grp, mode, updated_at)
+           VALUES (?1, ?2, ?3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+           ON CONFLICT (user_id, grp) DO UPDATE
+           SET mode = excluded.mode, updated_at = excluded.updated_at`
+        )
+        .bind(userId, group, mode)
+        .run();
+      return true;
+    },
+
+    /**
+     * Files a request: waiting for the creator ("ask") or running now
+     * ("allow"). The same request key from the same agent answers with the
+     * request it filed before, whatever it is now.
+     */
+    async file(input: NewRequest, now = new Date()): Promise<FileResult> {
+      const before = await db
+        .prepare(
+          'SELECT * FROM agent_requests WHERE user_id = ?1 AND client_id = ?2 AND request_key = ?3'
+        )
+        .bind(input.userId, input.clientId, input.requestKey)
+        .first<Row>();
+      if (before) return { request: fromRow(before, now), created: false };
+      if (input.mode === 'ask') {
+        const waiting = await db
+          .prepare(
+            `SELECT count(*) AS n FROM agent_requests
+             WHERE user_id = ?1 AND client_id = ?2 AND status = 'pending'
+               AND expires_at > ?3`
+          )
+          .bind(input.userId, input.clientId, now.toISOString())
+          .first<{ n: number }>();
+        if ((waiting?.n ?? 0) >= MAX_WAITING) return { error: 'too-many' };
+      }
+      const id = newRequestId();
+      const expiresAt = new Date(
+        now.getTime() + REQUEST_HOURS * 3600_000
+      ).toISOString();
+      await db
+        .prepare(
+          `INSERT INTO agent_requests
+             (id, user_id, client_id, workspace_id, tool, grp, args, summary,
+              basis, request_key, mode, status, created_at, expires_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+           ON CONFLICT (user_id, client_id, request_key) DO NOTHING`
+        )
+        .bind(
+          id,
+          input.userId,
+          input.clientId,
+          input.workspaceId,
+          input.tool,
+          input.group,
+          JSON.stringify(input.args),
+          input.summary.slice(0, 2000),
+          JSON.stringify(input.basis ?? {}),
+          input.requestKey,
+          input.mode,
+          input.mode === 'ask' ? 'pending' : 'running',
+          now.toISOString(),
+          expiresAt
+        )
+        .run();
+      // Another call with the same key may have filed it first: answer
+      // with whichever is kept.
+      const kept = await db
+        .prepare(
+          'SELECT * FROM agent_requests WHERE user_id = ?1 AND client_id = ?2 AND request_key = ?3'
+        )
+        .bind(input.userId, input.clientId, input.requestKey)
+        .first<Row>();
+      if (!kept) throw new Error('The request was not kept.');
+      return { request: fromRow(kept, now), created: kept.id === id };
+    },
+
+    /** A request, only to the creator whose agent made it. */
+    async get(id: string, userId: string, now = new Date()) {
+      if (!isRequestId(id)) return null;
+      const row = await db
+        .prepare('SELECT * FROM agent_requests WHERE id = ?1 AND user_id = ?2')
+        .bind(id, userId)
+        .first<Row>();
+      return row ? fromRow(row, now) : null;
+    },
+
+    /** The creator's requests still waiting for them, newest first. */
+    async waiting(userId: string, now = new Date()) {
+      const { results } = await db
+        .prepare(
+          `SELECT * FROM agent_requests
+           WHERE user_id = ?1 AND status = 'pending' AND expires_at > ?2
+           ORDER BY created_at DESC LIMIT 100`
+        )
+        .bind(userId, now.toISOString())
+        .all<Row>();
+      return results.map((row) => fromRow(row, now));
+    },
+
+    /** What agents asked for and did lately, newest first. */
+    async recent(userId: string, limit = 50, now = new Date()) {
+      const { results } = await db
+        .prepare(
+          `SELECT * FROM agent_requests WHERE user_id = ?1
+           ORDER BY created_at DESC LIMIT ?2`
+        )
+        .bind(userId, Math.min(Math.max(limit, 1), 200))
+        .all<Row>();
+      return results.map((row) => fromRow(row, now));
+    },
+
+    /**
+     * Takes a waiting request to run it, once: true only for the one call
+     * that moved it from pending, before it expired.
+     */
+    async claim(id: string, userId: string, now = new Date()) {
+      const { meta } = await db
+        .prepare(
+          `UPDATE agent_requests SET status = 'running', decided_at = ?3
+           WHERE id = ?1 AND user_id = ?2 AND status = 'pending'
+             AND expires_at > ?3`
+        )
+        .bind(id, userId, now.toISOString())
+        .run();
+      return (meta.changes ?? 0) === 1;
+    },
+
+    /** Notes what came of a running request. */
+    async finish(
+      id: string,
+      status: 'done' | 'failed',
+      outcome: Record<string, unknown>,
+      now = new Date()
+    ) {
+      await db
+        .prepare(
+          `UPDATE agent_requests
+           SET status = ?2, outcome = ?3, decided_at = coalesce(decided_at, ?4)
+           WHERE id = ?1 AND status = 'running'`
+        )
+        .bind(
+          id,
+          status,
+          JSON.stringify(outcome).slice(0, 4000),
+          now.toISOString()
+        )
+        .run();
+    },
+
+    /** The creator said no. True when it was still waiting. */
+    async decline(id: string, userId: string, now = new Date()) {
+      const { meta } = await db
+        .prepare(
+          `UPDATE agent_requests SET status = 'declined', decided_at = ?3
+           WHERE id = ?1 AND user_id = ?2 AND status = 'pending'`
+        )
+        .bind(id, userId, now.toISOString())
+        .run();
+      return (meta.changes ?? 0) === 1;
+    },
+
+    /** The creator disconnected this agent: its waiting requests end. */
+    async cancelAgent(userId: string, clientId: string, now = new Date()) {
+      await db
+        .prepare(
+          `UPDATE agent_requests SET status = 'cancelled', decided_at = ?3
+           WHERE user_id = ?1 AND client_id = ?2 AND status = 'pending'`
+        )
+        .bind(userId, clientId, now.toISOString())
+        .run();
+    },
+
+    /** Removes requests made longer ago than KEEP_REQUEST_DAYS. */
+    async purge(now = new Date()) {
+      const before = new Date(
+        now.getTime() - KEEP_REQUEST_DAYS * 86_400_000
+      ).toISOString();
+      await db
+        .prepare(
+          `DELETE FROM agent_requests WHERE id IN (
+             SELECT id FROM agent_requests WHERE created_at < ?1 LIMIT 500)`
+        )
+        .bind(before)
+        .run();
+    },
+  };
+}

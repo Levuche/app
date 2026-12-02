@@ -6,6 +6,7 @@
 // answer back, never a redirect.
 import type { IWorkspace, ScopedActions } from '@buildbase/sdk';
 import type { D1Database } from '@cloudflare/workers-types';
+import { isPaid } from '../billing.ts';
 import { type Site, siteStore } from '../db.ts';
 
 /** The app's own Buildbase permission to change a site: admins and editors. */
@@ -70,6 +71,8 @@ export type SiteAccess =
       ok: true;
       site: ActorSite;
       role: string;
+      /** Whether the site has been bought (#19): it can't go live until then. */
+      paid: boolean;
       /** A permission as Buildbase resolves it; admins hold every one. */
       can: (permission: string) => boolean;
       store: ReturnType<typeof siteStore>;
@@ -79,7 +82,9 @@ export type SiteAccess =
       /**
        * `not_found`: no such site, or the actor isn't a member of its
        * workspace (the same answer, so it says nothing about other people's
-       * sites). `deleted`: theirs, but deleted and waiting to be removed.
+       * sites). `deleted`: theirs, but deleted and waiting to be removed
+       * (asked with `allowDeleted`, a deleted site comes back instead, for
+       * bringing it back).
        */
       reason: 'not_found' | 'deleted';
     };
@@ -91,7 +96,8 @@ export type SiteAccess =
 export async function siteAccess(
   actor: Actor,
   db: D1Database,
-  workspaceId: string
+  workspaceId: string,
+  { allowDeleted = false }: { allowDeleted?: boolean } = {}
 ): Promise<SiteAccess> {
   if (!isWorkspaceId(workspaceId)) return { ok: false, reason: 'not_found' };
   let workspace: IWorkspace;
@@ -111,12 +117,14 @@ export async function siteAccess(
   const store = siteStore(db, { workspaceId });
   const site = await store.current();
   if (!site) return { ok: false, reason: 'not_found' };
-  if (site.status === 'deleted') return { ok: false, reason: 'deleted' };
+  if (site.status === 'deleted' && !allowDeleted)
+    return { ok: false, reason: 'deleted' };
   const role = me.role;
   return {
     ok: true,
     site: withWorkspace(site, workspace),
     role,
+    paid: isPaid(workspace),
     can: (permission) =>
       role === 'admin' || me.permissions.includes(permission),
     store,
