@@ -23,7 +23,8 @@
 // Test helpers (test only, never in Buildbase):
 //
 // - POST /e2e/seller { workspaceId, state }: the workspace's seller is none,
-//   onboarding, ready, restricted or paused. GET /e2e/seller?workspaceId=
+//   onboarding, ready, payouts_paused (can sell, payouts off), restricted or
+//   paused. GET /e2e/seller?workspaceId=
 //   reads it back.
 // - POST /e2e/item { workspaceId, id?, title?, state?, amount?, currency?,
 //   stock?, typeKey? }: makes an item on sale (or changes one by id). state is
@@ -37,6 +38,14 @@
 // - GET /e2e/calls?workspaceId=: every checkout and pause call, oldest first,
 //   with what was asked and how it was answered. Buyers' names and emails are
 //   never kept in the log.
+// - POST /e2e/fee-rule { workspaceId, rule }: the fee rule (`selling.feeRule`,
+//   Buildbase's Money step) that workspace reads from now on: 'now' or
+//   'raised', the two MADE_UP_FEE_RULES below (#198). Buildbase keeps one
+//   rule per app; it's kept per workspace here so tests running side by
+//   side don't see each other's.
+// - GET /e2e/reads?workspaceId=: every seller and item read (items.get,
+//   workspaces.selling.list), oldest first, so a test can show a page of
+//   free sections asks Buildbase nothing about selling (#192).
 //
 // Every id, name and amount here is made up for the tests.
 import { createHash, randomBytes } from 'node:crypto';
@@ -44,11 +53,27 @@ import { createHash, randomBytes } from 'node:crypto';
 /** The made-up organization id in e2e/e2e.env. */
 export const STAND_IN_ORG = '000000000000000000000e2e';
 
+/**
+ * MADE UP fee rules, in Buildbase's shape (`selling.feeRule`), for the
+ * tests only: not Levuche's fee, which is the owner's and lives only in
+ * Buildbase. e2e/e2e.env's SELLER_TERMS_VERSIONS names them by hash
+ * (stand-in.test.ts checks the two agree).
+ */
+export const MADE_UP_FEE_RULES = {
+  now: { percentBps: 400, fixed: [], minimum: [], maximum: [] },
+  raised: { percentBps: 800, fixed: [], minimum: [], maximum: [] },
+};
+
+/** The states whose seller can sell (abilities.canSell). */
+export const SELLING_STATES = ['ready', 'payouts_paused'];
+
 /** The seller states a test can set, and the status Buildbase shows. */
 export const SELLER_STATES = {
   none: null,
   onboarding: 'onboarding',
   ready: 'active',
+  // Can sell, but Stripe has payouts off: the publish checks only warn.
+  payouts_paused: 'active',
   restricted: 'restricted',
   paused: 'paused',
 };
@@ -142,8 +167,12 @@ export function createSelling({
   const orders = new Map();
   /** Checkout and pause calls, oldest first. */
   const calls = [];
+  /** Seller and item reads (the app's publish checks), oldest first. */
+  const reads = [];
   const off = { all: false, workspaces: new Set() };
   const limited = { all: false, workspaces: new Set() };
+  /** Workspace id -> the name of its fee rule in MADE_UP_FEE_RULES. */
+  const feeRules = new Map();
   const iso = () => now().toISOString();
 
   const sellerId = (workspaceId) => hex24(`seller:${workspaceId}`);
@@ -167,7 +196,14 @@ export function createSelling({
       subject: { type: 'workspace', id: workspaceId },
       displayName: 'Test seller',
       status: SELLER_STATES[state],
-      canSell: state === 'ready',
+      canSell: SELLING_STATES.includes(state),
+      abilities: {
+        canSell: SELLING_STATES.includes(state),
+        canGetPaid: state === 'ready',
+      },
+      ...(state === 'payouts_paused'
+        ? { payoutsDisabledReason: 'requirements.past_due' }
+        : {}),
     };
   }
 
@@ -329,7 +365,7 @@ export function createSelling({
       ]);
     if (!entry || entry.state === 'removed')
       return refusal(404, 'ITEM_NOT_FOUND', 'No such item');
-    if (sellerState(entry.workspaceId) !== 'ready')
+    if (!SELLING_STATES.includes(sellerState(entry.workspaceId)))
       return refusal(409, 'SELLER_CANNOT_SELL', 'This seller cannot sell now');
 
     const variant = body.variantId
@@ -487,12 +523,28 @@ export function createSelling({
       else off.workspaces.delete(workspaceId);
       return { status: 200, body: { success: true } };
     }
+    if (method === 'POST' && path === '/e2e/fee-rule') {
+      const { workspaceId, rule } = await read();
+      if (!workspaceId || !Object.hasOwn(MADE_UP_FEE_RULES, rule))
+        return { status: 400, body: { message: 'workspaceId and rule' } };
+      feeRules.set(workspaceId, rule);
+      return { status: 200, body: { success: true } };
+    }
     if (method === 'POST' && path === '/e2e/rate-limit') {
       const { on = true, workspaceId } = await read();
       if (!workspaceId) limited.all = Boolean(on);
       else if (on) limited.workspaces.add(workspaceId);
       else limited.workspaces.delete(workspaceId);
       return { status: 200, body: { success: true } };
+    }
+    if (method === 'GET' && path === '/e2e/reads') {
+      const workspaceId = params.get('workspaceId');
+      return {
+        status: 200,
+        body: workspaceId
+          ? reads.filter((one) => one.workspaceId === workspaceId)
+          : reads,
+      };
     }
     if (method === 'GET' && path === '/e2e/calls') {
       const workspaceId = params.get('workspaceId');
@@ -511,6 +563,11 @@ export function createSelling({
         return { status: 401, body: 'Unauthorized' };
       if (!isHex24(itemId)) return invalid('id', 'Not a valid id');
       const entry = items.get(itemId);
+      reads.push({
+        at: iso(),
+        kind: 'item',
+        workspaceId: entry?.workspaceId ?? null,
+      });
       if (scoped(off, entry?.workspaceId))
         return refusal(503, 'SELLING_UNAVAILABLE', 'Selling is switched off');
       if (!entry || entry.state === 'removed')
@@ -576,6 +633,7 @@ export function createSelling({
     const [, sellingWorkspace] =
       path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/selling$/) ?? [];
     if (sellingWorkspace && method === 'GET') {
+      reads.push({ at: iso(), kind: 'seller', workspaceId: sellingWorkspace });
       const refused = member?.(sellingWorkspace);
       if (refused) return refused;
       return {
@@ -585,6 +643,7 @@ export function createSelling({
           selling: {
             enabled: !scoped(off, sellingWorkspace),
             shape,
+            feeRule: MADE_UP_FEE_RULES[feeRules.get(sellingWorkspace) ?? 'now'],
           },
         },
       };

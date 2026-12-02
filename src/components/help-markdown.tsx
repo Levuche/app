@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Fragment } from 'react';
-import type { Block, Inline } from '@/lib/help';
+import { type Block, type Inline, PICTURE_SIZE } from '@/lib/help';
 
 const link = 'text-lv-link font-semibold underline underline-offset-4';
 const code =
@@ -104,6 +104,21 @@ export function HelpMarkdown({
           </List>
         );
       }
+      case 'picture':
+        return (
+          // eslint-disable-next-line @next/next/no-img-element -- a guide's own picture from public/, drawn at its size scaled to fit
+          <img
+            key={i}
+            src={block.src}
+            alt={block.alt}
+            width={PICTURE_SIZE.width}
+            height={PICTURE_SIZE.height}
+            loading="lazy"
+            decoding="async"
+            data-guide-picture
+            className="border-lv-border rounded-tile h-auto w-full max-w-full border-2"
+          />
+        );
       case 'code':
         return (
           <pre

@@ -29,6 +29,10 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 1. GET/HEAD only (else 405).
 2. Bare `levuche.page`, `www`, or the dev host's `/` → the Levuche intro
    ("Get started" into the app, "Learn more" on levuche.com). Cache 5 min.
+   The intro and the missing pages promise no selling (#194: no "shop",
+   "sell", "buyers"); `selling-copy.test.ts` reads `render.tsx` and fails on
+   one. Selling words on a page come from `src/lib/selling-copy.ts`, shown
+   only where `sellingOpen(site)` is true.
 3. Not a valid handle address → "No page here" (404).
 4. `findSite(db, handle)`:
 

@@ -1,4 +1,5 @@
 import { whyNoCheckout, whyNotForSale } from '@/lib/billing';
+import { sellingRefusalWords } from '@/lib/selling/gates';
 
 /** What the last action did, from ?done= (set by ./actions.ts). */
 export function outcome(
@@ -31,6 +32,9 @@ export function outcome(
   if (done === 'preview-off') return 'Your private link is off.';
   if (done === 'agent-changed')
     return 'An AI agent changed your draft after you opened this page, so nothing was published. Look over its changes below, then publish.';
+  // The selling checks (#192) held the publish back.
+  const selling = sellingRefusalWords(done);
+  if (selling) return selling;
   if (done === 'not-published')
     return 'That didn’t publish. Reload the page and try again.';
   if (done === 'not-changed')

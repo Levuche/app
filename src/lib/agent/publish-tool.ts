@@ -1,11 +1,24 @@
 // publish_site (docs/AGENTS.md): the hand-off from an AI agent to the
 // creator. It never publishes. It checks the draft the way the Publish sheet
 // does and gives the address where the creator looks the changes over and
-// presses Publish themselves; that sheet lists what agents changed.
+// presses Publish themselves; that sheet lists what agents changed. For a
+// page that sells or has pack sections it also runs the selling checks
+// (#192), the same list as the sheet and publishSite, and reports their
+// codes; for a page of free sections its answer is as it always was.
 import { defineMcpTool } from '@buildbase/sdk/mcp';
 import { hasDraftChanges } from '../db.ts';
 import { keptFiles } from '../files.ts';
+import { buildbase } from '../buildbase-config.ts';
+import { policyStore } from '../policy-store.ts';
 import { draftFiles, publishProblems } from '../publish.ts';
+import { loadSellingContext, sellingSources } from '../selling.ts';
+import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
+import {
+  gateLine,
+  needsSellingCheck,
+  type SellingCheck,
+  type SellingContext,
+} from '../selling/gates.ts';
 import { appUrl } from '../site.ts';
 import {
   type AgentContext,
@@ -19,7 +32,7 @@ export const publishSite = defineMcpTool<never, AgentContext>({
   name: 'publish_site',
   title: 'Ask the creator to publish',
   description:
-    'Gets a site ready to publish: says what still needs fixing and gives publish_url, where the creator looks over what changed and presses Publish themselves. It never publishes: give the creator publish_url, or publish with publish_draft, which asks them first unless they chose otherwise.',
+    'Gets a site ready to publish: says what still needs fixing and gives publish_url, where the creator looks over what changed and presses Publish themselves. It never publishes: give the creator publish_url, or publish with publish_draft, which asks them first unless they chose otherwise. For a page that sells, selling.gates lists by code what holds it back; only the creator can fix those, in Levuche, and publish_draft refuses such a page.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -31,7 +44,8 @@ export const publishSite = defineMcpTool<never, AgentContext>({
   requiredScopes: [SCOPES.edit],
   async execute(input, ctx) {
     const { site_id } = inputOf(input, ['site_id']);
-    const { site, store } = await openSite(ctx, site_id, true);
+    const access = await openSite(ctx, site_id, true);
+    const { site, store } = access;
     const draft = await store.draft(site.id);
     const fixes = draft
       ? publishProblems(
@@ -40,7 +54,31 @@ export const publishSite = defineMcpTool<never, AgentContext>({
         )
       : [];
     const changes = hasDraftChanges(site);
-    return {
+    const selling =
+      draft && needsSellingCheck(draft)
+        ? await loadSellingContext({
+            db: ctx.custom.db,
+            workspaceId: site.workspaceId,
+            site,
+            draft,
+            legal: draft.legal,
+            policies: await policyStore(ctx.custom.db, {
+              workspaceId: site.workspaceId,
+            }).list(site.id),
+            paid: access.paid,
+            members: access.members,
+            env: process.env,
+            sources: sellingSources(
+              {
+                serverUrl: buildbase.serverUrl,
+                sessionId: ctx.auth.sessionId,
+                packs: access.packs,
+              },
+              ctx.custom.selling
+            ),
+          })
+        : null;
+    const free = {
       site_id,
       publish_url: `${appUrl}/sites/${site.workspaceId}/publish`,
       has_unpublished_changes: changes,
@@ -55,5 +93,53 @@ export const publishSite = defineMcpTool<never, AgentContext>({
           ? 'Give the creator publish_url. They look over the changes and press Publish.'
           : 'Nothing new to publish: the live page already shows this draft.',
     };
+    if (!selling) return free;
+    const held = sellingHeld(selling.check);
+    return {
+      ...free,
+      selling: sellingOutput(site.workspaceId, selling),
+      next: fixes.length
+        ? free.next
+        : selling.check.state === 'cant-check'
+          ? `${CREATOR_SELLING_WORDS.publish.cantCheck.line}.`
+          : held
+            ? CREATOR_SELLING_WORDS.publish.agentFixFirst
+            : free.next,
+    };
   },
 });
+
+const sellingHeld = (check: SellingCheck) =>
+  check.state === 'cant-check' ||
+  (check.state === 'checked' && check.gates.length > 0);
+
+/**
+ * The selling checks as an agent reads them: each gate's code and the
+ * line the creator reads, the same as the Publish sheet's.
+ */
+export function sellingOutput(
+  workspaceId: string,
+  { check, context }: { check: SellingCheck; context: SellingContext | null }
+) {
+  if (check.state !== 'checked')
+    return {
+      state: check.state,
+      gates: [],
+      line: CREATOR_SELLING_WORDS.publish.cantCheck.line,
+    };
+  return {
+    state: check.state,
+    gates: check.gates.map((gate) => {
+      const shown = gateLine(gate, { workspaceId, prices: context?.prices });
+      return {
+        code: gate.code,
+        section_id: gate.blockId,
+        label: gate.section,
+        line: shown.line,
+        fix: shown.fix,
+      };
+    }),
+    payouts_paused: check.payoutsPaused,
+    goes_on_sale: check.gates.length ? 0 : check.sales.length,
+  };
+}

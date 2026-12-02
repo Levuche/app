@@ -2,8 +2,12 @@
 
 import { useEffect } from 'react';
 import { PageShell } from '@/components/page-shell';
+import { reportError } from '@/lib/new-relic';
 
-/** Shown when a page fails. The details go to the logs, not the screen. */
+/**
+ * Shown when a page fails. The details go to the logs and New Relic, not
+ * the screen.
+ */
 export default function ErrorPage({
   error,
   reset,
@@ -13,6 +17,7 @@ export default function ErrorPage({
 }) {
   useEffect(() => {
     console.error(error);
+    reportError(error, 'page');
   }, [error]);
 
   return (

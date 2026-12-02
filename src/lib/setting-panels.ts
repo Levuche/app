@@ -39,17 +39,26 @@ const MORE = new Set([
 /** Settings that go on Style though they're words or on/off. */
 const STYLE = new Set(['avatarRing', 'tint', 'arrow', 'line', 'vertical']);
 
-/** Numbers and choices that are what the section shows, not its look. */
-const CONTENT = new Set(['followers', 'start', 'defaultOpen', 'buttonAction']);
+/**
+ * Numbers and choices that are what the section shows, not its look, and
+ * the tick's words, which show right under the tick once it's on (#177).
+ */
+const CONTENT = new Set([
+  'followers',
+  'start',
+  'defaultOpen',
+  'buttonAction',
+  'verifiedLabel',
+]);
 
 /** The tab a section's setting (or a shared look setting) sits on. */
 export function settingPanel(field: SettingField): Panel {
   // ui's own hint (Levuche/ui#133), once it ships one.
   const hint = (field as { panel?: unknown }).panel;
   if (hint === 'content' || hint === 'style' || hint === 'more') return hint;
+  if (CONTENT.has(field.name)) return 'content';
   if (MORE.has(field.name) || /screen reader/i.test(field.label)) return 'more';
   if (STYLE.has(field.name)) return 'style';
-  if (CONTENT.has(field.name)) return 'content';
   switch (field.type) {
     case 'colour':
     case 'number':

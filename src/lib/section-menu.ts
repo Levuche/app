@@ -21,6 +21,7 @@ import {
   type EditorBlockType,
 } from './blocks.ts';
 import { searchWords } from './help.ts';
+import { CREATOR_SELLING_WORDS } from './selling-copy.ts';
 import { PACK_NAMES, type Pack } from './packs.ts';
 
 /** ui's groups in creators' words, in the panel's order. */
@@ -28,7 +29,7 @@ export const SECTION_GROUPS: readonly { id: BlockGroup; label: string }[] = [
   { id: 'profile', label: 'Profile' },
   { id: 'links', label: 'Links' },
   { id: 'offers', label: 'Offers' },
-  { id: 'selling', label: 'Selling' },
+  { id: 'selling', label: CREATOR_SELLING_WORDS.section.group },
   { id: 'media', label: 'Pictures and video' },
   { id: 'text', label: 'Text' },
   { id: 'trust', label: 'Trust' },
@@ -154,8 +155,8 @@ export const canAdd = (
 export const SELLING_CHOICES: readonly SectionChoice[] = [
   {
     type: 'featured-pack',
-    label: 'Featured product',
-    hint: 'The main thing you sell, big, with a Buy button',
+    label: CREATOR_SELLING_WORDS.section.name,
+    hint: CREATOR_SELLING_WORDS.section.hint,
     group: 'selling',
     soon: true,
   },
@@ -195,6 +196,20 @@ export const SECTION_CHOICES: readonly SectionChoice[] = SECTION_GROUPS.flatMap(
     ...LOCKED_CHOICES.filter((choice) => choice.group === group.id),
   ]
 );
+
+/**
+ * A section's name in creators' words, whatever kind it is: one the panel
+ * offers, a selling section, or a locked one from a pack. For the Publish
+ * checks' lines (src/lib/selling/gates.ts).
+ */
+export function sectionName(type: string): string {
+  return (
+    blockPanel(type)?.label ??
+    SELLING_CHOICES.find((choice) => choice.type === type)?.label ??
+    LOCKED_LABELS[type] ??
+    type
+  );
+}
 
 /** The names of every section in a paid pack, for the locked section's note. */
 export function packSections(pack: PaidPack): string[] {

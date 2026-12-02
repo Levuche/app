@@ -16,6 +16,7 @@ import {
   sellingPages,
   sellingSwitchLog,
 } from '@/lib/selling/switches';
+import { STAFF_SELLING_WORDS as SELLING } from '@/lib/selling-copy';
 import { database } from '@/lib/sites';
 import { requireStaff } from '@/lib/staff-session';
 import { allowSelling, close, pause, setSelling, unpause } from './actions';
@@ -29,13 +30,7 @@ const DONE: Record<string, string> = {
   unpaused: 'The site is back as it was before the pause.',
   closed: 'Those reports are closed. The site stays up.',
   'no-reason': 'Choose a reason to pause the site.',
-  'seller-not-paused':
-    'The site is paused, but Buildbase didn’t pause its seller. Press Pause again to retry.',
-  'selling-on': 'Selling is on: pages in the pilot take orders again.',
-  'selling-off': 'Selling is off: no page takes orders until it’s turned on.',
-  allowed: 'That page is in the selling pilot.',
-  disallowed: 'That page is out of the selling pilot.',
-  'no-page': 'No page has that address.',
+  ...SELLING.done,
   'not-changed':
     'Nothing changed: someone may have got there first. Reload to see.',
 };
@@ -274,14 +269,9 @@ export default async function StaffPage({ searchParams }: Props) {
 
       <section aria-labelledby="selling" className="flex flex-col gap-4">
         <h2 id="selling" className="text-lead m-0 font-bold">
-          Selling
+          {SELLING.heading}
         </h2>
-        {built ? null : (
-          <p className="m-0">
-            Selling isn’t on in this deploy (SELLING), so no page sells whatever
-            these say.
-          </p>
-        )}
+        {built ? null : <p className="m-0">{SELLING.notBuilt}</p>}
         <form
           action={setSelling}
           data-kill-switch={sellingOn ? 'on' : 'off'}
@@ -289,12 +279,9 @@ export default async function StaffPage({ searchParams }: Props) {
         >
           <p className="m-0">
             <span className="font-semibold">
-              {sellingOn
-                ? 'Pages in the pilot take orders.'
-                : 'No page takes orders.'}
+              {sellingOn ? SELLING.killSwitch.on : SELLING.killSwitch.off}
             </span>{' '}
-            This is the kill switch: it stops every page at once, with no
-            deploy.
+            {SELLING.killSwitch.about}
           </p>
           <input type="hidden" name="on" value={sellingOn ? '0' : '1'} />
           <button
@@ -304,13 +291,13 @@ export default async function StaffPage({ searchParams }: Props) {
               'self-start'
             )}
           >
-            {sellingOn ? 'Turn selling off' : 'Turn selling on'}
+            {sellingOn ? SELLING.killSwitch.turnOff : SELLING.killSwitch.turnOn}
           </button>
         </form>
         <div className={card}>
-          <h3 className="text-lead m-0 font-semibold">Pages in the pilot</h3>
+          <h3 className="text-lead m-0 font-semibold">{SELLING.pilot.title}</h3>
           {pilot.length === 0 ? (
-            <p className="m-0">No pages yet.</p>
+            <p className="m-0">{SELLING.pilot.empty}</p>
           ) : (
             <ul className="m-0 flex flex-col gap-3 pl-5">
               {pilot.map((site) => (
@@ -320,13 +307,16 @@ export default async function StaffPage({ searchParams }: Props) {
                     className="flex flex-wrap items-center gap-3"
                   >
                     <span className="break-all">
-                      {siteAddress(site.handle)}, {site.status}
-                      {site.sellerRef ? ', selling' : ', not selling yet'}
+                      {SELLING.pilot.row(
+                        siteAddress(site.handle),
+                        site.status,
+                        Boolean(site.sellerRef)
+                      )}
                     </span>
                     <input type="hidden" name="siteId" value={site.id} />
                     <input type="hidden" name="allowed" value="0" />
                     <button type="submit" className={buttonClasses('outline')}>
-                      Take {site.handle} out
+                      {SELLING.pilot.takeOut(site.handle)}
                     </button>
                   </form>
                 </li>
@@ -337,7 +327,7 @@ export default async function StaffPage({ searchParams }: Props) {
             <input type="hidden" name="allowed" value="1" />
             <div className="flex flex-col gap-2">
               <label htmlFor="pilot-handle" className="font-semibold">
-                Page address to add
+                {SELLING.pilot.addLabel}
               </label>
               <input
                 id="pilot-handle"
@@ -351,7 +341,7 @@ export default async function StaffPage({ searchParams }: Props) {
               type="submit"
               className={buttonClasses('outline', 'self-start')}
             >
-              Add to the pilot
+              {SELLING.pilot.add}
             </button>
           </form>
         </div>
@@ -360,8 +350,8 @@ export default async function StaffPage({ searchParams }: Props) {
             {flips.map((flip) => (
               <li key={`${flip.at}-${flip.switch}-${flip.handle ?? ''}`}>
                 {flip.switch === 'ops_flags.selling'
-                  ? `Selling turned ${flip.value ? 'on' : 'off'}`
-                  : `${flip.handle ?? 'A removed page'} ${flip.value ? 'added to' : 'taken out of'} the pilot`}
+                  ? SELLING.log.selling(Boolean(flip.value))
+                  : SELLING.log.pilot(flip.handle ?? null, Boolean(flip.value))}
                 , {when(flip.at)}, by {flip.actor}
               </li>
             ))}

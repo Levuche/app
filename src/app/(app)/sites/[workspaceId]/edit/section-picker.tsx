@@ -29,6 +29,7 @@ import {
   shownGroups,
   type SectionChoice,
 } from '@/lib/section-menu';
+import { CREATOR_SELLING_WORDS, SECTION_PACK_WORDS } from '@/lib/selling-copy';
 
 /**
  * A stand-in for each section's picture, by group, until the panel shows a
@@ -135,8 +136,7 @@ export function SectionPicker({
         </div>
         <p className="m-0">{locked.hint}.</p>
         <p className="text-lv-text-2 m-0">
-          Putting things on sale comes next, so this section can’t go on a page
-          yet.
+          {CREATOR_SELLING_WORDS.section.comesNext}
         </p>
       </div>
     );
@@ -188,10 +188,7 @@ export function SectionPicker({
           </ul>
         </div>
         <p className="m-0">{packNote(shown)}</p>
-        <p className="text-lv-text-2 m-0">
-          Adding pack sections to a page comes next, so this section can’t go on
-          a page yet.
-        </p>
+        <p className="text-lv-text-2 m-0">{SECTION_PACK_WORDS.notOnSaleYet}</p>
         {packsHref && shown.owned !== null ? (
           <Link
             href={packsHref}

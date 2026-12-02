@@ -54,6 +54,9 @@ export interface Consent {
   acceptedAt: string;
   country: string | null;
   via: 'dashboard';
+  /** The fee rule shown when they agreed (fees.ts feeRuleText), if any. */
+  feeRuleHash: string | null;
+  feeRule: string | null;
 }
 
 export interface SaleConfirmation extends SaleCard {
@@ -76,7 +79,8 @@ export interface BuyerConsent {
 }
 
 const CONSENT = `SELECT id, user_id AS userId, kind, doc_slug AS docSlug,
-  version, text_hash AS textHash, accepted_at AS acceptedAt, country, via
+  version, text_hash AS textHash, accepted_at AS acceptedAt, country, via,
+  fee_rule_hash AS feeRuleHash, fee_rule AS feeRule
   FROM consents`;
 
 const CONFIRMATION = `SELECT id, block_id AS blockId, item_id AS itemId,
@@ -103,11 +107,14 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
         version: string;
         textHash: string;
         country?: string | null;
+        /** The fee rule shown with it: its text and that text's sha256. */
+        fee?: { hash: string; rule: string } | null;
       }
     ): Promise<string | null> {
       personOnly(actor);
       if (!isCreatorAgreement(given.kind) || !isHash(given.textHash))
         return null;
+      if (given.fee && !isHash(given.fee.hash)) return null;
       const country =
         given.country && /^[A-Z]{2}$/.test(given.country)
           ? given.country
@@ -116,8 +123,10 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
       const { meta } = await db
         .prepare(
           `INSERT INTO consents
-           (id, site_id, user_id, kind, doc_slug, version, text_hash, country, via)
-           SELECT ?3, id, ?4, ?5, ?6, ?7, ?8, ?9, 'dashboard' FROM sites
+           (id, site_id, user_id, kind, doc_slug, version, text_hash, country,
+            via, fee_rule_hash, fee_rule)
+           SELECT ?3, id, ?4, ?5, ?6, ?7, ?8, ?9, 'dashboard', ?10, ?11
+           FROM sites
            WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'`
         )
         .bind(
@@ -129,7 +138,9 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
           CREATOR_AGREEMENTS[given.kind].docSlug,
           given.version,
           given.textHash,
-          country
+          country,
+          given.fee?.hash ?? null,
+          given.fee?.rule ?? null
         )
         .run();
       return meta.changes > 0 ? id : null;
