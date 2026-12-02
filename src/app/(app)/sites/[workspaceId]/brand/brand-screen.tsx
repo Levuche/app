@@ -1,0 +1,182 @@
+'use client';
+
+import { schemeTheme } from '@levuche/ui';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { SiteSettingButton } from '@/components/site-switcher';
+import type { Block } from '@/lib/db';
+import { designTheme, type DesignVersion, type PageDesign } from '@/lib/design';
+import type { PageFrame } from '@/lib/page-layout';
+import { PagePreview } from '../page-preview';
+import { saveDesign, savePageFrame, type EditResult } from '../edit/actions';
+import { DesignPanel } from '../edit/design-panel';
+import { pictureUploader } from '../edit/picture-uploader';
+
+/** How long after the last pick a design saves, as in the editor. */
+const SAVE_AFTER_MS = 700;
+
+type Saving =
+  | { kind: 'idle' }
+  | { kind: 'saving' }
+  | { kind: 'saved' }
+  | { kind: 'error'; message: string };
+
+const SAID: Record<Exclude<Saving['kind'], 'error'>, string> = {
+  idle: '',
+  saving: 'Saving…',
+  saved: 'Saved to your draft. It goes live when you publish.',
+};
+
+/**
+ * The Brand tab's controls (#3): the logo, kept as the site's picture in
+ * its settings, then the editor's own Design panel, beside a small look at
+ * the page that changes as they pick. Saves the same way the editor does.
+ */
+export function BrandScreen({
+  workspaceId,
+  pageId,
+  name,
+  logo,
+  initialFrame,
+  initialDesign,
+  blocks,
+  readOnly,
+}: {
+  workspaceId: string;
+  pageId: string;
+  name: string;
+  logo?: string;
+  initialFrame: PageFrame;
+  initialDesign: PageDesign;
+  blocks: Pick<Block, 'id' | 'type' | 'props'>[];
+  readOnly: boolean;
+}) {
+  const [design, setDesign] = useState(initialDesign);
+  const [frame, setFrame] = useState(initialFrame);
+  const [version, setVersion] = useState<DesignVersion>('light');
+  const [save, setSave] = useState<Saving>({ kind: 'idle' });
+  const [upload] = useState(() => pictureUploader(workspaceId));
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const pending = useRef(0);
+
+  const run = useCallback(async (work: Promise<EditResult>) => {
+    pending.current += 1;
+    setSave({ kind: 'saving' });
+    try {
+      const result = await work;
+      if ('error' in result) setSave({ kind: 'error', message: result.error });
+      else if (pending.current === 1 && !timer.current)
+        setSave({ kind: 'saved' });
+    } catch {
+      setSave({
+        kind: 'error',
+        message: 'Your last change didn’t save. Check your connection.',
+      });
+    } finally {
+      pending.current -= 1;
+    }
+  }, []);
+
+  // A change still waiting to save goes out before the page is left.
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (timer.current || pending.current > 0) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, []);
+
+  const changeDesign = (next: PageDesign) => {
+    setDesign(next);
+    setSave({ kind: 'saving' });
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      timer.current = undefined;
+      void run(saveDesign(workspaceId, next));
+    }, SAVE_AFTER_MS);
+  };
+
+  const changeFrame = (next: PageFrame) => {
+    setFrame(next);
+    void run(savePageFrame(workspaceId, pageId, next));
+  };
+
+  return (
+    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="flex max-w-2xl flex-col gap-8">
+        <p
+          role="status"
+          data-brand-saving
+          className={
+            save.kind === 'error'
+              ? 'text-lv-danger m-0 font-semibold'
+              : 'text-lv-text-2 m-0 empty:hidden'
+          }
+        >
+          {save.kind === 'error' ? save.message : SAID[save.kind]}
+        </p>
+        {readOnly ? (
+          <p className="m-0">You can look at your brand, but not change it.</p>
+        ) : null}
+
+        <section aria-labelledby="brand-logo" className="flex flex-col gap-3">
+          <h2 id="brand-logo" className="text-body m-0 font-bold">
+            Logo
+          </h2>
+          <div className="flex flex-wrap items-center gap-4">
+            {logo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- the site's own picture, shown small
+              <img
+                src={logo}
+                alt="Your logo"
+                className="border-lv-border size-16 rounded-full border-2 object-cover"
+              />
+            ) : (
+              <span
+                aria-hidden
+                className="bg-lv-card border-lv-border text-title flex size-16 items-center justify-center rounded-full border-2 font-bold"
+              >
+                {name.trim().charAt(0).toUpperCase() || '?'}
+              </span>
+            )}
+            <p className="text-lv-text-2 text-small m-0 max-w-sm">
+              {logo
+                ? 'Your page’s picture, shown in its header and when it’s shared.'
+                : 'No logo yet. Your page shows the first letter of its name.'}
+            </p>
+          </div>
+          {!readOnly ? (
+            <SiteSettingButton tab="general">
+              {logo ? 'Change logo' : 'Add a logo'}
+            </SiteSettingButton>
+          ) : null}
+        </section>
+
+        <section aria-labelledby="brand-design" className="flex flex-col gap-3">
+          <h2 id="brand-design" className="text-body m-0 font-bold">
+            Look, colours and background
+          </h2>
+          <DesignPanel
+            design={design}
+            frame={frame}
+            readOnly={readOnly}
+            version={version}
+            upload={readOnly ? undefined : upload}
+            onDesign={changeDesign}
+            onFrame={changeFrame}
+            onVersion={setVersion}
+          />
+        </section>
+      </div>
+      <div className="flex flex-col gap-2 lg:sticky lg:top-6">
+        <p className="text-lv-text-2 text-small m-0">
+          How your page looks on a phone
+        </p>
+        <PagePreview
+          blocks={blocks}
+          frame={frame}
+          theme={schemeTheme(designTheme(design), version)}
+        />
+      </div>
+    </div>
+  );
+}

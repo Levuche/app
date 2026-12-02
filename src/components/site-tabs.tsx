@@ -1,9 +1,14 @@
 import Link from 'next/link';
-import { GearIcon, HomeIcon, PencilIcon } from '@/components/app-icons';
+import {
+  GearIcon,
+  HomeIcon,
+  PaletteIcon,
+  PencilIcon,
+} from '@/components/app-icons';
 import { LinkPending } from '@/components/link-pending';
 import { cn } from '@levuche/kit';
 
-export type SiteTab = 'home' | 'page' | 'settings';
+export type SiteTab = 'home' | 'page' | 'brand' | 'settings';
 
 const TABS: {
   tab: SiteTab;
@@ -13,17 +18,20 @@ const TABS: {
 }[] = [
   { tab: 'home', label: 'Home', path: '', icon: <HomeIcon /> },
   { tab: 'page', label: 'Page', path: '/edit', icon: <PencilIcon /> },
+  { tab: 'brand', label: 'Brand', path: '/brand', icon: <PaletteIcon /> },
   { tab: 'settings', label: 'Settings', path: '/settings', icon: <GearIcon /> },
 ];
 
 /**
- * A site's three places (#25), as tabs under the header: Home (is the page
- * up, its link, the next step), Page (the editor) and Settings (everything
- * set once or rarely). Three places don't earn a side menu; when later
- * releases add more (inbox, products, sales), they join as tabs, and past
- * about seven a desktop gets a side menu. Publishing is an action, so it's a
- * button on the Page tab and the next step on Home, not a tab. Help is in
- * the account menu and each screen's own guide link.
+ * A site's places (#25), as tabs under the header: Home (is the page up,
+ * its link, the next step), Page (the editor), Brand (the logo, colours,
+ * font and background, #3) and Settings (everything set once or rarely).
+ * Four places don't earn a side menu; when later releases add more (inbox,
+ * products, sales), they join as tabs, and past about seven a desktop gets
+ * a side menu. On a phone each tab puts its icon over its name, so four
+ * fit on a 360 px phone with no sideways scroll. Publishing is an action,
+ * so it's a button on the Page tab and the next step on Home, not a tab.
+ * Help is in the account menu and each screen's own guide link.
  */
 export function SiteTabs({
   workspaceId,
@@ -42,13 +50,13 @@ export function SiteTabs({
         {TABS.map(({ tab, label, path, icon }) => {
           const here = tab === current;
           return (
-            <li key={tab} className="flex-1 sm:flex-none">
+            <li key={tab} className="min-w-0 flex-1 sm:flex-none">
               <Link
                 href={`/sites/${workspaceId}${path}`}
                 aria-current={here ? 'page' : undefined}
                 data-tab={tab}
                 className={cn(
-                  'text-body -mb-px flex min-h-12 items-center justify-center gap-2 border-b-[3px] px-3 font-semibold no-underline transition-colors duration-150 motion-reduce:transition-none sm:px-4',
+                  'text-small sm:text-body relative -mb-px flex min-h-12 flex-col items-center justify-center gap-0.5 border-b-[3px] px-1 py-1 font-semibold no-underline transition-colors duration-150 motion-reduce:transition-none sm:flex-row sm:gap-2 sm:px-4 sm:py-0',
                   here
                     ? 'border-lv-primary text-lv-text font-bold'
                     : 'text-lv-text-2 hover:text-lv-text hover:border-lv-border border-transparent'
@@ -56,7 +64,11 @@ export function SiteTabs({
               >
                 {icon}
                 {label}
-                <LinkPending />
+                {/* Beside the name on a computer; in the corner on a phone,
+                    so the tab doesn't grow while the screen loads. */}
+                <span className="inline-flex empty:hidden max-sm:absolute max-sm:top-1 max-sm:right-1">
+                  <LinkPending />
+                </span>
               </Link>
             </li>
           );

@@ -35,11 +35,7 @@ import {
 import { CreatorPage } from '@/components/creator-page';
 import { IconButton } from '@/components/icon-button';
 import { pageBlocks } from '@/components/page-blocks';
-import {
-  PictureUploads,
-  SettingsFields,
-  type UploadPicture,
-} from '@/components/settings-fields';
+import { PictureUploads, SettingsFields } from '@/components/settings-fields';
 import { Sheet } from '@/components/sheet';
 import { blockPanel, blockProblems, readyProps } from '@/lib/blocks';
 import { buttonClasses } from '@/lib/button';
@@ -51,14 +47,12 @@ import type { LinkCardRead } from '@/lib/link-card';
 import { fillLinkCard } from '@/lib/link-details';
 import type { PageFrame } from '@/lib/page-layout';
 import { linkChoices, linkFromPaste, type LinkChoice } from '@/lib/paste-link';
-import { pictureSide } from '@/lib/pictures';
 import {
   designProblems,
   MISSING_BACKGROUND,
   MISSING_PICTURE,
   ownFiles,
 } from '@/lib/publish';
-import { NotAPicture, shrinkPicture } from '@/lib/shrink-picture';
 import {
   addBlock,
   type EditResult,
@@ -67,58 +61,17 @@ import {
   saveBlock,
   saveDesign,
   savePageFrame,
-  startPictureUpload,
 } from './actions';
 import { publishSite } from '../publish/actions';
 import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
 import { SectionPicker } from './section-picker';
 import { DesignPanel } from './design-panel';
+import { pictureUploader } from './picture-uploader';
 import { SetupStrip } from './setup-strip';
 
 /** How long typing has to stop before a block is saved. */
 const SAVE_AFTER_MS = 700;
-
-const NOT_A_PICTURE =
-  'This picture couldn’t be opened. Use a JPEG, PNG or WebP picture.';
-const UPLOAD_FAILED =
-  'The picture didn’t upload. Check your connection and try again.';
-
-/**
- * Uploads a picture for a field (#24): shrunk in the browser to the size
- * the field shows it, then sent to an address the server gives for it.
- */
-function pictureUploader(workspaceId: string): UploadPicture {
-  return async (file, field) => {
-    let picture: Blob;
-    try {
-      picture = await shrinkPicture(file, pictureSide(field));
-    } catch (error) {
-      if (error instanceof NotAPicture) return { error: NOT_A_PICTURE };
-      throw error;
-    }
-    const started = await startPictureUpload(workspaceId, {
-      type: picture.type,
-      bytes: picture.size,
-    });
-    if ('error' in started) return { error: started.error };
-    try {
-      const response = await fetch(started.ok.address, {
-        method: 'PUT',
-        body: picture,
-        headers: { 'Content-Type': picture.type },
-      });
-      const answer = (await response.json()) as {
-        url?: string;
-        error?: string;
-      };
-      if (answer.url) return { url: answer.url };
-      return { error: answer.error ?? UPLOAD_FAILED };
-    } catch {
-      return { error: UPLOAD_FAILED };
-    }
-  };
-}
 
 /** The preview's width on each screen; the grid lays itself out to fit. */
 const SCREENS = {

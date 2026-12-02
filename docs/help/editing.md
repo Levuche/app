@@ -27,7 +27,8 @@ many of your first steps are done. **See your steps** opens the full list on
 
 ## Change how your page looks
 
-Choose **Design** above your sections (**Sections** takes you back).
+Choose **Design** above your sections (**Sections** takes you back), or
+the **Brand** tab, which has the same choices and your logo.
 
 - **Look**: start from a ready-made look, like Clean, Night or Paper. It sets
   your page's colours, font, corners and buttons in one go.
