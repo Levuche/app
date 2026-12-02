@@ -39,6 +39,10 @@ serves and `GET /api/agent/tools` publishes, revocations),
   `actor.team` (`users`, `invitations`); the dashboard actor gets it from
   `bb`, the agent's from `ctx.bb`. Never let an agent change or remove the
   creator themselves, and send invitations to `buildbase.redirectUrl`.
+- **An agent never pays or sees a payment.** `buy_site` always asks;
+  its `run` refuses unless `actor.via` is 'dashboard', and the confirm
+  action redirects the creator to the checkout and keeps the request's
+  outcome without its address (`keptOutcome`).
 - **Every draft change is recorded**: a section tool that saves calls
   `noteChange` (`agent_changes`), which the Publish screen lists for the
   creator to approve. A new tool that changes a draft must call it too, or
