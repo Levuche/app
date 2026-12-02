@@ -1,19 +1,31 @@
 # Your policies
 
-Write your Privacy policy, Terms and any other policies in Levuche, or link
-to ones you already have on another site. Your page lists them at the
-bottom, before Levuche's own terms, privacy and cookie policy.
+For each policy, link to one you already have on another site, or write one
+in Levuche. Your page lists them at the bottom, before Levuche's own terms,
+privacy and cookie policy.
 
-## Write a policy
+## Add a policy
 
-1. In your page's **Settings**, open **Your policies** and choose **New
-   policy**.
-2. Pick a Privacy policy, Terms, Refund policy or Legal notice, or
-   **Something else** with a title of your own, like "Shipping and returns".
-   Choose **Start writing**.
-3. Fill in the title, a short description and its address, like
-   `yourname.levuche.page/privacy`. The text starts with headings and hints
-   for what to write. Changes save as you type.
+In your page's **Settings**, open **Your policies**. There's a card for a
+Privacy policy, Terms, a Refund policy and a Legal notice. On each one,
+choose what fits:
+
+- **Have one already?** Paste its full link, starting with https://, and
+  choose **Use my link**.
+- **Need one?** Choose **Write one here**. It opens with headings and hints
+  for what to write. Fill in the title, a short description and its
+  address, like `yourname.levuche.page/privacy`. Changes save as you type.
+
+A linked policy keeps its link in the box: change it and choose **Save
+link**, or choose **Remove link**. **Write one here instead** starts a
+written one; your page shows your link until the written one is on it.
+
+## Add another page
+
+Under **Other pages**, **Add another page** works the same way for
+anything else, like "Shipping and returns" or "House rules". Type its
+title, then paste the link to yours and choose **Use my link**, or choose
+**Write one here**.
 
 A new policy is a starting point, not legal advice. You're responsible for
 what it says, so check it fits what you do and where you and your visitors
@@ -49,12 +61,11 @@ policy, drafts included, marked as a draft.
 Each [version of your page](versions.md) keeps the policies it was published
 with. Going back to an earlier one brings its policies back too.
 
-## Link to a policy on another site
+## When a link shows on your page
 
-Under **Links to policies on another site**, paste a full link starting
-with https:// and choose **Save links**. The link goes out with your next
-page publish. Once your page shows a written policy of the same kind, it
-links to that one instead.
+A link you add, change or remove goes out with your next page publish.
+Once your page shows a written policy of the same kind, it links to that
+one instead, and you can remove the earlier link from its card.
 
 ## Remove a policy
 
@@ -70,8 +81,11 @@ now**, or untick it the next time you publish your page.
   still publish.
 - **A policy says "Not on your page yet."**: publish a version of it, then
   put it on your live page or publish your page.
-- **"This page has as many policies as it can."**: a page has up to 30.
-  Remove one first.
+- **"This page has … policies and pages, as many as it can."**: a page has
+  up to 30 policies and pages, and links to up to 10 other pages. Remove one
+  first.
+- **"Use a full link to the page, starting with https://"**: copy the
+  address from your browser's address bar, with https:// at the start.
 - **"That didn't publish."** or **"That didn't save."**: reload the page and
   try again.
 - **You can't change a policy**: you're a viewer on this page. Ask an

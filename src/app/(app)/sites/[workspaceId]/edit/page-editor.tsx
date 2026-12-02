@@ -51,7 +51,12 @@ import { fillLinkCard } from '@/lib/link-details';
 import type { PageFrame } from '@/lib/page-layout';
 import { linkChoices, linkFromPaste, type LinkChoice } from '@/lib/paste-link';
 import { pictureSide } from '@/lib/pictures';
-import { designProblems, MISSING_PICTURE, ownFiles } from '@/lib/publish';
+import {
+  designProblems,
+  MISSING_BACKGROUND,
+  MISSING_PICTURE,
+  ownFiles,
+} from '@/lib/publish';
 import { NotAPicture, shrinkPicture } from '@/lib/shrink-picture';
 import {
   addBlock,
@@ -843,7 +848,12 @@ export function PageEditor({
         ]
       : [];
   });
-  const designFixes = designProblems(design);
+  const designFixes = [
+    ...(ownFiles(design.background).some((id) => missingFiles?.includes(id))
+      ? [MISSING_BACKGROUND]
+      : []),
+    ...designProblems(design),
+  ];
   const { published, paid, status } = publishing;
   const changes = publishing.changes || changedHere || !published;
   const publishWord = published ? 'Update your page' : 'Publish';
@@ -979,6 +989,7 @@ export function PageEditor({
                 frame={frame}
                 readOnly={readOnly}
                 version={version}
+                upload={uploadPicture}
                 onDesign={changeDesign}
                 onFrame={changeFrame}
                 onVersion={setVersion}

@@ -16,7 +16,7 @@ import {
   type SettingField,
 } from '@levuche/ui';
 import { detailsKindOf } from './legal.ts';
-import { appUrl } from './site.ts';
+import { isPictureAddress } from './pictures.ts';
 
 /**
  * The blocks the "Add a section" panel offers, in its order: grouped as ui's
@@ -224,21 +224,9 @@ export function savedProps(
   return JSON.parse(json);
 }
 
-/**
- * A picture uploaded to this app (#24): always on https in production, and
- * on the app's own address when it runs on a computer for tests.
- */
-const isOwnPicture = (value: string) =>
-  value.startsWith(`${appUrl}/files/`) &&
-  /^[0-9a-f-]{36}$/.test(value.slice(appUrl.length + 7));
-
 /** Addresses on the page: a link must be safe, a picture on https. */
 function fitsValue(field: SettingField, value: unknown): boolean {
-  if (field.type === 'picture')
-    return (
-      typeof value === 'string' &&
-      (/^https:\/\/\S+$/i.test(value.trim()) || isOwnPicture(value))
-    );
+  if (field.type === 'picture') return isPictureAddress(value);
   if (field.type === 'link') return isSafeHref(value as string);
   if (field.type === 'text' || field.type === 'longText')
     return typeof value === 'string' && value.trim() !== '';

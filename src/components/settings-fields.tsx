@@ -156,7 +156,8 @@ function SettingControl({
           ) : null}
           {field.type === 'picture' && upload && !disabled ? (
             <PictureUpload
-              field={field}
+              name={field.name}
+              label={field.label}
               upload={upload}
               onUploaded={onChange}
             />
@@ -436,12 +437,19 @@ function SettingControl({
 }
 
 /** The button to upload a picture for a field, with how it went. */
-function PictureUpload({
-  field,
+/**
+ * A button that uploads a picture from the creator's device, and says how
+ * it went. `name` is the field it's for, which sets how far the picture is
+ * shrunk first; `label` names it on the button ("Upload picture").
+ */
+export function PictureUpload({
+  name,
+  label,
   upload,
   onUploaded,
 }: {
-  field: SettingField;
+  name: string;
+  label: string;
   upload: UploadPicture;
   onUploaded: (url: string) => void;
 }) {
@@ -457,7 +465,7 @@ function PictureUpload({
   async function send(file: File | undefined) {
     if (!file) return;
     setState({ kind: 'uploading' });
-    const result = await upload(file, field.name);
+    const result = await upload(file, name);
     if (input.current) input.current.value = '';
     if ('error' in result) setState({ kind: 'error', message: result.error });
     else {
@@ -484,7 +492,7 @@ function PictureUpload({
           'peer-focus-visible:outline-lv-primary cursor-pointer self-start peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-disabled:cursor-wait'
         )}
       >
-        Upload {field.label.toLowerCase()}
+        Upload {label.toLowerCase()}
       </label>
       <p
         role="status"

@@ -932,7 +932,7 @@ export function siteStore(
 
     /**
      * Replaces the site's policy links in the draft (checked by
-     * checkLegalForm first), so they go live with the next publish. False
+     * checkLegalHref first), so they go live with the next publish. False
      * when the site isn't this workspace's or is deleted.
      */
     async setLegal(siteId: string, links: LegalLinks) {
@@ -946,6 +946,44 @@ export function siteStore(
         .bind(workspaceId, siteId, JSON.stringify(links))
         .run();
       return meta.changes > 0;
+    },
+
+    /**
+     * Changes the site's policy links in the draft one at a time (#10):
+     * `change` gets the saved links and answers the new ones, or null to
+     * leave them. The write only lands if nobody saved in between, else it
+     * reads again and retries, so two tabs saving different links both
+     * keep theirs. Answers the links saved, null when `change` declined,
+     * or false when the site isn't this workspace's or is deleted.
+     */
+    async changeLegal(
+      siteId: string,
+      change: (links: LegalLinks) => LegalLinks | null
+    ): Promise<LegalLinks | null | false> {
+      for (let tries = 0; tries < 3; tries++) {
+        const row = await db
+          .prepare(
+            `SELECT legal FROM sites
+             WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'`
+          )
+          .bind(workspaceId, siteId)
+          .first<{ legal: string }>();
+        if (!row) return false;
+        const next = change(JSON.parse(row.legal) as LegalLinks);
+        if (!next) return null;
+        const { meta } = await db
+          .prepare(
+            `UPDATE sites SET legal = ?4,
+             draft_changed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+             WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'
+             AND legal = ?3`
+          )
+          .bind(workspaceId, siteId, row.legal, JSON.stringify(next))
+          .run();
+        if (meta.changes > 0) return next;
+      }
+      return false;
     },
 
     /**

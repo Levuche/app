@@ -1,5 +1,5 @@
 import { CreatorFooter, isSafeHref } from '@levuche/ui';
-import { LEVUCHE_LEGAL, legalLinks } from '@/lib/legal';
+import { customLinks, LEVUCHE_LEGAL, legalLinks } from '@/lib/legal';
 import { footerPolicyLinks, type ShownPolicy } from '@/lib/policy-pins';
 import { levucheLink, type LevucheLinkSlot } from '@/lib/sharing';
 import { site } from '@/lib/site';
@@ -16,9 +16,9 @@ const legalSlot = (href: string): LevucheLinkSlot => {
 
 /**
  * The foot of a creator's page (#10), drawn with @levuche/ui's
- * CreatorFooter: the creator's own policies first (the written ones the page
- * shows, at `${base}/${slug}`, then links to their own pages for the kinds
- * not written here), then, in small print
+ * CreatorFooter: the creator's own policies first, as footerPolicyLinks
+ * orders them (each kind written or linked, then other written pages, then
+ * links to other pages of their own), then, in small print
  * beside "Made with Levuche", Levuche's own Terms, Privacy and Cookie
  * policy, which a creator can't take off, and "Report this page" (#33)
  * where `report` gives its address. Goes inside the creator's theme
@@ -48,7 +48,12 @@ export function SiteFooter({
     handle ? levucheLink(href, slot, handle) : href;
   return (
     <CreatorFooter
-      links={footerPolicyLinks(policies, legalLinks(legal, isSafeHref), base)}
+      links={footerPolicyLinks(
+        policies,
+        legalLinks(legal, isSafeHref),
+        base,
+        customLinks(legal, isSafeHref)
+      )}
       credit={
         <span className="flex flex-wrap items-center gap-x-3">
           <a href={own(site.websiteUrl, 'made_with')} className={small}>

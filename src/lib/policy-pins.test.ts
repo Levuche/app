@@ -44,19 +44,43 @@ after(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-test('the footer lists written policies first, then links for the kinds not written', () => {
+test('the footer lists the four kinds in order, written or linked, then other pages', () => {
   assert.deepEqual(
     footerPolicyLinks(
-      [{ kind: 'privacy', title: 'Privacy', slug: 'privacy' }],
       [
-        { kind: 'privacy', label: 'Privacy policy', href: 'https://a.com/p' },
-        { kind: 'terms', label: 'Terms', href: 'https://a.com/t' },
+        { kind: 'other', title: 'House rules', slug: 'rules' },
+        { kind: 'terms', title: 'Terms', slug: 'terms' },
+        { kind: 'privacy', title: 'Privacy', slug: 'privacy' },
       ],
-      'https://sam.levuche.page'
+      [
+        { kind: 'notice', label: 'Legal notice', href: 'https://a.com/n' },
+        { kind: 'privacy', label: 'Privacy policy', href: 'https://a.com/p' },
+        { kind: 'refund', label: 'Refund policy', href: 'https://a.com/r' },
+      ],
+      'https://sam.levuche.page',
+      [{ title: 'Shipping', href: 'https://a.com/s' }]
     ),
     [
+      // A written Privacy policy takes the place of the linked one.
       { label: 'Privacy', href: 'https://sam.levuche.page/privacy' },
-      { label: 'Terms', href: 'https://a.com/t' },
+      { label: 'Terms', href: 'https://sam.levuche.page/terms' },
+      { label: 'Refund policy', href: 'https://a.com/r' },
+      { label: 'Legal notice', href: 'https://a.com/n' },
+      { label: 'House rules', href: 'https://sam.levuche.page/rules' },
+      { label: 'Shipping', href: 'https://a.com/s' },
+    ]
+  );
+  // A written other page never hides a link to another.
+  assert.deepEqual(
+    footerPolicyLinks(
+      [{ kind: 'other', title: 'Rules', slug: 'rules' }],
+      [],
+      '',
+      [{ title: 'Shipping', href: 'https://a.com/s' }]
+    ),
+    [
+      { label: 'Rules', href: '/rules' },
+      { label: 'Shipping', href: 'https://a.com/s' },
     ]
   );
   assert.deepEqual(footerPolicyLinks([], [], ''), []);
