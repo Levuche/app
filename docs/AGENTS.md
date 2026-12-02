@@ -31,8 +31,10 @@ Agent readiness tab).
 
 ## Where the creator connects and disconnects
 
-The creator sees their agents in Buildbase's own **Connected agents**
-screen, opened from the account menu's **AI agents**
+The account menu's **AI agents** opens the app's own screen, `/agents`
+(`src/app/(app)/agents/`): the creator's Ask or Allow choice per group
+(below) and what agents asked for lately. Its **See and disconnect your
+agents** opens Buildbase's own **Connected agents** screen
 (`openWorkspaceSettings('connected-agents')`). It lists each agent with
 what it may do and when it was allowed, and **Disconnect** ends its grant
 (step 5 above). Its **Connect an agent** guide gives the address to paste

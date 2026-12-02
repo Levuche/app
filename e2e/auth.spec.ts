@@ -46,13 +46,65 @@ test('a session shows the app and account menu', async ({ page, context }) => {
 
   await page.getByRole('button', { name: 'Sam Rivera' }).click();
   await expect(page.getByText('sam@example.com')).toBeVisible();
-  // Connected agents, with agents on in the e2e build.
-  await expect(page.getByRole('button', { name: 'AI agents' })).toBeVisible();
+  // The AI agents screen, with agents on in the e2e build.
+  await expect(page.getByRole('link', { name: 'AI agents' })).toHaveAttribute(
+    'href',
+    '/agents'
+  );
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   await expectNoA11yViolations(page);
 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeHidden();
+});
+
+test('the AI agents screen keeps what agents may do without asking', async ({
+  page,
+  context,
+}) => {
+  await context.addCookies([signedIn]);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sam Rivera' }).click();
+  await page.getByRole('link', { name: 'AI agents' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'AI agents' })
+  ).toBeVisible();
+  // Every group asks until the creator chooses; buying always asks.
+  const live = page.getByRole('group', { name: 'Your live page' });
+  await expect(
+    live.getByRole('radio', { name: 'Ask me each time' })
+  ).toBeChecked();
+  await expect(page.locator('[data-group="billing"]')).toContainText(
+    'Always asks'
+  );
+  await expect(page.locator('[data-agent-requests-empty]')).toBeVisible();
+  await expectNoA11yViolations(page);
+
+  await live.getByRole('radio', { name: 'Allow without asking' }).check();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('[data-agent-settings-status]')).toHaveText(
+    /Saved/
+  );
+  await page.reload();
+  await expect(
+    page
+      .getByRole('group', { name: 'Your live page' })
+      .getByRole('radio', { name: 'Allow without asking' })
+  ).toBeChecked();
+  await expect(
+    page
+      .getByRole('group', { name: 'Deleting' })
+      .getByRole('radio', { name: 'Ask me each time' })
+  ).toBeChecked();
+  // Back as it was, for the other tests.
+  await page
+    .getByRole('group', { name: 'Your live page' })
+    .getByRole('radio', { name: 'Ask me each time' })
+    .check();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('[data-agent-settings-status]')).toHaveText(
+    /Saved/
+  );
 });
 
 test('an ended session shows the sign-in screen', async ({ page, context }) => {

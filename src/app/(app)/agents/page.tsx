@@ -1,0 +1,93 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { agentRequests, GROUP_TEXT, STATUS_TEXT } from '@/lib/agent/requests';
+import { requireUser } from '@/lib/buildbase';
+import { agentsOn } from '@/lib/buildbase-config';
+import { policyDay } from '@/lib/policies';
+import { database } from '@/lib/sites';
+import { AgentSettings } from './agent-settings';
+import { ConnectedAgentsButton } from './connected-agents-button';
+
+export const metadata: Metadata = { title: 'AI agents' };
+export const dynamic = 'force-dynamic';
+
+/**
+ * The creator's AI agents (docs/AGENTS.md): what agents may do without
+ * asking, one choice per group, and what agents asked for and did lately.
+ * The agents themselves are listed, and disconnected, in Buildbase's own
+ * screen, opened from here.
+ */
+export default async function AgentsPage() {
+  if (!agentsOn) notFound();
+  const user = await requireUser();
+  const store = agentRequests(await database());
+  const [settings, recent] = await Promise.all([
+    store.settings(user.id),
+    store.recent(user.id, 30),
+  ]);
+
+  return (
+    <main className="px-gutter max-w-form py-page mx-auto flex w-full flex-1 flex-col gap-8">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-title m-0">AI agents</h1>
+        <p className="text-lv-text-2 m-0">
+          An agent you connect, like Claude or ChatGPT, can build your page’s
+          draft whenever you ask. Choose here what it may do beyond the draft
+          without asking you first.
+        </p>
+        <ConnectedAgentsButton />
+      </div>
+
+      <section aria-labelledby="agents-may" className="flex flex-col gap-3">
+        <h2 id="agents-may" className="text-lead m-0 font-bold">
+          What agents may do
+        </h2>
+        <p className="text-lv-text-2 m-0">
+          With “Ask me each time”, the agent gives you a link to look over what
+          it wants to do, and nothing happens until you confirm it here. Your
+          choice covers every page you can change, including pages you run with
+          other people.
+        </p>
+        <AgentSettings
+          settings={{
+            live: settings.live,
+            manage: settings.manage,
+            delete: settings.delete,
+            team: settings.team,
+          }}
+        />
+      </section>
+
+      <section aria-labelledby="agents-recent" className="flex flex-col gap-3">
+        <h2 id="agents-recent" className="text-lead m-0 font-bold">
+          What agents asked for
+        </h2>
+        {recent.length === 0 ? (
+          <p data-agent-requests-empty className="text-lv-text-2 m-0">
+            Nothing yet. When an agent asks to do something beyond your draft,
+            it shows here.
+          </p>
+        ) : (
+          <ul
+            data-agent-requests
+            className="border-lv-border m-0 flex list-none flex-col border-t-2 p-0"
+          >
+            {recent.map((request) => (
+              <li
+                key={request.id}
+                data-status={request.status}
+                className="border-lv-border flex flex-col gap-1 border-b-2 py-3"
+              >
+                <span>{request.summary}</span>
+                <span className="text-lv-text-2 text-small">
+                  {GROUP_TEXT[request.group].name} ·{' '}
+                  {STATUS_TEXT[request.status]} · {policyDay(request.createdAt)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </main>
+  );
+}

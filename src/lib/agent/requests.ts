@@ -362,3 +362,44 @@ export function agentRequests(db: D1Database) {
     },
   };
 }
+
+/** Each group in the creator's words, for the AI agents screen. */
+export const GROUP_TEXT: Record<AgentGroup, { name: string; covers: string }> =
+  {
+    live: {
+      name: 'Your live page',
+      covers:
+        'Publish, go back to an earlier version, take a page offline or hide it from search, and change short links and published policies.',
+    },
+    manage: {
+      name: 'Your pages',
+      covers:
+        'Make a new page, change a page’s address, turn its preview link on or off, and ask us to look again at a paused page.',
+    },
+    delete: {
+      name: 'Deleting',
+      covers:
+        'Delete a page, which you can bring back for 30 days, and bring a deleted page back.',
+    },
+    team: {
+      name: 'Your team',
+      covers:
+        'Invite people to a page, change what they can do there, and remove them.',
+    },
+    billing: {
+      name: 'Buying',
+      covers:
+        'Buy a page so it can go live. You always confirm here and pay on the checkout page.',
+    },
+  };
+
+/** A request's status in the creator's words. */
+export const STATUS_TEXT: Record<RequestStatus, string> = {
+  pending: 'Waiting for you',
+  running: 'Running',
+  done: 'Done',
+  failed: 'Didn’t work',
+  declined: 'You said no',
+  expired: 'Expired',
+  cancelled: 'Cancelled',
+};
