@@ -357,10 +357,15 @@ export function blockProblems(type: string, props: unknown): string[] {
     if (unfinished) {
       started.add(field.label);
       const item = (field.itemLabel ?? 'item').toLowerCase();
+      // "in links" says nothing when the section is Links already.
+      const where =
+        field.label.toLowerCase() === panel.label.toLowerCase()
+          ? ''
+          : ` in ${field.label.toLowerCase()}`;
       problems.push(
         unfinished === 1
-          ? `Finish or remove the unfinished ${item} in ${field.label.toLowerCase()}.`
-          : `Finish or remove ${unfinished} unfinished ${item}s in ${field.label.toLowerCase()}.`
+          ? `Finish or remove the unfinished ${item}${where}.`
+          : `Finish or remove ${unfinished} unfinished ${item}s${where}.`
       );
     }
   }
