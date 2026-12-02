@@ -389,8 +389,12 @@ test('the site list and the switcher lead to each site', async ({ page }) => {
 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your pages' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Bakery/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Bookshop/ })).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Bakery', exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Bookshop', exact: true })
+  ).toBeVisible();
   await expectNoA11yViolations(page);
 
   // Each card says where the page stands, and goes straight to its editor.
