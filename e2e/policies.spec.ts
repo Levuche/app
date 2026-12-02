@@ -92,7 +92,7 @@ test('a creator links the policies they have, and fixes a link that isn’t http
   await box.fill('http://fine.example/privacy');
   await privacy.getByRole('button', { name: 'Use my link' }).click();
   await expect(privacy.getByRole('alert')).toHaveText(
-    'Nothing changed. Fix what’s marked below.'
+    'Nothing changed. Fix what’s marked.'
   );
   await expect(box).toHaveAttribute('aria-invalid', 'true');
   await expect(privacy.locator('[data-policy-error="href"]')).toContainText(
@@ -108,7 +108,8 @@ test('a creator links the policies they have, and fixes a link that isn’t http
     'Write one here'
   );
 
-  await box.fill('https://fine.example/privacy');
+  // An address typed without https:// is read as one that starts with it.
+  await box.fill('fine.example/privacy');
   await privacy.getByRole('button', { name: 'Use my link' }).click();
   await expect(privacy.getByRole('status')).toHaveText(
     'Saved. Your page shows this link once you publish.'
@@ -384,7 +385,7 @@ test('a creator writes a policy, publishes a version and starts the next', async
   await form.getByLabel('Address').fill('Not OK!');
   await form.getByRole('button', { name: 'Save draft' }).click();
   await expect(form.getByRole('alert')).toHaveText(
-    'Not saved yet. Fix what’s marked below.'
+    'Not saved yet. Fix what’s marked.'
   );
   await expect(form.locator('[data-policy-error="slug"]')).toContainText(
     'small letters'

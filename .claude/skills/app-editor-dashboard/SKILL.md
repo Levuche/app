@@ -413,6 +413,11 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   with a dot and a letter ending; mailto:, tel:, /paths, #anchors, emails
   and words are left alone). A link that's still not one after leaving
   says so under its field, not only in the publish list's "Fix links".
+  Policy links (`policy-actions.ts`) and short-link targets
+  (`short-link-actions.ts`) run the same `fullLink` on the server before
+  their checks. `legal.ts` and `short-links.ts` keep no imports, so it's
+  applied in the actions, not there. Form errors say "Fix what's marked.",
+  not "below": the marked box is usually above the message.
 
 ### Pasting a link (#12)
 

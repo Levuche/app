@@ -4,6 +4,7 @@ import { isSafeHref } from '@levuche/ui';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/buildbase';
+import { fullLink } from '@/lib/full-link';
 import {
   checkLegalHref,
   customLinks,
@@ -165,7 +166,8 @@ export async function policyChoice(
   const { workspaceId, site, allowed, store } = await editable(form);
   const slot = String(form.get('slot') ?? '');
   const intent = form.get('intent');
-  const href = String(form.get('href') ?? '').trim();
+  // "yoursite.com/privacy" is read as https://yoursite.com/privacy.
+  const href = fullLink(String(form.get('href') ?? '').trim());
   const title = String(form.get('title') ?? '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -186,7 +188,7 @@ export async function policyChoice(
       return {
         ...typed,
         errors: { title: error },
-        failed: 'Nothing changed. Fix what’s marked below.',
+        failed: 'Nothing changed. Fix what’s marked.',
       };
   }
 
@@ -220,7 +222,7 @@ export async function policyChoice(
     return {
       ...typed,
       errors: { href: checked.error },
-      failed: 'Nothing changed. Fix what’s marked below.',
+      failed: 'Nothing changed. Fix what’s marked.',
     };
   if (isNew) {
     const written = await store.list(site.id);
@@ -284,7 +286,7 @@ export async function savePolicy(
   if (checked.errors)
     return {
       errors: checked.errors,
-      failed: 'Not saved yet. Fix what’s marked below.',
+      failed: 'Not saved yet. Fix what’s marked.',
     };
   if (!(await store.saveDraft(site.id, policyId, checked.fields)))
     return { failed: 'That didn’t save. Reload the page and try again.' };
