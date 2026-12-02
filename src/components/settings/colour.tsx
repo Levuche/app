@@ -1,7 +1,7 @@
 'use client';
 
 import { colorHex, isSafeColor } from '@levuche/ui';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { CheckIcon } from '@/components/app-icons';
 import { buttonClasses } from '@/lib/button';
 import {
@@ -84,6 +84,17 @@ export function ColourControl({
   }, []);
 
   const close = () => panel.current?.hidePopover();
+  // Escape closes the colours and gives the swatch the keyboard back. The
+  // browser's own light dismiss doesn't always get the key (CI's Chrome
+  // kept it open), so this doesn't count on it.
+  const onEscape = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !panel.current?.matches(':popover-open'))
+      return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+    opener.current?.focus();
+  };
   const unsetLabel = fallback ? 'Use the default' : 'Use the page’s colour';
 
   return (
@@ -112,6 +123,7 @@ export function ColourControl({
           aria-label="Choose a colour"
           title="Choose a colour"
           className={swatchBox}
+          onKeyDown={onEscape}
         >
           {hex ? (
             <span
@@ -147,6 +159,7 @@ export function ColourControl({
         id={popover}
         popover="auto"
         role="dialog"
+        onKeyDown={onEscape}
         // Not the field's own label, so that names only the code box.
         aria-label={`Colours for ${field.label.toLowerCase()}`}
         className="bg-lv-card text-lv-text border-lv-border rounded-card inset-auto m-0 flex w-64 max-w-[calc(100vw-1rem)] flex-col gap-3 border p-3 shadow-lg"
