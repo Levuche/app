@@ -17,6 +17,7 @@ import { database, fileBucket } from '@/lib/sites';
 import { agentRevocations } from './revocations';
 import { draftTools } from './draft-tools';
 import { uploadPicture } from './picture-tool';
+import { agentPrompts } from './prompts';
 import { publishSite } from './publish-tool';
 import { type AgentContext, readTools, SCOPES } from './tools';
 
@@ -108,6 +109,7 @@ export async function agentStack(): Promise<AgentStack | null> {
         },
       },
       handler: {
+        prompts: agentPrompts,
         context: async (): Promise<AgentContext> => ({
           db: await database(),
           files: await fileBucket().catch(() => undefined),

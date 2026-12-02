@@ -61,6 +61,10 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   minute per creator and agent). Limiters that run outside Next live in
   `src/lib/limiters.ts` (`rate-limit.ts` imports `next/server`, which node
   tests can't load).
+- **Prompts** (`prompts.ts`, `handler.prompts` in `stack.ts`) are text
+  only: they grant nothing. `build_my_page` must keep ending with
+  `publish_site` and the creator publishing; pass the creator's words on
+  trimmed, and drop any argument that doesn't fit its pattern.
 - Buildbase's built-in tools are on by include list only
   (`get_user_profile`). Don't add workspace or billing ones.
 
