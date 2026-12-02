@@ -46,7 +46,17 @@ Conventions: TEXT ids, ISO timestamps
 - Publish copies the whole draft (pages, blocks, layouts, theme) into the
   next `versions` row and points `live_version` at it in one batch;
   rollback only moves `live_version`; offline only switches live ↔ offline.
+  Two publishes at once both land: the loser of the version number retries
+  (up to 3 times) and takes the next one, so the newer is live. Covered by
+  db.test "two publishes at once…" and e2e publish.spec "two people who
+  publish at once…" (two browser contexts, an admin and an editor).
 - Block positions stay 0, 1, 2… through add, move and remove.
+- `layouts` is written only by `siteStore.saveLayout(pageId, screen,
+items | null)` (#9): an upsert per page and screen, null deletes it (back
+  to the grid's own arrangement); `layouts(pageId)` reads them for the
+  editor. Callers check items with `readArrangement` (`src/lib/arrange.ts`)
+  first. Removed blocks' places stay until the next save; ui's `fitLayout`
+  drops them when drawing.
 - `setLegal` and `changeLegal` write `sites.legal` and move
   `draft_changed_at` themselves (no trigger watches `sites`), so policy
   changes show as "Draft has changes". Screens use `changeLegal`, which

@@ -741,3 +741,35 @@ test('a handle change can’t take a taken name, nor hold too many (#31)', async
     .run();
   assert.equal(await store.changeHandle(site.id, 'limits-b'), 'not-now');
 });
+
+test('a page’s arrangement saves per screen, goes out with a publish, and stays its own (#9)', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-arrange' });
+  const site = await store.create('arrange-me', starterBlocks('Arr'));
+  assert.ok(site);
+  const [home] = await store.pages(site.id);
+  const [header, links] = await store.blocks(home.id);
+  const desktop = [
+    { i: links.id, x: 0, y: 0, w: 6, h: 3 },
+    { i: header.id, x: 6, y: 0, w: 4, h: 6 },
+  ];
+  assert.deepEqual(await store.layouts(home.id), {});
+  assert.equal(await store.saveLayout(home.id, 'desktop', desktop), true);
+  assert.deepEqual(await store.layouts(home.id), { desktop });
+  // Saving again replaces it.
+  const moved = [{ ...desktop[0], w: 5 }, desktop[1]];
+  assert.equal(await store.saveLayout(home.id, 'desktop', moved), true);
+  assert.deepEqual(await store.layouts(home.id), { desktop: moved });
+  const draft = await store.draft(site.id);
+  assert.deepEqual(draft?.pages[0].layouts, { desktop: moved });
+
+  // Another workspace can neither read nor change it.
+  const other = siteStore(db, { workspaceId: 'ws-arrange-other' });
+  assert.deepEqual(await other.layouts(home.id), {});
+  assert.equal(await other.saveLayout(home.id, 'desktop', []), false);
+  assert.equal(await other.saveLayout(home.id, 'tablet', null), false);
+  assert.deepEqual(await store.layouts(home.id), { desktop: moved });
+
+  // Back to the grid's own arrangement.
+  assert.equal(await store.saveLayout(home.id, 'desktop', null), true);
+  assert.deepEqual(await store.layouts(home.id), {});
+});

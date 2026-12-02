@@ -1,5 +1,6 @@
 'use server';
 
+import { isArrangeScreen, readArrangement } from '@/lib/arrange';
 import { savedProps, isEditorBlock, newBlockProps } from '@/lib/blocks';
 import { requireUser } from '@/lib/buildbase';
 import { type Block, MAX_BLOCKS, siteStore } from '@/lib/db';
@@ -106,6 +107,35 @@ export async function moveBlock(
   return (await edit.store.moveBlock(blockId, to))
     ? { ok: true }
     : { error: 'This section is gone. Reload to see the latest.' };
+}
+
+/**
+ * Saves where the page's sections sit on one screen (#9), as arranged in
+ * the editor, or with null goes back to the grid's starting arrangement.
+ * Only places for the page's own sections, inside the grid, are kept.
+ */
+export async function saveLayout(
+  workspaceId: string,
+  pageId: string,
+  screen: string,
+  items: unknown
+): Promise<EditResult> {
+  const edit = await editableStore(workspaceId);
+  if (!edit) return { error: NOT_ALLOWED };
+  if (!isArrangeScreen(screen)) return { error: 'Pick a screen to arrange.' };
+  let places = null;
+  if (items !== null) {
+    const ids = (await edit.store.blocks(pageId)).map((block) => block.id);
+    places = readArrangement(items, ids);
+    if (!places)
+      return {
+        error:
+          'That arrangement has a section that’s gone. Reload to see the latest.',
+      };
+  }
+  return (await edit.store.saveLayout(pageId, screen, places))
+    ? { ok: true }
+    : { error: 'This page is gone. Reload to see the latest.' };
 }
 
 const UPLOAD_ERRORS = {

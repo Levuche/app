@@ -111,6 +111,16 @@ page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
 - In e2e, scope locators: `getByRole('navigation', { name: 'Your page' })`
   for tabs, `getByRole('main')` for a screen's own buttons.
 
+## Your pages (`/`, `src/app/(app)/page.tsx`)
+
+Only with two or more sites (none → `/new`, one → its Home). Each card
+(`[data-site-card=<workspaceId>]`, #25): the name linking to Home, the
+status badge (`SITE_STATUS`, "Deleted" for a deleted one, `[data-status]`),
+"Changes not live yet" when `hasDraftChanges` and a version is live, the
+address (a link only while live), "Version N, published <day>" or "Not
+published yet", and an **Edit** link (`Edit <name>`) to the editor, left
+off a deleted site. No whole-card link: the card holds several links.
+
 ## Home (`/sites/[workspaceId]`)
 
 Answers three things and nothing else: is my page up, what do I do next,
@@ -509,6 +519,35 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   part picked on the page lands on its field. `setting-panels.test.ts`
   checks every offered section; a new setting that lands on the wrong tab
   goes in one of the name lists there.
+- How a single choice is drawn: `choiceControl(field)` in
+  `src/lib/choice-control.ts` (#176; tested over every section's
+  choices). Swatches for `tone`, `nameColor`, `titleColor`; small drawings
+  (`settings/option-icons.tsx`) for `align`, `radius`, `shadow`,
+  `avatarShape`, `ratio`, `postRatio`, `buttonVariant`; buttons with names
+  for up to 4 options of at most 14 characters (30 together); else the
+  browser's `<select>`. `multiple` stays checkboxes (#177). All rows are
+  `Segments` (`settings/segments.tsx`): `role="radiogroup"` named by the
+  row's label (`getByRole('radiogroup', { name: 'Size', exact: true })`),
+  one tab stop, arrows and Home/End move and pick. A choice with no
+  default starts with **Auto** (tooltip: the `unsetLabel`), which removes
+  the key. Swatches use the creator's colours: the editor gives its theme
+  through `SwatchThemeProvider`, and `InPageColours` puts only the
+  `--site-*` colours around them (`data-site`, `display: contents`).
+- On/off and several-at-once (#177): a toggle is a `role="switch"`
+  button at the row's end (`FieldRow layout="end"`; its `<label>` switches
+  it too; find it with `getByRole('switch', { name })`). A `multiple`
+  choice is chips: `aria-pressed` buttons in a `role="group"` named by
+  the row (Hide on has phone, tablet and computer icons). No checkbox is
+  left in a section's settings.
+- Settings that show only once another is set: `fieldShows` and
+  `dependsOn` in `src/lib/field-shows.ts` (a table until ui's `when` hint,
+  Levuche/ui#133): the tick's words with the tick, a turn's speed with
+  words to turn, Paid and nofollow with a link, the featured label, the
+  download words, a picture's words with a picture, map style and caption
+  with the map, the email subject with email. A hidden one keeps its
+  value and is drawn as an empty `data-setting` with `data-shows-with`, so
+  a part picked for it focuses the setting it waits on. The tick's words
+  sit on Content, under the tick, not on More.
 - Saving: debounce 700 ms per block, `beforeunload` warning while pending,
   actions return `EditResult`. Limits: 60 blocks a page, 20,000 chars a
   block.
@@ -571,6 +610,27 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   opens), at the end when none is. `addAt` returns the new block. The grid
   places it on every screen (`besideLayouts`; a saved arrangement goes
   through ui's `fitLayout`, which adds new blocks at the bottom).
+- Arrange (#9): the preview header's **Arrange** (`[data-arrange-toggle]`,
+  `beside` frame and editors only) swaps the preview for `ArrangeBoard`
+  (`edit/arrange-board.tsx`, `[data-arrange=<screen>]`): its own "Arrange
+  for" screen group (drives the editor's `screen`), Undo/Redo (and
+  Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Y, per screen), Start over (null = the
+  grid's own arrangement) and Done. Tiles (`[data-arrange-section]`) are
+  buttons named by their content: the name, then the rest of `placeWords`
+  in an sr-only span (also in `data-place`, which e2e reads), with the
+  visible "w × h" aria-hidden; an aria-label would fail axe's
+  label-content-name-mismatch. In reading order; arrows move, Shift+arrows
+  resize, pointer drag moves and the corner square (`[data-arrange-corner]`)
+  resizes, `touch-none` for tablets. The rules are in `src/lib/arrange.ts`
+  (no imports, unit tested): `settle` lets every section rise as far as it
+  can in its order from the top (a `y` between rows picks its place),
+  `nudge` moves past the next section up or down, sizes keep to ui's
+  `limitsFor`. `changeLayout` in the editor updates `layouts` (also passed
+  to both previews) and saves after `SAVE_AFTER_MS` under the timer key
+  `layout:<screen>` through `saveLayout` (checks with `readArrangement`
+  against the page's blocks, then `siteStore.saveLayout`). The board's
+  tiles show names and sizes, not the sections themselves; Done shows the
+  real page.
 - The paste listener is on `document` and ignores pastes into inputs,
   textareas, selects and contenteditable (the page's own words). The "Or
   paste a link" field in the Add card does the same for touch screens,
@@ -733,6 +793,18 @@ a name, email or page address.
   `/app-path`; anything else keeps its words and loses the link. Straight
   quotes become curly ones outside code. The file's `#` is the screen's h1
   (`text-title`), `##` is h2 (`text-section`), `###` h3 (`text-item`).
+- **Pictures in guides**: a line that is only `![words](pictures/name.png)`
+  (lower-case, hyphens, PNG) is a picture, drawn as a bordered `<img>` from
+  `/guide-pictures/name.png` at 1280x800 (`PICTURE_SIZE`), lazy, with
+  `data-guide-picture`; any other image line stays words. Search leaves
+  pictures out. `help.test.ts` fails while a named file is missing from
+  `public/guide-pictures/`, isn't 1280x800, or sits there unused.
+- **Taking them**: `e2e/help-pictures.spec.ts` (desktop project, not on
+  previews) makes two pages and saves each screen at 1280x800, light, in
+  `test-results/help-pictures/`; CI keeps that folder as the `help-pictures`
+  artifact for 14 days. This sandbox can't download artifacts (the blob
+  host is refused), so copy them in from a machine that can, or run the
+  spec where Playwright's browser is installed.
 - **Search** `searchGuides` matches every word against the starts of words
   (title 3, summary and headings 2, the rest 1), ignoring case, accents and
   apostrophes. `HelpSearch` (client) filters as you type and keeps

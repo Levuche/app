@@ -196,7 +196,7 @@ test('an open section’s settings are in Content, Style and More tabs (#175)', 
   await page.keyboard.press('End');
   await expect(tab('More')).toHaveAttribute('aria-selected', 'true');
   await expect(
-    profile.getByLabel('What screen readers say for the tick')
+    profile.getByRole('group', { name: 'Hide on', exact: true })
   ).toBeVisible();
 
   // A part picked on the page opens the tab that holds its setting.
@@ -208,4 +208,82 @@ test('an open section’s settings are in Content, Style and More tabs (#175)', 
     .click();
   await expect(tab('Content')).toHaveAttribute('aria-selected', 'true');
   await expect(profile.getByLabel(/^Profile picture/)).toBeFocused();
+});
+
+test('a choice shows every option as buttons, and Auto leaves it out (#176)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Choices');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  await profile.getByRole('tab', { name: 'Style' }).click();
+  const size = profile.getByRole('radiogroup', { name: 'Size', exact: true });
+  await expect(size.getByRole('radio', { name: 'Auto' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  );
+  await size.getByRole('radio', { name: 'Large' }).click();
+  await expect(size.getByRole('radio', { name: 'Large' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  );
+  await saved(page);
+  await seePreview(page);
+  const block = page.locator(
+    '[data-preview-screen] [data-block="creator-header"]'
+  );
+  await expect(block).toHaveAttribute('data-block-size', 'lg');
+
+  // Arrow keys move along and pick; Auto takes the size off again.
+  await page.goto(`/sites/${id}/edit`);
+  await profile.getByRole('tab', { name: 'Style' }).click();
+  await size.getByRole('radio', { name: 'Large' }).focus();
+  await page.keyboard.press('Home');
+  await expect(size.getByRole('radio', { name: 'Auto' })).toBeFocused();
+  await expect(size.getByRole('radio', { name: 'Auto' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  );
+  await saved(page);
+
+  // Colours are swatches of the page's own colours, named by their option.
+  await expect(
+    profile
+      .getByRole('radiogroup', { name: 'Colours', exact: true })
+      .getByRole('radio', { name: 'Accent' })
+  ).toBeVisible();
+  await expectNoA11yViolations(page);
+
+  await seePreview(page);
+  await expect(block).not.toHaveAttribute('data-block-size', 'lg');
+});
+
+test('switches, chips, and settings that show once another is set (#177)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Switches');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  const tick = profile.getByRole('switch', { name: 'Verified tick' });
+  const words = profile.getByLabel('What screen readers say for the tick');
+  await expect(tick).toHaveAttribute('aria-checked', 'false');
+  await expect(words).toHaveCount(0);
+  await tick.click();
+  await expect(tick).toHaveAttribute('aria-checked', 'true');
+  await expect(words).toBeVisible();
+  await saved(page);
+  // The row's label switches it too.
+  await profile.getByText('Verified tick', { exact: true }).click();
+  await expect(tick).toHaveAttribute('aria-checked', 'false');
+  await expect(words).toHaveCount(0);
+  await saved(page);
+
+  await profile.getByRole('tab', { name: 'More' }).click();
+  const hideOn = profile.getByRole('group', { name: 'Hide on', exact: true });
+  const phones = hideOn.getByRole('button', { name: 'Phones' });
+  await expect(phones).toHaveAttribute('aria-pressed', 'false');
+  await phones.click();
+  await expect(phones).toHaveAttribute('aria-pressed', 'true');
+  await saved(page);
+  await expectNoA11yViolations(page);
 });
