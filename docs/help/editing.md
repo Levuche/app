@@ -86,6 +86,11 @@ under **Arrange for**.
   through what you changed. **Start over** puts that screen back as
   Levuche arranges it.
 
+A section you add below another one, or a copy you make with
+**Duplicate**, goes right under that section on every screen you arranged,
+and a copy is as big as the one it copies. Sections added at the end go at
+the bottom.
+
 Choose **Done** to see your page again. Your arrangement saves by itself,
 and visitors see it once you publish. Screen readers and the Tab key
 always go through your sections in the order of your Sections list.

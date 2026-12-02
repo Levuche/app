@@ -18,6 +18,7 @@ import {
   type Nudge,
   type Place,
   nudge,
+  placeBelow,
   placeSection,
   placeWords,
   samePlaces,
@@ -67,6 +68,51 @@ export function placesOn(
   return saved
     ? fitLayout(saved, specs, screen)
     : (besideLayouts(specs)[screen] ?? []);
+}
+
+/** A section just added after another one, and whether it's a copy of it. */
+export interface AddedSection {
+  after: string;
+  copy: boolean;
+}
+
+/**
+ * A screen the creator arranged, with the sections just added put in place
+ * (#9, #12): each one right below the section it was added after, a copy as
+ * big as its original and anything else at its kind's usual size. Null when
+ * the screen has no arrangement of its own (the grid's places every section
+ * already) or nothing on it is new.
+ */
+export function placeAdded(
+  sections: readonly ArrangeSection[],
+  layouts: PageLayouts,
+  screen: ArrangeScreen,
+  added: ReadonlyMap<string, AddedSection>
+): Place[] | null {
+  const saved = layouts[screen];
+  if (!saved) return null;
+  const there = new Set(saved.map((item) => item.i));
+  const fresh = sections.filter(
+    (section) => added.has(section.id) && !there.has(section.id)
+  );
+  if (fresh.length === 0) return null;
+  // The grid puts each new one at the bottom, at its usual size.
+  let places = placesOn(sections, layouts, screen);
+  for (const section of fresh) {
+    const { after, copy } = added.get(section.id) as AddedSection;
+    const usual = places.find((item) => item.i === section.id);
+    if (!usual) continue;
+    const original = copy && places.find((item) => item.i === after);
+    const { minW, maxW, minH, maxH } = limitsFor(section.kind, screen);
+    const size = original
+      ? {
+          w: Math.min(Math.max(original.w, minW), maxW),
+          h: Math.min(Math.max(original.h, minH), maxH),
+        }
+      : {};
+    places = placeBelow(places, { ...usual, ...size }, after);
+  }
+  return places;
 }
 
 type Drag = {

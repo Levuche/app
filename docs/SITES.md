@@ -344,7 +344,10 @@ with nothing to change.
 - **Layout** follows the page's frame. In the `beside` frame the creator
   can arrange the sections on each screen in the editor (#9, **Arrange**,
   `edit/arrange-board.tsx`), saved per screen in `layouts` with the draft;
-  a screen with no arrangement uses the grid's own (`besideLayouts`).
+  a screen with no arrangement uses the grid's own (`besideLayouts`). A
+  section added below another (Add, a pasted link, Duplicate) goes right
+  under it on each arranged screen, and that arrangement is saved too
+  (`placeAdded`); one added at the end goes at the bottom (`fitLayout`).
 
 Nothing reaches visitors until the site is published (see Publishing).
 

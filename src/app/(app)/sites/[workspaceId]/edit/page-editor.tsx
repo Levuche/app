@@ -41,7 +41,7 @@ import { Sheet } from '@/components/sheet';
 import { blockPanel, blockProblems, readyProps } from '@/lib/blocks';
 import { buttonClasses } from '@/lib/button';
 import type { Block } from '@/lib/db';
-import type { ArrangeScreen, Place } from '@/lib/arrange';
+import { ARRANGE_SCREENS, type ArrangeScreen, type Place } from '@/lib/arrange';
 import { designTheme, type DesignVersion, type PageDesign } from '@/lib/design';
 import { pathsUp, readAt, setAt } from '@/lib/edit-paths';
 import { firstSteps } from '@/lib/first-steps';
@@ -70,7 +70,7 @@ import { publishSite } from '../publish/actions';
 import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
 import { SectionPicker } from './section-picker';
-import { ArrangeBoard } from './arrange-board';
+import { type AddedSection, ArrangeBoard, placeAdded } from './arrange-board';
 import { DesignPanel } from './design-panel';
 import { pictureUploader } from './picture-uploader';
 import { SetupStrip } from './setup-strip';
@@ -231,6 +231,8 @@ export function PageEditor({
   /** The creator's own arrangement on each screen (#9), and whether it's being changed. */
   const [layouts, setLayouts] = useState<PageLayouts>(initialLayouts);
   const [arranging, setArranging] = useState(false);
+  /** Sections added below another one, still to be put under it on each arranged screen. */
+  const added = useRef(new Map<string, AddedSection>());
   const [save, setSave] = useState<SaveState>({ kind: 'saved' });
   /** On a phone, which half shows: the sections or the preview. */
   const [view, setView] = useState<'edit' | 'preview'>('edit');
@@ -413,11 +415,13 @@ export function PageEditor({
   const addAt = async (
     type: string,
     after?: string,
-    props?: Record<string, unknown>
+    props?: Record<string, unknown>,
+    copy = false
   ): Promise<Block | null> => {
     const block = await run(addBlock(workspaceId, pageId, type));
     if (!block) return null;
     seen(block);
+    if (after) added.current.set(block.id, { after, copy });
     const made = props ? { ...block, props } : block;
     const at = after ? blocks.findIndex((b) => b.id === after) + 1 : -1;
     setBlocks((all) => {
@@ -486,8 +490,9 @@ export function PageEditor({
 
   /**
    * Adds the block a pasted link becomes (#12), right after the selected
-   * block (at the end when none is), filled in with the link. The grid
-   * places it on every screen as it places any block (page-layout.ts).
+   * block (at the end when none is), filled in with the link. On a screen
+   * the creator arranged it goes right under that block, and on the others
+   * the grid places it as it places any block (page-layout.ts).
    */
   const addFromLink = async (choice: LinkChoice) => {
     setLinkMenu(null);
@@ -723,7 +728,7 @@ export function PageEditor({
       timers.current.delete(block.id);
       void saveProps(block.id, block.type, block.props);
     }
-    void addAt(block.type, block.id, block.props);
+    void addAt(block.type, block.id, block.props, true);
   };
 
   /** Words typed on the page itself, saved like any other change. */
@@ -801,6 +806,29 @@ export function PageEditor({
       Add {missing.join(' and ').toLowerCase()} to show this section.
     </button>
   ));
+
+  // A section added below another goes right under it on each screen the
+  // creator arranged, and that arrangement is saved (#9, #12). Screens left
+  // to the grid place it themselves.
+  useEffect(() => {
+    if (added.current.size === 0) return;
+    const sections = drawn.map(({ id, kind, side }) => ({
+      id,
+      kind,
+      side,
+      name: '',
+    }));
+    for (const on of ARRANGE_SCREENS) {
+      const next = placeAdded(sections, layouts, on, added.current);
+      if (next) changeLayout(on, next);
+    }
+    for (const id of added.current.keys())
+      if (
+        sections.some((section) => section.id === id) ||
+        !blocks.some((block) => block.id === id)
+      )
+        added.current.delete(id);
+  });
 
   // Each block in the frame that gives it its buttons on the page. The
   // blocks themselves have none: the frame only reports what was pressed,
