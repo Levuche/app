@@ -33,11 +33,11 @@ what your page is for, and the agent works through it step by step.
 - Change your page's layout on bigger screens, and the title and
   description search engines and apps show.
 - Write drafts of your policies, such as a Privacy policy or Terms, and
-  link to policy pages you keep elsewhere. You publish each policy
-  yourself, from **Policies** in Settings.
+  link to policy pages you keep elsewhere.
 
 - Publish your page, go back to an earlier version, take it offline or
-  hide it from search. By default it asks you first: it gives you a link,
+  hide it from search, make or change short links, and publish a policy or
+  put it on your live page. By default it asks you first: it gives you a link,
   and nothing happens until you confirm it in Levuche. See **Choose what an
   agent may do without asking** below.
 - Make a new page, change a page's address, turn its private preview link
@@ -56,7 +56,8 @@ what your page is for, and the agent works through it step by step.
   whatever you chose: you confirm in Levuche and pay on the checkout page
   yourself. The agent never sees the payment.
 
-It can't yet publish a policy. An agent can make up to 120 requests a minute.
+It can't remove a short link or a published policy, as neither can be
+undone: you do that in Levuche. An agent can make up to 120 requests a minute.
 
 ## Publish what it changed
 
