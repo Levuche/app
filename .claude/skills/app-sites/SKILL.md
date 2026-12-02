@@ -18,6 +18,7 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 | `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                                                    |
 | `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS                                    |
 | `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`) |
+| `stats.ts`                            | page view and click points for Analytics Engine (`PAGE_STATS`); `deviceClass`, `referrerHost`, `record`           |
 | `site.css`                            | Tailwind entry with explicit `@source` lines                                                                      |
 | `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                    |
 | `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                      |
@@ -47,7 +48,8 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 Non-live states: `no-store`, `noindex`, Levuche wordmark to levuche.com. 4b. Live and the path is `go/<name>` (`shortLinkName`, #30): 302 to
 `shortLinkTarget(link)` with `no-store` and `X-Robots-Tag: noindex`; a GET
 from a person adds a click (`isCountedVisit` leaves out HEAD and preview
-robots, and a failed count never stops the visitor); an unknown name is
+robots, and a failed count never stops the visitor) and writes a `click`
+point (see "Page stats"); an unknown name is
 `no-page`. Short links follow the site's state, so they stop when it's
 taken down or paused. 5. Live: drawn from the live version's snapshot, static HTML, **no
 JavaScript**, CSS inlined. Foot: `SiteFooter` (CreatorPage's `footer`,
@@ -122,8 +124,40 @@ Workers Logs keeps only what the code logs (`console.error` in
 `worker.ts`): `wrangler.jsonc` sets `logs.invocation_logs: false`, because
 invocation logs store each visitor request's headers, IP and user agent
 included, for 7 days. Keep it off; never log a request's headers, IP or
-query string from the code either. Page stats are planned separately and
-count on the server without keeping any of these.
+query string from the code either. Page stats (below) count on the server
+without keeping any of these.
+
+## Page stats (#167)
+
+Doc: `docs/SITES.md` "Page stats". Recording only; the read side (overview
+views, SQL API with an Account Analytics read token) is #27.
+
+- Binding `PAGE_STATS` in `sites/wrangler.jsonc`: dataset
+  `levuche_page_stats`, and `levuche_page_stats_dev` under `env.dev`
+  (bindings aren't inheritable, so env.dev repeats it). Cloudflare makes
+  the dataset on its first write; nothing to create by hand.
+- `serve.ts` computes `person = !head && isCountedVisit(ua)` once the site
+  is live, and `count('view' | 'click')` calls `record()` (`stats.ts`).
+  A `view` is written for a page or written policy that is drawn, a cache
+  hit, or a 304; a `click` for `/go/<name>` (beside D1's `countClick`).
+  Nothing for robots.txt, sitemap, share picture, icons, redirects or
+  missing states.
+- Point shape (keep it stable, #27 reads it): `index1` site id; `blob1`
+  kind; `blob2` `/` + path; `blob3` `request.cf.country` (two letters or
+  ''); `blob4` `deviceClass(ua)` phone/tablet/desktop; `blob5`
+  `referrerHost(Referer)`; `double1` live version. Add new fields at the
+  end (`blob6`, `double2`), never reorder.
+- Never write the IP, full user agent, query string, referrer path, or
+  anything from cookies. No cookie or script on the page for stats, ever.
+- `record()` does nothing without the binding (tests, local dev) and
+  catches a throwing `writeDataPoint` (logs once, page still served). Don't
+  `await` it: `writeDataPoint` is non-blocking and returns void.
+- Tests: `serve.test.ts` passes a stand-in `PAGE_STATS` and a request with
+  `cf` set via `Object.defineProperty` (Node's `Request` drops `cf`).
+- Limits (Cloudflare docs, read 2026-12-02): 20 blobs, 20 doubles, 1 index
+  (≤ 96 bytes) per point, 16 KB blobs, 250 points per request, 3 months'
+  retention, sampled (count with `SUM(_sample_interval)`). Workers Paid:
+  10M points written and 1M reads a month included; not billed yet.
 
 ## Icons
 
@@ -205,7 +239,7 @@ page starts using classes from a new app component, add that file to the
   `static.cloudflareinsights.com/beacon.min.js` into every page, which the
   CSP blocks (console error, seen 2026-12-01). `no-transform` stops it;
   keep the zone's Web Analytics off too (`docs/DEPLOY.md`). Don't loosen
-  the CSP for it: tracking for pages is planned separately.
+  the CSP for it: pages are counted by the Worker ("Page stats").
 - A Data rule in `wrangler.jsonc` must keep `"fallthrough": true`, or
   wrangler drops its own `**/*.bin` Data rule and the picture drawer's font
   (`Geist-Regular.ttf.bin`) fails to bundle.
