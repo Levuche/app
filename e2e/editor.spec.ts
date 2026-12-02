@@ -70,7 +70,11 @@ test('a creator starts a page from the video layout (#18)', async ({
 
   await page.getByLabel('Page name').fill('Theo films');
   await page.getByLabel('Address').fill(newHandle());
-  await layouts.getByRole('radio', { name: 'Video creator' }).check();
+  // The drawing covers the radio itself, as the label it is.
+  await layouts.locator('[data-layout="video"]').click();
+  await expect(
+    layouts.getByRole('radio', { name: 'Video creator' })
+  ).toBeChecked();
   await page.getByRole('button', { name: 'Make the page' }).click();
   await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
   await page.goto(page.url().replace(/\/brand\?start=1$/, '/edit'));
