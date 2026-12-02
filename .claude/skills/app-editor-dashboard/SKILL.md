@@ -301,7 +301,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     "Move X up", "Remove X"…). Remove is immediate: `remove()` takes the
     block out of the list before the server answers and puts it back where
     it was if `removeBlock` fails, because server actions go out one at a
-    time and a removal can wait behind a slow `readLinkCard`. Its id goes
+    time and a removal can wait behind another slow action. Its id goes
     in `removed`, so a late `change()` (a link card's fill) skips it. The
     note says "Removed
     X." with Undo (and Ctrl+Z) for 10 s, which re-adds the block with its
@@ -437,7 +437,13 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   "Removed X." goes after 5 s. Blocks start with only the link, so most
   show "Add what it is to show this block." until typed.
 - Link card (#5): starts with `{ href, title: site name }`, then
-  `fillFromPage` calls the server action `readLinkCard`, which reads the
+  `fillFromPage` fetches `POST /api/sites/[workspaceId]/link-card`
+  (`{ link }`, JSON only, same site only) and gets `{ ok }` or `{ error }`.
+  It is a route and not a server action on purpose: Next.js runs a page's
+  server actions one at a time, so a slow page read held up every save
+  after it (e2e "a slow link card read doesn't hold up other changes").
+  Keep slow reads out of `actions.ts`. `readLinkCard` in
+  `src/lib/link-card.ts` checks `SITE_EDIT`, then reads the
   page's head (`src/lib/link-details.ts`: open-web addresses only, every
   redirect checked, 5 s, 512 KB, `LINK_LIMITER` 30 a minute per creator)
   and copies its preview picture and PNG/JPEG/WebP icon into the site's
