@@ -16,11 +16,14 @@ If the address is taken, pick another; your page name stays filled in.
 
 ## Find your way around
 
-Each page has three tabs under the top bar:
+Each page has four tabs under the top bar:
 
 - **Home**: whether your page is live, your link to copy or share, and what
   to do next.
 - **Page**: change what's on your page, then publish.
+- **Brand**: your logo, look, colours, font and background, with a small
+  look at your page. It has the same choices as **Design** in the editor
+  (see [Editing your page](editing.md)).
 - **Settings**: things you set once or rarely, like how your link looks when
   it's shared, your policies and payment. Teammates, earlier versions, the
   private link, search engines and taking your page down are under

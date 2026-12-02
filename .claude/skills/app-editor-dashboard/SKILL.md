@@ -80,10 +80,11 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
 Written for creators, not developers: few places, plain words, one main
 button per screen.
 
-- Three tabs, `SiteTabs` (`src/components/site-tabs.tsx`), drawn by each
+- Four tabs, `SiteTabs` (`src/components/site-tabs.tsx`), drawn by each
   screen above its `<main>` (not in a layout, so `getSite` redirects stay
   simple): **Home** `/sites/id`, **Page** `/sites/id/edit` (Publish counts
-  as Page), **Settings** `/sites/id/settings`. `<nav aria-label="Your
+  as Page), **Brand** `/sites/id/brand` (#3), **Settings**
+  `/sites/id/settings`. `<nav aria-label="Your
 page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
   one, full width on a phone. No side menu: the old `SiteFrame`/`site-nav`
   is gone. Add a tab only when a screen is used weekly (Design #3, Inbox,
@@ -275,6 +276,14 @@ Owner's picks (30 Nov 2026): sections open in place, one Add, Publish as a
 sheet, a phone bar, creators' words on screen ("section", "Style",
 "Saved", "Update your page").
 
+- Brand (`brand/page.tsx`, `brand/brand-screen.tsx`): the logo (the
+  site's Buildbase picture, `site.image`, changed through
+  `SiteSettingButton tab="general"`), then the editor's own `DesignPanel`
+  beside the overview's `PagePreview`, saving through `saveDesign` (after
+  700 ms, as the editor) and `savePageFrame`; its status line is
+  `[data-brand-saving]`. Both screens share the draft theme, so a change on
+  one shows on the other after a load. `pictureUploader` lives in
+  `edit/picture-uploader.ts` for both.
 - Page (`edit/page.tsx`): `SiteTabs current="page"`, then `PageEditor` with
   `heading` (h1 "Edit your page"), `help` (`GuideLink editing`), `notice`
   (`PrivacyReminder`) and `publishing` (`published`, `changes`, `paid`,
