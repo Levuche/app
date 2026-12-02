@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { isSafeHref } from '@levuche/ui';
+import { isSafeHref, type PageLayouts } from '@levuche/ui';
 import { notFound } from 'next/navigation';
 import { GuideLink } from '@/components/guide-link';
 import { SiteTabs } from '@/components/site-tabs';
@@ -42,13 +42,15 @@ export default async function EditPage({ params, searchParams }: Props) {
   const store = siteStore(db, { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   if (!home) notFound();
-  const [blocks, legal, theme, policies, agentChanges] = await Promise.all([
-    store.blocks(home.id),
-    store.legal(site.id),
-    store.theme(site.id),
-    policyStore(db, { workspaceId }).list(site.id),
-    store.agentChanges(site.id, site.livePublishedAt),
-  ]);
+  const [blocks, layouts, legal, theme, policies, agentChanges] =
+    await Promise.all([
+      store.blocks(home.id),
+      store.layouts(home.id),
+      store.legal(site.id),
+      store.theme(site.id),
+      policyStore(db, { workspaceId }).list(site.id),
+      store.agentChanges(site.id, site.livePublishedAt),
+    ]);
   // Uploaded pictures no longer kept for this page, for Publish's checks.
   const shown = [
     ...ownFiles(readDesign(theme).background),
@@ -75,6 +77,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             frame={home.frame}
             initialDesign={readDesign(theme)}
             initialBlocks={blocks}
+            initialLayouts={layouts as PageLayouts}
             initialSelected={typeof block === 'string' ? block : undefined}
             initialTab={tab === 'design' ? 'design' : 'sections'}
             missingFiles={missingFiles}
