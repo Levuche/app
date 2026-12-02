@@ -42,6 +42,19 @@ without the ui loader. The form sends the Buildbase event
 `start_from_example` with only the category. Tests: `example-start.test.ts`
 and two in `e2e/editor.spec.ts`.
 
+Picking one (#172): with no `?example=`, `/new` shows `ExamplePicker`
+under the form (a blank start stays first and needs no tap): category pills
+(`aria-pressed`), six examples at a time, each a link to `?example=`
+keeping `?handle=`. The overview's `ExampleIdeas` card (editors, not while
+paused) shows three examples, the same for a site every time; each opens a
+`Sheet` with "Use this layout", which asks again, then
+`addExampleSections` adds the starter's sections to the end of the home
+page's draft (never a second header, never past `MAX_BLOCKS`, never
+published). `ExampleThumb` (`src/components/example-thumb.tsx`) draws an
+example at 390 px and scales it, inert and hidden from screen readers,
+only once it nears the screen; pictures come from `examplesOrigin`
+(`src/lib/site.ts`: levuche.com for production, dev.levuche.com otherwise).
+
 - `src/app/layout.tsx`: ThemeProvider (`data-lv`), BuildbaseProvider,
   `@buildbase/sdk/css` then `globals.css`; body `bg-lv-bg text-lv-text`.
 - `(app)/layout.tsx`: 56 px header `px-gutter flex h-14 items-center

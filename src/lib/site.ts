@@ -26,3 +26,11 @@ export const galleryUrl =
   appUrl === PRODUCTION_APP_URL
     ? `${site.websiteUrl}/components`
     : 'https://dev.levuche.com/components';
+
+/**
+ * The site whose example pages (#171, #172) the app links to and takes
+ * pictures from: levuche.com for the production app, the dev site for every
+ * other copy, as galleryUrl.
+ */
+export const examplesOrigin =
+  appUrl === PRODUCTION_APP_URL ? site.websiteUrl : 'https://dev.levuche.com';

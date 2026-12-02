@@ -1,7 +1,7 @@
 import { exampleTheme, exampleThemeById, type Example } from '@levuche/ui';
 import Link from 'next/link';
 import { blockName } from '@/lib/example-start';
-import { site } from '@/lib/site';
+import { examplesOrigin } from '@/lib/site';
 
 /**
  * The example a new page starts from (#171): its name, its theme's colours
@@ -40,7 +40,7 @@ export function ExampleChoice({ example }: { example: Example }) {
       </p>
       <p className="text-small m-0 flex flex-wrap gap-x-4 gap-y-1">
         <a
-          href={`${site.websiteUrl}/examples/${example.category}/${example.slug}`}
+          href={`${examplesOrigin}/examples/${example.category}/${example.slug}`}
           className="text-lv-link font-semibold underline-offset-4 hover:underline"
         >
           See the example

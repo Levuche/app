@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/buildbase';
-import { siteStore } from '@/lib/db';
+import { MAX_BLOCKS, siteStore } from '@/lib/db';
+import { exampleFrom, siteStart } from '@/lib/example-start';
 import { appeal } from '@/lib/moderation';
 import {
   cleanShareText,
@@ -173,4 +174,43 @@ export async function setHiddenFromSearch(
       ? 'Your page now asks search engines not to list it.'
       : 'Search engines can list your page again.',
   };
+}
+
+export type ExampleSectionsResult = { added: number } | { error: string };
+
+/**
+ * Adds an example's sections (#172) to the end of the site's home page, in
+ * the draft, after the creator confirmed it on the overview's "Ideas for
+ * your page". They come as a new page's would (exampleStarter): lists
+ * empty, nothing made up. The page's own header stays its only one, and
+ * nothing is replaced or published. Only editors can, checked here.
+ */
+export async function addExampleSections(
+  workspaceId: string,
+  ref: string
+): Promise<ExampleSectionsResult> {
+  const { site, can } = await getSite(workspaceId);
+  if (!can(SITE_EDIT))
+    return { error: 'You can look at this page, but not change it.' };
+  const example = exampleFrom(ref);
+  if (!example) return { error: 'That example isn’t there any more.' };
+  const store = siteStore(await database(), { workspaceId });
+  const home = (await store.pages(site.id)).find((page) => page.isHome);
+  if (!home) return { error: 'This page has no home page to add to.' };
+  const present = await store.blocks(home.id);
+  const hasHeader = present.some((block) => block.type === 'creator-header');
+  const blocks = siteStart(site.name, example).blocks.filter(
+    (block) => !(hasHeader && block.type === 'creator-header')
+  );
+  if (present.length + blocks.length > MAX_BLOCKS)
+    return {
+      error: `A page holds up to ${MAX_BLOCKS} sections, so these ${blocks.length} don’t fit.`,
+    };
+  let added = 0;
+  for (const block of blocks) {
+    if (!(await store.addBlock(home.id, block.type, block.props))) break;
+    added++;
+  }
+  revalidatePath(`/sites/${workspaceId}`, 'layout');
+  return { added };
 }

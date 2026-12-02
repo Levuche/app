@@ -4,6 +4,7 @@ import { requireUser } from '@/lib/buildbase';
 import { exampleFrom } from '@/lib/example-start';
 import { isHandle } from '@/lib/handle';
 import { ExampleChoice } from './example-choice';
+import { ExamplePicker } from './example-picker';
 import { NewSiteForm } from './new-site-form';
 
 export const metadata: Metadata = { title: 'New page' };
@@ -42,6 +43,9 @@ export default async function NewSite({ searchParams }: Props) {
         example={example ? `${example.category}/${example.slug}` : undefined}
         exampleCategory={example?.category}
       />
+      {example ? null : (
+        <ExamplePicker handle={isHandle(wanted) ? wanted : undefined} />
+      )}
       <GuideLink guide="sites" className="-ms-4 self-start" />
     </main>
   );
