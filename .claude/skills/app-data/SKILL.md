@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0012, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0013, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -12,20 +12,21 @@ payment details.
 
 ## Tables
 
-| Migration                   | Adds                                                                                                                                                                                                                                     |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0001_sites_pages_versions` | `sites` (status unpublished/live/offline/paused/deleted, `live_version`, `theme`, `draft_changed_at`), `handles` (site/held/reserved), `pages`, `blocks`, `layouts`, `versions` (`snapshot` JSON), triggers that bump `draft_changed_at` |
-| `0002_block_order`          | `blocks.position`                                                                                                                                                                                                                        |
-| `0003_preview_link`         | `sites.preview_token`                                                                                                                                                                                                                    |
-| `0004_reports_and_pauses`   | `reports`, `moderation_log` (append-only)                                                                                                                                                                                                |
-| `0005_files`                | `files`, `uploads` (token hash, expiry)                                                                                                                                                                                                  |
-| `0006_sharing_and_search`   | `pages.share_title`, `pages.share_description` (draft), `sites.tag_links` (draft), `sites.hide_from_search` (applies at once)                                                                                                            |
-| `0007_legal_links`          | `sites.legal` (JSON, the creator's policy links by kind; part of the draft and the snapshot).                                                                                                                                            |
-| `0008_delete_site`          | `sites.deleted_at`, `status_before_delete`, `purged_at` (#26: deleted, restorable for 30 days, then emptied).                                                                                                                            |
-| `0009_policies`             | `policies` (kind, position, `removed_at`), `policy_versions` (draft or published, number, title, slug, body, note; a trigger freezes published rows), `version_policies` (a page version's pins).                                        |
-| `0010_short_links`          | `short_links` (#30: `name` unique per site, `target` https only, `source`/`medium`/`campaign` tags, `clicks`). Not versioned: works at once while live.                                                                                  |
-| `0011_report_alerts`        | `report_alerts` (site, UTC day): the team was emailed about that reported site that day; cleared after a week (docs/SITES.md).                                                                                                           |
-| `0012_agent_revocations`    | `agent_revocations` (user id, agent client id, reason, `revoked_at`): an AI agent a creator disconnected; tokens minted before then are refused (docs/AGENTS.md). Buildbase ids only.                                                    |
+| Migration                   | Adds                                                                                                                                                                                                                                                                                    |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0001_sites_pages_versions` | `sites` (status unpublished/live/offline/paused/deleted, `live_version`, `theme`, `draft_changed_at`), `handles` (site/held/reserved), `pages`, `blocks`, `layouts`, `versions` (`snapshot` JSON), triggers that bump `draft_changed_at`                                                |
+| `0002_block_order`          | `blocks.position`                                                                                                                                                                                                                                                                       |
+| `0003_preview_link`         | `sites.preview_token`                                                                                                                                                                                                                                                                   |
+| `0004_reports_and_pauses`   | `reports`, `moderation_log` (append-only)                                                                                                                                                                                                                                               |
+| `0005_files`                | `files`, `uploads` (token hash, expiry)                                                                                                                                                                                                                                                 |
+| `0006_sharing_and_search`   | `pages.share_title`, `pages.share_description` (draft), `sites.tag_links` (draft), `sites.hide_from_search` (applies at once)                                                                                                                                                           |
+| `0007_legal_links`          | `sites.legal` (JSON, the creator's policy links by kind; part of the draft and the snapshot).                                                                                                                                                                                           |
+| `0008_delete_site`          | `sites.deleted_at`, `status_before_delete`, `purged_at` (#26: deleted, restorable for 30 days, then emptied).                                                                                                                                                                           |
+| `0009_policies`             | `policies` (kind, position, `removed_at`), `policy_versions` (draft or published, number, title, slug, body, note; a trigger freezes published rows), `version_policies` (a page version's pins).                                                                                       |
+| `0010_short_links`          | `short_links` (#30: `name` unique per site, `target` https only, `source`/`medium`/`campaign` tags, `clicks`). Not versioned: works at once while live.                                                                                                                                 |
+| `0011_report_alerts`        | `report_alerts` (site, UTC day): the team was emailed about that reported site that day; cleared after a week (docs/SITES.md).                                                                                                                                                          |
+| `0012_agent_revocations`    | `agent_revocations` (user id, agent client id, reason, `revoked_at`): an AI agent a creator disconnected; tokens minted before then are refused (docs/AGENTS.md). Buildbase ids only.                                                                                                   |
+| `0013_agent_changes`        | `agent_changes` (site, page, section and its type, `added`/`changed`/`removed`/`reordered`, agent client id, user id, `changed_at`): what AI agents changed in a draft, listed on Publish since the live version (`siteStore.recordAgentChange`, `agentChanges`). Purged with the site. |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -43,8 +44,12 @@ Conventions: TEXT ids, ISO timestamps
   next `versions` row and points `live_version` at it in one batch;
   rollback only moves `live_version`; offline only switches live ↔ offline.
 - Block positions stay 0, 1, 2… through add, move and remove.
-- `setLegal` writes `sites.legal` and moves `draft_changed_at` itself (no
-  trigger watches `sites`), so policy changes show as "Draft has changes".
+- `setLegal` and `changeLegal` write `sites.legal` and move
+  `draft_changed_at` themselves (no trigger watches `sites`), so policy
+  changes show as "Draft has changes". Screens use `changeLegal`, which
+  compares and sets the JSON (retrying) so two tabs can't wipe each other's
+  links. `legal.custom` holds the creator's other linked pages
+  (`{id,title,href}`, up to 10, read with `customLinks`).
   Old snapshots have no `legal`: read it with `readLegal`, never directly.
 - Policies (#10) go through `policyStore(db, { workspaceId })`
   (`src/lib/policy-store.ts`), scoped the same way; writes refuse a deleted
@@ -95,6 +100,12 @@ store.takenSlugs(siteId, policyId))` before `create` or `saveDraft`.
   this workspace's). The rules (`src/lib/short-links.ts`) have no imports,
   so the sites Worker uses them too; `shortLinkTarget` adds the tags as
   `utm_*` and refuses anything not https. Purging a site deletes them.
+- `blocks.updated_at` is a block's version: `updateBlock` and
+  `updateBlockIf` set it with `NEXT_UPDATED_AT`, which always moves forward
+  (a millisecond past the last value if the clock hasn't). `updateBlockIf(id,
+props, savedAt)` saves only when it still equals `savedAt` and answers
+  `{ ok, updatedAt }` or `{ ok: false, reason: 'changed' | 'gone' }`. The
+  editor and agent tools use it, so neither overwrites the other unseen.
 - Limits: `MAX_BLOCKS = 60`, `MAX_SHORT_LINKS = 50`.
 
 ## Handles

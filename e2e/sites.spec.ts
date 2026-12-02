@@ -422,9 +422,11 @@ test("a site's tabs and first steps lead to each screen", async ({
     'aria-current',
     'page'
   );
-  const form = page.getByRole('form', { name: 'Your policy links' });
-  await form.getByLabel('Terms').fill('https://steps.example/terms');
-  await form.getByRole('button', { name: 'Save links' }).click();
+  const form = page.getByRole('form', { name: 'Terms' });
+  await form
+    .getByLabel('Have one already? Link to it')
+    .fill('https://steps.example/terms');
+  await form.getByRole('button', { name: 'Use my link' }).click();
   await expect(form.getByRole('status')).toHaveText(/^Saved\./);
   await expectNoA11yViolations(page);
 

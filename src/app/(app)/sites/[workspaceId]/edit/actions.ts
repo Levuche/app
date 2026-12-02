@@ -45,13 +45,23 @@ export async function addBlock(
     : { error: `A page holds up to ${MAX_BLOCKS} sections.` };
 }
 
-/** Saves a block's settings, as the creator types them. */
+/** What the editor says when a section changed somewhere else. */
+const CHANGED_ELSEWHERE =
+  'This section was changed somewhere else, so your last change wasn’t saved. Reload to see the latest.';
+
+/**
+ * Saves a block's settings, as the creator types them. `savedAt` is the
+ * block's saved time the editor last saw: when the block was changed since
+ * (by an AI agent or another tab), nothing is saved, so neither change is
+ * lost without a word. Gives back the block's new saved time.
+ */
 export async function saveBlock(
   workspaceId: string,
   blockId: string,
   type: string,
-  props: unknown
-): Promise<EditResult> {
+  props: unknown,
+  savedAt: string
+): Promise<EditResult<string>> {
   const edit = await editableStore(workspaceId);
   if (!edit) return { error: NOT_ALLOWED };
   const saved = savedProps(type, props);
@@ -60,10 +70,16 @@ export async function saveBlock(
   const current = page
     ? (await edit.store.blocks(page)).find((b) => b.id === blockId)
     : undefined;
-  if (!current || current.type !== type)
+  if (!current || current.type !== type || typeof savedAt !== 'string')
     return { error: 'This section is gone. Reload to see the latest.' };
-  await edit.store.updateBlock(blockId, saved);
-  return { ok: true };
+  const result = await edit.store.updateBlockIf(blockId, saved, savedAt);
+  if (result.ok) return { ok: result.updatedAt };
+  return {
+    error:
+      result.reason === 'changed'
+        ? CHANGED_ELSEWHERE
+        : 'This section is gone. Reload to see the latest.',
+  };
 }
 
 /** Takes a block off the page. */

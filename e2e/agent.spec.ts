@@ -1,6 +1,11 @@
 import { createHmac } from 'node:crypto';
 import { mintAgentToken } from '@buildbase/sdk/mcp';
-import { expect, type APIRequestContext, test } from '@playwright/test';
+import {
+  expect,
+  type APIRequestContext,
+  type Page,
+  test,
+} from '@playwright/test';
 
 // AI agents at /mcp (docs/AGENTS.md), against a local build: the sign-in
 // documents, the token check, and the tools acting as the creator behind
@@ -124,8 +129,21 @@ test("an agent lists its tools and the creator's pages", async ({
     (tool) => tool.name
   );
   expect(names).toEqual(
-    expect.arrayContaining(['list_sites', 'get_page', 'get_user_profile'])
+    expect.arrayContaining([
+      'list_sites',
+      'get_page',
+      'list_sections',
+      'get_section_schema',
+      'add_section',
+      'update_section',
+      'remove_section',
+      'reorder_sections',
+      'publish_site',
+      'get_user_profile',
+    ])
   );
+  // Agents hand publishing to the creator: no tool makes a page live.
+  expect(names).not.toContain('publish');
   expect(names).not.toContain('delete_workspace');
 
   const listed = await call(
@@ -222,4 +240,127 @@ test('a revoke call that names no agent is refused', async ({ request }) => {
     data: {},
   });
   expect(answer.status()).toBe(400);
+});
+
+test('an agent reads what a section takes, and changing a draft needs sites:edit', async ({
+  request,
+}) => {
+  const token = await tokenFor('e2e-agent-8');
+  const schema = await call(
+    request,
+    'tools/call',
+    { name: 'get_section_schema', arguments: { type: 'section-heading' } },
+    token
+  );
+  expect(schema.status()).toBe(200);
+  const result = (await schema.json()).result;
+  expect(result.isError ?? false).toBe(false);
+  expect(result.structuredContent.settings.required).toEqual(['title']);
+
+  const add = await call(
+    request,
+    'tools/call',
+    {
+      name: 'add_section',
+      arguments: { site_id: 'a'.repeat(24), type: 'section-heading' },
+    },
+    token
+  );
+  expect(add.status()).toBe(403);
+  expect(add.headers()['www-authenticate']).toContain('insufficient_scope');
+});
+
+/** A tool call's answer: its structured content, or the test fails. */
+async function tool(
+  request: APIRequestContext,
+  token: string,
+  name: string,
+  args: Record<string, unknown>
+) {
+  const answer = await call(
+    request,
+    'tools/call',
+    { name, arguments: args },
+    token
+  );
+  expect(answer.status()).toBe(200);
+  const { result } = await answer.json();
+  expect(result.isError ?? false).toBe(false);
+  return result.structuredContent;
+}
+
+/** A creator signed in at the app, with a new page that is bought. */
+async function boughtSite(
+  page: Page,
+  request: APIRequestContext,
+  session: string
+) {
+  await page
+    .context()
+    .addCookies([{ name: 'bb-session-id-testtest', value: session, url: APP }]);
+  await page.goto('/new');
+  await page.getByLabel('Page name').fill('Agent made');
+  await page
+    .getByLabel('Address')
+    .fill(`a-${createHmac('sha256', session).digest('hex').slice(0, 8)}`);
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit$/);
+  const siteId = page.url().split('/sites/')[1].split('/')[0];
+  const paid = await request.post('http://localhost:3101/e2e/paid', {
+    data: { workspaceId: siteId },
+  });
+  expect(paid.ok()).toBe(true);
+  return siteId;
+}
+
+test('the creator looks over what an agent changed before it goes live', async ({
+  page,
+  request,
+}) => {
+  const session = `e2e-agent-publish-${Date.now()}`;
+  const siteId = await boughtSite(page, request, session);
+  const token = await tokenFor(session, {
+    scope: ['sites:read', 'sites:edit'],
+  });
+
+  // The agent clears what needs a fix, adds a link, and asks to publish.
+  const ready = await tool(request, token, 'publish_site', { site_id: siteId });
+  for (const fix of ready.needs_fixing)
+    if (fix.section_id)
+      await tool(request, token, 'remove_section', {
+        site_id: siteId,
+        section_id: fix.section_id,
+      });
+  const { section } = await tool(request, token, 'add_section', {
+    site_id: siteId,
+    type: 'link-list',
+    settings: { links: [{ label: 'Shop', href: 'https://shop.example/maya' }] },
+  });
+  const asked = await tool(request, token, 'publish_site', { site_id: siteId });
+  expect(asked.needs_fixing).toEqual([]);
+  expect(asked.has_unpublished_changes).toBe(true);
+  expect((await page.goto(`/sites/${siteId}/edit`))?.ok()).toBe(true);
+
+  // The editor's sheet sends the creator to look the changes over.
+  await page.locator('[data-open-publish]').click();
+  await page.getByRole('link', { name: 'Look over the changes' }).click();
+  await expect(page).toHaveURL(new URL(asked.publish_url).pathname);
+  const list = page.getByRole('region', { name: 'Changed by an AI agent' });
+  await expect(list).toContainText('Goes to https://shop.example/maya');
+
+  // A change after the list was shown stops the publish.
+  await tool(request, token, 'update_section', {
+    site_id: siteId,
+    section_id: section.section_id,
+    settings: { links: [{ label: 'Shop', href: 'https://shop.example/new' }] },
+  });
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.waitForURL(/[?&]done=agent-changed/);
+  await expect(page.getByText('nothing was published')).toBeVisible();
+  await expect(list).toContainText('Goes to https://shop.example/new');
+
+  // Looked over again, it goes live, and the list starts over.
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.waitForURL(/[?&]done=published-1/);
+  await expect(list).toHaveCount(0);
 });

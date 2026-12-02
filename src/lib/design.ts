@@ -7,17 +7,21 @@ import {
   isSafeColor,
   isSafeFont,
   lookTheme,
+  MIN_DIM,
   SITE_CARD_STYLES,
   SITE_HOVERS,
   SITE_LOOK_NAMES,
   SITE_LOOKS,
   type BackgroundCorner,
+  type BackgroundPosition,
+  type ImageBackground,
   type PageBackground,
   type SiteColors,
   type SiteLookName,
   type SiteScheme,
   type SiteTheme,
 } from '@levuche/ui';
+import { isPictureAddress } from './pictures.ts';
 
 /*
  * The page's design (#3): the theme a creator picks in the editor's Design
@@ -62,6 +66,12 @@ export const PAGE_BACKGROUNDS = [
     background: { type: 'gradient', stops: ['bg', 'surface2'], angle: 180 },
   },
   {
+    id: 'gradient',
+    label: 'Two colours',
+    hint: 'Your page colour into your buttons’ colour, soft enough to read on.',
+    background: { type: 'gradient', stops: ['bg', 'accent'], angle: 135 },
+  },
+  {
     id: 'dots',
     label: 'Dots',
     hint: 'Faint dots.',
@@ -80,6 +90,39 @@ export const PAGE_BACKGROUNDS = [
   background: PageBackground | undefined;
 }[];
 export type PageBackgroundId = (typeof PAGE_BACKGROUNDS)[number]['id'];
+
+/**
+ * A page background the Design tab offers: one of PAGE_BACKGROUNDS, or a
+ * picture the creator uploads, under a layer of the page colour.
+ */
+export type PageBackgroundChoice = PageBackgroundId | 'picture';
+
+/**
+ * How much of the page colour covers a background picture, so words stay
+ * readable: ImageBackground's `dim`. Each is made stronger if words would be
+ * hard to read on it (fitBackground), so More picture is the lightest cover
+ * the page's colours allow.
+ */
+export const PICTURE_COVERS = [
+  { id: 'light', dim: MIN_DIM, label: 'More picture' },
+  { id: 'even', dim: 86, label: 'Even' },
+  { id: 'strong', dim: 94, label: 'More colour' },
+] as const;
+export type PictureCoverId = (typeof PICTURE_COVERS)[number]['id'];
+
+/** Which way a two-colour gradient runs, toward the buttons' colour. */
+export const GRADIENT_ANGLES = [
+  { angle: 180, label: 'Down' },
+  { angle: 135, label: 'Diagonal' },
+  { angle: 90, label: 'Across' },
+] as const;
+
+/** Which part of a background picture shows when it's cropped to fit. */
+export const PICTURE_POSITIONS = [
+  { id: 'top', label: 'Top' },
+  { id: 'center', label: 'Middle' },
+  { id: 'bottom', label: 'Bottom' },
+] as const satisfies readonly { id: BackgroundPosition; label: string }[];
 
 /**
  * Light, dark, or each visitor's own setting (SiteTheme.scheme). With the
@@ -109,11 +152,8 @@ export const GLOW_CORNERS = [
   { id: 'top-right', label: 'Top right' },
 ] as const satisfies readonly { id: BackgroundCorner; label: string }[];
 
-/**
- * The kinds of page background a saved theme may keep. A picture waits for
- * page picture uploads, so a saved one is dropped rather than drawn.
- */
-const KEPT_BACKGROUNDS = ['glow', 'gradient', 'pattern'] as const;
+/** The kinds of page background a saved theme may keep. */
+const KEPT_BACKGROUNDS = ['glow', 'gradient', 'pattern', 'image'] as const;
 
 const COLOR_KEYS: readonly (keyof SiteColors)[] = [
   'bg',
@@ -181,7 +221,9 @@ export function readDesign(raw: unknown): PageDesign {
   }
   if (
     isRecord(raw.background) &&
-    oneOf(KEPT_BACKGROUNDS, raw.background.type)
+    oneOf(KEPT_BACKGROUNDS, raw.background.type) &&
+    // A picture is one on https or uploaded here, as a block's is.
+    (raw.background.type !== 'image' || isPictureAddress(raw.background.src))
   ) {
     const background = cleanPageBackground(raw.background as PageBackground);
     if (background) design.background = background;
@@ -449,14 +491,16 @@ export function withLookColors(design: PageDesign): PageDesign {
   });
 }
 
-/** Which of PAGE_BACKGROUNDS the design has, if it's one of them. */
+/** Which page background the design has, if it's one the tab offers. */
 export function designPageBackground(
   design: PageDesign
-): PageBackgroundId | undefined {
+): PageBackgroundChoice | undefined {
   const background = design.background;
   if (!background) return 'plain';
+  if (background.type === 'image') return 'picture';
   if (background.type === 'glow') return 'glow';
-  if (background.type === 'gradient') return 'fade';
+  if (background.type === 'gradient')
+    return background.stops?.includes('accent') ? 'gradient' : 'fade';
   if (background.type === 'pattern') {
     return PAGE_BACKGROUNDS.find(
       (one) =>
@@ -491,6 +535,93 @@ export function withPageBackground(
   return fitBackground(next);
 }
 
+/** The design's background picture, if it has one, as it's drawn. */
+export function designPicture(
+  design: PageDesign
+): (ImageBackground & { src: string }) | undefined {
+  const background = cleanPageBackground(design.background);
+  if (background?.type !== 'image' || typeof background.src !== 'string')
+    return undefined;
+  return { ...background, src: background.src };
+}
+
+/**
+ * The design with a picture (#3) behind every section, under a layer of
+ * the page colour strong enough to read words on: the lightest such layer
+ * for a first picture, or the cover and position of the picture it had, or
+ * of `like`, a picture it had before another background.
+ */
+export function withPagePicture(
+  design: PageDesign,
+  src: string,
+  like?: Pick<ImageBackground, 'dim' | 'position'>
+): PageDesign {
+  if (!isPictureAddress(src)) return design;
+  const before = like ?? designPicture(design);
+  return fitBackground({
+    ...design,
+    background: {
+      type: 'image',
+      src,
+      position: before?.position ?? 'center',
+      dim: before?.dim ?? MIN_DIM,
+    },
+  });
+}
+
+/** The design's picture under one of PICTURE_COVERS, made readable. */
+export function withPictureCover(
+  design: PageDesign,
+  cover: PictureCoverId
+): PageDesign {
+  const picture = designPicture(design);
+  const dim = PICTURE_COVERS.find((one) => one.id === cover)?.dim;
+  if (!picture || dim === undefined) return design;
+  return fitBackground({ ...design, background: { ...picture, dim } });
+}
+
+/** Which of PICTURE_COVERS the design's picture is under, or is nearest. */
+export function pictureCover(design: PageDesign): PictureCoverId | undefined {
+  const dim = designPicture(design)?.dim;
+  if (dim === undefined) return undefined;
+  const covers = PICTURE_COVERS.map((one) => ({
+    id: one.id,
+    dim: designPicture(withPictureCover(design, one.id))?.dim ?? one.dim,
+  }));
+  return covers.reduce((best, one) =>
+    Math.abs(one.dim - dim) < Math.abs(best.dim - dim) ? one : best
+  ).id;
+}
+
+/** The design's picture showing another part of it. */
+export function withPicturePosition(
+  design: PageDesign,
+  position: BackgroundPosition
+): PageDesign {
+  const picture = designPicture(design);
+  if (!picture) return design;
+  return { ...design, background: { ...picture, position } };
+}
+
+/** Which way the design's two-colour gradient runs, if it has one. */
+export function gradientAngle(design: PageDesign): number | undefined {
+  if (designPageBackground(design) !== 'gradient') return undefined;
+  const background = cleanPageBackground(design.background);
+  return background?.type === 'gradient' ? background.angle : undefined;
+}
+
+/** The design's two-colour gradient running another way. */
+export function withGradientAngle(
+  design: PageDesign,
+  angle: number
+): PageDesign {
+  if (designPageBackground(design) !== 'gradient') return design;
+  const background = design.background as PageBackground & {
+    type: 'gradient';
+  };
+  return { ...design, background: { ...background, angle } };
+}
+
 /** Where the design's glow starts, if it has one. */
 export function glowCorner(design: PageDesign): BackgroundCorner | undefined {
   const background = design.background;
@@ -509,12 +640,18 @@ export function withGlowCorner(
 
 /**
  * The design with its page background made readable on its colours: a
- * fainter glow or pattern if words on it would be hard to read
- * (fixPageBackground). A fade can't be made fainter, so publishing flags it.
+ * fainter glow, pattern or gradient, or a stronger layer over a picture, if
+ * words on it would be hard to read (fixPageBackground).
  */
 export function fitBackground(design: PageDesign): PageDesign {
   if (!design.background) return design;
-  const background = fixPageBackground(designTheme(design));
+  // A gradient starts again from full strength, so new colours that allow
+  // a stronger one get it, then softens until words read.
+  const start =
+    design.background.type === 'gradient'
+      ? { ...design, background: { ...design.background, strength: 100 } }
+      : design;
+  const background = fixPageBackground(designTheme(start));
   return background ? { ...design, background } : design;
 }
 

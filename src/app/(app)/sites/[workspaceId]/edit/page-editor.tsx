@@ -52,7 +52,12 @@ import { fillLinkCard } from '@/lib/link-details';
 import type { PageFrame } from '@/lib/page-layout';
 import { linkChoices, linkFromPaste, type LinkChoice } from '@/lib/paste-link';
 import { pictureSide } from '@/lib/pictures';
-import { designProblems, MISSING_PICTURE, ownFiles } from '@/lib/publish';
+import {
+  designProblems,
+  MISSING_BACKGROUND,
+  MISSING_PICTURE,
+  ownFiles,
+} from '@/lib/publish';
 import { NotAPicture, shrinkPicture } from '@/lib/shrink-picture';
 import {
   addBlock,
@@ -161,6 +166,11 @@ export type Publishing = {
   status: 'unpublished' | 'live' | 'offline' | 'paused' | 'deleted';
   /** The page's policies (#10), to choose which go out. */
   policies: PinChoice[];
+  /**
+   * Whether an AI agent changed the draft since the live version: then the
+   * creator publishes from the publish screen, which lists those changes.
+   */
+  byAgents: boolean;
 };
 
 /** The menu of blocks a pasted link can become, while it's open. */
@@ -317,6 +327,41 @@ export function PageEditor({
     }
   }, []);
 
+  /**
+   * Each section's saved time as this editor last saw it. A save sends it,
+   * so a change made elsewhere meanwhile (an AI agent, another tab) stops
+   * the save with a word instead of being overwritten.
+   */
+  const savedAt = useRef(
+    new Map(initialBlocks.map((b) => [b.id, b.updatedAt]))
+  );
+  /** Each section's saves go one after another, each with the last's time. */
+  const saving = useRef(new Map<string, Promise<unknown>>());
+  const saveProps = useCallback(
+    (id: string, type: string, props: Record<string, unknown>) => {
+      const next = (saving.current.get(id) ?? Promise.resolve()).then(
+        async () => {
+          const at = await run(
+            saveBlock(
+              workspaceId,
+              id,
+              type,
+              props,
+              savedAt.current.get(id) ?? ''
+            )
+          );
+          if (at) savedAt.current.set(id, at);
+          return at;
+        }
+      );
+      saving.current.set(id, next);
+      return next;
+    },
+    [run, workspaceId]
+  );
+  /** A section the server just made, with its first saved time. */
+  const seen = (block: Block) => savedAt.current.set(block.id, block.updatedAt);
+
   // Warn before leaving with a change still waiting to save.
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
@@ -339,7 +384,7 @@ export function PageEditor({
       block.id,
       setTimeout(() => {
         timers.current.delete(block.id);
-        void run(saveBlock(workspaceId, block.id, block.type, props));
+        void saveProps(block.id, block.type, props);
       }, SAVE_AFTER_MS)
     );
   };
@@ -378,6 +423,7 @@ export function PageEditor({
   ): Promise<Block | null> => {
     const block = await run(addBlock(workspaceId, pageId, type));
     if (!block) return null;
+    seen(block);
     const made = props ? { ...block, props } : block;
     const at = after ? blocks.findIndex((b) => b.id === after) + 1 : -1;
     setBlocks((all) => {
@@ -387,7 +433,7 @@ export function PageEditor({
       return next;
     });
     setSelected(block.id);
-    if (props) await run(saveBlock(workspaceId, block.id, type, props));
+    if (props) await saveProps(block.id, type, props);
     if (at > 0) await run(moveBlock(workspaceId, block.id, at));
     return made;
   };
@@ -552,6 +598,7 @@ export function PageEditor({
     setPasted(null);
     const block = await run(addBlock(workspaceId, pageId, gone.block.type));
     if (!block) return;
+    seen(block);
     const made = { ...block, props: gone.block.props };
     const at = Math.min(gone.at, blocks.length);
     setBlocks((all) => {
@@ -560,7 +607,7 @@ export function PageEditor({
       return next;
     });
     setSelected(block.id);
-    await run(saveBlock(workspaceId, block.id, made.type, made.props));
+    await saveProps(block.id, made.type, made.props);
     if (at < blocks.length) await run(moveBlock(workspaceId, block.id, at));
   };
 
@@ -680,7 +727,7 @@ export function PageEditor({
       // Save the original first, so the two don't differ.
       clearTimeout(waiting);
       timers.current.delete(block.id);
-      void run(saveBlock(workspaceId, block.id, block.type, block.props));
+      void saveProps(block.id, block.type, block.props);
     }
     void addAt(block.type, block.id, block.props);
   };
@@ -813,7 +860,12 @@ export function PageEditor({
         ]
       : [];
   });
-  const designFixes = designProblems(design);
+  const designFixes = [
+    ...(ownFiles(design.background).some((id) => missingFiles?.includes(id))
+      ? [MISSING_BACKGROUND]
+      : []),
+    ...designProblems(design),
+  ];
   const { published, paid, status } = publishing;
   const changes = publishing.changes || changedHere || !published;
   const publishWord = published ? 'Update your page' : 'Publish';
@@ -949,6 +1001,7 @@ export function PageEditor({
                 frame={frame}
                 readOnly={readOnly}
                 version={version}
+                upload={uploadPicture}
                 onDesign={changeDesign}
                 onFrame={changeFrame}
                 onVersion={setVersion}
@@ -1349,6 +1402,19 @@ export function PageEditor({
                 Nothing has changed since you last published. Your page is up to
                 date.
               </p>
+            ) : publishing.byAgents ? (
+              <div className="flex flex-col gap-3" data-agent-changes>
+                <p className="m-0">
+                  An AI agent you connected changed this draft. Look over what
+                  it changed, and where its links go, before you publish.
+                </p>
+                <Link
+                  href={`/sites/${workspaceId}/publish`}
+                  className={buttonClasses('primary', 'self-start')}
+                >
+                  Look over the changes
+                </Link>
+              </div>
             ) : (
               <form action={publishSite} className="flex flex-col gap-3">
                 <input type="hidden" name="workspaceId" value={workspaceId} />

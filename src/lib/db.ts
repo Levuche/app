@@ -87,7 +87,26 @@ export interface Block {
   props: Record<string, unknown>;
   /** Reading order on the page, from 0. */
   position: number;
+  /**
+   * When its settings were last saved. A save names the time it last saw,
+   * so a change made elsewhere meanwhile (an AI agent, another tab) isn't
+   * quietly overwritten (updateBlockIf).
+   */
+  updatedAt: string;
 }
+
+/** What a conditional block save did (updateBlockIf). */
+export type BlockSave =
+  { ok: true; updatedAt: string } | { ok: false; reason: 'gone' | 'changed' };
+
+/**
+ * A block's new saved time: now, or a millisecond after the last one when a
+ * save lands within the same millisecond, so each save gets its own time.
+ */
+const NEXT_UPDATED_AT = `CASE
+  WHEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now') > updated_at
+  THEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  ELSE strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds') END`;
 
 type PageRow = Omit<Page, 'isHome' | 'hidden' | 'removed'> &
   Record<'isHome' | 'hidden' | 'removed', 0 | 1>;
@@ -140,6 +159,17 @@ export interface SiteSnapshot {
   legal?: LegalLinks;
   /** Site-wide settings that go live with a publish (#7). */
   settings?: { tagLinks?: boolean };
+}
+
+/** A change an AI agent made to a draft (migration 0013). */
+export interface AgentChange {
+  pageId: string;
+  /** The section, or null when the change is the page's order. */
+  blockId: string | null;
+  blockType: string | null;
+  action: 'added' | 'changed' | 'removed' | 'reordered';
+  clientId: string;
+  changedAt: string;
 }
 
 export interface VersionInfo {
@@ -484,7 +514,8 @@ export function siteStore(
       (
         await db
           .prepare(
-            `SELECT b.id, b.type, b.props, b.position FROM blocks b
+            `SELECT b.id, b.type, b.props, b.position,
+             b.updated_at AS updatedAt FROM blocks b
              JOIN pages p ON p.id = b.page_id
              WHERE b.page_id = ?2 AND p.${OWN_SITE}
              ORDER BY b.position, b.created_at`
@@ -534,14 +565,40 @@ export function siteStore(
     async updateBlock(blockId: string, props: Record<string, unknown>) {
       const { meta } = await db
         .prepare(
-          `UPDATE blocks SET props = ?3,
-           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+          `UPDATE blocks SET props = ?3, updated_at = ${NEXT_UPDATED_AT}
            WHERE id = ?2 AND page_id IN
              (SELECT id FROM pages WHERE ${OWN_SITE})`
         )
         .bind(workspaceId, blockId, JSON.stringify(props))
         .run();
       return meta.changes > 0;
+    },
+
+    /**
+     * Replaces a block's settings only if it was last saved at `savedAt`,
+     * the time the one saving last saw (Block.updatedAt). Otherwise says
+     * whether the block is gone or was changed elsewhere meanwhile, and
+     * changes nothing.
+     */
+    async updateBlockIf(
+      blockId: string,
+      props: Record<string, unknown>,
+      savedAt: string
+    ): Promise<BlockSave> {
+      const row = await db
+        .prepare(
+          `UPDATE blocks SET props = ?3, updated_at = ${NEXT_UPDATED_AT}
+           WHERE id = ?2 AND updated_at = ?4 AND page_id IN
+             (SELECT id FROM pages WHERE ${OWN_SITE})
+           RETURNING updated_at AS updatedAt`
+        )
+        .bind(workspaceId, blockId, JSON.stringify(props), savedAt)
+        .first<{ updatedAt: string }>();
+      if (row) return { ok: true, updatedAt: row.updatedAt };
+      return {
+        ok: false,
+        reason: (await this.blockPage(blockId)) ? 'changed' : 'gone',
+      };
     },
 
     /** Takes a block off its page. False when it isn't this workspace's. */
@@ -613,6 +670,55 @@ export function siteStore(
         .run();
       return meta.changes > 0;
     },
+
+    /**
+     * Notes a change an AI agent made to this workspace's site, for the
+     * Publish sheet. Never the settings themselves.
+     */
+    async recordAgentChange(
+      siteId: string,
+      change: Omit<AgentChange, 'changedAt'> & { userId: string }
+    ) {
+      await db
+        .prepare(
+          `INSERT INTO agent_changes
+           (site_id, page_id, block_id, block_type, action, client_id, user_id)
+           SELECT id, ?3, ?4, ?5, ?6, ?7, ?8 FROM sites
+           WHERE id = ?2 AND workspace_id = ?1`
+        )
+        .bind(
+          workspaceId,
+          siteId,
+          change.pageId,
+          change.blockId,
+          change.blockType,
+          change.action,
+          change.clientId,
+          change.userId
+        )
+        .run();
+    },
+
+    /**
+     * What AI agents changed in the draft after `since` (the live version's
+     * time; null for every change), oldest first: the newest 500.
+     */
+    agentChanges: async (
+      siteId: string,
+      since: string | null
+    ): Promise<AgentChange[]> =>
+      (
+        await db
+          .prepare(
+            `SELECT page_id AS pageId, block_id AS blockId,
+             block_type AS blockType, action, client_id AS clientId,
+             changed_at AS changedAt FROM agent_changes
+             WHERE ${OWN_SITE} AND site_id = ?2 AND changed_at > ?3
+             ORDER BY changed_at DESC, id DESC LIMIT 500`
+          )
+          .bind(workspaceId, siteId, since ?? '')
+          .all<AgentChange>()
+      ).results.reverse(),
 
     /** The site's draft as it would be published; null for another's site. */
     async draft(siteId: string) {
@@ -886,7 +992,7 @@ export function siteStore(
 
     /**
      * Replaces the site's policy links in the draft (checked by
-     * checkLegalForm first), so they go live with the next publish. False
+     * checkLegalHref first), so they go live with the next publish. False
      * when the site isn't this workspace's or is deleted.
      */
     async setLegal(siteId: string, links: LegalLinks) {
@@ -900,6 +1006,44 @@ export function siteStore(
         .bind(workspaceId, siteId, JSON.stringify(links))
         .run();
       return meta.changes > 0;
+    },
+
+    /**
+     * Changes the site's policy links in the draft one at a time (#10):
+     * `change` gets the saved links and answers the new ones, or null to
+     * leave them. The write only lands if nobody saved in between, else it
+     * reads again and retries, so two tabs saving different links both
+     * keep theirs. Answers the links saved, null when `change` declined,
+     * or false when the site isn't this workspace's or is deleted.
+     */
+    async changeLegal(
+      siteId: string,
+      change: (links: LegalLinks) => LegalLinks | null
+    ): Promise<LegalLinks | null | false> {
+      for (let tries = 0; tries < 3; tries++) {
+        const row = await db
+          .prepare(
+            `SELECT legal FROM sites
+             WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'`
+          )
+          .bind(workspaceId, siteId)
+          .first<{ legal: string }>();
+        if (!row) return false;
+        const next = change(JSON.parse(row.legal) as LegalLinks);
+        if (!next) return null;
+        const { meta } = await db
+          .prepare(
+            `UPDATE sites SET legal = ?4,
+             draft_changed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+             WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'
+             AND legal = ?3`
+          )
+          .bind(workspaceId, siteId, row.legal, JSON.stringify(next))
+          .run();
+        if (meta.changes > 0) return next;
+      }
+      return false;
     },
 
     /**

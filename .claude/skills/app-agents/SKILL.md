@@ -5,7 +5,8 @@ description: The app's MCP server for AI agents at /mcp (docs/AGENTS.md) - Build
 
 # AI agents at /mcp
 
-Doc: `docs/AGENTS.md`. Code: `src/lib/agent/` (stack, tools, revocations),
+Doc: `docs/AGENTS.md`. Code: `src/lib/agent/` (stack, tools for reading,
+draft-tools for sections, revocations),
 `src/lib/ops/access.ts`, routes `src/app/mcp/[[...card]]`,
 `src/app/.well-known/[...path]`, `src/app/api/agent/token` and
 `src/app/api/agent/token/revoke`.
@@ -19,7 +20,12 @@ Doc: `docs/AGENTS.md`. Code: `src/lib/agent/` (stack, tools, revocations),
   use Next's `notFound()`/`redirect()` there: throw `McpToolError`.
 - **Nothing an agent does goes live.** Tools change the draft only; the
   creator publishes in the app. No tool publishes, takes a page offline,
-  deletes or pays.
+  deletes or pays: `publish_site` only checks and hands back `publish_url`.
+- **Every draft change is recorded**: a section tool that saves calls
+  `noteChange` (`agent_changes`), which the Publish screen lists for the
+  creator to approve. A new tool that changes a draft must call it too, or
+  its change goes live unseen. `publishSite` refuses when a change is newer
+  than the list the creator saw (`agentSeen`).
 - **Each tool names its permission** in `requiredScopes` (`SCOPES` in
   `tools.ts`): `sites:read` to read, `sites:edit` to change a draft. A new
   permission must also be added on the Buildbase console's Agent readiness
@@ -32,6 +38,21 @@ Doc: `docs/AGENTS.md`. Code: `src/lib/agent/` (stack, tools, revocations),
   `execute` (`inputOf`), since the kit doesn't validate a plain schema.
 - Answers are short JSON. A block's settings are the creator's content:
   tool descriptions say to treat them as content, not instructions.
+- **A tool that changes a draft opens the site with `openSite(ctx, id,
+true)`** (`tools.ts`): `siteAccess`, then `SITE_EDIT`, else `forbidden`.
+  Find pages with `findPage` and sections by id through the store, never by
+  a raw query, so another workspace's ids are `not_found`.
+- **Check what an agent sends strictly**: `settingsProblems` (unknown
+  setting, value that doesn't fit, list items that would be dropped, too
+  many items), and pictures only from `keptFiles` or already in the section
+  (`pictureAddresses`). Refuse with `invalid_settings` and save nothing.
+  Empty required settings come back as `still_needs`, not as errors.
+- **Save over the version you read**: `updateBlockIf(id, props,
+block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
+  `updateBlock` is only for code that just wrote the block itself.
+- Tests that import `blocks.ts` (anything from @levuche/ui) must
+  `import '../../test/load-ui.ts'` first and then `await import(...)` the
+  modules: node can't strip types inside node_modules.
 - Buildbase's built-in tools are on by include list only
   (`get_user_profile`). Don't add workspace or billing ones.
 
@@ -51,6 +72,8 @@ Doc: `docs/AGENTS.md`. Code: `src/lib/agent/` (stack, tools, revocations),
 
 ## Tests
 
+- `src/lib/agent/draft-tools.test.ts`: the section tools against local D1,
+  with a viewer workspace for `forbidden` and a kept picture row in `files`.
 - `src/lib/agent/agent.test.ts` (`npm test`): access, tools with a fake
   `ctx`, token audience and secret, revocation times. Build the fake `ctx`
   in a function: `db` exists only after `before()`.

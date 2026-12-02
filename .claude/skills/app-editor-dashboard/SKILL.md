@@ -12,20 +12,20 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 
 ## Routes
 
-| Route                                     | File(s) in `src/app/`                                       | What                                                              |
-| ----------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------- |
-| `/`                                       | `(app)/page.tsx`                                            | 0 sites → `/new`; 1 → its Home; more → "Your sites" grid          |
-| `/new`                                    | `(app)/new/{page,new-site-form,actions}.tsx`                | name + handle with live check, `createSite`                       |
-| `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                      |
-| `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                       |
-| `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)           |
-| `/sites/[workspaceId]/settings`           | `settings/page.tsx`                                         | **Settings tab**: every setting, one row each, More closed        |
-| `/sites/[workspaceId]/policies`           | `policies/{page,policies-form,actions}.tsx`                 | redirects to Settings `?open=policies`; form and action live here |
-| `…/policies/new`, `…/policies/[policyId]` | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | a written policy (#10): pick a kind, then its editor and versions |
-| `/staff`, `/staff/reports/[id]`           | `(app)/staff/…`                                             | moderation (staff only)                                           |
-| `/report/[handle]`                        | `report/[handle]/…`                                         | public report form, no sign-in                                    |
-| `/draft/[token]`, `/preview`              |                                                             | private draft, sample page                                        |
-| `/help`, `/help/[guide]`                  | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                 |
+| Route                                     | File(s) in `src/app/`                                       | What                                                                |
+| ----------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------- |
+| `/`                                       | `(app)/page.tsx`                                            | 0 sites → `/new`; 1 → its Home; more → "Your sites" grid            |
+| `/new`                                    | `(app)/new/{page,new-site-form,actions}.tsx`                | name + handle with live check, `createSite`                         |
+| `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                        |
+| `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                         |
+| `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)             |
+| `/sites/[workspaceId]/settings`           | `settings/page.tsx`                                         | **Settings tab**: every setting, one row each, More closed          |
+| `/sites/[workspaceId]/policies`           | `policies/{page,policy-cards,policy-actions}.tsx`           | redirects to Settings `?open=policies`; cards and action live here  |
+| `…/policies/new`, `…/policies/[policyId]` | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | `new` redirects to Settings; a written policy's editor and versions |
+| `/staff`, `/staff/reports/[id]`           | `(app)/staff/…`                                             | moderation (staff only)                                             |
+| `/report/[handle]`                        | `report/[handle]/…`                                         | public report form, no sign-in                                      |
+| `/draft/[token]`, `/preview`              |                                                             | private draft, sample page                                          |
+| `/help`, `/help/[guide]`                  | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                   |
 
 ## Shell
 
@@ -152,8 +152,8 @@ what's my link. Visits and clicks join as a fourth with #27.
   address, Copy link, Download QR code and "Change where it goes"
   (`changeShortLink`, intent save or remove); then the "New short link"
   form (`addShortLink`); a note when the page isn't live),
-  **policies** (`PoliciesForm`; viewers a
-  read-only list), **payment** (`BILLING_VIEW` only, "Bought" / "Not bought
+  **policies** (`PolicyCards`, `policies/policy-cards.tsx`; viewers
+  see the cards with no forms), **payment** (`BILLING_VIEW` only, "Bought" / "Not bought
   yet", Buildbase's subscription tab). Then **More**, closed, holding
   `Part`s (`data-more`, h2): team, versions (`EarlierVersions`), private
   (`PrivateLink`, both in `versions.tsx`), tags (`TagLinksSetting`), search
@@ -182,6 +182,14 @@ what's my link. Visits and clicks join as a fourth with #27.
 
 ## Editor (`/sites/[workspaceId]/edit`)
 
+- **Section saves are compare-and-set** (2 Dec 2026, for AI agents): each
+  block carries `updatedAt`, `page-editor.tsx` keeps the last one it saw per
+  block (`savedAt`, set from `initialBlocks` and by `seen()` after an add)
+  and chains each block's saves (`saving`), and `saveBlock(..., savedAt)`
+  writes through `updateBlockIf`. If an agent or another tab changed the
+  section since, nothing is saved and the editor shows "This section was
+  changed somewhere else… Reload to see the latest." Always save a block
+  through `saveProps`, never `saveBlock` directly.
 - Making a page (`new/actions.ts`) redirects to the editor, not Home (#18).
   e2e `makeSite` helpers wait for `/edit` and then `goto` Home, so tests
   that start on Home keep working; new tests can stay in the editor.
@@ -200,8 +208,11 @@ what's my link. Visits and clicks join as a fourth with #27.
   switch swaps the section list for `edit/design-panel.tsx` (h2 "Design"; the h2 "Sections" only shows on its
   tab). It picks a look (`[data-look]` tiles over `SITE_LOOK_NAMES`), two
   colours ("Buttons and links", "Page background"), a page background
-  (`[data-page-backgrounds]`, `PAGE_BACKGROUNDS`: Plain, Glow, Fade, Dots,
-  Grid, and "Where the glow starts" for a glow), a font (`DESIGN_FONTS`)
+  (`[data-page-backgrounds]`, `PAGE_BACKGROUNDS`: Plain, Glow, Fade, Two
+  colours, Dots, Grid, and "Where the glow starts" for a glow, "Which way
+  it runs" (`GRADIENT_ANGLES`) for Two colours; then "Your picture", with
+  `[data-page-picture]` holding the upload, "Page colour over it" and
+  "Which part shows"), a font (`DESIGN_FONTS`)
   and the frame. Design saves through `saveDesign` (debounced on the
   `'design'` timer key) into `sites.theme`; the frame through
   `savePageFrame` into `pages.frame`. Both go live with the next publish.
@@ -215,12 +226,27 @@ what's my link. Visits and clicks join as a fourth with #27.
   pages keep ui's default look; never default it to a look. `withAccent`
   and `withBackground` run `fixContrast`, and `design.test.ts` checks every
   look × colour passes `contrastIssues`. The page background is
-  `SiteTheme.background` (ui 0.8.0): `readDesign` keeps glow, gradient and
-  pattern through ui's `cleanPageBackground` and drops a picture until page
-  picture uploads exist (it would need `keptFiles` and the publish check).
+  `SiteTheme.background` (ui 0.8.0): `readDesign` keeps glow, gradient,
+  pattern and picture through ui's `cleanPageBackground`, a picture only
+  on https or uploaded here (`isPictureAddress` in `src/lib/pictures.ts`,
+  the same test a block's picture field passes). The panel uploads through
+  the editor's `pictureUploader` (field name `background`, 2000px) and the
+  shared `PictureUpload` button from `settings-fields.tsx`.
+  `withPagePicture` starts at ui's `MIN_DIM` and lets `fitBackground` raise
+  it to the lightest readable cover; `PICTURE_COVERS` (no look
+  reads below about a 67% cover, so More picture is `MIN_DIM`, fitted) and `pictureCover` pick the
+  nearest fitted cover. The panel remembers the last picture in state, so
+  another background and back keeps it. `draftFiles` and the editor's
+  `page.tsx` include `ownFiles(theme.background)`, and a gone picture is
+  `MISSING_BACKGROUND` under the Design fix; `sweepFiles` already keeps
+  files named in `sites.theme`.
   Every change that touches colours, the look or the background runs
-  `fitBackground` (ui's `fixPageBackground`, a fainter glow or pattern), so
-  pick a look with `withLook`, not `lookDesign`, to keep the background.
+  `fitBackground` (ui's `fixPageBackground`: a fainter glow or pattern, a
+  softer gradient through ui's gradient `strength`, or a stronger layer on
+  a picture), so pick a look with `withLook`, not `lookDesign`, to keep the
+  background. A gradient restarts from strength 100 each time, so new
+  colours can make it stronger again. A gradient with `accent` in its
+  stops is Two colours, any other is Fade (`designPageBackground`).
   `designProblems` adds ui's `pageBackgroundIssues` to `contrastIssues`.
   Light, dark or the visitor's device (ui 0.9.0, `[data-design-schemes]`,
   `DESIGN_SCHEMES`): `withScheme` swaps in the look's version for that
@@ -433,11 +459,34 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
 
 ## Policies (Settings → "Your policies")
 
-The row lists the policies written in Levuche first (`policyStore.list`,
-each with `policyStanding`: what the live page shows and anything newer),
-then New policy, then the links form under "Links to policies on another
-site". New policy offers the four suggested kinds the page doesn't have,
-then Something else with a title (`createPolicy` picks a free address).
+One inline choice per policy (`PolicyCards`, `policy-cards.tsx`): a card
+(`li[data-policy=<kind>]`, h3) for each of the four kinds, then "Other
+pages" (`li[data-policy-page]`, h4) and the "Add another page" form. Each
+card is one `<form aria-label=<label or title>>` with a hidden `slot`
+(kind, `page:<id>` or `new`) and two or three submit buttons sending
+`intent`: link ("Use my link" / "Save link", primary), remove ("Remove
+link", danger) and write ("Write one here", outline, hidden when the page
+has `MAX_POLICIES` policies and linked pages together). So every choice
+works without script. `policyChoice` writes with `startPolicy` and
+redirects to the editor, or links/removes with `changeLegal` +
+`withLegalLink`. A written card shows `policyState` (one line: draft,
+published, on the page, and "your page shows your link instead" while a
+link stands in) and Open; a kind written and still linked offers "Remove
+the earlier link". Written policies have no Remove on the card; that's in
+the editor. Things that bit before and must not come back:
+
+- A kind that is both written and linked shows one card, never two
+  places; the footer shows the written one once it's on the page.
+- `footerPolicyLinks` orders the foot by `LEGAL_KINDS`, not by when each
+  policy was made, then other written pages, then custom links.
+- `policyCount` (First steps) counts only written policies with a
+  published version (`newest`), not drafts.
+- Never write the whole `legal` object from a form: `changeLegal` reads,
+  changes one slot and compares-and-sets, retrying, so another tab's link
+  isn't wiped.
+- A title for another page is required; there's no title box on the four
+  kinds.
+
 The editor (`policy-editor.tsx`, `aria-label="Your policy"`) saves the
 draft 1.2 s after typing stops by `requestSubmit(save)`, so Save draft
 works without script too. With script, `onSubmit` prevents the default
@@ -460,10 +509,12 @@ with Start a new version; `?version=N` reads an older one. Every policy
 screen says it's a starting point and not legal advice; never call a
 policy "compliant".
 
-The old `/policies` route only redirects. `PoliciesForm`: a box per policy (`type="url"`, `noValidate`, so the
-server's message is the one shown), hint under each label, errors per box
-with `aria-invalid`, `role="status"` / `role="alert"` scoped to the form
-(`aria-label="Your policy links"`). `savePolicies` checks `SITE_EDIT`.
+The old `/policies` and `/policies/new` routes only redirect. Link boxes
+are `type="url"`, `noValidate` (the server's message is the one shown),
+errors per box (`data-policy-error`) with `aria-invalid`, `role="status"` /
+`role="alert"` per card. e2e finds a card with
+`getByRole('form', { name, exact: true })` (`card()` in
+`e2e/policies.spec.ts`); policies.spec also runs on the tablet project.
 `PrivacyReminder` (`src/components/privacy-reminder.tsx`) shows on the
 editor and on Publish when a block sells or collects details and there's no
 Privacy policy link and no written Privacy policy with a published version
@@ -491,6 +542,16 @@ so `chosenPolicies(form)` reads none ticked as none, and no field as all.
 Earlier versions (Settings → More) list each version's policies. Right after publishing, a `data-live-link` card
 "Your page is live" with the link and a primary Share. Earlier versions
 and the private link are in Settings → More. Outcome via `?done=`.
+
+What AI agents changed since the live version shows above the form, in a
+bordered `data-agent-changes` region "Changed by an AI agent"
+(`agentChangeLines`): one line per section with "See it"
+(`edit?block=<id>`) and each link written out ("Goes to …",
+`data-agent-link`), one line per page reordered. The form's hidden
+`agentSeen` is the newest change listed; `publishSite` answers
+`done=agent-changed` and publishes nothing when a newer one exists. The
+editor's sheet shows "Look over the changes" (a link here) instead of its
+form while `publishing.byAgents` (docs/AGENTS.md).
 
 The buy box's button is `BuyButton` (`src/components/buy-button.tsx`): a
 plain submit for `buySite` that also sends the analytics event

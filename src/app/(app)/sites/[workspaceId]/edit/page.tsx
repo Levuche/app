@@ -42,14 +42,18 @@ export default async function EditPage({ params, searchParams }: Props) {
   const store = siteStore(db, { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   if (!home) notFound();
-  const [blocks, legal, theme, policies] = await Promise.all([
+  const [blocks, legal, theme, policies, agentChanges] = await Promise.all([
     store.blocks(home.id),
     store.legal(site.id),
     store.theme(site.id),
     policyStore(db, { workspaceId }).list(site.id),
+    store.agentChanges(site.id, site.livePublishedAt),
   ]);
   // Uploaded pictures no longer kept for this page, for Publish's checks.
-  const shown = blocks.flatMap((one) => ownFiles(one.props));
+  const shown = [
+    ...ownFiles(readDesign(theme).background),
+    ...blocks.flatMap((one) => ownFiles(one.props)),
+  ];
   const kept = await keptFiles(db, site.id, shown);
   const missingFiles = shown.filter((id) => !kept.has(id));
   const remind = privacyReminder(
@@ -91,6 +95,7 @@ export default async function EditPage({ params, searchParams }: Props) {
               paid,
               status: site.status,
               policies,
+              byAgents: agentChanges.length > 0,
             }}
           />
         </FreshEditor>
