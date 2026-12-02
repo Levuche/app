@@ -741,7 +741,8 @@ export function PageEditor({
           .find(Boolean)
       : null;
     const control = field?.querySelector<HTMLElement>(
-      'input:not([type="file"]), textarea, select, button'
+      // Not a row's Help button, which sits before its control.
+      'input:not([type="file"]), textarea, select, button:not([data-help])'
     );
     const target =
       control ?? panel.querySelector<HTMLElement>('button[aria-expanded]');

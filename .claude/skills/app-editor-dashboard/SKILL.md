@@ -261,7 +261,8 @@ what's my link. Visits and clicks join as a fourth with #27.
   on https or uploaded here (`isPictureAddress` in `src/lib/pictures.ts`,
   the same test a block's picture field passes). The panel uploads through
   the editor's `pictureUploader` (field name `background`, 2000px) and the
-  shared `PictureUpload` button from `settings-fields.tsx`.
+  shared `PictureUpload` button (`settings/picture.tsx`, re-exported from
+  `settings-fields.tsx`).
   `withPagePicture` starts at ui's `MIN_DIM` and lets `fitBackground` raise
   it to the lightest readable cover; `PICTURE_COVERS` (no look
   reads below about a 67% cover, so More picture is `MIN_DIM`, fitted) and `pictureCover` pick the
@@ -440,6 +441,23 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   shows up by itself. Fields carry `data-setting` paths;
   `src/lib/edit-paths.ts` reads and sets values by path, so a part picked on
   the page focuses its field.
+- Settings controls (#174, milestone "Compact settings", plan in #173):
+  `src/components/settings-fields.tsx` only picks a control per field
+  type (`SettingControl`) and keeps the exports (`SettingsFields`,
+  `PictureUploads`, `PictureUpload`, `UploadPicture`). Each type has its
+  own file in `src/components/settings/` (text, long-text, date-time,
+  number, toggle, choice, picture, list, group), all drawn with
+  `FieldRow` from `settings/parts.tsx`: the label beside the control once
+  the panel is 20rem wide (`@container` on the `SettingsFields` root,
+  label column 7.5rem), above it when narrower or for `layout="stacked"`
+  (long words). Help sits under the row: always shown for a needed field,
+  otherwise behind a 32px Help button (`data-help`, `aria-label="Help"`,
+  not "About X", so `getByLabel('Title')` still finds only the box; the
+  picked-part focus skips `button[data-help]`). The control names the help
+  in `aria-describedby` even while it's hidden. Long text starts two lines
+  tall and grows (`field-sizing-content`, up to `max-h-64`). Saved values
+  must not change in this work; agents' schema (`settingsToJsonSchema`)
+  isn't touched. Add a new field type as a new file plus one `case`.
 - Saving: debounce 700 ms per block, `beforeunload` warning while pending,
   actions return `EditResult`. Limits: 60 blocks a page, 20,000 chars a
   block.
@@ -462,7 +480,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
 - `creator-header` renders `headingAs="p"` in the app so the screen's h1
   stays unique; creator pages inside the app reset to `text-base`.
 
-- A link or picture field (`settings-fields.tsx`) completes an address
+- A link or picture field (`settings/text.tsx`, `settings/picture.tsx`) completes an address
   typed without its start ("example.com/cakes") to `https://…` when the
   field is left, with `fullLink` in `src/lib/full-link.ts` (only a name
   with a dot and a letter ending; mailto:, tel:, /paths, #anchors, emails
