@@ -348,3 +348,70 @@ test('a ranged number is a slider, and a colour opens the page’s colours (#178
       .locator('[data-edit="avatar"]')
   ).toHaveAttribute('style', /width:\s*120px/);
 });
+
+test('a list is one line per item, moved by drag or Up and Down (#180)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Lists');
+  await page.goto(`/sites/${id}/edit`);
+  const links = page.getByRole('button', { name: 'Links', exact: true });
+  if ((await links.getAttribute('aria-expanded')) !== 'true')
+    await links.click();
+  const section = page.locator('[data-editor-block="link-list"]');
+  const add = section.getByRole('button', { name: 'Add link', exact: true });
+  // Each new link opens with its title box focused; the one before folds.
+  for (const [i, title] of ['Cakes', 'Bread', 'Tea'].entries()) {
+    await add.click();
+    const box = section
+      .locator(`[data-setting="links.${i}.label"]`)
+      .getByLabel(/^Title/);
+    await expect(box).toBeFocused();
+    await box.fill(title);
+    await section
+      .locator(`[data-setting="links.${i}.href"]`)
+      .getByLabel(/^Address/)
+      .fill(`https://example.com/${title.toLowerCase()}`);
+  }
+  await saved(page);
+  const items = section.locator('[data-list-item]');
+  await expect(items).toHaveCount(3);
+  await expect(items.nth(0).locator('summary')).toContainText('Cakes');
+  await expect(items.nth(0).locator('summary')).toContainText(
+    'example.com/cakes'
+  );
+  await expect(section.locator('details[open]')).toHaveCount(1);
+  await expectNoA11yViolations(page);
+
+  // Up moves the open one, and says where it went.
+  await section.getByRole('button', { name: 'Move link 3 up' }).click();
+  await expect(section.locator('[data-list-said]')).toHaveText(
+    'Link 3 moved to place 2 of 3.'
+  );
+  await expect(items.nth(1).locator('summary')).toContainText('Tea');
+  await expect(items.nth(1).locator('details')).toHaveAttribute('open', '');
+  await saved(page);
+
+  // The handle drags one to the top.
+  await items
+    .nth(1)
+    .locator('[data-drag-handle]')
+    .dragTo(items.nth(0).locator('summary'), {
+      targetPosition: { x: 40, y: 4 },
+    });
+  await expect(items.nth(0).locator('summary')).toContainText('Tea');
+  await saved(page);
+  await seePreview(page);
+  const preview = page.locator(
+    '[data-preview-screen] [data-block="link-list"]'
+  );
+  await expect(preview.getByRole('link').first()).toContainText('Tea');
+
+  // A link picked on the page opens its item, with its address focused.
+  await preview
+    .locator('[data-edit="links.2.href"]')
+    .click({ position: { x: 4, y: 4 } });
+  await expect(
+    section.locator('[data-setting="links.2.href"]').getByLabel(/^Address/)
+  ).toBeFocused();
+  await expect(items.nth(2).locator('details')).toHaveAttribute('open', '');
+});

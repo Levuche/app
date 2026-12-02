@@ -531,6 +531,21 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `PictureUpload` uses as well. A part picked on the page focuses the first
   shown control of its setting (hidden ones are skipped), so a picture
   with no address gets its upload button.
+- Lists (#180): `settings/list.tsx` draws each item as a native
+  `<details>` in `[data-list-item="i"]`: a drag handle
+  (`[data-drag-handle]`, pointer and touch, `aria-hidden` since Up and
+  Down do the same), the item's title and a quiet second line
+  (`listItemSummary` in `src/lib/list-summary.ts`: first words, else its
+  address or choice, else "Link 2"), and a chevron. One item is open at a
+  time (`open` state; the summary's click is handled, not native). The open
+  item has Move up, Move down, Copy and Remove (named "Move link 3 up",
+  "Remove link 3"); a sr-only `[data-list-said]` status says where an item
+  went. Add and Copy open the new item and focus its first box. The
+  editor's focus effect opens closed `<details>` around a picked setting
+  before focusing it, so `links.2.href` lands in its item. Don't put
+  `aria-expanded` on anything inside a section's settings: e2e finds the
+  section's own button by it. Plain lists (`of`) stay one box a line with
+  a Remove icon.
 - Saving: debounce 700 ms per block, `beforeunload` warning while pending,
   actions return `EditResult`. Limits: 60 blocks a page, 20,000 chars a
   block.
