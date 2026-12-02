@@ -9,6 +9,8 @@ import {
 } from '@buildbase/sdk/mcp';
 import { designTools } from './design-tools.ts';
 import { draftTools } from './draft-tools.ts';
+import { GROUP_SCOPES, getRequest } from './held.ts';
+import { liveTools } from './live-actions.ts';
 import { uploadPicture } from './picture-tool.ts';
 import { policyTools } from './policy-tools.ts';
 import { agentPrompts } from './prompts.ts';
@@ -28,6 +30,8 @@ export const agentTools = [
   ...siteTools,
   uploadPicture,
   publishSite,
+  ...liveTools,
+  getRequest,
 ];
 
 /**
@@ -43,6 +47,7 @@ export const TOOL_GROUPS = {
   design: 'Design and sharing',
   media: 'Pictures and links',
   policies: 'Policies',
+  live: 'Your live page',
   account: 'Account',
 } as const;
 type Group = keyof typeof TOOL_GROUPS;
@@ -66,6 +71,11 @@ const GROUP_OF: Record<string, Group> = {
   set_sharing: 'design',
   upload_picture: 'media',
   read_link_card: 'media',
+  publish_draft: 'live',
+  rollback_version: 'live',
+  set_offline: 'live',
+  set_hidden_from_search: 'live',
+  get_request: 'live',
   get_user_profile: 'account',
 };
 
@@ -114,7 +124,9 @@ export function agentToolCatalog(mcpUrl: string) {
     scopes: {
       [SCOPES.read]: 'Read the creator’s pages, drafts and settings.',
       [SCOPES.edit]:
-        'Change the creator’s drafts. Nothing goes live until the creator presses Publish in Levuche.',
+        'Change the creator’s drafts. Nothing goes live until the creator publishes.',
+      [GROUP_SCOPES.live]:
+        'Publish, go back to another version, take a page offline or hide it from search. The creator chooses in Levuche whether each one waits for them to confirm (the default) or happens at once.',
     },
     groups: TOOL_GROUPS,
     tools: entries.map((entry) => {

@@ -1,0 +1,329 @@
+// The live page group (docs/AGENTS.md, "Ask or Allow", permission
+// sites:live): publish the draft, make another version the live one, take
+// the page offline or back, and hide it from search. The same rules as the
+// dashboard's buttons (publish/actions.ts, actions.ts): admins and editors
+// publish, roll back and hide; only admins take a page offline; nothing goes
+// live on a page that hasn't been bought (#19).
+import { McpToolError } from '@buildbase/sdk/mcp';
+import { hasDraftChanges } from '../db.ts';
+import { keptFiles, sweepFiles } from '../files.ts';
+import { siteAddress } from '../handle.ts';
+import { policiesChanged, policyStore } from '../policy-store.ts';
+import { draftFiles, publishProblems } from '../publish.ts';
+import { appUrl } from '../site.ts';
+import type { Actor } from '../ops/access.ts';
+import {
+  type ActionEnv,
+  actorSite,
+  flag,
+  type HeldAction,
+  heldTool,
+} from './held.ts';
+import { siteIdInput } from './tools.ts';
+
+const NOTE_LENGTH = 200;
+
+const needsBuying = () =>
+  new McpToolError(
+    `This page hasn't been bought yet, so it can't go live. The creator can buy it on the Publish screen in Levuche.`,
+    { code: 'needs_buying' }
+  );
+
+const address = (handle: string) => `https://${siteAddress(handle)}`;
+
+/** The site, checked for a publish: editable, bought, publishable, fixed. */
+async function publishable(actor: Actor, env: ActionEnv, siteId: unknown) {
+  const access = await actorSite(actor, env.db, siteId, { edit: true });
+  const { site, store } = access;
+  if (site.status === 'paused')
+    throw new McpToolError(
+      'The Levuche team paused this page after a report, so it can’t be published. The creator can ask them to look again in Levuche.',
+      { code: 'not_now' }
+    );
+  if (!access.paid) throw needsBuying();
+  const draft = await store.draft(site.id);
+  if (!draft)
+    throw new McpToolError('This page has no draft to publish.', {
+      code: 'not_now',
+    });
+  const fixes = publishProblems(
+    draft,
+    await keptFiles(env.db, site.id, draftFiles(draft))
+  );
+  if (fixes.length)
+    throw new McpToolError(
+      `The draft needs a fix before it can go live: ${fixes
+        .map((fix) => `${fix.label}: ${fix.problems.join(' ')}`)
+        .join(' ')}`,
+      {
+        code: 'needs_fix',
+        details: {
+          fixes: fixes.map((fix) => ({
+            section_id: fix.blockId,
+            label: fix.label,
+            problems: fix.problems,
+          })),
+        },
+      }
+    );
+  const policies = await policyStore(env.db, {
+    workspaceId: site.workspaceId,
+  }).list(site.id);
+  if (!hasDraftChanges(site) && !policiesChanged(policies))
+    throw new McpToolError(
+      'The draft is the same as the live page, so there is nothing to publish.',
+      { code: 'nothing_to_publish' }
+    );
+  return access;
+}
+
+const noteOf = (value: unknown) => {
+  if (value === undefined) return null;
+  if (typeof value !== 'string' || value.length > NOTE_LENGTH)
+    throw new McpToolError(`note is text of up to ${NOTE_LENGTH} characters.`, {
+      code: 'invalid_arguments',
+    });
+  return value.trim() || null;
+};
+
+export const publishDraft: HeldAction = {
+  tool: 'publish_draft',
+  group: 'live',
+  title: 'Publish the page',
+  description:
+    'Publishes the draft as the live page’s next version, when it passes the Publish checks and the page has been bought. Call publish_site first to see what still needs a fix.',
+  properties: {
+    site_id: siteIdInput,
+    note: {
+      type: 'string',
+      description: `A short note for the creator's list of versions, up to ${NOTE_LENGTH} characters.`,
+      maxLength: NOTE_LENGTH,
+    },
+  },
+  required: ['site_id'],
+  destructive: false,
+  async prepare(actor, env, input) {
+    const note = noteOf(input.note);
+    const { site } = await publishable(actor, env, input.site_id);
+    return {
+      workspaceId: site.workspaceId,
+      args: { site_id: site.workspaceId, note },
+      summary: `Publish the draft of ${address(site.handle)} as its next version, so visitors see it.`,
+      basis: {
+        draft_changed_at: site.draftChangedAt,
+        live_version: site.liveVersion,
+        handle: site.handle,
+      },
+    };
+  },
+  async run(actor, env, args) {
+    const { site, store } = await publishable(actor, env, args.site_id);
+    const note =
+      typeof args.note === 'string' && args.note
+        ? `${args.note} (by an AI agent)`
+        : 'Published by an AI agent';
+    const number = await store.publish(site.id, actor.userId, note);
+    if (!number)
+      throw new McpToolError('The page couldn’t be published. Try again.', {
+        code: 'not_now',
+      });
+    if (env.files) await sweepFiles(env.db, env.files, site.id);
+    return { live_version: number, address: address(site.handle) };
+  },
+};
+
+/** The version number argument, or the refusal. */
+function versionNumber(value: unknown) {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1)
+    throw new McpToolError('number is a version number, from list_versions.', {
+      code: 'invalid_arguments',
+    });
+  return value;
+}
+
+async function rollbackable(
+  actor: Actor,
+  env: ActionEnv,
+  input: Record<string, unknown>
+) {
+  const number = versionNumber(input.number);
+  const access = await actorSite(actor, env.db, input.site_id, { edit: true });
+  const { site, store } = access;
+  if (!access.paid) throw needsBuying();
+  if (site.status !== 'live' && site.status !== 'offline')
+    throw new McpToolError(
+      'Only a published page can go back to another version.',
+      { code: 'not_now' }
+    );
+  if (site.liveVersion === number)
+    throw new McpToolError(`Version ${number} is already the live one.`, {
+      code: 'nothing_to_change',
+    });
+  if (!(await store.versions(site.id)).some((v) => v.number === number))
+    throw new McpToolError(
+      'No version with that number. Call list_versions for them.',
+      { code: 'not_found' }
+    );
+  return { access, number };
+}
+
+export const rollbackVersion: HeldAction = {
+  tool: 'rollback_version',
+  group: 'live',
+  title: 'Make another version the live one',
+  description:
+    'Makes an earlier (or later) published version the one visitors see. The draft stays as it is. Find the numbers with list_versions.',
+  properties: {
+    site_id: siteIdInput,
+    number: {
+      type: 'integer',
+      minimum: 1,
+      description: 'The version to make live, from list_versions.',
+    },
+  },
+  required: ['site_id', 'number'],
+  destructive: false,
+  async prepare(actor, env, input) {
+    const { access, number } = await rollbackable(actor, env, input);
+    const { site } = access;
+    return {
+      workspaceId: site.workspaceId,
+      args: { site_id: site.workspaceId, number },
+      summary: `Make version ${number} the live version of ${address(site.handle)}, in place of version ${site.liveVersion}. The draft stays as it is.`,
+      basis: { live_version: site.liveVersion, handle: site.handle },
+    };
+  },
+  async run(actor, env, args) {
+    const { access, number } = await rollbackable(actor, env, args);
+    if (!(await access.store.rollback(access.site.id, number)))
+      throw new McpToolError('The live version didn’t change. Try again.', {
+        code: 'not_now',
+      });
+    return { live_version: number, address: address(access.site.handle) };
+  },
+};
+
+async function offlineable(
+  actor: Actor,
+  env: ActionEnv,
+  input: Record<string, unknown>
+) {
+  const offline = flag(input.offline, 'offline');
+  const access = await actorSite(actor, env.db, input.site_id, {
+    admin: true,
+  });
+  const { site } = access;
+  if (offline && site.status !== 'live')
+    throw new McpToolError(
+      site.status === 'offline'
+        ? 'The page is already offline.'
+        : 'Only a live page can be taken offline.',
+      { code: 'nothing_to_change' }
+    );
+  if (!offline && site.status !== 'offline')
+    throw new McpToolError('The page isn’t offline.', {
+      code: 'nothing_to_change',
+    });
+  // Back online is going live again, which needs the page bought (#19).
+  if (!offline && !access.paid) throw needsBuying();
+  return { access, offline };
+}
+
+export const setOffline: HeldAction = {
+  tool: 'set_offline',
+  group: 'live',
+  title: 'Take the page offline, or back online',
+  description:
+    'Takes the live page offline (visitors see that it’s offline) or puts it back online with the version it had. Only an admin of the page can.',
+  properties: {
+    site_id: siteIdInput,
+    offline: {
+      type: 'boolean',
+      description: 'true to take it offline, false to put it back online.',
+    },
+  },
+  required: ['site_id', 'offline'],
+  destructive: true,
+  async prepare(actor, env, input) {
+    const { access, offline } = await offlineable(actor, env, input);
+    const { site } = access;
+    return {
+      workspaceId: site.workspaceId,
+      args: { site_id: site.workspaceId, offline },
+      summary: offline
+        ? `Take ${address(site.handle)} offline. Visitors see that it’s offline until you put it back.`
+        : `Put ${address(site.handle)} back online, with version ${site.liveVersion}.`,
+      basis: { status: site.status, handle: site.handle },
+    };
+  },
+  async run(actor, env, args) {
+    const { access, offline } = await offlineable(actor, env, args);
+    if (!(await access.store.setOffline(access.site.id, offline)))
+      throw new McpToolError('The page didn’t change. Try again.', {
+        code: 'not_now',
+      });
+    return { offline, address: address(access.site.handle) };
+  },
+};
+
+export const setHiddenFromSearch: HeldAction = {
+  tool: 'set_hidden_from_search',
+  group: 'live',
+  title: 'Hide the page from search engines',
+  description:
+    'Asks search engines not to list the page, or lets them list it again. It applies to the live page at once, with no publish.',
+  properties: {
+    site_id: siteIdInput,
+    hidden: {
+      type: 'boolean',
+      description: 'true to hide it from search, false to let search list it.',
+    },
+  },
+  required: ['site_id', 'hidden'],
+  destructive: false,
+  async prepare(actor, env, input) {
+    const hidden = flag(input.hidden, 'hidden');
+    const { site } = await actorSite(actor, env.db, input.site_id, {
+      edit: true,
+    });
+    if (site.hideFromSearch === hidden)
+      throw new McpToolError(
+        hidden
+          ? 'The page is already hidden from search.'
+          : 'Search engines can already list the page.',
+        { code: 'nothing_to_change' }
+      );
+    return {
+      workspaceId: site.workspaceId,
+      args: { site_id: site.workspaceId, hidden },
+      summary: hidden
+        ? `Ask search engines not to list ${address(site.handle)}.`
+        : `Let search engines list ${address(site.handle)} again.`,
+      basis: { hidden: site.hideFromSearch, handle: site.handle },
+    };
+  },
+  async run(actor, env, args) {
+    const hidden = flag(args.hidden, 'hidden');
+    const { site, store } = await actorSite(actor, env.db, args.site_id, {
+      edit: true,
+    });
+    if (!(await store.setHiddenFromSearch(site.id, hidden)))
+      throw new McpToolError('That didn’t change. Try again.', {
+        code: 'not_now',
+      });
+    return { hidden, address: address(site.handle) };
+  },
+};
+
+export const liveActions = [
+  publishDraft,
+  rollbackVersion,
+  setOffline,
+  setHiddenFromSearch,
+];
+
+export const liveTools = liveActions.map(heldTool);
+
+/** The publish screen, for the creator to look over the draft. */
+export const publishScreen = (workspaceId: string) =>
+  `${appUrl}/sites/${workspaceId}/publish`;

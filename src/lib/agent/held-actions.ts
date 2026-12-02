@@ -1,0 +1,9 @@
+// Every action beyond the draft, by tool name (docs/AGENTS.md, "Ask or
+// Allow"): the agent's tools are made from these, and the confirm page runs
+// a request through the same one, so both apply the same checks.
+import type { HeldAction } from './held.ts';
+import { liveActions } from './live-actions.ts';
+
+export const HELD_ACTIONS: ReadonlyMap<string, HeldAction> = new Map(
+  [...liveActions].map((action) => [action.tool, action])
+);

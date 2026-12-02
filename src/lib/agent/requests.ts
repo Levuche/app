@@ -251,6 +251,22 @@ export function agentRequests(db: D1Database) {
       return { request: fromRow(kept, now), created: kept.id === id };
     },
 
+    /** The request this agent filed under this key, if any. */
+    async byKey(
+      userId: string,
+      clientId: string,
+      requestKey: string,
+      now = new Date()
+    ) {
+      const row = await db
+        .prepare(
+          'SELECT * FROM agent_requests WHERE user_id = ?1 AND client_id = ?2 AND request_key = ?3'
+        )
+        .bind(userId, clientId, requestKey)
+        .first<Row>();
+      return row ? fromRow(row, now) : null;
+    },
+
     /** A request, only to the creator whose agent made it. */
     async get(id: string, userId: string, now = new Date()) {
       if (!isRequestId(id)) return null;

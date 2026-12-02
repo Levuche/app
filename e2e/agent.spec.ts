@@ -6,6 +6,7 @@ import {
   type Page,
   test,
 } from '@playwright/test';
+import { expectNoA11yViolations } from './a11y';
 
 // AI agents at /mcp (docs/AGENTS.md), against a local build: the sign-in
 // documents, the token check, and the tools acting as the creator behind
@@ -430,6 +431,88 @@ test('the creator looks over what an agent changed before it goes live', async (
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await page.waitForURL(/[?&]done=published-1/);
   await expect(list).toHaveCount(0);
+});
+
+test('an agent asks to publish, and the creator confirms it in Levuche', async ({
+  page,
+  request,
+}) => {
+  const session = `e2e-agent-confirm-${Date.now()}`;
+  const siteId = await boughtSite(page, request, session);
+  const site = { site_id: siteId };
+
+  // Without the live page permission, the call asks the agent to get it.
+  const drafts = await tokenFor(session, {
+    scope: ['sites:read', 'sites:edit'],
+  });
+  const refused = await call(
+    request,
+    'tools/call',
+    { name: 'publish_draft', arguments: { ...site, request_key: 'nope' } },
+    drafts
+  );
+  expect(refused.status()).toBe(403);
+  expect(refused.headers()['www-authenticate']).toContain('sites:live');
+
+  const token = await tokenFor(session, {
+    scope: ['sites:read', 'sites:edit', 'sites:live'],
+  });
+  const ready = await tool(request, token, 'publish_site', site);
+  for (const fix of ready.needs_fixing)
+    if (fix.section_id)
+      await tool(request, token, 'remove_section', {
+        ...site,
+        section_id: fix.section_id,
+      });
+  await tool(request, token, 'add_section', {
+    ...site,
+    type: 'link-list',
+    settings: { links: [{ label: 'Shop', href: 'https://shop.example/maya' }] },
+  });
+
+  // By default it only asks: nothing goes live until the creator confirms.
+  const asked = await tool(request, token, 'publish_draft', {
+    ...site,
+    request_key: 'publish-1',
+  });
+  expect(asked.status).toBe('waiting_for_creator');
+  expect(asked.confirm_url).toMatch(/\/agents\/requests\/[0-9a-f]{32}$/);
+  const { sites } = await tool(request, token, 'list_sites', {});
+  expect(
+    sites.find((one: { site_id: string }) => one.site_id === siteId).status
+  ).not.toBe('live');
+
+  await page.goto(new URL(asked.confirm_url).pathname);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'An AI agent asks' })
+  ).toBeVisible();
+  await expect(page.locator('[data-request-summary]')).toContainText(
+    'levuche.page'
+  );
+  await expect(
+    page.getByText('Goes to https://shop.example/maya')
+  ).toBeVisible();
+  await expectNoA11yViolations(page);
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.locator('[data-request-status]')).toContainText(
+    'Version 1 is live'
+  );
+
+  // The agent sees what came of it, and the same key never runs again.
+  const after = await tool(request, token, 'get_request', {
+    request_id: asked.request_id,
+  });
+  expect(after.status).toBe('done');
+  const again = await tool(request, token, 'publish_draft', {
+    ...site,
+    request_key: 'publish-1',
+  });
+  expect(again.status).toBe('done');
+  expect(again.request_id).toBe(asked.request_id);
+
+  // It's on the creator's AI agents screen.
+  await page.goto('/agents');
+  await expect(page.locator('[data-agent-requests]')).toContainText('Done');
 });
 
 test('an agent builds a whole page, and the creator publishes it', async ({
