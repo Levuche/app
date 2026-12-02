@@ -1,7 +1,13 @@
 'use client';
 
 import type { ChoiceValue, SettingField } from '@levuche/ui';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
+import {
+  CheckIcon,
+  ComputerIcon,
+  PhoneIcon,
+  TabletIcon,
+} from '@/components/app-icons';
 import { choiceControl, offersAuto, optionName } from '@/lib/choice-control';
 import { OptionIcon } from './option-icons';
 import {
@@ -128,7 +134,19 @@ export function ChoiceControl({
   );
 }
 
-/** Any of a few options, as checkboxes. Nothing picked leaves it out. */
+/** Pictures for the options of a choice of several, where they help. */
+const CHIP_ICONS: Record<string, Record<string, ReactNode>> = {
+  hideOn: {
+    phone: <PhoneIcon size={16} />,
+    tablet: <TabletIcon size={16} />,
+    desktop: <ComputerIcon size={16} />,
+  },
+};
+
+/**
+ * Any of a few options (#177): chips in one wrapping row, each pressed or
+ * not. Nothing picked leaves the setting out.
+ */
 function ManyChoice({
   field,
   value,
@@ -153,28 +171,38 @@ function ManyChoice({
         role="group"
         aria-labelledby={partIds(id).label}
         aria-describedby={describedBy(id, field)}
-        className="flex flex-wrap gap-x-4 gap-y-1"
+        className="flex flex-wrap gap-1.5"
       >
-        {field.options.map((option) => (
-          <label
-            key={String(option)}
-            className="flex min-h-8 items-center gap-2"
-          >
-            <input
-              type="checkbox"
-              className="accent-lv-primary size-5"
-              checked={picked.includes(option)}
+        {field.options.map((option) => {
+          const on = picked.includes(option);
+          return (
+            <button
+              key={String(option)}
+              type="button"
+              aria-pressed={on}
               disabled={disabled}
-              onChange={(e) => {
+              data-option={String(option)}
+              className={`text-small inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border-2 px-3 font-[inherit] font-semibold transition-colors motion-reduce:transition-none ${
+                on
+                  ? 'bg-lv-primary text-lv-on-primary border-lv-primary'
+                  : 'border-lv-field-border bg-lv-card text-lv-text hover:border-lv-link'
+              }`}
+              onClick={() => {
                 const next = field.options.filter((o) =>
-                  o === option ? e.target.checked : picked.includes(o)
+                  o === option ? !on : picked.includes(o)
                 );
                 onChange(next.length ? next : undefined);
               }}
-            />
-            {optionName(field, option)}
-          </label>
-        ))}
+            >
+              {on ? (
+                <CheckIcon size={16} />
+              ) : (
+                (CHIP_ICONS[field.name]?.[String(option)] ?? null)
+              )}
+              {optionName(field, option)}
+            </button>
+          );
+        })}
       </div>
     </FieldRow>
   );
