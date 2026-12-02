@@ -25,6 +25,9 @@ const APP = 'http://localhost:3100';
 const ENDPOINT = `${APP}/mcp`;
 const SECRET = 'e2e-agent-signing-secret-not-a-real-one-0000000000';
 const CLIENT_SECRET = 'e2e-agent-client-secret';
+// The stand-in Buildbase's signed-in creator (CREATOR in e2e/mock-buildbase.mjs):
+// a token names the same person the page's session does.
+const CREATOR_ID = 'e2e0000000000000000000c1';
 
 /** A call as Buildbase signs it: an HS256 JWT with the agent client's secret. */
 function fromBuildbase(claims: Record<string, unknown>) {
@@ -44,7 +47,7 @@ function fromBuildbase(claims: Record<string, unknown>) {
 
 /** A grant as Buildbase sends it to the token route. */
 const grant = (sessionId: string, more: Record<string, unknown> = {}) => ({
-  id: 'e2e-agent-user',
+  id: CREATOR_ID,
   email: 'creator@example.com',
   clientId: 'e2e-agent',
   scope: ['sites:read'],
@@ -271,7 +274,7 @@ test('Buildbase mints a token, and disconnecting the agent ends it', async ({
 
   const revoked = await request.post('/api/agent/token/revoke', {
     headers: fromBuildbase({
-      userId: 'e2e-agent-user',
+      userId: CREATOR_ID,
       clientId: 'e2e-agent-5',
       reason: 'user_disconnected',
     }),
@@ -286,7 +289,7 @@ test('the token route refuses a revoke call and a grant with no agent', async ({
 }) => {
   for (const claims of [
     {
-      userId: 'e2e-agent-user',
+      userId: CREATOR_ID,
       clientId: 'e2e-agent',
       reason: 'token_revoked',
     },
@@ -304,7 +307,7 @@ test('the token route refuses a revoke call and a grant with no agent', async ({
 
 test('a revoke call that names no agent is refused', async ({ request }) => {
   const answer = await request.post('/api/agent/token/revoke', {
-    headers: fromBuildbase({ userId: 'e2e-agent-user', reason: 'x' }),
+    headers: fromBuildbase({ userId: CREATOR_ID, reason: 'x' }),
     data: {},
   });
   expect(answer.status()).toBe(400);

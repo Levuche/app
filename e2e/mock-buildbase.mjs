@@ -36,7 +36,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 
-// The same values are in e2e/auth.spec.ts.
+// The same values are in e2e/auth.spec.ts (and CREATOR.id in e2e/agent.spec.ts).
 const CODE = 'E2EsignInCode0000000000000000000';
 const SESSION = 'e2e-session';
 const CREATOR = {
