@@ -194,3 +194,14 @@ with where it was caught and the code the page shows.
 
 Server errors from the Workers stay in Cloudflare's Workers observability.
 Sending them to New Relic too is a Cloudflare setting, not code: see #204.
+
+## Live chat (Crisp)
+
+"Chat with us" in the account menu opens Crisp (`src/lib/crisp.ts`), the
+way Buildbase's console offers it. It shows only when the repository
+variable `CRISP_WEBSITE_ID` is set (Crisp > Settings > Website settings >
+Setup instructions, a public id); the dev deploy job passes it, production
+doesn't yet. Crisp loads on the first press, so nobody who never chats gets
+its cookies. It is told the Buildbase user id, never an email or a name,
+and signing out resets its session. Its hosts are in the CSP
+(`client.crisp.chat`, `*.crisp.chat` over https and wss).
