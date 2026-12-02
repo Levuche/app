@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { mintAgentToken } from '@buildbase/sdk/mcp';
 import {
   expect,
@@ -25,6 +25,13 @@ const APP = 'http://localhost:3100';
 const ENDPOINT = `${APP}/mcp`;
 const SECRET = 'e2e-agent-signing-secret-not-a-real-one-0000000000';
 const CLIENT_SECRET = 'e2e-agent-client-secret';
+/**
+ * The creator the stand-in Buildbase signs in for an `e2e-*` session
+ * (creator() in e2e/mock-buildbase.mjs): a token names the same person the
+ * page's session does, so the creator sees what their agent asked.
+ */
+const creatorOf = (session: string) =>
+  createHash('sha256').update(session).digest('hex').slice(0, 24);
 
 /** A call as Buildbase signs it: an HS256 JWT with the agent client's secret. */
 function fromBuildbase(claims: Record<string, unknown>) {
@@ -44,7 +51,7 @@ function fromBuildbase(claims: Record<string, unknown>) {
 
 /** A grant as Buildbase sends it to the token route. */
 const grant = (sessionId: string, more: Record<string, unknown> = {}) => ({
-  id: 'e2e-agent-user',
+  id: creatorOf(sessionId),
   email: 'creator@example.com',
   clientId: 'e2e-agent',
   scope: ['sites:read'],
@@ -271,7 +278,7 @@ test('Buildbase mints a token, and disconnecting the agent ends it', async ({
 
   const revoked = await request.post('/api/agent/token/revoke', {
     headers: fromBuildbase({
-      userId: 'e2e-agent-user',
+      userId: creatorOf('e2e-agent-5'),
       clientId: 'e2e-agent-5',
       reason: 'user_disconnected',
     }),
@@ -286,7 +293,7 @@ test('the token route refuses a revoke call and a grant with no agent', async ({
 }) => {
   for (const claims of [
     {
-      userId: 'e2e-agent-user',
+      userId: creatorOf('e2e-agent-x'),
       clientId: 'e2e-agent',
       reason: 'token_revoked',
     },
@@ -304,7 +311,7 @@ test('the token route refuses a revoke call and a grant with no agent', async ({
 
 test('a revoke call that names no agent is refused', async ({ request }) => {
   const answer = await request.post('/api/agent/token/revoke', {
-    headers: fromBuildbase({ userId: 'e2e-agent-user', reason: 'x' }),
+    headers: fromBuildbase({ userId: creatorOf('e2e-agent-x'), reason: 'x' }),
     data: {},
   });
   expect(answer.status()).toBe(400);

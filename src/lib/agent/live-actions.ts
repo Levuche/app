@@ -78,7 +78,8 @@ async function publishable(actor: Actor, env: ActionEnv, siteId: unknown) {
 }
 
 const noteOf = (value: unknown) => {
-  if (value === undefined) return null;
+  // null is what a request keeps for "no note", read again on Confirm.
+  if (value === undefined || value === null) return null;
   if (typeof value !== 'string' || value.length > NOTE_LENGTH)
     throw new McpToolError(`note is text of up to ${NOTE_LENGTH} characters.`, {
       code: 'invalid_arguments',
