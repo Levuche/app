@@ -465,6 +465,14 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   in the link must be the same address) for profiles. Keep no list of
   sites in the app: a site ui doesn't know becomes a link. If a booking or
   map link should be told apart, that parser belongs in ui first.
+- Component links from the public gallery (website `/components`) come
+  first: `componentChoice` reads them with ui's `readComponentLink`, only
+  from `COMPONENT_LINK_ORIGINS` (levuche.com, www, dev.levuche.com), only
+  for `OFFERED_BLOCKS`, settings through `savedProps`, pictures never
+  (ui drops them). A component link for a block the editor doesn't offer
+  falls through to an ordinary link. The Add sheet links to the gallery
+  (`galleryUrl` in `src/lib/site.ts`: levuche.com in production, the dev
+  site everywhere else).
 - One choice (player, calendar, tickets) is added at once; more (profile:
   card or link; any other page: link, link card, booking page, map, QR
   code) open

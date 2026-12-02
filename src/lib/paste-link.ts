@@ -17,6 +17,7 @@ import {
   calendarEmbed,
   embedFor,
   isSafeHref,
+  readComponentLink,
   socialProfileHref,
   SOCIAL_PLATFORM_INFO,
   SOCIAL_PLATFORMS,
@@ -25,7 +26,12 @@ import {
   type EmbedService,
   type SocialPlatform,
 } from '@levuche/ui';
-import type { EditorBlockType } from './blocks.ts';
+import {
+  blockPanel,
+  isEditorBlock,
+  savedProps,
+  type EditorBlockType,
+} from './blocks.ts';
 
 /** One block a pasted link can become, filled in with the link. */
 export interface LinkChoice {
@@ -56,6 +62,34 @@ export function linkFromPaste(text: string): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * The sites whose component links the editor reads: Levuche's public
+ * gallery (levuche.com/components) and its dev copy. A component link
+ * there is a block and its settings, copied with the gallery's Copy link.
+ */
+export const COMPONENT_LINK_ORIGINS = [
+  'https://levuche.com',
+  'https://www.levuche.com',
+  'https://dev.levuche.com',
+] as const;
+
+/**
+ * The block a component link from the gallery adds, with the settings it
+ * carries (only those the editor keeps; never a picture), or null when the
+ * text isn't one, or names a section the editor doesn't offer yet.
+ */
+export function componentChoice(text: string): LinkChoice | null {
+  const read = readComponentLink(text, COMPONENT_LINK_ORIGINS);
+  if (!read || !isEditorBlock(read.id)) return null;
+  const props = savedProps(read.id, read.settings) ?? {};
+  return {
+    type: read.id,
+    label: blockPanel(read.id)?.label ?? 'Section',
+    hint: 'As shown in the Levuche gallery',
+    props,
+  };
 }
 
 /** The block that plays each service's links. */
@@ -193,6 +227,7 @@ const linkChoice = (link: string, title = linkTitle(link)): LinkChoice => ({
  *
  * - A video, song, playlist, post or recording that a player in ui takes:
  *   that player.
+ * - A component link from Levuche's gallery: that section, as it was shown.
  * - A public calendar, or an event's ticket page: the calendar or tickets.
  * - A social profile: a card with a follow button, or a link.
  * - Any other web page: a link, a card that shows the page's own picture
@@ -203,6 +238,9 @@ const linkChoice = (link: string, title = linkTitle(link)): LinkChoice => ({
 export function linkChoices(text: string): LinkChoice[] {
   const link = linkFromPaste(text);
   if (!link) return [];
+
+  const component = componentChoice(link);
+  if (component) return [component];
 
   const player = playerFor(link);
   if (player) return [player];

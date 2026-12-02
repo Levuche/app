@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../test/load-ui.ts';
 
-const { linkChoices, linkFromPaste, socialProfile } =
+const { componentChoice, linkChoices, linkFromPaste, socialProfile } =
   await import('./paste-link.ts');
+const { componentLink } = await import('@levuche/ui');
 const { blockProblems, isEditorBlock, readyProps, savedProps } =
   await import('./blocks.ts');
 
@@ -187,6 +188,45 @@ test('every choice is a block the editor saves, with the link kept', () => {
       assert.ok(shown.includes(JSON.stringify(link)), what);
     }
   }
+});
+
+test('a component link from the gallery adds that section, as shown', () => {
+  const settings = {
+    name: 'Asha Rao',
+    tagline: 'Recipes from my grandmother’s kitchen',
+    layout: 'row',
+    avatar: 'https://example.com/me.jpg',
+    tone: 'accent',
+  };
+  for (const origin of ['https://levuche.com', 'https://dev.levuche.com']) {
+    const link = componentLink(origin, 'creator-header', settings);
+    const choices = linkChoices(link);
+    assert.equal(choices.length, 1, link);
+    assert.equal(choices[0].type, 'creator-header');
+    // The picture is left out: the creator adds their own.
+    assert.deepEqual(choices[0].props, {
+      name: 'Asha Rao',
+      tagline: 'Recipes from my grandmother’s kitchen',
+      layout: 'row',
+      tone: 'accent',
+    });
+    assert.deepEqual(
+      savedProps(choices[0].type, choices[0].props),
+      choices[0].props
+    );
+  }
+});
+
+test('a component link elsewhere, or to a section not offered, is a link', () => {
+  const elsewhere = componentLink('https://example.com', 'creator-header', {
+    name: 'Asha',
+  });
+  assert.equal(componentChoice(elsewhere), null);
+  assert.ok(!types(elsewhere).includes('creator-header'));
+  // A block ui has but the editor doesn't offer yet.
+  const countdown = componentLink('https://levuche.com', 'countdown', {});
+  assert.equal(componentChoice(countdown), null);
+  assert.ok(types(countdown).includes('link-list'));
 });
 
 test('an unfinished link in Links is named once, not "in links"', () => {
