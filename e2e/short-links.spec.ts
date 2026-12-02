@@ -26,12 +26,12 @@ async function makeSite(page: Page, name: string, handle = newHandle()) {
   await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
   return {
     id: page
       .url()
       .split('/sites/')[1]
-      .replace(/\/edit$/, ''),
+      .replace(/\/brand\?start=1$/, ''),
     handle,
   };
 }

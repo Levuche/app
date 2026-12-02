@@ -56,6 +56,7 @@ export function BrandScreen({
   const [save, setSave] = useState<Saving>({ kind: 'idle' });
   const [upload] = useState(() => pictureUploader(workspaceId));
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const waiting = useRef(initialDesign);
   const pending = useRef(0);
 
   const run = useCallback(async (work: Promise<EditResult>) => {
@@ -85,8 +86,20 @@ export function BrandScreen({
     return () => window.removeEventListener('beforeunload', warn);
   }, []);
 
+  // Moving on inside the app (Next, another tab) saves a pick still waiting.
+  useEffect(
+    () => () => {
+      if (!timer.current) return;
+      clearTimeout(timer.current);
+      timer.current = undefined;
+      void saveDesign(workspaceId, waiting.current);
+    },
+    [workspaceId]
+  );
+
   const changeDesign = (next: PageDesign) => {
     setDesign(next);
+    waiting.current = next;
     setSave({ kind: 'saving' });
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
