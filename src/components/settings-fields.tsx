@@ -2,6 +2,7 @@
 
 import type { SettingField } from '@levuche/ui';
 import { ChoiceControl } from './settings/choice';
+import { ColourControl } from './settings/colour';
 import { DateTimeControl } from './settings/date-time';
 import { GroupControl } from './settings/group';
 import { ListControl } from './settings/list';
@@ -92,8 +93,9 @@ export function SettingControl(props: ControlProps) {
   switch (props.field.type) {
     case 'text':
     case 'link':
-    case 'colour':
       return <TextControl {...props} />;
+    case 'colour':
+      return <ColourControl {...props} />;
     case 'picture':
       return <PictureControl {...props} />;
     case 'longText':

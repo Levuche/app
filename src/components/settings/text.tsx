@@ -15,11 +15,10 @@ import {
 
 const PLACEHOLDERS: Partial<Record<string, string>> = {
   link: 'https://…',
-  colour: '#ff6600',
 };
 
 /**
- * Words on one line, a link or a colour code: a box beside its label. A
+ * Words on one line or a link: a box beside its label. A
  * link is completed to https:// when the box is left ("example.com/cakes"),
  * and one that still isn't a link says so under its row, not only in the
  * list of what's left to finish.
