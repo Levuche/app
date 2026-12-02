@@ -27,6 +27,7 @@ import {
   glowCorner,
   gradientAngle,
   gradientMoves,
+  starsTwinkle,
   hasOwnColors,
   PAGE_BACKGROUNDS,
   type PageDesign,
@@ -39,6 +40,7 @@ import {
   withGlowCorner,
   withGradientAngle,
   withGradientMove,
+  withStarsTwinkle,
   withLook,
   withLookColors,
   withPageBackground,
@@ -112,6 +114,7 @@ export function DesignPanel({
   const corner = glowCorner(design);
   const angle = gradientAngle(design);
   const moves = gradientMoves(design);
+  const twinkles = starsTwinkle(design);
   const picture = designPicture(design);
   // The last picture, so picking another background and back keeps it,
   // with its cover and position.
@@ -453,6 +456,26 @@ export function DesignPanel({
               </span>
             </label>
           </>
+        ) : null}
+        {twinkles !== undefined ? (
+          <label className="mt-3 ml-8 flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              data-stars-twinkle
+              checked={twinkles}
+              onChange={(event) =>
+                onDesign(withStarsTwinkle(design, event.target.checked))
+              }
+              className="mt-0.5 size-5 shrink-0"
+            />
+            <span className="flex flex-col">
+              <span className="font-semibold">Twinkle as the page opens</span>
+              <span className={hint}>
+                Under five seconds, and never for visitors who ask for less
+                motion.
+              </span>
+            </span>
+          </label>
         ) : null}
         {corner ? (
           <fieldset className="mt-4 ml-8 border-0 p-0">

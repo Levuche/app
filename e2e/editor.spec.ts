@@ -703,6 +703,52 @@ test('a creator runs two colours behind the page (#3)', async ({ page }) => {
   await expect(drift).toHaveCount(0);
 });
 
+test('a creator puts twinkling stars behind the page (#3)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Stars');
+  await page.goto(`/sites/${id}/edit?tab=design`);
+  const backgrounds = page.locator('[data-page-backgrounds]');
+  await backgrounds.getByRole('radio', { name: /^Stars/ }).check();
+  // They twinkle as the page opens unless the creator says otherwise.
+  const twinkle = page.getByRole('checkbox', {
+    name: /^Twinkle as the page opens/,
+  });
+  await expect(twinkle).toBeChecked();
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  // Drawn in the page's colours, under the words.
+  await seePreview(page);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  await expect(preview).toHaveAttribute('data-page-background', 'pattern');
+  await expect(preview).toHaveAttribute('data-page-pattern', 'stars');
+  await expect(preview).toHaveAttribute('data-page-background-move', 'true');
+  await expect(preview).toHaveAttribute('style', /--page-ink:\s*color-mix\(/);
+  const mask = await preview.evaluate((element) => {
+    const layer = getComputedStyle(element, '::before');
+    return layer.maskImage || layer.webkitMaskImage;
+  });
+  expect(mask).toContain('data:image/svg+xml');
+  const edit = page
+    .locator('[data-editor-bar]')
+    .getByRole('button', { name: 'Edit', exact: true });
+  if (await edit.isVisible()) await edit.click();
+
+  // Still stars are kept through a reload; other backgrounds have no twinkle.
+  await twinkle.uncheck();
+  await saved(page);
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(
+    backgrounds.getByRole('radio', { name: /^Stars/ })
+  ).toBeChecked();
+  await expect(twinkle).not.toBeChecked();
+  await backgrounds.getByRole('radio', { name: /^Dots/ }).check();
+  await expect(twinkle).toHaveCount(0);
+});
+
 test('a creator puts their own picture behind the page (#3)', async ({
   page,
 }) => {

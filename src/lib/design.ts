@@ -83,6 +83,12 @@ export const PAGE_BACKGROUNDS = [
     hint: 'A faint grid.',
     background: { type: 'pattern', pattern: 'grid' },
   },
+  {
+    id: 'stars',
+    label: 'Stars',
+    hint: 'Little stars joined by faint lines, like constellations.',
+    background: { type: 'pattern', pattern: 'stars', opacity: 24, move: true },
+  },
 ] as const satisfies readonly {
   id: string;
   label: string;
@@ -641,6 +647,29 @@ export function withGradientMove(
   if (designPageBackground(design) !== 'gradient') return design;
   const background = design.background as PageBackground & {
     type: 'gradient';
+  };
+  return { ...design, background: { ...background, move } };
+}
+
+/**
+ * Whether the design's stars twinkle twice as the page opens (#3), if it
+ * has stars. ui plays it in under five seconds, so it needs no pause, and
+ * never for visitors who ask for less motion.
+ */
+export function starsTwinkle(design: PageDesign): boolean | undefined {
+  if (designPageBackground(design) !== 'stars') return undefined;
+  const background = cleanPageBackground(design.background);
+  return background?.type === 'pattern' ? background.move : undefined;
+}
+
+/** The design's stars set to twinkle as the page opens, or to stay still. */
+export function withStarsTwinkle(
+  design: PageDesign,
+  move: boolean
+): PageDesign {
+  if (designPageBackground(design) !== 'stars') return design;
+  const background = design.background as PageBackground & {
+    type: 'pattern';
   };
   return { ...design, background: { ...background, move } };
 }
