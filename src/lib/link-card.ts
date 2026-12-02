@@ -1,32 +1,16 @@
 import { getUser } from '@/lib/buildbase';
-import { fileUrl, keepPicture } from '@/lib/files';
-import {
-  canFetchLink,
-  fetchLinkPage,
-  fetchLinkPicture,
-  readLinkDetails,
-} from '@/lib/link-details';
-import { MAX_PICTURE_BYTES } from '@/lib/pictures';
+import { type LinkCardDetails, linkCardDetails } from '@/lib/link-card-details';
+import { canFetchLink } from '@/lib/link-details';
 import { linkReadsUsedUp } from '@/lib/rate-limit';
-import { appUrl } from '@/lib/site';
 import { database, fileBucket, getSite, SITE_EDIT } from '@/lib/sites';
 
-/** What a link card can be filled in with, read from its page (#5). */
-export type LinkCardDetails = {
-  title?: string;
-  detail?: string;
-  image?: string;
-  imageAlt?: string;
-  favicon?: string;
-};
+export type { LinkCardDetails };
 
 export type LinkCardRead = { ok: LinkCardDetails } | { error: string };
 
 /**
- * Reads the page a link card points to (#5): its title, description,
- * preview picture and icon. The pictures are copied into the site's own
- * pictures, so the live page never loads from the other site. Anything that
- * can't be read is left out; the card keeps what the creator gave it.
+ * Reads the page a link card points to (#5), for the editor: see
+ * linkCardDetails, which agents' read_link_card shares.
  *
  * The editor asks for this through POST /api/sites/[workspaceId]/link-card,
  * not a server action: Next.js runs a page's server actions one after
@@ -48,34 +32,12 @@ export async function readLinkCard(
       error: 'Too many links read at once. Wait a minute and try again.',
     };
 
-  const page = await fetchLinkPage(link);
-  if (!page) return { error: 'That link’s page couldn’t be read.' };
-  const read = readLinkDetails(page.html, page.url);
-
-  const db = await database();
-  const bucket = await fileBucket();
-  const keep = async (address: string | undefined) => {
-    if (!address) return undefined;
-    const bytes = await fetchLinkPicture(address, MAX_PICTURE_BYTES);
-    if (!bytes) return undefined;
-    const kept = await keepPicture(db, bucket, {
-      siteId: site.id,
-      by: user.id,
-      bytes,
-    });
-    return 'file' in kept ? fileUrl(appUrl, kept.file.id) : undefined;
-  };
-  const [image, favicon] = await Promise.all([
-    keep(read.image),
-    keep(read.icon),
-  ]);
-  return {
-    ok: {
-      title: read.title,
-      detail: read.detail,
-      image,
-      imageAlt: image ? read.imageAlt : undefined,
-      favicon,
-    },
-  };
+  const details = await linkCardDetails(await database(), await fileBucket(), {
+    siteId: site.id,
+    by: user.id,
+    link,
+  });
+  return details
+    ? { ok: details }
+    : { error: 'That link’s page couldn’t be read.' };
 }

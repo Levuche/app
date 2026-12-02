@@ -15,16 +15,11 @@ import { appUrl } from '@/lib/site';
 import { agentCallsUsedUp } from '@/lib/limiters';
 import { database, fileBucket } from '@/lib/sites';
 import { agentRevocations } from './revocations';
-import { designTools } from './design-tools';
-import { draftTools } from './draft-tools';
-import { uploadPicture } from './picture-tool';
-import { policyTools } from './policy-tools';
+import { agentTools, BUILTIN_TOOLS, MCP_PATH } from './catalog';
 import { agentPrompts } from './prompts';
-import { publishSite } from './publish-tool';
-import { type AgentContext, readTools, SCOPES } from './tools';
+import { type AgentContext, SCOPES } from './tools';
 
-/** Where the MCP server answers. */
-export const MCP_PATH = '/mcp';
+export { MCP_PATH };
 
 interface AgentSecrets {
   /** Signs agents' tokens and seals the Buildbase session inside them. */
@@ -80,17 +75,9 @@ export async function agentStack(): Promise<AgentStack | null> {
     mcp: {
       path: MCP_PATH,
       serverInfo: { name: 'levuche', version: '0.1.0' },
-      tools: [
-        ...readTools,
-        ...draftTools,
-        ...designTools,
-        ...policyTools,
-        uploadPicture,
-        publishSite,
-      ],
-      // Only the creator's own profile from Buildbase's built-in tools:
-      // the rest act on workspaces and billing outside the app's rules.
-      builtinTools: { include: ['get_user_profile'] },
+      // catalog.ts lists them, so GET /api/agent/tools shows the same.
+      tools: agentTools,
+      builtinTools: { include: [...BUILTIN_TOOLS] },
       scopes: [SCOPES.read, SCOPES.edit],
       auth: {
         resourceMetadataUrl: verifier.resourceMetadataUrl,
