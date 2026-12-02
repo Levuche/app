@@ -52,7 +52,11 @@ what your page is for, and the agent works through it step by step.
   the page. It asks you first in the same way, and it can never change or
   remove you.
 
-It can't yet publish a policy or buy a page. An agent can make up to 120 requests a minute.
+- Ask you to buy a page so it can go live. This always waits for you,
+  whatever you chose: you confirm in Levuche and pay on the checkout page
+  yourself. The agent never sees the payment.
+
+It can't yet publish a policy. An agent can make up to 120 requests a minute.
 
 ## Publish what it changed
 

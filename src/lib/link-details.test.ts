@@ -8,6 +8,7 @@ import {
   fetchLinkPage,
   fetchLinkPicture,
   fillLinkCard,
+  refreshLinkCard,
   MAX_TITLE,
   plainText,
   readLinkDetails,
@@ -246,4 +247,45 @@ test('a card is filled only where the creator left it as it started', () => {
   );
   // Nothing read: nothing to save.
   assert.equal(fillLinkCard({ title: 'x' }, {}, 'x'), null);
+});
+
+test('reading the page again brings the card up to date', () => {
+  const card = {
+    href: 'https://riya.example.com/',
+    title: 'My shop',
+    detail: 'Old line',
+    image: 'https://app.example.com/files/9',
+    imageAlt: 'An old loaf',
+    look: 'wide',
+  };
+  // The page's title, line, picture and icon replace the card's; its look
+  // and link stay.
+  assert.deepEqual(
+    refreshLinkCard(card, {
+      title: 'Riya’s bakery',
+      detail: 'Sourdough every morning.',
+      image: 'https://app.example.com/files/1',
+      imageAlt: 'A loaf',
+      favicon: 'https://app.example.com/files/2',
+    }),
+    {
+      ...card,
+      title: 'Riya’s bakery',
+      detail: 'Sourdough every morning.',
+      image: 'https://app.example.com/files/1',
+      imageAlt: 'A loaf',
+      favicon: 'https://app.example.com/files/2',
+    }
+  );
+  // What the page leaves out stays, and a new picture with no description
+  // drops the old picture's.
+  const withoutAlt: Record<string, unknown> = { ...card };
+  delete withoutAlt.imageAlt;
+  assert.deepEqual(
+    refreshLinkCard(card, { image: 'https://app.example.com/files/3' }),
+    { ...withoutAlt, image: 'https://app.example.com/files/3' }
+  );
+  // Nothing new on the page: nothing to change.
+  assert.equal(refreshLinkCard(card, { title: 'My shop' }), null);
+  assert.equal(refreshLinkCard(card, {}), null);
 });

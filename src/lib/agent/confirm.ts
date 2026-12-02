@@ -12,8 +12,9 @@ import type { AgentRequest } from './requests.ts';
 export const dashboardActor = (
   user: Pick<IUserProfile, 'id'>,
   workspace: WorkspaceActions,
-  team?: Actor['team']
-): Actor => ({ userId: user.id, via: 'dashboard', workspace, team });
+  team?: Actor['team'],
+  addOns?: Actor['addOns']
+): Actor => ({ userId: user.id, via: 'dashboard', workspace, team, addOns });
 
 /** What a request comes to now, or why it can't happen now. */
 export type Fresh =
@@ -31,6 +32,8 @@ const BASIS_WORDS: Record<string, string> = {
   role: 'Their role on the page changed.',
   member: 'They joined or left the page.',
   invited: 'Their invitation changed.',
+  paid: 'The page was bought meanwhile.',
+  price: 'The price changed.',
 };
 
 async function sha256(text: string) {

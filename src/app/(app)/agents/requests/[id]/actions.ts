@@ -3,6 +3,7 @@
 import { McpToolError } from '@buildbase/sdk/mcp';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { keptOutcome } from '@/lib/agent/buy-action';
 import { dashboardActor, freshRequest } from '@/lib/agent/confirm';
 import { HELD_ACTIONS } from '@/lib/agent/held-actions';
 import { agentRequests, isRequestId } from '@/lib/agent/requests';
@@ -39,10 +40,15 @@ export async function confirmAgentRequest(form: FormData) {
     back(id);
   }
 
-  const actor = dashboardActor(user, bb.workspace, {
-    users: bb.users,
-    invitations: bb.invitations,
-  });
+  const actor = dashboardActor(
+    user,
+    bb.workspace,
+    {
+      users: bb.users,
+      invitations: bb.invitations,
+    },
+    bb.addOns
+  );
   const env = { db, files: await fileBucket().catch(() => undefined) };
   const fresh = await freshRequest(request, actor, env);
   if (!fresh.ok) back(id, 'cant');
@@ -50,9 +56,14 @@ export async function confirmAgentRequest(form: FormData) {
   if (!(await store.claim(id, user.id))) back(id);
 
   const action = HELD_ACTIONS.get(request.tool)!;
+  let checkout: string | null = null;
   try {
     const outcome = await action.run(actor, env, fresh.prepared.args);
-    await store.finish(id, 'done', outcome);
+    // A buy opens the checkout in the creator's browser; the request keeps
+    // only that it started, so the agent never sees where to pay.
+    if (typeof outcome.checkout_url === 'string')
+      checkout = outcome.checkout_url;
+    await store.finish(id, 'done', keptOutcome(outcome));
   } catch (error) {
     const message =
       error instanceof McpToolError
@@ -65,6 +76,7 @@ export async function confirmAgentRequest(form: FormData) {
     if (!(error instanceof McpToolError)) console.error(error);
   }
   revalidatePath('/', 'layout');
+  if (checkout) redirect(checkout);
   back(id);
 }
 
