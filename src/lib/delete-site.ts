@@ -55,6 +55,9 @@ export async function purgeDeletedSites(
       db.prepare('DELETE FROM pages WHERE site_id = ?1').bind(id),
       // The pins first, as they point at policy versions.
       db.prepare('DELETE FROM version_policies WHERE site_id = ?1').bind(id),
+      // The sale pins too; the confirmations and consents they point at
+      // are records and stay (migrations/0017_selling.sql).
+      db.prepare('DELETE FROM version_sales WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM policies WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM short_links WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM versions WHERE site_id = ?1').bind(id),

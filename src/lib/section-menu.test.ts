@@ -14,9 +14,12 @@ const {
   SHOWN_GROUPS,
   PACK_NAMES,
   PAID_PACKS,
+  SELLING_CHOICES,
   canAdd,
   findSections,
   packSections,
+  sectionChoices,
+  shownGroups,
 } = await import('./section-menu.ts');
 const { isEditorBlock } = await import('./blocks.ts');
 
@@ -184,4 +187,41 @@ test('search finds sections by name, what they are for and group', () => {
   // A pack's name finds its sections.
   assert.ok(types('developer pack').includes('tech-stack'));
   assert.deepEqual(types('swipe'), ['image-carousel']);
+});
+
+test('selling sections show only for a page in the selling pilot, and are not added yet', () => {
+  // By default, and for a page outside the pilot: none.
+  for (const options of [undefined, { selling: false }]) {
+    const choices = sectionChoices(options);
+    assert.ok(choices.every((c) => c.type !== 'featured-pack' && !c.soon));
+    assert.ok(
+      findSections('featured product', undefined, options).every(
+        (c) => c.type !== 'featured-pack'
+      )
+    );
+    assert.deepEqual(shownGroups(options), shownGroups());
+  }
+  assert.deepEqual(sectionChoices(), SECTION_CHOICES);
+
+  // In the pilot: listed under Selling, said to come next, never added.
+  const selling = { selling: true };
+  const featured = sectionChoices(selling).find(
+    (c) => c.type === 'featured-pack'
+  );
+  assert.ok(featured);
+  assert.equal(featured.label, 'Featured product');
+  assert.equal(featured.soon, true);
+  assert.equal(canAdd(featured), false);
+  assert.ok(SELLING_CHOICES.every((c) => c.soon && !canAdd(c)));
+  assert.ok(shownGroups(selling).some((g) => g.id === 'selling'));
+  assert.ok(
+    findSections('featured product', 'selling', selling).some(
+      (c) => c.type === 'featured-pack'
+    )
+  );
+  // Every other section is still listed once.
+  assert.equal(
+    sectionChoices(selling).length,
+    SECTION_CHOICES.length + SELLING_CHOICES.length
+  );
 });

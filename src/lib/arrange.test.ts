@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   type Limits,
   nudge,
+  placeBelow,
   placeSection,
   placeWords,
   readArrangement,
@@ -115,4 +116,34 @@ test('a place reads out in words', () => {
     placeWords('Links', { i: 'links', x: 4, y: 0, w: 6, h: 1 }),
     'Links: column 5, row 1, 6 columns wide, 1 row tall.'
   );
+});
+
+test('a section added below another lands right under it, and the rest make room', () => {
+  const added = { i: 'video', x: 0, y: 99, w: 6, h: 2 };
+  assert.deepEqual(placeBelow(page, added, 'links'), [
+    { i: 'profile', x: 0, y: 0, w: 4, h: 6 },
+    { i: 'links', x: 4, y: 0, w: 6, h: 3 },
+    { i: 'video', x: 4, y: 3, w: 6, h: 2 },
+    { i: 'card', x: 4, y: 5, w: 6, h: 2 },
+  ]);
+  // A copy of the profile, as wide as it, goes under it on the left.
+  const copy = { i: 'copy', x: 0, y: 99, w: 4, h: 6 };
+  assert.deepEqual(
+    placeBelow(page, copy, 'profile').find((item) => item.i === 'copy'),
+    { i: 'copy', x: 0, y: 6, w: 4, h: 6 }
+  );
+  // Too wide to start where the section above does: it keeps to the grid.
+  const wide = { i: 'wide', x: 0, y: 99, w: 8, h: 1 };
+  assert.deepEqual(
+    placeBelow(page, wide, 'links').find((item) => item.i === 'wide'),
+    { i: 'wide', x: 2, y: 6, w: 8, h: 1 }
+  );
+  // With nothing to go under on this screen, it goes at the bottom.
+  assert.deepEqual(placeBelow(page, { ...added, x: 0 }, 'gone').at(-1), {
+    i: 'video',
+    x: 0,
+    y: 6,
+    w: 6,
+    h: 2,
+  });
 });

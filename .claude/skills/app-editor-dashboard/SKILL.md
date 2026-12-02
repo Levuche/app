@@ -162,6 +162,27 @@ what's my link. Visits and clicks join as a fourth with #27.
   `useLinkStatus`), a spinner while the next screen loads. There's no
   `loading.tsx`: each screen draws its own `SiteTabs`, so one would blank
   the tabs.
+- Seller terms change card (#198, `terms-change.tsx`), editors only, first
+  in the left column: `section[data-terms-change=<version>]` "Seller terms
+  change on [date]" (after the date "Seller terms changed on [date]"), a
+  `[data-fee-rise]` line for a fee rise (PROPOSAL wording, 30 days'
+  notice, both for counsel), and "See what's changing" opening
+  `Sheet#terms-sheet`: `[data-terms-change-line]` items, one
+  `[data-section-net=<blockId>]` per live section on sale ("You get about
+  $X, from [date] $Y"), or `[data-terms-cant-show]`, the link to
+  `${site.websiteUrl}/seller-terms`, and Agree (a form for
+  `terms-actions.ts` `agreeToSellerTerms`, which recomputes the card and
+  records one `consents` row with the fee shown; `BILLING_MANAGE` only,
+  others read "ask an admin"). Agree shows only when the card is `ready`
+  (the new fee is readable in Buildbase). The outcome is
+  `?done=terms-agreed|terms-changed|terms-failed`, a
+  `p[role=status][data-terms-outcome]`. The card comes from
+  `loadTermsChange` (`src/lib/selling.ts`) and `termsChangeCard`
+  (`src/lib/selling/terms-change.ts`): no card and no Buildbase read for a
+  page that never agreed to the Seller terms. Nets use
+  `feeSplitForNow` (`src/lib/selling/fees.ts`, Buildbase's rule plus the
+  deploy's `STRIPE_FEE_ESTIMATE`), which kit's `feeSplit` replaces.
+  e2e: `seller-terms.spec.ts`, with the stand-in's `/e2e/fee-rule`.
 - "Your link" card: address (a link when live), `status.detail`,
   `CopyAddress` with `share` (primary when nothing else is next, outline
   otherwise; none until live). `PausedNotice` when paused.
@@ -473,6 +494,16 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   setting the panel can't show, or draws a `<button>`, `<form>` or
   `<iframe>` (Profile's motion pause button aside). Selling cards
   (booking, membership) link to `href` while `sell` waits on #28.
+  Selling sections (#186): `SELLING_CHOICES` (today Featured product,
+  `featured-pack`) are listed only when `sellingVisible(site, env)` is
+  true (`SELLING=on` and the page in the selling pilot); the page passes
+  `selling` to `PageEditor` and on to `SectionPicker`, which uses
+  `sectionChoices`/`shownGroups`/`findSections` with `{ selling }`. They
+  carry `soon: true`, so `canAdd` is false: picking one opens a note
+  ("Putting things on sale comes next…", `data-section-soon`) with Back
+  to sections. Their name, line ("One product with a Buy button",
+  PackLockFlow), group label and that note come from
+  `src/lib/selling-copy.ts` (below). The kill switch never hides them; it only stops orders.
   Left out for now: players and embeds (dead on live pages), forms,
   `client` blocks, feeds and products; paid-pack sections are listed
   locked (`LOCKED_LABELS` names each, `LOCKED_HINTS` rewords a registry
@@ -672,7 +703,16 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
 - Where: right after the selected block (the profile when the editor
   opens), at the end when none is. `addAt` returns the new block. The grid
   places it on every screen (`besideLayouts`; a saved arrangement goes
-  through ui's `fitLayout`, which adds new blocks at the bottom).
+  through ui's `fitLayout`, which adds new blocks at the bottom). A block
+  added with `after` (Add below, a paste with a section selected,
+  Duplicate, which passes `copy`) is noted in the `added` ref; an effect
+  after the next render runs `placeAdded` (arrange-board.tsx) on each
+  screen with a saved arrangement: right under `after`, at its left edge
+  (`placeBelow` in arrange.ts), a copy at its original's size kept to
+  `limitsFor`, anything else at the size `fitLayout` gives, then saves it
+  through `changeLayout`. Screens the grid arranges need nothing. Don't
+  save an arrangement just because the editor opened: that would mark the
+  draft changed.
 - Arrange (#9): the preview header's **Arrange** (`[data-arrange-toggle]`,
   `beside` frame and editors only) swaps the preview for `ArrangeBoard`
   (`edit/arrange-board.tsx`, `[data-arrange=<screen>]`): its own "Arrange
@@ -827,6 +867,46 @@ bordered `data-agent-changes` region "Changed by an AI agent"
 editor's sheet shows "Look over the changes" (a link here) instead of its
 form while `publishing.byAgents` (docs/AGENTS.md).
 
+### Selling checks on Publish (#192)
+
+- One list, `sellingGates(draft, context)` (`src/lib/selling/gates.ts`,
+  pure), runs on the editor's Publish sheet, this screen, `publishSite` and
+  the agent's `publish_site`. Its context comes only from
+  `loadSellingContext` (`src/lib/selling.ts`), the one place that asks
+  Buildbase about selling (seller, items) with the creator's session.
+- Free sections go ahead (rule 14): `needsSellingCheck(draft)` is false for
+  a page with no `sell` ref, no `selling`-group section and no paid-pack
+  section (the pasted-link players in `KEPT_FREE` count as free). Then
+  nothing is loaded, no hidden `sellingSeen`, no lines, no summary, and the
+  button keeps its word. The e2e test `selling-gates.spec.ts` guards it,
+  with the stand-in's `/e2e/reads` showing no seller or item read.
+- Lines are `<li data-needs-fix data-selling-gate=<code>>` in the same list
+  as `publishProblems`, one fix each (`gateLine`, words from
+  `selling-copy.ts`). Fixes go to `sellingPaths(workspaceId)`: `/publish#buy`
+  (the buy box has `id="buy"`), `/selling` and `/settings?open=selling`
+  (Start selling and Settings > Selling, #187), `?open=policies`,
+  `?open=packs` (#196) or the section (`edit?block=<id>`; the sheet opens
+  it in place). `selling-off` opens the first selling section.
+- Anything unread fails closed: `SellingCantCheck` (`role=alert`,
+  `data-selling-cant-check`) instead of the form; payouts paused is only a
+  `PayoutsPaused` note (`data-payouts-paused`) above the form.
+- All clear: `SellingSummary` ("Selling on this page", one
+  `data-sale-row` per section) and the button reads "Publish and put N
+  things on sale" (`publishLabel`). "You get about" joins each row once kit
+  releases `feeSplit` (#189). The hidden `sellingSeen` is `salesSeen`;
+  `publishSite` answers `done=selling-changed` when the sales differ, and
+  `done=selling-<code>` / `selling-cant-check` when a gate holds
+  (`sellingRefusalWords` words them). It then pins the sales' confirmation
+  ids to the new version (`version_sales`, see `app-data`).
+- Start selling records the account holder and the Seller terms (#187):
+  until then `SELLER_TERMS_VERSIONS` is empty, every selling page shows
+  terms-stale, and the all-clear is covered by unit tests only. Test builds
+  set the versions through the `SELLER_TERMS_VERSIONS` env (JSON, in
+  `e2e/e2e.env`); a deploy leaves it unset. A new version (#198) holds
+  terms-stale only from its date; agreeing early on Home is kept, and a
+  terms or fee change never makes a sale card stale (`cardCurrent` reads
+  six keys only).
+
 The buy box's button is `BuyButton` (`src/components/buy-button.tsx`): a
 plain submit for `buySite` that also sends the analytics event
 `checkout_opened` (`value` in major units from `priceValue`, `currency`).
@@ -856,6 +936,18 @@ a name, email or page address.
   `/app-path`; anything else keeps its words and loses the link. Straight
   quotes become curly ones outside code. The file's `#` is the screen's h1
   (`text-title`), `##` is h2 (`text-section`), `###` h3 (`text-item`).
+- **Pictures in guides**: a line that is only `![words](pictures/name.png)`
+  (lower-case, hyphens, PNG) is a picture, drawn as a bordered `<img>` from
+  `/guide-pictures/name.png` at 1280x800 (`PICTURE_SIZE`), lazy, with
+  `data-guide-picture`; any other image line stays words. Search leaves
+  pictures out. `help.test.ts` fails while a named file is missing from
+  `public/guide-pictures/`, isn't 1280x800, or sits there unused.
+- **Taking them**: `e2e/help-pictures.spec.ts` (desktop project, not on
+  previews) makes two pages and saves each screen at 1280x800, light, in
+  `test-results/help-pictures/`; CI keeps that folder as the `help-pictures`
+  artifact for 14 days. This sandbox can't download artifacts (the blob
+  host is refused), so copy them in from a machine that can, or run the
+  spec where Playwright's browser is installed.
 - **Search** `searchGuides` matches every word against the starts of words
   (title 3, summary and headings 2, the rest 1), ignoring case, accents and
   apostrophes. `HelpSearch` (client) filters as you type and keeps
@@ -890,6 +982,27 @@ help-panel.tsx`) wraps the `(app)` layout with `GUIDES` (about 10 KB of
   steps, then "If something goes wrong" quoting the screen's own messages).
   Name buttons exactly as the screen does, in bold. Only features that are
   on `dev`. Pictures or recordings of the steps are still to come (#37).
+
+## Selling words (`src/lib/selling-copy.ts`, #194)
+
+- Every selling string a creator or buyer reads lives there, word for word
+  from the selling boards (design PR #42: StartSellingFlow, SaleCardFlow,
+  BuyerPreviewFlow, BuyerJourneyFlow, SellingPublishFlow, PackLockFlow).
+  Don't write selling words in a component; add them there and import.
+- Placeholders on the boards (`$[PRICE]`, `[FEE]%`, `[Section]`) are
+  function parameters: prices from the product, fees from `feeSplit`. No
+  money number in the file; the test fails on one (`$1`, `5%`).
+- Exports: `CREATOR_SELLING_WORDS`, `BUYER_SELLING_WORDS` (banned words and
+  "pack" checked), `SECTION_PACK_WORDS` (Levuche's own packs, the one place
+  "pack" is right), `STAFF_SELLING_WORDS` (/staff, may say Buildbase),
+  `STRIPE_AGREEMENT_SENTENCE` (the one exemption). Codes: `SELL_STATES`
+  (the section's four states, kept here until the app's ui pin has them),
+  `BUY_STATES` (/buy), `SELLING_GATES` (a new gate needs its Needs a fix
+  words or the test fails).
+- Wording the boards' agent wrote and the owner hasn't read yet is listed
+  in the file's top comment (Start selling step titles; Needs a fix for
+  selling-off, holder-missing, sell-kind; payouts paused; can't check).
+  Change it there when the owner answers.
 
 ## Decisions the owner made (keep them)
 
