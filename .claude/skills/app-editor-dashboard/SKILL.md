@@ -12,20 +12,21 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 
 ## Routes
 
-| Route                                     | File(s) in `src/app/`                                       | What                                                                |
-| ----------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------- |
-| `/`                                       | `(app)/page.tsx`                                            | 0 sites → `/new`; 1 → its Home; more → "Your sites" grid            |
-| `/new`                                    | `(app)/new/{page,new-site-form,actions}.tsx`                | name + handle with live check, `createSite`, then the Brand step    |
-| `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                        |
-| `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                         |
-| `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)             |
-| `/sites/[workspaceId]/settings`           | `settings/page.tsx`                                         | **Settings tab**: every setting, one row each, More closed          |
-| `/sites/[workspaceId]/policies`           | `policies/{page,policy-cards,policy-actions}.tsx`           | redirects to Settings `?open=policies`; cards and action live here  |
-| `…/policies/new`, `…/policies/[policyId]` | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | `new` redirects to Settings; a written policy's editor and versions |
-| `/staff`, `/staff/reports/[id]`           | `(app)/staff/…`                                             | moderation (staff only)                                             |
-| `/report/[handle]`                        | `report/[handle]/…`                                         | public report form, no sign-in                                      |
-| `/draft/[token]`, `/preview`              |                                                             | private draft, sample page                                          |
-| `/help`, `/help/[guide]`                  | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                   |
+| Route                                     | File(s) in `src/app/`                                       | What                                                                  |
+| ----------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
+| `/`                                       | `(app)/page.tsx`                                            | 0 sites → `/new`; 1 → its Home; more → "Your sites" grid              |
+| `/new`                                    | `(app)/new/{page,new-site-form,actions}.tsx`                | name + handle with live check, `createSite`, then the Brand step      |
+| `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                          |
+| `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                           |
+| `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)               |
+| `/sites/[workspaceId]/settings`           | `settings/page.tsx`                                         | **Settings tab**: every setting, one row each, More closed            |
+| `/sites/[workspaceId]/policies`           | `policies/{page,policy-cards,policy-actions}.tsx`           | redirects to Settings `?open=policies`; cards and action live here    |
+| `…/policies/new`, `…/policies/[policyId]` | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | `new` redirects to Settings; a written policy's editor and versions   |
+| `/agents`                                 | `(app)/agents/{page,agent-settings,actions}.tsx`            | AI agents: Ask or Allow per group, what agents asked for (`agentsOn`) |
+| `/staff`, `/staff/reports/[id]`           | `(app)/staff/…`                                             | moderation (staff only)                                               |
+| `/report/[handle]`                        | `report/[handle]/…`                                         | public report form, no sign-in                                        |
+| `/draft/[token]`, `/preview`              |                                                             | private draft, sample page                                            |
+| `/help`, `/help/[guide]`                  | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                     |
 
 ## Shell
 
@@ -35,7 +36,7 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 justify-between gap-4 border-b border-lv-border` with the `levuche`
   wordmark, `SiteSwitcher` (Buildbase workspace switcher kept in step with
   `/sites/<id>`), `AccountMenu` (native `popover`: Account, Security and
-  devices, Help, Cookie settings, Sign out). Text is `text-body` from here
+  devices, AI agents (a link to `/agents`), Help, Cookie settings, Sign out). Text is `text-body` from here
   down. Help is a `<Link href="/help">` that hides the popover in its
   `onClick` (a link can't take `popoverTarget`) and opens the help panel
   (below); a new tab still gets the page.
@@ -97,8 +98,9 @@ page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
   Sales later); rarer things go in Settings. No "Back to" links on tab
   screens.
 - "Make another site" is in the account menu (`AccountMenu`), not on a
-  site's screens. So is **AI agents** (Buildbase's Connected agents
-  screen), only when `agentsOn` (app-agents skill).
+  site's screens. So is **AI agents** (the app's `/agents` screen, which
+  opens Buildbase's Connected agents screen for disconnecting), only when
+  `agentsOn` (app-agents skill).
 - In e2e, scope locators: `getByRole('navigation', { name: 'Your page' })`
   for tabs, `getByRole('main')` for a screen's own buttons.
 

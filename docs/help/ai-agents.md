@@ -6,7 +6,8 @@ in pictures. Nothing it does goes live until you publish it yourself.
 
 ## Connect an agent
 
-1. Open the account menu (your name, top right) and choose **AI agents**.
+1. Open the account menu (your name, top right) and choose **AI agents**,
+   then **See and disconnect your agents**.
 2. Choose **Connect an agent**, then your AI app, and follow its steps. Or
    copy the **Server address** and add it in your AI app's connectors.
 3. Your AI app opens a Levuche sign-in. Sign in, look over what it asks to
@@ -51,10 +52,25 @@ so you can see where each one goes. Look them over, then choose
 If the agent changes your draft again while you're looking, nothing is
 published: the screen shows its new changes for you to check first.
 
+## Choose what an agent may do without asking
+
+Open **AI agents** from the account menu. Under **What agents may do**,
+each group of actions (your live page, your pages, deleting and your team)
+has two choices:
+
+- **Ask me each time** (the first choice): the agent gives you a link, and
+  nothing happens until you look it over and confirm it in Levuche.
+- **Allow without asking**: the agent does it when you ask it to.
+
+Buying a page always asks, and you pay on the checkout page. Your choice
+covers every page you can change. Below it, **What agents asked for** lists
+what your agents asked to do and what came of it.
+
 ## Disconnect an agent
 
-Open **AI agents** from the account menu, find the agent under **Connected
-agents** and choose **Disconnect**. It loses access at once. What it already
+Open **AI agents** from the account menu, choose **See and disconnect your
+agents**, find the agent under **Connected agents** and choose
+**Disconnect**. It loses access at once. What it already
 changed stays in your draft until you change or remove it, and nothing goes
 live until you publish.
 
