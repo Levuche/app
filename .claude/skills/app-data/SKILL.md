@@ -31,6 +31,7 @@ payment details.
 | `0014_agent_uploads`        | `agent_uploads` (site, request key, file id, user id, `created_at`): the picture `upload_picture` kept for that key, so a retry answers with it; a swept picture drops out through the join. Purged with the site.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `0016_agent_requests`       | `agent_requests` (128-bit hex id, user, agent client, workspace, tool, group `live`/`manage`/`delete`/`team`/`billing`, checked `args` JSON, server-written `summary`, `basis` JSON, request key unique per user and agent, `ask`/`allow`, status, `outcome`, 24 h `expires_at`): what an agent asked for beyond the draft, waiting for the creator's Confirm or run at once; one table is the record of what agents did. `agent_settings` (user, group, mode): no row means ask; `billing` has no row. Store: `src/lib/agent/requests.ts` (only the creator's own rows come back; `claim` moves pending to running once; at most `MAX_WAITING` per agent; a disconnect cancels; rows go after 30 days in `purgeOldSites`).                                                                                                                                                                                                                                         |
 | `0017_selling`              | #186. Insert-only (triggers abort UPDATE and DELETE): `consents` (site, user, kind `seller-terms`, doc slug, version, sha256 `text_hash`, `accepted_at`, 2-letter country or NULL, `via` CHECK `dashboard`), `sale_confirmations` (a Put on sale press: block, item, variant, price, amount in minor units, lower-case currency, type, `fee_rule_hash`, `terms_version`, user), `buyer_consents` (order, site, block, item, kind, wording version; UNIQUE(order, kind); no email, name, address or IP), `selling_switches` (log: `ops_flags.selling` or `sites.selling_allowed`, value, actor, at). Pins: `version_sales` (site, version, confirmation; cascades with versions). Switches: `sites.selling_allowed` (0/1, the pilot), `sites.seller_ref`, `sites.selling_holder`, `ops_flags` (only `selling`, the kill switch, seeded 0). Store: `siteStore(...).selling` (`src/lib/selling/records.ts`, reads and inserts only) and `src/lib/selling/switches.ts`. |
+| `0018_terms_fee_versions`   | #198. `consents` gains `fee_rule_hash` (sha256 hex or NULL) and `fee_rule` (Buildbase's fee rule as `feeRuleText` writes it, JSON ≤ 2000 chars, or NULL): the fee shown when the creator agreed, kept so the Home card can show "before" nets. Still insert-only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -196,7 +197,19 @@ id AND workspace_id AND status != 'deleted'`, so another workspace's
 - Purging a deleted site keeps the records; only `version_sales` goes (with
   `versions`, and by an explicit delete in `purgeDeletedSites`).
 - Whether a press or acceptance still holds is computed (`current.ts`:
-  `cardCurrent`, `pageTermsCurrent`), never stored.
+  `cardCurrent`, `pageTermsCurrent`), never stored. `pageTermsCurrent`
+  takes every Seller terms consent of the page (#198): agreeing to an
+  announced version early is kept and counts from its date, and an older
+  version's row still holds until then. `nextTermsToAgree` names the
+  version the Home card asks about (none for a page that never agreed).
+- A consent keeps the fee it was given with (#198): `recordConsent(...,
+{ fee: { hash, rule } })`, the hash 64 hex (else the insert answers
+  null), the rule from `src/lib/selling/fees.ts` `feeRuleText`. A Seller
+  terms version names its fee by `feeRuleHash`
+  (`src/lib/selling/decisions.ts`); "before" is the kept rule, "after" is
+  Buildbase's live rule once its hash matches. Buildbase holds one live
+  fee rule and charges it at once (no scheduled rule), so until the owner
+  sets the new rule the sheet shows today's net only and Agree waits.
 - Switches: `SELLING=on` (deploy), `sites.selling_allowed` (pilot, staff on
   `/staff`) and `ops_flags.selling` (kill switch, off when the row is
   missing). `sellingVisible` = deploy and pilot (sections show);

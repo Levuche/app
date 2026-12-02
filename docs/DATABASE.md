@@ -50,36 +50,38 @@ Publish screen (`0015_agent_page_changes.sql` adds design, layout,
 sharing and policy link changes), `0016_agent_requests.sql` for what agents asked
 to do beyond the draft and each creator's Ask or Allow choice per group, `0014_agent_uploads.sql` for the pictures agents
 copied in, by their request key ([AGENTS.md](AGENTS.md)), and
-`0017_selling.sql` for selling's records and switches (#186):
+`0017_selling.sql` for selling's records and switches (#186), and
+`0018_terms_fee_versions.sql` for the fee kept with a Seller terms consent
+(#198):
 
-| Table                | One row per                                                                                                                  |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `sites`              | creator site (one per Buildbase workspace): status, live version, its policy links                                           |
-| `handles`            | name on levuche.page: a site's current one, an old one held for a while, or reserved                                         |
-| `pages`              | page of a site's draft: address, title, order, home, hidden, removed at next publish                                         |
-| `blocks`             | block on a page: its @levuche/ui type, settings and reading order                                                            |
-| `layouts`            | page and screen (phone, tablet, desktop): where each block sits on the grid                                                  |
-| `versions`           | publish: the whole site as published, with a note, who published it and when                                                 |
-| `reports`            | visitor's report: reason, details and a copy of the live version at that moment                                              |
-| `moderation_log`     | pause, unpause, closed reports or creator's appeal: who, when and why                                                        |
-| `files`              | uploaded picture: its site, type, size in bytes and pixels; the bytes are in R2                                              |
-| `uploads`            | upload address not yet used: the hash of its token, the site, type and size promised                                         |
-| `policies`           | policy a creator writes: its kind, place in the footer, and when it was removed                                              |
-| `policy_versions`    | policy's draft (at most one) or published version: title, address, text, note                                                |
-| `version_policies`   | pin: which version of each policy a page version shows                                                                       |
-| `short_links`        | short link at `/go/<name>`: where it goes, its tracking tags and its clicks                                                  |
-| `report_alerts`      | reported site and UTC day the team was emailed about; cleared after a week                                                   |
-| `agent_revocations`  | creator and AI agent: when the agent was disconnected; older tokens are refused                                              |
-| `agent_changes`      | a section an AI agent added, changed or removed, a page it reordered or laid out, the design, sharing or policy links (0015) |
-| `agent_uploads`      | site and request key: the picture an agent's upload_picture kept                                                             |
-| `agent_requests`     | creator, agent and request key: something an agent asked to do beyond the draft, its summary, status and outcome (30 days)   |
-| `agent_settings`     | creator and group (live, manage, delete, team): "ask" or "allow"; no row means ask, buying always asks                       |
-| `consents`           | agreement a creator accepted for a page (the Seller terms): version, hash of the text shown, when, country; insert-only      |
-| `sale_confirmations` | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type), fee rule hash; insert-only    |
-| `version_sales`      | pin: which Put on sale presses a page version carries                                                                        |
-| `buyer_consents`     | buyer's consent on /buy (the digital-content waiver): order, section, wording version; once per order; no buyer details      |
-| `ops_flags`          | the team's switch for every page at once: today only `selling`, the kill switch (off until turned on)                        |
-| `selling_switches`   | flip of the kill switch or of a page's place in the selling pilot: which, to what, who and when; insert-only                 |
+| Table                | One row per                                                                                                                                              |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sites`              | creator site (one per Buildbase workspace): status, live version, its policy links                                                                       |
+| `handles`            | name on levuche.page: a site's current one, an old one held for a while, or reserved                                                                     |
+| `pages`              | page of a site's draft: address, title, order, home, hidden, removed at next publish                                                                     |
+| `blocks`             | block on a page: its @levuche/ui type, settings and reading order                                                                                        |
+| `layouts`            | page and screen (phone, tablet, desktop): where each block sits on the grid                                                                              |
+| `versions`           | publish: the whole site as published, with a note, who published it and when                                                                             |
+| `reports`            | visitor's report: reason, details and a copy of the live version at that moment                                                                          |
+| `moderation_log`     | pause, unpause, closed reports or creator's appeal: who, when and why                                                                                    |
+| `files`              | uploaded picture: its site, type, size in bytes and pixels; the bytes are in R2                                                                          |
+| `uploads`            | upload address not yet used: the hash of its token, the site, type and size promised                                                                     |
+| `policies`           | policy a creator writes: its kind, place in the footer, and when it was removed                                                                          |
+| `policy_versions`    | policy's draft (at most one) or published version: title, address, text, note                                                                            |
+| `version_policies`   | pin: which version of each policy a page version shows                                                                                                   |
+| `short_links`        | short link at `/go/<name>`: where it goes, its tracking tags and its clicks                                                                              |
+| `report_alerts`      | reported site and UTC day the team was emailed about; cleared after a week                                                                               |
+| `agent_revocations`  | creator and AI agent: when the agent was disconnected; older tokens are refused                                                                          |
+| `agent_changes`      | a section an AI agent added, changed or removed, a page it reordered or laid out, the design, sharing or policy links (0015)                             |
+| `agent_uploads`      | site and request key: the picture an agent's upload_picture kept                                                                                         |
+| `agent_requests`     | creator, agent and request key: something an agent asked to do beyond the draft, its summary, status and outcome (30 days)                               |
+| `agent_settings`     | creator and group (live, manage, delete, team): "ask" or "allow"; no row means ask, buying always asks                                                   |
+| `consents`           | agreement a creator accepted for a page (the Seller terms): version, hash of the text shown, the fee rule shown and its hash, when, country; insert-only |
+| `sale_confirmations` | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type), fee rule hash; insert-only                                |
+| `version_sales`      | pin: which Put on sale presses a page version carries                                                                                                    |
+| `buyer_consents`     | buyer's consent on /buy (the digital-content waiver): order, section, wording version; once per order; no buyer details                                  |
+| `ops_flags`          | the team's switch for every page at once: today only `selling`, the kill switch (off until turned on)                                                    |
+| `selling_switches`   | flip of the kill switch or of a page's place in the selling pilot: which, to what, who and when; insert-only                                             |
 
 A site's status is one of `unpublished`, `live`, `offline` (taken down by
 the creator), `paused` (by the Levuche team) or `deleted`. Any change to a

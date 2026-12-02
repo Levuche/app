@@ -152,6 +152,27 @@ what's my link. Visits and clicks join as a fourth with #27.
   `useLinkStatus`), a spinner while the next screen loads. There's no
   `loading.tsx`: each screen draws its own `SiteTabs`, so one would blank
   the tabs.
+- Seller terms change card (#198, `terms-change.tsx`), editors only, first
+  in the left column: `section[data-terms-change=<version>]` "Seller terms
+  change on [date]" (after the date "Seller terms changed on [date]"), a
+  `[data-fee-rise]` line for a fee rise (PROPOSAL wording, 30 days'
+  notice, both for counsel), and "See what's changing" opening
+  `Sheet#terms-sheet`: `[data-terms-change-line]` items, one
+  `[data-section-net=<blockId>]` per live section on sale ("You get about
+  $X, from [date] $Y"), or `[data-terms-cant-show]`, the link to
+  `${site.websiteUrl}/seller-terms`, and Agree (a form for
+  `terms-actions.ts` `agreeToSellerTerms`, which recomputes the card and
+  records one `consents` row with the fee shown; `BILLING_MANAGE` only,
+  others read "ask an admin"). Agree shows only when the card is `ready`
+  (the new fee is readable in Buildbase). The outcome is
+  `?done=terms-agreed|terms-changed|terms-failed`, a
+  `p[role=status][data-terms-outcome]`. The card comes from
+  `loadTermsChange` (`src/lib/selling.ts`) and `termsChangeCard`
+  (`src/lib/selling/terms-change.ts`): no card and no Buildbase read for a
+  page that never agreed to the Seller terms. Nets use
+  `feeSplitForNow` (`src/lib/selling/fees.ts`, Buildbase's rule plus the
+  deploy's `STRIPE_FEE_ESTIMATE`), which kit's `feeSplit` replaces.
+  e2e: `seller-terms.spec.ts`, with the stand-in's `/e2e/fee-rule`.
 - "Your link" card: address (a link when live), `status.detail`,
   `CopyAddress` with `share` (primary when nothing else is next, outline
   otherwise; none until live). `PausedNotice` when paused.
@@ -675,7 +696,12 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   ids to the new version (`version_sales`, see `app-data`).
 - Start selling records the account holder and the Seller terms (#187):
   until then `SELLER_TERMS_VERSIONS` is empty, every selling page shows
-  terms-stale, and the all-clear is covered by unit tests only.
+  terms-stale, and the all-clear is covered by unit tests only. Test builds
+  set the versions through the `SELLER_TERMS_VERSIONS` env (JSON, in
+  `e2e/e2e.env`); a deploy leaves it unset. A new version (#198) holds
+  terms-stale only from its date; agreeing early on Home is kept, and a
+  terms or fee change never makes a sale card stale (`cardCurrent` reads
+  six keys only).
 
 The buy box's button is `BuyButton` (`src/components/buy-button.tsx`): a
 plain submit for `buySite` that also sends the analytics event

@@ -38,6 +38,11 @@
 // - GET /e2e/calls?workspaceId=: every checkout and pause call, oldest first,
 //   with what was asked and how it was answered. Buyers' names and emails are
 //   never kept in the log.
+// - POST /e2e/fee-rule { workspaceId, rule }: the fee rule (`selling.feeRule`,
+//   Buildbase's Money step) that workspace reads from now on: 'now' or
+//   'raised', the two MADE_UP_FEE_RULES below (#198). Buildbase keeps one
+//   rule per app; it's kept per workspace here so tests running side by
+//   side don't see each other's.
 // - GET /e2e/reads?workspaceId=: every seller and item read (items.get,
 //   workspaces.selling.list), oldest first, so a test can show a page of
 //   free sections asks Buildbase nothing about selling (#192).
@@ -47,6 +52,17 @@ import { createHash, randomBytes } from 'node:crypto';
 
 /** The made-up organization id in e2e/e2e.env. */
 export const STAND_IN_ORG = '000000000000000000000e2e';
+
+/**
+ * MADE UP fee rules, in Buildbase's shape (`selling.feeRule`), for the
+ * tests only: not Levuche's fee, which is the owner's and lives only in
+ * Buildbase. e2e/e2e.env's SELLER_TERMS_VERSIONS names them by hash
+ * (stand-in.test.ts checks the two agree).
+ */
+export const MADE_UP_FEE_RULES = {
+  now: { percentBps: 400, fixed: [], minimum: [], maximum: [] },
+  raised: { percentBps: 800, fixed: [], minimum: [], maximum: [] },
+};
 
 /** The states whose seller can sell (abilities.canSell). */
 export const SELLING_STATES = ['ready', 'payouts_paused'];
@@ -155,6 +171,8 @@ export function createSelling({
   const reads = [];
   const off = { all: false, workspaces: new Set() };
   const limited = { all: false, workspaces: new Set() };
+  /** Workspace id -> the name of its fee rule in MADE_UP_FEE_RULES. */
+  const feeRules = new Map();
   const iso = () => now().toISOString();
 
   const sellerId = (workspaceId) => hex24(`seller:${workspaceId}`);
@@ -505,6 +523,13 @@ export function createSelling({
       else off.workspaces.delete(workspaceId);
       return { status: 200, body: { success: true } };
     }
+    if (method === 'POST' && path === '/e2e/fee-rule') {
+      const { workspaceId, rule } = await read();
+      if (!workspaceId || !Object.hasOwn(MADE_UP_FEE_RULES, rule))
+        return { status: 400, body: { message: 'workspaceId and rule' } };
+      feeRules.set(workspaceId, rule);
+      return { status: 200, body: { success: true } };
+    }
     if (method === 'POST' && path === '/e2e/rate-limit') {
       const { on = true, workspaceId } = await read();
       if (!workspaceId) limited.all = Boolean(on);
@@ -618,6 +643,7 @@ export function createSelling({
           selling: {
             enabled: !scoped(off, sellingWorkspace),
             shape,
+            feeRule: MADE_UP_FEE_RULES[feeRules.get(sellingWorkspace) ?? 'now'],
           },
         },
       };

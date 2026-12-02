@@ -7,6 +7,7 @@ import {
   type AgreementVersion,
   CARD_KEYS,
   cardCurrent,
+  nextTermsToAgree,
   pageTermsCurrent,
   type SaleCard,
 } from './current.ts';
@@ -168,5 +169,70 @@ test('a page takes orders only with every switch on, and shows sections without 
   assert.equal(
     sellingVisible({ sellingAllowed: true }, { SELLING: 'yes' }),
     false
+  );
+});
+
+// A new Seller terms version (#198): agreed once per page, early or late,
+// with an injected clock either side of its date.
+const v1 = versions[0];
+const v2 = versions[1];
+const agreedV1 = { version: v1.version, textHash: v1.textHash };
+const agreedV2 = { version: v2.version, textHash: v2.textHash };
+
+test('agreeing early to the next version keeps the page current, before and after its date', () => {
+  // Agreed to the one in effect, then early to the next: current throughout.
+  assert.deepEqual(pageTermsCurrent([agreedV1, agreedV2], versions, before), {
+    current: true,
+    version: v1.version,
+  });
+  assert.deepEqual(pageTermsCurrent([agreedV1, agreedV2], versions, after), {
+    current: true,
+    version: v2.version,
+  });
+  // Without agreeing to the next one, its date makes the page stale.
+  assert.deepEqual(pageTermsCurrent([agreedV1], versions, after), {
+    current: false,
+    reason: 'new-version',
+    version: v2.version,
+  });
+  // A late Agree after the date makes it current again at once.
+  assert.equal(
+    pageTermsCurrent([agreedV1, agreedV2], versions, after).current,
+    true
+  );
+});
+
+test('the next version to agree to: none before it is announced, then it, then none', () => {
+  const announced = versions.map((one, at) => ({
+    ...one,
+    announcedAt:
+      at === 0 ? '2026-11-01T00:00:00.000Z' : '2026-12-20T00:00:00.000Z',
+  }));
+  const quiet = new Date('2026-12-10T00:00:00.000Z');
+  // A page that never agreed is asked by Start selling, not here.
+  assert.equal(nextTermsToAgree([], announced, before), null);
+  // Not announced yet: nothing to show.
+  assert.equal(nextTermsToAgree([agreedV1], announced, quiet), null);
+  // Announced, date still to come.
+  assert.deepEqual(nextTermsToAgree([agreedV1], announced, before), {
+    version: announced[1],
+    inEffect: false,
+  });
+  // Its date has come and it isn't agreed: still asked, now in effect.
+  assert.deepEqual(nextTermsToAgree([agreedV1], announced, after), {
+    version: announced[1],
+    inEffect: true,
+  });
+  // Agreed once for the page: nothing more to ask, either side of the date.
+  assert.equal(nextTermsToAgree([agreedV1, agreedV2], announced, before), null);
+  assert.equal(nextTermsToAgree([agreedV1, agreedV2], announced, after), null);
+  // An agreement whose text changed doesn't count as agreed.
+  assert.deepEqual(
+    nextTermsToAgree(
+      [agreedV1, { ...agreedV2, textHash: hash(9) }],
+      announced,
+      before
+    )?.version.version,
+    v2.version
   );
 });

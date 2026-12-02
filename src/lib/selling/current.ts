@@ -84,46 +84,109 @@ export type TermsState =
       version: string | null;
     };
 
+/** The version in effect at `now`: the newest whose effectiveAt has come. */
+export function versionInEffect<V extends AgreementVersion>(
+  versions: readonly V[],
+  now: Date = new Date()
+): V | null {
+  const at = now.toISOString();
+  return (
+    versions
+      .filter((one) => one.effectiveAt <= at)
+      .sort((a, b) =>
+        a.effectiveAt === b.effectiveAt
+          ? 0
+          : a.effectiveAt < b.effectiveAt
+            ? 1
+            : -1
+      )[0] ?? null
+  );
+}
+
+const listOf = (
+  acceptances: Acceptance | readonly Acceptance[] | null | undefined
+): readonly Acceptance[] =>
+  !acceptances
+    ? []
+    : Array.isArray(acceptances)
+      ? acceptances
+      : [acceptances as Acceptance];
+
 /**
  * Whether the page's accepted terms are the ones in effect at `now`. The
- * version in effect is the newest whose effectiveAt has come. A known
- * version whose text hash differs from the accepted one is never current,
+ * version in effect is the newest whose effectiveAt has come. The page is
+ * current when one of its acceptances (oldest first, as the records list
+ * them) is of that version, with its text; agreeing early to the next
+ * version keeps the one in effect agreed (#198). The page's latest
+ * acceptance of a known version whose text hash differs is never current,
  * even if it isn't the newest.
  */
 export function pageTermsCurrent(
-  acceptance: Acceptance | null | undefined,
+  acceptances: Acceptance | readonly Acceptance[] | null | undefined,
   versions: readonly AgreementVersion[],
   now: Date = new Date()
 ): TermsState {
-  const at = now.toISOString();
-  const inEffect = versions
-    .filter((one) => one.effectiveAt <= at)
-    .sort((a, b) =>
-      a.effectiveAt === b.effectiveAt
-        ? 0
-        : a.effectiveAt < b.effectiveAt
-          ? 1
-          : -1
-    )[0];
+  const inEffect = versionInEffect(versions, now);
   if (!inEffect) return { current: false, reason: 'no-version', version: null };
-  if (!acceptance)
+  const all = listOf(acceptances);
+  const latest = all.at(-1);
+  if (!latest)
     return {
       current: false,
       reason: 'not-accepted',
       version: inEffect.version,
     };
-  const accepted = versions.find((one) => one.version === acceptance.version);
-  if (accepted && accepted.textHash !== acceptance.textHash)
+  const changed = (one: Acceptance) => {
+    const known = versions.find((version) => version.version === one.version);
+    return Boolean(known && known.textHash !== one.textHash);
+  };
+  const ofInEffect = all.filter((one) => one.version === inEffect.version);
+  if (changed(latest) || (ofInEffect.length && ofInEffect.every(changed)))
     return {
       current: false,
       reason: 'text-changed',
       version: inEffect.version,
     };
-  if (acceptance.version !== inEffect.version)
+  if (!ofInEffect.length)
     return {
       current: false,
       reason: 'new-version',
       version: inEffect.version,
     };
   return { current: true, version: inEffect.version };
+}
+
+/**
+ * The Seller terms version a page that sells should agree to next, for the
+ * Home card (#198), or null when there's none: the version in effect when
+ * the page hasn't agreed to it, else the newest announced version still to
+ * come that it hasn't agreed to. A page that never agreed to any version
+ * gets none here: Start selling (#187) asks it.
+ */
+export function nextTermsToAgree<
+  V extends AgreementVersion & { announcedAt?: string },
+>(
+  acceptances: readonly Acceptance[],
+  versions: readonly V[],
+  now: Date = new Date()
+): { version: V; inEffect: boolean } | null {
+  if (!acceptances.length) return null;
+  const agreed = (version: V) =>
+    acceptances.some(
+      (one) =>
+        one.version === version.version && one.textHash === version.textHash
+    );
+  const inEffect = versionInEffect(versions, now);
+  if (inEffect && !agreed(inEffect))
+    return { version: inEffect, inEffect: true };
+  const at = now.toISOString();
+  const coming = versions
+    .filter(
+      (one) =>
+        one.effectiveAt > at && (one.announcedAt ?? one.effectiveAt) <= at
+    )
+    .sort((a, b) => (a.effectiveAt < b.effectiveAt ? 1 : -1))[0];
+  return coming && !agreed(coming)
+    ? { version: coming, inEffect: false }
+    : null;
 }

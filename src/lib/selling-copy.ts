@@ -35,6 +35,9 @@
  *   refusals after a publish that didn't go out (publish.refused,
  *   publish.changed) and the agent's lines (publish.agentRefused,
  *   publish.agentFixFirst).
+ * - Not on a board, added for a new Seller terms or fee version (#198):
+ *   every line of CREATOR_SELLING_WORDS.termsChange. Its feeRise sentence
+ *   and the 30 days' notice are a PROPOSAL for counsel too.
  * Also open with the owner: sale card version A or B (the "I confirm the
  * above" box, saleCard.confirmBox, is drawn only in version B).
  */
@@ -319,6 +322,62 @@ export const CREATOR_SELLING_WORDS = {
       refunds:
         'Refunds are yours: answer requests in Sales, under Settings > Selling.',
     },
+  },
+
+  /**
+   * A new Seller terms or fee version (#198): the Home card, its sheet and
+   * Agree, once per page. Not on a board yet. The fee-rise sentence is a
+   * PROPOSAL for counsel to confirm (#198), as is its 30 days' notice
+   * (FEE_RISE_NOTICE_DAYS in src/lib/selling/decisions.ts).
+   */
+  termsChange: {
+    /** The Home card's title before the date. */
+    title: (date: string) => `Seller terms change on ${date}`,
+    /** The Home card's title once the date has come and it isn't agreed. */
+    titleChanged: (date: string) => `Seller terms changed on ${date}`,
+    /** PROPOSAL, counsel to confirm (#198): a fee rise's notice. */
+    feeRise: (date: string) =>
+      `From ${date}, selling on this page means you agree to the new terms.`,
+    /** Before the date: nothing stops meanwhile. */
+    meanwhile:
+      'Your sections stay on sale. Agree once for this page, whenever you’re ready.',
+    /** After the date: live sales go on, changes wait. */
+    changesWait:
+      'Your sections stay on sale. Agree to the new Seller terms to keep selling changes.',
+    open: 'See what’s changing',
+    /** The sheet's title. */
+    sheetTitle: (date: string) => `What’s changing on ${date}`,
+    /** The sheet's short list, one line per change (TERMS_CHANGES). */
+    changes: {
+      'fee-rise': 'Levuche’s fee on each sale goes up.',
+      'fee-cut': 'Levuche’s fee on each sale goes down.',
+      'seller-terms': 'The Seller terms change.',
+      'creator-rules': 'The Creator rules change.',
+    },
+    sections: 'Your sections on sale',
+    /** A live section's net before and after, from feeSplit. */
+    net: (now: Money, date: string, after: Money) =>
+      `You get about ${now}, from ${date} ${after}`,
+    /** When the fee doesn't change for it. */
+    netSame: (now: Money) => `You get about ${now}, the same after`,
+    /** When the new fee can't be shown yet. */
+    netLater: (now: Money) =>
+      `You get about ${now} now. The new amount shows here once the new fee is set.`,
+    /** When nothing can be worked out (the fee can't be read). */
+    cantShow: 'Your amounts can’t be shown right now. Try again later.',
+    readTerms: 'Read the new Seller terms',
+    once: 'You agree once for this page, not for each section.',
+    agree: 'Agree',
+    /** A teammate who can't pay for the page. */
+    askAdmin: 'Ask someone who can pay for this page to agree.',
+    /** After Agree. */
+    agreed: (version: string) =>
+      `Thanks. You agreed to Seller terms version ${version} for this page.`,
+    /** The version or the fee changed after the sheet was opened. */
+    changedSince:
+      'The Seller terms or the fee changed while you were reading, so nothing was agreed. Look again, then agree.',
+    /** Agree couldn't be recorded. */
+    failed: 'That didn’t go through. Try again.',
   },
 
   /** Publish on a page that sells (SellingPublishFlow). */

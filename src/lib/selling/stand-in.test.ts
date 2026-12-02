@@ -19,11 +19,14 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   createSelling,
+  MADE_UP_FEE_RULES,
   SELLER_STATES,
   SELLING_STATES,
   STAND_IN_ORG,
 } from '../../../e2e/stand-in-selling.mjs';
 import { OPERATIONS, orgNotFound, type OperationId } from './contract.ts';
+import { sellerTermsVersions } from './decisions.ts';
+import { feeRuleHash, readFeeRule } from './fees.ts';
 import { schemaProblems, shapeDifferences } from './schema-check.ts';
 
 type Answer = { status: number; body: unknown };
@@ -406,4 +409,48 @@ test('recorded dev answers fit the contract and the stand-in matches them', () =
       `the stand-in answers ${operation} ${status} as recorded`
     );
   }
+});
+
+test('the fee rule (#198): Buildbase’s shape, switched per workspace, and named by e2e.env’s versions', async () => {
+  const workspaceId = 'wsfeerule';
+  const read = async () => {
+    const answer = await call(
+      'GET',
+      `/api/v1/public/workspaces/${workspaceId}/selling`
+    );
+    fits('workspaces.selling.list', answer, 200);
+    return (answer.body as { selling: { feeRule: unknown } }).selling.feeRule;
+  };
+  assert.deepEqual(readFeeRule(await read()), MADE_UP_FEE_RULES.now);
+  assert.equal(
+    (await call('POST', '/e2e/fee-rule', { body: { workspaceId, rule: 'x' } }))
+      .status,
+    400
+  );
+  await call('POST', '/e2e/fee-rule', {
+    body: { workspaceId, rule: 'raised' },
+  });
+  assert.deepEqual(readFeeRule(await read()), MADE_UP_FEE_RULES.raised);
+  // Another workspace still reads the first.
+  const other = await call('GET', '/api/v1/public/workspaces/wsother/selling');
+  assert.deepEqual(
+    (other.body as { selling: { feeRule: unknown } }).selling.feeRule,
+    MADE_UP_FEE_RULES.now
+  );
+
+  // e2e/e2e.env's made-up versions read, and name these two rules.
+  const env = readFileSync(
+    join(fileURLToPath(new URL('.', import.meta.url)), '../../../e2e/e2e.env'),
+    'utf8'
+  );
+  const setting = env.match(/^SELLER_TERMS_VERSIONS='(.+)'$/m)?.[1];
+  assert.ok(setting, 'e2e.env lists SELLER_TERMS_VERSIONS');
+  const versions = sellerTermsVersions({ SELLER_TERMS_VERSIONS: setting });
+  assert.deepEqual(
+    versions.map((one) => one.feeRuleHash),
+    [
+      await feeRuleHash(MADE_UP_FEE_RULES.now),
+      await feeRuleHash(MADE_UP_FEE_RULES.raised),
+    ]
+  );
 });

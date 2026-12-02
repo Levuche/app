@@ -56,14 +56,131 @@ export const isBuyerConsentKind = (value: unknown): value is BuyerConsentKind =>
   (BUYER_CONSENTS as readonly string[]).includes(value);
 
 /**
- * The Seller terms versions levuche.com publishes (website, Levuche/website
- * #139: each legal doc's version, effective date and text hash), for
- * pageTermsCurrent. Empty until the first version is published and Start
- * selling (#187) can show it: until then no page has agreed to a version
- * in effect, so the terms-stale publish check holds every selling page.
+ * What a new Seller terms version changes, for the short list on the
+ * Home card's sheet (#198). The words are in selling-copy.ts
+ * (CREATOR_SELLING_WORDS.termsChange.changes).
  */
-export const SELLER_TERMS_VERSIONS: readonly {
+export const TERMS_CHANGES = [
+  'fee-rise',
+  'fee-cut',
+  'seller-terms',
+  'creator-rules',
+] as const;
+
+export type TermsChange = (typeof TERMS_CHANGES)[number];
+
+/**
+ * How many days before a fee rise takes effect it must be announced.
+ * PROPOSAL (#198), counsel to confirm: the plan's 30 days' notice.
+ */
+export const FEE_RISE_NOTICE_DAYS = 30;
+
+/**
+ * One Seller terms version as levuche.com publishes it (Levuche/website
+ * #139, #142: each legal doc's version, effective date and text hash). The
+ * fee schedule and Creator rules travel with it (plan section 7).
+ */
+export interface SellerTermsVersion {
   version: string;
+  /** When it takes effect (ISO). */
   effectiveAt: string;
+  /** sha256 of its text, lower-case hex. */
   textHash: string;
-}[] = [];
+  /** When it was published (ISO): the notice runs from here. */
+  announcedAt: string;
+  /** What it changes, for the sheet's short list. */
+  changes: readonly TermsChange[];
+  /**
+   * The version of the fee rule (the sha256 of Buildbase's rule, as
+   * `feeRuleHash` in fees.ts works it out) that applies from effectiveAt,
+   * when the version changes the fee. Never the fee itself.
+   */
+  feeRuleHash?: string;
+}
+
+/**
+ * The Seller terms versions published, for pageTermsCurrent. Empty until
+ * the first version is published and Start selling (#187) can show it:
+ * until then no page has agreed to a version in effect, so the terms-stale
+ * publish check holds every selling page. A new version is a row here,
+ * with its effective date and hash, never a fee.
+ */
+export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [];
+
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
+const HASH = /^[0-9a-f]{64}$/;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * What's wrong with a list of versions, as lines for a log; none when it
+ * can be used. A fee rise announced fewer than FEE_RISE_NOTICE_DAYS before
+ * it takes effect is wrong: it can't be given that notice any more.
+ */
+export function termsVersionProblems(list: unknown): string[] {
+  if (!Array.isArray(list)) return ['not a list'];
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  list.forEach((one: unknown, at) => {
+    if (!isRecord(one)) return void problems.push(`${at}: not a version`);
+    const name = typeof one.version === 'string' ? one.version : `${at}`;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(name))
+      problems.push(`${at}: version`);
+    if (seen.has(name)) problems.push(`${name}: listed twice`);
+    seen.add(name);
+    for (const key of ['effectiveAt', 'announcedAt'])
+      if (typeof one[key] !== 'string' || !ISO.test(one[key] as string))
+        problems.push(`${name}: ${key}`);
+    if (typeof one.textHash !== 'string' || !HASH.test(one.textHash))
+      problems.push(`${name}: textHash`);
+    if (one.feeRuleHash !== undefined)
+      if (typeof one.feeRuleHash !== 'string' || !HASH.test(one.feeRuleHash))
+        problems.push(`${name}: feeRuleHash`);
+    const changes = Array.isArray(one.changes) ? one.changes : null;
+    if (
+      !changes ||
+      !changes.every((change: unknown) =>
+        (TERMS_CHANGES as readonly unknown[]).includes(change)
+      )
+    )
+      problems.push(`${name}: changes`);
+    if (
+      changes?.includes('fee-rise') &&
+      typeof one.effectiveAt === 'string' &&
+      typeof one.announcedAt === 'string' &&
+      Date.parse(one.effectiveAt) - Date.parse(one.announcedAt) <
+        FEE_RISE_NOTICE_DAYS * DAY_MS
+    )
+      problems.push(
+        `${name}: a fee rise needs ${FEE_RISE_NOTICE_DAYS} days' notice`
+      );
+    if (
+      changes?.some(
+        (change: unknown) => change === 'fee-rise' || change === 'fee-cut'
+      ) &&
+      one.feeRuleHash === undefined
+    )
+      problems.push(`${name}: a fee change names its feeRuleHash`);
+  });
+  return problems;
+}
+
+/**
+ * The Seller terms versions in effect for this deploy: SELLER_TERMS_VERSIONS,
+ * or, in a test build, the JSON list in its `SELLER_TERMS_VERSIONS` setting
+ * (e2e/e2e.env). Production leaves that setting unset. Throws when the list
+ * has a problem, so the selling checks fail closed.
+ */
+export function sellerTermsVersions(
+  env: Readonly<Record<string, string | undefined>>
+): readonly SellerTermsVersion[] {
+  const list: unknown = env.SELLER_TERMS_VERSIONS
+    ? JSON.parse(env.SELLER_TERMS_VERSIONS)
+    : SELLER_TERMS_VERSIONS;
+  const problems = termsVersionProblems(list);
+  if (problems.length)
+    throw new Error(`Seller terms versions: ${problems.join('; ')}`);
+  return list as readonly SellerTermsVersion[];
+}
