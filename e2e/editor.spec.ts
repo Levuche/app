@@ -659,6 +659,43 @@ test('a creator uploads a profile picture (#24)', async ({ page, request }) => {
   expect(missing.status()).toBe(404);
 });
 
+test('a creator runs two colours behind the page (#3)', async ({ page }) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Two colours');
+  await page.goto(`/sites/${id}/edit?tab=design`);
+  await page.locator('[data-look="clean"]').click();
+  const backgrounds = page.locator('[data-page-backgrounds]');
+  await backgrounds.getByRole('radio', { name: /^Two colours/ }).check();
+  const way = page.getByRole('group', { name: 'Which way it runs' });
+  await expect(way.getByRole('radio', { name: 'Diagonal' })).toBeChecked();
+  await way.getByRole('radio', { name: 'Across' }).check();
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  // Soft enough to read on: each colour mixed into the page colour.
+  await seePreview(page);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  await expect(preview).toHaveAttribute('data-page-background', 'gradient');
+  await expect(preview).toHaveAttribute(
+    'style',
+    /--page-gradient:\s*linear-gradient\(90deg, color-mix\(/
+  );
+  const edit = page
+    .locator('[data-editor-bar]')
+    .getByRole('button', { name: 'Edit', exact: true });
+  if (await edit.isVisible()) await edit.click();
+
+  // Saved as the draft; the fade has no direction to pick.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(
+    backgrounds.getByRole('radio', { name: /^Two colours/ })
+  ).toBeChecked();
+  await expect(way.getByRole('radio', { name: 'Across' })).toBeChecked();
+  await backgrounds.getByRole('radio', { name: /^Fade/ }).check();
+  await expect(way).toHaveCount(0);
+});
+
 test('a creator puts their own picture behind the page (#3)', async ({
   page,
 }) => {

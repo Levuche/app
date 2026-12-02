@@ -208,8 +208,9 @@ what's my link. Visits and clicks join as a fourth with #27.
   switch swaps the section list for `edit/design-panel.tsx` (h2 "Design"; the h2 "Sections" only shows on its
   tab). It picks a look (`[data-look]` tiles over `SITE_LOOK_NAMES`), two
   colours ("Buttons and links", "Page background"), a page background
-  (`[data-page-backgrounds]`, `PAGE_BACKGROUNDS`: Plain, Glow, Fade, Dots,
-  Grid, and "Where the glow starts" for a glow; then "Your picture", with
+  (`[data-page-backgrounds]`, `PAGE_BACKGROUNDS`: Plain, Glow, Fade, Two
+  colours, Dots, Grid, and "Where the glow starts" for a glow, "Which way
+  it runs" (`GRADIENT_ANGLES`) for Two colours; then "Your picture", with
   `[data-page-picture]` holding the upload, "Page colour over it" and
   "Which part shows"), a font (`DESIGN_FONTS`)
   and the frame. Design saves through `saveDesign` (debounced on the
@@ -240,8 +241,12 @@ what's my link. Visits and clicks join as a fourth with #27.
   `MISSING_BACKGROUND` under the Design fix; `sweepFiles` already keeps
   files named in `sites.theme`.
   Every change that touches colours, the look or the background runs
-  `fitBackground` (ui's `fixPageBackground`, a fainter glow or pattern), so
-  pick a look with `withLook`, not `lookDesign`, to keep the background.
+  `fitBackground` (ui's `fixPageBackground`: a fainter glow or pattern, a
+  softer gradient through ui's gradient `strength`, or a stronger layer on
+  a picture), so pick a look with `withLook`, not `lookDesign`, to keep the
+  background. A gradient restarts from strength 100 each time, so new
+  colours can make it stronger again. A gradient with `accent` in its
+  stops is Two colours, any other is Fade (`designPageBackground`).
   `designProblems` adds ui's `pageBackgroundIssues` to `contrastIssues`.
   Light, dark or the visitor's device (ui 0.9.0, `[data-design-schemes]`,
   `DESIGN_SCHEMES`): `withScheme` swaps in the look's version for that

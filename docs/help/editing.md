@@ -39,9 +39,11 @@ Choose **Design** above your sections (**Sections** takes you back).
   on their own. **Use … colours again** puts the look's own colours back.
   If your page matches the visitor's device, choose **Light version** or
   **Dark version** to change that version's colours; the preview shows it.
-- **Background**: plain, a soft glow of your buttons' colour, a fade, faint
-  dots or a faint grid, drawn behind your sections. For a glow, choose
-  where it starts. If words would be hard to read on a glow or a pattern,
+- **Background**: plain, a soft glow of your buttons' colour, a fade, two
+  colours, faint dots or a faint grid, drawn behind your sections. For a
+  glow, choose where it starts. **Two colours** runs from your page colour
+  into your buttons' colour, as softly as your words need; choose whether
+  it runs down, diagonally or across. If words would be hard to read on a glow or a pattern,
   it turns fainter on its own. Cards keep their own colour.
 - **Your picture** as the background: upload a JPEG, PNG or WebP picture
   and it goes behind your sections, under your page colour so words stay
