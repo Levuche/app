@@ -5,17 +5,22 @@ import { bb, requireUser } from '@/lib/buildbase';
 import { siteStore } from '@/lib/db';
 import { handleProblem, siteAddress } from '@/lib/handle';
 import { database } from '@/lib/sites';
-import { starterBlocks } from '@/lib/starter';
+import {
+  type StartingLayoutId,
+  startingLayout,
+  starterBlocks,
+} from '@/lib/starter';
 
 export interface NewSiteState {
   name: string;
   handle: string;
+  layout: StartingLayoutId;
   error?: string;
 }
 
 /**
  * Makes a site: a Buildbase workspace named after it, then its row, handle
- * and home page, with the starting layout, in the database. If the handle is taken, the workspace is
+ * and home page, with the starting layout they picked, in the database. If the handle is taken, the workspace is
  * deleted again, so a workspace never stands without its site.
  */
 export async function createSite(
@@ -27,7 +32,8 @@ export async function createSite(
   const handle = String(form.get('handle') ?? '')
     .trim()
     .toLowerCase();
-  const typed = { name, handle };
+  const layout = startingLayout(form.get('layout'));
+  const typed = { name, handle, layout };
   if (!name || name.length > 60)
     return { ...typed, error: 'Give your page a name of up to 60 characters.' };
   const problem = handleProblem(handle);
@@ -55,7 +61,7 @@ export async function createSite(
   }
 
   const site = await siteStore(await database(), { workspaceId })
-    .create(handle, starterBlocks(name))
+    .create(handle, starterBlocks(name, layout))
     .catch(async (error: unknown) => {
       await bb.workspace.delete(workspaceId);
       throw error;

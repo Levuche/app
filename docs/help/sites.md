@@ -10,10 +10,20 @@ teammates. You can have up to 5 pages.
 3. Pick its address: 3 to 30 lowercase letters and numbers, with single
    hyphens between them, like `sam-rivera`. Your page will be at
    `sam-rivera.levuche.page`.
-4. Choose **Make the page**.
-5. Pick a look, colours and a background, or keep the one it starts with.
+4. Under **Start with**, pick the sections your page opens with:
+   - **Links**: your name, your social accounts and a list of links.
+   - **Video creator**: a video up top, then your accounts and links.
+   - **Links and shop**: pictures of what you sell, each linking to where to
+     buy it, then your links.
+   - **Minimal**: just your name and a list of links.
+
+   Each section starts empty, and only what you fill in shows on your page.
+   You can add, move and remove sections later.
+
+5. Choose **Make the page**.
+6. Pick a look, colours and a background, or keep the one it starts with.
    You can change them any time on the **Brand** tab.
-6. Choose **Next: fill in your page**. The editor opens, ready to fill in.
+7. Choose **Next: fill in your page**. The editor opens, ready to fill in.
 
 If the address is taken, pick another; your page name stays filled in.
 
@@ -88,6 +98,27 @@ wherever you like, such as your social profiles. Once your page is live,
 **Share** opens your phone's share sheet, so the link goes straight into a
 post or a message. The link opens your page once it's
 [published](publishing.md).
+
+## How your link looks when shared, and search
+
+When someone shares your link, apps show a picture, a title and a line
+under it. Levuche makes the picture from your page's colours, name, tagline
+and photo, and it changes when they do, once you publish.
+
+1. Choose **Settings**, then **How your link looks when shared**.
+2. Change the **Title** and **Description**, or leave them empty to use your
+   name and tagline. Search results show them too.
+3. Choose **Save**. Visitors see them once you publish.
+
+Under **More** in **Settings**:
+
+- **See which apps people came from**: tick it to add a short tag to the
+  links on your page, so the sites you link to can see that people came from
+  you. Paid or affiliate links, and links that already have a tag, stay as
+  they are.
+- **Search engines**: choose **Hide from search** to ask search engines like
+  Google not to list your page. Anyone with your link can still open it, and
+  a page already listed can take a while to drop out of search results.
 
 ## Take your page down
 
