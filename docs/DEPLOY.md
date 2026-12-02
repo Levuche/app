@@ -160,6 +160,13 @@ the staff pause to pause a page's seller in Buildbase too, the API role of
 without them the pause still works on levuche.page and `/staff` says the
 seller was not paused.
 
+`STRIPE_FEE_ESTIMATE` (a plain variable, #198) is Stripe's processing fee
+estimate the app takes off each sale when it shows a creator "You get
+about": JSON `{"percentBps":…,"fixedMinor":…,"currency":"usd"}`, set by the
+owner. Levuche's own fee is never set here: it comes from Buildbase's fee
+rule at runtime. Unset, the nets aren't shown. `SELLER_TERMS_VERSIONS` is
+read only by test builds (`e2e/e2e.env`); leave it unset on a deploy.
+
 ## Deploying again
 
 **Actions** > **Deploy to Cloudflare** > **Run workflow**, then pick `dev` or

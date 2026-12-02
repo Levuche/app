@@ -8,6 +8,7 @@ import {
   type BlockDropPlace,
   type EditChange,
   type EditPick,
+  type PageLayouts,
 } from '@levuche/ui';
 import Link from 'next/link';
 import {
@@ -36,10 +37,12 @@ import { CreatorPage } from '@/components/creator-page';
 import { IconButton } from '@/components/icon-button';
 import { pageBlocks } from '@/components/page-blocks';
 import { PictureUploads } from '@/components/settings-fields';
+import { SwatchThemeProvider } from '@/components/settings/swatch-theme';
 import { Sheet } from '@/components/sheet';
 import { blockPanel, blockProblems, readyProps } from '@/lib/blocks';
 import { buttonClasses } from '@/lib/button';
 import type { Block } from '@/lib/db';
+import { ARRANGE_SCREENS, type ArrangeScreen, type Place } from '@/lib/arrange';
 import { designTheme, type DesignVersion, type PageDesign } from '@/lib/design';
 import { pathsUp, readAt, setAt } from '@/lib/edit-paths';
 import { firstSteps } from '@/lib/first-steps';
@@ -62,6 +65,7 @@ import {
   removeBlock,
   saveBlock,
   saveDesign,
+  saveLayout,
   savePageFrame,
 } from './actions';
 import { publishSite } from '../publish/actions';
@@ -82,6 +86,7 @@ import { saleNote } from '@/lib/selling/sale-note';
 import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
 import { SectionPicker } from './section-picker';
+import { type AddedSection, ArrangeBoard, placeAdded } from './arrange-board';
 import { SectionSettings } from './section-settings';
 import { DesignPanel } from './design-panel';
 import { pictureUploader } from './picture-uploader';
@@ -180,6 +185,7 @@ export function PageEditor({
   frame: initialFrame,
   initialDesign,
   initialBlocks,
+  initialLayouts = {},
   initialSelected,
   initialTab = 'sections',
   missingFiles,
@@ -198,6 +204,8 @@ export function PageEditor({
   /** The page's saved design (#3): its look, colours and font. */
   initialDesign: PageDesign;
   initialBlocks: Block[];
+  /** Where the sections sit on each screen, where the creator arranged them (#9). */
+  initialLayouts?: PageLayouts;
   /** The block to open with, when it's on the page. */
   initialSelected?: string;
   /** The left column to open with: Design for the publish checks' colours. */
@@ -256,6 +264,11 @@ export function PageEditor({
    */
   const [version, setVersion] = useState<DesignVersion>('light');
   const [frame, setFrame] = useState(initialFrame);
+  /** The creator's own arrangement on each screen (#9), and whether it's being changed. */
+  const [layouts, setLayouts] = useState<PageLayouts>(initialLayouts);
+  const [arranging, setArranging] = useState(false);
+  /** Sections added below another one, still to be put under it on each arranged screen. */
+  const added = useRef(new Map<string, AddedSection>());
   const [save, setSave] = useState<SaveState>({ kind: 'saved' });
   /** On a phone, which half shows: the sections or the preview. */
   const [view, setView] = useState<'edit' | 'preview'>('edit');
@@ -380,6 +393,36 @@ export function PageEditor({
     );
   };
 
+  /**
+   * A new arrangement for one screen (#9), or null for the grid's own:
+   * it shows at once and saves once the moving stops.
+   */
+  const changeLayout = (on: ArrangeScreen, given: Place[] | null) => {
+    // Undo can bring back a place for a section removed since.
+    const places =
+      given &&
+      given.filter((place) =>
+        blocksNow.current.some((block) => block.id === place.i)
+      );
+    setLayouts((was) => {
+      const next = { ...was };
+      if (places) next[on] = places;
+      else delete next[on];
+      return next;
+    });
+    setSave({ kind: 'saving' });
+    const key = `layout:${on}`;
+    const waiting = timers.current.get(key);
+    if (waiting) clearTimeout(waiting);
+    timers.current.set(
+      key,
+      setTimeout(() => {
+        timers.current.delete(key);
+        void run(saveLayout(workspaceId, pageId, on, places));
+      }, SAVE_AFTER_MS)
+    );
+  };
+
   /** A new design shows at once and saves once the picking stops. */
   const changeDesign = (next: PageDesign) => {
     setDesign(next);
@@ -410,11 +453,13 @@ export function PageEditor({
   const addAt = async (
     type: string,
     after?: string,
-    props?: Record<string, unknown>
+    props?: Record<string, unknown>,
+    copy = false
   ): Promise<Block | null> => {
     const block = await run(addBlock(workspaceId, pageId, type));
     if (!block) return null;
     seen(block);
+    if (after) added.current.set(block.id, { after, copy });
     const made = props ? { ...block, props } : block;
     const at = after ? blocks.findIndex((b) => b.id === after) + 1 : -1;
     setBlocks((all) => {
@@ -483,8 +528,9 @@ export function PageEditor({
 
   /**
    * Adds the block a pasted link becomes (#12), right after the selected
-   * block (at the end when none is), filled in with the link. The grid
-   * places it on every screen as it places any block (page-layout.ts).
+   * block (at the end when none is), filled in with the link. On a screen
+   * the creator arranged it goes right under that block, and on the others
+   * the grid places it as it places any block (page-layout.ts).
    */
   const addFromLink = async (choice: LinkChoice) => {
     setLinkMenu(null);
@@ -750,7 +796,7 @@ export function PageEditor({
       timers.current.delete(block.id);
       void saveProps(block.id, block.type, block.props);
     }
-    void addAt(block.type, block.id, block.props);
+    void addAt(block.type, block.id, block.props, true);
   };
 
   /** Words typed on the page itself, saved like any other change. */
@@ -802,7 +848,7 @@ export function PageEditor({
     showSetting.current = null;
     const panel = settingsRef.current;
     if (path === null || !panel) return;
-    const field = path
+    let field = path
       ? pathsUp(path)
           .map((path) =>
             panel.querySelector<HTMLElement>(
@@ -811,6 +857,12 @@ export function PageEditor({
           )
           .find(Boolean)
       : null;
+    // A setting hidden until another is set (#177) opens that one instead.
+    const showsWith = field?.dataset.showsWith;
+    if (field && showsWith)
+      field = panel.querySelector<HTMLElement>(
+        `[data-setting="${CSS.escape(showsWith)}"]`
+      );
     const control = field?.querySelector<HTMLElement>(
       // Not a row's Help button, which sits before its control.
       'input:not([type="file"]), textarea, select, button:not([data-help])'
@@ -833,6 +885,29 @@ export function PageEditor({
       Add {missing.join(' and ').toLowerCase()} to show this section.
     </button>
   ));
+
+  // A section added below another goes right under it on each screen the
+  // creator arranged, and that arrangement is saved (#9, #12). Screens left
+  // to the grid place it themselves.
+  useEffect(() => {
+    if (added.current.size === 0) return;
+    const sections = drawn.map(({ id, kind, side }) => ({
+      id,
+      kind,
+      side,
+      name: '',
+    }));
+    for (const on of ARRANGE_SCREENS) {
+      const next = placeAdded(sections, layouts, on, added.current);
+      if (next) changeLayout(on, next);
+    }
+    for (const id of added.current.keys())
+      if (
+        sections.some((section) => section.id === id) ||
+        !blocks.some((block) => block.id === id)
+      )
+        added.current.delete(id);
+  });
 
   // Each block in the frame that gives it its buttons on the page. The
   // blocks themselves have none: the frame only reports what was pressed,
@@ -1123,21 +1198,23 @@ export function PageEditor({
                             />
                           ) : null}
                           <PictureUploads.Provider value={uploadPicture}>
-                            <SectionSettings
-                              id={`section-${block.id}`}
-                              settings={info.settings}
-                              look={info.look}
-                              values={block.props}
-                              disabled={readOnly}
-                              panel={panels[block.id]}
-                              onPanel={(panel) =>
-                                setPanels((was) => ({
-                                  ...was,
-                                  [block.id]: panel,
-                                }))
-                              }
-                              onChange={(props) => change(block, props)}
-                            />
+                            <SwatchThemeProvider value={theme}>
+                              <SectionSettings
+                                id={`section-${block.id}`}
+                                settings={info.settings}
+                                look={info.look}
+                                values={block.props}
+                                disabled={readOnly}
+                                panel={panels[block.id]}
+                                onPanel={(panel) =>
+                                  setPanels((was) => ({
+                                    ...was,
+                                    [block.id]: panel,
+                                  }))
+                                }
+                                onChange={(props) => change(block, props)}
+                              />
+                            </SwatchThemeProvider>
                           </PictureUploads.Provider>
                           {readOnly ? null : (
                             <div className="border-lv-border -mx-1 flex flex-wrap gap-1 border-t-2 pt-3">
@@ -1222,6 +1299,17 @@ export function PageEditor({
             >
               Preview
             </h2>
+            {!readOnly && frame === 'beside' ? (
+              <button
+                type="button"
+                aria-pressed={arranging}
+                data-arrange-toggle
+                className={buttonClasses(arranging ? 'primary' : 'outline')}
+                onClick={() => setArranging((was) => !was)}
+              >
+                {arranging ? 'Done arranging' : 'Arrange'}
+              </button>
+            ) : null}
             <div
               role="group"
               aria-label="Screen"
@@ -1251,12 +1339,30 @@ export function PageEditor({
               className="bg-lv-bg rounded-card mx-auto w-full overflow-x-auto text-base shadow-sm transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
               style={{ maxWidth: SCREENS[screen].width }}
             >
-              {readOnly ? (
+              {arranging && !readOnly && frame === 'beside' ? (
+                <ArrangeBoard
+                  sections={drawn.map((shown) => ({
+                    id: shown.id,
+                    kind: shown.kind,
+                    side: shown.side,
+                    name:
+                      blockPanel(
+                        blocks.find((b) => b.id === shown.id)?.type ?? ''
+                      )?.label ?? 'Section',
+                  }))}
+                  layouts={layouts}
+                  screen={screen}
+                  onScreen={setScreen}
+                  onChange={changeLayout}
+                  onDone={() => setArranging(false)}
+                />
+              ) : readOnly ? (
                 <PreviewMode>
                   <CreatorPage
                     blocks={preview}
                     frame={frame}
                     theme={theme}
+                    layouts={layouts}
                     preview
                   />
                 </PreviewMode>
@@ -1278,6 +1384,7 @@ export function PageEditor({
                     blocks={preview}
                     frame={frame}
                     theme={theme}
+                    layouts={layouts}
                     preview
                   />
                 </EditMode>

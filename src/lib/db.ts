@@ -1214,6 +1214,58 @@ export function siteStore(
       return meta.changes > 0;
     },
 
+    /**
+     * A page's own arrangements on the grid (#9), by screen. A screen with
+     * none uses the grid's starting one. Empty when the page isn't this
+     * workspace's.
+     */
+    async layouts(pageId: string): Promise<Record<string, unknown>> {
+      const { results } = await db
+        .prepare(
+          `SELECT screen, items FROM layouts WHERE page_id = ?2
+           AND page_id IN (SELECT id FROM pages WHERE ${OWN_SITE})`
+        )
+        .bind(workspaceId, pageId)
+        .all<{ screen: string; items: string }>();
+      return Object.fromEntries(
+        results.map((row) => [row.screen, JSON.parse(row.items)])
+      );
+    },
+
+    /**
+     * Saves a page's arrangement on one screen in its draft (#9), checked
+     * by the caller (readArrangement), or with null goes back to the grid's
+     * starting one. False when it isn't this workspace's page.
+     */
+    async saveLayout(
+      pageId: string,
+      screen: 'phone' | 'tablet' | 'desktop',
+      items: { i: string; x: number; y: number; w: number; h: number }[] | null
+    ) {
+      const page = await db
+        .prepare(`SELECT id FROM pages WHERE id = ?2 AND ${OWN_SITE}`)
+        .bind(workspaceId, pageId)
+        .first<{ id: string }>();
+      if (!page) return false;
+      if (items === null) {
+        await db
+          .prepare('DELETE FROM layouts WHERE page_id = ?1 AND screen = ?2')
+          .bind(pageId, screen)
+          .run();
+        return true;
+      }
+      await db
+        .prepare(
+          `INSERT INTO layouts (page_id, screen, items) VALUES (?1, ?2, ?3)
+           ON CONFLICT (page_id, screen) DO UPDATE SET items = excluded.items,
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE items != excluded.items`
+        )
+        .bind(pageId, screen, JSON.stringify(items))
+        .run();
+      return true;
+    },
+
     /** Changes a page's draft. False when it isn't this workspace's page. */
     async updatePage(
       pageId: string,

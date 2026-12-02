@@ -115,6 +115,52 @@ test('the creator accepts the Seller terms; it reads back, with no IP', async ()
   );
 });
 
+test('a new version’s Agree keeps the fee rule shown with it, and only a real one (#198)', async () => {
+  const store = siteStore(db, { workspaceId: MINE });
+  // MADE UP: a rule's text as fees.ts keeps it, not Levuche's fee.
+  const rule = '{"percentBps":1,"fixed":[],"minimum":[],"maximum":[]}';
+  const id = await store.selling.recordConsent(person, siteId, {
+    kind: 'seller-terms',
+    version: '2027-02-01',
+    textHash: hash('2'),
+    fee: { hash: hash('e'), rule },
+  });
+  assert.ok(id);
+  const row = (await store.selling.consents(siteId)).find(
+    (one) => one.id === id
+  );
+  assert.equal(row?.feeRuleHash, hash('e'));
+  assert.equal(row?.feeRule, rule);
+  // One row for the page: the latest acceptance is this version.
+  assert.deepEqual(await store.selling.acceptance(siteId, 'seller-terms'), {
+    version: '2027-02-01',
+    textHash: hash('2'),
+  });
+  // Without a fee, both stay empty; a hash that isn't one writes nothing.
+  const plain = (await store.selling.consents(siteId))[0];
+  assert.equal(plain.feeRuleHash, null);
+  assert.equal(plain.feeRule, null);
+  assert.equal(
+    await store.selling.recordConsent(person, siteId, {
+      kind: 'seller-terms',
+      version: '2027-02-01',
+      textHash: hash('2'),
+      fee: { hash: 'not a hash', rule },
+    }),
+    null
+  );
+  // The database itself refuses a rule that isn't JSON.
+  await assert.rejects(
+    store.selling.recordConsent(person, siteId, {
+      kind: 'seller-terms',
+      version: '2027-02-01',
+      textHash: hash('2'),
+      fee: { hash: hash('e'), rule: 'not json' },
+    }),
+    /CHECK/
+  );
+});
+
 test('a Put on sale press reads back as the card that was shown', async () => {
   const store = siteStore(db, { workspaceId: MINE });
   const id = await store.selling.recordSaleConfirmation(person, siteId, {

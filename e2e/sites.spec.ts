@@ -382,16 +382,27 @@ test('a viewer can look at a site but not change it', async ({
   ).toBeVisible();
 });
 
-test('the switcher moves between sites', async ({ page }) => {
+test('the site list and the switcher lead to each site', async ({ page }) => {
   await signInAs(page, newCreator());
   const first = await makeSite(page, 'Bakery');
   const second = await makeSite(page, 'Bookshop');
 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your pages' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Bakery/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Bookshop/ })).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Bakery', exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Bookshop', exact: true })
+  ).toBeVisible();
   await expectNoA11yViolations(page);
+
+  // Each card says where the page stands, and goes straight to its editor.
+  const card = page.locator(`[data-site-card="${first}"]`);
+  await expect(card.locator('[data-status]')).toHaveText('Not live yet');
+  await expect(card).toContainText('Not published yet');
+  await card.getByRole('link', { name: 'Edit Bakery' }).click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${first}/edit$`));
 
   await page.goto(`/sites/${second}`);
   await page.getByRole('button', { name: 'Bookshop' }).click();

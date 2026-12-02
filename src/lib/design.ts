@@ -33,14 +33,38 @@ import { isPictureAddress } from './pictures.ts';
 /** A saved theme, with the look it started from. */
 export type PageDesign = SiteTheme & { look?: SiteLookName };
 
-/** The fonts offered, each a list the visitor's device already has. */
-export const DESIGN_FONTS = [
-  { id: 'plain', label: 'Plain', font: SITE_LOOKS.clean.theme.font! },
-  { id: 'rounded', label: 'Rounded', font: SITE_LOOKS.soft.theme.font! },
-  { id: 'book', label: 'Book', font: SITE_LOOKS.paper.theme.font! },
-  { id: 'code', label: 'Code', font: SITE_LOOKS.terminal.theme.font! },
+const PLAIN = SITE_LOOKS.clean.theme.font!;
+const ROUNDED = SITE_LOOKS.soft.theme.font!;
+const BOOK = SITE_LOOKS.paper.theme.font!;
+const CODE = SITE_LOOKS.terminal.theme.font!;
+const HEAVY = SITE_LOOKS.bold.theme.displayFont!;
+
+/**
+ * The fonts offered, each a list the visitor's device already has: one
+ * font for everything, or a pair (#18) with names and headings in
+ * `display` over plain words, which read best at small sizes.
+ */
+export const DESIGN_FONTS: readonly {
+  id: string;
+  label: string;
+  font: string;
+  display?: string;
+}[] = [
+  { id: 'plain', label: 'Plain', font: PLAIN },
+  { id: 'rounded', label: 'Rounded', font: ROUNDED },
+  { id: 'book', label: 'Book', font: BOOK },
+  { id: 'code', label: 'Code', font: CODE },
+  { id: 'heavy-plain', label: 'Heavy and plain', font: PLAIN, display: HEAVY },
+  { id: 'book-plain', label: 'Book and plain', font: PLAIN, display: BOOK },
+  {
+    id: 'rounded-plain',
+    label: 'Rounded and plain',
+    font: PLAIN,
+    display: ROUNDED,
+  },
+  { id: 'code-plain', label: 'Code and plain', font: PLAIN, display: CODE },
 ] as const;
-export type DesignFontId = (typeof DESIGN_FONTS)[number]['id'];
+export type DesignFontId = string;
 
 /**
  * The page backgrounds offered (SiteTheme.background), drawn behind every
@@ -381,17 +405,24 @@ function inVersion(
 
 /** The font a design uses, as one of DESIGN_FONTS, if it's one of them. */
 export function designFont(design: PageDesign): DesignFontId | undefined {
-  const font = design.font ?? baseOf(design).font;
-  return DESIGN_FONTS.find((one) => one.font === font)?.id;
+  const base = baseOf(design);
+  const font = design.font ?? base.font;
+  const display = design.displayFont ?? base.displayFont ?? font;
+  return (
+    DESIGN_FONTS.find(
+      (one) => one.font === font && (one.display ?? one.font) === display
+    ) ?? DESIGN_FONTS.find((one) => one.font === font && !one.display)
+  )?.id;
 }
 
-/** The design with another font; a look's second font goes with it. */
+/**
+ * The design with another font or pair. Headings take the pair's display
+ * font, or the same font, so a look's own second font doesn't stay behind.
+ */
 export function withFont(design: PageDesign, id: DesignFontId): PageDesign {
   const font = DESIGN_FONTS.find((one) => one.id === id);
   if (!font) return design;
-  const next: PageDesign = { ...design, font: font.font };
-  delete next.displayFont;
-  return next;
+  return { ...design, font: font.font, displayFont: font.display ?? font.font };
 }
 
 /**

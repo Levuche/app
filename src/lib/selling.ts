@@ -17,8 +17,17 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import { cleanSellRef, isSafeHref, type ItemSell, sellKind } from '@levuche/ui';
 import { legalLinks, type WrittenPolicy } from './legal.ts';
-import { type AgreementVersion, pageTermsCurrent } from './selling/current.ts';
-import { SELLER_TERMS_VERSIONS } from './selling/decisions.ts';
+import { pageTermsCurrent } from './selling/current.ts';
+import {
+  type BuildbaseFeeRule,
+  feeRuleHash,
+  readFeeRule,
+  readStripeEstimate,
+} from './selling/fees.ts';
+import {
+  type SellerTermsVersion,
+  sellerTermsVersions,
+} from './selling/decisions.ts';
 import {
   type DraftLike,
   type LiveItem,
@@ -30,6 +39,11 @@ import {
   sellingSections,
 } from './selling/gates.ts';
 import { sellingRecords } from './selling/records.ts';
+import { sectionName } from './section-menu.ts';
+import {
+  type TermsChangeCard,
+  termsChangeCard,
+} from './selling/terms-change.ts';
 import {
   readKillSwitch,
   type SellingEnv,
@@ -50,6 +64,11 @@ export interface SellingSources {
   /** An item as a buyer sees it (items.get); null when it's gone. */
   item(itemId: string): Promise<LiveItem | null>;
   /**
+   * Levuche's fee rule now (`selling.feeRule` on the same answer as the
+   * seller), null when it takes no fee (#198).
+   */
+  feeRule(workspaceId: string): Promise<BuildbaseFeeRule | null>;
+  /**
    * The section packs the page owns. The seam the section packs work
    * (#196) fills with ownedPacks(entitlement) from getSite; until then no
    * pack is sold, so a page owns none.
@@ -57,7 +76,7 @@ export interface SellingSources {
   packs(): PacksOwned | Promise<PacksOwned>;
   /** The Seller terms versions published (#187 reads them for Start selling). */
   termsVersions():
-    readonly AgreementVersion[] | Promise<readonly AgreementVersion[]>;
+    readonly SellerTermsVersion[] | Promise<readonly SellerTermsVersion[]>;
 }
 
 /** How long one Buildbase answer may take before the check gives up. */
@@ -141,7 +160,7 @@ export function buildbaseSelling({
   serverUrl: string;
   sessionId: string | null | undefined;
   fetchFn?: typeof fetch;
-}): Pick<SellingSources, 'seller' | 'item'> {
+}): Pick<SellingSources, 'seller' | 'item' | 'feeRule'> {
   const base = serverUrl.replace(/\/+$/, '');
   const get = (path: string) => {
     if (!sessionId) throw new SellingUnreadable(path, 'no session');
@@ -157,6 +176,20 @@ export function buildbaseSelling({
       );
       if (!answer.ok) throw new SellingUnreadable('the seller', answer.status);
       return readSeller(await answer.json());
+    },
+    async feeRule(workspaceId) {
+      const answer = await get(
+        `/api/v1/public/workspaces/${encodeURIComponent(workspaceId)}/selling`
+      );
+      if (!answer.ok) throw new SellingUnreadable('the fee', answer.status);
+      const body: unknown = await answer.json();
+      if (!isRecord(body) || !isRecord(body.selling))
+        throw new SellingUnreadable('the fee', 'shape');
+      try {
+        return readFeeRule(body.selling.feeRule ?? null);
+      } catch {
+        throw new SellingUnreadable('the fee', 'shape');
+      }
     },
     async item(itemId) {
       const answer = await get(
@@ -185,7 +218,8 @@ export function sellingSources(
   return {
     ...buildbaseSelling(config),
     packs: () => NO_PACKS_SOLD,
-    termsVersions: () => SELLER_TERMS_VERSIONS,
+    // A test build lists its own (SELLER_TERMS_VERSIONS in e2e/e2e.env).
+    termsVersions: () => sellerTermsVersions(process.env),
     ...overrides,
   };
 }
@@ -331,24 +365,21 @@ async function readContext(
       Promise.all(itemIds.map((id) => sources.item(id))),
       sources.termsVersions(),
     ]);
-  const accepted = consents.filter((one) => one.kind === 'seller-terms').at(-1);
-  const terms = pageTermsCurrent(
-    accepted
-      ? { version: accepted.version, textHash: accepted.textHash }
-      : null,
-    versions,
-    load.now
-  );
+  const accepted = consents.filter((one) => one.kind === 'seller-terms');
+  const terms = pageTermsCurrent(accepted, versions, load.now);
+  // The acceptance that holds: the newest of the version in effect.
+  const holding = terms.current
+    ? accepted.filter((one) => one.version === terms.version).at(-1)
+    : undefined;
   return {
     ...base,
     open: sellingOpen(site, { env: load.env, killSwitchOn }),
     seller,
     holder: Boolean(site.sellingHolder && load.members.has(site.sellingHolder)),
     terms,
-    termsAgreed:
-      terms.current && accepted
-        ? { version: accepted.version, at: accepted.acceptedAt }
-        : null,
+    termsAgreed: holding
+      ? { version: holding.version, at: holding.acceptedAt }
+      : null,
     confirmations: Object.fromEntries(
       latest.flatMap((one) =>
         one
@@ -373,4 +404,73 @@ async function readContext(
     items: Object.fromEntries(itemIds.map((id, at) => [id, items[at]])),
     policies: sellingPolicies(load.legal, load.policies),
   };
+}
+
+export interface TermsChangeLoad {
+  db: D1Database;
+  workspaceId: string;
+  site: { id: string; liveVersion: number | null };
+  /** The draft, to name each live section as the editor does. */
+  draft: DraftLike | null;
+  sources: Pick<SellingSources, 'feeRule' | 'termsVersions'>;
+  /** The deploy's settings: STRIPE_FEE_ESTIMATE. */
+  env: Readonly<Record<string, string | undefined>>;
+  now?: Date;
+}
+
+/**
+ * The Home card for a new Seller terms or fee version (#198), or null when
+ * the page has nothing to agree to. A page that never agreed to the Seller
+ * terms (every page of free sections among them) reads only its own
+ * records and asks Buildbase nothing (rule 14). Buildbase not answering
+ * the fee leaves the amounts out; Agree reads it again and fails closed.
+ */
+export async function loadTermsChange(
+  load: TermsChangeLoad
+): Promise<TermsChangeCard | null> {
+  const { db, workspaceId, site, sources } = load;
+  const now = load.now ?? new Date();
+  const records = sellingRecords(db, workspaceId);
+  const acceptances = (await records.consents(site.id)).filter(
+    (one) => one.kind === 'seller-terms'
+  );
+  if (!acceptances.length) return null;
+  const versions = await sources.termsVersions();
+  const asked = { acceptances, versions, now } as const;
+  // Nothing to agree to: stop before asking Buildbase anything.
+  if (!termsChangeCard({ ...asked, live: null, estimate: null, sales: [] }))
+    return null;
+  const [pinned, live] = await Promise.all([
+    site.liveVersion === null
+      ? []
+      : records.pinnedSales(site.id, site.liveVersion),
+    sources
+      .feeRule(workspaceId)
+      .then(async (rule) => ({ rule, hash: await feeRuleHash(rule) }))
+      .catch((error: unknown) => {
+        console.error(
+          JSON.stringify({
+            message: 'Could not read the fee',
+            error: error instanceof Error ? error.message : 'unknown',
+          })
+        );
+        return null;
+      }),
+  ]);
+  const types = new Map(
+    (load.draft?.pages ?? []).flatMap((page) =>
+      page.blocks.map((block) => [block.id, block.type] as const)
+    )
+  );
+  return termsChangeCard({
+    ...asked,
+    live,
+    estimate: readStripeEstimate(load.env.STRIPE_FEE_ESTIMATE),
+    sales: pinned.map((sale) => ({
+      blockId: sale.blockId,
+      section: sectionName(types.get(sale.blockId) ?? 'featured-pack'),
+      amount: sale.amount,
+      currency: sale.currency,
+    })),
+  });
 }

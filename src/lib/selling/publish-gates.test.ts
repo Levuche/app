@@ -20,6 +20,7 @@ import '../../test/load-ui.ts';
 import { siteStore } from '../db.ts';
 import type { SellingSources } from '../selling.ts';
 import type { LiveItem } from './gates.ts';
+import type { SellerTermsVersion } from './decisions.ts';
 
 const { loadSellingContext, NO_PACKS_SOLD } = await import('../selling.ts');
 const {
@@ -50,10 +51,12 @@ const HOLDER = 'u1';
 /** Made up: no real price or fee is ever written down. */
 const MADE_UP_AMOUNT = 4321;
 const MADE_UP_NEW_AMOUNT = 5432;
-const TERMS = {
+const TERMS: SellerTermsVersion = {
   version: 'made-up-1',
   effectiveAt: '2026-01-01T00:00:00.000Z',
   textHash: 'e'.repeat(64),
+  announcedAt: '2025-12-01T00:00:00.000Z',
+  changes: ['seller-terms'],
 };
 const SELL = { itemId: 'item1', variantId: 'v1', priceId: 'p1' };
 /** A booking card that sells, its other settings filled in. */
@@ -120,6 +123,10 @@ const sources: SellingSources = {
   termsVersions: () => {
     world.calls.push('terms');
     return world.terms;
+  },
+  // The publish checks never read the fee (#198): Agree does.
+  feeRule: async () => {
+    throw new Error('the publish checks read no fee');
   },
 };
 
@@ -544,6 +551,143 @@ test('publish pins the sales it put on sale, and only this page’s', async () =
   );
 });
 
+test('the Home card for a new Seller terms version (#198): a free page reads nothing, a selling page gets its live section’s nets', async () => {
+  reset();
+  const { loadTermsChange } = await import('../selling.ts');
+  const { feeRuleHash, readFeeRule } = await import('./fees.ts');
+  // MADE UP: a rule and Stripe's estimate, not Levuche's or Stripe's fee.
+  const rule = readFeeRule({ percentBps: 600 });
+  const next: SellerTermsVersion = {
+    version: 'made-up-2',
+    effectiveAt: '2099-01-01T00:00:00.000Z',
+    announcedAt: '2026-01-01T00:00:00.000Z',
+    textHash: 'f'.repeat(64),
+    changes: ['fee-rise'],
+    feeRuleHash: await feeRuleHash(rule),
+  };
+  world.terms = [TERMS, next];
+  const reads: string[] = [];
+  const termsSources = {
+    termsVersions: () => world.terms,
+    feeRule: async (workspaceId: string) => {
+      reads.push(workspaceId);
+      return rule;
+    },
+  };
+  const env = {
+    STRIPE_FEE_ESTIMATE: JSON.stringify({
+      percentBps: 100,
+      fixedMinor: 0,
+      currency: 'usd',
+    }),
+  };
+  const now = new Date('2026-12-15T00:00:00.000Z');
+
+  // A page that never agreed to the Seller terms: no card, no Buildbase read.
+  const free = siteStore(db, { workspaceId: FREE });
+  const freeSite = await free.current();
+  assert.ok(freeSite);
+  assert.equal(
+    await loadTermsChange({
+      db,
+      workspaceId: FREE,
+      site: freeSite,
+      draft: await free.draft(freeSite.id),
+      sources: termsSources,
+      env,
+      now,
+    }),
+    null
+  );
+  assert.deepEqual(reads, []);
+
+  // The selling page, live with its section pinned.
+  const site = await store().current();
+  assert.ok(site);
+  const version = await store().publish(siteId, HOLDER, null, undefined, [
+    confirmationId,
+  ]);
+  assert.ok(version);
+  const card = await loadTermsChange({
+    db,
+    workspaceId: SELLS,
+    site: { id: siteId, liveVersion: version },
+    draft: await store().draft(siteId),
+    sources: termsSources,
+    env,
+    now,
+  });
+  assert.deepEqual(reads, [SELLS]);
+  assert.ok(card);
+  assert.equal(card.version, 'made-up-2');
+  assert.equal(card.ready, true);
+  // The agreement kept no fee (as one recorded before 0018), and
+  // Buildbase's rule is already the new one: "before" is unknown, so no
+  // amount is made up.
+  assert.equal(card.sections, null);
+
+  // An agreement that kept the fee shown: the live section's net before
+  // and after.
+  const { feeRuleText } = await import('./fees.ts');
+  const old = readFeeRule({ percentBps: 300 });
+  assert.ok(
+    await sellingRecords(db, SELLS).recordConsent(
+      { userId: HOLDER, via: 'dashboard' },
+      siteId,
+      {
+        kind: 'seller-terms',
+        version: TERMS.version,
+        textHash: TERMS.textHash,
+        fee: { hash: await feeRuleHash(old), rule: feeRuleText(old) },
+      }
+    )
+  );
+  const nets = await loadTermsChange({
+    db,
+    workspaceId: SELLS,
+    site: { id: siteId, liveVersion: version },
+    draft: await store().draft(siteId),
+    sources: termsSources,
+    env,
+    now,
+  });
+  assert.deepEqual(
+    nets?.sections?.map((one) => one.blockId),
+    [sellingBlockId]
+  );
+  assert.match(
+    nets?.sections?.[0].line ?? '',
+    /^You get about .+, from 1 Jan 2099 .+$/
+  );
+
+  // Once agreed for the page, nothing more is read or shown.
+  assert.ok(
+    await sellingRecords(db, SELLS).recordConsent(
+      { userId: HOLDER, via: 'dashboard' },
+      siteId,
+      { kind: 'seller-terms', version: next.version, textHash: next.textHash }
+    )
+  );
+  reads.length = 0;
+  assert.equal(
+    await loadTermsChange({
+      db,
+      workspaceId: SELLS,
+      site: { id: siteId, liveVersion: version },
+      draft: await store().draft(siteId),
+      sources: termsSources,
+      env,
+      now,
+    }),
+    null
+  );
+  assert.deepEqual(reads, []);
+  // Agreeing early to the version still to come keeps publishing open.
+  const { check } = await serverCheck();
+  assert.equal(check.state, 'checked');
+  assert.equal(sellingRefusal(check), null);
+});
+
 test('an agent can’t publish a page that sells, even when asked to', async () => {
   reset();
   const publishDraft = liveTools.find(
@@ -608,14 +752,20 @@ test('get_selling_status reads where selling stands, and changes nothing', async
 
   // Not ready, terms out of date, a section that needs a fix: each said.
   world.seller = { canSell: false, payoutsPaused: false };
-  world.terms = [{ ...TERMS, version: 'made-up-2' }];
+  // A newer version in effect, as #198 announces one (the old one stays).
+  // made-up-3: the Seller terms tests above already agreed to a made-up-2,
+  // and consents are insert-only.
+  world.terms = [
+    TERMS,
+    { ...TERMS, version: 'made-up-3', effectiveAt: '2026-06-01T00:00:00.000Z' },
+  ];
   world.items = { item1: liveItem('item1', MADE_UP_NEW_AMOUNT) };
   const held = await status();
   assert.equal(held.seller, 'not-ready');
   assert.deepEqual(held.terms, {
     current: false,
     reason: 'new-version',
-    version: 'made-up-2',
+    version: 'made-up-3',
   });
   assert.deepEqual(
     held.draft_sections?.map((one) => one.state),
