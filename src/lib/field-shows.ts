@@ -31,19 +31,22 @@ const SHOWS_WITH: Record<string, [string, (value: unknown) => boolean]> = {
 
 /**
  * The setting `field` depends on among `fields`, if any. ui's own `when`
- * hint (ui 0.12.0) comes first; SHOWS_WITH covers settings without one. A
- * hint on a field in a group that names one beside the group (`../name`)
- * isn't found here, so that field always shows.
+ * hint (Levuche/ui#133) comes first, once it ships one.
  */
 export function dependsOn(
   field: SettingField,
   fields: readonly SettingField[]
 ): string | undefined {
-  const name = field.when?.field ?? SHOWS_WITH[field.name]?.[0];
+  const hint = (field as { when?: { field?: unknown } }).when?.field;
+  const name = typeof hint === 'string' ? hint : SHOWS_WITH[field.name]?.[0];
   return name && fields.some((f) => f.name === name) ? name : undefined;
 }
 
-/** Whether `field` shows, given the values beside it. */
+/**
+ * Whether `field` shows, given the values beside it. A field left out reads
+ * as its default (a download button is on unless turned off). ui's `when`
+ * (0.12.0) is `{ field, is: [values] }` or `{ field, filled: true }`.
+ */
 export function fieldShows(
   field: SettingField,
   fields: readonly SettingField[],
@@ -51,16 +54,13 @@ export function fieldShows(
 ): boolean {
   const on = dependsOn(field, fields);
   if (!on) return true;
-  // A setting left unset counts as its default ("download" is on until
-  // turned off).
   const other = fields.find((f) => f.name === on);
   const value =
     values[on] ?? (other && 'default' in other ? other.default : undefined);
-  const hint = field.when;
-  if (hint?.field === on) {
-    // ui's hint: one of `is`, or filled in (`filled`).
-    if (hint.is) return (hint.is as readonly unknown[]).includes(value);
-    return filled(value) && value !== false;
-  }
+  const hint = (field as { when?: { field?: unknown; is?: unknown } }).when;
+  if (hint && typeof hint.field === 'string')
+    return Array.isArray(hint.is)
+      ? hint.is.includes(value)
+      : filled(value) && value !== false;
   return SHOWS_WITH[field.name][1](value);
 }
