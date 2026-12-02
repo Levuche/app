@@ -14,6 +14,7 @@ import { blockInfo, settingsToJsonSchema } from '@levuche/ui';
 import {
   blockPanel,
   isEditorBlock,
+  isSellingBlock,
   LINK_BLOCKS,
   newBlockProps,
   OFFERED_BLOCKS,
@@ -26,6 +27,7 @@ import { type AgentChange, type Block, MAX_BLOCKS } from '../db.ts';
 import { fileUrl, isFileId, keptFiles } from '../files.ts';
 import { SELLING_CHOICES } from '../section-menu.ts';
 import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
+import { sellOf } from '../selling/gates.ts';
 import { sellingVisible } from '../selling/switches.ts';
 import { appUrl } from '../site.ts';
 import {
@@ -67,6 +69,22 @@ function sectionType(type: unknown) {
       { code: 'invalid_arguments' }
     );
   return type;
+}
+
+/**
+ * A section type an agent may add to this site, or the tool's error: any
+ * the editor offers, and a selling section only on a page whose selling is
+ * visible (sellingVisible), as the catalog lists it.
+ */
+function addableType(site: Site | null, type: unknown) {
+  if (typeof type === 'string' && isSellingBlock(type)) {
+    if (!site || !sellingVisible(site.site, process.env))
+      throw new McpToolError(CREATOR_SELLING_WORDS.agent.notOnThisPage, {
+        code: 'invalid_arguments',
+      });
+    return type;
+  }
+  return sectionType(type);
 }
 
 /** The settings an agent sent, as an object, and with nulls (to remove) apart. */
@@ -122,15 +140,14 @@ async function checked(
   sent: { set: Record<string, unknown>; cleared: string[] },
   before: Record<string, unknown> = {}
 ) {
-  const panel = blockPanel(type);
-  const fields = new Set(
-    [...(panel?.settings ?? []), ...(panel?.look ?? [])].map((f) => f.name)
-  );
+  // Emptying a setting is checked like sending one: a setting the section
+  // hasn't got, or one only the creator sets (a product, its price), is
+  // refused either way.
   const problems = [
-    ...settingsProblems(type, sent.set),
-    ...sent.cleared
-      .filter((name) => !fields.has(name))
-      .map((name) => `“${name}” isn’t a setting of this section.`),
+    ...settingsProblems(type, {
+      ...sent.set,
+      ...Object.fromEntries(sent.cleared.map((name) => [name, null])),
+    }),
     ...(await pictureProblems(ctx, site, type, sent.set, before)),
   ];
   const merged: Record<string, unknown> = { ...before, ...sent.set };
@@ -169,6 +186,10 @@ function sectionAnswer(block: Block) {
     // Required settings still empty: the section stays off the live page
     // until they're filled.
     still_needs: readyProps(block.type, block.props).missing,
+    // A selling section is never on sale through an agent (#193).
+    ...(isSellingBlock(block.type)
+      ? { on_sale: sellOf(block.props) !== undefined }
+      : {}),
   };
 }
 
@@ -218,12 +239,17 @@ export function sectionSettingsSchema(type: string) {
 }
 
 /**
- * The selling sections for one site (#186), when its selling is visible
- * (sellingVisible): listed so an agent knows they exist on this page, but
- * not added yet. Nothing for a site outside the selling pilot, or when no
- * site_id is given.
+ * The selling sections for one site (#186, #193), when its selling is
+ * visible (sellingVisible), as the editor's Add a section lists them: an
+ * agent may add one, never on sale. Nothing for a site outside the selling
+ * pilot, or when no site_id is given. `withSettings` adds each one's
+ * settings, for get_section_catalog.
  */
-async function sellingSections(ctx: Ctx, siteId: unknown) {
+async function sellingSections(
+  ctx: Ctx,
+  siteId: unknown,
+  withSettings = false
+) {
   if (siteId === undefined) return {};
   const site = await openSite(ctx, siteId);
   if (!sellingVisible(site.site, process.env)) return {};
@@ -232,8 +258,9 @@ async function sellingSections(ctx: Ctx, siteId: unknown) {
       type: choice.type,
       name: choice.label,
       shows: choice.hint,
-      can_add: false,
-      note: CREATOR_SELLING_WORDS.section.agentComesNext,
+      can_add: true,
+      note: CREATOR_SELLING_WORDS.agent.canAdd,
+      ...(withSettings ? { settings: sectionSettingsSchema(choice.type) } : {}),
     })),
   };
 }
@@ -242,6 +269,12 @@ const catalogSiteInput = {
   ...siteIdInput,
   description:
     'Optional: the site_id from list_sites, to also list the selling sections that site shows.',
+} as const;
+
+const schemaSiteInput = {
+  ...siteIdInput,
+  description:
+    'Optional: the site_id from list_sites, needed for a selling section’s settings.',
 } as const;
 
 export const listSections = defineMcpTool<never, AgentContext>({
@@ -274,14 +307,21 @@ export const getSectionSchema = defineMcpTool<never, AgentContext>({
     type: 'object',
     properties: {
       type: { type: 'string', description: 'A type from list_sections.' },
+      site_id: schemaSiteInput,
     },
     required: ['type'],
     additionalProperties: false,
   },
   annotations: { readOnlyHint: true, openWorldHint: false },
   requiredScopes: [SCOPES.read],
-  async execute(input) {
-    const type = sectionType(inputOf(input, ['type']).type);
+  async execute(input, ctx) {
+    const args = inputOf(input, ['type', 'site_id']);
+    const type = addableType(
+      isSellingBlock(String(args.type)) && args.site_id !== undefined
+        ? await openSite(ctx, args.site_id)
+        : null,
+      args.type
+    );
     return {
       type,
       name: blockPanel(type)!.label,
@@ -309,7 +349,7 @@ export const getSectionCatalog = defineMcpTool<never, AgentContext>({
         ...sectionSummary(type),
         settings: sectionSettingsSchema(type),
       })),
-      ...(await sellingSections(ctx, site_id)),
+      ...(await sellingSections(ctx, site_id, true)),
     };
   },
 });
@@ -318,7 +358,7 @@ export const addSection = defineMcpTool<never, AgentContext>({
   name: 'add_section',
   title: 'Add a section to a page draft',
   description:
-    'Adds a section to a page of the draft, at the end or at position (from 0). Settings left out start empty. The section shows on the live page once its required settings are filled and the creator publishes.',
+    'Adds a section to a page of the draft, at the end or at position (from 0). Settings left out start empty. The section shows on the live page once its required settings are filled and the creator publishes. A selling section is added without a product: only the creator picks one, in Levuche.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -352,7 +392,7 @@ export const addSection = defineMcpTool<never, AgentContext>({
     ]);
     const site = await openSite(ctx, site_id, true);
     const page = await findPage(site, path);
-    const kind = sectionType(type);
+    const kind = addableType(site, type);
     if (
       position !== undefined &&
       (typeof position !== 'number' ||
@@ -385,7 +425,16 @@ export const addSection = defineMcpTool<never, AgentContext>({
     const added = (await site.store.blocks(page.id)).find(
       (b) => b.id === block.id
     );
-    return { site_id, section: sectionAnswer(added ?? block) };
+    return {
+      site_id,
+      section: sectionAnswer(added ?? block),
+      ...(isSellingBlock(kind)
+        ? {
+            note: CREATOR_SELLING_WORDS.saleCard.addedByAssistant,
+            next: CREATOR_SELLING_WORDS.agent.added,
+          }
+        : {}),
+    };
   },
 });
 
