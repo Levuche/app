@@ -201,7 +201,9 @@ what's my link. Visits and clicks join as a fourth with #27.
   tab). It picks a look (`[data-look]` tiles over `SITE_LOOK_NAMES`), two
   colours ("Buttons and links", "Page background"), a page background
   (`[data-page-backgrounds]`, `PAGE_BACKGROUNDS`: Plain, Glow, Fade, Dots,
-  Grid, and "Where the glow starts" for a glow), a font (`DESIGN_FONTS`)
+  Grid, and "Where the glow starts" for a glow; then "Your picture", with
+  `[data-page-picture]` holding the upload, "Page colour over it" and
+  "Which part shows"), a font (`DESIGN_FONTS`)
   and the frame. Design saves through `saveDesign` (debounced on the
   `'design'` timer key) into `sites.theme`; the frame through
   `savePageFrame` into `pages.frame`. Both go live with the next publish.
@@ -215,9 +217,20 @@ what's my link. Visits and clicks join as a fourth with #27.
   pages keep ui's default look; never default it to a look. `withAccent`
   and `withBackground` run `fixContrast`, and `design.test.ts` checks every
   look × colour passes `contrastIssues`. The page background is
-  `SiteTheme.background` (ui 0.8.0): `readDesign` keeps glow, gradient and
-  pattern through ui's `cleanPageBackground` and drops a picture until page
-  picture uploads exist (it would need `keptFiles` and the publish check).
+  `SiteTheme.background` (ui 0.8.0): `readDesign` keeps glow, gradient,
+  pattern and picture through ui's `cleanPageBackground`, a picture only
+  on https or uploaded here (`isPictureAddress` in `src/lib/pictures.ts`,
+  the same test a block's picture field passes). The panel uploads through
+  the editor's `pictureUploader` (field name `background`, 2000px) and the
+  shared `PictureUpload` button from `settings-fields.tsx`.
+  `withPagePicture` starts at ui's `MIN_DIM` and lets `fitBackground` raise
+  it to the lightest readable cover; `PICTURE_COVERS` (no look
+  reads below about a 67% cover, so More picture is `MIN_DIM`, fitted) and `pictureCover` pick the
+  nearest fitted cover. The panel remembers the last picture in state, so
+  another background and back keeps it. `draftFiles` and the editor's
+  `page.tsx` include `ownFiles(theme.background)`, and a gone picture is
+  `MISSING_BACKGROUND` under the Design fix; `sweepFiles` already keeps
+  files named in `sites.theme`.
   Every change that touches colours, the look or the background runs
   `fitBackground` (ui's `fixPageBackground`, a fainter glow or pattern), so
   pick a look with `withLook`, not `lookDesign`, to keep the background.
