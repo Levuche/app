@@ -258,7 +258,17 @@ test('an agent can only ask; the creator confirms and pays', async ({
   expect(String(asked.summary)).toMatch(
     new RegExp(`^Buy the Media pack for .*: ${PRICE} for this page\\.`)
   );
-  expect(JSON.stringify(asked)).not.toContain('checkout');
+  // The summary may say the creator pays on the checkout page, but the
+  // agent never gets the checkout's address.
+  expect(JSON.stringify(asked)).not.toContain(new URL(MOCK).host);
+  expect(Object.keys(asked).sort()).toEqual([
+    'confirm_url',
+    'expires_at',
+    'next',
+    'request_id',
+    'status',
+    'summary',
+  ]);
 
   // The creator confirms in Levuche and pays on the checkout page.
   await page.goto(String(asked.confirm_url));
