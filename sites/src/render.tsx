@@ -23,7 +23,7 @@ import faviconIco from '../../public/favicon.ico';
 import faviconSvg from '../../public/favicon.svg';
 import appleTouchIcon from '../../public/apple-touch-icon.png';
 import type { InApp, Missing, Renderer } from './serve';
-import { androidOpenUrl } from './visitor';
+import { androidOpenUrl, pictureOrigins } from './visitor';
 
 const WEBSITE = 'https://levuche.com';
 
@@ -52,10 +52,18 @@ function document({
       {children}
     </>
   );
+  // Pictures on the app (a background, a profile photo) start connecting
+  // while the page is read, so they don't arrive after it's drawn (#3).
+  // Nothing here holds up the first paint: the styles are inline, the fonts
+  // are the device's own and there are no scripts.
+  const connect = pictureOrigins(body, URL.parse(url)?.origin ?? '');
   const meta = renderToStaticMarkup(
     <>
       <meta charSet="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
+      {connect.map((origin) => (
+        <link key={origin} rel="preconnect" href={origin} />
+      ))}
       <title>{title}</title>
       {description ? <meta name="description" content={description} /> : null}
       {noindex ? <meta name="robots" content="noindex" /> : null}
