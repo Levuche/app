@@ -706,6 +706,24 @@ test('an agent can’t publish a page that sells, even when asked to', async () 
   );
 });
 
+test('sellingSources passes on the packs a page owns, failing closed', async () => {
+  const { packsOwned, sellingSources } = await import('../selling.ts');
+  const config = {
+    serverUrl: 'https://buildbase.example.test',
+    sessionId: null,
+  };
+  // Left out: none owned, so a pack section is held back.
+  assert.deepEqual(await sellingSources(config).packs(), NO_PACKS_SOLD);
+  assert.deepEqual(
+    await sellingSources({
+      ...config,
+      packs: { known: true, owned: new Set(['media'] as const) },
+    }).packs(),
+    { known: true, owned: ['media'] }
+  );
+  assert.deepEqual(packsOwned({ known: false }), { known: false });
+});
+
 // #193: what an agent may read about selling, and the live versions it
 // may not publish over or go back to.
 const { getSellingStatus, FEE_RULE_SHAPE } =

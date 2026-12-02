@@ -106,6 +106,7 @@ never reads the dashboard's cookie.
 | `remove_from_team`        | `sites:team`    | Takes a teammate off the page (Ask or Allow)                                                                                         |
 | `withdraw_invitation`     | `sites:team`    | Withdraws an invitation not yet accepted (Ask or Allow)                                                                              |
 | `buy_site`                | `sites:billing` | Asks the creator to buy a page; always waits, they pay themselves                                                                    |
+| `buy_section_pack`        | `sites:billing` | Asks the creator to buy a section pack for a page, admins only; always waits, they pay themselves                                    |
 | `get_request`             | `sites:read`    | What came of a request that waited for the creator                                                                                   |
 | `get_user_profile`        | (Buildbase)     | Who the agent is connected as                                                                                                        |
 

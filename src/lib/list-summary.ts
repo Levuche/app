@@ -76,3 +76,27 @@ export function openAfterMove(
   if (from > open && to <= open) return open + 1;
   return open;
 }
+
+/**
+ * What a folded group says it holds (#181): its first words and how many
+ * more are set ("Asha Rao · 2 more set"), or "Not set".
+ */
+export function groupSummary(fields: readonly SettingField[], value: unknown) {
+  const values: Values =
+    typeof value === 'object' && value !== null ? (value as Values) : {};
+  const set = fields.filter((field) => {
+    const one = values[field.name];
+    return one !== undefined && one !== null && one !== '' && one !== false;
+  });
+  if (!set.length) return 'Not set';
+  const first = set.find(
+    (field) =>
+      (field.type === 'text' || field.type === 'longText') &&
+      filled(values[field.name])
+  );
+  const more = set.length - (first ? 1 : 0);
+  const count = `${more} ${first ? 'more ' : ''}set`;
+  if (!first) return count;
+  const words = (values[first.name] as string).trim().replace(/\s+/g, ' ');
+  return more ? `${words} · ${count}` : words;
+}

@@ -38,6 +38,7 @@ import {
   sellingGates,
   sellingSections,
 } from './selling/gates.ts';
+import type { OwnedPacks } from './packs.ts';
 import { sellingRecords } from './selling/records.ts';
 import { sectionName } from './section-menu.ts';
 import {
@@ -69,9 +70,9 @@ export interface SellingSources {
    */
   feeRule(workspaceId: string): Promise<BuildbaseFeeRule | null>;
   /**
-   * The section packs the page owns. The seam the section packs work
-   * (#196) fills with ownedPacks(entitlement) from getSite; until then no
-   * pack is sold, so a page owns none.
+   * The section packs the page owns: ownedPacks(entitlement) from getSite
+   * or the agent's site access (#196), passed to sellingSources. Without
+   * it a page owns none, so a pack section is held back (fail closed).
    */
   packs(): PacksOwned | Promise<PacksOwned>;
   /** The Seller terms versions published (#187 reads them for Start selling). */
@@ -207,17 +208,30 @@ export function buildbaseSelling({
   };
 }
 
-/** The packs seam's answer until section packs are sold: none owned. */
+/** The packs seam's answer when the caller didn't say: none owned. */
 export const NO_PACKS_SOLD: PacksOwned = { known: true, owned: [] };
+
+/** What getSite or siteAccess knows of the page's packs, for the checks. */
+export function packsOwned(packs: OwnedPacks | undefined): PacksOwned {
+  if (!packs) return NO_PACKS_SOLD;
+  return packs.known
+    ? { known: true, owned: [...packs.owned] }
+    : { known: false };
+}
 
 /** The sources for a dashboard page or an agent tool, by its session. */
 export function sellingSources(
-  config: { serverUrl: string; sessionId: string | null | undefined },
+  config: {
+    serverUrl: string;
+    sessionId: string | null | undefined;
+    /** The packs the page owns (#196); none when left out. */
+    packs?: OwnedPacks;
+  },
   overrides: Partial<SellingSources> = {}
 ): SellingSources {
   return {
     ...buildbaseSelling(config),
-    packs: () => NO_PACKS_SOLD,
+    packs: () => packsOwned(config.packs),
     // A test build lists its own (SELLER_TERMS_VERSIONS in e2e/e2e.env).
     termsVersions: () => sellerTermsVersions(process.env),
     ...overrides,

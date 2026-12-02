@@ -36,7 +36,10 @@
 //   /item-checkout page stands in for Stripe's. The paid packs' add-ons
 //   (pack-<name>) are listed with the site's offer, at a made-up test
 //   amount; POST /e2e/paid { workspaceId, feature } switches one on without
-//   paying.
+//   paying. POST /e2e/entitlement { workspaceId, known: false } makes the
+//   workspace's entitlement one Buildbase couldn't compose (no standing and
+//   no plan), so the app must fail closed on packs; known: true brings it
+//   back. Test only.
 //
 // Answers have Buildbase's shapes: the auth routes and permissions/me in its
 // { success, data } wrapper, the rest bare. Anything else answers 404. Every request is logged, so the
@@ -262,6 +265,14 @@ createServer(async (req, res) => {
     pay(workspaceId, feature);
     return send(res, 200, { success: true });
   }
+  if (req.method === 'POST' && path === '/e2e/entitlement') {
+    const { workspaceId, known = true } = await readJson(req);
+    const entitlement = workspaces.get(workspaceId)?.workspace.entitlement;
+    if (!entitlement) return send(res, 404, {});
+    if (known) entitlement.standing = 'none';
+    else delete entitlement.standing;
+    return send(res, 200, { success: true });
+  }
   if (req.method === 'GET' && path === '/checkout') {
     // Stripe's checkout page, as far as the tests need it.
     const { searchParams } = new URL(req.url, 'http://localhost');
@@ -409,7 +420,10 @@ createServer(async (req, res) => {
         roles: SETTINGS.workspace.roles,
         createdBy: user.id,
         features: {},
-        entitlement: { planSlug: null, features: {} },
+        // As Buildbase composes it for a workspace with no plan: `standing`
+        // says the answer is known, so features it doesn't name are locked
+        // when read with strictAbsent (section packs, #196).
+        entitlement: { planSlug: null, standing: 'none', features: {} },
       };
       workspaces.set(_id, { workspace, roles: new Map([[user.id, 'admin']]) });
       return send(res, 200, workspace);

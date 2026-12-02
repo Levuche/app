@@ -405,7 +405,7 @@ export const GROUP_TEXT: Record<AgentGroup, { name: string; covers: string }> =
     billing: {
       name: 'Buying',
       covers:
-        'Buy a page so it can go live. You always confirm here and pay on the checkout page.',
+        'Buy a page so it can go live, or a section pack for it. You always confirm here and pay on the checkout page.',
     },
   };
 
