@@ -139,12 +139,24 @@ test("an agent lists its tools and the creator's pages", async ({
       'remove_section',
       'reorder_sections',
       'upload_picture',
+      'get_design',
+      'set_design',
+      'set_page_layout',
+      'set_sharing',
+      'list_policies',
+      'get_policy',
+      'create_policy',
+      'update_policy',
+      'discard_policy_draft',
+      'remove_policy',
+      'set_policy_link',
       'publish_site',
       'get_user_profile',
     ])
   );
   // Agents hand publishing to the creator: no tool makes a page live.
   expect(names).not.toContain('publish');
+  expect(names).not.toContain('publish_policy');
   expect(names).not.toContain('delete_workspace');
 
   const listed = await call(
@@ -386,4 +398,104 @@ test('the creator looks over what an agent changed before it goes live', async (
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await page.waitForURL(/[?&]done=published-1/);
   await expect(list).toHaveCount(0);
+});
+
+test('an agent builds a whole page, and the creator publishes it', async ({
+  page,
+  request,
+}) => {
+  const session = `e2e-agent-build-${Date.now()}`;
+  const siteId = await boughtSite(page, request, session);
+  const token = await tokenFor(session, {
+    scope: ['sites:read', 'sites:edit'],
+  });
+  const site = { site_id: siteId };
+
+  // Sections: what's there needing a fix goes, then new ones in order.
+  const ready = await tool(request, token, 'publish_site', site);
+  for (const fix of ready.needs_fixing)
+    if (fix.section_id)
+      await tool(request, token, 'remove_section', {
+        ...site,
+        section_id: fix.section_id,
+      });
+  const links = await tool(request, token, 'add_section', {
+    ...site,
+    type: 'link-list',
+    settings: { links: [{ label: 'Shop', href: 'https://shop.example/maya' }] },
+  });
+  const heading = await tool(request, token, 'add_section', {
+    ...site,
+    type: 'section-heading',
+    settings: { title: 'Find me', detail: 'Draft words' },
+  });
+  await tool(request, token, 'update_section', {
+    ...site,
+    section_id: heading.section.section_id,
+    settings: { detail: null },
+  });
+  const { sections } = await tool(request, token, 'get_page', site);
+  const ids = sections.map((one: { id: string }) => one.id);
+  const order = [
+    ...ids.filter((one: string) => one !== links.section.section_id),
+    links.section.section_id,
+  ];
+  await tool(request, token, 'reorder_sections', {
+    ...site,
+    section_ids: order,
+  });
+
+  // The design, layout, search words and policies.
+  const { choices } = await tool(request, token, 'get_design', site);
+  expect(choices.fonts.length).toBeGreaterThan(0);
+  await tool(request, token, 'set_design', {
+    ...site,
+    look: 'night',
+    font: 'rounded',
+    background: 'glow',
+  });
+  await tool(request, token, 'set_page_layout', { ...site, layout: 'column' });
+  await tool(request, token, 'set_sharing', {
+    ...site,
+    title: 'Maya makes pots',
+    description: 'Hand-thrown pots from Leeds.',
+  });
+  const privacy = await tool(request, token, 'create_policy', {
+    ...site,
+    kind: 'privacy',
+    body: '## Who runs this page\nMaya, Leeds.',
+  });
+  await tool(request, token, 'update_policy', {
+    ...site,
+    policy_id: privacy.policy_id,
+    description: 'How I use your email address.',
+  });
+  await tool(request, token, 'set_policy_link', {
+    ...site,
+    kind: 'terms',
+    href: 'https://shop.example/terms',
+  });
+  const read = await tool(request, token, 'get_page', site);
+  expect(read.sections.map((one: { id: string }) => one.id)).toEqual(order);
+
+  // The creator sees every change and publishes it.
+  const asked = await tool(request, token, 'publish_site', site);
+  expect(asked.needs_fixing).toEqual([]);
+  await page.goto(new URL(asked.publish_url).pathname);
+  const list = page.getByRole('region', { name: 'Changed by an AI agent' });
+  for (const line of [
+    'Design: changed.',
+    'Search and sharing, and link tagging: changed.',
+    'Policy links: changed.',
+    'layout on bigger screens changed.',
+    'Goes to https://shop.example/maya',
+  ])
+    await expect(list).toContainText(line);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.waitForURL(/[?&]done=published-1/);
+  const after = await tool(request, token, 'list_sites', {});
+  expect(
+    after.sites.find((one: { site_id: string }) => one.site_id === siteId)
+      ?.has_unpublished_changes
+  ).toBe(false);
 });

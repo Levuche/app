@@ -127,6 +127,15 @@ what's my link. Visits and clicks join as a fourth with #27.
   (`src/lib/legal.ts`) is above 0: written policies, plus links for kinds
   not written, as the footer counts them. Home and the editor's setup strip
   both pass the written ones from `policyStore.list`.
+  The links step opens `/edit?block=<id>` on the first `link-list` (else
+  the first section after the header), not the profile, and counts as done
+  only when something is typed in (`filled` looks inside lists and groups,
+  so a link added and left empty doesn't count).
+- A Link that opens a slow screen (the site tabs, first steps) holds
+  `<LinkPending />` (`src/components/link-pending.tsx`, Next's
+  `useLinkStatus`), a spinner while the next screen loads. There's no
+  `loading.tsx`: each screen draws its own `SiteTabs`, so one would blank
+  the tabs.
 - "Your link" card: address (a link when live), `status.detail`,
   `CopyAddress` with `share` (primary when nothing else is next, outline
   otherwise; none until live). `PausedNotice` when paused.
@@ -418,6 +427,18 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   and stripped on the server, stored in R2 (see `app-data`).
 - `creator-header` renders `headingAs="p"` in the app so the screen's h1
   stays unique; creator pages inside the app reset to `text-base`.
+
+- A link or picture field (`settings-fields.tsx`) completes an address
+  typed without its start ("example.com/cakes") to `https://…` when the
+  field is left, with `fullLink` in `src/lib/full-link.ts` (only a name
+  with a dot and a letter ending; mailto:, tel:, /paths, #anchors, emails
+  and words are left alone). A link that's still not one after leaving
+  says so under its field, not only in the publish list's "Fix links".
+  Policy links (`policy-actions.ts`) and short-link targets
+  (`short-link-actions.ts`) run the same `fullLink` on the server before
+  their checks. `legal.ts` and `short-links.ts` keep no imports, so it's
+  applied in the actions, not there. Form errors say "Fix what's marked.",
+  not "below": the marked box is usually above the message.
 
 ### Pasting a link (#12)
 

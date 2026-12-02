@@ -129,13 +129,13 @@ export const draftPrivacyReminder = (
 
 /** One line of the Publish sheet's list of what AI agents changed. */
 export interface AgentChangeLine {
-  /** The section, to link to it in the editor; null for a page's order. */
+  /** The section, to link to it in the editor; null for a page or the site. */
   blockId: string | null;
-  /** The section's name in the editor, or the page's title. */
+  /** The section's name in the editor, the page's title, or what changed. */
   label: string;
-  /** The page it's on, by title. */
+  /** The page it's on, by title; empty for the whole site. */
   page: string;
-  what: 'added' | 'changed' | 'removed' | 'reordered';
+  what: 'added' | 'changed' | 'removed' | 'reordered' | 'layout' | 'site';
   /** Where the section's links really go, so nothing hides behind words. */
   links: string[];
 }
@@ -165,6 +165,36 @@ export function agentChangeLines(
   const added = new Set<string>();
   for (const change of changes) {
     const page = pages.get(change.pageId);
+    if (
+      change.action === 'design' ||
+      change.action === 'sharing' ||
+      change.action === 'policy'
+    ) {
+      lines.set(change.action, {
+        blockId: null,
+        label:
+          change.action === 'design'
+            ? 'Design'
+            : change.action === 'policy'
+              ? 'Policy links'
+              : 'Search and sharing, and link tagging',
+        page: '',
+        what: 'site',
+        links: [],
+      });
+      continue;
+    }
+    if (change.action === 'layout') {
+      if (page)
+        lines.set(`layout:${page.id}`, {
+          blockId: null,
+          label: page.title,
+          page: page.title,
+          what: 'layout',
+          links: [],
+        });
+      continue;
+    }
     if (change.action === 'reordered' || !change.blockId) {
       if (page)
         lines.set(`order:${page.id}`, {

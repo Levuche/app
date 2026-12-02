@@ -228,3 +228,10 @@ test('a component link elsewhere, or to a section not offered, is a link', () =>
   assert.equal(componentChoice(countdown), null);
   assert.ok(types(countdown).includes('link-list'));
 });
+
+test('an unfinished link in Links is named once, not "in links"', () => {
+  const problems = blockProblems('link-list', {
+    links: [{ label: 'Order a cake', href: 'cakes please' }],
+  });
+  assert.ok(problems.includes('Finish or remove the unfinished link.'));
+});

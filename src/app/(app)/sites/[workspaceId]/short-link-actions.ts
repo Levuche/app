@@ -3,6 +3,7 @@
 import { isSafeHref } from '@levuche/ui';
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/buildbase';
+import { fullLink } from '@/lib/full-link';
 import { shortLinkStore } from '@/lib/short-link-store';
 import {
   checkShortLink,
@@ -36,7 +37,8 @@ const EMPTY: ShortLinkFields = {
 
 const valuesFrom = (form: FormData): ShortLinkFields => ({
   name: String(form.get('name') ?? ''),
-  target: String(form.get('target') ?? ''),
+  // "shop.com/sale" is read as https://shop.com/sale.
+  target: fullLink(String(form.get('target') ?? '').trim()),
   ...(Object.fromEntries(
     LINK_TAGS.map((tag) => [tag, String(form.get(tag) ?? '')])
   ) as Pick<ShortLinkFields, (typeof LINK_TAGS)[number]>),
@@ -65,7 +67,7 @@ export async function addShortLink(
     return {
       values,
       errors: checked.errors,
-      failed: 'Nothing was saved. Fix what’s marked below.',
+      failed: 'Nothing was saved. Fix what’s marked.',
     };
   const user = await requireUser();
   const made = await store.create(site.id, checked.fields, user.id);
@@ -78,7 +80,7 @@ export async function addShortLink(
     return {
       values,
       errors: { name: 'Another of your short links has this name.' },
-      failed: 'Nothing was saved. Fix what’s marked below.',
+      failed: 'Nothing was saved. Fix what’s marked.',
     };
   if (!made)
     return { values, failed: 'That didn’t save. Reload and try again.' };
@@ -116,7 +118,7 @@ export async function changeShortLink(
     return {
       values,
       errors: checked.errors,
-      failed: 'Nothing was saved. Fix what’s marked below.',
+      failed: 'Nothing was saved. Fix what’s marked.',
     };
   if (!(await store.update(site.id, linkId, checked.fields)))
     return { values, failed: 'This link is gone. Reload to see the latest.' };
