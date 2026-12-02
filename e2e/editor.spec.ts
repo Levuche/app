@@ -669,6 +669,9 @@ test('a creator runs two colours behind the page (#3)', async ({ page }) => {
   const way = page.getByRole('group', { name: 'Which way it runs' });
   await expect(way.getByRole('radio', { name: 'Diagonal' })).toBeChecked();
   await way.getByRole('radio', { name: 'Across' }).check();
+  const drift = page.getByRole('checkbox', { name: /^Drift across once/ });
+  await expect(drift).not.toBeChecked();
+  await drift.check();
   await saved(page);
   await expectNoA11yViolations(page);
 
@@ -680,6 +683,8 @@ test('a creator runs two colours behind the page (#3)', async ({ page }) => {
     'style',
     /--page-gradient:\s*linear-gradient\(90deg, color-mix\(/
   );
+  // It drifts across once, unless the visitor asks for less motion.
+  await expect(preview).toHaveAttribute('data-page-background-move', 'true');
   const edit = page
     .locator('[data-editor-bar]')
     .getByRole('button', { name: 'Edit', exact: true });
@@ -692,8 +697,10 @@ test('a creator runs two colours behind the page (#3)', async ({ page }) => {
     backgrounds.getByRole('radio', { name: /^Two colours/ })
   ).toBeChecked();
   await expect(way.getByRole('radio', { name: 'Across' })).toBeChecked();
+  await expect(drift).toBeChecked();
   await backgrounds.getByRole('radio', { name: /^Fade/ }).check();
   await expect(way).toHaveCount(0);
+  await expect(drift).toHaveCount(0);
 });
 
 test('a creator puts their own picture behind the page (#3)', async ({

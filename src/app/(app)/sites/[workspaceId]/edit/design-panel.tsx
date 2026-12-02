@@ -26,6 +26,7 @@ import {
   GRADIENT_ANGLES,
   glowCorner,
   gradientAngle,
+  gradientMoves,
   hasOwnColors,
   PAGE_BACKGROUNDS,
   type PageDesign,
@@ -37,6 +38,7 @@ import {
   withFont,
   withGlowCorner,
   withGradientAngle,
+  withGradientMove,
   withLook,
   withLookColors,
   withPageBackground,
@@ -109,6 +111,7 @@ export function DesignPanel({
   const font = designFont(design);
   const corner = glowCorner(design);
   const angle = gradientAngle(design);
+  const moves = gradientMoves(design);
   const picture = designPicture(design);
   // The last picture, so picking another background and back keeps it,
   // with its cover and position.
@@ -410,24 +413,46 @@ export function DesignPanel({
           </div>
         ) : null}
         {angle !== undefined ? (
-          <fieldset className="mt-4 ml-8 border-0 p-0">
-            <legend className={legend}>Which way it runs</legend>
-            <div className="flex flex-wrap gap-x-5 gap-y-2">
-              {GRADIENT_ANGLES.map((one) => (
-                <Choice
-                  key={one.angle}
-                  name="design-gradient-angle"
-                  value={String(one.angle)}
-                  checked={angle === one.angle}
-                  onChange={() =>
-                    onDesign(withGradientAngle(design, one.angle))
-                  }
-                >
-                  <span className="font-semibold">{one.label}</span>
-                </Choice>
-              ))}
-            </div>
-          </fieldset>
+          <>
+            <fieldset className="mt-4 ml-8 border-0 p-0">
+              <legend className={legend}>Which way it runs</legend>
+              <div className="flex flex-wrap gap-x-5 gap-y-2">
+                {GRADIENT_ANGLES.map((one) => (
+                  <Choice
+                    key={one.angle}
+                    name="design-gradient-angle"
+                    value={String(one.angle)}
+                    checked={angle === one.angle}
+                    onChange={() =>
+                      onDesign(withGradientAngle(design, one.angle))
+                    }
+                  >
+                    <span className="font-semibold">{one.label}</span>
+                  </Choice>
+                ))}
+              </div>
+            </fieldset>
+            <label className="mt-3 ml-8 flex cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                data-gradient-move
+                checked={moves === true}
+                onChange={(event) =>
+                  onDesign(withGradientMove(design, event.target.checked))
+                }
+                className="mt-0.5 size-5 shrink-0"
+              />
+              <span className="flex flex-col">
+                <span className="font-semibold">
+                  Drift across once as the page opens
+                </span>
+                <span className={hint}>
+                  Under five seconds, and never for visitors who ask for less
+                  motion.
+                </span>
+              </span>
+            </label>
+          </>
         ) : null}
         {corner ? (
           <fieldset className="mt-4 ml-8 border-0 p-0">
