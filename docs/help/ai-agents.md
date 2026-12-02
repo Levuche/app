@@ -47,7 +47,12 @@ what your page is for, and the agent works through it step by step.
 - Delete a page, which you can bring back for 30 days, and bring it back.
   It asks you first in the same way, and has to name the page's address.
 
-It can't yet publish a policy, buy, or change who works on a page. An agent can make up to 120 requests a minute.
+- See who works on your page, invite someone, change what a teammate can
+  do, remove a teammate, or withdraw an invitation, if you're an admin of
+  the page. It asks you first in the same way, and it can never change or
+  remove you.
+
+It can't yet publish a policy or buy a page. An agent can make up to 120 requests a minute.
 
 ## Publish what it changed
 
