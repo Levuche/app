@@ -11,8 +11,12 @@ const UPLOAD_FAILED =
 /**
  * Uploads a picture for a field (#24): shrunk in the browser to the size
  * the field shows it, then sent to an address the server gives for it.
+ * `uploaded` hears the size sent once a picture is saved, for analytics.
  */
-export function pictureUploader(workspaceId: string): UploadPicture {
+export function pictureUploader(
+  workspaceId: string,
+  uploaded?: (bytes: number) => void
+): UploadPicture {
   return async (file, field) => {
     let picture: Blob;
     try {
@@ -36,7 +40,10 @@ export function pictureUploader(workspaceId: string): UploadPicture {
         url?: string;
         error?: string;
       };
-      if (answer.url) return { url: answer.url };
+      if (answer.url) {
+        uploaded?.(picture.size);
+        return { url: answer.url };
+      }
       return { error: answer.error ?? UPLOAD_FAILED };
     } catch {
       return { error: UPLOAD_FAILED };
