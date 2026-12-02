@@ -3,7 +3,11 @@
 // permission it needs, and the directories' rules pass. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lintMcpTools } from '@buildbase/sdk/mcp';
+import {
+  builtinMcpTools,
+  lintMcpTools,
+  selectBuiltinTools,
+} from '@buildbase/sdk/mcp';
 import '../../test/load-ui.ts';
 
 const { agentToolCatalog, agentTools, BUILTIN_TOOLS, TOOL_GROUPS } =
@@ -103,4 +107,85 @@ test('the tools pass the agent directories’ rules', () => {
   );
   const failed = findings.filter((finding) => finding.status === 'fail');
   assert.deepEqual(failed, []);
+});
+
+/**
+ * What no tool may offer (#193, levuche-selling "What AI agents may never
+ * do"): accepting or agreeing to anything, seller onboarding or payouts,
+ * buying, refunds, or putting something on sale. Caught in a tool's name,
+ * title or description.
+ */
+const COMMITS: [string, RegExp][] = [
+  // An invitation is "accepted" by the person invited; terms are agreed.
+  [
+    'accept',
+    /\b(accept|agree)(s|ing)?( to)? (the |their |any )?(seller |levuche )?(terms|consent|agreement|sale card)|\b(accept|agree)_/i,
+  ],
+  ['onboard', /onboard|set(ting)? up (payments|as a seller)|payout/i],
+  ['buy', /\bbuy(ing|s)?\b|\bpurchas|\bcheckout|\bpay\b/i],
+  // A Refund policy is a page the creator writes; refunding is money.
+  [
+    'refund',
+    /\brefund(ing|s)? (an? |the |this |their )?(order|sale|purchase|buyer|payment|money)|\brefund_/i,
+  ],
+  ['put on sale', /\bon sale\b|\bsell (it|this|a product)\b|put .* for sale/i],
+];
+
+test('no tool offers to accept, onboard, buy, refund or put on sale', () => {
+  for (const tool of catalog.tools) {
+    const words = `${tool.name} ${tool.title} ${tool.description}`;
+    const offers = COMMITS.filter(([, rule]) => rule.test(words)).map(
+      ([what]) => what
+    );
+    // The always-ask requests (the billing group) ask the creator to buy:
+    // they file a request, and the creator confirms and pays themselves.
+    if (tool.group === 'billing') {
+      assert.deepEqual(
+        offers.filter((what) => what !== 'buy'),
+        [],
+        tool.name
+      );
+      assert.match(tool.description, /creator/i, tool.name);
+      assert.match(tool.description, /ask|confirm/i, tool.name);
+      continue;
+    }
+    assert.deepEqual(offers, [], `${tool.name}: “${words}”`);
+  }
+  assert.match(
+    catalog.scopes['sites:billing'] ?? '',
+    /always waits for them/,
+    'buying always asks'
+  );
+});
+
+test('the check catches a tool that offers to commit selling', () => {
+  for (const words of [
+    'put_on_sale Put a product on sale',
+    'accept_terms Accept the Seller terms',
+    'start_onboarding Set up payments for the creator',
+    'refund_order Refund an order',
+    'buy_pack Buy a section pack',
+  ])
+    assert.ok(
+      COMMITS.some(([, rule]) => rule.test(words)),
+      words
+    );
+});
+
+test('Buildbase’s own selling and billing tools stay off', () => {
+  assert.deepEqual([...BUILTIN_TOOLS], ['get_user_profile']);
+  const served = new Set(
+    selectBuiltinTools({ include: [...BUILTIN_TOOLS] }).map((tool) => tool.name)
+  );
+  assert.deepEqual([...served], ['get_user_profile']);
+  const money =
+    /sale|order|checkout|subscription|invoice|credit|plan|add_on|purchase|refund|item|payout|billing|commission|holding|booking|usage|grant/;
+  const moneyTools = [...builtinMcpTools.keys()].filter((name) =>
+    money.test(name)
+  );
+  // The kit has them: a test that found none would prove nothing.
+  assert.ok(moneyTools.includes('refund_sale'));
+  assert.ok(moneyTools.includes('start_item_checkout'));
+  const names = new Set(catalog.tools.map((tool) => tool.name));
+  for (const name of moneyTools) assert.equal(names.has(name), false, name);
 });

@@ -17,7 +17,7 @@ import { database, fileBucket } from '@/lib/sites';
 import { agentRevocations } from './revocations';
 import { agentTools, BUILTIN_TOOLS, MCP_PATH } from './catalog';
 import { GROUP_SCOPES } from './held';
-import { agentPrompts } from './prompts';
+import { agentPrompts, LEVUCHE_INSTRUCTIONS } from './prompts';
 import { type AgentContext, SCOPES } from './tools';
 
 export { MCP_PATH };
@@ -117,6 +117,7 @@ export async function agentStack(): Promise<AgentStack | null> {
         },
       },
       handler: {
+        instructions: LEVUCHE_INSTRUCTIONS,
         prompts: agentPrompts,
         context: async (): Promise<AgentContext> => ({
           db: await database(),

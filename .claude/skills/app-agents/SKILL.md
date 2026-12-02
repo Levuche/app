@@ -8,7 +8,8 @@ description: The app's MCP server for AI agents at /mcp (docs/AGENTS.md) - Build
 Doc: `docs/AGENTS.md`. Code: `src/lib/agent/` (stack, tools for reading,
 draft-tools for sections, design-tools for the design, layout and sharing,
 policy-tools for written policies and policy links, site-tools for
-versions, short links and link cards, catalog for the list `stack.ts`
+versions, short links and link cards, selling-tools for
+`get_selling_status`, catalog for the list `stack.ts`
 serves and `GET /api/agent/tools` publishes, revocations),
 `src/lib/ops/access.ts`, routes `src/app/mcp/[[...card]]`,
 `src/app/.well-known/[...path]`, `src/app/api/agent/token`,
@@ -85,12 +86,24 @@ serves and `GET /api/agent/tools` publishes, revocations),
 true)`** (`tools.ts`): `siteAccess`, then `SITE_EDIT`, else `forbidden`.
   Find pages with `findPage` and sections by id through the store, never by
   a raw query, so another workspace's ids are `not_found`.
-- **Selling is never an agent's to commit** (#186, plan D10): agents
-  never accept terms, press Put on sale or write any selling record; a
-  `record*` call with an agent `RecordActor` throws `AgentRefused` (403).
-  `list_sections` and `get_section_catalog` take an optional `site_id`; for
-  a page where `sellingVisible` is true they add `selling_sections`, each
-  `can_add: false` with a note. Without `site_id` their answer is as before.
+- **Selling is never an agent's to commit** (#186, #193, plan D10). The
+  rules, by where they live:
+
+  | What                    | Rule                                                                                                                                                                                                                                                                  |
+  | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Selling sections        | `list_sections`/`get_section_catalog` with `site_id` list `selling_sections` (`can_add: true`, catalog with settings) only where `sellingVisible`; `add_section` adds `featured-pack` there and refuses it elsewhere. Never on sale: answer `on_sale: false`, `note`. |
+  | `sell`, price, checkout | `settingsProblems` refuses `APP_OWNED_SETTINGS` (`sell`, `sellLabels`) on any section, and `PRODUCT_SETTINGS` on a selling one, in `creatorsSetting` words; nothing is written. `savedProps` keeps the creator's `sell` on every save (rule 12).                      |
+  | The note                | "Not on sale yet · added by your assistant": `saleNote` (`selling/sale-note.ts`) from `agent_changes`, in the editor's section list and on `AgentChangeLine.sale`. Never stored.                                                                                      |
+  | Reading                 | `get_selling_status` (`sites:read`) via `loadSellingStatus`, fails closed to `cant-check`, `not-in-pilot` asks Buildbase nothing; fee as `FEE_RULE_SHAPE`, never a number.                                                                                            |
+  | Publishing              | `publish_draft` refuses a draft that sells and a live version that sells (`version_sales` pins); `rollback_version` refuses to or from one: `selling_needs_creator`.                                                                                                  |
+  | Writes over HTTP        | `refuseAgentRequest` answers a bearer token 403 before anything (sale card route `api/sites/[id]/sale-card`, #189 fills it in); `record*` with an agent `RecordActor` throws `AgentRefused`.                                                                          |
+  | Words                   | Tool names and descriptions never offer to accept, agree, onboard, buy (except the always-ask `billing` group), refund or put on sale: `catalog.test.ts` (`COMMITS`). Words an agent passes on live in `CREATOR_SELLING_WORDS.agent`.                                 |
+  | Prompts                 | `build_my_page` and `LEVUCHE_INSTRUCTIONS` leave every selling step to the creator (`prompts.test.ts`).                                                                                                                                                               |
+
+  A tool description that says what an agent can't do still trips the
+  word check ("can't put it on sale"): say what the creator does instead
+  ("only the creator picks one, in Levuche").
+
 - **Check what an agent sends strictly**: `settingsProblems` (unknown
   setting, value that doesn't fit, list items that would be dropped, too
   many items), and pictures only from `keptFiles` or already in the section
@@ -139,9 +152,12 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
 - **Prompts** (`prompts.ts`, `handler.prompts` in `stack.ts`) are text
   only: they grant nothing. `build_my_page` must keep ending with
   `publish_site` and the creator publishing; pass the creator's words on
-  trimmed, and drop any argument that doesn't fit its pattern.
+  trimmed, and drop any argument that doesn't fit its pattern. The
+  server's own `initialize` instructions are `LEVUCHE_INSTRUCTIONS`
+  (`handler.instructions`).
 - Buildbase's built-in tools are on by include list only
-  (`get_user_profile`). Don't add workspace or billing ones.
+  (`get_user_profile`). Don't add workspace, billing or selling ones
+  (`catalog.test.ts` fails on any commerce or billing built-in).
 
 ## Tokens
 
@@ -192,7 +208,12 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   with a viewer workspace for `forbidden` and a kept picture row in `files`.
 - `src/lib/selling/publish-gates.test.ts`: every selling gate code through
   the loader, the server refusal and `publish_site` against local D1, a
-  free page's unchanged answer, and `publish_draft`'s refusal.
+  free page's unchanged answer, `publish_draft`'s refusal,
+  `get_selling_status`, and the refusals over a live version that sells.
+- `src/lib/selling/sale-note.test.ts`: the selling panel, what a save
+  keeps, `settingsProblems` on `sell`, the note and the 403.
+- `src/lib/agent/prompts.test.ts`: the prompt and instructions leave
+  selling steps to the creator.
 - `src/lib/agent/agent.test.ts` (`npm test`): access, tools with a fake
   `ctx`, token audience and secret, revocation times. Build the fake `ctx`
   in a function: `db` exists only after `before()`.
@@ -204,5 +225,10 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   `e2e/mock-buildbase.mjs` makes from it; a token's user id must be that one
   (`creatorOf(session)` in `agent.spec.ts`). Requests and modes are kept per
   user id, so a token naming anyone else files requests the signed-in page
-  can't open (the confirm page answers 404).
+  can't open (the confirm page answers 404). A selling test puts the page
+  in the pilot on `/staff` as `e2e-staff` (`intoPilot`), then signs the
+  creator in again.
+- `npm run e2e:build` fails in a git worktree whose `node_modules` is a
+  symlink (Turbopack can't find `next` outside the root): build in the
+  main checkout or let CI run it.
 - On a deployed Worker: `npx @buildbase/sdk agent doctor --url <app>/mcp`.

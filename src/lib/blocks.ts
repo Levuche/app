@@ -17,6 +17,7 @@ import {
 } from '@levuche/ui';
 import { detailsKindOf } from './legal.ts';
 import { isPictureAddress } from './pictures.ts';
+import { CREATOR_SELLING_WORDS } from './selling-copy.ts';
 
 /**
  * The blocks the "Add a section" panel offers, in its order: grouped as ui's
@@ -80,6 +81,49 @@ export type EditorBlockType = (typeof OFFERED_BLOCKS)[number];
 
 export const isEditorBlock = (type: string): type is EditorBlockType =>
   (OFFERED_BLOCKS as readonly string[]).includes(type);
+
+/**
+ * The selling sections (#186, #193): saved and edited like any block once
+ * on a page, but added only on a page whose selling is visible
+ * (sellingVisible), and for now only by an AI agent's add_section, as
+ * "Not on sale yet". The creator's Add a section lists them as coming
+ * next until the sale card (#189) lets them pick a product.
+ */
+export const SELLING_BLOCKS = ['featured-pack'] as const;
+export type SellingBlockType = (typeof SELLING_BLOCKS)[number];
+
+export const isSellingBlock = (type: string): type is SellingBlockType =>
+  (SELLING_BLOCKS as readonly string[]).includes(type);
+
+/**
+ * A selling section's settings that come with the product, not typed: its
+ * price (rule 2: the price shown is the product's), an old price and its
+ * saving line, and a checkout on another site (creator pages sell their
+ * own products only, rule 3). The panel leaves them out, and an agent that
+ * sends one is refused.
+ */
+export const PRODUCT_SETTINGS: readonly string[] = [
+  'price',
+  'was',
+  'saveLabel',
+  'href',
+  'newTab',
+  'sponsored',
+  'nofollow',
+];
+
+/**
+ * The settings the app owns in a block that can sell: the `sell` ref the
+ * sale card writes when the creator picks a product, and the words shown
+ * when it can't be bought. Never typed in a panel, never taken from an AI
+ * agent, and kept as they are by every save (levuche-selling rule 12: a
+ * save that drops `sell` takes a product off sale without a word).
+ */
+export const APP_OWNED_SETTINGS = ['sell', 'sellLabels'] as const;
+
+/** Whether a block takes a product to sell (a `sell` setting in ui). */
+const sellsProducts = (type: string) =>
+  Boolean(blockInfo(type)?.settings.some((field) => field.type === 'product'));
 
 /** The field types the panel can show. */
 const EDITABLE_TYPES: ReadonlySet<SettingField['type']> = new Set([
@@ -165,14 +209,22 @@ const LABELS: Record<EditorBlockType, string> = {
   'message-card': 'Message button',
 };
 
-/** A block's settings panel, or undefined for a block R1 doesn't offer. */
+/**
+ * A block's settings panel, or undefined for a block the app doesn't
+ * save. A selling section's panel leaves out what comes with its product.
+ */
 export function blockPanel(type: string): BlockPanel | undefined {
-  const info = isEditorBlock(type) ? blockInfo(type) : undefined;
-  if (!info || !isEditorBlock(type)) return undefined;
+  const selling = isSellingBlock(type);
+  const info = isEditorBlock(type) || selling ? blockInfo(type) : undefined;
+  if (!info) return undefined;
   return {
-    label: LABELS[type],
+    label: selling
+      ? CREATOR_SELLING_WORDS.section.name
+      : LABELS[type as EditorBlockType],
     kind: info.kind,
-    settings: editable(info.settings),
+    settings: editable(info.settings).filter(
+      (field) => !selling || !PRODUCT_SETTINGS.includes(field.name)
+    ),
     look: LOOK_SETTINGS.filter((field) => LOOK_NAMES.includes(field.name)).map(
       (field) => ({ ...field, default: undefined }) as SettingField
     ),
@@ -187,7 +239,9 @@ export function blockPanel(type: string): BlockPanel | undefined {
 export const detailsKind = (type: string) => detailsKindOf(blockInfo(type));
 
 /** What a new block of `type` starts with: empty lists, nothing made up. */
-export function newBlockProps(type: EditorBlockType): Record<string, unknown> {
+export function newBlockProps(
+  type: EditorBlockType | SellingBlockType
+): Record<string, unknown> {
   const props: Record<string, unknown> = {};
   for (const field of blockPanel(type)?.settings ?? []) {
     if (field.type === 'list' && field.required) props[field.name] = [];
@@ -202,7 +256,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export const MAX_PROPS_LENGTH = 20_000;
 
 /**
- * What's saved for a block: only the fields its panel has, as plain JSON.
+ * What's saved for a block: only the fields its panel has, and the ones
+ * the app owns in a block that sells (APP_OWNED_SETTINGS), as plain JSON.
  * Null when it isn't an object or is too long. Values are checked again,
  * one by one, when the page is drawn (readyProps), so a half-typed link is
  * kept in the draft without ever reaching the page.
@@ -213,7 +268,10 @@ export function savedProps(
 ): Record<string, unknown> | null {
   const panel = blockPanel(type);
   if (!panel || !isRecord(props)) return null;
-  const names = new Set([...panel.settings, ...panel.look].map((f) => f.name));
+  const names = new Set([
+    ...[...panel.settings, ...panel.look].map((f) => f.name),
+    ...(sellsProducts(type) ? APP_OWNED_SETTINGS : []),
+  ]);
   const kept = Object.fromEntries(
     Object.entries(props).filter(
       ([name, value]) => names.has(name) && value !== undefined
@@ -411,6 +469,15 @@ export function settingsProblems(type: string, props: unknown): string[] {
   const problems: string[] = [];
   for (const [name, value] of Object.entries(props)) {
     const field = fields.get(name);
+    // Selling is the creator's to commit (#193): a product, its price or
+    // anything else that puts a section on sale never comes from an agent.
+    if (
+      (APP_OWNED_SETTINGS as readonly string[]).includes(name) ||
+      (isSellingBlock(type) && PRODUCT_SETTINGS.includes(name))
+    ) {
+      problems.push(CREATOR_SELLING_WORDS.agent.creatorsSetting(name));
+      continue;
+    }
     if (!field) {
       problems.push(`“${name}” isn’t a setting of this section.`);
       continue;

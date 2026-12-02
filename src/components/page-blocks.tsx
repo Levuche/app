@@ -10,6 +10,7 @@ import {
   EmailIcon,
   FaqList,
   FeaturedLink,
+  FeaturedPack,
   GlobeIcon,
   ImageGrid,
   InstagramPost,
@@ -40,8 +41,14 @@ import {
   type SiteGridBlock,
 } from '@levuche/ui';
 import type { ComponentProps, ComponentType, ReactNode } from 'react';
-import { blockPanel, readyProps, type EditorBlockType } from '@/lib/blocks';
+import {
+  blockPanel,
+  isSellingBlock,
+  readyProps,
+  type EditorBlockType,
+} from '@/lib/blocks';
 import type { Block } from '@/lib/db';
+import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
 /** An icon that fits a link's address, for social icons and link rows. */
 export function linkIcon(href: string, size = 20): ReactNode {
@@ -133,9 +140,24 @@ function drawBlock(
 }
 
 /**
+ * A selling section in the editor, before the sale card (#189): its words
+ * and picture, with "Not on sale yet" where the product's price goes and a
+ * button that does nothing.
+ */
+const notOnSale = (props: Record<string, unknown>) => (
+  <FeaturedPack
+    {...(props as ComponentProps<typeof FeaturedPack>)}
+    price={CREATOR_SELLING_WORDS.saleCard.notOnSaleYet}
+    headingAs="p"
+  />
+);
+
+/**
  * A page's saved blocks as the grid draws them, in reading order. A block
  * that isn't filled in yet is left out, or, in the editor (`unfinished`),
  * drawn by that function instead, so the creator sees where it will go.
+ * A selling section shows only in the editor for now: nothing is on sale
+ * until the sale card (#189) and the buy route (#190) draw it for buyers.
  */
 export function pageBlocks(
   blocks: Pick<Block, 'id' | 'type' | 'props'>[],
@@ -144,6 +166,7 @@ export function pageBlocks(
   return blocks.flatMap((block) => {
     const panel = blockPanel(block.type);
     if (!panel) return [];
+    if (isSellingBlock(block.type) && !unfinished) return [];
     const { props, missing } = readyProps(block.type, block.props);
     if (missing.length && !unfinished) return [];
     return [
@@ -152,11 +175,13 @@ export function pageBlocks(
         kind: panel.kind,
         children: missing.length
           ? unfinished?.({ id: block.id, missing })
-          : drawBlock(
-              block.type as EditorBlockType,
-              props,
-              Boolean(unfinished)
-            ),
+          : isSellingBlock(block.type)
+            ? notOnSale(props)
+            : drawBlock(
+                block.type as EditorBlockType,
+                props,
+                Boolean(unfinished)
+              ),
       },
     ];
   });
