@@ -763,7 +763,9 @@ test('a creator picks one of our pictures for behind the page (#3)', async ({
   await backgrounds.getByRole('radio', { name: /^A picture/ }).check();
   const ours = page.getByRole('group', { name: 'Pick one of ours' });
   await expect(ours.getByRole('radio')).toHaveCount(9);
-  await ours.getByRole('radio', { name: 'Dunes' }).check();
+  // The radio is hidden; the whole tile is its label, as a look's is.
+  await ours.locator('[data-ready-picture="dunes"]').click();
+  await expect(ours.getByRole('radio', { name: 'Dunes' })).toBeChecked();
   await saved(page);
   await expect(
     backgrounds.getByRole('img', { name: 'Your background picture' })
@@ -786,7 +788,8 @@ test('a creator picks one of our pictures for behind the page (#3)', async ({
   // Another of ours keeps the cover picked for the first.
   const cover = page.getByRole('group', { name: 'Page colour over it' });
   await cover.getByRole('radio', { name: 'More colour' }).check();
-  await ours.getByRole('radio', { name: 'Night sky' }).check();
+  await ours.locator('[data-ready-picture="night"]').click();
+  await expect(ours.getByRole('radio', { name: 'Night sky' })).toBeChecked();
   await expect(cover.getByRole('radio', { name: 'More colour' })).toBeChecked();
   await saved(page);
 

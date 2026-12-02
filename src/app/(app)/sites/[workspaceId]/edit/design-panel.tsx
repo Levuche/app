@@ -297,7 +297,11 @@ export function DesignPanel({
               <legend className={`${legend} mb-2`}>Pick one of ours</legend>
               <div className="grid grid-cols-3 gap-2">
                 {BACKGROUND_PICTURES.map((one) => (
-                  <label key={one.id} className="relative">
+                  <label
+                    key={one.id}
+                    className="relative"
+                    data-ready-picture={one.id}
+                  >
                     <input
                       type="radio"
                       name="design-ready-picture"
