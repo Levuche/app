@@ -16,3 +16,13 @@ export const site = {
   websiteUrl: 'https://levuche.com',
   themeColor: '#24257A',
 } as const;
+
+/**
+ * The public component gallery, where a creator copies a section's link to
+ * paste into the editor: levuche.com's for the production app, the dev
+ * site's for every other copy (app-dev, previews, tests).
+ */
+export const galleryUrl =
+  appUrl === PRODUCTION_APP_URL
+    ? `${site.websiteUrl}/components`
+    : 'https://dev.levuche.com/components';

@@ -59,6 +59,7 @@ import {
   ownFiles,
 } from '@/lib/publish';
 import { NotAPicture, shrinkPicture } from '@/lib/shrink-picture';
+import { galleryUrl } from '@/lib/site';
 import {
   addBlock,
   type EditResult,
@@ -1317,6 +1318,18 @@ export function PageEditor({
                   : 'A video, song, profile or any page. You can also paste a link anywhere on the editor.'}
               </p>
             </form>
+            <p className="text-lv-text-2 text-small m-0">
+              Or{' '}
+              <a
+                href={galleryUrl}
+                target="_blank"
+                rel="noopener"
+                className="text-lv-link font-semibold underline-offset-4 hover:underline"
+              >
+                browse every section in the gallery
+              </a>
+              , copy one’s link and paste it here.
+            </p>
             <SectionPicker key={addOpened} onPick={(type) => void add(type)} />
           </Sheet>
 

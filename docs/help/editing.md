@@ -73,7 +73,10 @@ new design once you publish.
   **Link card** fills in the page's own title, line, picture and icon for
   you; change any of them, or leave the picture out, in the section's
   settings. Some sites don't let their page be read, and then the card
-  keeps the site's name for you to change. To
+  keeps the site's name for you to change. The [component
+  gallery](https://levuche.com/components) shows every section in each of
+  its styles; press **Copy link** on one and paste it in the editor to add
+  that section as shown, with your own pictures to add. To
   put a section in a certain place, choose **Add a section below** on the
   section above it in the preview: the same panel opens, and what you pick
   goes below that section.
