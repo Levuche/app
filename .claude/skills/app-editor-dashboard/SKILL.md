@@ -281,7 +281,13 @@ what's my link. Visits and clicks join as a fourth with #27.
   never picked a look stores `{}` and `designTheme({})` is `{}`, so old
   pages keep ui's default look; never default it to a look. `withAccent`
   and `withBackground` run `fixContrast`, and `design.test.ts` checks every
-  look × colour passes `contrastIssues`. The page background is
+  look × colour passes `contrastIssues`. Under each colour picker,
+  `ColorField` shows ready colours (`ACCENT_PRESETS` light/dark, chosen by
+  whether the page colour is dark, and `BACKGROUND_PRESETS`, four light then
+  four dark) as `aria-pressed` buttons in a group named "Ready accent
+  colours" / "Ready page colours" (keep "Buttons and links" and "Page
+  background" out of those names: e2e finds the pickers by label). A test
+  checks each ready accent reads at 3:1 and `withAccent` keeps it as is. The page background is
   `SiteTheme.background` (ui 0.8.0): `readDesign` keeps glow, gradient,
   pattern and picture through ui's `cleanPageBackground`, a picture only
   on https or uploaded here (`isPictureAddress` in `src/lib/pictures.ts`,

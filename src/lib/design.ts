@@ -175,6 +175,47 @@ export const DESIGN_SCHEMES = [
 /** One version of a page's colours: what a visitor sees, light or dark. */
 export type DesignVersion = 'light' | 'dark';
 
+/**
+ * Ready colours to pick with one tap beside the colour pickers (#3, #18).
+ * Accents come in a set for light pages and a brighter one for dark pages,
+ * each readable as a button against its page (a test checks 3:1); page
+ * colours mix light and dark, as picking one sets light or dark.
+ */
+export const ACCENT_PRESETS = {
+  light: [
+    { name: 'Blue', hex: '#2563eb' },
+    { name: 'Violet', hex: '#7c3aed' },
+    { name: 'Pink', hex: '#db2777' },
+    { name: 'Red', hex: '#dc2626' },
+    { name: 'Orange', hex: '#c2410c' },
+    { name: 'Green', hex: '#15803d' },
+    { name: 'Teal', hex: '#0f766e' },
+    { name: 'Ink', hex: '#1f2937' },
+  ],
+  dark: [
+    { name: 'Blue', hex: '#60a5fa' },
+    { name: 'Violet', hex: '#a78bfa' },
+    { name: 'Pink', hex: '#f472b6' },
+    { name: 'Red', hex: '#f87171' },
+    { name: 'Orange', hex: '#fb923c' },
+    { name: 'Green', hex: '#4ade80' },
+    { name: 'Teal', hex: '#2dd4bf' },
+    { name: 'Snow', hex: '#f4f4f5' },
+  ],
+} as const;
+
+/** Ready page colours: four light, four dark. */
+export const BACKGROUND_PRESETS = [
+  { name: 'White', hex: '#ffffff' },
+  { name: 'Cream', hex: '#fdf6ec' },
+  { name: 'Mist', hex: '#eef2f7' },
+  { name: 'Blush', hex: '#fdf0f5' },
+  { name: 'Night', hex: '#0f1020' },
+  { name: 'Navy', hex: '#0b1a33' },
+  { name: 'Charcoal', hex: '#18181b' },
+  { name: 'Plum', hex: '#1e1029' },
+] as const;
+
 /** Where a glow can start. */
 export const GLOW_CORNERS = [
   { id: 'top-left', label: 'Top left' },
