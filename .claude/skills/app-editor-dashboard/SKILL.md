@@ -262,7 +262,13 @@ what's my link. Visits and clicks join as a fourth with #27.
   `none` and a test reads the `::before` mask instead; then "A picture", with
   `[data-page-picture]` holding "Pick one of ours" (`[data-ready-pictures]`,
   `BACKGROUND_PICTURES`), the upload, "Page colour over it" and "Which part
-  shows"), a font (`DESIGN_FONTS`)
+  shows"), a font (`DESIGN_FONTS`: four single fonts, then four pairs whose
+  `display` goes on names and headings over plain words; `withFont` always
+  sets `displayFont`, to the pair's or the same font, since `designTheme`
+  lays the design over its look and a look's own display font, like
+  Bold's, would otherwise stay on headings; `designFont` matches font and
+  display, so Bold reads as "Heavy and plain"; ids reach agents'
+  `set_design` too)
   and the frame. Design saves through `saveDesign` (debounced on the
   `'design'` timer key) into `sites.theme`; the frame through
   `savePageFrame` into `pages.frame`. Both go live with the next publish.
