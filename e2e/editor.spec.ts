@@ -659,6 +659,55 @@ test('a creator uploads a profile picture (#24)', async ({ page, request }) => {
   expect(missing.status()).toBe(404);
 });
 
+test('a picture is one row: a thumbnail, Upload, Replace, Remove and an address (#179)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  await makeSite(page, 'Asha draws');
+  await page
+    .getByRole('navigation', { name: 'Your page' })
+    .getByRole('link', { name: 'Page' })
+    .click();
+  const row = page.locator('[data-setting="avatar"]');
+  const address = page.getByLabel(/^Profile picture/);
+  await expect(address).toBeHidden();
+  await expect(row.locator('img')).toHaveCount(0);
+
+  // A file dropped on the row uploads and shows as the thumbnail.
+  const files = await page.evaluateHandle((data) => {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const dropped = new DataTransfer();
+    dropped.items.add(new File([bytes], 'me.png', { type: 'image/png' }));
+    return dropped;
+  }, PNG.toString('base64'));
+  await row
+    .locator('[data-picture-row]')
+    .dispatchEvent('drop', { dataTransfer: files });
+  await expect(row.getByRole('status')).toHaveText('Uploaded.');
+  await expect(row.locator('img')).toHaveAttribute(
+    'src',
+    new RegExp(`^${APP}/files/`)
+  );
+  await expect(address).toHaveValue(new RegExp(`^${APP}/files/`));
+  await expect(page.getByLabel('Replace profile picture')).toBeAttached();
+  await saved(page);
+
+  // Remove takes it away; Upload is back.
+  await row.getByRole('button', { name: 'Remove profile picture' }).click();
+  await expect(row.locator('img')).toHaveCount(0);
+  await expect(page.getByLabel('Upload profile picture')).toBeAttached();
+  await saved(page);
+
+  // An address is pasted in its own box, made a full link when left.
+  await row.getByRole('button', { name: 'Use an address' }).click();
+  await expect(address).toBeVisible();
+  await address.fill('example.com/a.jpg');
+  await address.blur();
+  await expect(address).toHaveValue('https://example.com/a.jpg');
+  await saved(page);
+  await expectNoA11yViolations(page);
+});
+
 test('a creator runs two colours behind the page (#3)', async ({ page }) => {
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'Two colours');
