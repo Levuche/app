@@ -428,6 +428,18 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
 - `creator-header` renders `headingAs="p"` in the app so the screen's h1
   stays unique; creator pages inside the app reset to `text-base`.
 
+- A link or picture field (`settings-fields.tsx`) completes an address
+  typed without its start ("example.com/cakes") to `https://…` when the
+  field is left, with `fullLink` in `src/lib/full-link.ts` (only a name
+  with a dot and a letter ending; mailto:, tel:, /paths, #anchors, emails
+  and words are left alone). A link that's still not one after leaving
+  says so under its field, not only in the publish list's "Fix links".
+  Policy links (`policy-actions.ts`) and short-link targets
+  (`short-link-actions.ts`) run the same `fullLink` on the server before
+  their checks. `legal.ts` and `short-links.ts` keep no imports, so it's
+  applied in the actions, not there. Form errors say "Fix what's marked.",
+  not "below": the marked box is usually above the message.
+
 ### Pasting a link (#12)
 
 - `src/lib/paste-link.ts` `linkChoices(text)` picks the blocks, best first,
