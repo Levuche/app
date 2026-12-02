@@ -476,6 +476,20 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   part picked on the page lands on its field. `setting-panels.test.ts`
   checks every offered section; a new setting that lands on the wrong tab
   goes in one of the name lists there.
+- How a single choice is drawn: `choiceControl(field)` in
+  `src/lib/choice-control.ts` (#176; tested over every section's
+  choices). Swatches for `tone`, `nameColor`, `titleColor`; small drawings
+  (`settings/option-icons.tsx`) for `align`, `radius`, `shadow`,
+  `avatarShape`, `ratio`, `postRatio`, `buttonVariant`; buttons with names
+  for up to 4 options of at most 14 characters (30 together); else the
+  browser's `<select>`. `multiple` stays checkboxes (#177). All rows are
+  `Segments` (`settings/segments.tsx`): `role="radiogroup"` named by the
+  row's label (`getByRole('radiogroup', { name: 'Size', exact: true })`),
+  one tab stop, arrows and Home/End move and pick. A choice with no
+  default starts with **Auto** (tooltip: the `unsetLabel`), which removes
+  the key. Swatches use the creator's colours: the editor gives its theme
+  through `SwatchThemeProvider`, and `InPageColours` puts only the
+  `--site-*` colours around them (`data-site`, `display: contents`).
 - Saving: debounce 700 ms per block, `beforeunload` warning while pending,
   actions return `EditResult`. Limits: 60 blocks a page, 20,000 chars a
   block.
