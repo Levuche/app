@@ -293,6 +293,48 @@ test('the private preview link shows the draft until it is turned off', async ({
   expect((await visitor.goto(url))?.status()).toBe(404);
 });
 
+test('two people who publish at once each get their own version', async ({
+  browser,
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Together');
+  await removeEmptyBlocks(page, id);
+  await markPaid(request, id);
+
+  const editor = newCreator();
+  const added = await request.post(`${MOCK}/e2e/members`, {
+    data: { workspaceId: id, session: editor, role: 'editor' },
+  });
+  expect(added.ok()).toBe(true);
+  const other = await (await browser.newContext()).newPage();
+  await signInAs(other, editor);
+
+  // Both have Publish open, and both press it at the same moment.
+  await Promise.all(
+    [page, other].map((one) => one.goto(`/sites/${id}/publish`))
+  );
+  await Promise.all(
+    [page, other].map(async (one) => {
+      await one.getByRole('button', { name: 'Publish', exact: true }).click();
+      await one.waitForURL(/[?&]done=/);
+    })
+  );
+  const said = await Promise.all(
+    [page, other].map((one) => one.getByRole('status').first().textContent())
+  );
+  expect(said.sort()).toEqual(['Version 1 is live.', 'Version 2 is live.']);
+
+  // Neither publish was lost: both versions are listed, and the newer is live.
+  await page.goto(`/sites/${id}/settings?open=versions`);
+  await expect(page.locator('[data-version="1"]')).toContainText(
+    'Published by'
+  );
+  await expect(page.locator('[data-version="2"]')).toContainText('Live');
+  await other.context().close();
+});
+
 test('a viewer sees the versions but cannot publish', async ({
   page,
   request,

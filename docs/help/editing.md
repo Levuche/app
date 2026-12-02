@@ -75,8 +75,10 @@ the **Brand** tab, which has the same choices and your logo.
   **Even** or **More colour**) and which part shows (top, middle or
   bottom). It never gets so light that words are hard to read. Pick
   another background and back, and your picture is still there.
-- **Font**: Plain, Rounded, Book or Code. Each one is a font your visitors'
-  phones and computers already have, so your page loads fast.
+- **Font**: Plain, Rounded, Book or Code for everything, or a pair: Heavy,
+  Book, Rounded or Code for your name and headings, over plain words that
+  read well small. Each one is a font your visitors' phones and computers
+  already have, so your page loads fast.
 - **Layout on tablets and computers**: your profile beside the rest, or
   everything in one column. On phones, everything is one column.
 
