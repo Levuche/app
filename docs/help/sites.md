@@ -10,17 +10,23 @@ teammates. You can have up to 5 pages.
 3. Pick its address: 3 to 30 lowercase letters and numbers, with single
    hyphens between them, like `sam-rivera`. Your page will be at
    `sam-rivera.levuche.page`.
-4. Choose **Make the page**. It opens in the editor, ready to fill in.
+4. Choose **Make the page**.
+5. Pick a look, colours and a background, or keep the one it starts with.
+   You can change them any time on the **Brand** tab.
+6. Choose **Next: fill in your page**. The editor opens, ready to fill in.
 
 If the address is taken, pick another; your page name stays filled in.
 
 ## Find your way around
 
-Each page has three tabs under the top bar:
+Each page has four tabs under the top bar:
 
 - **Home**: whether your page is live, your link to copy or share, and what
   to do next.
 - **Page**: change what's on your page, then publish.
+- **Brand**: your logo, look, colours, font and background, with a small
+  look at your page. It has the same choices as **Design** in the editor
+  (see [Editing your page](editing.md)).
 - **Settings**: things you set once or rarely, like how your link looks when
   it's shared, your policies and payment. Teammates, earlier versions, the
   private link, search engines and taking your page down are under

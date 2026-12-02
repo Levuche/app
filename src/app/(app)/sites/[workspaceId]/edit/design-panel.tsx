@@ -1,25 +1,51 @@
 'use client';
 
 import { colorHex, SITE_LOOK_NAMES, SITE_LOOKS } from '@levuche/ui';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import {
+  PictureUpload,
+  type UploadPicture,
+} from '@/components/settings-fields';
+import {
+  BACKGROUND_PICTURES,
+  backgroundPictureAddress,
+  backgroundPictureId,
+  backgroundPictureSmall,
+} from '@/lib/background-pictures';
 import { buttonClasses } from '@/lib/button';
 import {
   DESIGN_FONTS,
+  DESIGN_SCHEMES,
   designColors,
   designFont,
   designPageBackground,
+  designPicture,
+  designScheme,
+  type DesignVersion,
   GLOW_CORNERS,
+  GRADIENT_ANGLES,
   glowCorner,
+  gradientAngle,
+  gradientMoves,
   hasOwnColors,
   PAGE_BACKGROUNDS,
   type PageDesign,
+  PICTURE_COVERS,
+  PICTURE_POSITIONS,
+  pictureCover,
   withAccent,
   withBackground,
   withFont,
   withGlowCorner,
+  withGradientAngle,
+  withGradientMove,
   withLook,
   withLookColors,
   withPageBackground,
+  withPagePicture,
+  withPictureCover,
+  withPicturePosition,
+  withScheme,
 } from '@/lib/design';
 import type { PageFrame } from '@/lib/page-layout';
 
@@ -43,29 +69,57 @@ const FRAMES: { value: PageFrame; label: string; hint: string }[] = [
   },
 ];
 
+const VERSIONS: { value: DesignVersion; label: string }[] = [
+  { value: 'light', label: 'Light version' },
+  { value: 'dark', label: 'Dark version' },
+];
+
 /**
  * The editor's Design tab (#3): how the whole page looks, top to bottom in
- * the order people decide. A ready-made look first, then two colours, the
- * font and the layout on bigger screens. Each change shows in the preview at
- * once and saves as the draft; the editor does the saving.
+ * the order people decide. A ready-made look first, then light, dark or the
+ * visitor's device, two colours, the font and the layout on bigger screens.
+ * Each change shows in the preview at once and saves as the draft; the
+ * editor does the saving.
+ *
+ * A page that follows the device has a light and a dark version of its
+ * colours. `version` is the one the colour fields change and the preview
+ * shows; the editor keeps it. `upload` sends a background picture (#24);
+ * without it, a picture can't be added.
  */
 export function DesignPanel({
   design,
   frame,
   readOnly,
+  version,
+  upload,
   onDesign,
   onFrame,
+  onVersion,
 }: {
   design: PageDesign;
   frame: PageFrame;
   readOnly: boolean;
+  version: DesignVersion;
+  upload?: UploadPicture;
   onDesign: (design: PageDesign) => void;
   onFrame: (frame: PageFrame) => void;
+  onVersion: (version: DesignVersion) => void;
 }) {
-  const colors = designColors(design);
+  const scheme = designScheme(design);
+  const both = scheme === 'auto';
+  const colors = designColors(design, both ? version : 'light');
   const font = designFont(design);
-  const background = designPageBackground(design);
   const corner = glowCorner(design);
+  const angle = gradientAngle(design);
+  const moves = gradientMoves(design);
+  const picture = designPicture(design);
+  // The last picture, so picking another background and back keeps it,
+  // with its cover and position.
+  const [lastPicture, setLastPicture] = useState<typeof picture>();
+  // Picked "A picture" with none yet: the pictures to pick from wait.
+  const [picking, setPicking] = useState(false);
+  const background = picking ? 'picture' : designPageBackground(design);
+  const ready = backgroundPictureId(picture?.src);
 
   return (
     <div className="flex flex-col gap-6" data-design-panel>
@@ -115,25 +169,75 @@ export function DesignPanel({
         </div>
       </fieldset>
 
+      <fieldset
+        disabled={readOnly}
+        className="m-0 border-0 p-0"
+        data-design-schemes
+      >
+        <legend className={`${legend} mb-3`}>Light or dark</legend>
+        <div className="flex flex-col gap-2">
+          {DESIGN_SCHEMES.map((one) => (
+            <Choice
+              key={one.id}
+              name="design-scheme"
+              value={one.id}
+              checked={scheme === one.id}
+              onChange={() => {
+                onDesign(withScheme(design, one.id));
+                if (one.id !== 'auto') onVersion(one.id);
+              }}
+            >
+              <span className="font-semibold">{one.label}</span>
+              <span className={hint}>{one.hint}</span>
+            </Choice>
+          ))}
+        </div>
+      </fieldset>
+
       <fieldset disabled={readOnly} className="m-0 border-0 p-0">
         <legend className={legend}>Colours</legend>
         <p className={`${hint} mb-3`}>
           Words change colour on their own if they’d be hard to read.
         </p>
+        {both ? (
+          <fieldset className="mb-4 border-0 p-0" data-design-versions>
+            <legend className={legend}>Colours for</legend>
+            <p className={`${hint} mb-2`}>
+              The preview shows the version you’re changing.
+            </p>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {VERSIONS.map((one) => (
+                <Choice
+                  key={one.value}
+                  name="design-version"
+                  value={one.value}
+                  checked={version === one.value}
+                  onChange={() => onVersion(one.value)}
+                >
+                  <span className="font-semibold">{one.label}</span>
+                </Choice>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
         <div className="flex flex-col gap-3">
           <ColorField
             id="design-accent"
             label="Buttons and links"
             value={colors.accent}
-            fallback="#2563eb"
-            onChange={(hex) => onDesign(withAccent(design, hex))}
+            fallback={version === 'dark' && both ? '#60a5fa' : '#2563eb'}
+            onChange={(hex) =>
+              onDesign(withAccent(design, hex, both ? version : 'light'))
+            }
           />
           <ColorField
             id="design-bg"
             label="Page background"
             value={colors.bg}
-            fallback="#ffffff"
-            onChange={(hex) => onDesign(withBackground(design, hex))}
+            fallback={version === 'dark' && both ? '#0f1020' : '#ffffff'}
+            onChange={(hex) =>
+              onDesign(withBackground(design, hex, both ? version : 'light'))
+            }
           />
           {design.look && hasOwnColors(design) && !readOnly ? (
             <button
@@ -163,13 +267,193 @@ export function DesignPanel({
               name="design-background"
               value={one.id}
               checked={background === one.id}
-              onChange={() => onDesign(withPageBackground(design, one.id))}
+              onChange={() => {
+                if (picture) setLastPicture(picture);
+                setPicking(false);
+                onDesign(withPageBackground(design, one.id));
+              }}
             >
               <span className="font-semibold">{one.label}</span>
               <span className={hint}>{one.hint}</span>
             </Choice>
           ))}
+          <Choice
+            name="design-background"
+            value="picture"
+            checked={background === 'picture'}
+            onChange={() => {
+              if (lastPicture)
+                onDesign(withPagePicture(design, lastPicture.src, lastPicture));
+              else setPicking(true);
+            }}
+          >
+            <span className="font-semibold">A picture</span>
+            <span className={hint}>
+              One of ours or your own, under your page colour so words stay
+              readable.
+            </span>
+          </Choice>
         </div>
+        {background === 'picture' ? (
+          <div className="mt-4 ml-8 flex flex-col gap-4" data-page-picture>
+            <fieldset className="m-0 border-0 p-0" data-ready-pictures>
+              <legend className={`${legend} mb-2`}>Pick one of ours</legend>
+              <div className="grid grid-cols-3 gap-2">
+                {BACKGROUND_PICTURES.map((one) => (
+                  <label
+                    key={one.id}
+                    className="relative"
+                    data-ready-picture={one.id}
+                  >
+                    <input
+                      type="radio"
+                      name="design-ready-picture"
+                      value={one.id}
+                      checked={ready === one.id}
+                      onChange={() => {
+                        setPicking(false);
+                        onDesign(
+                          withPagePicture(
+                            design,
+                            backgroundPictureAddress(one.id),
+                            picture ?? lastPicture
+                          )
+                        );
+                      }}
+                      className="peer sr-only"
+                    />
+                    <span className={tile}>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- a small file of the app's own */}
+                      <img
+                        src={backgroundPictureSmall(one.id)}
+                        alt=""
+                        width={320}
+                        height={200}
+                        loading="lazy"
+                        className="aspect-[8/5] w-full rounded-[10px] object-cover"
+                      />
+                      <span className="text-small font-semibold">
+                        {one.label}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {picture && !ready ? (
+              // eslint-disable-next-line @next/next/no-img-element -- the creator's own upload, shown small
+              <img
+                src={picture.src}
+                alt="Your background picture"
+                className="border-lv-border rounded-tile h-20 w-32 border-2 object-cover"
+              />
+            ) : null}
+            {upload && !readOnly ? (
+              <div className="flex flex-col gap-2">
+                <p className={hint}>
+                  Or upload your own JPEG, PNG or WebP picture. A big one is
+                  made smaller first.
+                </p>
+                <PictureUpload
+                  name="background"
+                  label={picture && !ready ? 'Another picture' : 'Your picture'}
+                  upload={upload}
+                  onUploaded={(src) => {
+                    setPicking(false);
+                    onDesign(
+                      withPagePicture(design, src, picture ?? lastPicture)
+                    );
+                  }}
+                />
+              </div>
+            ) : null}
+            {picture ? (
+              <>
+                <fieldset className="m-0 border-0 p-0">
+                  <legend className={legend}>Page colour over it</legend>
+                  <p className={`${hint} mb-2`}>
+                    It never gets so light that words are hard to read.
+                  </p>
+                  <div className="flex flex-wrap gap-x-5 gap-y-2">
+                    {PICTURE_COVERS.map((one) => (
+                      <Choice
+                        key={one.id}
+                        name="design-picture-cover"
+                        value={one.id}
+                        checked={pictureCover(design) === one.id}
+                        onChange={() =>
+                          onDesign(withPictureCover(design, one.id))
+                        }
+                      >
+                        <span className="font-semibold">{one.label}</span>
+                      </Choice>
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset className="m-0 border-0 p-0">
+                  <legend className={legend}>Which part shows</legend>
+                  <div className="flex flex-wrap gap-x-5 gap-y-2">
+                    {PICTURE_POSITIONS.map((one) => (
+                      <Choice
+                        key={one.id}
+                        name="design-picture-position"
+                        value={one.id}
+                        checked={picture.position === one.id}
+                        onChange={() =>
+                          onDesign(withPicturePosition(design, one.id))
+                        }
+                      >
+                        <span className="font-semibold">{one.label}</span>
+                      </Choice>
+                    ))}
+                  </div>
+                </fieldset>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+        {angle !== undefined ? (
+          <>
+            <fieldset className="mt-4 ml-8 border-0 p-0">
+              <legend className={legend}>Which way it runs</legend>
+              <div className="flex flex-wrap gap-x-5 gap-y-2">
+                {GRADIENT_ANGLES.map((one) => (
+                  <Choice
+                    key={one.angle}
+                    name="design-gradient-angle"
+                    value={String(one.angle)}
+                    checked={angle === one.angle}
+                    onChange={() =>
+                      onDesign(withGradientAngle(design, one.angle))
+                    }
+                  >
+                    <span className="font-semibold">{one.label}</span>
+                  </Choice>
+                ))}
+              </div>
+            </fieldset>
+            <label className="mt-3 ml-8 flex cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                data-gradient-move
+                checked={moves === true}
+                onChange={(event) =>
+                  onDesign(withGradientMove(design, event.target.checked))
+                }
+                className="mt-0.5 size-5 shrink-0"
+              />
+              <span className="flex flex-col">
+                <span className="font-semibold">
+                  Drift across once as the page opens
+                </span>
+                <span className={hint}>
+                  Under five seconds, and never for visitors who ask for less
+                  motion.
+                </span>
+              </span>
+            </label>
+          </>
+        ) : null}
         {corner ? (
           <fieldset className="mt-4 ml-8 border-0 p-0">
             <legend className={legend}>Where the glow starts</legend>

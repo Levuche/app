@@ -53,9 +53,9 @@ async function liveSite(page: Page, request: APIRequestContext, name: string) {
   await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  // A new page opens in the editor (#18); these tests start from Home.
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit$/);
-  await page.goto(page.url().replace(/\/edit$/, ''));
+  // A new page opens on its brand step (#18); these tests start from Home.
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await page.goto(page.url().replace(/\/brand\?start=1$/, ''));
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   const id = page.url().split('/sites/')[1];
   await page.goto(`/sites/${id}/edit`);
@@ -199,4 +199,53 @@ test('the team pauses a reported site, the creator appeals, the team unpauses', 
   await signInAs(page, creator);
   await page.goto(`/sites/${id}`);
   await expect(page.locator('[data-status]')).toHaveText('Live');
+});
+
+test('the team gets one email per reported site a day, and staff see the count', async ({
+  page,
+  request,
+}) => {
+  const creator = newCreator();
+  await signInAs(page, creator);
+  const { handle } = await liveSite(page, request, 'Alerted shop');
+
+  // Two visitors report the same site, each with an address of its own.
+  for (const reason of ['Spam or a scam', 'Adult content']) {
+    await page.context().clearCookies();
+    await page.setExtraHTTPHeaders({ 'X-Forwarded-For': randomUUID() });
+    await report(page, handle, reason, 'Private words from the visitor.');
+    await expect(page.getByRole('status')).toContainText(
+      'reached the Levuche team'
+    );
+  }
+
+  // The email goes out after the visitor's answer, so wait for it.
+  const sent = async () =>
+    (
+      (await (await request.get(`${MOCK}/e2e/emails`)).json()) as {
+        to: { email: string };
+        subject: string;
+        text: string;
+      }[]
+    ).filter((one) => one.subject.includes(`${handle}.levuche.page`));
+  await expect.poll(async () => (await sent()).length).toBe(1);
+  const [email] = await sent();
+  expect(email.to.email).toBe('team@example.com');
+  expect(email.text).toContain('Spam or a scam');
+  expect(email.text).toContain('/staff');
+  // Nothing the visitor wrote leaves the app.
+  expect(email.text).not.toContain('Private words');
+
+  // Only the team sees the link to the reports screen.
+  await page.setExtraHTTPHeaders({});
+  await signInAs(page, creator);
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: /^Reports \(/ })).toHaveCount(0);
+  await signInAs(page, STAFF);
+  await page.goto('/');
+  const link = page.getByRole('link', { name: /^Reports \(\d+\)$/ });
+  await expect(link).toBeVisible();
+  await link.click();
+  await expect(page).toHaveURL(/\/staff$/);
+  await expect(page.locator(`[data-reported="${handle}"]`)).toBeVisible();
 });

@@ -5,7 +5,9 @@ import { test } from 'node:test';
 import '../test/load-ui.ts';
 
 const {
+  designColors,
   designFont,
+  designScheme,
   designPageBackground,
   designTheme,
   glowCorner,
@@ -21,11 +23,31 @@ const {
   withLook,
   withLookColors,
   withPageBackground,
+  withScheme,
+  designPicture,
+  pictureCover,
+  withPagePicture,
+  withPictureCover,
+  withPicturePosition,
+  gradientAngle,
+  withGradientAngle,
+  gradientMoves,
+  withGradientMove,
+  DESIGN_SCHEMES,
+  GRADIENT_ANGLES,
   PAGE_BACKGROUNDS,
+  PICTURE_COVERS,
 } = await import('./design.ts');
+const { appUrl } = await import('./site.ts');
 const { designProblems } = await import('./publish.ts');
-const { contrastIssues, pageBackgroundIssues, SITE_LOOK_NAMES } =
-  await import('@levuche/ui');
+const {
+  contrastIssues,
+  pageBackgroundIssues,
+  pageBackgroundProps,
+  schemeTheme,
+  SITE_LOOK_NAMES,
+  SITE_LOOKS,
+} = await import('@levuche/ui');
 
 test('a saved theme keeps only what the page may use', () => {
   assert.deepEqual(readDesign(null), {});
@@ -147,11 +169,26 @@ test('a saved page background keeps only what can be drawn', () => {
     }).background,
     { type: 'glow', corner: 'top', color: 'accent', strength: 40 }
   );
-  // A picture waits for page picture uploads; nothing else is drawn.
+  // A picture on https, or uploaded here, with its cover and position.
   assert.deepEqual(
     readDesign({ background: { type: 'image', src: 'https://x.test/a.png' } }),
-    {}
+    {
+      background: {
+        type: 'image',
+        src: 'https://x.test/a.png',
+        position: 'center',
+        dim: 80,
+      },
+    }
   );
+  for (const src of [
+    'http://x.test/a.png',
+    'javascript:alert(1)',
+    'data:image/png;base64,AAAA',
+    '/files/x',
+    42,
+  ])
+    assert.deepEqual(readDesign({ background: { type: 'image', src } }), {});
   assert.deepEqual(readDesign({ background: { type: 'video' } }), {});
   assert.deepEqual(readDesign({ background: 'url(x)' }), {});
   assert.deepEqual(
@@ -223,4 +260,228 @@ test('a strong glow is made fainter when the colours change', () => {
   assert.deepEqual(pageBackgroundIssues(designTheme(black)), []);
   const fainter = withBackground(black, '#eeeeee');
   assert.deepEqual(pageBackgroundIssues(designTheme(fainter)), []);
+});
+
+test('a saved theme that follows the device keeps both versions', () => {
+  assert.deepEqual(
+    readDesign({
+      look: 'clean',
+      scheme: 'auto',
+      colors: { bg: '#ffffff' },
+      darkColors: { bg: '#0b1120', accent: 'url(x)' },
+    }),
+    {
+      look: 'clean',
+      scheme: 'auto',
+      colors: { bg: '#ffffff' },
+      darkColors: { bg: '#0b1120' },
+    }
+  );
+  // Only such a page has a dark version.
+  assert.deepEqual(
+    readDesign({ scheme: 'dark', darkColors: { bg: '#000000' } }),
+    { scheme: 'dark' }
+  );
+});
+
+test('every look is readable light, dark or following the device', () => {
+  for (const name of SITE_LOOK_NAMES) {
+    for (const { id } of DESIGN_SCHEMES) {
+      const design = withScheme(lookDesign(name), id);
+      assert.equal(designScheme(design), id, `${name} ${id}`);
+      assert.deepEqual(designProblems(design), [], `${name} ${id}`);
+      for (const one of PAGE_BACKGROUNDS) {
+        assert.deepEqual(
+          designProblems(withPageBackground(design, one.id)),
+          [],
+          `${name} ${id} ${one.id}`
+        );
+      }
+    }
+  }
+});
+
+test('light or dark takes the look’s own version of its colours', () => {
+  const dark = withScheme(lookDesign('clean'), 'dark');
+  assert.equal(dark.look, 'clean');
+  assert.deepEqual(dark.colors, SITE_LOOKS.clean.versions.dark);
+  assert.equal(hasOwnColors(dark), false);
+  const auto = withScheme(dark, 'auto');
+  const theme = designTheme(auto);
+  assert.equal(theme.scheme, 'auto');
+  assert.deepEqual(theme.colors, SITE_LOOKS.clean.versions.light);
+  assert.deepEqual(theme.darkColors, SITE_LOOKS.clean.versions.dark);
+  // Light and dark pages draw no second version.
+  assert.equal(designTheme(dark).darkColors, undefined);
+  // A page with no look follows the device in @levuche/ui's own colours.
+  assert.deepEqual(designTheme(withScheme({}, 'auto')), { scheme: 'auto' });
+});
+
+test('the creator’s own buttons colour goes with them to light or dark', () => {
+  const red = withAccent(lookDesign('clean'), '#dc2626');
+  for (const scheme of ['dark', 'auto'] as const) {
+    const next = withScheme(red, scheme);
+    for (const version of ['light', 'dark'] as const) {
+      if (scheme === 'dark' && version === 'light') continue;
+      const accent = designColors(next, version).accent ?? '';
+      // Moved only as far as it needs to be read.
+      assert.ok(accent.startsWith('#'), `${scheme} ${version}`);
+      assert.notEqual(
+        accent,
+        SITE_LOOKS.clean.versions[version].accent,
+        `${scheme} ${version}`
+      );
+    }
+    assert.deepEqual(contrastIssues(designTheme(next)), [], scheme);
+  }
+});
+
+test('each version of a page that follows the device is changed alone', () => {
+  const auto = withScheme(lookDesign('soft'), 'auto');
+  const darkBg = withBackground(auto, '#101828', 'dark');
+  assert.equal(darkBg.scheme, 'auto');
+  assert.equal(designColors(darkBg, 'dark').bg, '#101828');
+  assert.deepEqual(darkBg.colors, auto.colors);
+  const lightAccent = withAccent(darkBg, '#0f766e', 'light');
+  assert.equal(designColors(lightAccent, 'light').accent, '#0f766e');
+  assert.equal(
+    designColors(lightAccent, 'dark').accent,
+    designColors(darkBg, 'dark').accent
+  );
+  assert.equal(hasOwnColors(lightAccent), true);
+  assert.deepEqual(contrastIssues(designTheme(lightAccent)), []);
+  // The look's colours come back in both versions.
+  const back = withLookColors(lightAccent);
+  assert.equal(back.scheme, 'auto');
+  assert.equal(hasOwnColors(back), false);
+  // Each version alone is what the editor previews.
+  assert.equal(schemeTheme(designTheme(darkBg), 'dark').colors?.bg, '#101828');
+  // Another look keeps following the device.
+  assert.equal(withLook(lightAccent, 'night').scheme, 'auto');
+  assert.equal(withLook(lookDesign('clean'), 'night').scheme, 'dark');
+});
+
+test('a dark page colour in the light version is checked as it is', () => {
+  const auto = withScheme(lookDesign('clean'), 'auto');
+  const odd = withBackground(auto, '#000000', 'light');
+  assert.equal(odd.scheme, 'auto');
+  assert.deepEqual(contrastIssues(designTheme(odd)), []);
+});
+
+test('a picture of the creator’s own goes behind the page (#3)', () => {
+  const src = `${appUrl}/files/0f8d6c1e-5b0a-4c55-9a3e-2b7f1d9c4e10`;
+  const withPicture = withPagePicture(lookDesign('clean'), src);
+  assert.equal(designPageBackground(withPicture), 'picture');
+  assert.equal(designPicture(withPicture)?.src, src);
+  assert.equal(designPicture(withPicture)?.position, 'center');
+  // The lightest cover words can still be read on, and it's saved as such.
+  assert.equal(pictureCover(withPicture), 'light');
+  assert.deepEqual(readDesign(withPicture), withPicture);
+  // Anything but a picture address changes nothing.
+  assert.equal(
+    withPagePicture(lookDesign('clean'), 'javascript:x').background,
+    undefined
+  );
+  // Cover and position stay with a new picture.
+  const strong = withPicturePosition(
+    withPictureCover(withPicture, 'strong'),
+    'top'
+  );
+  assert.equal(designPicture(strong)?.dim, 94);
+  assert.equal(pictureCover(strong), 'strong');
+  const next = withPagePicture(strong, 'https://x.test/b.png');
+  assert.equal(designPicture(next)?.dim, 94);
+  assert.equal(designPicture(next)?.position, 'top');
+  // Back from another background, with the cover and position it had.
+  const dots = withPageBackground(strong, 'dots');
+  const back = withPagePicture(dots, src, designPicture(strong));
+  assert.equal(designPicture(back)?.dim, 94);
+  assert.equal(designPicture(back)?.position, 'top');
+  // Another background and back to plain take it away.
+  assert.equal(withPageBackground(strong, 'plain').background, undefined);
+  assert.equal(
+    designPageBackground(withPageBackground(strong, 'dots')),
+    'dots'
+  );
+});
+
+test('a picture can be read on every look, light, dark or the device', () => {
+  for (const look of SITE_LOOK_NAMES) {
+    for (const scheme of ['light', 'dark', 'auto'] as const) {
+      const design = withPagePicture(
+        withScheme(lookDesign(look), scheme),
+        'https://x.test/a.png'
+      );
+      for (const cover of PICTURE_COVERS) {
+        const covered = withPictureCover(design, cover.id);
+        const at = `${look} ${scheme} ${cover.id}`;
+        assert.deepEqual(designProblems(covered), [], at);
+        assert.ok((designPicture(covered)?.dim ?? 0) >= cover.dim, at);
+        assert.equal(pictureCover(covered), cover.id, at);
+      }
+    }
+  }
+});
+
+test('two colours run from the page colour into the buttons’ colour (#3)', () => {
+  for (const name of SITE_LOOK_NAMES) {
+    for (const scheme of ['light', 'dark', 'auto'] as const) {
+      const at = `${name} ${scheme}`;
+      const design = withPageBackground(
+        withScheme(lookDesign(name), scheme),
+        'gradient'
+      );
+      const background = design.background as {
+        stops: string[];
+        strength: number;
+      };
+      assert.deepEqual(background.stops, ['bg', 'accent'], at);
+      // As strong as words allow, never stronger.
+      assert.ok(background.strength < 100, at);
+      assert.deepEqual(designProblems(design), [], at);
+      for (const one of GRADIENT_ANGLES) {
+        const turned = withGradientAngle(design, one.angle);
+        assert.equal(gradientAngle(turned), one.angle, at);
+        assert.deepEqual(designProblems(turned), [], at);
+      }
+    }
+  }
+  // A fade has no direction to pick.
+  const fade = withPageBackground(lookDesign('clean'), 'fade');
+  assert.equal(gradientAngle(fade), undefined);
+  assert.equal(withGradientAngle(fade, 90), fade);
+});
+
+test('a two-colour gradient can drift across once, kept through a save (#3)', () => {
+  const still = withPageBackground(lookDesign('night'), 'gradient');
+  assert.equal(gradientMoves(still), false);
+  const moving = withGradientMove(still, true);
+  assert.equal(gradientMoves(moving), true);
+  assert.equal(gradientAngle(moving), gradientAngle(still));
+  assert.deepEqual(designProblems(moving), []);
+  // Saved and read back, then drawn by ui with its drift.
+  const read = readDesign(JSON.parse(JSON.stringify(moving)));
+  assert.equal(gradientMoves(read), true);
+  const drawn = pageBackgroundProps(designTheme(read).background);
+  assert.equal(drawn['data-page-background-move'], 'true');
+  // Turning it off brings back the still gradient, and turning keeps it.
+  assert.deepEqual(withGradientMove(moving, false), still);
+  assert.equal(gradientMoves(withGradientAngle(moving, 90)), true);
+  // Anything but a gradient has nothing to drift.
+  const fade = withPageBackground(lookDesign('clean'), 'fade');
+  assert.equal(gradientMoves(fade), undefined);
+  assert.equal(withGradientMove(fade, true), fade);
+});
+
+test('a gradient grows stronger again when the colours allow it', () => {
+  const dark = withAccent(
+    withPageBackground(lookDesign('clean'), 'gradient'),
+    '#111827'
+  );
+  const soft = (dark.background as { strength: number }).strength;
+  // A pale buttons' colour can show more of itself behind dark words.
+  const pale = withAccent(dark, '#fde68a');
+  const strength = (pale.background as { strength: number }).strength;
+  assert.ok(strength > soft, `${strength} > ${soft}`);
+  assert.deepEqual(designProblems(pale), []);
 });

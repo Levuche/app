@@ -11,7 +11,9 @@ database for sites and pages ([docs/DATABASE.md](docs/DATABASE.md)), sites
 as Buildbase workspaces with teammates and roles
 ([docs/SITES.md](docs/SITES.md)) and the creator page layout. The dashboard
 and the editor come next; the plan is issue #36. Help for creators is in
-[docs/help](docs/help), shown in the app at `/help`.
+[docs/help](docs/help), shown in the app at `/help`. A creator's AI agent
+works on their drafts through the MCP server at `/mcp`
+([docs/AGENTS.md](docs/AGENTS.md)).
 
 ## Help guides
 

@@ -7,6 +7,8 @@
  *
  * Plain functions on bytes, so they run in the Worker and in tests.
  */
+import { backgroundPictureId } from './background-pictures.ts';
+import { appUrl } from './site.ts';
 
 /** The picture types a creator can upload. */
 export const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
@@ -29,6 +31,22 @@ export const MAX_SIDE = 4096;
  * never shows bigger than a small circle, anything else can fill a screen.
  */
 export const pictureSide = (field: string) => (field === 'avatar' ? 640 : 2000);
+
+/**
+ * Whether a picture's address may be saved on a page: any address on
+ * https, a picture uploaded to this app (#24) or one of its ready
+ * background pictures (#3); the last two are on the app's own address when
+ * it runs on a computer for tests.
+ */
+export function isPictureAddress(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  if (/^https:\/\/\S+$/i.test(value.trim())) return true;
+  if (backgroundPictureId(value)) return true;
+  return (
+    value.startsWith(`${appUrl}/files/`) &&
+    /^[0-9a-f-]{36}$/.test(value.slice(appUrl.length + 7))
+  );
+}
 
 /** "5 MB", for messages. */
 export const megabytes = (bytes: number) =>

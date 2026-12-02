@@ -47,6 +47,23 @@ export function formatPrice(price: { amount: number; currency: string }) {
   }
 }
 
+/**
+ * A price in major units, as analytics wants it: 9 for 900 cents, 900 for
+ * 900 yen. Two decimals when the currency isn't known.
+ */
+export function priceValue(price: { amount: number; currency: string }) {
+  try {
+    const format = new Intl.NumberFormat('en', {
+      style: 'currency',
+      currency: price.currency.toUpperCase(),
+    });
+    const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
+    return price.amount / 10 ** digits;
+  } catch {
+    return price.amount / 100;
+  }
+}
+
 /** Why an add-on can't be bought now, in words for the creator. */
 export function whyNotForSale(offer: Pick<IAddOnOffer, 'reason'> | null) {
   if (offer?.reason === 'max_per_subject_reached')

@@ -30,9 +30,9 @@ async function openEditor(page: Page, name: string) {
   await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
-  // A new page opens in the editor (#18); these tests start from Home.
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit$/);
-  await page.goto(page.url().replace(/\/edit$/, ''));
+  // A new page opens on its brand step (#18); these tests start from Home.
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await page.goto(page.url().replace(/\/brand\?start=1$/, ''));
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   await page.goto(`${page.url()}/edit`);
   await expect(
@@ -231,6 +231,42 @@ test('a paste into a text field stays the creator’s own text', async ({
     'social-icons',
     'link-list',
   ]);
+});
+
+test('a slow link card read doesn’t hold up other changes (#5)', async ({
+  page,
+}) => {
+  await openEditor(page, 'Slow card');
+  // Hold the card's page read until the end, as a slow site would.
+  let release: () => void = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  let reading = false;
+  await page.route('**/api/sites/*/link-card', async (route) => {
+    reading = true;
+    await held;
+    await route.continue();
+  });
+
+  await focusNothing(page);
+  await paste(page, 'https://bakery.example/cakes');
+  await page
+    .getByRole('menu', { name: 'Add this link as' })
+    .getByRole('menuitem', { name: /^Link card\b/ })
+    .click();
+  await expect.poll(() => reading).toBe(true);
+
+  // While the card's page is still being read, another section goes in and
+  // saves at once.
+  await focusNothing(page);
+  await paste(page, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  await expect(notice(page)).toContainText('Added Video.');
+  await saved(page);
+  const sections = await blockList(page);
+  expect(sections).toContain('link-card');
+  expect(sections).toContain('youtube-video');
+
+  release();
+  await saved(page);
 });
 
 test('a link typed into "Paste a link" adds its block too', async ({

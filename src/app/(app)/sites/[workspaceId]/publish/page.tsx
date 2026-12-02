@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { BuyButton } from '@/components/buy-button';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
 import { PrivacyReminder } from '@/components/privacy-reminder';
@@ -7,6 +8,7 @@ import { SiteTabs } from '@/components/site-tabs';
 import {
   BILLING_MANAGE,
   formatPrice,
+  priceValue,
   priceWords,
   whyNotForSale,
 } from '@/lib/billing';
@@ -16,6 +18,7 @@ import { siteAddress } from '@/lib/handle';
 import { keptFiles } from '@/lib/files';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
 import {
+  agentChangeLines,
   DESIGN_FIX,
   draftFiles,
   draftPrivacyReminder,
@@ -52,10 +55,13 @@ export default async function PublishPage({ params, searchParams }: Props) {
   const { done, why } = await searchParams;
   const { site, can, paid } = await getSite(workspaceId);
   const db = await database();
-  const [draft, policies] = await Promise.all([
-    siteStore(db, { workspaceId }).draft(site.id),
+  const store = siteStore(db, { workspaceId });
+  const [draft, policies, agentChanges] = await Promise.all([
+    store.draft(site.id),
     policyStore(db, { workspaceId }).list(site.id),
+    store.agentChanges(site.id, site.livePublishedAt),
   ]);
+  const byAgents = draft ? agentChangeLines(agentChanges, draft) : [];
   const changed = hasDraftChanges(site) || policiesChanged(policies);
   const fixes = draft
     ? publishProblems(draft, await keptFiles(db, site.id, draftFiles(draft)))
@@ -121,6 +127,60 @@ export default async function PublishPage({ params, searchParams }: Props) {
               See earlier versions
             </Link>
           </p>
+        ) : null}
+
+        {byAgents.length ? (
+          <section
+            aria-labelledby="agent-changes"
+            data-agent-changes
+            className="border-lv-border rounded-card p-card flex flex-col gap-3 border-2"
+          >
+            <h2 id="agent-changes" className="text-lead m-0 font-bold">
+              Changed by an AI agent
+            </h2>
+            <p className="m-0">
+              Since{' '}
+              {site.liveVersion === null
+                ? 'you started'
+                : `version ${site.liveVersion}`}
+              , an AI agent you connected changed these. Look them over before
+              you publish: each link shows where it really goes.
+            </p>
+            <ul className="m-0 flex flex-col gap-3 pl-5">
+              {byAgents.map((line) => (
+                <li
+                  key={`${line.what}:${line.blockId ?? line.label}:${line.page}`}
+                  data-agent-change={line.what}
+                >
+                  <span className="font-semibold">{line.label}</span>
+                  {line.what === 'reordered'
+                    ? ': sections put in a new order.'
+                    : line.what === 'layout'
+                      ? ': layout on bigger screens changed.'
+                      : line.what === 'site'
+                        ? ': changed.'
+                        : `${line.page ? ` on ${line.page}` : ''}: ${line.what}.`}{' '}
+                  {line.blockId ? (
+                    <Link
+                      className={link}
+                      href={`/sites/${workspaceId}/edit?block=${line.blockId}`}
+                    >
+                      See it
+                    </Link>
+                  ) : null}
+                  {line.links.length ? (
+                    <ul className="text-small m-0 mt-1 flex flex-col gap-1 pl-5">
+                      {line.links.map((href) => (
+                        <li key={href} className="break-all" data-agent-link>
+                          Goes to {href}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
         ) : null}
 
         <section aria-labelledby="publish-now" className="flex flex-col gap-4">
@@ -189,15 +249,16 @@ export default async function PublishPage({ params, searchParams }: Props) {
                     <p className="m-0">
                       Ask an admin of this page to buy it. Then you can publish.
                     </p>
-                  ) : offer?.purchasable && cost ? (
+                  ) : offer?.purchasable && offer.price && cost ? (
                     <form action={buySite} className="flex flex-col gap-2">
                       {hidden}
-                      <button
-                        type="submit"
+                      <BuyButton
                         className={buttonClasses('primary', 'self-start')}
+                        value={priceValue(offer.price)}
+                        currency={offer.price.currency}
                       >
                         Buy for {cost}
-                      </button>
+                      </BuyButton>
                       <p className="text-lv-text-2 text-small m-0">
                         You pay on a secure checkout page, then come back here
                         to publish. Your receipt is kept in Settings, under
@@ -213,6 +274,12 @@ export default async function PublishPage({ params, searchParams }: Props) {
                 (site.liveVersion === null || changed) ? (
                 <form action={publishSite} className="flex flex-col gap-3">
                   {hidden}
+                  {/* The AI agents' changes as listed: publishing stops if there are newer ones. */}
+                  <input
+                    type="hidden"
+                    name="agentSeen"
+                    value={agentChanges.at(-1)?.changedAt ?? ''}
+                  />
                   <PolicyPins workspaceId={workspaceId} policies={policies} />
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="publish-note" className="font-semibold">

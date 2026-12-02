@@ -15,14 +15,33 @@ export interface FirstStep {
 }
 
 interface BlockLike {
+  id?: string;
   type: string;
   props: Record<string, unknown>;
 }
 
-const filled = (value: unknown) =>
+/**
+ * Whether something is typed in: words, or a list or group with words in
+ * it. A link added and left empty ({}, or a blank title) isn't yet.
+ */
+const filled = (value: unknown): boolean =>
   Array.isArray(value)
-    ? value.length > 0
-    : typeof value === 'string' && value.trim() !== '';
+    ? value.some(filled)
+    : typeof value === 'object' && value !== null
+      ? Object.values(value).some(filled)
+      : typeof value === 'string' && value.trim() !== '';
+
+/**
+ * Where "Add your links" opens the editor: with the page's list of links
+ * open, or else its first section after the header, so it doesn't open on
+ * the profile.
+ */
+function linksPath(blocks: BlockLike[]): string {
+  const target =
+    blocks.find((block) => block.type === 'link-list') ??
+    blocks.find((block) => block.type !== 'creator-header');
+  return target?.id ? `/edit?block=${encodeURIComponent(target.id)}` : '/edit';
+}
 
 /**
  * Whether the page has something beyond its header: a link, a social
@@ -53,7 +72,7 @@ export function firstSteps(site: {
       id: 'links',
       label: 'Add your links to your page',
       action: 'Add your links',
-      path: '/edit',
+      path: linksPath(site.blocks),
       done: hasOwnContent(site.blocks),
     },
     {

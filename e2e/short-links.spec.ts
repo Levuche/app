@@ -26,12 +26,12 @@ async function makeSite(page: Page, name: string, handle = newHandle()) {
   await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
   return {
     id: page
       .url()
       .split('/sites/')[1]
-      .replace(/\/edit$/, ''),
+      .replace(/\/brand\?start=1$/, ''),
     handle,
   };
 }
@@ -61,7 +61,7 @@ test('a creator makes a short link, fixes it, changes it and removes it', async 
 
   // Nothing is saved while a box needs fixing, and what was typed stays.
   await expect(form.getByRole('alert')).toHaveText(
-    'Nothing was saved. Fix what’s marked below.'
+    'Nothing was saved. Fix what’s marked.'
   );
   await expect(form.locator('[data-short-link-error="name"]')).toContainText(
     'small letters'
@@ -73,7 +73,8 @@ test('a creator makes a short link, fixes it, changes it and removes it', async 
   await expectNoA11yViolations(page);
 
   await form.getByLabel('Name').fill('spring-sale');
-  await form.getByLabel('Goes to').fill('https://shop.example/sale');
+  // Typed without https://, it's read as starting with it.
+  await form.getByLabel('Goes to').fill('shop.example/sale');
   await form.getByRole('button', { name: 'Make short link' }).click();
   await expect(form.getByRole('status')).toHaveText(
     /^Made \/go\/spring-sale\./

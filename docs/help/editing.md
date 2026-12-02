@@ -27,17 +27,34 @@ many of your first steps are done. **See your steps** opens the full list on
 
 ## Change how your page looks
 
-Choose **Design** above your sections (**Sections** takes you back).
+Choose **Design** above your sections (**Sections** takes you back), or
+the **Brand** tab, which has the same choices and your logo.
 
 - **Look**: start from a ready-made look, like Clean, Night or Paper. It sets
   your page's colours, font, corners and buttons in one go.
+- **Light or dark**: your page always light, always dark, or **Match the
+  visitor's device**, so each visitor sees it light or dark as their phone
+  or computer is set. Every look has a light and a dark version.
 - **Colours**: pick the colour of your buttons and links, and of your page's
   background. If words would be hard to read on your colours, they change
   on their own. **Use … colours again** puts the look's own colours back.
-- **Background**: plain, a soft glow of your buttons' colour, a fade, faint
-  dots or a faint grid, drawn behind your sections. For a glow, choose
-  where it starts. If words would be hard to read on a glow or a pattern,
+  If your page matches the visitor's device, choose **Light version** or
+  **Dark version** to change that version's colours; the preview shows it.
+- **Background**: plain, a soft glow of your buttons' colour, a fade, two
+  colours, faint dots or a faint grid, drawn behind your sections. For a
+  glow, choose where it starts. **Two colours** runs from your page colour
+  into your buttons' colour, as softly as your words need; choose whether
+  it runs down, diagonally or across, and whether it drifts across once as
+  the page opens (in under five seconds, and never for visitors whose
+  device asks for less motion). If words would be hard to read on a glow or a pattern,
   it turns fainter on its own. Cards keep their own colour.
+- **A picture** as the background: pick one of ours (soft colours, dunes,
+  paper or a night sky) or upload a JPEG, PNG or WebP picture of your own,
+  and it goes behind your sections, under your page colour so words stay
+  readable. Choose how much colour goes over it (**More picture**,
+  **Even** or **More colour**) and which part shows (top, middle or
+  bottom). It never gets so light that words are hard to read. Pick
+  another background and back, and your picture is still there.
 - **Font**: Plain, Rounded, Book or Code. Each one is a font your visitors'
   phones and computers already have, so your page loads fast.
 - **Layout on tablets and computers**: your profile beside the rest, or
@@ -48,15 +65,24 @@ new design once you publish.
 
 ## Add, move and remove sections
 
-- **Add**: choose **Add a section** under the list, then pick one. It goes
-  at the end of your page and opens. You can also paste a link there, or
+- **Add**: choose **Add a section** under the list. A panel opens at the
+  side with every section, in groups such as **Links**, **Offers** and
+  **Trust**, each with a line on what it's for. Choose a group, or type in
+  **Find a section** (try "questions" or "picture"), then pick one. It goes
+  at the end of your page and opens. Sections with a lock are in a paid
+  pack, such as the **Media pack**; packs aren't on sale yet, so picking one
+  shows what's in its pack. You can also paste a link there, or
   anywhere on the editor, to add the video, song or page it points to. A
   **Link card** fills in the page's own title, line, picture and icon for
   you; change any of them, or leave the picture out, in the section's
   settings. Some sites don't let their page be read, and then the card
-  keeps the site's name for you to change. To
+  keeps the site's name for you to change. The [component
+  gallery](https://levuche.com/components) shows every section in each of
+  its styles; press **Copy link** on one and paste it in the editor to add
+  that section as shown, with your own pictures to add. To
   put a section in a certain place, choose **Add a section below** on the
-  section above it in the preview.
+  section above it in the preview: the same panel opens, and what you pick
+  goes below that section.
 - **Move**: open the section and choose **Up** or **Down**, or drag a section
   on the preview.
 - **Copy**: open the section and choose **Duplicate**.

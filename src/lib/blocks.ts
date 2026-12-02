@@ -16,26 +16,49 @@ import {
   type SettingField,
 } from '@levuche/ui';
 import { detailsKindOf } from './legal.ts';
-import { appUrl } from './site.ts';
+import { isPictureAddress } from './pictures.ts';
 
 /**
- * The blocks R1 offers, in the order the "Add a section" sheet lists them: the
- * core blocks every link-in-bio page is made of. More come from the registry
- * as the editor grows.
+ * The blocks the "Add a section" panel offers, in its order: grouped as ui's
+ * registry groups them (section-menu.ts names the groups). Each one draws
+ * the same on a live page, which runs no script, as in the editor: no
+ * player, form, copy button or anything that waits for a click to work
+ * (section-menu.test.ts draws each one to check). Sections that need
+ * selling (#28), packs (#32) or script on live pages come later.
  */
 export const EDITOR_BLOCKS = [
   'creator-header',
   'social-icons',
+  'social-card',
+  'save-contact',
   'link-list',
-  'text-block',
+  'link-card',
+  'featured-link',
+  'logo-tile',
+  'link-chip',
+  'app-badges',
+  'booking-card',
+  'membership-card',
   'site-image',
+  'image-grid',
+  'text-block',
+  'section-heading',
+  'quote-block',
+  'spacer',
+  'testimonials',
+  'faq-list',
+  'message-card',
+  'map-card',
+  'qr-code',
 ] as const;
 
 /**
- * The blocks a pasted link can add (#12), on top of the menu's: players,
- * profiles, booking pages, maps and codes. They aren't in the "Add a section"
- * menu, because each one starts from a link (see paste-link.ts), but once on
- * a page they're edited, saved and drawn like any other block.
+ * The blocks only a pasted link adds (#12): players, calendars, tickets and
+ * booking pages. They aren't in the "Add a section" panel, because each one
+ * starts from a link (see paste-link.ts) and plays only in the editor for
+ * now (live pages show their cover), but once on a page they're edited,
+ * saved and drawn like any other block. A pasted link can add some of the
+ * panel's blocks too (a link card, a social card, a map, a QR code).
  */
 export const LINK_BLOCKS = [
   'youtube-video',
@@ -48,11 +71,7 @@ export const LINK_BLOCKS = [
   'link-embed',
   'calendar-embed',
   'ticket-embed',
-  'social-card',
   'booking-embed',
-  'map-card',
-  'qr-code',
-  'link-card',
 ] as const;
 
 /** Every block the editor can put on a page, and save. */
@@ -130,6 +149,20 @@ const LABELS: Record<EditorBlockType, string> = {
   'map-card': 'Map',
   'qr-code': 'QR code',
   'link-card': 'Link card',
+  'save-contact': 'Save contact',
+  'featured-link': 'Featured link',
+  'logo-tile': 'Logo tile',
+  'link-chip': 'Link chip',
+  'app-badges': 'App badges',
+  'booking-card': 'Booking',
+  'membership-card': 'Membership',
+  'image-grid': 'Picture grid',
+  'section-heading': 'Heading',
+  'quote-block': 'Quote',
+  spacer: 'Space',
+  testimonials: 'Testimonials',
+  'faq-list': 'Questions and answers',
+  'message-card': 'Message button',
 };
 
 /** A block's settings panel, or undefined for a block R1 doesn't offer. */
@@ -191,21 +224,9 @@ export function savedProps(
   return JSON.parse(json);
 }
 
-/**
- * A picture uploaded to this app (#24): always on https in production, and
- * on the app's own address when it runs on a computer for tests.
- */
-const isOwnPicture = (value: string) =>
-  value.startsWith(`${appUrl}/files/`) &&
-  /^[0-9a-f-]{36}$/.test(value.slice(appUrl.length + 7));
-
 /** Addresses on the page: a link must be safe, a picture on https. */
 function fitsValue(field: SettingField, value: unknown): boolean {
-  if (field.type === 'picture')
-    return (
-      typeof value === 'string' &&
-      (/^https:\/\/\S+$/i.test(value.trim()) || isOwnPicture(value))
-    );
+  if (field.type === 'picture') return isPictureAddress(value);
   if (field.type === 'link') return isSafeHref(value as string);
   if (field.type === 'text' || field.type === 'longText')
     return typeof value === 'string' && value.trim() !== '';
@@ -336,10 +357,15 @@ export function blockProblems(type: string, props: unknown): string[] {
     if (unfinished) {
       started.add(field.label);
       const item = (field.itemLabel ?? 'item').toLowerCase();
+      // "in links" says nothing when the section is Links already.
+      const where =
+        field.label.toLowerCase() === panel.label.toLowerCase()
+          ? ''
+          : ` in ${field.label.toLowerCase()}`;
       problems.push(
         unfinished === 1
-          ? `Finish or remove the unfinished ${item} in ${field.label.toLowerCase()}.`
-          : `Finish or remove ${unfinished} unfinished ${item}s in ${field.label.toLowerCase()}.`
+          ? `Finish or remove the unfinished ${item}${where}.`
+          : `Finish or remove ${unfinished} unfinished ${item}s${where}.`
       );
     }
   }
@@ -356,4 +382,94 @@ export function blockProblems(type: string, props: unknown): string[] {
       );
   }
   return problems;
+}
+
+/** Every picture address typed into a block's settings, at any depth. */
+export function pictureAddresses(type: string, props: unknown): string[] {
+  const panel = blockPanel(type);
+  if (!panel || !isRecord(props)) return [];
+  return addresses(panel.settings, props)
+    .filter(({ field }) => field.type === 'picture')
+    .map(({ value }) => value.trim());
+}
+
+/**
+ * What's wrong with settings a program (an AI agent, docs/AGENTS.md) sends,
+ * checked strictly, where the editor would keep a half-typed value in the
+ * draft: a setting the block doesn't have, a value that doesn't fit its
+ * field (a link that won't open, a word outside a choice), or a list item
+ * that would be left off the page. Empty when everything fits. Required
+ * fields still empty aren't problems here: readyProps lists them.
+ */
+export function settingsProblems(type: string, props: unknown): string[] {
+  const panel = blockPanel(type);
+  if (!panel) return ['Levuche doesn’t offer this section.'];
+  if (!isRecord(props)) return ['Send the settings as an object.'];
+  const fields = new Map(
+    [...panel.settings, ...panel.look].map((f) => [f.name, f])
+  );
+  const problems: string[] = [];
+  for (const [name, value] of Object.entries(props)) {
+    const field = fields.get(name);
+    if (!field) {
+      problems.push(`“${name}” isn’t a setting of this section.`);
+      continue;
+    }
+    if (value === null || value === undefined) continue;
+    if (field.type === 'list') {
+      if (!Array.isArray(value)) {
+        problems.push(`“${name}” (${field.label}) doesn’t fit: ${hint(field)}`);
+        continue;
+      }
+      // Every item counts here, before the page's own limits trim the list.
+      const fits = readField(
+        { ...field, required: false, min: undefined, max: undefined },
+        value
+      );
+      const kept = Array.isArray(fits) ? fits.length : 0;
+      if (kept < value.length)
+        problems.push(
+          `${value.length - kept} of the items in “${name}” (${field.label}) don’t fit or miss a required part, so they wouldn’t show.`
+        );
+      if (field.max !== undefined && value.length > field.max)
+        problems.push(
+          `“${name}” (${field.label}) takes at most ${field.max} items.`
+        );
+      continue;
+    }
+    if (readField(field, value) === undefined)
+      problems.push(`“${name}” (${field.label}) doesn’t fit: ${hint(field)}`);
+  }
+  return problems;
+}
+
+/** What a field takes, in a few words, for a problem line. */
+function hint(field: SettingField): string {
+  switch (field.type) {
+    case 'link':
+      return 'use a full https:// address, mailto:, tel: or a path such as /about.';
+    case 'picture':
+      return 'use the address of a picture.';
+    case 'choice':
+      return `use one of ${field.options.map((o) => JSON.stringify(o)).join(', ')}.`;
+    case 'number':
+      return 'use a number in range.';
+    case 'toggle':
+      return 'use true or false.';
+    case 'list':
+      return 'use a list of items.';
+    case 'group':
+      return 'use an object with its parts.';
+    default:
+      return 'use text that isn’t empty.';
+  }
+}
+
+/** Every link address typed into a block's settings, at any depth. */
+export function linkAddresses(type: string, props: unknown): string[] {
+  const panel = blockPanel(type);
+  if (!panel || !isRecord(props)) return [];
+  return addresses(panel.settings, props)
+    .filter(({ field }) => field.type === 'link')
+    .map(({ value }) => value.trim());
 }

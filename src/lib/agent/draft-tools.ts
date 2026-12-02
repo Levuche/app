@@ -1,0 +1,521 @@
+// The tools an AI agent changes a page's draft with (docs/AGENTS.md): the
+// sections it can add, what each one takes, and adding, changing, removing
+// and ordering sections. They act as the creator, like the editor does
+// (siteAccess, then SITE_EDIT), but check strictly: a setting the section
+// doesn't have, or a value that doesn't fit, is an error the agent can fix,
+// where the editor keeps a half-typed value in the draft. Nothing here
+// publishes: the creator presses Publish in Levuche.
+import {
+  defineMcpTool,
+  McpToolError,
+  type McpToolContext,
+} from '@buildbase/sdk/mcp';
+import { blockInfo, settingsToJsonSchema } from '@levuche/ui';
+import {
+  blockPanel,
+  isEditorBlock,
+  LINK_BLOCKS,
+  newBlockProps,
+  OFFERED_BLOCKS,
+  pictureAddresses,
+  readyProps,
+  savedProps,
+  settingsProblems,
+} from '../blocks.ts';
+import { type AgentChange, type Block, MAX_BLOCKS } from '../db.ts';
+import { fileUrl, isFileId, keptFiles } from '../files.ts';
+import { appUrl } from '../site.ts';
+import {
+  type AgentContext,
+  agentActor,
+  findPage,
+  inputOf,
+  openSite,
+  pathInput,
+  SCOPES,
+  siteIdInput,
+} from './tools.ts';
+
+/** What a picture field takes from an agent. */
+export const PICTURE_NOTE =
+  'Only a picture this site already has: an address from upload_picture, or one from get_page that starts with the app’s /files/ address.';
+
+const sectionIdInput = {
+  type: 'string',
+  description: 'The section’s id, from get_page.',
+} as const;
+
+const settingsInput = {
+  type: 'object',
+  description:
+    'The section’s settings, by name, as get_section_schema gives them.',
+} as const;
+
+type Ctx = McpToolContext<AgentContext>;
+type Site = Awaited<ReturnType<typeof openSite>>;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function sectionType(type: unknown) {
+  if (typeof type !== 'string' || !isEditorBlock(type))
+    throw new McpToolError(
+      'Levuche doesn’t offer that section. Call list_sections for the ones it does.',
+      { code: 'invalid_arguments' }
+    );
+  return type;
+}
+
+/** The settings an agent sent, as an object, and with nulls (to remove) apart. */
+function sentSettings(settings: unknown) {
+  if (settings === undefined) return { set: {}, cleared: [] as string[] };
+  if (!isRecord(settings))
+    throw new McpToolError('Send settings as an object.', {
+      code: 'invalid_arguments',
+    });
+  const set: Record<string, unknown> = {};
+  const cleared: string[] = [];
+  for (const [name, value] of Object.entries(settings))
+    if (value === null) cleared.push(name);
+    else set[name] = value;
+  return { set, cleared };
+}
+
+/**
+ * The problems with pictures an agent sent: each one must be a picture
+ * kept for this site, or one the section already showed.
+ */
+async function pictureProblems(
+  ctx: Ctx,
+  site: Site,
+  type: string,
+  sent: Record<string, unknown>,
+  before: Record<string, unknown> = {}
+): Promise<string[]> {
+  const had = new Set(pictureAddresses(type, before));
+  const prefix = fileUrl(appUrl, '');
+  const wanted = pictureAddresses(type, sent).filter((url) => !had.has(url));
+  const ids = wanted.map((url) =>
+    url.startsWith(prefix) ? url.slice(prefix.length) : ''
+  );
+  const kept = await keptFiles(
+    ctx.custom.db,
+    site.site.id,
+    ids.filter(isFileId)
+  );
+  return wanted
+    .filter((_, i) => !kept.has(ids[i]))
+    .map(
+      (url) =>
+        `The picture ${JSON.stringify(url.slice(0, 120))} isn’t one this site has. ${PICTURE_NOTE}`
+    );
+}
+
+/** Checks what an agent sent and gives back what to save. */
+async function checked(
+  ctx: Ctx,
+  site: Site,
+  type: string,
+  sent: { set: Record<string, unknown>; cleared: string[] },
+  before: Record<string, unknown> = {}
+) {
+  const panel = blockPanel(type);
+  const fields = new Set(
+    [...(panel?.settings ?? []), ...(panel?.look ?? [])].map((f) => f.name)
+  );
+  const problems = [
+    ...settingsProblems(type, sent.set),
+    ...sent.cleared
+      .filter((name) => !fields.has(name))
+      .map((name) => `“${name}” isn’t a setting of this section.`),
+    ...(await pictureProblems(ctx, site, type, sent.set, before)),
+  ];
+  const merged: Record<string, unknown> = { ...before, ...sent.set };
+  for (const name of sent.cleared) delete merged[name];
+  const saved = savedProps(type, merged);
+  if (!saved) problems.push('These settings are too long to save.');
+  if (problems.length || !saved)
+    throw new McpToolError(`The section wasn’t saved. ${problems.join(' ')}`, {
+      code: 'invalid_settings',
+      details: { problems },
+    });
+  return saved;
+}
+
+/** Notes the change for the Publish sheet, as made by this agent. */
+async function noteChange(
+  ctx: Ctx,
+  site: Site,
+  change: Omit<AgentChange, 'changedAt' | 'clientId'>
+) {
+  const actor = agentActor(ctx);
+  await site.store.recordAgentChange(site.site.id, {
+    ...change,
+    clientId: actor.clientId ?? 'unknown',
+    userId: actor.userId,
+  });
+}
+
+/** A section as tools answer with it. */
+function sectionAnswer(block: Block) {
+  return {
+    section_id: block.id,
+    type: block.type,
+    position: block.position,
+    settings: block.props,
+    // Required settings still empty: the section stays off the live page
+    // until they're filled.
+    still_needs: readyProps(block.type, block.props).missing,
+  };
+}
+
+/** A section of this site by id, with its page, or the tool's error. */
+async function findSection(site: Site, sectionId: unknown) {
+  if (typeof sectionId !== 'string')
+    throw new McpToolError('section_id is text, from get_page.', {
+      code: 'invalid_arguments',
+    });
+  const pageId = await site.store.blockPage(sectionId);
+  const block = pageId
+    ? (await site.store.blocks(pageId)).find((b) => b.id === sectionId)
+    : undefined;
+  if (!pageId || !block)
+    throw new McpToolError(
+      'No section with that section_id on this site. Call get_page for the current ones.',
+      { code: 'not_found' }
+    );
+  return { pageId, block };
+}
+
+/** One section type, as list_sections and get_section_catalog name it. */
+function sectionSummary(type: (typeof OFFERED_BLOCKS)[number]) {
+  return {
+    type,
+    name: blockPanel(type)?.label ?? type,
+    shows: blockInfo(type)?.summary ?? '',
+    ...((LINK_BLOCKS as readonly string[]).includes(type)
+      ? {
+          on_live_page:
+            'Shows its cover and opens the link; it plays only in the editor for now.',
+        }
+      : {}),
+  };
+}
+
+/**
+ * The settings a section type takes, as JSON Schema: its content settings
+ * and its look, from @levuche/ui, the same source the website's gallery
+ * (levuche.com/components) shows.
+ */
+export function sectionSettingsSchema(type: string) {
+  const panel = blockPanel(type)!;
+  return settingsToJsonSchema([...panel.settings, ...panel.look], {
+    notes: { picture: PICTURE_NOTE },
+  });
+}
+
+export const listSections = defineMcpTool<never, AgentContext>({
+  name: 'list_sections',
+  title: 'List the sections I can add',
+  description:
+    'Lists the sections a Levuche page can hold: each one’s type, name and what it shows. Call get_section_schema with a type for the settings it takes.',
+  inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  annotations: { readOnlyHint: true, openWorldHint: false },
+  requiredScopes: [SCOPES.read],
+  async execute(input) {
+    inputOf(input, []);
+    return { sections: OFFERED_BLOCKS.map(sectionSummary) };
+  },
+});
+
+export const getSectionSchema = defineMcpTool<never, AgentContext>({
+  name: 'get_section_schema',
+  title: 'Read what a section takes',
+  description:
+    'Gives the settings one section type takes, as JSON Schema: each setting’s name, what it holds and which are required. A section with required settings left empty is saved in the draft but stays off the live page.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      type: { type: 'string', description: 'A type from list_sections.' },
+    },
+    required: ['type'],
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: true, openWorldHint: false },
+  requiredScopes: [SCOPES.read],
+  async execute(input) {
+    const type = sectionType(inputOf(input, ['type']).type);
+    return {
+      type,
+      name: blockPanel(type)!.label,
+      settings: sectionSettingsSchema(type),
+    };
+  },
+});
+
+export const getSectionCatalog = defineMcpTool<never, AgentContext>({
+  name: 'get_section_catalog',
+  title: 'Read every section and its settings',
+  description:
+    'Gives every section a Levuche page can hold in one call: each one’s type, name, what it shows and all the settings it takes, as JSON Schema. The same as calling list_sections and then get_section_schema for each type.',
+  inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  annotations: { readOnlyHint: true, openWorldHint: false },
+  requiredScopes: [SCOPES.read],
+  async execute(input) {
+    inputOf(input, []);
+    return {
+      sections: OFFERED_BLOCKS.map((type) => ({
+        ...sectionSummary(type),
+        settings: sectionSettingsSchema(type),
+      })),
+    };
+  },
+});
+
+export const addSection = defineMcpTool<never, AgentContext>({
+  name: 'add_section',
+  title: 'Add a section to a page draft',
+  description:
+    'Adds a section to a page of the draft, at the end or at position (from 0). Settings left out start empty. The section shows on the live page once its required settings are filled and the creator publishes.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      site_id: siteIdInput,
+      path: pathInput,
+      type: { type: 'string', description: 'A type from list_sections.' },
+      settings: settingsInput,
+      position: {
+        type: 'integer',
+        minimum: 0,
+        description: 'Where on the page, from 0. Leave out for the end.',
+      },
+    },
+    required: ['site_id', 'type'],
+    additionalProperties: false,
+  },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
+  requiredScopes: [SCOPES.edit],
+  async execute(input, ctx) {
+    const { site_id, path, type, settings, position } = inputOf(input, [
+      'site_id',
+      'path',
+      'type',
+      'settings',
+      'position',
+    ]);
+    const site = await openSite(ctx, site_id, true);
+    const page = await findPage(site, path);
+    const kind = sectionType(type);
+    if (
+      position !== undefined &&
+      (typeof position !== 'number' ||
+        !Number.isInteger(position) ||
+        position < 0)
+    )
+      throw new McpToolError('position is a whole number from 0.', {
+        code: 'invalid_arguments',
+      });
+    const saved = await checked(
+      ctx,
+      site,
+      kind,
+      sentSettings(settings),
+      newBlockProps(kind)
+    );
+    const block = await site.store.addBlock(page.id, kind, saved);
+    if (!block)
+      throw new McpToolError(
+        `A page holds up to ${MAX_BLOCKS} sections. Remove one first.`,
+        { code: 'page_full' }
+      );
+    if (position !== undefined) await site.store.moveBlock(block.id, position);
+    await noteChange(ctx, site, {
+      pageId: page.id,
+      blockId: block.id,
+      blockType: kind,
+      action: 'added',
+    });
+    const added = (await site.store.blocks(page.id)).find(
+      (b) => b.id === block.id
+    );
+    return { site_id, section: sectionAnswer(added ?? block) };
+  },
+});
+
+export const updateSection = defineMcpTool<never, AgentContext>({
+  name: 'update_section',
+  title: 'Change a section in the draft',
+  description:
+    'Changes some settings of one section in the draft. Settings left out stay as they are; a setting sent as null is emptied. Read the section with get_page first: the creator may have changed it.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      site_id: siteIdInput,
+      section_id: sectionIdInput,
+      settings: settingsInput,
+    },
+    required: ['site_id', 'section_id', 'settings'],
+    additionalProperties: false,
+  },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  requiredScopes: [SCOPES.edit],
+  async execute(input, ctx) {
+    const { site_id, section_id, settings } = inputOf(input, [
+      'site_id',
+      'section_id',
+      'settings',
+    ]);
+    const site = await openSite(ctx, site_id, true);
+    const { pageId, block } = await findSection(site, section_id);
+    if (settings === undefined)
+      throw new McpToolError('Send the settings to change.', {
+        code: 'invalid_arguments',
+      });
+    const saved = await checked(
+      ctx,
+      site,
+      block.type,
+      sentSettings(settings),
+      block.props
+    );
+    // Saved only over the version just read, so a change the creator made
+    // a moment ago isn't overwritten without a word.
+    const result = await site.store.updateBlockIf(
+      block.id,
+      saved,
+      block.updatedAt
+    );
+    if (!result.ok)
+      throw new McpToolError(
+        result.reason === 'changed'
+          ? 'The section changed while you were saving. Read it again with get_page and send the change again.'
+          : 'That section was just removed. Call get_page for the current ones.',
+        { code: result.reason === 'changed' ? 'conflict' : 'not_found' }
+      );
+    await noteChange(ctx, site, {
+      pageId,
+      blockId: block.id,
+      blockType: block.type,
+      action: 'changed',
+    });
+    const now = (await site.store.blocks(pageId)).find(
+      (b) => b.id === block.id
+    );
+    return {
+      site_id,
+      section: sectionAnswer(now ?? { ...block, props: saved }),
+    };
+  },
+});
+
+export const removeSection = defineMcpTool<never, AgentContext>({
+  name: 'remove_section',
+  title: 'Remove a section from the draft',
+  description:
+    'Removes one section from the draft. The live page keeps it until the creator publishes. Say which section you are removing before you do.',
+  inputSchema: {
+    type: 'object',
+    properties: { site_id: siteIdInput, section_id: sectionIdInput },
+    required: ['site_id', 'section_id'],
+    additionalProperties: false,
+  },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  requiredScopes: [SCOPES.edit],
+  async execute(input, ctx) {
+    const { site_id, section_id } = inputOf(input, ['site_id', 'section_id']);
+    const site = await openSite(ctx, site_id, true);
+    const { pageId, block } = await findSection(site, section_id);
+    await site.store.removeBlock(block.id);
+    await noteChange(ctx, site, {
+      pageId,
+      blockId: block.id,
+      blockType: block.type,
+      action: 'removed',
+    });
+    return { site_id, removed: { section_id: block.id, type: block.type } };
+  },
+});
+
+export const reorderSections = defineMcpTool<never, AgentContext>({
+  name: 'reorder_sections',
+  title: 'Put a page’s sections in order',
+  description:
+    'Sets the order of a page’s sections in the draft. Send every section id of the page, from get_page, in the new order.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      site_id: siteIdInput,
+      path: pathInput,
+      section_ids: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Every section id of the page, top to bottom.',
+      },
+    },
+    required: ['site_id', 'section_ids'],
+    additionalProperties: false,
+  },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  requiredScopes: [SCOPES.edit],
+  async execute(input, ctx) {
+    const { site_id, path, section_ids } = inputOf(input, [
+      'site_id',
+      'path',
+      'section_ids',
+    ]);
+    const site = await openSite(ctx, site_id, true);
+    const page = await findPage(site, path);
+    const blocks = await site.store.blocks(page.id);
+    const ids = Array.isArray(section_ids) ? section_ids : [];
+    const current = new Set(blocks.map((b) => b.id));
+    if (
+      !Array.isArray(section_ids) ||
+      ids.length !== current.size ||
+      new Set(ids).size !== ids.length ||
+      ids.some((id) => typeof id !== 'string' || !current.has(id))
+    )
+      throw new McpToolError(
+        'Send every section id of this page exactly once. Call get_page for the current ones.',
+        { code: 'invalid_arguments' }
+      );
+    await site.store.orderBlocks(page.id, ids as string[]);
+    await noteChange(ctx, site, {
+      pageId: page.id,
+      blockId: null,
+      blockType: null,
+      action: 'reordered',
+    });
+    return { site_id, section_ids: ids };
+  },
+});
+
+/** The section tools: the three that read need sites:read, the rest sites:edit. */
+export const draftTools = [
+  listSections,
+  getSectionSchema,
+  getSectionCatalog,
+  addSection,
+  updateSection,
+  removeSection,
+  reorderSections,
+];

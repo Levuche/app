@@ -9,6 +9,7 @@ const {
   DESIGN_FIX,
   designProblems,
   draftFiles,
+  MISSING_BACKGROUND,
   MISSING_PICTURE,
   ownFiles,
   publishProblems,
@@ -59,6 +60,21 @@ test('a picture that has gone needs a fix, once looked up', () => {
   assert.ok(!problems(new Set([mine])).includes(MISSING_PICTURE));
   // Not looked up: not checked.
   assert.ok(!problems().includes(MISSING_PICTURE));
+});
+
+test('a background picture that has gone needs a fix in the design', () => {
+  const picture = `${appUrl}/files/${gone}`;
+  const withPicture = draft(
+    { background: { type: 'image', src: picture } },
+    'https://x.test/a.png'
+  );
+  assert.deepEqual(draftFiles(withPicture), [gone]);
+  const design = (kept?: Set<string>) =>
+    publishProblems(withPicture, kept).find((fix) => fix.label === DESIGN_FIX)
+      ?.problems ?? [];
+  assert.deepEqual(design(new Set()), [MISSING_BACKGROUND]);
+  assert.deepEqual(design(new Set([gone])), []);
+  assert.deepEqual(design(), []);
 });
 
 test('every ready-made look can be read', () => {

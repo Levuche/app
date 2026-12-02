@@ -11,18 +11,18 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 
 ## Files
 
-| File                                  | Role                                                                           |
-| ------------------------------------- | ------------------------------------------------------------------------------ |
-| `sites/src/worker.ts`                 | `fetch` → `serve(...)`; on throw logs and returns `failed()`                   |
-| `serve.ts`                            | routing, state lookup, cache, headers; no React (`serve.test.ts`)              |
-| `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                 |
-| `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS |
-| `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap        |
-| `site.css`                            | Tailwind entry with explicit `@source` lines                                   |
-| `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                 |
-| `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched   |
-| `../src/lib/sharing.ts`               | titles, picture hash and path, link tagging; plain TS (`sharing.test.ts`)      |
-| `../src/components/share-picture.tsx` | the 1200×630 picture, inline styles only (satori)                              |
+| File                                  | Role                                                                                                              |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `sites/src/worker.ts`                 | `fetch` → `serve(...)`; on throw logs and returns `failed()`                                                      |
+| `serve.ts`                            | routing, state lookup, cache, headers; no React (`serve.test.ts`)                                                 |
+| `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                                                    |
+| `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS                                    |
+| `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`) |
+| `site.css`                            | Tailwind entry with explicit `@source` lines                                                                      |
+| `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                    |
+| `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                      |
+| `../src/lib/sharing.ts`               | titles, picture hash and path, link tagging; plain TS (`sharing.test.ts`)                                         |
+| `../src/components/share-picture.tsx` | the 1200×630 picture, inline styles only (satori)                                                                 |
 
 ## Request → page
 
@@ -60,6 +60,19 @@ and `BUILD_ID`; weak ETag; `max-age=0, must-revalidate`; header
 `X-Levuche-Cache: hit`. A publish or rollback changes the version, so
 nothing is ever purged by hand. 7. In-app browsers (Instagram, TikTok, …) get an "open in your browser" bar.
 
+## First paint (#3)
+
+Nothing holds up drawing a page: one inline `<style>`, no scripts, and
+fonts are the device's own (`DESIGN_FONTS` are system stacks; neither
+`site.css` nor ui's `tokens.css` has `@font-face` or `@import url(`, which
+`sites/src/first-paint.test.ts` checks). A background picture is a CSS
+background under a layer of the page colour, so the colour paints first
+and the picture fills in. Pictures live on the app, not the creator's
+host, so `document()` adds `<link rel="preconnect">` for at most two
+origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
+`url()` (never plain links). A webfont, if ever added, needs
+`font-display: swap` and a preload, and that test changed on purpose.
+
 ## Sharing and search (#7)
 
 - `share-<16 hex>.png` at the site's root: `sitePicture()` builds the
@@ -79,6 +92,14 @@ nothing is ever purged by hand. 7. In-app browsers (Instagram, TikTok, …) get 
   blocks before drawing: any `href` to another host gets
   `utm_source=levuche&utm_medium=referral`; skipped for `sponsored: true`
   (link or block), existing `utm_*`/`ref`, mailto/tel, Levuche's hosts.
+- Levuche's own links (always on): `levucheLink()` (src/lib/sharing.ts)
+  tags every link from levuche.page to levuche.com or the app with
+  `utm_source=levuche_page&utm_medium=creator_page&utm_campaign=<slot>`
+  (logo, made_with, terms, privacy, cookies, report, claim, learn_more)
+  and, in a published site's footer, `utm_content=<handle>`. `SiteFooter`
+  tags only when given `handle`, so the app's draft previews stay plain.
+  Tags live in the address only: never write analytics ids to the
+  visitor's storage or cookies on levuche.page (that would need consent).
 
 ## Security
 
@@ -96,6 +117,13 @@ compression, it sets `Content-Encoding` br or gzip (from `Accept-Encoding`)
 on text so the Workers runtime compresses the body, plus
 `Vary: Accept-Encoding`. `serve()` returns plain responses; tests call
 `finish` directly.
+
+Workers Logs keeps only what the code logs (`console.error` in
+`worker.ts`): `wrangler.jsonc` sets `logs.invocation_logs: false`, because
+invocation logs store each visitor request's headers, IP and user agent
+included, for 7 days. Keep it off; never log a request's headers, IP or
+query string from the code either. Page stats are planned separately and
+count on the server without keeping any of these.
 
 ## Icons
 
@@ -120,9 +148,12 @@ layouts, preview })` inside `CreatorTheme`.
 
 ## Policies (#10)
 
-- Creator links: Privacy policy, Terms, Refund policy, Legal notice, links
-  only (https and ui's `isSafeHref`), in `sites.legal`, published with the
-  draft. Logic in `src/lib/legal.ts` (pure, tested), drawing in
+- Creator links: Privacy policy, Terms, Refund policy, Legal notice, plus
+  other pages with their own title in `legal.custom`, links only (https and
+  ui's `isSafeHref`), in `sites.legal`, published with the draft. The foot
+  lists the four kinds in `LEGAL_KINDS` order, then written other pages,
+  then custom links (`footerPolicyLinks`). The Worker must be deployed with
+  the app for custom links to show; an older Worker ignores them. Logic in `src/lib/legal.ts` (pure, tested), drawing in
   `src/components/site-footer.tsx`.
 - Written policies: `serve.ts` reads the version's pins
   (`pinnedPolicies`, `src/lib/policy-pins.ts`, no React) beside the

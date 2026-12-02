@@ -4,8 +4,13 @@
  * editor (or its Design tab), and publishing waits until the list is empty.
  */
 import { contrastIssues, isSafeHref, pageBackgroundIssues } from '@levuche/ui';
-import { blockPanel, blockProblems, detailsKind } from './blocks.ts';
-import type { SiteSnapshot } from './db.ts';
+import {
+  blockPanel,
+  blockProblems,
+  detailsKind,
+  linkAddresses,
+} from './blocks.ts';
+import type { AgentChange, SiteSnapshot } from './db.ts';
 import { designTheme, readDesign, type PageDesign } from './design.ts';
 import { privacyReminder, type WrittenPolicy } from './legal.ts';
 import { appUrl } from './site.ts';
@@ -38,11 +43,20 @@ export function ownFiles(props: unknown): string[] {
   return [...ids];
 }
 
-/** Every uploaded picture the draft shows, to look up with keptFiles. */
-export const draftFiles = (draft: SiteSnapshot) =>
-  draft.pages.flatMap((page) =>
+/** What the list says when the page's background picture has gone. */
+export const MISSING_BACKGROUND =
+  'Your background picture has gone. Upload it again or pick another background.';
+
+/**
+ * Every uploaded picture the draft shows, its background picture
+ * included, to look up with keptFiles.
+ */
+export const draftFiles = (draft: SiteSnapshot) => [
+  ...ownFiles(readDesign(draft.theme).background),
+  ...draft.pages.flatMap((page) =>
     page.blocks.flatMap((block) => ownFiles(block.props))
-  );
+  ),
+];
 
 /**
  * Colours on the page too faint to read (#21), in a creator's words. The
@@ -86,7 +100,10 @@ export function publishProblems(
         problems: ['Add at least one section to your page.'],
       });
   }
-  const design = designProblems(readDesign(draft.theme));
+  const theme = readDesign(draft.theme);
+  const design = designProblems(theme);
+  if (kept && ownFiles(theme.background).some((id) => !kept.has(id)))
+    design.unshift(MISSING_BACKGROUND);
   if (design.length)
     fixes.push({ blockId: null, label: DESIGN_FIX, problems: design });
   return fixes;
@@ -109,3 +126,123 @@ export const draftPrivacyReminder = (
     isSafeHref,
     written
   );
+
+/** One line of the Publish sheet's list of what AI agents changed. */
+export interface AgentChangeLine {
+  /** The section, to link to it in the editor; null for a page or the site. */
+  blockId: string | null;
+  /** The section's name in the editor, the page's title, or what changed. */
+  label: string;
+  /** The page it's on, by title; empty for the whole site. */
+  page: string;
+  what: 'added' | 'changed' | 'removed' | 'reordered' | 'layout' | 'site';
+  /** Where the section's links really go, so nothing hides behind words. */
+  links: string[];
+}
+
+/** The most links shown for one section on the Publish sheet. */
+export const AGENT_LINKS_SHOWN = 5;
+
+/**
+ * What AI agents changed since the live version, as the creator should see
+ * it before publishing (docs/AGENTS.md): one line per section, by what it
+ * comes to now (added, then changed, is "added"; added, then removed, is
+ * nothing), with each section's links, and one line per page put in a new
+ * order. `changes` come from siteStore.agentChanges, oldest first.
+ */
+export function agentChangeLines(
+  changes: readonly AgentChange[],
+  draft: SiteSnapshot
+): AgentChangeLine[] {
+  const pages = new Map(draft.pages.map((page) => [page.id, page]));
+  const blocks = new Map(
+    draft.pages.flatMap((page) =>
+      page.blocks.map((block) => [block.id, { block, page }] as const)
+    )
+  );
+  const lines = new Map<string, AgentChangeLine>();
+  // Sections an agent added since the live version: they aren't live yet.
+  const added = new Set<string>();
+  for (const change of changes) {
+    const page = pages.get(change.pageId);
+    if (
+      change.action === 'design' ||
+      change.action === 'sharing' ||
+      change.action === 'policy'
+    ) {
+      lines.set(change.action, {
+        blockId: null,
+        label:
+          change.action === 'design'
+            ? 'Design'
+            : change.action === 'policy'
+              ? 'Policy links'
+              : 'Search and sharing, and link tagging',
+        page: '',
+        what: 'site',
+        links: [],
+      });
+      continue;
+    }
+    if (change.action === 'layout') {
+      if (page)
+        lines.set(`layout:${page.id}`, {
+          blockId: null,
+          label: page.title,
+          page: page.title,
+          what: 'layout',
+          links: [],
+        });
+      continue;
+    }
+    if (change.action === 'reordered' || !change.blockId) {
+      if (page)
+        lines.set(`order:${page.id}`, {
+          blockId: null,
+          label: page.title,
+          page: page.title,
+          what: 'reordered',
+          links: [],
+        });
+      continue;
+    }
+    const key = `block:${change.blockId}`;
+    if (change.action === 'added') added.add(change.blockId);
+    const isNew = added.has(change.blockId);
+    const now = blocks.get(change.blockId);
+    if (!now) {
+      // Gone from the draft: nothing to say if an agent also added it.
+      if (isNew) lines.delete(key);
+      else
+        lines.set(key, {
+          blockId: null,
+          label:
+            blockPanel(change.blockType ?? '')?.label ??
+            change.blockType ??
+            'A section',
+          page: page?.title ?? '',
+          what: 'removed',
+          links: [],
+        });
+      continue;
+    }
+    lines.set(key, {
+      blockId: change.blockId,
+      label: blockPanel(now.block.type)?.label ?? now.block.type,
+      page: now.page.title,
+      what: isNew ? 'added' : 'changed',
+      links: [],
+    });
+  }
+  return [...lines.values()].map((line) => {
+    const now = line.blockId ? blocks.get(line.blockId) : undefined;
+    return now
+      ? {
+          ...line,
+          links: [
+            ...new Set(linkAddresses(now.block.type, now.block.props)),
+          ].slice(0, AGENT_LINKS_SHOWN),
+        }
+      : line;
+  });
+}

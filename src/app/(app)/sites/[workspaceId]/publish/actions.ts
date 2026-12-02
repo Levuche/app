@@ -64,6 +64,14 @@ function done(
 export async function publishSite(form: FormData) {
   const { workspaceId, site, paid, user, store } = await editable(form);
   if (!paid) done(workspaceId, 'needs-buying');
+  // The creator approves what AI agents changed (docs/AGENTS.md): if one
+  // changed the draft after the list was shown, nothing goes out. The
+  // editor's own sheet sends no list, so any agent change stops it.
+  const newest = (await store.agentChanges(site.id, site.livePublishedAt)).at(
+    -1
+  );
+  if (String(form.get('agentSeen') ?? '') !== (newest?.changedAt ?? ''))
+    done(workspaceId, 'agent-changed');
   const draft = await store.draft(site.id);
   const kept = draft
     ? await keptFiles(await database(), site.id, draftFiles(draft))

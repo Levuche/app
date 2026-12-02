@@ -1,23 +1,37 @@
 import {
+  AppBadges,
   AppleMusicEmbed,
+  BookingCard,
   BookingEmbed,
   CalendarEmbed,
   CameraIcon,
   CreatorHeader,
   DeezerEmbed,
   EmailIcon,
+  FaqList,
+  FeaturedLink,
   GlobeIcon,
+  ImageGrid,
   InstagramPost,
   LinkCard,
+  LinkChip,
   LinkEmbed,
   LinkList,
+  LogoTile,
   MapCard,
+  MembershipCard,
+  MessageCard,
   QrCode,
+  QuoteBlock,
+  SaveContact,
+  SectionHeading,
   SiteImage,
   SocialCard,
   SocialIcons,
   SoundCloudEmbed,
+  Spacer,
   SpotifyEmbed,
+  Testimonials,
   TextBlock,
   TicketEmbed,
   TikTokVideo,
@@ -26,12 +40,7 @@ import {
   type SiteGridBlock,
 } from '@levuche/ui';
 import type { ComponentProps, ComponentType, ReactNode } from 'react';
-import {
-  blockPanel,
-  readyProps,
-  type EditorBlockType,
-  type LINK_BLOCKS,
-} from '@/lib/blocks';
+import { blockPanel, readyProps, type EditorBlockType } from '@/lib/blocks';
 import type { Block } from '@/lib/db';
 
 /** An icon that fits a link's address, for social icons and link rows. */
@@ -48,14 +57,32 @@ export function linkIcon(href: string, size = 20): ReactNode {
 const withIcons = <T extends { href: string }>(links: T[]) =>
   links.map((link) => ({ ...link, icon: linkIcon(link.href) }));
 
-/**
- * The blocks a pasted link adds (#12), which take what readyProps checked
- * as it is.
- */
-const LINK_BLOCK_COMPONENTS: Record<
-  (typeof LINK_BLOCKS)[number],
-  ComponentType<never>
-> = {
+/** The blocks drawn with their own props, apart from drawBlock's cases. */
+type PlainBlock = Exclude<
+  EditorBlockType,
+  'creator-header' | 'social-icons' | 'link-list' | 'text-block' | 'site-image'
+>;
+
+/** The blocks that take what readyProps checked as it is. */
+const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
+  'social-card': SocialCard,
+  'save-contact': SaveContact,
+  'link-card': LinkCard,
+  'featured-link': FeaturedLink,
+  'logo-tile': LogoTile,
+  'link-chip': LinkChip,
+  'app-badges': AppBadges,
+  'booking-card': BookingCard,
+  'membership-card': MembershipCard,
+  'image-grid': ImageGrid,
+  'section-heading': SectionHeading,
+  'quote-block': QuoteBlock,
+  spacer: Spacer,
+  testimonials: Testimonials,
+  'faq-list': FaqList,
+  'message-card': MessageCard,
+  'map-card': MapCard,
+  'qr-code': QrCode,
   'youtube-video': YouTubeVideo,
   'spotify-embed': SpotifyEmbed,
   'soundcloud-embed': SoundCloudEmbed,
@@ -66,11 +93,7 @@ const LINK_BLOCK_COMPONENTS: Record<
   'link-embed': LinkEmbed,
   'calendar-embed': CalendarEmbed,
   'ticket-embed': TicketEmbed,
-  'social-card': SocialCard,
   'booking-embed': BookingEmbed,
-  'map-card': MapCard,
-  'qr-code': QrCode,
-  'link-card': LinkCard,
 };
 
 /** One block, drawn from what was checked by readyProps. */
@@ -101,7 +124,7 @@ function drawBlock(
     case 'site-image':
       return <SiteImage {...(props as ComponentProps<typeof SiteImage>)} />;
     default: {
-      const Drawn = LINK_BLOCK_COMPONENTS[type] as ComponentType<
+      const Drawn = PLAIN_BLOCKS[type] as ComponentType<
         Record<string, unknown>
       >;
       return <Drawn {...props} />;

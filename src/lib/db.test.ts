@@ -501,6 +501,56 @@ test("one workspace can't read or change another's policy links", async () => {
   });
 });
 
+test('policy links change one at a time, so two saves keep both', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-legal-one' });
+  const site = await store.create('legal-one');
+  assert.ok(site);
+  assert.equal(await store.publish(site.id, 'u', null), 1);
+  await tick();
+
+  const saved = await store.changeLegal(site.id, (links) => ({
+    ...links,
+    privacy: 'https://one.example/privacy',
+  }));
+  assert.deepEqual(saved, { privacy: 'https://one.example/privacy' });
+  assert.equal(hasDraftChanges((await store.get(site.id))!), true);
+
+  // Another save in between: the change runs again on what's saved now.
+  let calls = 0;
+  const both = await store.changeLegal(site.id, (links) => {
+    calls++;
+    if (calls === 1)
+      // Stands in for another tab saving Terms while this one reads.
+      void db
+        .prepare('UPDATE sites SET legal = ?2 WHERE id = ?1')
+        .bind(
+          site.id,
+          JSON.stringify({ ...links, terms: 'https://one.example/terms' })
+        )
+        .run();
+    return {
+      ...links,
+      custom: [
+        { id: 'a1', title: 'Shipping', href: 'https://one.example/ship' },
+      ],
+    };
+  });
+  assert.ok(both);
+  // It read again and kept the other tab's Terms.
+  assert.equal(calls, 2);
+  assert.equal(both.terms, 'https://one.example/terms');
+  assert.deepEqual(await store.legal(site.id), both);
+
+  // Declining changes nothing; another workspace changes nothing.
+  assert.equal(await store.changeLegal(site.id, () => null), null);
+  const theirs = siteStore(db, { workspaceId: 'ws-legal-other' });
+  assert.equal(
+    await theirs.changeLegal(site.id, () => ({ terms: 'https://x.example' })),
+    false
+  );
+  assert.deepEqual(await store.legal(site.id), both);
+});
+
 test('sharing and search: title, description and tags go out with a publish; hiding applies at once', async () => {
   const store = siteStore(db, { workspaceId: 'ws-sharing' });
   const site = await store.create('sharing');

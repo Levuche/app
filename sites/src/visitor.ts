@@ -157,3 +157,30 @@ export function finish(
     headers,
   });
 }
+
+/**
+ * The other sites a page's pictures come from (#3), to connect to while the
+ * page is still being read: an uploaded or ready background picture, a
+ * profile photo or a link's picture are on the app, not on the creator's
+ * own address, so the browser would otherwise only start the connection
+ * when it reaches them. Reads `src` attributes and CSS `url()`s in the
+ * page's HTML, never plain links, and gives at most `most` origins, in the
+ * order they first appear, leaving out the page's own.
+ */
+export function pictureOrigins(html: string, own: string, most = 2): string[] {
+  const origins: string[] = [];
+  const found =
+    /(?:\ssrc(?:set)?="|url\((?:&quot;|"|')?)(https:\/\/[^/"'&\s)]+)/gi;
+  for (const [, address] of html.matchAll(found)) {
+    let origin: string;
+    try {
+      origin = new URL(address).origin;
+    } catch {
+      continue;
+    }
+    if (origin === own || origins.includes(origin)) continue;
+    origins.push(origin);
+    if (origins.length >= most) break;
+  }
+  return origins;
+}

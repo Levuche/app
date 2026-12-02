@@ -4,6 +4,9 @@ import { HelpPanelProvider } from '@/components/help-panel';
 import { SiteSwitcher } from '@/components/site-switcher';
 import { requireUser } from '@/lib/buildbase';
 import { GUIDES } from '@/lib/help-guides';
+import { openReportCount } from '@/lib/moderation';
+import { database } from '@/lib/sites';
+import { isStaff } from '@/lib/staff';
 
 /**
  * Every page in (app) is for signed-in creators: the header with their
@@ -17,6 +20,9 @@ export default async function AppLayout({
   children: React.ReactNode;
 }) {
   const user = await requireUser();
+  const openReports = isStaff(user.id)
+    ? await openReportCount(await database())
+    : null;
 
   return (
     <HelpPanelProvider guides={GUIDES}>
@@ -31,7 +37,17 @@ export default async function AppLayout({
             </Link>
             <SiteSwitcher />
           </div>
-          <AccountMenu name={user.name} email={user.email} />
+          <div className="flex items-center gap-4">
+            {openReports === null ? null : (
+              <Link
+                href="/staff"
+                className="text-lv-link font-semibold underline-offset-4 hover:underline"
+              >
+                Reports ({openReports})
+              </Link>
+            )}
+            <AccountMenu name={user.name} email={user.email} />
+          </div>
         </header>
         {children}
       </div>

@@ -1,0 +1,234 @@
+# AI agents
+
+A creator can connect an AI agent (Claude, ChatGPT or any app that speaks
+MCP) to Levuche and have it work on their pages, through the MCP server at
+`https://app.levuche.com/mcp` (`app-dev.levuche.com/mcp` for dev). It is
+built with Buildbase's agent kit (`@buildbase/sdk/mcp`).
+
+## How an agent gets in
+
+1. The agent reads `/.well-known/oauth-protected-resource/mcp`, which names
+   Buildbase as the sign-in server and the permissions (`sites:read`,
+   `sites:edit`). The app also serves Buildbase's own sign-in document at
+   `/.well-known/oauth-authorization-server`. Nothing else under
+   `/.well-known` is answered.
+2. The creator signs in with Buildbase and allows the agent the
+   permissions it asks for (consent is Buildbase's screen).
+3. Buildbase calls `POST /api/agent/token` with the Levuche agent client's
+   secret. The app mints the agent's token: signed with `SYSTEM_SECRET`, for
+   `/mcp` only (its audience), lasting an hour, with the creator's
+   Buildbase session sealed inside. Blocked accounts get none.
+4. On every call to `/mcp` the token is checked (signature, audience,
+   expiry), then `agent_revocations` (migration 0012): a token minted before
+   the creator disconnected that agent is refused.
+5. When the creator disconnects the agent, Buildbase calls
+   `POST /api/agent/token/revoke` and the app notes the time.
+
+Both secrets are Worker secrets ([DEPLOY.md](DEPLOY.md)). Until they are
+set, `/mcp` answers 503 and the documents 404. The console steps are the
+owner's (agent client, token and revoke addresses, the permissions on the
+Agent readiness tab).
+
+## Where the creator connects and disconnects
+
+The account menu's **AI agents** opens the app's own screen, `/agents`
+(`src/app/(app)/agents/`): the creator's Ask or Allow choice per group
+(below) and what agents asked for lately. Its **See and disconnect your
+agents** opens Buildbase's own **Connected agents** screen
+(`openWorkspaceSettings('connected-agents')`). It lists each agent with
+what it may do and when it was allowed, and **Disconnect** ends its grant
+(step 5 above). Its **Connect an agent** guide gives the address to paste
+into ChatGPT, Claude or another AI app: the `mcp` config on
+`SaaSOSProvider` in `src/components/buildbase-provider.tsx`, `appUrl` +
+`/mcp`, with the help guide `docs/help/ai-agents.md` as "Learn more".
+
+All of this (the screen, the menu item and the guide) shows only when the
+build sets `NEXT_PUBLIC_AGENTS=on` (`agentsOn` in
+`src/lib/buildbase-config.ts`): the dev and preview workflows and
+`e2e/e2e.env` do; production turns it on when its own agent client and
+secrets are set up.
+
+## What an agent can do
+
+Each tool acts as the creator, through `src/lib/ops/access.ts`: `Actor`
+(who, and through which agent) and `siteAccess` (the site, checked with
+the creator's own Buildbase session, `not_found` for anyone else's). It
+never reads the dashboard's cookie.
+
+| Tool                   | Permission   | Does                                                         |
+| ---------------------- | ------------ | ------------------------------------------------------------ |
+| `list_sites`           | `sites:read` | The creator's pages: id, name, address, status, draft news   |
+| `get_page`             | `sites:read` | One page of a draft: its sections, in order, with settings   |
+| `list_sections`        | `sites:read` | The sections a page can hold: type, name, what each shows    |
+| `get_section_schema`   | `sites:read` | One section's settings as JSON Schema (from @levuche/ui)     |
+| `get_section_catalog`  | `sites:read` | Every section with all its settings, in one call             |
+| `add_section`          | `sites:edit` | Adds a section to a page of the draft, at the end or a place |
+| `update_section`       | `sites:edit` | Changes some settings of a section; `null` empties one       |
+| `remove_section`       | `sites:edit` | Takes a section out of the draft                             |
+| `reorder_sections`     | `sites:edit` | Puts a page's sections in a new order (every id, once)       |
+| `upload_picture`       | `sites:edit` | Keeps a picture with the site's own: its file, or an address |
+| `read_link_card`       | `sites:edit` | A link's title, description, picture and icon for a card     |
+| `get_design`           | `sites:read` | The design, each page's layout, sharing words, every choice  |
+| `set_design`           | `sites:edit` | Look, light or dark, two colours, font, page background      |
+| `set_page_layout`      | `sites:edit` | A page beside (profile column) or in one column              |
+| `set_sharing`          | `sites:edit` | Search and sharing title and description, link tagging       |
+| `list_policies`        | `sites:read` | Written policies, links to the creator's own, the kinds      |
+| `get_policy`           | `sites:read` | One written policy's draft or newest version, its versions   |
+| `create_policy`        | `sites:edit` | Starts a written policy as a draft (one of each kind)        |
+| `update_policy`        | `sites:edit` | Changes a policy's draft: title, description, address, text  |
+| `discard_policy_draft` | `sites:edit` | Back to the newest published version                         |
+| `remove_policy`        | `sites:edit` | Removes a policy that was never published                    |
+| `set_policy_link`      | `sites:edit` | Links (or unlinks) the creator's own policy page elsewhere   |
+| `list_versions`        | `sites:read` | The published versions, newest first, and which one is live  |
+| `list_short_links`     | `sites:read` | Short links: address, where each goes, tags and clicks       |
+| `publish_site`         | `sites:edit` | What still needs a fix, and where the creator publishes      |
+| `get_user_profile`     | (Buildbase)  | Who the agent is connected as                                |
+
+The section tools (`src/lib/agent/draft-tools.ts`) need `SITE_EDIT` on the
+site as well, like the editor, and check strictly: a setting the section
+doesn't have, a value that doesn't fit (a link that won't open, a word
+outside a choice, a list item missing a part) or more items than a list
+takes is refused with `invalid_settings` and nothing is saved, where the
+editor keeps a half-typed value in the draft (`settingsProblems` in
+`src/lib/blocks.ts`). Required settings left empty aren't errors: the
+answer lists them as `still_needs`, and the section stays off the live
+page until they're filled. A picture must be one the site already keeps
+(`keptFiles`), or one the section already showed; an address from anywhere
+else is refused, so an agent can't put a stranger's picture or a tracking
+pixel on a page.
+
+`upload_picture` (`src/lib/agent/picture-tool.ts`) is how an agent brings a
+picture in. It takes the picture's file itself as `data` (base64, a
+`data:image/...;base64,` start is fine), or a public `url`, one of the two.
+An address is fetched the way a link card does
+(`canFetchLink`, `fetchLinkPicture`: no private or local addresses, every
+redirect checked, at most 5 MB) and keeps it with `keepPicture` (JPEG, PNG
+or WebP, at most 4096 pixels a side, camera and location data out, within
+the site's 100 MB). It counts against the creator's link reads
+(`LINK_LIMITER`) when it fetches. The agent sends a `request_key`; the same key again
+answers with the same picture (`agent_uploads`, migration 0014), so a call
+sent twice after a dropped connection keeps one copy. A picture nothing
+uses is swept on the next publish once it's an hour old, as an upload from
+the editor is.
+
+`read_link_card` (`src/lib/agent/site-tools.ts`) reads a link's page as the
+editor's link card does, through `linkCardDetails`
+(`src/lib/link-card-details.ts`, shared with `readLinkCard`): its title,
+description, preview picture and icon, with the pictures kept for the site,
+so the agent can put them in a card's settings. It needs `SITE_EDIT` and
+counts on `LINK_LIMITER`. `list_versions` and `list_short_links` read what
+the Publish screen and Settings show: the versions with the live one
+marked, and each short link with its clicks. They name no user.
+
+### The public tool list
+
+`src/lib/agent/catalog.ts` holds every tool and prompt the server serves,
+with no secrets, and `stack.ts` serves that list. `GET /api/agent/tools`
+publishes it for anyone, without signing in and from any site (CORS `*`):
+each tool's name, title, description, group, whether it reads, changes,
+removes or reaches the open web, its permission and its JSON Schema
+arguments, and the prompts. levuche.com/agents/tools shows it, so the page
+can't list a tool the server doesn't serve. A new tool goes in a group in
+`GROUP_OF` (`catalog.test.ts` fails otherwise).
+
+An agent and the creator can change the same section at once. Each save
+goes through `updateBlockIf`, which writes only over the version it read
+(`blocks.updated_at`): an agent whose section changed meanwhile gets
+`conflict` and reads it again, and the editor shows "This section was
+changed somewhere else" instead of putting its older copy back.
+
+A tool the agent has no permission for stays listed; calling it answers
+403 `insufficient_scope`, and the agent asks the creator for it. Buildbase's
+other built-in tools (workspaces, billing) are off.
+
+The design tools (`src/lib/agent/design-tools.ts`) do what the editor's
+Design tab and Settings do, through the same helpers (`withLook`,
+`withScheme`, `withAccent`, `withBackground`, `withFont`,
+`withPageBackground`, `withPagePicture` and the rest in `src/lib/design.ts`),
+so colours stay readable and a look brings its own shapes. Only the tab's
+choices are taken: anything else is `invalid_arguments` and nothing is
+saved (`readDesign` alone would drop it quietly). A background picture must
+be one the site keeps, as for sections. A call that changes nothing isn't
+listed as a change.
+
+The policy tools (`src/lib/agent/policy-tools.ts`) do what the Policies
+screens do, through `checkPolicyFields`, `checkLegalHref` and
+`withLegalLink`: an agent writes and changes drafts and sets links to the
+creator's own policy pages. Publishing a policy's version stays with the
+creator, so a policy an agent wrote reaches visitors only once the creator
+publishes that version and then the page; only a policy that was never
+published can be removed. A link change is listed on Publish (`policy`).
+
+Kept for the creator, in the app, because they reach visitors at once or
+can't be undone: publishing, buying, going back to an older version,
+publishing a policy's version, removing a published policy, putting a
+policy on the live page now, hiding from search engines, short
+links, changing the address, taking the page offline, deleting it, and the
+team.
+
+The server also offers one prompt, `build_my_page` (`src/lib/agent/prompts.ts`,
+`sites:read`): the creator says what the page is for (`about`, at most
+1000 characters, passed on as their words) and, if they like, which page;
+it walks the agent through the tools above and ends with `publish_site`,
+so the creator publishes. A prompt only gives the agent text; every tool
+still checks itself.
+
+Each creator and agent gets 120 calls a minute (`AGENT_LIMITER` in
+`wrangler.jsonc`, through the kit's `rateLimit` hook): past that, `/mcp`
+answers 429 with `Retry-After: 60`. Every tool call is logged with its
+tool, outcome, time taken, agent and error code, never the values sent
+(`onToolCall` in `stack.ts`, in the Worker's logs); changes to a draft are
+also kept in `agent_changes` for the Publish screen.
+
+## Actions beyond the draft: Ask or Allow
+
+The creator asked for agents to do everything they can do in Levuche, with
+the choice of being asked each time. These actions come in groups, each
+with its own permission: `live` (publish, roll back, offline, search,
+short links, policies), `manage` (new page, address, preview link, asking
+for a second look), `delete` (delete and restore, removing a policy),
+`team` (members and invitations) and `billing` (buying a page). For each
+of the first four the creator chooses "Ask me each time" (the default) or
+"Allow without asking"; buying always asks.
+
+Every such call is kept in `agent_requests` (migration 0016,
+`src/lib/agent/requests.ts`), as the record of what agents did: the
+checked arguments, a summary the app writes from them (never the agent's
+own words), what the request rested on (`basis`), and its status. An "ask"
+request waits up to 24 hours for the creator to open its confirm link in
+Levuche; a Confirm runs it once (`claim`), as the signed-in creator. Only
+the creator whose agent made a request can see it. One agent can keep at
+most 20 waiting, the same request key answers with the same request, and
+disconnecting an agent cancels what it left waiting. The creator's choices
+are in `agent_settings`. The tools themselves arrive group by group.
+
+## The creator approves every publish
+
+Nothing an agent does goes live: a page is published only when the creator
+presses Publish in the app. `publish_site` (`src/lib/agent/publish-tool.ts`)
+changes nothing: it runs the Publish checks and answers with `publish_url`,
+the Publish screen, for the agent to give the creator.
+
+Every change a section or design tool makes is kept in `agent_changes`
+(migration 0013, widened by 0015 for `design`, `layout`, `sharing` and `policy`: the
+site, page, section, what happened, the agent's client id, the creator,
+when). The Publish screen lists those since the live version
+(`agentChangeLines` in `src/lib/publish.ts`), one line per section as it
+comes to now (added then changed is "added", added then removed is
+nothing), each with a link to it in the editor and up to five of its
+links written out in full, so a link's words can't hide where it goes. The
+editor's Publish sheet sends the creator there instead of publishing while
+any agent change is waiting. The Publish form carries the time of the
+newest change it listed (`agentSeen`); if an agent changed the draft after
+that, `publishSite` publishes nothing and the screen says so
+(`done=agent-changed`). Publishing makes a new live version, so the list
+starts over.
+
+## Testing
+
+`src/lib/agent/agent.test.ts` (with `npm test`) covers access, the read
+tools, tokens and disconnecting; `src/lib/agent/draft-tools.test.ts` the
+section tools, the change list and `publish_site`. `e2e/agent.spec.ts` calls a local build's `/mcp`
+with tokens minted with the test secret in `e2e/e2e.env`. On a deployed
+Worker, `npx @buildbase/sdk agent doctor --url https://app-dev.levuche.com/mcp`
+checks the sign-in documents and the tools.

@@ -1,12 +1,23 @@
 'use server';
 
+import { isSafeHref } from '@levuche/ui';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/buildbase';
+import { fullLink } from '@/lib/full-link';
+import {
+  checkLegalHref,
+  customLinks,
+  isLegalKind,
+  MAX_CUSTOM_LINKS,
+  MAX_CUSTOM_TITLE,
+  withLegalLink,
+} from '@/lib/legal';
 import {
   checkPolicyFields,
-  isPolicyKind,
+  MAX_POLICIES,
   POLICY_SUGGESTIONS,
+  type PolicyKind,
   policyNote,
   type PolicyFieldErrors,
   slugFrom,
@@ -82,29 +93,20 @@ function back(workspaceId: string, policyId: string, done: string): never {
   redirect(`${policyPath(workspaceId, policyId)}?done=${done}`);
 }
 
-export interface NewPolicyState {
-  failed?: string;
-  /** What was typed for Something else, kept when it's sent back. */
-  title?: string;
-}
-
 /**
- * A new policy: one of the suggested kinds with its usual title and
- * address, or Something else with the title typed. It starts as a draft
- * with headings and hints, and opens in the editor.
+ * Starts a written policy: one of the suggested kinds with its usual title
+ * and address, or any other page with the title typed. It starts as a
+ * draft with headings and hints. Answers its id, or why it couldn't.
  */
-export async function createPolicy(
-  _: NewPolicyState,
-  form: FormData
-): Promise<NewPolicyState> {
-  const { workspaceId, site, allowed, store } = await editable(form);
-  const kind = form.get('kind');
-  const typed = String(form.get('title') ?? '');
-  if (!allowed) return { failed: READ_ONLY };
-  if (!isPolicyKind(kind)) return { failed: 'Pick a kind of policy.' };
+async function startPolicy(
+  store: ReturnType<typeof policyStore>,
+  siteId: string,
+  kind: PolicyKind,
+  typed: string
+): Promise<{ id: string } | { failed: string }> {
   const suggestion = kind === 'other' ? null : POLICY_SUGGESTIONS[kind];
   const title = suggestion?.title ?? typed;
-  const taken = await store.takenSlugs(site.id);
+  const taken = await store.takenSlugs(siteId);
   // A free address from the title: shipping, then shipping-2…
   const base = suggestion?.slug ?? (slugFrom(title) || 'policy');
   let slug = base;
@@ -121,27 +123,141 @@ export async function createPolicy(
   );
   if (checked.errors)
     return {
-      title: typed,
       failed:
         checked.errors.title ?? checked.errors.slug ?? 'That didn’t work.',
     };
-  const made = await store.create(site.id, kind, checked.fields);
-  if (made === 'full')
-    return {
-      title: typed,
-      failed: 'This page has as many policies as it can. Remove one first.',
-    };
+  const made = await store.create(siteId, kind, checked.fields);
+  if (made === 'full') return { failed: FULL };
   if (made === 'kind')
     return {
-      title: typed,
       failed: `This page already has a ${suggestion?.title ?? 'policy like this'}. Open it from the list.`,
     };
   if (!made)
+    return { failed: 'That didn’t work. Reload the page and try again.' };
+  return { id: made.id };
+}
+
+const FULL = `This page has ${MAX_POLICIES} policies and pages, as many as it can. Remove one first.`;
+
+/** What a policy's card in Settings sends back. */
+export interface PolicyChoiceState {
+  /** What was typed, kept when it's sent back to fix. */
+  href?: string;
+  title?: string;
+  errors?: { href?: string; title?: string };
+  /** What happened, for the status line. */
+  said?: string;
+  /** Why nothing changed. */
+  failed?: string;
+}
+
+/**
+ * A policy's card in Settings (#10): for one of the four kinds (`slot` is
+ * its name), a page of the creator's own linked elsewhere (`page:<id>`) or
+ * a new page (`new`, with a title). `intent=link` uses the creator's own
+ * page elsewhere: it saves the link into the draft, for the next publish.
+ * `intent=remove` takes that link off. `intent=write` starts one written
+ * in Levuche and opens it in the editor.
+ */
+export async function policyChoice(
+  state: PolicyChoiceState,
+  form: FormData
+): Promise<PolicyChoiceState> {
+  const { workspaceId, site, allowed, store } = await editable(form);
+  const slot = String(form.get('slot') ?? '');
+  const intent = form.get('intent');
+  // "yoursite.com/privacy" is read as https://yoursite.com/privacy.
+  const href = fullLink(String(form.get('href') ?? '').trim());
+  const title = String(form.get('title') ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const typed = { href, title };
+  if (!allowed) return { ...typed, failed: READ_ONLY };
+  const kind = isLegalKind(slot) ? slot : null;
+  const pageId = slot.startsWith('page:') ? slot.slice(5) : null;
+  const isNew = slot === 'new';
+  if (!kind && !pageId && !isNew)
+    return { ...typed, failed: 'That didn’t work. Reload the page.' };
+  if ((isNew || pageId) && intent !== 'remove') {
+    const error = !title
+      ? 'Give this page a title, such as Shipping and returns.'
+      : title.length > MAX_CUSTOM_TITLE
+        ? `Use a title of up to ${MAX_CUSTOM_TITLE} characters.`
+        : null;
+    if (error)
+      return {
+        ...typed,
+        errors: { title: error },
+        failed: 'Nothing changed. Fix what’s marked.',
+      };
+  }
+
+  const sites = siteStore(await database(), { workspaceId });
+  if (intent === 'write') {
+    if (pageId)
+      return { ...typed, failed: 'That didn’t work. Reload the page.' };
+    const started = await startPolicy(store, site.id, kind ?? 'other', title);
+    if ('failed' in started) return { ...typed, failed: started.failed };
+    back(workspaceId, started.id, 'created');
+  }
+
+  if (intent === 'remove') {
+    if (isNew) return {};
+    const saved = await sites.changeLegal(site.id, (links) =>
+      withLegalLink(links, kind ?? { id: pageId ?? '' }, null)
+    );
+    if (saved === false)
+      return {
+        ...typed,
+        failed: 'That didn’t save. Reload the page and try again.',
+      };
+    revalidatePath(`/sites/${workspaceId}`, 'layout');
     return {
-      title: typed,
-      failed: 'That didn’t work. Reload the page and try again.',
+      said: 'Link removed. Your page stops showing it once you publish.',
     };
-  back(workspaceId, made.id, 'created');
+  }
+
+  const checked = checkLegalHref(href, isSafeHref);
+  if (checked.href === undefined)
+    return {
+      ...typed,
+      errors: { href: checked.error },
+      failed: 'Nothing changed. Fix what’s marked.',
+    };
+  if (isNew) {
+    const written = await store.list(site.id);
+    const linked = customLinks(await sites.legal(site.id), isSafeHref);
+    if (written.length + linked.length >= MAX_POLICIES)
+      return { ...typed, failed: FULL };
+  }
+  const saved = await sites.changeLegal(site.id, (links) =>
+    withLegalLink(
+      links,
+      kind ?? {
+        id: pageId ?? crypto.randomUUID().replace(/-/g, '').slice(0, 12),
+        title,
+      },
+      checked.href
+    )
+  );
+  if (saved === null)
+    return {
+      ...typed,
+      failed: isNew
+        ? `This page links to ${MAX_CUSTOM_LINKS} pages of yours, as many as it can. Remove one first.`
+        : 'That link isn’t there any more. Reload the page.',
+    };
+  if (saved === false)
+    return {
+      ...typed,
+      failed: 'That didn’t save. Reload the page and try again.',
+    };
+  revalidatePath(`/sites/${workspaceId}`, 'layout');
+  return {
+    href: isNew ? '' : checked.href,
+    title: isNew ? '' : title,
+    said: 'Saved. Your page shows this link once you publish.',
+  };
 }
 
 export interface PolicyState {
@@ -170,7 +286,7 @@ export async function savePolicy(
   if (checked.errors)
     return {
       errors: checked.errors,
-      failed: 'Not saved yet. Fix what’s marked below.',
+      failed: 'Not saved yet. Fix what’s marked.',
     };
   if (!(await store.saveDraft(site.id, policyId, checked.fields)))
     return { failed: 'That didn’t save. Reload the page and try again.' };

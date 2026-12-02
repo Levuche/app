@@ -17,6 +17,8 @@ const GUIDES = [
   'Short links and QR codes',
   'Sharing a preview link',
   'Versions of your page',
+  // Built with NEXT_PUBLIC_AGENTS=on, as e2e.env and the previews are.
+  'AI agents',
 ];
 
 const guideList = (page: Page) => page.locator('[data-help-guides] > li');
@@ -218,9 +220,9 @@ test.describe('from the app', () => {
     await page.getByLabel('Page name').fill('Help test');
     await page.getByLabel('Address').fill(`t-${randomUUID().slice(0, 8)}`);
     await page.getByRole('button', { name: 'Make the page' }).click();
-    // A new page opens in the editor (#18).
-    await expect(page).toHaveURL(/\/sites\/[^/]+\/edit$/);
-    const overview = page.url().replace(/\/edit$/, '');
+    // A new page opens on its brand step (#18).
+    await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+    const overview = page.url().replace(/\/brand\?start=1$/, '');
     await page.goto(overview);
     await expect(
       page.getByRole('link', { name: 'Help: Your pages' })
@@ -256,7 +258,7 @@ test.describe('from the app', () => {
     await expect(panel(page)).toBeHidden();
     await expect(help).toBeFocused();
 
-    await page.goto(`${overview}/policies/new`);
+    await page.goto(`${overview}/settings?open=policies`);
     await expect(
       page.getByRole('link', { name: 'Help: Your policies' })
     ).toHaveAttribute('href', '/help/policies');

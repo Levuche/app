@@ -4,22 +4,14 @@ import { savedProps, isEditorBlock, newBlockProps } from '@/lib/blocks';
 import { requireUser } from '@/lib/buildbase';
 import { type Block, MAX_BLOCKS, siteStore } from '@/lib/db';
 import { readDesign } from '@/lib/design';
-import { fileUrl, keepPicture, startUpload } from '@/lib/files';
-import {
-  canFetchLink,
-  fetchLinkPage,
-  fetchLinkPicture,
-  readLinkDetails,
-} from '@/lib/link-details';
+import { startUpload } from '@/lib/files';
 import { isPageFrame } from '@/lib/page-layout';
 import {
   megabytes,
   MAX_PICTURE_BYTES,
   SITE_STORAGE_BYTES,
 } from '@/lib/pictures';
-import { linkReadsUsedUp } from '@/lib/rate-limit';
-import { appUrl } from '@/lib/site';
-import { database, fileBucket, getSite, SITE_EDIT } from '@/lib/sites';
+import { database, getSite, SITE_EDIT } from '@/lib/sites';
 
 /*
  * What the page editor (#20) saves. Each action checks, through Buildbase,
@@ -53,13 +45,23 @@ export async function addBlock(
     : { error: `A page holds up to ${MAX_BLOCKS} sections.` };
 }
 
-/** Saves a block's settings, as the creator types them. */
+/** What the editor says when a section changed somewhere else. */
+const CHANGED_ELSEWHERE =
+  'This section was changed somewhere else, so your last change wasn’t saved. Reload to see the latest.';
+
+/**
+ * Saves a block's settings, as the creator types them. `savedAt` is the
+ * block's saved time the editor last saw: when the block was changed since
+ * (by an AI agent or another tab), nothing is saved, so neither change is
+ * lost without a word. Gives back the block's new saved time.
+ */
 export async function saveBlock(
   workspaceId: string,
   blockId: string,
   type: string,
-  props: unknown
-): Promise<EditResult> {
+  props: unknown,
+  savedAt: string
+): Promise<EditResult<string>> {
   const edit = await editableStore(workspaceId);
   if (!edit) return { error: NOT_ALLOWED };
   const saved = savedProps(type, props);
@@ -68,10 +70,16 @@ export async function saveBlock(
   const current = page
     ? (await edit.store.blocks(page)).find((b) => b.id === blockId)
     : undefined;
-  if (!current || current.type !== type)
+  if (!current || current.type !== type || typeof savedAt !== 'string')
     return { error: 'This section is gone. Reload to see the latest.' };
-  await edit.store.updateBlock(blockId, saved);
-  return { ok: true };
+  const result = await edit.store.updateBlockIf(blockId, saved, savedAt);
+  if (result.ok) return { ok: result.updatedAt };
+  return {
+    error:
+      result.reason === 'changed'
+        ? CHANGED_ELSEWHERE
+        : 'This section is gone. Reload to see the latest.',
+  };
 }
 
 /** Takes a block off the page. */
@@ -156,65 +164,4 @@ export async function savePageFrame(
   return saved
     ? { ok: true }
     : { error: 'This page is gone. Reload to see the latest.' };
-}
-
-/** What a link card can be filled in with, read from its page (#5). */
-export type LinkCardDetails = {
-  title?: string;
-  detail?: string;
-  image?: string;
-  imageAlt?: string;
-  favicon?: string;
-};
-
-/**
- * Reads the page a link card points to (#5): its title, description,
- * preview picture and icon. The pictures are copied into the site's own
- * pictures, so the live page never loads from the other site. Anything that
- * can't be read is left out; the card keeps what the creator gave it.
- */
-export async function readLinkCard(
-  workspaceId: string,
-  link: string
-): Promise<EditResult<LinkCardDetails>> {
-  const edit = await editableStore(workspaceId);
-  if (!edit) return { error: NOT_ALLOWED };
-  if (typeof link !== 'string' || !canFetchLink(link))
-    return { error: 'That link’s page can’t be read.' };
-  const user = await requireUser();
-  if (await linkReadsUsedUp(user.id))
-    return {
-      error: 'Too many links read at once. Wait a minute and try again.',
-    };
-
-  const page = await fetchLinkPage(link);
-  if (!page) return { error: 'That link’s page couldn’t be read.' };
-  const read = readLinkDetails(page.html, page.url);
-
-  const db = await database();
-  const bucket = await fileBucket();
-  const keep = async (address: string | undefined) => {
-    if (!address) return undefined;
-    const bytes = await fetchLinkPicture(address, MAX_PICTURE_BYTES);
-    if (!bytes) return undefined;
-    const kept = await keepPicture(db, bucket, {
-      siteId: edit.site.id,
-      by: user.id,
-      bytes,
-    });
-    return 'file' in kept ? fileUrl(appUrl, kept.file.id) : undefined;
-  };
-  const [image, favicon] = await Promise.all([
-    keep(read.image),
-    keep(read.icon),
-  ]);
-  return {
-    ok: {
-      title: read.title,
-      detail: read.detail,
-      image,
-      imageAlt: image ? read.imageAlt : undefined,
-      favicon,
-    },
-  };
 }

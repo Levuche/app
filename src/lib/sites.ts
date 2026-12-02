@@ -6,6 +6,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
+import { agentRequests } from '@/lib/agent/requests';
 import { isPaid, siteOffer } from '@/lib/billing';
 import { bb, requireUser } from '@/lib/buildbase';
 import { type Site, siteStore } from '@/lib/db';
@@ -13,7 +14,7 @@ import { purgeDeletedSites } from '@/lib/delete-site';
 import type { FileBucket } from '@/lib/files';
 
 /** The app's own Buildbase permission to change a site: admins and editors. */
-export const SITE_EDIT = 'app:site:edit';
+export { SITE_EDIT } from '@/lib/ops/access';
 
 export type CreatorSite = Site &
   Pick<IWorkspace, 'name' | 'image'> & { workspaceId: string };
@@ -61,12 +62,15 @@ export const listSites = cache(async () => {
 
 /**
  * Removes, for good, a few sites deleted longer ago than they can be
- * brought back (#26). Called now and then while creators use the app;
+ * brought back (#26), and agents' requests older than KEEP_REQUEST_DAYS.
+ * Called now and then while creators use the app;
  * never stops the page that calls it.
  */
 export async function purgeOldSites() {
   try {
-    await purgeDeletedSites(await database(), await fileBucket());
+    const db = await database();
+    await purgeDeletedSites(db, await fileBucket());
+    await agentRequests(db).purge();
   } catch (error) {
     console.error(
       JSON.stringify({

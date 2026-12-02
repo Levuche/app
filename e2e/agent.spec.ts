@@ -1,0 +1,533 @@
+import { createHmac } from 'node:crypto';
+import { mintAgentToken } from '@buildbase/sdk/mcp';
+import {
+  expect,
+  type APIRequestContext,
+  type Page,
+  test,
+} from '@playwright/test';
+
+// AI agents at /mcp (docs/AGENTS.md), against a local build: the sign-in
+// documents, the token check, and the tools acting as the creator behind
+// a stand-in Buildbase session (e2e/mock-buildbase.mjs). No browser: these
+// are API calls, so they run once, in the desktop project.
+test.skip(
+  Boolean(process.env.E2E_BASE_URL),
+  'needs the stand-in Buildbase server and the test signing secret'
+);
+test.beforeEach(({}, info) => {
+  test.skip(info.project.name !== 'desktop', 'API only: runs once');
+});
+
+// The same values are in e2e/e2e.env.
+const APP = 'http://localhost:3100';
+const ENDPOINT = `${APP}/mcp`;
+const SECRET = 'e2e-agent-signing-secret-not-a-real-one-0000000000';
+const CLIENT_SECRET = 'e2e-agent-client-secret';
+
+/** A call as Buildbase signs it: an HS256 JWT with the agent client's secret. */
+function fromBuildbase(claims: Record<string, unknown>) {
+  const part = (value: object) =>
+    Buffer.from(JSON.stringify(value)).toString('base64url');
+  const now = Math.floor(Date.now() / 1000);
+  const body = `${part({ alg: 'HS256', typ: 'JWT' })}.${part({
+    iat: now,
+    exp: now + 60,
+    ...claims,
+  })}`;
+  const signature = createHmac('sha256', CLIENT_SECRET)
+    .update(body)
+    .digest('base64url');
+  return { Authorization: `Bearer ${body}.${signature}` };
+}
+
+/** A grant as Buildbase sends it to the token route. */
+const grant = (sessionId: string, more: Record<string, unknown> = {}) => ({
+  id: 'e2e-agent-user',
+  email: 'creator@example.com',
+  clientId: 'e2e-agent',
+  scope: ['sites:read'],
+  resource: [ENDPOINT],
+  sessionId,
+  ...more,
+});
+
+/** A token as the app's token route would mint it for this session. */
+async function tokenFor(
+  sessionId: string,
+  {
+    resource = ENDPOINT,
+    scope = ['sites:read'],
+    // null mints a token that names no agent (undefined would take the default).
+    clientId = 'e2e-agent' as string | null,
+  } = {}
+) {
+  const { token } = await mintAgentToken({
+    claims: grant(sessionId, {
+      scope,
+      resource: [resource],
+      clientId: clientId ?? undefined,
+    }),
+    secret: SECRET,
+  });
+  return token;
+}
+
+let id = 0;
+/** One JSON-RPC call to /mcp. */
+const call = (
+  request: APIRequestContext,
+  method: string,
+  params: Record<string, unknown>,
+  token?: string
+) =>
+  request.post('/mcp', {
+    headers: {
+      Accept: 'application/json, text/event-stream',
+      'Content-Type': 'application/json',
+      'MCP-Protocol-Version': '2025-11-25',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    data: { jsonrpc: '2.0', id: ++id, method, params },
+  });
+
+test('the sign-in document names /mcp and its permissions', async ({
+  request,
+}) => {
+  const answer = await request.get('/.well-known/oauth-protected-resource/mcp');
+  expect(answer.status()).toBe(200);
+  const metadata = await answer.json();
+  expect(metadata.resource).toBe(ENDPOINT);
+  expect(metadata.scopes_supported).toEqual(
+    expect.arrayContaining(['sites:read', 'sites:edit'])
+  );
+  expect((await request.get('/.well-known/agent.json')).status()).toBe(404);
+});
+
+test('without a token, /mcp asks the agent to sign in', async ({ request }) => {
+  const answer = await call(request, 'tools/list', {});
+  expect(answer.status()).toBe(401);
+  expect(answer.headers()['www-authenticate']).toContain(
+    'resource_metadata="http://localhost:3100/.well-known/oauth-protected-resource/mcp"'
+  );
+});
+
+test('a token for another address is refused', async ({ request }) => {
+  const token = await tokenFor('e2e-agent-1', {
+    resource: 'https://elsewhere.example/mcp',
+  });
+  expect((await call(request, 'tools/list', {}, token)).status()).toBe(401);
+});
+
+test('the public tool list matches what the server serves, without signing in', async ({
+  request,
+}) => {
+  const listed = await request.get('/api/agent/tools');
+  expect(listed.status()).toBe(200);
+  expect(listed.headers()['access-control-allow-origin']).toBe('*');
+  const catalog = (await listed.json()) as {
+    mcp_url: string;
+    tools: { name: string; input_schema: { type: string } }[];
+    prompts: { name: string }[];
+  };
+  expect(catalog.mcp_url).toMatch(/\/mcp$/);
+  const token = await tokenFor('e2e-agent-2');
+  const served = (
+    (await (await call(request, 'tools/list', {}, token)).json()).result
+      .tools as { name: string }[]
+  ).map((tool) => tool.name);
+  expect(catalog.tools.map((tool) => tool.name).sort()).toEqual(
+    [...served].sort()
+  );
+  expect(
+    catalog.tools.every((tool) => tool.input_schema.type === 'object')
+  ).toBe(true);
+  expect(catalog.prompts.map((prompt) => prompt.name)).toContain(
+    'build_my_page'
+  );
+});
+
+test("an agent lists its tools and the creator's pages", async ({
+  request,
+}) => {
+  const token = await tokenFor('e2e-agent-2');
+  const tools = await call(request, 'tools/list', {}, token);
+  expect(tools.status()).toBe(200);
+  const names = ((await tools.json()).result.tools as { name: string }[]).map(
+    (tool) => tool.name
+  );
+  expect(names).toEqual(
+    expect.arrayContaining([
+      'list_sites',
+      'get_page',
+      'list_sections',
+      'get_section_schema',
+      'get_section_catalog',
+      'add_section',
+      'update_section',
+      'remove_section',
+      'reorder_sections',
+      'upload_picture',
+      'read_link_card',
+      'list_versions',
+      'list_short_links',
+      'get_design',
+      'set_design',
+      'set_page_layout',
+      'set_sharing',
+      'list_policies',
+      'get_policy',
+      'create_policy',
+      'update_policy',
+      'discard_policy_draft',
+      'remove_policy',
+      'set_policy_link',
+      'publish_site',
+      'get_user_profile',
+    ])
+  );
+  // Agents hand publishing to the creator: no tool makes a page live.
+  expect(names).not.toContain('publish');
+  expect(names).not.toContain('publish_policy');
+  expect(names).not.toContain('delete_workspace');
+
+  const listed = await call(
+    request,
+    'tools/call',
+    { name: 'list_sites', arguments: {} },
+    token
+  );
+  expect(listed.status()).toBe(200);
+  const result = (await listed.json()).result;
+  expect(result.isError ?? false).toBe(false);
+  expect(result.structuredContent).toEqual({ sites: [] });
+});
+
+test('an agent gets the build_my_page prompt with the creator’s words', async ({
+  request,
+}) => {
+  const token = await tokenFor('e2e-agent-9');
+  const listed = await call(request, 'prompts/list', {}, token);
+  expect(listed.status()).toBe(200);
+  const names = (
+    (await listed.json()).result.prompts as { name: string }[]
+  ).map((prompt) => prompt.name);
+  expect(names).toContain('build_my_page');
+  const got = await call(
+    request,
+    'prompts/get',
+    { name: 'build_my_page', arguments: { about: 'A page for my band.' } },
+    token
+  );
+  expect(got.status()).toBe(200);
+  const text = (await got.json()).result.messages[0].content.text;
+  expect(text).toContain('A page for my band.');
+  expect(text).toContain('publish_site');
+});
+
+test("a tool needing a permission the agent wasn't given asks for it", async ({
+  request,
+}) => {
+  const token = await tokenFor('e2e-agent-3', { scope: [] });
+  const answer = await call(
+    request,
+    'tools/call',
+    { name: 'list_sites', arguments: {} },
+    token
+  );
+  expect(answer.status()).toBe(403);
+  expect(answer.headers()['www-authenticate']).toContain('insufficient_scope');
+});
+
+test('only Buildbase can ask for a token or end one', async ({ request }) => {
+  for (const path of ['/api/agent/token', '/api/agent/token/revoke']) {
+    const answer = await request.post(path, {
+      headers: { Authorization: 'Bearer not-buildbase' },
+      data: {},
+    });
+    expect(answer.status()).toBe(401);
+  }
+});
+
+test('a token that names no agent is refused, since it could not be ended', async ({
+  request,
+}) => {
+  const token = await tokenFor('e2e-agent-4', { clientId: null });
+  expect((await call(request, 'tools/list', {}, token)).status()).toBe(401);
+});
+
+test('Buildbase mints a token, and disconnecting the agent ends it', async ({
+  request,
+}) => {
+  const minted = await request.post('/api/agent/token', {
+    headers: fromBuildbase(grant('e2e-agent-5', { clientId: 'e2e-agent-5' })),
+    data: {},
+  });
+  expect(minted.status()).toBe(200);
+  const { success, token } = await minted.json();
+  expect(success).toBe(true);
+  expect((await call(request, 'tools/list', {}, token)).status()).toBe(200);
+
+  const revoked = await request.post('/api/agent/token/revoke', {
+    headers: fromBuildbase({
+      userId: 'e2e-agent-user',
+      clientId: 'e2e-agent-5',
+      reason: 'user_disconnected',
+    }),
+    data: {},
+  });
+  expect(revoked.status()).toBe(200);
+  expect((await call(request, 'tools/list', {}, token)).status()).toBe(401);
+});
+
+test('the token route refuses a revoke call and a grant with no agent', async ({
+  request,
+}) => {
+  for (const claims of [
+    {
+      userId: 'e2e-agent-user',
+      clientId: 'e2e-agent',
+      reason: 'token_revoked',
+    },
+    grant('e2e-agent-6', { clientId: undefined }),
+    grant('e2e-agent-7', { blocked: true }),
+  ]) {
+    const answer = await request.post('/api/agent/token', {
+      headers: fromBuildbase(claims),
+      data: {},
+    });
+    expect(answer.status()).toBe(403);
+    expect((await answer.json()).token).toBe('');
+  }
+});
+
+test('a revoke call that names no agent is refused', async ({ request }) => {
+  const answer = await request.post('/api/agent/token/revoke', {
+    headers: fromBuildbase({ userId: 'e2e-agent-user', reason: 'x' }),
+    data: {},
+  });
+  expect(answer.status()).toBe(400);
+});
+
+test('an agent reads what a section takes, and changing a draft needs sites:edit', async ({
+  request,
+}) => {
+  const token = await tokenFor('e2e-agent-8');
+  const schema = await call(
+    request,
+    'tools/call',
+    { name: 'get_section_schema', arguments: { type: 'section-heading' } },
+    token
+  );
+  expect(schema.status()).toBe(200);
+  const result = (await schema.json()).result;
+  expect(result.isError ?? false).toBe(false);
+  expect(result.structuredContent.settings.required).toEqual(['title']);
+
+  const add = await call(
+    request,
+    'tools/call',
+    {
+      name: 'add_section',
+      arguments: { site_id: 'a'.repeat(24), type: 'section-heading' },
+    },
+    token
+  );
+  expect(add.status()).toBe(403);
+  expect(add.headers()['www-authenticate']).toContain('insufficient_scope');
+});
+
+/** A tool call's answer: its structured content, or the test fails. */
+async function tool(
+  request: APIRequestContext,
+  token: string,
+  name: string,
+  args: Record<string, unknown>
+) {
+  const answer = await call(
+    request,
+    'tools/call',
+    { name, arguments: args },
+    token
+  );
+  expect(answer.status()).toBe(200);
+  const { result } = await answer.json();
+  expect(result.isError ?? false).toBe(false);
+  return result.structuredContent;
+}
+
+/** A creator signed in at the app, with a new page that is bought. */
+async function boughtSite(
+  page: Page,
+  request: APIRequestContext,
+  session: string
+) {
+  await page
+    .context()
+    .addCookies([{ name: 'bb-session-id-testtest', value: session, url: APP }]);
+  await page.goto('/new');
+  await page.getByLabel('Page name').fill('Agent made');
+  await page
+    .getByLabel('Address')
+    .fill(`a-${createHmac('sha256', session).digest('hex').slice(0, 8)}`);
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  const siteId = page.url().split('/sites/')[1].split('/')[0];
+  const paid = await request.post('http://localhost:3101/e2e/paid', {
+    data: { workspaceId: siteId },
+  });
+  expect(paid.ok()).toBe(true);
+  return siteId;
+}
+
+test('the creator looks over what an agent changed before it goes live', async ({
+  page,
+  request,
+}) => {
+  const session = `e2e-agent-publish-${Date.now()}`;
+  const siteId = await boughtSite(page, request, session);
+  const token = await tokenFor(session, {
+    scope: ['sites:read', 'sites:edit'],
+  });
+
+  // The agent clears what needs a fix, adds a link, and asks to publish.
+  const ready = await tool(request, token, 'publish_site', { site_id: siteId });
+  for (const fix of ready.needs_fixing)
+    if (fix.section_id)
+      await tool(request, token, 'remove_section', {
+        site_id: siteId,
+        section_id: fix.section_id,
+      });
+  const { section } = await tool(request, token, 'add_section', {
+    site_id: siteId,
+    type: 'link-list',
+    settings: { links: [{ label: 'Shop', href: 'https://shop.example/maya' }] },
+  });
+  const asked = await tool(request, token, 'publish_site', { site_id: siteId });
+  expect(asked.needs_fixing).toEqual([]);
+  expect(asked.has_unpublished_changes).toBe(true);
+  expect((await page.goto(`/sites/${siteId}/edit`))?.ok()).toBe(true);
+
+  // The editor's sheet sends the creator to look the changes over.
+  await page.locator('[data-open-publish]').click();
+  await page.getByRole('link', { name: 'Look over the changes' }).click();
+  await expect(page).toHaveURL(new URL(asked.publish_url).pathname);
+  const list = page.getByRole('region', { name: 'Changed by an AI agent' });
+  await expect(list).toContainText('Goes to https://shop.example/maya');
+
+  // A change after the list was shown stops the publish.
+  await tool(request, token, 'update_section', {
+    site_id: siteId,
+    section_id: section.section_id,
+    settings: { links: [{ label: 'Shop', href: 'https://shop.example/new' }] },
+  });
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.waitForURL(/[?&]done=agent-changed/);
+  await expect(page.getByText('nothing was published')).toBeVisible();
+  await expect(list).toContainText('Goes to https://shop.example/new');
+
+  // Looked over again, it goes live, and the list starts over.
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.waitForURL(/[?&]done=published-1/);
+  await expect(list).toHaveCount(0);
+});
+
+test('an agent builds a whole page, and the creator publishes it', async ({
+  page,
+  request,
+}) => {
+  const session = `e2e-agent-build-${Date.now()}`;
+  const siteId = await boughtSite(page, request, session);
+  const token = await tokenFor(session, {
+    scope: ['sites:read', 'sites:edit'],
+  });
+  const site = { site_id: siteId };
+
+  // Sections: what's there needing a fix goes, then new ones in order.
+  const ready = await tool(request, token, 'publish_site', site);
+  for (const fix of ready.needs_fixing)
+    if (fix.section_id)
+      await tool(request, token, 'remove_section', {
+        ...site,
+        section_id: fix.section_id,
+      });
+  const links = await tool(request, token, 'add_section', {
+    ...site,
+    type: 'link-list',
+    settings: { links: [{ label: 'Shop', href: 'https://shop.example/maya' }] },
+  });
+  const heading = await tool(request, token, 'add_section', {
+    ...site,
+    type: 'section-heading',
+    settings: { title: 'Find me', detail: 'Draft words' },
+  });
+  await tool(request, token, 'update_section', {
+    ...site,
+    section_id: heading.section.section_id,
+    settings: { detail: null },
+  });
+  const { sections } = await tool(request, token, 'get_page', site);
+  const ids = sections.map((one: { id: string }) => one.id);
+  const order = [
+    ...ids.filter((one: string) => one !== links.section.section_id),
+    links.section.section_id,
+  ];
+  await tool(request, token, 'reorder_sections', {
+    ...site,
+    section_ids: order,
+  });
+
+  // The design, layout, search words and policies.
+  const { choices } = await tool(request, token, 'get_design', site);
+  expect(choices.fonts.length).toBeGreaterThan(0);
+  await tool(request, token, 'set_design', {
+    ...site,
+    look: 'night',
+    font: 'rounded',
+    background: 'glow',
+  });
+  await tool(request, token, 'set_page_layout', { ...site, layout: 'column' });
+  await tool(request, token, 'set_sharing', {
+    ...site,
+    title: 'Maya makes pots',
+    description: 'Hand-thrown pots from Leeds.',
+  });
+  const privacy = await tool(request, token, 'create_policy', {
+    ...site,
+    kind: 'privacy',
+    body: '## Who runs this page\nMaya, Leeds.',
+  });
+  await tool(request, token, 'update_policy', {
+    ...site,
+    policy_id: privacy.policy_id,
+    description: 'How I use your email address.',
+  });
+  await tool(request, token, 'set_policy_link', {
+    ...site,
+    kind: 'terms',
+    href: 'https://shop.example/terms',
+  });
+  const read = await tool(request, token, 'get_page', site);
+  expect(read.sections.map((one: { id: string }) => one.id)).toEqual(order);
+
+  // The creator sees every change and publishes it.
+  const asked = await tool(request, token, 'publish_site', site);
+  expect(asked.needs_fixing).toEqual([]);
+  await page.goto(new URL(asked.publish_url).pathname);
+  const list = page.getByRole('region', { name: 'Changed by an AI agent' });
+  for (const line of [
+    'Design: changed.',
+    'Search and sharing, and link tagging: changed.',
+    'Policy links: changed.',
+    'layout on bigger screens changed.',
+    'Goes to https://shop.example/maya',
+  ])
+    await expect(list).toContainText(line);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.waitForURL(/[?&]done=published-1/);
+  const after = await tool(request, token, 'list_sites', {});
+  expect(
+    after.sites.find((one: { site_id: string }) => one.site_id === siteId)
+      ?.has_unpublished_changes
+  ).toBe(false);
+});

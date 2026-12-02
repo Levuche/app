@@ -31,9 +31,9 @@ async function makeSite(page: Page, name: string, handle = newHandle()) {
   await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  // A new page opens in the editor (#18); these tests start from Home.
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit$/);
-  await page.goto(page.url().replace(/\/edit$/, ''));
+  // A new page opens on its brand step (#18); these tests start from Home.
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await page.goto(page.url().replace(/\/brand\?start=1$/, ''));
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   return page.url().split('/sites/')[1];
 }
@@ -72,14 +72,28 @@ test('a new creator makes a site and lands on it', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/sites/${id}$`));
 });
 
-test('a new page opens in the editor, with how far setup has got', async ({
+test('a new page asks for its look, then opens in the editor with how far setup has got (#18)', async ({
   page,
 }) => {
   await signInAs(page, newCreator());
   await page.goto('/new');
+  await expect(page.locator('[data-first-run-step]')).toHaveText('Step 1 of 2');
   await page.getByLabel('Page name').fill('Straight in');
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
+
+  // First its look, with the Brand tab's own controls and a way on.
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(
+    page.getByRole('heading', { name: 'Make it look like yours', level: 1 })
+  ).toBeVisible();
+  await expect(page.locator('[data-first-run-step]')).toHaveText('Step 2 of 2');
+  await page.locator('[data-look="night"]').click();
+  await expect(page.locator('[data-brand-saving]')).toHaveText(
+    'Saved to your draft. It goes live when you publish.'
+  );
+  await expectNoA11yViolations(page);
+  await page.getByRole('link', { name: 'Next: fill in your page' }).click();
 
   // The editor, with the first section open and the setup strip above.
   await expect(page).toHaveURL(/\/sites\/[^/]+\/edit$/);
@@ -406,9 +420,10 @@ test("a site's tabs and first steps lead to each screen", async ({
   const steps = page.getByRole('region', { name: 'Get your page out' });
   await expect(steps.getByText('1 of 4 done')).toBeVisible();
   await expect(steps.getByText('Claim your link, done')).toBeVisible();
+  // It opens the editor on the list of links, not on the profile.
   await expect(
     steps.getByRole('link', { name: 'Add your links' })
-  ).toHaveAttribute('href', `/sites/${id}/edit`);
+  ).toHaveAttribute('href', new RegExp(`^/sites/${id}/edit\\?block=`));
   await expectNoA11yViolations(page);
 
   // A later step can be done first: policies open in Settings.
@@ -422,9 +437,11 @@ test("a site's tabs and first steps lead to each screen", async ({
     'aria-current',
     'page'
   );
-  const form = page.getByRole('form', { name: 'Your policy links' });
-  await form.getByLabel('Terms').fill('https://steps.example/terms');
-  await form.getByRole('button', { name: 'Save links' }).click();
+  const form = page.getByRole('form', { name: 'Terms' });
+  await form
+    .getByLabel('Have one already? Link to it')
+    .fill('https://steps.example/terms');
+  await form.getByRole('button', { name: 'Use my link' }).click();
   await expect(form.getByRole('status')).toHaveText(/^Saved\./);
   await expectNoA11yViolations(page);
 

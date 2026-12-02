@@ -218,6 +218,14 @@ editors (viewers see it with nothing to change). The rules are in
   links that already carry a `utm_` part or `ref=`, mail and phone links,
   and Levuche's own addresses stay as they are. Part of the draft
   (`sites.tag_links`), so it goes live with the next publish.
+- **Levuche's own links carry campaign tags** (always on, not a
+  setting). The footer's Made with Levuche, Levuche Terms, Privacy, Cookie
+  policy and Report this page, and the logo, Make it yours and Learn more
+  on levuche.page's own screens, add `utm_source=levuche_page`,
+  `utm_medium=creator_page`, `utm_campaign` naming the link, and on a
+  published site `utm_content` with its handle, so Levuche's analytics
+  show which creator pages send people to levuche.com and the app. Nothing
+  is stored on the visitor's device.
 - **Hide from search engines.** Every page of the live site says
   `noindex` (a meta tag and `X-Robots-Tag`) and the sitemap is gone;
   `robots.txt` still lets crawlers in, so they read the `noindex` and drop
@@ -235,6 +243,15 @@ or something else, with optional details. One report per site per visitor
 a day and ten a day in all, counted by a daily hash of the visitor's address,
 never the address itself. Each report keeps a copy of the live version at
 that moment.
+
+The team hears about it two ways. Staff see **Reports (N)** in the app's
+header, with the number of open reports, linking to `/staff`. And, once
+`BUILDBASE_API_TOKEN` and `REPORT_ALERT_TO` are set ([DEPLOY.md](DEPLOY.md)),
+the first report on a site each day emails the team inbox through
+Buildbase's transactional email API, at most 20 sites a day
+(`report_alerts`, migration 0011). The email names the site, the reason and
+the open count, never the visitor's words or anything about them. It's
+sent after the visitor's answer, so a failed email loses no report.
 
 `/staff` is the Levuche team's screen, "not found" to anyone whose
 Buildbase user id isn't in the `STAFF_USER_IDS` secret
@@ -281,7 +298,7 @@ editor's do (`src/app/(app)/sites/[workspaceId]/edit/actions.ts`).
 `/sites/<workspace id>/edit` edits the site's home page (#20), under the
 Page tab. On the left, the page's blocks ("sections" on screen) in reading
 order, each opening in place with its settings, Up, Down, Duplicate and
-Remove (at once, with Undo), and one "Add a section" that opens a sheet; on
+Remove (at once, with Undo), and one "Add a section" that opens a sidebar; on
 the right, the page as visitors will see it, on a phone, a tablet or a
 computer. On a phone, a bar at the bottom switches between the list and the
 preview and holds Publish. Publish opens a sheet with what's left to fix,
@@ -289,9 +306,13 @@ buying, or the publish form, which posts to the publish screen's
 `publishSite`. Admins and editors change it; viewers see the same screen
 with nothing to change.
 
-- **Which blocks:** `EDITOR_BLOCKS` in `src/lib/blocks.ts`, the core blocks
-  from @levuche/ui (profile, social icons, links, text and a picture), in
-  the "Add a section" sheet; and `LINK_BLOCKS`, which a pasted link adds.
+- **Which blocks:** `EDITOR_BLOCKS` in `src/lib/blocks.ts`, 23 core blocks
+  from @levuche/ui that draw the same on a live page (no script), in the
+  "Add a section" sidebar, grouped and searchable (`src/lib/section-menu.ts`),
+  which also lists the paid packs' sections locked, with their pack's name,
+  so none of them can reach a page until packs are built (#32);
+  and `LINK_BLOCKS`, players, calendars, tickets and booking pages, which only
+  a pasted link adds.
 - **Pasting a link (#12):** a link pasted anywhere in the editor (outside a
   text field), or into "Paste a link" in the Add sheet, adds the block it fits, right
   after the selected block: a video or song plays in a player, a public
@@ -327,14 +348,25 @@ Nothing reaches visitors until the site is published (see Publishing).
 
 ## Policies
 
-A creator writes policies in Levuche (Settings, "Your policies"; the
-tables are in [DATABASE](DATABASE.md)) and can also link Privacy policy,
-Terms, Refund policy and Legal notice pages they already have elsewhere
-(#10; the old `/policies` address redirects there). A link is
-a full `https://` link that @levuche/ui's `isSafeHref` also passes
-(`checkLegalForm` in `src/lib/legal.ts`); an empty box takes that link off.
-Admins and editors save (`savePolicies` checks `SITE_EDIT` on every call);
-viewers see the links.
+In Settings, "Your policies" has a card for each of Privacy policy, Terms,
+Refund policy and Legal notice, then "Other pages" (#10; the old
+`/policies` and `/policies/new` addresses redirect there). On each card the
+creator either links one they already have ("Use my link") or writes one in
+Levuche ("Write one here", which opens its editor; the tables are in
+[DATABASE](DATABASE.md)). "Add another page" does the same for any other
+page, with its own title: a linked one is kept in `sites.legal.custom`
+(`customLinks`, up to 10), a written one is a policy of kind `other`. A link
+is a full `https://` link that @levuche/ui's `isSafeHref` also passes
+(`checkLegalHref` in `src/lib/legal.ts`). One server action,
+`policyChoice` (`policies/policy-actions.ts`), takes `slot` and `intent`
+(link, remove or write), checks `SITE_EDIT` on every call, and changes the
+links with `changeLegal` (`src/lib/db.ts`), which compares and sets the
+`legal` JSON so two tabs never undo each other. Viewers see the cards with
+nothing to change.
+
+The page's foot lists the four kinds in that order (written shown one, else
+link), then written other pages, then linked other pages
+(`footerPolicyLinks`).
 
 - **Written policies on levuche.page.** Each policy a live page version
   pins (`version_policies`, read with `pinnedPolicies` in

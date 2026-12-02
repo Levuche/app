@@ -12,6 +12,7 @@ import { SiteFooter } from '../../src/components/site-footer';
 import { PolicyView } from '../../src/components/policy-view';
 import { SharePicture } from '../../src/components/share-picture';
 import {
+  levucheLink,
   SHARE_PICTURE,
   shareText,
   tagOutboundLinks,
@@ -22,7 +23,7 @@ import faviconIco from '../../public/favicon.ico';
 import faviconSvg from '../../public/favicon.svg';
 import appleTouchIcon from '../../public/apple-touch-icon.png';
 import type { InApp, Missing, Renderer } from './serve';
-import { androidOpenUrl } from './visitor';
+import { androidOpenUrl, pictureOrigins } from './visitor';
 
 const WEBSITE = 'https://levuche.com';
 
@@ -51,10 +52,18 @@ function document({
       {children}
     </>
   );
+  // Pictures on the app (a background, a profile photo) start connecting
+  // while the page is read, so they don't arrive after it's drawn (#3).
+  // Nothing here holds up the first paint: the styles are inline, the fonts
+  // are the device's own and there are no scripts.
+  const connect = pictureOrigins(body, URL.parse(url)?.origin ?? '');
   const meta = renderToStaticMarkup(
     <>
       <meta charSet="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
+      {connect.map((origin) => (
+        <link key={origin} rel="preconnect" href={origin} />
+      ))}
       <title>{title}</title>
       {description ? <meta name="description" content={description} /> : null}
       {noindex ? <meta name="robots" content="noindex" /> : null}
@@ -197,7 +206,10 @@ function Missing({
     'bg-lv-primary text-lv-on-primary rounded-full px-5 py-3 font-semibold no-underline';
   return (
     <main className="mx-auto flex min-h-[80dvh] max-w-xl flex-col items-center justify-center gap-4 px-6 py-16 text-center">
-      <a href={WEBSITE} className="text-logo text-lv-brand mb-4 no-underline">
+      <a
+        href={levucheLink(WEBSITE, 'logo')}
+        className="text-logo text-lv-brand mb-4 no-underline"
+      >
         levuche
       </a>
       <h1 className="text-h2 m-0">{title}</h1>
@@ -205,7 +217,10 @@ function Missing({
       {link === 'claim' ? (
         <a
           className={linkClass}
-          href={`${app}/new?handle=${encodeURIComponent(handle)}`}
+          href={levucheLink(
+            `${app}/new?handle=${encodeURIComponent(handle)}`,
+            'claim'
+          )}
         >
           Make it yours
         </a>
@@ -219,7 +234,7 @@ function Missing({
         </a>
       ) : null}
       <a
-        href={WEBSITE}
+        href={levucheLink(WEBSITE, 'made_with')}
         className="text-lv-text-2 mt-6 text-sm underline-offset-4 hover:underline"
       >
         Made with Levuche
@@ -258,7 +273,10 @@ function Intro({ app, free }: { app: string; free?: string }) {
     'inline-flex min-h-12 items-center justify-center rounded-full border-2 px-6 font-semibold no-underline';
   return (
     <main className="mx-auto flex min-h-[90dvh] max-w-2xl flex-col justify-center gap-6 px-6 py-16">
-      <a href={WEBSITE} className="text-logo text-lv-brand no-underline">
+      <a
+        href={levucheLink(WEBSITE, 'logo')}
+        className="text-logo text-lv-brand no-underline"
+      >
         levuche
       </a>
       {free ? (
@@ -296,17 +314,18 @@ function Intro({ app, free }: { app: string; free?: string }) {
       </ul>
       <div className="flex flex-wrap gap-3 pt-2">
         <a
-          href={
+          href={levucheLink(
             free
               ? `${app}/new?handle=${encodeURIComponent(free)}`
-              : `${app}/new`
-          }
+              : `${app}/new`,
+            'claim'
+          )}
           className={`${button} bg-lv-primary text-lv-on-primary border-transparent`}
         >
           {free ? 'Make it yours' : 'Get started'}
         </a>
         <a
-          href={WEBSITE}
+          href={levucheLink(WEBSITE, 'learn_more')}
           className={`${button} border-lv-border text-lv-link bg-transparent`}
         >
           Learn more
@@ -400,6 +419,7 @@ export const render: Renderer = {
               policies={policies}
               base={site.base}
               report={reportUrl(app, site.handle, page.path)}
+              handle={site.handle}
             />
           }
         />
@@ -440,6 +460,7 @@ export const render: Renderer = {
               policies={policies}
               base={site.base}
               report={reportUrl(app, site.handle, policy.slug)}
+              handle={site.handle}
             />
           }
         />

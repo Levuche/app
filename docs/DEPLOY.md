@@ -116,6 +116,19 @@ npx wrangler secret put BUILDBASE_CLIENT_SECRET --env dev
 npx wrangler secret put BUILDBASE_CLIENT_SECRET
 ```
 
+AI agents at `/mcp` ([AGENTS.md](AGENTS.md)) need two more on each
+Worker, also never in the repo: the Levuche agent client's secret from the
+Buildbase console, and a new random value that signs agents' tokens (make
+it with `openssl rand -hex 32`, a different one per Worker; changing it
+signs every agent out). Until both are set, `/mcp` answers 503.
+
+```sh
+npx wrangler secret put BUILDBASE_AGENT_CLIENT_SECRET --env dev
+npx wrangler secret put SYSTEM_SECRET --env dev
+npx wrangler secret put BUILDBASE_AGENT_CLIENT_SECRET
+npx wrangler secret put SYSTEM_SECRET
+```
+
 The Levuche team's Buildbase user ids, separated by commas, open the
 reports and pauses screen at `/staff` ([SITES.md](SITES.md)). Kept out of
 the repo:
@@ -123,6 +136,20 @@ the repo:
 ```sh
 npx wrangler secret put STAFF_USER_IDS --env dev
 npx wrangler secret put STAFF_USER_IDS
+```
+
+To email the team when a page is reported (one email per site a day,
+`src/lib/report-alert.ts`), create an API role in the Buildbase console
+(**Settings > API roles**) that may create `emails_api_sends`, then an API
+key with that role (**Settings > API keys**), check the organization has a
+working email sender, and set the key and the team's inbox. With either
+unset, no email is sent and reports still reach `/staff`:
+
+```sh
+npx wrangler secret put BUILDBASE_API_TOKEN --env dev
+npx wrangler secret put REPORT_ALERT_TO --env dev
+npx wrangler secret put BUILDBASE_API_TOKEN
+npx wrangler secret put REPORT_ALERT_TO
 ```
 
 ## Deploying again

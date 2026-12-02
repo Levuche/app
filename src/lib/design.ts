@@ -6,16 +6,22 @@ import {
   fixPageBackground,
   isSafeColor,
   isSafeFont,
+  lookTheme,
+  MIN_DIM,
   SITE_CARD_STYLES,
   SITE_HOVERS,
   SITE_LOOK_NAMES,
   SITE_LOOKS,
   type BackgroundCorner,
+  type BackgroundPosition,
+  type ImageBackground,
   type PageBackground,
   type SiteColors,
   type SiteLookName,
+  type SiteScheme,
   type SiteTheme,
 } from '@levuche/ui';
+import { isPictureAddress } from './pictures.ts';
 
 /*
  * The page's design (#3): the theme a creator picks in the editor's Design
@@ -60,6 +66,12 @@ export const PAGE_BACKGROUNDS = [
     background: { type: 'gradient', stops: ['bg', 'surface2'], angle: 180 },
   },
   {
+    id: 'gradient',
+    label: 'Two colours',
+    hint: 'Your page colour into your buttons’ colour, soft enough to read on.',
+    background: { type: 'gradient', stops: ['bg', 'accent'], angle: 135 },
+  },
+  {
     id: 'dots',
     label: 'Dots',
     hint: 'Faint dots.',
@@ -79,6 +91,60 @@ export const PAGE_BACKGROUNDS = [
 }[];
 export type PageBackgroundId = (typeof PAGE_BACKGROUNDS)[number]['id'];
 
+/**
+ * A page background the Design tab offers: one of PAGE_BACKGROUNDS, or a
+ * picture the creator uploads, under a layer of the page colour.
+ */
+export type PageBackgroundChoice = PageBackgroundId | 'picture';
+
+/**
+ * How much of the page colour covers a background picture, so words stay
+ * readable: ImageBackground's `dim`. Each is made stronger if words would be
+ * hard to read on it (fitBackground), so More picture is the lightest cover
+ * the page's colours allow.
+ */
+export const PICTURE_COVERS = [
+  { id: 'light', dim: MIN_DIM, label: 'More picture' },
+  { id: 'even', dim: 86, label: 'Even' },
+  { id: 'strong', dim: 94, label: 'More colour' },
+] as const;
+export type PictureCoverId = (typeof PICTURE_COVERS)[number]['id'];
+
+/** Which way a two-colour gradient runs, toward the buttons' colour. */
+export const GRADIENT_ANGLES = [
+  { angle: 180, label: 'Down' },
+  { angle: 135, label: 'Diagonal' },
+  { angle: 90, label: 'Across' },
+] as const;
+
+/** Which part of a background picture shows when it's cropped to fit. */
+export const PICTURE_POSITIONS = [
+  { id: 'top', label: 'Top' },
+  { id: 'center', label: 'Middle' },
+  { id: 'bottom', label: 'Bottom' },
+] as const satisfies readonly { id: BackgroundPosition; label: string }[];
+
+/**
+ * Light, dark, or each visitor's own setting (SiteTheme.scheme). With the
+ * device's setting, the page has a light and a dark version of its colours.
+ */
+export const DESIGN_SCHEMES = [
+  { id: 'light', label: 'Light', hint: 'Always light.' },
+  { id: 'dark', label: 'Dark', hint: 'Always dark.' },
+  {
+    id: 'auto',
+    label: 'Match the visitor’s device',
+    hint: 'Light or dark, as each visitor’s phone or computer is set.',
+  },
+] as const satisfies readonly {
+  id: SiteScheme;
+  label: string;
+  hint: string;
+}[];
+
+/** One version of a page's colours: what a visitor sees, light or dark. */
+export type DesignVersion = 'light' | 'dark';
+
 /** Where a glow can start. */
 export const GLOW_CORNERS = [
   { id: 'top-left', label: 'Top left' },
@@ -86,11 +152,8 @@ export const GLOW_CORNERS = [
   { id: 'top-right', label: 'Top right' },
 ] as const satisfies readonly { id: BackgroundCorner; label: string }[];
 
-/**
- * The kinds of page background a saved theme may keep. A picture waits for
- * page picture uploads, so a saved one is dropped rather than drawn.
- */
-const KEPT_BACKGROUNDS = ['glow', 'gradient', 'pattern'] as const;
+/** The kinds of page background a saved theme may keep. */
+const KEPT_BACKGROUNDS = ['glow', 'gradient', 'pattern', 'image'] as const;
 
 const COLOR_KEYS: readonly (keyof SiteColors)[] = [
   'bg',
@@ -114,6 +177,19 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const oneOf = <T extends string>(list: readonly T[], value: unknown) =>
   list.find((item) => item === value);
 
+/** Saved colours as the page may use them: known keys, plain colours. */
+function readColors(raw: unknown): SiteColors | undefined {
+  if (!isRecord(raw)) return undefined;
+  const colors: SiteColors = {};
+  for (const key of COLOR_KEYS) {
+    const value = raw[key];
+    if (typeof value === 'string' && isSafeColor(value)) {
+      colors[key] = value.trim();
+    }
+  }
+  return Object.keys(colors).length ? colors : undefined;
+}
+
 /**
  * A saved theme as the page may use it: known keys only, plain colours,
  * font lists from the device, and the look's name. Anything else, from an
@@ -124,18 +200,13 @@ export function readDesign(raw: unknown): PageDesign {
   const design: PageDesign = {};
   const look = oneOf(SITE_LOOK_NAMES, raw.look);
   if (look) design.look = look;
-  const scheme = oneOf(['light', 'dark'] as const, raw.scheme);
+  const scheme = oneOf(['light', 'dark', 'auto'] as const, raw.scheme);
   if (scheme) design.scheme = scheme;
-  if (isRecord(raw.colors)) {
-    const colors: SiteColors = {};
-    for (const key of COLOR_KEYS) {
-      const value = raw.colors[key];
-      if (typeof value === 'string' && isSafeColor(value)) {
-        colors[key] = value.trim();
-      }
-    }
-    if (Object.keys(colors).length) design.colors = colors;
-  }
+  const colors = readColors(raw.colors);
+  if (colors) design.colors = colors;
+  // Only a page that follows the device has a second, dark version.
+  const darkColors = scheme === 'auto' ? readColors(raw.darkColors) : undefined;
+  if (darkColors) design.darkColors = darkColors;
   const corners = oneOf(CORNERS, raw.corners);
   if (corners) design.corners = corners;
   const buttonShape = oneOf(BUTTONS, raw.buttonShape);
@@ -150,7 +221,9 @@ export function readDesign(raw: unknown): PageDesign {
   }
   if (
     isRecord(raw.background) &&
-    oneOf(KEPT_BACKGROUNDS, raw.background.type)
+    oneOf(KEPT_BACKGROUNDS, raw.background.type) &&
+    // A picture is one on https or uploaded here, as a block's is.
+    (raw.background.type !== 'image' || isPictureAddress(raw.background.src))
   ) {
     const background = cleanPageBackground(raw.background as PageBackground);
     if (background) design.background = background;
@@ -164,29 +237,100 @@ export function readDesign(raw: unknown): PageDesign {
   return design;
 }
 
-/** A ready-made look, whole, as a fresh design. */
-export function lookDesign(look: SiteLookName): PageDesign {
-  const theme = SITE_LOOKS[look].theme;
-  return { ...theme, colors: { ...theme.colors }, look };
+/**
+ * A ready-made look, whole, as a fresh design: light, dark or both
+ * versions, or the look's own (Night is dark, the rest light).
+ */
+export function lookDesign(
+  look: SiteLookName,
+  scheme?: SiteScheme
+): PageDesign {
+  return { ...lookTheme(look, scheme), look };
 }
 
 /**
- * The design moved to another look. Its page background stays, made
- * readable on the new look's colours.
+ * The design moved to another look, in the look's own light or dark. A page
+ * that follows the visitor's device keeps doing so. Its page background
+ * stays, made readable on the new look's colours.
  */
 export function withLook(design: PageDesign, look: SiteLookName): PageDesign {
-  const next = lookDesign(look);
+  const next = lookDesign(look, design.scheme === 'auto' ? 'auto' : undefined);
   return design.background
     ? fitBackground({ ...next, background: design.background })
     : next;
 }
 
 /**
- * What a design is laid over: its look, or nothing for a page that never
- * picked one, which keeps @levuche/ui's own colours and font.
+ * What a design is laid over: its look in the design's light or dark, or
+ * nothing for a page that never picked one, which keeps @levuche/ui's own
+ * colours and font.
  */
 const baseOf = (design: PageDesign): PageDesign =>
-  design.look ? lookDesign(design.look) : {};
+  design.look ? lookDesign(design.look, design.scheme) : {};
+
+/** Whether the page is light, dark, or follows the visitor's device. */
+export function designScheme(design: PageDesign): SiteScheme {
+  return design.scheme ?? baseOf(design).scheme ?? 'light';
+}
+
+/**
+ * The design as light, dark or following the visitor's device. The colours
+ * become the look's own for that choice (or @levuche/ui's, without a
+ * look), keeping the creator's own buttons-and-links colour in each.
+ */
+export function withScheme(design: PageDesign, scheme: SiteScheme): PageDesign {
+  if (designScheme(design) === scheme) return design;
+  const accent = hasOwnColors(design)
+    ? designColors(design, 'light').accent
+    : undefined;
+  const next: PageDesign = { ...design, scheme };
+  delete next.colors;
+  delete next.darkColors;
+  if (design.look) {
+    const look = lookDesign(design.look, scheme);
+    if (look.colors) next.colors = look.colors;
+    if (look.darkColors) next.darkColors = look.darkColors;
+  }
+  if (!accent) return fitBackground(next);
+  let out = withAccent(next, accent, 'light');
+  if (scheme === 'auto') out = withAccent(out, accent, 'dark');
+  return out;
+}
+
+/**
+ * One version of a design that follows the visitor's device, as a plain
+ * light or dark design. Any other design is already one version.
+ */
+function versionOf(design: PageDesign, version: DesignVersion): PageDesign {
+  if (design.scheme !== 'auto') return design;
+  const one: PageDesign = { ...design, scheme: version };
+  delete one.colors;
+  delete one.darkColors;
+  const colors = version === 'dark' ? design.darkColors : design.colors;
+  if (colors) one.colors = colors;
+  return one;
+}
+
+/**
+ * `change` made to one version of the design's colours. For a page that
+ * follows the device, the other version stays as it was.
+ */
+function inVersion(
+  design: PageDesign,
+  version: DesignVersion,
+  change: (one: PageDesign) => PageDesign
+): PageDesign {
+  if (design.scheme !== 'auto') return change(design);
+  const changed = change(versionOf(design, version));
+  const next: PageDesign = { ...changed, scheme: 'auto' };
+  delete next.colors;
+  delete next.darkColors;
+  const light = version === 'light' ? changed.colors : design.colors;
+  const dark = version === 'dark' ? changed.colors : design.darkColors;
+  if (light) next.colors = light;
+  if (dark) next.darkColors = dark;
+  return fitBackground(next);
+}
 
 /** The font a design uses, as one of DESIGN_FONTS, if it's one of them. */
 export function designFont(design: PageDesign): DesignFontId | undefined {
@@ -203,9 +347,16 @@ export function withFont(design: PageDesign, id: DesignFontId): PageDesign {
   return next;
 }
 
-/** The colours the page shows: the design's own over its look's. */
-export function designColors(design: PageDesign): SiteColors {
-  return { ...baseOf(design).colors, ...design.colors };
+/**
+ * The colours the page shows: the design's own over its look's. For a page
+ * that follows the device, those of one version, light unless asked.
+ */
+export function designColors(
+  design: PageDesign,
+  version: DesignVersion = 'light'
+): SiteColors {
+  const one = versionOf(design, version);
+  return { ...baseOf(one).colors, ...one.colors };
 }
 
 /** White or near-black, whichever reads better on `background`. */
@@ -237,15 +388,21 @@ export function mix(a: string, b: string, amount: number): string {
  * become white or near-black to match, and anything left too faint is
  * moved just far enough to read (fixContrast).
  */
-export function withAccent(design: PageDesign, accent: string): PageDesign {
+export function withAccent(
+  design: PageDesign,
+  accent: string,
+  version: DesignVersion = 'light'
+): PageDesign {
   if (!isSafeColor(accent)) return design;
-  const colors = {
-    ...designColors(design),
-    accent,
-    link: accent,
-    onAccent: readableOn(accent),
-  };
-  return fitBackground(fixContrast({ ...design, colors }) as PageDesign);
+  return inVersion(design, version, (one) => {
+    const colors = {
+      ...designColors(one),
+      accent,
+      link: accent,
+      onAccent: readableOn(accent),
+    };
+    return fitBackground(fixContrast({ ...one, colors }) as PageDesign);
+  });
 }
 
 /**
@@ -253,8 +410,17 @@ export function withAccent(design: PageDesign, accent: string): PageDesign {
  * and lines are drawn a shade off it, and the words change only if they
  * can't be read on it any more.
  */
-export function withBackground(design: PageDesign, bg: string): PageDesign {
+export function withBackground(
+  design: PageDesign,
+  bg: string,
+  version: DesignVersion = 'light'
+): PageDesign {
   if (!isSafeColor(bg)) return design;
+  return inVersion(design, version, (one) => withOneBackground(one, bg));
+}
+
+/** withBackground for a design with one version of its colours. */
+function withOneBackground(design: PageDesign, bg: string): PageDesign {
   const dark = readableOn(bg) === '#ffffff';
   const toward = dark ? '#ffffff' : '#000000';
   const now = designColors(design);
@@ -285,36 +451,56 @@ export function withBackground(design: PageDesign, bg: string): PageDesign {
   );
 }
 
-/** True when the design's colours differ from its look's own. */
+/**
+ * True when the design's colours differ from its look's own, in either
+ * version for a page that follows the device.
+ */
 export function hasOwnColors(design: PageDesign): boolean {
-  const look = baseOf(design).colors ?? {};
-  const own = designColors(design);
-  return COLOR_KEYS.some(
-    (key) => (own[key] ?? '').toLowerCase() !== (look[key] ?? '').toLowerCase()
-  );
+  const versions: DesignVersion[] =
+    design.scheme === 'auto' ? ['light', 'dark'] : ['light'];
+  return versions.some((version) => {
+    const one = versionOf(design, version);
+    const look = baseOf(one).colors ?? {};
+    const own = designColors(one);
+    return COLOR_KEYS.some(
+      (key) =>
+        (own[key] ?? '').toLowerCase() !== (look[key] ?? '').toLowerCase()
+    );
+  });
 }
 
-/** The design with its look's colours back, keeping the font and the rest. */
+/**
+ * The design with its look's colours back, keeping the font and the rest.
+ * A page that follows the device gets both of the look's versions back;
+ * light or dark comes back as the look's own (a dark page colour made the
+ * page dark).
+ */
 export function withLookColors(design: PageDesign): PageDesign {
   const rest: PageDesign = { ...design };
   delete rest.scheme;
   delete rest.colors;
-  const look = baseOf(design);
+  delete rest.darkColors;
+  const look = design.look
+    ? lookDesign(design.look, design.scheme === 'auto' ? 'auto' : undefined)
+    : {};
   return fitBackground({
     ...rest,
     ...(look.scheme ? { scheme: look.scheme } : {}),
     ...(look.colors ? { colors: { ...look.colors } } : {}),
+    ...(look.darkColors ? { darkColors: { ...look.darkColors } } : {}),
   });
 }
 
-/** Which of PAGE_BACKGROUNDS the design has, if it's one of them. */
+/** Which page background the design has, if it's one the tab offers. */
 export function designPageBackground(
   design: PageDesign
-): PageBackgroundId | undefined {
+): PageBackgroundChoice | undefined {
   const background = design.background;
   if (!background) return 'plain';
+  if (background.type === 'image') return 'picture';
   if (background.type === 'glow') return 'glow';
-  if (background.type === 'gradient') return 'fade';
+  if (background.type === 'gradient')
+    return background.stops?.includes('accent') ? 'gradient' : 'fade';
   if (background.type === 'pattern') {
     return PAGE_BACKGROUNDS.find(
       (one) =>
@@ -349,6 +535,116 @@ export function withPageBackground(
   return fitBackground(next);
 }
 
+/** The design's background picture, if it has one, as it's drawn. */
+export function designPicture(
+  design: PageDesign
+): (ImageBackground & { src: string }) | undefined {
+  const background = cleanPageBackground(design.background);
+  if (background?.type !== 'image' || typeof background.src !== 'string')
+    return undefined;
+  return { ...background, src: background.src };
+}
+
+/**
+ * The design with a picture (#3) behind every section, under a layer of
+ * the page colour strong enough to read words on: the lightest such layer
+ * for a first picture, or the cover and position of the picture it had, or
+ * of `like`, a picture it had before another background.
+ */
+export function withPagePicture(
+  design: PageDesign,
+  src: string,
+  like?: Pick<ImageBackground, 'dim' | 'position'>
+): PageDesign {
+  if (!isPictureAddress(src)) return design;
+  const before = like ?? designPicture(design);
+  return fitBackground({
+    ...design,
+    background: {
+      type: 'image',
+      src,
+      position: before?.position ?? 'center',
+      dim: before?.dim ?? MIN_DIM,
+    },
+  });
+}
+
+/** The design's picture under one of PICTURE_COVERS, made readable. */
+export function withPictureCover(
+  design: PageDesign,
+  cover: PictureCoverId
+): PageDesign {
+  const picture = designPicture(design);
+  const dim = PICTURE_COVERS.find((one) => one.id === cover)?.dim;
+  if (!picture || dim === undefined) return design;
+  return fitBackground({ ...design, background: { ...picture, dim } });
+}
+
+/** Which of PICTURE_COVERS the design's picture is under, or is nearest. */
+export function pictureCover(design: PageDesign): PictureCoverId | undefined {
+  const dim = designPicture(design)?.dim;
+  if (dim === undefined) return undefined;
+  const covers = PICTURE_COVERS.map((one) => ({
+    id: one.id,
+    dim: designPicture(withPictureCover(design, one.id))?.dim ?? one.dim,
+  }));
+  return covers.reduce((best, one) =>
+    Math.abs(one.dim - dim) < Math.abs(best.dim - dim) ? one : best
+  ).id;
+}
+
+/** The design's picture showing another part of it. */
+export function withPicturePosition(
+  design: PageDesign,
+  position: BackgroundPosition
+): PageDesign {
+  const picture = designPicture(design);
+  if (!picture) return design;
+  return { ...design, background: { ...picture, position } };
+}
+
+/** Which way the design's two-colour gradient runs, if it has one. */
+export function gradientAngle(design: PageDesign): number | undefined {
+  if (designPageBackground(design) !== 'gradient') return undefined;
+  const background = cleanPageBackground(design.background);
+  return background?.type === 'gradient' ? background.angle : undefined;
+}
+
+/** The design's two-colour gradient running another way. */
+export function withGradientAngle(
+  design: PageDesign,
+  angle: number
+): PageDesign {
+  if (designPageBackground(design) !== 'gradient') return design;
+  const background = design.background as PageBackground & {
+    type: 'gradient';
+  };
+  return { ...design, background: { ...background, angle } };
+}
+
+/**
+ * Whether the design's two-colour gradient drifts across once as the page
+ * opens (#3), if it has one. ui plays it in under five seconds, so it needs
+ * no pause, and never for visitors who ask for less motion.
+ */
+export function gradientMoves(design: PageDesign): boolean | undefined {
+  if (designPageBackground(design) !== 'gradient') return undefined;
+  const background = cleanPageBackground(design.background);
+  return background?.type === 'gradient' ? background.move : undefined;
+}
+
+/** The design's two-colour gradient set to drift across once, or to stay still. */
+export function withGradientMove(
+  design: PageDesign,
+  move: boolean
+): PageDesign {
+  if (designPageBackground(design) !== 'gradient') return design;
+  const background = design.background as PageBackground & {
+    type: 'gradient';
+  };
+  return { ...design, background: { ...background, move } };
+}
+
 /** Where the design's glow starts, if it has one. */
 export function glowCorner(design: PageDesign): BackgroundCorner | undefined {
   const background = design.background;
@@ -367,12 +663,18 @@ export function withGlowCorner(
 
 /**
  * The design with its page background made readable on its colours: a
- * fainter glow or pattern if words on it would be hard to read
- * (fixPageBackground). A fade can't be made fainter, so publishing flags it.
+ * fainter glow, pattern or gradient, or a stronger layer over a picture, if
+ * words on it would be hard to read (fixPageBackground).
  */
 export function fitBackground(design: PageDesign): PageDesign {
   if (!design.background) return design;
-  const background = fixPageBackground(designTheme(design));
+  // A gradient starts again from full strength, so new colours that allow
+  // a stronger one get it, then softens until words read.
+  const start =
+    design.background.type === 'gradient'
+      ? { ...design, background: { ...design.background, strength: 100 } }
+      : design;
+  const background = fixPageBackground(designTheme(start));
   return background ? { ...design, background } : design;
 }
 
@@ -383,12 +685,17 @@ export function fitBackground(design: PageDesign): PageDesign {
 export function designTheme(design: PageDesign): SiteTheme {
   const theme: SiteTheme & { look?: SiteLookName } = { ...design };
   delete theme.look;
+  delete theme.darkColors;
   const base: SiteTheme & { look?: SiteLookName } = baseOf(design);
   delete base.look;
-  const colors = designColors(design);
+  delete base.darkColors;
+  const colors = designColors(design, 'light');
+  const darkColors =
+    design.scheme === 'auto' ? designColors(design, 'dark') : {};
   return {
     ...base,
     ...theme,
     ...(Object.keys(colors).length ? { colors } : {}),
+    ...(Object.keys(darkColors).length ? { darkColors } : {}),
   };
 }

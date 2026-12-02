@@ -5,6 +5,7 @@
  * Plain TS with no React, so the sites Worker can use it too.
  */
 import type { D1Database } from '@cloudflare/workers-types';
+import { LEGAL_KINDS } from './legal.ts';
 import type { PolicyKind } from './policies.ts';
 
 /** One policy as a visitor reads it, at the version a page shows. */
@@ -106,21 +107,34 @@ export interface FooterLink {
 }
 
 /**
- * The footer's policy links (#10): the written policies a page shows, at
- * `${base}/${slug}`, then the creator's links to their own pages for the
- * kinds no written policy covers, so a written Privacy policy takes the
- * place of a linked one.
+ * The footer's policy links (#10), in the order Settings lists them: the
+ * four kinds in LEGAL_KINDS order (Privacy policy, Terms, Refund policy,
+ * Legal notice), each the written one when the page shows one at
+ * `${base}/${slug}` or else the creator's link to their own; then the
+ * other written pages the page shows; then links to the creator's other
+ * pages (`custom`).
  */
 export function footerPolicyLinks(
   shown: Pick<ShownPolicy, 'kind' | 'title' | 'slug'>[],
   linked: { kind: string; label: string; href: string }[],
-  base: string
+  base: string,
+  custom: { title: string; href: string }[] = []
 ): FooterLink[] {
-  const written = new Set(shown.map((one) => one.kind));
+  const page = (one: Pick<ShownPolicy, 'title' | 'slug'>) => ({
+    label: one.title,
+    href: `${base}/${one.slug}`,
+  });
+  const kinds: FooterLink[] = LEGAL_KINDS.flatMap((kind) => {
+    const written = shown.find((one) => one.kind === kind);
+    if (written) return [page(written)];
+    const link = linked.find((one) => one.kind === kind);
+    return link ? [{ label: link.label, href: link.href }] : [];
+  });
   return [
-    ...shown.map((one) => ({ label: one.title, href: `${base}/${one.slug}` })),
-    ...linked
-      .filter((one) => !written.has(one.kind as PolicyKind))
-      .map(({ label, href }) => ({ label, href })),
+    ...kinds,
+    ...shown
+      .filter((one) => !(LEGAL_KINDS as readonly string[]).includes(one.kind))
+      .map(page),
+    ...custom.map(({ title, href }) => ({ label: title, href })),
   ];
 }

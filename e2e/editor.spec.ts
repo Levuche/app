@@ -26,9 +26,9 @@ async function makeSite(page: Page, name: string) {
   await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
-  // A new page opens in the editor (#18); these tests start from Home.
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit$/);
-  await page.goto(page.url().replace(/\/edit$/, ''));
+  // A new page opens on its brand step (#18); these tests start from Home.
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await page.goto(page.url().replace(/\/brand\?start=1$/, ''));
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   return page.url().split('/sites/')[1];
 }
@@ -117,7 +117,7 @@ test('blocks are added, moved and removed', async ({ page }) => {
   const id = await makeSite(page, 'Moving blocks');
   await page.goto(`/sites/${id}/edit`);
 
-  // One "Add a section" opens a sheet of sections; the new one opens.
+  // One "Add a section" opens a sidebar of sections; the new one opens.
   await page
     .getByRole('button', { name: 'Add a section', exact: true })
     .click();
@@ -127,7 +127,12 @@ test('blocks are added, moved and removed', async ({ page }) => {
   });
   await expect(sheet.getByLabel('Paste a link')).toBeVisible();
   await expectNoA11yViolations(page);
-  await sheet.getByRole('button', { name: 'Text', exact: true }).click();
+  // Each section says what it's for, under its name.
+  await sheet
+    .getByRole('button', {
+      name: 'Text Paragraphs and lists, with bold and links',
+    })
+    .click();
   await expect(sheet).toBeHidden();
   await expect(
     page.getByRole('button', { name: 'Text', exact: true })
@@ -183,6 +188,94 @@ test('blocks are added, moved and removed', async ({ page }) => {
   ]);
 });
 
+test('the Add sidebar finds sections by group and by search', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Finding sections');
+  await page.goto(`/sites/${id}/edit`);
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  const sheet = page.getByRole('dialog', {
+    name: 'Add a section',
+    exact: true,
+  });
+  const count = sheet.locator('[data-section-picker] [role="status"]');
+  const sections = sheet.locator('[data-section]');
+
+  // Every section, under its group's heading, each with room for a picture:
+  // 23 to add and 29 locked in paid packs.
+  await expect(count).toHaveText('52 sections');
+  await expect(sections).toHaveCount(52);
+  await expect(sheet.locator('[data-section-locked]')).toHaveCount(29);
+  await expect(sheet.getByRole('heading', { name: 'Trust' })).toBeVisible();
+  await expect(
+    sheet.locator('[data-section="faq-list"] [data-section-preview]')
+  ).toHaveCount(1);
+
+  // A group narrows the list.
+  const groups = sheet.getByRole('group', { name: 'Groups' });
+  await groups.getByRole('button', { name: 'Trust' }).click();
+  await expect(groups.getByRole('button', { name: 'Trust' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await expect(count).toHaveText('7 sections in Trust');
+  await expect(sections).toHaveCount(7);
+  await expect(
+    sheet.locator('[data-section="timeline"][data-section-locked="growth"]')
+  ).toContainText('Growth pack');
+
+  // Search looks at names and what each one is for, inside the group.
+  await sheet.getByLabel('Find a section').fill('fans');
+  await expect(count).toHaveText('1 section found in Trust');
+  await sheet.getByLabel('Find a section').fill('picture');
+  await expect(count).toHaveText(
+    'No sections match “picture” in Trust. Try other words or All.'
+  );
+  await groups.getByRole('button', { name: 'All' }).click();
+  await expect(sections.first()).toHaveAttribute('data-section', 'site-image');
+  await expectNoA11yViolations(page);
+
+  // A new search each time it opens.
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toBeHidden();
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  await expect(sheet.getByLabel('Find a section')).toHaveValue('');
+  await expect(count).toHaveText('52 sections');
+
+  // A locked section says which pack holds it, and adds nothing.
+  await sheet.getByLabel('Find a section').fill('countdown');
+  await sheet.locator('[data-section="countdown"]').click();
+  const note = sheet.locator('[data-section-note="countdown"]');
+  await expect(note.getByRole('heading', { name: 'Countdown' })).toBeFocused();
+  await expect(note).toContainText('It’s in the Growth pack.');
+  await expect(note).toContainText('Growth pack: 11 sections');
+  await expect(note).toContainText('Packs aren’t on sale yet');
+  await expectNoA11yViolations(page);
+  await note.getByRole('button', { name: 'Back to sections' }).click();
+  await expect(sheet.locator('[data-section="countdown"]')).toBeFocused();
+  await expect(sheet.getByLabel('Find a section')).toHaveValue('countdown');
+
+  // A section that was only added from a link before, filled in from the list.
+  await sheet.getByLabel('Find a section').fill('questions');
+  await sheet.locator('[data-section="faq-list"]').click();
+  await expect(sheet).toBeHidden();
+  await expect(
+    page.getByRole('button', { name: 'Questions and answers', exact: true })
+  ).toHaveAttribute('aria-expanded', 'true');
+  await saved(page);
+  expect(await blockList(page)).toEqual([
+    'creator-header',
+    'social-icons',
+    'link-list',
+    'faq-list',
+  ]);
+});
+
 test('blocks are typed on, moved, added, removed and copied on the page itself', async ({
   page,
 }) => {
@@ -222,10 +315,15 @@ test('blocks are typed on, moved, added, removed and copied on the page itself',
   await frame('Profile')
     .getByRole('button', { name: 'Add a section below' })
     .click();
-  await preview
-    .getByRole('group', { name: 'Sections to add after Profile' })
-    .getByRole('button', { name: 'Text', exact: true })
-    .click();
+  const sheet = page.getByRole('dialog', {
+    name: 'Add a section',
+    exact: true,
+  });
+  await expect(sheet.locator('[data-add-after]')).toHaveText(
+    'It goes below Profile.'
+  );
+  await sheet.locator('[data-section="text-block"]').click();
+  await expect(sheet).toBeHidden();
   // It opens in the list; a phone stays on the preview, where it was added.
   // (By its place in the list: the closed Add sheet has a Text button too.)
   await expect(
@@ -404,6 +502,70 @@ test('a creator picks a look, a colour and a layout on the Design tab (#3)', asy
   await saved(page);
 });
 
+test('a creator picks light, dark or the visitor’s device (#3)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Day and night');
+  await page.goto(`/sites/${id}/edit`);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  const schemes = page.locator('[data-design-schemes]');
+  const backToEditing = async () => {
+    const edit = page
+      .locator('[data-editor-bar]')
+      .getByRole('button', { name: 'Edit', exact: true });
+    if (await edit.isVisible()) await edit.click();
+  };
+
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await page.locator('[data-look="clean"]').click();
+  await expect(schemes.getByRole('radio', { name: /^Light/ })).toBeChecked();
+  await expect(page.locator('[data-design-versions]')).toHaveCount(0);
+
+  // Clean's dark version.
+  await schemes.getByRole('radio', { name: /^Dark/ }).check();
+  await saved(page);
+  await seePreview(page);
+  await expect(preview).toHaveAttribute('data-site', 'dark');
+  await expect(preview).toHaveAttribute('style', /--site-bg:\s*#0b1120/);
+  await backToEditing();
+
+  // Both versions: the colour fields change the one the preview shows.
+  await schemes
+    .getByRole('radio', { name: /^Match the visitor’s device/ })
+    .check();
+  const versions = page.getByRole('group', { name: 'Colours for' });
+  await expect(
+    versions.getByRole('radio', { name: 'Dark version' })
+  ).toBeChecked();
+  await page.getByLabel('Page background').fill('#101828');
+  await saved(page);
+  await seePreview(page);
+  await expect(preview).toHaveAttribute('data-site', 'dark');
+  await expect(preview).toHaveAttribute('style', /--site-bg:\s*#101828/);
+  await backToEditing();
+  await versions.getByRole('radio', { name: 'Light version' }).check();
+  await expect(page.getByLabel('Page background')).toHaveValue('#ffffff');
+  await seePreview(page);
+  await expect(preview).toHaveAttribute('data-site', 'light');
+  await backToEditing();
+  await expectNoA11yViolations(page);
+
+  // Saved as the draft, both versions.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(
+    page
+      .locator('[data-design-schemes]')
+      .getByRole('radio', { name: /^Match the visitor’s device/ })
+  ).toBeChecked();
+  await page
+    .getByRole('group', { name: 'Colours for' })
+    .getByRole('radio', { name: 'Dark version' })
+    .check();
+  await expect(page.getByLabel('Page background')).toHaveValue('#101828');
+});
+
 test('a viewer sees the page but cannot change it', async ({
   page,
   request,
@@ -495,4 +657,233 @@ test('a creator uploads a profile picture (#24)', async ({ page, request }) => {
   // A picture that isn't kept isn't there.
   const missing = await request.get(`${APP}/files/${randomUUID()}`);
   expect(missing.status()).toBe(404);
+});
+
+test('a creator runs two colours behind the page (#3)', async ({ page }) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Two colours');
+  await page.goto(`/sites/${id}/edit?tab=design`);
+  await page.locator('[data-look="clean"]').click();
+  const backgrounds = page.locator('[data-page-backgrounds]');
+  await backgrounds.getByRole('radio', { name: /^Two colours/ }).check();
+  const way = page.getByRole('group', { name: 'Which way it runs' });
+  await expect(way.getByRole('radio', { name: 'Diagonal' })).toBeChecked();
+  await way.getByRole('radio', { name: 'Across' }).check();
+  const drift = page.getByRole('checkbox', { name: /^Drift across once/ });
+  await expect(drift).not.toBeChecked();
+  await drift.check();
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  // Soft enough to read on: each colour mixed into the page colour.
+  await seePreview(page);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  await expect(preview).toHaveAttribute('data-page-background', 'gradient');
+  await expect(preview).toHaveAttribute(
+    'style',
+    /--page-gradient:\s*linear-gradient\(90deg, color-mix\(/
+  );
+  // It drifts across once, unless the visitor asks for less motion.
+  await expect(preview).toHaveAttribute('data-page-background-move', 'true');
+  const edit = page
+    .locator('[data-editor-bar]')
+    .getByRole('button', { name: 'Edit', exact: true });
+  if (await edit.isVisible()) await edit.click();
+
+  // Saved as the draft; the fade has no direction to pick.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(
+    backgrounds.getByRole('radio', { name: /^Two colours/ })
+  ).toBeChecked();
+  await expect(way.getByRole('radio', { name: 'Across' })).toBeChecked();
+  await expect(drift).toBeChecked();
+  await backgrounds.getByRole('radio', { name: /^Fade/ }).check();
+  await expect(way).toHaveCount(0);
+  await expect(drift).toHaveCount(0);
+});
+
+test('a creator puts their own picture behind the page (#3)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Behind the page');
+  await page.goto(`/sites/${id}/edit?tab=design`);
+  const backgrounds = page.locator('[data-page-backgrounds]');
+  await backgrounds.getByRole('radio', { name: /^A picture/ }).check();
+  await page.getByLabel('Upload your picture', { exact: true }).setInputFiles({
+    name: 'beach.png',
+    mimeType: 'image/png',
+    buffer: PNG,
+  });
+  await expect(
+    backgrounds.getByRole('status').filter({ hasText: 'Uploaded.' })
+  ).toBeVisible();
+  await expect(
+    backgrounds.getByRole('img', { name: 'Your background picture' })
+  ).toHaveAttribute('src', new RegExp(`^${APP}/files/[0-9a-f-]{36}$`));
+  await saved(page);
+
+  // Drawn behind every section, under the page colour.
+  await seePreview(page);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  await expect(preview).toHaveAttribute('data-page-background', 'image');
+  await expect(preview).toHaveAttribute('style', /--page-picture:\s*url\(/);
+  const edit = page
+    .locator('[data-editor-bar]')
+    .getByRole('button', { name: 'Edit', exact: true });
+  if (await edit.isVisible()) await edit.click();
+
+  // More colour over it, and its top showing.
+  const cover = page.getByRole('group', { name: 'Page colour over it' });
+  await cover.getByRole('radio', { name: 'More colour' }).check();
+  await page
+    .getByRole('group', { name: 'Which part shows' })
+    .getByRole('radio', { name: 'Top' })
+    .check();
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  // Saved as the draft; another background and back keeps the picture.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(
+    backgrounds.getByRole('radio', { name: /^A picture/ })
+  ).toBeChecked();
+  await expect(cover.getByRole('radio', { name: 'More colour' })).toBeChecked();
+  await backgrounds.getByRole('radio', { name: /^Dots/ }).check();
+  await expect(page.locator('[data-page-picture]')).toHaveCount(0);
+  await backgrounds.getByRole('radio', { name: /^A picture/ }).check();
+  await expect(
+    backgrounds.getByRole('img', { name: 'Your background picture' })
+  ).toBeVisible();
+  await expect(cover.getByRole('radio', { name: 'More colour' })).toBeChecked();
+});
+
+test('a creator picks one of our pictures for behind the page (#3)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Ready picture');
+  await page.goto(`/sites/${id}/edit?tab=design`);
+  const backgrounds = page.locator('[data-page-backgrounds]');
+  await backgrounds.getByRole('radio', { name: /^A picture/ }).check();
+  const ours = page.getByRole('group', { name: 'Pick one of ours' });
+  await expect(ours.getByRole('radio')).toHaveCount(9);
+  // The radio is hidden; the whole tile is its label, as a look's is.
+  await ours.locator('[data-ready-picture="dunes"]').click();
+  await expect(ours.getByRole('radio', { name: 'Dunes' })).toBeChecked();
+  await saved(page);
+  await expect(
+    backgrounds.getByRole('img', { name: 'Your background picture' })
+  ).toHaveCount(0);
+  await expectNoA11yViolations(page);
+
+  // Drawn behind every section, from the app, under the page colour.
+  await seePreview(page);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  await expect(preview).toHaveAttribute('data-page-background', 'image');
+  await expect(preview).toHaveAttribute(
+    'style',
+    /--page-picture:\s*url\(["']?[^)]*\/backgrounds\/dunes\.webp/
+  );
+  const edit = page
+    .locator('[data-editor-bar]')
+    .getByRole('button', { name: 'Edit', exact: true });
+  if (await edit.isVisible()) await edit.click();
+
+  // Another of ours keeps the cover picked for the first.
+  const cover = page.getByRole('group', { name: 'Page colour over it' });
+  await cover.getByRole('radio', { name: 'More colour' }).check();
+  await ours.locator('[data-ready-picture="night"]').click();
+  await expect(ours.getByRole('radio', { name: 'Night sky' })).toBeChecked();
+  await expect(cover.getByRole('radio', { name: 'More colour' })).toBeChecked();
+  await saved(page);
+
+  // Saved as the draft.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(ours.getByRole('radio', { name: 'Night sky' })).toBeChecked();
+  await expect(cover.getByRole('radio', { name: 'More colour' })).toBeChecked();
+});
+
+test('a section’s Edit button on the page brings back the Sections tab', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Back to sections');
+  await page.goto(`/sites/${id}/edit?tab=design`);
+  await expect(
+    page.getByRole('heading', { name: 'Design', level: 2 })
+  ).toBeVisible();
+  await seePreview(page);
+  const frame = page
+    .locator('[data-preview-screen]')
+    .getByRole('group', { name: 'Links', exact: true });
+  await frame.focus();
+  await frame.getByRole('button', { name: 'Edit', exact: true }).click();
+
+  await expect(
+    page.getByRole('heading', { name: 'Sections', level: 2 })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Design', exact: true })
+  ).toHaveAttribute('aria-pressed', 'false');
+  await expect(
+    page.locator('[data-editor-block="link-list"] button[aria-expanded]')
+  ).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('the Design tab opens even when clicked before the page’s script loads', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Clicked early');
+  // Hold the editor's script, so the click lands on the page as the server
+  // drew it, before React has taken it over.
+  await page.route('**/_next/static/chunks/**', async (route) => {
+    await new Promise((done) => setTimeout(done, 2_000));
+    await route.continue();
+  });
+  await page.goto(`/sites/${id}/edit`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Design', level: 2 })
+  ).toBeVisible();
+});
+
+test('two sections removed one after the other both stay gone', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Removed quickly');
+  await page.goto(`/sites/${id}/edit`);
+  await seePreview(page);
+  const frame = (name: string) =>
+    page
+      .locator('[data-preview-screen]')
+      .getByRole('group', { name, exact: true });
+  // Slow saves, so the second removal goes out while the first waits.
+  await page.route('**/*', async (route) => {
+    if (route.request().headers()['next-action'])
+      await new Promise((done) => setTimeout(done, 1_500));
+    await route.continue();
+  });
+
+  await frame('Social icons').focus();
+  await frame('Social icons')
+    .getByRole('button', { name: 'Remove', exact: true })
+    .click();
+  // Off the page at once, before the server answers.
+  await expect(frame('Social icons')).toHaveCount(0);
+  await frame('Links').focus();
+  await frame('Links')
+    .getByRole('button', { name: 'Remove', exact: true })
+    .click();
+  await expect(frame('Links')).toHaveCount(0);
+  await saved(page);
+
+  await page.unrouteAll({ behavior: 'wait' });
+  await page.reload();
+  expect(await blockList(page)).toEqual(['creator-header']);
 });

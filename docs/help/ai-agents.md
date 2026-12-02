@@ -1,0 +1,91 @@
+# AI agents
+
+Connect an AI app, such as ChatGPT or Claude, to Levuche and ask it to work
+on your pages for you: add and change sections, put them in order and bring
+in pictures. Nothing it does goes live until you publish it yourself.
+
+## Connect an agent
+
+1. Open the account menu (your name, top right) and choose **AI agents**,
+   then **See and disconnect your agents**.
+2. Choose **Connect an agent**, then your AI app, and follow its steps. Or
+   copy the **Server address** and add it in your AI app's connectors.
+3. Your AI app opens a Levuche sign-in. Sign in, look over what it asks to
+   do, and allow it.
+
+Then tell it what you'd like, such as "Add a section with my three newest
+videos to my page." Many apps also offer a `build_my_page` prompt: say
+what your page is for, and the agent works through it step by step.
+
+## What an agent can do
+
+- See your pages and their sections, and every kind of section a page can
+  hold with all its settings.
+- See your published versions, and your short links with their clicks.
+- Add, change, remove and reorder sections in your draft, as you can in the
+  editor. It can't change anything in a page where you're a viewer.
+- Add a picture, sent as a file or from a public web address, kept with
+  your page's own pictures.
+- Fill a link card from the page it links to: its title, description and
+  picture, as the editor does.
+- Change your page's design, as on the **Design** tab: a look, light or
+  dark, your colours, the font and the page background.
+- Change your page's layout on bigger screens, and the title and
+  description search engines and apps show.
+- Write drafts of your policies, such as a Privacy policy or Terms, and
+  link to policy pages you keep elsewhere. You publish each policy
+  yourself, from **Policies** in Settings.
+
+It can't publish your page or a policy, buy, delete a page, or change who
+works on it. An agent
+can make up to 120 requests a minute.
+
+## Publish what it changed
+
+When an agent has changed your draft, the **Publish** screen lists its
+changes under **Changed by an AI agent**: each section it added, changed or
+removed, and the design, layout, search words or policy links if it changed them. **See
+it** opens a section in the editor, and its links are written out in full,
+so you can see where each one goes. Look them over, then choose
+**Publish**.
+
+If the agent changes your draft again while you're looking, nothing is
+published: the screen shows its new changes for you to check first.
+
+## Choose what an agent may do without asking
+
+Open **AI agents** from the account menu. Under **What agents may do**,
+each group of actions (your live page, your pages, deleting and your team)
+has two choices:
+
+- **Ask me each time** (the first choice): the agent gives you a link, and
+  nothing happens until you look it over and confirm it in Levuche.
+- **Allow without asking**: the agent does it when you ask it to.
+
+Buying a page always asks, and you pay on the checkout page. Your choice
+covers every page you can change. Below it, **What agents asked for** lists
+what your agents asked to do and what came of it.
+
+## Disconnect an agent
+
+Open **AI agents** from the account menu, choose **See and disconnect your
+agents**, find the agent under **Connected agents** and choose
+**Disconnect**. It loses access at once. What it already
+changed stays in your draft until you change or remove it, and nothing goes
+live until you publish.
+
+## If something goes wrong
+
+- **The agent says it can't find your page**: it only sees pages you're on.
+  Ask it to list your pages, and check you signed in with the same account.
+- **The agent says it isn't allowed**: it may not have been given the
+  permission it needs. Disconnect it and connect it again, and allow what
+  it asks for.
+- **"Too many requests"**: the agent went over 120 requests a minute. It
+  can carry on after a minute.
+- **A picture won't come in**: it must be a public JPEG, PNG or WebP, up to
+  5 MB and 4096 pixels a side, and your page must have room left for
+  pictures.
+- **"This section was changed somewhere else"**: an agent changed it
+  while you were editing, so your last change wasn't saved over it. Reload
+  to see the newest version, then make your change again.

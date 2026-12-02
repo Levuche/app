@@ -4,6 +4,7 @@ import {
   BlockFrame,
   EditMode,
   PreviewMode,
+  schemeTheme,
   type BlockDropPlace,
   type EditChange,
   type EditPick,
@@ -34,29 +35,25 @@ import {
 import { CreatorPage } from '@/components/creator-page';
 import { IconButton } from '@/components/icon-button';
 import { pageBlocks } from '@/components/page-blocks';
-import {
-  PictureUploads,
-  SettingsFields,
-  type UploadPicture,
-} from '@/components/settings-fields';
+import { PictureUploads, SettingsFields } from '@/components/settings-fields';
 import { Sheet } from '@/components/sheet';
-import {
-  blockPanel,
-  blockProblems,
-  EDITOR_BLOCKS,
-  readyProps,
-} from '@/lib/blocks';
+import { blockPanel, blockProblems, readyProps } from '@/lib/blocks';
 import { buttonClasses } from '@/lib/button';
 import type { Block } from '@/lib/db';
-import { designTheme, type PageDesign } from '@/lib/design';
+import { designTheme, type DesignVersion, type PageDesign } from '@/lib/design';
 import { pathsUp, readAt, setAt } from '@/lib/edit-paths';
 import { firstSteps } from '@/lib/first-steps';
+import type { LinkCardRead } from '@/lib/link-card';
 import { fillLinkCard } from '@/lib/link-details';
 import type { PageFrame } from '@/lib/page-layout';
 import { linkChoices, linkFromPaste, type LinkChoice } from '@/lib/paste-link';
-import { pictureSide } from '@/lib/pictures';
-import { designProblems, MISSING_PICTURE, ownFiles } from '@/lib/publish';
-import { NotAPicture, shrinkPicture } from '@/lib/shrink-picture';
+import {
+  designProblems,
+  MISSING_BACKGROUND,
+  MISSING_PICTURE,
+  ownFiles,
+} from '@/lib/publish';
+import { galleryUrl } from '@/lib/site';
 import {
   addBlock,
   type EditResult,
@@ -65,58 +62,17 @@ import {
   saveBlock,
   saveDesign,
   savePageFrame,
-  readLinkCard,
-  startPictureUpload,
 } from './actions';
 import { publishSite } from '../publish/actions';
 import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
+import { SectionPicker } from './section-picker';
 import { DesignPanel } from './design-panel';
+import { pictureUploader } from './picture-uploader';
 import { SetupStrip } from './setup-strip';
 
 /** How long typing has to stop before a block is saved. */
 const SAVE_AFTER_MS = 700;
-
-const NOT_A_PICTURE =
-  'This picture couldn’t be opened. Use a JPEG, PNG or WebP picture.';
-const UPLOAD_FAILED =
-  'The picture didn’t upload. Check your connection and try again.';
-
-/**
- * Uploads a picture for a field (#24): shrunk in the browser to the size
- * the field shows it, then sent to an address the server gives for it.
- */
-function pictureUploader(workspaceId: string): UploadPicture {
-  return async (file, field) => {
-    let picture: Blob;
-    try {
-      picture = await shrinkPicture(file, pictureSide(field));
-    } catch (error) {
-      if (error instanceof NotAPicture) return { error: NOT_A_PICTURE };
-      throw error;
-    }
-    const started = await startPictureUpload(workspaceId, {
-      type: picture.type,
-      bytes: picture.size,
-    });
-    if ('error' in started) return { error: started.error };
-    try {
-      const response = await fetch(started.ok.address, {
-        method: 'PUT',
-        body: picture,
-        headers: { 'Content-Type': picture.type },
-      });
-      const answer = (await response.json()) as {
-        url?: string;
-        error?: string;
-      };
-      if (answer.url) return { url: answer.url };
-      return { error: answer.error ?? UPLOAD_FAILED };
-    } catch {
-      return { error: UPLOAD_FAILED };
-    }
-  };
-}
 
 /** The preview's width on each screen; the grid lays itself out to fit. */
 const SCREENS = {
@@ -164,6 +120,11 @@ export type Publishing = {
   status: 'unpublished' | 'live' | 'offline' | 'paused' | 'deleted';
   /** The page's policies (#10), to choose which go out. */
   policies: PinChoice[];
+  /**
+   * Whether an AI agent changed the draft since the live version: then the
+   * creator publishes from the publish screen, which lists those changes.
+   */
+  byAgents: boolean;
 };
 
 /** The menu of blocks a pasted link can become, while it's open. */
@@ -242,6 +203,9 @@ export function PageEditor({
   useEffect(() => {
     blocksNow.current = blocks;
   });
+  // Sections taken off the page, so work that finishes later (a link card
+  // reading its page) doesn't change or save one that's gone.
+  const removed = useRef(new Set<string>());
   const [selected, setSelected] = useState<string | null>(
     initialBlocks.find((b) => b.id === initialSelected)?.id ??
       initialBlocks[0]?.id ??
@@ -251,6 +215,11 @@ export function PageEditor({
   /** The left column: the page's sections, or its design (#3). */
   const [tab, setTab] = useState(initialTab);
   const [design, setDesign] = useState(initialDesign);
+  /**
+   * For a page that follows the visitor's device: which version of its
+   * colours the Design tab changes and the preview shows.
+   */
+  const [version, setVersion] = useState<DesignVersion>('light');
   const [frame, setFrame] = useState(initialFrame);
   const [save, setSave] = useState<SaveState>({ kind: 'saved' });
   /** On a phone, which half shows: the sections or the preview. */
@@ -259,8 +228,14 @@ export function PageEditor({
   const [changedHere, setChangedHere] = useState(false);
   const addSheet = useRef<HTMLDialogElement>(null);
   const publishSheet = useRef<HTMLDialogElement>(null);
-  /** The block whose "Add a section below" menu is open on the page. */
+  /**
+   * The block whose "Add a section below" opened the Add sidebar: what's
+   * picked goes right after it. Null when Add was opened from the list, so
+   * it goes at the end.
+   */
   const [addingAfter, setAddingAfter] = useState<string | null>(null);
+  /** Counts the sidebar's openings, so each one starts with a fresh search. */
+  const [addOpened, setAddOpened] = useState(0);
   /** A pasted link's choices (#12), and what the last one added. */
   const [linkMenu, setLinkMenu] = useState<OpenLinkMenu | null>(null);
   const [pasted, setPasted] = useState<Pasted | null>(null);
@@ -306,6 +281,41 @@ export function PageEditor({
     }
   }, []);
 
+  /**
+   * Each section's saved time as this editor last saw it. A save sends it,
+   * so a change made elsewhere meanwhile (an AI agent, another tab) stops
+   * the save with a word instead of being overwritten.
+   */
+  const savedAt = useRef(
+    new Map(initialBlocks.map((b) => [b.id, b.updatedAt]))
+  );
+  /** Each section's saves go one after another, each with the last's time. */
+  const saving = useRef(new Map<string, Promise<unknown>>());
+  const saveProps = useCallback(
+    (id: string, type: string, props: Record<string, unknown>) => {
+      const next = (saving.current.get(id) ?? Promise.resolve()).then(
+        async () => {
+          const at = await run(
+            saveBlock(
+              workspaceId,
+              id,
+              type,
+              props,
+              savedAt.current.get(id) ?? ''
+            )
+          );
+          if (at) savedAt.current.set(id, at);
+          return at;
+        }
+      );
+      saving.current.set(id, next);
+      return next;
+    },
+    [run, workspaceId]
+  );
+  /** A section the server just made, with its first saved time. */
+  const seen = (block: Block) => savedAt.current.set(block.id, block.updatedAt);
+
   // Warn before leaving with a change still waiting to save.
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
@@ -317,6 +327,7 @@ export function PageEditor({
   }, []);
 
   const change = (block: Block, props: Record<string, unknown>) => {
+    if (removed.current.has(block.id)) return;
     setBlocks((all) =>
       all.map((b) => (b.id === block.id ? { ...b, props } : b))
     );
@@ -327,7 +338,7 @@ export function PageEditor({
       block.id,
       setTimeout(() => {
         timers.current.delete(block.id);
-        void run(saveBlock(workspaceId, block.id, block.type, props));
+        void saveProps(block.id, block.type, props);
       }, SAVE_AFTER_MS)
     );
   };
@@ -352,7 +363,7 @@ export function PageEditor({
     void run(savePageFrame(workspaceId, pageId, next));
   };
 
-  const theme = designTheme(design);
+  const theme = schemeTheme(designTheme(design), version);
 
   /**
    * Adds a block of `type`, with `props` when it's a copy or comes from a
@@ -366,6 +377,7 @@ export function PageEditor({
   ): Promise<Block | null> => {
     const block = await run(addBlock(workspaceId, pageId, type));
     if (!block) return null;
+    seen(block);
     const made = props ? { ...block, props } : block;
     const at = after ? blocks.findIndex((b) => b.id === after) + 1 : -1;
     setBlocks((all) => {
@@ -375,30 +387,61 @@ export function PageEditor({
       return next;
     });
     setSelected(block.id);
-    if (props) await run(saveBlock(workspaceId, block.id, type, props));
+    if (props) await saveProps(block.id, type, props);
     if (at > 0) await run(moveBlock(workspaceId, block.id, at));
     return made;
   };
 
-  /** Adds a section picked in the Add sheet at the end, and opens it. */
+  /** Opens the Add sidebar, to add at the end or after the block `after`. */
+  const openAdd = (after: string | null = null) => {
+    setAddingAfter(after);
+    if (after) setSelected(after);
+    setAddOpened((n) => n + 1);
+    addSheet.current?.showModal();
+  };
+
+  /**
+   * Adds a section picked in the Add sidebar at the end, or after the
+   * section whose "Add a section below" opened it, and opens it.
+   */
   const add = async (type: string) => {
     addSheet.current?.close();
-    if (await addAt(type)) {
+    const after = blocks.some((b) => b.id === addingAfter)
+      ? (addingAfter ?? undefined)
+      : undefined;
+    setAddingAfter(null);
+    if (await addAt(type, after)) {
+      // It opens in the list, which the Design tab would hide.
+      chooseTab('sections');
       showSetting.current = '';
       setAsked((n) => n + 1);
     }
   };
 
-  /** Takes a block off the page; true once it's gone. */
+  /**
+   * Takes a block off the page at once, and puts it back where it was if
+   * the server refuses; true once it's gone. Saves go out one at a time,
+   * so the removal may wait behind a slower one (a link card reading its
+   * page): the page shouldn't show the section meanwhile.
+   */
   const remove = async (id: string) => {
     const waiting = timers.current.get(id);
     if (waiting) clearTimeout(waiting);
     timers.current.delete(id);
-    setAddingAfter((current) => (current === id ? null : current));
-    if (!(await run(removeBlock(workspaceId, id)))) return false;
+    const at = blocks.findIndex((b) => b.id === id);
+    const block = blocks[at];
+    removed.current.add(id);
     setBlocks((all) => all.filter((b) => b.id !== id));
     setSelected((current) => (current === id ? null : current));
-    return true;
+    if (await run(removeBlock(workspaceId, id))) return true;
+    removed.current.delete(id);
+    if (block)
+      setBlocks((all) =>
+        all.some((b) => b.id === id)
+          ? all
+          : [...all.slice(0, at), block, ...all.slice(at)]
+      );
+    return false;
   };
 
   /**
@@ -437,9 +480,16 @@ export function PageEditor({
     started: Record<string, unknown>
   ) => {
     const href = String(started.href ?? '');
-    let read: Awaited<ReturnType<typeof readLinkCard>> | null = null;
+    // A plain fetch, not a server action: those run one at a time, so a
+    // slow page here would hold up every save made meanwhile.
+    let read: LinkCardRead | null = null;
     try {
-      read = await readLinkCard(workspaceId, href);
+      const answer = await fetch(`/api/sites/${workspaceId}/link-card`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ link: href }),
+      });
+      read = answer.ok ? ((await answer.json()) as LinkCardRead) : null;
     } catch {
       read = null;
     }
@@ -502,6 +552,7 @@ export function PageEditor({
     setPasted(null);
     const block = await run(addBlock(workspaceId, pageId, gone.block.type));
     if (!block) return;
+    seen(block);
     const made = { ...block, props: gone.block.props };
     const at = Math.min(gone.at, blocks.length);
     setBlocks((all) => {
@@ -510,7 +561,7 @@ export function PageEditor({
       return next;
     });
     setSelected(block.id);
-    await run(saveBlock(workspaceId, block.id, made.type, made.props));
+    await saveProps(block.id, made.type, made.props);
     if (at < blocks.length) await run(moveBlock(workspaceId, block.id, at));
   };
 
@@ -630,7 +681,7 @@ export function PageEditor({
       // Save the original first, so the two don't differ.
       clearTimeout(waiting);
       timers.current.delete(block.id);
-      void run(saveBlock(workspaceId, block.id, block.type, block.props));
+      void saveProps(block.id, block.type, block.props);
     }
     void addAt(block.type, block.id, block.props);
   };
@@ -641,20 +692,36 @@ export function PageEditor({
     if (block) change(block, setAt(block.props, path, value));
   };
 
-  /** A link, picture or other part picked on the page: open its field. */
-  const picked = ({ block: id, path }: EditPick) => {
+  /**
+   * Shows the Sections or the Design tab, and keeps it in the address
+   * (`?tab=design`), so a reload or a fresh read of the page stays on it.
+   */
+  const chooseTab = (next: 'sections' | 'design') => {
+    setTab(next);
+    const url = new URL(window.location.href);
+    if (next === 'design') url.searchParams.set('tab', 'design');
+    else url.searchParams.delete('tab');
+    if (url.href !== window.location.href)
+      window.history.replaceState(null, '', url);
+  };
+
+  /**
+   * Opens section `id` in the list and brings its field at `path` ('' for
+   * the section itself) into view: on the Sections tab, also when Design
+   * was showing, and on a phone in the list rather than the preview.
+   */
+  const openSection = (id: string | null, path = '') => {
     setView('edit');
+    chooseTab('sections');
     setSelected(id);
     showSetting.current = path;
     setAsked((n) => n + 1);
   };
 
-  const showSettings = (id: string) => {
-    setView('edit');
-    setSelected(id);
-    showSetting.current = '';
-    setAsked((n) => n + 1);
-  };
+  /** A link, picture or other part picked on the page: open its field. */
+  const picked = ({ block: id, path }: EditPick) => openSection(id, path);
+
+  const showSettings = (id: string) => openSection(id);
 
   // Once the picked section is open, bring its field into view and give it
   // the keyboard: the nearest field the setting has, or the section's own
@@ -722,46 +789,10 @@ export function PageEditor({
                 onDuplicate: () => duplicate(block),
                 onSettings: () => showSettings(block.id),
                 onDelete: () => void removeSection(block.id),
-                onAdd: () =>
-                  setAddingAfter((open) =>
-                    open === block.id ? null : block.id
-                  ),
+                onAdd: () => openAdd(block.id),
               })}
         >
           {shown.children}
-          {!readOnly && addingAfter === block.id ? (
-            <div
-              role="group"
-              aria-label={`Sections to add after ${name}`}
-              className="border-lv-border bg-lv-card text-lv-text rounded-tile text-small mt-6 flex flex-wrap items-center gap-2 border-2 p-3 font-sans"
-            >
-              <span className="w-full font-semibold">Add a section here</span>
-              {EDITOR_BLOCKS.map((type) => (
-                <button
-                  key={type}
-                  type="button"
-                  className={buttonClasses('outline', 'px-3')}
-                  onClick={() => {
-                    setAddingAfter(null);
-                    void addAt(type, block.id).then((made) => {
-                      if (!made) return;
-                      showSetting.current = '';
-                      setAsked((n) => n + 1);
-                    });
-                  }}
-                >
-                  {blockPanel(type)?.label}
-                </button>
-              ))}
-              <button
-                type="button"
-                className={buttonClasses('quiet', 'px-3')}
-                onClick={() => setAddingAfter(null)}
-              >
-                Cancel
-              </button>
-            </div>
-          ) : null}
         </BlockFrame>
       ),
     };
@@ -783,7 +814,12 @@ export function PageEditor({
         ]
       : [];
   });
-  const designFixes = designProblems(design);
+  const designFixes = [
+    ...(ownFiles(design.background).some((id) => missingFiles?.includes(id))
+      ? [MISSING_BACKGROUND]
+      : []),
+    ...designProblems(design),
+  ];
   const { published, paid, status } = publishing;
   const changes = publishing.changes || changedHere || !published;
   const publishWord = published ? 'Update your page' : 'Publish';
@@ -871,7 +907,11 @@ export function PageEditor({
             view === 'preview' ? 'max-lg:hidden' : ''
           }`}
         >
-          <div
+          {/* A form, so a click that lands before the editor's script has
+              loaded still switches tabs: it reloads on ?tab=, which
+              page.tsx reads. Once loaded, the click switches in place. */}
+          <form
+            method="get"
             role="group"
             aria-label="What to change"
             data-editor-tabs
@@ -885,18 +925,23 @@ export function PageEditor({
             ).map(([key, label]) => (
               <button
                 key={key}
-                type="button"
+                type="submit"
+                name="tab"
+                value={key}
                 aria-pressed={tab === key}
                 className={buttonClasses(
                   tab === key ? 'primary' : 'quiet',
                   'border-0 shadow-none hover:shadow-none'
                 )}
-                onClick={() => setTab(key)}
+                onClick={(event) => {
+                  event.preventDefault();
+                  chooseTab(key);
+                }}
               >
                 {label}
               </button>
             ))}
-          </div>
+          </form>
           {tab === 'design' ? (
             <section
               aria-labelledby="editor-design"
@@ -909,8 +954,11 @@ export function PageEditor({
                 design={design}
                 frame={frame}
                 readOnly={readOnly}
+                version={version}
+                upload={uploadPicture}
                 onDesign={changeDesign}
                 onFrame={changeFrame}
+                onVersion={setVersion}
               />
             </section>
           ) : (
@@ -1059,7 +1107,7 @@ export function PageEditor({
                 <button
                   type="button"
                   className="border-lv-field-border text-lv-link hover:border-lv-link rounded-tile flex min-h-12 cursor-pointer items-center justify-center gap-2 border-2 border-dashed bg-transparent px-3 font-[inherit] font-semibold transition-colors"
-                  onClick={() => addSheet.current?.showModal()}
+                  onClick={() => openAdd()}
                 >
                   <PlusIcon />
                   Add a section
@@ -1149,7 +1197,24 @@ export function PageEditor({
 
       {readOnly ? null : (
         <>
-          <Sheet ref={addSheet} id="add-section" title="Add a section">
+          <Sheet
+            ref={addSheet}
+            id="add-section"
+            title="Add a section"
+            side
+            onClose={() => setAddingAfter(null)}
+            under={
+              addingAfter && blocks.some((b) => b.id === addingAfter) ? (
+                <p className="text-lv-text-2 m-0" data-add-after>
+                  It goes below{' '}
+                  {blockPanel(
+                    blocks.find((b) => b.id === addingAfter)?.type ?? ''
+                  )?.label ?? 'the section you picked'}
+                  .
+                </p>
+              ) : null
+            }
+          >
             <form
               noValidate
               className="flex flex-wrap items-end gap-2"
@@ -1206,27 +1271,19 @@ export function PageEditor({
                   : 'A video, song, profile or any page. You can also paste a link anywhere on the editor.'}
               </p>
             </form>
-            <div
-              role="group"
-              aria-labelledby="add-section-pick"
-              className="flex flex-col gap-2"
-            >
-              <h3 id="add-section-pick" className="text-body m-0 font-bold">
-                Or pick a section
-              </h3>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {EDITOR_BLOCKS.map((type) => (
-                  <button
-                    key={type}
-                    type="button"
-                    className="border-lv-border text-lv-text hover:border-lv-link rounded-tile min-h-12 cursor-pointer border-2 bg-transparent px-3 py-2 text-start font-[inherit] font-semibold transition-colors"
-                    onClick={() => void add(type)}
-                  >
-                    {blockPanel(type)?.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <p className="text-lv-text-2 text-small m-0">
+              Or{' '}
+              <a
+                href={galleryUrl}
+                target="_blank"
+                rel="noopener"
+                className="text-lv-link font-semibold underline-offset-4 hover:underline"
+              >
+                browse every section in the gallery
+              </a>
+              , copy one’s link and paste it here.
+            </p>
+            <SectionPicker key={addOpened} onPick={(type) => void add(type)} />
           </Sheet>
 
           <Sheet
@@ -1284,7 +1341,7 @@ export function PageEditor({
                         className="text-lv-link cursor-pointer border-0 bg-transparent p-0 font-[inherit] font-semibold underline-offset-4 hover:underline"
                         onClick={() => {
                           publishSheet.current?.close();
-                          setTab('design');
+                          chooseTab('design');
                         }}
                       >
                         Fix design
@@ -1311,6 +1368,19 @@ export function PageEditor({
                 Nothing has changed since you last published. Your page is up to
                 date.
               </p>
+            ) : publishing.byAgents ? (
+              <div className="flex flex-col gap-3" data-agent-changes>
+                <p className="m-0">
+                  An AI agent you connected changed this draft. Look over what
+                  it changed, and where its links go, before you publish.
+                </p>
+                <Link
+                  href={`/sites/${workspaceId}/publish`}
+                  className={buttonClasses('primary', 'self-start')}
+                >
+                  Look over the changes
+                </Link>
+              </div>
             ) : (
               <form action={publishSite} className="flex flex-col gap-3">
                 <input type="hidden" name="workspaceId" value={workspaceId} />
@@ -1389,12 +1459,9 @@ export function PageEditor({
                     <button
                       type="button"
                       className={buttonClasses('quiet', 'px-3')}
-                      onClick={() => {
-                        setView('edit');
-                        setSelected(pastedNote.id);
-                        showSetting.current = pastedNote.needs?.name ?? '';
-                        setAsked((n) => n + 1);
-                      }}
+                      onClick={() =>
+                        openSection(pastedNote.id, pastedNote.needs?.name ?? '')
+                      }
                     >
                       Add {pastedNote.needs.label.toLowerCase()}
                     </button>

@@ -1,0 +1,132 @@
+// Who is acting, and which sites they may reach. The dashboard and AI
+// agents (docs/AGENTS.md) both go through here, so the rules are the same
+// for both. Nothing here reads a cookie or uses Next's navigation
+// interrupts: the caller passes the Buildbase actions for its own session
+// (the cookie's for the dashboard, the token's for an agent) and gets an
+// answer back, never a redirect.
+import type { IWorkspace, ScopedActions } from '@buildbase/sdk';
+import type { D1Database } from '@cloudflare/workers-types';
+import { isPaid } from '../billing.ts';
+import { type Site, siteStore } from '../db.ts';
+
+/** The app's own Buildbase permission to change a site: admins and editors. */
+export const SITE_EDIT = 'app:site:edit';
+
+/** A workspace id: 24 hex characters. */
+export const isWorkspaceId = (value: string) => /^[0-9a-f]{24}$/.test(value);
+
+/** The Buildbase calls a site check needs, for this session. */
+export type WorkspaceActions = Pick<
+  ScopedActions['workspace'],
+  'list' | 'get' | 'permissions'
+>;
+
+/** Who is acting: the creator, from the dashboard or through an agent. */
+export interface Actor {
+  /** The creator's Buildbase user id. */
+  userId: string;
+  via: 'dashboard' | 'agent';
+  /** The agent's Buildbase client id, when `via` is 'agent'. */
+  clientId?: string;
+  /** Buildbase, as this creator's session. */
+  workspace: WorkspaceActions;
+}
+
+export type ActorSite = Site &
+  Pick<IWorkspace, 'name' | 'image'> & { workspaceId: string };
+
+const withWorkspace = (
+  site: Site,
+  { _id, name, image }: IWorkspace
+): ActorSite => ({
+  ...site,
+  workspaceId: _id,
+  name,
+  image,
+});
+
+/**
+ * The creator's sites, in the order Buildbase lists their workspaces,
+ * deleted ones included while they can be brought back. Unlike the
+ * dashboard's list, it never cleans anything up.
+ */
+export async function actorSites(
+  actor: Actor,
+  db: D1Database
+): Promise<ActorSite[]> {
+  const workspaces = await actor.workspace.list();
+  const sites = await Promise.all(
+    workspaces.map(async (workspace) => {
+      const site = await siteStore(db, {
+        workspaceId: workspace._id,
+      }).current();
+      return site ? withWorkspace(site, workspace) : undefined;
+    })
+  );
+  return sites.filter((site) => site !== undefined);
+}
+
+export type SiteAccess =
+  | {
+      ok: true;
+      site: ActorSite;
+      role: string;
+      /** Whether the site has been bought (#19): it can't go live until then. */
+      paid: boolean;
+      /** A permission as Buildbase resolves it; admins hold every one. */
+      can: (permission: string) => boolean;
+      store: ReturnType<typeof siteStore>;
+    }
+  | {
+      ok: false;
+      /**
+       * `not_found`: no such site, or the actor isn't a member of its
+       * workspace (the same answer, so it says nothing about other people's
+       * sites). `deleted`: theirs, but deleted and waiting to be removed
+       * (asked with `allowDeleted`, a deleted site comes back instead, for
+       * bringing it back).
+       */
+      reason: 'not_found' | 'deleted';
+    };
+
+/**
+ * A site and what the actor may do there, asked of Buildbase as the
+ * actor's own session. Every agent tool that touches a site starts here.
+ */
+export async function siteAccess(
+  actor: Actor,
+  db: D1Database,
+  workspaceId: string,
+  { allowDeleted = false }: { allowDeleted?: boolean } = {}
+): Promise<SiteAccess> {
+  if (!isWorkspaceId(workspaceId)) return { ok: false, reason: 'not_found' };
+  let workspace: IWorkspace;
+  let me: Awaited<ReturnType<WorkspaceActions['permissions']>>;
+  try {
+    [workspace, me] = await Promise.all([
+      actor.workspace.get(workspaceId),
+      actor.workspace.permissions(workspaceId),
+    ]);
+  } catch (error) {
+    const status = (error as { status?: number }).status;
+    if (status === 403 || status === 404)
+      return { ok: false, reason: 'not_found' };
+    throw error;
+  }
+  if (!me.role) return { ok: false, reason: 'not_found' };
+  const store = siteStore(db, { workspaceId });
+  const site = await store.current();
+  if (!site) return { ok: false, reason: 'not_found' };
+  if (site.status === 'deleted' && !allowDeleted)
+    return { ok: false, reason: 'deleted' };
+  const role = me.role;
+  return {
+    ok: true,
+    site: withWorkspace(site, workspace),
+    role,
+    paid: isPaid(workspace),
+    can: (permission) =>
+      role === 'admin' || me.permissions.includes(permission),
+    store,
+  };
+}

@@ -14,6 +14,18 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    # Skip majors the app's tools can't use yet. Remove a line once they can.
+    # The same list is in website's dependabot.yml.
+    ignore:
+      # eslint-config-next's plugins support eslint 9 at most.
+      - dependency-name: eslint
+        versions: ['>=10']
+      # Next and typescript-eslint need TypeScript 6 or older.
+      - dependency-name: typescript
+        versions: ['>=7']
+      # The app builds and runs on Node 22, so its types stay on 22 or older.
+      - dependency-name: '@types/node'
+        versions: ['>=23']
 
   - package-ecosystem: github-actions
     directory: /

@@ -27,6 +27,8 @@ export function outcome(
   if (kind === 'live') return `Version ${number} is live again.`;
   if (done === 'preview-on') return 'Your private link is on.';
   if (done === 'preview-off') return 'Your private link is off.';
+  if (done === 'agent-changed')
+    return 'An AI agent changed your draft after you opened this page, so nothing was published. Look over its changes below, then publish.';
   if (done === 'not-published')
     return 'That didn’t publish. Reload the page and try again.';
   if (done === 'not-changed')

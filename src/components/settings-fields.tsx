@@ -1,8 +1,9 @@
 'use client';
 
-import type { ChoiceValue, SettingField } from '@levuche/ui';
+import { isSafeHref, type ChoiceValue, type SettingField } from '@levuche/ui';
 import { createContext, useContext, useId, useRef, useState } from 'react';
 import { buttonClasses } from '@/lib/button';
+import { fullLink } from '@/lib/full-link';
 
 /*
  * A block's settings panel, drawn from its @levuche/ui settings: one control
@@ -116,12 +117,21 @@ function SettingControl({
   const helpId = `${id}-help`;
   const described = field.help ? helpId : undefined;
   const fallback = 'default' in field ? field.default : undefined;
+  // A link typed and left that still isn't one says so under its field, not
+  // only in the list of what's left to finish.
+  const [left, setLeft] = useState(false);
 
   switch (field.type) {
     case 'text':
     case 'link':
     case 'picture':
-    case 'colour':
+    case 'colour': {
+      const typed = asText(value ?? fallback);
+      const brokenLink =
+        field.type === 'link' &&
+        left &&
+        typed.trim() !== '' &&
+        !isSafeHref(typed);
       return (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={id} field={field} />
@@ -141,12 +151,32 @@ function SettingControl({
                     : undefined
             }
             className={control}
-            value={asText(value ?? fallback)}
+            value={typed}
             disabled={disabled}
-            aria-describedby={described}
+            aria-describedby={brokenLink ? `${id}-link` : described}
+            aria-invalid={brokenLink || undefined}
             maxLength={field.type === 'text' ? 300 : 2000}
-            onChange={(e) => onChange(e.target.value)}
+            onChange={(e) => {
+              setLeft(false);
+              onChange(e.target.value);
+            }}
+            onBlur={(e) => {
+              setLeft(true);
+              if (field.type !== 'link' && field.type !== 'picture') return;
+              // "example.com/cakes" becomes https://example.com/cakes.
+              const full = fullLink(e.target.value);
+              if (full !== e.target.value) onChange(full);
+            }}
           />
+          {brokenLink ? (
+            <p
+              id={`${id}-link`}
+              className="text-lv-danger text-small m-0 font-semibold"
+            >
+              That isn’t a full link. Start it with https://, or use mailto:,
+              tel: or a path such as /about.
+            </p>
+          ) : null}
           {field.type === 'picture' && !field.help ? (
             <p className="text-lv-text-2 text-small m-0">
               {upload && !disabled
@@ -156,7 +186,8 @@ function SettingControl({
           ) : null}
           {field.type === 'picture' && upload && !disabled ? (
             <PictureUpload
-              field={field}
+              name={field.name}
+              label={field.label}
               upload={upload}
               onUploaded={onChange}
             />
@@ -164,6 +195,7 @@ function SettingControl({
           <Help id={helpId} field={field} />
         </div>
       );
+    }
     case 'longText':
       return (
         <div className="flex flex-col gap-1.5">
@@ -436,12 +468,19 @@ function SettingControl({
 }
 
 /** The button to upload a picture for a field, with how it went. */
-function PictureUpload({
-  field,
+/**
+ * A button that uploads a picture from the creator's device, and says how
+ * it went. `name` is the field it's for, which sets how far the picture is
+ * shrunk first; `label` names it on the button ("Upload picture").
+ */
+export function PictureUpload({
+  name,
+  label,
   upload,
   onUploaded,
 }: {
-  field: SettingField;
+  name: string;
+  label: string;
   upload: UploadPicture;
   onUploaded: (url: string) => void;
 }) {
@@ -457,7 +496,7 @@ function PictureUpload({
   async function send(file: File | undefined) {
     if (!file) return;
     setState({ kind: 'uploading' });
-    const result = await upload(file, field.name);
+    const result = await upload(file, name);
     if (input.current) input.current.value = '';
     if ('error' in result) setState({ kind: 'error', message: result.error });
     else {
@@ -484,7 +523,7 @@ function PictureUpload({
           'peer-focus-visible:outline-lv-primary cursor-pointer self-start peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-disabled:cursor-wait'
         )}
       >
-        Upload {field.label.toLowerCase()}
+        Upload {label.toLowerCase()}
       </label>
       <p
         role="status"
