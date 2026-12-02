@@ -85,6 +85,8 @@ export async function agentStack(): Promise<AgentStack | null> {
         GROUP_SCOPES.live,
         GROUP_SCOPES.manage,
         GROUP_SCOPES.delete,
+        GROUP_SCOPES.team,
+        GROUP_SCOPES.billing,
       ],
       auth: {
         resourceMetadataUrl: verifier.resourceMetadataUrl,

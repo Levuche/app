@@ -10,6 +10,8 @@ import { keptFiles, sweepFiles } from '../files.ts';
 import { siteAddress } from '../handle.ts';
 import { policiesChanged, policyStore } from '../policy-store.ts';
 import { draftFiles, publishProblems } from '../publish.ts';
+import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
+import { needsSellingCheck } from '../selling/gates.ts';
 import { appUrl } from '../site.ts';
 import type { Actor } from '../ops/access.ts';
 import {
@@ -45,6 +47,14 @@ async function publishable(actor: Actor, env: ActionEnv, siteId: unknown) {
   if (!draft)
     throw new McpToolError('This page has no draft to publish.', {
       code: 'not_now',
+    });
+  // A page that sells, or has sections from a pack, is published by a
+  // person on the Publish screen, after the selling checks (#192): never by
+  // an agent, even with the creator's Confirm (levuche-selling, D10).
+  if (needsSellingCheck(draft))
+    throw new McpToolError(CREATOR_SELLING_WORDS.publish.agentRefused, {
+      code: 'selling_needs_creator',
+      details: { publish_url: publishScreen(site.workspaceId) },
     });
   const fixes = publishProblems(
     draft,

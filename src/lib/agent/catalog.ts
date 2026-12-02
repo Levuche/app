@@ -10,8 +10,11 @@ import {
 import { designTools } from './design-tools.ts';
 import { draftTools } from './draft-tools.ts';
 import { GROUP_SCOPES, getRequest } from './held.ts';
+import { linkPolicyTools } from './link-policy-actions.ts';
 import { liveTools } from './live-actions.ts';
 import { deleteTools, manageTools } from './manage-actions.ts';
+import { listTeam, teamTools } from './team-actions.ts';
+import { buyTool } from './buy-action.ts';
 import { uploadPicture } from './picture-tool.ts';
 import { policyTools } from './policy-tools.ts';
 import { agentPrompts } from './prompts.ts';
@@ -32,8 +35,12 @@ export const agentTools = [
   uploadPicture,
   publishSite,
   ...liveTools,
+  ...linkPolicyTools,
   ...manageTools,
   ...deleteTools,
+  listTeam,
+  ...teamTools,
+  buyTool,
   getRequest,
 ];
 
@@ -53,6 +60,8 @@ export const TOOL_GROUPS = {
   live: 'Your live page',
   manage: 'Making and changing pages',
   delete: 'Deleting pages',
+  team: 'Your team',
+  billing: 'Buying',
   account: 'Account',
 } as const;
 type Group = keyof typeof TOOL_GROUPS;
@@ -80,12 +89,22 @@ const GROUP_OF: Record<string, Group> = {
   rollback_version: 'live',
   set_offline: 'live',
   set_hidden_from_search: 'live',
+  create_short_link: 'live',
+  change_short_link: 'live',
+  publish_policy: 'live',
+  set_policy_on_live_page: 'live',
   create_site: 'manage',
   change_address: 'manage',
   set_preview_link: 'manage',
   ask_to_look_again: 'manage',
   delete_site: 'delete',
   restore_site: 'delete',
+  list_team: 'team',
+  invite_to_team: 'team',
+  change_team_role: 'team',
+  remove_from_team: 'team',
+  withdraw_invitation: 'team',
+  buy_site: 'billing',
   get_request: 'live',
   get_user_profile: 'account',
 };
@@ -137,11 +156,15 @@ export function agentToolCatalog(mcpUrl: string) {
       [SCOPES.edit]:
         'Change the creator’s drafts. Nothing goes live until the creator publishes.',
       [GROUP_SCOPES.live]:
-        'Publish, go back to another version, take a page offline or hide it from search. The creator chooses in Levuche whether each one waits for them to confirm (the default) or happens at once.',
+        'Publish, go back to another version, take a page offline or hide it from search, make or change short links, and publish policies or put them on the live page. The creator chooses in Levuche whether each one waits for them to confirm (the default) or happens at once.',
       [GROUP_SCOPES.manage]:
         'Make a new page, change a page’s address, turn its private preview link on or off, and ask the Levuche team to look again at a paused page. Ask or Allow, as above.',
       [GROUP_SCOPES.delete]:
         'Delete a page, which can be brought back for 30 days, and bring a deleted page back. Ask or Allow, as above.',
+      [GROUP_SCOPES.team]:
+        'See who works on a page, invite someone, change a teammate’s role, remove a teammate or withdraw an invitation. Admins only, never the creator themselves. Ask or Allow, as above.',
+      [GROUP_SCOPES.billing]:
+        'Ask the creator to buy a page so it can go live. It always waits for them: they confirm and pay on the checkout page themselves.',
     },
     groups: TOOL_GROUPS,
     tools: entries.map((entry) => {

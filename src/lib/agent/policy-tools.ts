@@ -2,10 +2,9 @@
 // the policies written in Levuche, such as a Privacy policy or Terms, and
 // links to the creator's own policy pages elsewhere. An agent writes and
 // changes drafts and links, as the Policies screens do, through the same
-// checks. Publishing a policy version, putting it on the live page now and
-// removing a policy that was ever published stay with the creator: a
-// written policy reaches visitors only once the creator publishes its
-// version and then the page.
+// checks. Publishing a policy version and putting it on the live page now
+// ask the creator first (link-policy-actions.ts); removing a policy that was
+// ever published stays with the creator.
 import {
   defineMcpTool,
   McpToolError,
@@ -253,7 +252,7 @@ export const getPolicy = defineMcpTool<never, AgentContext>({
 export const createPolicy = defineMcpTool<never, AgentContext>({
   name: 'create_policy',
   title: 'Write a new policy',
-  description: `Starts a policy written in Levuche, as a draft: privacy, terms, refund or notice (one of each, with its usual title and address) or other (any page, such as Shipping, with a title). Send the fields to fill in; anything left out starts as Levuche's: the usual title and address, and headings with hints to replace. ${TEXT_FORMAT} The creator publishes its version and then the page; until then visitors don't see it.`,
+  description: `Starts a policy written in Levuche, as a draft: privacy, terms, refund or notice (one of each, with its usual title and address) or other (any page, such as Shipping, with a title). Send the fields to fill in; anything left out starts as Levuche's: the usual title and address, and headings with hints to replace. ${TEXT_FORMAT} Visitors see it once its version is published (publish_policy) and the page is published, or put on the live page now.`,
   inputSchema: {
     type: 'object',
     properties: {
@@ -318,7 +317,7 @@ export const createPolicy = defineMcpTool<never, AgentContext>({
       policy_id: made.id,
       kind,
       ...fields,
-      next: 'Saved as a draft. Visitors see it once the creator publishes this version in Levuche and then publishes the page.',
+      next: 'Saved as a draft. Visitors see it once this version is published with publish_policy, then with the page’s next publish or on_live_page_now.',
     };
   },
 });
@@ -326,7 +325,7 @@ export const createPolicy = defineMcpTool<never, AgentContext>({
 export const updatePolicy = defineMcpTool<never, AgentContext>({
   name: 'update_policy',
   title: 'Change a policy',
-  description: `Changes a written policy's draft: its title, description, address or text. Send only what to change; with no draft yet, one starts from the newest published version. ${TEXT_FORMAT} The creator publishes the new version.`,
+  description: `Changes a written policy's draft: its title, description, address or text. Send only what to change; with no draft yet, one starts from the newest published version. ${TEXT_FORMAT} Publish the new version with publish_policy.`,
   inputSchema: {
     type: 'object',
     properties: {
@@ -379,7 +378,7 @@ export const updatePolicy = defineMcpTool<never, AgentContext>({
       site_id,
       policy_id,
       ...fields,
-      next: 'Saved as a draft. The creator publishes this version in Levuche, then the page.',
+      next: 'Saved as a draft. Publish this version with publish_policy.',
     };
   },
 });

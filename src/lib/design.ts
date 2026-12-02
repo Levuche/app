@@ -33,14 +33,38 @@ import { isPictureAddress } from './pictures.ts';
 /** A saved theme, with the look it started from. */
 export type PageDesign = SiteTheme & { look?: SiteLookName };
 
-/** The fonts offered, each a list the visitor's device already has. */
-export const DESIGN_FONTS = [
-  { id: 'plain', label: 'Plain', font: SITE_LOOKS.clean.theme.font! },
-  { id: 'rounded', label: 'Rounded', font: SITE_LOOKS.soft.theme.font! },
-  { id: 'book', label: 'Book', font: SITE_LOOKS.paper.theme.font! },
-  { id: 'code', label: 'Code', font: SITE_LOOKS.terminal.theme.font! },
+const PLAIN = SITE_LOOKS.clean.theme.font!;
+const ROUNDED = SITE_LOOKS.soft.theme.font!;
+const BOOK = SITE_LOOKS.paper.theme.font!;
+const CODE = SITE_LOOKS.terminal.theme.font!;
+const HEAVY = SITE_LOOKS.bold.theme.displayFont!;
+
+/**
+ * The fonts offered, each a list the visitor's device already has: one
+ * font for everything, or a pair (#18) with names and headings in
+ * `display` over plain words, which read best at small sizes.
+ */
+export const DESIGN_FONTS: readonly {
+  id: string;
+  label: string;
+  font: string;
+  display?: string;
+}[] = [
+  { id: 'plain', label: 'Plain', font: PLAIN },
+  { id: 'rounded', label: 'Rounded', font: ROUNDED },
+  { id: 'book', label: 'Book', font: BOOK },
+  { id: 'code', label: 'Code', font: CODE },
+  { id: 'heavy-plain', label: 'Heavy and plain', font: PLAIN, display: HEAVY },
+  { id: 'book-plain', label: 'Book and plain', font: PLAIN, display: BOOK },
+  {
+    id: 'rounded-plain',
+    label: 'Rounded and plain',
+    font: PLAIN,
+    display: ROUNDED,
+  },
+  { id: 'code-plain', label: 'Code and plain', font: PLAIN, display: CODE },
 ] as const;
-export type DesignFontId = (typeof DESIGN_FONTS)[number]['id'];
+export type DesignFontId = string;
 
 /**
  * The page backgrounds offered (SiteTheme.background), drawn behind every
@@ -82,6 +106,12 @@ export const PAGE_BACKGROUNDS = [
     label: 'Grid',
     hint: 'A faint grid.',
     background: { type: 'pattern', pattern: 'grid' },
+  },
+  {
+    id: 'stars',
+    label: 'Stars',
+    hint: 'Little stars joined by faint lines, like constellations.',
+    background: { type: 'pattern', pattern: 'stars', opacity: 24, move: true },
   },
 ] as const satisfies readonly {
   id: string;
@@ -144,6 +174,47 @@ export const DESIGN_SCHEMES = [
 
 /** One version of a page's colours: what a visitor sees, light or dark. */
 export type DesignVersion = 'light' | 'dark';
+
+/**
+ * Ready colours to pick with one tap beside the colour pickers (#3, #18).
+ * Accents come in a set for light pages and a brighter one for dark pages,
+ * each readable as a button against its page (a test checks 3:1); page
+ * colours mix light and dark, as picking one sets light or dark.
+ */
+export const ACCENT_PRESETS = {
+  light: [
+    { name: 'Blue', hex: '#2563eb' },
+    { name: 'Violet', hex: '#7c3aed' },
+    { name: 'Pink', hex: '#db2777' },
+    { name: 'Red', hex: '#dc2626' },
+    { name: 'Orange', hex: '#c2410c' },
+    { name: 'Green', hex: '#15803d' },
+    { name: 'Teal', hex: '#0f766e' },
+    { name: 'Ink', hex: '#1f2937' },
+  ],
+  dark: [
+    { name: 'Blue', hex: '#60a5fa' },
+    { name: 'Violet', hex: '#a78bfa' },
+    { name: 'Pink', hex: '#f472b6' },
+    { name: 'Red', hex: '#f87171' },
+    { name: 'Orange', hex: '#fb923c' },
+    { name: 'Green', hex: '#4ade80' },
+    { name: 'Teal', hex: '#2dd4bf' },
+    { name: 'Snow', hex: '#f4f4f5' },
+  ],
+} as const;
+
+/** Ready page colours: four light, four dark. */
+export const BACKGROUND_PRESETS = [
+  { name: 'White', hex: '#ffffff' },
+  { name: 'Cream', hex: '#fdf6ec' },
+  { name: 'Mist', hex: '#eef2f7' },
+  { name: 'Blush', hex: '#fdf0f5' },
+  { name: 'Night', hex: '#0f1020' },
+  { name: 'Navy', hex: '#0b1a33' },
+  { name: 'Charcoal', hex: '#18181b' },
+  { name: 'Plum', hex: '#1e1029' },
+] as const;
 
 /** Where a glow can start. */
 export const GLOW_CORNERS = [
@@ -334,17 +405,24 @@ function inVersion(
 
 /** The font a design uses, as one of DESIGN_FONTS, if it's one of them. */
 export function designFont(design: PageDesign): DesignFontId | undefined {
-  const font = design.font ?? baseOf(design).font;
-  return DESIGN_FONTS.find((one) => one.font === font)?.id;
+  const base = baseOf(design);
+  const font = design.font ?? base.font;
+  const display = design.displayFont ?? base.displayFont ?? font;
+  return (
+    DESIGN_FONTS.find(
+      (one) => one.font === font && (one.display ?? one.font) === display
+    ) ?? DESIGN_FONTS.find((one) => one.font === font && !one.display)
+  )?.id;
 }
 
-/** The design with another font; a look's second font goes with it. */
+/**
+ * The design with another font or pair. Headings take the pair's display
+ * font, or the same font, so a look's own second font doesn't stay behind.
+ */
 export function withFont(design: PageDesign, id: DesignFontId): PageDesign {
   const font = DESIGN_FONTS.find((one) => one.id === id);
   if (!font) return design;
-  const next: PageDesign = { ...design, font: font.font };
-  delete next.displayFont;
-  return next;
+  return { ...design, font: font.font, displayFont: font.display ?? font.font };
 }
 
 /**
@@ -641,6 +719,29 @@ export function withGradientMove(
   if (designPageBackground(design) !== 'gradient') return design;
   const background = design.background as PageBackground & {
     type: 'gradient';
+  };
+  return { ...design, background: { ...background, move } };
+}
+
+/**
+ * Whether the design's stars twinkle twice as the page opens (#3), if it
+ * has stars. ui plays it in under five seconds, so it needs no pause, and
+ * never for visitors who ask for less motion.
+ */
+export function starsTwinkle(design: PageDesign): boolean | undefined {
+  if (designPageBackground(design) !== 'stars') return undefined;
+  const background = cleanPageBackground(design.background);
+  return background?.type === 'pattern' ? background.move : undefined;
+}
+
+/** The design's stars set to twinkle as the page opens, or to stay still. */
+export function withStarsTwinkle(
+  design: PageDesign,
+  move: boolean
+): PageDesign {
+  if (designPageBackground(design) !== 'stars') return design;
+  const background = design.background as PageBackground & {
+    type: 'pattern';
   };
   return { ...design, background: { ...background, move } };
 }

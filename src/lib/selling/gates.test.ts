@@ -1,0 +1,251 @@
+// The selling publish checks (gates.ts, #192): every code turns on and off
+// on its own, a page of free sections is `free` with nothing to read, and
+// anything the check can't answer fails closed. Pure, so no database. Every
+// amount and id here is made up. Run with `npm test`.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import '../../test/load-ui.ts';
+import {
+  clear,
+  draftOf,
+  MADE_UP_AMOUNT,
+  MADE_UP_NEW_AMOUNT,
+  ONLY,
+  sellingBlock,
+} from '../../test/selling-gates.ts';
+import type { SellingContext, SellingGate } from './gates.ts';
+
+const {
+  KEPT_FREE,
+  needsSellingCheck,
+  packSections,
+  salesSeen,
+  sellingGates,
+  sellingRefusal,
+  sellingSections,
+} = await import('./gates.ts');
+const { SELLING_GATES } = await import('../selling-copy.ts');
+const { formatPrice } = await import('../billing.ts');
+
+const codes = (gates: SellingGate[]) => gates.map((gate) => gate.code);
+
+function gatesOf(
+  draft: ReturnType<typeof draftOf>,
+  context: SellingContext
+): SellingGate[] {
+  const check = sellingGates(draft, context);
+  assert.equal(check.state, 'checked');
+  return check.state === 'checked' ? check.gates : [];
+}
+
+test('a page of free sections is free, with or without a context', () => {
+  const free = draftOf(
+    { id: 't', type: 'text-block', props: { text: 'Hi' } },
+    // A booking card that sells nothing is a free section.
+    { id: 'k', type: 'booking-card', props: { title: 'Book' } },
+    { id: 'n', type: 'booking-card', props: { sell: null } },
+    // The players a pasted link adds stay free (rule 15).
+    { id: 'p', type: 'spotify-embed', props: {} }
+  );
+  assert.equal(needsSellingCheck(free), false);
+  assert.deepEqual(sellingSections(free), []);
+  assert.deepEqual(packSections(free), []);
+  assert.deepEqual(sellingGates(free, null), { state: 'free' });
+  assert.deepEqual(sellingGates(free, clear()), { state: 'free' });
+  assert.equal(sellingRefusal({ state: 'free' }), null);
+  assert.equal(salesSeen({ state: 'free' }), '');
+  for (const type of KEPT_FREE)
+    assert.equal(
+      needsSellingCheck(draftOf({ id: 'x', type, props: {} })),
+      false
+    );
+});
+
+test('every check clear: one row on sale, nothing held back', () => {
+  const check = sellingGates(draftOf(sellingBlock()), clear());
+  assert.equal(check.state, 'checked');
+  if (check.state !== 'checked') return;
+  assert.deepEqual(check.gates, []);
+  assert.equal(check.payoutsPaused, false);
+  assert.deepEqual(check.sales, [
+    {
+      blockId: 'b1',
+      section: check.sales[0].section,
+      product: 'Made-up guide',
+      price: formatPrice({ amount: MADE_UP_AMOUNT, currency: 'usd' }),
+      amount: MADE_UP_AMOUNT,
+      currency: 'usd',
+      confirmationId: 'c1',
+    },
+  ]);
+  assert.ok(check.sales[0].section);
+  assert.equal(sellingRefusal(check), null);
+  assert.equal(salesSeen(check), 'c1');
+});
+
+test('each code turns on alone, and off again', () => {
+  assert.deepEqual(Object.keys(ONLY).sort(), [...SELLING_GATES].sort());
+  for (const code of SELLING_GATES) {
+    const context = clear();
+    const draft = ONLY[code](context);
+    assert.deepEqual(codes(gatesOf(draft, context)), [code], code);
+    assert.equal(
+      sellingRefusal(sellingGates(draft, context)),
+      `selling-${code}`,
+      code
+    );
+  }
+});
+
+test('page lines name no section; section lines name theirs', () => {
+  for (const code of SELLING_GATES) {
+    const context = clear();
+    const [gate] = gatesOf(ONLY[code](context), context);
+    if (
+      [
+        'page-not-paid',
+        'seller-not-ready',
+        'holder-missing',
+        'terms-stale',
+        'policies-missing',
+      ].includes(code)
+    )
+      assert.deepEqual([gate.blockId, gate.section], [null, null], code);
+    else if (code === 'pack-missing')
+      assert.deepEqual([gate.blockId, gate.pack], ['r1', 'media']);
+    else assert.equal(gate.blockId, 'b1', code);
+  }
+});
+
+test('price-changed says the price now, and the summary waits for it', () => {
+  const context = clear();
+  const [gate] = gatesOf(ONLY['price-changed'](context), context);
+  assert.equal(
+    gate.newPrice,
+    formatPrice({ amount: MADE_UP_NEW_AMOUNT, currency: 'usd' })
+  );
+  // A retired price, the variant selling at another one now, is the same.
+  const retired = clear();
+  retired.items.item1?.variants[0].prices.splice(0, 1, {
+    id: 'p2',
+    currency: 'usd',
+    amount: MADE_UP_NEW_AMOUNT,
+  });
+  assert.deepEqual(codes(gatesOf(draftOf(sellingBlock()), retired)), [
+    'price-changed',
+  ]);
+  // Another product than the one confirmed asks for a new confirmation.
+  const other = clear();
+  const confirmed = other.confirmations.b1;
+  other.confirmations = { b1: { ...confirmed, itemId: 'item9' } };
+  assert.deepEqual(codes(gatesOf(draftOf(sellingBlock()), other)), [
+    'section-unconfirmed',
+  ]);
+});
+
+test('a product that is gone, another seller’s or no sell at all', () => {
+  const gone = clear();
+  gone.items.item1?.variants.splice(0);
+  assert.deepEqual(codes(gatesOf(draftOf(sellingBlock()), gone)), [
+    'product-gone',
+  ]);
+  const theirs = clear();
+  const item = theirs.items.item1;
+  assert.ok(item);
+  item.seller = { type: 'workspace', id: 'b'.repeat(24) };
+  assert.deepEqual(codes(gatesOf(draftOf(sellingBlock()), theirs)), [
+    'sell-kind',
+  ]);
+  const credits = clear();
+  assert.deepEqual(
+    codes(
+      gatesOf(
+        draftOf(sellingBlock('b1', { sell: { creditPackageId: 'cr1' } })),
+        credits
+      )
+    ),
+    ['sell-kind']
+  );
+  // A selling section before Put on sale.
+  const fresh = clear();
+  assert.deepEqual(
+    codes(
+      gatesOf(draftOf({ id: 'b1', type: 'pricing-table', props: {} }), fresh)
+    ),
+    ['section-unconfirmed']
+  );
+});
+
+test('a seller that can’t sell isn’t also asked for its holder', () => {
+  const context = clear();
+  context.seller = null;
+  context.holder = false;
+  assert.deepEqual(codes(gatesOf(draftOf(sellingBlock()), context)), [
+    'seller-not-ready',
+  ]);
+});
+
+test('payouts paused only warns', () => {
+  const context = clear();
+  context.seller = { canSell: true, payoutsPaused: true };
+  const check = sellingGates(draftOf(sellingBlock()), context);
+  assert.equal(check.state, 'checked');
+  if (check.state !== 'checked') return;
+  assert.deepEqual(check.gates, []);
+  assert.equal(check.payoutsPaused, true);
+  assert.equal(sellingRefusal(check), null);
+});
+
+test('lines come in the gate table’s order, sections in page order', () => {
+  const context = clear();
+  context.paid = false;
+  context.policies.privacy = false;
+  context.confirmations = {};
+  const draft = draftOf(
+    { id: 'r1', type: 'reel-grid', props: {} },
+    sellingBlock('b1'),
+    sellingBlock('b2')
+  );
+  const gates = gatesOf(draft, context);
+  assert.deepEqual(codes(gates), [
+    'page-not-paid',
+    'section-unconfirmed',
+    'section-unconfirmed',
+    'policies-missing',
+    'pack-missing',
+  ]);
+  assert.deepEqual(
+    gates
+      .filter((gate) => gate.code === 'section-unconfirmed')
+      .map((gate) => gate.blockId),
+    ['b1', 'b2']
+  );
+});
+
+test('a page with only pack sections asks only about packs', () => {
+  const context = clear();
+  context.paid = false;
+  context.open = false;
+  context.seller = null;
+  const draft = draftOf({ id: 'r1', type: 'reel-grid', props: {} });
+  assert.deepEqual(codes(gatesOf(draft, context)), ['pack-missing']);
+  context.packs = { known: true, owned: ['media'] };
+  assert.deepEqual(gatesOf(draft, context), []);
+});
+
+test('anything the check can’t answer fails closed', () => {
+  const draft = draftOf(sellingBlock());
+  assert.deepEqual(sellingGates(draft, null), { state: 'cant-check' });
+  // A section added since the context was read: its item wasn't read.
+  const unread = clear();
+  unread.items = {};
+  assert.deepEqual(sellingGates(draft, unread), { state: 'cant-check' });
+  // Packs the entitlement couldn't say.
+  const packs = clear();
+  packs.packs = { known: false };
+  assert.deepEqual(
+    sellingGates(draftOf({ id: 'r1', type: 'reel-grid', props: {} }), packs),
+    { state: 'cant-check' }
+  );
+  assert.equal(sellingRefusal({ state: 'cant-check' }), 'selling-cant-check');
+});

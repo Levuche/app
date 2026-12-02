@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
+import { expectNoA11yViolations } from './a11y';
 
 // The page editor's left column (Sections or Design) and the draft it
 // shows after leaving and coming back, against the stand-in Buildbase
@@ -166,4 +167,183 @@ test('a link typed without https:// is completed when you leave the field', asyn
   await address.press('Tab');
   await expect(address).toHaveValue('cakes please');
   await expect(field.getByText('That isn’t a full link.')).toBeVisible();
+});
+
+test('an open section’s settings are in Content, Style and More tabs (#175)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Tabs');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  const tab = (name: string) => profile.getByRole('tab', { name });
+  // Profile is open on load, on Content: its name, not its colours.
+  await expect(tab('Content')).toHaveAttribute('aria-selected', 'true');
+  await expect(profile.getByLabel(/^Name \(needed\)$/)).toBeVisible();
+  await expect(profile.getByLabel('Name colour', { exact: true })).toHaveCount(
+    0
+  );
+
+  // Arrow keys move along the tabs.
+  await tab('Content').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tab('Style')).toBeFocused();
+  await expect(tab('Style')).toHaveAttribute('aria-selected', 'true');
+  await expect(
+    profile.getByLabel('Name colour', { exact: true })
+  ).toBeVisible();
+  await expect(profile.getByLabel('Colours', { exact: true })).toBeVisible();
+  await expectNoA11yViolations(page);
+  await page.keyboard.press('End');
+  await expect(tab('More')).toHaveAttribute('aria-selected', 'true');
+  await expect(
+    profile.getByRole('group', { name: 'Hide on', exact: true })
+  ).toBeVisible();
+
+  // A part picked on the page opens the tab that holds its setting.
+  await tab('Style').click();
+  await seePreview(page);
+  await page
+    .locator('[data-preview-screen] [data-block="creator-header"]')
+    .locator('[data-edit="avatar"]')
+    .click();
+  await expect(tab('Content')).toHaveAttribute('aria-selected', 'true');
+  await expect(profile.getByLabel(/^Profile picture/)).toBeFocused();
+});
+
+test('a choice shows every option as buttons, and Auto leaves it out (#176)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Choices');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  await profile.getByRole('tab', { name: 'Style' }).click();
+  const size = profile.getByRole('radiogroup', { name: 'Size', exact: true });
+  await expect(size.getByRole('radio', { name: 'Auto' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  );
+  await size.getByRole('radio', { name: 'Large' }).click();
+  await expect(size.getByRole('radio', { name: 'Large' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  );
+  await saved(page);
+  await seePreview(page);
+  const block = page.locator(
+    '[data-preview-screen] [data-block="creator-header"]'
+  );
+  await expect(block).toHaveAttribute('data-block-size', 'lg');
+
+  // Arrow keys move along and pick; Auto takes the size off again.
+  await page.goto(`/sites/${id}/edit`);
+  await profile.getByRole('tab', { name: 'Style' }).click();
+  await size.getByRole('radio', { name: 'Large' }).focus();
+  await page.keyboard.press('Home');
+  await expect(size.getByRole('radio', { name: 'Auto' })).toBeFocused();
+  await expect(size.getByRole('radio', { name: 'Auto' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  );
+  await saved(page);
+
+  // Colours are swatches of the page's own colours, named by their option.
+  await expect(
+    profile
+      .getByRole('radiogroup', { name: 'Colours', exact: true })
+      .getByRole('radio', { name: 'Accent' })
+  ).toBeVisible();
+  await expectNoA11yViolations(page);
+
+  await seePreview(page);
+  await expect(block).not.toHaveAttribute('data-block-size', 'lg');
+});
+
+test('switches, chips, and settings that show once another is set (#177)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Switches');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  const tick = profile.getByRole('switch', { name: 'Verified tick' });
+  const words = profile.getByLabel('What screen readers say for the tick');
+  await expect(tick).toHaveAttribute('aria-checked', 'false');
+  await expect(words).toHaveCount(0);
+  await tick.click();
+  await expect(tick).toHaveAttribute('aria-checked', 'true');
+  await expect(words).toBeVisible();
+  await saved(page);
+  // The row's label switches it too.
+  await profile.getByText('Verified tick', { exact: true }).click();
+  await expect(tick).toHaveAttribute('aria-checked', 'false');
+  await expect(words).toHaveCount(0);
+  await saved(page);
+
+  await profile.getByRole('tab', { name: 'More' }).click();
+  const hideOn = profile.getByRole('group', { name: 'Hide on', exact: true });
+  const phones = hideOn.getByRole('button', { name: 'Phones' });
+  await expect(phones).toHaveAttribute('aria-pressed', 'false');
+  await phones.click();
+  await expect(phones).toHaveAttribute('aria-pressed', 'true');
+  await saved(page);
+  await expectNoA11yViolations(page);
+});
+
+test('a ranged number is a slider, and a colour opens the page’s colours (#178)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Sliders');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  await profile.getByRole('tab', { name: 'Style' }).click();
+
+  // The slider and its box move together; arrows move the slider.
+  const size = profile.getByRole('slider', { name: 'Picture size' });
+  const exact = profile
+    .locator('[data-setting="avatarSize"]')
+    .getByRole('spinbutton', { name: 'Exact value' });
+  await expect(size).toHaveValue('76');
+  await size.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(size).toHaveValue('80');
+  await expect(exact).toHaveValue('80');
+  await exact.fill('120');
+  await expect(size).toHaveValue('120');
+  await saved(page);
+
+  // The swatch opens the page's colours; Escape gives focus back.
+  const tint = profile.locator('[data-setting="nameTint"]');
+  const swatch = tint.getByRole('button', { name: 'Choose a colour' });
+  const code = profile.getByLabel('Own name colour', { exact: true });
+  await swatch.click();
+  const colours = page.getByRole('dialog', { name: 'Own name colour' });
+  await expect(colours).toBeVisible();
+  await expectNoA11yViolations(page);
+  await page.keyboard.press('Escape');
+  await expect(colours).toBeHidden();
+  await expect(swatch).toBeFocused();
+  await page.keyboard.press('Enter');
+  await colours.getByRole('button', { name: 'Accent' }).click();
+  await expect(colours).toBeHidden();
+  await expect(code).toHaveValue(/^#[0-9a-f]{6}$/);
+  await saved(page);
+
+  // A typed code is kept as typed; one that can't be read says so.
+  await code.fill('#zz0000');
+  await code.blur();
+  await expect(tint.getByText(/isn’t a colour code/)).toBeVisible();
+  await code.fill('#123456');
+  await saved(page);
+  await page.reload();
+  await profile.getByRole('tab', { name: 'Style' }).click();
+  await expect(code).toHaveValue('#123456');
+  await expect(
+    profile.getByRole('slider', { name: 'Picture size' })
+  ).toHaveValue('120');
+
+  await seePreview(page);
+  await expect(
+    page
+      .locator('[data-preview-screen] [data-block="creator-header"]')
+      .locator('[data-edit="avatar"]')
+  ).toHaveAttribute('style', /width:\s*120px/);
 });

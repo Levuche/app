@@ -55,6 +55,42 @@ const blockList = (page: Page) =>
       items.map((item) => item.getAttribute('data-editor-block'))
     );
 
+test('a creator starts a page from the video layout (#18)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  await page.goto('/new');
+  const layouts = page.locator('[data-starting-layouts]');
+  // Links is picked to begin with, and every layout says what it holds.
+  await expect(
+    layouts.getByRole('radio', { name: 'Links', exact: true })
+  ).toBeChecked();
+  await expect(layouts.getByRole('radio')).toHaveCount(4);
+  await expectNoA11yViolations(page);
+
+  await page.getByLabel('Page name').fill('Theo films');
+  await page.getByLabel('Address').fill(newHandle());
+  // The drawing covers the radio itself, as the label it is.
+  await layouts.locator('[data-layout="video"]').click();
+  await expect(
+    layouts.getByRole('radio', { name: 'Video creator' })
+  ).toBeChecked();
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await page.goto(page.url().replace(/\/brand\?start=1$/, '/edit'));
+
+  // The video waits first, then the accounts and links, all empty.
+  expect(await blockList(page)).toEqual([
+    'creator-header',
+    'youtube-video',
+    'social-icons',
+    'link-list',
+  ]);
+  await expect(page.locator('[data-preview-screen]')).toContainText(
+    'Add links to show this section.'
+  );
+});
+
 test('a creator fills in their links and sees them in the preview', async ({
   page,
   isMobile,
@@ -443,7 +479,19 @@ test('a creator picks a look, a colour and a layout on the Design tab (#3)', asy
 
   // Another look, then a colour of the creator's own and one column.
   await page.locator('[data-look="clean"]').click();
+  // A ready colour is one tap, and shows which one is in use.
+  const accents = page.getByRole('group', { name: 'Ready accent colours' });
+  await accents.getByRole('button', { name: 'Violet' }).click();
+  await expect(page.getByLabel('Buttons and links')).toHaveValue('#7c3aed');
+  await expect(accents.getByRole('button', { name: 'Violet' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
   await page.getByLabel('Buttons and links').fill('#1d4ed8');
+  await expect(accents.getByRole('button', { name: 'Violet' })).toHaveAttribute(
+    'aria-pressed',
+    'false'
+  );
   await expect(
     page.getByRole('button', { name: 'Use Clean’s colours again' })
   ).toBeVisible();
@@ -701,6 +749,52 @@ test('a creator runs two colours behind the page (#3)', async ({ page }) => {
   await backgrounds.getByRole('radio', { name: /^Fade/ }).check();
   await expect(way).toHaveCount(0);
   await expect(drift).toHaveCount(0);
+});
+
+test('a creator puts twinkling stars behind the page (#3)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Stars');
+  await page.goto(`/sites/${id}/edit?tab=design`);
+  const backgrounds = page.locator('[data-page-backgrounds]');
+  await backgrounds.getByRole('radio', { name: /^Stars/ }).check();
+  // They twinkle as the page opens unless the creator says otherwise.
+  const twinkle = page.getByRole('checkbox', {
+    name: /^Twinkle as the page opens/,
+  });
+  await expect(twinkle).toBeChecked();
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  // Drawn in the page's colours, under the words.
+  await seePreview(page);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  await expect(preview).toHaveAttribute('data-page-background', 'pattern');
+  await expect(preview).toHaveAttribute('data-page-pattern', 'stars');
+  await expect(preview).toHaveAttribute('data-page-background-move', 'true');
+  await expect(preview).toHaveAttribute('style', /--page-ink:\s*color-mix\(/);
+  const mask = await preview.evaluate((element) => {
+    const layer = getComputedStyle(element, '::before');
+    return layer.maskImage || layer.webkitMaskImage;
+  });
+  expect(mask).toContain('data:image/svg+xml');
+  const edit = page
+    .locator('[data-editor-bar]')
+    .getByRole('button', { name: 'Edit', exact: true });
+  if (await edit.isVisible()) await edit.click();
+
+  // Still stars are kept through a reload; other backgrounds have no twinkle.
+  await twinkle.uncheck();
+  await saved(page);
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(
+    backgrounds.getByRole('radio', { name: /^Stars/ })
+  ).toBeChecked();
+  await expect(twinkle).not.toBeChecked();
+  await backgrounds.getByRole('radio', { name: /^Dots/ }).check();
+  await expect(twinkle).toHaveCount(0);
 });
 
 test('a creator puts their own picture behind the page (#3)', async ({

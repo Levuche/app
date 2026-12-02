@@ -14,6 +14,8 @@ import {
 } from '@/lib/background-pictures';
 import { buttonClasses } from '@/lib/button';
 import {
+  ACCENT_PRESETS,
+  BACKGROUND_PRESETS,
   DESIGN_FONTS,
   DESIGN_SCHEMES,
   designColors,
@@ -27,18 +29,21 @@ import {
   glowCorner,
   gradientAngle,
   gradientMoves,
+  starsTwinkle,
   hasOwnColors,
   PAGE_BACKGROUNDS,
   type PageDesign,
   PICTURE_COVERS,
   PICTURE_POSITIONS,
   pictureCover,
+  readableOn,
   withAccent,
   withBackground,
   withFont,
   withGlowCorner,
   withGradientAngle,
   withGradientMove,
+  withStarsTwinkle,
   withLook,
   withLookColors,
   withPageBackground,
@@ -108,10 +113,16 @@ export function DesignPanel({
   const scheme = designScheme(design);
   const both = scheme === 'auto';
   const colors = designColors(design, both ? version : 'light');
+  const pageFallback = version === 'dark' && both ? '#0f1020' : '#ffffff';
+  // A dark page gets the brighter set of ready accents.
+  const darkPage =
+    readableOn((colors.bg && colorHex(colors.bg)) || pageFallback) ===
+    '#ffffff';
   const font = designFont(design);
   const corner = glowCorner(design);
   const angle = gradientAngle(design);
   const moves = gradientMoves(design);
+  const twinkles = starsTwinkle(design);
   const picture = designPicture(design);
   // The last picture, so picking another background and back keeps it,
   // with its cover and position.
@@ -225,7 +236,9 @@ export function DesignPanel({
             id="design-accent"
             label="Buttons and links"
             value={colors.accent}
-            fallback={version === 'dark' && both ? '#60a5fa' : '#2563eb'}
+            fallback={darkPage ? '#60a5fa' : '#2563eb'}
+            presets={ACCENT_PRESETS[darkPage ? 'dark' : 'light']}
+            presetsLabel="Ready accent colours"
             onChange={(hex) =>
               onDesign(withAccent(design, hex, both ? version : 'light'))
             }
@@ -234,7 +247,9 @@ export function DesignPanel({
             id="design-bg"
             label="Page background"
             value={colors.bg}
-            fallback={version === 'dark' && both ? '#0f1020' : '#ffffff'}
+            fallback={pageFallback}
+            presets={BACKGROUND_PRESETS}
+            presetsLabel="Ready page colours"
             onChange={(hex) =>
               onDesign(withBackground(design, hex, both ? version : 'light'))
             }
@@ -454,6 +469,26 @@ export function DesignPanel({
             </label>
           </>
         ) : null}
+        {twinkles !== undefined ? (
+          <label className="mt-3 ml-8 flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              data-stars-twinkle
+              checked={twinkles}
+              onChange={(event) =>
+                onDesign(withStarsTwinkle(design, event.target.checked))
+              }
+              className="mt-0.5 size-5 shrink-0"
+            />
+            <span className="flex flex-col">
+              <span className="font-semibold">Twinkle as the page opens</span>
+              <span className={hint}>
+                Under five seconds, and never for visitors who ask for less
+                motion.
+              </span>
+            </span>
+          </label>
+        ) : null}
         {corner ? (
           <fieldset className="mt-4 ml-8 border-0 p-0">
             <legend className={legend}>Where the glow starts</legend>
@@ -488,12 +523,21 @@ export function DesignPanel({
                 className="peer sr-only"
               />
               <span className={`${tile} items-start`}>
-                <span
-                  aria-hidden
-                  className="text-title leading-none font-bold"
-                  style={{ fontFamily: one.font }}
-                >
-                  Aa
+                <span aria-hidden className="flex items-baseline gap-1.5">
+                  <span
+                    className="text-title leading-none font-bold"
+                    style={{ fontFamily: one.display ?? one.font }}
+                  >
+                    Aa
+                  </span>
+                  {one.display ? (
+                    <span
+                      className="text-lv-text-2 leading-none"
+                      style={{ fontFamily: one.font }}
+                    >
+                      Aa
+                    </span>
+                  ) : null}
                 </span>
                 <span className="font-semibold">{one.label}</span>
               </span>
@@ -524,33 +568,69 @@ export function DesignPanel({
   );
 }
 
+/**
+ * A colour picker with a row of ready colours under it: one tap sets one
+ * (#3, #18). The ready colour in use shows pressed.
+ */
 function ColorField({
   id,
   label,
   value,
   fallback,
+  presets,
+  presetsLabel,
   onChange,
 }: {
   id: string;
   label: string;
   value: string | undefined;
   fallback: string;
+  presets: readonly { name: string; hex: string }[];
+  presetsLabel: string;
   onChange: (hex: string) => void;
 }) {
   const hex = (value && colorHex(value)) || fallback;
   return (
-    <div className="flex items-center gap-3">
-      <input
-        id={id}
-        type="color"
-        value={hex}
-        onChange={(event) => onChange(event.target.value)}
-        className="border-lv-field-border rounded-tile size-12 shrink-0 cursor-pointer border-2 bg-transparent p-1 disabled:cursor-default"
-      />
-      <label htmlFor={id} className="flex flex-col">
-        <span className="font-semibold">{label}</span>
-        <span className="text-lv-text-2 text-small font-mono">{hex}</span>
-      </label>
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-3">
+        <input
+          id={id}
+          type="color"
+          value={hex}
+          onChange={(event) => onChange(event.target.value)}
+          className="border-lv-field-border rounded-tile size-12 shrink-0 cursor-pointer border-2 bg-transparent p-1 disabled:cursor-default"
+        />
+        <label htmlFor={id} className="flex flex-col">
+          <span className="font-semibold">{label}</span>
+          <span className="text-lv-text-2 text-small font-mono">{hex}</span>
+        </label>
+      </div>
+      <div
+        role="group"
+        aria-label={presetsLabel}
+        data-color-presets={id}
+        className="flex flex-wrap gap-2"
+      >
+        {presets.map((preset) => {
+          const on = preset.hex.toLowerCase() === hex.toLowerCase();
+          return (
+            <button
+              key={preset.hex}
+              type="button"
+              title={preset.name}
+              aria-label={preset.name}
+              aria-pressed={on}
+              onClick={() => onChange(preset.hex)}
+              className={`border-lv-border size-8 cursor-pointer rounded-full border-2 transition-transform duration-150 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:hover:scale-100 motion-reduce:transition-none motion-reduce:hover:scale-100 ${
+                on
+                  ? 'ring-lv-text ring-offset-lv-card ring-2 ring-offset-2'
+                  : ''
+              }`}
+              style={{ background: preset.hex }}
+            />
+          );
+        })}
+      </div>
     </div>
   );
 }

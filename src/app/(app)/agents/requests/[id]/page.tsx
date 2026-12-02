@@ -39,6 +39,16 @@ function outcomeWords(request: AgentRequest) {
       : 'It didn’t work.';
   if (request.status !== 'done') return null;
   const at = typeof outcome.address === 'string' ? outcome.address : null;
+  if (request.tool === 'publish_policy' && typeof outcome.version === 'number')
+    return outcome.on_live_page === true
+      ? `Version ${outcome.version} of the policy is on your live page.`
+      : `Version ${outcome.version} of the policy is published. Visitors see it with your next publish.`;
+  if (request.tool === 'set_policy_on_live_page')
+    return outcome.on_live_page === true
+      ? 'The policy is on your live page.'
+      : 'The policy is off your live page.';
+  if (at && typeof outcome.sends_to === 'string')
+    return `${at} sends visitors to ${outcome.sends_to}.`;
   if (typeof outcome.live_version === 'number')
     return `Version ${outcome.live_version} is live${at ? ` at ${at}` : ''}.`;
   if (outcome.deleted === true)
@@ -51,6 +61,16 @@ function outcomeWords(request: AgentRequest) {
   if (request.tool === 'create_site' && at) return `Your new page is at ${at}.`;
   if (request.tool === 'change_address' && at)
     return `Your page is now at ${at}.`;
+  if (outcome.checkout_started === true)
+    return 'The checkout opened. Once you pay, the page can go live.';
+  if (typeof outcome.invited === 'string')
+    return `We emailed ${outcome.invited} an invitation.`;
+  if (typeof outcome.removed === 'string')
+    return 'They’re no longer on the team.';
+  if (typeof outcome.withdrawn === 'string')
+    return 'The invitation’s link no longer works.';
+  if (request.tool === 'change_team_role' && typeof outcome.role === 'string')
+    return `They’re now ${outcome.role}.`;
   if (outcome.asked === true)
     return 'The Levuche team will look at your page again.';
   return 'Done.';
@@ -92,7 +112,15 @@ export default async function AgentRequestPage({
   const said = Array.isArray(done) ? done[0] : done;
 
   const waiting = request.status === 'pending';
-  const actor = dashboardActor(user, bb.workspace);
+  const actor = dashboardActor(
+    user,
+    bb.workspace,
+    {
+      users: bb.users,
+      invitations: bb.invitations,
+    },
+    bb.addOns
+  );
   let fresh: Fresh | null = null;
   let lines: Awaited<ReturnType<typeof publishLines>> = null;
   if (waiting) {
@@ -198,7 +226,9 @@ export default async function AgentRequestPage({
                 formAction={confirmAgentRequest}
                 className={buttonClasses('primary')}
               >
-                Confirm
+                {request.tool === 'buy_site'
+                  ? 'Confirm and go to checkout'
+                  : 'Confirm'}
               </button>
             </>
           ) : null}

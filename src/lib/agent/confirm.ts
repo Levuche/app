@@ -11,8 +11,10 @@ import type { AgentRequest } from './requests.ts';
 /** The signed-in creator, acting from the dashboard. */
 export const dashboardActor = (
   user: Pick<IUserProfile, 'id'>,
-  workspace: WorkspaceActions
-): Actor => ({ userId: user.id, via: 'dashboard', workspace });
+  workspace: WorkspaceActions,
+  team?: Actor['team'],
+  addOns?: Actor['addOns']
+): Actor => ({ userId: user.id, via: 'dashboard', workspace, team, addOns });
 
 /** What a request comes to now, or why it can't happen now. */
 export type Fresh =
@@ -27,6 +29,15 @@ const BASIS_WORDS: Record<string, string> = {
   status: 'The page went live, offline or was paused.',
   hidden: 'Whether search engines may list the page changed.',
   preview_on: 'The private preview link was turned on or off.',
+  role: 'Their role on the page changed.',
+  member: 'They joined or left the page.',
+  invited: 'Their invitation changed.',
+  paid: 'The page was bought meanwhile.',
+  price: 'The price changed.',
+  short_link: 'The short link changed.',
+  policy_draft: 'The policy’s draft changed.',
+  policy_newest: 'A newer version of the policy was published.',
+  policy_live: 'The policy on the live page changed.',
 };
 
 async function sha256(text: string) {

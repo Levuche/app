@@ -152,6 +152,21 @@ npx wrangler secret put BUILDBASE_API_TOKEN
 npx wrangler secret put REPORT_ALERT_TO
 ```
 
+Selling (#186) is off on a deploy unless its `SELLING` variable is `on`
+(a plain variable, not a secret). Even then a page sells only once staff put
+it in the selling pilot on `/staff` and turn the kill switch on there. For
+the staff pause to pause a page's seller in Buildbase too, the API role of
+`BUILDBASE_API_TOKEN` also needs admin rights for marketplace sellers;
+without them the pause still works on levuche.page and `/staff` says the
+seller was not paused.
+
+`STRIPE_FEE_ESTIMATE` (a plain variable, #198) is Stripe's processing fee
+estimate the app takes off each sale when it shows a creator "You get
+about": JSON `{"percentBps":…,"fixedMinor":…,"currency":"usd"}`, set by the
+owner. Levuche's own fee is never set here: it comes from Buildbase's fee
+rule at runtime. Unset, the nets aren't shown. `SELLER_TERMS_VERSIONS` is
+read only by test builds (`e2e/e2e.env`); leave it unset on a deploy.
+
 ## Deploying again
 
 **Actions** > **Deploy to Cloudflare** > **Run workflow**, then pick `dev` or

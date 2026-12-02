@@ -35,6 +35,10 @@ export interface Actor {
   clientId?: string;
   /** Buildbase, as this creator's session. */
   workspace: WorkspaceActions;
+  /** Buildbase's team calls, as this creator's session, where they're needed. */
+  team?: Pick<ScopedActions, 'users' | 'invitations'>;
+  /** Buildbase's add-on calls, to buy a page, where they're needed. */
+  addOns?: ScopedActions['addOns'];
 }
 
 export type ActorSite = Site &
@@ -81,6 +85,8 @@ export type SiteAccess =
       /** A permission as Buildbase resolves it; admins hold every one. */
       can: (permission: string) => boolean;
       store: ReturnType<typeof siteStore>;
+      /** The workspace's members' user ids (the selling checks' holder). */
+      members: ReadonlySet<string>;
     }
   | {
       ok: false;
@@ -133,5 +139,10 @@ export async function siteAccess(
     can: (permission) =>
       role === 'admin' || me.permissions.includes(permission),
     store,
+    members: new Set(
+      (workspace.users ?? []).map(
+        (user) => (user as { id?: string }).id ?? user._id
+      )
+    ),
   };
 }

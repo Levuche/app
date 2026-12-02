@@ -32,7 +32,12 @@ const {
   gradientAngle,
   withGradientAngle,
   gradientMoves,
+  starsTwinkle,
   withGradientMove,
+  withStarsTwinkle,
+  ACCENT_PRESETS,
+  BACKGROUND_PRESETS,
+  DESIGN_FONTS,
   DESIGN_SCHEMES,
   GRADIENT_ANGLES,
   PAGE_BACKGROUNDS,
@@ -42,6 +47,7 @@ const { appUrl } = await import('./site.ts');
 const { designProblems } = await import('./publish.ts');
 const {
   contrastIssues,
+  contrastRatio,
   pageBackgroundIssues,
   pageBackgroundProps,
   schemeTheme,
@@ -147,9 +153,27 @@ test('going back to the look keeps the font', () => {
 test('a font replaces the look’s second font', () => {
   const bold = lookDesign('bold');
   assert.ok(bold.displayFont);
+  assert.equal(designFont(bold), 'heavy-plain');
   const book = withFont(bold, 'book');
   assert.equal(designFont(book), 'book');
-  assert.equal(book.displayFont, undefined);
+  // Drawn with Book for headings too, not the look's heavy font.
+  assert.equal(designTheme(book).displayFont, designTheme(book).font);
+});
+
+test('a pair puts its display font on headings over plain words', () => {
+  const pair = withFont(lookDesign('clean'), 'book-plain');
+  assert.equal(designFont(pair), 'book-plain');
+  const theme = designTheme(pair);
+  assert.equal(theme.font, designTheme(lookDesign('clean')).font);
+  assert.equal(theme.displayFont, designTheme(lookDesign('paper')).font);
+  // Back to one font for everything.
+  const plain = withFont(pair, 'plain');
+  assert.equal(designFont(plain), 'plain');
+  assert.equal(designTheme(plain).displayFont, theme.font);
+  // Every choice reads back as itself.
+  for (const one of DESIGN_FONTS)
+    assert.equal(designFont(withFont({}, one.id)), one.id, one.id);
+  assert.equal(withFont(pair, 'comic'), pair);
 });
 
 test('colours mix and pick readable words', () => {
@@ -473,6 +497,35 @@ test('a two-colour gradient can drift across once, kept through a save (#3)', ()
   assert.equal(withGradientMove(fade, true), fade);
 });
 
+test('stars twinkle as the page opens by default, kept through a save (#3)', () => {
+  for (const look of ['clean', 'night'] as const) {
+    const stars = withPageBackground(lookDesign(look), 'stars');
+    assert.equal(designPageBackground(stars), 'stars');
+    assert.equal(starsTwinkle(stars), true);
+    assert.deepEqual(designProblems(stars), []);
+    // Saved and read back, then drawn by ui with its twinkle.
+    const read = readDesign(JSON.parse(JSON.stringify(stars)));
+    assert.equal(starsTwinkle(read), true);
+    const drawn = pageBackgroundProps(designTheme(read).background);
+    assert.equal(drawn['data-page-pattern'], 'stars');
+    assert.equal(drawn['data-page-background-move'], 'true');
+    // Still stars stay still once saved.
+    const still = withStarsTwinkle(stars, false);
+    const kept = readDesign(JSON.parse(JSON.stringify(still)));
+    assert.equal(starsTwinkle(kept), false);
+    assert.equal(
+      pageBackgroundProps(designTheme(kept).background)[
+        'data-page-background-move'
+      ],
+      undefined
+    );
+  }
+  // Anything but stars has nothing to twinkle.
+  const dots = withPageBackground(lookDesign('clean'), 'dots');
+  assert.equal(starsTwinkle(dots), undefined);
+  assert.equal(withStarsTwinkle(dots, true), dots);
+});
+
 test('a gradient grows stronger again when the colours allow it', () => {
   const dark = withAccent(
     withPageBackground(lookDesign('clean'), 'gradient'),
@@ -484,4 +537,25 @@ test('a gradient grows stronger again when the colours allow it', () => {
   const strength = (pale.background as { strength: number }).strength;
   assert.ok(strength > soft, `${strength} > ${soft}`);
   assert.deepEqual(designProblems(pale), []);
+});
+
+test('each ready colour reads well where it is offered', () => {
+  // Accents as buttons against the page (3:1), for light and dark pages.
+  for (const [version, bg] of [
+    ['light', '#ffffff'],
+    ['dark', '#0f1020'],
+  ] as const)
+    for (const { name, hex } of ACCENT_PRESETS[version]) {
+      assert.ok((contrastRatio(hex, bg) ?? 0) >= 3, `${version} ${name}`);
+      // A tap keeps the colour as it is: nothing needs moving to read.
+      const picked = withAccent(withBackground(lookDesign('clean'), bg), hex);
+      assert.equal(designColors(picked).accent, hex, `${version} ${name}`);
+    }
+  // Page colours are four light ones, then four dark ones.
+  assert.deepEqual(
+    BACKGROUND_PRESETS.map(({ hex }) => readableOn(hex) === '#ffffff'),
+    [false, false, false, false, true, true, true, true]
+  );
+  const names = BACKGROUND_PRESETS.map(({ name }) => name);
+  assert.equal(new Set(names).size, names.length);
 });
