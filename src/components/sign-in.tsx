@@ -1,6 +1,6 @@
 'use client';
 
-import { useSaaSAuth } from '@buildbase/sdk/react';
+import { AuthStatus, useSaaSAuth } from '@buildbase/sdk/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useTransition } from 'react';
 import { buttonClasses } from '@/lib/button';
@@ -51,8 +51,15 @@ export function SignInButton() {
     );
   }
 
-  const busy =
-    auth.isLoading || auth.isRedirecting || auth.isAuthenticated || refreshing;
+  // Off while the browser asks whether there is a session, and while
+  // signing in. It reads "Signing in…" only once signing in has started;
+  // both words take the same room, so the button never changes size.
+  const signingIn =
+    auth.isRedirecting ||
+    auth.isAuthenticated ||
+    auth.status === AuthStatus.authenticating ||
+    refreshing;
+  const busy = auth.isLoading || signingIn;
   return (
     <button
       type="button"
@@ -64,7 +71,14 @@ export function SignInButton() {
         void auth.signIn(`${pathname}${search}${hash}`);
       }}
     >
-      {busy ? 'Signing in…' : 'Sign in'}
+      <span className="grid justify-items-center">
+        <span className="col-start-1 row-start-1">
+          {signingIn ? 'Signing in…' : 'Sign in'}
+        </span>
+        <span aria-hidden className="invisible col-start-1 row-start-1">
+          Signing in…
+        </span>
+      </span>
     </button>
   );
 }

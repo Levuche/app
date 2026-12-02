@@ -164,4 +164,9 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   with tokens minted with the made-up `SYSTEM_SECRET` in `e2e/e2e.env`; the
   stand-in Buildbase treats any `e2e-*` session as a creator. JSON-RPC POST
   with `Accept: application/json, text/event-stream`.
+  Each `e2e-*` session is a creator of its own, with the id `creator()` in
+  `e2e/mock-buildbase.mjs` makes from it; a token's user id must be that one
+  (`creatorOf(session)` in `agent.spec.ts`). Requests and modes are kept per
+  user id, so a token naming anyone else files requests the signed-in page
+  can't open (the confirm page answers 404).
 - On a deployed Worker: `npx @buildbase/sdk agent doctor --url <app>/mcp`.

@@ -20,7 +20,7 @@ test.describe('home, signed out', () => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto('/');
       await expect(page.locator('html')).toHaveAttribute('data-lv', scheme);
-      // The button stays off ("Signing in…") until the browser has asked
+      // The button stays off until the browser has asked
       // Buildbase whether there is a session. On a preview that answer comes
       // over the network, sometimes just as axe runs, and axe skips a
       // disabled button. Check the settled page, with the button on.
