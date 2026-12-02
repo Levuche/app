@@ -182,3 +182,47 @@ loads only on app.levuche.com; app-dev uses the dev client and stays
 untracked unless a tag is attached there too. The cookie banner asks before
 anything sets a cookie (Google tags start in Consent Mode with cookies off),
 and "Cookie settings" in the account menu opens it again.
+
+Microsoft Clarity is a tag in the same place, attached to the dev client
+first. Its hosts are in the CSP (`scripts.clarity.ms`, `*.clarity.ms`),
+which the SDK's own list misses.
+
+## Errors (New Relic)
+
+Errors and page timings from creators' browsers go to New Relic Browser
+(`src/lib/new-relic.ts`), the way Buildbase's own console does it. It is
+off until these repository variables are set; the dev deploy job passes
+them, production doesn't yet:
+
+| Variable                | What                                                 |
+| ----------------------- | ---------------------------------------------------- |
+| `NEW_RELIC_ACCOUNT_ID`  | the New Relic account id (a number)                  |
+| `NEW_RELIC_BROWSER_KEY` | the browser license key, `NRJS-…` (public by design) |
+| `NEW_RELIC_APP_ID`      | the app's own browser application id (a number)      |
+| `NEW_RELIC_REGION`      | `eu` for an EU account; empty for US                 |
+
+They come from New Relic's browser app setup ("copy/paste" method). The
+agent sets no cookies and records no sessions, so it isn't behind the
+cookie banner. It hides draft and upload tokens before anything leaves the
+page. `src/app/error.tsx` and `src/app/global-error.tsx` send the error
+with where it was caught and the code the page shows.
+
+Readable stack traces (#165): with the GitHub secret
+`NEW_RELIC_USER_API_KEY` (a New Relic **user** key) set, the dev build
+makes browser source maps, `scripts/new-relic-sourcemaps.mjs` sends them to
+New Relic, and deletes every `.map` before the deploy, so none is served.
+Without the secret no maps are built. A failed upload never stops a deploy.
+
+Server errors from the Workers stay in Cloudflare's Workers observability.
+Sending them to New Relic too is a Cloudflare setting, not code: see #204.
+
+## Live chat (Crisp)
+
+"Chat with us" in the account menu opens Crisp (`src/lib/crisp.ts`), the
+way Buildbase's console offers it. It shows only when the repository
+variable `CRISP_WEBSITE_ID` is set (Crisp > Settings > Website settings >
+Setup instructions, a public id); the dev deploy job passes it, production
+doesn't yet. Crisp loads on the first press, so nobody who never chats gets
+its cookies. It is told the Buildbase user id, never an email or a name,
+and signing out resets its session. Its hosts are in the CSP
+(`client.crisp.chat`, `*.crisp.chat` over https and wss).
