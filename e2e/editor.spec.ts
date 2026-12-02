@@ -479,7 +479,19 @@ test('a creator picks a look, a colour and a layout on the Design tab (#3)', asy
 
   // Another look, then a colour of the creator's own and one column.
   await page.locator('[data-look="clean"]').click();
+  // A ready colour is one tap, and shows which one is in use.
+  const accents = page.getByRole('group', { name: 'Ready accent colours' });
+  await accents.getByRole('button', { name: 'Violet' }).click();
+  await expect(page.getByLabel('Buttons and links')).toHaveValue('#7c3aed');
+  await expect(accents.getByRole('button', { name: 'Violet' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
   await page.getByLabel('Buttons and links').fill('#1d4ed8');
+  await expect(accents.getByRole('button', { name: 'Violet' })).toHaveAttribute(
+    'aria-pressed',
+    'false'
+  );
   await expect(
     page.getByRole('button', { name: 'Use Clean’s colours again' })
   ).toBeVisible();
