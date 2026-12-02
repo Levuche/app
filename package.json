@@ -33,17 +33,17 @@
   "dependencies": {
     "@buildbase/sdk": "^1.9.0",
     "@levuche/kit": "github:Levuche/kit#v0.3.1",
-    "@levuche/ui": "github:Levuche/ui#1b2ab12c1ef6cdb2778f3d02a7e244e9cb523853",
+    "@levuche/ui": "github:Levuche/ui#1090669bdc64c29b6e6a94e40e404dcaba3c4655",
     "clsx": "^2.1.1",
     "next": "16.4.6",
     "next-themes": "^0.4.6",
-    "react": "19.2.3",
-    "react-dom": "19.2.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "tailwind-merge": "^3.4.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.11.0",
-    "@cloudflare/workers-types": "^5.20261125.1",
+    "@cloudflare/workers-types": "^5.20261201.1",
     "@opennextjs/cloudflare": "^1.20.19",
     "@playwright/test": "^1.57.0",
     "@tailwindcss/postcss": "^4",
@@ -53,9 +53,9 @@
     "eslint": "^9",
     "eslint-config-next": "^16.2.9",
     "prettier": "^3.8.1",
-    "prettier-plugin-tailwindcss": "^0.7.2",
+    "prettier-plugin-tailwindcss": "^0.8.1",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "wrangler": "^4.166.0"
+    "wrangler": "^4.170.0"
   }
 }

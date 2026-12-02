@@ -659,6 +659,63 @@ test('a creator uploads a profile picture (#24)', async ({ page, request }) => {
   expect(missing.status()).toBe(404);
 });
 
+test('a creator puts their own picture behind the page (#3)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Behind the page');
+  await page.goto(`/sites/${id}/edit?tab=design`);
+  const backgrounds = page.locator('[data-page-backgrounds]');
+  await backgrounds.getByRole('radio', { name: /^Your picture/ }).check();
+  await page.getByLabel('Upload picture', { exact: true }).setInputFiles({
+    name: 'beach.png',
+    mimeType: 'image/png',
+    buffer: PNG,
+  });
+  await expect(
+    backgrounds.getByRole('status').filter({ hasText: 'Uploaded.' })
+  ).toBeVisible();
+  await expect(
+    backgrounds.getByRole('img', { name: 'Your background picture' })
+  ).toHaveAttribute('src', new RegExp(`^${APP}/files/[0-9a-f-]{36}$`));
+  await saved(page);
+
+  // Drawn behind every section, under the page colour.
+  await seePreview(page);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  await expect(preview).toHaveAttribute('data-page-background', 'image');
+  await expect(preview).toHaveAttribute('style', /--page-picture:\s*url\(/);
+  const edit = page
+    .locator('[data-editor-bar]')
+    .getByRole('button', { name: 'Edit', exact: true });
+  if (await edit.isVisible()) await edit.click();
+
+  // More colour over it, and its top showing.
+  const cover = page.getByRole('group', { name: 'Page colour over it' });
+  await cover.getByRole('radio', { name: 'More colour' }).check();
+  await page
+    .getByRole('group', { name: 'Which part shows' })
+    .getByRole('radio', { name: 'Top' })
+    .check();
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  // Saved as the draft; another background and back keeps the picture.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(
+    backgrounds.getByRole('radio', { name: /^Your picture/ })
+  ).toBeChecked();
+  await expect(cover.getByRole('radio', { name: 'More colour' })).toBeChecked();
+  await backgrounds.getByRole('radio', { name: /^Dots/ }).check();
+  await expect(page.locator('[data-page-picture]')).toHaveCount(0);
+  await backgrounds.getByRole('radio', { name: /^Your picture/ }).check();
+  await expect(
+    backgrounds.getByRole('img', { name: 'Your background picture' })
+  ).toBeVisible();
+  await expect(cover.getByRole('radio', { name: 'More colour' })).toBeChecked();
+});
+
 test('a section’s Edit button on the page brings back the Sections tab', async ({
   page,
 }) => {

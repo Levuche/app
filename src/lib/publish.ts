@@ -38,11 +38,20 @@ export function ownFiles(props: unknown): string[] {
   return [...ids];
 }
 
-/** Every uploaded picture the draft shows, to look up with keptFiles. */
-export const draftFiles = (draft: SiteSnapshot) =>
-  draft.pages.flatMap((page) =>
+/** What the list says when the page's background picture has gone. */
+export const MISSING_BACKGROUND =
+  'Your background picture has gone. Upload it again or pick another background.';
+
+/**
+ * Every uploaded picture the draft shows, its background picture
+ * included, to look up with keptFiles.
+ */
+export const draftFiles = (draft: SiteSnapshot) => [
+  ...ownFiles(readDesign(draft.theme).background),
+  ...draft.pages.flatMap((page) =>
     page.blocks.flatMap((block) => ownFiles(block.props))
-  );
+  ),
+];
 
 /**
  * Colours on the page too faint to read (#21), in a creator's words. The
@@ -86,7 +95,10 @@ export function publishProblems(
         problems: ['Add at least one section to your page.'],
       });
   }
-  const design = designProblems(readDesign(draft.theme));
+  const theme = readDesign(draft.theme);
+  const design = designProblems(theme);
+  if (kept && ownFiles(theme.background).some((id) => !kept.has(id)))
+    design.unshift(MISSING_BACKGROUND);
   if (design.length)
     fixes.push({ blockId: null, label: DESIGN_FIX, problems: design });
   return fixes;

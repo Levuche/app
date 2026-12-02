@@ -256,7 +256,7 @@ test.describe('from the app', () => {
     await expect(panel(page)).toBeHidden();
     await expect(help).toBeFocused();
 
-    await page.goto(`${overview}/policies/new`);
+    await page.goto(`${overview}/settings?open=policies`);
     await expect(
       page.getByRole('link', { name: 'Help: Your policies' })
     ).toHaveAttribute('href', '/help/policies');
