@@ -11,8 +11,9 @@ import type { AgentRequest } from './requests.ts';
 /** The signed-in creator, acting from the dashboard. */
 export const dashboardActor = (
   user: Pick<IUserProfile, 'id'>,
-  workspace: WorkspaceActions
-): Actor => ({ userId: user.id, via: 'dashboard', workspace });
+  workspace: WorkspaceActions,
+  team?: Actor['team']
+): Actor => ({ userId: user.id, via: 'dashboard', workspace, team });
 
 /** What a request comes to now, or why it can't happen now. */
 export type Fresh =
@@ -27,6 +28,9 @@ const BASIS_WORDS: Record<string, string> = {
   status: 'The page went live, offline or was paused.',
   hidden: 'Whether search engines may list the page changed.',
   preview_on: 'The private preview link was turned on or off.',
+  role: 'Their role on the page changed.',
+  member: 'They joined or left the page.',
+  invited: 'Their invitation changed.',
 };
 
 async function sha256(text: string) {

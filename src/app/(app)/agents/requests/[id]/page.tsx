@@ -51,6 +51,14 @@ function outcomeWords(request: AgentRequest) {
   if (request.tool === 'create_site' && at) return `Your new page is at ${at}.`;
   if (request.tool === 'change_address' && at)
     return `Your page is now at ${at}.`;
+  if (typeof outcome.invited === 'string')
+    return `We emailed ${outcome.invited} an invitation.`;
+  if (typeof outcome.removed === 'string')
+    return 'They’re no longer on the team.';
+  if (typeof outcome.withdrawn === 'string')
+    return 'The invitation’s link no longer works.';
+  if (request.tool === 'change_team_role' && typeof outcome.role === 'string')
+    return `They’re now ${outcome.role}.`;
   if (outcome.asked === true)
     return 'The Levuche team will look at your page again.';
   return 'Done.';
@@ -92,7 +100,10 @@ export default async function AgentRequestPage({
   const said = Array.isArray(done) ? done[0] : done;
 
   const waiting = request.status === 'pending';
-  const actor = dashboardActor(user, bb.workspace);
+  const actor = dashboardActor(user, bb.workspace, {
+    users: bb.users,
+    invitations: bb.invitations,
+  });
   let fresh: Fresh | null = null;
   let lines: Awaited<ReturnType<typeof publishLines>> = null;
   if (waiting) {

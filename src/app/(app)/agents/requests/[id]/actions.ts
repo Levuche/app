@@ -39,7 +39,10 @@ export async function confirmAgentRequest(form: FormData) {
     back(id);
   }
 
-  const actor = dashboardActor(user, bb.workspace);
+  const actor = dashboardActor(user, bb.workspace, {
+    users: bb.users,
+    invitations: bb.invitations,
+  });
   const env = { db, files: await fileBucket().catch(() => undefined) };
   const fresh = await freshRequest(request, actor, env);
   if (!fresh.ok) back(id, 'cant');
