@@ -15,11 +15,16 @@ export const SITE_EDIT = 'app:site:edit';
 /** A workspace id: 24 hex characters. */
 export const isWorkspaceId = (value: string) => /^[0-9a-f]{24}$/.test(value);
 
-/** The Buildbase calls a site check needs, for this session. */
+/**
+ * The Buildbase calls a site check needs, for this session, and the two a
+ * new page needs (making its workspace, and removing it again if the page
+ * can't be made).
+ */
 export type WorkspaceActions = Pick<
   ScopedActions['workspace'],
   'list' | 'get' | 'permissions'
->;
+> &
+  Partial<Pick<ScopedActions['workspace'], 'create' | 'delete'>>;
 
 /** Who is acting: the creator, from the dashboard or through an agent. */
 export interface Actor {

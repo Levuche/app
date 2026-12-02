@@ -26,6 +26,7 @@ const BASIS_WORDS: Record<string, string> = {
   handle: 'The page’s address changed.',
   status: 'The page went live, offline or was paused.',
   hidden: 'Whether search engines may list the page changed.',
+  preview_on: 'The private preview link was turned on or off.',
 };
 
 async function sha256(text: string) {

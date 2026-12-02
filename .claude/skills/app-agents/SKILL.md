@@ -28,6 +28,13 @@ serves and `GET /api/agent/tools` publishes, revocations),
   "ask" by default, so it only files a request with a confirm link. Add a
   new one to `HELD_ACTIONS`, `GROUP_OF` in `catalog.ts` and `mcp.scopes`;
   never write a tool that acts beyond the draft without the gate.
+- **Nothing an agent does is for good, and no secret goes back to it.**
+  `delete_site` is the soft delete (back for `RESTORE_DAYS`) and needs the
+  page's address as `confirm_address`; leave out any tool that removes for
+  good (like removing a published policy) or make it always ask.
+  `set_preview_link` answers with the Publish screen, never the link. A
+  new basis key needs words in `BASIS_WORDS` (`confirm.ts`) and an outcome
+  needs words in `outcomeWords` on the confirm page.
 - **Every draft change is recorded**: a section tool that saves calls
   `noteChange` (`agent_changes`), which the Publish screen lists for the
   creator to approve. A new tool that changes a draft must call it too, or
