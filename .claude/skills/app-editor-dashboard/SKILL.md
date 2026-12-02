@@ -15,7 +15,7 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | Route                                     | File(s) in `src/app/`                                       | What                                                                  |
 | ----------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
 | `/`                                       | `(app)/page.tsx`                                            | 0 sites → `/new`; 1 → its Home; more → "Your sites" grid              |
-| `/new`                                    | `(app)/new/{page,new-site-form,actions}.tsx`                | name + handle with live check, `createSite`, then the Brand step      |
+| `/new`                                    | `(app)/new/{page,new-site-form,actions}.tsx`                | name + handle with live check, starting layout, `createSite`, Brand   |
 | `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                          |
 | `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                           |
 | `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)               |
@@ -162,6 +162,22 @@ what's my link. Visits and clicks join as a fourth with #27.
 - Not on Home (moved to Settings): name, teammates, billing, sharing look,
   policies, search, taking the page down. No Edit or Publish buttons: the
   Page tab is one tap away.
+
+## Starting layouts (`/new`, #18)
+
+- `src/lib/starter.ts`: `STARTING_LAYOUTS` (links, the default; video;
+  shop; minimal), each a list of block types after the `creator-header`.
+  `starterBlocks(name, layout)` fills in only the page name; every required
+  list starts empty, so a new page has nothing of the creator's own
+  (`hasOwnContent` stays false) and publish asks for each empty section.
+- The form's `[data-starting-layouts]` fieldset: native radios named
+  `layout`, each with `aria-label` set to the layout's name and its hint as
+  the description, a small drawing (`Sketch`) of the sections. Works before
+  script loads; `createSite` reads it with `startingLayout()`, which falls
+  back to links for anything the form never offered.
+- Not yet: a single pack layout (packs, #32), a shop that sells (#28) and
+  per-screen layouts (#9). The agents' `create_site` still uses the default
+  layout.
 
 ## Settings (`/sites/[workspaceId]/settings`)
 
