@@ -21,7 +21,8 @@ to a workspace work on that site with the role they were given.
 
 `createSite` (`src/app/(app)/new/actions.ts`) checks the name and the handle
 (`src/lib/handle.ts`), makes the Buildbase workspace, then the site, its
-handle and its home page with the starting layout (`src/lib/starter.ts`) in
+handle and its home page with the starting layout the creator picked
+(`STARTING_LAYOUTS` in `src/lib/starter.ts`) in
 one database batch. If the handle is taken, the
 workspace is deleted again, so a workspace never stands without its site.
 Buildbase's own refusals become plain messages: a name the creator already
