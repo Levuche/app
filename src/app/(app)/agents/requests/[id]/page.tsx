@@ -51,6 +51,8 @@ function outcomeWords(request: AgentRequest) {
   if (request.tool === 'create_site' && at) return `Your new page is at ${at}.`;
   if (request.tool === 'change_address' && at)
     return `Your page is now at ${at}.`;
+  if (outcome.checkout_started === true)
+    return 'The checkout opened. Once you pay, the page can go live.';
   if (typeof outcome.invited === 'string')
     return `We emailed ${outcome.invited} an invitation.`;
   if (typeof outcome.removed === 'string')
@@ -100,10 +102,15 @@ export default async function AgentRequestPage({
   const said = Array.isArray(done) ? done[0] : done;
 
   const waiting = request.status === 'pending';
-  const actor = dashboardActor(user, bb.workspace, {
-    users: bb.users,
-    invitations: bb.invitations,
-  });
+  const actor = dashboardActor(
+    user,
+    bb.workspace,
+    {
+      users: bb.users,
+      invitations: bb.invitations,
+    },
+    bb.addOns
+  );
   let fresh: Fresh | null = null;
   let lines: Awaited<ReturnType<typeof publishLines>> = null;
   if (waiting) {
@@ -209,7 +216,9 @@ export default async function AgentRequestPage({
                 formAction={confirmAgentRequest}
                 className={buttonClasses('primary')}
               >
-                Confirm
+                {request.tool === 'buy_site'
+                  ? 'Confirm and go to checkout'
+                  : 'Confirm'}
               </button>
             </>
           ) : null}
