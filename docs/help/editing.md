@@ -22,8 +22,23 @@ many of your first steps are done. **See your steps** opens the full list on
 - Choose a section in the list to open it in place, with its settings under
   its name. Choosing a part of it on the preview opens it too. Choose its
   name again to close it.
-- Open **Style** in a section to change its colours, size, corners, how it
-  lines up and its shadow, or to hide it on some screens.
+- An open section's settings are in three tabs: **Content** (what it
+  shows), **Style** (its colours, size, corners, how it lines up and its
+  shadow) and **More** (words for screen readers, how links open, and
+  **Hide on** to hide it on some screens). The tabs stay at the top while
+  you scroll a long one.
+- Choices show every option at once: tap one, or **Auto** to leave it to
+  the section. A colour has a swatch: tap it for your page's own colours,
+  any colour, or to go back to the page's colour, or type a code like
+  `#1a73e8`. A size or amount has a slider and a box for an exact number.
+- A list, like your links, shows one line for each: its title and where it
+  goes. Tap a line to open it. Drag it by its dots, or use **Up** and
+  **Down**, to move it; **Copy** and **Remove** are there too. **Add**
+  opens the new one ready to type in.
+- A few settings together, like a contact card's details, fold into one
+  line that says what's filled in. Tap it to open them.
+- Some settings only show once they matter: the words for a tick show
+  once the tick is on.
 
 ## Change how your page looks
 
@@ -97,9 +112,11 @@ A page holds up to 60 sections.
 
 ## Add a picture
 
-Choose the picture's setting and pick a JPEG, PNG or WebP file under 5 MB.
-It's made smaller before it uploads. Each page has room for 100 MB of
-pictures.
+Choose **Upload** beside the picture's thumbnail and pick a JPEG, PNG or
+WebP file under 5 MB, or drop the file on its row. **Replace** swaps it
+and **Remove** takes it off. To use a picture that's already online,
+choose **Use an address** and paste its link. A picture is made smaller
+before it uploads. Each page has room for 100 MB of pictures.
 
 ## See it on other screens
 

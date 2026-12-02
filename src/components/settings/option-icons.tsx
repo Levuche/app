@@ -123,6 +123,10 @@ function drawing(name: string, option: string): ReactNode {
   }
 }
 
+/** Whether the choice `name` has a drawing of `option`. */
+export const hasOptionIcon = (name: string, option: string) =>
+  drawing(name, option) !== null;
+
 /** The drawing of `option` of the choice `name`, or null if it has none. */
 export function OptionIcon({ name, option }: { name: string; option: string }) {
   const drawn = drawing(name, option);

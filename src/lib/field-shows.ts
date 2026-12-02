@@ -31,7 +31,8 @@ const SHOWS_WITH: Record<string, [string, (value: unknown) => boolean]> = {
 
 /**
  * The setting `field` depends on among `fields`, if any. ui's own `when`
- * hint (Levuche/ui#133) comes first, once it ships one.
+ * hint (Levuche/ui#133) comes first; `../name` (beside its group) isn't
+ * followed here, so such a field always shows.
  */
 export function dependsOn(
   field: SettingField,

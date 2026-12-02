@@ -9,7 +9,7 @@ import {
   TabletIcon,
 } from '@/components/app-icons';
 import { choiceControl, offersAuto, optionName } from '@/lib/choice-control';
-import { OptionIcon } from './option-icons';
+import { hasOptionIcon, OptionIcon } from './option-icons';
 import {
   FieldRow,
   control,
@@ -92,7 +92,8 @@ export function ChoiceControl({
       return {
         key: String(i),
         name,
-        ...(kind === 'icons'
+        // A tile without a drawing shows its option's name.
+        ...(kind === 'icons' && hasOptionIcon(field.name, String(option))
           ? {
               picture: <OptionIcon name={field.name} option={String(option)} />,
             }

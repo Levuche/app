@@ -677,6 +677,22 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   it, so picking the whole card (`contact`) opens it on Name. When the
   shared look's Background group is offered, its Kind can be a choice of
   tiles with `fieldShows` hiding the other kinds' fields, inside this row.
+- ui's hints (Levuche/ui#133, #182): `fieldShows` follows a field's
+  `when` first: `is` is a list of values, compared with the setting's
+  value or its default; otherwise the setting must be filled and not
+  false. A `when` naming `../x` (a group's neighbour) isn't followed, so
+  that field always shows. `choiceControl` maps ui's `control`: tiles to
+  icons (a tile with no drawing in `option-icons.tsx` shows its name;
+  `hasOptionIcon` says which), menu to select, chips to segments for a
+  single choice; an unknown hint falls back to the editor's own rule.
+- Phone (#182): a FieldRow puts its label beside the box only from a
+  22.5rem container, so at 360px every label sits above. The tabs stick
+  to the window's top (`bg-lv-card` strip, `-mx-4` to cover the
+  section's padding) and the tab panel's `[&_*]:scroll-mt-20` keeps a
+  focused setting clear of them. The colour popover opens above its swatch
+  when there's no room under it, and scrolls inside when the screen is
+  short. editor-panels.spec checks 360px with no sideways scroll and axe
+  on each tab.
 - Saving: debounce 700 ms per block, `beforeunload` warning while pending,
   actions return `EditResult`. Limits: 60 blocks a page, 20,000 chars a
   block.

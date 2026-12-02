@@ -47,17 +47,23 @@ export const optionName = (field: ChoiceField, option: ChoiceValue) =>
 /** Whether the choice offers "Auto" (unset) first: it has no default. */
 export const offersAuto = (field: ChoiceField) => field.default === undefined;
 
+/** ui's control hints (SETTING_CONTROLS) as the editor draws them. */
+const UI_CONTROLS: Record<string, Exclude<ChoiceControl, 'many'>> = {
+  segments: 'segments',
+  swatches: 'swatches',
+  tiles: 'icons',
+  icons: 'icons',
+  menu: 'select',
+  select: 'select',
+  // Chips are for picking several; a single choice gets a row of names.
+  chips: 'segments',
+};
+
 export function choiceControl(field: ChoiceField): ChoiceControl {
   if (field.multiple) return 'many';
-  // ui's own hint (Levuche/ui#133), once it ships one.
-  const hint = (field as { control?: unknown }).control;
-  if (
-    hint === 'segments' ||
-    hint === 'icons' ||
-    hint === 'swatches' ||
-    hint === 'select'
-  )
-    return hint;
+  // ui's own hint (Levuche/ui#133), in ui's words.
+  const hint = UI_CONTROLS[String((field as { control?: unknown }).control)];
+  if (hint) return hint;
   const count = field.options.length + (offersAuto(field) ? 1 : 0);
   if (SWATCH_CHOICES.has(field.name) && count <= 9) return 'swatches';
   if (ICON_CHOICES.has(field.name) && count <= MAX_ICONS) return 'icons';

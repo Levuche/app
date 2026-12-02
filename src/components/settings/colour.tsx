@@ -57,7 +57,7 @@ export function ColourControl({
     onChange(next);
   };
 
-  // Opened, the popover sits under the swatch, inside the window, and
+  // Opened, the popover sits under (or above) the swatch, inside the window, and
   // reads the page colours' codes so the one in use shows a tick.
   useEffect(() => {
     const box = panel.current;
@@ -67,7 +67,13 @@ export function ColourControl({
       const at = opener.current?.getBoundingClientRect();
       if (at) {
         const width = box.offsetWidth || 256;
-        box.style.top = `${Math.round(at.bottom + 6)}px`;
+        const height = box.offsetHeight || 320;
+        // Above the swatch when there's no room under it (a phone's lower
+        // half), and never past the window's top.
+        const below = at.bottom + 6 + height <= window.innerHeight - 8;
+        box.style.top = `${Math.round(
+          below ? at.bottom + 6 : Math.max(8, at.top - 6 - height)
+        )}px`;
         box.style.left = `${Math.round(
           Math.max(8, Math.min(at.left, window.innerWidth - width - 8))
         )}px`;
@@ -162,7 +168,7 @@ export function ColourControl({
         onKeyDown={onEscape}
         // Not the field's own label, so that names only the code box.
         aria-label={`Colours for ${field.label.toLowerCase()}`}
-        className="bg-lv-card text-lv-text border-lv-border rounded-card inset-auto m-0 w-64 max-w-[calc(100vw-1rem)] flex-col gap-3 border p-3 shadow-lg [&:popover-open]:flex"
+        className="bg-lv-card text-lv-text border-lv-border rounded-card inset-auto m-0 max-h-[calc(100dvh-1rem)] w-64 max-w-[calc(100vw-1rem)] flex-col gap-3 overflow-y-auto border p-3 shadow-lg [&:popover-open]:flex"
       >
         <InPageColours>
           <div
