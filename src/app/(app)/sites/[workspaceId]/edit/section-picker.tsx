@@ -188,7 +188,7 @@ export function SectionPicker({
           </ul>
         </div>
         <p className="m-0">{packNote(shown)}</p>
-        <p className="text-lv-text-2 m-0">{SECTION_PACK_WORDS.notOnSaleYet}</p>
+        <p className="text-lv-text-2 m-0">{SECTION_PACK_WORDS.addComesNext}</p>
         {packsHref && shown.owned !== null ? (
           <Link
             href={packsHref}
