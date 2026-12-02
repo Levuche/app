@@ -152,10 +152,10 @@ test('a link typed without https:// is completed when you leave the field', asyn
   await page.getByRole('button', { name: 'Add link', exact: true }).click();
   await page
     .locator('[data-setting="links.0.label"]')
-    .getByLabel('Title', { exact: true })
+    .getByLabel(/^Title/)
     .fill('Order a cake');
   const field = page.locator('[data-setting="links.0.href"]');
-  const address = field.getByLabel('Address', { exact: true });
+  const address = field.getByLabel(/^Address/);
   await address.fill('example.com/cakes');
   await address.press('Tab');
   await expect(address).toHaveValue('https://example.com/cakes');
