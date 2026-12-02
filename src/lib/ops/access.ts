@@ -7,6 +7,8 @@
 import type { IWorkspace, ScopedActions } from '@buildbase/sdk';
 import type { D1Database } from '@cloudflare/workers-types';
 import { isPaid } from '../billing.ts';
+import { ownedPacks } from '../owned-packs.ts';
+import type { OwnedPacks } from '../packs.ts';
 import { type Site, siteStore } from '../db.ts';
 
 /** The app's own Buildbase permission to change a site: admins and editors. */
@@ -82,6 +84,8 @@ export type SiteAccess =
       role: string;
       /** Whether the site has been bought (#19): it can't go live until then. */
       paid: boolean;
+      /** The section packs it owns (#196), read with strictAbsent. */
+      packs: OwnedPacks;
       /** A permission as Buildbase resolves it; admins hold every one. */
       can: (permission: string) => boolean;
       store: ReturnType<typeof siteStore>;
@@ -134,6 +138,7 @@ export async function siteAccess(
     site: withWorkspace(site, workspace),
     role,
     paid: isPaid(workspace),
+    packs: ownedPacks(workspace.entitlement),
     can: (permission) =>
       role === 'admin' || me.permissions.includes(permission),
     store,

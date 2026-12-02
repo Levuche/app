@@ -1,11 +1,12 @@
-// Buying a page (docs/AGENTS.md, "Ask or Allow", permission sites:billing).
-// It never happens without the creator: the billing group always asks, the
+// Buying a page or a section pack for it (docs/AGENTS.md, "Ask or Allow",
+// permission sites:billing; packs #196). It never happens without the creator: the billing group always asks, the
 // agent only files the request, and `run` refuses unless the creator is
 // the one acting, on the confirm page in Levuche. Confirm opens Buildbase's
 // checkout in the creator's own browser, where they pay. The agent never
 // sees the checkout address or anything about the payment.
 import { McpToolError } from '@buildbase/sdk/mcp';
 import {
+  addOnOffer,
   BILLING_MANAGE,
   checkoutRefusal,
   priceWords,
@@ -14,6 +15,15 @@ import {
 } from '../billing.ts';
 import { siteAddress } from '../handle.ts';
 import type { Actor } from '../ops/access.ts';
+import {
+  isPack,
+  type Pack,
+  PACK_NAMES,
+  packFeature,
+  packPrice,
+  PACKS,
+  packsPath,
+} from '../packs.ts';
 import { appUrl } from '../site.ts';
 import {
   actorSite,
@@ -119,6 +129,133 @@ export const buySite: HeldAction = {
 };
 
 export const buyTool = heldTool(buySite);
+
+/** The page and the pack's add-on, checked for buying, with its price. */
+async function packBuyable(
+  actor: Actor,
+  env: ActionEnv,
+  input: Record<string, unknown>
+) {
+  if (!isPack(input.pack))
+    throw new McpToolError(`pack is one of ${PACKS.join(', ')}.`, {
+      code: 'invalid_arguments',
+    });
+  const pack: Pack = input.pack;
+  const name = PACK_NAMES[pack];
+  const access = await actorSite(actor, env.db, input.site_id);
+  const { site } = access;
+  if (!access.can(BILLING_MANAGE))
+    throw new McpToolError(
+      'Only an admin of this page can buy for it. Ask one of them to buy the pack in Levuche, in Settings, under Section packs.',
+      { code: 'forbidden' }
+    );
+  // Fail closed: what the page owns must be known before selling it more.
+  if (!access.packs.known)
+    throw new McpToolError(
+      'Levuche can’t check this page’s section packs right now. Try again in a moment.',
+      { code: 'not_now' }
+    );
+  if (access.packs.owned.has(pack))
+    throw new McpToolError(`This page already has the ${name}.`, {
+      code: 'nothing_to_change',
+    });
+  if (!actor.addOns)
+    throw new McpToolError('Levuche can’t reach buying from here.', {
+      code: 'not_now',
+    });
+  let offer;
+  try {
+    offer = addOnOffer(
+      (await actor.addOns.list(site.workspaceId)).offers ?? [],
+      packFeature(pack)
+    );
+  } catch {
+    offer = null;
+  }
+  const price = offer ? packPrice(offer) : null;
+  if (!offer?.purchasable || !price)
+    throw new McpToolError(`The ${name} isn’t on sale right now.`, {
+      code: 'not_now',
+    });
+  return { site, offer, pack, name, price };
+}
+
+/**
+ * Asking the creator to buy a section pack for one page (#196): the same
+ * rules as buySite. The offer is found by the feature it grants
+ * (`pack-<name>`), its price read from it, and the checkout comes back to
+ * Settings > Section packs.
+ */
+export const buySectionPack: HeldAction = {
+  tool: 'buy_section_pack',
+  group: 'billing',
+  title: 'Ask the creator to buy a section pack',
+  description:
+    'Asks the creator to buy a section pack (growth, media, feeds or developer) for one page, so its sections can go live there. It always waits for them: they look it over and pay on the checkout page themselves, in Levuche. Only an admin of the page can buy it, and only a pack the page doesn’t have.',
+  properties: {
+    site_id: siteIdInput,
+    pack: {
+      type: 'string',
+      enum: [...PACKS],
+      description: 'The section pack: growth, media, feeds or developer.',
+    },
+  },
+  required: ['site_id', 'pack'],
+  destructive: false,
+  async prepare(actor, env, input) {
+    const { site, pack, name, price } = await packBuyable(actor, env, input);
+    return {
+      workspaceId: site.workspaceId,
+      args: { site_id: site.workspaceId, pack },
+      summary: `Buy the ${name} for ${address(site.handle)}: ${price} for this page. You pay on the checkout page; nothing is charged until you do.`,
+      basis: { owned: false, price, handle: site.handle },
+    };
+  },
+  async run(actor, env, args) {
+    // Only the creator, on the confirm page, ever starts a checkout.
+    if (actor.via !== 'dashboard')
+      throw new McpToolError(
+        'The creator buys a section pack themselves, in Levuche.',
+        { code: 'forbidden' }
+      );
+    const { site, offer, pack } = await packBuyable(actor, env, args);
+    const back = (outcome: string) =>
+      `${appUrl}${packsPath(site.workspaceId, outcome, pack)}`;
+    let next = '';
+    try {
+      const answer = await actor.addOns!.purchase(site.workspaceId, {
+        offerSlug: offer.slug,
+        currency: offer.price?.currency,
+        successUrl: back('paid'),
+        cancelUrl: back('not-paid'),
+        metadata: { workspaceId: site.workspaceId, feature: packFeature(pack) },
+      });
+      next =
+        answer.kind === 'checkout'
+          ? answer.url
+          : answer.kind === 'payment_required'
+            ? (answer.invoice.hosted_invoice_url ?? '')
+            : back('paid');
+    } catch (error) {
+      console.error(
+        'Buildbase did not start the checkout',
+        JSON.stringify({
+          workspaceId: site.workspaceId,
+          offer: offer.slug,
+          ...checkoutRefusal(error),
+        })
+      );
+    }
+    if (!/^https:\/\//.test(next))
+      throw new McpToolError(
+        'The checkout didn’t open. Try again from Settings, under Section packs.',
+        { code: 'not_now' }
+      );
+    return { checkout_started: true, pack, checkout_url: next };
+  },
+};
+
+export const buyPackTool = heldTool(buySectionPack);
 
 /** What a buy request keeps: never the checkout address. */
 export function keptOutcome(outcome: Record<string, unknown>) {

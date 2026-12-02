@@ -11,6 +11,7 @@ import {
   formatPrice,
   priceValue,
   priceWords,
+  SITE_FEATURE,
   whyNotForSale,
 } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
@@ -25,8 +26,9 @@ import {
   draftPrivacyReminder,
   publishProblems,
 } from '@/lib/publish';
-import { database, getSite, SITE_EDIT, siteAddOn } from '@/lib/sites';
-import { buySite, publishSite } from './actions';
+import { addOnFor, database, getSite, SITE_EDIT } from '@/lib/sites';
+import { buyAddOn } from '../buy-actions';
+import { publishSite } from './actions';
 import { PolicyPins } from '../policies/policy-pins';
 import { outcome } from './outcome';
 
@@ -76,7 +78,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
     why: Array.isArray(why) ? why[0] : why,
   });
   const mustBuy = editable && canPublish && !paid && fixes.length === 0;
-  const offer = mustBuy ? await siteAddOn(workspaceId) : null;
+  const offer = mustBuy ? await addOnFor(workspaceId, SITE_FEATURE) : null;
   const price = offer ? priceWords(offer) : null;
   const cost = offer?.price ? formatPrice(offer.price) : null;
   const hidden = <input type="hidden" name="workspaceId" value={workspaceId} />;
@@ -218,7 +220,10 @@ export default async function PublishPage({ params, searchParams }: Props) {
                       Ask an admin of this page to buy it. Then you can publish.
                     </p>
                   ) : offer?.purchasable && offer.price && cost ? (
-                    <form action={buySite} className="flex flex-col gap-2">
+                    <form
+                      action={buyAddOn.bind(null, SITE_FEATURE)}
+                      className="flex flex-col gap-2"
+                    >
                       {hidden}
                       <BuyButton
                         className={buttonClasses('primary', 'self-start')}

@@ -21,6 +21,7 @@ import {
   type EditorBlockType,
 } from './blocks.ts';
 import { searchWords } from './help.ts';
+import { PACK_NAMES, type Pack } from './packs.ts';
 
 /** ui's groups in creators' words, in the panel's order. */
 export const SECTION_GROUPS: readonly { id: BlockGroup; label: string }[] = [
@@ -65,15 +66,10 @@ const HINTS: Record<(typeof EDITOR_BLOCKS)[number], string> = {
 };
 
 /** ui's paid packs (#32). Core comes with every page. */
-export type PaidPack = Exclude<BlockPack, 'core'>;
+export type PaidPack = Exclude<BlockPack, 'core'> & Pack;
 
-/** Each paid pack's name, as the Packs board writes it. */
-export const PACK_NAMES: Record<PaidPack, string> = {
-  growth: 'Growth pack',
-  media: 'Media pack',
-  feeds: 'Feeds pack',
-  developer: 'Developer pack',
-};
+/** Each paid pack's name, as the Packs board writes it (src/lib/packs.ts). */
+export { PACK_NAMES };
 
 export const PAID_PACKS = BLOCK_PACKS.filter(
   (pack): pack is PaidPack => pack !== 'core' && isPaidPack(pack)
@@ -134,7 +130,7 @@ export interface SectionChoice {
   group: BlockGroup;
   /**
    * The paid pack it's in, when it's locked: listed so creators see what
-   * packs hold, but not added until packs are on sale (#32).
+   * packs hold and what each costs, but not added yet (#197).
    */
   pack?: PaidPack;
   /**

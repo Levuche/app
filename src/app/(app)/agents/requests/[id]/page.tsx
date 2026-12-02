@@ -18,6 +18,7 @@ import type { Actor } from '@/lib/ops/access';
 import { policyDay } from '@/lib/policies';
 import { agentChangeLines } from '@/lib/publish';
 import { database, fileBucket } from '@/lib/sites';
+import { isPack, PACK_NAMES } from '@/lib/packs';
 import { confirmAgentRequest, declineAgentRequest } from './actions';
 
 export const metadata: Metadata = { title: 'An AI agent asks' };
@@ -52,7 +53,9 @@ function outcomeWords(request: AgentRequest) {
   if (request.tool === 'change_address' && at)
     return `Your page is now at ${at}.`;
   if (outcome.checkout_started === true)
-    return 'The checkout opened. Once you pay, the page can go live.';
+    return isPack(outcome.pack)
+      ? `The checkout opened. Once you pay, the ${PACK_NAMES[outcome.pack]} is yours for this page.`
+      : 'The checkout opened. Once you pay, the page can go live.';
   if (typeof outcome.invited === 'string')
     return `We emailed ${outcome.invited} an invitation.`;
   if (typeof outcome.removed === 'string')
@@ -216,7 +219,8 @@ export default async function AgentRequestPage({
                 formAction={confirmAgentRequest}
                 className={buttonClasses('primary')}
               >
-                {request.tool === 'buy_site'
+                {request.tool === 'buy_site' ||
+                request.tool === 'buy_section_pack'
                   ? 'Confirm and go to checkout'
                   : 'Confirm'}
               </button>

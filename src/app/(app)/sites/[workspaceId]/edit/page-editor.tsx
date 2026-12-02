@@ -54,6 +54,7 @@ import {
   ownFiles,
 } from '@/lib/publish';
 import { galleryUrl } from '@/lib/site';
+import type { PackShown } from '@/lib/packs';
 import {
   addBlock,
   type EditResult,
@@ -167,6 +168,7 @@ export function PageEditor({
   setup,
   publishing,
   selling = false,
+  packs,
 }: {
   workspaceId: string;
   pageId: string;
@@ -201,6 +203,11 @@ export function PageEditor({
    * #186): on for pages in the selling pilot.
    */
   selling?: boolean;
+  /**
+   * Each paid pack: owned or not and its price, for the locks in Add a
+   * section (#196).
+   */
+  packs?: readonly PackShown[];
 }) {
   const [uploadPicture] = useState(() => pictureUploader(workspaceId));
   const [blocks, setBlocks] = useState(initialBlocks);
@@ -1292,6 +1299,8 @@ export function PageEditor({
             <SectionPicker
               key={addOpened}
               selling={selling}
+              packs={packs}
+              packsHref={`/sites/${workspaceId}/settings?open=packs#packs`}
               onPick={(type) => void add(type)}
             />
           </Sheet>

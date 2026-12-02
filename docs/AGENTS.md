@@ -98,6 +98,7 @@ never reads the dashboard's cookie.
 | `remove_from_team`       | `sites:team`    | Takes a teammate off the page (Ask or Allow)                                                                                       |
 | `withdraw_invitation`    | `sites:team`    | Withdraws an invitation not yet accepted (Ask or Allow)                                                                            |
 | `buy_site`               | `sites:billing` | Asks the creator to buy a page; always waits, they pay themselves                                                                  |
+| `buy_section_pack`       | `sites:billing` | Asks the creator to buy a section pack for a page, admins only; always waits, they pay themselves                                  |
 | `get_request`            | `sites:read`    | What came of a request that waited for the creator                                                                                 |
 | `get_user_profile`       | (Buildbase)     | Who the agent is connected as                                                                                                      |
 
@@ -204,7 +205,8 @@ the choice of being asked each time. These actions come in groups, each
 with its own permission: `live` (publish, roll back, offline, search,
 short links, policies), `manage` (new page, address, preview link, asking
 for a second look), `delete` (delete and restore, removing a policy),
-`team` (members and invitations) and `billing` (buying a page). For each
+`team` (members and invitations) and `billing` (buying a page or a
+section pack for it). For each
 of the first four the creator chooses "Ask me each time" (the default) or
 "Allow without asking"; buying always asks.
 

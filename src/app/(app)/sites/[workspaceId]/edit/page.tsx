@@ -10,9 +10,10 @@ import { readDesign } from '@/lib/design';
 import { keptFiles } from '@/lib/files';
 import { policyCount, privacyReminder } from '@/lib/legal';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
+import { PACKS, packsShown } from '@/lib/packs';
 import { ownFiles } from '@/lib/publish';
 import { sellingVisible } from '@/lib/selling/switches';
-import { database, getSite, SITE_EDIT } from '@/lib/sites';
+import { database, getSite, listAddOns, SITE_EDIT } from '@/lib/sites';
 import { FreshEditor } from './fresh-editor';
 import { PageEditor } from './page-editor';
 
@@ -38,18 +39,24 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function EditPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const { block, tab } = await searchParams;
-  const { site, can, paid } = await getSite(workspaceId);
+  const { site, can, paid, packs } = await getSite(workspaceId);
   const db = await database();
   const store = siteStore(db, { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   if (!home) notFound();
-  const [blocks, legal, theme, policies, agentChanges] = await Promise.all([
-    store.blocks(home.id),
-    store.legal(site.id),
-    store.theme(site.id),
-    policyStore(db, { workspaceId }).list(site.id),
-    store.agentChanges(site.id, site.livePublishedAt),
-  ]);
+  // Prices for the locks in Add a section (#196), only for packs the page
+  // can still buy; none when what it owns can't be read (fail closed).
+  const pricesWanted =
+    packs.known && PACKS.some((pack) => !packs.owned.has(pack));
+  const [blocks, legal, theme, policies, agentChanges, offers] =
+    await Promise.all([
+      store.blocks(home.id),
+      store.legal(site.id),
+      store.theme(site.id),
+      policyStore(db, { workspaceId }).list(site.id),
+      store.agentChanges(site.id, site.livePublishedAt),
+      pricesWanted ? listAddOns(workspaceId) : null,
+    ]);
   // Uploaded pictures no longer kept for this page, for Publish's checks.
   const shown = [
     ...ownFiles(readDesign(theme).background),
@@ -81,6 +88,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             missingFiles={missingFiles}
             readOnly={!can(SITE_EDIT)}
             selling={sellingVisible(site, process.env)}
+            packs={packsShown(packs, offers)}
             heading={<h1 className="text-title m-0">Edit your page</h1>}
             help={<GuideLink guide="editing" />}
             notice={<PrivacyReminder why={remind} workspaceId={workspaceId} />}
