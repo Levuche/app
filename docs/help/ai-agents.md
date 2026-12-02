@@ -36,9 +36,13 @@ what your page is for, and the agent works through it step by step.
   link to policy pages you keep elsewhere. You publish each policy
   yourself, from **Policies** in Settings.
 
-It can't publish your page or a policy, buy, delete a page, or change who
-works on it. An agent
-can make up to 120 requests a minute.
+- Publish your page, go back to an earlier version, take it offline or
+  hide it from search. By default it asks you first: it gives you a link,
+  and nothing happens until you confirm it in Levuche. See **Choose what an
+  agent may do without asking** below.
+
+It can't yet publish a policy, buy, delete a page, or change who works on
+it. An agent can make up to 120 requests a minute.
 
 ## Publish what it changed
 

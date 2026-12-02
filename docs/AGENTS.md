@@ -55,34 +55,39 @@ Each tool acts as the creator, through `src/lib/ops/access.ts`: `Actor`
 the creator's own Buildbase session, `not_found` for anyone else's). It
 never reads the dashboard's cookie.
 
-| Tool                   | Permission   | Does                                                         |
-| ---------------------- | ------------ | ------------------------------------------------------------ |
-| `list_sites`           | `sites:read` | The creator's pages: id, name, address, status, draft news   |
-| `get_page`             | `sites:read` | One page of a draft: its sections, in order, with settings   |
-| `list_sections`        | `sites:read` | The sections a page can hold: type, name, what each shows    |
-| `get_section_schema`   | `sites:read` | One section's settings as JSON Schema (from @levuche/ui)     |
-| `get_section_catalog`  | `sites:read` | Every section with all its settings, in one call             |
-| `add_section`          | `sites:edit` | Adds a section to a page of the draft, at the end or a place |
-| `update_section`       | `sites:edit` | Changes some settings of a section; `null` empties one       |
-| `remove_section`       | `sites:edit` | Takes a section out of the draft                             |
-| `reorder_sections`     | `sites:edit` | Puts a page's sections in a new order (every id, once)       |
-| `upload_picture`       | `sites:edit` | Keeps a picture with the site's own: its file, or an address |
-| `read_link_card`       | `sites:edit` | A link's title, description, picture and icon for a card     |
-| `get_design`           | `sites:read` | The design, each page's layout, sharing words, every choice  |
-| `set_design`           | `sites:edit` | Look, light or dark, two colours, font, page background      |
-| `set_page_layout`      | `sites:edit` | A page beside (profile column) or in one column              |
-| `set_sharing`          | `sites:edit` | Search and sharing title and description, link tagging       |
-| `list_policies`        | `sites:read` | Written policies, links to the creator's own, the kinds      |
-| `get_policy`           | `sites:read` | One written policy's draft or newest version, its versions   |
-| `create_policy`        | `sites:edit` | Starts a written policy as a draft (one of each kind)        |
-| `update_policy`        | `sites:edit` | Changes a policy's draft: title, description, address, text  |
-| `discard_policy_draft` | `sites:edit` | Back to the newest published version                         |
-| `remove_policy`        | `sites:edit` | Removes a policy that was never published                    |
-| `set_policy_link`      | `sites:edit` | Links (or unlinks) the creator's own policy page elsewhere   |
-| `list_versions`        | `sites:read` | The published versions, newest first, and which one is live  |
-| `list_short_links`     | `sites:read` | Short links: address, where each goes, tags and clicks       |
-| `publish_site`         | `sites:edit` | What still needs a fix, and where the creator publishes      |
-| `get_user_profile`     | (Buildbase)  | Who the agent is connected as                                |
+| Tool                     | Permission   | Does                                                         |
+| ------------------------ | ------------ | ------------------------------------------------------------ |
+| `list_sites`             | `sites:read` | The creator's pages: id, name, address, status, draft news   |
+| `get_page`               | `sites:read` | One page of a draft: its sections, in order, with settings   |
+| `list_sections`          | `sites:read` | The sections a page can hold: type, name, what each shows    |
+| `get_section_schema`     | `sites:read` | One section's settings as JSON Schema (from @levuche/ui)     |
+| `get_section_catalog`    | `sites:read` | Every section with all its settings, in one call             |
+| `add_section`            | `sites:edit` | Adds a section to a page of the draft, at the end or a place |
+| `update_section`         | `sites:edit` | Changes some settings of a section; `null` empties one       |
+| `remove_section`         | `sites:edit` | Takes a section out of the draft                             |
+| `reorder_sections`       | `sites:edit` | Puts a page's sections in a new order (every id, once)       |
+| `upload_picture`         | `sites:edit` | Keeps a picture with the site's own: its file, or an address |
+| `read_link_card`         | `sites:edit` | A link's title, description, picture and icon for a card     |
+| `get_design`             | `sites:read` | The design, each page's layout, sharing words, every choice  |
+| `set_design`             | `sites:edit` | Look, light or dark, two colours, font, page background      |
+| `set_page_layout`        | `sites:edit` | A page beside (profile column) or in one column              |
+| `set_sharing`            | `sites:edit` | Search and sharing title and description, link tagging       |
+| `list_policies`          | `sites:read` | Written policies, links to the creator's own, the kinds      |
+| `get_policy`             | `sites:read` | One written policy's draft or newest version, its versions   |
+| `create_policy`          | `sites:edit` | Starts a written policy as a draft (one of each kind)        |
+| `update_policy`          | `sites:edit` | Changes a policy's draft: title, description, address, text  |
+| `discard_policy_draft`   | `sites:edit` | Back to the newest published version                         |
+| `remove_policy`          | `sites:edit` | Removes a policy that was never published                    |
+| `set_policy_link`        | `sites:edit` | Links (or unlinks) the creator's own policy page elsewhere   |
+| `list_versions`          | `sites:read` | The published versions, newest first, and which one is live  |
+| `list_short_links`       | `sites:read` | Short links: address, where each goes, tags and clicks       |
+| `publish_site`           | `sites:edit` | What still needs a fix, and where the creator publishes      |
+| `publish_draft`          | `sites:live` | Publishes the draft (Ask or Allow, below)                    |
+| `rollback_version`       | `sites:live` | Makes another version the live one (Ask or Allow)            |
+| `set_offline`            | `sites:live` | Takes the page offline or back, admins only (Ask or Allow)   |
+| `set_hidden_from_search` | `sites:live` | Hides the page from search or not (Ask or Allow)             |
+| `get_request`            | `sites:read` | What came of a request that waited for the creator           |
+| `get_user_profile`       | (Buildbase)  | Who the agent is connected as                                |
 
 The section tools (`src/lib/agent/draft-tools.ts`) need `SITE_EDIT` on the
 site as well, like the editor, and check strictly: a setting the section
@@ -200,14 +205,41 @@ Levuche; a Confirm runs it once (`claim`), as the signed-in creator. Only
 the creator whose agent made a request can see it. One agent can keep at
 most 20 waiting, the same request key answers with the same request, and
 disconnecting an agent cancels what it left waiting. The creator's choices
-are in `agent_settings`. The tools themselves arrive group by group.
+are in `agent_settings`. The tools arrive group by group; the live page
+group is first (`src/lib/agent/live-actions.ts`).
+
+How it works (`src/lib/agent/held.ts`): each action is a `HeldAction` with
+`prepare`, which runs every check the dashboard's button runs and writes
+the summary and basis, and `run`. `heldTool` makes the agent's tool: it
+needs the group's own scope (`GROUP_SCOPES`: `sites:live`, `sites:manage`,
+`sites:delete`, `sites:team`, `sites:billing`), takes a `request_key`,
+prepares, then either runs at once ("allow", status `done`) or files the
+request and answers `waiting_for_creator` with `confirm_url`
+(`/agents/requests/<id>`). A refusal comes back at once, so nothing is
+filed for what couldn't run. `get_request` tells the agent what came of
+it. With `stepUp`, a tool whose scope the agent lacks answers 403
+`insufficient_scope` naming it, so the agent's app asks the creator for
+that group once; `challengeScope` keeps the first sign-in to `sites:read`
+and `sites:edit`. Each new scope must also be on the Buildbase console's
+Agent readiness tab.
+
+The confirm page (`src/app/(app)/agents/requests/[id]/`) never acts on
+opening. It prepares the action again as the signed-in creator
+(`freshRequest` in `confirm.ts`), shows the summary, what changed since the
+agent asked, and for a publish what agents changed and where each link
+goes. Confirm checks the agent wasn't disconnected since, that what the
+creator saw is still what would run (a fingerprint, `seen`), claims the
+request and runs it once; Decline ends it. Every action is in
+`HELD_ACTIONS` (`held-actions.ts`), so both sides use the same checks.
 
 ## The creator approves every publish
 
-Nothing an agent does goes live: a page is published only when the creator
-presses Publish in the app. `publish_site` (`src/lib/agent/publish-tool.ts`)
-changes nothing: it runs the Publish checks and answers with `publish_url`,
-the Publish screen, for the agent to give the creator.
+A page goes live only when the creator publishes it: on the Publish screen,
+by confirming an agent's `publish_draft` request, or, if they chose "Allow
+without asking" for their live page, by asking their agent to publish.
+`publish_site` (`src/lib/agent/publish-tool.ts`) changes nothing: it runs
+the Publish checks and answers with `publish_url`, the Publish screen.
+Versions an agent published carry "(by an AI agent)" in their note.
 
 Every change a section or design tool makes is kept in `agent_changes`
 (migration 0013, widened by 0015 for `design`, `layout`, `sharing` and `policy`: the

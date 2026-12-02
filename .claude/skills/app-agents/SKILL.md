@@ -21,9 +21,13 @@ serves and `GET /api/agent/tools` publishes, revocations),
   session (`ctx.bb`), and anyone else's site is `not_found`. Never read the
   dashboard's cookie (`bb`, `getUser`, `getSite`) from agent code, and never
   use Next's `notFound()`/`redirect()` there: throw `McpToolError`.
-- **Nothing an agent does goes live.** Tools change the draft only; the
-  creator publishes in the app. No tool publishes, takes a page offline,
-  deletes or pays: `publish_site` only checks and hands back `publish_url`.
+- **Nothing goes live without the creator's say.** Draft tools change the
+  draft only. Anything beyond it (publish, offline, delete, team, buying)
+  is a `HeldAction` made into a tool by `heldTool` (`held.ts`): its own
+  group scope, a `request_key`, every dashboard check in `prepare`, and
+  "ask" by default, so it only files a request with a confirm link. Add a
+  new one to `HELD_ACTIONS`, `GROUP_OF` in `catalog.ts` and `mcp.scopes`;
+  never write a tool that acts beyond the draft without the gate.
 - **Every draft change is recorded**: a section tool that saves calls
   `noteChange` (`agent_changes`), which the Publish screen lists for the
   creator to approve. A new tool that changes a draft must call it too, or
@@ -145,4 +149,9 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   with tokens minted with the made-up `SYSTEM_SECRET` in `e2e/e2e.env`; the
   stand-in Buildbase treats any `e2e-*` session as a creator. JSON-RPC POST
   with `Accept: application/json, text/event-stream`.
+  Each `e2e-*` session is a creator of its own, with the id `creator()` in
+  `e2e/mock-buildbase.mjs` makes from it; a token's user id must be that one
+  (`creatorOf(session)` in `agent.spec.ts`). Requests and modes are kept per
+  user id, so a token naming anyone else files requests the signed-in page
+  can't open (the confirm page answers 404).
 - On a deployed Worker: `npx @buildbase/sdk agent doctor --url <app>/mcp`.

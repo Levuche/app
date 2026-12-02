@@ -36,6 +36,25 @@ test('every tool is listed once, in a group, with its schema and scopes', () => 
     assert.ok(names.includes(name), name);
 });
 
+test('actions beyond the draft need their own permission, and say so', () => {
+  const live = catalog.tools.filter((tool) => tool.group === 'live');
+  assert.deepEqual(live.map((tool) => tool.name).sort(), [
+    'get_request',
+    'publish_draft',
+    'rollback_version',
+    'set_hidden_from_search',
+    'set_offline',
+  ]);
+  for (const tool of live)
+    if (tool.name !== 'get_request')
+      assert.deepEqual(tool.scopes, ['sites:live'], tool.name);
+  assert.ok('sites:live' in catalog.scopes);
+  assert.equal(
+    catalog.tools.find((tool) => tool.name === 'set_offline')?.destructive,
+    true
+  );
+});
+
 test('read tools say so, and nothing in the list is about a creator', () => {
   const byName = new Map(catalog.tools.map((tool) => [tool.name, tool]));
   assert.equal(byName.get('list_sites')?.read_only, true);

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { AgentChangeList } from '@/components/agent-change-list';
 import { BuyButton } from '@/components/buy-button';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
@@ -146,40 +147,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
               , an AI agent you connected changed these. Look them over before
               you publish: each link shows where it really goes.
             </p>
-            <ul className="m-0 flex flex-col gap-3 pl-5">
-              {byAgents.map((line) => (
-                <li
-                  key={`${line.what}:${line.blockId ?? line.label}:${line.page}`}
-                  data-agent-change={line.what}
-                >
-                  <span className="font-semibold">{line.label}</span>
-                  {line.what === 'reordered'
-                    ? ': sections put in a new order.'
-                    : line.what === 'layout'
-                      ? ': layout on bigger screens changed.'
-                      : line.what === 'site'
-                        ? ': changed.'
-                        : `${line.page ? ` on ${line.page}` : ''}: ${line.what}.`}{' '}
-                  {line.blockId ? (
-                    <Link
-                      className={link}
-                      href={`/sites/${workspaceId}/edit?block=${line.blockId}`}
-                    >
-                      See it
-                    </Link>
-                  ) : null}
-                  {line.links.length ? (
-                    <ul className="text-small m-0 mt-1 flex flex-col gap-1 pl-5">
-                      {line.links.map((href) => (
-                        <li key={href} className="break-all" data-agent-link>
-                          Goes to {href}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
+            <AgentChangeList workspaceId={workspaceId} lines={byAgents} />
           </section>
         ) : null}
 

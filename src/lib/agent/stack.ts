@@ -16,6 +16,7 @@ import { agentCallsUsedUp } from '@/lib/limiters';
 import { database, fileBucket } from '@/lib/sites';
 import { agentRevocations } from './revocations';
 import { agentTools, BUILTIN_TOOLS, MCP_PATH } from './catalog';
+import { GROUP_SCOPES } from './held';
 import { agentPrompts } from './prompts';
 import { type AgentContext, SCOPES } from './tools';
 
@@ -78,12 +79,15 @@ export async function agentStack(): Promise<AgentStack | null> {
       // catalog.ts lists them, so GET /api/agent/tools shows the same.
       tools: agentTools,
       builtinTools: { include: [...BUILTIN_TOOLS] },
-      scopes: [SCOPES.read, SCOPES.edit],
+      scopes: [SCOPES.read, SCOPES.edit, GROUP_SCOPES.live],
       auth: {
         resourceMetadataUrl: verifier.resourceMetadataUrl,
         // A tool needing a permission the agent wasn't given stays listed,
         // and calling it asks the creator for that permission.
         stepUp: true,
+        // A first sign-in asks only to read and change drafts; each group
+        // beyond the draft is asked for the first time a call needs it.
+        challengeScope: [SCOPES.read, SCOPES.edit],
         async verify(token, request) {
           const auth = await verifier.verify(token, request);
           if (!auth?.userId || !auth.sessionId) return null;
