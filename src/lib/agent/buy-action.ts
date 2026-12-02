@@ -246,7 +246,9 @@ export const buySectionPack: HeldAction = {
         })
       );
     }
-    if (!/^https:\/\//.test(next))
+    // The same test as Settings > Section packs (buyAddOn): Buildbase's
+    // checkout is https; the test stand-in's is http://localhost.
+    if (!/^https?:\/\//.test(next))
       throw new McpToolError(
         'The checkout didn’t open. Try again from Settings, under Section packs.',
         { code: 'not_now' }
