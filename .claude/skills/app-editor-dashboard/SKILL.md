@@ -111,6 +111,16 @@ page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
 - In e2e, scope locators: `getByRole('navigation', { name: 'Your page' })`
   for tabs, `getByRole('main')` for a screen's own buttons.
 
+## Your pages (`/`, `src/app/(app)/page.tsx`)
+
+Only with two or more sites (none → `/new`, one → its Home). Each card
+(`[data-site-card=<workspaceId>]`, #25): the name linking to Home, the
+status badge (`SITE_STATUS`, "Deleted" for a deleted one, `[data-status]`),
+"Changes not live yet" when `hasDraftChanges` and a version is live, the
+address (a link only while live), "Version N, published <day>" or "Not
+published yet", and an **Edit** link (`Edit <name>`) to the editor, left
+off a deleted site. No whole-card link: the card holds several links.
+
 ## Home (`/sites/[workspaceId]`)
 
 Answers three things and nothing else: is my page up, what do I do next,
@@ -262,7 +272,13 @@ what's my link. Visits and clicks join as a fourth with #27.
   `none` and a test reads the `::before` mask instead; then "A picture", with
   `[data-page-picture]` holding "Pick one of ours" (`[data-ready-pictures]`,
   `BACKGROUND_PICTURES`), the upload, "Page colour over it" and "Which part
-  shows"), a font (`DESIGN_FONTS`)
+  shows"), a font (`DESIGN_FONTS`: four single fonts, then four pairs whose
+  `display` goes on names and headings over plain words; `withFont` always
+  sets `displayFont`, to the pair's or the same font, since `designTheme`
+  lays the design over its look and a look's own display font, like
+  Bold's, would otherwise stay on headings; `designFont` matches font and
+  display, so Bold reads as "Heavy and plain"; ids reach agents'
+  `set_design` too)
   and the frame. Design saves through `saveDesign` (debounced on the
   `'design'` timer key) into `sites.theme`; the frame through
   `savePageFrame` into `pages.frame`. Both go live with the next publish.
