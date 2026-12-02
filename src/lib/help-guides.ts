@@ -8,6 +8,7 @@
  * docs/help/ is missing from this list.
  */
 import aiAgents from '../../docs/help/ai-agents.md';
+import brand from '../../docs/help/brand.md';
 import editing from '../../docs/help/editing.md';
 import policies from '../../docs/help/policies.md';
 import previewLink from '../../docs/help/preview-link.md';
@@ -23,6 +24,7 @@ const SOURCES = {
   'signing-in': signingIn,
   sites,
   editing,
+  brand,
   publishing,
   policies,
   'short-links': shortLinks,

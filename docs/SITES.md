@@ -343,8 +343,10 @@ with nothing to change.
   this block." in its place. `pageBlocks` in `src/components/page-blocks.tsx`
   turns saved blocks into the grid's blocks for the editor and, later, the
   live page.
-- **Layout** follows the page's frame and the grid's own arrangement on
-  each screen; moving blocks by hand on the grid comes later.
+- **Layout** follows the page's frame. In the `beside` frame the creator
+  can arrange the sections on each screen in the editor (#9, **Arrange**,
+  `edit/arrange-board.tsx`), saved per screen in `layouts` with the draft;
+  a screen with no arrangement uses the grid's own (`besideLayouts`).
 
 Nothing reaches visitors until the site is published (see Publishing).
 
