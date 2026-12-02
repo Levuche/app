@@ -35,6 +35,8 @@ const {
   starsTwinkle,
   withGradientMove,
   withStarsTwinkle,
+  ACCENT_PRESETS,
+  BACKGROUND_PRESETS,
   DESIGN_SCHEMES,
   GRADIENT_ANGLES,
   PAGE_BACKGROUNDS,
@@ -44,6 +46,7 @@ const { appUrl } = await import('./site.ts');
 const { designProblems } = await import('./publish.ts');
 const {
   contrastIssues,
+  contrastRatio,
   pageBackgroundIssues,
   pageBackgroundProps,
   schemeTheme,
@@ -515,4 +518,25 @@ test('a gradient grows stronger again when the colours allow it', () => {
   const strength = (pale.background as { strength: number }).strength;
   assert.ok(strength > soft, `${strength} > ${soft}`);
   assert.deepEqual(designProblems(pale), []);
+});
+
+test('each ready colour reads well where it is offered', () => {
+  // Accents as buttons against the page (3:1), for light and dark pages.
+  for (const [version, bg] of [
+    ['light', '#ffffff'],
+    ['dark', '#0f1020'],
+  ] as const)
+    for (const { name, hex } of ACCENT_PRESETS[version]) {
+      assert.ok((contrastRatio(hex, bg) ?? 0) >= 3, `${version} ${name}`);
+      // A tap keeps the colour as it is: nothing needs moving to read.
+      const picked = withAccent(withBackground(lookDesign('clean'), bg), hex);
+      assert.equal(designColors(picked).accent, hex, `${version} ${name}`);
+    }
+  // Page colours are four light ones, then four dark ones.
+  assert.deepEqual(
+    BACKGROUND_PRESETS.map(({ hex }) => readableOn(hex) === '#ffffff'),
+    [false, false, false, false, true, true, true, true]
+  );
+  const names = BACKGROUND_PRESETS.map(({ name }) => name);
+  assert.equal(new Set(names).size, names.length);
 });
