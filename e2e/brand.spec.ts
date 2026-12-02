@@ -83,3 +83,25 @@ test('a creator sets their logo, look and background on the Brand tab (#3)', asy
       .getByRole('radio', { name: /^Two colours/ })
   ).toBeChecked();
 });
+
+test('on a small phone the four tabs fit, with nothing scrolling sideways (#3)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Small screen');
+  for (const path of ['', '/edit', '/brand', '/settings']) {
+    await page.goto(`/sites/${id}${path}`);
+    const tabs = page.getByRole('navigation', { name: 'Your page' });
+    for (const name of ['Home', 'Page', 'Brand', 'Settings'])
+      await expect(tabs.getByRole('link', { name })).toBeInViewport({
+        ratio: 1,
+      });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth
+      ),
+      path || 'home'
+    ).toBe(true);
+  }
+});

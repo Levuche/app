@@ -86,7 +86,13 @@ button per screen.
   as Page), **Brand** `/sites/id/brand` (#3), **Settings**
   `/sites/id/settings`. `<nav aria-label="Your
 page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
-  one, full width on a phone. No side menu: the old `SiteFrame`/`site-nav`
+  one, full width on a phone with each icon over its name (`text-small`,
+  `flex-col` below `sm`). Four side-by-side labels overflowed 390 px, and a
+  real phone (Playwright's `phone`/`tablet` projects, `isMobile`) then
+  widens the page, so the editor's fixed bar was covered and its Preview
+  button couldn't be pressed. `e2e/brand.spec.ts` checks all four tabs fit
+  at 360 px with nothing scrolling sideways; keep it passing when a tab is
+  added. No side menu: the old `SiteFrame`/`site-nav`
   is gone. Add a tab only when a screen is used weekly (Design #3, Inbox,
   Sales later); rarer things go in Settings. No "Back to" links on tab
   screens.
