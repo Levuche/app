@@ -7,10 +7,11 @@ import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { agentRequests } from '@/lib/agent/requests';
-import { isPaid, siteOffer } from '@/lib/billing';
+import { addOnOffer, isPaid } from '@/lib/billing';
 import { bb, requireUser } from '@/lib/buildbase';
 import { type Site, siteStore } from '@/lib/db';
 import { purgeDeletedSites } from '@/lib/delete-site';
+import { ownedPacks } from '@/lib/owned-packs';
 import type { FileBucket } from '@/lib/files';
 
 /** The app's own Buildbase permission to change a site: admins and editors. */
@@ -112,6 +113,11 @@ export const getSite = cache(async (workspaceId: string, deleted = false) => {
      * this request: it can't go live until it has.
      */
     paid: isPaid(workspace),
+    /**
+     * The section packs the page owns (#196), read with strictAbsent from
+     * the same answer; `known: false` fails closed.
+     */
+    packs: ownedPacks(workspace.entitlement),
     /** The workspace's members' names, by Buildbase user id. */
     memberNames: new Map(
       (workspace.users ?? []).map((user) => [
@@ -126,15 +132,25 @@ export const getSite = cache(async (workspaceId: string, deleted = false) => {
 });
 
 /**
- * The add-on that sells this site (#19), as Buildbase offers it to the
- * workspace now, with its price in the workspace's currency. Null when none
- * is on sale or Buildbase couldn't say.
+ * The add-ons Buildbase offers the workspace now (#19, #196): the page and
+ * the section packs, priced in the workspace's currency. Null when
+ * Buildbase couldn't say, so nothing is shown for sale.
  */
-export async function siteAddOn(workspaceId: string) {
+export async function listAddOns(workspaceId: string) {
   try {
-    return siteOffer((await bb.addOns.list(workspaceId)).offers ?? []);
+    return (await bb.addOns.list(workspaceId)).offers ?? [];
   } catch (error) {
     console.error('Buildbase did not list the add-ons', error);
     return null;
   }
+}
+
+/**
+ * The add-on that switches `feature` on for this workspace (the page's
+ * `site`, or a pack's `pack-<name>`), found by what it grants. Null when
+ * none is on sale or Buildbase couldn't say.
+ */
+export async function addOnFor(workspaceId: string, feature: string) {
+  const offers = await listAddOns(workspaceId);
+  return offers ? addOnOffer(offers, feature) : null;
 }

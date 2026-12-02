@@ -1,20 +1,29 @@
 import type { Metadata } from 'next';
 import { GuideLink } from '@/components/guide-link';
 import { requireUser } from '@/lib/buildbase';
+import { exampleFrom } from '@/lib/example-start';
 import { isHandle } from '@/lib/handle';
+import { ExampleChoice } from './example-choice';
 import { NewSiteForm } from './new-site-form';
 
 export const metadata: Metadata = { title: 'New page' };
 
 interface Props {
-  /** ?handle=, from "Make it yours" on a free levuche.page address. */
-  searchParams: Promise<{ handle?: string | string[] }>;
+  /**
+   * ?handle=, from "Make it yours" on a free levuche.page address, and
+   * ?example=<category>/<slug>, from an example page on levuche.com (#171).
+   */
+  searchParams: Promise<{
+    handle?: string | string[];
+    example?: string | string[];
+  }>;
 }
 
 export default async function NewSite({ searchParams }: Props) {
   await requireUser();
-  const asked = (await searchParams).handle;
+  const { handle: asked, example: picked } = await searchParams;
   const wanted = (typeof asked === 'string' ? asked : '').trim().toLowerCase();
+  const example = exampleFrom(picked);
 
   return (
     <main className="px-gutter max-w-form py-page mx-auto flex w-full flex-1 flex-col gap-6">
@@ -28,7 +37,12 @@ export default async function NewSite({ searchParams }: Props) {
           change any of it later.
         </p>
       </div>
-      <NewSiteForm handle={isHandle(wanted) ? wanted : ''} />
+      {example && <ExampleChoice example={example} />}
+      <NewSiteForm
+        handle={isHandle(wanted) ? wanted : ''}
+        example={example ? `${example.category}/${example.slug}` : undefined}
+        exampleCategory={example?.category}
+      />
       <GuideLink guide="sites" className="-ms-4 self-start" />
     </main>
   );

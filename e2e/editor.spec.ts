@@ -148,6 +148,51 @@ test('a creator fills in their links and sees them in the preview', async ({
   );
 });
 
+test('a page started from an example opens with its sections and none of its words', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  // As levuche.com's "Make a page like this" sends it (#171).
+  await page.goto('/new?example=coaching/maths-made-kind');
+  await expect(
+    page.getByRole('heading', { name: 'Starting from Maths Made Kind' })
+  ).toBeVisible();
+  // The example decides the sections, so no starting layout is offered.
+  await expect(page.locator('[data-starting-layouts]')).toHaveCount(0);
+  await expectNoA11yViolations(page);
+  await page.getByLabel('Page name').fill('Priya tutors');
+  await page.getByLabel('Address').fill(newHandle());
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await page.goto(page.url().replace(/\/brand\?start=1$/, '/edit'));
+  await expect(
+    page.getByRole('heading', { name: 'Edit your page', level: 1 })
+  ).toBeVisible();
+  expect(await blockList(page)).toEqual([
+    'creator-header',
+    'section-heading',
+    'membership-card',
+    'testimonials',
+    'faq-list',
+    'social-icons',
+  ]);
+  const preview = page.locator('[data-preview-screen]');
+  await expect(preview.locator('[data-block="creator-header"]')).toContainText(
+    'Priya tutors'
+  );
+  await expect(preview).not.toContainText('Maths Made Kind');
+});
+
+test('an unknown example starts the usual way', async ({ page }) => {
+  await signInAs(page, newCreator());
+  await page.goto('/new?example=food/nobody-here');
+  await expect(
+    page.getByRole('heading', { name: 'Make a page' })
+  ).toBeVisible();
+  await expect(page.getByTestId('example-choice')).toHaveCount(0);
+  await expect(page.locator('[data-starting-layouts]')).toBeVisible();
+});
+
 test('blocks are added, moved and removed', async ({ page }) => {
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'Moving blocks');
@@ -283,14 +328,16 @@ test('the Add sidebar finds sections by group and by search', async ({
   await expect(sheet.getByLabel('Find a section')).toHaveValue('');
   await expect(count).toHaveText('52 sections');
 
-  // A locked section says which pack holds it, and adds nothing.
+  // A locked section says which pack holds it and where to buy it (the
+  // stand-in offers every pack, #196), and adds nothing yet.
   await sheet.getByLabel('Find a section').fill('countdown');
   await sheet.locator('[data-section="countdown"]').click();
   const note = sheet.locator('[data-section-note="countdown"]');
   await expect(note.getByRole('heading', { name: 'Countdown' })).toBeFocused();
   await expect(note).toContainText('It’s in the Growth pack.');
   await expect(note).toContainText('Growth pack: 11 sections');
-  await expect(note).toContainText('Packs aren’t on sale yet');
+  await expect(note).toContainText('Settings, under Section packs');
+  await expect(note).toContainText('Adding pack sections to a page comes next');
   await expectNoA11yViolations(page);
   await note.getByRole('button', { name: 'Back to sections' }).click();
   await expect(sheet.locator('[data-section="countdown"]')).toBeFocused();

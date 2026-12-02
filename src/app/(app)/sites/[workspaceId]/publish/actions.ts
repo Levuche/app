@@ -2,8 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { BILLING_MANAGE, checkoutRefusal, refusalTag } from '@/lib/billing';
-import { bb, currentSessionId, requireUser } from '@/lib/buildbase';
+import { currentSessionId, requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { siteStore } from '@/lib/db';
 import { keptFiles, sweepFiles } from '@/lib/files';
@@ -15,15 +14,8 @@ import {
   salesSeen,
   sellingRefusal,
 } from '@/lib/selling/gates';
-import { appUrl } from '@/lib/site';
 import { chosenPolicies } from '../policies/policy-pins';
-import {
-  database,
-  fileBucket,
-  getSite,
-  SITE_EDIT,
-  siteAddOn,
-} from '@/lib/sites';
+import { database, fileBucket, getSite, SITE_EDIT } from '@/lib/sites';
 
 /*
  * Publishing (#21): each action checks with Buildbase, on every call, that
@@ -37,7 +29,7 @@ import {
 
 async function editable(form: FormData) {
   const workspaceId = String(form.get('workspaceId') ?? '');
-  const [{ site, can, paid, memberNames }, user] = await Promise.all([
+  const [{ site, can, paid, packs, memberNames }, user] = await Promise.all([
     getSite(workspaceId),
     requireUser(),
   ]);
@@ -47,7 +39,7 @@ async function editable(form: FormData) {
     workspaceId,
     site,
     paid,
-    can,
+    packs,
     user,
     members: new Set(memberNames.keys()),
     store: siteStore(await database(), { workspaceId }),
@@ -78,7 +70,7 @@ function done(
  * selling checks read nothing and ask Buildbase nothing for it.
  */
 export async function publishSite(form: FormData) {
-  const { workspaceId, site, paid, user, members, store } =
+  const { workspaceId, site, paid, packs, user, members, store } =
     await editable(form);
   const db = await database();
   const draft = await store.draft(site.id);
@@ -99,6 +91,7 @@ export async function publishSite(form: FormData) {
           sources: sellingSources({
             serverUrl: buildbase.serverUrl,
             sessionId: await currentSessionId(),
+            packs,
           }),
         })
       : null;
@@ -158,62 +151,4 @@ export async function setPreviewLink(form: FormData) {
   const on = form.get('on') === 'true';
   await store.setPreview(site.id, on);
   done(workspaceId, on ? 'preview-on' : 'preview-off', 'versions');
-}
-
-const backTo = (workspaceId: string, outcome: string) =>
-  `${appUrl}/sites/${workspaceId}/publish?done=${outcome}`;
-
-/**
- * Buys the site (#19): opens Buildbase's checkout for the add-on that
- * switches the `site` feature on, at the price Buildbase has for it, and
- * comes back here whether the creator pays or not. Only those who manage
- * the site's billing (its admins) can buy.
- */
-export async function buySite(form: FormData) {
-  const { workspaceId, paid, can } = await editable(form);
-  if (paid) done(workspaceId, 'paid');
-  if (!can(BILLING_MANAGE))
-    throw new Error('Only admins of this page can buy it.');
-  const offer = await siteAddOn(workspaceId);
-  if (!offer?.purchasable) done(workspaceId, 'not-for-sale');
-
-  let next: string;
-  let why: string | null = null;
-  try {
-    const answer = await bb.addOns.purchase(workspaceId, {
-      offerSlug: offer.slug,
-      currency: offer.price?.currency,
-      successUrl: backTo(workspaceId, 'paid'),
-      cancelUrl: backTo(workspaceId, 'not-paid'),
-      metadata: { workspaceId },
-    });
-    next =
-      answer.kind === 'checkout'
-        ? answer.url
-        : answer.kind === 'payment_required'
-          ? (answer.invoice.hosted_invoice_url ?? '')
-          : backTo(workspaceId, 'paid');
-  } catch (error) {
-    // Buildbase's own words, status and code, so the log says why it said
-    // no (the error alone logged only its stack).
-    const refusal = checkoutRefusal(error);
-    console.error(
-      'Buildbase did not start the checkout',
-      JSON.stringify({ workspaceId, offer: offer.slug, ...refusal })
-    );
-    why = refusalTag(refusal);
-    next = '';
-  }
-  if (!/^https?:\/\//.test(next)) {
-    if (!why)
-      console.error(
-        'Buildbase started the checkout with no address to open',
-        JSON.stringify({ workspaceId, offer: offer.slug })
-      );
-    done(
-      workspaceId,
-      why ? `not-bought&why=${encodeURIComponent(why)}` : 'not-bought'
-    );
-  }
-  redirect(next);
 }

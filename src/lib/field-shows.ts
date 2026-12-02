@@ -43,7 +43,11 @@ export function dependsOn(
   return name && fields.some((f) => f.name === name) ? name : undefined;
 }
 
-/** Whether `field` shows, given the values beside it. */
+/**
+ * Whether `field` shows, given the values beside it. A field left out reads
+ * as its default (a download button is on unless turned off). ui's `when`
+ * (0.12.0) is `{ field, is: [values] }` or `{ field, filled: true }`.
+ */
 export function fieldShows(
   field: SettingField,
   fields: readonly SettingField[],
@@ -54,12 +58,10 @@ export function fieldShows(
   const other = fields.find((f) => f.name === on);
   const value =
     values[on] ?? (other && 'default' in other ? other.default : undefined);
-  // ui's hint (Levuche/ui#133): `is`, a list of values, or `filled`.
   const hint = (field as { when?: { field?: unknown; is?: unknown } }).when;
-  if (hint && typeof hint.field === 'string') {
+  if (hint && typeof hint.field === 'string')
     return Array.isArray(hint.is)
       ? hint.is.includes(value)
       : filled(value) && value !== false;
-  }
   return SHOWS_WITH[field.name][1](value);
 }

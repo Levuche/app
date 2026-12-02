@@ -20,6 +20,8 @@ export function outcome(
   if (done === 'needs-buying')
     return 'Buy your page first, then it can go live.';
   if (done === 'not-for-sale') return whyNotForSale(null);
+  if (done === 'not-allowed')
+    return 'Only admins of this page can buy it. Ask one of them.';
   if (done === 'not-bought') return whyNoCheckout(why);
   if (kind === 'published')
     return offline

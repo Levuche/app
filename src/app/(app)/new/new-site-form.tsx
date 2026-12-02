@@ -1,5 +1,6 @@
 'use client';
 
+import { useTracking } from '@buildbase/sdk/tracking';
 import { useActionState, useId, useRef, useState } from 'react';
 import { useHandleCheck } from '@/components/handle-check';
 import { buttonClasses } from '@/lib/button';
@@ -58,10 +59,20 @@ const field =
 
 /**
  * The site's name and address, starting from `handle` when the visitor came
- * from a free address. Works before the page's script loads, and keeps what
+ * from a free address, and from `example` (category/slug) when they came
+ * from an example page. Works before the page's script loads, and keeps what
  * was typed when the server sends it back with a problem.
  */
-export function NewSiteForm({ handle: asked = '' }: { handle?: string }) {
+export function NewSiteForm({
+  handle: asked = '',
+  example,
+  exampleCategory,
+}: {
+  handle?: string;
+  example?: string;
+  exampleCategory?: string;
+}) {
+  const { track } = useTracking();
   const [state, action, pending] = useActionState(createSite, {
     name: '',
     handle: asked,
@@ -73,7 +84,16 @@ export function NewSiteForm({ handle: asked = '' }: { handle?: string }) {
   const check = useHandleCheck(handle);
 
   return (
-    <form action={action} className="flex flex-col gap-5">
+    <form
+      action={action}
+      className="flex flex-col gap-5"
+      onSubmit={() => {
+        // Only the example's category: nothing about the creator.
+        if (exampleCategory)
+          track('start_from_example', { category: exampleCategory });
+      }}
+    >
+      {example && <input type="hidden" name="example" value={example} />}
       <div className="flex flex-col gap-2">
         <label htmlFor={`${id}-name`} className="font-semibold">
           Page name
@@ -148,41 +168,48 @@ export function NewSiteForm({ handle: asked = '' }: { handle?: string }) {
           </div>
         )}
       </div>
-      <fieldset
-        className="m-0 flex flex-col gap-2 border-0 p-0"
-        data-starting-layouts
-      >
-        <legend className="mb-2 p-0 font-semibold">Start with</legend>
-        <p className="text-lv-text-2 text-small m-0 mb-1">
-          Each section starts empty for you to fill in. You can add, move and
-          remove sections later.
-        </p>
-        <div className="grid grid-cols-2 gap-2">
-          {STARTING_LAYOUTS.map((layout) => (
-            <label key={layout.id} className="relative" data-layout={layout.id}>
-              <input
-                type="radio"
-                name="layout"
-                value={layout.id}
-                aria-label={layout.label}
-                defaultChecked={state.layout === layout.id}
-                aria-describedby={`${id}-layout-${layout.id}`}
-                className="peer sr-only"
-              />
-              <span className={tile}>
-                <Sketch blocks={layout.blocks} />
-                <span className="font-semibold">{layout.label}</span>
-                <span
-                  id={`${id}-layout-${layout.id}`}
-                  className="text-lv-text-2 text-small"
-                >
-                  {layout.hint}
+      {/* An example decides the sections, so it has no layout to pick. */}
+      {!example && (
+        <fieldset
+          className="m-0 flex flex-col gap-2 border-0 p-0"
+          data-starting-layouts
+        >
+          <legend className="mb-2 p-0 font-semibold">Start with</legend>
+          <p className="text-lv-text-2 text-small m-0 mb-1">
+            Each section starts empty for you to fill in. You can add, move and
+            remove sections later.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {STARTING_LAYOUTS.map((layout) => (
+              <label
+                key={layout.id}
+                className="relative"
+                data-layout={layout.id}
+              >
+                <input
+                  type="radio"
+                  name="layout"
+                  value={layout.id}
+                  aria-label={layout.label}
+                  defaultChecked={state.layout === layout.id}
+                  aria-describedby={`${id}-layout-${layout.id}`}
+                  className="peer sr-only"
+                />
+                <span className={tile}>
+                  <Sketch blocks={layout.blocks} />
+                  <span className="font-semibold">{layout.label}</span>
+                  <span
+                    id={`${id}-layout-${layout.id}`}
+                    className="text-lv-text-2 text-small"
+                  >
+                    {layout.hint}
+                  </span>
                 </span>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       {state.error && (
         <p role="alert" className="text-lv-danger m-0 font-semibold">
           {state.error}

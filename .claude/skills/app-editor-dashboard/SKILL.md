@@ -15,7 +15,7 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | Route                                     | File(s) in `src/app/`                                       | What                                                                  |
 | ----------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
 | `/`                                       | `(app)/page.tsx`                                            | 0 sites → `/new`; 1 → its Home; more → "Your sites" grid              |
-| `/new`                                    | `(app)/new/{page,new-site-form,actions}.tsx`                | name + handle with live check, starting layout, `createSite`, Brand   |
+| `/new`                                    | `(app)/new/{page,new-site-form,example-choice,actions}.tsx` | name + handle with live check, layout or example, `createSite`, Brand |
 | `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                          |
 | `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                           |
 | `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)               |
@@ -28,7 +28,21 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | `/draft/[token]`, `/preview`              |                                                             | private draft, sample page                                            |
 | `/help`, `/help/[guide]`                  | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                     |
 
-## Shell
+## Starting from an example (#171)
+
+`/new?example=<category>/<slug>` (levuche.com's "Make a page like this")
+shows `ExampleChoice` (name, theme colours, its sections, "Start blank
+instead") and sends `example` in a hidden field. `src/lib/example-start.ts`
+reads it (`exampleFrom`, anything unknown is the usual start) and
+`siteStart(name, example, layout)` gives `exampleStarter` (sections and design,
+lists empty, words, links, pictures and the verified tick gone) and
+`exampleTheme`, which `createSite` saves through `readDesign` and
+`setTheme`. Keep @levuche/ui out of `starter.ts`: `db.test.ts` imports it
+without the ui loader. The form sends the Buildbase event
+`start_from_example` with only the category. With an example the form
+leaves out the "Start with" layouts (the example decides the sections);
+without one, `siteStart` falls back to `starterBlocks(name, layout)`.
+Tests: `example-start.test.ts` and two in `e2e/editor.spec.ts`.
 
 - `src/app/layout.tsx`: ThemeProvider (`data-lv`), BuildbaseProvider,
   `@buildbase/sdk/css` then `globals.css`; body `bg-lv-bg text-lv-text`.
@@ -227,7 +241,9 @@ what's my link. Visits and clicks join as a fourth with #27.
   form (`addShortLink`); a note when the page isn't live),
   **policies** (`PolicyCards`, `policies/policy-cards.tsx`; viewers
   see the cards with no forms), **payment** (`BILLING_VIEW` only, "Bought" / "Not bought
-  yet", Buildbase's subscription tab). Then **More**, closed, holding
+  yet", Buildbase's subscription tab), **packs** ("Section packs",
+  `section-packs.tsx`, #196: owned and available packs; see Buying below).
+  Then **More**, closed, holding
   `Part`s (`data-more`, h2): team, versions (`EarlierVersions`), private
   (`PrivateLink`, both in `versions.tsx`), tags (`TagLinksSetting`), search
   (`SearchSetting`), visibility (admins, live or taken down: "Take your
@@ -244,7 +260,8 @@ what's my link. Visits and clicks join as a fourth with #27.
   `#<id>` to scroll. Actions that land here (rollback, private link) use
   `done(..., 'versions')` in `publish/actions.ts`, which redirects to
   `settings?open=versions&done=…`; `outcome()` (`publish/outcome.ts`) words
-  the status line for both screens.
+  the status line for both screens; a pack's `done=pack-…` is worded first
+  by `packOutcome` (`src/lib/packs.ts`).
 - `SiteSettingButton` (`site-switcher.tsx`) is an outline button that opens
   a Buildbase settings tab ('general', 'users', 'subscription'), disabled
   until Buildbase's current workspace is this site. Don't redesign those
@@ -471,12 +488,17 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     its group, with a lock and its pack's name (`[data-section-locked=
 <pack>]`). Picking one adds nothing: the list gives way to a note
     (`[data-section-note=<type>]`, focus on its name) saying which pack
-    holds it, the pack's sections, and that packs aren't on sale yet;
+    holds it, the pack's sections, and where to buy it;
     "Back to sections" returns focus to its row with the search kept.
-    When packs are built (#32), the note grows PacksFlow's "Add to your
-    draft" and "Buy the pack" and Publish checks the pack; until then
-    nothing locked can reach a page. The Media pack's players stay
-    unlocked, added from a pasted link as before.
+    The lock (`[data-pack-lock]`, PackLockFlow, #196) reads "[Pack] pack ·
+    [price] for this page" (`packLockLine`), the price from the pack's
+    Buildbase offer (`packsShown`), or the pack's name alone when there is
+    no offer or Buildbase couldn't list them; "[Pack] pack · on this page"
+    once owned. The note sends the creator to Settings > Section packs
+    ("See section packs") to buy. Adding locked sections to the draft and
+    Publish's `pack-missing` line come with #197; until then nothing locked
+    can reach a page. The Media pack's players stay unlocked, added from a
+    pasted link as before.
   - Publish (`#publish-page`, "Publish your page" / "Update your page"),
     first that applies: paused; fixes from `blockProblems` on the blocks as
     they are now, each with "Fix x" that opens the section; not bought →
@@ -548,8 +570,8 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   must not change in this work; agents' schema (`settingsToJsonSchema`)
   isn't touched. Add a new field type as a new file plus one `case`.
 - Which tab a setting is on: `settingPanel(field)` in
-  `src/lib/setting-panels.ts` (ui's `panel` hint first, once ui#133
-  ships; then name lists; then type: colour, number and optional choices
+  `src/lib/setting-panels.ts` (ui's `panel` hint first, shipped in ui
+  0.12.0; then name lists; then type: colour, number and optional choices
   are Style, the rest Content; screen-reader words, link behaviour and
   `hideOn` are More). The shared look goes on Style (Hide on on More) with
   the unset choice "As the section has it". Empty tabs aren't drawn and a
@@ -580,8 +602,12 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   the row (Hide on has phone, tablet and computer icons). No checkbox is
   left in a section's settings.
 - Settings that show only once another is set: `fieldShows` and
-  `dependsOn` in `src/lib/field-shows.ts` (a table until ui's `when` hint,
-  Levuche/ui#133): the tick's words with the tick, a turn's speed with
+  `dependsOn` in `src/lib/field-shows.ts`. ui's `when` hint (0.12.0) wins:
+  `{ field, is: [values] }` or `{ field, filled: true }`, with a field left
+  out read as its default (the download button is on until turned off);
+  `is` is a list, not one value. The table covers settings ui has no hint
+  for yet. `../name` (beside the group) isn't followed yet, so such a
+  setting always shows. Covered: the tick's words with the tick, a turn's speed with
   words to turn, Paid and nofollow with a link, the featured label, the
   download words, a picture's words with a picture, map style and caption
   with the map, the email subject with email. A hidden one keeps its
@@ -777,8 +803,8 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   `.example` address, which is never fetched, so CI needs no web.
 - Live pages (levuche.page) run no script and frame nothing (`app-sites`),
   so players, maps, calendars and booking pop-ups show only their cover
-  there until that changes. Packs aren't checked by the app yet: the media
-  pack's players are offered to everyone.
+  there until that changes. Publish doesn't check packs yet (#197): the
+  media pack's players are offered to everyone.
 
 ## Policies (Settings → "Your policies")
 
@@ -917,12 +943,43 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   six keys only).
 
 The buy box's button is `BuyButton` (`src/components/buy-button.tsx`): a
-plain submit for `buySite` that also sends the analytics event
+plain submit for `buyAddOn.bind(null, 'site')` that also sends the analytics event
 `checkout_opened` (`value` in major units from `priceValue`, `currency`).
 The checkout starts on the server, so the Buildbase SDK's own
 `checkout_started` never fires for it; keep this event, it's the second
 step of the staff funnel (`docs/FUNNEL.md`). Ids and amounts only, never
 a name, email or page address.
+
+## Buying: the page and section packs (`buy-actions.ts`, #196)
+
+- One server action, `buyAddOn(slug, form)`, bound per form
+  (`buyAddOn.bind(null, 'pack-media')`). The slug comes from the browser,
+  so only `site` and the four `pack-<name>` features are taken
+  (`isAddOnFeature`). The offer is found by the feature it grants
+  (`addOnOffer`, `addOnFor`), never by slug, name or price; prices live in
+  Buildbase (Billing > Add-ons).
+- Needs `workspace:billing:manage` (admins), checked on every call: anyone
+  else lands on `done=not-allowed` (Publish) or `done=pack-not-allowed`
+  (Settings), and no checkout opens. e2e proves it by sending an admin's
+  form with an editor's cookie.
+- Owned packs come from `getSite().packs` (`ownedPacks` in
+  `src/lib/owned-packs.ts`, server only): the workspace's entitlement read
+  with `featureState(…, { strictAbsent: true })`. Buildbase fails open,
+  so only `granted` owns a pack. With no composed answer (no `standing`
+  and no plan) it's `known: false`: Settings says "Can't check right now",
+  locks show no price, nothing is sold (`done=pack-unknown`).
+- A pack's checkout comes back to `packsPath` (Settings, `?open=packs`,
+  `done=pack-paid|pack-not-paid|pack-owned|pack-not-for-sale|pack-not-bought`
+  and `pack=<name>`); `packOutcome` words it, and says "Thanks, the
+  [Pack] pack is yours for this page." only when the entitlement shows it.
+- Settings > Section packs (`section-packs.tsx`, row `packs`) lists each
+  pack, owned or with its price and "Buy the [Pack] pack for [price]"
+  (admins) or "Ask an admin of this page to buy it." Its Buy is a plain
+  submit, not `BuyButton`: `checkout_opened` counts pages only, for the
+  staff funnel.
+- `src/lib/packs.ts` has no Buildbase client and no @levuche/ui, so the
+  editor's client code imports it; keep `featureState` out of it (it
+  would bundle the SDK into the editor).
 
 ## Help (`/help`, `/help/[guide]`)
 
@@ -1025,13 +1082,38 @@ counts and size buckets only, never page text, links, names or emails.
   "pack" checked), `SECTION_PACK_WORDS` (Levuche's own packs, the one place
   "pack" is right), `STAFF_SELLING_WORDS` (/staff, may say Buildbase),
   `STRIPE_AGREEMENT_SENTENCE` (the one exemption). Codes: `SELL_STATES`
-  (the section's four states, kept here until the app's ui pin has them),
+  (the section's four states, typed as ui's `SellState` since ui 0.12.0),
   `BUY_STATES` (/buy), `SELLING_GATES` (a new gate needs its Needs a fix
   words or the test fails).
 - Wording the boards' agent wrote and the owner hasn't read yet is listed
   in the file's top comment (Start selling step titles; Needs a fix for
   selling-off, holder-missing, sell-kind; payouts paused; can't check).
   Change it there when the owner answers.
+
+## @levuche/ui 0.12.0: what changed for the app
+
+- `SellState` is `idle`, `sold_out`, `unavailable`, `not_taking_orders`
+  (no `sending` or `error`); `SellLabels` is `soldOut`, `unavailable`,
+  `notTakingOrders`. `SELL_STATES` is checked against it.
+- A creator's page sells items only (`sell` is `ItemSell`), and the buy
+  press is a plain link: a selling block needs `buyHref`
+  (`/buy/<section>`) or it shows "Not on sale right now". Nothing may read
+  `data-sell` any more. `BuyRender` takes `sell: ItemSell` and `href`. The
+  app draws no buy link yet (no `/buy` route), so nothing passes
+  `buyHref` today: whoever adds `/buy` must pass it on the live page.
+- `cleanPageBackground` always returns a pattern's `move`; `design.ts`
+  already handles it.
+- The ui `when`, `panel` and `control` setting hints now ship (see
+  Editor). `choiceControl` reads only the app's own control names, so a
+  ui hint of `menu`, `tiles`, `slider` or `chips` falls back to the app's
+  own rule.
+- Moving the pin: `npm install` alone keeps the old git commit in
+  `package-lock.json`, so install the tag by name
+  (`npm install "@levuche/ui@github:Levuche/ui#vX.Y.Z"`) and check
+  `node_modules/@levuche/ui/package.json`. The package has no
+  `CHANGELOG.md`; read ui's on GitHub at the tag (`gh api` on
+  `repos/Levuche/ui/contents/CHANGELOG.md?ref=vX.Y.Z` with the raw
+  Accept header).
 
 ## Decisions the owner made (keep them)
 

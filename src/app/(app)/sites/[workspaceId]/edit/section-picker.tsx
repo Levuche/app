@@ -1,6 +1,7 @@
 'use client';
 
 import type { BlockGroup } from '@levuche/ui';
+import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowLeftIcon,
@@ -18,10 +19,12 @@ import {
   UserIcon,
 } from '@/components/app-icons';
 import type { EditorBlockType } from '@/lib/blocks';
+import { packLockLine, packNote, type PackShown } from '@/lib/packs';
 import {
   canAdd,
   findSections,
   PACK_NAMES,
+  type PaidPack,
   packSections,
   shownGroups,
   type SectionChoice,
@@ -53,17 +56,34 @@ const count = (n: number) => (n === 1 ? '1 section' : `${n} sections`);
  * buttons that narrow the list, and every section, each with its name, what
  * it's for and a place for its picture. Picking one the panel adds calls
  * `onPick`; the editor adds it and opens it. Sections in a paid pack show a
- * lock and the pack's name (PacksFlow); picking one says what's in its pack
- * and that packs aren't on sale yet (#32). `selling` (sellingVisible, #186)
- * lists the selling sections too, which say they come next when picked.
+ * lock with the pack's name and its price for this page, from Buildbase
+ * (PackLockFlow, #196); picking one says what's in its pack and where to
+ * buy it, in Settings > Section packs (`packsHref`). Adding them comes with
+ * #197. `selling` (sellingVisible, #186) lists the selling sections too,
+ * which say they come next when picked.
  */
 export function SectionPicker({
   onPick,
   selling = false,
+  packs = [],
+  packsHref,
 }: {
   onPick: (type: EditorBlockType) => void;
   selling?: boolean;
+  /** Each paid pack, owned or not, with its price (packsShown). */
+  packs?: readonly PackShown[];
+  /** Settings > Section packs, where a pack is bought. */
+  packsHref?: string;
 }) {
+  // A pack as Buildbase gave it, or its name alone while that isn't known.
+  const packOf = (pack: PaidPack): PackShown =>
+    packs.find((one) => one.pack === pack) ?? {
+      pack,
+      name: PACK_NAMES[pack],
+      owned: false,
+      price: null,
+      notForSale: true,
+    };
   const id = useId();
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState<BlockGroup | null>(null);
@@ -123,7 +143,8 @@ export function SectionPicker({
   }
 
   if (locked?.pack) {
-    const pack = PACK_NAMES[locked.pack];
+    const shown = packOf(locked.pack);
+    const pack = shown.name;
     const names = packSections(locked.pack);
     return (
       <div
@@ -154,7 +175,10 @@ export function SectionPicker({
           {locked.hint}. It’s in the {pack}.
         </p>
         <div className="border-lv-border rounded-tile flex flex-col gap-2 border-2 p-3">
-          <p className="m-0 font-semibold">
+          <p className="m-0 font-semibold" data-pack-lock>
+            {packLockLine(shown)}
+          </p>
+          <p className="text-lv-text-2 text-small m-0">
             {pack}: {names.length} sections
           </p>
           <ul className="text-lv-text-2 text-small m-0 flex list-disc flex-col gap-0.5 ps-5">
@@ -163,7 +187,16 @@ export function SectionPicker({
             ))}
           </ul>
         </div>
-        <p className="text-lv-text-2 m-0">{SECTION_PACK_WORDS.notOnSaleYet}</p>
+        <p className="m-0">{packNote(shown)}</p>
+        <p className="text-lv-text-2 m-0">{SECTION_PACK_WORDS.addComesNext}</p>
+        {packsHref && shown.owned !== null ? (
+          <Link
+            href={packsHref}
+            className="text-lv-link font-semibold underline-offset-4 hover:underline"
+          >
+            See section packs
+          </Link>
+        ) : null}
       </div>
     );
   }
@@ -195,9 +228,12 @@ export function SectionPicker({
           {choice.pack && (
             <>
               {' '}
-              <span className="bg-lv-surface-2 text-lv-text text-small mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold">
-                <LockIcon size={14} />
-                {PACK_NAMES[choice.pack]}
+              <span
+                data-pack-lock
+                className="bg-lv-surface-2 text-lv-text text-small mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold"
+              >
+                {packOf(choice.pack).owned ? null : <LockIcon size={14} />}
+                {packLockLine(packOf(choice.pack))}
               </span>
             </>
           )}
