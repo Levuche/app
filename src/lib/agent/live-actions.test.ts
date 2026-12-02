@@ -165,6 +165,19 @@ test('by default publishing only asks, with a confirm link, and the same key ask
     ctx()
   )) as Record<string, unknown>;
   assert.equal(seen.status, 'waiting_for_creator');
+
+  // A publish asked for without a note keeps note: null, and the creator's
+  // side prepares it again from those kept arguments.
+  const request = (await mod.requests
+    .agentRequests(db)
+    .get(String(answer.request_id), 'u1'))!;
+  assert.equal(request.args.note, null);
+  const fresh = await mod.confirm.freshRequest(
+    request,
+    { userId: 'u1', via: 'dashboard', workspace },
+    { db }
+  );
+  assert.ok(fresh.ok, fresh.ok ? '' : fresh.message);
 });
 
 test('a page not bought can’t go live, and bad arguments are refused', async () => {
