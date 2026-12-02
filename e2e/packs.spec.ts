@@ -25,7 +25,7 @@ const SECRET = 'e2e-agent-signing-secret-not-a-real-one-0000000000';
 
 const newCreator = () => `e2e-${randomUUID()}`;
 const newHandle = () => `t-${randomUUID().slice(0, 8)}`;
-/** "$1.23", "€4", whatever the stand-in's made-up amount reads as. */
+/** Whatever the stand-in’s made-up amount reads as, in any currency. */
 const PRICE = String.raw`\S*\d[\d.,]*`;
 
 async function signInAs(page: Page, session: string) {
