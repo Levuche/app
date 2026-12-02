@@ -449,11 +449,17 @@ test('a group is one row that says what it holds, and opens (#181)', async ({
   await card.locator('summary').click();
   await expect(card).not.toHaveAttribute('open', '');
   await seePreview(page);
-  await page
+  const button = page
     .locator('[data-preview-screen] [data-block="save-contact"]')
-    .locator('[data-edit="contact"]')
-    // Its corner: the middle is the button's words, which are typed on.
-    .click({ position: { x: 4, y: 4 } });
+    .locator('[data-edit="contact"]');
+  // In the middle of the screen, clear of the phone's bar at the bottom.
+  await button.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const box = await button.boundingBox();
+  // Its lower right corner: the middle is the button's words, which are
+  // typed on, and on a phone the section's bar covers its top.
+  await button.click({
+    position: { x: (box?.width ?? 8) - 4, y: (box?.height ?? 8) - 4 },
+  });
   await expect(card).toHaveAttribute('open', '');
   await expect(card.getByLabel(/^Name/)).toBeFocused();
 });
