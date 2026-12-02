@@ -90,7 +90,8 @@ page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
   Sales later); rarer things go in Settings. No "Back to" links on tab
   screens.
 - "Make another site" is in the account menu (`AccountMenu`), not on a
-  site's screens.
+  site's screens. So is **AI agents** (Buildbase's Connected agents
+  screen), only when `agentsOn` (app-agents skill).
 - In e2e, scope locators: `getByRole('navigation', { name: 'Your page' })`
   for tabs, `getByRole('main')` for a screen's own buttons.
 

@@ -82,6 +82,20 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
 - Only `oauth-protected-resource*`, `oauth-authorization-server*` and
   `openid-configuration` are served under `/.well-known`.
 
+## Connected agents (the creator's side)
+
+- Don't build a list of agents: Buildbase's settings dialog has a
+  `connected-agents` screen (list, Disconnect, "Connect an agent" guide).
+  The account menu's **AI agents** opens it with
+  `openWorkspaceSettings('connected-agents')`; Disconnect reaches
+  `/api/agent/token/revoke`.
+- The guide's address comes from the `mcp` prop on `SaaSOSProvider`
+  (`appUrl` + `/mcp`, `docsUrl` our `/help/ai-agents`).
+- Gated by `agentsOn` (`NEXT_PUBLIC_AGENTS=on`, inlined at build): the
+  settings section, the menu item and the `ai-agents` help guide all hide
+  without it. Dev, preview and `e2e/e2e.env` set it; production doesn't yet.
+  e2e lists the guide in `help.spec.ts` and the menu item in `auth.spec.ts`.
+
 ## Tests
 
 - `src/lib/agent/draft-tools.test.ts`: the section tools against local D1,
