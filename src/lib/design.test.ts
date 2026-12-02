@@ -32,7 +32,9 @@ const {
   gradientAngle,
   withGradientAngle,
   gradientMoves,
+  starsTwinkle,
   withGradientMove,
+  withStarsTwinkle,
   DESIGN_SCHEMES,
   GRADIENT_ANGLES,
   PAGE_BACKGROUNDS,
@@ -471,6 +473,35 @@ test('a two-colour gradient can drift across once, kept through a save (#3)', ()
   const fade = withPageBackground(lookDesign('clean'), 'fade');
   assert.equal(gradientMoves(fade), undefined);
   assert.equal(withGradientMove(fade, true), fade);
+});
+
+test('stars twinkle as the page opens by default, kept through a save (#3)', () => {
+  for (const look of ['clean', 'night'] as const) {
+    const stars = withPageBackground(lookDesign(look), 'stars');
+    assert.equal(designPageBackground(stars), 'stars');
+    assert.equal(starsTwinkle(stars), true);
+    assert.deepEqual(designProblems(stars), []);
+    // Saved and read back, then drawn by ui with its twinkle.
+    const read = readDesign(JSON.parse(JSON.stringify(stars)));
+    assert.equal(starsTwinkle(read), true);
+    const drawn = pageBackgroundProps(designTheme(read).background);
+    assert.equal(drawn['data-page-pattern'], 'stars');
+    assert.equal(drawn['data-page-background-move'], 'true');
+    // Still stars stay still once saved.
+    const still = withStarsTwinkle(stars, false);
+    const kept = readDesign(JSON.parse(JSON.stringify(still)));
+    assert.equal(starsTwinkle(kept), false);
+    assert.equal(
+      pageBackgroundProps(designTheme(kept).background)[
+        'data-page-background-move'
+      ],
+      undefined
+    );
+  }
+  // Anything but stars has nothing to twinkle.
+  const dots = withPageBackground(lookDesign('clean'), 'dots');
+  assert.equal(starsTwinkle(dots), undefined);
+  assert.equal(withStarsTwinkle(dots, true), dots);
 });
 
 test('a gradient grows stronger again when the colours allow it', () => {
