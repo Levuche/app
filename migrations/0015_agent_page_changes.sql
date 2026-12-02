@@ -6,6 +6,8 @@
 -- layout: a page's layout on bigger screens.
 -- sharing: the home page's search and sharing title and description, or
 --   tagging links to other sites.
+-- policy: the links to the creator's own policy pages elsewhere. (Policies
+--   written in Levuche aren't listed: the creator publishes each version.)
 CREATE TABLE agent_changes_new (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   site_id TEXT NOT NULL REFERENCES sites (id) ON DELETE CASCADE,
@@ -15,7 +17,7 @@ CREATE TABLE agent_changes_new (
   block_type TEXT,
   action TEXT NOT NULL
     CHECK (action IN ('added', 'changed', 'removed', 'reordered',
-                      'design', 'layout', 'sharing')),
+                      'design', 'layout', 'sharing', 'policy')),
   client_id TEXT NOT NULL CHECK (length(client_id) BETWEEN 1 AND 2000),
   user_id TEXT NOT NULL,
   changed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))

@@ -53,23 +53,30 @@ Each tool acts as the creator, through `src/lib/ops/access.ts`: `Actor`
 the creator's own Buildbase session, `not_found` for anyone else's). It
 never reads the dashboard's cookie.
 
-| Tool                 | Permission   | Does                                                         |
-| -------------------- | ------------ | ------------------------------------------------------------ |
-| `list_sites`         | `sites:read` | The creator's pages: id, name, address, status, draft news   |
-| `get_page`           | `sites:read` | One page of a draft: its sections, in order, with settings   |
-| `list_sections`      | `sites:read` | The sections a page can hold: type, name, what each shows    |
-| `get_section_schema` | `sites:read` | One section's settings as JSON Schema (from @levuche/ui)     |
-| `add_section`        | `sites:edit` | Adds a section to a page of the draft, at the end or a place |
-| `update_section`     | `sites:edit` | Changes some settings of a section; `null` empties one       |
-| `remove_section`     | `sites:edit` | Takes a section out of the draft                             |
-| `reorder_sections`   | `sites:edit` | Puts a page's sections in a new order (every id, once)       |
-| `upload_picture`     | `sites:edit` | Copies a public picture into the site's own, by its address  |
-| `get_design`         | `sites:read` | The design, each page's layout, sharing words, every choice  |
-| `set_design`         | `sites:edit` | Look, light or dark, two colours, font, page background      |
-| `set_page_layout`    | `sites:edit` | A page beside (profile column) or in one column              |
-| `set_sharing`        | `sites:edit` | Search and sharing title and description, link tagging       |
-| `publish_site`       | `sites:edit` | What still needs a fix, and where the creator publishes      |
-| `get_user_profile`   | (Buildbase)  | Who the agent is connected as                                |
+| Tool                   | Permission   | Does                                                         |
+| ---------------------- | ------------ | ------------------------------------------------------------ |
+| `list_sites`           | `sites:read` | The creator's pages: id, name, address, status, draft news   |
+| `get_page`             | `sites:read` | One page of a draft: its sections, in order, with settings   |
+| `list_sections`        | `sites:read` | The sections a page can hold: type, name, what each shows    |
+| `get_section_schema`   | `sites:read` | One section's settings as JSON Schema (from @levuche/ui)     |
+| `add_section`          | `sites:edit` | Adds a section to a page of the draft, at the end or a place |
+| `update_section`       | `sites:edit` | Changes some settings of a section; `null` empties one       |
+| `remove_section`       | `sites:edit` | Takes a section out of the draft                             |
+| `reorder_sections`     | `sites:edit` | Puts a page's sections in a new order (every id, once)       |
+| `upload_picture`       | `sites:edit` | Copies a public picture into the site's own, by its address  |
+| `get_design`           | `sites:read` | The design, each page's layout, sharing words, every choice  |
+| `set_design`           | `sites:edit` | Look, light or dark, two colours, font, page background      |
+| `set_page_layout`      | `sites:edit` | A page beside (profile column) or in one column              |
+| `set_sharing`          | `sites:edit` | Search and sharing title and description, link tagging       |
+| `list_policies`        | `sites:read` | Written policies, links to the creator's own, the kinds      |
+| `get_policy`           | `sites:read` | One written policy's draft or newest version, its versions   |
+| `create_policy`        | `sites:edit` | Starts a written policy as a draft (one of each kind)        |
+| `update_policy`        | `sites:edit` | Changes a policy's draft: title, description, address, text  |
+| `discard_policy_draft` | `sites:edit` | Back to the newest published version                         |
+| `remove_policy`        | `sites:edit` | Removes a policy that was never published                    |
+| `set_policy_link`      | `sites:edit` | Links (or unlinks) the creator's own policy page elsewhere   |
+| `publish_site`         | `sites:edit` | What still needs a fix, and where the creator publishes      |
+| `get_user_profile`     | (Buildbase)  | Who the agent is connected as                                |
 
 The section tools (`src/lib/agent/draft-tools.ts`) need `SITE_EDIT` on the
 site as well, like the editor, and check strictly: a setting the section
@@ -116,9 +123,18 @@ saved (`readDesign` alone would drop it quietly). A background picture must
 be one the site keeps, as for sections. A call that changes nothing isn't
 listed as a change.
 
+The policy tools (`src/lib/agent/policy-tools.ts`) do what the Policies
+screens do, through `checkPolicyFields`, `checkLegalHref` and
+`withLegalLink`: an agent writes and changes drafts and sets links to the
+creator's own policy pages. Publishing a policy's version stays with the
+creator, so a policy an agent wrote reaches visitors only once the creator
+publishes that version and then the page; only a policy that was never
+published can be removed. A link change is listed on Publish (`policy`).
+
 Kept for the creator, in the app, because they reach visitors at once or
 can't be undone: publishing, buying, going back to an older version,
-putting a policy on the live page now, hiding from search engines, short
+publishing a policy's version, removing a published policy, putting a
+policy on the live page now, hiding from search engines, short
 links, changing the address, taking the page offline, deleting it, and the
 team.
 
@@ -144,7 +160,7 @@ changes nothing: it runs the Publish checks and answers with `publish_url`,
 the Publish screen, for the agent to give the creator.
 
 Every change a section or design tool makes is kept in `agent_changes`
-(migration 0013, widened by 0015 for `design`, `layout` and `sharing`: the
+(migration 0013, widened by 0015 for `design`, `layout`, `sharing` and `policy`: the
 site, page, section, what happened, the agent's client id, the creator,
 when). The Publish screen lists those since the live version
 (`agentChangeLines` in `src/lib/publish.ts`), one line per section as it

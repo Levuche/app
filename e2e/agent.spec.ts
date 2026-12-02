@@ -143,12 +143,20 @@ test("an agent lists its tools and the creator's pages", async ({
       'set_design',
       'set_page_layout',
       'set_sharing',
+      'list_policies',
+      'get_policy',
+      'create_policy',
+      'update_policy',
+      'discard_policy_draft',
+      'remove_policy',
+      'set_policy_link',
       'publish_site',
       'get_user_profile',
     ])
   );
   // Agents hand publishing to the creator: no tool makes a page live.
   expect(names).not.toContain('publish');
+  expect(names).not.toContain('publish_policy');
   expect(names).not.toContain('delete_workspace');
 
   const listed = await call(

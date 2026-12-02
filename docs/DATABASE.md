@@ -46,30 +46,30 @@ for the policies a creator writes in Levuche, with versions (#10),
 `0011_report_alerts.sql` for the team's one email per reported site a day,
 `0012_agent_revocations.sql` for AI agents a creator disconnected and
 `0013_agent_changes.sql` for what AI agents changed in a draft, for the
-Publish screen (`0015_agent_page_changes.sql` adds design, layout and
-sharing changes), and `0014_agent_uploads.sql` for the pictures agents
+Publish screen (`0015_agent_page_changes.sql` adds design, layout,
+sharing and policy link changes), and `0014_agent_uploads.sql` for the pictures agents
 copied in, by their request key ([AGENTS.md](AGENTS.md)):
 
-| Table               | One row per                                                                                                    |
-| ------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `sites`             | creator site (one per Buildbase workspace): status, live version, its policy links                             |
-| `handles`           | name on levuche.page: a site's current one, an old one held for a while, or reserved                           |
-| `pages`             | page of a site's draft: address, title, order, home, hidden, removed at next publish                           |
-| `blocks`            | block on a page: its @levuche/ui type, settings and reading order                                              |
-| `layouts`           | page and screen (phone, tablet, desktop): where each block sits on the grid                                    |
-| `versions`          | publish: the whole site as published, with a note, who published it and when                                   |
-| `reports`           | visitor's report: reason, details and a copy of the live version at that moment                                |
-| `moderation_log`    | pause, unpause, closed reports or creator's appeal: who, when and why                                          |
-| `files`             | uploaded picture: its site, type, size in bytes and pixels; the bytes are in R2                                |
-| `uploads`           | upload address not yet used: the hash of its token, the site, type and size promised                           |
-| `policies`          | policy a creator writes: its kind, place in the footer, and when it was removed                                |
-| `policy_versions`   | policy's draft (at most one) or published version: title, address, text, note                                  |
-| `version_policies`  | pin: which version of each policy a page version shows                                                         |
-| `short_links`       | short link at `/go/<name>`: where it goes, its tracking tags and its clicks                                    |
-| `report_alerts`     | reported site and UTC day the team was emailed about; cleared after a week                                     |
-| `agent_revocations` | creator and AI agent: when the agent was disconnected; older tokens are refused                                |
-| `agent_changes`     | a section an AI agent added, changed or removed, a page it reordered or laid out, the design or sharing (0015) |
-| `agent_uploads`     | site and request key: the picture an agent's upload_picture kept                                               |
+| Table               | One row per                                                                                                                  |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `sites`             | creator site (one per Buildbase workspace): status, live version, its policy links                                           |
+| `handles`           | name on levuche.page: a site's current one, an old one held for a while, or reserved                                         |
+| `pages`             | page of a site's draft: address, title, order, home, hidden, removed at next publish                                         |
+| `blocks`            | block on a page: its @levuche/ui type, settings and reading order                                                            |
+| `layouts`           | page and screen (phone, tablet, desktop): where each block sits on the grid                                                  |
+| `versions`          | publish: the whole site as published, with a note, who published it and when                                                 |
+| `reports`           | visitor's report: reason, details and a copy of the live version at that moment                                              |
+| `moderation_log`    | pause, unpause, closed reports or creator's appeal: who, when and why                                                        |
+| `files`             | uploaded picture: its site, type, size in bytes and pixels; the bytes are in R2                                              |
+| `uploads`           | upload address not yet used: the hash of its token, the site, type and size promised                                         |
+| `policies`          | policy a creator writes: its kind, place in the footer, and when it was removed                                              |
+| `policy_versions`   | policy's draft (at most one) or published version: title, address, text, note                                                |
+| `version_policies`  | pin: which version of each policy a page version shows                                                                       |
+| `short_links`       | short link at `/go/<name>`: where it goes, its tracking tags and its clicks                                                  |
+| `report_alerts`     | reported site and UTC day the team was emailed about; cleared after a week                                                   |
+| `agent_revocations` | creator and AI agent: when the agent was disconnected; older tokens are refused                                              |
+| `agent_changes`     | a section an AI agent added, changed or removed, a page it reordered or laid out, the design, sharing or policy links (0015) |
+| `agent_uploads`     | site and request key: the picture an agent's upload_picture kept                                                             |
 
 A site's status is one of `unpublished`, `live`, `offline` (taken down by
 the creator), `paused` (by the Levuche team) or `deleted`. Any change to a

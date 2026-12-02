@@ -165,13 +165,19 @@ export function agentChangeLines(
   const added = new Set<string>();
   for (const change of changes) {
     const page = pages.get(change.pageId);
-    if (change.action === 'design' || change.action === 'sharing') {
+    if (
+      change.action === 'design' ||
+      change.action === 'sharing' ||
+      change.action === 'policy'
+    ) {
       lines.set(change.action, {
         blockId: null,
         label:
           change.action === 'design'
             ? 'Design'
-            : 'Search and sharing, and link tagging',
+            : change.action === 'policy'
+              ? 'Policy links'
+              : 'Search and sharing, and link tagging',
         page: '',
         what: 'site',
         links: [],

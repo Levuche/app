@@ -28,15 +28,19 @@ what your page is for, and the agent works through it step by step.
   dark, your colours, the font and the page background.
 - Change your page's layout on bigger screens, and the title and
   description search engines and apps show.
+- Write drafts of your policies, such as a Privacy policy or Terms, and
+  link to policy pages you keep elsewhere. You publish each policy
+  yourself, from **Policies** in Settings.
 
-It can't publish, buy, delete a page, or change who works on it. An agent
+It can't publish your page or a policy, buy, delete a page, or change who
+works on it. An agent
 can make up to 120 requests a minute.
 
 ## Publish what it changed
 
 When an agent has changed your draft, the **Publish** screen lists its
 changes under **Changed by an AI agent**: each section it added, changed or
-removed, and the design, layout or search words if it changed them. **See
+removed, and the design, layout, search words or policy links if it changed them. **See
 it** opens a section in the editor, and its links are written out in full,
 so you can see where each one goes. Look them over, then choose
 **Publish**.

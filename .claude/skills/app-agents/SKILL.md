@@ -7,6 +7,7 @@ description: The app's MCP server for AI agents at /mcp (docs/AGENTS.md) - Build
 
 Doc: `docs/AGENTS.md`. Code: `src/lib/agent/` (stack, tools for reading,
 draft-tools for sections, design-tools for the design, layout and sharing,
+policy-tools for written policies and policy links,
 revocations),
 `src/lib/ops/access.ts`, routes `src/app/mcp/[[...card]]`,
 `src/app/.well-known/[...path]`, `src/app/api/agent/token` and
@@ -26,7 +27,7 @@ revocations),
   `noteChange` (`agent_changes`), which the Publish screen lists for the
   creator to approve. A new tool that changes a draft must call it too, or
   its change goes live unseen; a page- or site-wide change uses its own
-  action (`design`, `layout`, `sharing`, migration 0015) and needs a line
+  action (`design`, `layout`, `sharing`, `policy`, migration 0015) and needs a line
   in `agentChangeLines` (`src/lib/publish.ts`). Don't note a call that
   changed nothing. `publishSite` refuses when a change is newer
   than the list the creator saw (`agentSeen`).
@@ -62,6 +63,12 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   theme: they keep colours readable. Check each value against the tab's
   lists first (`readDesign` drops bad values silently, which would tell
   the agent it worked). The answer is `designAnswer`, by the tab's names.
+- **Policies go through the Policies screens' checks** (`checkPolicyFields`,
+  `checkLegalHref`, `withLegalLink`). Agents write drafts and links only:
+  publishing a policy's version, removing a published policy and putting
+  one on the live page now stay with the creator. Only link changes are
+  noted (`policy`), because a written draft reaches nobody until the
+  creator publishes its version.
 - **Pictures come in through `upload_picture` only**: `canFetchLink`,
   `fetchLinkPicture` and `keepPicture`, never the kit's `fetchPublicUrl`
   or a raw fetch. It counts on `LINK_LIMITER` and needs a `request_key`
@@ -109,6 +116,8 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
 
 - `src/lib/agent/design-tools.test.ts`: the design, layout and sharing
   tools against local D1, and their Publish lines.
+- `src/lib/agent/policy-tools.test.ts`: the policy tools against local D1:
+  the editor's checks, creator-only publish and remove, and links.
 - `src/lib/agent/draft-tools.test.ts`: the section tools against local D1,
   with a viewer workspace for `forbidden` and a kept picture row in `files`.
 - `src/lib/agent/agent.test.ts` (`npm test`): access, tools with a fake

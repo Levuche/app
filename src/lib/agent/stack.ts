@@ -18,6 +18,7 @@ import { agentRevocations } from './revocations';
 import { designTools } from './design-tools';
 import { draftTools } from './draft-tools';
 import { uploadPicture } from './picture-tool';
+import { policyTools } from './policy-tools';
 import { agentPrompts } from './prompts';
 import { publishSite } from './publish-tool';
 import { type AgentContext, readTools, SCOPES } from './tools';
@@ -83,6 +84,7 @@ export async function agentStack(): Promise<AgentStack | null> {
         ...readTools,
         ...draftTools,
         ...designTools,
+        ...policyTools,
         uploadPicture,
         publishSite,
       ],

@@ -170,7 +170,8 @@ export interface AgentChange {
   /**
    * A section added, changed or removed; a page's order or layout; the
    * site's design (pageId is the home page); the search and sharing words
-   * or link tagging (migration 0015).
+   * or link tagging; the links to the creator's own policy pages
+   * (migration 0015).
    */
   action:
     | 'added'
@@ -179,7 +180,8 @@ export interface AgentChange {
     | 'reordered'
     | 'design'
     | 'layout'
-    | 'sharing';
+    | 'sharing'
+    | 'policy';
   clientId: string;
   changedAt: string;
 }
