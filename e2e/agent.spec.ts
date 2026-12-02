@@ -621,3 +621,124 @@ test('an agent builds a whole page, and the creator publishes it', async ({
       ?.has_unpublished_changes
   ).toBe(false);
 });
+
+/**
+ * Staff put a page in the selling pilot on /staff (sites.selling_allowed,
+ * with SELLING=on in e2e/e2e.env), as e2e/selling.spec.ts does; then the
+ * creator is signed in again.
+ */
+async function intoPilot(page: Page, handle: string, creator: string) {
+  const signIn = async (session: string) => {
+    await page.goto('about:blank');
+    await page.context().clearCookies();
+    await page
+      .context()
+      .addCookies([
+        { name: 'bb-session-id-testtest', value: session, url: APP },
+      ]);
+  };
+  // In STAFF_USER_IDS in e2e/e2e.env.
+  await signIn('e2e-staff');
+  await page.goto('/staff');
+  await page.getByLabel('Page address to add').fill(handle);
+  await page.getByRole('button', { name: 'Add to the pilot' }).click();
+  await expect(page.getByRole('status').first()).toHaveText(
+    'That page is in the selling pilot.'
+  );
+  await signIn(creator);
+}
+
+test('an agent adds Featured product, never on sale, and can’t put it on sale', async ({
+  page,
+  request,
+}) => {
+  const NOTE = 'Not on sale yet · added by your assistant';
+  const session = `e2e-agent-selling-${Date.now()}`;
+  const siteId = await boughtSite(page, request, session);
+  const handle = `a-${createHmac('sha256', session).digest('hex').slice(0, 8)}`;
+  const token = await tokenFor(session, {
+    scope: ['sites:read', 'sites:edit', 'sites:live'],
+  });
+  const site = { site_id: siteId };
+
+  // Out of the pilot, the page has no selling sections to add.
+  const before = await tool(request, token, 'list_sections', site);
+  expect(before.selling_sections).toBeUndefined();
+  await intoPilot(page, handle, session);
+
+  // In the pilot: listed as the editor lists it, and added as not on sale.
+  const { selling_sections } = await tool(request, token, 'list_sections', {
+    ...site,
+  });
+  expect(selling_sections).toEqual([
+    expect.objectContaining({ type: 'featured-pack', can_add: true }),
+  ]);
+  const refused = await call(
+    request,
+    'tools/call',
+    {
+      name: 'add_section',
+      arguments: {
+        ...site,
+        type: 'featured-pack',
+        settings: {
+          title: 'My guide',
+          sell: { itemId: 'made-up', variantId: 'v1', priceId: 'p1' },
+        },
+      },
+    },
+    token
+  );
+  expect((await refused.json()).result.isError).toBe(true);
+  const added = await tool(request, token, 'add_section', {
+    ...site,
+    type: 'featured-pack',
+    settings: { title: 'My guide', detail: 'Forty pages of tips.' },
+  });
+  expect(added.note).toBe(NOTE);
+  expect(added.section.on_sale).toBe(false);
+  expect(added.section.settings.sell).toBeUndefined();
+
+  // The agent reads where selling stands; only the creator moves it on.
+  const status = await tool(request, token, 'get_selling_status', site);
+  expect(status.selling).toBe('checked');
+  expect(status.seller).toBe('not-set-up');
+  expect(status.draft_sections).toEqual([
+    expect.objectContaining({
+      section_id: added.section.section_id,
+      state: 'not-on-sale',
+      added_by_assistant: true,
+      note: NOTE,
+    }),
+  ]);
+  const publish = await call(
+    request,
+    'tools/call',
+    { name: 'publish_draft', arguments: { ...site, request_key: 'sell-1' } },
+    token
+  );
+  const published = (await publish.json()).result;
+  expect(published.isError).toBe(true);
+  expect(published.content[0].text).toContain('only the creator can publish');
+
+  // The editor lists it as not on sale, added by the assistant.
+  await page.goto(`/sites/${siteId}/edit`);
+  await expect(
+    page.locator('[data-editor-block="featured-pack"] [data-sale-note]')
+  ).toHaveText(NOTE);
+
+  // Publish lists it under the agent's changes, as not on sale.
+  await page.goto(`/sites/${siteId}/publish`);
+  const list = page.getByRole('region', { name: 'Changed by an AI agent' });
+  await expect(list).toContainText('Featured product');
+  await expect(list.locator('[data-sale-note]')).toHaveText(`${NOTE}.`);
+  await expectNoA11yViolations(page);
+
+  // The sale card's Put on sale answers an agent's token with 403.
+  const putOnSale = await request.post(`/api/sites/${siteId}/sale-card`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { section_id: added.section.section_id },
+  });
+  expect(putOnSale.status()).toBe(403);
+  expect((await putOnSale.json()).error).toBe('agent_refused');
+});

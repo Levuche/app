@@ -77,6 +77,7 @@ import {
   sellingGates,
   type SellingContext,
 } from '@/lib/selling/gates';
+import { saleNote } from '@/lib/selling/sale-note';
 import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
 import { SectionPicker } from './section-picker';
@@ -186,6 +187,7 @@ export function PageEditor({
   setup,
   publishing,
   selling = false,
+  addedByAgents = [],
 }: {
   workspaceId: string;
   pageId: string;
@@ -220,6 +222,11 @@ export function PageEditor({
    * #186): on for pages in the selling pilot.
    */
   selling?: boolean;
+  /**
+   * The sections an AI agent added since the live version: a selling one
+   * reads "Not on sale yet · added by your assistant" (#193).
+   */
+  addedByAgents?: readonly string[];
 }) {
   const [uploadPicture] = useState(() => pictureUploader(workspaceId));
   const [blocks, setBlocks] = useState(initialBlocks);
@@ -1005,6 +1012,10 @@ export function PageEditor({
                 {blocks.map((block, i) => {
                   const info = blockPanel(block.type);
                   const name = info?.label ?? block.type;
+                  const note = saleNote(
+                    block,
+                    addedByAgents.includes(block.id)
+                  );
                   const open = block.id === selected;
                   return (
                     <li
@@ -1040,8 +1051,16 @@ export function PageEditor({
                           >
                             {i + 1}
                           </span>
-                          <span className="min-w-0 flex-1 truncate">
-                            {name}
+                          <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="truncate">{name}</span>
+                            {note ? (
+                              <span
+                                data-sale-note
+                                className="text-small text-lv-text-2 font-normal"
+                              >
+                                {note}
+                              </span>
+                            ) : null}
                           </span>
                           <ChevronDownIcon
                             aria-hidden

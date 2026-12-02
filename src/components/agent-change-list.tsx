@@ -30,6 +30,13 @@ export function AgentChangeList({
               : line.what === 'site'
                 ? ': changed.'
                 : `${line.page ? ` on ${line.page}` : ''}: ${line.what}.`}{' '}
+          {line.sale ? (
+            <>
+              <span data-sale-note className="text-lv-text-2">
+                {line.sale}.
+              </span>{' '}
+            </>
+          ) : null}
           {line.blockId ? (
             <Link
               className={link}

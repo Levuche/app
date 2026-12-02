@@ -18,6 +18,7 @@ import { uploadPicture } from './picture-tool.ts';
 import { policyTools } from './policy-tools.ts';
 import { agentPrompts } from './prompts.ts';
 import { publishSite } from './publish-tool.ts';
+import { sellingTools } from './selling-tools.ts';
 import { siteTools } from './site-tools.ts';
 import { readTools, SCOPES } from './tools.ts';
 
@@ -30,6 +31,7 @@ export const agentTools = [
   ...draftTools,
   ...designTools,
   ...policyTools,
+  ...sellingTools,
   ...siteTools,
   uploadPicture,
   publishSite,
@@ -44,7 +46,9 @@ export const agentTools = [
 
 /**
  * Buildbase's built-in tools the app serves: only the creator's own
- * profile. The rest act on workspaces and billing outside the app's rules.
+ * profile. The rest act on workspaces, billing and selling outside the
+ * app's rules (an agent never buys, sells or refunds: #193), so they stay
+ * off; catalog.test.ts fails if one of those is ever served.
  */
 export const BUILTIN_TOOLS = ['get_user_profile'] as const;
 
@@ -55,6 +59,7 @@ export const TOOL_GROUPS = {
   design: 'Design and sharing',
   media: 'Pictures and links',
   policies: 'Policies',
+  selling: 'Selling',
   live: 'Your live page',
   manage: 'Making and changing pages',
   delete: 'Deleting pages',
@@ -83,6 +88,7 @@ const GROUP_OF: Record<string, Group> = {
   set_sharing: 'design',
   upload_picture: 'media',
   read_link_card: 'media',
+  get_selling_status: 'selling',
   publish_draft: 'live',
   rollback_version: 'live',
   set_offline: 'live',

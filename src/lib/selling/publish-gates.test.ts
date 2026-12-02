@@ -561,3 +561,134 @@ test('an agent can’t publish a page that sells, even when asked to', async () 
       error.message === CREATOR_SELLING_WORDS.publish.agentRefused
   );
 });
+
+// #193: what an agent may read about selling, and the live versions it
+// may not publish over or go back to.
+const { getSellingStatus, FEE_RULE_SHAPE } =
+  await import('../agent/selling-tools.ts');
+
+type Status = Record<string, unknown> & {
+  draft_sections?: { section_id: string; state: string }[];
+  live?: { sections_on_sale: { section_id: string }[] };
+};
+const status = async (workspaceId = SELLS) =>
+  (await (getSellingStatus as unknown as Tool).execute(
+    { site_id: workspaceId } as never,
+    ctx()
+  )) as Status;
+
+test('get_selling_status reads where selling stands, and changes nothing', async () => {
+  reset();
+  const before = await store().current();
+  const answer = await status();
+  assert.equal(answer.selling, 'checked');
+  assert.equal(answer.takes_orders, true);
+  assert.equal(answer.seller, 'ready');
+  assert.equal(answer.account_holder, true);
+  assert.deepEqual(answer.terms, { current: true, version: TERMS.version });
+  assert.deepEqual(answer.draft_sections, [
+    {
+      section_id: sellingBlockId,
+      name: 'Booking',
+      state: 'goes-on-sale',
+      added_by_assistant: false,
+    },
+  ]);
+  // Published with its Put on sale press pinned, above.
+  assert.deepEqual(answer.live?.sections_on_sale, [
+    { section_id: sellingBlockId, name: 'Booking' },
+  ]);
+  // The fee by its parts only: no number anywhere in the answer.
+  assert.deepEqual(answer.fee_rule, FEE_RULE_SHAPE);
+  assert.doesNotMatch(JSON.stringify(answer.fee_rule), /\d/);
+  assert.equal(answer.next, CREATOR_SELLING_WORDS.agent.status.next);
+  assert.deepEqual(await store().current(), before);
+  assert.equal(getSellingStatus.annotations?.readOnlyHint, true);
+  assert.deepEqual(getSellingStatus.requiredScopes, ['sites:read']);
+
+  // Not ready, terms out of date, a section that needs a fix: each said.
+  world.seller = { canSell: false, payoutsPaused: false };
+  world.terms = [{ ...TERMS, version: 'made-up-2' }];
+  world.items = { item1: liveItem('item1', MADE_UP_NEW_AMOUNT) };
+  const held = await status();
+  assert.equal(held.seller, 'not-ready');
+  assert.deepEqual(held.terms, {
+    current: false,
+    reason: 'new-version',
+    version: 'made-up-2',
+  });
+  assert.deepEqual(
+    held.draft_sections?.map((one) => one.state),
+    ['needs-fix']
+  );
+});
+
+test('get_selling_status asks nothing for a page outside the pilot, and fails closed', async () => {
+  reset();
+  const free = await status(FREE);
+  assert.deepEqual(free, {
+    site_id: FREE,
+    selling: 'not-in-pilot',
+    line: CREATOR_SELLING_WORDS.agent.status.notInPilot,
+    fee_rule: FEE_RULE_SHAPE,
+  });
+  assert.deepEqual(world.calls, []);
+  sources.seller = async () => {
+    throw new Error('no answer');
+  };
+  try {
+    const answer = await status();
+    assert.equal(answer.selling, 'cant-check');
+    assert.equal(answer.line, CREATOR_SELLING_WORDS.publish.cantCheck.line);
+  } finally {
+    sources.seller = async (workspaceId) => {
+      world.calls.push(`seller:${workspaceId}`);
+      return world.seller;
+    };
+  }
+});
+
+test('an agent can’t publish over, or go back to, a version that sells', async () => {
+  reset();
+  const tool = (name: string) =>
+    liveTools.find((one) => one.name === name) as unknown as Tool;
+  const refusedForSelling = (error: unknown) =>
+    error instanceof McpToolError &&
+    error.code === 'selling_needs_creator' &&
+    error.message === CREATOR_SELLING_WORDS.agent.liveSells;
+  const pages = store();
+  const live = (await pages.current())?.liveVersion;
+  assert.ok(live);
+  // The draft no longer sells, but the live page does: publishing would
+  // take it off sale.
+  const block = (await pages.blocks(homeId)).find(
+    (one) => one.id === sellingBlockId
+  );
+  assert.ok(block);
+  assert.ok(await pages.removeBlock(sellingBlockId));
+  try {
+    await assert.rejects(
+      async () =>
+        tool('publish_draft').execute(
+          { site_id: SELLS, request_key: 'made-up-key-2' } as never,
+          ctx()
+        ),
+      refusedForSelling
+    );
+  } finally {
+    const back = await pages.addBlock(homeId, block.type, block.props);
+    assert.ok(back);
+    sellingBlockId = back.id;
+  }
+  // A later version that sells nothing can't go back to one that sells.
+  const later = await pages.publish(siteId, HOLDER, null);
+  assert.ok(later);
+  await assert.rejects(
+    async () =>
+      tool('rollback_version').execute(
+        { site_id: SELLS, number: live, request_key: 'made-up-key-3' } as never,
+        ctx()
+      ),
+    refusedForSelling
+  );
+});

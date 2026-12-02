@@ -439,6 +439,15 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   to sections. Their name, line ("One product with a Buy button",
   PackLockFlow), group label and that note come from
   `src/lib/selling-copy.ts` (below). The kill switch never hides them; it only stops orders.
+  Once on a page (today only an AI agent's `add_section` puts one there,
+  #193), a selling section (`SELLING_BLOCKS`, `isSellingBlock`) has a panel
+  without what comes with its product (`PRODUCT_SETTINGS`: price, old
+  price, saving line, checkout elsewhere), every save keeps its `sell`
+  (`APP_OWNED_SETTINGS` in `savedProps`), the section list shows its
+  `saleNote` ("Not on sale yet", "· added by your assistant" for ids in
+  `addedByAgents`, `data-sale-note`), and `pageBlocks` draws it only in
+  the editor, with "Not on sale yet" for its price: live pages, the
+  preview and preview links leave it out until #189 and #190.
   Left out for now: players and embeds (dead on live pages), forms,
   `client` blocks, feeds and products; paid-pack sections are listed
   locked (`LOCKED_LABELS` names each, `LOCKED_HINTS` rewords a registry

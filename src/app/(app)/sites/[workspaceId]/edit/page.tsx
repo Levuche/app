@@ -15,6 +15,7 @@ import { policiesChanged, policyStore } from '@/lib/policy-store';
 import { ownFiles } from '@/lib/publish';
 import { loadSellingContext, sellingSources } from '@/lib/selling';
 import { needsSellingCheck } from '@/lib/selling/gates';
+import { addedByAgents } from '@/lib/selling/sale-note';
 import { sellingVisible } from '@/lib/selling/switches';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
 import { FreshEditor } from './fresh-editor';
@@ -107,6 +108,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             missingFiles={missingFiles}
             readOnly={!can(SITE_EDIT)}
             selling={sellingVisible(site, process.env)}
+            addedByAgents={[...addedByAgents(agentChanges)]}
             heading={<h1 className="text-title m-0">Edit your page</h1>}
             help={<GuideLink guide="editing" />}
             notice={<PrivacyReminder why={remind} workspaceId={workspaceId} />}

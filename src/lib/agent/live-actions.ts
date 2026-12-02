@@ -12,6 +12,7 @@ import { policiesChanged, policyStore } from '../policy-store.ts';
 import { draftFiles, publishProblems } from '../publish.ts';
 import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
 import { needsSellingCheck } from '../selling/gates.ts';
+import { sellingRecords } from '../selling/records.ts';
 import { appUrl } from '../site.ts';
 import type { Actor } from '../ops/access.ts';
 import {
@@ -32,6 +33,29 @@ const needsBuying = () =>
   );
 
 const address = (handle: string) => `https://${siteAddress(handle)}`;
+
+/**
+ * Refuses when any of these published versions puts something on sale
+ * (its pinned Put on sale presses, version_sales): publishing over it or
+ * going back to or from it changes what buyers can buy, and only the
+ * creator does that (#193, levuche-selling D10).
+ */
+async function refuseSellingVersions(
+  env: ActionEnv,
+  site: { id: string; workspaceId: string },
+  versions: readonly (number | null)[]
+) {
+  const records = sellingRecords(env.db, site.workspaceId);
+  for (const version of versions)
+    if (
+      version !== null &&
+      (await records.pinnedSales(site.id, version)).length > 0
+    )
+      throw new McpToolError(CREATOR_SELLING_WORDS.agent.liveSells, {
+        code: 'selling_needs_creator',
+        details: { publish_url: publishScreen(site.workspaceId) },
+      });
+}
 
 /** The site, checked for a publish: editable, bought, publishable, fixed. */
 async function publishable(actor: Actor, env: ActionEnv, siteId: unknown) {
@@ -56,6 +80,8 @@ async function publishable(actor: Actor, env: ActionEnv, siteId: unknown) {
       code: 'selling_needs_creator',
       details: { publish_url: publishScreen(site.workspaceId) },
     });
+  // Nor over a live version that sells: publishing would take it off sale.
+  await refuseSellingVersions(env, site, [site.liveVersion]);
   const fixes = publishProblems(
     draft,
     await keptFiles(env.db, site.id, draftFiles(draft))
@@ -175,6 +201,7 @@ async function rollbackable(
       'No version with that number. Call list_versions for them.',
       { code: 'not_found' }
     );
+  await refuseSellingVersions(env, site, [site.liveVersion, number]);
   return { access, number };
 }
 

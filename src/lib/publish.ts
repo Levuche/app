@@ -13,6 +13,7 @@ import {
 import type { AgentChange, SiteSnapshot } from './db.ts';
 import { designTheme, readDesign, type PageDesign } from './design.ts';
 import { privacyReminder, type WrittenPolicy } from './legal.ts';
+import { saleNote } from './selling/sale-note.ts';
 import { appUrl } from './site.ts';
 
 export interface NeedsFix {
@@ -138,6 +139,11 @@ export interface AgentChangeLine {
   what: 'added' | 'changed' | 'removed' | 'reordered' | 'layout' | 'site';
   /** Where the section's links really go, so nothing hides behind words. */
   links: string[];
+  /**
+   * A selling section that isn't on sale (#193): "Not on sale yet · added
+   * by your assistant" for one an agent added, else "Not on sale yet".
+   */
+  sale?: string;
 }
 
 /** The most links shown for one section on the Publish sheet. */
@@ -236,13 +242,15 @@ export function agentChangeLines(
   }
   return [...lines.values()].map((line) => {
     const now = line.blockId ? blocks.get(line.blockId) : undefined;
-    return now
-      ? {
-          ...line,
-          links: [
-            ...new Set(linkAddresses(now.block.type, now.block.props)),
-          ].slice(0, AGENT_LINKS_SHOWN),
-        }
-      : line;
+    if (!now) return line;
+    const sale = saleNote(now.block, line.what === 'added');
+    return {
+      ...line,
+      links: [...new Set(linkAddresses(now.block.type, now.block.props))].slice(
+        0,
+        AGENT_LINKS_SHOWN
+      ),
+      ...(sale ? { sale } : {}),
+    };
   });
 }

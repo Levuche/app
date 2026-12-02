@@ -255,6 +255,35 @@ export async function loadSellingContext(
   }
 }
 
+/**
+ * A page's selling as an agent's get_selling_status reads it (#193): the
+ * context a page that sells is checked with (its seller, Seller terms,
+ * account holder, policies and switches), read even before the draft has
+ * a selling section, and the checks over the draft. Null when anything
+ * fails to answer (fail closed). Only for a page whose selling is visible:
+ * the caller asks nothing for any other.
+ */
+export async function loadSellingStatus(
+  load: SellingLoad
+): Promise<{ check: SellingCheck; context: SellingContext } | null> {
+  try {
+    const context = await readContext(
+      load,
+      true,
+      packSections(load.draft).length > 0
+    );
+    return { check: sellingGates(load.draft, context), context };
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        message: 'Could not read selling status',
+        error: error instanceof Error ? error.message : 'unknown',
+      })
+    );
+    return null;
+  }
+}
+
 async function readContext(
   load: SellingLoad,
   hasSelling: boolean,
