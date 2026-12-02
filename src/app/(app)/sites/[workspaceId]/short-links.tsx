@@ -1,7 +1,8 @@
 'use client';
 
-import { useActionState, useId } from 'react';
+import { useActionState, useEffect, useId } from 'react';
 import { CopyAddress } from '@/components/copy-address';
+import { useTrackEvent } from '@/hooks/use-track-event';
 import { buttonClasses } from '@/lib/button';
 import {
   clicksText,
@@ -270,6 +271,11 @@ export function ShortLinks({
   const [state, action, pending] = useActionState(addShortLink, {
     values: { name: '', target: '', source: '', medium: '', campaign: '' },
   });
+  const send = useTrackEvent();
+  useEffect(() => {
+    // Only a link that was made comes back with a line to say (#166).
+    if (state.said) send('short_link_created');
+  }, [state, send]);
 
   return (
     <div className="flex flex-col gap-4">
