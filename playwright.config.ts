@@ -95,7 +95,10 @@ export default defineConfig({
           // The handle is the first part of the path, as on the dev Worker.
           command: [
             'npm run sites:css && npm run sites:og && cd sites &&',
+            // --local-upstream: without it wrangler dev hands the Worker
+            // the first route's host (levuche.page), which is the intro.
             `npx wrangler dev --port ${sitesPort} --persist-to ../.wrangler/state`,
+            `--local-upstream localhost:${sitesPort}`,
             '--var SITES_PATH_HOST:localhost --var SITES_NOINDEX:true',
             `--var APP_URL:http://localhost:${port}`,
           ].join(' '),
