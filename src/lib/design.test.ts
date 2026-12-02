@@ -31,6 +31,8 @@ const {
   withPicturePosition,
   gradientAngle,
   withGradientAngle,
+  gradientMoves,
+  withGradientMove,
   DESIGN_SCHEMES,
   GRADIENT_ANGLES,
   PAGE_BACKGROUNDS,
@@ -41,6 +43,7 @@ const { designProblems } = await import('./publish.ts');
 const {
   contrastIssues,
   pageBackgroundIssues,
+  pageBackgroundProps,
   schemeTheme,
   SITE_LOOK_NAMES,
   SITE_LOOKS,
@@ -447,6 +450,27 @@ test('two colours run from the page colour into the buttons’ colour (#3)', () 
   const fade = withPageBackground(lookDesign('clean'), 'fade');
   assert.equal(gradientAngle(fade), undefined);
   assert.equal(withGradientAngle(fade, 90), fade);
+});
+
+test('a two-colour gradient can drift across once, kept through a save (#3)', () => {
+  const still = withPageBackground(lookDesign('night'), 'gradient');
+  assert.equal(gradientMoves(still), false);
+  const moving = withGradientMove(still, true);
+  assert.equal(gradientMoves(moving), true);
+  assert.equal(gradientAngle(moving), gradientAngle(still));
+  assert.deepEqual(designProblems(moving), []);
+  // Saved and read back, then drawn by ui with its drift.
+  const read = readDesign(JSON.parse(JSON.stringify(moving)));
+  assert.equal(gradientMoves(read), true);
+  const drawn = pageBackgroundProps(designTheme(read).background);
+  assert.equal(drawn['data-page-background-move'], 'true');
+  // Turning it off brings back the still gradient, and turning keeps it.
+  assert.deepEqual(withGradientMove(moving, false), still);
+  assert.equal(gradientMoves(withGradientAngle(moving, 90)), true);
+  // Anything but a gradient has nothing to drift.
+  const fade = withPageBackground(lookDesign('clean'), 'fade');
+  assert.equal(gradientMoves(fade), undefined);
+  assert.equal(withGradientMove(fade, true), fade);
 });
 
 test('a gradient grows stronger again when the colours allow it', () => {

@@ -44,7 +44,9 @@ the **Brand** tab, which has the same choices and your logo.
   colours, faint dots or a faint grid, drawn behind your sections. For a
   glow, choose where it starts. **Two colours** runs from your page colour
   into your buttons' colour, as softly as your words need; choose whether
-  it runs down, diagonally or across. If words would be hard to read on a glow or a pattern,
+  it runs down, diagonally or across, and whether it drifts across once as
+  the page opens (in under five seconds, and never for visitors whose
+  device asks for less motion). If words would be hard to read on a glow or a pattern,
   it turns fainter on its own. Cards keep their own colour.
 - **A picture** as the background: pick one of ours (soft colours, dunes,
   paper or a night sky) or upload a JPEG, PNG or WebP picture of your own,

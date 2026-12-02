@@ -622,6 +622,29 @@ export function withGradientAngle(
   return { ...design, background: { ...background, angle } };
 }
 
+/**
+ * Whether the design's two-colour gradient drifts across once as the page
+ * opens (#3), if it has one. ui plays it in under five seconds, so it needs
+ * no pause, and never for visitors who ask for less motion.
+ */
+export function gradientMoves(design: PageDesign): boolean | undefined {
+  if (designPageBackground(design) !== 'gradient') return undefined;
+  const background = cleanPageBackground(design.background);
+  return background?.type === 'gradient' ? background.move : undefined;
+}
+
+/** The design's two-colour gradient set to drift across once, or to stay still. */
+export function withGradientMove(
+  design: PageDesign,
+  move: boolean
+): PageDesign {
+  if (designPageBackground(design) !== 'gradient') return design;
+  const background = design.background as PageBackground & {
+    type: 'gradient';
+  };
+  return { ...design, background: { ...background, move } };
+}
+
 /** Where the design's glow starts, if it has one. */
 export function glowCorner(design: PageDesign): BackgroundCorner | undefined {
   const background = design.background;
