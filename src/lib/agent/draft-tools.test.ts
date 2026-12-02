@@ -26,6 +26,7 @@ const {
   updateSection,
 } = await import('./draft-tools.ts');
 const { OFFERED_BLOCKS } = await import('../blocks.ts');
+const { setSellingAllowed } = await import('../selling/switches.ts');
 const { fileUrl } = await import('../files.ts');
 const { appUrl } = await import('../site.ts');
 
@@ -157,6 +158,51 @@ test('list_sections offers every section the editor saves, by name', async () =>
   );
   assert.ok(sections.every((s) => s.name));
   assert.ok(sections.find((s) => s.type === 'youtube-video')?.on_live_page);
+});
+
+test('with a site_id, list_sections and the catalog add the selling sections of a page in the pilot', async () => {
+  const site = await siteStore(db, { workspaceId: MINE }).current();
+  assert.ok(site);
+  type Answer = { selling_sections?: { type: string; can_add: boolean }[] };
+  const was = process.env.SELLING;
+  try {
+    // Out of the pilot, or no site_id: nothing about selling.
+    process.env.SELLING = 'on';
+    assert.equal(
+      (await call<Answer>(listSections, { site_id: site.id })).selling_sections,
+      undefined
+    );
+    assert.ok(await setSellingAllowed(db, site.id, true, 'staff-test'));
+    assert.equal(
+      (await call<Answer>(listSections, {})).selling_sections,
+      undefined
+    );
+
+    // In the pilot: listed, and never addable yet.
+    for (const tool of [listSections, getSectionCatalog]) {
+      const answer: Answer = await call<Answer>(tool, { site_id: site.id });
+      assert.deepEqual(answer.selling_sections, [
+        {
+          type: 'featured-pack',
+          name: 'Featured product',
+          shows: 'The main thing you sell, big, with a Buy button',
+          can_add: false,
+          note: 'Putting things on sale comes next: this section can’t be added yet.',
+        },
+      ]);
+    }
+
+    // A deploy not built for selling shows none, pilot or not.
+    delete process.env.SELLING;
+    assert.equal(
+      (await call<Answer>(listSections, { site_id: site.id })).selling_sections,
+      undefined
+    );
+  } finally {
+    if (was === undefined) delete process.env.SELLING;
+    else process.env.SELLING = was;
+    await setSellingAllowed(db, site.id, false, 'staff-test');
+  }
 });
 
 test('get_section_schema gives a closed schema with required settings', async () => {

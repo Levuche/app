@@ -166,6 +166,7 @@ export function PageEditor({
   notice,
   setup,
   publishing,
+  selling = false,
 }: {
   workspaceId: string;
   pageId: string;
@@ -195,6 +196,11 @@ export function PageEditor({
    */
   setup?: { policies: number };
   publishing: Publishing;
+  /**
+   * The page shows selling sections in Add a section (sellingVisible,
+   * #186): on for pages in the selling pilot.
+   */
+  selling?: boolean;
 }) {
   const [uploadPicture] = useState(() => pictureUploader(workspaceId));
   const [blocks, setBlocks] = useState(initialBlocks);
@@ -1283,7 +1289,11 @@ export function PageEditor({
               </a>
               , copy one’s link and paste it here.
             </p>
-            <SectionPicker key={addOpened} onPick={(type) => void add(type)} />
+            <SectionPicker
+              key={addOpened}
+              selling={selling}
+              onPick={(type) => void add(type)}
+            />
           </Sheet>
 
           <Sheet

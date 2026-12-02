@@ -137,13 +137,33 @@ export interface SectionChoice {
    * packs hold, but not added until packs are on sale (#32).
    */
   pack?: PaidPack;
+  /**
+   * A selling section (#186), listed only on a page whose selling is
+   * visible (sellingVisible in src/lib/selling/switches.ts), but not added
+   * until its sale card comes.
+   */
+  soon?: true;
 }
 
 /** A section the panel adds, as opposed to a locked one. */
 export const canAdd = (
   choice: SectionChoice
 ): choice is SectionChoice & { type: EditorBlockType; pack: undefined } =>
-  !choice.pack && isEditorBlock(choice.type);
+  !choice.pack && !choice.soon && isEditorBlock(choice.type);
+
+/**
+ * The selling sections (#186): free (ui's core pack), listed only for a
+ * page in the selling pilot, and not added yet.
+ */
+export const SELLING_CHOICES: readonly SectionChoice[] = [
+  {
+    type: 'featured-pack',
+    label: 'Featured product',
+    hint: 'The main thing you sell, big, with a Buy button',
+    group: 'selling',
+    soon: true,
+  },
+];
 
 /**
  * The sections in the paid packs that the panel lists locked: every one
@@ -192,6 +212,33 @@ export const SHOWN_GROUPS = SECTION_GROUPS.filter((group) =>
   SECTION_CHOICES.some((choice) => choice.group === group.id)
 );
 
+/** Whether the page shows selling sections (sellingVisible). */
+export interface MenuOptions {
+  selling?: boolean;
+}
+
+/**
+ * Every section in the panel for a page: SECTION_CHOICES, with the selling
+ * sections at the start of their group when the page's selling is visible.
+ */
+export function sectionChoices({
+  selling = false,
+}: MenuOptions = {}): readonly SectionChoice[] {
+  if (!selling) return SECTION_CHOICES;
+  return SECTION_GROUPS.flatMap((group) => [
+    ...SELLING_CHOICES.filter((choice) => choice.group === group.id),
+    ...SECTION_CHOICES.filter((choice) => choice.group === group.id),
+  ]);
+}
+
+/** The groups that hold at least one section for a page, in order. */
+export function shownGroups(options: MenuOptions = {}) {
+  const choices = sectionChoices(options);
+  return SECTION_GROUPS.filter((group) =>
+    choices.some((choice) => choice.group === group.id)
+  );
+}
+
 /**
  * The sections in `group` (all of them without one) that hold every word of
  * the query at the start of a word in their name, line or group, ignoring
@@ -200,9 +247,10 @@ export const SHOWN_GROUPS = SECTION_GROUPS.filter((group) =>
  */
 export function findSections(
   query: string,
-  group?: BlockGroup
+  group?: BlockGroup,
+  options: MenuOptions = {}
 ): SectionChoice[] {
-  const inGroup = SECTION_CHOICES.filter(
+  const inGroup = sectionChoices(options).filter(
     (choice) => !group || choice.group === group
   );
   const words = searchWords(query);

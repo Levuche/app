@@ -1,0 +1,291 @@
+// The selling records and switches (#186) against a local D1 with the
+// real migrations: insert and read only, no update or delete by any route,
+// agents refused with 403, one workspace's records out of another's reach,
+// and the kill switch and the pilot switch logged. Run with `npm test`.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import type { D1Database } from '@cloudflare/workers-types';
+import { getPlatformProxy } from 'wrangler';
+import { siteStore } from '../db.ts';
+import { purgeDeletedSites } from '../delete-site.ts';
+import type { SaleCard } from './current.ts';
+import { AgentRefused, recordBuyerConsent } from './records.ts';
+import {
+  readKillSwitch,
+  sellingOpen,
+  sellingPages,
+  sellingSwitchLog,
+  setKillSwitch,
+  setSellingAllowed,
+  siteIdByHandle,
+} from './switches.ts';
+
+const dir = mkdtempSync(join(tmpdir(), 'levuche-selling-'));
+let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
+let db: D1Database;
+
+const MINE = 'a'.repeat(24);
+const OTHERS = 'b'.repeat(24);
+let siteId = '';
+let othersId = '';
+
+const person = { userId: 'u1', via: 'dashboard' } as const;
+const agent = { userId: 'u1', via: 'agent' } as const;
+const hash = (c: string) => c.repeat(64);
+const card: SaleCard = {
+  itemId: '64b000000000000000000001',
+  variantId: 'default',
+  priceId: 'usd-1200',
+  amount: 1200,
+  currency: 'USD',
+  typeKey: 'download',
+};
+
+before(async () => {
+  execFileSync(
+    'npx',
+    [
+      'wrangler',
+      'd1',
+      'migrations',
+      'apply',
+      'DB',
+      '--local',
+      '--persist-to',
+      dir,
+    ],
+    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
+  );
+  proxy = await getPlatformProxy<{ DB: D1Database }>({
+    persist: { path: join(dir, 'v3') },
+  });
+  db = proxy.env.DB;
+  const mine = await siteStore(db, { workspaceId: MINE }).create('seller');
+  const others = await siteStore(db, { workspaceId: OTHERS }).create('other');
+  assert.ok(mine && others);
+  siteId = mine.id;
+  othersId = others.id;
+});
+
+after(async () => {
+  await proxy?.dispose();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('a new page is out of the pilot, with no seller, and selling is off', async () => {
+  const site = await siteStore(db, { workspaceId: MINE }).get(siteId);
+  assert.equal(site?.sellingAllowed, false);
+  assert.equal(site?.sellerRef, null);
+  assert.equal(await readKillSwitch(db), false);
+});
+
+test('the creator accepts the Seller terms; it reads back, with no IP', async () => {
+  const store = siteStore(db, { workspaceId: MINE });
+  const id = await store.selling.recordConsent(person, siteId, {
+    kind: 'seller-terms',
+    version: '2026-12-01',
+    textHash: hash('1'),
+    country: 'DE',
+  });
+  assert.ok(id);
+  const [row] = await store.selling.consents(siteId);
+  assert.equal(row.id, id);
+  assert.equal(row.userId, 'u1');
+  assert.equal(row.kind, 'seller-terms');
+  assert.equal(row.docSlug, 'seller-terms');
+  assert.equal(row.country, 'DE');
+  assert.equal(row.via, 'dashboard');
+  assert.deepEqual(await store.selling.acceptance(siteId, 'seller-terms'), {
+    version: '2026-12-01',
+    textHash: hash('1'),
+  });
+
+  // Input that doesn't fit writes nothing.
+  assert.equal(
+    await store.selling.recordConsent(person, siteId, {
+      kind: 'seller-terms',
+      version: '1',
+      textHash: 'not a hash',
+    }),
+    null
+  );
+});
+
+test('a Put on sale press reads back as the card that was shown', async () => {
+  const store = siteStore(db, { workspaceId: MINE });
+  const id = await store.selling.recordSaleConfirmation(person, siteId, {
+    blockId: 'block-1',
+    card,
+    feeRuleHash: hash('f'),
+    termsVersion: '2026-12-01',
+  });
+  assert.ok(id);
+  const latest = await store.selling.latestConfirmation(siteId, 'block-1');
+  assert.ok(latest);
+  assert.equal(latest.currency, 'usd');
+  assert.equal(latest.amount, 1200);
+  assert.equal(latest.feeRuleHash, hash('f'));
+  assert.equal(await store.selling.latestConfirmation(siteId, 'block-2'), null);
+});
+
+test('an agent writes no record: 403', async () => {
+  const store = siteStore(db, { workspaceId: MINE });
+  const before = (await store.selling.consents(siteId)).length;
+  await assert.rejects(
+    store.selling.recordConsent(agent, siteId, {
+      kind: 'seller-terms',
+      version: '2026-12-01',
+      textHash: hash('1'),
+    }),
+    (error: unknown) => error instanceof AgentRefused && error.status === 403
+  );
+  await assert.rejects(
+    store.selling.recordSaleConfirmation(agent, siteId, {
+      blockId: 'block-1',
+      card,
+      feeRuleHash: hash('f'),
+      termsVersion: '2026-12-01',
+    }),
+    (error: unknown) => error instanceof AgentRefused && error.status === 403
+  );
+  assert.equal((await store.selling.consents(siteId)).length, before);
+});
+
+test('siteStore offers no way to change or remove a record', () => {
+  const methods = Object.keys(siteStore(db, { workspaceId: MINE }).selling);
+  assert.deepEqual(methods.sort(), [
+    'acceptance',
+    'buyerConsents',
+    'consents',
+    'latestConfirmation',
+    'pinnedSales',
+    'recordConsent',
+    'recordSaleConfirmation',
+    'saleConfirmations',
+  ]);
+});
+
+test('the database refuses any UPDATE or DELETE of a record', async () => {
+  await recordBuyerConsent(db, {
+    orderId: '64b0000000000000000000aa',
+    siteId,
+    blockId: 'block-1',
+    itemId: card.itemId,
+    kind: 'digital-content-waiver',
+    wordingVersion: '1',
+  });
+  for (const table of ['consents', 'sale_confirmations', 'buyer_consents']) {
+    await assert.rejects(
+      db.prepare(`UPDATE ${table} SET site_id = site_id`).run(),
+      /insert-only/,
+      `${table} update`
+    );
+    await assert.rejects(
+      db.prepare(`DELETE FROM ${table}`).run(),
+      /insert-only/,
+      `${table} delete`
+    );
+  }
+});
+
+test('another workspace can neither write nor read this page’s records', async () => {
+  const others = siteStore(db, { workspaceId: OTHERS });
+  assert.equal(
+    await others.selling.recordConsent(person, siteId, {
+      kind: 'seller-terms',
+      version: '2026-12-01',
+      textHash: hash('1'),
+    }),
+    null
+  );
+  assert.deepEqual(await others.selling.consents(siteId), []);
+  assert.deepEqual(await others.selling.saleConfirmations(siteId), []);
+  assert.deepEqual(await others.selling.buyerConsents(siteId), []);
+  assert.equal(
+    await others.selling.recordSaleConfirmation(person, siteId, {
+      blockId: 'block-1',
+      card,
+      feeRuleHash: hash('f'),
+      termsVersion: '1',
+    }),
+    null
+  );
+  assert.deepEqual(await others.selling.consents(othersId), []);
+});
+
+test('a buyer consent keeps no buyer details, once per order', async () => {
+  const given = {
+    orderId: '64b0000000000000000000bb',
+    siteId,
+    blockId: 'block-1',
+    itemId: card.itemId,
+    kind: 'digital-content-waiver' as const,
+    wordingVersion: '1',
+  };
+  assert.equal(await recordBuyerConsent(db, given), true);
+  assert.equal(await recordBuyerConsent(db, given), false);
+  const rows = await siteStore(db, { workspaceId: MINE }).selling.buyerConsents(
+    siteId
+  );
+  assert.ok(rows.some((row) => row.orderId === given.orderId));
+  const columns = (
+    await db
+      .prepare('PRAGMA table_info(buyer_consents)')
+      .all<{ name: string }>()
+  ).results.map((column) => column.name);
+  assert.ok(columns.every((name) => !/email|ip|name|address/.test(name)));
+});
+
+test('the kill switch and the pilot switch are flipped and logged', async () => {
+  await setKillSwitch(db, true, 'staff-1');
+  assert.equal(await readKillSwitch(db), true);
+  assert.equal(await setSellingAllowed(db, siteId, true, 'staff-1'), true);
+  assert.equal(await siteIdByHandle(db, 'Seller'), siteId);
+  const site = await siteStore(db, { workspaceId: MINE }).get(siteId);
+  assert.ok(site?.sellingAllowed);
+  assert.equal(
+    sellingOpen(site, { env: { SELLING: 'on' }, killSwitchOn: true }),
+    true
+  );
+  assert.deepEqual(
+    (await sellingPages(db)).map((page) => page.handle),
+    ['seller']
+  );
+
+  await setKillSwitch(db, false, 'staff-2');
+  assert.equal(await readKillSwitch(db), false);
+  const log = await sellingSwitchLog(db);
+  assert.deepEqual(
+    log.slice(0, 3).map((flip) => [flip.switch, flip.value, flip.actor]),
+    [
+      ['ops_flags.selling', 0, 'staff-2'],
+      ['sites.selling_allowed', 1, 'staff-1'],
+      ['ops_flags.selling', 1, 'staff-1'],
+    ]
+  );
+  await assert.rejects(
+    db.prepare('DELETE FROM selling_switches').run(),
+    /insert-only/
+  );
+  assert.equal(
+    await setSellingAllowed(db, 'no-such-site', true, 'staff-1'),
+    false
+  );
+});
+
+test('purging a deleted page keeps its records', async () => {
+  const store = siteStore(db, { workspaceId: MINE });
+  assert.ok(await store.deleteSite(siteId));
+  const later = new Date(Date.now() + 400 * 24 * 60 * 60 * 1000);
+  const bucket = { delete: async () => {} };
+  await purgeDeletedSites(db, bucket as never, later);
+  const left = await db
+    .prepare('SELECT count(*) AS n FROM consents WHERE site_id = ?1')
+    .bind(siteId)
+    .first<{ n: number }>();
+  assert.ok((left?.n ?? 0) > 0);
+});

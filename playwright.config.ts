@@ -40,7 +40,7 @@ export default defineConfig({
     {
       name: 'phone',
       use: { ...devices['Pixel 7'] },
-      testIgnore: [BUY, /sites-worker\.spec\.ts$/],
+      testIgnore: [BUY, /(sites-worker|selling)\.spec\.ts$/],
     },
     // A tablet held upright (#25): touch, and the editor's narrow layout
     // at 810 px. In Chromium, the one browser CI installs. Only the

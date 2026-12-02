@@ -55,45 +55,45 @@ Each tool acts as the creator, through `src/lib/ops/access.ts`: `Actor`
 the creator's own Buildbase session, `not_found` for anyone else's). It
 never reads the dashboard's cookie.
 
-| Tool                     | Permission     | Does                                                                 |
-| ------------------------ | -------------- | -------------------------------------------------------------------- |
-| `list_sites`             | `sites:read`   | The creator's pages: id, name, address, status, draft news           |
-| `get_page`               | `sites:read`   | One page of a draft: its sections, in order, with settings           |
-| `list_sections`          | `sites:read`   | The sections a page can hold: type, name, what each shows            |
-| `get_section_schema`     | `sites:read`   | One section's settings as JSON Schema (from @levuche/ui)             |
-| `get_section_catalog`    | `sites:read`   | Every section with all its settings, in one call                     |
-| `add_section`            | `sites:edit`   | Adds a section to a page of the draft, at the end or a place         |
-| `update_section`         | `sites:edit`   | Changes some settings of a section; `null` empties one               |
-| `remove_section`         | `sites:edit`   | Takes a section out of the draft                                     |
-| `reorder_sections`       | `sites:edit`   | Puts a page's sections in a new order (every id, once)               |
-| `upload_picture`         | `sites:edit`   | Keeps a picture with the site's own: its file, or an address         |
-| `read_link_card`         | `sites:edit`   | A link's title, description, picture and icon for a card             |
-| `get_design`             | `sites:read`   | The design, each page's layout, sharing words, every choice          |
-| `set_design`             | `sites:edit`   | Look, light or dark, two colours, font, page background              |
-| `set_page_layout`        | `sites:edit`   | A page beside (profile column) or in one column                      |
-| `set_sharing`            | `sites:edit`   | Search and sharing title and description, link tagging               |
-| `list_policies`          | `sites:read`   | Written policies, links to the creator's own, the kinds              |
-| `get_policy`             | `sites:read`   | One written policy's draft or newest version, its versions           |
-| `create_policy`          | `sites:edit`   | Starts a written policy as a draft (one of each kind)                |
-| `update_policy`          | `sites:edit`   | Changes a policy's draft: title, description, address, text          |
-| `discard_policy_draft`   | `sites:edit`   | Back to the newest published version                                 |
-| `remove_policy`          | `sites:edit`   | Removes a policy that was never published                            |
-| `set_policy_link`        | `sites:edit`   | Links (or unlinks) the creator's own policy page elsewhere           |
-| `list_versions`          | `sites:read`   | The published versions, newest first, and which one is live          |
-| `list_short_links`       | `sites:read`   | Short links: address, where each goes, tags and clicks               |
-| `publish_site`           | `sites:edit`   | What still needs a fix, and where the creator publishes              |
-| `publish_draft`          | `sites:live`   | Publishes the draft (Ask or Allow, below)                            |
-| `rollback_version`       | `sites:live`   | Makes another version the live one (Ask or Allow)                    |
-| `set_offline`            | `sites:live`   | Takes the page offline or back, admins only (Ask or Allow)           |
-| `set_hidden_from_search` | `sites:live`   | Hides the page from search or not (Ask or Allow)                     |
-| `create_site`            | `sites:manage` | Makes a new, unpublished page with a name and address (Ask or Allow) |
-| `change_address`         | `sites:manage` | Gives a page a new address, admins only (Ask or Allow)               |
-| `set_preview_link`       | `sites:manage` | Turns the private preview link on or off (Ask or Allow)              |
-| `ask_to_look_again`      | `sites:manage` | Asks the Levuche team to look again at a paused page                 |
-| `delete_site`            | `sites:delete` | Deletes a page, back for 30 days, admins only (Ask or Allow)         |
-| `restore_site`           | `sites:delete` | Brings a deleted page back, admins only (Ask or Allow)               |
-| `get_request`            | `sites:read`   | What came of a request that waited for the creator                   |
-| `get_user_profile`       | (Buildbase)    | Who the agent is connected as                                        |
+| Tool                     | Permission     | Does                                                                                                                               |
+| ------------------------ | -------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `list_sites`             | `sites:read`   | The creator's pages: id, name, address, status, draft news                                                                         |
+| `get_page`               | `sites:read`   | One page of a draft: its sections, in order, with settings                                                                         |
+| `list_sections`          | `sites:read`   | The sections a page can hold: type, name, what each shows; with a `site_id`, also that page's selling sections (never addable yet) |
+| `get_section_schema`     | `sites:read`   | One section's settings as JSON Schema (from @levuche/ui)                                                                           |
+| `get_section_catalog`    | `sites:read`   | Every section with all its settings, in one call; `site_id` as `list_sections`                                                     |
+| `add_section`            | `sites:edit`   | Adds a section to a page of the draft, at the end or a place                                                                       |
+| `update_section`         | `sites:edit`   | Changes some settings of a section; `null` empties one                                                                             |
+| `remove_section`         | `sites:edit`   | Takes a section out of the draft                                                                                                   |
+| `reorder_sections`       | `sites:edit`   | Puts a page's sections in a new order (every id, once)                                                                             |
+| `upload_picture`         | `sites:edit`   | Keeps a picture with the site's own: its file, or an address                                                                       |
+| `read_link_card`         | `sites:edit`   | A link's title, description, picture and icon for a card                                                                           |
+| `get_design`             | `sites:read`   | The design, each page's layout, sharing words, every choice                                                                        |
+| `set_design`             | `sites:edit`   | Look, light or dark, two colours, font, page background                                                                            |
+| `set_page_layout`        | `sites:edit`   | A page beside (profile column) or in one column                                                                                    |
+| `set_sharing`            | `sites:edit`   | Search and sharing title and description, link tagging                                                                             |
+| `list_policies`          | `sites:read`   | Written policies, links to the creator's own, the kinds                                                                            |
+| `get_policy`             | `sites:read`   | One written policy's draft or newest version, its versions                                                                         |
+| `create_policy`          | `sites:edit`   | Starts a written policy as a draft (one of each kind)                                                                              |
+| `update_policy`          | `sites:edit`   | Changes a policy's draft: title, description, address, text                                                                        |
+| `discard_policy_draft`   | `sites:edit`   | Back to the newest published version                                                                                               |
+| `remove_policy`          | `sites:edit`   | Removes a policy that was never published                                                                                          |
+| `set_policy_link`        | `sites:edit`   | Links (or unlinks) the creator's own policy page elsewhere                                                                         |
+| `list_versions`          | `sites:read`   | The published versions, newest first, and which one is live                                                                        |
+| `list_short_links`       | `sites:read`   | Short links: address, where each goes, tags and clicks                                                                             |
+| `publish_site`           | `sites:edit`   | What still needs a fix, and where the creator publishes                                                                            |
+| `publish_draft`          | `sites:live`   | Publishes the draft (Ask or Allow, below)                                                                                          |
+| `rollback_version`       | `sites:live`   | Makes another version the live one (Ask or Allow)                                                                                  |
+| `set_offline`            | `sites:live`   | Takes the page offline or back, admins only (Ask or Allow)                                                                         |
+| `set_hidden_from_search` | `sites:live`   | Hides the page from search or not (Ask or Allow)                                                                                   |
+| `create_site`            | `sites:manage` | Makes a new, unpublished page with a name and address (Ask or Allow)                                                               |
+| `change_address`         | `sites:manage` | Gives a page a new address, admins only (Ask or Allow)                                                                             |
+| `set_preview_link`       | `sites:manage` | Turns the private preview link on or off (Ask or Allow)                                                                            |
+| `ask_to_look_again`      | `sites:manage` | Asks the Levuche team to look again at a paused page                                                                               |
+| `delete_site`            | `sites:delete` | Deletes a page, back for 30 days, admins only (Ask or Allow)                                                                       |
+| `restore_site`           | `sites:delete` | Brings a deleted page back, admins only (Ask or Allow)                                                                             |
+| `get_request`            | `sites:read`   | What came of a request that waited for the creator                                                                                 |
+| `get_user_profile`       | (Buildbase)    | Who the agent is connected as                                                                                                      |
 
 The section tools (`src/lib/agent/draft-tools.ts`) need `SITE_EDIT` on the
 site as well, like the editor, and check strictly: a setting the section

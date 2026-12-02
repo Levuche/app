@@ -23,7 +23,7 @@ import {
   findSections,
   PACK_NAMES,
   packSections,
-  SHOWN_GROUPS,
+  shownGroups,
   type SectionChoice,
 } from '@/lib/section-menu';
 
@@ -53,12 +53,15 @@ const count = (n: number) => (n === 1 ? '1 section' : `${n} sections`);
  * it's for and a place for its picture. Picking one the panel adds calls
  * `onPick`; the editor adds it and opens it. Sections in a paid pack show a
  * lock and the pack's name (PacksFlow); picking one says what's in its pack
- * and that packs aren't on sale yet (#32).
+ * and that packs aren't on sale yet (#32). `selling` (sellingVisible, #186)
+ * lists the selling sections too, which say they come next when picked.
  */
 export function SectionPicker({
   onPick,
+  selling = false,
 }: {
   onPick: (type: EditorBlockType) => void;
+  selling?: boolean;
 }) {
   const id = useId();
   const [query, setQuery] = useState('');
@@ -66,9 +69,10 @@ export function SectionPicker({
   const [locked, setLocked] = useState<SectionChoice | null>(null);
   const lastLocked = useRef<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const found = findSections(query, group ?? undefined);
+  const found = findSections(query, group ?? undefined, { selling });
   const searching = query.trim() !== '';
-  const groupLabel = SHOWN_GROUPS.find((g) => g.id === group)?.label;
+  const groups = shownGroups({ selling });
+  const groupLabel = groups.find((g) => g.id === group)?.label;
 
   // Opening a locked section's note moves focus to its name; going back
   // returns it to the section's row.
@@ -82,6 +86,41 @@ export function SectionPicker({
         `[data-section="${lastLocked.current}"]`
       )?.focus();
   }, [locked]);
+
+  if (locked?.soon) {
+    return (
+      <div
+        ref={root}
+        className="flex flex-col gap-4 pt-1"
+        data-section-picker
+        data-section-note={locked.type}
+      >
+        <button
+          type="button"
+          onClick={() => setLocked(null)}
+          className="text-lv-link text-small inline-flex min-h-10 cursor-pointer items-center gap-1.5 self-start border-0 bg-transparent p-0 font-[inherit] font-semibold"
+        >
+          <ArrowLeftIcon /> Back to sections
+        </button>
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden
+            className="bg-lv-surface-2 text-lv-text-2 grid h-12 w-16 shrink-0 place-items-center rounded-lg"
+          >
+            {GROUP_ICONS[locked.group]}
+          </span>
+          <h3 tabIndex={-1} className="text-lead m-0 font-bold outline-none">
+            {locked.label}
+          </h3>
+        </div>
+        <p className="m-0">{locked.hint}.</p>
+        <p className="text-lv-text-2 m-0">
+          Putting things on sale comes next, so this section can’t go on a page
+          yet.
+        </p>
+      </div>
+    );
+  }
 
   if (locked?.pack) {
     const pack = PACK_NAMES[locked.pack];
@@ -138,6 +177,7 @@ export function SectionPicker({
         type="button"
         data-section={choice.type}
         data-section-locked={choice.pack}
+        data-section-soon={choice.soon ? '' : undefined}
         onClick={() => {
           if (canAdd(choice)) return onPick(choice.type);
           lastLocked.current = choice.type;
@@ -209,7 +249,7 @@ export function SectionPicker({
           aria-label="Groups"
           className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap"
         >
-          {[{ id: null, label: 'All' }, ...SHOWN_GROUPS].map((option) => (
+          {[{ id: null, label: 'All' }, ...groups].map((option) => (
             <button
               key={option.id ?? 'all'}
               type="button"
@@ -235,7 +275,7 @@ export function SectionPicker({
 
       {group || searching
         ? list(found)
-        : SHOWN_GROUPS.map((shown) => (
+        : groups.map((shown) => (
             <section
               key={shown.id}
               aria-labelledby={`${id}-${shown.id}`}

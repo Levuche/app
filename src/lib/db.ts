@@ -5,6 +5,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import type { LegalLinks } from './legal';
 import type { PageFrame } from './page-layout';
+import { sellingRecords } from './selling/records.ts';
 import type { StarterBlock } from './starter';
 
 export type SiteStatus =
@@ -31,6 +32,13 @@ export interface Site {
   hideFromSearch: boolean;
   /** When it was deleted (#26); null unless its status is 'deleted'. */
   deletedAt: string | null;
+  /**
+   * The page is in the selling pilot (#186): staff turn it on. Off, it
+   * shows no selling sections (src/lib/selling/switches.ts).
+   */
+  sellingAllowed: boolean;
+  /** Buildbase's seller id, once the page has started selling (D3). */
+  sellerRef: string | null;
 }
 
 /** How long a deleted site can be brought back as it was (#26). */
@@ -114,7 +122,8 @@ type PageRow = Omit<Page, 'isHome' | 'hidden' | 'removed'> &
 const SITES = `SELECT s.id, h.handle, s.status, s.live_version AS liveVersion,
   s.draft_changed_at AS draftChangedAt, s.created_at AS createdAt,
   s.tag_links AS tagLinks, s.hide_from_search AS hideFromSearch,
-  s.deleted_at AS deletedAt,
+  s.deleted_at AS deletedAt, s.selling_allowed AS sellingAllowed,
+  s.seller_ref AS sellerRef,
   (SELECT v.published_at FROM versions v WHERE v.site_id = s.id
    AND v.number = s.live_version) AS livePublishedAt
   FROM sites s JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
@@ -122,13 +131,14 @@ const SITES = `SELECT s.id, h.handle, s.status, s.live_version AS liveVersion,
 
 const OWN_SITE = 'site_id IN (SELECT id FROM sites WHERE workspace_id = ?1)';
 
-type SiteRow = Omit<Site, 'tagLinks' | 'hideFromSearch'> &
-  Record<'tagLinks' | 'hideFromSearch', 0 | 1>;
+type SiteRow = Omit<Site, 'tagLinks' | 'hideFromSearch' | 'sellingAllowed'> &
+  Record<'tagLinks' | 'hideFromSearch' | 'sellingAllowed', 0 | 1>;
 
 const toSite = (row: SiteRow): Site => ({
   ...row,
   tagLinks: row.tagLinks === 1,
   hideFromSearch: row.hideFromSearch === 1,
+  sellingAllowed: row.sellingAllowed === 1,
 });
 
 /** The most blocks one page can hold. */
@@ -304,6 +314,12 @@ export function siteStore(
 
   return {
     get,
+
+    /**
+     * The selling records (#186): insert and read only, and refused for an
+     * agent (src/lib/selling/records.ts).
+     */
+    selling: sellingRecords(db, workspaceId),
 
     /** The workspace's sites, oldest first, leaving out deleted ones. */
     list: async () =>

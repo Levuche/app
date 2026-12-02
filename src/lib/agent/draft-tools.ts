@@ -24,6 +24,8 @@ import {
 } from '../blocks.ts';
 import { type AgentChange, type Block, MAX_BLOCKS } from '../db.ts';
 import { fileUrl, isFileId, keptFiles } from '../files.ts';
+import { SELLING_CHOICES } from '../section-menu.ts';
+import { sellingVisible } from '../selling/switches.ts';
 import { appUrl } from '../site.ts';
 import {
   type AgentContext,
@@ -214,17 +216,51 @@ export function sectionSettingsSchema(type: string) {
   });
 }
 
+/**
+ * The selling sections for one site (#186), when its selling is visible
+ * (sellingVisible): listed so an agent knows they exist on this page, but
+ * not added yet. Nothing for a site outside the selling pilot, or when no
+ * site_id is given.
+ */
+async function sellingSections(ctx: Ctx, siteId: unknown) {
+  if (siteId === undefined) return {};
+  const site = await openSite(ctx, siteId);
+  if (!sellingVisible(site.site, process.env)) return {};
+  return {
+    selling_sections: SELLING_CHOICES.map((choice) => ({
+      type: choice.type,
+      name: choice.label,
+      shows: choice.hint,
+      can_add: false,
+      note: 'Putting things on sale comes next: this section can’t be added yet.',
+    })),
+  };
+}
+
+const catalogSiteInput = {
+  ...siteIdInput,
+  description:
+    'Optional: the site_id from list_sites, to also list the selling sections that site shows.',
+} as const;
+
 export const listSections = defineMcpTool<never, AgentContext>({
   name: 'list_sections',
   title: 'List the sections I can add',
   description:
-    'Lists the sections a Levuche page can hold: each one’s type, name and what it shows. Call get_section_schema with a type for the settings it takes.',
-  inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    'Lists the sections a Levuche page can hold: each one’s type, name and what it shows. Call get_section_schema with a type for the settings it takes. With a site_id, also lists that site’s selling sections, if it has any.',
+  inputSchema: {
+    type: 'object',
+    properties: { site_id: catalogSiteInput },
+    additionalProperties: false,
+  },
   annotations: { readOnlyHint: true, openWorldHint: false },
   requiredScopes: [SCOPES.read],
-  async execute(input) {
-    inputOf(input, []);
-    return { sections: OFFERED_BLOCKS.map(sectionSummary) };
+  async execute(input, ctx) {
+    const { site_id } = inputOf(input, ['site_id']);
+    return {
+      sections: OFFERED_BLOCKS.map(sectionSummary),
+      ...(await sellingSections(ctx, site_id)),
+    };
   },
 });
 
@@ -257,17 +293,22 @@ export const getSectionCatalog = defineMcpTool<never, AgentContext>({
   name: 'get_section_catalog',
   title: 'Read every section and its settings',
   description:
-    'Gives every section a Levuche page can hold in one call: each one’s type, name, what it shows and all the settings it takes, as JSON Schema. The same as calling list_sections and then get_section_schema for each type.',
-  inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    'Gives every section a Levuche page can hold in one call: each one’s type, name, what it shows and all the settings it takes, as JSON Schema. The same as calling list_sections and then get_section_schema for each type. With a site_id, also lists that site’s selling sections, if it has any.',
+  inputSchema: {
+    type: 'object',
+    properties: { site_id: catalogSiteInput },
+    additionalProperties: false,
+  },
   annotations: { readOnlyHint: true, openWorldHint: false },
   requiredScopes: [SCOPES.read],
-  async execute(input) {
-    inputOf(input, []);
+  async execute(input, ctx) {
+    const { site_id } = inputOf(input, ['site_id']);
     return {
       sections: OFFERED_BLOCKS.map((type) => ({
         ...sectionSummary(type),
         settings: sectionSettingsSchema(type),
       })),
+      ...(await sellingSections(ctx, site_id)),
     };
   },
 });

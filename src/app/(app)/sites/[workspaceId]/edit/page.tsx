@@ -11,6 +11,7 @@ import { keptFiles } from '@/lib/files';
 import { policyCount, privacyReminder } from '@/lib/legal';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
 import { ownFiles } from '@/lib/publish';
+import { sellingVisible } from '@/lib/selling/switches';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
 import { FreshEditor } from './fresh-editor';
 import { PageEditor } from './page-editor';
@@ -79,6 +80,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             initialTab={tab === 'design' ? 'design' : 'sections'}
             missingFiles={missingFiles}
             readOnly={!can(SITE_EDIT)}
+            selling={sellingVisible(site, process.env)}
             heading={<h1 className="text-title m-0">Edit your page</h1>}
             help={<GuideLink guide="editing" />}
             notice={<PrivacyReminder why={remind} workspaceId={workspaceId} />}

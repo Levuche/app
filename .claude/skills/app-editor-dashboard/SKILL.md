@@ -425,6 +425,14 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   setting the panel can't show, or draws a `<button>`, `<form>` or
   `<iframe>` (Profile's motion pause button aside). Selling cards
   (booking, membership) link to `href` while `sell` waits on #28.
+  Selling sections (#186): `SELLING_CHOICES` (today Featured product,
+  `featured-pack`) are listed only when `sellingVisible(site, env)` is
+  true (`SELLING=on` and the page in the selling pilot); the page passes
+  `selling` to `PageEditor` and on to `SectionPicker`, which uses
+  `sectionChoices`/`shownGroups`/`findSections` with `{ selling }`. They
+  carry `soon: true`, so `canAdd` is false: picking one opens a note
+  ("Putting things on sale comes next…", `data-section-soon`) with Back
+  to sections. The kill switch never hides them; it only stops orders.
   Left out for now: players and embeds (dead on live pages), forms,
   `client` blocks, feeds and products; paid-pack sections are listed
   locked (`LOCKED_LABELS` names each, `LOCKED_HINTS` rewords a registry

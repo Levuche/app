@@ -65,6 +65,12 @@ serves and `GET /api/agent/tools` publishes, revocations),
 true)`** (`tools.ts`): `siteAccess`, then `SITE_EDIT`, else `forbidden`.
   Find pages with `findPage` and sections by id through the store, never by
   a raw query, so another workspace's ids are `not_found`.
+- **Selling is never an agent's to commit** (#186, plan D10): agents
+  never accept terms, press Put on sale or write any selling record; a
+  `record*` call with an agent `RecordActor` throws `AgentRefused` (403).
+  `list_sections` and `get_section_catalog` take an optional `site_id`; for
+  a page where `sellingVisible` is true they add `selling_sections`, each
+  `can_add: false` with a note. Without `site_id` their answer is as before.
 - **Check what an agent sends strictly**: `settingsProblems` (unknown
   setting, value that doesn't fit, list items that would be dropped, too
   many items), and pictures only from `keptFiles` or already in the section

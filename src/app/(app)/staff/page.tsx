@@ -10,9 +10,15 @@ import {
   REPORT_REASONS,
   type ReportReason,
 } from '@/lib/moderation';
+import {
+  readKillSwitch,
+  sellingBuilt,
+  sellingPages,
+  sellingSwitchLog,
+} from '@/lib/selling/switches';
 import { database } from '@/lib/sites';
 import { requireStaff } from '@/lib/staff-session';
-import { close, pause, unpause } from './actions';
+import { allowSelling, close, pause, setSelling, unpause } from './actions';
 
 export const metadata: Metadata = { title: 'Reports and pauses' };
 
@@ -23,6 +29,13 @@ const DONE: Record<string, string> = {
   unpaused: 'The site is back as it was before the pause.',
   closed: 'Those reports are closed. The site stays up.',
   'no-reason': 'Choose a reason to pause the site.',
+  'seller-not-paused':
+    'The site is paused, but Buildbase didn’t pause its seller. Press Pause again to retry.',
+  'selling-on': 'Selling is on: pages in the pilot take orders again.',
+  'selling-off': 'Selling is off: no page takes orders until it’s turned on.',
+  allowed: 'That page is in the selling pilot.',
+  disallowed: 'That page is out of the selling pilot.',
+  'no-page': 'No page has that address.',
   'not-changed':
     'Nothing changed: someone may have got there first. Reload to see.',
 };
@@ -61,11 +74,15 @@ export default async function StaffPage({ searchParams }: Props) {
   await requireStaff();
   const { done } = await searchParams;
   const db = await database();
-  const [reported, paused, log] = await Promise.all([
+  const [reported, paused, log, sellingOn, pilot, flips] = await Promise.all([
     openReports(db),
     pausedSites(db),
     moderationLog(db),
+    readKillSwitch(db),
+    sellingPages(db),
+    sellingSwitchLog(db),
   ]);
+  const built = sellingBuilt(process.env);
 
   return (
     <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
@@ -252,6 +269,103 @@ export default async function StaffPage({ searchParams }: Props) {
               </form>
             </article>
           ))
+        )}
+      </section>
+
+      <section aria-labelledby="selling" className="flex flex-col gap-4">
+        <h2 id="selling" className="text-lead m-0 font-bold">
+          Selling
+        </h2>
+        {built ? null : (
+          <p className="m-0">
+            Selling isn’t on in this deploy (SELLING), so no page sells whatever
+            these say.
+          </p>
+        )}
+        <form
+          action={setSelling}
+          data-kill-switch={sellingOn ? 'on' : 'off'}
+          className={card}
+        >
+          <p className="m-0">
+            <span className="font-semibold">
+              {sellingOn
+                ? 'Pages in the pilot take orders.'
+                : 'No page takes orders.'}
+            </span>{' '}
+            This is the kill switch: it stops every page at once, with no
+            deploy.
+          </p>
+          <input type="hidden" name="on" value={sellingOn ? '0' : '1'} />
+          <button
+            type="submit"
+            className={buttonClasses(
+              sellingOn ? 'primary' : 'outline',
+              'self-start'
+            )}
+          >
+            {sellingOn ? 'Turn selling off' : 'Turn selling on'}
+          </button>
+        </form>
+        <div className={card}>
+          <h3 className="text-lead m-0 font-semibold">Pages in the pilot</h3>
+          {pilot.length === 0 ? (
+            <p className="m-0">No pages yet.</p>
+          ) : (
+            <ul className="m-0 flex flex-col gap-3 pl-5">
+              {pilot.map((site) => (
+                <li key={site.id} data-pilot={site.handle}>
+                  <form
+                    action={allowSelling}
+                    className="flex flex-wrap items-center gap-3"
+                  >
+                    <span className="break-all">
+                      {siteAddress(site.handle)}, {site.status}
+                      {site.sellerRef ? ', selling' : ', not selling yet'}
+                    </span>
+                    <input type="hidden" name="siteId" value={site.id} />
+                    <input type="hidden" name="allowed" value="0" />
+                    <button type="submit" className={buttonClasses('outline')}>
+                      Take {site.handle} out
+                    </button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          )}
+          <form action={allowSelling} className="flex flex-col gap-3">
+            <input type="hidden" name="allowed" value="1" />
+            <div className="flex flex-col gap-2">
+              <label htmlFor="pilot-handle" className="font-semibold">
+                Page address to add
+              </label>
+              <input
+                id="pilot-handle"
+                name="handle"
+                required
+                autoComplete="off"
+                className={field}
+              />
+            </div>
+            <button
+              type="submit"
+              className={buttonClasses('outline', 'self-start')}
+            >
+              Add to the pilot
+            </button>
+          </form>
+        </div>
+        {flips.length === 0 ? null : (
+          <ol className="m-0 flex flex-col gap-2 pl-5">
+            {flips.map((flip) => (
+              <li key={`${flip.at}-${flip.switch}-${flip.handle ?? ''}`}>
+                {flip.switch === 'ops_flags.selling'
+                  ? `Selling turned ${flip.value ? 'on' : 'off'}`
+                  : `${flip.handle ?? 'A removed page'} ${flip.value ? 'added to' : 'taken out of'} the pilot`}
+                , {when(flip.at)}, by {flip.actor}
+              </li>
+            ))}
+          </ol>
         )}
       </section>
 
