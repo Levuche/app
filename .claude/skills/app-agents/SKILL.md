@@ -32,7 +32,8 @@ serves and `GET /api/agent/tools` publishes, revocations),
 - **Nothing an agent does is for good, and no secret goes back to it.**
   `delete_site` is the soft delete (back for `RESTORE_DAYS`) and needs the
   page's address as `confirm_address`; leave out any tool that removes for
-  good (like removing a published policy) or make it always ask.
+  good (like removing a published policy or a short link) or make it
+  always ask.
   `set_preview_link` answers with the Publish screen, never the link. A
   new basis key needs words in `BASIS_WORDS` (`confirm.ts`) and an outcome
   needs words in `outcomeWords` on the confirm page.
@@ -120,11 +121,19 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   lists first (`readDesign` drops bad values silently, which would tell
   the agent it worked). The answer is `designAnswer`, by the tab's names.
 - **Policies go through the Policies screens' checks** (`checkPolicyFields`,
-  `checkLegalHref`, `withLegalLink`). Agents write drafts and links only:
-  publishing a policy's version, removing a published policy and putting
-  one on the live page now stay with the creator. Only link changes are
-  noted (`policy`), because a written draft reaches nobody until the
-  creator publishes its version.
+  `checkLegalHref`, `withLegalLink`). Draft tools write drafts and links;
+  publishing a policy's version and putting it on (or taking it off) the
+  live page now are held `live` actions (`link-policy-actions.ts`), which
+  call `policyStore.publish` and `siteStore.republish` as the Policies
+  screen does. Removing a published policy stays with the creator. Only
+  link changes are noted (`policy`), because a written draft reaches
+  nobody until its version is published.
+- **Short links go through `checkShortLink`** (with `fullLink` and
+  `isSafeHref`, as the Settings form does). `create_short_link` and
+  `change_short_link` are held `live` actions, found by name (agents never
+  see a link's id); a change merges with what's there (left out stays,
+  null empties a tag) and keeps the merged values in the request's args.
+  Removing a short link stays with the creator: its clicks go with it.
 - **Pictures come in through `upload_picture` or `read_link_card` only**:
   a file as base64 (`pictureBytes`), or an address through `canFetchLink`,
   `fetchLinkPicture` (or `linkCardDetails`) and always `keepPicture`, never
@@ -175,7 +184,10 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   (`appUrl` + `/mcp`, `docsUrl` our `/help/ai-agents`).
 - Gated by `agentsOn` (`NEXT_PUBLIC_AGENTS=on`, inlined at build): the
   settings section, the menu item and the `ai-agents` help guide all hide
-  without it. Dev, preview and `e2e/e2e.env` set it; production doesn't yet.
+  without it. Dev, preview and `e2e/e2e.env` set it. Production reads the
+  repository variable `PRODUCTION_AGENTS` (`on` to show agents): the owner
+  sets it after the production agent client and Worker secrets, then re-runs
+  the latest main deploy. Never hard-code `on` in the production job.
   e2e lists the guide in `help.spec.ts` and the menu item in `auth.spec.ts`.
 
 ## Tests
@@ -183,7 +195,11 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
 - `src/lib/agent/design-tools.test.ts`: the design, layout and sharing
   tools against local D1, and their Publish lines.
 - `src/lib/agent/policy-tools.test.ts`: the policy tools against local D1:
-  the editor's checks, creator-only publish and remove, and links.
+  the editor's checks, drafts, removing only a never-published one, and links.
+- `src/lib/agent/link-policy-actions.test.ts`: short links and policy
+  publishing through the gate against local D1: asks by default, made and
+  changed with allow, a policy put on and taken off the live page, a page
+  not bought refused, a changed draft seen on Confirm.
 - `src/lib/agent/site-tools.test.ts`: versions, short links and
   `read_link_card` against local D1, with pages from a stand-in fetch.
 - `src/lib/agent/catalog.test.ts`: every served tool listed once, in a

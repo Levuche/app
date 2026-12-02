@@ -39,6 +39,16 @@ function outcomeWords(request: AgentRequest) {
       : 'It didn’t work.';
   if (request.status !== 'done') return null;
   const at = typeof outcome.address === 'string' ? outcome.address : null;
+  if (request.tool === 'publish_policy' && typeof outcome.version === 'number')
+    return outcome.on_live_page === true
+      ? `Version ${outcome.version} of the policy is on your live page.`
+      : `Version ${outcome.version} of the policy is published. Visitors see it with your next publish.`;
+  if (request.tool === 'set_policy_on_live_page')
+    return outcome.on_live_page === true
+      ? 'The policy is on your live page.'
+      : 'The policy is off your live page.';
+  if (at && typeof outcome.sends_to === 'string')
+    return `${at} sends visitors to ${outcome.sends_to}.`;
   if (typeof outcome.live_version === 'number')
     return `Version ${outcome.live_version} is live${at ? ` at ${at}` : ''}.`;
   if (outcome.deleted === true)

@@ -10,6 +10,7 @@ import {
 import { designTools } from './design-tools.ts';
 import { draftTools } from './draft-tools.ts';
 import { GROUP_SCOPES, getRequest } from './held.ts';
+import { linkPolicyTools } from './link-policy-actions.ts';
 import { liveTools } from './live-actions.ts';
 import { deleteTools, manageTools } from './manage-actions.ts';
 import { listTeam, teamTools } from './team-actions.ts';
@@ -36,6 +37,7 @@ export const agentTools = [
   uploadPicture,
   publishSite,
   ...liveTools,
+  ...linkPolicyTools,
   ...manageTools,
   ...deleteTools,
   listTeam,
@@ -93,6 +95,10 @@ const GROUP_OF: Record<string, Group> = {
   rollback_version: 'live',
   set_offline: 'live',
   set_hidden_from_search: 'live',
+  create_short_link: 'live',
+  change_short_link: 'live',
+  publish_policy: 'live',
+  set_policy_on_live_page: 'live',
   create_site: 'manage',
   change_address: 'manage',
   set_preview_link: 'manage',
@@ -156,7 +162,7 @@ export function agentToolCatalog(mcpUrl: string) {
       [SCOPES.edit]:
         'Change the creator’s drafts. Nothing goes live until the creator publishes.',
       [GROUP_SCOPES.live]:
-        'Publish, go back to another version, take a page offline or hide it from search. The creator chooses in Levuche whether each one waits for them to confirm (the default) or happens at once.',
+        'Publish, go back to another version, take a page offline or hide it from search, make or change short links, and publish policies or put them on the live page. The creator chooses in Levuche whether each one waits for them to confirm (the default) or happens at once.',
       [GROUP_SCOPES.manage]:
         'Make a new page, change a page’s address, turn its private preview link on or off, and ask the Levuche team to look again at a paused page. Ask or Allow, as above.',
       [GROUP_SCOPES.delete]:

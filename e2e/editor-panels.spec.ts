@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
+import { expectNoA11yViolations } from './a11y';
 
 // The page editor's left column (Sections or Design) and the draft it
 // shows after leaving and coming back, against the stand-in Buildbase
@@ -166,4 +167,45 @@ test('a link typed without https:// is completed when you leave the field', asyn
   await address.press('Tab');
   await expect(address).toHaveValue('cakes please');
   await expect(field.getByText('That isn’t a full link.')).toBeVisible();
+});
+
+test('an open section’s settings are in Content, Style and More tabs (#175)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Tabs');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  const tab = (name: string) => profile.getByRole('tab', { name });
+  // Profile is open on load, on Content: its name, not its colours.
+  await expect(tab('Content')).toHaveAttribute('aria-selected', 'true');
+  await expect(profile.getByLabel(/^Name \(needed\)$/)).toBeVisible();
+  await expect(profile.getByLabel('Name colour', { exact: true })).toHaveCount(
+    0
+  );
+
+  // Arrow keys move along the tabs.
+  await tab('Content').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tab('Style')).toBeFocused();
+  await expect(tab('Style')).toHaveAttribute('aria-selected', 'true');
+  await expect(
+    profile.getByLabel('Name colour', { exact: true })
+  ).toBeVisible();
+  await expect(profile.getByLabel('Colours', { exact: true })).toBeVisible();
+  await expectNoA11yViolations(page);
+  await page.keyboard.press('End');
+  await expect(tab('More')).toHaveAttribute('aria-selected', 'true');
+  await expect(
+    profile.getByLabel('What screen readers say for the tick')
+  ).toBeVisible();
+
+  // A part picked on the page opens the tab that holds its setting.
+  await tab('Style').click();
+  await seePreview(page);
+  await page
+    .locator('[data-preview-screen] [data-block="creator-header"]')
+    .locator('[data-edit="avatar"]')
+    .click();
+  await expect(tab('Content')).toHaveAttribute('aria-selected', 'true');
+  await expect(profile.getByLabel(/^Profile picture/)).toBeFocused();
 });

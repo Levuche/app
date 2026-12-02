@@ -161,9 +161,11 @@ test("an agent lists its tools and the creator's pages", async ({
   const token = await tokenFor('e2e-agent-2');
   const tools = await call(request, 'tools/list', {}, token);
   expect(tools.status()).toBe(200);
-  const names = ((await tools.json()).result.tools as { name: string }[]).map(
-    (tool) => tool.name
-  );
+  const served = (await tools.json()).result.tools as {
+    name: string;
+    inputSchema?: { properties?: Record<string, unknown> };
+  }[];
+  const names = served.map((tool) => tool.name);
   expect(names).toEqual(
     expect.arrayContaining([
       'list_sites',
@@ -194,10 +196,15 @@ test("an agent lists its tools and the creator's pages", async ({
       'get_user_profile',
     ])
   );
-  // Agents hand publishing to the creator: no tool makes a page live.
+  // Buildbase's own publish and delete tools are never served.
   expect(names).not.toContain('publish');
-  expect(names).not.toContain('publish_policy');
   expect(names).not.toContain('delete_workspace');
+  // What makes something live is a held tool: it takes a request_key and
+  // waits for the creator's Confirm in Levuche unless they chose otherwise.
+  for (const name of ['publish_draft', 'publish_policy', 'create_short_link']) {
+    const tool = served.find((entry) => entry.name === name);
+    expect(tool?.inputSchema?.properties).toHaveProperty('request_key');
+  }
 
   const listed = await call(
     request,
