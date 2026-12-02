@@ -1,0 +1,164 @@
+/**
+ * The three switches selling sits behind (#186, plan D11):
+ *
+ * 1. `SELLING`, the deploy's setting: "on" where selling is built in.
+ * 2. `ops_flags.selling`, the team's kill switch, flipped on the staff
+ *    screen with no deploy: off, no page takes orders.
+ * 3. `sites.selling_allowed`, the page's own switch: on for pages in the
+ *    pilot.
+ *
+ * sellingOpen needs all three: only then does a page take orders.
+ * sellingVisible needs the first and third: the page shows selling
+ * sections in Add a section and the agent catalog. The kill switch stops
+ * orders, not editing, so turning it off and on again changes no draft.
+ */
+import type { D1Database } from '@cloudflare/workers-types';
+
+/** The deploy's settings, as process.env or a Worker's env holds them. */
+export interface SellingEnv {
+  SELLING?: string;
+  [name: string]: unknown;
+}
+
+/** The deploy's setting. */
+export const sellingBuilt = (env: SellingEnv) => env.SELLING === 'on';
+
+/** Whether a page shows selling sections in the editor and the agent catalog. */
+export function sellingVisible(
+  site: { sellingAllowed: boolean },
+  env: SellingEnv
+): boolean {
+  return sellingBuilt(env) && site.sellingAllowed;
+}
+
+/** Whether a page takes orders now: every switch on. */
+export function sellingOpen(
+  site: { sellingAllowed: boolean },
+  { env, killSwitchOn }: { env: SellingEnv; killSwitchOn: boolean }
+): boolean {
+  return sellingBuilt(env) && killSwitchOn && site.sellingAllowed;
+}
+
+/** The kill switch, as stored; off when its row is missing (fail closed). */
+export async function readKillSwitch(db: D1Database): Promise<boolean> {
+  const row = await db
+    .prepare(`SELECT value FROM ops_flags WHERE name = 'selling'`)
+    .first<{ value: 0 | 1 }>();
+  return row?.value === 1;
+}
+
+/**
+ * Flips the kill switch (staff only: the caller checks isStaff) and keeps
+ * who did it in selling_switches.
+ */
+export async function setKillSwitch(
+  db: D1Database,
+  on: boolean,
+  actor: string
+) {
+  const value = on ? 1 : 0;
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE ops_flags SET value = ?1, updated_by = ?2,
+         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE name = 'selling'`
+      )
+      .bind(value, actor),
+    db
+      .prepare(
+        `INSERT INTO selling_switches (id, site_id, switch, value, actor)
+         VALUES (?1, NULL, 'ops_flags.selling', ?2, ?3)`
+      )
+      .bind(crypto.randomUUID(), value, actor),
+  ]);
+}
+
+/**
+ * Puts a page in the pilot or takes it out (staff only), keeping who did
+ * it. False for a site that doesn't exist or is deleted.
+ */
+export async function setSellingAllowed(
+  db: D1Database,
+  siteId: string,
+  allowed: boolean,
+  actor: string
+): Promise<boolean> {
+  const value = allowed ? 1 : 0;
+  const [update] = await db.batch([
+    db
+      .prepare(
+        `UPDATE sites SET selling_allowed = ?2,
+         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE id = ?1 AND status != 'deleted'`
+      )
+      .bind(siteId, value),
+    db
+      .prepare(
+        `INSERT INTO selling_switches (id, site_id, switch, value, actor)
+         SELECT ?1, id, 'sites.selling_allowed', ?3, ?4 FROM sites
+         WHERE id = ?2 AND status != 'deleted'`
+      )
+      .bind(crypto.randomUUID(), siteId, value, actor),
+  ]);
+  return update.meta.changes > 0;
+}
+
+export interface SellingPage {
+  id: string;
+  handle: string;
+  status: string;
+  sellerRef: string | null;
+}
+
+/** The pages in the pilot, for the staff screen. */
+export async function sellingPages(db: D1Database): Promise<SellingPage[]> {
+  return (
+    await db
+      .prepare(
+        `SELECT s.id, h.handle, s.status, s.seller_ref AS sellerRef
+         FROM sites s JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+         WHERE s.selling_allowed = 1 ORDER BY h.handle`
+      )
+      .all<SellingPage>()
+  ).results;
+}
+
+/** The latest flips, newest first, for the staff screen. */
+export async function sellingSwitchLog(db: D1Database, limit = 20) {
+  return (
+    await db
+      .prepare(
+        `SELECT w.switch, w.value, w.actor, w.at, h.handle FROM selling_switches w
+         LEFT JOIN handles h ON h.site_id = w.site_id AND h.kind = 'site'
+         ORDER BY w.at DESC, w.rowid DESC LIMIT ?1`
+      )
+      .bind(limit)
+      .all<{
+        switch: 'ops_flags.selling' | 'sites.selling_allowed';
+        value: 0 | 1;
+        actor: string;
+        at: string;
+        handle: string | null;
+      }>()
+  ).results;
+}
+
+/** A page's status and seller, for the staff screen's pause. */
+export async function siteSeller(db: D1Database, siteId: string) {
+  return db
+    .prepare(`SELECT status, seller_ref AS sellerRef FROM sites WHERE id = ?1`)
+    .bind(siteId)
+    .first<{ status: string; sellerRef: string | null }>();
+}
+
+/** The site at a handle (its own, not a held one), for the staff screen. */
+export async function siteIdByHandle(db: D1Database, handle: string) {
+  const row = await db
+    .prepare(
+      `SELECT site_id AS siteId FROM handles WHERE handle = ?1 AND kind = 'site'`
+    )
+    .bind(handle.trim().toLowerCase())
+    .first<{ siteId: string }>();
+  return row?.siteId ?? null;
+}

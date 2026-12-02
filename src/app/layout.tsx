@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { BuildbaseProvider } from '@/components/buildbase-provider';
+import { NewRelicBrowser } from '@/components/new-relic-browser';
 import { ThemeProvider } from '@/components/theme-provider';
 import { appUrl, site } from '@/lib/site';
 import '@buildbase/sdk/css';
@@ -39,6 +40,7 @@ export default function RootLayout({
         >
           <BuildbaseProvider>{children}</BuildbaseProvider>
         </ThemeProvider>
+        <NewRelicBrowser />
       </body>
     </html>
   );

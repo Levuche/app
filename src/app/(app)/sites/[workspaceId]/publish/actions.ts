@@ -3,10 +3,18 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { BILLING_MANAGE, checkoutRefusal, refusalTag } from '@/lib/billing';
-import { bb, requireUser } from '@/lib/buildbase';
+import { bb, currentSessionId, requireUser } from '@/lib/buildbase';
+import { buildbase } from '@/lib/buildbase-config';
 import { siteStore } from '@/lib/db';
 import { keptFiles, sweepFiles } from '@/lib/files';
+import { policyStore } from '@/lib/policy-store';
 import { draftFiles, publishProblems } from '@/lib/publish';
+import { loadSellingContext, sellingSources } from '@/lib/selling';
+import {
+  needsSellingCheck,
+  salesSeen,
+  sellingRefusal,
+} from '@/lib/selling/gates';
 import { appUrl } from '@/lib/site';
 import { chosenPolicies } from '../policies/policy-pins';
 import {
@@ -29,7 +37,7 @@ import {
 
 async function editable(form: FormData) {
   const workspaceId = String(form.get('workspaceId') ?? '');
-  const [{ site, can, paid }, user] = await Promise.all([
+  const [{ site, can, paid, memberNames }, user] = await Promise.all([
     getSite(workspaceId),
     requireUser(),
   ]);
@@ -41,6 +49,7 @@ async function editable(form: FormData) {
     paid,
     can,
     user,
+    members: new Set(memberNames.keys()),
     store: siteStore(await database(), { workspaceId }),
   };
 }
@@ -62,9 +71,39 @@ function done(
   );
 }
 
-/** Publishes the draft as the next version, when it passes every check. */
+/**
+ * Publishes the draft as the next version, when it passes every check:
+ * the draft's own, then the selling checks (#192) for a page that sells or
+ * has pack sections. A page of free sections publishes as before: the
+ * selling checks read nothing and ask Buildbase nothing for it.
+ */
 export async function publishSite(form: FormData) {
-  const { workspaceId, site, paid, user, store } = await editable(form);
+  const { workspaceId, site, paid, user, members, store } =
+    await editable(form);
+  const db = await database();
+  const draft = await store.draft(site.id);
+  // The same list as the Publish sheet (sellingGates): any line, or no
+  // answer from Buildbase, and nothing goes out.
+  const selling =
+    draft && needsSellingCheck(draft)
+      ? await loadSellingContext({
+          db,
+          workspaceId,
+          site,
+          draft,
+          legal: draft.legal,
+          policies: await policyStore(db, { workspaceId }).list(site.id),
+          paid,
+          members,
+          env: process.env,
+          sources: sellingSources({
+            serverUrl: buildbase.serverUrl,
+            sessionId: await currentSessionId(),
+          }),
+        })
+      : null;
+  const refused = selling ? sellingRefusal(selling.check) : null;
+  if (refused) done(workspaceId, refused);
   if (!paid) done(workspaceId, 'needs-buying');
   // The creator approves what AI agents changed (docs/AGENTS.md): if one
   // changed the draft after the list was shown, nothing goes out. The
@@ -74,12 +113,17 @@ export async function publishSite(form: FormData) {
   );
   if (String(form.get('agentSeen') ?? '') !== (newest?.changedAt ?? ''))
     done(workspaceId, 'agent-changed');
-  const draft = await store.draft(site.id);
-  const kept = draft
-    ? await keptFiles(await database(), site.id, draftFiles(draft))
-    : null;
+  const kept = draft ? await keptFiles(db, site.id, draftFiles(draft)) : null;
   if (!draft || publishProblems(draft, kept ?? undefined).length > 0)
     redirect(`/sites/${workspaceId}/publish`);
+  // What goes on sale is what the creator was shown: the Put on sale
+  // presses listed when the sheet opened, pinned to the new version.
+  const check = selling?.check ?? { state: 'free' as const };
+  if (
+    check.state !== 'free' &&
+    String(form.get('sellingSeen') ?? '') !== salesSeen(check)
+  )
+    done(workspaceId, 'selling-changed');
   const note =
     String(form.get('note') ?? '')
       .trim()
@@ -88,7 +132,10 @@ export async function publishSite(form: FormData) {
     site.id,
     user.id,
     note,
-    chosenPolicies(form)
+    chosenPolicies(form),
+    check.state === 'checked'
+      ? check.sales.map((sale) => sale.confirmationId)
+      : []
   );
   // Pictures the new version and the draft no longer use can go (#24).
   if (number) await sweepFiles(await database(), await fileBucket(), site.id);

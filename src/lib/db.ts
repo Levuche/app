@@ -5,6 +5,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import type { LegalLinks } from './legal';
 import type { PageFrame } from './page-layout';
+import { sellingRecords } from './selling/records.ts';
 import type { StarterBlock } from './starter';
 
 export type SiteStatus =
@@ -31,6 +32,18 @@ export interface Site {
   hideFromSearch: boolean;
   /** When it was deleted (#26); null unless its status is 'deleted'. */
   deletedAt: string | null;
+  /**
+   * The page is in the selling pilot (#186): staff turn it on. Off, it
+   * shows no selling sections (src/lib/selling/switches.ts).
+   */
+  sellingAllowed: boolean;
+  /** Buildbase's seller id, once the page has started selling (D3). */
+  sellerRef: string | null;
+  /**
+   * The seller's account holder (D3): the Buildbase user who agreed and
+   * did Stripe's form. Null before selling starts.
+   */
+  sellingHolder: string | null;
 }
 
 /** How long a deleted site can be brought back as it was (#26). */
@@ -114,7 +127,8 @@ type PageRow = Omit<Page, 'isHome' | 'hidden' | 'removed'> &
 const SITES = `SELECT s.id, h.handle, s.status, s.live_version AS liveVersion,
   s.draft_changed_at AS draftChangedAt, s.created_at AS createdAt,
   s.tag_links AS tagLinks, s.hide_from_search AS hideFromSearch,
-  s.deleted_at AS deletedAt,
+  s.deleted_at AS deletedAt, s.selling_allowed AS sellingAllowed,
+  s.seller_ref AS sellerRef, s.selling_holder AS sellingHolder,
   (SELECT v.published_at FROM versions v WHERE v.site_id = s.id
    AND v.number = s.live_version) AS livePublishedAt
   FROM sites s JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
@@ -122,13 +136,14 @@ const SITES = `SELECT s.id, h.handle, s.status, s.live_version AS liveVersion,
 
 const OWN_SITE = 'site_id IN (SELECT id FROM sites WHERE workspace_id = ?1)';
 
-type SiteRow = Omit<Site, 'tagLinks' | 'hideFromSearch'> &
-  Record<'tagLinks' | 'hideFromSearch', 0 | 1>;
+type SiteRow = Omit<Site, 'tagLinks' | 'hideFromSearch' | 'sellingAllowed'> &
+  Record<'tagLinks' | 'hideFromSearch' | 'sellingAllowed', 0 | 1>;
 
 const toSite = (row: SiteRow): Site => ({
   ...row,
   tagLinks: row.tagLinks === 1,
   hideFromSearch: row.hideFromSearch === 1,
+  sellingAllowed: row.sellingAllowed === 1,
 });
 
 /** The most blocks one page can hold. */
@@ -304,6 +319,12 @@ export function siteStore(
 
   return {
     get,
+
+    /**
+     * The selling records (#186): insert and read only, and refused for an
+     * agent (src/lib/selling/records.ts).
+     */
+    selling: sellingRecords(db, workspaceId),
 
     /** The workspace's sites, oldest first, leaving out deleted ones. */
     list: async () =>
@@ -754,7 +775,13 @@ export function siteStore(
        * The policies it shows (#10), each at its newest published version.
        * Left out: every policy that has a published version.
        */
-      policyIds?: string[]
+      policyIds?: string[],
+      /**
+       * The Put on sale presses the version carries (#192): the selling
+       * checks' current confirmations, pinned in version_sales. Only this
+       * site's records are pinned.
+       */
+      confirmationIds: readonly string[] = []
     ): Promise<number | null> {
       for (let attempt = 0; attempt < 3; attempt++) {
         const site = await get(siteId);
@@ -814,6 +841,21 @@ export function siteStore(
                 siteId,
                 number,
                 policyIds ? JSON.stringify(policyIds) : null
+              ),
+            db
+              .prepare(
+                `INSERT INTO version_sales (site_id, version, confirmation_id)
+                 SELECT c.site_id, ?3, c.id FROM sale_confirmations c
+                 WHERE c.site_id = ?2
+                 AND c.site_id IN (SELECT id FROM sites WHERE workspace_id = ?1)
+                 AND c.id IN (SELECT value FROM json_each(?4))
+                 AND EXISTS (SELECT 1 FROM versions WHERE site_id = ?2 AND number = ?3)`
+              )
+              .bind(
+                workspaceId,
+                siteId,
+                number,
+                JSON.stringify(confirmationIds)
               ),
           ]);
           return inserted.meta.changes > 0 ? number : null;
@@ -924,6 +966,15 @@ export function siteStore(
                  AND ?1 IS NOT NULL AND ${made}`
               )
               .bind(workspaceId, siteId, number, policyId, keep ? 1 : 0),
+            // What the live version had on sale stays on sale (#192).
+            db
+              .prepare(
+                `INSERT INTO version_sales (site_id, version, confirmation_id)
+                 SELECT site_id, ?3, confirmation_id FROM version_sales
+                 WHERE site_id = ?2 AND version = ?4
+                 AND ?1 IS NOT NULL AND ${made}`
+              )
+              .bind(workspaceId, siteId, number, live),
             // A draft that differed from the live version still differs
             // from the new one, which is published a moment after it.
             db
