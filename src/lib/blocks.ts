@@ -390,3 +390,84 @@ export function blockProblems(type: string, props: unknown): string[] {
   }
   return problems;
 }
+
+/** Every picture address typed into a block's settings, at any depth. */
+export function pictureAddresses(type: string, props: unknown): string[] {
+  const panel = blockPanel(type);
+  if (!panel || !isRecord(props)) return [];
+  return addresses(panel.settings, props)
+    .filter(({ field }) => field.type === 'picture')
+    .map(({ value }) => value.trim());
+}
+
+/**
+ * What's wrong with settings a program (an AI agent, docs/AGENTS.md) sends,
+ * checked strictly, where the editor would keep a half-typed value in the
+ * draft: a setting the block doesn't have, a value that doesn't fit its
+ * field (a link that won't open, a word outside a choice), or a list item
+ * that would be left off the page. Empty when everything fits. Required
+ * fields still empty aren't problems here: readyProps lists them.
+ */
+export function settingsProblems(type: string, props: unknown): string[] {
+  const panel = blockPanel(type);
+  if (!panel) return ['Levuche doesn’t offer this section.'];
+  if (!isRecord(props)) return ['Send the settings as an object.'];
+  const fields = new Map(
+    [...panel.settings, ...panel.look].map((f) => [f.name, f])
+  );
+  const problems: string[] = [];
+  for (const [name, value] of Object.entries(props)) {
+    const field = fields.get(name);
+    if (!field) {
+      problems.push(`“${name}” isn’t a setting of this section.`);
+      continue;
+    }
+    if (value === null || value === undefined) continue;
+    if (field.type === 'list') {
+      if (!Array.isArray(value)) {
+        problems.push(`“${name}” (${field.label}) doesn’t fit: ${hint(field)}`);
+        continue;
+      }
+      // Every item counts here, before the page's own limits trim the list.
+      const fits = readField(
+        { ...field, required: false, min: undefined, max: undefined },
+        value
+      );
+      const kept = Array.isArray(fits) ? fits.length : 0;
+      if (kept < value.length)
+        problems.push(
+          `${value.length - kept} of the items in “${name}” (${field.label}) don’t fit or miss a required part, so they wouldn’t show.`
+        );
+      if (field.max !== undefined && value.length > field.max)
+        problems.push(
+          `“${name}” (${field.label}) takes at most ${field.max} items.`
+        );
+      continue;
+    }
+    if (readField(field, value) === undefined)
+      problems.push(`“${name}” (${field.label}) doesn’t fit: ${hint(field)}`);
+  }
+  return problems;
+}
+
+/** What a field takes, in a few words, for a problem line. */
+function hint(field: SettingField): string {
+  switch (field.type) {
+    case 'link':
+      return 'use a full https:// address, mailto:, tel: or a path such as /about.';
+    case 'picture':
+      return 'use the address of a picture.';
+    case 'choice':
+      return `use one of ${field.options.map((o) => JSON.stringify(o)).join(', ')}.`;
+    case 'number':
+      return 'use a number in range.';
+    case 'toggle':
+      return 'use true or false.';
+    case 'list':
+      return 'use a list of items.';
+    case 'group':
+      return 'use an object with its parts.';
+    default:
+      return 'use text that isn’t empty.';
+  }
+}
