@@ -11,18 +11,18 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 
 ## Files
 
-| File                                  | Role                                                                           |
-| ------------------------------------- | ------------------------------------------------------------------------------ |
-| `sites/src/worker.ts`                 | `fetch` → `serve(...)`; on throw logs and returns `failed()`                   |
-| `serve.ts`                            | routing, state lookup, cache, headers; no React (`serve.test.ts`)              |
-| `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                 |
-| `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS |
-| `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap        |
-| `site.css`                            | Tailwind entry with explicit `@source` lines                                   |
-| `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                 |
-| `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched   |
-| `../src/lib/sharing.ts`               | titles, picture hash and path, link tagging; plain TS (`sharing.test.ts`)      |
-| `../src/components/share-picture.tsx` | the 1200×630 picture, inline styles only (satori)                              |
+| File                                  | Role                                                                                                              |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `sites/src/worker.ts`                 | `fetch` → `serve(...)`; on throw logs and returns `failed()`                                                      |
+| `serve.ts`                            | routing, state lookup, cache, headers; no React (`serve.test.ts`)                                                 |
+| `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                                                    |
+| `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS                                    |
+| `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`) |
+| `site.css`                            | Tailwind entry with explicit `@source` lines                                                                      |
+| `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                    |
+| `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                      |
+| `../src/lib/sharing.ts`               | titles, picture hash and path, link tagging; plain TS (`sharing.test.ts`)                                         |
+| `../src/components/share-picture.tsx` | the 1200×630 picture, inline styles only (satori)                                                                 |
 
 ## Request → page
 
@@ -59,6 +59,19 @@ See "Policies" below. 6. Cache: Cache API key includes handle, live version, pat
 and `BUILD_ID`; weak ETag; `max-age=0, must-revalidate`; header
 `X-Levuche-Cache: hit`. A publish or rollback changes the version, so
 nothing is ever purged by hand. 7. In-app browsers (Instagram, TikTok, …) get an "open in your browser" bar.
+
+## First paint (#3)
+
+Nothing holds up drawing a page: one inline `<style>`, no scripts, and
+fonts are the device's own (`DESIGN_FONTS` are system stacks; neither
+`site.css` nor ui's `tokens.css` has `@font-face` or `@import url(`, which
+`sites/src/first-paint.test.ts` checks). A background picture is a CSS
+background under a layer of the page colour, so the colour paints first
+and the picture fills in. Pictures live on the app, not the creator's
+host, so `document()` adds `<link rel="preconnect">` for at most two
+origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
+`url()` (never plain links). A webfont, if ever added, needs
+`font-display: swap` and a preload, and that test changed on purpose.
 
 ## Sharing and search (#7)
 
