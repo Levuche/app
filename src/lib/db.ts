@@ -164,10 +164,22 @@ export interface SiteSnapshot {
 /** A change an AI agent made to a draft (migration 0013). */
 export interface AgentChange {
   pageId: string;
-  /** The section, or null when the change is the page's order. */
+  /** The section, or null when the change is to a page or the site. */
   blockId: string | null;
   blockType: string | null;
-  action: 'added' | 'changed' | 'removed' | 'reordered';
+  /**
+   * A section added, changed or removed; a page's order or layout; the
+   * site's design (pageId is the home page); the search and sharing words
+   * or link tagging (migration 0015).
+   */
+  action:
+    | 'added'
+    | 'changed'
+    | 'removed'
+    | 'reordered'
+    | 'design'
+    | 'layout'
+    | 'sharing';
   clientId: string;
   changedAt: string;
 }

@@ -24,6 +24,10 @@ what your page is for, and the agent works through it step by step.
   editor. It can't change anything in a page where you're a viewer.
 - Bring in a picture from a public web address, kept with your page's own
   pictures.
+- Change your page's design, as on the **Design** tab: a look, light or
+  dark, your colours, the font and the page background.
+- Change your page's layout on bigger screens, and the title and
+  description search engines and apps show.
 
 It can't publish, buy, delete a page, or change who works on it. An agent
 can make up to 120 requests a minute.
@@ -32,9 +36,10 @@ can make up to 120 requests a minute.
 
 When an agent has changed your draft, the **Publish** screen lists its
 changes under **Changed by an AI agent**: each section it added, changed or
-removed, with **See it** to open that section in the editor, and its links
-written out in full, so you can see where each one goes. Look them
-over, then choose **Publish**.
+removed, and the design, layout or search words if it changed them. **See
+it** opens a section in the editor, and its links are written out in full,
+so you can see where each one goes. Look them over, then choose
+**Publish**.
 
 If the agent changes your draft again while you're looking, nothing is
 published: the screen shows its new changes for you to check first.

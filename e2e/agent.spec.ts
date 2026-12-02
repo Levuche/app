@@ -139,6 +139,10 @@ test("an agent lists its tools and the creator's pages", async ({
       'remove_section',
       'reorder_sections',
       'upload_picture',
+      'get_design',
+      'set_design',
+      'set_page_layout',
+      'set_sharing',
       'publish_site',
       'get_user_profile',
     ])

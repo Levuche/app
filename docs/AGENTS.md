@@ -64,6 +64,10 @@ never reads the dashboard's cookie.
 | `remove_section`     | `sites:edit` | Takes a section out of the draft                             |
 | `reorder_sections`   | `sites:edit` | Puts a page's sections in a new order (every id, once)       |
 | `upload_picture`     | `sites:edit` | Copies a public picture into the site's own, by its address  |
+| `get_design`         | `sites:read` | The design, each page's layout, sharing words, every choice  |
+| `set_design`         | `sites:edit` | Look, light or dark, two colours, font, page background      |
+| `set_page_layout`    | `sites:edit` | A page beside (profile column) or in one column              |
+| `set_sharing`        | `sites:edit` | Search and sharing title and description, link tagging       |
 | `publish_site`       | `sites:edit` | What still needs a fix, and where the creator publishes      |
 | `get_user_profile`   | (Buildbase)  | Who the agent is connected as                                |
 
@@ -102,6 +106,22 @@ A tool the agent has no permission for stays listed; calling it answers
 403 `insufficient_scope`, and the agent asks the creator for it. Buildbase's
 other built-in tools (workspaces, billing) are off.
 
+The design tools (`src/lib/agent/design-tools.ts`) do what the editor's
+Design tab and Settings do, through the same helpers (`withLook`,
+`withScheme`, `withAccent`, `withBackground`, `withFont`,
+`withPageBackground`, `withPagePicture` and the rest in `src/lib/design.ts`),
+so colours stay readable and a look brings its own shapes. Only the tab's
+choices are taken: anything else is `invalid_arguments` and nothing is
+saved (`readDesign` alone would drop it quietly). A background picture must
+be one the site keeps, as for sections. A call that changes nothing isn't
+listed as a change.
+
+Kept for the creator, in the app, because they reach visitors at once or
+can't be undone: publishing, buying, going back to an older version,
+putting a policy on the live page now, hiding from search engines, short
+links, changing the address, taking the page offline, deleting it, and the
+team.
+
 The server also offers one prompt, `build_my_page` (`src/lib/agent/prompts.ts`,
 `sites:read`): the creator says what the page is for (`about`, at most
 1000 characters, passed on as their words) and, if they like, which page;
@@ -123,9 +143,10 @@ presses Publish in the app. `publish_site` (`src/lib/agent/publish-tool.ts`)
 changes nothing: it runs the Publish checks and answers with `publish_url`,
 the Publish screen, for the agent to give the creator.
 
-Every change a section tool makes is kept in `agent_changes` (migration
-0013: the site, page, section, what happened, the agent's client id, the
-creator, when). The Publish screen lists those since the live version
+Every change a section or design tool makes is kept in `agent_changes`
+(migration 0013, widened by 0015 for `design`, `layout` and `sharing`: the
+site, page, section, what happened, the agent's client id, the creator,
+when). The Publish screen lists those since the live version
 (`agentChangeLines` in `src/lib/publish.ts`), one line per section as it
 comes to now (added then changed is "added", added then removed is
 nothing), each with a link to it in the editor and up to five of its

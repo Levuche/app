@@ -15,6 +15,7 @@ import { appUrl } from '@/lib/site';
 import { agentCallsUsedUp } from '@/lib/limiters';
 import { database, fileBucket } from '@/lib/sites';
 import { agentRevocations } from './revocations';
+import { designTools } from './design-tools';
 import { draftTools } from './draft-tools';
 import { uploadPicture } from './picture-tool';
 import { agentPrompts } from './prompts';
@@ -78,7 +79,13 @@ export async function agentStack(): Promise<AgentStack | null> {
     mcp: {
       path: MCP_PATH,
       serverInfo: { name: 'levuche', version: '0.1.0' },
-      tools: [...readTools, ...draftTools, uploadPicture, publishSite],
+      tools: [
+        ...readTools,
+        ...draftTools,
+        ...designTools,
+        uploadPicture,
+        publishSite,
+      ],
       // Only the creator's own profile from Buildbase's built-in tools:
       // the rest act on workspaces and billing outside the app's rules.
       builtinTools: { include: ['get_user_profile'] },

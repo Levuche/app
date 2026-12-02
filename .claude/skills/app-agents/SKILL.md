@@ -6,7 +6,8 @@ description: The app's MCP server for AI agents at /mcp (docs/AGENTS.md) - Build
 # AI agents at /mcp
 
 Doc: `docs/AGENTS.md`. Code: `src/lib/agent/` (stack, tools for reading,
-draft-tools for sections, revocations),
+draft-tools for sections, design-tools for the design, layout and sharing,
+revocations),
 `src/lib/ops/access.ts`, routes `src/app/mcp/[[...card]]`,
 `src/app/.well-known/[...path]`, `src/app/api/agent/token` and
 `src/app/api/agent/token/revoke`.
@@ -24,7 +25,10 @@ draft-tools for sections, revocations),
 - **Every draft change is recorded**: a section tool that saves calls
   `noteChange` (`agent_changes`), which the Publish screen lists for the
   creator to approve. A new tool that changes a draft must call it too, or
-  its change goes live unseen. `publishSite` refuses when a change is newer
+  its change goes live unseen; a page- or site-wide change uses its own
+  action (`design`, `layout`, `sharing`, migration 0015) and needs a line
+  in `agentChangeLines` (`src/lib/publish.ts`). Don't note a call that
+  changed nothing. `publishSite` refuses when a change is newer
   than the list the creator saw (`agentSeen`).
 - **Each tool names its permission** in `requiredScopes` (`SCOPES` in
   `tools.ts`): `sites:read` to read, `sites:edit` to change a draft. A new
@@ -53,6 +57,11 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
 - Tests that import `blocks.ts` (anything from @levuche/ui) must
   `import '../../test/load-ui.ts'` first and then `await import(...)` the
   modules: node can't strip types inside node_modules.
+- **Design goes through the Design tab's helpers** (`withLook`,
+  `withAccent`, `withPageBackground`… in `src/lib/design.ts`), never a raw
+  theme: they keep colours readable. Check each value against the tab's
+  lists first (`readDesign` drops bad values silently, which would tell
+  the agent it worked). The answer is `designAnswer`, by the tab's names.
 - **Pictures come in through `upload_picture` only**: `canFetchLink`,
   `fetchLinkPicture` and `keepPicture`, never the kit's `fetchPublicUrl`
   or a raw fetch. It counts on `LINK_LIMITER` and needs a `request_key`
@@ -98,6 +107,8 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
 
 ## Tests
 
+- `src/lib/agent/design-tools.test.ts`: the design, layout and sharing
+  tools against local D1, and their Publish lines.
 - `src/lib/agent/draft-tools.test.ts`: the section tools against local D1,
   with a viewer workspace for `forbidden` and a kept picture row in `files`.
 - `src/lib/agent/agent.test.ts` (`npm test`): access, tools with a fake
