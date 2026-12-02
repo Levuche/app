@@ -47,7 +47,8 @@ for the policies a creator writes in Levuche, with versions (#10),
 `0012_agent_revocations.sql` for AI agents a creator disconnected and
 `0013_agent_changes.sql` for what AI agents changed in a draft, for the
 Publish screen (`0015_agent_page_changes.sql` adds design, layout,
-sharing and policy link changes), and `0014_agent_uploads.sql` for the pictures agents
+sharing and policy link changes), `0016_agent_requests.sql` for what agents asked
+to do beyond the draft and each creator's Ask or Allow choice per group, and `0014_agent_uploads.sql` for the pictures agents
 copied in, by their request key ([AGENTS.md](AGENTS.md)):
 
 | Table               | One row per                                                                                                                  |
@@ -70,6 +71,8 @@ copied in, by their request key ([AGENTS.md](AGENTS.md)):
 | `agent_revocations` | creator and AI agent: when the agent was disconnected; older tokens are refused                                              |
 | `agent_changes`     | a section an AI agent added, changed or removed, a page it reordered or laid out, the design, sharing or policy links (0015) |
 | `agent_uploads`     | site and request key: the picture an agent's upload_picture kept                                                             |
+| `agent_requests`    | creator, agent and request key: something an agent asked to do beyond the draft, its summary, status and outcome (30 days)   |
+| `agent_settings`    | creator and group (live, manage, delete, team): "ask" or "allow"; no row means ask, buying always asks                       |
 
 A site's status is one of `unpublished`, `live`, `offline` (taken down by
 the creator), `paused` (by the Levuche team) or `deleted`. Any change to a

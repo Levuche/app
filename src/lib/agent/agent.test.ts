@@ -101,9 +101,15 @@ test("an agent can't reach another creator's site, a bad id or a deleted one", a
     ok: false,
     reason: 'deleted',
   });
+  // Only for bringing it back does a deleted site come back.
+  const deleted = await siteAccess(actor, db, DELETED, { allowDeleted: true });
+  assert.ok(deleted.ok);
+  assert.equal(deleted.site.status, 'deleted');
   const mine = await siteAccess(actor, db, MINE);
   assert.ok(mine.ok);
   assert.equal(mine.site.handle, 'maya');
+  // Not bought: the workspace holds no `site` feature.
+  assert.equal(mine.paid, false);
   assert.equal(mine.can('app:site:edit'), true);
   assert.equal(mine.can('app:site:delete'), false);
 });
