@@ -41,6 +41,7 @@ import {
   SECURITY_HEADERS,
   sitemapXml,
 } from './visitor.ts';
+import { record, type StatsDataset } from './stats.ts';
 
 export interface SitesEnv extends SitesConfig {
   DB: D1Database;
@@ -50,6 +51,11 @@ export interface SitesEnv extends SitesConfig {
   BUILD_ID?: string;
   /** The app, for links to make a site and to report one. */
   APP_URL?: string;
+  /**
+   * Analytics Engine dataset for page views and short-link clicks (#167).
+   * Missing in local dev and tests, where nothing is recorded.
+   */
+  PAGE_STATS?: StatsDataset;
 }
 
 const DEFAULT_APP = 'https://app.levuche.com';
@@ -455,6 +461,17 @@ export async function serve(
 
   const version = live.liveVersion!;
   const hidden = live.hideFromSearch;
+  // A person's GET is counted (#167); HEAD and the robots that read a link
+  // before anyone opens it aren't.
+  const person = !head && isCountedVisit(request.headers.get('User-Agent'));
+  const count = (kind: 'view' | 'click') => {
+    if (person)
+      record(env.PAGE_STATS, kind, request, {
+        siteId: live.siteId,
+        path: site.path,
+        version,
+      });
+  };
 
   // A short link (#30): straight on to its target, with no page between.
   // Never kept, so a changed target works at once and each visit counts.
@@ -463,9 +480,10 @@ export async function serve(
     const link = await shortLinkFor(env.DB, live.siteId, linkName);
     const target = link && shortLinkTarget(link);
     if (!link || !target) return missing('no-page');
-    if (!head && isCountedVisit(request.headers.get('User-Agent')))
+    if (person)
       // A count that fails mustn't stop the visitor.
       await countClick(env.DB, link.id).catch(() => undefined);
+    count('click');
     return new Response(null, {
       status: 302,
       headers: headers(env, 'text/plain', {
@@ -560,8 +578,11 @@ export async function serve(
     );
   }
 
-  if (request.headers.get('If-None-Match') === etag)
+  // The browser's copy of this version is still good: a view all the same.
+  if (request.headers.get('If-None-Match') === etag) {
+    count('view');
     return new Response(null, { status: 304, headers: pageHeaders });
+  }
 
   const key = new Request(
     `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}`
@@ -571,6 +592,7 @@ export async function serve(
     const robots = kept.headers.get('X-Robots-Tag');
     if (robots && !noindex) pageHeaders.set('X-Robots-Tag', robots);
     pageHeaders.set('X-Levuche-Cache', 'hit');
+    count('view');
     return answer(await kept.text(), kept.status, pageHeaders);
   }
 
@@ -637,5 +659,6 @@ export async function serve(
     })
   );
   pageHeaders.set('X-Levuche-Cache', 'miss');
+  count('view');
   return answer(html, 200, pageHeaders);
 }
