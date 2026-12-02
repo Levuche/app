@@ -212,7 +212,7 @@ DESC`: two flips in one millisecond keep their order.
   the page does not resume the seller.
 
 - Publishing pins what went on sale (#192): `publish(..., policyIds,
-  confirmationIds)` inserts `version_sales` rows for the selling checks'
+confirmationIds)` inserts `version_sales` rows for the selling checks'
   current confirmations, only this site's and only when the version was
   made; a policy republish copies the live version's pins. A free publish
   pins nothing. `sites.selling_holder` is read as `Site.sellingHolder`; the
