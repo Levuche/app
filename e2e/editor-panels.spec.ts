@@ -452,7 +452,8 @@ test('a group is one row that says what it holds, and opens (#181)', async ({
   await page
     .locator('[data-preview-screen] [data-block="save-contact"]')
     .locator('[data-edit="contact"]')
-    .click();
+    // Its corner: the middle is the button's words, which are typed on.
+    .click({ position: { x: 4, y: 4 } });
   await expect(card).toHaveAttribute('open', '');
   await expect(card.getByLabel(/^Name/)).toBeFocused();
 });
