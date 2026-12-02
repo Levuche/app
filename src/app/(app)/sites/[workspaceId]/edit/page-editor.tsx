@@ -70,9 +70,9 @@ import { publishSite } from '../publish/actions';
 import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
 import { SectionPicker } from './section-picker';
+import { ArrangeBoard } from './arrange-board';
 import { DesignPanel } from './design-panel';
 import { pictureUploader } from './picture-uploader';
-import { ArrangeBoard } from './arrange-board';
 import { SetupStrip } from './setup-strip';
 
 /** How long typing has to stop before a block is saved. */
