@@ -39,6 +39,10 @@ serves and `GET /api/agent/tools` publishes, revocations),
   `actor.team` (`users`, `invitations`); the dashboard actor gets it from
   `bb`, the agent's from `ctx.bb`. Never let an agent change or remove the
   creator themselves, and send invitations to `buildbase.redirectUrl`.
+- **An agent never pays or sees a payment.** `buy_site` always asks;
+  its `run` refuses unless `actor.via` is 'dashboard', and the confirm
+  action redirects the creator to the checkout and keeps the request's
+  outcome without its address (`keptOutcome`).
 - **Every draft change is recorded**: a section tool that saves calls
   `noteChange` (`agent_changes`), which the Publish screen lists for the
   creator to approve. A new tool that changes a draft must call it too, or
@@ -138,7 +142,10 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   (`appUrl` + `/mcp`, `docsUrl` our `/help/ai-agents`).
 - Gated by `agentsOn` (`NEXT_PUBLIC_AGENTS=on`, inlined at build): the
   settings section, the menu item and the `ai-agents` help guide all hide
-  without it. Dev, preview and `e2e/e2e.env` set it; production doesn't yet.
+  without it. Dev, preview and `e2e/e2e.env` set it. Production reads the
+  repository variable `PRODUCTION_AGENTS` (`on` to show agents): the owner
+  sets it after the production agent client and Worker secrets, then re-runs
+  the latest main deploy. Never hard-code `on` in the production job.
   e2e lists the guide in `help.spec.ts` and the menu item in `auth.spec.ts`.
 
 ## Tests
