@@ -45,8 +45,8 @@ jobs:
       NEXT_PUBLIC_BUILDBASE_ORG_ID: ${{ vars.BUILDBASE_ORG_ID }}
       NEXT_PUBLIC_BUILDBASE_ENVIRONMENT: ${{ vars.BUILDBASE_ENVIRONMENT }}
       NEXT_PUBLIC_BUILDBASE_CLIENT_ID: ${{ vars.BUILDBASE_CLIENT_ID }}
-      # AI agents (docs/AGENTS.md): on for dev; production turns it on when
-      # its own agent client and secrets are set.
+      # AI agents (docs/AGENTS.md): always on for dev. Production follows the
+      # PRODUCTION_AGENTS variable (below).
       NEXT_PUBLIC_AGENTS: 'on'
       # Optional: a Cloudflare Access service token, so the smoke test can
       # see past the team sign-in (docs/DEPLOY.md).
@@ -122,6 +122,10 @@ jobs:
       NEXT_PUBLIC_BUILDBASE_ORG_ID: ${{ vars.BUILDBASE_ORG_ID }}
       NEXT_PUBLIC_BUILDBASE_ENVIRONMENT: ''
       NEXT_PUBLIC_BUILDBASE_CLIENT_ID: ${{ vars.BUILDBASE_PRODUCTION_CLIENT_ID }}
+      # AI agents (docs/AGENTS.md): off until the repository variable
+      # PRODUCTION_AGENTS is "on". Set it only after production's agent client
+      # and both Worker secrets are in place, then re-run this deploy.
+      NEXT_PUBLIC_AGENTS: ${{ vars.PRODUCTION_AGENTS }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
