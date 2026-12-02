@@ -355,7 +355,10 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `[data-brand-saving]`. Both screens share the draft theme, so a change on
   one shows on the other after a load. `pictureUploader` lives in
   `edit/picture-uploader.ts` for both. Leaving the screen inside the app
-  saves a pick still waiting on its 700 ms.
+  saves a pick still waiting on its 700 ms. Its Help is `GuideLink brand`
+  (`docs/help/brand.md`, "Your brand"), which holds every Design choice in
+  detail; the editing guide only points there, so a new Design choice is
+  written up in brand.md and the editing guide is left alone.
 - First run (#18): `createSite` redirects to `/sites/id/brand?start=1`, the
   Brand screen with h1 "Make it look like yours", `[data-first-run-step]`
   "Step 2 of 2" (`/new` says "Step 1 of 2") and the primary link "Next:
@@ -631,6 +634,27 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   opens), at the end when none is. `addAt` returns the new block. The grid
   places it on every screen (`besideLayouts`; a saved arrangement goes
   through ui's `fitLayout`, which adds new blocks at the bottom).
+- Arrange (#9): the preview header's **Arrange** (`[data-arrange-toggle]`,
+  `beside` frame and editors only) swaps the preview for `ArrangeBoard`
+  (`edit/arrange-board.tsx`, `[data-arrange=<screen>]`): its own "Arrange
+  for" screen group (drives the editor's `screen`), Undo/Redo (and
+  Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Y, per screen), Start over (null = the
+  grid's own arrangement) and Done. Tiles (`[data-arrange-section]`) are
+  buttons named by their content: the name, then the rest of `placeWords`
+  in an sr-only span (also in `data-place`, which e2e reads), with the
+  visible "w × h" aria-hidden; an aria-label would fail axe's
+  label-content-name-mismatch. In reading order; arrows move, Shift+arrows
+  resize, pointer drag moves and the corner square (`[data-arrange-corner]`)
+  resizes, `touch-none` for tablets. The rules are in `src/lib/arrange.ts`
+  (no imports, unit tested): `settle` lets every section rise as far as it
+  can in its order from the top (a `y` between rows picks its place),
+  `nudge` moves past the next section up or down, sizes keep to ui's
+  `limitsFor`. `changeLayout` in the editor updates `layouts` (also passed
+  to both previews) and saves after `SAVE_AFTER_MS` under the timer key
+  `layout:<screen>` through `saveLayout` (checks with `readArrangement`
+  against the page's blocks, then `siteStore.saveLayout`). The board's
+  tiles show names and sizes, not the sections themselves; Done shows the
+  real page.
 - The paste listener is on `document` and ignores pastes into inputs,
   textareas, selects and contenteditable (the page's own words). The "Or
   paste a link" field in the Add card does the same for touch screens,
