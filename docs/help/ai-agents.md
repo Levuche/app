@@ -1,0 +1,63 @@
+# AI agents
+
+Connect an AI app, such as ChatGPT or Claude, to Levuche and ask it to work
+on your pages for you: add and change sections, put them in order and bring
+in pictures. Nothing it does goes live until you publish it yourself.
+
+## Connect an agent
+
+1. Open the account menu (your name, top right) and choose **AI agents**.
+2. Choose **Connect an agent**, then your AI app, and follow its steps. Or
+   copy the **Server address** and add it in your AI app's connectors.
+3. Your AI app opens a Levuche sign-in. Sign in, look over what it asks to
+   do, and allow it.
+
+Then tell it what you'd like, such as "Add a section with my three newest
+videos to my page." Many apps also offer a `build_my_page` prompt: say
+what your page is for, and the agent works through it step by step.
+
+## What an agent can do
+
+- See your pages and their sections, and the kinds of section a page can
+  hold.
+- Add, change, remove and reorder sections in your draft, as you can in the
+  editor. It can't change anything in a page where you're a viewer.
+- Bring in a picture from a public web address, kept with your page's own
+  pictures.
+
+It can't publish, buy, delete a page, or change who works on it. An agent
+can make up to 120 requests a minute.
+
+## Publish what it changed
+
+When an agent has changed your draft, the **Publish** screen lists its
+changes under **Changed by an AI agent**: each section it added, changed or
+removed, with **See it** to open that section in the editor, and its links
+written out in full, so you can see where each one goes. Look them
+over, then choose **Publish**.
+
+If the agent changes your draft again while you're looking, nothing is
+published: the screen shows its new changes for you to check first.
+
+## Disconnect an agent
+
+Open **AI agents** from the account menu, find the agent under **Connected
+agents** and choose **Disconnect**. It loses access at once. What it already
+changed stays in your draft until you change or remove it, and nothing goes
+live until you publish.
+
+## If something goes wrong
+
+- **The agent says it can't find your page**: it only sees pages you're on.
+  Ask it to list your pages, and check you signed in with the same account.
+- **The agent says it isn't allowed**: it may not have been given the
+  permission it needs. Disconnect it and connect it again, and allow what
+  it asks for.
+- **"Too many requests"**: the agent went over 120 requests a minute. It
+  can carry on after a minute.
+- **A picture won't come in**: it must be a public JPEG, PNG or WebP, up to
+  5 MB and 4096 pixels a side, and your page must have room left for
+  pictures.
+- **"This section was changed somewhere else"**: an agent changed it
+  while you were editing, so your last change wasn't saved over it. Reload
+  to see the newest version, then make your change again.
