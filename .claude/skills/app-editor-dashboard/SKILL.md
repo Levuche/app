@@ -557,6 +557,13 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   It is a route and not a server action on purpose: Next.js runs a page's
   server actions one at a time, so a slow page read held up every save
   after it (e2e "a slow link card read doesn't hold up other changes").
+  The same read (`readPage`) backs "Read the page again" in an open link
+  card's settings (`ReadAgain` in `edit/read-again.tsx`, above the fields,
+  `[data-read-again]`, a button and a `role=status` line):
+  `refreshLinkCard` in `link-details.ts` replaces title, line, picture and
+  icon with what the page gives and keeps the rest; a new picture with no
+  description drops the old description. No timed refresh: a card changes
+  only when the creator asks, and the live page only when they publish.
   Keep slow reads out of `actions.ts`. `readLinkCard` in
   `src/lib/link-card.ts` checks `SITE_EDIT`, then reads the
   page's head (`src/lib/link-details.ts`: open-web addresses only, every

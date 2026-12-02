@@ -44,7 +44,7 @@ import { designTheme, type DesignVersion, type PageDesign } from '@/lib/design';
 import { pathsUp, readAt, setAt } from '@/lib/edit-paths';
 import { firstSteps } from '@/lib/first-steps';
 import type { LinkCardRead } from '@/lib/link-card';
-import { fillLinkCard } from '@/lib/link-details';
+import { fillLinkCard, refreshLinkCard } from '@/lib/link-details';
 import type { PageFrame } from '@/lib/page-layout';
 import { linkChoices, linkFromPaste, type LinkChoice } from '@/lib/paste-link';
 import {
@@ -69,6 +69,7 @@ import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
 import { SectionPicker } from './section-picker';
 import { DesignPanel } from './design-panel';
 import { pictureUploader } from './picture-uploader';
+import { ReadAgain, type Rereading } from './read-again';
 import { SetupStrip } from './setup-strip';
 
 /** How long typing has to stop before a block is saved. */
@@ -472,6 +473,49 @@ export function PageEditor({
   };
 
   /**
+   * Reads the page a link card points to (#5). A plain fetch, not a server
+   * action: those run one at a time, so a slow page here would hold up
+   * every save made meanwhile. Null when the request itself failed.
+   */
+  const readPage = async (href: string): Promise<LinkCardRead | null> => {
+    try {
+      const answer = await fetch(`/api/sites/${workspaceId}/link-card`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ link: href }),
+      });
+      return answer.ok ? ((await answer.json()) as LinkCardRead) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  /**
+   * "Read the page again" on a link card (#5): what its page says now
+   * replaces the card's title, line, picture and icon, so a card stays up
+   * to date when the page changes or the link does.
+   */
+  const [rereading, setRereading] = useState<
+    (Rereading & { id: string }) | null
+  >(null);
+  const readAgain = async (block: Block) => {
+    setRereading({ id: block.id, state: 'busy' });
+    const read = await readPage(String(block.props.href ?? ''));
+    const current = blocksNow.current.find((b) => b.id === block.id);
+    if (!read || !('ok' in read) || !current) {
+      setRereading({
+        id: block.id,
+        state: 'failed',
+        message: read && 'error' in read ? read.error : undefined,
+      });
+      return;
+    }
+    const next = refreshLinkCard(current.props, read.ok);
+    if (next) change(current, next);
+    setRereading({ id: block.id, state: next ? 'updated' : 'same' });
+  };
+
+  /**
    * Fills a link card in from the page it links to (#5): its title, line,
    * picture and icon, only where the creator hasn't typed anything since.
    */
@@ -479,20 +523,7 @@ export function PageEditor({
     block: Block,
     started: Record<string, unknown>
   ) => {
-    const href = String(started.href ?? '');
-    // A plain fetch, not a server action: those run one at a time, so a
-    // slow page here would hold up every save made meanwhile.
-    let read: LinkCardRead | null = null;
-    try {
-      const answer = await fetch(`/api/sites/${workspaceId}/link-card`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ link: href }),
-      });
-      read = answer.ok ? ((await answer.json()) as LinkCardRead) : null;
-    } catch {
-      read = null;
-    }
+    const read = await readPage(String(started.href ?? ''));
     const ok = read && 'ok' in read ? read.ok : null;
     const current = blocksNow.current.find((b) => b.id === block.id);
     const next =
@@ -1023,6 +1054,15 @@ export function PageEditor({
                           id={`section-${block.id}`}
                           className="border-lv-border flex flex-col gap-4 border-t-2 p-4"
                         >
+                          {block.type === 'link-card' && !readOnly ? (
+                            <ReadAgain
+                              href={String(block.props.href ?? '')}
+                              state={
+                                rereading?.id === block.id ? rereading : null
+                              }
+                              onRead={() => void readAgain(block)}
+                            />
+                          ) : null}
                           <PictureUploads.Provider value={uploadPicture}>
                             <SettingsFields
                               fields={info.settings}
