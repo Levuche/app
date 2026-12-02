@@ -52,6 +52,17 @@ serves and `GET /api/agent/tools` publishes, revocations),
   in `agentChangeLines` (`src/lib/publish.ts`). Don't note a call that
   changed nothing. `publishSite` refuses when a change is newer
   than the list the creator saw (`agentSeen`).
+- **Selling is the creator's to publish (#192, levuche-selling D10).**
+  `publish_site` runs the same `loadSellingContext`/`sellingGates` as the
+  Publish screen, as the agent's own session, and only for a page that
+  sells or has a pack section: it adds `selling` (`state`, `gates` with
+  `code`, `section_id`, `label`, `line`, `fix`, `payouts_paused`,
+  `goes_on_sale`, or `cant-check` with its line) and words `next` for it.
+  For a page of free sections its answer stays exactly as before (no
+  `selling` key, no Buildbase selling read). `publish_draft` refuses any
+  page that sells or has a pack section with `selling_needs_creator`
+  (`details.publish_url`), even with "allow", before a request is filed.
+  Tests stub the checks' sources with `ctx.custom.selling`.
 - **Actions beyond the draft go through `agent_requests`**
   (`src/lib/agent/requests.ts`, migration 0016): the group's mode from
   `agent_settings` ("ask" unless the creator chose "allow"; `billing`
@@ -74,6 +85,12 @@ serves and `GET /api/agent/tools` publishes, revocations),
 true)`** (`tools.ts`): `siteAccess`, then `SITE_EDIT`, else `forbidden`.
   Find pages with `findPage` and sections by id through the store, never by
   a raw query, so another workspace's ids are `not_found`.
+- **Selling is never an agent's to commit** (#186, plan D10): agents
+  never accept terms, press Put on sale or write any selling record; a
+  `record*` call with an agent `RecordActor` throws `AgentRefused` (403).
+  `list_sections` and `get_section_catalog` take an optional `site_id`; for
+  a page where `sellingVisible` is true they add `selling_sections`, each
+  `can_add: false` with a note. Without `site_id` their answer is as before.
 - **Check what an agent sends strictly**: `settingsProblems` (unknown
   setting, value that doesn't fit, list items that would be dropped, too
   many items), and pictures only from `keptFiles` or already in the section
@@ -173,6 +190,9 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   group, with its schema, and `lintMcpTools` passing.
 - `src/lib/agent/draft-tools.test.ts`: the section tools against local D1,
   with a viewer workspace for `forbidden` and a kept picture row in `files`.
+- `src/lib/selling/publish-gates.test.ts`: every selling gate code through
+  the loader, the server refusal and `publish_site` against local D1, a
+  free page's unchanged answer, and `publish_draft`'s refusal.
 - `src/lib/agent/agent.test.ts` (`npm test`): access, tools with a fake
   `ctx`, token audience and secret, revocation times. Build the fake `ctx`
   in a function: `db` exists only after `before()`.

@@ -1,0 +1,331 @@
+/**
+ * The selling records (#186, migrations/0017_selling.sql): a creator's
+ * acceptance of the Seller terms, their Put on sale presses, and buyers'
+ * consents. Insert and read only: no update or delete exists here, and the
+ * database refuses one anyway. Writes from an AI agent are refused with
+ * 403 before they reach the database (plan D10): agents never accept or
+ * confirm anything for a creator.
+ *
+ * siteStore(db, { workspaceId }).selling is the creator side, kept to one
+ * workspace like the rest of siteStore. recordBuyerConsent is the buyer
+ * side, for /buy, which has no workspace of its own.
+ */
+import type { D1Database } from '@cloudflare/workers-types';
+import type { Acceptance, SaleCard } from './current.ts';
+import {
+  CREATOR_AGREEMENTS,
+  type BuyerConsentKind,
+  type CreatorAgreement,
+  isBuyerConsentKind,
+  isCreatorAgreement,
+} from './decisions.ts';
+
+/** Who is writing: the creator, from the dashboard or through an agent. */
+export interface RecordActor {
+  userId: string;
+  via: 'dashboard' | 'agent';
+}
+
+/** A write an agent may not make: answered with 403. */
+export class AgentRefused extends Error {
+  readonly status = 403;
+  constructor() {
+    super(
+      'Only the creator can do this, in Levuche: an agent can’t accept or confirm anything.'
+    );
+    this.name = 'AgentRefused';
+  }
+}
+
+/** Throws AgentRefused unless a person in the dashboard is writing. */
+export function personOnly(actor: RecordActor) {
+  if (actor.via !== 'dashboard') throw new AgentRefused();
+}
+
+const isHash = (value: string) => /^[0-9a-f]{64}$/.test(value);
+
+export interface Consent {
+  id: string;
+  userId: string;
+  kind: CreatorAgreement;
+  docSlug: string;
+  version: string;
+  textHash: string;
+  acceptedAt: string;
+  country: string | null;
+  via: 'dashboard';
+  /** The fee rule shown when they agreed (fees.ts feeRuleText), if any. */
+  feeRuleHash: string | null;
+  feeRule: string | null;
+}
+
+export interface SaleConfirmation extends SaleCard {
+  id: string;
+  blockId: string;
+  feeRuleHash: string;
+  termsVersion: string;
+  userId: string;
+  confirmedAt: string;
+}
+
+export interface BuyerConsent {
+  id: string;
+  orderId: string;
+  blockId: string;
+  itemId: string;
+  kind: BuyerConsentKind;
+  wordingVersion: string;
+  consentedAt: string;
+}
+
+const CONSENT = `SELECT id, user_id AS userId, kind, doc_slug AS docSlug,
+  version, text_hash AS textHash, accepted_at AS acceptedAt, country, via,
+  fee_rule_hash AS feeRuleHash, fee_rule AS feeRule
+  FROM consents`;
+
+const CONFIRMATION = `SELECT id, block_id AS blockId, item_id AS itemId,
+  variant_id AS variantId, price_id AS priceId, amount, currency,
+  type_key AS typeKey, fee_rule_hash AS feeRuleHash,
+  terms_version AS termsVersion, user_id AS userId,
+  confirmed_at AS confirmedAt FROM sale_confirmations`;
+
+const OWN = 'site_id IN (SELECT id FROM sites WHERE workspace_id = ?1)';
+
+/** The creator side of the records, for one workspace's site. */
+export function sellingRecords(db: D1Database, workspaceId: string) {
+  return {
+    /**
+     * Records the creator accepting an agreement for the page: the
+     * version and the hash of the exact text shown. The id, or null when
+     * the site isn't this workspace's or the input doesn't fit.
+     */
+    async recordConsent(
+      actor: RecordActor,
+      siteId: string,
+      given: {
+        kind: CreatorAgreement;
+        version: string;
+        textHash: string;
+        country?: string | null;
+        /** The fee rule shown with it: its text and that text's sha256. */
+        fee?: { hash: string; rule: string } | null;
+      }
+    ): Promise<string | null> {
+      personOnly(actor);
+      if (!isCreatorAgreement(given.kind) || !isHash(given.textHash))
+        return null;
+      if (given.fee && !isHash(given.fee.hash)) return null;
+      const country =
+        given.country && /^[A-Z]{2}$/.test(given.country)
+          ? given.country
+          : null;
+      const id = crypto.randomUUID();
+      const { meta } = await db
+        .prepare(
+          `INSERT INTO consents
+           (id, site_id, user_id, kind, doc_slug, version, text_hash, country,
+            via, fee_rule_hash, fee_rule)
+           SELECT ?3, id, ?4, ?5, ?6, ?7, ?8, ?9, 'dashboard', ?10, ?11
+           FROM sites
+           WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'`
+        )
+        .bind(
+          workspaceId,
+          siteId,
+          id,
+          actor.userId,
+          given.kind,
+          CREATOR_AGREEMENTS[given.kind].docSlug,
+          given.version,
+          given.textHash,
+          country,
+          given.fee?.hash ?? null,
+          given.fee?.rule ?? null
+        )
+        .run();
+      return meta.changes > 0 ? id : null;
+    },
+
+    /** Every acceptance on the page, oldest first. */
+    consents: async (siteId: string): Promise<Consent[]> =>
+      (
+        await db
+          .prepare(
+            `${CONSENT} WHERE ${OWN} AND site_id = ?2
+             ORDER BY accepted_at, rowid`
+          )
+          .bind(workspaceId, siteId)
+          .all<Consent>()
+      ).results,
+
+    /** The page's latest acceptance of one agreement, for pageTermsCurrent. */
+    async acceptance(
+      siteId: string,
+      kind: CreatorAgreement
+    ): Promise<Acceptance | null> {
+      return db
+        .prepare(
+          `SELECT version, text_hash AS textHash FROM consents
+           WHERE ${OWN} AND site_id = ?2 AND kind = ?3
+           ORDER BY accepted_at DESC, rowid DESC LIMIT 1`
+        )
+        .bind(workspaceId, siteId, kind)
+        .first<Acceptance>();
+    },
+
+    /**
+     * Records a Put on sale press on one section: what its sale card
+     * showed. The id, or null when the site isn't this workspace's or the
+     * input doesn't fit.
+     */
+    async recordSaleConfirmation(
+      actor: RecordActor,
+      siteId: string,
+      given: {
+        blockId: string;
+        card: SaleCard;
+        feeRuleHash: string;
+        termsVersion: string;
+      }
+    ): Promise<string | null> {
+      personOnly(actor);
+      const { card } = given;
+      if (
+        !isHash(given.feeRuleHash) ||
+        !Number.isInteger(card.amount) ||
+        card.amount < 0 ||
+        !/^[a-zA-Z]{3}$/.test(card.currency)
+      )
+        return null;
+      const id = crypto.randomUUID();
+      const { meta } = await db
+        .prepare(
+          `INSERT INTO sale_confirmations
+           (id, site_id, block_id, item_id, variant_id, price_id, amount,
+            currency, type_key, fee_rule_hash, terms_version, user_id)
+           SELECT ?3, s.id, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13
+           FROM sites s WHERE s.id = ?2 AND s.workspace_id = ?1
+           AND s.status != 'deleted'`
+        )
+        .bind(
+          workspaceId,
+          siteId,
+          id,
+          given.blockId,
+          card.itemId,
+          card.variantId,
+          card.priceId,
+          card.amount,
+          card.currency.toLowerCase(),
+          card.typeKey,
+          given.feeRuleHash,
+          given.termsVersion,
+          actor.userId
+        )
+        .run();
+      return meta.changes > 0 ? id : null;
+    },
+
+    /** Every Put on sale press on the page, oldest first. */
+    saleConfirmations: async (siteId: string): Promise<SaleConfirmation[]> =>
+      (
+        await db
+          .prepare(
+            `${CONFIRMATION} WHERE ${OWN} AND site_id = ?2
+             ORDER BY confirmed_at, rowid`
+          )
+          .bind(workspaceId, siteId)
+          .all<SaleConfirmation>()
+      ).results,
+
+    /** A section's latest press, for cardCurrent; null when never pressed. */
+    latestConfirmation: async (
+      siteId: string,
+      blockId: string
+    ): Promise<SaleConfirmation | null> =>
+      db
+        .prepare(
+          `${CONFIRMATION} WHERE ${OWN} AND site_id = ?2 AND block_id = ?3
+           ORDER BY confirmed_at DESC, rowid DESC LIMIT 1`
+        )
+        .bind(workspaceId, siteId, blockId)
+        .first<SaleConfirmation>(),
+
+    /** The presses a published version carries (its pins). */
+    pinnedSales: async (
+      siteId: string,
+      version: number
+    ): Promise<SaleConfirmation[]> =>
+      (
+        await db
+          .prepare(
+            `SELECT c.id, c.block_id AS blockId, c.item_id AS itemId,
+             c.variant_id AS variantId, c.price_id AS priceId, c.amount,
+             c.currency, c.type_key AS typeKey,
+             c.fee_rule_hash AS feeRuleHash, c.terms_version AS termsVersion,
+             c.user_id AS userId, c.confirmed_at AS confirmedAt
+             FROM version_sales p
+             JOIN sale_confirmations c ON c.id = p.confirmation_id
+             WHERE p.${OWN} AND p.site_id = ?2 AND p.version = ?3
+             ORDER BY c.block_id`
+          )
+          .bind(workspaceId, siteId, version)
+          .all<SaleConfirmation>()
+      ).results,
+
+    /** Buyers' consents on the page, newest first: no buyer's details. */
+    buyerConsents: async (
+      siteId: string,
+      limit = 100
+    ): Promise<BuyerConsent[]> =>
+      (
+        await db
+          .prepare(
+            `SELECT id, order_id AS orderId, block_id AS blockId,
+             item_id AS itemId, kind, wording_version AS wordingVersion,
+             consented_at AS consentedAt FROM buyer_consents
+             WHERE ${OWN} AND site_id = ?2
+             ORDER BY consented_at DESC, rowid DESC LIMIT ?3`
+          )
+          .bind(workspaceId, siteId, limit)
+          .all<BuyerConsent>()
+      ).results,
+  };
+}
+
+/**
+ * Records a buyer's consent on /buy, such as the EU digital-content
+ * waiver: the order, the section and the wording version. Never an email,
+ * a name or an address. Once per order and kind: a second answer for the
+ * same order keeps the first and answers false.
+ */
+export async function recordBuyerConsent(
+  db: D1Database,
+  given: {
+    orderId: string;
+    siteId: string;
+    blockId: string;
+    itemId: string;
+    kind: BuyerConsentKind;
+    wordingVersion: string;
+  }
+): Promise<boolean> {
+  if (!isBuyerConsentKind(given.kind)) return false;
+  const { meta } = await db
+    .prepare(
+      `INSERT OR IGNORE INTO buyer_consents
+       (id, order_id, site_id, block_id, item_id, kind, wording_version)
+       SELECT ?1, ?2, id, ?4, ?5, ?6, ?7 FROM sites WHERE id = ?3`
+    )
+    .bind(
+      crypto.randomUUID(),
+      given.orderId,
+      given.siteId,
+      given.blockId,
+      given.itemId,
+      given.kind,
+      given.wordingVersion
+    )
+    .run();
+  return meta.changes > 0;
+}

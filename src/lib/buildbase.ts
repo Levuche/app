@@ -17,6 +17,12 @@ async function sessionId() {
   return (await cookies()).get(SESSION_COOKIE_NAME)?.value || null;
 }
 
+/**
+ * The signed-in creator's session id, for the few calls the SDK doesn't
+ * make (src/lib/selling.ts). A credential: never logged or sent elsewhere.
+ */
+export const currentSessionId = sessionId;
+
 export const bb = BuildBase({
   serverUrl: buildbase.serverUrl,
   orgId: buildbase.orgId,

@@ -10,9 +10,16 @@ import {
   REPORT_REASONS,
   type ReportReason,
 } from '@/lib/moderation';
+import {
+  readKillSwitch,
+  sellingBuilt,
+  sellingPages,
+  sellingSwitchLog,
+} from '@/lib/selling/switches';
+import { STAFF_SELLING_WORDS as SELLING } from '@/lib/selling-copy';
 import { database } from '@/lib/sites';
 import { requireStaff } from '@/lib/staff-session';
-import { close, pause, unpause } from './actions';
+import { allowSelling, close, pause, setSelling, unpause } from './actions';
 
 export const metadata: Metadata = { title: 'Reports and pauses' };
 
@@ -23,6 +30,7 @@ const DONE: Record<string, string> = {
   unpaused: 'The site is back as it was before the pause.',
   closed: 'Those reports are closed. The site stays up.',
   'no-reason': 'Choose a reason to pause the site.',
+  ...SELLING.done,
   'not-changed':
     'Nothing changed: someone may have got there first. Reload to see.',
 };
@@ -61,11 +69,15 @@ export default async function StaffPage({ searchParams }: Props) {
   await requireStaff();
   const { done } = await searchParams;
   const db = await database();
-  const [reported, paused, log] = await Promise.all([
+  const [reported, paused, log, sellingOn, pilot, flips] = await Promise.all([
     openReports(db),
     pausedSites(db),
     moderationLog(db),
+    readKillSwitch(db),
+    sellingPages(db),
+    sellingSwitchLog(db),
   ]);
+  const built = sellingBuilt(process.env);
 
   return (
     <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
@@ -252,6 +264,98 @@ export default async function StaffPage({ searchParams }: Props) {
               </form>
             </article>
           ))
+        )}
+      </section>
+
+      <section aria-labelledby="selling" className="flex flex-col gap-4">
+        <h2 id="selling" className="text-lead m-0 font-bold">
+          {SELLING.heading}
+        </h2>
+        {built ? null : <p className="m-0">{SELLING.notBuilt}</p>}
+        <form
+          action={setSelling}
+          data-kill-switch={sellingOn ? 'on' : 'off'}
+          className={card}
+        >
+          <p className="m-0">
+            <span className="font-semibold">
+              {sellingOn ? SELLING.killSwitch.on : SELLING.killSwitch.off}
+            </span>{' '}
+            {SELLING.killSwitch.about}
+          </p>
+          <input type="hidden" name="on" value={sellingOn ? '0' : '1'} />
+          <button
+            type="submit"
+            className={buttonClasses(
+              sellingOn ? 'primary' : 'outline',
+              'self-start'
+            )}
+          >
+            {sellingOn ? SELLING.killSwitch.turnOff : SELLING.killSwitch.turnOn}
+          </button>
+        </form>
+        <div className={card}>
+          <h3 className="text-lead m-0 font-semibold">{SELLING.pilot.title}</h3>
+          {pilot.length === 0 ? (
+            <p className="m-0">{SELLING.pilot.empty}</p>
+          ) : (
+            <ul className="m-0 flex flex-col gap-3 pl-5">
+              {pilot.map((site) => (
+                <li key={site.id} data-pilot={site.handle}>
+                  <form
+                    action={allowSelling}
+                    className="flex flex-wrap items-center gap-3"
+                  >
+                    <span className="break-all">
+                      {SELLING.pilot.row(
+                        siteAddress(site.handle),
+                        site.status,
+                        Boolean(site.sellerRef)
+                      )}
+                    </span>
+                    <input type="hidden" name="siteId" value={site.id} />
+                    <input type="hidden" name="allowed" value="0" />
+                    <button type="submit" className={buttonClasses('outline')}>
+                      {SELLING.pilot.takeOut(site.handle)}
+                    </button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          )}
+          <form action={allowSelling} className="flex flex-col gap-3">
+            <input type="hidden" name="allowed" value="1" />
+            <div className="flex flex-col gap-2">
+              <label htmlFor="pilot-handle" className="font-semibold">
+                {SELLING.pilot.addLabel}
+              </label>
+              <input
+                id="pilot-handle"
+                name="handle"
+                required
+                autoComplete="off"
+                className={field}
+              />
+            </div>
+            <button
+              type="submit"
+              className={buttonClasses('outline', 'self-start')}
+            >
+              {SELLING.pilot.add}
+            </button>
+          </form>
+        </div>
+        {flips.length === 0 ? null : (
+          <ol className="m-0 flex flex-col gap-2 pl-5">
+            {flips.map((flip) => (
+              <li key={`${flip.at}-${flip.switch}-${flip.handle ?? ''}`}>
+                {flip.switch === 'ops_flags.selling'
+                  ? SELLING.log.selling(Boolean(flip.value))
+                  : SELLING.log.pilot(flip.handle ?? null, Boolean(flip.value))}
+                , {when(flip.at)}, by {flip.actor}
+              </li>
+            ))}
+          </ol>
         )}
       </section>
 

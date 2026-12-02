@@ -115,3 +115,54 @@ test('undo and Start over take an arrangement back (#9)', async ({ page }) => {
     page.locator('[data-preview-screen] [data-block="creator-header"]')
   ).toBeVisible();
 });
+
+/** Where a tile's words say it is. */
+function where(label: string | null) {
+  const [, column, row, wide, tall] =
+    /column (\d+), row (\d+), (\d+) columns? wide, (\d+) rows? tall/.exec(
+      label ?? ''
+    ) ?? [];
+  return {
+    column: Number(column),
+    row: Number(row),
+    wide: Number(wide),
+    tall: Number(tall),
+  };
+}
+
+test('a copy lands right under its section on an arranged screen (#9, #12)', async ({
+  page,
+}) => {
+  await openEditor(page, 'Copied');
+  await arrangeOnComputer(page);
+  await links(page).focus();
+  await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('Shift+ArrowLeft');
+  await saved(page);
+  const original = where(await links(page).getAttribute('data-place'));
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+
+  const frame = page
+    .locator('[data-preview-screen]')
+    .getByRole('group', { name: 'Links', exact: true });
+  await frame.focus();
+  await frame.getByRole('button', { name: 'Duplicate' }).click();
+  await saved(page);
+
+  // On the computer, the copy is as big as the section and right under it.
+  await page.reload();
+  await arrangeOnComputer(page);
+  await expect(links(page)).toHaveCount(2);
+  const [first, second] = (
+    await links(page).evaluateAll((tiles) =>
+      tiles.map((tile) => tile.getAttribute('data-place'))
+    )
+  )
+    .map(where)
+    .sort((a, b) => a.row - b.row);
+  expect(first).toEqual(original);
+  expect(second).toEqual({
+    ...original,
+    row: original.row + original.tall,
+  });
+});

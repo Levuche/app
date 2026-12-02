@@ -21,13 +21,14 @@ import {
   type EditorBlockType,
 } from './blocks.ts';
 import { searchWords } from './help.ts';
+import { CREATOR_SELLING_WORDS } from './selling-copy.ts';
 
 /** ui's groups in creators' words, in the panel's order. */
 export const SECTION_GROUPS: readonly { id: BlockGroup; label: string }[] = [
   { id: 'profile', label: 'Profile' },
   { id: 'links', label: 'Links' },
   { id: 'offers', label: 'Offers' },
-  { id: 'selling', label: 'Selling' },
+  { id: 'selling', label: CREATOR_SELLING_WORDS.section.group },
   { id: 'media', label: 'Pictures and video' },
   { id: 'text', label: 'Text' },
   { id: 'trust', label: 'Trust' },
@@ -137,13 +138,33 @@ export interface SectionChoice {
    * packs hold, but not added until packs are on sale (#32).
    */
   pack?: PaidPack;
+  /**
+   * A selling section (#186), listed only on a page whose selling is
+   * visible (sellingVisible in src/lib/selling/switches.ts), but not added
+   * until its sale card comes.
+   */
+  soon?: true;
 }
 
 /** A section the panel adds, as opposed to a locked one. */
 export const canAdd = (
   choice: SectionChoice
 ): choice is SectionChoice & { type: EditorBlockType; pack: undefined } =>
-  !choice.pack && isEditorBlock(choice.type);
+  !choice.pack && !choice.soon && isEditorBlock(choice.type);
+
+/**
+ * The selling sections (#186): free (ui's core pack), listed only for a
+ * page in the selling pilot, and not added yet.
+ */
+export const SELLING_CHOICES: readonly SectionChoice[] = [
+  {
+    type: 'featured-pack',
+    label: CREATOR_SELLING_WORDS.section.name,
+    hint: CREATOR_SELLING_WORDS.section.hint,
+    group: 'selling',
+    soon: true,
+  },
+];
 
 /**
  * The sections in the paid packs that the panel lists locked: every one
@@ -180,6 +201,20 @@ export const SECTION_CHOICES: readonly SectionChoice[] = SECTION_GROUPS.flatMap(
   ]
 );
 
+/**
+ * A section's name in creators' words, whatever kind it is: one the panel
+ * offers, a selling section, or a locked one from a pack. For the Publish
+ * checks' lines (src/lib/selling/gates.ts).
+ */
+export function sectionName(type: string): string {
+  return (
+    blockPanel(type)?.label ??
+    SELLING_CHOICES.find((choice) => choice.type === type)?.label ??
+    LOCKED_LABELS[type] ??
+    type
+  );
+}
+
 /** The names of every section in a paid pack, for the locked section's note. */
 export function packSections(pack: PaidPack): string[] {
   return blocksInPack(pack).map(
@@ -192,6 +227,33 @@ export const SHOWN_GROUPS = SECTION_GROUPS.filter((group) =>
   SECTION_CHOICES.some((choice) => choice.group === group.id)
 );
 
+/** Whether the page shows selling sections (sellingVisible). */
+export interface MenuOptions {
+  selling?: boolean;
+}
+
+/**
+ * Every section in the panel for a page: SECTION_CHOICES, with the selling
+ * sections at the start of their group when the page's selling is visible.
+ */
+export function sectionChoices({
+  selling = false,
+}: MenuOptions = {}): readonly SectionChoice[] {
+  if (!selling) return SECTION_CHOICES;
+  return SECTION_GROUPS.flatMap((group) => [
+    ...SELLING_CHOICES.filter((choice) => choice.group === group.id),
+    ...SECTION_CHOICES.filter((choice) => choice.group === group.id),
+  ]);
+}
+
+/** The groups that hold at least one section for a page, in order. */
+export function shownGroups(options: MenuOptions = {}) {
+  const choices = sectionChoices(options);
+  return SECTION_GROUPS.filter((group) =>
+    choices.some((choice) => choice.group === group.id)
+  );
+}
+
 /**
  * The sections in `group` (all of them without one) that hold every word of
  * the query at the start of a word in their name, line or group, ignoring
@@ -200,9 +262,10 @@ export const SHOWN_GROUPS = SECTION_GROUPS.filter((group) =>
  */
 export function findSections(
   query: string,
-  group?: BlockGroup
+  group?: BlockGroup,
+  options: MenuOptions = {}
 ): SectionChoice[] {
-  const inGroup = SECTION_CHOICES.filter(
+  const inGroup = sectionChoices(options).filter(
     (choice) => !group || choice.group === group
   );
   const words = searchWords(query);

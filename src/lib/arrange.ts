@@ -123,6 +123,30 @@ export function placeSection(
   );
 }
 
+/**
+ * Puts a section that was just added right below section `after`, lined up
+ * with its left edge (#9, #12): what "add below" and Duplicate mean on a
+ * screen the creator arranged. `place` gives its size; anything below moves
+ * down to make room. With `after` not on this screen, it goes at the bottom.
+ */
+export function placeBelow(
+  places: readonly Place[],
+  place: Place,
+  after: string
+): Place[] {
+  const others = places.filter((item) => item.i !== place.i);
+  const above = others.find((item) => item.i === after);
+  const w = clamp(place.w, 1, COLUMNS);
+  const bottom = others.reduce(
+    (most, item) => Math.max(most, item.y + item.h),
+    0
+  );
+  const next = above
+    ? { ...place, w, x: clamp(above.x, 0, COLUMNS - w), y: above.y + 0.5 }
+    : { ...place, w, x: clamp(place.x, 0, COLUMNS - w), y: bottom };
+  return settle([...others, next]);
+}
+
 /** The ways a key moves or resizes the chosen section. */
 export type Nudge =
   | 'left'
