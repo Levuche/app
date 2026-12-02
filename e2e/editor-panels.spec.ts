@@ -140,3 +140,30 @@ test('a removed section stays removed after leaving the editor and going back', 
     0
   );
 });
+
+test('a link typed without https:// is completed when you leave the field', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Short address');
+  await page.goto(`/sites/${id}/edit`);
+  const links = page.getByRole('button', { name: 'Links', exact: true });
+  if ((await links.getAttribute('aria-expanded')) !== 'true')
+    await links.click();
+  await page.getByRole('button', { name: 'Add link', exact: true }).click();
+  await page
+    .locator('[data-setting="links.0.label"]')
+    .getByLabel('Title', { exact: true })
+    .fill('Order a cake');
+  const field = page.locator('[data-setting="links.0.href"]');
+  const address = field.getByLabel('Address', { exact: true });
+  await address.fill('example.com/cakes');
+  await address.press('Tab');
+  await expect(address).toHaveValue('https://example.com/cakes');
+  await saved(page);
+
+  // Text that isn't an address is left as typed, and says so under it.
+  await address.fill('cakes please');
+  await address.press('Tab');
+  await expect(address).toHaveValue('cakes please');
+  await expect(field.getByText('That isn’t a full link.')).toBeVisible();
+});
