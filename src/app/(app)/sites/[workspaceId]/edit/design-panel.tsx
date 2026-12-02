@@ -100,8 +100,9 @@ export function DesignPanel({
   const font = designFont(design);
   const corner = glowCorner(design);
   const picture = designPicture(design);
-  // The last picture, so picking another background and back keeps it.
-  const [lastPicture, setLastPicture] = useState<string>();
+  // The last picture, so picking another background and back keeps it,
+  // with its cover and position.
+  const [lastPicture, setLastPicture] = useState<typeof picture>();
   // Picked "Your picture" with none yet: the upload button waits.
   const [picking, setPicking] = useState(false);
   const background = picking ? 'picture' : designPageBackground(design);
@@ -253,7 +254,7 @@ export function DesignPanel({
               value={one.id}
               checked={background === one.id}
               onChange={() => {
-                if (picture) setLastPicture(picture.src);
+                if (picture) setLastPicture(picture);
                 setPicking(false);
                 onDesign(withPageBackground(design, one.id));
               }}
@@ -267,7 +268,8 @@ export function DesignPanel({
             value="picture"
             checked={background === 'picture'}
             onChange={() => {
-              if (lastPicture) onDesign(withPagePicture(design, lastPicture));
+              if (lastPicture)
+                onDesign(withPagePicture(design, lastPicture.src, lastPicture));
               else setPicking(true);
             }}
           >

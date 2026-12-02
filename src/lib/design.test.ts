@@ -386,6 +386,11 @@ test('a picture of the creator’s own goes behind the page (#3)', () => {
   const next = withPagePicture(strong, 'https://x.test/b.png');
   assert.equal(designPicture(next)?.dim, 94);
   assert.equal(designPicture(next)?.position, 'top');
+  // Back from another background, with the cover and position it had.
+  const dots = withPageBackground(strong, 'dots');
+  const back = withPagePicture(dots, src, designPicture(strong));
+  assert.equal(designPicture(back)?.dim, 94);
+  assert.equal(designPicture(back)?.position, 'top');
   // Another background and back to plain take it away.
   assert.equal(withPageBackground(strong, 'plain').background, undefined);
   assert.equal(

@@ -534,11 +534,16 @@ export function designPicture(
 /**
  * The design with a picture (#3) behind every section, under a layer of
  * the page colour strong enough to read words on: the lightest such layer
- * for a first picture, or the cover and position of the picture it had.
+ * for a first picture, or the cover and position of the picture it had, or
+ * of `like`, a picture it had before another background.
  */
-export function withPagePicture(design: PageDesign, src: string): PageDesign {
+export function withPagePicture(
+  design: PageDesign,
+  src: string,
+  like?: Pick<ImageBackground, 'dim' | 'position'>
+): PageDesign {
   if (!isPictureAddress(src)) return design;
-  const before = designPicture(design);
+  const before = like ?? designPicture(design);
   return fitBackground({
     ...design,
     background: {
