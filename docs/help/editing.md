@@ -41,12 +41,15 @@ the **Brand** tab, which has the same choices and your logo.
   If your page matches the visitor's device, choose **Light version** or
   **Dark version** to change that version's colours; the preview shows it.
 - **Background**: plain, a soft glow of your buttons' colour, a fade, two
-  colours, faint dots or a faint grid, drawn behind your sections. For a
+  colours, faint dots, a faint grid or stars, drawn behind your sections. For a
   glow, choose where it starts. **Two colours** runs from your page colour
   into your buttons' colour, as softly as your words need; choose whether
   it runs down, diagonally or across, and whether it drifts across once as
   the page opens (in under five seconds, and never for visitors whose
-  device asks for less motion). If words would be hard to read on a glow or a pattern,
+  device asks for less motion). **Stars** are little stars joined by faint
+  lines, like constellations; they twinkle twice as the page opens unless
+  you untick **Twinkle as the page opens**, and stay still for visitors whose
+  device asks for less motion. If words would be hard to read on a glow or a pattern,
   it turns fainter on its own. Cards keep their own colour.
 - **A picture** as the background: pick one of ours (soft colours, dunes,
   paper or a night sky) or upload a JPEG, PNG or WebP picture of your own,

@@ -4,10 +4,10 @@
 import type { HeldAction } from './held.ts';
 import { liveActions } from './live-actions.ts';
 import { deleteActions, manageActions } from './manage-actions.ts';
+import { teamActions } from './team-actions.ts';
 
 export const HELD_ACTIONS: ReadonlyMap<string, HeldAction> = new Map(
-  [...liveActions, ...manageActions, ...deleteActions].map((action) => [
-    action.tool,
-    action,
-  ])
+  [...liveActions, ...manageActions, ...deleteActions, ...teamActions].map(
+    (action) => [action.tool, action]
+  )
 );

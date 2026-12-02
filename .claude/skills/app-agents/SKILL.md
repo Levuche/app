@@ -35,6 +35,10 @@ serves and `GET /api/agent/tools` publishes, revocations),
   `set_preview_link` answers with the Publish screen, never the link. A
   new basis key needs words in `BASIS_WORDS` (`confirm.ts`) and an outcome
   needs words in `outcomeWords` on the confirm page.
+- **The team is Buildbase's, reached as the creator.** Team tools use
+  `actor.team` (`users`, `invitations`); the dashboard actor gets it from
+  `bb`, the agent's from `ctx.bb`. Never let an agent change or remove the
+  creator themselves, and send invitations to `buildbase.redirectUrl`.
 - **Every draft change is recorded**: a section tool that saves calls
   `noteChange` (`agent_changes`), which the Publish screen lists for the
   creator to approve. A new tool that changes a draft must call it too, or

@@ -12,6 +12,7 @@ import { draftTools } from './draft-tools.ts';
 import { GROUP_SCOPES, getRequest } from './held.ts';
 import { liveTools } from './live-actions.ts';
 import { deleteTools, manageTools } from './manage-actions.ts';
+import { listTeam, teamTools } from './team-actions.ts';
 import { uploadPicture } from './picture-tool.ts';
 import { policyTools } from './policy-tools.ts';
 import { agentPrompts } from './prompts.ts';
@@ -34,6 +35,8 @@ export const agentTools = [
   ...liveTools,
   ...manageTools,
   ...deleteTools,
+  listTeam,
+  ...teamTools,
   getRequest,
 ];
 
@@ -53,6 +56,7 @@ export const TOOL_GROUPS = {
   live: 'Your live page',
   manage: 'Making and changing pages',
   delete: 'Deleting pages',
+  team: 'Your team',
   account: 'Account',
 } as const;
 type Group = keyof typeof TOOL_GROUPS;
@@ -86,6 +90,11 @@ const GROUP_OF: Record<string, Group> = {
   ask_to_look_again: 'manage',
   delete_site: 'delete',
   restore_site: 'delete',
+  list_team: 'team',
+  invite_to_team: 'team',
+  change_team_role: 'team',
+  remove_from_team: 'team',
+  withdraw_invitation: 'team',
   get_request: 'live',
   get_user_profile: 'account',
 };
@@ -142,6 +151,8 @@ export function agentToolCatalog(mcpUrl: string) {
         'Make a new page, change a page’s address, turn its private preview link on or off, and ask the Levuche team to look again at a paused page. Ask or Allow, as above.',
       [GROUP_SCOPES.delete]:
         'Delete a page, which can be brought back for 30 days, and bring a deleted page back. Ask or Allow, as above.',
+      [GROUP_SCOPES.team]:
+        'See who works on a page, invite someone, change a teammate’s role, remove a teammate or withdraw an invitation. Admins only, never the creator themselves. Ask or Allow, as above.',
     },
     groups: TOOL_GROUPS,
     tools: entries.map((entry) => {

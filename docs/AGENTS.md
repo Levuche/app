@@ -92,6 +92,11 @@ never reads the dashboard's cookie.
 | `ask_to_look_again`      | `sites:manage` | Asks the Levuche team to look again at a paused page                                                                               |
 | `delete_site`            | `sites:delete` | Deletes a page, back for 30 days, admins only (Ask or Allow)                                                                       |
 | `restore_site`           | `sites:delete` | Brings a deleted page back, admins only (Ask or Allow)                                                                             |
+| `list_team`              | `sites:team`   | Who works on a page, and invitations waiting, admins only                                                                          |
+| `invite_to_team`         | `sites:team`   | Emails someone an invitation with a role (Ask or Allow)                                                                            |
+| `change_team_role`       | `sites:team`   | Gives a teammate another role (Ask or Allow)                                                                                       |
+| `remove_from_team`       | `sites:team`   | Takes a teammate off the page (Ask or Allow)                                                                                       |
+| `withdraw_invitation`    | `sites:team`   | Withdraws an invitation not yet accepted (Ask or Allow)                                                                            |
 | `get_request`            | `sites:read`   | What came of a request that waited for the creator                                                                                 |
 | `get_user_profile`       | (Buildbase)    | Who the agent is connected as                                                                                                      |
 
@@ -219,7 +224,12 @@ good: `delete_site` is the dashboard's delete, which can be undone for
 `set_preview_link` never gives the agent the link: anyone with it can open
 the draft, so the creator shares it from the Publish screen. `create_site`
 makes the Buildbase workspace as the creator (`actor.workspace.create`) and
-removes it again if the page can't be made, as the New page screen does.
+removes it again if the page can't be made, as the New page screen does. The team group
+(`src/lib/agent/team-actions.ts`) uses Buildbase's own team calls as the
+creator (`actor.team`: `users` and `invitations`), admins only, and never
+changes or removes the creator themselves, so an agent can't lock them out.
+Invitations land on the app's own sign-in address (`buildbase.redirectUrl`),
+never the agent app's.
 
 How it works (`src/lib/agent/held.ts`): each action is a `HeldAction` with
 `prepare`, which runs every check the dashboard's button runs and writes
