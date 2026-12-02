@@ -37,6 +37,8 @@ export interface Actor {
   workspace: WorkspaceActions;
   /** Buildbase's team calls, as this creator's session, where they're needed. */
   team?: Pick<ScopedActions, 'users' | 'invitations'>;
+  /** Buildbase's add-on calls, to buy a page, where they're needed. */
+  addOns?: ScopedActions['addOns'];
 }
 
 export type ActorSite = Site &
