@@ -7,6 +7,7 @@ import {
   newRelicBootstrap,
   newRelicConfig,
   reportError,
+  setErrorUser,
 } from './new-relic.ts';
 
 const ids = {
@@ -66,7 +67,10 @@ function fakeScope() {
     ticks,
     scope: {
       newrelic: undefined as
-        | { noticeError: (e: Error, a?: Record<string, string>) => void }
+        | {
+            noticeError: (e: Error, a?: Record<string, string>) => void;
+            setUserId?: (id: string | null) => void;
+          }
         | undefined,
       setInterval: ((fn: () => void) => {
         ticks.push(fn);
@@ -115,4 +119,15 @@ test('reporting never throws, even when the agent does', () => {
   };
   assert.doesNotThrow(() => reportError(new Error('x'), 'page', scope));
   assert.doesNotThrow(() => reportError(new Error('x'), 'page', undefined));
+});
+
+test('the signed-in id goes to the agent, and sign-out clears it', () => {
+  const { scope, ticks } = fakeScope();
+  setErrorUser('user_1', scope);
+  const ids: (string | null)[] = [];
+  scope.newrelic = { noticeError: () => {}, setUserId: (id) => ids.push(id) };
+  ticks[0]();
+  setErrorUser(null, scope);
+  setErrorUser('  ', scope);
+  assert.deepEqual(ids, ['user_1', null, null]);
 });
