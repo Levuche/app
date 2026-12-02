@@ -12,6 +12,7 @@ import {
 } from '@buildbase/sdk/mcp';
 import { hasDraftChanges, type Page } from '../db.ts';
 import type { FileBucket } from '../files.ts';
+import type { SellingSources } from '../selling.ts';
 import {
   type Actor,
   actorSites,
@@ -24,6 +25,11 @@ export interface AgentContext {
   db: D1Database;
   /** The pictures' bucket (R2 `FILES`), for upload_picture. */
   files?: FileBucket;
+  /**
+   * Stand-ins for the selling checks' sources (src/lib/selling.ts), for
+   * tests only: left out, publish_site asks Buildbase.
+   */
+  selling?: Partial<SellingSources>;
 }
 
 /** The permissions agents ask for, as set in the Buildbase console. */
