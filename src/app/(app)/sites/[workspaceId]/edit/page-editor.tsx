@@ -69,6 +69,7 @@ import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
 import { SectionPicker } from './section-picker';
 import { DesignPanel } from './design-panel';
 import { pictureUploader } from './picture-uploader';
+import { ReadAgain, type Rereading } from './read-again';
 import { SetupStrip } from './setup-strip';
 
 /** How long typing has to stop before a block is saved. */
@@ -494,11 +495,9 @@ export function PageEditor({
    * replaces the card's title, line, picture and icon, so a card stays up
    * to date when the page changes or the link does.
    */
-  const [rereading, setRereading] = useState<{
-    id: string;
-    state: 'busy' | 'updated' | 'same' | 'failed';
-    message?: string;
-  } | null>(null);
+  const [rereading, setRereading] = useState<
+    (Rereading & { id: string }) | null
+  >(null);
   const readAgain = async (block: Block) => {
     setRereading({ id: block.id, state: 'busy' });
     const read = await readPage(String(block.props.href ?? ''));
@@ -1054,6 +1053,15 @@ export function PageEditor({
                           id={`section-${block.id}`}
                           className="border-lv-border flex flex-col gap-4 border-t-2 p-4"
                         >
+                          {block.type === 'link-card' && !readOnly ? (
+                            <ReadAgain
+                              href={String(block.props.href ?? '')}
+                              state={
+                                rereading?.id === block.id ? rereading : null
+                              }
+                              onRead={() => void readAgain(block)}
+                            />
+                          ) : null}
                           <PictureUploads.Provider value={uploadPicture}>
                             <SettingsFields
                               fields={info.settings}
@@ -1062,43 +1070,6 @@ export function PageEditor({
                               onChange={(props) => change(block, props)}
                             />
                           </PictureUploads.Provider>
-                          {block.type === 'link-card' && !readOnly ? (
-                            <div
-                              className="flex flex-col items-start gap-1"
-                              data-read-again
-                            >
-                              <button
-                                type="button"
-                                className={buttonClasses('outline')}
-                                aria-busy={
-                                  rereading?.id === block.id &&
-                                  rereading.state === 'busy'
-                                }
-                                disabled={
-                                  !String(block.props.href ?? '').trim() ||
-                                  (rereading?.id === block.id &&
-                                    rereading.state === 'busy')
-                                }
-                                onClick={() => void readAgain(block)}
-                              >
-                                Read the page again
-                              </button>
-                              <p
-                                role="status"
-                                className="text-lv-text-2 text-small m-0"
-                              >
-                                {rereading?.id !== block.id
-                                  ? 'Brings in the title, line, picture and icon the page has now, in place of these.'
-                                  : rereading.state === 'busy'
-                                    ? 'Reading the page…'
-                                    : rereading.state === 'updated'
-                                      ? 'Updated from the page as it is now.'
-                                      : rereading.state === 'same'
-                                        ? 'Already up to date with the page.'
-                                        : `${rereading.message ?? 'That link’s page couldn’t be read.'} The card stays as it was.`}
-                              </p>
-                            </div>
-                          ) : null}
                           {info.look.length ? (
                             <details className="group/look border-lv-border flex flex-col gap-4 border-t-2 pt-3">
                               <summary className="hover:text-lv-link min-h-control flex cursor-pointer list-none items-center justify-between gap-2 font-semibold transition-colors [&::-webkit-details-marker]:hidden">
