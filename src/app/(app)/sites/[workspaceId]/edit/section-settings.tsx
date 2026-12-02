@@ -1,0 +1,129 @@
+'use client';
+
+import type { SettingField } from '@levuche/ui';
+import { useRef, type KeyboardEvent } from 'react';
+import { SettingsFields } from '@/components/settings-fields';
+import { PANEL_LABELS, splitByPanel, type Panel } from '@/lib/setting-panels';
+
+type Values = Record<string, unknown>;
+
+/**
+ * An open section's settings, in tabs (#175): Content (what it shows),
+ * Style (how it looks, with the shared look) and More (screen-reader
+ * words, how links open, Hide on). A tab with nothing on it isn't drawn,
+ * and a section with one tab draws none. The editor keeps which tab is
+ * open per section, so a part picked on the page can switch to its tab.
+ */
+export function SectionSettings({
+  id,
+  settings,
+  look,
+  values,
+  disabled,
+  panel,
+  onPanel,
+  onChange,
+}: {
+  /** The section's id, for the tabs' ids. */
+  id: string;
+  settings: readonly SettingField[];
+  look: readonly SettingField[];
+  values: Values;
+  disabled?: boolean;
+  /** The tab asked for; the first tab when it's missing or empty. */
+  panel?: Panel;
+  onPanel: (panel: Panel) => void;
+  onChange: (values: Values) => void;
+}) {
+  const tabs = splitByPanel(settings, look);
+  const shown = tabs.find((tab) => tab.panel === panel) ?? tabs[0];
+  const buttons = useRef<Partial<Record<Panel, HTMLButtonElement | null>>>({});
+  if (!shown) return null;
+
+  const fields = (
+    <>
+      {shown.settings.length ? (
+        <SettingsFields
+          fields={shown.settings}
+          values={values}
+          disabled={disabled}
+          onChange={onChange}
+        />
+      ) : null}
+      {shown.look.length ? (
+        <SettingsFields
+          fields={shown.look}
+          values={values}
+          disabled={disabled}
+          unsetLabel="As the section has it"
+          onChange={onChange}
+        />
+      ) : null}
+    </>
+  );
+  if (tabs.length < 2)
+    return <div className="flex flex-col gap-3">{fields}</div>;
+
+  const tabId = (panel: Panel) => `${id}-tab-${panel}`;
+  // Arrow keys move along the tabs and open the one they land on.
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const at = tabs.indexOf(shown);
+    const to =
+      event.key === 'ArrowRight'
+        ? (at + 1) % tabs.length
+        : event.key === 'ArrowLeft'
+          ? (at - 1 + tabs.length) % tabs.length
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? tabs.length - 1
+              : -1;
+    if (to < 0) return;
+    event.preventDefault();
+    onPanel(tabs[to].panel);
+    buttons.current[tabs[to].panel]?.focus();
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div
+        role="tablist"
+        aria-label="Settings"
+        className="bg-lv-surface-2 rounded-tile flex gap-1 p-1"
+        onKeyDown={onKeyDown}
+      >
+        {tabs.map((tab) => {
+          const selected = tab === shown;
+          return (
+            <button
+              key={tab.panel}
+              ref={(element) => void (buttons.current[tab.panel] = element)}
+              id={tabId(tab.panel)}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              aria-controls={`${id}-panel`}
+              tabIndex={selected ? 0 : -1}
+              className={`rounded-tile min-h-10 flex-1 cursor-pointer px-3 font-[inherit] font-semibold transition-colors motion-reduce:transition-none ${
+                selected
+                  ? 'bg-lv-card text-lv-text shadow-sm'
+                  : 'text-lv-text-2 hover:text-lv-link bg-transparent'
+              }`}
+              onClick={() => onPanel(tab.panel)}
+            >
+              {PANEL_LABELS[tab.panel]}
+            </button>
+          );
+        })}
+      </div>
+      <div
+        id={`${id}-panel`}
+        role="tabpanel"
+        aria-labelledby={tabId(shown.panel)}
+        className="flex flex-col gap-3"
+      >
+        {fields}
+      </div>
+    </div>
+  );
+}

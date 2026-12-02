@@ -15,7 +15,7 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | Route                                     | File(s) in `src/app/`                                       | What                                                                  |
 | ----------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
 | `/`                                       | `(app)/page.tsx`                                            | 0 sites → `/new`; 1 → its Home; more → "Your sites" grid              |
-| `/new`                                    | `(app)/new/{page,new-site-form,actions}.tsx`                | name + handle with live check, `createSite`, then the Brand step      |
+| `/new`                                    | `(app)/new/{page,new-site-form,actions}.tsx`                | name + handle with live check, starting layout, `createSite`, Brand   |
 | `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                          |
 | `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                           |
 | `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)               |
@@ -163,6 +163,22 @@ what's my link. Visits and clicks join as a fourth with #27.
   policies, search, taking the page down. No Edit or Publish buttons: the
   Page tab is one tap away.
 
+## Starting layouts (`/new`, #18)
+
+- `src/lib/starter.ts`: `STARTING_LAYOUTS` (links, the default; video;
+  shop; minimal), each a list of block types after the `creator-header`.
+  `starterBlocks(name, layout)` fills in only the page name; every required
+  list starts empty, so a new page has nothing of the creator's own
+  (`hasOwnContent` stays false) and publish asks for each empty section.
+- The form's `[data-starting-layouts]` fieldset: native radios named
+  `layout`, each with `aria-label` set to the layout's name and its hint as
+  the description, a small drawing (`Sketch`) of the sections. Works before
+  script loads; `createSite` reads it with `startingLayout()`, which falls
+  back to links for anything the form never offered.
+- Not yet: a single pack layout (packs, #32), a shop that sells (#28) and
+  per-screen layouts (#9). The agents' `create_site` still uses the default
+  layout.
+
 ## Settings (`/sites/[workspaceId]/settings`)
 
 - One card (`data-settings`, `max-w-2xl`) of `SettingRow`s
@@ -259,13 +275,20 @@ what's my link. Visits and clicks join as a fourth with #27.
   never picked a look stores `{}` and `designTheme({})` is `{}`, so old
   pages keep ui's default look; never default it to a look. `withAccent`
   and `withBackground` run `fixContrast`, and `design.test.ts` checks every
-  look × colour passes `contrastIssues`. The page background is
+  look × colour passes `contrastIssues`. Under each colour picker,
+  `ColorField` shows ready colours (`ACCENT_PRESETS` light/dark, chosen by
+  whether the page colour is dark, and `BACKGROUND_PRESETS`, four light then
+  four dark) as `aria-pressed` buttons in a group named "Ready accent
+  colours" / "Ready page colours" (keep "Buttons and links" and "Page
+  background" out of those names: e2e finds the pickers by label). A test
+  checks each ready accent reads at 3:1 and `withAccent` keeps it as is. The page background is
   `SiteTheme.background` (ui 0.8.0): `readDesign` keeps glow, gradient,
   pattern and picture through ui's `cleanPageBackground`, a picture only
   on https or uploaded here (`isPictureAddress` in `src/lib/pictures.ts`,
   the same test a block's picture field passes). The panel uploads through
   the editor's `pictureUploader` (field name `background`, 2000px) and the
-  shared `PictureUpload` button from `settings-fields.tsx`.
+  shared `PictureUpload` button (`settings/picture.tsx`, re-exported from
+  `settings-fields.tsx`).
   `withPagePicture` starts at ui's `MIN_DIM` and lets `fitBackground` raise
   it to the lightest readable cover; `PICTURE_COVERS` (no look
   reads below about a 67% cover, so More picture is `MIN_DIM`, fitted) and `pictureCover` pick the
@@ -355,8 +378,10 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   - Left (`w-full lg:max-w-md xl:max-w-lg`): h2 "Sections", an `<ol>` of
     accordion items: `<h3><button aria-expanded aria-controls>` with the
     number, name and a chevron; the open one (`data-open`, the selected
-    block, Profile on load) holds its fields, a closed `<details>` "Style"
-    when it has look fields, and Up, Down, Duplicate, Remove (labelled
+    block, Profile on load) holds its settings in tabs Content | Style |
+    More (`edit/section-settings.tsx`, #175; an ARIA tablist with arrow
+    keys, only the open tab's fields drawn), and Up, Down, Duplicate,
+    Remove under them in every tab (labelled
     "Move X up", "Remove X"…). Remove is immediate: `remove()` takes the
     block out of the list before the server answers and puts it back where
     it was if `removeBlock` fails, because server actions go out one at a
@@ -452,6 +477,37 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   shows up by itself. Fields carry `data-setting` paths;
   `src/lib/edit-paths.ts` reads and sets values by path, so a part picked on
   the page focuses its field.
+- Settings controls (#174, milestone "Compact settings", plan in #173):
+  `src/components/settings-fields.tsx` only picks a control per field
+  type (`SettingControl`) and keeps the exports (`SettingsFields`,
+  `PictureUploads`, `PictureUpload`, `UploadPicture`). Each type has its
+  own file in `src/components/settings/` (text, long-text, date-time,
+  number, toggle, choice, picture, list, group), all drawn with
+  `FieldRow` from `settings/parts.tsx`: the label beside the control once
+  the panel is 20rem wide (`@container` on the `SettingsFields` root,
+  label column 7.5rem), above it when narrower or for `layout="stacked"`
+  (long words). Help sits under the row: always shown for a needed field,
+  otherwise behind a 32px Help toggle (`data-help`, `aria-pressed`, not
+  `aria-expanded`, which tests use to find a section's own button;
+  `aria-label="Help"`,
+  not "About X", so `getByLabel('Title')` still finds only the box; the
+  picked-part focus skips `button[data-help]`). The control names the help
+  in `aria-describedby` even while it's hidden. Long text starts two lines
+  tall and grows (`field-sizing-content`, up to `max-h-64`). Saved values
+  must not change in this work; agents' schema (`settingsToJsonSchema`)
+  isn't touched. Add a new field type as a new file plus one `case`.
+- Which tab a setting is on: `settingPanel(field)` in
+  `src/lib/setting-panels.ts` (ui's `panel` hint first, once ui#133
+  ships; then name lists; then type: colour, number and optional choices
+  are Style, the rest Content; screen-reader words, link behaviour and
+  `hideOn` are More). The shared look goes on Style (Hide on on More) with
+  the unset choice "As the section has it". Empty tabs aren't drawn and a
+  one-tab section draws no tabs (Space has no Content). The editor keeps
+  the open tab per section (`panels` state); `openSection(id, path)` sets
+  it from `panelOfPath(type, path)` before the focus effect runs, so a
+  part picked on the page lands on its field. `setting-panels.test.ts`
+  checks every offered section; a new setting that lands on the wrong tab
+  goes in one of the name lists there.
 - Saving: debounce 700 ms per block, `beforeunload` warning while pending,
   actions return `EditResult`. Limits: 60 blocks a page, 20,000 chars a
   block.
@@ -474,7 +530,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
 - `creator-header` renders `headingAs="p"` in the app so the screen's h1
   stays unique; creator pages inside the app reset to `text-base`.
 
-- A link or picture field (`settings-fields.tsx`) completes an address
+- A link or picture field (`settings/text.tsx`, `settings/picture.tsx`) completes an address
   typed without its start ("example.com/cakes") to `https://…` when the
   field is left, with `fullLink` in `src/lib/full-link.ts` (only a name
   with a dot and a letter ending; mailto:, tel:, /paths, #anchors, emails
@@ -529,6 +585,13 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   It is a route and not a server action on purpose: Next.js runs a page's
   server actions one at a time, so a slow page read held up every save
   after it (e2e "a slow link card read doesn't hold up other changes").
+  The same read (`readPage`) backs "Read the page again" in an open link
+  card's settings (`ReadAgain` in `edit/read-again.tsx`, above the fields,
+  `[data-read-again]`, a button and a `role=status` line):
+  `refreshLinkCard` in `link-details.ts` replaces title, line, picture and
+  icon with what the page gives and keeps the rest; a new picture with no
+  description drops the old description. No timed refresh: a card changes
+  only when the creator asks, and the live page only when they publish.
   Keep slow reads out of `actions.ts`. `readLinkCard` in
   `src/lib/link-card.ts` checks `SITE_EDIT`, then reads the
   page's head (`src/lib/link-details.ts`: open-web addresses only, every
