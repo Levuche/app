@@ -127,6 +127,15 @@ what's my link. Visits and clicks join as a fourth with #27.
   (`src/lib/legal.ts`) is above 0: written policies, plus links for kinds
   not written, as the footer counts them. Home and the editor's setup strip
   both pass the written ones from `policyStore.list`.
+  The links step opens `/edit?block=<id>` on the first `link-list` (else
+  the first section after the header), not the profile, and counts as done
+  only when something is typed in (`filled` looks inside lists and groups,
+  so a link added and left empty doesn't count).
+- A Link that opens a slow screen (the site tabs, first steps) holds
+  `<LinkPending />` (`src/components/link-pending.tsx`, Next's
+  `useLinkStatus`), a spinner while the next screen loads. There's no
+  `loading.tsx`: each screen draws its own `SiteTabs`, so one would blank
+  the tabs.
 - "Your link" card: address (a link when live), `status.detail`,
   `CopyAddress` with `share` (primary when nothing else is next, outline
   otherwise; none until live). `PausedNotice` when paused.
