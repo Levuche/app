@@ -139,7 +139,7 @@ test('a copy lands right under its section on an arranged screen (#9, #12)', asy
   await page.keyboard.press('Shift+ArrowLeft');
   await page.keyboard.press('Shift+ArrowLeft');
   await saved(page);
-  const original = where(await links(page).getAttribute('aria-label'));
+  const original = where(await links(page).getAttribute('data-place'));
   await page.getByRole('button', { name: 'Done', exact: true }).click();
 
   const frame = page
@@ -155,7 +155,7 @@ test('a copy lands right under its section on an arranged screen (#9, #12)', asy
   await expect(links(page)).toHaveCount(2);
   const [first, second] = (
     await links(page).evaluateAll((tiles) =>
-      tiles.map((tile) => tile.getAttribute('aria-label'))
+      tiles.map((tile) => tile.getAttribute('data-place'))
     )
   )
     .map(where)
