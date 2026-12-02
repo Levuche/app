@@ -89,6 +89,27 @@ wherever you like, such as your social profiles. Once your page is live,
 post or a message. The link opens your page once it's
 [published](publishing.md).
 
+## How your link looks when shared, and search
+
+When someone shares your link, apps show a picture, a title and a line
+under it. Levuche makes the picture from your page's colours, name, tagline
+and photo, and it changes when they do, once you publish.
+
+1. Choose **Settings**, then **How your link looks when shared**.
+2. Change the **Title** and **Description**, or leave them empty to use your
+   name and tagline. Search results show them too.
+3. Choose **Save**. Visitors see them once you publish.
+
+Under **More** in **Settings**:
+
+- **See which apps people came from**: tick it to add a short tag to the
+  links on your page, so the sites you link to can see that people came from
+  you. Paid or affiliate links, and links that already have a tag, stay as
+  they are.
+- **Search engines**: choose **Hide from search** to ask search engines like
+  Google not to list your page. Anyone with your link can still open it, and
+  a page already listed can take a while to drop out of search results.
+
 ## Take your page down
 
 Admins can take a live page down: in **Settings**, open **More**, then
