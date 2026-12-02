@@ -1,13 +1,30 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { ExternalIcon, PencilIcon } from '@/components/app-icons';
 import { GuideLink } from '@/components/guide-link';
+import { buttonClasses } from '@/lib/button';
+import { hasDraftChanges } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
+import { SITE_STATUS } from '@/lib/site-status';
 import { listSites } from '@/lib/sites';
+
+const badge =
+  'inline-flex items-center rounded-full px-3 py-1 text-small font-bold';
+
+/** When a version went live, as a day in UTC. */
+const day = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', {
+    dateStyle: 'medium',
+    timeZone: 'UTC',
+  });
 
 /**
  * Where signing in lands: a new creator goes on to make a site, and someone
- * with one site goes straight to it. Deleted sites are listed until they go
- * for good (#26), so they can be brought back.
+ * with one site goes straight to it. With more, each site's card (#25) says
+ * whether it's up, which version visitors see and whether there are changes
+ * they don't see yet, with its live link and a way into the editor. Deleted
+ * sites are listed until they go for good (#26), so they can be brought
+ * back from their own Home.
  */
 export default async function Home() {
   const sites = await listSites();
@@ -21,23 +38,86 @@ export default async function Home() {
         <GuideLink guide="sites" />
       </div>
       <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
-        {sites.map((site) => (
-          <li key={site.workspaceId}>
-            <Link
-              href={`/sites/${site.workspaceId}`}
-              className="bg-lv-card border-lv-border hover:border-lv-link rounded-card p-card flex flex-col gap-1 border-2 no-underline transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+        {sites.map((site) => {
+          const home = `/sites/${site.workspaceId}`;
+          const address = siteAddress(site.handle);
+          const deleted = site.status === 'deleted';
+          const live = site.status === 'live';
+          const changes =
+            site.liveVersion !== null && !deleted && hasDraftChanges(site);
+          return (
+            <li
+              key={site.workspaceId}
+              data-site-card={site.workspaceId}
+              className="bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3 border-2"
             >
-              <span className="text-lead text-lv-text font-semibold break-words">
-                {site.name}
-              </span>
-              <span className="text-lv-text-2 text-small">
-                {site.status === 'deleted'
-                  ? `Deleted, ${siteAddress(site.handle)}`
-                  : siteAddress(site.handle)}
-              </span>
-            </Link>
-          </li>
-        ))}
+              <div className="flex flex-col gap-2">
+                <h2 className="text-lead m-0 font-semibold break-words">
+                  <Link
+                    href={home}
+                    className="text-lv-text underline-offset-4 hover:underline"
+                  >
+                    {site.name}
+                  </Link>
+                </h2>
+                <p className="m-0 flex flex-wrap gap-2">
+                  <span
+                    data-status={site.status}
+                    className={
+                      live
+                        ? `${badge} bg-lv-success-bg text-lv-success`
+                        : `${badge} bg-lv-surface-2 text-lv-text`
+                    }
+                  >
+                    {site.status === 'deleted'
+                      ? 'Deleted'
+                      : SITE_STATUS[site.status].label}
+                  </span>
+                  {changes ? (
+                    <span
+                      className={`${badge} bg-lv-accent-soft text-lv-on-accent-soft`}
+                    >
+                      Changes not live yet
+                    </span>
+                  ) : null}
+                </p>
+              </div>
+              <p className="text-small m-0 break-all">
+                {live ? (
+                  <a
+                    href={`https://${address}`}
+                    target="_blank"
+                    rel="noopener"
+                    className="text-lv-link inline-flex items-center gap-1 font-semibold underline-offset-4 hover:underline"
+                  >
+                    {address}
+                    <ExternalIcon />
+                    <span className="sr-only">(opens in a new tab)</span>
+                  </a>
+                ) : (
+                  <span className="text-lv-text-2">{address}</span>
+                )}
+              </p>
+              <p className="text-lv-text-2 text-small m-0">
+                {deleted
+                  ? 'Bring it back from its page before it goes for good.'
+                  : site.liveVersion !== null && site.livePublishedAt
+                    ? `Version ${site.liveVersion}, published ${day(site.livePublishedAt)}`
+                    : 'Not published yet'}
+              </p>
+              {deleted ? null : (
+                <Link
+                  href={`${home}/edit`}
+                  aria-label={`Edit ${site.name}`}
+                  className={buttonClasses('quiet', 'mt-auto self-start')}
+                >
+                  <PencilIcon />
+                  Edit
+                </Link>
+              )}
+            </li>
+          );
+        })}
       </ul>
       <Link
         href="/new"
