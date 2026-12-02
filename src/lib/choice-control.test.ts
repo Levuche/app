@@ -1,0 +1,72 @@
+// How each single choice in the editor is drawn (#176). Run with
+// `npm test`.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import '../test/load-ui.ts';
+
+const { OFFERED_BLOCKS, blockPanel } = await import('./blocks.ts');
+const { choiceControl } = await import('./choice-control.ts');
+
+type Field = import('@levuche/ui').SettingField;
+type Choice = Extract<Field, { type: 'choice' }>;
+
+/** Every choice of every offered section, inside lists and groups too. */
+function choices(fields: readonly Field[], at: string): [string, Choice][] {
+  return fields.flatMap((field): [string, Choice][] =>
+    field.type === 'choice'
+      ? [[`${at}.${field.name}`, field]]
+      : (field.type === 'list' || field.type === 'group') && field.fields
+        ? choices(field.fields, `${at}.${field.name}`)
+        : []
+  );
+}
+
+const all = OFFERED_BLOCKS.flatMap((type) => {
+  const info = blockPanel(type)!;
+  return choices([...info.settings, ...info.look], type);
+});
+
+test('every choice gets one of the controls', () => {
+  assert.ok(all.length > 50);
+  for (const [path, field] of all)
+    assert.ok(
+      ['segments', 'icons', 'swatches', 'select', 'many'].includes(
+        choiceControl(field)
+      ),
+      path
+    );
+});
+
+test('the shared look is drawn as buttons, pictures and swatches', () => {
+  const look = Object.fromEntries(
+    blockPanel('text-block')!.look.map((field) => [
+      field.name,
+      field.type === 'choice' ? choiceControl(field) : field.type,
+    ])
+  );
+  assert.deepEqual(look, {
+    tone: 'swatches',
+    size: 'segments',
+    radius: 'icons',
+    align: 'icons',
+    shadow: 'icons',
+    hideOn: 'many',
+  });
+});
+
+test('long or many options keep the browser’s list', () => {
+  const platform = all.find(([path]) => path === 'social-card.platform')![1];
+  assert.equal(choiceControl(platform), 'select');
+  const newTab = all.find(([path]) => path === 'link-card.newTab')![1];
+  // "Other sites only" is too long for a button in a row.
+  assert.equal(choiceControl(newTab), 'select');
+  const layout = all.find(([path]) => path === 'creator-header.layout')![1];
+  assert.equal(choiceControl(layout), 'segments');
+});
+
+test('a few short names are a row of buttons', () => {
+  for (const [path, field] of all) {
+    if (choiceControl(field) !== 'segments') continue;
+    assert.ok(field.options.length <= 4, path);
+  }
+});

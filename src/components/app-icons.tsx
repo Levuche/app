@@ -9,7 +9,7 @@ type IconProps = Omit<SVGProps<SVGSVGElement>, 'children'> & {
  * box, 2 px stroke, in the text colour. They're always beside words or
  * inside a control with its own name, so screen readers skip them.
  */
-function Svg({
+export function Svg({
   size = 18,
   children,
   ...props

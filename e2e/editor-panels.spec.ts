@@ -209,3 +209,51 @@ test('an open section’s settings are in Content, Style and More tabs (#175)', 
   await expect(tab('Content')).toHaveAttribute('aria-selected', 'true');
   await expect(profile.getByLabel(/^Profile picture/)).toBeFocused();
 });
+
+test('a choice shows every option as buttons, and Auto leaves it out (#176)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Choices');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  await profile.getByRole('tab', { name: 'Style' }).click();
+  const size = profile.getByRole('radiogroup', { name: 'Size', exact: true });
+  await expect(size.getByRole('radio', { name: 'Auto' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  );
+  await size.getByRole('radio', { name: 'Large' }).click();
+  await expect(size.getByRole('radio', { name: 'Large' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  );
+  await saved(page);
+  await seePreview(page);
+  const block = page.locator(
+    '[data-preview-screen] [data-block="creator-header"]'
+  );
+  await expect(block).toHaveAttribute('data-block-size', 'lg');
+
+  // Arrow keys move along and pick; Auto takes the size off again.
+  await page.goto(`/sites/${id}/edit`);
+  await profile.getByRole('tab', { name: 'Style' }).click();
+  await size.getByRole('radio', { name: 'Large' }).focus();
+  await page.keyboard.press('Home');
+  await expect(size.getByRole('radio', { name: 'Auto' })).toBeFocused();
+  await expect(size.getByRole('radio', { name: 'Auto' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  );
+  await saved(page);
+
+  // Colours are swatches of the page's own colours, named by their option.
+  await expect(
+    profile
+      .getByRole('radiogroup', { name: 'Colours', exact: true })
+      .getByRole('radio', { name: 'Accent' })
+  ).toBeVisible();
+  await expectNoA11yViolations(page);
+
+  await seePreview(page);
+  await expect(block).not.toHaveAttribute('data-block-size', 'lg');
+});
