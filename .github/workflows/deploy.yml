@@ -45,9 +45,17 @@ jobs:
       NEXT_PUBLIC_BUILDBASE_ORG_ID: ${{ vars.BUILDBASE_ORG_ID }}
       NEXT_PUBLIC_BUILDBASE_ENVIRONMENT: ${{ vars.BUILDBASE_ENVIRONMENT }}
       NEXT_PUBLIC_BUILDBASE_CLIENT_ID: ${{ vars.BUILDBASE_CLIENT_ID }}
-      # AI agents (docs/AGENTS.md): on for dev; production turns it on when
-      # its own agent client and secrets are set.
+      # AI agents (docs/AGENTS.md): always on for dev. Production follows the
+      # PRODUCTION_AGENTS variable (below).
       NEXT_PUBLIC_AGENTS: 'on'
+      # New Relic Browser (docs/DEPLOY.md): public ids, repository
+      # variables. Unset, the agent stays off. Production gets them later.
+      NEXT_PUBLIC_NEW_RELIC_ACCOUNT_ID: ${{ vars.NEW_RELIC_ACCOUNT_ID }}
+      NEXT_PUBLIC_NEW_RELIC_LICENSE_KEY: ${{ vars.NEW_RELIC_BROWSER_KEY }}
+      NEXT_PUBLIC_NEW_RELIC_APP_ID: ${{ vars.NEW_RELIC_APP_ID }}
+      NEXT_PUBLIC_NEW_RELIC_REGION: ${{ vars.NEW_RELIC_REGION }}
+      # Crisp live chat (docs/DEPLOY.md): a public id. Unset, no chat.
+      NEXT_PUBLIC_CRISP_WEBSITE_ID: ${{ vars.CRISP_WEBSITE_ID }}
       # Optional: a Cloudflare Access service token, so the smoke test can
       # see past the team sign-in (docs/DEPLOY.md).
       CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
@@ -74,8 +82,16 @@ jobs:
       - name: Apply database migrations (dev)
         run: npx wrangler d1 migrations apply DB --remote --env dev
 
+      # Between the build and the deploy, the browser source maps go to New
+      # Relic and are deleted, so none is served (#165). Without the secret
+      # no maps are built and this is the same as npm run cf:deploy:dev.
       - name: Build and deploy (dev)
-        run: npm run cf:deploy:dev
+        env:
+          NEW_RELIC_USER_API_KEY: ${{ secrets.NEW_RELIC_USER_API_KEY }}
+        run: |
+          npx opennextjs-cloudflare build
+          node scripts/new-relic-sourcemaps.mjs "$NEXT_PUBLIC_APP_URL"
+          npx opennextjs-cloudflare deploy --env dev
 
       # The sites Worker (#23): sites-dev.levuche.com/<handle>, reading the
       # dev database. BUILD_ID keeps pages cached by an older build from
@@ -122,6 +138,10 @@ jobs:
       NEXT_PUBLIC_BUILDBASE_ORG_ID: ${{ vars.BUILDBASE_ORG_ID }}
       NEXT_PUBLIC_BUILDBASE_ENVIRONMENT: ''
       NEXT_PUBLIC_BUILDBASE_CLIENT_ID: ${{ vars.BUILDBASE_PRODUCTION_CLIENT_ID }}
+      # AI agents (docs/AGENTS.md): off until the repository variable
+      # PRODUCTION_AGENTS is "on". Set it only after production's agent client
+      # and both Worker secrets are in place, then re-run this deploy.
+      NEXT_PUBLIC_AGENTS: ${{ vars.PRODUCTION_AGENTS }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

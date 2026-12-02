@@ -132,7 +132,16 @@ test('get_design reads the design, layouts, sharing and every choice', async () 
   assert.ok(answer.choices.looks.some((one) => one.look === 'night'));
   assert.deepEqual(
     answer.choices.fonts.map((one) => one.font),
-    ['plain', 'rounded', 'book', 'code']
+    [
+      'plain',
+      'rounded',
+      'book',
+      'code',
+      'heavy-plain',
+      'book-plain',
+      'rounded-plain',
+      'code-plain',
+    ]
   );
 });
 

@@ -1,0 +1,271 @@
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from '@playwright/test';
+import { expectNoA11yViolations } from './a11y';
+import { APP, MOCK, newCreator, newHandle, signInAs } from './live-page';
+
+// The selling publish checks (#192) against the stand-in Buildbase server
+// and a local D1. Most important: a page of free sections publishes exactly
+// as before, with no selling line and no Buildbase selling read
+// (levuche-selling rule 14). Then a page that sells: the publish screen and
+// the editor's Publish sheet list its Needs a fix lines, each with one fix,
+// publishSite refuses it even from a form opened before it sold, and when
+// Buildbase can't answer nothing publishes. The all-clear summary waits for
+// Start selling (#187), which records the account holder and the Seller
+// terms: the unit tests cover it. Every amount here is made up. Skipped on
+// a deployed preview.
+test.skip(
+  Boolean(process.env.E2E_BASE_URL),
+  'Needs the stand-in Buildbase server and a local database.'
+);
+
+/** Made up: no real price is ever written down. */
+const MADE_UP_AMOUNT = 4321;
+
+const REFUSED =
+  'Nothing was published. Fix what’s listed under Needs a fix, then publish.';
+const CANT_CHECK = 'Can’t check selling right now, try again';
+
+/** Runs one statement on the app's local D1, as e2e/sites.spec.ts does. */
+function d1(sql: string) {
+  execFileSync(
+    'npx',
+    ['wrangler', 'd1', 'execute', 'DB', '--local', '--command', sql],
+    {
+      env: { ...process.env, CI: '1' },
+      stdio: 'pipe',
+    }
+  );
+}
+
+const saved = (page: Page) =>
+  expect(page.locator('[data-save]')).toHaveText('Saved');
+
+/** A page with only its profile left, bought: ready to publish. */
+async function readyPage(page: Page, request: APIRequestContext) {
+  await signInAs(page, newCreator());
+  const handle = newHandle();
+  await page.goto(`${APP}/new`);
+  await page.getByLabel('Page name').fill('Selling checks');
+  await page.getByLabel('Address').fill(handle);
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  const id = page.url().split('/sites/')[1].split('/')[0];
+  await page.goto(`${APP}/sites/${id}/edit`);
+  for (const name of ['Social icons', 'Links']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await page.getByRole('button', { name: `Remove ${name}` }).click();
+    await saved(page);
+  }
+  const paid = await request.post(`${MOCK}/e2e/paid`, {
+    data: { workspaceId: id },
+  });
+  expect(paid.ok()).toBe(true);
+  return { id, handle };
+}
+
+/** Seller and item reads the app made for the page, in the stand-in. */
+async function sellingReads(request: APIRequestContext, id: string) {
+  const answer = await request.get(`${MOCK}/e2e/reads?workspaceId=${id}`);
+  expect(answer.ok()).toBe(true);
+  return (await answer.json()) as { kind: string }[];
+}
+
+/**
+ * Puts a booking card that sells a made-up product on the page's home, as
+ * the sale card (#189) will save it: straight into the draft, since no
+ * screen sets a `sell` yet.
+ */
+async function addSellingSection(
+  request: APIRequestContext,
+  id: string,
+  handle: string
+) {
+  const made = await request.post(`${MOCK}/e2e/item`, {
+    data: { workspaceId: id, title: 'Made-up guide', amount: MADE_UP_AMOUNT },
+  });
+  expect(made.ok()).toBe(true);
+  const { item } = (await made.json()) as {
+    item: { _id: string; variants: { id: string; prices: { id: string }[] }[] };
+  };
+  const props = JSON.stringify({
+    title: 'Made-up guide',
+    duration: '30 min',
+    price: 'Made-up price',
+    sell: {
+      itemId: item._id,
+      variantId: item.variants[0].id,
+      priceId: item.variants[0].prices[0].id,
+    },
+  });
+  d1(
+    `INSERT INTO blocks (id, page_id, type, props, position)
+     SELECT '${randomUUID()}', p.id, 'booking-card', '${props}', 50
+     FROM pages p JOIN handles h ON h.site_id = p.site_id
+     WHERE h.handle = '${handle}' AND p.is_home = 1`
+  );
+}
+
+test('a page of free sections publishes exactly as before', async ({
+  page,
+  request,
+}) => {
+  const { id } = await readyPage(page, request);
+
+  // The editor's Publish sheet: the usual form, no selling at all.
+  await page.goto(`${APP}/sites/${id}/edit`);
+  await page.locator('[data-open-publish]').click();
+  const sheet = page.getByRole('dialog', { name: 'Publish your page' });
+  await expect(
+    sheet.getByRole('button', { name: 'Publish', exact: true })
+  ).toBeVisible();
+  for (const marker of [
+    '[data-selling-gate]',
+    '[data-selling-summary]',
+    '[data-selling-cant-check]',
+    '[data-payouts-paused]',
+    'input[name="sellingSeen"]',
+  ])
+    await expect(sheet.locator(marker)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // The publish screen: the same, and it publishes.
+  await page.goto(`${APP}/sites/${id}/publish`);
+  await expect(
+    page.getByRole('heading', { name: 'Your draft', level: 2 })
+  ).toBeVisible();
+  for (const marker of [
+    '[data-selling-gate]',
+    '[data-selling-summary]',
+    '[data-selling-cant-check]',
+    '[data-payouts-paused]',
+    'input[name="sellingSeen"]',
+  ])
+    await expect(page.locator(marker)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Version 1 is live.'
+  );
+
+  // Nothing asked Buildbase about selling.
+  expect(await sellingReads(request, id)).toEqual([]);
+});
+
+test('a page that sells lists what needs a fix, each with one fix, and the server refuses it', async ({
+  page,
+  request,
+}) => {
+  const { id, handle } = await readyPage(page, request);
+
+  // The publish screen opened while the page was free...
+  await page.goto(`${APP}/sites/${id}/publish`);
+  const publish = page.getByRole('button', { name: 'Publish', exact: true });
+  await expect(publish).toBeVisible();
+
+  // ...then a section that sells is added: the form sent from that
+  // screen is checked again on the server, and refused.
+  await addSellingSection(request, id, handle);
+  await publish.click();
+  await page.waitForURL(/[?&]done=selling-/);
+  await expect(page.getByRole('status').first()).toHaveText(REFUSED);
+  await expect(page.getByText('Version 1 is live.')).toHaveCount(0);
+  expect(
+    (await sellingReads(request, id)).map((read) => read.kind).sort()
+  ).toEqual(expect.arrayContaining(['item', 'seller']));
+
+  // What's listed: out of the selling pilot, no seller yet, the Seller
+  // terms, the section's sale card and the policies. Page-wide lines
+  // first, in the gate table's order.
+  await expect(
+    page.getByRole('heading', { name: 'Needs a fix', level: 2 })
+  ).toBeVisible();
+  const gates = page.locator('[data-selling-gate]');
+  await expect(gates).toHaveCount(5);
+  expect(
+    await gates.evaluateAll((lines) =>
+      lines.map((line) => line.getAttribute('data-selling-gate'))
+    )
+  ).toEqual([
+    'selling-off',
+    'seller-not-ready',
+    'terms-stale',
+    'section-unconfirmed',
+    'policies-missing',
+  ]);
+  for (const line of await gates.all())
+    await expect(line.locator('a, button')).toHaveCount(1);
+  await expect(publish).toHaveCount(0);
+  await expectNoA11yViolations(page);
+
+  await expect(
+    page.locator('[data-selling-gate="section-unconfirmed"]')
+  ).toContainText('confirm the sale details.');
+  // Start selling (#187) is where the seller and the Seller terms are set up.
+  await expect(
+    page
+      .locator('[data-selling-gate="seller-not-ready"]')
+      .getByRole('link', { name: 'Start selling' })
+  ).toHaveAttribute('href', `/sites/${id}/selling`);
+  await page
+    .locator('[data-selling-gate="policies-missing"]')
+    .getByRole('link', { name: 'Write them' })
+    .click();
+  await expect(page).toHaveURL(
+    new RegExp(`/sites/${id}/settings\\?open=policies#policies$`)
+  );
+
+  // The editor's Publish sheet lists the same lines; a section's fix
+  // opens the section in place.
+  await page.goto(`${APP}/sites/${id}/edit`);
+  await page.locator('[data-open-publish]').click();
+  const sheet = page.getByRole('dialog', { name: 'Publish your page' });
+  await expect(sheet.locator('[data-selling-gate]')).toHaveCount(5);
+  await expect(
+    sheet.getByRole('button', { name: 'Publish', exact: true })
+  ).toHaveCount(0);
+  await sheet
+    .locator('[data-selling-gate="section-unconfirmed"]')
+    .getByRole('button', { name: 'Open the section' })
+    .click();
+  await expect(sheet).toBeHidden();
+});
+
+test('when Buildbase can’t answer, nothing publishes', async ({
+  page,
+  request,
+}) => {
+  const { id, handle } = await readyPage(page, request);
+  await addSellingSection(request, id, handle);
+  const off = (on: boolean) =>
+    request.post(`${MOCK}/e2e/selling-off`, {
+      data: { off: on, workspaceId: id },
+    });
+  expect((await off(true)).ok()).toBe(true);
+  try {
+    await page.goto(`${APP}/sites/${id}/publish`);
+    const alert = page.locator('[data-selling-cant-check]');
+    await expect(alert).toContainText(CANT_CHECK);
+    await expect(
+      page.getByRole('button', { name: 'Publish', exact: true })
+    ).toHaveCount(0);
+    await expectNoA11yViolations(page);
+
+    await page.goto(`${APP}/sites/${id}/edit`);
+    await page.locator('[data-open-publish]').click();
+    const sheet = page.getByRole('dialog', { name: 'Publish your page' });
+    await expect(sheet.locator('[data-selling-cant-check]')).toContainText(
+      CANT_CHECK
+    );
+  } finally {
+    await off(false);
+  }
+  // Answering again, the checks list what needs a fix instead.
+  await page.goto(`${APP}/sites/${id}/publish`);
+  await expect(page.locator('[data-selling-cant-check]')).toHaveCount(0);
+  await expect(page.locator('[data-selling-gate]').first()).toBeVisible();
+});

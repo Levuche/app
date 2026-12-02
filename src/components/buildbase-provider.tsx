@@ -6,6 +6,7 @@ import { captureReferral } from '@buildbase/sdk/tracking';
 import { buildbaseEnvironmentId } from '@levuche/kit';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { NewRelicUser } from '@/components/new-relic-user';
 import { useConsentCategories } from '@/hooks/use-consent-categories';
 import { agentsOn, buildbase, isAuthConfigured } from '@/lib/buildbase-config';
 import { appUrl, site } from '@/lib/site';
@@ -119,6 +120,7 @@ export function BuildbaseProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
       <ConsentBanner />
+      <NewRelicUser />
     </SaaSOSProvider>
   );
 }

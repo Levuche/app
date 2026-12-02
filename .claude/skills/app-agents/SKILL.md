@@ -31,7 +31,8 @@ serves and `GET /api/agent/tools` publishes, revocations),
 - **Nothing an agent does is for good, and no secret goes back to it.**
   `delete_site` is the soft delete (back for `RESTORE_DAYS`) and needs the
   page's address as `confirm_address`; leave out any tool that removes for
-  good (like removing a published policy) or make it always ask.
+  good (like removing a published policy or a short link) or make it
+  always ask.
   `set_preview_link` answers with the Publish screen, never the link. A
   new basis key needs words in `BASIS_WORDS` (`confirm.ts`) and an outcome
   needs words in `outcomeWords` on the confirm page.
@@ -51,6 +52,17 @@ serves and `GET /api/agent/tools` publishes, revocations),
   in `agentChangeLines` (`src/lib/publish.ts`). Don't note a call that
   changed nothing. `publishSite` refuses when a change is newer
   than the list the creator saw (`agentSeen`).
+- **Selling is the creator's to publish (#192, levuche-selling D10).**
+  `publish_site` runs the same `loadSellingContext`/`sellingGates` as the
+  Publish screen, as the agent's own session, and only for a page that
+  sells or has a pack section: it adds `selling` (`state`, `gates` with
+  `code`, `section_id`, `label`, `line`, `fix`, `payouts_paused`,
+  `goes_on_sale`, or `cant-check` with its line) and words `next` for it.
+  For a page of free sections its answer stays exactly as before (no
+  `selling` key, no Buildbase selling read). `publish_draft` refuses any
+  page that sells or has a pack section with `selling_needs_creator`
+  (`details.publish_url`), even with "allow", before a request is filed.
+  Tests stub the checks' sources with `ctx.custom.selling`.
 - **Actions beyond the draft go through `agent_requests`**
   (`src/lib/agent/requests.ts`, migration 0016): the group's mode from
   `agent_settings` ("ask" unless the creator chose "allow"; `billing`
@@ -73,6 +85,12 @@ serves and `GET /api/agent/tools` publishes, revocations),
 true)`** (`tools.ts`): `siteAccess`, then `SITE_EDIT`, else `forbidden`.
   Find pages with `findPage` and sections by id through the store, never by
   a raw query, so another workspace's ids are `not_found`.
+- **Selling is never an agent's to commit** (#186, plan D10): agents
+  never accept terms, press Put on sale or write any selling record; a
+  `record*` call with an agent `RecordActor` throws `AgentRefused` (403).
+  `list_sections` and `get_section_catalog` take an optional `site_id`; for
+  a page where `sellingVisible` is true they add `selling_sections`, each
+  `can_add: false` with a note. Without `site_id` their answer is as before.
 - **Check what an agent sends strictly**: `settingsProblems` (unknown
   setting, value that doesn't fit, list items that would be dropped, too
   many items), and pictures only from `keptFiles` or already in the section
@@ -90,11 +108,19 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   lists first (`readDesign` drops bad values silently, which would tell
   the agent it worked). The answer is `designAnswer`, by the tab's names.
 - **Policies go through the Policies screens' checks** (`checkPolicyFields`,
-  `checkLegalHref`, `withLegalLink`). Agents write drafts and links only:
-  publishing a policy's version, removing a published policy and putting
-  one on the live page now stay with the creator. Only link changes are
-  noted (`policy`), because a written draft reaches nobody until the
-  creator publishes its version.
+  `checkLegalHref`, `withLegalLink`). Draft tools write drafts and links;
+  publishing a policy's version and putting it on (or taking it off) the
+  live page now are held `live` actions (`link-policy-actions.ts`), which
+  call `policyStore.publish` and `siteStore.republish` as the Policies
+  screen does. Removing a published policy stays with the creator. Only
+  link changes are noted (`policy`), because a written draft reaches
+  nobody until its version is published.
+- **Short links go through `checkShortLink`** (with `fullLink` and
+  `isSafeHref`, as the Settings form does). `create_short_link` and
+  `change_short_link` are held `live` actions, found by name (agents never
+  see a link's id); a change merges with what's there (left out stays,
+  null empties a tag) and keeps the merged values in the request's args.
+  Removing a short link stays with the creator: its clicks go with it.
 - **Pictures come in through `upload_picture` or `read_link_card` only**:
   a file as base64 (`pictureBytes`), or an address through `canFetchLink`,
   `fetchLinkPicture` (or `linkCardDetails`) and always `keepPicture`, never
@@ -142,7 +168,10 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   (`appUrl` + `/mcp`, `docsUrl` our `/help/ai-agents`).
 - Gated by `agentsOn` (`NEXT_PUBLIC_AGENTS=on`, inlined at build): the
   settings section, the menu item and the `ai-agents` help guide all hide
-  without it. Dev, preview and `e2e/e2e.env` set it; production doesn't yet.
+  without it. Dev, preview and `e2e/e2e.env` set it. Production reads the
+  repository variable `PRODUCTION_AGENTS` (`on` to show agents): the owner
+  sets it after the production agent client and Worker secrets, then re-runs
+  the latest main deploy. Never hard-code `on` in the production job.
   e2e lists the guide in `help.spec.ts` and the menu item in `auth.spec.ts`.
 
 ## Tests
@@ -150,13 +179,20 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
 - `src/lib/agent/design-tools.test.ts`: the design, layout and sharing
   tools against local D1, and their Publish lines.
 - `src/lib/agent/policy-tools.test.ts`: the policy tools against local D1:
-  the editor's checks, creator-only publish and remove, and links.
+  the editor's checks, drafts, removing only a never-published one, and links.
+- `src/lib/agent/link-policy-actions.test.ts`: short links and policy
+  publishing through the gate against local D1: asks by default, made and
+  changed with allow, a policy put on and taken off the live page, a page
+  not bought refused, a changed draft seen on Confirm.
 - `src/lib/agent/site-tools.test.ts`: versions, short links and
   `read_link_card` against local D1, with pages from a stand-in fetch.
 - `src/lib/agent/catalog.test.ts`: every served tool listed once, in a
   group, with its schema, and `lintMcpTools` passing.
 - `src/lib/agent/draft-tools.test.ts`: the section tools against local D1,
   with a viewer workspace for `forbidden` and a kept picture row in `files`.
+- `src/lib/selling/publish-gates.test.ts`: every selling gate code through
+  the loader, the server refusal and `publish_site` against local D1, a
+  free page's unchanged answer, and `publish_draft`'s refusal.
 - `src/lib/agent/agent.test.ts` (`npm test`): access, tools with a fake
   `ctx`, token audience and secret, revocation times. Build the fake `ctx`
   in a function: `db` exists only after `before()`.

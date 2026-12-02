@@ -21,7 +21,8 @@ to a workspace work on that site with the role they were given.
 
 `createSite` (`src/app/(app)/new/actions.ts`) checks the name and the handle
 (`src/lib/handle.ts`), makes the Buildbase workspace, then the site, its
-handle and its home page with the starting layout (`src/lib/starter.ts`) in
+handle and its home page with the starting layout the creator picked
+(`STARTING_LAYOUTS` in `src/lib/starter.ts`) in
 one database batch. If the handle is taken, the
 workspace is deleted again, so a workspace never stands without its site.
 Buildbase's own refusals become plain messages: a name the creator already
@@ -321,6 +322,7 @@ with nothing to change.
   map or QR code. A link card reads the page's title, description, preview
   picture and icon on the server (#5, `src/lib/link-details.ts`) and keeps
   copies of the pictures, so the live page loads nothing from that site.
+  **Read the page again** in the card's settings reads it afresh.
   When more than one fits, a menu asks which. `linkChoices` in
   `src/lib/paste-link.ts` picks them with @levuche/ui's own link checks
   and parsers only. The editor has no undo of its own yet, so the "Added …"
@@ -341,8 +343,13 @@ with nothing to change.
   this block." in its place. `pageBlocks` in `src/components/page-blocks.tsx`
   turns saved blocks into the grid's blocks for the editor and, later, the
   live page.
-- **Layout** follows the page's frame and the grid's own arrangement on
-  each screen; moving blocks by hand on the grid comes later.
+- **Layout** follows the page's frame. In the `beside` frame the creator
+  can arrange the sections on each screen in the editor (#9, **Arrange**,
+  `edit/arrange-board.tsx`), saved per screen in `layouts` with the draft;
+  a screen with no arrangement uses the grid's own (`besideLayouts`). A
+  section added below another (Add, a pasted link, Duplicate) goes right
+  under it on each arranged screen, and that arrangement is saved too
+  (`placeAdded`); one added at the end goes at the bottom (`fitLayout`).
 
 Nothing reaches visitors until the site is published (see Publishing).
 
@@ -469,3 +476,14 @@ turns the preview link on and off, and checks a viewer can't publish.
 https), checks the foot of the preview lists the creator's links before
 Levuche's, and checks a viewer can't change them; `src/lib/legal.test.ts`
 covers the link checks, the order and the reminder.
+
+The sites Worker runs in the end-to-end tests too (#185): Playwright starts
+it with `wrangler dev` on port 3102, on the app's local D1, taking the
+handle from the path (`localhost:3102/<handle>`). `e2e/sites-worker.spec.ts`
+publishes a page and reads it back from there; `e2e/buy.spec.ts` checks
+out from a live page through the stand-in Buildbase in Chromium, Firefox
+and WebKit. The stand-in's selling routes and helpers are in
+`e2e/stand-in-selling.mjs`, and `src/lib/selling/stand-in.test.ts` checks
+each of their answers against Buildbase's published API contract
+(`src/lib/selling/contract.ts`), and against recorded dev answers in
+`src/lib/selling/fixtures/` once there are some.

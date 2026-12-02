@@ -72,7 +72,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
         ) : (
           <div className="flex flex-wrap items-end justify-between gap-2">
             <h1 className="text-title m-0">Brand</h1>
-            <GuideLink guide="editing" />
+            <GuideLink guide="brand" />
           </div>
         )}
         <BrandScreen

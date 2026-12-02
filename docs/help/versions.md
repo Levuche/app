@@ -8,6 +8,9 @@ published it, when, and your note. You can make an older version live again.
 In your page's **Settings**, open **More**. The list is under **Earlier
 versions**, newest first. The one visitors see is marked **Live**.
 
+If you and a teammate publish at the same moment, nothing is lost: each of
+you gets a version of your own, and the newer one is live.
+
 ## Go back to an older version
 
 1. Find the version in the list.
