@@ -492,6 +492,21 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   the key. Swatches use the creator's colours: the editor gives its theme
   through `SwatchThemeProvider`, and `InPageColours` puts only the
   `--site-*` colours around them (`data-site`, `display: contents`).
+- On/off and several-at-once (#177): a toggle is a `role="switch"`
+  button at the row's end (`FieldRow layout="end"`; its `<label>` switches
+  it too; find it with `getByRole('switch', { name })`). A `multiple`
+  choice is chips: `aria-pressed` buttons in a `role="group"` named by
+  the row (Hide on has phone, tablet and computer icons). No checkbox is
+  left in a section's settings.
+- Settings that show only once another is set: `fieldShows` and
+  `dependsOn` in `src/lib/field-shows.ts` (a table until ui's `when` hint,
+  Levuche/ui#133): the tick's words with the tick, a turn's speed with
+  words to turn, Paid and nofollow with a link, the featured label, the
+  download words, a picture's words with a picture, map style and caption
+  with the map, the email subject with email. A hidden one keeps its
+  value and is drawn as an empty `data-setting` with `data-shows-with`, so
+  a part picked for it focuses the setting it waits on. The tick's words
+  sit on Content, under the tick, not on More.
 - Saving: debounce 700 ms per block, `beforeunload` warning while pending,
   actions return `EditResult`. Limits: 60 blocks a page, 20,000 chars a
   block.

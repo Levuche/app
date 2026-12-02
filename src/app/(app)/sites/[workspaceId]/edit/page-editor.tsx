@@ -740,7 +740,7 @@ export function PageEditor({
     showSetting.current = null;
     const panel = settingsRef.current;
     if (path === null || !panel) return;
-    const field = path
+    let field = path
       ? pathsUp(path)
           .map((path) =>
             panel.querySelector<HTMLElement>(
@@ -749,6 +749,12 @@ export function PageEditor({
           )
           .find(Boolean)
       : null;
+    // A setting hidden until another is set (#177) opens that one instead.
+    const showsWith = field?.dataset.showsWith;
+    if (field && showsWith)
+      field = panel.querySelector<HTMLElement>(
+        `[data-setting="${CSS.escape(showsWith)}"]`
+      );
     const control = field?.querySelector<HTMLElement>(
       // Not a row's Help button, which sits before its control.
       'input:not([type="file"]), textarea, select, button:not([data-help])'
