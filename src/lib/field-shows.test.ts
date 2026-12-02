@@ -91,3 +91,40 @@ test('every setting depended on is beside the one that depends on it', () => {
     true
   );
 });
+
+test('ui’s own hint: a list of values, or filled (Levuche/ui#133)', () => {
+  const kind = {
+    name: 'kind',
+    label: 'Kind',
+    type: 'choice',
+    options: ['none', 'gradient', 'pattern'],
+    default: 'none',
+  } as Field;
+  const angle = {
+    name: 'angle',
+    label: 'Angle',
+    type: 'number',
+    when: { field: 'kind', is: ['gradient', 'pattern'] },
+  } as unknown as Field;
+  const alt = {
+    name: 'alt',
+    label: 'Words for the picture',
+    type: 'text',
+    when: { field: 'src', filled: true },
+  } as unknown as Field;
+  const src = { name: 'src', label: 'Picture', type: 'picture' } as Field;
+  const fields = [kind, angle, src, alt];
+  // The default counts while nothing is picked.
+  assert.equal(fieldShows(angle, fields, {}), false);
+  assert.equal(fieldShows(angle, fields, { kind: 'pattern' }), true);
+  assert.equal(fieldShows(angle, fields, { kind: 'none' }), false);
+  assert.equal(fieldShows(alt, fields, {}), false);
+  assert.equal(fieldShows(alt, fields, { src: '  ' }), false);
+  assert.equal(fieldShows(alt, fields, { src: '/files/a' }), true);
+  // A hint about the group's neighbour (../name) isn't followed here.
+  const outside = {
+    ...alt,
+    when: { field: '../src', filled: true },
+  } as unknown as Field;
+  assert.equal(fieldShows(outside, fields, {}), true);
+});

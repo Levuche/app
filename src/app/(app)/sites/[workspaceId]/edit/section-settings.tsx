@@ -13,6 +13,8 @@ type Values = Record<string, unknown>;
  * words, how links open, Hide on). A tab with nothing on it isn't drawn,
  * and a section with one tab draws none. The editor keeps which tab is
  * open per section, so a part picked on the page can switch to its tab.
+ * The tabs stick to the top of the window while a long tab scrolls under
+ * them, and a focused setting scrolls clear of them (#182).
  */
 export function SectionSettings({
   id,
@@ -86,41 +88,44 @@ export function SectionSettings({
 
   return (
     <div className="flex flex-col gap-4">
-      <div
-        role="tablist"
-        aria-label="Settings"
-        className="bg-lv-surface-2 rounded-tile flex gap-1 p-1"
-        onKeyDown={onKeyDown}
-      >
-        {tabs.map((tab) => {
-          const selected = tab === shown;
-          return (
-            <button
-              key={tab.panel}
-              ref={(element) => void (buttons.current[tab.panel] = element)}
-              id={tabId(tab.panel)}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              aria-controls={`${id}-panel`}
-              tabIndex={selected ? 0 : -1}
-              className={`rounded-tile min-h-10 flex-1 cursor-pointer px-3 font-[inherit] font-semibold transition-colors motion-reduce:transition-none ${
-                selected
-                  ? 'bg-lv-card text-lv-text shadow-sm'
-                  : 'text-lv-text-2 hover:text-lv-link bg-transparent'
-              }`}
-              onClick={() => onPanel(tab.panel)}
-            >
-              {PANEL_LABELS[tab.panel]}
-            </button>
-          );
-        })}
+      {/* The tabs stay in view while a long tab scrolls (#182). */}
+      <div className="bg-lv-card sticky top-0 z-10 -mx-4 -my-2 px-4 py-2">
+        <div
+          role="tablist"
+          aria-label="Settings"
+          className="bg-lv-surface-2 rounded-tile flex gap-1 p-1"
+          onKeyDown={onKeyDown}
+        >
+          {tabs.map((tab) => {
+            const selected = tab === shown;
+            return (
+              <button
+                key={tab.panel}
+                ref={(element) => void (buttons.current[tab.panel] = element)}
+                id={tabId(tab.panel)}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-controls={`${id}-panel`}
+                tabIndex={selected ? 0 : -1}
+                className={`rounded-tile min-h-10 flex-1 cursor-pointer px-3 font-[inherit] font-semibold transition-colors motion-reduce:transition-none ${
+                  selected
+                    ? 'bg-lv-card text-lv-text shadow-sm'
+                    : 'text-lv-text-2 hover:text-lv-link bg-transparent'
+                }`}
+                onClick={() => onPanel(tab.panel)}
+              >
+                {PANEL_LABELS[tab.panel]}
+              </button>
+            );
+          })}
+        </div>
       </div>
       <div
         id={`${id}-panel`}
         role="tabpanel"
         aria-labelledby={tabId(shown.panel)}
-        className="flex flex-col gap-3"
+        className="flex flex-col gap-3 [&_*]:scroll-mt-20"
       >
         {fields}
       </div>

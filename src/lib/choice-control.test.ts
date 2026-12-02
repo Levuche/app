@@ -70,3 +70,23 @@ test('a few short names are a row of buttons', () => {
     assert.ok(field.options.length <= 4, path);
   }
 });
+
+test('ui’s control hints map to the editor’s controls (Levuche/ui#133)', () => {
+  const base = {
+    name: 'kind',
+    label: 'Kind',
+    type: 'choice',
+    options: ['a', 'b', 'c', 'd', 'e', 'f'],
+  } as const;
+  const as = (control: string) =>
+    choiceControl({ ...base, control } as unknown as Parameters<
+      typeof choiceControl
+    >[0]);
+  assert.equal(as('tiles'), 'icons');
+  assert.equal(as('menu'), 'select');
+  assert.equal(as('segments'), 'segments');
+  assert.equal(as('swatches'), 'swatches');
+  assert.equal(as('chips'), 'segments');
+  // An unknown hint falls back to the editor's own choice.
+  assert.equal(as('dial'), 'select');
+});

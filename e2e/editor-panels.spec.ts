@@ -456,3 +456,64 @@ test('a group is one row that says what it holds, and opens (#181)', async ({
   await expect(card).toHaveAttribute('open', '');
   await expect(card.getByLabel(/^Name/)).toBeFocused();
 });
+
+test('on a phone, an open section fits the screen, keeps its tabs in view and passes axe (#182)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const id = await makeSite(page, 'Phone');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  const sideways = () =>
+    page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth
+    );
+  for (const name of ['Content', 'Style', 'More']) {
+    await profile.getByRole('tab', { name }).click();
+    await expect(profile.getByRole('tab', { name })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+    // Nothing on the tab pushes the page wider than the phone.
+    expect(await sideways(), `${name} scrolls sideways`).toBeLessThanOrEqual(0);
+    await expectNoA11yViolations(page, '[data-editor-block="creator-header"]');
+  }
+
+  // A row's label sits above its box at this width.
+  await profile.getByRole('tab', { name: 'Content' }).click();
+  const name = profile.getByLabel(/^Name \(needed\)$/);
+  const label = profile.locator('label', { hasText: /^Name/ }).first();
+  const [box, words] = await Promise.all([
+    name.boundingBox(),
+    label.boundingBox(),
+  ]);
+  expect(words!.y + words!.height).toBeLessThanOrEqual(box!.y + 1);
+
+  // Scrolled down the tab, the tabs stay at the top of the screen.
+  await profile.getByRole('tab', { name: 'Style' }).click();
+  await page.evaluate(() => window.scrollBy(0, 600));
+  const tabs = await profile.getByRole('tablist').boundingBox();
+  expect(tabs!.y).toBeGreaterThanOrEqual(0);
+  expect(tabs!.y).toBeLessThan(40);
+
+  // The colours pop over inside the screen: low on the screen, above
+  // the swatch.
+  const swatch = profile
+    .locator('[data-setting="nameTint"]')
+    .getByRole('button', { name: 'Choose a colour' });
+  await swatch.evaluate((one) =>
+    window.scrollBy(0, one.getBoundingClientRect().top - 600)
+  );
+  const under = (await swatch.boundingBox())!;
+  await swatch.click();
+  const colours = page.getByRole('dialog', { name: 'Own name colour' });
+  await expect(colours).toBeVisible();
+  const pop = (await colours.boundingBox())!;
+  expect(pop.x).toBeGreaterThanOrEqual(0);
+  expect(pop.x + pop.width).toBeLessThanOrEqual(360);
+  expect(pop.y).toBeGreaterThanOrEqual(0);
+  expect(pop.y + pop.height).toBeLessThanOrEqual(under.y);
+  await page.keyboard.press('Escape');
+});

@@ -94,7 +94,7 @@ export function FieldRow({
       data-row={layout}
       className={
         layout === 'inline'
-          ? 'grid grid-cols-1 gap-1.5 @min-[20rem]:grid-cols-[7.5rem_minmax(0,1fr)] @min-[20rem]:items-center @min-[20rem]:gap-x-3'
+          ? 'grid grid-cols-1 gap-1.5 @min-[22.5rem]:grid-cols-[7.5rem_minmax(0,1fr)] @min-[22.5rem]:items-center @min-[22.5rem]:gap-x-3'
           : layout === 'end'
             ? 'min-h-control grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5'
             : 'flex flex-col gap-1.5'

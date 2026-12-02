@@ -31,7 +31,8 @@ const SHOWS_WITH: Record<string, [string, (value: unknown) => boolean]> = {
 
 /**
  * The setting `field` depends on among `fields`, if any. ui's own `when`
- * hint (Levuche/ui#133) comes first, once it ships one.
+ * hint (Levuche/ui#133) comes first; `../name` (beside its group) isn't
+ * followed here, so such a field always shows.
  */
 export function dependsOn(
   field: SettingField,
@@ -50,13 +51,15 @@ export function fieldShows(
 ): boolean {
   const on = dependsOn(field, fields);
   if (!on) return true;
-  const hint = (field as { when?: { field?: unknown; is?: unknown } }).when;
-  if (hint && typeof hint.field === 'string') {
-    const value = values[on];
-    return 'is' in hint ? value === hint.is : filled(value) && value !== false;
-  }
   const other = fields.find((f) => f.name === on);
   const value =
     values[on] ?? (other && 'default' in other ? other.default : undefined);
+  // ui's hint (Levuche/ui#133): `is`, a list of values, or `filled`.
+  const hint = (field as { when?: { field?: unknown; is?: unknown } }).when;
+  if (hint && typeof hint.field === 'string') {
+    return Array.isArray(hint.is)
+      ? hint.is.includes(value)
+      : filled(value) && value !== false;
+  }
   return SHOWS_WITH[field.name][1](value);
 }
