@@ -1,6 +1,10 @@
 import type { NextConfig } from 'next';
 import { initOpenNextCloudflareForDev } from '@opennextjs/cloudflare';
 import { TAG_SCRIPT_ORIGINS } from '@buildbase/sdk/tracking';
+import {
+  NEW_RELIC_CONNECT_ORIGINS,
+  NEW_RELIC_SCRIPT_ORIGIN,
+} from './src/lib/new-relic.ts';
 
 /** Only app.levuche.com enforces the policy; app-dev and previews report. */
 const isProductionApp =
@@ -43,13 +47,25 @@ const cloudflareAnalytics = {
 const tagScriptHosts = [
   ...TAG_SCRIPT_ORIGINS,
   'https://googleads.g.doubleclick.net',
+  // Microsoft Clarity, which the SDK's list misses (#161).
+  'https://scripts.clarity.ms',
 ];
 const tagConnectHosts = [
   'https://ad.doubleclick.net',
   'https://*.google-analytics.com',
   'https://*.analytics.google.com',
   'https://www.google.com',
+  'https://*.clarity.ms',
 ];
+
+/**
+ * New Relic Browser (src/lib/new-relic.ts): where its agent loads from and
+ * the hosts it reports errors and timings to, in either account region.
+ */
+const newRelic = {
+  script: NEW_RELIC_SCRIPT_ORIGIN,
+  connect: NEW_RELIC_CONNECT_ORIGINS.join(' '),
+};
 
 /**
  * The Content-Security-Policy: only the hosts the app needs. Next.js and
@@ -61,11 +77,11 @@ const tagConnectHosts = [
  */
 const contentSecurityPolicy = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' ${stripe.script} ${cloudflareAnalytics.script} ${tagScriptHosts.join(' ')}`,
+  `script-src 'self' 'unsafe-inline' ${stripe.script} ${cloudflareAnalytics.script} ${newRelic.script} ${tagScriptHosts.join(' ')}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  `connect-src 'self' ${buildbaseApi} ${stripe.connect} ${cloudflareAnalytics.connect} ${tagConnectHosts.join(' ')}`,
+  `connect-src 'self' ${buildbaseApi} ${stripe.connect} ${cloudflareAnalytics.connect} ${newRelic.connect} ${tagConnectHosts.join(' ')}`,
   `frame-src 'self' https://www.youtube-nocookie.com ${stripe.frame}`,
   "object-src 'none'",
   "base-uri 'self'",

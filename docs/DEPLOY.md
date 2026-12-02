@@ -167,3 +167,30 @@ loads only on app.levuche.com; app-dev uses the dev client and stays
 untracked unless a tag is attached there too. The cookie banner asks before
 anything sets a cookie (Google tags start in Consent Mode with cookies off),
 and "Cookie settings" in the account menu opens it again.
+
+Microsoft Clarity is a tag in the same place, attached to the dev client
+first. Its hosts are in the CSP (`scripts.clarity.ms`, `*.clarity.ms`),
+which the SDK's own list misses.
+
+## Errors (New Relic)
+
+Errors and page timings from creators' browsers go to New Relic Browser
+(`src/lib/new-relic.ts`), the way Buildbase's own console does it. It is
+off until these repository variables are set; the dev deploy job passes
+them, production doesn't yet:
+
+| Variable                | What                                                 |
+| ----------------------- | ---------------------------------------------------- |
+| `NEW_RELIC_ACCOUNT_ID`  | the New Relic account id (a number)                  |
+| `NEW_RELIC_BROWSER_KEY` | the browser license key, `NRJS-…` (public by design) |
+| `NEW_RELIC_APP_ID`      | the app's own browser application id (a number)      |
+| `NEW_RELIC_REGION`      | `eu` for an EU account; empty for US                 |
+
+They come from New Relic's browser app setup ("copy/paste" method). The
+agent sets no cookies and records no sessions, so it isn't behind the
+cookie banner. It hides draft and upload tokens before anything leaves the
+page. `src/app/error.tsx` and `src/app/global-error.tsx` send the error
+with where it was caught and the code the page shows.
+
+Server errors from the Workers stay in Cloudflare's Workers observability.
+Sending them to New Relic too is a Cloudflare setting, not code: see #204.

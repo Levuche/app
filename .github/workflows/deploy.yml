@@ -48,6 +48,12 @@ jobs:
       # AI agents (docs/AGENTS.md): on for dev; production turns it on when
       # its own agent client and secrets are set.
       NEXT_PUBLIC_AGENTS: 'on'
+      # New Relic Browser (docs/DEPLOY.md): public ids, repository
+      # variables. Unset, the agent stays off. Production gets them later.
+      NEXT_PUBLIC_NEW_RELIC_ACCOUNT_ID: ${{ vars.NEW_RELIC_ACCOUNT_ID }}
+      NEXT_PUBLIC_NEW_RELIC_LICENSE_KEY: ${{ vars.NEW_RELIC_BROWSER_KEY }}
+      NEXT_PUBLIC_NEW_RELIC_APP_ID: ${{ vars.NEW_RELIC_APP_ID }}
+      NEXT_PUBLIC_NEW_RELIC_REGION: ${{ vars.NEW_RELIC_REGION }}
       # Optional: a Cloudflare Access service token, so the smoke test can
       # see past the team sign-in (docs/DEPLOY.md).
       CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
