@@ -2,19 +2,22 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  checkLegalForm,
+  checkLegalHref,
   checkoutLinks,
+  customLinks,
   detailsKindOf,
-  emptyLegalForm,
   formLinks,
   isLegalHref,
-  LEGAL_KINDS,
+  isLegalKind,
+  type LegalLinks,
   legalLinks,
   LEVUCHE_LEGAL,
+  MAX_CUSTOM_LINKS,
   MAX_LEGAL_HREF,
   policyCount,
   privacyReminder,
   readLegal,
+  withLegalLink,
 } from './legal.ts';
 
 // Stands in for @levuche/ui's isSafeHref (which plain Node can't load): the
@@ -119,41 +122,126 @@ test('Levuche’s own links point at levuche.com’s terms, privacy and cookies'
   );
 });
 
-test('the form keeps good links, drops empty boxes and says what to fix', () => {
+test('a pasted link has to be a full https link, and an empty one says what to do', () => {
+  assert.deepEqual(checkLegalHref(' https://sam.example/privacy ', safe), {
+    href: 'https://sam.example/privacy',
+  });
+  assert.match(checkLegalHref('', safe).error ?? '', /Write one here/);
+  assert.match(checkLegalHref('   ', safe).error ?? '', /https:\/\//);
+  assert.match(
+    checkLegalHref('http://sam.example/privacy', safe).error ?? '',
+    /starting with https:\/\//
+  );
+  assert.match(
+    checkLegalHref(`https://sam.example/${'a'.repeat(MAX_LEGAL_HREF)}`, safe)
+      .error ?? '',
+    /too long/
+  );
+  assert.ok(checkLegalHref('https://sam.example/p', refuseAll).error);
+  assert.equal(checkLegalHref(42, safe).href, undefined);
+});
+
+test('one link changes at a time, kinds by name and other pages by id', () => {
+  const start = { terms: 'https://sam.example/terms' };
   assert.deepEqual(
-    checkLegalForm(
-      {
-        privacy: ' https://sam.example/privacy ',
-        terms: '',
-        refund: '   ',
-        notice: 'https://sam.example/imprint',
-      },
-      safe
-    ),
+    withLegalLink(start, 'privacy', 'https://sam.example/privacy'),
     {
-      links: {
-        privacy: 'https://sam.example/privacy',
-        notice: 'https://sam.example/imprint',
-      },
+      terms: 'https://sam.example/terms',
+      privacy: 'https://sam.example/privacy',
     }
   );
+  assert.deepEqual(withLegalLink(start, 'terms', null), {});
+  // The links it was given stay as they were.
+  assert.deepEqual(start, { terms: 'https://sam.example/terms' });
 
-  const checked = checkLegalForm(
-    {
-      privacy: 'http://sam.example/privacy',
-      terms: `https://sam.example/${'a'.repeat(MAX_LEGAL_HREF)}`,
-      refund: 'https://sam.example/refunds',
-    },
-    safe
+  const one = withLegalLink(
+    start,
+    { id: 'ship1', title: 'Shipping' },
+    'https://sam.example/shipping'
   );
-  assert.equal(checked.links, undefined);
-  assert.deepEqual(Object.keys(checked.errors ?? {}), ['privacy', 'terms']);
-  assert.match(checked.errors?.privacy ?? '', /https:\/\//);
-  assert.match(checked.errors?.terms ?? '', /too long/);
+  assert.deepEqual(one?.custom, [
+    { id: 'ship1', title: 'Shipping', href: 'https://sam.example/shipping' },
+  ]);
+  const renamed = withLegalLink(
+    one!,
+    { id: 'ship1', title: 'Shipping and returns' },
+    'https://sam.example/ship'
+  );
+  assert.deepEqual(renamed?.custom, [
+    {
+      id: 'ship1',
+      title: 'Shipping and returns',
+      href: 'https://sam.example/ship',
+    },
+  ]);
+  // Removing the last other page leaves no empty list behind.
+  assert.deepEqual(withLegalLink(renamed!, { id: 'ship1' }, null), start);
+  // A page that isn't there can't be removed, and a new one needs a title.
+  assert.equal(withLegalLink(start, { id: 'gone' }, null), null);
+  assert.equal(withLegalLink(start, { id: 'new1' }, 'https://a.example'), null);
 
-  // Nothing sent takes every link off.
-  assert.deepEqual(checkLegalForm({}, safe), { links: {} });
-  assert.deepEqual(Object.keys(emptyLegalForm()), [...LEGAL_KINDS]);
+  let full: LegalLinks = {};
+  for (let i = 0; i < MAX_CUSTOM_LINKS; i++)
+    full = withLegalLink(
+      full,
+      { id: `p${i}`, title: `Page ${i}` },
+      `https://sam.example/${i}`
+    )!;
+  assert.equal(full.custom?.length, MAX_CUSTOM_LINKS);
+  assert.equal(
+    withLegalLink(full, { id: 'more', title: 'More' }, 'https://a.example'),
+    null
+  );
+});
+
+test('links to other pages are read with their titles, and bad ones left out', () => {
+  const legal = {
+    terms: 'https://sam.example/terms',
+    custom: [
+      {
+        id: 'ship1',
+        title: ' Shipping  and returns ',
+        href: 'https://sam.example/ship',
+      },
+      { id: 'ship1', title: 'Again', href: 'https://sam.example/again' },
+      { id: 'Bad id', title: 'Bad', href: 'https://sam.example/bad' },
+      { id: 'notitle', title: '', href: 'https://sam.example/x' },
+      { id: 'http', title: 'Plain', href: 'http://sam.example/x' },
+      { id: 'long', title: 'a'.repeat(81), href: 'https://sam.example/x' },
+      'not a link',
+      { id: 'rules', title: 'House rules', href: 'https://sam.example/rules' },
+    ],
+  };
+  assert.deepEqual(customLinks(legal, safe), [
+    {
+      id: 'ship1',
+      title: 'Shipping and returns',
+      href: 'https://sam.example/ship',
+    },
+    { id: 'rules', title: 'House rules', href: 'https://sam.example/rules' },
+  ]);
+  assert.deepEqual(readLegal(legal, safe), {
+    terms: 'https://sam.example/terms',
+    custom: customLinks(legal, safe),
+  });
+  // The four kinds' lists never carry other pages.
+  assert.deepEqual(
+    legalLinks(legal, safe).map((one) => one.kind),
+    ['terms']
+  );
+  assert.deepEqual(customLinks({ custom: 'no' }, safe), []);
+  assert.deepEqual(customLinks(null, safe), []);
+  assert.deepEqual(customLinks(legal, refuseAll), []);
+  const many = {
+    custom: Array.from({ length: 12 }, (_, i) => ({
+      id: `p${i}`,
+      title: `Page ${i}`,
+      href: `https://sam.example/${i}`,
+    })),
+  };
+  assert.equal(customLinks(many, safe).length, MAX_CUSTOM_LINKS);
+  assert.ok(isLegalKind('privacy'));
+  assert.ok(!isLegalKind('other'));
 });
 
 test('blocks that sell or collect details are told apart by their app props', () => {
@@ -237,18 +325,46 @@ test('a written Privacy policy ends the reminder once it has a published version
   );
 });
 
-test('policies count each kind once, written before linked', () => {
+test('policies count each kind once, as the footer shows them once published', () => {
+  const stamp = { number: 1 };
   const links = {
     privacy: 'https://sam.example/privacy',
     terms: 'https://sam.example/terms',
   };
   assert.equal(policyCount({}, safe), 0);
   assert.equal(policyCount(links, safe), 2);
-  // A written Privacy policy stands in for the link, as in the footer.
-  assert.equal(policyCount(links, safe, [{ kind: 'privacy' }]), 2);
+  // A published written Privacy policy stands in for the link.
   assert.equal(
-    policyCount(links, safe, [{ kind: 'privacy' }, { kind: 'other' }]),
+    policyCount(links, safe, [{ kind: 'privacy', newest: stamp }]),
+    2
+  );
+  assert.equal(
+    policyCount(links, safe, [
+      { kind: 'privacy', newest: stamp },
+      { kind: 'other', newest: stamp },
+    ]),
     3
   );
-  assert.equal(policyCount(links, refuseAll, [{ kind: 'other' }]), 1);
+  assert.equal(
+    policyCount(links, refuseAll, [{ kind: 'other', newest: stamp }]),
+    1
+  );
+  // A draft never goes out, so it counts for nothing yet.
+  assert.equal(policyCount({}, safe, [{ kind: 'other', newest: null }]), 0);
+  assert.equal(
+    policyCount(links, safe, [{ kind: 'privacy', newest: null }]),
+    2
+  );
+  // Links to other pages count too.
+  assert.equal(
+    policyCount(
+      {
+        custom: [
+          { id: 'a1', title: 'Shipping', href: 'https://sam.example/ship' },
+        ],
+      },
+      safe
+    ),
+    1
+  );
 });

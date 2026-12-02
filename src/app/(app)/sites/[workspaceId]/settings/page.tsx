@@ -1,6 +1,5 @@
 import { isSafeHref, qrEncode, qrSvg } from '@levuche/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { PowerIcon } from '@/components/app-icons';
 import { GuideLink } from '@/components/guide-link';
 import { SettingRow } from '@/components/setting-row';
@@ -11,8 +10,8 @@ import { requireUser } from '@/lib/buildbase';
 import { buttonClasses } from '@/lib/button';
 import { HOLD_DAYS, siteStore } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
-import { emptyLegalForm, legalLinks, readLegal } from '@/lib/legal';
-import { policyStanding } from '@/lib/policies';
+import { LEGAL_HINTS, LEGAL_KINDS, LEGAL_LABELS, readLegal } from '@/lib/legal';
+import { MAX_POLICIES, policyState } from '@/lib/policies';
 import { policyStore } from '@/lib/policy-store';
 import { shareCard, shareText } from '@/lib/sharing';
 import { shortLinkStore } from '@/lib/short-link-store';
@@ -22,7 +21,12 @@ import { database, getSite, SITE_EDIT } from '@/lib/sites';
 import { setSiteOffline } from '../actions';
 import { ChangeHandle } from '../change-handle';
 import { DeleteSite } from '../delete-site';
-import { PoliciesForm } from '../policies/policies-form';
+import {
+  type KindCard,
+  type PageCard,
+  PolicyCards,
+  type WrittenCard,
+} from '../policies/policy-cards';
 import { outcome } from '../publish/outcome';
 import {
   SearchSetting,
@@ -126,7 +130,39 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   const editable = can(SITE_EDIT);
   const address = siteAddress(site.handle);
   const saved = readLegal(legal, isSafeHref);
-  const policies = legalLinks(saved, isSafeHref);
+  // Your policies: each of the four kinds, written here or linked, then
+  // other pages, the same order as the page's footer.
+  const writtenCard = (
+    one: (typeof written)[number],
+    linked = false
+  ): WrittenCard => ({
+    id: one.id,
+    title: one.title,
+    address: `${address}/${one.slug}`,
+    state: policyState(one, linked),
+  });
+  const kinds: KindCard[] = LEGAL_KINDS.map((kind) => {
+    const mine = written.find((one) => one.kind === kind);
+    return {
+      kind,
+      label: LEGAL_LABELS[kind],
+      hint: LEGAL_HINTS[kind],
+      href: saved[kind],
+      written: mine ? writtenCard(mine, Boolean(saved[kind])) : undefined,
+    };
+  });
+  const pages: PageCard[] = [
+    ...written
+      .filter((one) => one.kind === 'other')
+      .map((one) => ({ written: writtenCard(one) })),
+    ...(saved.custom ?? []).map((link) => ({ link })),
+  ];
+  const policyNames = [
+    ...kinds.flatMap((one) =>
+      one.written ? [one.written.title] : one.href ? [one.label] : []
+    ),
+    ...pages.map((one) => one.written?.title ?? one.link?.title ?? ''),
+  ];
   const defaults = shareText({ blocks }, site.handle);
   const live = site.status === 'live';
   // Each short link with its QR code, drawn here so the page sends no
@@ -240,91 +276,25 @@ export default async function SettingsPage({ params, searchParams }: Props) {
           <SettingRow
             id="policies"
             title="Your policies"
-            value={
-              [
-                written.length ? listed(written.map((one) => one.title)) : null,
-                policies.length
-                  ? `${listed(policies.map((one) => one.label))} linked`
-                  : null,
-              ]
-                .filter(Boolean)
-                .join('. ') || 'None yet'
-            }
+            value={policyNames.length ? listed(policyNames) : 'None yet'}
             open={open('policies')}
           >
             <p className="m-0">
-              Write your policies here, such as a Privacy policy and Terms, or
-              link to ones you already have. Your page lists them at the bottom,
-              and Levuche’s own terms, privacy and cookie policy follow in small
-              print. Changes show on your page once you publish.
+              For each policy, link to one you already have or write one here.
+              Your page lists them at the bottom, and Levuche’s own terms,
+              privacy and cookie policy follow in small print. Changes show on
+              your page once you publish.
             </p>
-            {written.length ? (
-              <ul
-                data-policies
-                className="m-0 flex list-none flex-col gap-2 p-0"
-              >
-                {written.map((one) => {
-                  const standing = policyStanding(one);
-                  return (
-                    <li
-                      key={one.id}
-                      className="border-lv-border rounded-tile flex flex-col gap-1 border-2 p-3"
-                    >
-                      <Link
-                        href={`/sites/${workspaceId}/policies/${one.id}`}
-                        className="text-lv-link font-semibold break-words underline-offset-4 hover:underline"
-                      >
-                        {one.title}
-                      </Link>
-                      <span className="text-lv-text-2 text-small break-all">
-                        {address}/{one.slug}
-                      </span>
-                      <span className="text-small">{standing.live}</span>
-                      {standing.newer ? (
-                        <span className="text-lv-text-2 text-small">
-                          Newer: {standing.newer}
-                        </span>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : null}
-            {editable ? (
-              <Link
-                href={`/sites/${workspaceId}/policies/new`}
-                className={buttonClasses('outline', 'self-start')}
-              >
-                New policy
-              </Link>
-            ) : null}
-            <h3 className="text-body m-0 mt-2 font-semibold">
-              Links to policies on another site
-            </h3>
-            {editable ? (
-              <PoliciesForm
-                workspaceId={workspaceId}
-                initial={emptyLegalForm(saved)}
-              />
-            ) : policies.length ? (
-              <ul className="m-0 flex flex-col gap-2 pl-5">
-                {policies.map((one) => (
-                  <li key={one.kind}>
-                    <span className="font-semibold">{one.label}:</span>{' '}
-                    <a
-                      href={one.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-lv-link font-semibold break-all underline underline-offset-4"
-                    >
-                      {one.href}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="m-0">This page doesn’t link to any policies yet.</p>
-            )}
+            <GuideLink guide="policies" className="-ml-3 self-start" />
+            <PolicyCards
+              workspaceId={workspaceId}
+              editable={editable}
+              full={
+                written.length + (saved.custom?.length ?? 0) >= MAX_POLICIES
+              }
+              kinds={kinds}
+              pages={pages}
+            />
           </SettingRow>
 
           {can(BILLING_VIEW) ? (

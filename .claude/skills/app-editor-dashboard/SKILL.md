@@ -12,20 +12,20 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 
 ## Routes
 
-| Route                                     | File(s) in `src/app/`                                       | What                                                              |
-| ----------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------- |
-| `/`                                       | `(app)/page.tsx`                                            | 0 sites → `/new`; 1 → its Home; more → "Your sites" grid          |
-| `/new`                                    | `(app)/new/{page,new-site-form,actions}.tsx`                | name + handle with live check, `createSite`                       |
-| `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                      |
-| `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                       |
-| `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)           |
-| `/sites/[workspaceId]/settings`           | `settings/page.tsx`                                         | **Settings tab**: every setting, one row each, More closed        |
-| `/sites/[workspaceId]/policies`           | `policies/{page,policies-form,actions}.tsx`                 | redirects to Settings `?open=policies`; form and action live here |
-| `…/policies/new`, `…/policies/[policyId]` | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | a written policy (#10): pick a kind, then its editor and versions |
-| `/staff`, `/staff/reports/[id]`           | `(app)/staff/…`                                             | moderation (staff only)                                           |
-| `/report/[handle]`                        | `report/[handle]/…`                                         | public report form, no sign-in                                    |
-| `/draft/[token]`, `/preview`              |                                                             | private draft, sample page                                        |
-| `/help`, `/help/[guide]`                  | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                 |
+| Route                                     | File(s) in `src/app/`                                       | What                                                                |
+| ----------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------- |
+| `/`                                       | `(app)/page.tsx`                                            | 0 sites → `/new`; 1 → its Home; more → "Your sites" grid            |
+| `/new`                                    | `(app)/new/{page,new-site-form,actions}.tsx`                | name + handle with live check, `createSite`                         |
+| `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                        |
+| `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                         |
+| `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)             |
+| `/sites/[workspaceId]/settings`           | `settings/page.tsx`                                         | **Settings tab**: every setting, one row each, More closed          |
+| `/sites/[workspaceId]/policies`           | `policies/{page,policy-cards,policy-actions}.tsx`           | redirects to Settings `?open=policies`; cards and action live here  |
+| `…/policies/new`, `…/policies/[policyId]` | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | `new` redirects to Settings; a written policy's editor and versions |
+| `/staff`, `/staff/reports/[id]`           | `(app)/staff/…`                                             | moderation (staff only)                                             |
+| `/report/[handle]`                        | `report/[handle]/…`                                         | public report form, no sign-in                                      |
+| `/draft/[token]`, `/preview`              |                                                             | private draft, sample page                                          |
+| `/help`, `/help/[guide]`                  | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                   |
 
 ## Shell
 
@@ -152,8 +152,8 @@ what's my link. Visits and clicks join as a fourth with #27.
   address, Copy link, Download QR code and "Change where it goes"
   (`changeShortLink`, intent save or remove); then the "New short link"
   form (`addShortLink`); a note when the page isn't live),
-  **policies** (`PoliciesForm`; viewers a
-  read-only list), **payment** (`BILLING_VIEW` only, "Bought" / "Not bought
+  **policies** (`PolicyCards`, `policies/policy-cards.tsx`; viewers
+  see the cards with no forms), **payment** (`BILLING_VIEW` only, "Bought" / "Not bought
   yet", Buildbase's subscription tab). Then **More**, closed, holding
   `Part`s (`data-more`, h2): team, versions (`EarlierVersions`), private
   (`PrivateLink`, both in `versions.tsx`), tags (`TagLinksSetting`), search
@@ -440,11 +440,34 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
 
 ## Policies (Settings → "Your policies")
 
-The row lists the policies written in Levuche first (`policyStore.list`,
-each with `policyStanding`: what the live page shows and anything newer),
-then New policy, then the links form under "Links to policies on another
-site". New policy offers the four suggested kinds the page doesn't have,
-then Something else with a title (`createPolicy` picks a free address).
+One inline choice per policy (`PolicyCards`, `policy-cards.tsx`): a card
+(`li[data-policy=<kind>]`, h3) for each of the four kinds, then "Other
+pages" (`li[data-policy-page]`, h4) and the "Add another page" form. Each
+card is one `<form aria-label=<label or title>>` with a hidden `slot`
+(kind, `page:<id>` or `new`) and two or three submit buttons sending
+`intent`: link ("Use my link" / "Save link", primary), remove ("Remove
+link", danger) and write ("Write one here", outline, hidden when the page
+has `MAX_POLICIES` policies and linked pages together). So every choice
+works without script. `policyChoice` writes with `startPolicy` and
+redirects to the editor, or links/removes with `changeLegal` +
+`withLegalLink`. A written card shows `policyState` (one line: draft,
+published, on the page, and "your page shows your link instead" while a
+link stands in) and Open; a kind written and still linked offers "Remove
+the earlier link". Written policies have no Remove on the card; that's in
+the editor. Things that bit before and must not come back:
+
+- A kind that is both written and linked shows one card, never two
+  places; the footer shows the written one once it's on the page.
+- `footerPolicyLinks` orders the foot by `LEGAL_KINDS`, not by when each
+  policy was made, then other written pages, then custom links.
+- `policyCount` (First steps) counts only written policies with a
+  published version (`newest`), not drafts.
+- Never write the whole `legal` object from a form: `changeLegal` reads,
+  changes one slot and compares-and-sets, retrying, so another tab's link
+  isn't wiped.
+- A title for another page is required; there's no title box on the four
+  kinds.
+
 The editor (`policy-editor.tsx`, `aria-label="Your policy"`) saves the
 draft 1.2 s after typing stops by `requestSubmit(save)`, so Save draft
 works without script too. With script, `onSubmit` prevents the default
@@ -467,10 +490,12 @@ with Start a new version; `?version=N` reads an older one. Every policy
 screen says it's a starting point and not legal advice; never call a
 policy "compliant".
 
-The old `/policies` route only redirects. `PoliciesForm`: a box per policy (`type="url"`, `noValidate`, so the
-server's message is the one shown), hint under each label, errors per box
-with `aria-invalid`, `role="status"` / `role="alert"` scoped to the form
-(`aria-label="Your policy links"`). `savePolicies` checks `SITE_EDIT`.
+The old `/policies` and `/policies/new` routes only redirect. Link boxes
+are `type="url"`, `noValidate` (the server's message is the one shown),
+errors per box (`data-policy-error`) with `aria-invalid`, `role="status"` /
+`role="alert"` per card. e2e finds a card with
+`getByRole('form', { name, exact: true })` (`card()` in
+`e2e/policies.spec.ts`); policies.spec also runs on the tablet project.
 `PrivacyReminder` (`src/components/privacy-reminder.tsx`) shows on the
 editor and on Publish when a block sells or collects details and there's no
 Privacy policy link and no written Privacy policy with a published version

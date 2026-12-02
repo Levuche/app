@@ -348,14 +348,25 @@ Nothing reaches visitors until the site is published (see Publishing).
 
 ## Policies
 
-A creator writes policies in Levuche (Settings, "Your policies"; the
-tables are in [DATABASE](DATABASE.md)) and can also link Privacy policy,
-Terms, Refund policy and Legal notice pages they already have elsewhere
-(#10; the old `/policies` address redirects there). A link is
-a full `https://` link that @levuche/ui's `isSafeHref` also passes
-(`checkLegalForm` in `src/lib/legal.ts`); an empty box takes that link off.
-Admins and editors save (`savePolicies` checks `SITE_EDIT` on every call);
-viewers see the links.
+In Settings, "Your policies" has a card for each of Privacy policy, Terms,
+Refund policy and Legal notice, then "Other pages" (#10; the old
+`/policies` and `/policies/new` addresses redirect there). On each card the
+creator either links one they already have ("Use my link") or writes one in
+Levuche ("Write one here", which opens its editor; the tables are in
+[DATABASE](DATABASE.md)). "Add another page" does the same for any other
+page, with its own title: a linked one is kept in `sites.legal.custom`
+(`customLinks`, up to 10), a written one is a policy of kind `other`. A link
+is a full `https://` link that @levuche/ui's `isSafeHref` also passes
+(`checkLegalHref` in `src/lib/legal.ts`). One server action,
+`policyChoice` (`policies/policy-actions.ts`), takes `slot` and `intent`
+(link, remove or write), checks `SITE_EDIT` on every call, and changes the
+links with `changeLegal` (`src/lib/db.ts`), which compares and sets the
+`legal` JSON so two tabs never undo each other. Viewers see the cards with
+nothing to change.
+
+The page's foot lists the four kinds in that order (written shown one, else
+link), then written other pages, then linked other pages
+(`footerPolicyLinks`).
 
 - **Written policies on levuche.page.** Each policy a live page version
   pins (`version_policies`, read with `pinnedPolicies` in
