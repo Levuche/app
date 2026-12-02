@@ -621,7 +621,16 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
 - Where: right after the selected block (the profile when the editor
   opens), at the end when none is. `addAt` returns the new block. The grid
   places it on every screen (`besideLayouts`; a saved arrangement goes
-  through ui's `fitLayout`, which adds new blocks at the bottom).
+  through ui's `fitLayout`, which adds new blocks at the bottom). A block
+  added with `after` (Add below, a paste with a section selected,
+  Duplicate, which passes `copy`) is noted in the `added` ref; an effect
+  after the next render runs `placeAdded` (arrange-board.tsx) on each
+  screen with a saved arrangement: right under `after`, at its left edge
+  (`placeBelow` in arrange.ts), a copy at its original's size kept to
+  `limitsFor`, anything else at the size `fitLayout` gives, then saves it
+  through `changeLayout`. Screens the grid arranges need nothing. Don't
+  save an arrangement just because the editor opened: that would mark the
+  draft changed.
 - Arrange (#9): the preview header's **Arrange** (`[data-arrange-toggle]`,
   `beside` frame and editors only) swaps the preview for `ArrangeBoard`
   (`edit/arrange-board.tsx`, `[data-arrange=<screen>]`): its own "Arrange
