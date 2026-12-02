@@ -193,6 +193,90 @@ test('an unknown example starts the usual way', async ({ page }) => {
   await expect(page.locator('[data-starting-layouts]')).toBeVisible();
 });
 
+test('a new page offers examples under the form, and one starts the page', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  await page.goto('/new');
+  // A blank start stays first: the form, then the examples (#172).
+  const picker = page.locator('[data-example-picker]');
+  await expect(
+    picker.getByRole('heading', { name: 'Or start from an example' })
+  ).toBeVisible();
+  const examples = picker.locator('[data-example-list]').getByRole('link');
+  await expect(examples).toHaveCount(6);
+  await picker
+    .getByRole('button', { name: 'Fitness and wellness', exact: true })
+    .click();
+  await expect(
+    picker.getByRole('button', { name: 'Fitness and wellness', exact: true })
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(examples).toHaveCount(6);
+  await picker.getByRole('button', { name: 'Show 6 more' }).click();
+  await expect(examples).toHaveCount(12);
+  await expectNoA11yViolations(page);
+  const width = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth
+  );
+  expect(width).toBeLessThanOrEqual(0);
+
+  const name = (await examples.first().innerText()).trim();
+  await examples.first().click();
+  await expect(page).toHaveURL(/\/new\?example=fitness%2F/);
+  await expect(
+    page.getByRole('heading', { name: `Starting from ${name}` })
+  ).toBeVisible();
+  await expect(picker).toHaveCount(0);
+});
+
+test('the overview shows ideas, and adds one’s sections only when asked', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Kabir cooks');
+  const ideas = page.locator('[data-example-ideas]');
+  await expect(
+    ideas.getByRole('heading', { name: 'Ideas for your page' })
+  ).toBeVisible();
+  await expect(ideas.getByRole('listitem').getByRole('button')).toHaveCount(3);
+
+  // Looking changes nothing.
+  await ideas.getByRole('listitem').getByRole('button').first().click();
+  const sheet = page.locator('[data-sheet="example-idea"]');
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: 'Use this layout' }).click();
+  await sheet.getByRole('button', { name: 'Not now' }).click();
+  await expect(
+    sheet.getByRole('button', { name: 'Use this layout' })
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await page.goto(`/sites/${id}/edit`);
+  expect(await blockList(page)).toEqual([
+    'creator-header',
+    'social-icons',
+    'link-list',
+  ]);
+
+  // Asked twice, it adds the sections, empty, after the page's own.
+  await page.goto(`/sites/${id}`);
+  await ideas.getByRole('listitem').getByRole('button').first().click();
+  await sheet.getByRole('button', { name: 'Use this layout' }).click();
+  await sheet.getByRole('button', { name: 'Add the sections' }).click();
+  const status = sheet.getByRole('status');
+  await expect(status).toContainText(/Added \d+ sections/);
+  const added = Number(/Added (\d+)/.exec(await status.innerText())![1]);
+  await page.goto(`/sites/${id}/edit`);
+  const blocks = await blockList(page);
+  expect(blocks.slice(0, 3)).toEqual([
+    'creator-header',
+    'social-icons',
+    'link-list',
+  ]);
+  expect(blocks).toHaveLength(3 + added);
+  expect(blocks.filter((type) => type === 'creator-header')).toHaveLength(1);
+});
+
 test('blocks are added, moved and removed', async ({ page }) => {
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'Moving blocks');

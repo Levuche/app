@@ -26,6 +26,7 @@ import { SITE_STATUS } from '@/lib/site-status';
 import { database, getSite, purgeOldSites, SITE_EDIT } from '@/lib/sites';
 import { setSiteOffline } from './actions';
 import { DeletedSite } from './deleted-site';
+import { ExampleIdeas } from './example-ideas';
 import { FirstSteps } from './first-steps';
 import { PagePreview } from './page-preview';
 import { PausedNotice } from './paused-notice';
@@ -71,7 +72,8 @@ const when = (iso: string) =>
  * none when all is done), and what's my link (to copy or share). Everything
  * set once or rarely is in Settings; editing is the Page tab. Under the
  * status, which version visitors see and when it was published (#21,
- * #25). Visits and clicks join as a fourth answer with #27.
+ * #25). Visits and clicks join as a fourth answer with #27. Last, for
+ * editors, a few example pages to borrow sections from (#172).
  */
 export default async function SitePage({ params, searchParams }: Props) {
   const { site, role, can } = await getSite((await params).workspaceId, true);
@@ -294,6 +296,10 @@ export default async function SitePage({ params, searchParams }: Props) {
                 share={live ? (next ? 'outline' : 'primary') : undefined}
               />
             </section>
+
+            {editor && !paused ? (
+              <ExampleIdeas workspaceId={workspaceId} />
+            ) : null}
           </div>
 
           <aside
