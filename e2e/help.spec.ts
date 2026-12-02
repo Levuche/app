@@ -17,6 +17,8 @@ const GUIDES = [
   'Short links and QR codes',
   'Sharing a preview link',
   'Versions of your page',
+  // Built with NEXT_PUBLIC_AGENTS=on, as e2e.env and the previews are.
+  'AI agents',
 ];
 
 const guideList = (page: Page) => page.locator('[data-help-guides] > li');

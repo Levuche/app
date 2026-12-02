@@ -7,8 +7,8 @@ import { buildbaseEnvironmentId } from '@levuche/kit';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { useConsentCategories } from '@/hooks/use-consent-categories';
-import { buildbase, isAuthConfigured } from '@/lib/buildbase-config';
-import { site } from '@/lib/site';
+import { agentsOn, buildbase, isAuthConfigured } from '@/lib/buildbase-config';
+import { appUrl, site } from '@/lib/site';
 
 const json = { 'Content-Type': 'application/json' };
 
@@ -17,12 +17,26 @@ const json = { 'Content-Type': 'application/json' };
  * made through the app (src/app/(app)/new) and deleted through #26, so the
  * switcher's "Create workspace" and the settings' danger zone are hidden,
  * and no plan picker opens by itself (a page is bought on its own, #19).
+ * Connected agents shows only where agents can connect (`agentsOn`).
  */
 const ui = {
   workspaceSwitcher: { createButton: false },
-  settings: { sections: { danger: false } },
+  settings: { sections: { danger: false, 'connected-agents': agentsOn } },
   behavior: { autoOpenPlanDialog: false },
 };
+
+/**
+ * The agent server, for Connected agents' "Connect an agent" guide: the
+ * address to paste into ChatGPT, Claude or another AI app, and our own help
+ * guide (docs/help/ai-agents.md) as its "Learn more".
+ */
+const mcp = agentsOn
+  ? {
+      url: `${appUrl}/mcp`,
+      name: site.name,
+      docsUrl: `${appUrl}/help/ai-agents`,
+    }
+  : undefined;
 
 /** POSTs JSON to one of the app's /api/auth routes. */
 async function post(path: string, body: unknown) {
@@ -63,6 +77,7 @@ export function BuildbaseProvider({ children }: { children: React.ReactNode }) {
       orgId={buildbase.orgId}
       environment={buildbase.environment}
       ui={ui}
+      mcp={mcp}
       // Loads the tags attached to the app's sign-in client in the Buildbase
       // console (Settings > Tracking & tags): GA4, Google Ads, the Meta,
       // LinkedIn, X and TikTok pixels and the rest. Google tags start with

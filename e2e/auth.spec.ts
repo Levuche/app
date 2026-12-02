@@ -46,6 +46,8 @@ test('a session shows the app and account menu', async ({ page, context }) => {
 
   await page.getByRole('button', { name: 'Sam Rivera' }).click();
   await expect(page.getByText('sam@example.com')).toBeVisible();
+  // Connected agents, with agents on in the e2e build.
+  await expect(page.getByRole('button', { name: 'AI agents' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   await expectNoA11yViolations(page);
 

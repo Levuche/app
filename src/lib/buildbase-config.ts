@@ -22,3 +22,11 @@ export const isAuthConfigured = Boolean(
   buildbase.clientId &&
   buildbase.redirectUrl
 );
+
+/**
+ * Whether creators can connect AI agents here (docs/AGENTS.md): the
+ * Connected agents screen, its "Connect an agent" guide, the account menu's
+ * AI agents and the help guide. On for the dev app once its agent client and
+ * secrets are set up; production turns it on when its own are.
+ */
+export const agentsOn = process.env.NEXT_PUBLIC_AGENTS?.trim() === 'on';
