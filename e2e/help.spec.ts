@@ -12,6 +12,7 @@ const GUIDES = [
   'Signing in to Levuche',
   'Your pages',
   'Editing your page',
+  'Your brand',
   'Publishing your page',
   'Your policies',
   'Short links and QR codes',
@@ -232,6 +233,11 @@ test.describe('from the app', () => {
     await expect(
       page.getByRole('link', { name: 'Help: Editing your page' })
     ).toHaveAttribute('href', '/help/editing');
+
+    await page.goto(`${overview}/brand`);
+    await expect(
+      page.getByRole('link', { name: 'Help: Your brand' })
+    ).toHaveAttribute('href', '/help/brand');
 
     await page.goto(`${overview}/publish`);
     const help = page.getByRole('link', { name: 'Help: Publishing your page' });

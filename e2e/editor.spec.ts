@@ -55,6 +55,42 @@ const blockList = (page: Page) =>
       items.map((item) => item.getAttribute('data-editor-block'))
     );
 
+test('a creator starts a page from the video layout (#18)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  await page.goto('/new');
+  const layouts = page.locator('[data-starting-layouts]');
+  // Links is picked to begin with, and every layout says what it holds.
+  await expect(
+    layouts.getByRole('radio', { name: 'Links', exact: true })
+  ).toBeChecked();
+  await expect(layouts.getByRole('radio')).toHaveCount(4);
+  await expectNoA11yViolations(page);
+
+  await page.getByLabel('Page name').fill('Theo films');
+  await page.getByLabel('Address').fill(newHandle());
+  // The drawing covers the radio itself, as the label it is.
+  await layouts.locator('[data-layout="video"]').click();
+  await expect(
+    layouts.getByRole('radio', { name: 'Video creator' })
+  ).toBeChecked();
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await page.goto(page.url().replace(/\/brand\?start=1$/, '/edit'));
+
+  // The video waits first, then the accounts and links, all empty.
+  expect(await blockList(page)).toEqual([
+    'creator-header',
+    'youtube-video',
+    'social-icons',
+    'link-list',
+  ]);
+  await expect(page.locator('[data-preview-screen]')).toContainText(
+    'Add links to show this section.'
+  );
+});
+
 test('a creator fills in their links and sees them in the preview', async ({
   page,
   isMobile,
@@ -569,7 +605,19 @@ test('a creator picks a look, a colour and a layout on the Design tab (#3)', asy
 
   // Another look, then a colour of the creator's own and one column.
   await page.locator('[data-look="clean"]').click();
+  // A ready colour is one tap, and shows which one is in use.
+  const accents = page.getByRole('group', { name: 'Ready accent colours' });
+  await accents.getByRole('button', { name: 'Violet' }).click();
+  await expect(page.getByLabel('Buttons and links')).toHaveValue('#7c3aed');
+  await expect(accents.getByRole('button', { name: 'Violet' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
   await page.getByLabel('Buttons and links').fill('#1d4ed8');
+  await expect(accents.getByRole('button', { name: 'Violet' })).toHaveAttribute(
+    'aria-pressed',
+    'false'
+  );
   await expect(
     page.getByRole('button', { name: 'Use Clean’s colours again' })
   ).toBeVisible();
@@ -783,6 +831,55 @@ test('a creator uploads a profile picture (#24)', async ({ page, request }) => {
   // A picture that isn't kept isn't there.
   const missing = await request.get(`${APP}/files/${randomUUID()}`);
   expect(missing.status()).toBe(404);
+});
+
+test('a picture is one row: a thumbnail, Upload, Replace, Remove and an address (#179)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  await makeSite(page, 'Asha draws');
+  await page
+    .getByRole('navigation', { name: 'Your page' })
+    .getByRole('link', { name: 'Page' })
+    .click();
+  const row = page.locator('[data-setting="avatar"]');
+  const address = page.getByLabel(/^Profile picture/);
+  await expect(address).toBeHidden();
+  await expect(row.locator('img')).toHaveCount(0);
+
+  // A file dropped on the row uploads and shows as the thumbnail.
+  const files = await page.evaluateHandle((data) => {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const dropped = new DataTransfer();
+    dropped.items.add(new File([bytes], 'me.png', { type: 'image/png' }));
+    return dropped;
+  }, PNG.toString('base64'));
+  await row
+    .locator('[data-picture-row]')
+    .dispatchEvent('drop', { dataTransfer: files });
+  await expect(row.getByRole('status')).toHaveText('Uploaded.');
+  await expect(row.locator('img')).toHaveAttribute(
+    'src',
+    new RegExp(`^${APP}/files/`)
+  );
+  await expect(address).toHaveValue(new RegExp(`^${APP}/files/`));
+  await expect(page.getByLabel('Replace profile picture')).toBeAttached();
+  await saved(page);
+
+  // Remove takes it away; Upload is back.
+  await row.getByRole('button', { name: 'Remove profile picture' }).click();
+  await expect(row.locator('img')).toHaveCount(0);
+  await expect(page.getByLabel('Upload profile picture')).toBeAttached();
+  await saved(page);
+
+  // An address is pasted in its own box, made a full link when left.
+  await row.getByRole('button', { name: 'Use an address' }).click();
+  await expect(address).toBeVisible();
+  await address.fill('example.com/a.jpg');
+  await address.blur();
+  await expect(address).toHaveValue('https://example.com/a.jpg');
+  await saved(page);
+  await expectNoA11yViolations(page);
 });
 
 test('a creator runs two colours behind the page (#3)', async ({ page }) => {

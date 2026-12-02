@@ -4,11 +4,16 @@
  * reads them into a small tree the Help screen draws, and searches them.
  *
  * Only a small part of Markdown is read: headings, paragraphs, lists,
- * **strong**, *emphasis*, `code`, code blocks and links. Nothing in a file is
+ * **strong**, *emphasis*, `code`, code blocks, links and pictures. Nothing in a file is
  * ever drawn as HTML: a tag is kept as plain text, and React escapes it like
  * any other words. A link opens only when it is https, another guide
  * (`sites.md`), a place on the page (`#heading`) or a path in the app
  * (`/new`); any other link keeps its words and loses the link.
+ *
+ * A picture is a line of its own, `![What it shows](pictures/<name>.png)`,
+ * naming a file in public/guide-pictures/ (taken by
+ * e2e/help-pictures.spec.ts, all PICTURE_SIZE). Its words are its alt text
+ * and can't be empty; any other picture line stays as plain words.
  *
  * Plain data and functions with no Next.js in them, so they run on the
  * server, in the browser and in tests (src/lib/help.test.ts).
@@ -25,7 +30,21 @@ export type Block =
   | { type: 'heading'; level: 1 | 2 | 3 | 4; id: string; children: Inline[] }
   | { type: 'paragraph'; children: Inline[] }
   | { type: 'list'; ordered: boolean; start: number; items: Inline[][] }
-  | { type: 'code'; text: string };
+  | { type: 'code'; text: string }
+  | { type: 'picture'; src: string; alt: string };
+
+/**
+ * Every guide picture's size, in pixels: a desktop screen at 1280 × 800,
+ * which the Help screen draws scaled down to fit.
+ */
+export const PICTURE_SIZE = { width: 1280, height: 800 } as const;
+
+/** Where guide pictures are served from: public/guide-pictures/. */
+export const PICTURE_PATH = '/guide-pictures/';
+
+/** `![alt](pictures/name.png)` on a line of its own. */
+const PICTURE =
+  /^!\[([^\]]*\S[^\]]*)\]\((?:\.\/)?pictures\/([a-z0-9]+(?:-[a-z0-9]+)*\.png)\)$/;
 
 /** What the search looks through, and what the list of guides shows. */
 export interface GuideEntry {
@@ -321,6 +340,17 @@ export function parseMarkdown(source: string): Block[] {
       continue;
     }
 
+    const picture = PICTURE.exec(line.trim());
+    if (picture) {
+      endParagraph();
+      blocks.push({
+        type: 'picture',
+        src: `${PICTURE_PATH}${picture[2]}`,
+        alt: picture[1].trim(),
+      });
+      continue;
+    }
+
     const heading = HEADING.exec(line);
     if (heading) {
       endParagraph();
@@ -388,6 +418,10 @@ export function parseMarkdown(source: string): Block[] {
 /** The words in some blocks, as one plain string. */
 function blocksText(blocks: Block[]): string {
   return blocks
+    .filter(
+      (block): block is Exclude<Block, { type: 'picture' }> =>
+        block.type !== 'picture'
+    )
     .map((block) =>
       block.type === 'code'
         ? block.text

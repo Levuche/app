@@ -7,20 +7,22 @@ import { readDesign } from '@/lib/design';
 import { exampleFrom, siteStart } from '@/lib/example-start';
 import { handleProblem, siteAddress } from '@/lib/handle';
 import { database } from '@/lib/sites';
+import { type StartingLayoutId, startingLayout } from '@/lib/starter';
 
 export interface NewSiteState {
   name: string;
   handle: string;
+  layout: StartingLayoutId;
   error?: string;
 }
 
 /**
  * Makes a site: a Buildbase workspace named after it, then its row, handle
- * and home page, with the starting layout, in the database. From an example
- * (the form's `example`, #171), the home page starts with the example's
- * sections, with nothing made up in them, and the site with its theme. If
- * the handle is taken, the workspace is deleted again, so a workspace never
- * stands without its site.
+ * and home page, with the starting layout they picked, in the database.
+ * From an example (the form's `example`, #171), the home page starts with
+ * the example's sections instead, with nothing made up in them, and the site
+ * with its theme. If the handle is taken, the workspace is deleted again, so
+ * a workspace never stands without its site.
  */
 export async function createSite(
   _: NewSiteState,
@@ -31,7 +33,8 @@ export async function createSite(
   const handle = String(form.get('handle') ?? '')
     .trim()
     .toLowerCase();
-  const typed = { name, handle };
+  const layout = startingLayout(form.get('layout'));
+  const typed = { name, handle, layout };
   if (!name || name.length > 60)
     return { ...typed, error: 'Give your page a name of up to 60 characters.' };
   const problem = handleProblem(handle);
@@ -58,7 +61,7 @@ export async function createSite(
     throw error;
   }
 
-  const start = siteStart(name, exampleFrom(form.get('example')));
+  const start = siteStart(name, exampleFrom(form.get('example')), layout);
   const store = siteStore(await database(), { workspaceId });
   const site = await store
     .create(handle, start.blocks)

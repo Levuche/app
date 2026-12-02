@@ -6,7 +6,11 @@ import {
   type Example,
   type SiteTheme,
 } from '@levuche/ui';
-import { starterBlocks, type StarterBlock } from './starter.ts';
+import {
+  starterBlocks,
+  type StarterBlock,
+  type StartingLayoutId,
+} from './starter.ts';
 
 /*
  * Starting a new page from one of levuche.com's example pages (#171). Kept
@@ -33,11 +37,15 @@ export interface SiteStart {
 
 /**
  * A new page's start: the example's sections and theme with its made-up
- * words, links and pictures taken out (exampleStarter), or the usual three
- * sections.
+ * words, links and pictures taken out (exampleStarter), or the starting
+ * layout they picked (the default one when none).
  */
-export function siteStart(siteName: string, example?: Example): SiteStart {
-  if (!example) return { blocks: starterBlocks(siteName) };
+export function siteStart(
+  siteName: string,
+  example?: Example,
+  layout?: StartingLayoutId
+): SiteStart {
+  if (!example) return { blocks: starterBlocks(siteName, layout) };
   return {
     blocks: exampleStarter(example, { name: siteName }),
     theme: exampleTheme(example),

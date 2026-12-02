@@ -1,3 +1,5 @@
+import { TrackedSubmit } from '@/components/tracked-submit';
+import { TrackOutcome } from '@/components/track-outcome';
 import { isSafeHref, qrEncode, qrSvg } from '@levuche/ui';
 import type { Metadata } from 'next';
 import { PowerIcon } from '@/components/app-icons';
@@ -192,6 +194,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
 
   return (
     <>
+      <TrackOutcome workspaceId={workspaceId} done={first(query.done)} />
       <SiteTabs workspaceId={workspaceId} current="settings" />
       <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
         <div className="flex max-w-2xl flex-wrap items-end justify-between gap-2">
@@ -382,13 +385,13 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                       ? 'Visitors see that your page isn’t available until you put it back. Nothing is deleted.'
                       : 'Your last published version goes live again at the same link.'}
                   </p>
-                  <button
-                    type="submit"
+                  <TrackedSubmit
+                    event={live ? 'went_offline' : undefined}
                     className={buttonClasses(live ? 'danger' : 'outline')}
                   >
                     <PowerIcon />
                     {live ? 'Take your page down' : 'Put back online'}
-                  </button>
+                  </TrackedSubmit>
                 </form>
               </Part>
             ) : null}

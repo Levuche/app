@@ -321,3 +321,40 @@ test('a link card starts with the site’s name and fills in from the page (#5)'
       .getByRole('link', { name: /bakery\.example/ })
   ).toBeVisible();
 });
+
+test('a link card reads its page again when asked (#5)', async ({ page }) => {
+  await openEditor(page, 'Fresh card');
+  // The page can't be read at first, then has a title and a line.
+  let answer: object = { error: 'That link’s page couldn’t be read.' };
+  await page.route('**/api/sites/*/link-card', (route) =>
+    route.fulfill({ json: answer })
+  );
+
+  await focusNothing(page);
+  await paste(page, 'https://bakery.example/cakes');
+  await page
+    .getByRole('menu', { name: 'Add this link as' })
+    .getByRole('menuitem', { name: /^Link card\b/ })
+    .click();
+  await saved(page);
+
+  const again = page.locator('[data-read-again]');
+  const button = again.getByRole('button', { name: 'Read the page again' });
+  await button.click();
+  await expect(again.getByRole('status')).toHaveText(
+    'That link’s page couldn’t be read. The card stays as it was.'
+  );
+
+  answer = { ok: { title: 'Riya’s cakes', detail: 'Fresh every morning.' } };
+  await button.click();
+  await expect(again.getByRole('status')).toHaveText(
+    'Updated from the page as it is now.'
+  );
+  await expect(page.getByLabel(/^Title/)).toHaveValue('Riya’s cakes');
+  await saved(page);
+
+  await button.click();
+  await expect(again.getByRole('status')).toHaveText(
+    'Already up to date with the page.'
+  );
+});
