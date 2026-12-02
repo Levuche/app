@@ -190,8 +190,37 @@ export const CREATOR_SELLING_WORDS = {
      */
     comesNext:
       'Putting things on sale comes next, so this section can’t go on a page yet.',
-    agentComesNext:
-      'Putting things on sale comes next: this section can’t be added yet.',
+  },
+
+  /**
+   * What an AI agent reads about selling (#193, plan D10): it may add a
+   * selling section and read the selling status; the creator does every
+   * step that commits. Agents pass these on to the creator, so they're
+   * checked like the rest. Not on a board.
+   */
+  agent: {
+    /** A selling section in list_sections and get_section_catalog. */
+    canAdd:
+      'You can add it with add_section. It reads “Not on sale yet · added by your assistant” until the creator picks the product in Levuche and puts it on sale there.',
+    /** add_section's answer for a selling section. */
+    added:
+      'Added, not on sale. Tell the creator: they pick the product in Levuche and put it on sale there; you can’t.',
+    /** settingsProblems: a setting only the creator's product sets. */
+    creatorsSetting: (name: string) =>
+      `“${name}” is the creator’s to set, in Levuche: they pick the product, and its price comes with it.`,
+    /** add_section or get_section_schema on a page that doesn't sell. */
+    notOnThisPage:
+      'This page doesn’t show selling sections. Call list_sections with its site_id for the ones it does.',
+    /** get_selling_status. */
+    status: {
+      notInPilot: 'This page doesn’t sell: selling isn’t open to it yet.',
+      next: 'Only the creator agrees to the Seller terms, sets up payments, picks products and puts them on sale, in Levuche. Tell them what’s left; don’t try it yourself.',
+      feeRule:
+        'Levuche takes a small fee on each sale, only when the creator sells. The creator sees the numbers in Levuche before anything goes on sale; don’t quote one.',
+    },
+    /** publish_draft or rollback_version when the live page sells. */
+    liveSells:
+      'The live page sells, so only the creator can change what’s live, from the Publish screen in Levuche.',
   },
 
   /** Start selling, /sites/<id>/selling (StartSellingFlow). */

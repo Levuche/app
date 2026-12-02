@@ -245,7 +245,8 @@ confirmationIds)` inserts `version_sales` rows for the selling checks'
   seller and items, `packs()` and `termsVersions()`. Pass `packs` (from
   `getSite()` or the agent's site access, `ownedPacks(entitlement)`) to
   `sellingSources` wherever the checks run (editor, Publish page and
-  action, `publish_site`); left out, it is `NO_PACKS_SOLD` and every pack
+  action, `publish_site`, `get_selling_status`); the Seller terms card
+  reads no packs. Left out, it is `NO_PACKS_SOLD` and every pack
   section is held back. `termsVersions()` reads
   (`SELLER_TERMS_VERSIONS`). Tests stub them; the D1 contract test is
   `src/lib/selling/publish-gates.test.ts`.

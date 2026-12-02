@@ -16,6 +16,7 @@ import { PACKS, packsShown } from '@/lib/packs';
 import { ownFiles } from '@/lib/publish';
 import { loadSellingContext, sellingSources } from '@/lib/selling';
 import { needsSellingCheck } from '@/lib/selling/gates';
+import { addedByAgents } from '@/lib/selling/sale-note';
 import { sellingVisible } from '@/lib/selling/switches';
 import { database, getSite, listAddOns, SITE_EDIT } from '@/lib/sites';
 import { FreshEditor } from './fresh-editor';
@@ -118,6 +119,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             readOnly={!can(SITE_EDIT)}
             selling={sellingVisible(site, process.env)}
             packs={packsShown(packs, offers)}
+            addedByAgents={[...addedByAgents(agentChanges)]}
             heading={<h1 className="text-title m-0">Edit your page</h1>}
             help={<GuideLink guide="editing" />}
             notice={<PrivacyReminder why={remind} workspaceId={workspaceId} />}

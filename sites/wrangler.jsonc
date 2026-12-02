@@ -3,6 +3,7 @@
   // The sites Worker (#23): every published creator site, apart from the
   // app (docs/SITES.md, "Serving sites"). It reads the app's database and
   // writes only a short link's click count; it keeps no request logs.
+  // Page views and clicks go to Analytics Engine (PAGE_STATS, #167).
   // Deployed by .github/workflows/deploy.yml; no secrets belong in this
   // file.
   "name": "levuche-sites",
@@ -44,6 +45,13 @@
       "database_id": "1b7f401f-6ef9-4dda-83e7-a7f45f7aaa75",
     },
   ],
+  // Page views and short-link clicks, one data point each, with no IP,
+  // user agent, query string or cookie (sites/src/stats.ts, docs/SITES.md
+  // "Page stats"). The dataset is made on its first write. Bindings aren't
+  // inherited, so the dev env names its own.
+  "analytics_engine_datasets": [
+    { "binding": "PAGE_STATS", "dataset": "levuche_page_stats" },
+  ],
   "env": {
     // The dev Worker: one levuche.com address, with the handle as the first
     // part of the path (sites-dev.levuche.com/<handle>), reading the dev
@@ -64,6 +72,9 @@
           "database_name": "levuche-app-dev",
           "database_id": "4ee5a7b5-da54-41f2-920f-fff0a7f0bbea",
         },
+      ],
+      "analytics_engine_datasets": [
+        { "binding": "PAGE_STATS", "dataset": "levuche_page_stats_dev" },
       ],
     },
   },
