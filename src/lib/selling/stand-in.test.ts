@@ -1,0 +1,408 @@
+// The stand-in Buildbase's selling routes (e2e/stand-in-selling.mjs, #185)
+// checked against Buildbase's published API contract (contract.ts), so the
+// end-to-end tests never pass against answers Buildbase wouldn't give.
+//
+// After phase 0, recorded dev answers go in fixtures/, one file per
+// operation and status: <operationId>.<status>.json, for example
+// items.get.200.json. Scrub every id, email and name before committing
+// (ids to made-up 24-hex values such as 000000000000000000000001, emails to
+// someone@example.com). Each fixture is then checked against the contract,
+// and the stand-in's answer to the same operation and status against the
+// fixture's shape, key by key.
+//
+// Run with `npm test`, or alone with
+// `node --test src/lib/selling/stand-in.test.ts`.
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import {
+  createSelling,
+  SELLER_STATES,
+  STAND_IN_ORG,
+} from '../../../e2e/stand-in-selling.mjs';
+import { OPERATIONS, orgNotFound, type OperationId } from './contract.ts';
+import { schemaProblems, shapeDifferences } from './schema-check.ts';
+
+type Answer = { status: number; body: unknown };
+type Item = {
+  _id: string;
+  variants: { id: string; prices: { id: string; amount?: number }[] }[];
+};
+type Checkout = { order: { _id: string }; url: string | null; token: string };
+
+const HOST = 'http://localhost:3101';
+const API_TOKEN = `${STAND_IN_ORG}:e2e-not-a-key`;
+const selling = createSelling({ host: HOST, apiToken: API_TOKEN });
+/** The first answer the stand-in gave for each operation and status. */
+const seen = new Map<string, unknown>();
+
+async function call(
+  method: string,
+  path: string,
+  given: {
+    body?: unknown;
+    headers?: Record<string, string>;
+    query?: string;
+  } = {}
+): Promise<Answer> {
+  const answer = await selling.route(method, path, {
+    headers: given.headers ?? {},
+    query: new URLSearchParams(given.query ?? ''),
+    body: async () => given.body ?? {},
+    member: () => undefined,
+  });
+  assert.ok(answer, `${method} ${path} is a stand-in route`);
+  return answer as Answer;
+}
+
+/** Fails unless the answer is one the operation's contract describes. */
+function fits(operation: OperationId, answer: Answer, status: number) {
+  assert.equal(answer.status, status, JSON.stringify(answer.body));
+  const answers: Partial<Record<number, unknown>> =
+    OPERATIONS[operation].answers;
+  const schema = answers[status];
+  assert.ok(schema, `${operation} answers ${status} in the contract`);
+  assert.deepEqual(
+    schemaProblems(schema as Parameters<typeof schemaProblems>[0], answer.body),
+    [],
+    `${operation} ${status} fits the contract`
+  );
+  const key = `${operation}.${status}`;
+  if (!seen.has(key)) seen.set(key, answer.body);
+}
+
+const session = { 'x-session-id': 'e2e-buyer' };
+const getItem = (id: string) =>
+  call('GET', `/api/v1/public/items/${id}`, { headers: session });
+const checkout = (id: string, body: Record<string, unknown> = {}) =>
+  call('POST', `/api/v1/guest/${STAND_IN_ORG}/items/${id}/checkout`, {
+    body: {
+      successUrl: 'http://localhost:3102/buy/done',
+      cancelUrl: 'http://localhost:3102/buy',
+      name: 'Test Buyer',
+      email: 'buyer@example.com',
+      ...body,
+    },
+  });
+
+let workspaceCount = 0;
+/** A new workspace with a ready seller and one item on sale. */
+async function shop(item: Record<string, unknown> = {}) {
+  workspaceCount += 1;
+  const workspaceId = `ws${String(workspaceCount).padStart(22, '0')}`;
+  await call('POST', '/e2e/seller', { body: { workspaceId, state: 'ready' } });
+  const made = await call('POST', '/e2e/item', {
+    body: { workspaceId, ...item },
+  });
+  const { id } = made.body as { id: string };
+  return { workspaceId, id };
+}
+
+test('an item on sale reads as Buildbase answers it', async () => {
+  const { id, workspaceId } = await shop({ title: 'Wallpaper pack' });
+  const answer = await getItem(id);
+  fits('items.get', answer, 200);
+  const item = answer.body as Item & {
+    title: string;
+    seller: { subject: { type: string; id: string } };
+  };
+  assert.equal(item.title, 'Wallpaper pack');
+  assert.deepEqual(item.seller.subject, { type: 'workspace', id: workspaceId });
+});
+
+test('an item read without a credential is refused, as Buildbase does', async () => {
+  const { id } = await shop();
+  const answer = await call('GET', `/api/v1/public/items/${id}`);
+  assert.deepEqual(answer, { status: 401, body: 'Unauthorized' });
+});
+
+test('a removed or unknown item is not found, a bad id is refused', async () => {
+  const { id } = await shop();
+  await call('POST', '/e2e/item', { body: { id, state: 'removed' } });
+  fits('items.get', await getItem(id), 404);
+  fits('items.get', await getItem('0'.repeat(24)), 404);
+  fits('items.get', await getItem('not-an-id'), 400);
+  fits('storefront.items.checkout.create', await checkout(id), 404);
+});
+
+test('a price change retires the old price', async () => {
+  const { id } = await shop({ amount: 1500 });
+  const before = (await getItem(id)).body as Item;
+  const old = before.variants[0].prices[0];
+  await call('POST', '/e2e/item', { body: { id, amount: 1800 } });
+  const after = await getItem(id);
+  fits('items.get', after, 200);
+  const prices = (after.body as Item).variants[0].prices;
+  assert.equal(prices.length, 1);
+  assert.equal(prices[0].amount, 1800);
+  assert.notEqual(prices[0].id, old.id);
+  fits(
+    'storefront.items.checkout.create',
+    await checkout(id, { priceId: old.id }),
+    422
+  );
+  fits(
+    'storefront.items.checkout.create',
+    await checkout(id, { amount: 1500 }),
+    422
+  );
+  fits(
+    'storefront.items.checkout.create',
+    await checkout(id, { priceId: prices[0].id, amount: 1800 }),
+    200
+  );
+});
+
+test('a guest checkout answers an order, a page on the stand-in and a token', async () => {
+  const { id, workspaceId } = await shop({ amount: 1200 });
+  const answer = await checkout(id);
+  fits('storefront.items.checkout.create', answer, 200);
+  const { order, url, token } = answer.body as Checkout;
+  assert.ok(url?.startsWith(`${HOST}/item-checkout?order=`));
+
+  const read = (with_: string) =>
+    call('GET', `/api/v1/guest/${STAND_IN_ORG}/orders/${order._id}`, {
+      headers: { 'x-order-token': with_ },
+    });
+  const open = await read(token);
+  fits('storefront.orders.get', open, 200);
+  assert.equal(
+    (open.body as { paymentStatus: string }).paymentStatus,
+    'unpaid'
+  );
+  fits('storefront.orders.get', await read('wrong'), 404);
+  fits(
+    'storefront.orders.get',
+    await call('GET', `/api/v1/guest/${STAND_IN_ORG}/orders/nope`),
+    400
+  );
+
+  assert.equal(
+    selling.finishCheckout(order._id, true),
+    'http://localhost:3102/buy/done'
+  );
+  const paid = await read(token);
+  fits('storefront.orders.get', paid, 200);
+  const body = paid.body as { paymentStatus: string; holdings: unknown[] };
+  assert.equal(body.paymentStatus, 'paid');
+  assert.equal(body.holdings.length, 1);
+
+  // The log says what was asked and how it was answered, never who asked.
+  const calls = (
+    await call('GET', '/e2e/calls', { query: `workspaceId=${workspaceId}` })
+  ).body as Record<string, unknown>[];
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].kind, 'checkout');
+  assert.equal(calls[0].status, 200);
+  assert.doesNotMatch(JSON.stringify(calls), /buyer@example\.com|Test Buyer/);
+});
+
+test('a cancelled checkout gives its stock back', async () => {
+  const { id } = await shop({ stock: 1 });
+  const { order } = (await checkout(id)).body as Checkout;
+  fits('storefront.items.checkout.create', await checkout(id), 409);
+  assert.equal(
+    selling.finishCheckout(order._id, false),
+    'http://localhost:3102/buy'
+  );
+  fits('storefront.items.checkout.create', await checkout(id), 200);
+});
+
+test('only a ready seller sells', async () => {
+  for (const state of Object.keys(SELLER_STATES)) {
+    const { id, workspaceId } = await shop();
+    await call('POST', '/e2e/seller', { body: { workspaceId, state } });
+    const answer = await checkout(id);
+    if (state === 'ready')
+      fits('storefront.items.checkout.create', answer, 200);
+    else {
+      fits('storefront.items.checkout.create', answer, 409);
+      assert.equal(
+        (answer.body as { code: string }).code,
+        'SELLER_CANNOT_SELL',
+        state
+      );
+    }
+  }
+});
+
+test('a sold-out item answers OUT_OF_STOCK', async () => {
+  const { id } = await shop();
+  await call('POST', '/e2e/item', { body: { id, state: 'sold_out' } });
+  const answer = await checkout(id);
+  fits('storefront.items.checkout.create', answer, 409);
+  assert.equal((answer.body as { code: string }).code, 'OUT_OF_STOCK');
+  fits('items.get', await getItem(id), 200);
+});
+
+test('selling switched off answers 503 for that workspace only', async () => {
+  const off = await shop();
+  const on = await shop();
+  await call('POST', '/e2e/selling-off', {
+    body: { off: true, workspaceId: off.workspaceId },
+  });
+  fits('items.get', await getItem(off.id), 503);
+  fits('storefront.items.checkout.create', await checkout(off.id), 503);
+  fits('storefront.items.checkout.create', await checkout(on.id), 200);
+  await call('POST', '/e2e/selling-off', {
+    body: { off: false, workspaceId: off.workspaceId },
+  });
+  fits('storefront.items.checkout.create', await checkout(off.id), 200);
+});
+
+test('the guest checkout limit answers 429 GUEST_CHECKOUT_LIMITED', async () => {
+  const { id, workspaceId } = await shop();
+  await call('POST', '/e2e/rate-limit', { body: { on: true, workspaceId } });
+  fits('storefront.items.checkout.create', await checkout(id), 429);
+  await call('POST', '/e2e/rate-limit', { body: { on: false, workspaceId } });
+  fits('storefront.items.checkout.create', await checkout(id), 200);
+});
+
+test('a checkout Buildbase would refuse is refused the same way', async () => {
+  const { id } = await shop();
+  fits(
+    'storefront.items.checkout.create',
+    await checkout(id, { email: 'not an email' }),
+    422
+  );
+  fits(
+    'storefront.items.checkout.create',
+    await checkout(id, { name: '' }),
+    400
+  );
+  fits(
+    'storefront.items.checkout.create',
+    await checkout(id, { buyerEmail: 'someone@example.com' }),
+    400
+  );
+  fits(
+    'storefront.items.checkout.create',
+    await checkout(id, { successUrl: 'http://example.com/done' }),
+    400
+  );
+  const elsewhere = await call(
+    'POST',
+    `/api/v1/guest/someotherorg/items/${id}/checkout`,
+    { body: {} }
+  );
+  assert.equal(elsewhere.status, 404);
+  assert.deepEqual(schemaProblems(orgNotFound, elsewhere.body), []);
+});
+
+test('a workspace reads its seller in each state', async () => {
+  for (const [state, status] of Object.entries(SELLER_STATES)) {
+    const workspaceId = `wsstate${state}`;
+    await call('POST', '/e2e/seller', { body: { workspaceId, state } });
+    const answer = await call(
+      'GET',
+      `/api/v1/public/workspaces/${workspaceId}/selling`
+    );
+    fits('workspaces.selling.list', answer, 200);
+    const { seller } = answer.body as { seller: { status: string } | null };
+    assert.equal(seller?.status ?? null, status, state);
+    const back = await call('GET', '/e2e/seller', {
+      query: `workspaceId=${workspaceId}`,
+    });
+    assert.equal((back.body as { state: string }).state, state);
+  }
+});
+
+test('Pause seller takes only the org key, pauses once and is logged', async () => {
+  const { workspaceId } = await shop();
+  const path = `/api/marketplace/sellers/${selling.sellerId(workspaceId)}/pause`;
+  const pause = (headers: Record<string, string>, body: unknown = {}) =>
+    call('POST', path, { headers, body });
+  const key = { authorization: `Bearer ${API_TOKEN}` };
+
+  assert.equal((await pause({})).status, 401);
+  fits('marketplace.sellers.pause.create', await pause(key, { why: 'x' }), 400);
+  fits(
+    'marketplace.sellers.pause.create',
+    await pause(key, { reason: 'Paused by staff' }),
+    200
+  );
+  fits('marketplace.sellers.pause.create', await pause(key), 409);
+  fits(
+    'marketplace.sellers.pause.create',
+    await call('POST', `/api/marketplace/sellers/${'f'.repeat(24)}/pause`, {
+      headers: key,
+    }),
+    404
+  );
+  const selling_ = await call(
+    'GET',
+    `/api/v1/public/workspaces/${workspaceId}/selling`
+  );
+  assert.equal(
+    (selling_.body as { seller: { status: string } }).seller.status,
+    'paused'
+  );
+  const calls = (
+    await call('GET', '/e2e/calls', { query: `workspaceId=${workspaceId}` })
+  ).body as { kind: string; status: number; reason: string | null }[];
+  assert.deepEqual(
+    calls.map(({ kind, status }) => [kind, status]),
+    [
+      ['pause-seller', 400],
+      ['pause-seller', 200],
+      ['pause-seller', 409],
+    ]
+  );
+  assert.equal(calls[1].reason, 'Paused by staff');
+});
+
+test('the check catches a renamed key or a changed shape', () => {
+  const answer = { ...(seen.get('items.get.200') as Record<string, unknown>) };
+  answer.id = answer._id;
+  delete answer._id;
+  const schema = OPERATIONS['items.get'].answers[200];
+  assert.ok(schemaProblems(schema, answer).includes('$._id: missing'));
+  assert.ok(
+    schemaProblems(schema, { ...answer, _id: 'x', typeVersion: '1' }).some(
+      (problem) => problem.startsWith('$.typeVersion')
+    )
+  );
+  assert.deepEqual(
+    shapeDifferences({ a: 1, b: [{ c: 'x' }] }, { a: 2, b: [{ d: 'y' }] }),
+    ['$.b[0].c: only in the stand-in', '$.b[0].d: only recorded']
+  );
+});
+
+test('recorded dev answers fit the contract and the stand-in matches them', () => {
+  const dir = join(fileURLToPath(new URL('.', import.meta.url)), 'fixtures');
+  const files = existsSync(dir)
+    ? readdirSync(dir).filter((name) => name.endsWith('.json'))
+    : [];
+  // None until phase 0: the contract alone is the check until then.
+  for (const name of files) {
+    const [, operation, status] = name.match(/^(.+)\.(\d{3})\.json$/) ?? [];
+    assert.ok(operation in OPERATIONS, `${name} names a known operation`);
+    const answers: Partial<Record<number, unknown>> =
+      OPERATIONS[operation as OperationId].answers;
+    const schema = answers[Number(status)];
+    assert.ok(schema, `${name}: ${status} is in the contract`);
+    const recorded: unknown = JSON.parse(readFileSync(join(dir, name), 'utf8'));
+    assert.deepEqual(
+      schemaProblems(schema as Parameters<typeof schemaProblems>[0], recorded),
+      [],
+      `${name} fits the contract`
+    );
+    assert.doesNotMatch(
+      JSON.stringify(recorded),
+      /@(?!example\.com)[\w-]+\.[a-z]{2,}/i,
+      `${name} has no real email`
+    );
+    const ours = seen.get(`${operation}.${status}`);
+    assert.ok(
+      ours !== undefined,
+      `the stand-in answers ${operation} ${status}`
+    );
+    assert.deepEqual(
+      shapeDifferences(ours, recorded),
+      [],
+      `the stand-in answers ${operation} ${status} as recorded`
+    );
+  }
+});

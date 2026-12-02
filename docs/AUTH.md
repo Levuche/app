@@ -102,6 +102,11 @@ npm run e2e:build && npm run e2e
 
 On a deployed preview (`E2E_BASE_URL=...`), the sign-in tests are skipped.
 
+The stand-in also sells (#185): sellers, items, guest checkout and orders,
+with test helpers to set a seller's state, put an item on sale, sell out or
+change its price, switch selling off and hit the guest checkout limit
+(`e2e/stand-in-selling.mjs` lists them).
+
 ## Not behind sign-in
 
 `/preview` shows the creator page layout with sample content only. The

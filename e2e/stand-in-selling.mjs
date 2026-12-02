@@ -1,0 +1,645 @@
+// The selling half of the stand-in Buildbase server (e2e/mock-buildbase.mjs),
+// kept apart and free of HTTP so the contract test
+// (src/lib/selling/stand-in.test.ts) can call it directly and check every
+// answer against Buildbase's published API contract.
+//
+// Buildbase routes it answers, with Buildbase's shapes:
+//
+// - GET /api/v1/public/items/:id (items.get): an item as a buyer sees it.
+//   Needs a credential (x-session-id or authorization), as Buildbase does.
+// - POST /api/v1/guest/:orgId/items/:id/checkout
+//   (storefront.items.checkout.create): a guest's checkout by name and email.
+//   Answers { order, url, token }, the url being this server's /item-checkout
+//   page, whose Pay and Cancel buttons send the browser back as Stripe's page
+//   does. Refusals are Buildbase's commerce refusals, { error, message, code }.
+// - GET /api/v1/guest/:orgId/orders/:id with x-order-token: the order read
+//   back by its token, with its holdings and subscription.
+// - GET /api/v1/public/workspaces/:id/selling (workspaces.selling.list):
+//   { seller, selling }, seller null before the workspace starts selling.
+// - POST /api/marketplace/sellers/:id/pause (marketplace.sellers.pause.create,
+//   the org API key only): pauses the seller; 409 SELLER_STATE_CONFLICT when
+//   it is already paused.
+//
+// Test helpers (test only, never in Buildbase):
+//
+// - POST /e2e/seller { workspaceId, state }: the workspace's seller is none,
+//   onboarding, ready, restricted or paused. GET /e2e/seller?workspaceId=
+//   reads it back.
+// - POST /e2e/item { workspaceId, id?, title?, state?, amount?, currency?,
+//   stock?, typeKey? }: makes an item on sale (or changes one by id). state is
+//   on_sale, sold_out or removed; a new amount retires the old price and adds
+//   a new one, as a price change in Buildbase does. Answers { id, item }.
+// - POST /e2e/selling-off { off, workspaceId? }: selling switched off
+//   (503 SELLING_UNAVAILABLE), for that workspace's items only when one is
+//   given, so tests running side by side don't see it.
+// - POST /e2e/rate-limit { on, workspaceId? }: guest checkouts answer 429
+//   GUEST_CHECKOUT_LIMITED, scoped the same way.
+// - GET /e2e/calls?workspaceId=: every checkout and pause call, oldest first,
+//   with what was asked and how it was answered. Buyers' names and emails are
+//   never kept in the log.
+//
+// Every id, name and amount here is made up for the tests.
+import { createHash, randomBytes } from 'node:crypto';
+
+/** The made-up organization id in e2e/e2e.env. */
+export const STAND_IN_ORG = '000000000000000000000e2e';
+
+/** The seller states a test can set, and the status Buildbase shows. */
+export const SELLER_STATES = {
+  none: null,
+  onboarding: 'onboarding',
+  ready: 'active',
+  restricted: 'restricted',
+  paused: 'paused',
+};
+
+export const ITEM_STATES = ['on_sale', 'sold_out', 'removed'];
+
+const hex24 = (seed) =>
+  createHash('sha256').update(seed).digest('hex').slice(0, 24);
+const isHex24 = (id) => typeof id === 'string' && /^[a-f0-9]{24}$/.test(id);
+
+/** A Buildbase commerce refusal. */
+const refusal = (status, code, message, problems) => ({
+  status,
+  body: {
+    error: true,
+    message,
+    code,
+    ...(problems ? { problems } : {}),
+  },
+});
+
+/** A body that failed Buildbase's validate(). */
+const invalid = (path, message) => ({
+  status: 400,
+  body: { error: true, success: false, path, message },
+});
+
+const GUEST_FIELDS = new Set([
+  'variantId',
+  'priceId',
+  'optionValues',
+  'quantity',
+  'amount',
+  'successUrl',
+  'cancelUrl',
+  'couponCode',
+  'slotStart',
+  'slotStarts',
+  'referral',
+  'shippingQuote',
+  'buyerCountry',
+  'gift',
+  'seats',
+  'buyerTaxId',
+  'recoveryConsent',
+  'name',
+  'email',
+]);
+
+/** A return URL Buildbase takes: https, or http on localhost. */
+function allowedReturn(value) {
+  if (typeof value !== 'string' || !value || value.length > 2000) return false;
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === 'https:' ||
+      (url.protocol === 'http:' &&
+        (url.hostname === 'localhost' || url.hostname === '127.0.0.1'))
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The stand-in's selling state and routes. `host` is where the stand-in
+ * runs, for the checkout page's address; `now` is for tests.
+ *
+ * @param {{
+ *   host?: string,
+ *   orgId?: string,
+ *   apiToken?: string,
+ *   shape?: 'storefront' | 'marketplace',
+ *   now?: () => Date,
+ * }} [options]
+ */
+export function createSelling({
+  host = 'http://localhost:3101',
+  orgId = STAND_IN_ORG,
+  apiToken = `${STAND_IN_ORG}:e2e-not-a-key`,
+  // Storefront: the creator is the seller of record (plan D1), so the
+  // stand-in answers as an app set up that way.
+  shape = 'storefront',
+  now = () => new Date(),
+} = {}) {
+  /** Workspace id -> seller state name. */
+  const sellers = new Map();
+  /** Item id -> { workspaceId, state, item }. */
+  const items = new Map();
+  /** Order id -> { workspaceId, token, order, successUrl, cancelUrl }. */
+  const orders = new Map();
+  /** Checkout and pause calls, oldest first. */
+  const calls = [];
+  const off = { all: false, workspaces: new Set() };
+  const limited = { all: false, workspaces: new Set() };
+  const iso = () => now().toISOString();
+
+  const sellerId = (workspaceId) => hex24(`seller:${workspaceId}`);
+  const sellerState = (workspaceId) => sellers.get(workspaceId) ?? 'none';
+  const scoped = (flag, workspaceId) =>
+    flag.all || (workspaceId !== undefined && flag.workspaces.has(workspaceId));
+
+  /** The seller as items and orders show it. */
+  const sellerRef = (workspaceId) => ({
+    id: sellerId(workspaceId),
+    subject: { type: 'workspace', id: workspaceId },
+    displayName: 'Test seller',
+  });
+
+  /** The workspace's seller account, null before it starts selling. */
+  function sellerAccount(workspaceId) {
+    const state = sellerState(workspaceId);
+    if (state === 'none') return null;
+    return {
+      _id: sellerId(workspaceId),
+      subject: { type: 'workspace', id: workspaceId },
+      displayName: 'Test seller',
+      status: SELLER_STATES[state],
+      canSell: state === 'ready',
+    };
+  }
+
+  function price(amount, currency) {
+    return amount === 0
+      ? { id: `${currency}-free`, currency, mode: 'free' }
+      : { id: `${currency}-${amount}`, currency, mode: 'fixed', amount };
+  }
+
+  function makeItem(workspaceId, given) {
+    const id = isHex24(given.id)
+      ? given.id
+      : hex24(`item:${workspaceId}:${randomBytes(8).toString('hex')}`);
+    const currency = given.currency ?? 'usd';
+    const at = iso();
+    const item = {
+      _id: id,
+      title: given.title ?? 'Test product',
+      slug: `test-product-${id.slice(-6)}`,
+      variants: [
+        {
+          id: 'default',
+          prices: [price(given.amount ?? 1200, currency)],
+          stock: { mode: 'counted', available: given.stock ?? 50 },
+          data: {},
+        },
+      ],
+      data: {},
+      typeKey: given.typeKey ?? 'download',
+      typeVersion: 1,
+      seller: sellerRef(workspaceId),
+      status: 'published',
+      publishedAt: at,
+      updatedAt: at,
+      benefits: [{ id: 'file', kind: 'file' }],
+      restricted: false,
+    };
+    items.set(id, { workspaceId, state: 'on_sale', item });
+    return id;
+  }
+
+  /** Changes an item as POST /e2e/item asks. */
+  function changeItem(entry, given) {
+    const { item } = entry;
+    const variant = item.variants[0];
+    if (given.title !== undefined) item.title = given.title;
+    if (given.typeKey !== undefined) item.typeKey = given.typeKey;
+    if (given.amount !== undefined || given.currency !== undefined) {
+      const was = variant.prices[0];
+      // A price change retires the old price, as Buildbase does: it is
+      // left out of the item and refused at checkout.
+      variant.prices = [
+        price(given.amount ?? was.amount ?? 0, given.currency ?? was.currency),
+      ];
+    }
+    if (given.stock !== undefined) variant.stock.available = given.stock;
+    if (given.state !== undefined) {
+      entry.state = given.state;
+      if (given.state === 'sold_out') variant.stock.available = 0;
+      if (given.state === 'on_sale' && variant.stock.available === 0)
+        variant.stock.available = given.stock ?? 50;
+    }
+    item.updatedAt = iso();
+  }
+
+  function log(entry) {
+    calls.push({ at: iso(), ...entry });
+  }
+
+  function newOrder(workspaceId, entry, variant, chosen, quantity, buyer) {
+    const amount = chosen.mode === 'free' ? 0 : chosen.amount;
+    const at = now();
+    const free = chosen.mode === 'free';
+    const subtotal = amount * quantity;
+    return {
+      _id: hex24(`order:${randomBytes(8).toString('hex')}`),
+      checkout: free ? 'complete' : 'open',
+      paymentStatus: free ? 'paid' : 'unpaid',
+      buyer: { type: 'guest', id: null, email: buyer.email, name: buyer.name },
+      seller: sellerRef(workspaceId),
+      shape,
+      currency: chosen.currency,
+      subtotal,
+      discount: 0,
+      tax: 0,
+      total: subtotal,
+      coupon: null,
+      lines: [
+        {
+          lineKey: '1',
+          itemId: entry.item._id,
+          itemTitle: entry.item.title,
+          typeKey: entry.item.typeKey,
+          typeVersion: entry.item.typeVersion,
+          variantId: variant.id,
+          variantLabel: variant.label ?? null,
+          priceId: chosen.id,
+          priceMode: chosen.mode,
+          unitAmount: amount,
+          quantity,
+          subtotal,
+          discount: 0,
+          tax: 0,
+          total: subtotal,
+          fulfilment: 'not_required',
+          refunded: 0,
+          fulfilledAt: null,
+          fulfilmentNote: null,
+        },
+      ],
+      refunded: 0,
+      refunds: [],
+      dispute: null,
+      expiresAt: free
+        ? null
+        : new Date(at.getTime() + 30 * 60 * 1000).toISOString(),
+      paidAt: free ? at.toISOString() : null,
+      subscriptionId: null,
+      cartId: null,
+      createdAt: at.toISOString(),
+      updatedAt: at.toISOString(),
+    };
+  }
+
+  /** A guest's checkout, as Buildbase checks it, in Buildbase's order. */
+  function guestCheckout(askedOrg, id, body) {
+    if (askedOrg !== orgId)
+      return {
+        status: 404,
+        body: { success: false, message: 'No such organization' },
+      };
+    if (!isHex24(id)) return invalid('id', 'Not a valid id');
+    if (typeof body !== 'object' || body === null || Array.isArray(body))
+      return invalid('', 'Expected an object');
+    for (const key of Object.keys(body))
+      if (!GUEST_FIELDS.has(key)) return invalid(key, `${key} is not allowed`);
+    for (const key of ['successUrl', 'cancelUrl', 'name', 'email'])
+      if (typeof body[key] !== 'string' || !body[key])
+        return invalid(key, `${key} is required`);
+    if (!allowedReturn(body.successUrl) || !allowedReturn(body.cancelUrl))
+      return invalid('successUrl', 'That return URL is not allowed');
+    const quantity = body.quantity ?? 1;
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100)
+      return invalid('quantity', 'quantity must be 1 to 100');
+
+    const entry = items.get(id);
+    const workspaceId = entry?.workspaceId;
+    if (scoped(off, workspaceId))
+      return refusal(503, 'SELLING_UNAVAILABLE', 'Selling is switched off');
+    if (scoped(limited, workspaceId))
+      return refusal(
+        429,
+        'GUEST_CHECKOUT_LIMITED',
+        'Too many guest checkouts, try again later'
+      );
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email))
+      return refusal(422, 'CHECKOUT_REFUSED', 'That email is not valid', [
+        { path: 'email', code: 'invalid', message: 'Not a valid email' },
+      ]);
+    if (!entry || entry.state === 'removed')
+      return refusal(404, 'ITEM_NOT_FOUND', 'No such item');
+    if (sellerState(entry.workspaceId) !== 'ready')
+      return refusal(409, 'SELLER_CANNOT_SELL', 'This seller cannot sell now');
+
+    const variant = body.variantId
+      ? entry.item.variants.find((one) => one.id === body.variantId)
+      : entry.item.variants[0];
+    if (!variant)
+      return refusal(422, 'CHECKOUT_REFUSED', 'No such variant', [
+        { path: 'variantId', code: 'unknown', message: 'No such variant' },
+      ]);
+    const chosen = body.priceId
+      ? variant.prices.find((one) => one.id === body.priceId)
+      : variant.prices[0];
+    if (!chosen)
+      return refusal(422, 'CHECKOUT_REFUSED', 'That price is not on offer', [
+        { path: 'priceId', code: 'unknown', message: 'No such price' },
+      ]);
+    if (
+      body.amount !== undefined &&
+      chosen.mode === 'fixed' &&
+      body.amount !== chosen.amount
+    )
+      return refusal(422, 'CHECKOUT_REFUSED', 'The amount does not match', [
+        { path: 'amount', code: 'mismatch', message: 'Not the price' },
+      ]);
+    if (entry.state === 'sold_out' || variant.stock.available < quantity)
+      return refusal(409, 'OUT_OF_STOCK', 'Sold out');
+
+    variant.stock.available -= quantity;
+    const order = newOrder(
+      entry.workspaceId,
+      entry,
+      variant,
+      chosen,
+      quantity,
+      {
+        name: body.name,
+        email: body.email,
+      }
+    );
+    const token = randomBytes(16).toString('hex');
+    orders.set(order._id, {
+      workspaceId: entry.workspaceId,
+      token,
+      order,
+      successUrl: body.successUrl,
+      cancelUrl: body.cancelUrl,
+      quantity,
+    });
+    const page = new URL('/item-checkout', host);
+    page.searchParams.set('order', order._id);
+    return {
+      status: 200,
+      body: { order, url: order.checkout === 'open' ? page.href : null, token },
+    };
+  }
+
+  /** What the stand-in's /item-checkout page needs to show an order. */
+  function checkoutPage(orderId) {
+    const kept = orders.get(orderId);
+    if (!kept || kept.order.checkout !== 'open') return undefined;
+    return {
+      title: kept.order.lines[0].itemTitle,
+      total: kept.order.total,
+      currency: kept.order.currency,
+      cancelUrl: kept.cancelUrl,
+    };
+  }
+
+  /** Pay (or cancel) an open order on the stand-in's checkout page. */
+  function finishCheckout(orderId, paid) {
+    const kept = orders.get(orderId);
+    if (!kept || kept.order.checkout !== 'open') return undefined;
+    const at = iso();
+    if (paid) {
+      kept.order.checkout = 'complete';
+      kept.order.paymentStatus = 'paid';
+      kept.order.paidAt = at;
+    } else {
+      kept.order.checkout = 'expired';
+      const entry = items.get(kept.order.lines[0].itemId);
+      const variant = entry?.item.variants.find(
+        (one) => one.id === kept.order.lines[0].variantId
+      );
+      if (variant) variant.stock.available += kept.quantity;
+    }
+    kept.order.updatedAt = at;
+    return paid ? kept.successUrl : kept.cancelUrl;
+  }
+
+  /**
+   * Answers a selling request, or undefined when it isn't one. `body` reads
+   * the JSON body (only called for routes that take one); `headers` are
+   * lower-case; `query` is the URL's search params; `member(workspaceId)`
+   * answers undefined for a member who may view selling, or the refusal.
+   *
+   * @param {string} method
+   * @param {string} path
+   * @param {{
+   *   headers?: Record<string, string | string[] | undefined>,
+   *   body?: () => Promise<any>,
+   *   query?: URLSearchParams,
+   *   member?: (workspaceId: string) => { status: number, body: unknown } | undefined,
+   * }} [options]
+   * @returns {Promise<{ status: number, body: any } | undefined>}
+   */
+  async function route(
+    method,
+    path,
+    { headers = {}, body, query, member } = {}
+  ) {
+    const read = async () => (body ? await body() : {});
+    const params = query ?? new URLSearchParams();
+
+    // Test helpers.
+    if (path === '/e2e/seller') {
+      if (method === 'GET') {
+        const workspaceId = params.get('workspaceId') ?? '';
+        return {
+          status: 200,
+          body: {
+            workspaceId,
+            state: sellerState(workspaceId),
+            seller: sellerAccount(workspaceId),
+          },
+        };
+      }
+      if (method === 'POST') {
+        const { workspaceId, state } = await read();
+        if (!workspaceId || !(state in SELLER_STATES))
+          return { status: 400, body: { message: 'workspaceId and state' } };
+        sellers.set(workspaceId, state);
+        return {
+          status: 200,
+          body: { workspaceId, state, seller: sellerAccount(workspaceId) },
+        };
+      }
+    }
+    if (method === 'POST' && path === '/e2e/item') {
+      const given = await read();
+      if (given.state !== undefined && !ITEM_STATES.includes(given.state))
+        return { status: 400, body: { message: 'Unknown item state' } };
+      let entry = isHex24(given.id) ? items.get(given.id) : undefined;
+      if (!entry) {
+        if (!given.workspaceId)
+          return { status: 400, body: { message: 'workspaceId' } };
+        entry = items.get(makeItem(given.workspaceId, given));
+      }
+      changeItem(entry, given);
+      return { status: 200, body: { id: entry.item._id, item: entry.item } };
+    }
+    if (method === 'POST' && path === '/e2e/selling-off') {
+      const { off: on = true, workspaceId } = await read();
+      if (!workspaceId) off.all = Boolean(on);
+      else if (on) off.workspaces.add(workspaceId);
+      else off.workspaces.delete(workspaceId);
+      return { status: 200, body: { success: true } };
+    }
+    if (method === 'POST' && path === '/e2e/rate-limit') {
+      const { on = true, workspaceId } = await read();
+      if (!workspaceId) limited.all = Boolean(on);
+      else if (on) limited.workspaces.add(workspaceId);
+      else limited.workspaces.delete(workspaceId);
+      return { status: 200, body: { success: true } };
+    }
+    if (method === 'GET' && path === '/e2e/calls') {
+      const workspaceId = params.get('workspaceId');
+      return {
+        status: 200,
+        body: workspaceId
+          ? calls.filter((call) => call.workspaceId === workspaceId)
+          : calls,
+      };
+    }
+
+    // Buildbase's routes.
+    const [, itemId] = path.match(/^\/api\/v1\/public\/items\/([^/]+)$/) ?? [];
+    if (itemId && method === 'GET') {
+      if (!headers['x-session-id'] && !headers.authorization)
+        return { status: 401, body: 'Unauthorized' };
+      if (!isHex24(itemId)) return invalid('id', 'Not a valid id');
+      const entry = items.get(itemId);
+      if (scoped(off, entry?.workspaceId))
+        return refusal(503, 'SELLING_UNAVAILABLE', 'Selling is switched off');
+      if (!entry || entry.state === 'removed')
+        return refusal(404, 'ITEM_NOT_FOUND', 'No such item');
+      return { status: 200, body: entry.item };
+    }
+
+    const [, checkoutOrg, checkoutItem] =
+      path.match(/^\/api\/v1\/guest\/([^/]+)\/items\/([^/]+)\/checkout$/) ?? [];
+    if (checkoutItem && method === 'POST') {
+      const given = await read();
+      const answer = guestCheckout(checkoutOrg, checkoutItem, given);
+      // What was asked, without the buyer's name and email.
+      const asked = Object.fromEntries(
+        Object.entries(
+          typeof given === 'object' && given !== null ? given : {}
+        ).filter(([key]) => key !== 'name' && key !== 'email')
+      );
+      log({
+        kind: 'checkout',
+        workspaceId: items.get(checkoutItem)?.workspaceId ?? null,
+        itemId: checkoutItem,
+        asked,
+        status: answer.status,
+        code: answer.body?.code ?? null,
+        orderId: answer.body?.order?._id ?? null,
+      });
+      return answer;
+    }
+
+    const [, orderOrg, orderId] =
+      path.match(/^\/api\/v1\/guest\/([^/]+)\/orders\/([^/]+)$/) ?? [];
+    if (orderId && method === 'GET') {
+      if (!isHex24(orderId)) return invalid('id', 'Not a valid id');
+      const kept = orders.get(orderId);
+      if (kept && scoped(off, kept.workspaceId))
+        return refusal(503, 'SELLING_UNAVAILABLE', 'Selling is switched off');
+      if (
+        orderOrg !== orgId ||
+        !kept ||
+        headers['x-order-token'] !== kept.token
+      )
+        return refusal(404, 'ORDER_NOT_FOUND', 'No such order');
+      const paid = kept.order.paymentStatus === 'paid';
+      return {
+        status: 200,
+        body: {
+          ...kept.order,
+          holdings: paid
+            ? [
+                {
+                  itemId: kept.order.lines[0].itemId,
+                  variantId: kept.order.lines[0].variantId,
+                  status: 'active',
+                },
+              ]
+            : [],
+          subscription: null,
+        },
+      };
+    }
+
+    const [, sellingWorkspace] =
+      path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/selling$/) ?? [];
+    if (sellingWorkspace && method === 'GET') {
+      const refused = member?.(sellingWorkspace);
+      if (refused) return refused;
+      return {
+        status: 200,
+        body: {
+          seller: sellerAccount(sellingWorkspace),
+          selling: {
+            enabled: !scoped(off, sellingWorkspace),
+            shape,
+          },
+        },
+      };
+    }
+
+    const [, pausedSeller] =
+      path.match(/^\/api\/marketplace\/sellers\/([^/]+)\/pause$/) ?? [];
+    if (pausedSeller && method === 'POST') {
+      const token = (headers.authorization ?? '').replace(/^Bearer /, '');
+      if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
+      const given = await read();
+      const workspaceId = [...sellers.keys()].find(
+        (one) => sellerId(one) === pausedSeller && sellerState(one) !== 'none'
+      );
+      let answer;
+      if (
+        given &&
+        (Object.keys(given).some((key) => key !== 'reason') ||
+          (given.reason !== undefined &&
+            (typeof given.reason !== 'string' || given.reason.length > 500)))
+      )
+        answer = invalid('reason', 'reason must be text up to 500 characters');
+      else if (!workspaceId)
+        answer = refusal(404, 'SELLER_NOT_FOUND', 'No such seller');
+      else if (['paused', 'closed'].includes(sellerState(workspaceId)))
+        answer = refusal(
+          409,
+          'SELLER_STATE_CONFLICT',
+          'The seller is already paused'
+        );
+      else {
+        sellers.set(workspaceId, 'paused');
+        answer = {
+          status: 200,
+          body: {
+            ...sellerAccount(workspaceId),
+            history: [
+              { status: 'paused', reason: given?.reason ?? null, at: iso() },
+            ],
+          },
+        };
+      }
+      log({
+        kind: 'pause-seller',
+        workspaceId: workspaceId ?? null,
+        sellerId: pausedSeller,
+        reason: typeof given?.reason === 'string' ? given.reason : null,
+        status: answer.status,
+        code: answer.body?.code ?? null,
+      });
+      return answer;
+    }
+
+    return undefined;
+  }
+
+  return { route, checkoutPage, finishCheckout, sellerId };
+}

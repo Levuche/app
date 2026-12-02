@@ -121,9 +121,12 @@ open yet; [docs/AUTH.md](docs/AUTH.md) has the settings.
 | `npm run e2e:build && npm run e2e` | The end-to-end and accessibility tests, signed in through a stand-in Buildbase |
 | `npm run cf:preview`               | The Cloudflare Workers build, run locally                                      |
 
-The end-to-end tests need Playwright's Chromium once
-(`npx playwright install --with-deps chromium`). They also run on every pull
-request, so where Chromium won't install, push and read the CI result.
+The end-to-end tests need Playwright's browsers once
+(`npx playwright install --with-deps chromium firefox webkit`: Firefox and
+WebKit only for `e2e/buy.spec.ts`). They start the stand-in Buildbase
+(port 3101), the app (3100) and the sites Worker (3102) themselves. They
+also run on every pull request, so where the browsers won't install, push
+and read the CI result.
 Preview links on workers.dev can't read the levuche.com sign-in cookie, so
 they only show the signed-out screen: check signed-in screens at
 app-dev.levuche.com after the merge.

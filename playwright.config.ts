@@ -7,7 +7,10 @@ import { defineConfig, devices } from '@playwright/test';
  *   Playwright starts `next start` on port 3100 itself, with sign-in pointed
  *   at a stand-in Buildbase server on port 3101 (e2e/mock-buildbase.mjs and
  *   e2e/e2e.env) and the local D1 database migrated first, so signed-in
- *   pages and sites are tested without real accounts.
+ *   pages and sites are tested without real accounts. The levuche.page
+ *   Worker (sites/) runs too, with wrangler dev on port 3102, sharing the
+ *   app's local D1 database and taking the handle from the path
+ *   (localhost:3102/<handle>), so live pages are read as visitors get them.
  * - Against a deployed site, such as a pull request's preview link:
  *   `E2E_BASE_URL=https://pr-12-levuche-app-dev.levuche-com.workers.dev npm run e2e`.
  *   Nothing is started locally then, and the tests that need the stand-in
@@ -15,6 +18,10 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const baseURL = process.env.E2E_BASE_URL?.replace(/\/+$/, '');
 const port = 3100;
+/** The sites Worker's port (e2e/live-page.ts has the same). */
+const sitesPort = 3102;
+/** Buying (#185) runs in every engine, against local servers only. */
+const BUY = /buy\.spec\.ts$/;
 
 export default defineConfig({
   testDir: './e2e',
@@ -29,8 +36,12 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'phone', use: { ...devices['Pixel 7'] } },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: BUY },
+    {
+      name: 'phone',
+      use: { ...devices['Pixel 7'] },
+      testIgnore: [BUY, /sites-worker\.spec\.ts$/],
+    },
     // A tablet held upright (#25): touch, and the editor's narrow layout
     // at 810 px. In Chromium, the one browser CI installs. Only the
     // screens creators use most, so the run stays inside CI's time.
@@ -39,6 +50,28 @@ export default defineConfig({
       use: { ...devices['iPad (gen 7)'], defaultBrowserType: 'chromium' },
       testMatch: /(sites|editor|publish|policies)\.spec\.ts$/,
     },
+    // The buyer's way through a creator page, in Chromium, Firefox and
+    // WebKit (CI installs all three for these). Local runs only: a deployed
+    // preview has no stand-in Buildbase server or sites Worker.
+    ...(baseURL
+      ? []
+      : [
+          {
+            name: 'buy-chromium',
+            use: { ...devices['Desktop Chrome'] },
+            testMatch: BUY,
+          },
+          {
+            name: 'buy-firefox',
+            use: { ...devices['Desktop Firefox'] },
+            testMatch: BUY,
+          },
+          {
+            name: 'buy-webkit',
+            use: { ...devices['Desktop Safari'] },
+            testMatch: BUY,
+          },
+        ]),
   ],
   webServer: baseURL
     ? undefined
@@ -52,6 +85,22 @@ export default defineConfig({
         {
           command: `CI=1 npx wrangler d1 migrations apply DB --local && set -a && . ./e2e/e2e.env && set +a && npx next start -p ${port}`,
           url: `http://localhost:${port}/api/health`,
+          reuseExistingServer: !process.env.CI,
+          timeout: 120_000,
+        },
+        {
+          // The levuche.page Worker, on the same local D1 as the app (the
+          // top-level config in sites/wrangler.jsonc has the app's
+          // database id, and --persist-to is the app's .wrangler/state).
+          // The handle is the first part of the path, as on the dev Worker.
+          command: [
+            'npm run sites:css && npm run sites:og && cd sites &&',
+            `npx wrangler dev --port ${sitesPort} --persist-to ../.wrangler/state`,
+            '--var SITES_PATH_HOST:localhost --var SITES_NOINDEX:true',
+            `--var APP_URL:http://localhost:${port}`,
+          ].join(' '),
+          // The icons answer at the root of every host, whatever its state.
+          url: `http://localhost:${sitesPort}/favicon.ico`,
           reuseExistingServer: !process.env.CI,
           timeout: 120_000,
         },

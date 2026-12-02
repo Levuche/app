@@ -199,6 +199,29 @@ page starts using classes from a new app component, add that file to the
 - Dev: `sites-dev.levuche.com/<handle>` (`SITES_PATH_HOST`), noindex.
 - Speed: `npm run sites:speed <address>`.
 
+## In the end-to-end tests (#185)
+
+- `playwright.config.ts` starts the Worker itself:
+  `npm run sites:css && npm run sites:og`, then, in `sites/`,
+  `wrangler dev --port 3102 --persist-to ../.wrangler/state` with
+  `--var SITES_PATH_HOST:localhost --var SITES_NOINDEX:true
+--var APP_URL:http://localhost:3100`. It uses the top-level config, whose
+  D1 id is the app's, so it reads the same local database `next start`
+  and `wrangler d1 migrations apply DB --local` use. Never `--env dev`
+  there: that's the dev D1's id, a different local file, and pages
+  published in the test would never show.
+- `locate` compares the hostname, not the port, so `localhost:3102/<handle>`
+  works. The root `/` of the path host 301s to `https://localhost/`
+  (`introHome`), so the server's ready check is `/favicon.ico`, which
+  answers on every host.
+- `e2e/live-page.ts` signs in and publishes a page (`livePage`);
+  `e2e/sites-worker.spec.ts` reads it back from port 3102 (desktop only);
+  `e2e/buy.spec.ts` runs in the buy-chromium, buy-firefox and buy-webkit
+  projects (local runs only). On a deployed preview both are skipped.
+- The Worker keeps pages in `caches.default`, in wrangler dev too: a test
+  that changes a live page and reads it again needs a new handle or a
+  new version, not the same address read twice.
+
 ## Pitfalls
 
 - Cloudflare Web Analytics on the `levuche.page` zone injects
