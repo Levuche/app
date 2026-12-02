@@ -39,11 +39,15 @@ test('every tool is listed once, in a group, with its schema and scopes', () => 
 test('actions beyond the draft need their own permission, and say so', () => {
   const live = catalog.tools.filter((tool) => tool.group === 'live');
   assert.deepEqual(live.map((tool) => tool.name).sort(), [
+    'change_short_link',
+    'create_short_link',
     'get_request',
     'publish_draft',
+    'publish_policy',
     'rollback_version',
     'set_hidden_from_search',
     'set_offline',
+    'set_policy_on_live_page',
   ]);
   for (const tool of live)
     if (tool.name !== 'get_request')

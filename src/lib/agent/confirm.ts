@@ -35,6 +35,10 @@ const BASIS_WORDS: Record<string, string> = {
   paid: 'The page was bought meanwhile.',
   price: 'The price changed.',
   owned: 'The page got the pack meanwhile.',
+  short_link: 'The short link changed.',
+  policy_draft: 'The policy’s draft changed.',
+  policy_newest: 'A newer version of the policy was published.',
+  policy_live: 'The policy on the live page changed.',
 };
 
 async function sha256(text: string) {

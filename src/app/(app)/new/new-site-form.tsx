@@ -4,7 +4,54 @@ import { useActionState, useId, useRef, useState } from 'react';
 import { useHandleCheck } from '@/components/handle-check';
 import { buttonClasses } from '@/lib/button';
 import { HANDLE, siteAddress } from '@/lib/handle';
+import { DEFAULT_LAYOUT, STARTING_LAYOUTS } from '@/lib/starter';
 import { createSite } from './actions';
+
+const tile =
+  'border-lv-border bg-lv-card rounded-tile peer-checked:border-lv-primary peer-focus-visible:outline-lv-primary flex h-full cursor-pointer flex-col gap-2 border-2 p-3 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2';
+
+/** A small drawing of each kind of block a starting layout opens with. */
+function Sketch({ blocks }: { blocks: readonly string[] }) {
+  const bar = 'bg-lv-border block rounded-full';
+  return (
+    <span
+      aria-hidden
+      className="border-lv-border flex h-24 flex-col items-center gap-1.5 overflow-hidden rounded-[10px] border p-2"
+    >
+      <span className="bg-lv-primary block size-5 shrink-0 rounded-full" />
+      <span className={`${bar} h-1.5 w-10 shrink-0`} />
+      {blocks.map((block) =>
+        block === 'social-icons' ? (
+          <span key={block} className="flex shrink-0 gap-1">
+            {[0, 1, 2].map((dot) => (
+              <span key={dot} className={`${bar} size-2`} />
+            ))}
+          </span>
+        ) : block === 'youtube-video' ? (
+          <span
+            key={block}
+            className="bg-lv-border block aspect-video w-full shrink-0 rounded-md"
+          />
+        ) : block === 'image-grid' ? (
+          <span key={block} className="grid w-full shrink-0 grid-cols-3 gap-1">
+            {[0, 1, 2].map((cell) => (
+              <span
+                key={cell}
+                className="bg-lv-border block aspect-square rounded"
+              />
+            ))}
+          </span>
+        ) : (
+          <span key={block} className="flex w-full shrink-0 flex-col gap-1">
+            {[0, 1, 2].map((row) => (
+              <span key={row} className={`${bar} h-2.5 w-full`} />
+            ))}
+          </span>
+        )
+      )}
+    </span>
+  );
+}
 
 const field =
   'min-h-control border-lv-field-border bg-lv-card text-lv-text w-full rounded-tile border-2 px-3 text-base focus-visible:border-lv-primary sm:text-body';
@@ -18,6 +65,7 @@ export function NewSiteForm({ handle: asked = '' }: { handle?: string }) {
   const [state, action, pending] = useActionState(createSite, {
     name: '',
     handle: asked,
+    layout: DEFAULT_LAYOUT,
   });
   const id = useId();
   const handleInput = useRef<HTMLInputElement>(null);
@@ -100,6 +148,41 @@ export function NewSiteForm({ handle: asked = '' }: { handle?: string }) {
           </div>
         )}
       </div>
+      <fieldset
+        className="m-0 flex flex-col gap-2 border-0 p-0"
+        data-starting-layouts
+      >
+        <legend className="mb-2 p-0 font-semibold">Start with</legend>
+        <p className="text-lv-text-2 text-small m-0 mb-1">
+          Each section starts empty for you to fill in. You can add, move and
+          remove sections later.
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          {STARTING_LAYOUTS.map((layout) => (
+            <label key={layout.id} className="relative" data-layout={layout.id}>
+              <input
+                type="radio"
+                name="layout"
+                value={layout.id}
+                aria-label={layout.label}
+                defaultChecked={state.layout === layout.id}
+                aria-describedby={`${id}-layout-${layout.id}`}
+                className="peer sr-only"
+              />
+              <span className={tile}>
+                <Sketch blocks={layout.blocks} />
+                <span className="font-semibold">{layout.label}</span>
+                <span
+                  id={`${id}-layout-${layout.id}`}
+                  className="text-lv-text-2 text-small"
+                >
+                  {layout.hint}
+                </span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       {state.error && (
         <p role="alert" className="text-lv-danger m-0 font-semibold">
           {state.error}
