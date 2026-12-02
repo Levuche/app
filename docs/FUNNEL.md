@@ -28,6 +28,30 @@ offline or deleted.
 as the visitor's cookie choice allows and undercounts. Read it as a
 trend, not an exact number.
 
+## Editor steps in Google Analytics
+
+The app sends these events with the Buildbase SDK's `track()` (#166),
+from `src/lib/editor-events.ts`. Like `checkout_opened` they are sent
+from the browser, reach Google Analytics only as the creator's cookie
+choice allows, and so undercount: read them as trends.
+
+| Event                 | When                                                   | Props                                                       |
+| --------------------- | ------------------------------------------------------ | ----------------------------------------------------------- |
+| `site_created`        | the Brand tab opens on a new page (`?start=1`)         | none                                                        |
+| `handle_claimed`      | the page's address changed in Settings                 | none                                                        |
+| `block_added`         | a section was added in the editor                      | `type`, the section's kind                                  |
+| `block_removed`       | a section was removed                                  | `type`                                                      |
+| `picture_uploaded`    | a picture was saved, in the editor or on the Brand tab | `size`: `under_100kb`, `100_500kb`, `500kb_2mb`, `over_2mb` |
+| `published`           | a version went live                                    | `first`: true for version 1                                 |
+| `rolled_back`         | an earlier version was made live                       | none                                                        |
+| `went_offline`        | Take your page down was pressed                        | none                                                        |
+| `preview_link_shared` | the private preview link was turned on                 | none                                                        |
+| `short_link_created`  | a short link was made                                  | none                                                        |
+
+No prop holds page text, a link, a name or an email. In Google Analytics,
+a funnel exploration "site_created > checkout_opened > published" shows
+where new creators stop.
+
 ## Visits from creator pages
 
 Links from levuche.page to levuche.com and the app carry

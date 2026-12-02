@@ -10,10 +10,20 @@ teammates. You can have up to 5 pages.
 3. Pick its address: 3 to 30 lowercase letters and numbers, with single
    hyphens between them, like `sam-rivera`. Your page will be at
    `sam-rivera.levuche.page`.
-4. Choose **Make the page**.
-5. Pick a look, colours and a background, or keep the one it starts with.
+4. Under **Start with**, pick the sections your page opens with:
+   - **Links**: your name, your social accounts and a list of links.
+   - **Video creator**: a video up top, then your accounts and links.
+   - **Links and shop**: pictures of what you sell, each linking to where to
+     buy it, then your links.
+   - **Minimal**: just your name and a list of links.
+
+   Each section starts empty, and only what you fill in shows on your page.
+   You can add, move and remove sections later.
+
+5. Choose **Make the page**.
+6. Pick a look, colours and a background, or keep the one it starts with.
    You can change them any time on the **Brand** tab.
-6. Choose **Next: fill in your page**. The editor opens, ready to fill in.
+7. Choose **Next: fill in your page**. The editor opens, ready to fill in.
 
 If the address is taken, pick another; your page name stays filled in.
 
@@ -50,6 +60,11 @@ your pages has the same button.
 Choose the page's name at the top, next to the Levuche logo, then pick
 another page. With more than one page, the Levuche logo opens the list of
 them.
+
+Each page in that list shows whether it's live, the version visitors see
+and when you published it, and **Changes not live yet** when you've changed
+it since. A live page's link opens it in a new tab, and **Edit** goes
+straight to its editor.
 
 ## Rename a page or change its picture
 

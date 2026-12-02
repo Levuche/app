@@ -16,8 +16,8 @@ export default function Unauthorized() {
     <PageShell>
       <h1 className="text-title m-0">Sign in to Levuche</h1>
       <p className="text-lv-text-2 m-0">
-        Build your page, sell what you make and see how it&apos;s going. New
-        here? Signing in creates your account.
+        Build your page, publish it and see how it&apos;s going. New here?
+        Signing in creates your account.
       </p>
       {isAuthConfigured ? (
         <SignInButton />

@@ -33,7 +33,8 @@ export default async function NewSite({ searchParams }: Props) {
         </p>
         <h1 className="text-title m-0">Make a page</h1>
         <p className="text-lv-text-2 m-0">
-          Give it a name and pick its address. You can rename it later.
+          Give it a name, pick its address and choose how it starts. You can
+          change any of it later.
         </p>
       </div>
       {example && <ExampleChoice example={example} />}

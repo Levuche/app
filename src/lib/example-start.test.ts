@@ -26,9 +26,12 @@ test('?example= names a category and a slug, and nothing else', () => {
   }
 });
 
-test('no example starts the usual way', () => {
+test('no example starts the usual way, with the layout they picked', () => {
   assert.deepEqual(siteStart('Sam Rivera'), {
     blocks: starterBlocks('Sam Rivera'),
+  });
+  assert.deepEqual(siteStart('Sam Rivera', undefined, 'video'), {
+    blocks: starterBlocks('Sam Rivera', 'video'),
   });
 });
 

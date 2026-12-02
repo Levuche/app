@@ -1,0 +1,115 @@
+// Made-up selling contexts for the publish checks' tests (#192): one
+// page with one section on sale and every check clear, and one way to turn
+// on each gate code alone. Every amount and id here is made up.
+import assert from 'node:assert/strict';
+import type { SellingGateCode } from '../lib/selling-copy.ts';
+import type { DraftBlock, SellingContext } from '../lib/selling/gates.ts';
+
+/** Made up: no real price or fee is ever written down. */
+export const MADE_UP_AMOUNT = 4321;
+export const MADE_UP_NEW_AMOUNT = 5432;
+export const WORKSPACE = 'a'.repeat(24);
+
+export const sell = { itemId: 'item1', variantId: 'v1', priceId: 'p1' };
+export const sellingBlock = (
+  id = 'b1',
+  props: unknown = { sell }
+): DraftBlock => ({
+  id,
+  type: 'booking-card',
+  props,
+});
+export const draftOf = (...blocks: DraftBlock[]) => ({ pages: [{ blocks }] });
+
+/** Every check clear: one section on sale. */
+export function clear(): SellingContext {
+  return {
+    workspaceId: WORKSPACE,
+    paid: true,
+    open: true,
+    seller: { canSell: true, payoutsPaused: false },
+    holder: true,
+    terms: { current: true, version: 'made-up-1' },
+    termsAgreed: { version: 'made-up-1', at: '2026-11-02T10:00:00.000Z' },
+    confirmations: {
+      b1: {
+        id: 'c1',
+        confirmedAt: '2026-11-03T10:00:00.000Z',
+        itemId: 'item1',
+        variantId: 'v1',
+        priceId: 'p1',
+        amount: MADE_UP_AMOUNT,
+        currency: 'usd',
+        typeKey: 'download',
+      },
+    },
+    items: {
+      item1: {
+        id: 'item1',
+        title: 'Made-up guide',
+        typeKey: 'download',
+        seller: { type: 'workspace', id: WORKSPACE },
+        variants: [
+          {
+            id: 'v1',
+            prices: [{ id: 'p1', currency: 'usd', amount: MADE_UP_AMOUNT }],
+          },
+        ],
+      },
+    },
+    policies: { terms: true, refund: true, privacy: true },
+    packs: { known: true, owned: [] },
+  };
+}
+
+/**
+ * One way to turn on each code with everything else clear, and only that
+ * code: the contract test (publish-gates.test.ts) reuses the same list.
+ */
+export const ONLY: Record<
+  SellingGateCode,
+  (context: SellingContext) => ReturnType<typeof draftOf>
+> = {
+  'page-not-paid': (context) => {
+    context.paid = false;
+    return draftOf(sellingBlock());
+  },
+  'selling-off': (context) => {
+    context.open = false;
+    return draftOf(sellingBlock());
+  },
+  'seller-not-ready': (context) => {
+    context.seller = { canSell: false, payoutsPaused: false };
+    return draftOf(sellingBlock());
+  },
+  'holder-missing': (context) => {
+    context.holder = false;
+    return draftOf(sellingBlock());
+  },
+  'terms-stale': (context) => {
+    context.terms = { current: false, reason: 'new-version', version: 'v2' };
+    return draftOf(sellingBlock());
+  },
+  'section-unconfirmed': (context) => {
+    context.confirmations = {};
+    return draftOf(sellingBlock());
+  },
+  'price-changed': (context) => {
+    const item = context.items.item1;
+    assert.ok(item);
+    item.variants[0].prices[0].amount = MADE_UP_NEW_AMOUNT;
+    return draftOf(sellingBlock());
+  },
+  'product-gone': (context) => {
+    context.items = { item1: null };
+    return draftOf(sellingBlock());
+  },
+  'policies-missing': (context) => {
+    context.policies = { terms: true, refund: false, privacy: true };
+    return draftOf(sellingBlock());
+  },
+  'sell-kind': () =>
+    draftOf(sellingBlock('b1', { sell: { planVersionId: 'plan1' } })),
+  'pack-missing': () =>
+    draftOf(sellingBlock(), { id: 'r1', type: 'reel-grid', props: {} }),
+};

@@ -152,7 +152,7 @@ const MISSING: Record<
   free: {
     title: 'This address is free',
     say: (handle) =>
-      `Nobody has ${handle}.levuche.page yet. It could be yours: make a page for your links, your shop and your bookings.`,
+      `Nobody has ${handle}.levuche.page yet. It could be yours: make one page for all your links.`,
     link: 'claim',
   },
   none: {
@@ -254,10 +254,6 @@ const INTRO_POINTS: ReadonlyArray<[string, string]> = [
     'Build your page in your own brand. It looks right on every phone.',
   ],
   [
-    'Sell what you make.',
-    'Packs, prompts and guides. Buyers pay by card and download straight away.',
-  ],
-  [
     'One link for every reel.',
     'Put it in your bio and send every follower to one place.',
   ],
@@ -286,16 +282,15 @@ function Intro({ app, free }: { app: string; free?: string }) {
           </h1>
           <p className="text-lead text-lv-text-2 m-0">
             Nobody has this address yet. It could be yours: Levuche turns your
-            Instagram link into a small website that sells your packs, prompts
-            and guides.
+            Instagram link into a small website in your own brand.
           </p>
         </>
       ) : (
         <>
-          <h1 className="text-h1 m-0">Your link in bio, now a shop.</h1>
+          <h1 className="text-h1 m-0">Your link in bio, now a website.</h1>
           <p className="text-lead text-lv-text-2 m-0">
-            Levuche turns your Instagram link into a small website that sells
-            your packs, prompts and guides.
+            Levuche turns your Instagram link into a small website in your own
+            brand.
           </p>
         </>
       )}
@@ -382,9 +377,9 @@ export const render: Renderer = {
   },
   intro({ inApp, url, app }) {
     return document({
-      title: 'Levuche: your link in bio, now a shop',
+      title: 'Levuche: your link in bio, now a website',
       description:
-        'Levuche turns your Instagram link into a small website that sells your packs, prompts and guides. Pay $9 once.',
+        'Levuche turns your Instagram link into a small website in your own brand. Pay $9 once.',
       url,
       inApp,
       children: <Intro app={app} />,

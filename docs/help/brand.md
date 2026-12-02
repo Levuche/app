@@ -1,0 +1,101 @@
+# Your brand
+
+Your brand is how your page looks: its logo, look, colours, background and
+font. Changes save as you go, and visitors see them once you
+[publish](publishing.md).
+
+## Where to change it
+
+- The **Brand** tab has every choice in one place, with your logo and a
+  small look at your page on a phone beside them.
+- In the editor, **Design** above your sections has the same choices
+  beside the full preview. **Sections** takes you back.
+
+A new page opens on the Brand tab first, as **Make it look like yours**.
+Nothing has to be picked there: the starting look stays until you change
+it. **Next: fill in your page** takes you on to the editor.
+
+## Your logo
+
+Your logo shows in your page's header and when your page is shared. Choose
+**Add a logo**, or **Change logo**, on the Brand tab: your page's settings
+open, where you upload a JPEG, PNG or WebP picture. Until you add one, your
+page shows the first letter of its name.
+
+## Look
+
+Start from a ready-made look, like Clean, Night or Paper. It sets your
+page's colours, font, corners and buttons in one go, and you can change any
+of them after.
+
+## Light or dark
+
+Choose your page always light, always dark, or **Match the visitor's
+device**, so each visitor sees it light or dark as their phone or computer
+is set. Every look has a light and a dark version.
+
+## Colours
+
+- Pick the colour of your buttons and links, and of your page's
+  background, or tap one of the ready colours under each. The one in use
+  has a ring around it.
+- Picking a dark page colour makes the page dark, and the ready button
+  colours turn brighter to suit it.
+- If words would be hard to read on your colours, they change on their
+  own.
+- **Use … colours again** puts the look's own colours back.
+- If your page matches the visitor's device, choose **Light version** or
+  **Dark version** to change that version's colours. The preview shows the
+  one you're changing.
+
+## Background
+
+- **Plain**, a soft **glow** of your buttons' colour, a **fade**, **two
+  colours**, faint **dots**, a faint **grid** or **stars**, drawn behind
+  your sections.
+- For a glow, choose where it starts.
+- **Two colours** runs from your page colour into your buttons' colour, as
+  softly as your words need. Choose whether it runs down, diagonally or
+  across, and whether it drifts across once as the page opens, in under
+  five seconds.
+- **Stars** are little stars joined by faint lines, like constellations.
+  They twinkle twice as the page opens unless you untick **Twinkle as the
+  page opens**.
+- If words would be hard to read on a glow or a pattern, it turns fainter
+  on its own. Cards keep their own colour.
+- Nothing moves for visitors whose device asks for less motion.
+
+## A picture as the background
+
+Pick one of ours (soft colours, dunes, paper or a night sky) or upload a
+JPEG, PNG or WebP picture of your own. It goes behind your sections, under
+your page colour so words stay readable.
+
+- Choose how much colour goes over it: **More picture**, **Even** or
+  **More colour**.
+- Choose which part shows: top, middle or bottom.
+- It never gets so light that words are hard to read.
+- Pick another background and back, and your picture is still there.
+
+## Font
+
+Choose **Plain**, **Rounded**, **Book** or **Code** for everything, or a
+pair, like **Heavy and plain**: the first for your name and headings, over
+plain words that read well small. Each tile shows its letters in that font. Every font is one your
+visitors' phones and computers already have, so your page loads fast.
+
+## Layout on tablets and computers
+
+Choose **Profile beside the rest** or **One column**. On phones,
+everything is one column.
+
+## If something goes wrong
+
+- **"Your last change didn't save. Check your connection."**: check that
+  you're online, then make the change again.
+- **"You can look at your brand, but not change it."**: you're a viewer on
+  this page. Ask an admin to make you an editor.
+- **"This picture is too big"** or **"couldn't be opened"**: use a JPEG, PNG
+  or WebP picture under 5 MB.
+- **Your live page still looks the same**: changes go live when you
+  [publish](publishing.md).

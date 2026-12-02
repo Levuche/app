@@ -1,3 +1,4 @@
+import { TrackOnce } from '@/components/track-outcome';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -44,6 +45,9 @@ export default async function BrandPage({ params, searchParams }: Props) {
 
   return (
     <>
+      {start ? (
+        <TrackOnce name="site_created" trackKey={`${workspaceId}:created`} />
+      ) : null}
       <SiteTabs workspaceId={workspaceId} current="brand" />
       <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
         {start ? (
@@ -68,7 +72,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
         ) : (
           <div className="flex flex-wrap items-end justify-between gap-2">
             <h1 className="text-title m-0">Brand</h1>
-            <GuideLink guide="editing" />
+            <GuideLink guide="brand" />
           </div>
         )}
         <BrandScreen
