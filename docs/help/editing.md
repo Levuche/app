@@ -28,47 +28,9 @@ many of your first steps are done. **See your steps** opens the full list on
 ## Change how your page looks
 
 Choose **Design** above your sections (**Sections** takes you back), or
-the **Brand** tab, which has the same choices and your logo.
-
-- **Look**: start from a ready-made look, like Clean, Night or Paper. It sets
-  your page's colours, font, corners and buttons in one go.
-- **Light or dark**: your page always light, always dark, or **Match the
-  visitor's device**, so each visitor sees it light or dark as their phone
-  or computer is set. Every look has a light and a dark version.
-- **Colours**: pick the colour of your buttons and links, and of your page's
-  background, or tap one of the ready colours under each. The one in use
-  has a ring around it. Picking a dark page colour makes the page dark, and
-  the ready button colours turn brighter to suit it. If words would be hard to read on your colours, they change
-  on their own. **Use … colours again** puts the look's own colours back.
-  If your page matches the visitor's device, choose **Light version** or
-  **Dark version** to change that version's colours; the preview shows it.
-- **Background**: plain, a soft glow of your buttons' colour, a fade, two
-  colours, faint dots, a faint grid or stars, drawn behind your sections. For a
-  glow, choose where it starts. **Two colours** runs from your page colour
-  into your buttons' colour, as softly as your words need; choose whether
-  it runs down, diagonally or across, and whether it drifts across once as
-  the page opens (in under five seconds, and never for visitors whose
-  device asks for less motion). **Stars** are little stars joined by faint
-  lines, like constellations; they twinkle twice as the page opens unless
-  you untick **Twinkle as the page opens**, and stay still for visitors whose
-  device asks for less motion. If words would be hard to read on a glow or a pattern,
-  it turns fainter on its own. Cards keep their own colour.
-- **A picture** as the background: pick one of ours (soft colours, dunes,
-  paper or a night sky) or upload a JPEG, PNG or WebP picture of your own,
-  and it goes behind your sections, under your page colour so words stay
-  readable. Choose how much colour goes over it (**More picture**,
-  **Even** or **More colour**) and which part shows (top, middle or
-  bottom). It never gets so light that words are hard to read. Pick
-  another background and back, and your picture is still there.
-- **Font**: Plain, Rounded, Book or Code for everything, or a pair: Heavy,
-  Book, Rounded or Code for your name and headings, over plain words that
-  read well small. Each one is a font your visitors' phones and computers
-  already have, so your page loads fast.
-- **Layout on tablets and computers**: your profile beside the rest, or
-  everything in one column. On phones, everything is one column.
-
-The preview changes as you pick. Like everything else, visitors see your
-new design once you publish.
+the **Brand** tab, which has the same choices and your logo. You can pick a
+look, light or dark, colours, a background, a font and a layout, and the
+preview changes as you pick. [Your brand](brand.md) goes through each one.
 
 ## Arrange your sections on each screen
 
