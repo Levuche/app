@@ -521,7 +521,10 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   for" screen group (drives the editor's `screen`), Undo/Redo (and
   Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Y, per screen), Start over (null = the
   grid's own arrangement) and Done. Tiles (`[data-arrange-section]`) are
-  buttons named by `placeWords`, in reading order; arrows move, Shift+arrows
+  buttons named by their content: the name, then the rest of `placeWords`
+  in an sr-only span (also in `data-place`, which e2e reads), with the
+  visible "w × h" aria-hidden; an aria-label would fail axe's
+  label-content-name-mismatch. In reading order; arrows move, Shift+arrows
   resize, pointer drag moves and the corner square (`[data-arrange-corner]`)
   resizes, `touch-none` for tablets. The rules are in `src/lib/arrange.ts`
   (no imports, unit tested): `settle` lets every section rise as far as it
