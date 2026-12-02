@@ -169,7 +169,7 @@ test('with a site_id, list_sections and the catalog add the selling sections of 
     // Out of the pilot, or no site_id: nothing about selling.
     process.env.SELLING = 'on';
     assert.equal(
-      (await call<Answer>(listSections, { site_id: site.id })).selling_sections,
+      (await call<Answer>(listSections, { site_id: MINE })).selling_sections,
       undefined
     );
     assert.ok(await setSellingAllowed(db, site.id, true, 'staff-test'));
@@ -180,7 +180,7 @@ test('with a site_id, list_sections and the catalog add the selling sections of 
 
     // In the pilot: listed, and never addable yet.
     for (const tool of [listSections, getSectionCatalog]) {
-      const answer: Answer = await call<Answer>(tool, { site_id: site.id });
+      const answer: Answer = await call<Answer>(tool, { site_id: MINE });
       assert.deepEqual(answer.selling_sections, [
         {
           type: 'featured-pack',
@@ -195,7 +195,7 @@ test('with a site_id, list_sections and the catalog add the selling sections of 
     // A deploy not built for selling shows none, pilot or not.
     delete process.env.SELLING;
     assert.equal(
-      (await call<Answer>(listSections, { site_id: site.id })).selling_sections,
+      (await call<Answer>(listSections, { site_id: MINE })).selling_sections,
       undefined
     );
   } finally {
