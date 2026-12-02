@@ -36,6 +36,7 @@ import { CreatorPage } from '@/components/creator-page';
 import { IconButton } from '@/components/icon-button';
 import { pageBlocks } from '@/components/page-blocks';
 import { PictureUploads } from '@/components/settings-fields';
+import { SwatchThemeProvider } from '@/components/settings/swatch-theme';
 import { Sheet } from '@/components/sheet';
 import { blockPanel, blockProblems, readyProps } from '@/lib/blocks';
 import { buttonClasses } from '@/lib/button';
@@ -1072,21 +1073,23 @@ export function PageEditor({
                             />
                           ) : null}
                           <PictureUploads.Provider value={uploadPicture}>
-                            <SectionSettings
-                              id={`section-${block.id}`}
-                              settings={info.settings}
-                              look={info.look}
-                              values={block.props}
-                              disabled={readOnly}
-                              panel={panels[block.id]}
-                              onPanel={(panel) =>
-                                setPanels((was) => ({
-                                  ...was,
-                                  [block.id]: panel,
-                                }))
-                              }
-                              onChange={(props) => change(block, props)}
-                            />
+                            <SwatchThemeProvider value={theme}>
+                              <SectionSettings
+                                id={`section-${block.id}`}
+                                settings={info.settings}
+                                look={info.look}
+                                values={block.props}
+                                disabled={readOnly}
+                                panel={panels[block.id]}
+                                onPanel={(panel) =>
+                                  setPanels((was) => ({
+                                    ...was,
+                                    [block.id]: panel,
+                                  }))
+                                }
+                                onChange={(props) => change(block, props)}
+                              />
+                            </SwatchThemeProvider>
                           </PictureUploads.Provider>
                           {readOnly ? null : (
                             <div className="border-lv-border -mx-1 flex flex-wrap gap-1 border-t-2 pt-3">
