@@ -99,8 +99,10 @@ export function ListControl({
 
   const blank = list.fields ? {} : '';
   return (
+    // min-w-0: a fieldset is as wide as its widest line by default, so a
+    // long item title would push the list past its panel (#293).
     <fieldset
-      className="m-0 flex flex-col gap-2 border-0 p-0"
+      className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0"
       aria-describedby={describedBy(id, field)}
     >
       <legend className="mb-1.5 p-0 font-semibold">
