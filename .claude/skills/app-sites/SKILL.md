@@ -235,6 +235,13 @@ page starts using classes from a new app component, add that file to the
   HTML isn't reused. The sites Worker reads the app's D1 and has no
   `migrations_dir`; the app's deploy migrates.
 - Dev: `sites-dev.levuche.com/<handle>` (`SITES_PATH_HOST`), noindex.
+  The app's dev build sets `NEXT_PUBLIC_SITES_PATH_HOST` to the same host
+  (deploy.yml) so `siteAddress` shows dev addresses. Build every address in
+  the app with `siteAddress`, never `${handle}.levuche.page`: on dev that
+  opens production, whose page says the address is free (#292).
+  `<handle>.dev.levuche.page` would need a certificate past Universal
+  SSL (it covers one subdomain level): Advanced Certificate Manager, a paid
+  add-on, or a separate dev domain.
 - Speed: `npm run sites:speed <address>`.
 
 ## In the end-to-end tests (#185)

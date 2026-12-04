@@ -4,9 +4,12 @@ import { useActionState, useEffect, useId, useState } from 'react';
 import { useHandleCheck } from '@/components/handle-check';
 import { useTrackEvent } from '@/hooks/use-track-event';
 import { buttonClasses } from '@/lib/button';
-import { HANDLE, siteAddress } from '@/lib/handle';
+import { addressAround, HANDLE, siteAddress } from '@/lib/handle';
 import { policyDay } from '@/lib/policies';
 import { changeHandle } from './handle-actions';
+
+/** The address around the handle field: .levuche.page, or the dev host. */
+const around = addressAround();
 
 const field =
   'min-h-control border-lv-field-border bg-lv-card text-lv-text w-full rounded-tile border-2 px-3 text-base focus-visible:border-lv-primary sm:text-body';
@@ -79,6 +82,9 @@ export function ChangeHandle({
             anyone can take it. You can take it back until then.
           </p>
           <div className="flex items-center gap-2">
+            {around.before ? (
+              <span className="text-lv-text-2 shrink-0">{around.before}</span>
+            ) : null}
             <input
               id={`${id}-handle`}
               name="handle"
@@ -94,7 +100,9 @@ export function ChangeHandle({
               onChange={(event) => setTyped(event.target.value)}
               className={field}
             />
-            <span className="text-lv-text-2 shrink-0">.levuche.page</span>
+            {around.after ? (
+              <span className="text-lv-text-2 shrink-0">{around.after}</span>
+            ) : null}
           </div>
           <div id={`${id}-check`} role="status" className="text-small">
             {takingBack ? (

@@ -8,6 +8,7 @@ import {
   isHandle,
   RESERVED_HANDLES,
   siteAddress,
+  addressAround,
 } from './handle.ts';
 
 test('handles are 3 to 30 lowercase letters and numbers, hyphens between', () => {
@@ -36,6 +37,17 @@ test('handles are 3 to 30 lowercase letters and numbers, hyphens between', () =>
 
 test('a handle is a levuche.page address', () => {
   assert.equal(siteAddress('sam'), 'sam.levuche.page');
+  assert.deepEqual(addressAround(), { before: '', after: '.levuche.page' });
+});
+
+test('on dev a handle is a path on the one sites host (#292)', (t) => {
+  process.env.NEXT_PUBLIC_SITES_PATH_HOST = ' Sites-Dev.levuche.com ';
+  t.after(() => delete process.env.NEXT_PUBLIC_SITES_PATH_HOST);
+  assert.equal(siteAddress('sam'), 'sites-dev.levuche.com/sam');
+  assert.deepEqual(addressAround(), {
+    before: 'sites-dev.levuche.com/',
+    after: '',
+  });
 });
 
 test("Levuche's own words and well-known brands are kept back", () => {
