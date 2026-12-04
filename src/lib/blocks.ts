@@ -361,6 +361,35 @@ export function readyProps(type: string, props: unknown): ReadyBlock {
   return { props: { ...look.props, ...shown.props }, missing: shown.missing };
 }
 
+/** A list item someone has started typing into. */
+const isStarted = (item: unknown): item is Record<string, unknown> =>
+  isRecord(item) &&
+  Object.values(item).some((v) => v !== '' && v !== undefined);
+
+/**
+ * What `readyProps` finds missing, in words that name the part to fill in
+ * (#294). A needed list whose items are all unfinished names the first
+ * started item's empty fields, "who said it to quote 1", not the list
+ * ("quotes"), which the creator has already started.
+ */
+export function missingParts(type: string, props: unknown): string[] {
+  const { missing } = readyProps(type, props);
+  const panel = blockPanel(type);
+  if (!panel) return missing;
+  const value = isRecord(props) ? props : {};
+  return missing.map((label) => {
+    const field = panel.settings.find((one) => one.label === label);
+    const items = field ? value[field.name] : undefined;
+    if (field?.type !== 'list' || !field.fields || !Array.isArray(items))
+      return label;
+    const at = items.findIndex(isStarted);
+    if (at < 0) return label;
+    const empty = readFields(field.fields, items[at]).missing;
+    if (!empty.length) return label;
+    return `${empty.join(' and ')} to ${field.itemLabel ?? 'item'} ${at + 1}`;
+  });
+}
+
 /** Every link and picture typed into `value`, with its field, at any depth. */
 function addresses(
   fields: readonly SettingField[],
@@ -408,8 +437,7 @@ export function blockProblems(type: string, props: unknown): string[] {
       continue;
     const unfinished = items.filter(
       (item) =>
-        isRecord(item) &&
-        Object.values(item).some((v) => v !== '' && v !== undefined) &&
+        isStarted(item) &&
         readFields(field.fields ?? [], item).missing.length > 0
     ).length;
     if (unfinished) {
