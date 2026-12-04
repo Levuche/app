@@ -3,9 +3,11 @@
 import {
   BlockFrame,
   EditMode,
+  OUTSIDE_SERVICES,
   PreviewMode,
   schemeTheme,
   type BlockDropPlace,
+  type EmbedService,
   type EditChange,
   type EditPick,
   type PageLayouts,
@@ -41,6 +43,8 @@ import { PictureUploads } from '@/components/settings-fields';
 import { SwatchThemeProvider } from '@/components/settings/swatch-theme';
 import { Sheet } from '@/components/sheet';
 import { blockPanel, blockProblems, readyProps } from '@/lib/blocks';
+import { sectionFieldProblem, shortShareService } from '@/lib/section-links';
+import type { ShareLinkRead } from '@/lib/share-link-read';
 import { sizeBucket } from '@/lib/editor-events';
 import { buttonClasses } from '@/lib/button';
 import type { Block } from '@/lib/db';
@@ -132,6 +136,8 @@ type Pasted =
       reading?: 'busy' | 'filled' | 'failed';
     }
   | { kind: 'removed'; label: string }
+  /** A short Share link being opened for its full link (#249), or not. */
+  | { kind: 'opening' | 'unopened'; service: string }
   /** A section taken off the page, with what it said, to put back. */
   | { kind: 'deleted'; block: Block; at: number; label: string };
 
@@ -639,11 +645,45 @@ export function PageEditor({
   };
 
   /**
+   * A short Share link pasted (#249): the server opens it for the full
+   * link, which then adds its player as any pasted link. One that can't be
+   * opened adds nothing and says how to get the full link, since a link
+   * card for spotify.link isn't what was meant.
+   */
+  const openShortLink = async (
+    link: string,
+    service: EmbedService,
+    from: HTMLElement | null
+  ) => {
+    const name = OUTSIDE_SERVICES[service]?.name ?? service;
+    setPasted({ kind: 'opening', service: name });
+    let full: string | null = null;
+    try {
+      const answer = await fetch(`/api/sites/${workspaceId}/share-link`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ link }),
+      });
+      const read = answer.ok ? ((await answer.json()) as ShareLinkRead) : null;
+      full = read && 'ok' in read ? read.ok : null;
+    } catch {
+      full = null;
+    }
+    if (full && latest.current.pasteLink(full, from)) return;
+    setPasted({ kind: 'unopened', service: name });
+  };
+
+  /**
    * Text pasted into the editor: a link adds its block, or opens the menu
    * when more than one block fits. False when the text isn't a link, so
    * the paste goes on as usual.
    */
   const pasteLink = (text: string, from: HTMLElement | null) => {
+    const short = shortShareService(linkFromPaste(text) ?? '');
+    if (short) {
+      void openShortLink(linkFromPaste(text) ?? text.trim(), short, from);
+      return true;
+    }
     const choices = linkChoices(text);
     if (choices.length === 0) return false;
     if (choices.length === 1) {
@@ -1248,6 +1288,14 @@ export function PageEditor({
                                   }))
                                 }
                                 onChange={(props) => change(block, props)}
+                                fieldProblem={(path, value) =>
+                                  sectionFieldProblem(
+                                    block.type,
+                                    block.props,
+                                    path,
+                                    value
+                                  )
+                                }
                               />
                             </SwatchThemeProvider>
                           </PictureUploads.Provider>
@@ -1759,7 +1807,11 @@ export function PageEditor({
                 : pastedNote?.kind === 'removed' ||
                     pastedNote?.kind === 'deleted'
                   ? `Removed ${pastedNote.label}.`
-                  : null}
+                  : pastedNote?.kind === 'opening'
+                    ? `Opening the ${pastedNote.service} Share link…`
+                    : pastedNote?.kind === 'unopened'
+                      ? `That ${pastedNote.service} Share link couldn’t be opened. Open it, then paste the full link from your browser.`
+                      : null}
           </PastedNotice>
         </>
       )}

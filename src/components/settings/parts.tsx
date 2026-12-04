@@ -1,7 +1,7 @@
 'use client';
 
 import type { SettingField } from '@levuche/ui';
-import { useState, type ReactNode } from 'react';
+import { createContext, useState, type ReactNode } from 'react';
 import { HelpIcon } from '@/components/app-icons';
 
 /*
@@ -10,6 +10,15 @@ import { HelpIcon } from '@/components/app-icons';
  * line behind a small Help button. One file per kind of control sits
  * beside this one; settings-fields.tsx picks which one draws a field.
  */
+
+/**
+ * The open section's own rule for a setting (#249, section-links.ts), by
+ * the setting's path: what's wrong with this value, or null. A control
+ * shows it under its row once the box is left.
+ */
+export const FieldRule = createContext<
+  (path: string, value: string) => string | null
+>(() => null);
 
 /** What every control is given. */
 export type ControlProps = {

@@ -112,9 +112,10 @@ never reads the dashboard's cookie.
 
 The section tools (`src/lib/agent/draft-tools.ts`) need `SITE_EDIT` on the
 site as well, like the editor, and check strictly: a setting the section
-doesn't have, a value that doesn't fit (a link that won't open, a word
-outside a choice, a list item missing a part) or more items than a list
-takes is refused with `invalid_settings` and nothing is saved, where the
+doesn't have, a value that doesn't fit (a link that won't open, a link
+its section can't use, such as a YouTube channel in a video section or a
+name where a WhatsApp number goes, a word outside a choice, a list item
+missing a part) or more items than a list takes is refused with `invalid_settings` and nothing is saved, where the
 editor keeps a half-typed value in the draft (`settingsProblems` in
 `src/lib/blocks.ts`). Required settings left empty aren't errors: the
 answer lists them as `still_needs`, and the section stays off the live

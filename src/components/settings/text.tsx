@@ -1,7 +1,7 @@
 'use client';
 
 import { isSafeHref } from '@levuche/ui';
-import { useId, useState } from 'react';
+import { useContext, useId, useState } from 'react';
 import { fullLink } from '@/lib/full-link';
 import {
   FieldRow,
@@ -9,6 +9,7 @@ import {
   control,
   describedBy,
   fallbackOf,
+  FieldRule,
   partIds,
   type ControlProps,
 } from './parts';
@@ -21,20 +22,25 @@ const PLACEHOLDERS: Partial<Record<string, string>> = {
  * Words on one line or a link: a box beside its label. A
  * link is completed to https:// when the box is left ("example.com/cakes"),
  * and one that still isn't a link says so under its row, not only in the
- * list of what's left to finish.
+ * list of what's left to finish. So does a link or number the section
+ * can't use (a channel in a video section, a number a message can't go
+ * to: FieldRule, #249).
  */
 export function TextControl({
   field,
   value,
   onChange,
   disabled,
+  path,
 }: ControlProps) {
   const id = useId();
+  const rule = useContext(FieldRule);
   const [left, setLeft] = useState(false);
   const typed = asText(value ?? fallbackOf(field));
   const isLink = field.type === 'link';
   const brokenLink =
     isLink && left && typed.trim() !== '' && !isSafeHref(typed);
+  const wrong = left && !brokenLink ? rule(path, typed) : null;
   const error = partIds(id).error;
   return (
     <FieldRow
@@ -42,10 +48,10 @@ export function TextControl({
       field={field}
       labelFor={id}
       after={
-        brokenLink ? (
+        brokenLink || wrong ? (
           <p id={error} className="text-lv-danger text-small m-0 font-semibold">
-            That isn’t a full link. Start it with https://, or use mailto:, tel:
-            or a path such as /about.
+            {wrong ??
+              'That isn’t a full link. Start it with https://, or use mailto:, tel: or a path such as /about.'}
           </p>
         ) : null
       }
@@ -60,8 +66,8 @@ export function TextControl({
         className={control}
         value={typed}
         disabled={disabled}
-        aria-describedby={brokenLink ? error : describedBy(id, field)}
-        aria-invalid={brokenLink || undefined}
+        aria-describedby={brokenLink || wrong ? error : describedBy(id, field)}
+        aria-invalid={Boolean(brokenLink || wrong) || undefined}
         maxLength={field.type === 'text' ? 300 : 2000}
         onChange={(e) => {
           setLeft(false);

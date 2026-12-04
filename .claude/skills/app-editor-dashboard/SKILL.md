@@ -726,6 +726,22 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   their checks. `legal.ts` and `short-links.ts` keep no imports, so it's
   applied in the actions, not there. Form errors say "Fix what's marked.",
   not "below": the marked box is usually above the message.
+- Each section's own rule for its link (#249): `sectionFieldProblem(type,
+props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
+  for that section (`youtubeId`, `spotifyEmbed` and the other players,
+  `calendarEmbed`/`ticketsFor` or https, `cleanMessageTarget` for the
+  Message card's `to` by `channel`) and says what's wrong in plain words
+  (a channel or playlist in a YouTube section, another service's link, a
+  short Share link, a profile, a number a message can't go to). The editor
+  passes it to `SectionSettings` as `fieldProblem`, which provides it as
+  the `FieldRule` context (`components/settings/parts.tsx`); `TextControl`
+  shows it under the box once it's left (after the "isn't a full link"
+  check, with `aria-invalid` and the same error id). `blockProblems` lists
+  it for Publish and `settingsProblems(type, props, current)` refuses an
+  agent's change, checked against the section as it will be
+  (`sectionRuledSettings`: changing a Message card's channel alone checks
+  the number already there). A new section whose link ui parses needs a
+  `PLAYERS` entry or a rule in `sectionFieldProblem`.
 
 ### Pasting a link (#12)
 
@@ -735,8 +751,21 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
 youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   `socialProfileHref` round-tripped (the platform's address for the handle
   in the link must be the same address) for profiles. Keep no list of
-  sites in the app: a site ui doesn't know becomes a link. If a booking or
-  map link should be told apart, that parser belongs in ui first.
+  sites in the app: a site ui doesn't know becomes a link. Two lists are
+  the exception, in `src/lib/section-links.ts` (#249): `BOOKING_PAGES`
+  (`isBookingPage`), as ui frames any https page as a booking page, so
+  Booking page is offered only for a booking service's page, and first;
+  and `SHORT_SHARE_HOSTS` (`shortShareService`), the apps' short Share
+  links, which `pasteLink` sends to `openShortLink`: POST
+  `/api/sites/[workspaceId]/share-link` (`share-link-read.ts`: `SITE_EDIT`,
+  `linkReadsUsedUp`) runs `openShareLink` (`share-links.ts`), which follows
+  up to 5 redirects by hand, checking each with `canFetchLink`, stops at the
+  first address the service's own player takes (or a last page's canonical
+  / og:url that it takes), and drops share trackers (`si`, `utm_*`,
+  TikTok's `_r`/`_t`…) when the link still plays without them. The note
+  says "Opening the … Share link…", then the player is added as any pasted
+  link; on failure nothing is added and the note says to open it and paste
+  the full link. A map parser still belongs in ui first.
 - Component links from the public gallery (website `/components`) come
   first: `componentChoice` reads them with ui's `readComponentLink`, only
   from `COMPONENT_LINK_ORIGINS` (levuche.com, www, dev.levuche.com), only
@@ -746,8 +775,8 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   (`galleryUrl` in `src/lib/site.ts`: `${websiteUrl}/components`,
   levuche.com in production, the dev site everywhere else).
 - One choice (player, calendar, tickets) is added at once; more (profile:
-  card or link; any other page: link, link card, booking page, map, QR
-  code) open
+  card or link; a booking service's page: booking page, then the rest; any
+  other page: link, link card, map, QR code) open
   `LinkMenu` (`edit/link-menu.tsx`): `role="menu"` with `menuitem`s named
   by their label and described by their hint, first item focused, arrows,
   Home/End, Escape, Cancel or a click outside close it and focus goes back.

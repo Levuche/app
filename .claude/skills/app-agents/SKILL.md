@@ -110,7 +110,9 @@ true)`** (`tools.ts`): `siteAccess`, then `SITE_EDIT`, else `forbidden`.
 
 - **Check what an agent sends strictly**: `settingsProblems` (unknown
   setting, value that doesn't fit, list items that would be dropped, too
-  many items), and pictures only from `keptFiles` or already in the section
+  many items, a link its section can't use: `sectionLinkProblems`, #249,
+  checked against the section as it will be, so `draft-tools.ts` passes the
+  section's current settings as `current`), and pictures only from `keptFiles` or already in the section
   (`pictureAddresses`). Refuse with `invalid_settings` and save nothing.
   Empty required settings come back as `still_needs`, not as errors.
 - **Save over the version you read**: `updateBlockIf(id, props,

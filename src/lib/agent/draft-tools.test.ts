@@ -319,6 +319,54 @@ test("add_section refuses what doesn't fit, and saves nothing", async () => {
   assert.equal((await homeIds()).length, count);
 });
 
+test('a link its section can’t use is refused, saying why (#249)', async () => {
+  const count = (await homeIds()).length;
+  await assert.rejects(
+    async () =>
+      addSection.execute(
+        {
+          site_id: MINE,
+          type: 'youtube-video',
+          settings: { video: 'https://www.youtube.com/@riyabakes' },
+        } as never,
+        ctx()
+      ),
+    (error: unknown) =>
+      error instanceof McpToolError &&
+      error.code === 'invalid_settings' &&
+      /YouTube channel, not a video/.test(error.message)
+  );
+  assert.equal((await homeIds()).length, count);
+
+  // Changing only the channel checks the number already there.
+  const { section } = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'message-card',
+    settings: { channel: 'telegram', to: 'riyabakes' },
+  });
+  await assert.rejects(
+    async () =>
+      updateSection.execute(
+        {
+          site_id: MINE,
+          section_id: section.section_id,
+          settings: { channel: 'whatsapp' },
+        } as never,
+        ctx()
+      ),
+    (error: unknown) =>
+      error instanceof McpToolError &&
+      error.code === 'invalid_settings' &&
+      /“riyabakes” isn’t a phone number/.test(error.message)
+  );
+  const changed = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: section.section_id,
+    settings: { channel: 'whatsapp', to: '+44 20 7946 0000' },
+  });
+  assert.equal(changed.section.settings.channel, 'whatsapp');
+});
+
 test('pictures must be ones the site already has', async () => {
   await fails(
     addSection,

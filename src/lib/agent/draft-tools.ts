@@ -144,10 +144,14 @@ async function checked(
   // hasn't got, or one only the creator sets (a product, its price), is
   // refused either way.
   const problems = [
-    ...settingsProblems(type, {
-      ...sent.set,
-      ...Object.fromEntries(sent.cleared.map((name) => [name, null])),
-    }),
+    ...settingsProblems(
+      type,
+      {
+        ...sent.set,
+        ...Object.fromEntries(sent.cleared.map((name) => [name, null])),
+      },
+      before
+    ),
     ...(await pictureProblems(ctx, site, type, sent.set, before)),
   ];
   const merged: Record<string, unknown> = { ...before, ...sent.set };

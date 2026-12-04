@@ -7,9 +7,10 @@
  * a link the page may use, the embed parsers (`embedFor` with `youtubeId`,
  * `calendarEmbed`, `ticketsFor`) decide which player takes it, and the
  * social profile addresses (`socialProfileHref`) decide whose profile it is.
- * Nothing here keeps a list of sites of its own, so a site ui learns to play
- * is picked up here too, and the blocks check the same link again when they
- * draw it.
+ * So a site ui learns to play is picked up here too, and the blocks check
+ * the same link again when they draw it. The one list of sites kept here is
+ * of booking services (`isBookingPage`, section-links.ts, #249), as ui
+ * frames any https page as a booking page.
  *
  * Plain data and functions, so they run in the editor and in tests.
  */
@@ -26,6 +27,7 @@ import {
   type EmbedService,
   type SocialPlatform,
 } from '@levuche/ui';
+import { isBookingPage } from './section-links.ts';
 import {
   blockPanel,
   isEditorBlock,
@@ -230,10 +232,13 @@ const linkChoice = (link: string, title = linkTitle(link)): LinkChoice => ({
  * - A component link from Levuche's gallery: that section, as it was shown.
  * - A public calendar, or an event's ticket page: the calendar or tickets.
  * - A social profile: a card with a follow button, or a link.
+ * - A booking service's page (Calendly, Cal.com and the like): a booking
+ *   page first, then the choices of any other page.
  * - Any other web page: a link, a card that shows the page's own picture
- *   and title (read from the page once added, #5), or a booking page, a
- *   map's directions or a QR code, since ui can't tell those apart from the
- *   address alone.
+ *   and title (read from the page once added, #5), a map's directions or a
+ *   QR code, since ui can't tell those apart from the address alone. It
+ *   isn't offered as a booking page, which would frame a page that isn't
+ *   one (#249).
  */
 export function linkChoices(text: string): LinkChoice[] {
   const link = linkFromPaste(text);
@@ -283,15 +288,8 @@ export function linkChoices(text: string): LinkChoice[] {
   }
 
   return [
-    linkChoice(link),
-    {
-      type: 'link-card',
-      label: 'Link card',
-      hint: 'The page’s picture and title, filled in from the link',
-      props: { href: link, title: linkTitle(link) },
-    },
-    // A booking page shows in a frame, which takes https only.
-    ...(/^https:/i.test(link)
+    // Only a booking service's page, which is https (#249).
+    ...(isBookingPage(link)
       ? [
           {
             type: 'booking-embed' as const,
@@ -301,6 +299,13 @@ export function linkChoices(text: string): LinkChoice[] {
           },
         ]
       : []),
+    linkChoice(link),
+    {
+      type: 'link-card',
+      label: 'Link card',
+      hint: 'The page’s picture and title, filled in from the link',
+      props: { href: link, title: linkTitle(link) },
+    },
     {
       type: 'map-card',
       label: 'Map',
