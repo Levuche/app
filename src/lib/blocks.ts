@@ -15,6 +15,7 @@ import {
   type BlockKind,
   type SettingField,
 } from '@levuche/ui';
+import { contactAdvice, linkLogin } from './full-link.ts';
 import { detailsKindOf } from './legal.ts';
 import { isPictureAddress } from './pictures.ts';
 import { CREATOR_SELLING_WORDS } from './selling-copy.ts';
@@ -285,7 +286,9 @@ export function savedProps(
 /** Addresses on the page: a link must be safe, a picture on https. */
 function fitsValue(field: SettingField, value: unknown): boolean {
   if (field.type === 'picture') return isPictureAddress(value);
-  if (field.type === 'link') return isSafeHref(value as string);
+  // "https://name@mail.com" opens mail.com's home page, not the address.
+  if (field.type === 'link')
+    return isSafeHref(value as string) && !linkLogin(value as string);
   if (field.type === 'text' || field.type === 'longText')
     return typeof value === 'string' && value.trim() !== '';
   return fitsSetting(field, value);
@@ -436,7 +439,8 @@ export function blockProblems(type: string, props: unknown): string[] {
       problems.push(
         field.type === 'picture'
           ? `A picture address has to start with https://.`
-          : `“${address.slice(0, 60)}” isn’t a full link. Start it with https://.`
+          : (contactAdvice(address, `“${address.slice(0, 60)}”`) ??
+              `“${address.slice(0, 60)}” isn’t a full link. Start it with https://.`)
       );
   }
   return problems;

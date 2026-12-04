@@ -167,6 +167,22 @@ test('a link typed without https:// is completed when you leave the field', asyn
   await address.press('Tab');
   await expect(address).toHaveValue('cakes please');
   await expect(field.getByText('That isn’t a full link.')).toBeVisible();
+
+  // An email address or phone number becomes the link it means (#286).
+  await address.fill('riya@example.com');
+  await address.press('Tab');
+  await expect(address).toHaveValue('mailto:riya@example.com');
+  await address.fill('+91 98765 43210');
+  await address.press('Tab');
+  await expect(address).toHaveValue('tel:+919876543210');
+  // https:// in front of an email opens the mail site, so it says what to use.
+  await address.fill('https://riya@example.com');
+  await address.press('Tab');
+  await expect(
+    field.getByText(
+      'That opens example.com, not the email address riya@example.com. Use mailto:riya@example.com.'
+    )
+  ).toBeVisible();
 });
 
 test('an open section’s settings are in Content, Style and More tabs (#175)', async ({
