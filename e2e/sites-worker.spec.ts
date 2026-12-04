@@ -11,28 +11,6 @@ test.skip(
   'Needs the stand-in Buildbase server, a local database and the sites Worker.'
 );
 
-test('a page published in the app is read back from the sites Worker', async ({
-  page,
-  request,
-}) => {
-  await signInAs(page, newCreator());
-  const { handle } = await livePage(page, request, 'Worker smoke page');
-
-  const live = await request.get(`${SITES}/${handle}`);
-  expect(live.status()).toBe(200);
-  const html = await live.text();
-  expect(html).toContain('<title>Worker smoke page</title>');
-
-  // And in the browser, as a visitor with no account.
-  await page.context().clearCookies();
-  await page.goto(`${SITES}/${handle}`);
-  await expect(page).toHaveTitle('Worker smoke page');
-
-  // A handle nobody has is not a page.
-  const free = await request.get(`${SITES}/${handle}x`);
-  expect(free.status()).toBe(404);
-});
-
 test('a live page’s head says its language and whether it is dark (#252, #285)', async ({
   page,
   request,
@@ -61,4 +39,26 @@ test('a live page’s head says its language and whether it is dark (#252, #285)
     'Version 2 is live.'
   );
   expect(await head()).toEqual({ lang: 'en', scheme: 'dark' });
+});
+
+test('a page published in the app is read back from the sites Worker', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const { handle } = await livePage(page, request, 'Worker smoke page');
+
+  const live = await request.get(`${SITES}/${handle}`);
+  expect(live.status()).toBe(200);
+  const html = await live.text();
+  expect(html).toContain('<title>Worker smoke page</title>');
+
+  // And in the browser, as a visitor with no account.
+  await page.context().clearCookies();
+  await page.goto(`${SITES}/${handle}`);
+  await expect(page).toHaveTitle('Worker smoke page');
+
+  // A handle nobody has is not a page.
+  const free = await request.get(`${SITES}/${handle}x`);
+  expect(free.status()).toBe(404);
 });
