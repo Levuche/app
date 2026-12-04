@@ -7,7 +7,13 @@ import type { PageLayouts } from '@levuche/ui';
 import type { ReactNode } from 'react';
 import { CreatorPage } from '../../src/components/creator-page';
 import { pageBlocks } from '../../src/components/page-blocks';
-import { designTheme, readDesign } from '../../src/lib/design';
+import {
+  colorScheme,
+  designTheme,
+  pageLanguage,
+  readDesign,
+  type PageDesign,
+} from '../../src/lib/design';
 import { SiteFooter } from '../../src/components/site-footer';
 import { PolicyView } from '../../src/components/policy-view';
 import { SharePicture } from '../../src/components/share-picture';
@@ -33,6 +39,7 @@ function document({
   imageAlt,
   noindex = false,
   inApp,
+  design = {},
   children,
 }: {
   title: string;
@@ -42,6 +49,8 @@ function document({
   imageAlt?: string;
   noindex?: boolean;
   inApp: InApp;
+  /** A creator's page design; Levuche's own pages are light and English. */
+  design?: PageDesign;
   children: ReactNode;
 }) {
   const body = renderToStaticMarkup(
@@ -97,11 +106,13 @@ function document({
         name="twitter:card"
         content={image ? 'summary_large_image' : 'summary'}
       />
-      <meta name="color-scheme" content="light" />
+      <meta name="color-scheme" content={colorScheme(design)} />
     </>
   );
   // The stylesheet is our own, built from sites/src/site.css: never a creator's words.
-  return `<!doctype html><html lang="en"><head>${meta}<style>${css}</style></head><body class="bg-lv-bg text-lv-text font-sans antialiased">${body}</body></html>`;
+  // readDesign keeps only a language tag (letters, digits and hyphens).
+  const lang = pageLanguage(design);
+  return `<!doctype html><html lang="${lang}"><head>${meta}<style>${css}</style></head><body class="bg-lv-bg text-lv-text font-sans antialiased">${body}</body></html>`;
 }
 
 /**
@@ -412,6 +423,7 @@ export const render: Renderer = {
     const blocks = snapshot.settings?.tagLinks
       ? tagOutboundLinks(page.blocks, [new URL(site.base).hostname])
       : page.blocks;
+    const design = readDesign(snapshot.theme);
     return document({
       title: page.path && !page.shareTitle ? `${page.title} | ${title}` : title,
       description,
@@ -420,11 +432,12 @@ export const render: Renderer = {
       imageAlt: siteName,
       noindex,
       inApp,
+      design,
       children: (
         <CreatorPage
           blocks={pageBlocks(blocks)}
           frame={page.frame}
-          theme={designTheme(readDesign(snapshot.theme))}
+          theme={designTheme(design)}
           layouts={page.layouts as PageLayouts}
           footer={
             <SiteFooter
@@ -455,6 +468,7 @@ export const render: Renderer = {
     const { title: siteName } = home
       ? shareText(home, site.handle)
       : { title: site.handle };
+    const design = readDesign(snapshot.theme);
     return document({
       title: `${policy.title} | ${siteName}`,
       description: policy.description || null,
@@ -463,10 +477,11 @@ export const render: Renderer = {
       imageAlt: siteName,
       noindex,
       inApp,
+      design,
       children: (
         <PolicyView
           policy={policy}
-          theme={designTheme(readDesign(snapshot.theme))}
+          theme={designTheme(design)}
           pageName={siteName}
           home={`${site.base}/`}
           footer={

@@ -173,6 +173,13 @@ bundled by the Text (svg) and Data (ico, png) rules in `wrangler.jsonc`
 and returned by `Renderer.icon`. `document()` in `render.tsx` links all
 three on every page. Creators can't set their own icon yet.
 
+`document()` also takes the page's `design` (creator pages and policies):
+`<html lang>` is `pageLanguage` (the design's checked language tag, else
+`en`, #252) and `<meta name="color-scheme">` is `colorScheme` (`light dark`
+when the page follows the device, else `dark` when white reads better on
+the page colour, as on Night, #285), both in `src/lib/design.ts`. Intro
+and missing pages are Levuche's own: English and light.
+
 ## Drawing creator pages (shared by editor, overview, draft, live)
 
 - `src/components/creator-page.tsx` `CreatorPage({ blocks, frame, theme,

@@ -444,6 +444,28 @@ export function readableOn(background: string): string {
   return light >= dark ? '#ffffff' : '#111111';
 }
 
+/** The live page's `lang` (#252): its language, or English when unset. */
+export const pageLanguage = (design: PageDesign): string =>
+  design.language ?? 'en';
+
+/**
+ * The live page's color-scheme (#285), which the browser draws its own
+ * scrollbars, form controls and overscroll in. A page that follows the
+ * visitor's device is "light dark"; otherwise it's dark when white words
+ * read better on the page colour (a Night look, or a dark colour the
+ * creator picked), and light when not.
+ */
+export function colorScheme(
+  design: PageDesign
+): 'light' | 'dark' | 'light dark' {
+  const scheme = designScheme(design);
+  if (scheme === 'auto') return 'light dark';
+  const page = designColors(design).bg;
+  if (page && colorHex(page))
+    return readableOn(page) === '#ffffff' ? 'dark' : 'light';
+  return scheme;
+}
+
 /** `a` moved `amount` (0 to 1) of the way to `b`, as #rrggbb. */
 export function mix(a: string, b: string, amount: number): string {
   const from = colorHex(a);
