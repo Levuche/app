@@ -484,6 +484,46 @@ test('the dev host is never indexed, and only GET and HEAD are answered', async 
   assert.equal(await devHome.text(), 'intro https://sites-dev.levuche.com/');
 });
 
+test('each Worker sends its links to its own website and app (#292)', async () => {
+  await liveSite('ws-links', 'links-look');
+  const seen: string[] = [];
+  const noting: Renderer = {
+    ...renderer,
+    page({ app, website }) {
+      seen.push(`page ${app} ${website}`);
+      return 'page';
+    },
+    intro({ app, website }) {
+      seen.push(`intro ${app} ${website}`);
+      return 'intro';
+    },
+    missing({ why, app, website }) {
+      seen.push(`missing ${why} ${app} ${website}`);
+      return 'missing';
+    },
+  };
+  const dev: SitesEnv = {
+    ...env,
+    SITES_PATH_HOST: 'sites-dev.levuche.com',
+    APP_URL: 'https://app-dev.levuche.com',
+    WEBSITE_URL: 'https://dev.levuche.com/',
+  };
+  for (const address of [
+    'https://sites-dev.levuche.com/links-look',
+    'https://sites-dev.levuche.com/',
+    'https://sites-dev.levuche.com/nobody-has-this',
+  ])
+    await serve(new Request(address), dev, noting);
+  // With nothing set, the production addresses.
+  await serve(new Request('https://links-look.levuche.page/'), env, noting);
+  assert.deepEqual(seen, [
+    'page https://app-dev.levuche.com https://dev.levuche.com',
+    'intro https://app-dev.levuche.com https://dev.levuche.com',
+    'missing free https://app-dev.levuche.com https://dev.levuche.com',
+    'page https://app.levuche.com https://levuche.com',
+  ]);
+});
+
 test('a social app’s own browser is told apart, and gets its own copy', async () => {
   const instagram =
     'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 Instagram 312.0.0';

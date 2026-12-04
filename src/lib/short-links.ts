@@ -84,14 +84,23 @@ const line = (value: unknown) =>
     : '';
 
 /**
- * Whether a target would send the visitor to another short link on
- * levuche.page, which could go round in a loop.
+ * The dev sites Worker's host (SITES_PATH_HOST in sites/wrangler.jsonc),
+ * where a page is a path: sites-dev.levuche.com/<handle>.
+ */
+const DEV_PAGES_HOST = 'sites-dev.levuche.com';
+
+/**
+ * Whether a target would send the visitor to another short link on a
+ * Levuche page, which could go round in a loop: <handle>.levuche.page/go/…
+ * in production, sites-dev.levuche.com/<handle>/go/… on dev (#292).
  */
 function isShortLinkOnLevuche(url: URL) {
   const host = url.hostname.toLowerCase();
+  const parts = url.pathname.split('/').filter(Boolean);
+  if (host === DEV_PAGES_HOST) return parts[1] === SHORT_LINK_PART;
   return (
     (host === 'levuche.page' || host.endsWith('.levuche.page')) &&
-    url.pathname.split('/').filter(Boolean)[0] === SHORT_LINK_PART
+    parts[0] === SHORT_LINK_PART
   );
 }
 

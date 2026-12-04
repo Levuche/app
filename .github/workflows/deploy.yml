@@ -39,6 +39,10 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       NEXT_PUBLIC_APP_URL: https://app-dev.levuche.com
+      # Dev pages live at sites-dev.levuche.com/<handle>, so the app shows
+      # and links that, not <handle>.levuche.page (production) (#292). Same
+      # value as SITES_PATH_HOST in sites/wrangler.jsonc.
+      NEXT_PUBLIC_SITES_PATH_HOST: sites-dev.levuche.com
       # Buildbase sign-in (docs/AUTH.md): repository variables. The client
       # secret is a Worker secret, never here.
       NEXT_PUBLIC_BUILDBASE_REDIRECT_URL: https://app-dev.levuche.com

@@ -4,9 +4,12 @@ import { useTracking } from '@buildbase/sdk/tracking';
 import { useActionState, useId, useRef, useState } from 'react';
 import { useHandleCheck } from '@/components/handle-check';
 import { buttonClasses } from '@/lib/button';
-import { HANDLE, siteAddress } from '@/lib/handle';
+import { addressAround, HANDLE, siteAddress } from '@/lib/handle';
 import { DEFAULT_LAYOUT, STARTING_LAYOUTS } from '@/lib/starter';
 import { createSite } from './actions';
+
+/** The address around the handle field: .levuche.page, or the dev host. */
+const around = addressAround();
 
 const tile =
   'border-lv-border bg-lv-card rounded-tile peer-checked:border-lv-primary peer-focus-visible:outline-lv-primary flex h-full cursor-pointer flex-col gap-2 border-2 p-3 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2';
@@ -113,6 +116,9 @@ export function NewSiteForm({
           Address
         </label>
         <div className="flex items-center gap-2">
+          {around.before ? (
+            <span className="text-lv-text-2 shrink-0">{around.before}</span>
+          ) : null}
           <input
             id={`${id}-handle`}
             name="handle"
@@ -129,7 +135,9 @@ export function NewSiteForm({
             ref={handleInput}
             className={field}
           />
-          <span className="text-lv-text-2 shrink-0">.levuche.page</span>
+          {around.after ? (
+            <span className="text-lv-text-2 shrink-0">{around.after}</span>
+          ) : null}
         </div>
         <p id={`${id}-handle-hint`} className="text-lv-text-2 text-small m-0">
           3 to 30 lowercase letters and numbers, with single hyphens between

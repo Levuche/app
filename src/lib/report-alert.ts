@@ -7,6 +7,7 @@
 // names the site and the reason only: never the reporter's words, page or
 // key, so nothing that could point to who reported it leaves the app.
 import { buildbase } from './buildbase-config.ts';
+import { siteAddress } from './handle.ts';
 import {
   ALERTS_PER_DAY,
   REPORT_REASONS,
@@ -64,9 +65,9 @@ export function alertMessage(input: {
       ? 'It has 1 open report.'
       : `It has ${input.openReports} open reports.`;
   return {
-    subject: `Page reported: ${input.handle}.levuche.page`,
+    subject: `Page reported: ${siteAddress(input.handle)}`,
     text: [
-      `A visitor reported ${input.handle}.levuche.page: ${reason}.`,
+      `A visitor reported ${siteAddress(input.handle)}: ${reason}.`,
       open,
       `See it and decide what to do: ${input.appUrl}/staff`,
       'You get one email per site a day, however many reports come in.',

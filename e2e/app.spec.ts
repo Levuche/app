@@ -1,16 +1,17 @@
 import { expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { WEBSITE } from './website';
 
 test.describe('home, signed out', () => {
-  test('asks to sign in, with a way back to levuche.com', async ({ page }) => {
+  test('asks to sign in, with a way back to the website', async ({ page }) => {
     const response = await page.goto('/');
     expect(response?.status()).toBe(401);
     await expect(
       page.getByRole('heading', { level: 1, name: 'Sign in to Levuche' })
     ).toBeVisible();
     await expect(
-      page.getByRole('link', { name: 'Go to levuche.com' })
-    ).toHaveAttribute('href', 'https://levuche.com');
+      page.getByRole('link', { name: `Go to ${new URL(WEBSITE).host}` })
+    ).toHaveAttribute('href', WEBSITE);
   });
 
   for (const scheme of ['light', 'dark'] as const) {

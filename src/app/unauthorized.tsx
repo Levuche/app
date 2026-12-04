@@ -29,7 +29,7 @@ export default function Unauthorized() {
           href={site.websiteUrl}
           className="text-lv-link font-semibold underline-offset-4 hover:underline"
         >
-          Go to levuche.com
+          Go to {new URL(site.websiteUrl).host}
         </a>
       </p>
     </PageShell>

@@ -8,6 +8,7 @@ import {
 } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 import { APP, MOCK, newCreator, newHandle, signInAs } from './live-page';
+import { WEBSITE } from './website';
 
 // A new Seller terms or fee version (#198) against the stand-in Buildbase
 // server and a local D1. A page that sells, agreed to version e2e-1 and live
@@ -201,7 +202,7 @@ test('a new Seller terms and fee version: the Home card, its nets, Agree once, a
   );
   await expect(
     sheet.getByRole('link', { name: 'Read the new Seller terms' })
-  ).toHaveAttribute('href', 'https://levuche.com/seller-terms');
+  ).toHaveAttribute('href', `${WEBSITE}/seller-terms`);
   await expectNoA11yViolations(page);
 
   // A person agrees, once for the page.

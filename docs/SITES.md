@@ -130,7 +130,24 @@ short link's clicks. Page views and clicks also go to Analytics Engine
   indexed. `levuche.page` itself shows a short intro to Levuche (what it
   does, Get started into the app, Learn more on levuche.com); `www` and
   any other path there redirect to it. The dev host's root shows the same
-  intro.
+  intro. The app shows and links each page's address with `siteAddress`
+  (`src/lib/handle.ts`): the dev build sets `NEXT_PUBLIC_SITES_PATH_HOST`
+  (deploy.yml, same value as the Worker's `SITES_PATH_HOST`) so app-dev
+  shows `sites-dev.levuche.com/<handle>`; unset, it's `<handle>.levuche.page`.
+  Never write `.levuche.page` by hand in the app: on dev it opens
+  production, which says the address is free (#292).
+- **Website links.** Each environment's links stay on its own domain
+  (#292). In the app, `websiteUrl` (`src/lib/site.ts`) is levuche.com for
+  the production app and dev.levuche.com for every other copy (app-dev,
+  previews); the cookie banner's privacy link, the seller terms, the
+  gallery, the examples, "Go to levuche.com" and a help guide's
+  levuche.com links (`onOurWebsite`) all use it. The sites Worker reads
+  `WEBSITE_URL` (levuche.com, or dev.levuche.com for `--env dev`) for
+  "Made with Levuche", "Learn more" and Levuche's own policies
+  (`levucheLegal`), and `APP_URL` for Get started and Report this page.
+  Stripe's return addresses and sign-in come back to `appUrl`, so each
+  environment's checkout returns to its own app. Never write
+  `https://levuche.com` by hand in the app or the Worker.
 - **The page.** The live version's snapshot, drawn with the same blocks and
   frame as the editor's preview, as static HTML with the stylesheet inlined
   (`sites/src/site.css`, built by `npm run sites:css`). No scripts run, so
@@ -447,7 +464,8 @@ link), then written other pages, then linked other pages
   kinds no written policy covers, in the order Privacy policy, Terms,
   Refund policy, Legal notice; then, in small print beside
   "Made with Levuche", Levuche's Terms, Privacy and Cookie policy on
-  levuche.com (`LEVUCHE_LEGAL`), which a creator can't take off, and, on
+  the environment's website (`levucheLegal`), which a creator can't take
+  off, and, on
   the live page, "Report this page". The private preview link shows the
   same foot with the draft's links and every policy's newest version; a
   version published before policies came shows Levuche's links only.

@@ -11,8 +11,32 @@ const valid = new RegExp(`^${HANDLE.pattern}$`);
 export const isHandle = (value: string) =>
   value.length >= HANDLE.min && value.length <= HANDLE.max && valid.test(value);
 
-/** Where a site lives once it's published. */
-export const siteAddress = (handle: string) => `${handle}.levuche.page`;
+/**
+ * The one host that serves every page in dev, with the handle as the first
+ * part of the path: sites-dev.levuche.com. It's the sites Worker's
+ * SITES_PATH_HOST (sites/wrangler.jsonc), set for the dev build in
+ * deploy.yml. Unset (production, tests), each page has its own levuche.page
+ * subdomain. Read here, not once at load, so tests can set it.
+ */
+const sitesPathHost = () =>
+  process.env.NEXT_PUBLIC_SITES_PATH_HOST?.trim().toLowerCase() ?? '';
+
+/**
+ * Where a site lives once it's published, with no https://: maya.levuche.page,
+ * or sites-dev.levuche.com/maya on dev. A page under it adds `/<path>`.
+ */
+export const siteAddress = (handle: string) => {
+  const host = sitesPathHost();
+  return host ? `${host}/${handle}` : `${handle}.levuche.page`;
+};
+
+/** The text either side of the handle in its address, for handle fields. */
+export const addressAround = () => {
+  const host = sitesPathHost();
+  return host
+    ? { before: `${host}/`, after: '' }
+    : { before: '', after: '.levuche.page' };
+};
 
 /**
  * Names no creator can claim: Levuche's own words and addresses, words a
