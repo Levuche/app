@@ -12,7 +12,9 @@ import {
   blockInfo,
   fitsSetting,
   isSafeHref,
+  socialProfileHref,
   type BlockKind,
+  type SocialPlatform,
   type SettingField,
 } from '@levuche/ui';
 import { detailsKindOf } from './legal.ts';
@@ -159,6 +161,37 @@ function editable(fields: readonly SettingField[]): SettingField[] {
     );
 }
 
+/**
+ * Settings ui offers that Levuche doesn't fill in yet, left out of the
+ * panel until they work: a social card's latest posts wait for #5 (#260).
+ */
+const NOT_YET: Readonly<Record<string, readonly string[]>> = {
+  'social-card': ['postLimit', 'postRatio'],
+};
+
+/** Choice words that would promise what isn't there yet (#260). */
+const NOT_YET_WORDS: Readonly<
+  Record<string, Record<string, Record<string, string>>>
+> = {
+  'social-card': { tile: { '2x2': 'Large (latest posts coming soon)' } },
+};
+
+/** A block's fields without what isn't there yet, in honest words. */
+function forNow(type: string, fields: SettingField[]): SettingField[] {
+  const left = NOT_YET[type] ?? [];
+  const words = NOT_YET_WORDS[type] ?? {};
+  return fields
+    .filter((field) => !left.includes(field.name))
+    .map((field) =>
+      field.type === 'choice' && words[field.name]
+        ? {
+            ...field,
+            optionLabels: { ...field.optionLabels, ...words[field.name] },
+          }
+        : field
+    );
+}
+
 export interface BlockPanel {
   /** The block's name in the editor, from its summary. */
   label: string;
@@ -222,7 +255,7 @@ export function blockPanel(type: string): BlockPanel | undefined {
       ? CREATOR_SELLING_WORDS.section.name
       : LABELS[type as EditorBlockType],
     kind: info.kind,
-    settings: editable(info.settings).filter(
+    settings: forNow(type, editable(info.settings)).filter(
       (field) => !selling || !PRODUCT_SETTINGS.includes(field.name)
     ),
     look: LOOK_SETTINGS.filter((field) => LOOK_NAMES.includes(field.name)).map(
@@ -439,7 +472,34 @@ export function blockProblems(type: string, props: unknown): string[] {
           : `“${address.slice(0, 60)}” isn’t a full link. Start it with https://.`
       );
   }
+  const social = type === 'social-card' ? socialCardProblem(panel, value) : '';
+  if (social) problems.push(social);
   return problems;
+}
+
+/**
+ * A social card's follow button needs somewhere to go: its own profile
+ * address, or a username the platform's address can be made from (#260).
+ * Empty when it has one, or when the platform is still to be picked.
+ */
+function socialCardProblem(
+  panel: BlockPanel,
+  value: Record<string, unknown>
+): string {
+  const field = panel.settings.find((f) => f.name === 'platform');
+  const platform = value.platform;
+  if (field?.type !== 'choice' || !field.options.includes(platform as never))
+    return '';
+  // A typed address is checked with the section's other links.
+  if (typeof value.href === 'string' && value.href.trim()) return '';
+  const handle = typeof value.handle === 'string' ? value.handle.trim() : '';
+  if (socialProfileHref(platform as SocialPlatform, handle)) return '';
+  const name = field.optionLabels?.[String(platform)] ?? String(platform);
+  if (!socialProfileHref(platform as SocialPlatform, 'name'))
+    return `Add the address of your ${name} profile. ${name} needs the full address, not only a username.`;
+  return handle
+    ? `“${handle.slice(0, 40)}” isn’t a username Levuche can turn into a link to ${name}. Use the username as it is in your ${name} address, or add the profile’s address.`
+    : `Add your ${name} username or the profile’s address, so the button has somewhere to go.`;
 }
 
 /** Every picture address typed into a block's settings, at any depth. */
