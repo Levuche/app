@@ -402,6 +402,7 @@ export function blockProblems(type: string, props: unknown): string[] {
   const value = isRecord(props) ? props : {};
   const problems: string[] = [];
   const started = new Set<string>();
+  const lists = panel.settings.filter((field) => field.type === 'list').length;
   for (const field of panel.settings) {
     const items = value[field.name];
     if (field.type !== 'list' || !field.fields || !Array.isArray(items))
@@ -415,15 +416,16 @@ export function blockProblems(type: string, props: unknown): string[] {
     if (unfinished) {
       started.add(field.label);
       const item = (field.itemLabel ?? 'item').toLowerCase();
-      // "in links" says nothing when the section is Links already.
+      // "in accounts" says nothing when it's the section's only list (#246).
       const where =
-        field.label.toLowerCase() === panel.label.toLowerCase()
+        lists === 1 || field.label.toLowerCase() === panel.label.toLowerCase()
           ? ''
           : ` in ${field.label.toLowerCase()}`;
+      const items = item.endsWith('s') ? item : `${item}s`;
       problems.push(
         unfinished === 1
           ? `Finish or remove the unfinished ${item}${where}.`
-          : `Finish or remove ${unfinished} unfinished ${item}s${where}.`
+          : `Finish or remove ${unfinished} unfinished ${items}${where}.`
       );
     }
   }
