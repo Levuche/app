@@ -12,7 +12,9 @@ import {
   blockInfo,
   fitsSetting,
   isSafeHref,
+  parseRichText,
   type BlockKind,
+  type RichInline,
   type SettingField,
 } from '@levuche/ui';
 import { detailsKindOf } from './legal.ts';
@@ -439,7 +441,51 @@ export function blockProblems(type: string, props: unknown): string[] {
           : `“${address.slice(0, 60)}” isn’t a full link. Start it with https://.`
       );
   }
+  for (const address of new Set(textLinks(type, value)))
+    if (!isSafeHref(address)) problems.push(textLinkProblem(address));
   return problems;
+}
+
+/**
+ * The settings ui draws as formatted text (RichText), where a creator or
+ * an agent can write a link: [words](https://…) or an address in full.
+ */
+const RICH_TEXT: Readonly<Record<string, readonly string[]>> = {
+  'text-block': ['text'],
+  'creator-policy': ['text'],
+};
+
+/** The links written inside a block's formatted text, as written (#258). */
+export function textLinks(type: string, props: unknown): string[] {
+  if (!isRecord(props)) return [];
+  const found: string[] = [];
+  const walk = (runs: readonly RichInline[]) => {
+    for (const run of runs) {
+      if (run.type === 'link') found.push(run.href.trim());
+      if (run.type !== 'text') walk(run.children);
+    }
+  };
+  for (const name of RICH_TEXT[type] ?? []) {
+    for (const block of parseRichText(asString(props[name]))) {
+      if (block.type === 'paragraph') block.lines.forEach(walk);
+      else if (block.type === 'list') block.items.forEach(walk);
+      else walk(block.line);
+    }
+  }
+  return found.filter(Boolean);
+}
+
+const asString = (value: unknown) => (typeof value === 'string' ? value : '');
+
+/**
+ * What to do with a link in formatted text that won't open: the page
+ * draws it as plain words, so nobody can follow it (#258).
+ */
+function textLinkProblem(address: string): string {
+  const shown = address.slice(0, 60);
+  return address.includes('@') && !address.includes('/')
+    ? `The link to “${shown}” in your text won’t open. Put mailto: in front of it.`
+    : `The link to “${shown}” in your text won’t open. Start it with https://.`;
 }
 
 /** Every picture address typed into a block's settings, at any depth. */
@@ -532,11 +578,18 @@ function hint(field: SettingField): string {
   }
 }
 
-/** Every link address typed into a block's settings, at any depth. */
+/**
+ * Every link address typed into a block's settings, at any depth, and
+ * every link written in its formatted text (#258), so the Publish sheet
+ * shows where each section sends visitors.
+ */
 export function linkAddresses(type: string, props: unknown): string[] {
   const panel = blockPanel(type);
   if (!panel || !isRecord(props)) return [];
-  return addresses(panel.settings, props)
-    .filter(({ field }) => field.type === 'link')
-    .map(({ value }) => value.trim());
+  return [
+    ...addresses(panel.settings, props)
+      .filter(({ field }) => field.type === 'link')
+      .map(({ value }) => value.trim()),
+    ...textLinks(type, props),
+  ];
 }
