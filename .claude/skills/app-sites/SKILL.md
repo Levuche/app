@@ -234,7 +234,10 @@ page starts using classes from a new app component, add that file to the
   `npm run sites:build` is CI's dry run.
 - Deploy runs from `deploy.yml` with `--var BUILD_ID:<sha>` so old cached
   HTML isn't reused. The sites Worker reads the app's D1 and has no
-  `migrations_dir`; the app's deploy migrates.
+  `migrations_dir`; the app's deploy migrates. It also writes to Analytics
+  Engine (`PAGE_STATS`: `levuche_page_stats`, `levuche_page_stats_dev`),
+  which must be on for the account, or Cloudflare refuses the deploy with
+  error 10089 (#245, docs/DEPLOY.md).
 - Dev: `sites-dev.levuche.com/<handle>` (`SITES_PATH_HOST`), noindex.
   The app's dev build sets `NEXT_PUBLIC_SITES_PATH_HOST` to the same host
   (deploy.yml) so `siteAddress` shows dev addresses. Build every address in
