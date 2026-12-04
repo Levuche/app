@@ -57,6 +57,9 @@ jobs:
       # levuche.com sign-in cookie, so it always shows the sign-in screen,
       # and signing in there lands on app-dev.levuche.com.
       NEXT_PUBLIC_APP_URL: https://app-dev.levuche.com
+      # Its pages are the dev database's, at sites-dev.levuche.com/<handle>
+      # (#292), as in deploy.yml.
+      NEXT_PUBLIC_SITES_PATH_HOST: sites-dev.levuche.com
       NEXT_PUBLIC_BUILDBASE_REDIRECT_URL: https://app-dev.levuche.com
       NEXT_PUBLIC_BUILDBASE_ORG_ID: ${{ vars.BUILDBASE_ORG_ID }}
       NEXT_PUBLIC_BUILDBASE_ENVIRONMENT: ${{ vars.BUILDBASE_ENVIRONMENT }}
