@@ -1,16 +1,25 @@
 import { expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 
+/**
+ * The website this build links to (#292): a preview is a dev build
+ * (preview.yml), so it links to dev.levuche.com; a local run is a
+ * production build.
+ */
+const website = process.env.E2E_BASE_URL
+  ? 'https://dev.levuche.com'
+  : 'https://levuche.com';
+
 test.describe('home, signed out', () => {
-  test('asks to sign in, with a way back to levuche.com', async ({ page }) => {
+  test('asks to sign in, with a way back to the website', async ({ page }) => {
     const response = await page.goto('/');
     expect(response?.status()).toBe(401);
     await expect(
       page.getByRole('heading', { level: 1, name: 'Sign in to Levuche' })
     ).toBeVisible();
     await expect(
-      page.getByRole('link', { name: 'Go to levuche.com' })
-    ).toHaveAttribute('href', 'https://levuche.com');
+      page.getByRole('link', { name: `Go to ${new URL(website).host}` })
+    ).toHaveAttribute('href', website);
   });
 
   for (const scheme of ['light', 'dark'] as const) {
