@@ -1,0 +1,266 @@
+// Every section the editor can add (Add a section, Paste a link and AI
+// agents' add_section: OFFERED_BLOCKS) is drawn as a live page draws it,
+// with no script, for its least settings, every setting filled in, and each
+// choice and toggle in turn. Each press must be a link with a real address,
+// and nothing may wait for a script. Run with `npm test`. (#254)
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import '../test/load-ui.ts';
+
+const ui = await import('@levuche/ui');
+const { createElement } = await import('react');
+const { renderToStaticMarkup } = await import('react-dom/server');
+const { OFFERED_BLOCKS, blockPanel, readyProps } = await import('./blocks.ts');
+const { noScriptProblems } = await import('../test/no-script.ts');
+
+type Field = import('@levuche/ui').SettingField;
+
+/*
+ * Sample settings, after @levuche/ui's own e2e/setting-samples.ts (which
+ * isn't in the package): links from the service each section plays, and
+ * plain made-up values for the rest.
+ */
+const BLOCK_SAMPLES: Record<string, Record<string, unknown>> = {
+  'message-card': { channel: 'email', to: 'hello@example.com' },
+  'youtube-video': { video: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
+  'spotify-embed': {
+    url: 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC',
+  },
+  'soundcloud-embed': {
+    url: 'https://soundcloud.com/desi-origins/chai-at-dawn',
+  },
+  'apple-music-embed': {
+    url: 'https://music.apple.com/us/album/chai-at-dawn/1440857781',
+  },
+  'deezer-embed': { url: 'https://www.deezer.com/en/track/3135556' },
+  'tiktok-video': {
+    url: 'https://www.tiktok.com/@chef/video/7212345678901234567',
+  },
+  'instagram-post': { url: 'https://www.instagram.com/reel/C1a2B3c4D5e/' },
+  'link-embed': { url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
+  'calendar-embed': {
+    src: 'https://calendar.google.com/calendar/embed?src=c_8f1e2d3c4b5a%40group.calendar.google.com',
+  },
+  'ticket-embed': { src: 'https://luma.com/embed/event/evt-AbC123xyz/simple' },
+  'booking-embed': { src: 'https://calendly.com/desi-origins/30min' },
+};
+
+/** A Message card's target for each channel, as a creator would type it. */
+const MESSAGE_TARGETS: Record<string, string> = {
+  whatsapp: '+15551234567',
+  sms: '+15551234567',
+  telegram: 'desi_origins',
+  messenger: 'desi.origins',
+  email: 'hello@example.com',
+};
+
+/** One value for a setting, the n-th of its kind. */
+function sampleValue(field: Field, type: string, n = 0): unknown {
+  const own = BLOCK_SAMPLES[type]?.[field.name];
+  if (own !== undefined) return own;
+  switch (field.type) {
+    case 'text':
+      return `Sample ${field.label.toLowerCase()} ${n + 1}`;
+    case 'longText':
+      return `A longer ${field.label.toLowerCase()}, with a second sentence.`;
+    case 'link':
+      return `https://example.com/${field.name}/${n + 1}`;
+    case 'picture':
+      return `https://example.com/pictures/${field.name}-${n + 1}.jpg`;
+    case 'toggle':
+      return !(field.default ?? false);
+    case 'number': {
+      const low = field.min ?? 1;
+      const high = field.max ?? low + 10;
+      const value = field.default ?? Math.min(high, Math.max(low, 3));
+      return value === high ? value : Math.min(high, value + (field.step ?? 1));
+    }
+    case 'colour':
+      return '#336699';
+    case 'dateTime':
+      return '2027-01-08T09:00:00.000Z';
+    case 'choice': {
+      const pick =
+        field.options.find((option) => option !== field.default) ??
+        field.options[0];
+      return field.multiple ? field.options.slice(0, 2) : pick;
+    }
+    case 'list': {
+      const count = Math.max(field.min ?? 0, Math.min(field.max ?? 3, 3));
+      return Array.from({ length: count }, (_, i) => {
+        if (field.of === 'number') return i + 1;
+        if (field.of === 'link') return `https://example.com/item/${i + 1}`;
+        if (field.of) return `Item ${i + 1}`;
+        return fullProps(field.fields ?? [], type, i);
+      });
+    }
+    case 'group':
+      return fullProps(field.fields, type, n);
+    default:
+      return undefined;
+  }
+}
+
+/** Every setting filled in. */
+function fullProps(fields: readonly Field[], type: string, n = 0) {
+  return Object.fromEntries(
+    fields.map((field) => [field.name, sampleValue(field, type, n)] as const)
+  );
+}
+
+/** Only the needed settings, and the rest as they start: a section as added. */
+function leastProps(fields: readonly Field[], type: string) {
+  const props: Record<string, unknown> = {};
+  for (const field of fields) {
+    if ('default' in field && field.default !== undefined)
+      props[field.name] = field.default;
+    else if (field.required) props[field.name] = sampleValue(field, type);
+  }
+  return props;
+}
+
+/** Each way of setting one choice or toggle, over every setting filled in. */
+function oneAtATime(fields: readonly Field[], type: string) {
+  const full = fullProps(fields, type);
+  return fields.flatMap((field) => {
+    const values =
+      field.type === 'toggle'
+        ? [true, false]
+        : field.type === 'choice'
+          ? field.options.map((option) => (field.multiple ? [option] : option))
+          : [];
+    return values.map((value) => {
+      const props: Record<string, unknown> = { ...full, [field.name]: value };
+      // A Message card's target has to fit its channel.
+      if (type === 'message-card' && field.name === 'channel')
+        props.to = MESSAGE_TARGETS[String(value)];
+      return { name: `${field.name}: ${JSON.stringify(value)}`, props };
+    });
+  });
+}
+
+/** Each set of settings to draw a section with, named. */
+function cases(type: string) {
+  const settings = blockPanel(type)?.settings ?? [];
+  return [
+    { name: 'least settings', props: leastProps(settings, type) },
+    { name: 'every setting', props: fullProps(settings, type) },
+    ...oneAtATime(settings, type),
+  ];
+}
+
+/** A section drawn as a live page draws it, from what readyProps keeps. */
+function liveHtml(type: string, props: Record<string, unknown>) {
+  const info = ui.blockInfo(type);
+  assert.ok(info, type);
+  const ready = readyProps(type, props);
+  assert.deepEqual(ready.missing, [], type);
+  const Component = (ui as unknown as Record<string, unknown>)[
+    info.component
+  ] as Parameters<typeof createElement>[0];
+  return renderToStaticMarkup(createElement(Component, ready.props));
+}
+
+/*
+ * Sections @levuche/ui still draws with something that needs a script,
+ * each with its ui issue and the problems it may show until that's fixed.
+ * When ui fixes one, the last test below fails: take it off this list, so
+ * the section is held to every rule again.
+ */
+const KNOWN: Record<string, { issue: string; allows: RegExp }> = {
+  // Profile's turning words: their pause button does nothing.
+  'creator-header': { issue: 'Levuche/ui#158', allows: /motion_pause/ },
+  // "Keep the number out of the page code" draws the button as a <span>
+  // with no link, and "Let visitors change the message" a box whose words
+  // never reach the link.
+  'message-card': {
+    issue: 'Levuche/ui#148',
+    allows: /^(a button drawn as a <span> with no link|a <textarea\b)/,
+  },
+  // The pop-up: a button that opens a dialog, with the link inside it.
+  'booking-embed': {
+    issue: 'Levuche/ui#146',
+    allows: /^a <(button|dialog)\b/,
+  },
+  'ticket-embed': {
+    issue: 'Levuche/ui#146',
+    allows: /^a <(button|dialog)\b/,
+  },
+};
+
+test('the no-script check finds presses without a link and controls that need a script', () => {
+  const ok = [
+    '<a href="https://example.com/x" data-action="link_click">Go</a>',
+    '<a href="mailto:hello@example.com" class="rounded-site-button">Mail</a>',
+    '<a href="tel:+15551234567">Call</a>',
+    '<a href="/posts/1">Post</a>',
+    '<a href="#faq">Questions</a>',
+    '<a href="data:text/vcard;charset=utf-8,BEGIN" download="me.vcf">Save</a>',
+    '<details><summary>Why?</summary>Because.</details>',
+  ];
+  for (const html of ok) assert.deepEqual(noScriptProblems(html), [], html);
+  const bad: [string, string][] = [
+    ['<a>Go</a>', 'a link with no address'],
+    ['<a href="">Go</a>', 'a link with no address'],
+    ['<a href="#">Go</a>', 'a link to “#”'],
+    ['<a href="javascript:void(0)">Go</a>', 'a link to “javascript:void(0)”'],
+    ['<a href="data:text/html,hi">Go</a>', 'a link to “data:text/html,hi”'],
+    [
+      '<span class="x rounded-site-button y">Send</span>',
+      'a button drawn as a <span> with no link',
+    ],
+    [
+      '<span data-action="contact">Send</span>',
+      'a <span data-action="contact">',
+    ],
+    [
+      '<button type="button" data-action="booking_open">Pick</button>',
+      'a <button data-action="booking_open">',
+    ],
+    ['<dialog aria-labelledby="t"></dialog>', 'a <dialog>'],
+    ['<form action="/x"></form>', 'a <form>'],
+    ['<iframe src="https://x.example"></iframe>', 'a <iframe>'],
+    ['<script>1</script>', 'a <script>'],
+    ['<textarea name="message"></textarea>', 'a <textarea>'],
+    ['<input type="text"/>', 'a <input>'],
+    ['<select><option>1</option></select>', 'a <select>'],
+    ['<div role="button">Go</div>', 'a <div role="button">'],
+  ];
+  for (const [html, problem] of bad)
+    assert.deepEqual(noScriptProblems(html), [problem], html);
+});
+
+test('every section the editor can add works on a live page, which runs no script', () => {
+  for (const type of OFFERED_BLOCKS) {
+    const known = KNOWN[type];
+    for (const { name, props } of cases(type)) {
+      const html = liveHtml(type, props);
+      assert.match(html, new RegExp(`data-block="${type}"`), type);
+      const problems = noScriptProblems(html);
+      if (known)
+        for (const problem of problems)
+          assert.match(
+            problem,
+            known.allows,
+            `${type} (${name}): ${problem}, beyond ${known.issue}`
+          );
+      else assert.deepEqual(problems, [], `${type} (${name})`);
+    }
+  }
+});
+
+test('each section ui still draws with a script is listed until ui fixes it', () => {
+  for (const [type, { issue }] of Object.entries(KNOWN)) {
+    assert.ok(
+      (OFFERED_BLOCKS as readonly string[]).includes(type),
+      `${type} isn't offered`
+    );
+    const failing = cases(type).filter(
+      ({ props }) => noScriptProblems(liveHtml(type, props)).length > 0
+    );
+    assert.ok(
+      failing.length > 0,
+      `${type} works with no script now: ${issue} looks fixed, so take it off KNOWN`
+    );
+  }
+});

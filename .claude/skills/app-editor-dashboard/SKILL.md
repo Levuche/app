@@ -528,9 +528,22 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   video, Text, Trust, Contact, Places and codes), and `findSections` (word
   starts, names first, `searchWords` from help). Only blocks that draw the
   same on a live page, which runs no script: `section-menu.test.ts` fails
-  for one that is `client`, needs fetched data or a form, has a needed
-  setting the panel can't show, or draws a `<button>`, `<form>` or
-  `<iframe>` (Profile's motion pause button aside). Selling cards
+  for one that is `client`, needs fetched data or a form, or has a needed
+  setting the panel can't show. `no-script-sections.test.ts` (#254) draws
+  every block the editor can add (`OFFERED_BLOCKS`: Add, Paste and
+  agents) with `renderToStaticMarkup`, with its least settings, every
+  setting, and each choice and toggle in turn (samples after ui's
+  `e2e/setting-samples.ts`), and fails when a press isn't an `<a>` with a
+  real address (`https`, `mailto:`, `tel:`, `sms:`, a site path, `#id`, or
+  `data:` with `download`) or anything needs a script (`<button>`,
+  `<dialog>`, `<form>`, `<iframe>`, `<script>`, `<textarea>`, `<input>`,
+  `<select>`, `role="button"`, `data-action` off a link, ui's button look
+  on a `<span>`). The checker is `src/test/no-script.ts`. Its `KNOWN` list
+  holds the sections ui still draws with a script, each with its ui issue
+  and the problems it may show: Profile's pause button (ui#158), the
+  Message button's hidden link and editable message (ui#148), and Booking
+  page and Tickets pop-ups (ui#146). A third test fails once ui fixes one,
+  so it comes off the list and is held to every rule again. Selling cards
   (booking, membership) link to `href` while `sell` waits on #28.
   Selling sections (#186): `SELLING_CHOICES` (today Featured product,
   `featured-pack`) are listed only when `sellingVisible(site, env)` is

@@ -370,7 +370,9 @@ buying, or the publish form, which posts to the publish screen's
 with nothing to change.
 
 - **Which blocks:** `EDITOR_BLOCKS` in `src/lib/blocks.ts`, 23 core blocks
-  from @levuche/ui that draw the same on a live page (no script), in the
+  from @levuche/ui that draw the same on a live page (no script; checked by
+  `src/lib/no-script-sections.test.ts`, which lists the few ui still draws
+  with a script, each with its ui issue), in the
   "Add a section" sidebar, grouped and searchable (`src/lib/section-menu.ts`),
   which also lists the paid packs' sections locked, with their pack's name
   and its price for the page (#196), so none of them can reach a page until
