@@ -30,8 +30,16 @@ import { isPictureAddress } from './pictures.ts';
  * colours and the font; everything else follows so the page stays readable.
  */
 
-/** A saved theme, with the look it started from. */
-export type PageDesign = SiteTheme & { look?: SiteLookName };
+/**
+ * A saved theme, with the look it started from and the buttons-and-links
+ * colour the creator picked for each version (#247). The page uses that
+ * colour moved only as far as it needs to stand out (`colors.accent`), so
+ * the Design tab keeps showing what was picked and says when it moved.
+ */
+export type PageDesign = SiteTheme & {
+  look?: SiteLookName;
+  picked?: Partial<Record<DesignVersion, string>>;
+};
 
 const PLAIN = SITE_LOOKS.clean.theme.font!;
 const ROUNDED = SITE_LOOKS.soft.theme.font!;
@@ -305,7 +313,55 @@ export function readDesign(raw: unknown): PageDesign {
   ) {
     design.language = raw.language;
   }
+  const picked = readPicked(raw.picked, scheme === 'auto');
+  if (picked) design.picked = picked;
   return design;
+}
+
+/** The colours picked, as plain codes; a dark one only with two versions. */
+function readPicked(
+  raw: unknown,
+  twoVersions: boolean
+): PageDesign['picked'] | undefined {
+  if (!isRecord(raw)) return undefined;
+  const picked: PageDesign['picked'] = {};
+  for (const version of twoVersions
+    ? (['light', 'dark'] as const)
+    : (['light'] as const)) {
+    const value = raw[version];
+    const hex = typeof value === 'string' && colorHex(value);
+    if (hex) picked[version] = hex;
+  }
+  return Object.keys(picked).length ? picked : undefined;
+}
+
+/**
+ * The buttons-and-links colour the creator picked for one version, when
+ * it's known (designs saved before #247 don't say).
+ */
+export function pickedAccent(
+  design: PageDesign,
+  version: DesignVersion = 'light'
+): string | undefined {
+  return design.picked?.[design.scheme === 'auto' ? version : 'light'];
+}
+
+/**
+ * The design with `version`'s picked colour set, or forgotten. A page with
+ * one version keeps only the light key.
+ */
+function withPicked(
+  design: PageDesign,
+  version: DesignVersion,
+  hex: string | undefined
+): PageDesign {
+  const key = design.scheme === 'auto' ? version : 'light';
+  const picked = { ...design.picked };
+  if (hex) picked[key] = hex;
+  else delete picked[key];
+  const next: PageDesign = { ...design, picked };
+  if (!Object.keys(picked).length) delete next.picked;
+  return next;
 }
 
 /**
@@ -351,12 +407,14 @@ export function designScheme(design: PageDesign): SiteScheme {
  */
 export function withScheme(design: PageDesign, scheme: SiteScheme): PageDesign {
   if (designScheme(design) === scheme) return design;
+  // What the creator picked, when known, not the shade it was moved to.
   const accent = hasOwnColors(design)
-    ? designColors(design, 'light').accent
+    ? (pickedAccent(design, 'light') ?? designColors(design, 'light').accent)
     : undefined;
   const next: PageDesign = { ...design, scheme };
   delete next.colors;
   delete next.darkColors;
+  delete next.picked;
   if (design.look) {
     const look = lookDesign(design.look, scheme);
     if (look.colors) next.colors = look.colors;
@@ -472,7 +530,7 @@ export function withAccent(
   version: DesignVersion = 'light'
 ): PageDesign {
   if (!isSafeColor(accent)) return design;
-  return inVersion(design, version, (one) => {
+  const changed = inVersion(design, version, (one) => {
     const colors = {
       ...designColors(one),
       accent,
@@ -481,6 +539,79 @@ export function withAccent(
     };
     return fitBackground(fixContrast({ ...one, colors }) as PageDesign);
   });
+  return withPicked(changed, version, colorHex(accent) ?? undefined);
+}
+
+/** A colour code typed or pasted: #rgb or #rrggbb, with or without #. */
+export function hexCode(typed: string): string | null {
+  const code = typed.trim().replace(/^#/, '').toLowerCase();
+  if (/^[0-9a-f]{6}$/.test(code)) return `#${code}`;
+  if (/^[0-9a-f]{3}$/.test(code))
+    return `#${[...code].map((digit) => digit + digit).join('')}`;
+  return null;
+}
+
+/**
+ * How the page moved the picked buttons-and-links colour (#247): buttons
+ * need 3:1 against the page and links 4.5:1, so either can take a darker
+ * shade on a light page or a lighter one on a dark page. The shades used
+ * where they differ from the pick; null when both are as picked, or the
+ * pick isn't known.
+ */
+export function accentMoved(
+  design: PageDesign,
+  version: DesignVersion = 'light'
+): { way: 'darker' | 'lighter'; buttons?: string; links?: string } | null {
+  const picked = pickedAccent(design, version);
+  if (!picked) return null;
+  const colors = designColors(design, version);
+  const used = (value: string | undefined) => {
+    const hex = value ? colorHex(value) : null;
+    return hex && hex !== picked ? hex : undefined;
+  };
+  const buttons = used(colors.accent);
+  const links = used(colors.link);
+  if (!buttons && !links) return null;
+  const moved = (buttons ?? links) as string;
+  return {
+    way: luminance(moved) < luminance(picked) ? 'darker' : 'lighter',
+    ...(buttons ? { buttons } : {}),
+    ...(links ? { links } : {}),
+  };
+}
+
+/** A colour code's relative luminance, 0 (black) to 1 (white). */
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((at) => {
+    const c = parseInt(hex.slice(at, at + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * A ready page colour on which buttons show the picked colour exactly
+ * (#247), offered when the page moved it: the first of
+ * BACKGROUND_PRESETS that keeps it, other than the page's own. Null when
+ * none does, or the colour wasn't moved.
+ */
+export function pageForPicked(
+  design: PageDesign,
+  version: DesignVersion = 'light'
+): (typeof BACKGROUND_PRESETS)[number] | null {
+  const picked = pickedAccent(design, version);
+  if (!picked || !accentMoved(design, version)?.buttons) return null;
+  const bg = colorHex(designColors(design, version).bg ?? '');
+  return (
+    BACKGROUND_PRESETS.find(
+      (preset) =>
+        preset.hex !== bg &&
+        colorHex(
+          designColors(withBackground(design, preset.hex, version), version)
+            .accent ?? ''
+        ) === picked
+    ) ?? null
+  );
 }
 
 /**
@@ -494,7 +625,13 @@ export function withBackground(
   version: DesignVersion = 'light'
 ): PageDesign {
   if (!isSafeColor(bg)) return design;
-  return inVersion(design, version, (one) => withOneBackground(one, bg));
+  const changed = inVersion(design, version, (one) =>
+    withOneBackground(one, bg)
+  );
+  // The creator's picked buttons colour is fitted to the new page afresh,
+  // so a page it reads on shows it as picked again (#247).
+  const picked = pickedAccent(design, version);
+  return picked ? withAccent(changed, picked, version) : changed;
 }
 
 /** withBackground for a design with one version of its colours. */
@@ -558,6 +695,7 @@ export function withLookColors(design: PageDesign): PageDesign {
   delete rest.scheme;
   delete rest.colors;
   delete rest.darkColors;
+  delete rest.picked;
   const look = design.look
     ? lookDesign(design.look, design.scheme === 'auto' ? 'auto' : undefined)
     : {};
@@ -784,9 +922,10 @@ export function fitBackground(design: PageDesign): PageDesign {
  * picked a look draws as @levuche/ui's default, as before #3.
  */
 export function designTheme(design: PageDesign): SiteTheme {
-  const theme: SiteTheme & { look?: SiteLookName } = { ...design };
+  const theme: PageDesign = { ...design };
   delete theme.look;
   delete theme.darkColors;
+  delete theme.picked;
   const base: SiteTheme & { look?: SiteLookName } = baseOf(design);
   delete base.look;
   delete base.darkColors;
