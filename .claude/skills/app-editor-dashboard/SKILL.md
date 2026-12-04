@@ -904,7 +904,12 @@ Publish sheet, list the policies (`PolicyPins`, `policies/policy-pins.tsx`):
 each published one ticked at its newest version, drafts as "not included,
 publish it first". A hidden `policies` field marks that a choice was made,
 so `chosenPolicies(form)` reads none ticked as none, and no field as all.
-Earlier versions (Settings → More) list each version's policies. Right after publishing, a `data-live-link` card
+Earlier versions (Settings → More) list each version's policies.
+Before `store.publish`, `videoCovers` (`src/lib/video-covers.ts`, #262)
+copies YouTube's cover for each video section with none into the site's
+pictures and passes it as `covers`: the version shows it, the draft keeps
+what the creator chose (`withCovers` in `db.ts`). Agents' `publish_draft`
+does the same. Right after publishing, a `data-live-link` card
 "Your page is live" with the link and a primary Share. Earlier versions
 and the private link are in Settings → More. Outcome via `?done=`.
 

@@ -422,7 +422,7 @@ export const render: Renderer = {
       inApp,
       children: (
         <CreatorPage
-          blocks={pageBlocks(blocks)}
+          blocks={pageBlocks(blocks, undefined, { forVisitors: true })}
           frame={page.frame}
           theme={designTheme(readDesign(snapshot.theme))}
           layouts={page.layouts as PageLayouts}

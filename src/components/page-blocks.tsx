@@ -107,7 +107,8 @@ const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
 function drawBlock(
   type: EditorBlockType,
   props: Record<string, unknown>,
-  inEditor: boolean
+  inEditor: boolean,
+  forVisitors: boolean
 ) {
   switch (type) {
     case 'creator-header':
@@ -130,6 +131,17 @@ function drawBlock(
       return <TextBlock {...(props as ComponentProps<typeof TextBlock>)} />;
     case 'site-image':
       return <SiteImage {...(props as ComponentProps<typeof SiteImage>)} />;
+    case 'youtube-video': {
+      // Never YouTube's own cover from Google for visitors (#262): the
+      // creator's, the copy kept at publish (video-covers.ts), or none.
+      const p = props as ComponentProps<typeof YouTubeVideo>;
+      return (
+        <YouTubeVideo
+          {...p}
+          poster={forVisitors ? (p.poster ?? null) : p.poster}
+        />
+      );
+    }
     default: {
       const Drawn = PLAIN_BLOCKS[type] as ComponentType<
         Record<string, unknown>
@@ -161,7 +173,16 @@ const notOnSale = (props: Record<string, unknown>) => (
  */
 export function pageBlocks(
   blocks: Pick<Block, 'id' | 'type' | 'props'>[],
-  unfinished?: (block: { id: string; missing: string[] }) => ReactNode
+  unfinished?: (block: { id: string; missing: string[] }) => ReactNode,
+  {
+    forVisitors = false,
+  }: {
+    /**
+     * Drawn for visitors (a live page, the private preview link), not the
+     * creator: nothing loads from another site before it's pressed (#262).
+     */
+    forVisitors?: boolean;
+  } = {}
 ): SiteGridBlock[] {
   return blocks.flatMap((block) => {
     const panel = blockPanel(block.type);
@@ -180,7 +201,8 @@ export function pageBlocks(
             : drawBlock(
                 block.type as EditorBlockType,
                 props,
-                Boolean(unfinished)
+                Boolean(unfinished),
+                forVisitors
               ),
       },
     ];

@@ -50,9 +50,10 @@ Publish screen (`0015_agent_page_changes.sql` adds design, layout,
 sharing and policy link changes), `0016_agent_requests.sql` for what agents asked
 to do beyond the draft and each creator's Ask or Allow choice per group, `0014_agent_uploads.sql` for the pictures agents
 copied in, by their request key ([AGENTS.md](AGENTS.md)), and
-`0017_selling.sql` for selling's records and switches (#186), and
+`0017_selling.sql` for selling's records and switches (#186),
 `0018_terms_fee_versions.sql` for the fee kept with a Seller terms consent
-(#198):
+(#198), and `0019_video_covers.sql` for the copies of YouTube's covers kept
+at publish (#262):
 
 | Table                | One row per                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -82,6 +83,7 @@ copied in, by their request key ([AGENTS.md](AGENTS.md)), and
 | `buyer_consents`     | buyer's consent on /buy (the digital-content waiver): order, section, wording version; once per order; no buyer details                                  |
 | `ops_flags`          | the team's switch for every page at once: today only `selling`, the kill switch (off until turned on)                                                    |
 | `selling_switches`   | flip of the kill switch or of a page's place in the selling pilot: which, to what, who and when; insert-only                                             |
+| `video_covers`       | site and YouTube video: the copy of YouTube's cover a live page shows when the creator gave none (#262)                                                  |
 
 A site's status is one of `unpublished`, `live`, `offline` (taken down by
 the creator), `paused` (by the Levuche team) or `deleted`. Any change to a
@@ -93,7 +95,7 @@ Deleting a site (#26) sets it `deleted` at once and keeps everything for
 30 days (`RESTORE_DAYS`), its address included, so it can be brought back
 with the status it had. After that, `purgeDeletedSites`
 (`src/lib/delete-site.ts`) removes its pages, blocks, layouts, versions,
-pictures (rows and R2 bytes), upload addresses, reports, policies and short links, and deletes its
+pictures (rows and R2 bytes), upload addresses, kept video covers, reports, policies and short links, and deletes its
 handle, so the address is free. The `sites` row stays, emptied, with
 `purged_at` set, so the moderation log keeps its history. There's no
 scheduled job: a site's overview calls it after answering, a few sites at a
