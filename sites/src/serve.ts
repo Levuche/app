@@ -52,6 +52,12 @@ export interface SitesEnv extends SitesConfig {
   /** The app, for links to make a site and to report one. */
   APP_URL?: string;
   /**
+   * The marketing website, for "Made with Levuche", "Learn more" and
+   * Levuche's own policies: levuche.com in production, dev.levuche.com for
+   * the dev Worker (#292).
+   */
+  WEBSITE_URL?: string;
+  /**
    * Analytics Engine dataset for page views and short-link clicks (#167).
    * Missing in local dev and tests, where nothing is recorded.
    */
@@ -59,6 +65,7 @@ export interface SitesEnv extends SitesConfig {
 }
 
 const DEFAULT_APP = 'https://app.levuche.com';
+const DEFAULT_WEBSITE = 'https://levuche.com';
 
 /** Why a site address has no page to show. */
 export type Missing =
@@ -105,6 +112,8 @@ export interface Renderer {
     inApp: InApp;
     url: string;
     app: string;
+    /** The environment's website (WEBSITE_URL), no slash at the end. */
+    website: string;
     /** Ask search engines not to list the page (#7). */
     noindex: boolean;
     /** The site's sharing picture, as a full address (#7). */
@@ -119,6 +128,8 @@ export interface Renderer {
     snapshot: SiteSnapshot;
     inApp: InApp;
     app: string;
+    /** The environment's website (WEBSITE_URL), no slash at the end. */
+    website: string;
     noindex: boolean;
     sharePicture: string;
     policies: ShownPolicy[];
@@ -132,6 +143,8 @@ export interface Renderer {
     inApp: InApp;
     url: string;
     app: string;
+    /** The environment's website (WEBSITE_URL), no slash at the end. */
+    website: string;
   }): string | Promise<string>;
   missing(input: {
     why: Missing;
@@ -139,6 +152,8 @@ export interface Renderer {
     inApp: InApp;
     url: string;
     app: string;
+    /** The environment's website (WEBSITE_URL), no slash at the end. */
+    website: string;
   }): string | Promise<string>;
 }
 
@@ -268,6 +283,9 @@ const NO_CACHE = { 'Cache-Control': 'no-store' };
 const appUrl = (env: SitesEnv) =>
   (env.APP_URL || DEFAULT_APP).replace(/\/+$/, '');
 
+const websiteUrl = (env: SitesEnv) =>
+  (env.WEBSITE_URL || DEFAULT_WEBSITE).replace(/\/+$/, '');
+
 /**
  * Where Levuche's own intro lives, when this request is for it: the bare
  * domain, www, or the dev host's root. Null for a site address.
@@ -311,6 +329,7 @@ export async function failed(
       inApp: inAppBrowser(request.headers.get('User-Agent')),
       url: url.href,
       app: appUrl(env),
+      website: websiteUrl(env),
     });
     return new Response(head ? null : html, {
       status: 500,
@@ -344,6 +363,7 @@ export async function serve(
   const noindex = env.SITES_NOINDEX === 'true';
   const inApp = inAppBrowser(request.headers.get('User-Agent'));
   const app = appUrl(env);
+  const website = websiteUrl(env);
 
   // The icons, at the root of every host, whatever state its site is in.
   const iconName = url.pathname.slice(1);
@@ -371,7 +391,7 @@ export async function serve(
     if (url.host !== target.host || url.pathname !== '/')
       return Response.redirect(home, 301);
     return answer(
-      await render.intro({ inApp, url: home, app }),
+      await render.intro({ inApp, url: home, app, website }),
       200,
       headers(env, 'text/html; charset=utf-8', {
         'Cache-Control': 'public, max-age=300',
@@ -396,6 +416,7 @@ export async function serve(
         inApp,
         url: url.href,
         app,
+        website,
       }),
       404,
       headers(env, 'text/html; charset=utf-8', {
@@ -438,7 +459,14 @@ export async function serve(
 
   const missing = async (why: Missing) =>
     answer(
-      await render.missing({ why, site, inApp, url: url.href, app }),
+      await render.missing({
+        why,
+        site,
+        inApp,
+        url: url.href,
+        app,
+        website,
+      }),
       MISSING_STATUS[why],
       headers(env, 'text/html; charset=utf-8', {
         ...NO_CACHE,
@@ -633,6 +661,7 @@ export async function serve(
         inApp,
         url: url.href,
         app,
+        website,
         noindex: unlisted,
         sharePicture,
         policies,
@@ -643,6 +672,7 @@ export async function serve(
         snapshot,
         inApp,
         app,
+        website,
         noindex: unlisted,
         sharePicture,
         policies,

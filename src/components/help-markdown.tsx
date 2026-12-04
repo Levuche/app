@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Fragment } from 'react';
 import { type Block, type Inline, PICTURE_SIZE } from '@/lib/help';
+import { onOurWebsite } from '@/lib/site';
 
 const link = 'text-lv-link font-semibold underline underline-offset-4';
 const code =
@@ -32,11 +33,12 @@ function Inlines({ inlines }: { inlines: Inline[] }) {
         );
       case 'link':
         // Guides and app paths stay in the app; an https address opens
-        // without passing on where the creator came from.
+        // without passing on where the creator came from. A guide's
+        // levuche.com links go to this environment's website (#292).
         return inline.href.startsWith('https://') ? (
           <a
             key={i}
-            href={inline.href}
+            href={onOurWebsite(inline.href)}
             rel="noopener noreferrer"
             className={link}
           >

@@ -11,7 +11,7 @@ import {
   isLegalKind,
   type LegalLinks,
   legalLinks,
-  LEVUCHE_LEGAL,
+  levucheLegal,
   MAX_CUSTOM_LINKS,
   MAX_LEGAL_HREF,
   policyCount,
@@ -111,13 +111,22 @@ test('checkout gets the Terms and Refund policy; forms get the Privacy policy', 
   assert.deepEqual(formLinks({ terms: legal.terms }, safe), []);
 });
 
-test('Levuche’s own links point at levuche.com’s terms, privacy and cookies', () => {
+test('Levuche’s own links point at the website’s terms, privacy and cookies', () => {
   assert.deepEqual(
-    LEVUCHE_LEGAL.map((link) => link.href),
+    levucheLegal('https://levuche.com').map((link) => link.href),
     [
       'https://levuche.com/terms',
       'https://levuche.com/privacy',
       'https://levuche.com/cookies',
+    ]
+  );
+  // A dev page links to the dev website's copies (#292).
+  assert.deepEqual(
+    levucheLegal('https://dev.levuche.com').map((link) => link.href),
+    [
+      'https://dev.levuche.com/terms',
+      'https://dev.levuche.com/privacy',
+      'https://dev.levuche.com/cookies',
     ]
   );
 });

@@ -59,8 +59,9 @@ taken down or paused. 5. Live: drawn from the live version's snapshot, static HT
 JavaScript**, CSS inlined. Foot: `SiteFooter` (CreatorPage's `footer`,
 inside the creator's theme): the creator's policy links from
 `snapshot.legal`, then small print "Made with Levuche", Levuche Terms,
-Levuche Privacy, Cookie policy (levuche.com, `LEVUCHE_LEGAL`, can't be
-removed) and "Report this page" (`${APP_URL}/report/<handle>`, `nofollow`).
+Levuche Privacy, Cookie policy (`levucheLegal(WEBSITE_URL)`: levuche.com,
+or dev.levuche.com on dev; can't be removed) and "Report this page"
+(`${APP_URL}/report/<handle>`, `nofollow`).
 See "Policies" below. 6. Cache: Cache API key includes handle, live version, path, in-app flag
 and `BUILD_ID`; weak ETag; `max-age=0, must-revalidate`; header
 `X-Levuche-Cache: hit`. A publish or rollback changes the version, so
@@ -239,6 +240,12 @@ page starts using classes from a new app component, add that file to the
   (deploy.yml) so `siteAddress` shows dev addresses. Build every address in
   the app with `siteAddress`, never `${handle}.levuche.page`: on dev that
   opens production, whose page says the address is free (#292).
+  The dev Worker's `WEBSITE_URL` is dev.levuche.com and `APP_URL`
+  app-dev.levuche.com, so a dev page's "Made with Levuche", policies,
+  Get started and Report links stay on dev. In the app, `websiteUrl`
+  (`src/lib/site.ts`) does the same; never write `https://levuche.com` by
+  hand (use `websiteUrl`, `galleryUrl`, `examplesOrigin` or
+  `onOurWebsite`).
   `<handle>.dev.levuche.page` would need a certificate past Universal
   SSL (it covers one subdomain level): Advanced Certificate Manager, a paid
   add-on, or a separate dev domain.

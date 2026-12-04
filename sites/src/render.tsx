@@ -25,8 +25,6 @@ import appleTouchIcon from '../../public/apple-touch-icon.png';
 import type { InApp, Missing, Renderer } from './serve';
 import { androidOpenUrl, pictureOrigins } from './visitor';
 
-const WEBSITE = 'https://levuche.com';
-
 function document({
   title,
   description,
@@ -194,12 +192,14 @@ function Missing({
   base,
   url,
   app,
+  website,
 }: {
   why: Missing;
   handle: string;
   base: string;
   url: string;
   app: string;
+  website: string;
 }) {
   const { title, say, link } = MISSING[why];
   const linkClass =
@@ -207,7 +207,7 @@ function Missing({
   return (
     <main className="mx-auto flex min-h-[80dvh] max-w-xl flex-col items-center justify-center gap-4 px-6 py-16 text-center">
       <a
-        href={levucheLink(WEBSITE, 'logo')}
+        href={levucheLink(website, 'logo')}
         className="text-logo text-lv-brand mb-4 no-underline"
       >
         levuche
@@ -234,7 +234,7 @@ function Missing({
         </a>
       ) : null}
       <a
-        href={levucheLink(WEBSITE, 'made_with')}
+        href={levucheLink(website, 'made_with')}
         className="text-lv-text-2 mt-6 text-sm underline-offset-4 hover:underline"
       >
         Made with Levuche
@@ -262,24 +262,32 @@ const INTRO_POINTS: ReadonlyArray<[string, string]> = [
 
 /**
  * What Levuche is, a way to start and a way to read more: levuche.page
- * itself, and (with `free`) an address nobody has yet, which it offers.
+ * itself, and (with `free`) an address nobody has yet, which it offers:
+ * its handle, and the address as this Worker serves it (maya.levuche.page,
+ * or sites-dev.levuche.com/maya on dev).
  */
-function Intro({ app, free }: { app: string; free?: string }) {
+function Intro({
+  app,
+  website,
+  free,
+}: {
+  app: string;
+  website: string;
+  free?: { handle: string; address: string };
+}) {
   const button =
     'inline-flex min-h-12 items-center justify-center rounded-full border-2 px-6 font-semibold no-underline';
   return (
     <main className="mx-auto flex min-h-[90dvh] max-w-2xl flex-col justify-center gap-6 px-6 py-16">
       <a
-        href={levucheLink(WEBSITE, 'logo')}
+        href={levucheLink(website, 'logo')}
         className="text-logo text-lv-brand no-underline"
       >
         levuche
       </a>
       {free ? (
         <>
-          <h1 className="text-h1 m-0 break-words">
-            {free}.levuche.page is free
-          </h1>
+          <h1 className="text-h1 m-0 break-words">{free.address} is free</h1>
           <p className="text-lead text-lv-text-2 m-0">
             Nobody has this address yet. It could be yours: Levuche turns your
             Instagram link into a small website in your own brand.
@@ -311,7 +319,7 @@ function Intro({ app, free }: { app: string; free?: string }) {
         <a
           href={levucheLink(
             free
-              ? `${app}/new?handle=${encodeURIComponent(free)}`
+              ? `${app}/new?handle=${encodeURIComponent(free.handle)}`
               : `${app}/new`,
             'claim'
           )}
@@ -320,7 +328,7 @@ function Intro({ app, free }: { app: string; free?: string }) {
           {free ? 'Make it yours' : 'Get started'}
         </a>
         <a
-          href={levucheLink(WEBSITE, 'learn_more')}
+          href={levucheLink(website, 'learn_more')}
           className={`${button} border-lv-border text-lv-link bg-transparent`}
         >
           Learn more
@@ -375,17 +383,27 @@ export const render: Renderer = {
     if (!response.ok) throw new Error('The sharing picture was not drawn');
     return response.arrayBuffer();
   },
-  intro({ inApp, url, app }) {
+  intro({ inApp, url, app, website }) {
     return document({
       title: 'Levuche: your link in bio, now a website',
       description:
         'Levuche turns your Instagram link into a small website in your own brand. Pay $9 once.',
       url,
       inApp,
-      children: <Intro app={app} />,
+      children: <Intro app={app} website={website} />,
     });
   },
-  page({ site, page, snapshot, inApp, app, noindex, sharePicture, policies }) {
+  page({
+    site,
+    page,
+    snapshot,
+    inApp,
+    app,
+    website,
+    noindex,
+    sharePicture,
+    policies,
+  }) {
     const { title, description } = shareText(page, site.handle);
     const home = snapshot.pages.find((one) => one.path === '') ?? page;
     const { title: siteName } = shareText(home, site.handle);
@@ -415,6 +433,7 @@ export const render: Renderer = {
               base={site.base}
               report={reportUrl(app, site.handle, page.path)}
               handle={site.handle}
+              website={website}
             />
           }
         />
@@ -427,6 +446,7 @@ export const render: Renderer = {
     snapshot,
     inApp,
     app,
+    website,
     noindex,
     sharePicture,
     policies,
@@ -456,6 +476,7 @@ export const render: Renderer = {
               base={site.base}
               report={reportUrl(app, site.handle, policy.slug)}
               handle={site.handle}
+              website={website}
             />
           }
         />
@@ -470,7 +491,7 @@ export const render: Renderer = {
       ? faviconIco
       : appleTouchIcon) as unknown as ArrayBuffer;
   },
-  missing({ why, site, inApp, url, app }) {
+  missing({ why, site, inApp, url, app, website }) {
     const here = site.path ? `${site.base}/${site.path}` : `${site.base}/`;
     return document({
       title: MISSING[why].title,
@@ -478,7 +499,14 @@ export const render: Renderer = {
       inApp,
       children:
         why === 'free' ? (
-          <Intro app={app} free={site.handle} />
+          <Intro
+            app={app}
+            website={website}
+            free={{
+              handle: site.handle,
+              address: site.base.replace(/^https:\/\//, ''),
+            }}
+          />
         ) : (
           <Missing
             why={why}
@@ -486,6 +514,7 @@ export const render: Renderer = {
             base={site.base}
             url={why === 'error' ? url : here}
             app={app}
+            website={website}
           />
         ),
     });

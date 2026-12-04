@@ -743,8 +743,8 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   for `OFFERED_BLOCKS`, settings through `savedProps`, pictures never
   (ui drops them). A component link for a block the editor doesn't offer
   falls through to an ordinary link. The Add sheet links to the gallery
-  (`galleryUrl` in `src/lib/site.ts`: levuche.com in production, the dev
-  site everywhere else).
+  (`galleryUrl` in `src/lib/site.ts`: `${websiteUrl}/components`,
+  levuche.com in production, the dev site everywhere else).
 - One choice (player, calendar, tickets) is added at once; more (profile:
   card or link; any other page: link, link card, booking page, map, QR
   code) open
