@@ -288,7 +288,69 @@ function fitsValue(field: SettingField, value: unknown): boolean {
   if (field.type === 'link') return isSafeHref(value as string);
   if (field.type === 'text' || field.type === 'longText')
     return typeof value === 'string' && value.trim() !== '';
+  if (field.type === 'number' && wholeOnly(field) && !Number.isInteger(value))
+    return false;
   return fitsSetting(field, value);
+}
+
+type NumberField = Extract<SettingField, { type: 'number' }>;
+
+/**
+ * A number field that steps in whole numbers, such as stars or rows, takes
+ * no fractions: the page would draw 2.5 rows (#257).
+ */
+const wholeOnly = (field: NumberField) =>
+  field.step !== undefined &&
+  Number.isInteger(field.step) &&
+  (field.min === undefined || Number.isInteger(field.min));
+
+/** What a number field takes, as "a whole number from 1 to 5". */
+function numberWords(field: NumberField): string {
+  const kind = wholeOnly(field) ? 'a whole number' : 'a number';
+  if (field.min !== undefined && field.max !== undefined)
+    return `${kind} from ${field.min} to ${field.max}`;
+  if (field.min !== undefined) return `${kind} of at least ${field.min}`;
+  if (field.max !== undefined) return `${kind} of at most ${field.max}`;
+  return kind;
+}
+
+/**
+ * Numbers and colours set on a block that the page can't use, at any depth,
+ * in plain words: the page would quietly leave them out (#257).
+ */
+function unusableValues(
+  fields: readonly SettingField[],
+  value: Record<string, unknown>,
+  where = ''
+): string[] {
+  return fields.flatMap((field) => {
+    const own = value[field.name];
+    if (own === undefined || own === null || own === '') return [];
+    if (field.type === 'group')
+      return isRecord(own) ? unusableValues(field.fields, own, where) : [];
+    if (field.type === 'list') {
+      if (!Array.isArray(own) || !field.fields) return [];
+      const item = (field.itemLabel ?? 'item').toLowerCase();
+      return own.flatMap((entry, i) =>
+        isRecord(entry)
+          ? unusableValues(field.fields ?? [], entry, ` in ${item} ${i + 1}`)
+          : []
+      );
+    }
+    if (fitsValue(field, own)) return [];
+    const shown = `“${String(own).slice(0, 40)}” for ${field.label.toLowerCase()}${where}`;
+    if (field.type === 'number')
+      return [
+        typeof own === 'number'
+          ? `${shown} won’t show. Use ${numberWords(field)}.`
+          : `${shown} isn’t a number. Use ${numberWords(field)}.`,
+      ];
+    if (field.type === 'colour')
+      return [
+        `${shown} isn’t a colour a page can use. Use one such as #1a73e8.`,
+      ];
+    return [];
+  });
 }
 
 /** The fields of `value` that fit, and the labels of required ones missing. */
@@ -439,6 +501,7 @@ export function blockProblems(type: string, props: unknown): string[] {
           : `“${address.slice(0, 60)}” isn’t a full link. Start it with https://.`
       );
   }
+  problems.push(...unusableValues([...panel.settings, ...panel.look], value));
   return problems;
 }
 
@@ -498,6 +561,19 @@ export function settingsProblems(type: string, props: unknown): string[] {
         problems.push(
           `${value.length - kept} of the items in “${name}” (${field.label}) don’t fit or miss a required part, so they wouldn’t show.`
         );
+      // A part that doesn't fit is left out of an item that still shows,
+      // such as 7 stars out of 5 (#257). An empty part changes nothing.
+      value.forEach((item, i) => {
+        if (!field.fields || !isRecord(item)) return;
+        for (const part of field.fields) {
+          const sent = item[part.name];
+          if (sent === undefined || sent === null || sent === '') continue;
+          if (readField(part, sent) === undefined)
+            problems.push(
+              `Item ${i + 1} of “${name}”: “${part.name}” (${part.label}) doesn’t fit: ${hint(part)}`
+            );
+        }
+      });
       if (field.max !== undefined && value.length > field.max)
         problems.push(
           `“${name}” (${field.label}) takes at most ${field.max} items.`
@@ -520,7 +596,9 @@ function hint(field: SettingField): string {
     case 'choice':
       return `use one of ${field.options.map((o) => JSON.stringify(o)).join(', ')}.`;
     case 'number':
-      return 'use a number in range.';
+      return `use ${numberWords(field)}.`;
+    case 'colour':
+      return 'use a colour such as #1a73e8.';
     case 'toggle':
       return 'use true or false.';
     case 'list':

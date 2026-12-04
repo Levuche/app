@@ -891,7 +891,11 @@ Publish.
 
 Under the Page tab; h1 always "Publish". `publishProblems(draft, kept)`
 (`src/lib/publish.ts`) lists "Needs a fix" items linking to
-`edit?block=<id>`; Publish shows only when none. It also flags an uploaded
+`edit?block=<id>`; Publish shows only when none. `blockProblems` names
+numbers out of range, fractions where a field steps in whole numbers
+(`wholeOnly`, so 2.5 rows) and colours ui can't use, at any depth
+(`unusableValues`: "“7” for stars in quote 2 won’t show. Use a whole number
+from 1 to 5.", #257); `readyProps` leaves them out of the page. It also flags an uploaded
 picture no longer kept for the page (`kept` from `keptFiles` over
 `draftFiles`; `MISSING_PICTURE` on that block) and colours too faint to
 read (`designProblems`, ui's `contrastIssues`, one `Design` item linking to
