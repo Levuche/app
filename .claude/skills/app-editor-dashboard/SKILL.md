@@ -583,8 +583,8 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   picked-part focus skips `button[data-help]`). The control names the help
   in `aria-describedby` even while it's hidden. Long text starts two lines
   tall and grows (`field-sizing-content`, up to `max-h-64`). Saved values
-  must not change in this work; agents' schema (`settingsToJsonSchema`)
-  isn't touched. Add a new field type as a new file plus one `case`.
+  must not change in this work. Add a new field type as a new file plus
+  one `case`.
 - Which tab a setting is on: `settingPanel(field)` in
   `src/lib/setting-panels.ts` (ui's `panel` hint first, shipped in ui
   0.12.0; then name lists; then type: colour, number and optional choices
@@ -715,6 +715,20 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
 - `creator-header` renders `headingAs="p"` in the app so the screen's h1
   stays unique; creator pages inside the app reset to `text-base`.
 
+- How much a setting holds (#261): `TEXT_LIMITS` in
+  `src/lib/field-limits.ts` (text 300, link and picture 2,000, long text
+  5,000; ui's registry has no lengths yet). The boxes take `textLimit` as
+  `maxLength` and show "285 of 300 characters" (`LengthCount` in
+  `settings/parts.tsx`, named in `aria-describedby`) from nine tenths of
+  it. The server checks again: `savedProps` refuses a longer value and
+  the save action says which (`saveProblem`: "Name is 3,000 characters
+  long. Keep it to 300."); `blockProblems` lists it at Publish;
+  `settingsProblems` and the agent schema's `maxLength` cover agents.
+  Save contact's Email and Phone (`contactKind`: a text setting named
+  `email` or `phone`) are checked with ui's `cleanEmail` and `cleanPhone`
+  under the box once it's left (with an email or phone keyboard), at
+  Publish and for agents. Never write a second limit or checker in a
+  control: change `field-limits.ts`.
 - A link or picture field (`settings/text.tsx`, `settings/picture.tsx`) completes an address
   typed without its start ("example.com/cakes") to `https://…` when the
   field is left, with `fullLink` in `src/lib/full-link.ts` (only a name

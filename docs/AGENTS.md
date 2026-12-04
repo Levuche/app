@@ -113,15 +113,20 @@ never reads the dashboard's cookie.
 The section tools (`src/lib/agent/draft-tools.ts`) need `SITE_EDIT` on the
 site as well, like the editor, and check strictly: a setting the section
 doesn't have, a value that doesn't fit (a link that won't open, a word
-outside a choice, a list item missing a part) or more items than a list
-takes is refused with `invalid_settings` and nothing is saved, where the
+outside a choice, a list item missing a part, words longer than the
+setting takes, an email address or phone number that isn't one) or more
+items than a list takes is refused with `invalid_settings` and nothing is
+saved, where the
 editor keeps a half-typed value in the draft (`settingsProblems` in
 `src/lib/blocks.ts`). Required settings left empty aren't errors: the
 answer lists them as `still_needs`, and the section stays off the live
 page until they're filled. A picture must be one the site already keeps
 (`keptFiles`), or one the section already showed; an address from anywhere
 else is refused, so an agent can't put a stranger's picture or a tracking
-pixel on a page.
+pixel on a page. `get_section_schema` gives each typed setting's most
+characters as `maxLength` and in its description: 300 for words on one
+line, 2,000 for a link or picture address and 5,000 for long text, the
+same limits the editor's boxes have (`src/lib/field-limits.ts`).
 
 `upload_picture` (`src/lib/agent/picture-tool.ts`) is how an agent brings a
 picture in. It takes the picture's file itself as `data` (base64, a
