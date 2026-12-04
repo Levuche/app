@@ -205,6 +205,10 @@ layouts, preview })` inside `CreatorTheme`.
   `${base}/${slug}`, then links for kinds no written one covers. `base` is
   `site.base` live and `/draft/<token>` on the preview, where
   `/draft/<token>/<slug>` shows `newestPolicies` (drafts marked).
+- A new policy's address (`src/lib/policies.ts`): `slugFrom(title)` cuts
+  after a whole word at `MAX_POLICY_SLUG` (40); `freeSlug(base, taken)`
+  adds `-2`, `-3`… cut to make room, each checked by `slugError` (#289).
+  The app's Add policy and the agent's policy tool both use it.
 - Adding a component a live page draws (like `policy-view.tsx`) needs an
   `@source` line in `sites/src/site.css`.
 - Decided by the owner's team (2026-11-26): the creator's links first;
