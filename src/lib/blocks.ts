@@ -252,6 +252,20 @@ export function newBlockProps(
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/**
+ * On a live page the profile's name is its one h1, so every other section's
+ * title is an h2 under it, not ui's usual h3 (#287). Only blocks whose
+ * heading level the app sets (the registry's `appOnly`) take one. In the
+ * editor they keep ui's own, as the page sits inside the editor's headings.
+ */
+export const sectionHeading = (
+  type: string,
+  inEditor: boolean
+): { headingAs?: 'h2' } =>
+  !inEditor && blockInfo(type)?.appOnly.includes('headingAs')
+    ? { headingAs: 'h2' }
+    : {};
+
 /** The longest a block's saved settings can be, as JSON. */
 export const MAX_PROPS_LENGTH = 20_000;
 
