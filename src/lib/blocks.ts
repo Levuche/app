@@ -15,6 +15,7 @@ import {
   type BlockKind,
   type SettingField,
 } from '@levuche/ui';
+import { cleanLink } from './clean-link.ts';
 import { detailsKindOf } from './legal.ts';
 import { isPictureAddress } from './pictures.ts';
 import { CREATOR_SELLING_WORDS } from './selling-copy.ts';
@@ -334,11 +335,10 @@ function readField(field: SettingField, value: unknown): unknown {
     const read = readFields(field.fields, value);
     return read.missing.length ? undefined : read.props;
   }
-  return fitsValue(field, value)
-    ? typeof value === 'string'
-      ? value.trim()
-      : value
-    : undefined;
+  if (!fitsValue(field, value)) return undefined;
+  if (typeof value !== 'string') return value;
+  // A link copied from an app loses the parts that say who shared it (#290).
+  return field.type === 'link' ? cleanLink(value.trim()) : value.trim();
 }
 
 export interface ReadyBlock {

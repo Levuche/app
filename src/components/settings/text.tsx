@@ -2,6 +2,7 @@
 
 import { isSafeHref } from '@levuche/ui';
 import { useId, useState } from 'react';
+import { cleanLink } from '@/lib/clean-link';
 import { fullLink } from '@/lib/full-link';
 import {
   FieldRow,
@@ -70,8 +71,9 @@ export function TextControl({
         onBlur={(e) => {
           setLeft(true);
           if (!isLink) return;
-          // "example.com/cakes" becomes https://example.com/cakes.
-          const full = fullLink(e.target.value);
+          // "example.com/cakes" becomes https://example.com/cakes, without
+          // the parts an app adds to say who shared it (#290).
+          const full = cleanLink(fullLink(e.target.value));
           if (full !== e.target.value) onChange(full);
         }}
       />
