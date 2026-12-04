@@ -6,6 +6,7 @@ import {
   test,
 } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { WEBSITE } from './website';
 
 // A creator's own policies (#10): linked or written, in Settings, against the stand-in Buildbase server
 // and a local D1 database: skipped on a deployed preview.
@@ -260,10 +261,10 @@ test('the page’s foot lists the creator’s policies first, then Levuche’s',
 
   // Then Levuche's, in small print beside the credit line.
   for (const [name, href] of [
-    ['Made with Levuche', 'https://levuche.com'],
-    ['Levuche Terms', 'https://levuche.com/terms'],
-    ['Levuche Privacy', 'https://levuche.com/privacy'],
-    ['Cookie policy', 'https://levuche.com/cookies'],
+    ['Made with Levuche', WEBSITE],
+    ['Levuche Terms', `${WEBSITE}/terms`],
+    ['Levuche Privacy', `${WEBSITE}/privacy`],
+    ['Cookie policy', `${WEBSITE}/cookies`],
   ])
     await expect(
       footer.getByRole('link', { name, exact: true })
