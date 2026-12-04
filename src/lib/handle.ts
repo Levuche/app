@@ -8,6 +8,45 @@ export const HANDLE = { pattern: '[a-z0-9]+(-[a-z0-9]+)*', min: 3, max: 30 };
 
 const valid = new RegExp(`^${HANDLE.pattern}$`);
 
+/**
+ * What an address box lets through before it's sent (#288): the handle's
+ * rule, with capitals and spaces around it, which the live check and the
+ * server lowercase and trim. "AnanyaYoga" is then sent, not blocked by the
+ * browser while the check says it's free.
+ */
+export const TYPED_HANDLE_PATTERN = '\\s*[A-Za-z0-9]+(-[A-Za-z0-9]+)*\\s*';
+
+/** Letters with no accent to drop, as they're written without one. */
+const PLAIN_LETTERS: Readonly<Record<string, string>> = {
+  ß: 'ss',
+  æ: 'ae',
+  œ: 'oe',
+  ø: 'o',
+  ł: 'l',
+  đ: 'd',
+  ð: 'd',
+  þ: 'th',
+  ı: 'i',
+};
+
+/**
+ * `wanted` made into a handle's shape (#288): accents dropped (Anaïs to
+ * anais), lowercase, and anything else between letters and numbers, such
+ * as Instagram's dots and underscores, a single hyphen. Empty when nothing
+ * is left; whether it's long enough or kept is still `handleProblem`'s.
+ */
+export function handleFrom(wanted: string, max: number = HANDLE.max): string {
+  return wanted
+    .normalize('NFKD')
+    .replace(/\p{M}+/gu, '')
+    .toLowerCase()
+    .replace(/[ßæœøłđðþı]/g, (letter) => PLAIN_LETTERS[letter])
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, max)
+    .replace(/-+$/, '');
+}
+
 export const isHandle = (value: string) =>
   value.length >= HANDLE.min && value.length <= HANDLE.max && valid.test(value);
 
@@ -231,13 +270,7 @@ export function handleProblem(value: string): string | null {
  * which are free.
  */
 export function handleSuggestions(wanted: string): string[] {
-  const base = wanted
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, HANDLE.max - 6)
-    .replace(/-$/, '');
+  const base = handleFrom(wanted, HANDLE.max - 6);
   if (!base) return [];
   const year = new Date().getUTCFullYear();
   return [

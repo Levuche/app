@@ -4,7 +4,12 @@ import { useTracking } from '@buildbase/sdk/tracking';
 import { useActionState, useId, useRef, useState } from 'react';
 import { useHandleCheck } from '@/components/handle-check';
 import { buttonClasses } from '@/lib/button';
-import { addressAround, HANDLE, siteAddress } from '@/lib/handle';
+import {
+  addressAround,
+  HANDLE,
+  siteAddress,
+  TYPED_HANDLE_PATTERN,
+} from '@/lib/handle';
 import { DEFAULT_LAYOUT, STARTING_LAYOUTS } from '@/lib/starter';
 import { createSite } from './actions';
 
@@ -125,7 +130,7 @@ export function NewSiteForm({
             required
             minLength={HANDLE.min}
             maxLength={HANDLE.max}
-            pattern={HANDLE.pattern}
+            pattern={TYPED_HANDLE_PATTERN}
             autoCapitalize="none"
             autoComplete="off"
             spellCheck={false}
