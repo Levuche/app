@@ -1028,6 +1028,18 @@ export function settingsProblems(
         );
       continue;
     }
+    // A part of a group that doesn't fit is left out without a word, as a
+    // badge's tilt of 45° (C3), so say which.
+    if (field.type === 'group' && isRecord(value)) {
+      for (const part of field.fields) {
+        const sent = value[part.name];
+        if (sent === undefined || sent === null || sent === '') continue;
+        if (readField(part, sent, value) === undefined)
+          problems.push(
+            `“${name}” (${field.label}): “${part.name}” (${part.label}) doesn’t fit: ${hint(part)}`
+          );
+      }
+    }
     if (readField(field, value) === undefined)
       problems.push(`“${name}” (${field.label}) doesn’t fit: ${hint(field)}`);
   }
