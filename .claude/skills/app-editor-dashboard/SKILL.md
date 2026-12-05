@@ -95,6 +95,11 @@ flex w-full flex-1 flex-col gap-6">`. Form step: `max-w-form`. Editor:
   `text-copy` to `text-body`, `rounded-box p-box` to `rounded-card p-card`,
   `rounded-xl` to `rounded-tile`. `grep -rnE 'text-(section|item|copy|sm|xs)|rounded-box|p-box' src`
   should find nothing (app#87 merged with them and needed a fix).
+- A `<fieldset>` is as wide as its widest line unless it has `min-w-0`
+  (browsers give it `min-width: min-content`), so `truncate` inside it
+  never cuts: a long quote ran the settings list past its panel and hid
+  the item's arrow (#293). Give every fieldset in a flex or narrow column
+  `min-w-0`.
 - Fields: `border-lv-field-border` (3:1), never `border-lv-border`, which is
   for cards and dividers. Kit sets the focus ring; don't add one.
 - Card: `bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3

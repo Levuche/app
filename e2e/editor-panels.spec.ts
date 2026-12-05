@@ -416,6 +416,56 @@ test('a list is one line per item, moved by drag or Up and Down (#180)', async (
   await expect(items.nth(2).locator('details')).toHaveAttribute('open', '');
 });
 
+test('a long item title ends in … inside its panel, with its open arrow in view (#293)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Long quotes');
+  await page.goto(`/sites/${id}/edit`);
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  const sheet = page.getByRole('dialog', {
+    name: 'Add a section',
+    exact: true,
+  });
+  await sheet.getByLabel('Find a section').fill('testimonials');
+  await sheet.locator('[data-section="testimonials"]').click();
+  await expect(sheet).toBeHidden();
+  const section = page.locator('[data-editor-block="testimonials"]');
+  await section.getByRole('button', { name: 'Add quote', exact: true }).click();
+  await section
+    .locator('[data-setting="items.0.quote"]')
+    .locator('textarea, input')
+    .first()
+    .fill('Every class left me calmer and stronger than the last. '.repeat(4));
+  await section
+    .locator('[data-setting="items.0.name"]')
+    .locator('input')
+    .first()
+    .fill('Asha');
+  await saved(page);
+
+  const item = section.locator('[data-list-item="0"]');
+  const row = item.locator('summary');
+  const title = row.locator('span.truncate').first();
+  // The title is cut short with "…" rather than widening the list.
+  expect(await title.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
+    true
+  );
+  const panel = await section.boundingBox();
+  const line = await row.boundingBox();
+  const arrow = await row.locator('svg').last().boundingBox();
+  if (!panel || !line || !arrow) throw new Error('the list isn’t drawn');
+  const right = panel.x + panel.width;
+  expect(line.x + line.width).toBeLessThanOrEqual(right + 1);
+  expect(arrow.x + arrow.width).toBeLessThanOrEqual(right + 1);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    )
+  ).toBe(true);
+});
+
 test('a group is one row that says what it holds, and opens (#181)', async ({
   page,
 }) => {
