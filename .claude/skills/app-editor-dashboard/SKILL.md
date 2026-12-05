@@ -1057,7 +1057,8 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   things on sale" (`publishLabel`). It is `PressOnce`
   (`src/components/press-once.tsx`): disabled and reading "Publishing…"
   while the form is sent, so a double press doesn't publish a copy as
-  the next version. "You get about" joins each row once kit
+  the next version; so is the editor's Publish sheet button (also held
+  while the last change saves). "You get about" joins each row once kit
   releases `feeSplit` (#189). The hidden `sellingSeen` is `salesSeen`;
   `publishSite` answers `done=selling-changed` when the sales differ, and
   `done=selling-<code>` / `selling-cant-check` when a gate holds

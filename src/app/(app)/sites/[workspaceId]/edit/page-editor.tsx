@@ -81,6 +81,7 @@ import {
   savePageFrame,
 } from './actions';
 import { publishSite } from '../publish/actions';
+import { PressOnce } from '@/components/press-once';
 import {
   PayoutsPaused,
   publishLabel,
@@ -1742,15 +1743,15 @@ export function PageEditor({
                     Kept with your earlier versions, in Settings.
                   </p>
                 </div>
-                <button
-                  type="submit"
+                <PressOnce
                   disabled={!settled}
                   className={buttonClasses('primary', 'self-start')}
+                  busy="Publishing…"
                 >
                   {settled
                     ? publishLabel(sellingCheck, publishWord)
                     : 'Saving your last change…'}
-                </button>
+                </PressOnce>
               </form>
             )}
           </Sheet>
