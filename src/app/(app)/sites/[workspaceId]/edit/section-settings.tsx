@@ -3,9 +3,12 @@
 import type { SettingField } from '@levuche/ui';
 import { useRef, type KeyboardEvent } from 'react';
 import { SettingsFields } from '@/components/settings-fields';
+import { FieldRule } from '@/components/settings/parts';
 import { PANEL_LABELS, splitByPanel, type Panel } from '@/lib/setting-panels';
 
 type Values = Record<string, unknown>;
+
+const noProblem = () => null;
 
 /**
  * An open section's settings, in tabs (#175): Content (what it shows),
@@ -25,6 +28,7 @@ export function SectionSettings({
   panel,
   onPanel,
   onChange,
+  fieldProblem = noProblem,
 }: {
   /** The section's id, for the tabs' ids. */
   id: string;
@@ -36,6 +40,11 @@ export function SectionSettings({
   panel?: Panel;
   onPanel: (panel: Panel) => void;
   onChange: (values: Values) => void;
+  /**
+   * The section's own rule for a setting, by its path (#249): what's wrong
+   * with a value, shown under its box once it's left.
+   */
+  fieldProblem?: (path: string, value: string) => string | null;
 }) {
   const tabs = splitByPanel(settings, look);
   const shown = tabs.find((tab) => tab.panel === panel) ?? tabs[0];
@@ -43,7 +52,7 @@ export function SectionSettings({
   if (!shown) return null;
 
   const fields = (
-    <>
+    <FieldRule.Provider value={fieldProblem}>
       {shown.settings.length ? (
         <SettingsFields
           fields={shown.settings}
@@ -61,7 +70,7 @@ export function SectionSettings({
           onChange={onChange}
         />
       ) : null}
-    </>
+    </FieldRule.Provider>
   );
   if (tabs.length < 2)
     return <div className="flex flex-col gap-3">{fields}</div>;

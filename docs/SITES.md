@@ -387,8 +387,22 @@ with nothing to change.
   text field), or into "Paste a link" in the Add sheet, adds the block it fits, right
   after the selected block: a video or song plays in a player, a public
   calendar or an event page shows as itself, a social profile becomes a
-  card or a link, and any other page a link, a link card, a booking page,
-  map or QR code. A link card reads the page's title, description, preview
+  card or a link, a booking service's page (Calendly, Cal.com and the like,
+  `isBookingPage`) a booking page first, and any other page a link, a link
+  card, map or QR code. A short Share link (spotify.link, on.soundcloud.com,
+  vm.tiktok.com, link.deezer.com) is opened on the server first, following
+  its redirects with the same checks as a link card's page, and adds the
+  player for the full link it leads to (`src/lib/share-links.ts`, POST
+  `/api/sites/[workspaceId]/share-link`, #249); one that can't be opened adds
+  nothing and says how to get the full link.
+- **Each section's own link rule (#249):** `src/lib/section-links.ts` runs
+  ui's own parsers on the link a section was given (a YouTube section's
+  video, a player's link, a calendar's, tickets' or booking page's https
+  address, a Message card's number, username or email for its channel).
+  The editor says what's wrong under the box once it's left ("That's a
+  YouTube channel, not a video. For a channel, use a Social card."),
+  Publish lists it under "Needs a fix" (`blockProblems`), and an agent's
+  change is refused with the same words (`settingsProblems`). A link card reads the page's title, description, preview
   picture and icon on the server (#5, `src/lib/link-details.ts`) and keeps
   copies of the pictures, so the live page loads nothing from that site.
   **Read the page again** in the card's settings reads it afresh.
