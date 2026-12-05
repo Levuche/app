@@ -17,6 +17,7 @@ import {
 import { SiteTabs } from '@/components/site-tabs';
 import {
   BILLING_MANAGE,
+  buyStep,
   formatPrice,
   priceValue,
   priceWords,
@@ -73,7 +74,8 @@ const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 export default async function PublishPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const { done, why } = await searchParams;
-  const { site, can, paid, packs, memberNames } = await getSite(workspaceId);
+  const { site, can, paid, paidKnown, packs, memberNames } =
+    await getSite(workspaceId);
   const db = await database();
   const store = siteStore(db, { workspaceId });
   const [draft, policies, agentChanges] = await Promise.all([
@@ -89,7 +91,8 @@ export default async function PublishPage({ params, searchParams }: Props) {
   const remind = draft ? draftPrivacyReminder(draft, policies) : null;
   const editable = can(SITE_EDIT);
   const canPublish = ['unpublished', 'live', 'offline'].includes(site.status);
-  const said = outcome(Array.isArray(done) ? done[0] : done, {
+  const doneNow = Array.isArray(done) ? done[0] : done;
+  const said = outcome(doneNow, {
     offline: site.status === 'offline',
     paid,
     why: Array.isArray(why) ? why[0] : why,
@@ -98,7 +101,13 @@ export default async function PublishPage({ params, searchParams }: Props) {
   // sections: a page of free sections reads and asks nothing more.
   const sells = Boolean(draft && needsSellingCheck(draft));
   const mustBuy = editable && canPublish && !paid && fixes.length === 0;
-  const offer = mustBuy ? await addOnFor(workspaceId, SITE_FEATURE) : null;
+  // Never a second checkout: not while a payment is being confirmed, nor
+  // when Buildbase didn't say whether the page is bought.
+  const step = buyStep({ paid, known: paidKnown, done: doneNow });
+  const offer =
+    mustBuy && step === 'buy'
+      ? await addOnFor(workspaceId, SITE_FEATURE)
+      : null;
   const price = offer ? priceWords(offer) : null;
   const cost = offer?.price ? formatPrice(offer.price) : null;
   const selling: { check: SellingCheck; context: unknown } =
@@ -147,14 +156,38 @@ export default async function PublishPage({ params, searchParams }: Props) {
       className="border-lv-border rounded-card p-card flex flex-col gap-3 border-2"
     >
       <h3 className="text-lead m-0 font-semibold">
-        Buy your page to publish it
+        {step === 'confirming'
+          ? 'Your payment is being confirmed'
+          : 'Buy your page to publish it'}
       </h3>
-      <p className="m-0">
-        Building and the preview link are free. Putting your page at{' '}
-        {siteAddress(site.handle)} for everyone to see takes buying it
-        {price ? `: ${price}` : ''}.
-      </p>
-      {!can(BILLING_MANAGE) ? (
+      {step === 'confirming' ? (
+        <p className="m-0">
+          There’s nothing more to pay.{' '}
+          <Link
+            href={`/sites/${workspaceId}/publish?done=paid`}
+            className={link}
+          >
+            Reload
+          </Link>{' '}
+          in a moment, then publish.
+        </p>
+      ) : (
+        <p className="m-0">
+          Building and the preview link are free. Putting your page at{' '}
+          {siteAddress(site.handle)} for everyone to see takes buying it
+          {price ? `: ${price}` : ''}.
+        </p>
+      )}
+      {step === 'confirming' ? null : step === 'cant-check' ? (
+        <p className="m-0">
+          We couldn’t check whether this page is bought just now, so it isn’t
+          offered for sale.{' '}
+          <Link href={`/sites/${workspaceId}/publish`} className={link}>
+            Reload
+          </Link>{' '}
+          in a moment.
+        </p>
+      ) : !can(BILLING_MANAGE) ? (
         <p className="m-0">
           Ask an admin of this page to buy it. Then you can publish.
         </p>
@@ -186,10 +219,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <TrackOutcome
-        workspaceId={workspaceId}
-        done={Array.isArray(done) ? done[0] : done}
-      />
+      <TrackOutcome workspaceId={workspaceId} done={doneNow} />
       <SiteTabs workspaceId={workspaceId} current="page" />
       <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
         <div className="flex flex-wrap items-end justify-between gap-2">

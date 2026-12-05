@@ -1,7 +1,7 @@
 // A creator's sites. Each site is one Buildbase workspace (docs/SITES.md):
 // Buildbase keeps its name, picture, members and roles; the app's database
 // keeps the site itself (src/lib/db.ts). Server code only.
-import type { IWorkspace } from '@buildbase/sdk';
+import { entitlementIsKnown, type IWorkspace } from '@buildbase/sdk';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { notFound, redirect } from 'next/navigation';
@@ -113,6 +113,11 @@ export const getSite = cache(async (workspaceId: string, deleted = false) => {
      * this request: it can't go live until it has.
      */
     paid: isPaid(workspace),
+    /**
+     * Whether Buildbase answered about the page's entitlement at all. With
+     * no answer, `paid` is false but not known, so the page isn't sold.
+     */
+    paidKnown: entitlementIsKnown(workspace.entitlement),
     /**
      * The section packs the page owns (#196), read with strictAbsent from
      * the same answer; `known: false` fails closed.
