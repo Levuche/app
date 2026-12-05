@@ -162,7 +162,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
       </h3>
       {step === 'confirming' ? (
         <p className="m-0">
-          There&apos;s nothing more to pay.{' '}
+          There’s nothing more to pay.{' '}
           <Link
             href={`/sites/${workspaceId}/publish?done=paid`}
             className={link}
@@ -180,8 +180,8 @@ export default async function PublishPage({ params, searchParams }: Props) {
       )}
       {step === 'confirming' ? null : step === 'cant-check' ? (
         <p className="m-0">
-          We couldn&apos;t check whether this page is bought just now, so it
-          isn&apos;t offered for sale.{' '}
+          We couldn’t check whether this page is bought just now, so it isn’t
+          offered for sale.{' '}
           <Link href={`/sites/${workspaceId}/publish`} className={link}>
             Reload
           </Link>{' '}
