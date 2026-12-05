@@ -177,7 +177,10 @@ short link's clicks. Page views and clicks also go to Analytics Engine
   hidden from search sends `noindex` on every page and has no sitemap (see
   [Sharing and search](#sharing-and-search)).
 - **Safety.** A strict Content Security Policy (no scripts, no forms,
-  pictures and videos from https only), HSTS and no cookies. The app's
+  pictures and videos from https only), HSTS and no cookies. Nothing loads
+  from another site before the visitor presses it: a YouTube section's
+  cover is the creator's own or a copy of YouTube's kept with the site's
+  pictures when it was published (#262), never YouTube's from Google. The app's
   session cookie is for levuche.com, so it never reaches levuche.page.
   Every answer carries `Cache-Control: no-transform`, so Cloudflare adds
   nothing on the way out (its Web Analytics beacon, email obfuscation),

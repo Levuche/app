@@ -14,6 +14,7 @@ import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
 import { needsSellingCheck } from '../selling/gates.ts';
 import { sellingRecords } from '../selling/records.ts';
 import { appUrl } from '../site.ts';
+import { videoCovers } from '../video-covers.ts';
 import type { Actor } from '../ops/access.ts';
 import {
   type ActionEnv,
@@ -110,7 +111,7 @@ async function publishable(actor: Actor, env: ActionEnv, siteId: unknown) {
       'The draft is the same as the live page, so there is nothing to publish.',
       { code: 'nothing_to_publish' }
     );
-  return access;
+  return { ...access, draft };
 }
 
 const noteOf = (value: unknown) => {
@@ -154,12 +155,27 @@ export const publishDraft: HeldAction = {
     };
   },
   async run(actor, env, args) {
-    const { site, store } = await publishable(actor, env, args.site_id);
+    const { site, store, draft } = await publishable(actor, env, args.site_id);
     const note =
       typeof args.note === 'string' && args.note
         ? `${args.note} (by an AI agent)`
         : 'Published by an AI agent';
-    const number = await store.publish(site.id, actor.userId, note);
+    // YouTube's covers, copied so the live page loads nothing from Google.
+    const covers = env.files
+      ? await videoCovers(env.db, env.files, {
+          siteId: site.id,
+          by: actor.userId,
+          snapshot: draft,
+        })
+      : {};
+    const number = await store.publish(
+      site.id,
+      actor.userId,
+      note,
+      undefined,
+      [],
+      covers
+    );
     if (!number)
       throw new McpToolError('The page couldn’t be published. Try again.', {
         code: 'not_now',

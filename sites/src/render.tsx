@@ -437,7 +437,7 @@ export const render: Renderer = {
       design,
       children: (
         <CreatorPage
-          blocks={pageBlocks(blocks)}
+          blocks={pageBlocks(blocks, undefined, { forVisitors: true })}
           frame={page.frame}
           theme={designTheme(design)}
           layouts={page.layouts as PageLayouts}
