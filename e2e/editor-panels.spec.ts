@@ -561,10 +561,14 @@ test('a group is one row that says what it holds, and opens (#181)', async ({
   // In the middle of the screen, clear of the phone's bar at the bottom.
   await button.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const box = await button.boundingBox();
-  // Its lower right corner: the middle is the button's words, which are
-  // typed on, and on a phone the section's bar covers its top.
+  // Low in its right end: the middle is the button's words, which are
+  // typed on, and on a phone the section's bar covers its top. Not the very
+  // corner: since ui 0.13.0 edit mode keeps the button's round ends
+  // (ui#141), and a click there lands on the section around it.
+  const width = box?.width ?? 16;
+  const height = box?.height ?? 16;
   await button.click({
-    position: { x: (box?.width ?? 8) - 4, y: (box?.height ?? 8) - 4 },
+    position: { x: width - height * 0.4, y: height * 0.75 },
   });
   await expect(card).toHaveAttribute('open', '');
   await expect(card.getByLabel(/^Name/)).toBeFocused();
