@@ -222,6 +222,9 @@ test('a site that isn’t live says why, and is never indexed', async () => {
     ['kept-back', 'none', 404],
     // Kept for Levuche in code, with no row: not free to claim.
     ['test', 'none', 404],
+    // Read as "levuche", which the app refuses too: not free either.
+    ['levuchee', 'none', 404],
+    ['my-levuche-shop', 'none', 404],
     ['not-yet', 'not-live', 404],
     ['gone-quiet', 'offline', 404],
     ['on-hold', 'paused', 404],
