@@ -109,8 +109,9 @@ true)`** (`tools.ts`): `siteAccess`, then `SITE_EDIT`, else `forbidden`.
   ("only the creator picks one, in Levuche").
 
 - **Check what an agent sends strictly**: `settingsProblems` (unknown
-  setting, value that doesn't fit, list items that would be dropped, too
-  many items), and pictures only from `keptFiles` or already in the section
+  setting, value that doesn't fit, list items that would be dropped, a part
+  of a kept item that doesn't fit such as 7 stars out of 5, a fraction
+  where the field takes whole numbers, too many items), and pictures only from `keptFiles` or already in the section
   (`pictureAddresses`). Refuse with `invalid_settings` and save nothing.
   Empty required settings come back as `still_needs`, not as errors.
 - **Save over the version you read**: `updateBlockIf(id, props,
