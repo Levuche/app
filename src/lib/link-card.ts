@@ -1,6 +1,7 @@
 import { getUser } from '@/lib/buildbase';
 import { type LinkCardDetails, linkCardDetails } from '@/lib/link-card-details';
 import { canFetchLink } from '@/lib/link-details';
+import { playerDetails } from '@/lib/player-details';
 import { linkReadsUsedUp } from '@/lib/rate-limit';
 import { database, fileBucket, getSite, SITE_EDIT } from '@/lib/sites';
 
@@ -15,10 +16,14 @@ export type LinkCardRead = { ok: LinkCardDetails } | { error: string };
  * The editor asks for this through POST /api/sites/[workspaceId]/link-card,
  * not a server action: Next.js runs a page's server actions one after
  * another, so a slow page here held up every save made after it.
+ *
+ * With `kind` 'player' it reads a player section's title and cover
+ * instead (#255, player-details.ts), under the same checks and limit.
  */
 export async function readLinkCard(
   workspaceId: string,
-  link: unknown
+  link: unknown,
+  kind?: unknown
 ): Promise<LinkCardRead> {
   const { site, can } = await getSite(workspaceId);
   if (!can(SITE_EDIT))
@@ -32,7 +37,8 @@ export async function readLinkCard(
       error: 'Too many links read at once. Wait a minute and try again.',
     };
 
-  const details = await linkCardDetails(await database(), await fileBucket(), {
+  const read = kind === 'player' ? playerDetails : linkCardDetails;
+  const details = await read(await database(), await fileBucket(), {
     siteId: site.id,
     by: user.id,
     link,

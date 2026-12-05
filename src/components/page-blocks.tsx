@@ -12,6 +12,7 @@ import {
   FeaturedLink,
   FeaturedPack,
   GlobeIcon,
+  filled,
   ImageGrid,
   InstagramPost,
   LinkCard,
@@ -49,6 +50,7 @@ import {
   type EditorBlockType,
 } from '@/lib/blocks';
 import type { Block } from '@/lib/db';
+import { linkRowHref } from '@/lib/link-rows';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
 /** An icon that fits a link's address, for social icons and link rows. */
@@ -104,6 +106,48 @@ const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
   'booking-embed': BookingEmbed,
 };
 
+/**
+ * A player, calendar or inline booking page as a link row, for visitors
+ * when it has no cover (#255). A live page frames no other site, so these
+ * show a cover and a link out; with nothing to show they drew a tall empty
+ * box (a 9:16 TikTok, a 36rem calendar) over a small link.
+ */
+const LOOK_KEYS = [
+  'tone',
+  'size',
+  'radius',
+  'align',
+  'shadow',
+  'motion',
+  'effect',
+  'colors',
+  'font',
+  'background',
+  'hideOn',
+  'hover',
+] as const;
+
+const linkRow = (href: string, props: Record<string, unknown>) => {
+  // The section keeps the look the creator gave it.
+  const look = Object.fromEntries(
+    LOOK_KEYS.filter((key) => props[key] !== undefined).map((key) => [
+      key,
+      props[key],
+    ])
+  );
+  const detail = props.detail as ReactNode;
+  return (
+    <LinkCard
+      {...look}
+      data-link-row=""
+      href={href}
+      title={String(props.title ?? '')}
+      detail={filled(detail) ? detail : undefined}
+      look="text"
+    />
+  );
+};
+
 /** One block, drawn from what was checked by readyProps. */
 function drawBlock(
   type: EditorBlockType,
@@ -111,6 +155,12 @@ function drawBlock(
   inEditor: boolean,
   forVisitors: boolean
 ) {
+  if (forVisitors) {
+    const href = linkRowHref(type, props);
+    // A secret or unknown calendar address is never shown, not even as a link.
+    if (href === null) return null;
+    if (href) return linkRow(href, props);
+  }
   switch (type) {
     case 'creator-header':
       // In the editor the page sits inside the editor's own headings.

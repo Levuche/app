@@ -219,6 +219,34 @@ export async function fetchLinkPicture(
   return bytes && bytes.length > 0 ? bytes : null;
 }
 
+/** The most of an oEmbed answer read: a title, a picture and a few names. */
+export const MAX_JSON_BYTES = 64 * 1024;
+
+/**
+ * The JSON at `link`, such as a service's oEmbed answer about a link, or
+ * null when it can't be fetched, isn't JSON or is over `limit` bytes.
+ */
+export async function fetchLinkJson(
+  link: string,
+  limit = MAX_JSON_BYTES,
+  options: FetchOptions = {}
+): Promise<unknown> {
+  const got = await fetchChecked(link, 'application/json', options);
+  if (!got) return null;
+  const type = got.response.headers.get('content-type') ?? '';
+  if (!/json|javascript/i.test(type)) {
+    await got.response.body?.cancel().catch(() => {});
+    return null;
+  }
+  const bytes = await readUpTo(got.response, limit, true);
+  if (!bytes) return null;
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 const NAMED: Record<string, string> = {
   amp: '&',
   lt: '<',
@@ -448,4 +476,31 @@ export function refreshLinkCard(
     (name) => props[name] === next[name]
   );
   return same ? null : next;
+}
+
+/**
+ * A player section's settings with its cover and title filled in (#255),
+ * read when its link was added: each only where the section has none yet,
+ * so nothing the creator typed or picked is replaced. Null when nothing
+ * changes.
+ */
+export function fillPlayer(
+  props: Record<string, unknown>,
+  read: { title?: string; image?: string }
+): Record<string, unknown> | null {
+  const empty = (name: string) => {
+    const value = props[name];
+    return typeof value !== 'string' || value.trim() === '';
+  };
+  const next = { ...props };
+  let changed = false;
+  if (read.title && empty('title')) {
+    next.title = read.title;
+    changed = true;
+  }
+  if (read.image && empty('poster')) {
+    next.poster = read.image;
+    changed = true;
+  }
+  return changed ? next : null;
 }
