@@ -94,7 +94,7 @@ export default async function EditPage({ params, searchParams }: Props) {
       ).context
     : null;
   const remind = privacyReminder(
-    blocks.map((one) => one.type),
+    blocks,
     legal,
     detailsKind,
     isSafeHref,

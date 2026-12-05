@@ -1,11 +1,7 @@
 import Link from 'next/link';
+import { PRIVACY_REMINDER_WORDS } from '@/lib/legal';
 
-const SAY = {
-  sells:
-    'Your page sells to visitors. Add your Privacy policy before it goes live, so buyers know how you use their details.',
-  collects:
-    'Your page asks visitors for their details. Add your Privacy policy before it goes live, so they know how you use them.',
-};
+const SAY = PRIVACY_REMINDER_WORDS;
 
 /**
  * A reminder (#10), on the editor and the Publish screen, to add a

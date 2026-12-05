@@ -431,6 +431,10 @@ by confirming an agent's `publish_draft` request, or, if they chose "Allow
 without asking" for their live page, by asking their agent to publish.
 `publish_site` (`src/lib/agent/publish-tool.ts`) changes nothing: it runs
 the Publish checks and answers with `publish_url`, the Publish screen.
+When the page sells a real product or asks for visitors' details and has
+no Privacy policy, it adds `privacy_reminder` (`why`: `sells` or
+`collects`, and the line the creator reads): the editor's reminder, never
+a block.
 Versions an agent published carry "(by an AI agent)" in their note.
 
 A page that sells, or has a section from a paid section pack, is published

@@ -10,7 +10,12 @@ import { hasDraftChanges } from '../db.ts';
 import { keptFiles } from '../files.ts';
 import { buildbase } from '../buildbase-config.ts';
 import { policyStore } from '../policy-store.ts';
-import { draftFiles, publishProblems } from '../publish.ts';
+import { PRIVACY_REMINDER_WORDS } from '../legal.ts';
+import {
+  draftFiles,
+  draftPrivacyReminder,
+  publishProblems,
+} from '../publish.ts';
 import { loadSellingContext, sellingSources } from '../selling.ts';
 import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
 import {
@@ -32,7 +37,7 @@ export const publishSite = defineMcpTool<never, AgentContext>({
   name: 'publish_site',
   title: 'Ask the creator to publish',
   description:
-    'Gets a site ready to publish: says what still needs fixing and gives publish_url, where the creator looks over what changed and presses Publish themselves. It never publishes: give the creator publish_url, or publish with publish_draft, which asks them first unless they chose otherwise. For a page that sells, selling.gates lists by code what holds it back; only the creator can fix those, in Levuche, and publish_draft refuses such a page.',
+    'Gets a site ready to publish: says what still needs fixing and gives publish_url, where the creator looks over what changed and presses Publish themselves. privacy_reminder, when there is one, says the page sells products or asks visitors for their details and has no Privacy policy yet: a reminder, never a block. It never publishes: give the creator publish_url, or publish with publish_draft, which asks them first unless they chose otherwise. For a page that sells, selling.gates lists by code what holds it back; only the creator can fix those, in Levuche, and publish_draft refuses such a page.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -54,6 +59,11 @@ export const publishSite = defineMcpTool<never, AgentContext>({
         )
       : [];
     const changes = hasDraftChanges(site);
+    const policies = draft
+      ? await policyStore(ctx.custom.db, {
+          workspaceId: site.workspaceId,
+        }).list(site.id)
+      : [];
     const selling =
       draft && needsSellingCheck(draft)
         ? await loadSellingContext({
@@ -62,9 +72,7 @@ export const publishSite = defineMcpTool<never, AgentContext>({
             site,
             draft,
             legal: draft.legal,
-            policies: await policyStore(ctx.custom.db, {
-              workspaceId: site.workspaceId,
-            }).list(site.id),
+            policies,
             paid: access.paid,
             members: access.members,
             env: process.env,
@@ -78,6 +86,9 @@ export const publishSite = defineMcpTool<never, AgentContext>({
             ),
           })
         : null;
+    // The editor's and Publish screen's reminder to add a Privacy policy,
+    // the same check (draftPrivacyReminder), only when there's one to give.
+    const remind = draft ? draftPrivacyReminder(draft, policies) : null;
     const free = {
       site_id,
       publish_url: `${appUrl}/sites/${site.workspaceId}/publish`,
@@ -87,6 +98,14 @@ export const publishSite = defineMcpTool<never, AgentContext>({
         label: fix.label,
         problems: fix.problems,
       })),
+      ...(remind
+        ? {
+            privacy_reminder: {
+              why: remind,
+              line: PRIVACY_REMINDER_WORDS[remind],
+            },
+          }
+        : {}),
       next: fixes.length
         ? 'Fix what needs_fixing lists, then call publish_site again.'
         : changes
