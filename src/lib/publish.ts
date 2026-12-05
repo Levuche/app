@@ -147,7 +147,7 @@ export const draftPrivacyReminder = (
   written: readonly WrittenPolicy[] = []
 ) =>
   privacyReminder(
-    draft.pages.flatMap((page) => page.blocks.map((block) => block.type)),
+    draft.pages.flatMap((page) => page.blocks),
     draft.legal,
     detailsKind,
     isSafeHref,

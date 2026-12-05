@@ -10,10 +10,12 @@
 import {
   LOOK_SETTINGS,
   blockInfo,
+  cleanSellRef,
   fitsSetting,
   isAppStoreLink,
   isSafeHref,
   parseRichText,
+  sellKind,
   settingDefaults,
   settingShown,
   socialCardNeedsLink,
@@ -36,6 +38,7 @@ import { contactAdvice, linkLogin } from './full-link.ts';
 import { detailsKindOf } from './legal.ts';
 import { isPictureAddress } from './pictures.ts';
 import { sectionLinkProblems, sectionRuledSettings } from './section-links.ts';
+import { hasProductSetting, linksToProduct } from './selling/product-link.ts';
 import { CREATOR_SELLING_WORDS } from './selling-copy.ts';
 
 /**
@@ -218,6 +221,7 @@ const NOT_YET_WORDS: Readonly<
 function forNow(type: string, fields: SettingField[]): SettingField[] {
   const left = NOT_YET[type] ?? [];
   const words = NOT_YET_WORDS[type] ?? {};
+  const hides = EMPTY_HIDES[type] ?? {};
   return fields
     .filter((field) => !left.includes(field.name))
     .map((field) =>
@@ -226,9 +230,46 @@ function forNow(type: string, fields: SettingField[]): SettingField[] {
             ...field,
             optionLabels: { ...field.optionLabels, ...words[field.name] },
           }
-        : field
+        : field.type === 'text' && hides[field.name]
+          ? ({
+              ...field,
+              help: hides[field.name].help,
+              unsetShows: hides[field.name].unsetShows,
+            } as SettingField)
+          : field
     );
 }
+
+/**
+ * Text settings a section fills with its own words when they're left out,
+ * where an empty value means "show none" instead: a membership card's
+ * "/ month" (B1), so a one-time price shows no period. Left out, the card
+ * keeps writing its own word in the page's language, so pages saved before
+ * this stay as they were. `unsetShows` is that word in English, which the
+ * editor's box shows until the creator types or clears it.
+ */
+const EMPTY_HIDES: Readonly<
+  Record<string, Readonly<Record<string, { help: string; unsetShows: string }>>>
+> = {
+  'membership-card': {
+    period: {
+      help: 'Shown as "/ month". Clear it for a one-time price.',
+      unsetShows: 'month',
+    },
+  },
+};
+
+/**
+ * The words a section writes itself for `field` when it's left out, where
+ * clearing it shows none (EMPTY_HIDES), for the editor's box. Undefined for
+ * every other field.
+ */
+export const unsetShows = (field: SettingField): string | undefined =>
+  (field as { unsetShows?: string }).unsetShows;
+
+/** Whether an empty `name` on a `type` section shows none (EMPTY_HIDES). */
+export const emptyHides = (type: string, name: string): boolean =>
+  Boolean(EMPTY_HIDES[type]?.[name]);
 
 export interface BlockPanel {
   /** The block's name in the editor, from its summary. */
@@ -302,12 +343,37 @@ export function blockPanel(type: string): BlockPanel | undefined {
   };
 }
 
+/** Whether a saved `sell` ref names one of the creator's own items. */
+const isCreatorProduct = (ref: unknown) => {
+  const clean = cleanSellRef(ref);
+  return clean !== null && sellKind(clean) === 'item';
+};
+
 /**
- * Whether a block sells or collects visitors' details, from its registry
- * entry, for the reminder to add a Privacy policy (#10). Any block ui knows,
- * offered in the editor or not.
+ * Whether a section sells: linked to a real product by any of its product
+ * settings, at any depth (src/lib/selling/product-link.ts). The one check
+ * for every section, so one ui adds later with a product setting needs
+ * nothing here. A typed price with no product isn't a sale.
  */
-export const detailsKind = (type: string) => detailsKindOf(blockInfo(type));
+export function sellsProduct(type: string, props: unknown): boolean {
+  const settings = blockInfo(type)?.settings ?? [];
+  return linksToProduct(settings, props, isCreatorProduct);
+}
+
+/**
+ * Whether a section sells or collects visitors' details, from its registry
+ * entry and its saved settings, for the reminder to add a Privacy policy
+ * (#10). A section that can sell counts only once it's linked to a product
+ * (B4). Any block ui knows, offered in the editor or not.
+ */
+export function detailsKind(block: { type: string; props?: unknown }) {
+  const info = blockInfo(block.type);
+  const linked =
+    info && hasProductSetting(info.settings)
+      ? sellsProduct(block.type, block.props)
+      : undefined;
+  return detailsKindOf(info, linked);
+}
 
 /** What a new block of `type` starts with: empty lists, nothing made up. */
 export function newBlockProps(
@@ -574,6 +640,13 @@ function readField(
   beside?: Record<string, unknown>
 ): unknown {
   if (value === undefined || value === null) return undefined;
+  // Cleared on purpose: the section shows none of its own words (B1).
+  if (
+    unsetShows(field) !== undefined &&
+    typeof value === 'string' &&
+    value.trim() === ''
+  )
+    return '';
   if (field.type === 'list') {
     if (!Array.isArray(value)) return undefined;
     // Items still being filled in are left out, the rest still show.

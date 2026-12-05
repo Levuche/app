@@ -992,8 +992,11 @@ errors per box (`data-policy-error`) with `aria-invalid`, `role="status"` /
 editor and on Publish when a block sells or collects details and there's no
 Privacy policy link and no written Privacy policy with a published version
 (a draft doesn't go out with the page). Both screens pass `policyStore.list`
-as `written` (`privacyReminder`, `draftPrivacyReminder`). It never hides
-Publish.
+as `written` (`privacyReminder`, `draftPrivacyReminder`), and pass the
+blocks with their props, not only their types: a block that can sell counts
+as selling only once it's linked to a real product (`sellsProduct` in
+`src/lib/blocks.ts`, B4). A booking or membership card with a typed price
+and no product brings no reminder. It never hides Publish.
 
 ## Publish (`/sites/[workspaceId]/publish`)
 

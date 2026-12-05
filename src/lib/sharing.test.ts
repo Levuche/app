@@ -13,6 +13,7 @@ import {
   shareText,
   taggedHref,
   tagOutboundLinks,
+  withoutMarks,
 } from './sharing.ts';
 
 const header = (props: Record<string, unknown>) => ({
@@ -157,4 +158,38 @@ test('links to Levuche’s own sites say they came from a creator page', () => {
     'https://app.levuche.com/new?utm_source=levuche_page&utm_medium=creator_page&utm_campaign=claim'
   );
   assert.equal(levucheLink('not a link', 'logo'), 'not a link');
+});
+
+test('a tagline’s *italic* and **bold** marks never reach shared text (B2)', () => {
+  const page = header({
+    name: 'Gui',
+    tagline: 'I teach creators how to *get paid with AI.* **Free** _guides_',
+  });
+  assert.equal(
+    shareText(page, 'gui').description,
+    'I teach creators how to get paid with AI. Free guides'
+  );
+  assert.equal(
+    shareCard(page, {}, { handle: 'gui', base: 'https://gui.levuche.page' })
+      .tagline,
+    'I teach creators how to get paid with AI. Free guides'
+  );
+});
+
+test('a tagline with no marks is shared exactly as before', () => {
+  for (const tagline of [
+    'Prompt packs',
+    'Price: 5 * 3 = 15',
+    'snake_case_name and 2 * 2',
+    'Line one\nLine two',
+    'See https://example.com/a_b_c',
+    'A lone * and a lone _',
+  ]) {
+    assert.equal(withoutMarks(tagline), tagline);
+    assert.equal(shareText(header({ tagline }), 'sam').description, tagline);
+  }
+  assert.equal(
+    withoutMarks('Keep \\*this\\* as typed'),
+    'Keep *this* as typed'
+  );
 });

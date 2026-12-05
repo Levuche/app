@@ -110,6 +110,10 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
   page's `og:image` points at it (`summary_large_image`).
 - Title/description: `shareText()` = page's own `shareTitle` /
   `shareDescription`, else profile name (or handle) / tagline.
+  `profile()` gives the tagline without its `**bold**`/`*italic*` marks
+  (`withoutMarks`, B2), so the description, the picture and the page's
+  structured data never show asterisks; it mirrors ui's `plainWords`,
+  since sharing.ts can't import @levuche/ui.
 - `hideFromSearch` comes from `findSite` (the `sites` row, not the
   version): page gets `<meta name="robots" content="noindex">` and
   `X-Robots-Tag: noindex`, sitemap 404s, robots.txt still `Allow: /` with
@@ -275,9 +279,15 @@ layouts, preview })` inside `CreatorTheme`.
   (PackCheckout's `consent` slot sits there). Not drawn anywhere yet: no
   form or shop block is offered and live pages run no forms. Wire them in
   when such a block is added.
-- The privacy reminder (editor, Publish) uses `detailsKind` (ui registry:
-  `onSubmit` = collects details, `sellState`/`renderBuy` or a selling form
-  = sells). It never blocks a publish.
+- The privacy reminder (editor, Publish, `publish_site`'s
+  `privacy_reminder`) uses `detailsKind(block)` (ui registry: `onSubmit` =
+  collects details, `sellState`/`renderBuy` or a selling form = can sell).
+  A block that can sell sells only once one of its product settings, at any
+  depth, holds a real product ref: `sellsProduct(type, props)` in
+  `src/lib/blocks.ts`, over `src/lib/selling/product-link.ts` (B4). Use
+  that one check wherever "does this section sell" comes up, so a new
+  section with a `type: 'product'` setting needs nothing more. It never
+  blocks a publish.
 
 ## The separate CSS build
 

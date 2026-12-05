@@ -76,9 +76,13 @@ now**, or untick it the next time you publish your page.
 ## If something goes wrong
 
 - **"Your page asks visitors for their details. Add your Privacy policy…"**:
-  your page has a form, a newsletter or a shop. Write a Privacy policy and
+  your page has a form or a newsletter. Write a Privacy policy and
   publish a version of it, or link to yours. It's a reminder, so you can
   still publish.
+- **"Your page sells to visitors. Add your Privacy policy…"**: a section
+  on your page is linked to one of your products. A booking or membership
+  card with only a price and a link to another site doesn't count. It's a
+  reminder too.
 - **A policy says "Not on your page yet."**: publish a version of it, then
   put it on your live page or publish your page.
 - **"This page has … policies and pages, as many as it can."**: a page has

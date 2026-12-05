@@ -83,6 +83,32 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const text = (value: unknown) =>
   typeof value === 'string' && value.trim() ? value.trim() : null;
 
+/**
+ * Text without the **bold**, *italic* and _italic_ marks a tagline may
+ * carry, as the page draws it (@levuche/ui's plainWords), for places that
+ * show plain words: a shared link's description, its picture, search
+ * results. Text with no marks comes back as it is. A backslash before a
+ * mark keeps the mark.
+ */
+export function withoutMarks(value: string): string {
+  const kept: string[] = [];
+  const keep = (char: string) => `\uE000${kept.push(char) - 1}\uE000`;
+  const out = value
+    .replace(/\\([*_[\]()\\])/g, (_, char: string) => keep(char))
+    .split('\n')
+    .map((line) =>
+      line
+        .replace(/\*\*(?=\S)(.+?)\*\*/g, '$1')
+        .replace(/\*(?=\S)([^*]*?\S)\*/g, '$1')
+        .replace(
+          /(^|[^\p{L}\p{N}])_(?=\S)([^_]*?\S)_(?![\p{L}\p{N}])/gu,
+          '$1$2'
+        )
+    )
+    .join('\n');
+  return out.replace(/\uE000(\d+)\uE000/g, (_, at: string) => kept[+at]!);
+}
+
 /** The parts of a page this file reads. */
 interface SharedPage {
   blocks: { type: string; props: Record<string, unknown> }[];
@@ -90,14 +116,19 @@ interface SharedPage {
   shareDescription?: string | null;
 }
 
-/** The profile block's name, tagline and photo, where the page has one. */
+/**
+ * The profile block's name, tagline (without its marks) and photo, where the
+ * page has one.
+ */
 export function profile(page: Pick<SharedPage, 'blocks'>) {
   const header = page.blocks.find((block) => block.type === 'creator-header');
   const props = isRecord(header?.props) ? header.props : {};
   const avatar = text(props.avatar);
   return {
     name: text(props.name),
-    tagline: text(props.tagline),
+    tagline: text(
+      typeof props.tagline === 'string' ? withoutMarks(props.tagline) : null
+    ),
     photo: avatar && /^https:\/\/\S+$/i.test(avatar) ? avatar : null,
   };
 }

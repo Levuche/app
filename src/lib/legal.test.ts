@@ -277,29 +277,54 @@ test('blocks that sell or collect details are told apart by their app props', ()
   assert.equal(detailsKindOf(undefined), null);
 });
 
+test('a block that can sell sells only once it is linked to a product', () => {
+  const CARD = { group: 'offers', appOnly: ['sellState', 'headingAs'] };
+  const CHECKOUT = { group: 'selling', appOnly: ['status', 'onSubmit'] };
+  const NEWSLETTER = { group: 'forms', appOnly: ['status', 'onSubmit'] };
+  // Linked, or not known either way (as before): it sells.
+  assert.equal(detailsKindOf(CARD, true), 'sells');
+  assert.equal(detailsKindOf(CARD, undefined), 'sells');
+  // A booking or membership card with no product takes no payment (B4).
+  assert.equal(detailsKindOf(CARD, false), null);
+  // A checkout form with nothing to sell asks for nothing either.
+  assert.equal(detailsKindOf(CHECKOUT, false), null);
+  assert.equal(detailsKindOf(CHECKOUT, true), 'sells');
+  // Forms that collect details aren't about products at all.
+  assert.equal(detailsKindOf(NEWSLETTER, false), 'collects');
+});
+
 test('the reminder asks for a Privacy policy only where a page needs one', () => {
   const kinds: Record<string, 'sells' | 'collects' | null> = {
     'newsletter-band': 'collects',
     'pack-checkout': 'sells',
     'link-list': null,
   };
-  const kindOf = (type: string) => kinds[type] ?? null;
+  const kindOf = ({ type }: { type: string }) => kinds[type] ?? null;
   const privacy = { privacy: 'https://sam.example/privacy' };
+  const blocks = (...types: string[]) => types.map((type) => ({ type }));
 
-  assert.equal(privacyReminder(['link-list'], {}, kindOf, safe), null);
+  assert.equal(privacyReminder(blocks('link-list'), {}, kindOf, safe), null);
   assert.equal(
-    privacyReminder(['link-list', 'newsletter-band'], {}, kindOf, safe),
+    privacyReminder(blocks('link-list', 'newsletter-band'), {}, kindOf, safe),
     'collects'
   );
   assert.equal(
-    privacyReminder(['newsletter-band', 'pack-checkout'], {}, kindOf, safe),
+    privacyReminder(
+      blocks('newsletter-band', 'pack-checkout'),
+      {},
+      kindOf,
+      safe
+    ),
     'sells'
   );
-  assert.equal(privacyReminder(['pack-checkout'], privacy, kindOf, safe), null);
+  assert.equal(
+    privacyReminder(blocks('pack-checkout'), privacy, kindOf, safe),
+    null
+  );
   // A link that wouldn't show doesn't count.
   assert.equal(
     privacyReminder(
-      ['newsletter-band'],
+      blocks('newsletter-band'),
       { privacy: 'http://sam.example/privacy' },
       kindOf,
       safe
@@ -313,21 +338,21 @@ test('a written Privacy policy ends the reminder once it has a published version
   const stamp = { number: 1, publishedAt: '2026-11-30T09:00:00.000Z' };
   // Only a draft: it doesn't go out with the page yet.
   assert.equal(
-    privacyReminder(['form'], {}, kindOf, safe, [
+    privacyReminder([{ type: 'form' }], {}, kindOf, safe, [
       { kind: 'privacy', newest: null },
     ]),
     'collects'
   );
   // Other kinds don't count.
   assert.equal(
-    privacyReminder(['form'], {}, kindOf, safe, [
+    privacyReminder([{ type: 'form' }], {}, kindOf, safe, [
       { kind: 'terms', newest: stamp },
       { kind: 'other', newest: stamp },
     ]),
     'collects'
   );
   assert.equal(
-    privacyReminder(['form'], {}, kindOf, safe, [
+    privacyReminder([{ type: 'form' }], {}, kindOf, safe, [
       { kind: 'privacy', newest: stamp },
     ]),
     null

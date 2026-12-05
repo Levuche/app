@@ -49,6 +49,14 @@ for Markdown (`Accept: text/markdown`), `/` answers `/index.md`.
 | `/.well-known/ai-catalog.json`, `api-catalog`   | The AI and API catalogs                             | the agent stack                            |
 | `/.well-known/agent-skills/`                    | The `levuche-page` skill                            | the agent stack, from `agent-discovery.ts` |
 
+Every page also registers three read-only WebMCP tools with the browser
+(`document.modelContext.registerTool`, `src/components/web-mcp-tools.tsx`
+in the root layout): `get_levuche_mcp_server`, `read_levuche_agent_guide`
+(`/llms.txt`) and `open_levuche_sign_in`. They read or change no page: an
+agent in a signed-in tab gets nothing it couldn't get signed out, and works
+on pages only through `/mcp` with the creator's permission.
+isitagentready.com loads `/` in a browser to find them.
+
 Nothing else under `/.well-known` is answered (no A2A card: the app has no
 agent of its own). An MCP client posting to `/mcp/` reaches the server;
 every other address ending in `/` still redirects to the one without.
@@ -431,6 +439,10 @@ by confirming an agent's `publish_draft` request, or, if they chose "Allow
 without asking" for their live page, by asking their agent to publish.
 `publish_site` (`src/lib/agent/publish-tool.ts`) changes nothing: it runs
 the Publish checks and answers with `publish_url`, the Publish screen.
+When the page sells a real product or asks for visitors' details and has
+no Privacy policy, it adds `privacy_reminder` (`why`: `sells` or
+`collects`, and the line the creator reads): the editor's reminder, never
+a block.
 Versions an agent published carry "(by an AI agent)" in their note.
 
 A page that sells, or has a section from a paid section pack, is published

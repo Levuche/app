@@ -9,12 +9,14 @@ const {
   DESIGN_FIX,
   designProblems,
   draftFiles,
+  draftPrivacyReminder,
   MISSING_BACKGROUND,
   MISSING_PICTURE,
   ownFiles,
   publishProblems,
 } = await import('./publish.ts');
 const { lookDesign } = await import('./design.ts');
+const { detailsKind, sellsProduct } = await import('./blocks.ts');
 const { appUrl } = await import('./site.ts');
 const { SITE_LOOK_NAMES } = await import('@levuche/ui');
 
@@ -93,4 +95,130 @@ test('colours too faint to read hold the publish back, in plain words', () => {
   );
   assert.equal(fix?.blockId, null);
   assert.deepEqual(fix?.problems, said);
+});
+
+// B4: a section counts as selling only when it's linked to a real product,
+// for every section ui has, by the same check (sellsProduct).
+const PRODUCT = {
+  itemId: 'item_1',
+  variantId: 'variant_1',
+  priceId: 'price_1',
+};
+
+const pageOf = (
+  blocks: { type: string; props: Record<string, unknown> }[],
+  legal?: SiteSnapshot['legal']
+): SiteSnapshot => ({
+  theme: {},
+  legal,
+  pages: [
+    {
+      id: 'page-1',
+      path: '',
+      title: 'Home',
+      frame: 'column',
+      hidden: false,
+      layouts: {},
+      blocks: blocks.map((block, i) => ({ id: `block-${i + 1}`, ...block })),
+    },
+  ],
+});
+
+const membership = {
+  title: 'All guides',
+  price: '$49',
+  was: '$181',
+  perks: ['13 guides'],
+  href: 'https://shop.example/bundle',
+};
+const booking = {
+  title: 'Book a free call',
+  duration: '15 min',
+  price: 'Free',
+  href: 'https://cal.example/call',
+};
+
+test('a booking or membership card with no product makes no shop of the page', () => {
+  assert.equal(sellsProduct('membership-card', membership), false);
+  assert.equal(sellsProduct('booking-card', booking), false);
+  assert.equal(
+    detailsKind({ type: 'membership-card', props: membership }),
+    null
+  );
+  assert.equal(
+    draftPrivacyReminder(
+      pageOf([
+        { type: 'membership-card', props: membership },
+        { type: 'booking-card', props: { ...booking, sell: null } },
+      ])
+    ),
+    null
+  );
+});
+
+test('a section linked to a real product still asks for a Privacy policy', () => {
+  const linked = { ...membership, sell: PRODUCT };
+  assert.equal(sellsProduct('membership-card', linked), true);
+  assert.equal(
+    draftPrivacyReminder(
+      pageOf([{ type: 'booking-card', props: { ...booking, sell: PRODUCT } }])
+    ),
+    'sells'
+  );
+  // A product inside a list item counts too: each plan of a pricing table.
+  const plans = {
+    plans: [
+      { name: 'Basic', price: '$5', features: [] },
+      { name: 'Pro', price: '$9', features: [], sell: PRODUCT },
+    ],
+  };
+  assert.equal(sellsProduct('pricing-table', plans), true);
+  assert.equal(
+    sellsProduct('pricing-table', {
+      plans: [{ name: 'Basic', price: '$5', features: [] }],
+    }),
+    false
+  );
+  // A ref that names nothing a creator's page can sell isn't a product.
+  assert.equal(
+    sellsProduct('membership-card', { ...membership, sell: { itemId: '' } }),
+    false
+  );
+  assert.equal(
+    sellsProduct('membership-card', {
+      ...membership,
+      sell: { planVersionId: 'plan_1' },
+    }),
+    false
+  );
+  // With a Privacy policy linked, there's nothing to remind.
+  assert.equal(
+    draftPrivacyReminder(
+      pageOf([{ type: 'membership-card', props: linked }], {
+        privacy: 'https://sam.example/privacy',
+      })
+    ),
+    null
+  );
+});
+
+test('an existing page gets the same reminder as before', () => {
+  // A newsletter sign-up collects details, as it always did.
+  const page = pageOf([
+    { type: 'link-list', props: { links: [] } },
+    { type: 'newsletter-band', props: { title: 'News' } },
+  ]);
+  assert.equal(draftPrivacyReminder(page), 'collects');
+  // A page of links has nothing to remind.
+  assert.equal(
+    draftPrivacyReminder(pageOf([{ type: 'link-list', props: { links: [] } }])),
+    null
+  );
+  // A product on sale with a sign-up beside it: selling wins, as before.
+  page.pages[0].blocks.push({
+    id: 'block-3',
+    type: 'membership-card',
+    props: { ...membership, sell: PRODUCT },
+  });
+  assert.equal(draftPrivacyReminder(page), 'sells');
 });

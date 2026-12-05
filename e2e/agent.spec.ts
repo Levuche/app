@@ -140,6 +140,37 @@ test('the home page leads an agent to every discovery document', async ({
   }
 });
 
+test('pages register WebMCP tools for an agent in the browser', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const names: string[] = [];
+    (window as unknown as { webMcpNames: string[] }).webMcpNames = names;
+    Object.defineProperty(document, 'modelContext', {
+      value: {
+        registerTool: (tool: { name: string }) => {
+          names.push(tool.name);
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+  await page.goto('/');
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { webMcpNames: string[] }).webMcpNames
+      )
+    )
+    .toEqual(
+      expect.arrayContaining([
+        'get_levuche_mcp_server',
+        'read_levuche_agent_guide',
+        'open_levuche_sign_in',
+      ])
+    );
+});
+
 test('the discovery documents say what the server is and how to sign in', async ({
   request,
 }) => {
