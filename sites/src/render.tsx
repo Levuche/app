@@ -6,7 +6,10 @@ import { renderToStaticMarkup } from 'react-dom/server.edge';
 import type { PageLayouts } from '@levuche/ui';
 import type { ReactNode } from 'react';
 import { CreatorPage } from '../../src/components/creator-page';
-import { pageBlocks } from '../../src/components/page-blocks';
+import {
+  pageBlocks,
+  pageOverlaySheets,
+} from '../../src/components/page-blocks';
 import {
   colorScheme,
   designTheme,
@@ -447,6 +450,7 @@ export const render: Renderer = {
       children: (
         <CreatorPage
           blocks={pageBlocks(blocks, undefined, { forVisitors: true })}
+          overlays={pageOverlaySheets(blocks, { forVisitors: true })}
           frame={page.frame}
           theme={designTheme(design)}
           layouts={page.layouts as PageLayouts}

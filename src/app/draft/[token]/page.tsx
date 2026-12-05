@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CreatorPage } from '@/components/creator-page';
-import { pageBlocks } from '@/components/page-blocks';
+import { pageBlocks, pageOverlaySheets } from '@/components/page-blocks';
 import { SiteFooter } from '@/components/site-footer';
 import { draftByPreviewToken } from '@/lib/db';
 import { designTheme, readDesign } from '@/lib/design';
@@ -44,6 +44,7 @@ export default async function DraftPreview({ params }: Props) {
       </p>
       <CreatorPage
         blocks={pageBlocks(home.blocks, undefined, { forVisitors: true })}
+        overlays={pageOverlaySheets(home.blocks, { forVisitors: true })}
         frame={home.frame}
         theme={designTheme(readDesign(found.draft.theme))}
         footer={
