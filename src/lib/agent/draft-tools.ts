@@ -18,6 +18,7 @@ import {
 } from '@levuche/ui';
 import {
   blockPanel,
+  emptyHides,
   isEditorBlock,
   isSellingBlock,
   LINK_BLOCKS,
@@ -28,6 +29,7 @@ import {
   saveProblem,
   savedProps,
   settingsProblems,
+  unsetShows,
 } from '../blocks.ts';
 import { type AgentChange, type Block, MAX_BLOCKS } from '../db.ts';
 import {
@@ -144,6 +146,26 @@ async function pictureProblems(
     );
 }
 
+/**
+ * A setting sent as null that shows none when empty (emptyHides, B1), such
+ * as a membership card's period, is saved empty rather than removed: left
+ * out, the section would write its own words again.
+ */
+function withEmptied(
+  type: string,
+  sent: { set: Record<string, unknown>; cleared: string[] }
+) {
+  const emptied = sent.cleared.filter((name) => emptyHides(type, name));
+  if (!emptied.length) return sent;
+  return {
+    set: {
+      ...sent.set,
+      ...Object.fromEntries(emptied.map((name) => [name, ''])),
+    },
+    cleared: sent.cleared.filter((name) => !emptied.includes(name)),
+  };
+}
+
 /** Checks what an agent sent and gives back what to save. */
 async function checked(
   ctx: Ctx,
@@ -152,6 +174,7 @@ async function checked(
   sent: { set: Record<string, unknown>; cleared: string[] },
   before: Record<string, unknown> = {}
 ) {
+  sent = withEmptied(type, sent);
   // Emptying a setting is checked like sending one: a setting the section
   // hasn't got, or one only the creator sets (a product, its price), is
   // refused either way.
@@ -310,12 +333,16 @@ function limitedSetting(
   const limit = textLimit(field);
   if (limit === undefined || schema.type !== 'string') return schema;
   const kind = contactKind(field);
+  const unset = unsetShows(field);
   return {
     ...schema,
     maxLength: limit,
     description: [
       schema.description,
       kind ? CONTACT_NOTES[kind] : undefined,
+      unset
+        ? `Left out, it shows “${unset}” in the page’s language. Send "" or null to show none.`
+        : undefined,
       `At most ${countWords(limit)} characters.`,
     ]
       .filter(Boolean)

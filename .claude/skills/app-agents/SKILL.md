@@ -142,6 +142,14 @@ true)`** (`tools.ts`): `siteAccess`, then `SITE_EDIT`, else `forbidden`.
   keyword; keep the two in step through `textLimit`, never a number typed
   in the tool.
   Empty required settings come back as `still_needs`, not as errors.
+- **Empty can mean "show none"**: a text setting the section fills with its
+  own words when left out (a membership card's "/ month") is listed in
+  `EMPTY_HIDES` in `blocks.ts`. There `""` is accepted and saved, `null`
+  from an agent is saved as `""` (`withEmptied`), and the page shows none;
+  left out, the section keeps its own words, so older pages don't change.
+  The schema description says so, and the editor's box shows the word
+  (`unsetShows`) until it's typed in or cleared (B1). Add a setting to that
+  table rather than special-casing it in a tool.
 - **Save over the version you read**: `updateBlockIf(id, props,
 block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   `updateBlock` is only for code that just wrote the block itself.

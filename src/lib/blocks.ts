@@ -218,6 +218,7 @@ const NOT_YET_WORDS: Readonly<
 function forNow(type: string, fields: SettingField[]): SettingField[] {
   const left = NOT_YET[type] ?? [];
   const words = NOT_YET_WORDS[type] ?? {};
+  const hides = EMPTY_HIDES[type] ?? {};
   return fields
     .filter((field) => !left.includes(field.name))
     .map((field) =>
@@ -226,9 +227,46 @@ function forNow(type: string, fields: SettingField[]): SettingField[] {
             ...field,
             optionLabels: { ...field.optionLabels, ...words[field.name] },
           }
-        : field
+        : field.type === 'text' && hides[field.name]
+          ? ({
+              ...field,
+              help: hides[field.name].help,
+              unsetShows: hides[field.name].unsetShows,
+            } as SettingField)
+          : field
     );
 }
+
+/**
+ * Text settings a section fills with its own words when they're left out,
+ * where an empty value means "show none" instead: a membership card's
+ * "/ month" (B1), so a one-time price shows no period. Left out, the card
+ * keeps writing its own word in the page's language, so pages saved before
+ * this stay as they were. `unsetShows` is that word in English, which the
+ * editor's box shows until the creator types or clears it.
+ */
+const EMPTY_HIDES: Readonly<
+  Record<string, Readonly<Record<string, { help: string; unsetShows: string }>>>
+> = {
+  'membership-card': {
+    period: {
+      help: 'Shown as "/ month". Clear it for a one-time price.',
+      unsetShows: 'month',
+    },
+  },
+};
+
+/**
+ * The words a section writes itself for `field` when it's left out, where
+ * clearing it shows none (EMPTY_HIDES), for the editor's box. Undefined for
+ * every other field.
+ */
+export const unsetShows = (field: SettingField): string | undefined =>
+  (field as { unsetShows?: string }).unsetShows;
+
+/** Whether an empty `name` on a `type` section shows none (EMPTY_HIDES). */
+export const emptyHides = (type: string, name: string): boolean =>
+  Boolean(EMPTY_HIDES[type]?.[name]);
 
 export interface BlockPanel {
   /** The block's name in the editor, from its summary. */
@@ -574,6 +612,13 @@ function readField(
   beside?: Record<string, unknown>
 ): unknown {
   if (value === undefined || value === null) return undefined;
+  // Cleared on purpose: the section shows none of its own words (B1).
+  if (
+    unsetShows(field) !== undefined &&
+    typeof value === 'string' &&
+    value.trim() === ''
+  )
+    return '';
   if (field.type === 'list') {
     if (!Array.isArray(value)) return undefined;
     // Items still being filled in are left out, the rest still show.

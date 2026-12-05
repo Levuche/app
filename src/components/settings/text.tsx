@@ -2,6 +2,7 @@
 
 import { isSafeHref } from '@levuche/ui';
 import { useContext, useId, useState } from 'react';
+import { unsetShows } from '@/lib/blocks';
 import { cleanLink } from '@/lib/clean-link';
 import {
   CONTACT_ERRORS,
@@ -56,7 +57,9 @@ export function TextControl({
   const id = useId();
   const rule = useContext(FieldRule);
   const [left, setLeft] = useState(false);
-  const typed = asText(value ?? fallbackOf(field));
+  // A setting the section fills itself, such as a membership card's
+  // "month", shows those words until it's typed in or cleared (B1).
+  const typed = asText(value ?? fallbackOf(field) ?? unsetShows(field));
   const isLink = field.type === 'link';
   const kind = contactKind(field);
   const limit = textLimit(field) ?? 300;
