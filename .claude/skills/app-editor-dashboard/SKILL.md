@@ -926,7 +926,11 @@ What AI agents changed since the live version shows above the form, in a
 bordered `data-agent-changes` region "Changed by an AI agent"
 (`agentChangeLines`): one line per section with "See it"
 (`edit?block=<id>`) and each link written out ("Goes to …",
-`data-agent-link`), one line per page reordered. The form's hidden
+`data-agent-link`), one line per page reordered. A section's links include
+those written inside its text (`textLinks`, `RICH_TEXT` in `blocks.ts`:
+the `text` of a text section and of a policy page), so a link hidden in a paragraph is written out
+too, and `blockProblems` stops publishing when one won't open ("The link to
+“…” in your text won’t open", #258). The form's hidden
 `agentSeen` is the newest change listed; `publishSite` answers
 `done=agent-changed` and publishes nothing when a newer one exists. The
 editor's sheet shows "Look over the changes" (a link here) instead of its

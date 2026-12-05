@@ -349,7 +349,9 @@ when). The Publish screen lists those since the live version
 (`agentChangeLines` in `src/lib/publish.ts`), one line per section as it
 comes to now (added then changed is "added", added then removed is
 nothing), each with a link to it in the editor and up to five of its
-links written out in full, so a link's words can't hide where it goes. The
+links written out in full, so a link's words can't hide where it goes.
+Links written inside a section's text count too (`textLinks`), and one
+that won't open stops publishing until it's fixed. The
 editor's Publish sheet sends the creator there instead of publishing while
 any agent change is waiting. The Publish form carries the time of the
 newest change it listed (`agentSeen`); if an agent changed the draft after
