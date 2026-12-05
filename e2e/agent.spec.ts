@@ -109,7 +109,100 @@ test('the sign-in document names /mcp and its permissions', async ({
   expect(metadata.scopes_supported).toEqual(
     expect.arrayContaining(['sites:read', 'sites:edit'])
   );
-  expect((await request.get('/.well-known/agent.json')).status()).toBe(404);
+});
+
+test('the home page leads an agent to every discovery document', async ({
+  request,
+}) => {
+  const home = await request.get('/');
+  expect(home.status()).toBe(200);
+  const links = [
+    ...(home.headers()['link'] ?? '').matchAll(/<([^>]+)>;\s*rel="([^"]+)"/g),
+  ].map(([, href, rel]) => ({ href, rel }));
+  expect(links.map((link) => link.rel)).toEqual(
+    expect.arrayContaining([
+      'agent',
+      'service-doc',
+      'llms-txt',
+      'sitemap',
+      'api-catalog',
+      'agent-skills',
+      'mcp-server',
+      'oauth-protected-resource',
+      'describedby',
+    ])
+  );
+  for (const { href, rel } of links) {
+    // Buildbase serves its own sign-in document; the stand-in server has
+    // none, so the app's copy of it answers 404 here.
+    if (rel === 'oauth-authorization-server') continue;
+    expect((await request.get(href)).status(), href).toBe(200);
+  }
+});
+
+test('the discovery documents say what the server is and how to sign in', async ({
+  request,
+}) => {
+  const markdown = await request.get('/', {
+    headers: { Accept: 'text/markdown' },
+  });
+  expect(markdown.status()).toBe(200);
+  expect(markdown.headers()['content-type']).toContain('text/markdown');
+  expect(await markdown.text()).toContain('# Sign in to Levuche');
+
+  expect(await (await request.get('/llms.txt')).text()).toContain(
+    `[MCP server](${ENDPOINT})`
+  );
+  expect(await (await request.get('/auth.md')).text()).toMatch(
+    /^# Levuche auth\.md$/m
+  );
+  expect(await (await request.get('/.well-known/security.txt')).text()).toMatch(
+    /^Contact: https:\/\/github\.com\/Levuche\/app\/security\/advisories\/new$/m
+  );
+  expect(await (await request.get('/sitemap.xml')).text()).toContain(
+    `<loc>${APP}/llms.txt</loc>`
+  );
+
+  const card = await (
+    await request.get('/.well-known/mcp/server-card.json')
+  ).json();
+  expect(card.serverInfo?.name ?? card.name).toBe('levuche');
+  const skills = await (
+    await request.get('/.well-known/agent-skills/index.json')
+  ).json();
+  expect(JSON.stringify(skills)).toContain('levuche-page');
+  expect(
+    await (
+      await request.get('/.well-known/agent-skills/levuche-page/SKILL.md')
+    ).text()
+  ).toContain('name: levuche-page');
+
+  // No A2A card or personal-agent manifest: the app has no agent of its own.
+  for (const path of [
+    '/.well-known/agent-card.json',
+    '/.well-known/poppy.json',
+    '/.well-known/anything-else',
+  ]) {
+    expect((await request.get(path)).status(), path).toBe(404);
+  }
+});
+
+test('an MCP client posting to /mcp/ reaches the server, not a redirect', async ({
+  request,
+}) => {
+  const answer = await request.post('/mcp/', {
+    headers: {
+      Accept: 'application/json, text/event-stream',
+      'Content-Type': 'application/json',
+    },
+    data: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} },
+    maxRedirects: 0,
+  });
+  expect(answer.status()).toBe(401);
+  // Every other address ending in / still goes to the one without.
+  const help = await request.get('/help/', { maxRedirects: 0 });
+  expect(help.status()).toBe(308);
+  expect(help.headers()['location']).toMatch(/\/help$/);
 });
 
 test('without a token, /mcp asks the agent to sign in', async ({ request }) => {
