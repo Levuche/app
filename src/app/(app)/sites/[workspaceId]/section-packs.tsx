@@ -14,7 +14,9 @@ const listed = (names: string[]) =>
 export function packsValue(shown: readonly PackShown[]) {
   if (shown.some((one) => one.owned === null)) return 'Can’t check right now';
   const owned = shown.filter((one) => one.owned).map((one) => one.name);
-  return owned.length ? listed(owned) : 'None yet';
+  if (owned.length) return listed(owned);
+  // Before any pack is on sale (production today), none can be had yet.
+  return shown.some((one) => one.price) ? 'None yet' : 'Coming soon';
 }
 
 /**
@@ -42,9 +44,9 @@ export function SectionPacks({
   return (
     <>
       <p className="m-0">
-        Sections with a lock in Add a section come in packs. A pack is bought
-        once for this page and works only here. Everything without a lock is
-        free.
+        {shown.some((one) => one.owned || one.price)
+          ? 'Sections with a lock in Add a section come in packs. A pack is bought once for this page and works only here. Everything without a lock is free.'
+          : 'Sections with a lock in Add a section will come in packs, coming soon. A pack will be bought once for a page and work only there. Everything without a lock is free.'}
       </p>
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {shown.map((one) => {
@@ -66,7 +68,7 @@ export function SectionPacks({
                     ? 'Yours on this page'
                     : one.price
                       ? `${one.price} for this page`
-                      : 'Not on sale yet'}
+                      : 'Coming soon'}
                 </span>
               </div>
               <p className="text-lv-text-2 text-small m-0">
