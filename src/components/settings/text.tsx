@@ -2,6 +2,7 @@
 
 import { isSafeHref } from '@levuche/ui';
 import { useId, useState } from 'react';
+import { cleanLink } from '@/lib/clean-link';
 import {
   contactAdvice,
   contactLink,
@@ -79,8 +80,9 @@ export function TextControl({
           setLeft(true);
           if (!isLink) return;
           // "example.com/cakes" becomes https://example.com/cakes, an
-          // email address mailto: and a phone number tel: (#286).
-          const full = fullLink(contactLink(e.target.value));
+          // email address mailto: and a phone number tel: (#286), without
+          // the parts an app adds to say who shared it (#290).
+          const full = cleanLink(fullLink(contactLink(e.target.value)));
           if (full !== e.target.value) onChange(full);
         }}
       />

@@ -14,6 +14,8 @@
  * the levuche.page Worker and the tests all run them.
  */
 
+import { cleanLink } from './clean-link.ts';
+
 /** The longest title a creator can set; search engines show about 60. */
 export const MAX_SHARE_TITLE = 70;
 /** The longest description a creator can set; search engines show about 160. */
@@ -179,7 +181,9 @@ export function sharePictureHash(path: string): string | null {
 export function taggedHref(href: string, ownHosts: readonly string[]) {
   let url: URL;
   try {
-    url = new URL(href.trim());
+    // An app's share parts (utm_ among them) go first, so the link is
+    // tagged as Levuche's rather than skipped as already tagged (#290).
+    url = new URL(cleanLink(href.trim()));
   } catch {
     return null;
   }

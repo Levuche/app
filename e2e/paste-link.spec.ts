@@ -358,3 +358,24 @@ test('a link card reads its page again when asked (#5)', async ({ page }) => {
     'Already up to date with the page.'
   );
 });
+
+test('a pasted share link loses the parts the app added to say who shared it (#290)', async ({
+  page,
+}) => {
+  await openEditor(page, 'Shared link');
+  await focusNothing(page);
+  await paste(
+    page,
+    'https://www.example.com/cakes?fbclid=IwAR0x&discount=SAVE10'
+  );
+  const menu = page.getByRole('menu', { name: 'Add this link as' });
+  await menu.getByRole('menuitem', { name: LINK }).click();
+  await expect(notice(page)).toContainText('Added Links.');
+  await saved(page);
+  await seePreview(page);
+  await expect(
+    page
+      .locator('[data-preview-screen]')
+      .getByRole('link', { name: /example\.com/ })
+  ).toHaveAttribute('href', 'https://www.example.com/cakes?discount=SAVE10');
+});
