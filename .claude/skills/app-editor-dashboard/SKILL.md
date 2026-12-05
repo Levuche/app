@@ -724,8 +724,14 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   typed without its start ("example.com/cakes") to `https://…` when the
   field is left, with `fullLink` in `src/lib/full-link.ts` (only a name
   with a dot and a letter ending; mailto:, tel:, /paths, #anchors, emails
-  and words are left alone). A link that's still not one after leaving
-  says so under its field, not only in the publish list's "Fix links".
+  and words are left alone). A link field (not a picture) first runs
+  `contactLink`: an email address becomes `mailto:` and a phone number
+  (7 to 15 digits) `tel:` (#286). A link that's still not one after leaving
+  says so under its field, not only in the publish list's "Fix links";
+  `contactAdvice` words it for an email or phone number, never "start it
+  with https://". A web link with a login (`https://name@mail.com`,
+  `linkLogin`) opens the mail site's home page, so `fitsValue` refuses it
+  and it never reaches the live page.
   Policy links (`policy-actions.ts`) and short-link targets
   (`short-link-actions.ts`) run the same `fullLink` on the server before
   their checks. `legal.ts` and `short-links.ts` keep no imports, so it's
