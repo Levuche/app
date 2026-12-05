@@ -285,6 +285,63 @@ export const CREATOR_SELLING_WORDS = {
       title: 'Ask an admin of this page to set up selling.',
       body: 'Only someone who can pay for this page can agree to the Seller terms and set up payments.',
     },
+    /*
+     * Not on the board, added with the page (#187): the words around the
+     * Seller terms shown on the page, the fee example's fallback, what
+     * Agree answers, and the page's own states.
+     */
+    /** The Seller terms' own text, shown on the page under the box. */
+    termsText: {
+      summary: 'Read the Seller terms',
+      version: (version: string) => `Version ${version}`,
+    },
+    /** The terms couldn't be shown as published: nothing to agree to. */
+    termsCantShow:
+      'The Seller terms can’t be shown right now, so you can’t agree yet. Try again later.',
+    /** No fee example can be worked out (no rule or estimate to hand). */
+    feeCantShow:
+      'Levuche takes a small fee on each sale, only when you sell. The fee for a sale can’t be shown right now.',
+    /** What Agree answers, back on the page. */
+    outcome: {
+      agreed: 'Seller terms agreed. Next, set up payments with Stripe.',
+      changed:
+        'The Seller terms changed while you were reading, so nothing was agreed. Read them again, then agree.',
+      unticked: 'Tick the box to agree, then press Agree and continue.',
+      failed: 'That didn’t go through. Try again.',
+    },
+    /** The checklist couldn't be read: nothing is ticked or offered. */
+    cantCheck: 'Can’t check selling for this page right now. Try again in a minute.',
+    /** Selling isn't open to this page (not in the pilot). */
+    notOpen: 'Selling isn’t open to this page yet.',
+    /** The payments step's seller screen, once the terms are agreed. */
+    paymentsLater: 'Agree to the Seller terms first.',
+    /** The page's title for the browser tab. */
+    pageTitle: 'Start selling',
+  },
+
+  /**
+   * Settings > Selling (#187): one row opening the seller's status and
+   * payouts, and their orders and refunds. Not on a board.
+   */
+  settingsRow: {
+    name: 'Selling',
+    value: 'Payments, payouts, orders and refunds',
+    setUp: 'Set up selling to see payments, payouts and orders here.',
+    startSelling: 'Start selling',
+    seller: 'Payments and payouts',
+    sales: 'Orders and refunds',
+    askAdmin: 'Ask an admin of this page about payments, payouts and refunds.',
+  },
+
+  /**
+   * The account holder: who agreed to the Seller terms for the page (#187).
+   * While the page can sell they stay on the team as an admin.
+   */
+  holder: {
+    refused:
+      'They’re the account holder for selling on this page. While selling is on, they stay on the team as an admin.',
+    teamNote: (name: string) =>
+      `${name} is the account holder for selling on this page. While selling is on, they stay on the team as an admin.`,
   },
 
   /** The fee lines, wherever a creator reads them. */

@@ -4,11 +4,17 @@
 // Buildbase (the page's workspace), as on the dashboard's Users tab, and
 // only an admin of the page changes it, as there. An agent never removes
 // the creator themselves, so it can't lock them out of their own page.
+// While a page can sell, its account holder (selling/holder.ts, #187) is
+// never removed or made anything but an admin, whether an agent asks or
+// the creator approves the request in the dashboard: both run through
+// prepare and run here.
 import type { ScopedActions } from '@buildbase/sdk';
 import { defineMcpTool, McpToolError } from '@buildbase/sdk/mcp';
 import { buildbase } from '../buildbase-config.ts';
 import { siteAddress } from '../handle.ts';
 import type { Actor } from '../ops/access.ts';
+import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
+import { type HolderSite, holderChangeRefused } from '../selling/holder.ts';
 import { actorSite, type HeldAction, heldTool } from './held.ts';
 import {
   type AgentContext,
@@ -255,6 +261,21 @@ async function otherTeammate(actor: Actor, workspaceId: string, id: string) {
   return found;
 }
 
+/**
+ * Refuses a change that would remove the page's account holder for
+ * selling, or make them anything but an admin, while the page can sell.
+ */
+function keepHolder(
+  site: HolderSite,
+  id: string,
+  change: { remove: true } | { role: string }
+) {
+  if (holderChangeRefused(site, process.env, id, change))
+    throw new McpToolError(CREATOR_SELLING_WORDS.holder.refused, {
+      code: 'forbidden',
+    });
+}
+
 const who = (one: Teammate) =>
   one.name && one.email
     ? `${one.name} (${one.email})`
@@ -276,6 +297,7 @@ export const changeTeamRole: HeldAction = {
       admin: true,
     });
     const one = await otherTeammate(actor, site.workspaceId, id);
+    keepHolder(site, id, { role });
     if (one.role === role)
       throw new McpToolError(`They are already ${role}.`, {
         code: 'nothing_to_change',
@@ -294,6 +316,8 @@ export const changeTeamRole: HeldAction = {
       admin: true,
     });
     await otherTeammate(actor, site.workspaceId, id);
+    // Again when it runs: selling may have started since it was asked.
+    keepHolder(site, id, { role });
     try {
       await teamOf(actor).users.updateRole(site.workspaceId, id, role);
     } catch (error) {
@@ -318,6 +342,7 @@ export const removeFromTeam: HeldAction = {
       admin: true,
     });
     const one = await otherTeammate(actor, site.workspaceId, id);
+    keepHolder(site, id, { remove: true });
     return {
       workspaceId: site.workspaceId,
       args: { site_id: site.workspaceId, user_id: id },
@@ -331,6 +356,7 @@ export const removeFromTeam: HeldAction = {
       admin: true,
     });
     await otherTeammate(actor, site.workspaceId, id);
+    keepHolder(site, id, { remove: true });
     try {
       await teamOf(actor).users.remove(site.workspaceId, id);
     } catch (error) {

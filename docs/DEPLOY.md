@@ -91,9 +91,14 @@ The sites Worker (`sites/`, [SITES.md](SITES.md)) deploys with the app:
 
 ## Security headers
 
-`next.config.ts` sends a Content-Security-Policy with every response,
+`next.config.ts` sends a Content-Security-Policy with every response, built
+in `src/lib/csp.ts` (its unit test checks the production build's header),
 allowing only the app's own origin, the Buildbase API, Stripe's card fields
-(Buildbase's billing screens), YouTube's privacy-mode player, Cloudflare
+(Buildbase's billing screens), Stripe's Connect embedded components
+(Buildbase's seller screens on Start selling and Settings > Selling: the
+hosts Stripe lists under "CSP and HTTP header requirements" in
+https://docs.stripe.com/connect/get-started-connect-embedded-components),
+YouTube's privacy-mode player, Cloudflare
 Web Analytics (the beacon Cloudflare adds to the page) and the hosts of the
 tags attached in Buildbase's Tracking & tags (GA4, Tag Manager, Google Ads
 and the other providers the SDK supports). It is
@@ -103,7 +108,9 @@ it as report-only. Browsers report what it blocks, or would block, to
 Worker's logs (Workers > levuche-app or levuche-app-dev > Observability),
 keeping only the directive, the blocked origin and the page's path. Before
 a release, open app-dev with the browser console open and sign in, open the
-account and team screens and sign out: nothing should be reported. A host
+account and team screens, Start selling and Settings > Selling, and sign
+out: nothing should be reported. Never set Cross-Origin-Opener-Policy:
+Stripe's seller sign-in popup needs the default. A host
 that shows up there goes into the policy.
 
 ## Runtime secrets

@@ -1,139 +1,6 @@
 import type { NextConfig } from 'next';
 import { initOpenNextCloudflareForDev } from '@opennextjs/cloudflare';
-import { TAG_SCRIPT_ORIGINS } from '@buildbase/sdk/tracking';
-import { CRISP_CONNECT_ORIGINS, CRISP_SCRIPT_ORIGIN } from './src/lib/crisp.ts';
-import {
-  NEW_RELIC_CONNECT_ORIGINS,
-  NEW_RELIC_SCRIPT_ORIGIN,
-} from './src/lib/new-relic.ts';
-
-/** Only app.levuche.com enforces the policy; app-dev and previews report. */
-const isProductionApp =
-  (process.env.NEXT_PUBLIC_APP_URL?.trim() || '').replace(/\/+$/, '') ===
-  'https://app.levuche.com';
-
-/** The Buildbase API: sign-in, workspaces, and the account and team screens. */
-const buildbaseApi = new URL(
-  process.env.NEXT_PUBLIC_BUILDBASE_SERVER_URL?.trim() ||
-    'https://api.console.buildbase.app'
-).origin;
-
-/**
- * Stripe's card fields, which Buildbase's billing screens put on the page
- * when a creator adds or changes how they pay.
- */
-const stripe = {
-  script: 'https://js.stripe.com',
-  frame: 'https://js.stripe.com https://hooks.stripe.com',
-  connect: 'https://api.stripe.com',
-};
-
-/**
- * Cloudflare Web Analytics, which Cloudflare adds to app.levuche.com's pages
- * itself: the beacon script, and the host it sends page views to.
- */
-const cloudflareAnalytics = {
-  script: 'https://static.cloudflareinsights.com',
-  connect: 'https://cloudflareinsights.com',
-};
-
-/**
- * The hosts the tags from Buildbase's Tracking & tags load from and report
- * to, the same list as levuche.com's. The script hosts come from the SDK, so
- * they follow the providers it supports. The others are the hosts Buildbase
- * measured for Google (GA4, Tag Manager, Google Ads); any other pixel's
- * reporting host shows as refused on app-dev, where the policy is
- * report-only, and gets added here.
- */
-const tagScriptHosts = [
-  ...TAG_SCRIPT_ORIGINS,
-  'https://googleads.g.doubleclick.net',
-  // Microsoft Clarity, which the SDK's list misses (#161).
-  'https://scripts.clarity.ms',
-];
-const tagConnectHosts = [
-  'https://ad.doubleclick.net',
-  'https://*.google-analytics.com',
-  'https://*.analytics.google.com',
-  'https://www.google.com',
-  'https://*.clarity.ms',
-];
-
-/**
- * New Relic Browser (src/lib/new-relic.ts): where its agent loads from and
- * the hosts it reports errors and timings to, in either account region.
- */
-const newRelic = {
-  script: NEW_RELIC_SCRIPT_ORIGIN,
-  connect: NEW_RELIC_CONNECT_ORIGINS.join(' '),
-};
-
-/**
- * Crisp live chat (src/lib/crisp.ts), loaded when someone opens it: its
- * script, stylesheet and fonts come from one host, and it talks over https
- * and a websocket.
- */
-const crisp = {
-  script: CRISP_SCRIPT_ORIGIN,
-  connect: CRISP_CONNECT_ORIGINS.join(' '),
-};
-
-/**
- * The Content-Security-Policy: only the hosts the app needs. Next.js and
- * next-themes put small scripts and styles inline, and Buildbase's screens
- * style themselves inline, so those stay allowed. Creators' pictures and
- * profile pictures can be any https image. A YouTube block plays from
- * youtube-nocookie.com once a visitor presses play. Sign-in and Buildbase's
- * checkout are full-page redirects and need no entry.
- */
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' ${stripe.script} ${cloudflareAnalytics.script} ${newRelic.script} ${crisp.script} ${tagScriptHosts.join(' ')}`,
-  `style-src 'self' 'unsafe-inline' ${crisp.script}`,
-  "img-src 'self' data: blob: https:",
-  `font-src 'self' data: ${crisp.script}`,
-  `connect-src 'self' ${buildbaseApi} ${stripe.connect} ${cloudflareAnalytics.connect} ${newRelic.connect} ${crisp.connect} ${tagConnectHosts.join(' ')}`,
-  `frame-src 'self' https://www.youtube-nocookie.com ${stripe.frame}`,
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  // Where browsers report what the policy blocks (src/app/api/csp-report).
-  // report-to is the current way; report-uri is for browsers without it.
-  'report-uri /api/csp-report',
-  'report-to csp',
-].join('; ');
-
-/**
- * The app is for signed-in creators, so no host is ever indexed, and pages
- * can't be framed by other sites. app-dev, previews and `next dev` send the
- * policy as report-only, so a host it misses shows in the browser console
- * and the Worker's logs instead of breaking a screen; app.levuche.com
- * enforces it.
- */
-const enforceCsp = isProductionApp && process.env.NODE_ENV === 'production';
-const securityHeaders = [
-  {
-    key: enforceCsp
-      ? 'Content-Security-Policy'
-      : 'Content-Security-Policy-Report-Only',
-    value: contentSecurityPolicy,
-  },
-  // The `csp` endpoint the policy's report-to names.
-  { key: 'Reporting-Endpoints', value: 'csp="/api/csp-report"' },
-  { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
-  { key: 'X-Frame-Options', value: 'DENY' },
-  { key: 'X-Content-Type-Options', value: 'nosniff' },
-  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  {
-    key: 'Permissions-Policy',
-    value: 'camera=(), microphone=(), geolocation=(), payment=()',
-  },
-  {
-    key: 'Strict-Transport-Security',
-    value: 'max-age=63072000; includeSubDomains',
-  },
-];
+import { securityHeaders } from './src/lib/csp.ts';
 
 const nextConfig: NextConfig = {
   // No `x-powered-by: Next.js` header.
@@ -162,7 +29,7 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      { source: '/:path*', headers: securityHeaders },
+      { source: '/:path*', headers: securityHeaders(process.env) },
       // Private draft previews (#21): never indexed or kept by a cache.
       {
         source: '/draft/:token',

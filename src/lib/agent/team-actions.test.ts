@@ -265,3 +265,52 @@ test('with "allow" the team changes at once', async () => {
     assert.equal(members.length, 1);
   });
 });
+
+test('while the page sells, its account holder stays on the team as an admin', async () => {
+  // A page that sells (#187): u3, an admin, agreed on Start selling.
+  const SELLS = '3'.repeat(24);
+  assert.ok(await siteStore(db, { workspaceId: SELLS }).create('ashasells'));
+  const site = await siteStore(db, { workspaceId: SELLS }).current();
+  assert.ok(site);
+  const { setSellingAllowed } = await import('../selling/switches.ts');
+  assert.ok(await setSellingAllowed(db, site.id, true, 'staff'));
+  await db
+    .prepare(`UPDATE sites SET selling_holder = 'u3' WHERE id = ?1`)
+    .bind(site.id)
+    .run();
+  members.push({
+    user: { _id: 'u3', name: 'Cy', email: 'cy@example.com' },
+    role: 'admin',
+  });
+  const was = process.env.SELLING;
+  process.env.SELLING = 'on';
+  try {
+    await allowing(async () => {
+      for (const role of ['editor', 'viewer'])
+        await fails(
+          'change_team_role',
+          { site_id: SELLS, user_id: 'u3', role, request_key: `h-${role}` },
+          'forbidden'
+        );
+      await fails(
+        'remove_from_team',
+        { site_id: SELLS, user_id: 'u3', request_key: 'h-remove' },
+        'forbidden'
+      );
+    });
+    // Nothing changed in Buildbase.
+    assert.equal(members.find((one) => one.user._id === 'u3')?.role, 'admin');
+
+    // With selling off for the page, the holder is a teammate like any other.
+    assert.ok(await setSellingAllowed(db, site.id, false, 'staff'));
+    const asked = await call('remove_from_team', {
+      site_id: SELLS,
+      user_id: 'u3',
+      request_key: 'h-remove-off',
+    });
+    assert.equal(asked.status, 'waiting_for_creator');
+  } finally {
+    process.env.SELLING = was;
+    if (was === undefined) delete process.env.SELLING;
+  }
+});
