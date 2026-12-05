@@ -233,7 +233,10 @@ The design tools (`src/lib/agent/design-tools.ts`) do what the editor's
 Design tab and Settings do, through the same helpers (`withLook`,
 `withScheme`, `withAccent`, `withBackground`, `withFont`,
 `withPageBackground`, `withPagePicture` and the rest in `src/lib/design.ts`),
-so colours stay readable and a look brings its own shapes. Only the tab's
+so colours stay readable and a look brings its own shapes. A colour too
+light or dark to stand out is answered as picked (`buttons_and_links`)
+with the shades the page uses (`buttons_shown_as`, `links_shown_as`), as
+the Design tab says under the field (#247). Only the tab's
 choices are taken: anything else is `invalid_arguments` and nothing is
 saved (`readDesign` alone would drop it quietly). A background picture must
 be one the site keeps, as for sections. A call that changes nothing isn't

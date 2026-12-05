@@ -15,6 +15,7 @@ import {
 import { buttonClasses } from '@/lib/button';
 import {
   ACCENT_PRESETS,
+  accentMoved,
   BACKGROUND_PRESETS,
   DESIGN_FONTS,
   DESIGN_SCHEMES,
@@ -28,14 +29,17 @@ import {
   GRADIENT_ANGLES,
   glowCorner,
   gradientAngle,
+  hexCode,
   gradientMoves,
   starsTwinkle,
   hasOwnColors,
   PAGE_BACKGROUNDS,
+  pageForPicked,
   type PageDesign,
   PICTURE_COVERS,
   PICTURE_POSITIONS,
   pictureCover,
+  pickedAccent,
   readableOn,
   withAccent,
   withBackground,
@@ -113,6 +117,12 @@ export function DesignPanel({
   const scheme = designScheme(design);
   const both = scheme === 'auto';
   const colors = designColors(design, both ? version : 'light');
+  const shownVersion = both ? version : 'light';
+  // The colour picked for buttons and links, and how the page moved it so
+  // they stand out (#247).
+  const picked = pickedAccent(design, shownVersion);
+  const moved = accentMoved(design, shownVersion);
+  const keepOn = pageForPicked(design, shownVersion);
   const pageFallback = version === 'dark' && both ? '#0f1020' : '#ffffff';
   // A dark page gets the brighter set of ready accents.
   const darkPage =
@@ -235,12 +245,38 @@ export function DesignPanel({
           <ColorField
             id="design-accent"
             label="Buttons and links"
-            value={colors.accent}
+            value={picked ?? colors.accent}
             fallback={darkPage ? '#60a5fa' : '#2563eb'}
             presets={ACCENT_PRESETS[darkPage ? 'dark' : 'light']}
             presetsLabel="Ready accent colours"
             onChange={(hex) =>
               onDesign(withAccent(design, hex, both ? version : 'light'))
+            }
+            note={
+              moved
+                ? moved.buttons
+                  ? `Shown a shade ${moved.way} on your page so buttons and links stand out: buttons ${moved.buttons}${moved.links ? `, links ${moved.links}` : ''}.`
+                  : `Links are shown a shade ${moved.way} on your page so they’re easy to read: ${moved.links}.`
+                : undefined
+            }
+            noteAction={
+              moved && keepOn && !readOnly ? (
+                <button
+                  type="button"
+                  className={buttonClasses('quiet', 'self-start px-3')}
+                  onClick={() =>
+                    onDesign(
+                      withBackground(
+                        design,
+                        keepOn.hex,
+                        both ? version : 'light'
+                      )
+                    )
+                  }
+                >
+                  Keep it as picked on a {keepOn.name} page
+                </button>
+              ) : null
             }
           />
           <ColorField
@@ -572,6 +608,11 @@ export function DesignPanel({
  * A colour picker with a row of ready colours under it: one tap sets one
  * (#3, #18). The ready colour in use shows pressed.
  */
+/**
+ * One of the Design tab's colours: the browser's picker, a box for its
+ * code (brand colours usually come as one, #247), ready colours, and an
+ * optional note under it with a button to act on it.
+ */
 function ColorField({
   id,
   label,
@@ -580,6 +621,8 @@ function ColorField({
   presets,
   presetsLabel,
   onChange,
+  note,
+  noteAction,
 }: {
   id: string;
   label: string;
@@ -588,8 +631,26 @@ function ColorField({
   presets: readonly { name: string; hex: string }[];
   presetsLabel: string;
   onChange: (hex: string) => void;
+  /** A line under the colour: what the page did with it. */
+  note?: string;
+  noteAction?: ReactNode;
 }) {
   const hex = (value && colorHex(value)) || fallback;
+  // What's typed in the code box, until it's left or Enter is pressed.
+  const [typed, setTyped] = useState<string | null>(null);
+  const [wrong, setWrong] = useState(false);
+  const noteId = `${id}-note`;
+  const errorId = `${id}-code-error`;
+  const commit = () => {
+    if (typed === null) return;
+    const code = hexCode(typed);
+    if (!code) {
+      setWrong(true);
+      return;
+    }
+    setTyped(null);
+    if (code !== hex.toLowerCase()) onChange(code);
+  };
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
@@ -597,14 +658,50 @@ function ColorField({
           id={id}
           type="color"
           value={hex}
-          onChange={(event) => onChange(event.target.value)}
+          aria-describedby={note ? noteId : undefined}
+          onChange={(event) => {
+            setTyped(null);
+            setWrong(false);
+            onChange(event.target.value);
+          }}
           className="border-lv-field-border rounded-tile size-12 shrink-0 cursor-pointer border-2 bg-transparent p-1 disabled:cursor-default"
         />
-        <label htmlFor={id} className="flex flex-col">
-          <span className="font-semibold">{label}</span>
-          <span className="text-lv-text-2 text-small font-mono">{hex}</span>
-        </label>
+        <div className="flex min-w-0 flex-col gap-1">
+          <label htmlFor={id} className="font-semibold">
+            {label}
+          </label>
+          <input
+            type="text"
+            aria-label={`${label}: colour code`}
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={16}
+            value={typed ?? hex}
+            aria-invalid={wrong || undefined}
+            aria-describedby={
+              [wrong ? errorId : '', note ? noteId : ''].join(' ').trim() ||
+              undefined
+            }
+            data-color-code={id}
+            onChange={(event) => {
+              setTyped(event.target.value);
+              setWrong(false);
+            }}
+            onBlur={commit}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return;
+              event.preventDefault();
+              commit();
+            }}
+            className="border-lv-field-border bg-lv-card text-lv-text hover:border-lv-link aria-invalid:border-lv-danger rounded-tile text-small min-h-control w-32 border-2 px-2 font-mono transition-colors disabled:cursor-default"
+          />
+        </div>
       </div>
+      {wrong ? (
+        <p id={errorId} className="text-lv-danger text-small m-0 font-semibold">
+          That isn’t a colour code. Use one like #fde047.
+        </p>
+      ) : null}
       <div
         role="group"
         aria-label={presetsLabel}
@@ -620,7 +717,11 @@ function ColorField({
               title={preset.name}
               aria-label={preset.name}
               aria-pressed={on}
-              onClick={() => onChange(preset.hex)}
+              onClick={() => {
+                setTyped(null);
+                setWrong(false);
+                onChange(preset.hex);
+              }}
               className={`border-lv-border size-8 cursor-pointer rounded-full border-2 transition-transform duration-150 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:hover:scale-100 motion-reduce:transition-none motion-reduce:hover:scale-100 ${
                 on
                   ? 'ring-lv-text ring-offset-lv-card ring-2 ring-offset-2'
@@ -631,6 +732,12 @@ function ColorField({
           );
         })}
       </div>
+      {note ? (
+        <p id={noteId} className={hint} data-color-note={id}>
+          {note}
+        </p>
+      ) : null}
+      {noteAction}
     </div>
   );
 }

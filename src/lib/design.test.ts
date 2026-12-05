@@ -5,6 +5,10 @@ import { test } from 'node:test';
 import '../test/load-ui.ts';
 
 const {
+  accentMoved,
+  hexCode,
+  pageForPicked,
+  pickedAccent,
   designColors,
   designFont,
   designScheme,
@@ -558,4 +562,90 @@ test('each ready colour reads well where it is offered', () => {
   );
   const names = BACKGROUND_PRESETS.map(({ name }) => name);
   assert.equal(new Set(names).size, names.length);
+});
+
+test('the buttons colour picked is kept, with the shades the page uses (#247)', () => {
+  const yellow = withAccent(lookDesign('clean'), '#FDE047');
+  assert.equal(pickedAccent(yellow), '#fde047');
+  // On white it's shown darker, for buttons and for links.
+  const moved = accentMoved(yellow);
+  assert.equal(moved?.way, 'darker');
+  assert.match(moved?.buttons ?? '', /^#[0-9a-f]{6}$/);
+  assert.notEqual(moved?.buttons, '#fde047');
+  assert.equal(designColors(yellow).accent, moved?.buttons);
+  assert.equal(designColors(yellow).link, moved?.links);
+  assert.deepEqual(contrastIssues(designTheme(yellow)), []);
+  // The theme the page draws doesn't carry it.
+  assert.equal('picked' in designTheme(yellow), false);
+  // A colour that stands out as it is isn't moved.
+  assert.equal(accentMoved(withAccent(lookDesign('clean'), '#2563eb')), null);
+  // A design saved before #247 doesn't know what was picked.
+  assert.equal(accentMoved(lookDesign('clean')), null);
+});
+
+test('a page colour that shows the pick as it is can be offered (#247)', () => {
+  const yellow = withAccent(lookDesign('clean'), '#fde047');
+  const page = pageForPicked(yellow);
+  assert.ok(page);
+  assert.equal(readableOn(page.hex), '#ffffff', 'a dark page');
+  const dark = withBackground(yellow, page.hex);
+  assert.equal(designColors(dark).accent, '#fde047');
+  assert.equal(accentMoved(dark), null);
+  assert.equal(pageForPicked(dark), null);
+  assert.deepEqual(contrastIssues(designTheme(dark)), []);
+  // Back on white, the pick is fitted again, not the shade from before.
+  const white = withBackground(dark, '#ffffff');
+  assert.equal(pickedAccent(white), '#fde047');
+  assert.equal(accentMoved(white)?.way, 'darker');
+  // A dark colour on a dark page is shown lighter, and a light page offered.
+  const ink = withAccent(
+    withBackground(lookDesign('clean'), '#0f1020'),
+    '#1e3a8a'
+  );
+  assert.equal(accentMoved(ink)?.way, 'lighter');
+  const light = pageForPicked(ink);
+  assert.ok(light);
+  assert.equal(designColors(withBackground(ink, light.hex)).accent, '#1e3a8a');
+});
+
+test('the pick follows light, dark and both, and goes with the look’s colours (#247)', () => {
+  const yellow = withAccent(lookDesign('clean'), '#fde047');
+  const auto = withScheme(yellow, 'auto');
+  assert.equal(pickedAccent(auto, 'light'), '#fde047');
+  assert.equal(pickedAccent(auto, 'dark'), '#fde047');
+  assert.equal(accentMoved(auto, 'light')?.way, 'darker');
+  // Each version keeps its own.
+  const twoPicks = withAccent(auto, '#2563eb', 'light');
+  assert.equal(pickedAccent(twoPicks, 'light'), '#2563eb');
+  assert.equal(pickedAccent(twoPicks, 'dark'), '#fde047');
+  // Back to one version: only the light key stays.
+  const one = withScheme(twoPicks, 'light');
+  assert.deepEqual(one.picked, { light: '#2563eb' });
+  // The look's colours, or another look, forget it.
+  assert.equal(withLookColors(yellow).picked, undefined);
+  assert.equal(withLook(yellow, 'soft').picked, undefined);
+});
+
+test('a saved pick is read as plain colour codes only (#247)', () => {
+  assert.deepEqual(readDesign({ picked: { light: '#FDE047' } }), {
+    picked: { light: '#fde047' },
+  });
+  // A dark pick only on a page with two versions.
+  assert.deepEqual(readDesign({ picked: { dark: '#fde047' } }), {});
+  assert.deepEqual(
+    readDesign({ scheme: 'auto', picked: { light: '#fff', dark: '#000000' } })
+      .picked,
+    { light: '#ffffff', dark: '#000000' }
+  );
+  assert.deepEqual(readDesign({ picked: { light: 'url(x)' } }), {});
+  assert.deepEqual(readDesign({ picked: '#fde047' }), {});
+});
+
+test('a typed colour code is read with or without #, short or long (#247)', () => {
+  assert.equal(hexCode('#FDE047'), '#fde047');
+  assert.equal(hexCode(' fde047 '), '#fde047');
+  assert.equal(hexCode('#fe4'), '#ffee44');
+  assert.equal(hexCode('abc'), '#aabbcc');
+  for (const bad of ['', '#', '#fde04', 'yellow', '#fde0477', 'rgb(1,2,3)'])
+    assert.equal(hexCode(bad), null, bad);
 });
