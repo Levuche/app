@@ -513,9 +513,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     "Back to sections" returns focus to its row with the search kept.
     The lock (`[data-pack-lock]`, PackLockFlow, #196) reads "[Pack] pack ·
     [price] for this page" (`packLockLine`), the price from the pack's
-    Buildbase offer (`packsShown`), or the pack's name alone when there is
-    no offer or Buildbase couldn't list them; "[Pack] pack · on this page"
-    once owned. The note sends the creator to Settings > Section packs
+    Buildbase offer (`packsShown`), "[Pack] pack · coming soon" when there
+    is no offer (production today), or the pack's name alone when what the
+    page owns can't be read; "[Pack] pack · on this page" once owned.
+    With no offer, the note, Settings > Section packs ("Coming soon" in its
+    row and on each pack) and the help guides (`publishing.md`,
+    `editing.md`) say packs are coming soon, not "not on sale" (owner, 4 Dec
+    2026: show what isn't there yet as upcoming). The note sends the creator to Settings > Section packs
     ("See section packs") to buy. Adding locked sections to the draft and
     Publish's `pack-missing` line come with #197; until then nothing locked
     can reach a page. The Media pack's players stay unlocked, added from a
@@ -543,7 +547,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `selling` to `PageEditor` and on to `SectionPicker`, which uses
   `sectionChoices`/`shownGroups`/`findSections` with `{ selling }`. They
   carry `soon: true`, so `canAdd` is false: picking one opens a note
-  ("Putting things on sale comes next…", `data-section-soon`) with Back
+  ("Putting things on sale is coming soon…", `data-section-soon`) with Back
   to sections. Their name, line ("One product with a Buy button",
   PackLockFlow), group label and that note come from
   `src/lib/selling-copy.ts` (below). The kill switch never hides them; it only stops orders.

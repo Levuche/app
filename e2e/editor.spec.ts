@@ -421,7 +421,9 @@ test('the Add sidebar finds sections by group and by search', async ({
   await expect(note).toContainText('It’s in the Growth pack.');
   await expect(note).toContainText('Growth pack: 11 sections');
   await expect(note).toContainText('Settings, under Section packs');
-  await expect(note).toContainText('Adding pack sections to a page comes next');
+  await expect(note).toContainText(
+    'Adding pack sections to a page is coming soon'
+  );
   await expectNoA11yViolations(page);
   await note.getByRole('button', { name: 'Back to sections' }).click();
   await expect(sheet.locator('[data-section="countdown"]')).toBeFocused();
