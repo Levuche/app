@@ -101,6 +101,15 @@ export default defineConfig({
             `--local-upstream localhost:${sitesPort}`,
             '--var SITES_PATH_HOST:localhost --var SITES_NOINDEX:true',
             `--var APP_URL:http://localhost:${port}`,
+            // /buy (#190) against the stand-in Buildbase: its made-up org
+            // and key (e2e/e2e.env), its /item-checkout page as the one
+            // allowed checkout address, and items read fresh every time so
+            // a price change shows at once.
+            '--var SELLING:on --var BUILDBASE_SERVER_URL:http://localhost:3101',
+            '--var BUILDBASE_ORG_ID:000000000000000000000e2e',
+            '--var BUILDBASE_API_TOKEN:000000000000000000000e2e:e2e-not-a-key',
+            '--var BUY_CHECKOUT_ORIGINS:http://localhost:3101',
+            '--var BUY_ITEM_SECONDS:0',
           ].join(' '),
           // The icons answer at the root of every host, whatever its state.
           url: `http://localhost:${sitesPort}/favicon.ico`,

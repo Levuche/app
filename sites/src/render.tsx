@@ -10,6 +10,7 @@ import { pageBlocks } from '../../src/components/page-blocks';
 import { designTheme, readDesign } from '../../src/lib/design';
 import { SiteFooter } from '../../src/components/site-footer';
 import { PolicyView } from '../../src/components/policy-view';
+import { BuyView } from './buy-view';
 import { SharePicture } from '../../src/components/share-picture';
 import {
   levucheLink,
@@ -455,6 +456,31 @@ export const render: Renderer = {
               policies={policies}
               base={site.base}
               report={reportUrl(app, site.handle, policy.slug)}
+              handle={site.handle}
+            />
+          }
+        />
+      ),
+    });
+  },
+  buy({ site, view, inApp, app }) {
+    const snapshot = view.snapshot;
+    return document({
+      title: `${view.title} | ${view.seller}`,
+      url: `${site.base}/${site.path}`,
+      noindex: true,
+      inApp,
+      children: (
+        <BuyView
+          view={view}
+          handle={site.handle}
+          theme={snapshot ? designTheme(readDesign(snapshot.theme)) : undefined}
+          footer={
+            <SiteFooter
+              legal={snapshot?.legal}
+              policies={view.shown}
+              base={site.base}
+              report={reportUrl(app, site.handle, site.path)}
               handle={site.handle}
             />
           }

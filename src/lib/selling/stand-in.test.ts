@@ -357,6 +357,45 @@ test('Pause seller takes only the org key, pauses once and is logged', async () 
   assert.equal(calls[1].reason, 'Paused by staff');
 });
 
+test('/buy’s reads (#190): a session for the org key, and the seller by id', async () => {
+  const exchange = (body: unknown) =>
+    call('POST', '/api/v1/public/token/exchange', { body });
+  fits('token.exchange.create', await exchange({ expiresIn: 3600 }), 400);
+  assert.equal((await exchange({ token: 'nope:nope' })).status, 401);
+  const swapped = await exchange({ token: API_TOKEN, expiresIn: 3600 });
+  fits('token.exchange.create', swapped, 200);
+  const { sessionId } = swapped.body as { sessionId: string };
+  const { id, workspaceId } = await shop();
+  fits(
+    'items.get',
+    await call('GET', `/api/v1/public/items/${id}`, {
+      headers: { 'x-session-id': sessionId },
+    }),
+    200
+  );
+
+  const path = `/api/marketplace/sellers/${selling.sellerId(workspaceId)}`;
+  const key = { authorization: `Bearer ${API_TOKEN}` };
+  assert.equal((await call('GET', path)).status, 401);
+  const ready = await call('GET', path, { headers: key });
+  fits('marketplace.sellers.get', ready, 200);
+  assert.equal(
+    (ready.body as { abilities: { canSell: boolean } }).abilities.canSell,
+    true
+  );
+  await call('POST', '/e2e/seller', { body: { workspaceId, state: 'paused' } });
+  const paused = await call('GET', path, { headers: key });
+  fits('marketplace.sellers.get', paused, 200);
+  assert.equal((paused.body as { status: string }).status, 'paused');
+  fits(
+    'marketplace.sellers.get',
+    await call('GET', `/api/marketplace/sellers/${'f'.repeat(24)}`, {
+      headers: key,
+    }),
+    404
+  );
+});
+
 test('the check catches a renamed key or a changed shape', () => {
   const answer = { ...(seen.get('items.get.200') as Record<string, unknown>) };
   answer.id = answer._id;

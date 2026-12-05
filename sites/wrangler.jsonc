@@ -34,10 +34,24 @@
     { "pattern": "levuche.page/*", "zone_name": "levuche.page" },
   ],
   "workers_dev": false,
+  // Variables set on the Worker in the dashboard (SELLING,
+  // BUY_CHECKOUT_ORIGINS, BUY_EU_WAIVER) stay across deploys; the
+  // BUILDBASE_API_TOKEN secret always does (docs/DEPLOY.md, "Selling").
+  "keep_vars": true,
   "vars": {
     "SITES_DOMAIN": "levuche.page",
     "APP_URL": "https://app.levuche.com",
   },
+  // Our own limit on /buy checkout starts (#190), per address and page,
+  // counted before any call to Buildbase (sites/src/buy.ts). namespace_id
+  // is any number unique in the account. Bindings aren't inherited.
+  "ratelimits": [
+    {
+      "name": "BUY_LIMITER",
+      "namespace_id": "47106",
+      "simple": { "limit": 5, "period": 60 },
+    },
+  ],
   "d1_databases": [
     {
       "binding": "DB",
@@ -75,6 +89,13 @@
       ],
       "analytics_engine_datasets": [
         { "binding": "PAGE_STATS", "dataset": "levuche_page_stats_dev" },
+      ],
+      "ratelimits": [
+        {
+          "name": "BUY_LIMITER",
+          "namespace_id": "47206",
+          "simple": { "limit": 5, "period": 60 },
+        },
       ],
     },
   },

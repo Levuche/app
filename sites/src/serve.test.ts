@@ -13,6 +13,16 @@ import { siteStore } from '../../src/lib/db.ts';
 import { policyStore } from '../../src/lib/policy-store.ts';
 import { shortLinkStore } from '../../src/lib/short-link-store.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
+import { sellingRecords } from '../../src/lib/selling/records.ts';
+import {
+  allowedCheckout,
+  buyBlockId,
+  type BuyItem,
+  type BuySources,
+  checkoutOrigins,
+  forgetBuySession,
+  buildbaseBuy,
+} from './buy.ts';
 import { locate, movedTo } from './locate.ts';
 import { failed, type Renderer, serve, type SitesEnv } from './serve.ts';
 import { deviceClass, referrerHost, type StatsDataset } from './stats.ts';
@@ -82,6 +92,9 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
   },
   missing({ why }) {
     return `missing ${why}`;
+  },
+  buy({ view }) {
+    return `buy ${view.state} ${view.title} sold-by=${view.seller} price=${view.price ? `${view.price.amount} ${view.price.currency}` : '-'} waiver=${view.waiver} invalid=${JSON.stringify(view.invalid ?? {})} action=${view.action} back=${view.back} terms=${view.policies.terms ?? '-'}`;
   },
 };
 
@@ -398,6 +411,7 @@ test('when answering fails, the visitor gets the error page', async () => {
     share: async () => new ArrayBuffer(0),
     intro: () => '',
     icon: () => '',
+    buy: () => '',
     missing: () => {
       throw new Error('no');
     },
@@ -1072,4 +1086,555 @@ test('stats keep only a rough device and the referrer’s host', () => {
   assert.equal(referrerHost('android-app://com.google.android.gm/'), '');
   assert.equal(referrerHost('not an address'), '');
   assert.equal(referrerHost(null), '');
+});
+
+// The checkout summary at /buy/<blockId> (#190). Buildbase is a stand-in
+// (BuySources) that counts its calls; every id and amount is made up.
+
+const ITEM = 'a'.repeat(24);
+const MADE_UP_AMOUNT = 1234;
+const CHECKOUT = 'https://checkout.example';
+
+const buyEnv = (): SitesEnv => ({
+  ...env,
+  SELLING: 'on',
+  BUILDBASE_ORG_ID: '0'.repeat(24),
+  BUILDBASE_API_TOKEN: `${'0'.repeat(24)}:not-a-key`,
+  BUY_CHECKOUT_ORIGINS: CHECKOUT,
+});
+
+/** A live item as Buildbase answers it, trimmed, for the made-up workspace. */
+function buyItem(
+  workspaceId: string,
+  change: { amount?: number; available?: number } = {}
+): BuyItem {
+  return {
+    id: ITEM,
+    title: 'Made-up guide',
+    typeKey: 'download',
+    seller: { type: 'workspace', id: workspaceId, displayName: 'Test seller' },
+    refundPolicy: 'Made-up refund words.',
+    variants: [
+      {
+        id: 'default',
+        available: change.available ?? 10,
+        prices: [
+          {
+            id: 'usd-1',
+            currency: 'usd',
+            amount: change.amount ?? MADE_UP_AMOUNT,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/** A stand-in Buildbase that counts what /buy asks it. */
+function standIn(workspaceId: string) {
+  const asked = {
+    items: 0,
+    fresh: 0,
+    sellers: 0,
+    checkouts: [] as Record<string, unknown>[],
+  };
+  const state = {
+    item: buyItem(workspaceId) as BuyItem | null,
+    canSell: true,
+    answer: {
+      status: 200,
+      body: {
+        order: { _id: 'b'.repeat(24) },
+        url: `${CHECKOUT}/pay/1`,
+        token: 't',
+      },
+    } as { status: number; body: unknown },
+  };
+  const sources: BuySources = {
+    async item(_id, fresh) {
+      asked.items += 1;
+      if (fresh) asked.fresh += 1;
+      return state.item;
+    },
+    async seller() {
+      asked.sellers += 1;
+      return { canSell: state.canSell };
+    },
+    async checkout(_id, body) {
+      asked.checkouts.push(body);
+      return state.answer;
+    },
+  };
+  return { asked, state, sources };
+}
+
+/** A live page with one section on sale, put on sale and published. */
+async function sellingPage(workspaceId: string, handle: string) {
+  const store = siteStore(env.DB, { workspaceId });
+  const site = await store.create(handle, starterBlocks(handle));
+  assert.ok(site);
+  const [home] = await store.pages(site.id);
+  const block = await store.addBlock(home.id, 'featured-pack', {
+    title: 'Made-up guide',
+    sell: { itemId: ITEM, variantId: 'default', priceId: 'usd-1' },
+  });
+  assert.ok(block);
+  await env.DB.prepare(
+    `UPDATE sites SET selling_allowed = 1, seller_ref = ?2, legal = ?3
+     WHERE id = ?1`
+  )
+    .bind(
+      site.id,
+      'c'.repeat(24),
+      JSON.stringify({
+        terms: 'https://example.com/terms',
+        refund: 'https://example.com/refunds',
+        privacy: 'https://example.com/privacy',
+      })
+    )
+    .run();
+  await env.DB.prepare(
+    `UPDATE ops_flags SET value = 1 WHERE name = 'selling'`
+  ).run();
+  const confirmation = await sellingRecords(
+    env.DB,
+    workspaceId
+  ).recordSaleConfirmation({ userId: 'user-1', via: 'dashboard' }, site.id, {
+    blockId: block.id,
+    card: {
+      itemId: ITEM,
+      variantId: 'default',
+      priceId: 'usd-1',
+      amount: MADE_UP_AMOUNT,
+      currency: 'usd',
+      typeKey: 'download',
+    },
+    feeRuleHash: 'f'.repeat(64),
+    termsVersion: 'made-up-1',
+  });
+  assert.ok(confirmation);
+  assert.equal(
+    await store.publish(site.id, 'user-1', null, undefined, [confirmation]),
+    1
+  );
+  const address = `https://${handle}.levuche.page/buy/${block.id}`;
+  return { store, site, home, blockId: block.id, address };
+}
+
+const buyAt = (
+  address: string,
+  sources: BuySources,
+  init: RequestInit = {},
+  given: SitesEnv = buyEnv()
+) =>
+  serve(new Request(address, init), given, renderer, undefined, {
+    buy: sources,
+  });
+
+/** A form posted from the page's own address. */
+const posted = (address: string, body: string): RequestInit => ({
+  method: 'POST',
+  headers: {
+    Origin: new URL(address).origin,
+    'Content-Type': 'application/x-www-form-urlencoded',
+  },
+  body,
+});
+
+const BUYER = 'name=Test+Buyer&email=buyer%40example.com';
+
+test('/buy sends its own form policy, never cached; other pages keep none', async () => {
+  const { address } = await sellingPage('ws-buy-headers', 'buy-headers');
+  const { asked, sources } = standIn('ws-buy-headers');
+  const summary = await buyAt(address, sources);
+  assert.equal(summary.status, 200);
+  assert.match(
+    await summary.text(),
+    /^buy open Made-up guide sold-by=Test seller price=1234 usd waiver=false/
+  );
+  const policy = summary.headers.get('Content-Security-Policy') ?? '';
+  assert.match(policy, new RegExp(`form-action 'self' ${CHECKOUT}(;|$)`));
+  assert.match(policy, /default-src 'none'/);
+  assert.doesNotMatch(policy, /script-src/);
+  assert.equal(summary.headers.get('Cache-Control'), 'no-store');
+  assert.equal(summary.headers.get('Referrer-Policy'), 'no-referrer');
+  // GET reads the item, never the seller, and starts nothing.
+  assert.deepEqual(
+    [asked.items, asked.sellers, asked.checkouts.length],
+    [1, 0, 0]
+  );
+
+  // A page of the same site keeps the live pages' policy.
+  const page = await get('https://buy-headers.levuche.page/');
+  assert.match(
+    page.headers.get('Content-Security-Policy') ?? '',
+    /form-action 'none'/
+  );
+  assert.notEqual(page.headers.get('Referrer-Policy'), 'no-referrer');
+  assert.notEqual(page.headers.get('Cache-Control'), 'no-store');
+
+  // A form posts nowhere else: POST elsewhere is refused.
+  const elsewhere = await get('https://buy-headers.levuche.page/', {
+    method: 'POST',
+  });
+  assert.equal(elsewhere.status, 405);
+  assert.equal(elsewhere.headers.get('Allow'), 'GET, HEAD');
+  const put = await buyAt(address, sources, { method: 'PUT' });
+  assert.equal(put.status, 405);
+  assert.equal(put.headers.get('Allow'), 'GET, HEAD, POST');
+});
+
+test('/buy answers 404 for a section only in the draft, or that sells nothing', async () => {
+  const { store, home, address } = await sellingPage(
+    'ws-buy-draft',
+    'buy-draft'
+  );
+  const draftOnly = await store.addBlock(home.id, 'featured-pack', {
+    title: 'Not published',
+    sell: { itemId: ITEM, variantId: 'default', priceId: 'usd-1' },
+  });
+  assert.ok(draftOnly);
+  const { asked, sources } = standIn('ws-buy-draft');
+  const site = new URL(address).origin;
+  for (const path of [
+    `/buy/${draftOnly.id}`,
+    `/buy/${(await store.blocks(home.id))[0].id}`,
+    '/buy/nothing-here',
+  ]) {
+    const answer = await buyAt(`${site}${path}`, sources);
+    assert.equal(answer.status, 404, path);
+    assert.equal(await answer.text(), 'missing no-page');
+    assert.equal(answer.headers.get('Cache-Control'), 'no-store');
+    assert.equal(answer.headers.get('Referrer-Policy'), 'no-referrer');
+  }
+  const posted404 = await buyAt(
+    `${site}/buy/${draftOnly.id}`,
+    sources,
+    posted(address, BUYER)
+  );
+  assert.equal(posted404.status, 404);
+  assert.deepEqual([asked.items, asked.checkouts.length], [0, 0]);
+  assert.equal(buyBlockId('buy/Not-A-Block!'), null);
+  assert.equal(buyBlockId('buy/a/b'), null);
+});
+
+test('POST ignores a price or item in the body, and a changed price starts nothing', async () => {
+  const { address } = await sellingPage('ws-buy-price', 'buy-price');
+  const { asked, state, sources } = standIn('ws-buy-price');
+  const sent = await buyAt(
+    address,
+    sources,
+    posted(
+      address,
+      `${BUYER}&amount=1&price=1&priceId=cheap&itemId=${'e'.repeat(24)}&quantity=9`
+    )
+  );
+  assert.equal(sent.status, 303);
+  assert.equal(sent.headers.get('Location'), `${CHECKOUT}/pay/1`);
+  assert.equal(sent.headers.get('Cache-Control'), 'no-store');
+  // The confirmed sale, read again: nothing from the body but the buyer.
+  assert.deepEqual(asked.checkouts, [
+    {
+      variantId: 'default',
+      priceId: 'usd-1',
+      quantity: 1,
+      amount: MADE_UP_AMOUNT,
+      successUrl: 'https://buy-price.levuche.page/order',
+      cancelUrl: address,
+      name: 'Test Buyer',
+      email: 'buyer@example.com',
+    },
+  ]);
+  assert.equal(asked.fresh, 1);
+  assert.equal(asked.sellers, 1);
+
+  // The product's price changed in Buildbase after it was put on sale.
+  state.item = buyItem('ws-buy-price', { amount: MADE_UP_AMOUNT + 100 });
+  const refused = await buyAt(address, sources, posted(address, BUYER));
+  assert.equal(refused.status, 409);
+  assert.match(await refused.text(), /^buy not-on-sale/);
+  assert.equal(asked.checkouts.length, 1);
+  const shown = await buyAt(address, sources);
+  assert.match(await shown.text(), /^buy not-on-sale .* price=-/);
+});
+
+test('POST checks Origin and our own limit before asking Buildbase anything', async () => {
+  const { address } = await sellingPage('ws-buy-origin', 'buy-origin');
+  const { asked, sources } = standIn('ws-buy-origin');
+  // /buy's own no-referrer policy makes browsers post `Origin: null`: that
+  // counts only with Sec-Fetch-Site: same-origin, which a page can't set.
+  for (const [origin, site] of [
+    [null, null],
+    [null, 'same-origin'],
+    ['https://elsewhere.example', null],
+    ['https://elsewhere.example', 'same-origin'],
+    ['null', null],
+    ['null', 'cross-site'],
+    ['null', 'same-site'],
+  ]) {
+    const init = posted(address, BUYER);
+    const headers = new Headers(init.headers);
+    if (origin) headers.set('Origin', origin);
+    else headers.delete('Origin');
+    if (site) headers.set('Sec-Fetch-Site', site);
+    const answer = await buyAt(address, sources, { ...init, headers });
+    assert.equal(answer.status, 403, `${origin} ${site}`);
+  }
+  assert.equal(asked.items + asked.sellers + asked.checkouts.length, 0);
+  {
+    const init = posted(address, BUYER);
+    const headers = new Headers(init.headers);
+    headers.set('Origin', 'null');
+    headers.set('Sec-Fetch-Site', 'same-origin');
+    const answer = await buyAt(address, sources, { ...init, headers });
+    assert.equal(answer.status, 303);
+  }
+  const limited = {
+    ...buyEnv(),
+    BUY_LIMITER: { limit: async () => ({ success: false }) },
+  };
+  const busy = await buyAt(address, sources, posted(address, BUYER), limited);
+  assert.equal(busy.status, 429);
+  assert.equal(busy.headers.get('Retry-After'), '60');
+  assert.match(await busy.text(), /^buy busy/);
+  const keys: string[] = [];
+  const counting = {
+    ...buyEnv(),
+    BUY_LIMITER: {
+      limit: async ({ key }: { key: string }) => {
+        keys.push(key);
+        return { success: true };
+      },
+    },
+  };
+  const init = posted(address, BUYER);
+  const headers = new Headers(init.headers);
+  headers.set('CF-Connecting-IP', '203.0.113.9');
+  assert.equal(
+    (await buyAt(address, sources, { ...init, headers }, counting)).status,
+    303
+  );
+  assert.deepEqual(keys, ['buy:buy-origin:203.0.113.9']);
+  assert.deepEqual(
+    [asked.items, asked.sellers, asked.checkouts.length],
+    [2, 2, 2]
+  );
+});
+
+test('/buy says each state with its code, and never starts a checkout it can’t', async () => {
+  const { address, site } = await sellingPage('ws-buy-states', 'buy-states');
+  const { asked, state, sources } = standIn('ws-buy-states');
+  const expect = async (
+    code: number,
+    words: RegExp,
+    init: RequestInit = {},
+    given?: SitesEnv
+  ) => {
+    const answer = await buyAt(address, sources, init, given);
+    assert.equal(answer.status, code, String(words));
+    assert.match(await answer.text(), words);
+  };
+
+  state.item = buyItem('ws-buy-states', { available: 0 });
+  await expect(409, /^buy sold-out/);
+  state.item = null;
+  await expect(409, /^buy not-on-sale/);
+  state.item = {
+    ...buyItem('ws-buy-states'),
+    seller: { type: 'workspace', id: 'someone-else', displayName: '' },
+  };
+  await expect(409, /^buy not-on-sale/);
+  state.item = buyItem('ws-buy-states');
+
+  // The seller paused or restricted: POST says so at once.
+  state.canSell = false;
+  await expect(503, /^buy not-taking-orders/, posted(address, BUYER));
+  state.canSell = true;
+
+  // Selling switched off in the deploy, by the kill switch or for the page.
+  await expect(
+    503,
+    /^buy not-taking-orders/,
+    {},
+    { ...buyEnv(), SELLING: 'off' }
+  );
+  await env.DB.prepare(
+    `UPDATE ops_flags SET value = 0 WHERE name = 'selling'`
+  ).run();
+  await expect(503, /^buy not-taking-orders/, posted(address, BUYER));
+  await env.DB.prepare(
+    `UPDATE ops_flags SET value = 1 WHERE name = 'selling'`
+  ).run();
+  // No allowed checkout address set: nothing is ever started.
+  await expect(503, /^buy not-taking-orders/, posted(address, BUYER), {
+    ...buyEnv(),
+    BUY_CHECKOUT_ORIGINS: '',
+  });
+  await env.DB.prepare('UPDATE sites SET selling_allowed = 0 WHERE id = ?1')
+    .bind(site.id)
+    .run();
+  await expect(503, /^buy not-taking-orders/);
+  await env.DB.prepare('UPDATE sites SET selling_allowed = 1 WHERE id = ?1')
+    .bind(site.id)
+    .run();
+
+  // Buildbase's own refusals.
+  const refuse = (status: number, code: string) => {
+    state.answer = { status, body: { error: true, message: 'x', code } };
+  };
+  refuse(429, 'GUEST_CHECKOUT_LIMITED');
+  await expect(429, /^buy busy/, posted(address, BUYER));
+  refuse(409, 'OUT_OF_STOCK');
+  await expect(409, /^buy sold-out/, posted(address, BUYER));
+  refuse(409, 'SELLER_CANNOT_SELL');
+  await expect(503, /^buy not-taking-orders/, posted(address, BUYER));
+  refuse(503, 'SELLING_UNAVAILABLE');
+  await expect(503, /^buy not-taking-orders/, posted(address, BUYER));
+  refuse(404, 'ITEM_NOT_FOUND');
+  await expect(409, /^buy not-on-sale/, posted(address, BUYER));
+
+  // A form that doesn't check out is drawn again, with nothing asked.
+  const before = asked.checkouts.length;
+  await expect(
+    422,
+    /invalid=\{"name":true,"email":true,"euConsent":false\}/,
+    posted(address, 'name=&email=nope')
+  );
+  assert.equal(asked.checkouts.length, before);
+
+  // A paused page takes no orders; a removed one is gone.
+  await env.DB.prepare(`UPDATE sites SET status = 'paused' WHERE id = ?1`)
+    .bind(site.id)
+    .run();
+  await expect(503, /^buy not-taking-orders/);
+  await env.DB.prepare(`UPDATE sites SET status = 'live' WHERE id = ?1`)
+    .bind(site.id)
+    .run();
+});
+
+test('POST sends the buyer on only to an allowed checkout address', async () => {
+  const { address } = await sellingPage('ws-buy-hosts', 'buy-hosts');
+  const { state, sources } = standIn('ws-buy-hosts');
+  for (const url of [
+    'https://checkout.example.evil.example/pay',
+    'http://checkout.example/pay',
+    'javascript:alert(1)',
+    'https://elsewhere.example/pay',
+  ]) {
+    state.answer = {
+      status: 200,
+      body: { order: { _id: 'b'.repeat(24) }, url, token: 't' },
+    };
+    const answer = await buyAt(address, sources, posted(address, BUYER));
+    assert.equal(answer.status, 500, url);
+    assert.equal(answer.headers.get('Location'), null);
+  }
+  assert.deepEqual(
+    checkoutOrigins({
+      BUY_CHECKOUT_ORIGINS:
+        'https://checkout.example, http://pay.example, https://x.example/path, http://localhost:3101, nonsense',
+    }),
+    ['https://checkout.example', 'http://localhost:3101']
+  );
+  assert.equal(
+    allowedCheckout('https://checkout.example/c/1', [CHECKOUT]),
+    true
+  );
+  assert.equal(
+    allowedCheckout('https://checkout.example:8443/c', [CHECKOUT]),
+    false
+  );
+  assert.equal(allowedCheckout(null, [CHECKOUT]), false);
+});
+
+test('the EU box is drawn only when on, and a tick is recorded with the order alone', async () => {
+  const { address, site, blockId } = await sellingPage('ws-buy-eu', 'buy-eu');
+  const { sources } = standIn('ws-buy-eu');
+  assert.match(await (await buyAt(address, sources)).text(), /waiver=false/);
+  const on = { ...buyEnv(), BUY_EU_WAIVER: 'on' };
+  assert.match(
+    await (await buyAt(address, sources, {}, on)).text(),
+    /waiver=true/
+  );
+  const unticked = await buyAt(address, sources, posted(address, BUYER), on);
+  assert.equal(unticked.status, 422);
+  const ticked = await buyAt(
+    address,
+    sources,
+    posted(address, `${BUYER}&euConsent=yes`),
+    on
+  );
+  assert.equal(ticked.status, 303);
+  const rows = await sellingRecords(env.DB, 'ws-buy-eu').buyerConsents(site.id);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].orderId, 'b'.repeat(24));
+  assert.equal(rows[0].blockId, blockId);
+  assert.equal(rows[0].kind, 'digital-content-waiver');
+  assert.doesNotMatch(JSON.stringify(rows), /buyer@example\.com|Test Buyer/);
+});
+
+test('Buildbase from the Worker: one session from the org key, items kept up to 60 s', async () => {
+  forgetBuySession();
+  const calls: string[] = [];
+  let now = 1_000_000;
+  const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    calls.push(`${init?.method ?? 'GET'} ${new URL(url).pathname}`);
+    if (url.endsWith('/token/exchange'))
+      return Response.json({ sessionId: 's-1', expiresIn: 3600 });
+    if (url.includes('/items/'))
+      return Response.json({
+        _id: ITEM,
+        title: 'Made-up guide',
+        status: 'published',
+        typeKey: 'download',
+        seller: {
+          id: 'x',
+          subject: { type: 'workspace', id: 'ws' },
+          displayName: '',
+        },
+        variants: [
+          {
+            id: 'default',
+            stock: { mode: 'counted', available: 3 },
+            prices: [
+              { id: 'usd-1', currency: 'usd', mode: 'fixed', amount: 5 },
+            ],
+          },
+        ],
+      });
+    if (url.includes('/marketplace/sellers/'))
+      return Response.json({
+        status: 'paused',
+        abilities: { canSell: false },
+        history: [],
+      });
+    return Response.json({ order: { _id: 'o' }, url: null, token: 't' });
+  }) as typeof fetch;
+  const cache = memoryCache();
+  const sources = buildbaseBuy(
+    {
+      ...buyEnv(),
+      BUILDBASE_SERVER_URL: 'https://bb.example',
+      BUILDBASE_ENVIRONMENT: 'abcdefgh',
+    },
+    { fetchFn, cache, now: () => now }
+  );
+  const item = await sources.item(ITEM, false);
+  assert.equal(item?.variants[0].available, 3);
+  await sources.item(ITEM, false);
+  now += 61_000;
+  await sources.item(ITEM, false);
+  await sources.item(ITEM, true);
+  assert.deepEqual(await sources.seller('c'.repeat(24)), { canSell: false });
+  await sources.checkout(ITEM, {});
+  assert.deepEqual(calls, [
+    'POST /api/v1/public/token/exchange',
+    `GET /api/v1/public/items/${ITEM}`,
+    `GET /api/v1/public/items/${ITEM}`,
+    `GET /api/v1/public/items/${ITEM}`,
+    `GET /api/marketplace/sellers/${'c'.repeat(24)}`,
+    `POST /api/v1/guest/${'0'.repeat(24)}-abcdefgh/items/${ITEM}/checkout`,
+  ]);
+  forgetBuySession();
 });

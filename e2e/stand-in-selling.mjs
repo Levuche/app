@@ -16,6 +16,11 @@
 //   back by its token, with its holdings and subscription.
 // - GET /api/v1/public/workspaces/:id/selling (workspaces.selling.list):
 //   { seller, selling }, seller null before the workspace starts selling.
+// - POST /api/v1/public/token/exchange (token.exchange.create): the org API
+//   key in the body answers a session id, which the levuche.page Worker
+//   reads items with on /buy (#190). Any other token answers 401.
+// - GET /api/marketplace/sellers/:id (marketplace.sellers.get, the org API
+//   key only): the seller with its status history, as /buy reads it.
 // - POST /api/marketplace/sellers/:id/pause (marketplace.sellers.pause.create,
 //   the org API key only): pauses the seller; 409 SELLER_STATE_CONFLICT when
 //   it is already paused.
@@ -645,6 +650,61 @@ export function createSelling({
             shape,
             feeRule: MADE_UP_FEE_RULES[feeRules.get(sellingWorkspace) ?? 'now'],
           },
+        },
+      };
+    }
+
+    if (method === 'POST' && path === '/api/v1/public/token/exchange') {
+      const given = await read();
+      if (
+        typeof given !== 'object' ||
+        given === null ||
+        typeof given.token !== 'string' ||
+        Object.keys(given).some(
+          (key) =>
+            !['token', 'userId', 'workspaceId', 'expiresIn', 'reason'].includes(
+              key
+            )
+        )
+      )
+        return invalid('token', 'token is required');
+      if (given.token !== apiToken)
+        return { status: 401, body: 'Unauthorized' };
+      reads.push({ at: iso(), kind: 'token-exchange', workspaceId: null });
+      return {
+        status: 200,
+        body: {
+          expiresIn:
+            typeof given.expiresIn === 'number' ? given.expiresIn : 2592000,
+          orgId,
+          sessionId: `e2e-worker-${randomBytes(8).toString('hex')}`,
+          userId: hex24('api-key-user'),
+        },
+      };
+    }
+
+    const [, readSellerId] =
+      path.match(/^\/api\/marketplace\/sellers\/([^/]+)$/) ?? [];
+    if (readSellerId && method === 'GET') {
+      const token = (headers.authorization ?? '').replace(/^Bearer /, '');
+      if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
+      const workspaceId = [...sellers.keys()].find(
+        (one) => sellerId(one) === readSellerId && sellerState(one) !== 'none'
+      );
+      reads.push({
+        at: iso(),
+        kind: 'seller-by-id',
+        workspaceId: workspaceId ?? null,
+      });
+      if (!workspaceId)
+        return refusal(404, 'SELLER_NOT_FOUND', 'No such seller');
+      return {
+        status: 200,
+        body: {
+          ...sellerAccount(workspaceId),
+          history: [
+            { status: SELLER_STATES[sellerState(workspaceId)], at: iso() },
+          ],
         },
       };
     }

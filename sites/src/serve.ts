@@ -42,8 +42,18 @@ import {
   sitemapXml,
 } from './visitor.ts';
 import { record, type StatsDataset } from './stats.ts';
+import {
+  buildbaseBuy,
+  buyBlockId,
+  buyPolicy,
+  checkoutOrigins,
+  decideBuy,
+  type BuyEnv,
+  type BuySources,
+  type BuyView,
+} from './buy.ts';
 
-export interface SitesEnv extends SitesConfig {
+export interface SitesEnv extends SitesConfig, BuyEnv {
   DB: D1Database;
   /** "true" on the dev Worker: nothing it serves is ever indexed. */
   SITES_NOINDEX?: string;
@@ -122,6 +132,17 @@ export interface Renderer {
     noindex: boolean;
     sharePicture: string;
     policies: ShownPolicy[];
+  }): string | Promise<string>;
+  /**
+   * The checkout summary at /buy/<blockId> (#190), or why the product
+   * can't be bought now, in the creator's theme.
+   */
+  buy(input: {
+    site: Located;
+    view: BuyView;
+    inApp: InApp;
+    url: string;
+    app: string;
   }): string | Promise<string>;
   /** The sharing picture, as PNG bytes (#7). */
   share(input: { card: ShareCard }): Promise<ArrayBuffer>;
@@ -324,18 +345,41 @@ export async function failed(
   }
 }
 
+/** What every /buy answer carries besides the security headers (#190). */
+const BUY_HEADERS = {
+  'Cache-Control': 'no-store',
+  'Referrer-Policy': 'no-referrer',
+  'X-Robots-Tag': 'noindex, nofollow',
+};
+
+/** The last part of a path that may be a /buy summary (`/buy/<id>`). */
+const BUY_PATH = /\/buy\/[^/]+\/?$/i;
+
+/** Seams for tests and the load script: Buildbase, and the clock. */
+export interface ServeOptions {
+  /** Where /buy reads Buildbase; built from env when left out. */
+  buy?: BuySources;
+  fetchFn?: typeof fetch;
+}
+
 /** The answer to one request to the sites Worker. */
 export async function serve(
   request: Request,
   env: SitesEnv,
   render: Renderer,
-  cache?: Cache
+  cache?: Cache,
+  options: ServeOptions = {}
 ): Promise<Response> {
   const head = request.method === 'HEAD';
-  if (request.method !== 'GET' && !head)
+  const post = request.method === 'POST';
+  // Only a /buy summary takes a form (#190); every other address reads.
+  const buyAddress = BUY_PATH.test(new URL(request.url).pathname);
+  if ((request.method !== 'GET' && !head && !post) || (post && !buyAddress))
     return new Response(null, {
       status: 405,
-      headers: headers(env, 'text/plain', { Allow: 'GET, HEAD' }),
+      headers: headers(env, 'text/plain', {
+        Allow: buyAddress ? 'GET, HEAD, POST' : 'GET, HEAD',
+      }),
     });
   const answer = (body: BodyInit | null, status: number, init: Headers) =>
     new Response(head ? null : body, { status, headers: init });
@@ -360,6 +404,11 @@ export async function serve(
   // levuche.page itself (and the dev host's root) introduces Levuche, with
   // a way to start and a way to read more. www and any other path go to it.
   const home = introHome(url, env);
+  if (home && post)
+    return new Response(null, {
+      status: 405,
+      headers: headers(env, 'text/plain', { Allow: 'GET, HEAD' }),
+    });
   if (home) {
     if (url.pathname === '/robots.txt')
       return answer(
@@ -380,6 +429,11 @@ export async function serve(
     );
   }
   const site = locate(url, env);
+  if (!site && post)
+    return new Response(null, {
+      status: 405,
+      headers: headers(env, 'text/plain', { Allow: 'GET, HEAD' }),
+    });
   if (!site) {
     if (url.pathname === '/robots.txt')
       return answer(
@@ -424,6 +478,28 @@ export async function serve(
     state.liveVersion !== null
       ? state
       : null;
+
+  // The checkout summary (#190): never cached, decided on every visit.
+  const blockId = buyBlockId(site.path);
+  if (post && blockId === null)
+    return new Response(null, {
+      status: 405,
+      headers: headers(env, 'text/plain', { Allow: 'GET, HEAD' }),
+    });
+  if (blockId !== null)
+    return buyAnswer({
+      request,
+      env,
+      render,
+      cache,
+      options,
+      url,
+      site,
+      state,
+      blockId,
+      inApp,
+      app,
+    });
 
   // A site its creator hid from search can still be crawled, so search
   // engines read its noindex and drop it; it just offers no sitemap.
@@ -661,4 +737,115 @@ export async function serve(
   pageHeaders.set('X-Levuche-Cache', 'miss');
   count('view');
   return answer(html, 200, pageHeaders);
+}
+
+/** Answers /buy/<blockId> (#190): the summary, a state, or the checkout. */
+async function buyAnswer({
+  request,
+  env,
+  render,
+  cache,
+  options,
+  url,
+  site,
+  state,
+  blockId,
+  inApp,
+  app,
+}: {
+  request: Request;
+  env: SitesEnv;
+  render: Renderer;
+  cache?: Cache;
+  options: ServeOptions;
+  url: URL;
+  site: Located;
+  state: SiteState;
+  blockId: string;
+  inApp: InApp;
+  app: string;
+}): Promise<Response> {
+  const head = request.method === 'HEAD';
+  const origins = checkoutOrigins(env);
+  const buyHeaders = (type: string, extra: Record<string, string> = {}) => {
+    const all = headers(env, type, { ...BUY_HEADERS, ...extra });
+    all.set(
+      'Content-Security-Policy',
+      buyPolicy(origins, url.protocol === 'https:')
+    );
+    return all;
+  };
+  const missing = async (why: Missing) =>
+    new Response(
+      head
+        ? null
+        : await render.missing({ why, site, inApp, url: url.href, app }),
+      {
+        status: MISSING_STATUS[why],
+        // A page that says nothing is here keeps the live pages' policy.
+        headers: headers(env, 'text/html; charset=utf-8', BUY_HEADERS),
+      }
+    );
+
+  if (state.kind === 'moved') return missing('no-page');
+  if (state.kind !== 'site') return missing(state.kind);
+  if (state.status === 'deleted') return missing('removed');
+  if (state.liveVersion === null) return missing('not-live');
+
+  const method = request.method as 'GET' | 'HEAD' | 'POST';
+  const snapshot = await versionSnapshot(
+    env.DB,
+    state.siteId,
+    state.liveVersion
+  );
+  const sources =
+    options.buy ?? buildbaseBuy(env, { fetchFn: options.fetchFn, cache });
+  const decided = await decideBuy(env.DB, env, sources, {
+    method,
+    request,
+    url,
+    site,
+    siteId: state.siteId,
+    status: state.status,
+    liveVersion: state.liveVersion,
+    blockId,
+    snapshot,
+  });
+  switch (decided.kind) {
+    case 'missing':
+      return missing('no-page');
+    case 'error':
+      return missing('error');
+    case 'forbidden':
+      return new Response(
+        head ? null : 'This form can only be sent from its own page.',
+        {
+          status: 403,
+          headers: buyHeaders('text/plain; charset=utf-8'),
+        }
+      );
+    case 'redirect':
+      return new Response(null, {
+        status: 303,
+        headers: buyHeaders('text/plain; charset=utf-8', {
+          Location: decided.location,
+        }),
+      });
+    case 'view': {
+      const html = await render.buy({
+        site,
+        view: decided.view,
+        inApp,
+        url: url.href,
+        app,
+      });
+      return new Response(head ? null : html, {
+        status: decided.status,
+        headers: buyHeaders(
+          'text/html; charset=utf-8',
+          decided.view.state === 'busy' ? { 'Retry-After': '60' } : {}
+        ),
+      });
+    }
+  }
 }

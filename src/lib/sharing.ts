@@ -47,7 +47,9 @@ export type LevucheLinkSlot =
   | 'cookies'
   | 'report'
   | 'claim'
-  | 'learn_more';
+  | 'learn_more'
+  /** "Buying from a creator", under the form on /buy (#190). */
+  | 'buying';
 
 /**
  * A link from levuche.page to Levuche's own sites (levuche.com, the app)

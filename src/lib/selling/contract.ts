@@ -380,6 +380,33 @@ export const pausedSeller: Schema = {
   },
 };
 
+/**
+ * marketplace.sellers.get, 200. Not described yet; the description promises
+ * the seller with its status history (the levuche.page Worker's /buy reads
+ * its status and abilities, #190).
+ */
+export const sellerById: Schema = {
+  type: 'object',
+  required: ['history'],
+  properties: {
+    _id: string,
+    status: workspaceSelling.properties!.seller.properties!.status,
+    history: { type: 'array' },
+  },
+};
+
+/** token.exchange.create, 200: a session for the org API key's user. */
+export const tokenExchange: Schema = {
+  type: 'object',
+  required: ['sessionId'],
+  properties: {
+    expiresIn: integer,
+    orgId: string,
+    sessionId: string,
+    userId: string,
+  },
+};
+
 /** Each operation the stand-in answers, by Buildbase's operationId. */
 export const OPERATIONS = {
   'items.get': {
@@ -415,6 +442,17 @@ export const OPERATIONS = {
   'workspaces.selling.list': {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/selling',
     answers: { 200: workspaceSelling },
+  },
+  'marketplace.sellers.get': {
+    path: 'GET /api/marketplace/sellers/{id}',
+    answers: {
+      200: sellerById,
+      404: commerceRefusal('SELLER_NOT_FOUND'),
+    },
+  },
+  'token.exchange.create': {
+    path: 'POST /api/v1/public/token/exchange',
+    answers: { 200: tokenExchange, 400: validationRefusal },
   },
   'marketplace.sellers.pause.create': {
     path: 'POST /api/marketplace/sellers/{id}/pause',
