@@ -128,7 +128,13 @@ export async function publishSite(form: FormData) {
     chosenPolicies(form),
     check.state === 'checked'
       ? check.sales.map((sale) => sale.confirmationId)
-      : []
+      : [],
+    // The live page shows each sale's confirmed price (#188).
+    check.state === 'checked'
+      ? Object.fromEntries(
+          check.sales.map((sale) => [sale.blockId, sale.price])
+        )
+      : {}
   );
   // Pictures the new version and the draft no longer use can go (#24).
   if (number) await sweepFiles(await database(), await fileBucket(), site.id);

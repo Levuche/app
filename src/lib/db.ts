@@ -5,6 +5,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import type { LegalLinks } from './legal';
 import type { PageFrame } from './page-layout';
+import { withLivePrices } from './selling/live-price.ts';
 import { sellingRecords } from './selling/records.ts';
 import type { StarterBlock } from './starter';
 
@@ -781,7 +782,14 @@ export function siteStore(
        * checks' current confirmations, pinned in version_sales. Only this
        * site's records are pinned.
        */
-      confirmationIds: readonly string[] = []
+      confirmationIds: readonly string[] = [],
+      /**
+       * Each pinned sale's price in words, by section id (#188): written
+       * into the version as its selling section's price, since the live
+       * page never asks Buildbase (withLivePrices). Every other selling
+       * section goes out with no price, so it stays off the live page.
+       */
+      livePrices: Readonly<Record<string, string>> = {}
     ): Promise<number | null> {
       for (let attempt = 0; attempt < 3; attempt++) {
         const site = await get(siteId);
@@ -808,7 +816,7 @@ export function siteStore(
                 workspaceId,
                 siteId,
                 number,
-                JSON.stringify(snapshot),
+                JSON.stringify(withLivePrices(snapshot, livePrices)),
                 note,
                 publishedBy
               ),

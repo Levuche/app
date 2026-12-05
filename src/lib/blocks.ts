@@ -18,6 +18,7 @@ import {
 import { detailsKindOf } from './legal.ts';
 import { isPictureAddress } from './pictures.ts';
 import { CREATOR_SELLING_WORDS } from './selling-copy.ts';
+import { SELLING_BLOCKS } from './selling/live-price.ts';
 
 /**
  * The blocks the "Add a section" panel offers, in its order: grouped as ui's
@@ -83,13 +84,14 @@ export const isEditorBlock = (type: string): type is EditorBlockType =>
   (OFFERED_BLOCKS as readonly string[]).includes(type);
 
 /**
- * The selling sections (#186, #193): saved and edited like any block once
- * on a page, but added only on a page whose selling is visible
- * (sellingVisible), and for now only by an AI agent's add_section, as
- * "Not on sale yet". The creator's Add a section lists them as coming
- * next until the sale card (#189) lets them pick a product.
+ * The selling sections (#186, #188, #193): saved and edited like any block
+ * once on a page, but added only on a page whose selling is visible
+ * (sellingVisible), by the creator's Add a section or an AI agent's
+ * add_section. Each reads "Not on sale yet" until its product is picked
+ * (pickProduct) and put on sale (#189). Featured product is ui's
+ * `featured-pack`: the code name stays, a creator reads "product".
  */
-export const SELLING_BLOCKS = ['featured-pack'] as const;
+export { SELLING_BLOCKS };
 export type SellingBlockType = (typeof SELLING_BLOCKS)[number];
 
 export const isSellingBlock = (type: string): type is SellingBlockType =>
@@ -261,22 +263,43 @@ export const MAX_PROPS_LENGTH = 20_000;
  * Null when it isn't an object or is too long. Values are checked again,
  * one by one, when the page is drawn (readyProps), so a half-typed link is
  * kept in the draft without ever reaching the page.
+ *
+ * `saved` is the block as it's saved now. Given, the app-owned fields come
+ * from it and never from `props`: a panel edit, an agent's change or a
+ * stale tab keeps the product the creator picked, and can't set one
+ * (levuche-selling rule 12). Only the product picker's own action
+ * (pickProduct) writes `sell`, after checking the product is this page's.
+ * Left out (a new block, a pasted link), `props` gives them as they are.
  */
 export function savedProps(
   type: string,
-  props: unknown
+  props: unknown,
+  saved?: unknown
 ): Record<string, unknown> | null {
   const panel = blockPanel(type);
   if (!panel || !isRecord(props)) return null;
+  const owned: readonly string[] = sellsProducts(type)
+    ? APP_OWNED_SETTINGS
+    : [];
   const names = new Set([
     ...[...panel.settings, ...panel.look].map((f) => f.name),
-    ...(sellsProducts(type) ? APP_OWNED_SETTINGS : []),
+    ...owned,
   ]);
-  const kept = Object.fromEntries(
-    Object.entries(props).filter(
-      ([name, value]) => names.has(name) && value !== undefined
-    )
-  );
+  const fromSaved = saved !== undefined;
+  const was = isRecord(saved) ? saved : {};
+  const kept = Object.fromEntries([
+    ...Object.entries(props).filter(
+      ([name, value]) =>
+        names.has(name) &&
+        value !== undefined &&
+        !(fromSaved && owned.includes(name))
+    ),
+    ...(fromSaved
+      ? owned.flatMap((name) =>
+          was[name] === undefined ? [] : [[name, was[name]] as const]
+        )
+      : []),
+  ]);
   const json = JSON.stringify(kept);
   if (json.length > MAX_PROPS_LENGTH) return null;
   return JSON.parse(json);

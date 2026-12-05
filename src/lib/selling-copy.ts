@@ -186,8 +186,9 @@ export const CREATOR_SELLING_WORDS = {
     name: 'Featured product',
     hint: 'One product with a Buy button',
     /**
-     * Before the sale card comes (#186): a selling section is listed but
-     * can't be added yet. Not on a board; says only what's true today.
+     * Put on sale before the sale card comes (#189): the sale-card route's
+     * answer to a person's press. Not on a board; says only what's true
+     * today.
      */
     comesNext:
       'Putting things on sale comes next, so this section can’t go on a page yet.',
@@ -319,6 +320,17 @@ export const CREATOR_SELLING_WORDS = {
     priceChanged: (newPrice: Money) =>
       `Its price changed to ${newPrice}. Confirm the new price to put it back on sale.`,
     confirmNewPrice: 'Confirm new price',
+    /**
+     * The product picker in a selling section's settings (#188). Not on a
+     * board beyond "Product" and the locked price; the owner may reword.
+     */
+    picker: {
+      choose: 'Choose a product',
+      reading: 'Reading your products…',
+      gone: 'Its product isn’t on sale any more. Pick another.',
+      notThisPages: 'That isn’t one of this page’s products. Pick another.',
+      failed: 'That product wasn’t picked. Try again.',
+    },
     noProducts: {
       title: 'No products yet',
       body: 'Set up selling for this page, then pick the product to sell here.',

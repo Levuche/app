@@ -189,11 +189,11 @@ test('search finds sections by name, what they are for and group', () => {
   assert.deepEqual(types('swipe'), ['image-carousel']);
 });
 
-test('selling sections show only for a page in the selling pilot, and are not added yet', () => {
+test('selling sections show only for a page in the selling pilot, and are added there', () => {
   // By default, and for a page outside the pilot: none.
   for (const options of [undefined, { selling: false }]) {
     const choices = sectionChoices(options);
-    assert.ok(choices.every((c) => c.type !== 'featured-pack' && !c.soon));
+    assert.ok(choices.every((c) => c.type !== 'featured-pack'));
     assert.ok(
       findSections('featured product', undefined, options).every(
         (c) => c.type !== 'featured-pack'
@@ -203,16 +203,15 @@ test('selling sections show only for a page in the selling pilot, and are not ad
   }
   assert.deepEqual(sectionChoices(), SECTION_CHOICES);
 
-  // In the pilot: listed under Selling, said to come next, never added.
+  // In the pilot: listed under Selling, and added like any section.
   const selling = { selling: true };
   const featured = sectionChoices(selling).find(
     (c) => c.type === 'featured-pack'
   );
   assert.ok(featured);
   assert.equal(featured.label, 'Featured product');
-  assert.equal(featured.soon, true);
-  assert.equal(canAdd(featured), false);
-  assert.ok(SELLING_CHOICES.every((c) => c.soon && !canAdd(c)));
+  assert.equal(canAdd(featured), true);
+  assert.ok(SELLING_CHOICES.every((c) => canAdd(c)));
   assert.ok(shownGroups(selling).some((g) => g.id === 'selling'));
   assert.ok(
     findSections('featured product', 'selling', selling).some(

@@ -18,7 +18,9 @@ import {
   blockPanel,
   EDITOR_BLOCKS,
   isEditorBlock,
+  isSellingBlock,
   type EditorBlockType,
+  type SellingBlockType,
 } from './blocks.ts';
 import { searchWords } from './help.ts';
 import { CREATOR_SELLING_WORDS } from './selling-copy.ts';
@@ -134,23 +136,24 @@ export interface SectionChoice {
    * packs hold and what each costs, but not added yet (#197).
    */
   pack?: PaidPack;
-  /**
-   * A selling section (#186), listed only on a page whose selling is
-   * visible (sellingVisible in src/lib/selling/switches.ts), but not added
-   * until its sale card comes.
-   */
-  soon?: true;
 }
+
+/** A section the panel adds: one it offers, or a selling section (#188). */
+export type AddableType = EditorBlockType | SellingBlockType;
 
 /** A section the panel adds, as opposed to a locked one. */
 export const canAdd = (
   choice: SectionChoice
-): choice is SectionChoice & { type: EditorBlockType; pack: undefined } =>
-  !choice.pack && !choice.soon && isEditorBlock(choice.type);
+): choice is SectionChoice & { type: AddableType; pack: undefined } =>
+  !choice.pack && (isEditorBlock(choice.type) || isSellingBlock(choice.type));
 
 /**
- * The selling sections (#186): free (ui's core pack), listed only for a
- * page in the selling pilot, and not added yet.
+ * The selling sections (#186, #188): free (ui's core pack), listed only
+ * for a page whose selling is visible (sellingVisible in
+ * src/lib/selling/switches.ts). Added like any section; each reads "Not on
+ * sale yet" until the creator picks its product and puts it on sale.
+ * Featured product is ui's `featured-pack`: the code name stays, but a
+ * creator only ever reads "product" (levuche-selling "Words").
  */
 export const SELLING_CHOICES: readonly SectionChoice[] = [
   {
@@ -158,7 +161,6 @@ export const SELLING_CHOICES: readonly SectionChoice[] = [
     label: CREATOR_SELLING_WORDS.section.name,
     hint: CREATOR_SELLING_WORDS.section.hint,
     group: 'selling',
-    soon: true,
   },
 ];
 

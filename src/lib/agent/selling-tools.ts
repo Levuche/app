@@ -143,7 +143,13 @@ export const getSellingStatus = defineMcpTool<never, AgentContext>({
       },
       draft_sections: sellingSections(draft).map((section) => {
         const block = blocks.get(section.blockId);
-        const note = block ? saleNote(block, added.has(section.blockId)) : null;
+        const note = block
+          ? saleNote(
+              block,
+              added.has(section.blockId),
+              sales.has(section.blockId)
+            )
+          : null;
         return {
           section_id: section.blockId,
           name: section.label,

@@ -1,8 +1,9 @@
 /*
  * The selling context the publish checks compare a draft with (#192), and
  * the only code in the app that asks Buildbase about selling: the page's
- * seller (workspaces.selling.list) and the items its sections sell
- * (items.get), as the signed-in creator's session. Everything else comes
+ * seller (workspaces.selling.list), the items its sections sell
+ * (items.get) and the products its picker lists (workspaces.items.list,
+ * #188), as the signed-in creator's session. Everything else comes
  * from the app's own records (src/lib/selling/), the switches, the page's
  * policies and, through small seams, the packs it owns and the Seller
  * terms versions in effect.
@@ -39,6 +40,7 @@ import {
   sellingSections,
 } from './selling/gates.ts';
 import type { OwnedPacks } from './packs.ts';
+import { type Product, productFromItem } from './selling/products.ts';
 import { sellingRecords } from './selling/records.ts';
 import { sectionName } from './section-menu.ts';
 import {
@@ -64,6 +66,11 @@ export interface SellingSources {
   seller(workspaceId: string): Promise<SellerState | null>;
   /** An item as a buyer sees it (items.get); null when it's gone. */
   item(itemId: string): Promise<LiveItem | null>;
+  /**
+   * The workspace's own items that a section can sell, for the product
+   * picker (workspaces.items.list, #188).
+   */
+  products(workspaceId: string): Promise<Product[]>;
   /**
    * Levuche's fee rule now (`selling.feeRule` on the same answer as the
    * seller), null when it takes no fee (#198).
@@ -149,6 +156,46 @@ export function readItem(body: unknown): LiveItem | null {
   };
 }
 
+/** The most products the picker lists: Buildbase's largest page. */
+const PRODUCTS_LIMIT = 100;
+
+/**
+ * The products in Buildbase's list of the workspace's items: each one a
+ * buyer can see (published or unlisted), of this workspace, at a fixed
+ * price (productFromItem). The first page only, up to PRODUCTS_LIMIT.
+ */
+export function readProducts(body: unknown, workspaceId: string): Product[] {
+  if (!isRecord(body) || !Array.isArray(body.docs))
+    throw new SellingUnreadable('the items', 'shape');
+  return body.docs.flatMap((doc) => {
+    const item = readItem(doc);
+    const product = item && productFromItem(item, workspaceId);
+    return product ? [product] : [];
+  });
+}
+
+/**
+ * The page's products for the product picker (#188), or null when
+ * Buildbase can't answer: the picker then says it can't check, and offers
+ * to try again (rule 8).
+ */
+export async function loadProducts(
+  sources: Pick<SellingSources, 'products'>,
+  workspaceId: string
+): Promise<Product[] | null> {
+  try {
+    return await sources.products(workspaceId);
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        message: 'Could not read the products',
+        error: error instanceof Error ? error.message : 'unknown',
+      })
+    );
+    return null;
+  }
+}
+
 /**
  * Buildbase's selling routes, as the creator's session. `sessionId` is the
  * dashboard's cookie or an agent's token session.
@@ -161,7 +208,7 @@ export function buildbaseSelling({
   serverUrl: string;
   sessionId: string | null | undefined;
   fetchFn?: typeof fetch;
-}): Pick<SellingSources, 'seller' | 'item' | 'feeRule'> {
+}): Pick<SellingSources, 'seller' | 'item' | 'feeRule' | 'products'> {
   const base = serverUrl.replace(/\/+$/, '');
   const get = (path: string) => {
     if (!sessionId) throw new SellingUnreadable(path, 'no session');
@@ -191,6 +238,13 @@ export function buildbaseSelling({
       } catch {
         throw new SellingUnreadable('the fee', 'shape');
       }
+    },
+    async products(workspaceId) {
+      const answer = await get(
+        `/api/v1/public/workspaces/${encodeURIComponent(workspaceId)}/items?limit=${PRODUCTS_LIMIT}`
+      );
+      if (!answer.ok) throw new SellingUnreadable('the items', answer.status);
+      return readProducts(await answer.json(), workspaceId);
     },
     async item(itemId) {
       const answer = await get(

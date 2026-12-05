@@ -14,6 +14,10 @@
 //   does. Refusals are Buildbase's commerce refusals, { error, message, code }.
 // - GET /api/v1/guest/:orgId/orders/:id with x-order-token: the order read
 //   back by its token, with its holdings and subscription.
+// - GET /api/v1/public/workspaces/:id/items (workspaces.items.list): the
+//   workspace's own items, one page, as its seller sees them (a removed
+//   item is listed as archived), for members who may view selling. Takes
+//   status, q, limit and page.
 // - GET /api/v1/public/workspaces/:id/selling (workspaces.selling.list):
 //   { seller, selling }, seller null before the workspace starts selling.
 // - POST /api/marketplace/sellers/:id/pause (marketplace.sellers.pause.create,
@@ -44,8 +48,9 @@
 //   rule per app; it's kept per workspace here so tests running side by
 //   side don't see each other's.
 // - GET /e2e/reads?workspaceId=: every seller and item read (items.get,
-//   workspaces.selling.list), oldest first, so a test can show a page of
-//   free sections asks Buildbase nothing about selling (#192).
+//   workspaces.selling.list, workspaces.items.list as kind 'items'),
+//   oldest first, so a test can show a page of free sections asks
+//   Buildbase nothing about selling (#192).
 //
 // Every id, name and amount here is made up for the tests.
 import { createHash, randomBytes } from 'node:crypto';
@@ -626,6 +631,65 @@ export function createSelling({
               ]
             : [],
           subscription: null,
+        },
+      };
+    }
+
+    const [, itemsWorkspace] =
+      path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/items$/) ?? [];
+    if (itemsWorkspace && method === 'GET') {
+      if (!headers['x-session-id'] && !headers.authorization)
+        return { status: 401, body: 'Unauthorized' };
+      reads.push({ at: iso(), kind: 'items', workspaceId: itemsWorkspace });
+      const refused = member?.(itemsWorkspace);
+      if (refused) return refused;
+      const limit = Number(params.get('limit') ?? 20);
+      const page = Number(params.get('page') ?? 1);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100)
+        return invalid('limit', 'limit must be 1 to 100');
+      if (!Number.isInteger(page) || page < 1 || page > 10000)
+        return invalid('page', 'page must be 1 to 10000');
+      const status = params.get('status');
+      const q = (params.get('q') ?? '').toLowerCase();
+      // The seller's own view: a removed item shows as archived.
+      const own = [...items.values()]
+        .filter((entry) => entry.workspaceId === itemsWorkspace)
+        .map((entry) =>
+          entry.state === 'removed'
+            ? { ...entry.item, status: 'archived' }
+            : entry.item
+        )
+        .reverse();
+      const counts = Object.fromEntries(
+        [
+          'draft',
+          'pending_review',
+          'published',
+          'unlisted',
+          'archived',
+          'rejected',
+        ].map((one) => [one, own.filter((item) => item.status === one).length])
+      );
+      const found = own.filter(
+        (item) =>
+          (!status || item.status === status) &&
+          (!q || item.title.toLowerCase().includes(q))
+      );
+      const totalPages = Math.max(1, Math.ceil(found.length / limit));
+      return {
+        status: 200,
+        body: {
+          docs: found.slice((page - 1) * limit, page * limit),
+          counts,
+          totalDocs: found.length,
+          limit,
+          page,
+          totalPages,
+          pagingCounter: (page - 1) * limit + 1,
+          hasPrevPage: page > 1,
+          hasNextPage: page < totalPages,
+          prevPage: page > 1 ? page - 1 : null,
+          nextPage: page < totalPages ? page + 1 : null,
         },
       };
     }

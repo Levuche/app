@@ -40,7 +40,12 @@ import { pageBlocks } from '@/components/page-blocks';
 import { PictureUploads } from '@/components/settings-fields';
 import { SwatchThemeProvider } from '@/components/settings/swatch-theme';
 import { Sheet } from '@/components/sheet';
-import { blockPanel, blockProblems, readyProps } from '@/lib/blocks';
+import {
+  blockPanel,
+  blockProblems,
+  isSellingBlock,
+  readyProps,
+} from '@/lib/blocks';
 import { sizeBucket } from '@/lib/editor-events';
 import { buttonClasses } from '@/lib/button';
 import type { Block } from '@/lib/db';
@@ -64,7 +69,9 @@ import type { PackShown } from '@/lib/packs';
 import {
   addBlock,
   type EditResult,
+  listProducts,
   moveBlock,
+  pickProduct,
   removeBlock,
   saveBlock,
   saveDesign,
@@ -85,9 +92,11 @@ import {
   sellingGates,
   type SellingContext,
 } from '@/lib/selling/gates';
+import type { Product } from '@/lib/selling/products';
 import { saleNote } from '@/lib/selling/sale-note';
 import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
+import { ProductPicker } from './product-picker';
 import { SectionPicker } from './section-picker';
 import { type AddedSection, ArrangeBoard, placeAdded } from './arrange-board';
 import { SectionSettings } from './section-settings';
@@ -199,6 +208,7 @@ export function PageEditor({
   setup,
   publishing,
   selling = false,
+  initialProducts,
   packs,
   addedByAgents = [],
 }: {
@@ -237,6 +247,12 @@ export function PageEditor({
    * #186): on for pages in the selling pilot.
    */
   selling?: boolean;
+  /**
+   * The page's products for a selling section's picker (#188): undefined
+   * when they weren't read (no selling section on load), null when
+   * Buildbase couldn't answer.
+   */
+  initialProducts?: Product[] | null;
   /**
    * Each paid pack: owned or not and its price, for the locks in Add a
    * section (#196).
@@ -380,6 +396,56 @@ export function PageEditor({
   /** A section the server just made, with its first saved time. */
   const seen = (block: Block) => savedAt.current.set(block.id, block.updatedAt);
 
+  /**
+   * The page's products, for a selling section's picker (#188): undefined
+   * while they're read, null when Buildbase couldn't answer.
+   */
+  const [products, setProducts] = useState(initialProducts);
+  /** The section whose product is being picked. */
+  const [picking, setPicking] = useState<string | null>(null);
+  const readProducts = useCallback(async () => {
+    setProducts(undefined);
+    const answer = await listProducts(workspaceId).catch(() => null);
+    setProducts(answer && 'ok' in answer ? answer.ok : null);
+  }, [workspaceId]);
+
+  /**
+   * Picks a selling section's product, or none (#188). Anything typed and
+   * still waiting goes out first, then the pick, in the section's line of
+   * saves; the server answers with the section as saved (its title may
+   * follow the product).
+   */
+  const pick = (block: Block, itemId: string | null) => {
+    const waiting = timers.current.get(block.id);
+    if (waiting) {
+      clearTimeout(waiting);
+      timers.current.delete(block.id);
+      const now = blocksNow.current.find((b) => b.id === block.id);
+      void saveProps(block.id, block.type, now?.props ?? block.props);
+    }
+    setPicking(block.id);
+    const next = (saving.current.get(block.id) ?? Promise.resolve()).then(
+      async () => {
+        const done = await run(
+          pickProduct(
+            workspaceId,
+            block.id,
+            itemId,
+            savedAt.current.get(block.id) ?? ''
+          )
+        );
+        setPicking(null);
+        if (!done) return null;
+        savedAt.current.set(block.id, done.updatedAt);
+        setBlocks((all) =>
+          all.map((b) => (b.id === block.id ? { ...b, props: done.props } : b))
+        );
+        return done.updatedAt;
+      }
+    );
+    saving.current.set(block.id, next);
+  };
+
   // Warn before leaving with a change still waiting to save.
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
@@ -508,6 +574,8 @@ export function PageEditor({
       : undefined;
     setAddingAfter(null);
     if (await addAt(type, after)) {
+      // A selling section's picker needs the page's products (#188).
+      if (isSellingBlock(type) && products === undefined) void readProducts();
       // It opens in the list, which the Design tab would hide.
       chooseTab('sections');
       showSetting.current = '';
@@ -908,18 +976,22 @@ export function PageEditor({
     target?.focus({ preventScroll: true });
   }, [asked]);
 
-  const drawn = pageBlocks(blocks, ({ id, missing }) => (
-    <button
-      type="button"
-      onClick={() => setSelected(id)}
-      className="border-site-border text-site-text-2 rounded-tile w-full cursor-pointer border-2 border-dashed bg-transparent p-4 text-start font-[inherit]"
-    >
-      <span className="text-site-text block font-semibold">
-        {blockPanel(blocks.find((b) => b.id === id)?.type ?? '')?.label}
-      </span>
-      Add {missing.join(' and ').toLowerCase()} to show this section.
-    </button>
-  ));
+  const drawn = pageBlocks(
+    blocks,
+    ({ id, missing }) => (
+      <button
+        type="button"
+        onClick={() => setSelected(id)}
+        className="border-site-border text-site-text-2 rounded-tile w-full cursor-pointer border-2 border-dashed bg-transparent p-4 text-start font-[inherit]"
+      >
+        <span className="text-site-text block font-semibold">
+          {blockPanel(blocks.find((b) => b.id === id)?.type ?? '')?.label}
+        </span>
+        Add {missing.join(' and ').toLowerCase()} to show this section.
+      </button>
+    ),
+    products
+  );
 
   // A section added below another goes right under it on each screen the
   // creator arranged, and that arrangement is saved (#9, #12). Screens left
@@ -1005,9 +1077,27 @@ export function PageEditor({
   const { published, paid, status } = publishing;
   // The selling checks on the sections as they are now: `free` for a page
   // of free sections, which shows nothing of them.
+  // A product picked here was read with the page's products (#188): the
+  // checks use it, as they would after a reload.
   const sellingCheck = sellingGates(
     { pages: [{ blocks }] },
-    publishing.selling
+    publishing.selling && products
+      ? {
+          ...publishing.selling,
+          items: {
+            ...Object.fromEntries(
+              products.map((one) => [one.itemId, one.item])
+            ),
+            ...publishing.selling.items,
+          },
+        }
+      : publishing.selling
+  );
+  /** The selling sections whose Put on sale holds: on sale once published. */
+  const onSale = new Set(
+    sellingCheck.state === 'checked'
+      ? sellingCheck.sales.map((sale) => sale.blockId)
+      : []
   );
   const sellingHeld = sellingBlocks(sellingCheck);
   const changes = publishing.changes || changedHere || !published;
@@ -1164,7 +1254,8 @@ export function PageEditor({
                   const name = info?.label ?? block.type;
                   const note = saleNote(
                     block,
-                    addedByAgents.includes(block.id)
+                    addedByAgents.includes(block.id),
+                    onSale.has(block.id)
                   );
                   const open = block.id === selected;
                   return (
@@ -1230,6 +1321,17 @@ export function PageEditor({
                                 rereading?.id === block.id ? rereading : null
                               }
                               onRead={() => void readAgain(block)}
+                            />
+                          ) : null}
+                          {isSellingBlock(block.type) ? (
+                            <ProductPicker
+                              workspaceId={workspaceId}
+                              sell={block.props.sell}
+                              products={products}
+                              disabled={readOnly}
+                              busy={picking === block.id}
+                              onPick={(itemId) => pick(block, itemId)}
+                              onRetry={() => void readProducts()}
                             />
                           ) : null}
                           <PictureUploads.Provider value={uploadPicture}>

@@ -25,6 +25,37 @@ test('a selling section’s panel leaves its product’s settings out', () => {
     assert.equal(names.includes(name), false, name);
 });
 
+test('a save keeps the saved product, and can’t set or drop one (rule 12)', () => {
+  const OTHER = { itemId: 'item2', variantId: 'v2', priceId: 'p2' };
+  const saved = { title: 'Guide', sell: SELL };
+  // A panel edit or an agent's change: the product stays as saved, whatever
+  // the edit carries.
+  assert.deepEqual(
+    savedProps('featured-pack', { title: 'New title', sell: OTHER }, saved),
+    { title: 'New title', sell: SELL }
+  );
+  assert.deepEqual(savedProps('featured-pack', { title: 'New title' }, saved), {
+    title: 'New title',
+    sell: SELL,
+  });
+  // Round trip: what a save gives back, saved again, is the same.
+  const once = savedProps(
+    'featured-pack',
+    { title: 'Guide', ribbon: 'New' },
+    saved
+  );
+  assert.deepEqual(savedProps('featured-pack', once, once), once);
+  // A section that never had one can't get one from an edit.
+  assert.deepEqual(
+    savedProps(
+      'featured-pack',
+      { title: 'Guide', sell: OTHER },
+      { title: 'x' }
+    ),
+    { title: 'Guide' }
+  );
+});
+
 test('every save keeps the sell the creator picked (rule 12)', () => {
   assert.deepEqual(
     savedProps('featured-pack', { title: 'Guide', sell: SELL, price: 'x' }),
@@ -64,10 +95,11 @@ test('the note says not on sale, and who added it', () => {
   const waiting = { type: 'featured-pack', props: { title: 'Guide' } };
   assert.equal(saleNote(waiting, true), words.addedByAssistant);
   assert.equal(saleNote(waiting, false), words.notOnSaleYet);
-  assert.equal(
-    saleNote({ type: 'featured-pack', props: { sell: SELL } }, true),
-    null
-  );
+  // A picked product isn't on sale yet: only a Put on sale that holds is.
+  const picked = { type: 'featured-pack', props: { sell: SELL } };
+  assert.equal(saleNote(picked, true), words.addedByAssistant);
+  assert.equal(saleNote(picked, false), words.notOnSaleYet);
+  assert.equal(saleNote(picked, true, true), null);
   assert.equal(saleNote({ type: 'text-block', props: {} }, true), null);
   const change = (blockId: string | null, action: 'added' | 'changed') => ({
     pageId: 'p',

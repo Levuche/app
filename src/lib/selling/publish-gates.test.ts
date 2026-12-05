@@ -128,6 +128,10 @@ const sources: SellingSources = {
   feeRule: async () => {
     throw new Error('the publish checks read no fee');
   },
+  // Nor the products: only the editor's product picker lists them (#188).
+  products: async () => {
+    throw new Error('the publish checks list no products');
+  },
 };
 
 const workspace = {

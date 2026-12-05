@@ -12,8 +12,17 @@ import {
   SELLING_STATES,
 } from '../../e2e/stand-in-selling.mjs';
 
-const { buildbaseSelling, readItem, readSeller, sellingPolicies } =
-  await import('./selling.ts');
+const {
+  buildbaseSelling,
+  loadProducts,
+  readItem,
+  readProducts,
+  readSeller,
+  sellingPolicies,
+} = await import('./selling.ts');
+const { productOf, sellFor, titleAfterPick } =
+  await import('./selling/products.ts');
+const { formatPrice } = await import('./billing.ts');
 
 /** Made up: no real price is ever written down. */
 const MADE_UP_AMOUNT = 4321;
@@ -203,5 +212,107 @@ test('a selling page’s policies: linked or written and published', () => {
       { kind: 'privacy', newest: null },
     ] as never),
     { terms: true, refund: true, privacy: false }
+  );
+});
+
+test('the product picker lists the page’s own items, at their price now (#188)', async () => {
+  const workspaceId = newWorkspace();
+  const made = await helper('/e2e/item', {
+    workspaceId,
+    title: 'Made-up guide',
+    amount: MADE_UP_AMOUNT,
+  });
+  const removed = await helper('/e2e/item', { workspaceId, title: 'Gone' });
+  await helper('/e2e/item', { id: removed.id, state: 'removed' });
+  await helper('/e2e/item', { workspaceId: newWorkspace(), title: 'Not ours' });
+
+  const products = await source.products(workspaceId);
+  assert.deepEqual(
+    products.map((one) => [one.itemId, one.title, one.price]),
+    [
+      [
+        made.id,
+        'Made-up guide',
+        formatPrice({ amount: MADE_UP_AMOUNT, currency: 'usd' }),
+      ],
+    ]
+  );
+  const [product] = products;
+  assert.equal(product.amount, MADE_UP_AMOUNT);
+  assert.deepEqual(sellFor(product), {
+    itemId: made.id,
+    variantId: 'default',
+    priceId: product.priceId,
+  });
+  assert.equal(productOf(sellFor(product), products), product);
+  assert.equal(productOf({ itemId: 'x' }, products), null);
+  assert.equal(productOf(sellFor(product), null), null);
+
+  // A new price shows at once: the picker reads Buildbase every time.
+  await helper('/e2e/item', { id: made.id, amount: MADE_UP_AMOUNT + 100 });
+  const [now] = await source.products(workspaceId);
+  assert.equal(
+    now.price,
+    formatPrice({ amount: MADE_UP_AMOUNT + 100, currency: 'usd' })
+  );
+  // The saved sell names the item: the product is still the one picked.
+  assert.equal(productOf(sellFor(product), [now])?.itemId, made.id);
+});
+
+test('an item of another seller, or with no fixed price, is no product', () => {
+  const item = (seller: string, amount: number | null) => ({
+    _id: 'item1',
+    title: 'Made-up',
+    typeKey: 'download',
+    status: 'published',
+    seller: { subject: { type: 'workspace', id: seller } },
+    variants: [
+      {
+        id: 'v1',
+        prices: [
+          amount === null
+            ? { id: 'p1', currency: 'usd', mode: 'free' }
+            : { id: 'p1', currency: 'usd', mode: 'fixed', amount },
+        ],
+      },
+    ],
+  });
+  assert.equal(readProducts({ docs: [item('ws-a', 100)] }, 'ws-a').length, 1);
+  assert.deepEqual(readProducts({ docs: [item('ws-b', 100)] }, 'ws-a'), []);
+  assert.deepEqual(readProducts({ docs: [item('ws-a', null)] }, 'ws-a'), []);
+  assert.deepEqual(
+    readProducts({ docs: [{ ...item('ws-a', 100), status: 'draft' }] }, 'ws-a'),
+    []
+  );
+  assert.throws(() => readProducts({ items: [] }, 'ws-a'));
+});
+
+test('the products fail closed when Buildbase doesn’t answer', async () => {
+  const failing = {
+    products: async () => {
+      throw new Error('no answer');
+    },
+  };
+  const said = console.error;
+  console.error = () => {};
+  try {
+    assert.equal(await loadProducts(failing, 'ws-a'), null);
+  } finally {
+    console.error = said;
+  }
+});
+
+test('the title follows the product, unless the creator wrote their own', () => {
+  const product = (title: string) =>
+    ({ title }) as Parameters<typeof titleAfterPick>[2];
+  assert.equal(titleAfterPick('', null, product('Guide')), 'Guide');
+  assert.equal(titleAfterPick(undefined, null, product('Guide')), 'Guide');
+  assert.equal(
+    titleAfterPick('Guide', product('Guide'), product('Course')),
+    'Course'
+  );
+  assert.equal(
+    titleAfterPick('My best guide', product('Guide'), product('Course')),
+    'My best guide'
   );
 });

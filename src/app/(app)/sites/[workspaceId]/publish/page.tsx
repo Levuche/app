@@ -81,7 +81,6 @@ export default async function PublishPage({ params, searchParams }: Props) {
     policyStore(db, { workspaceId }).list(site.id),
     store.agentChanges(site.id, site.livePublishedAt),
   ]);
-  const byAgents = draft ? agentChangeLines(agentChanges, draft) : [];
   const changed = hasDraftChanges(site) || policiesChanged(policies);
   const fixes = draft
     ? publishProblems(draft, await keptFiles(db, site.id, draftFiles(draft)))
@@ -122,6 +121,17 @@ export default async function PublishPage({ params, searchParams }: Props) {
         })
       : { check: { state: 'free' }, context: null };
   const check = selling.check;
+  const byAgents = draft
+    ? agentChangeLines(
+        agentChanges,
+        draft,
+        new Set(
+          check.state === 'checked'
+            ? check.sales.map((sale) => sale.blockId)
+            : []
+        )
+      )
+    : [];
   const held = sellingBlocks(check);
   const hidden = <input type="hidden" name="workspaceId" value={workspaceId} />;
   const address = siteAddress(site.handle);

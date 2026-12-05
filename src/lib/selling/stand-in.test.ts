@@ -454,3 +454,46 @@ test('the fee rule (#198): Buildbase’s shape, switched per workspace, and name
     ]
   );
 });
+
+test('a workspace lists its own items for the product picker (#188)', async () => {
+  const { workspaceId, id } = await shop({ title: 'Made-up guide' });
+  const gone = await call('POST', '/e2e/item', {
+    body: { workspaceId, title: 'Made-up old guide' },
+  });
+  const goneId = (gone.body as { id: string }).id;
+  await call('POST', '/e2e/item', { body: { id: goneId, state: 'removed' } });
+  const other = await shop({ title: 'Someone else’s' });
+
+  const list = (query = 'limit=100') =>
+    call('GET', `/api/v1/public/workspaces/${workspaceId}/items`, {
+      headers: session,
+      query,
+    });
+  const answer = await list();
+  fits('workspaces.items.list', answer, 200);
+  const docs = (answer.body as { docs: { _id: string; status: string }[] })
+    .docs;
+  // Only this workspace's items, a removed one as archived.
+  assert.deepEqual(
+    docs.map((doc) => [doc._id, doc.status]).sort(),
+    [
+      [id, 'published'],
+      [goneId, 'archived'],
+    ].sort()
+  );
+  assert.ok(!docs.some((doc) => doc._id === other.id));
+  // Filtered by status, and a limit Buildbase refuses.
+  const published = await list('status=published');
+  fits('workspaces.items.list', published, 200);
+  assert.deepEqual(
+    (published.body as { docs: { _id: string }[] }).docs.map((doc) => doc._id),
+    [id]
+  );
+  fits('workspaces.items.list', await list('limit=500'), 400);
+  // Needs a credential, as Buildbase does.
+  const bare = await call(
+    'GET',
+    `/api/v1/public/workspaces/${workspaceId}/items`
+  );
+  assert.equal(bare.status, 401);
+});

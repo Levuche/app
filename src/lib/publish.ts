@@ -158,7 +158,9 @@ export const AGENT_LINKS_SHOWN = 5;
  */
 export function agentChangeLines(
   changes: readonly AgentChange[],
-  draft: SiteSnapshot
+  draft: SiteSnapshot,
+  /** Selling sections whose Put on sale holds: they carry no sale note. */
+  onSale: ReadonlySet<string> = new Set()
 ): AgentChangeLine[] {
   const pages = new Map(draft.pages.map((page) => [page.id, page]));
   const blocks = new Map(
@@ -243,7 +245,11 @@ export function agentChangeLines(
   return [...lines.values()].map((line) => {
     const now = line.blockId ? blocks.get(line.blockId) : undefined;
     if (!now) return line;
-    const sale = saleNote(now.block, line.what === 'added');
+    const sale = saleNote(
+      now.block,
+      line.what === 'added',
+      onSale.has(now.block.id)
+    );
     return {
       ...line,
       links: [...new Set(linkAddresses(now.block.type, now.block.props))].slice(

@@ -10,7 +10,6 @@ import {
   EmailIcon,
   FaqList,
   FeaturedLink,
-  FeaturedPack,
   GlobeIcon,
   ImageGrid,
   InstagramPost,
@@ -48,7 +47,11 @@ import {
   type EditorBlockType,
 } from '@/lib/blocks';
 import type { Block } from '@/lib/db';
-import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+import {
+  editorFeaturedProduct,
+  liveFeaturedProduct,
+} from '@/lib/selling/featured-product';
+import type { Product } from '@/lib/selling/products';
 
 /** An icon that fits a link's address, for social icons and link rows. */
 export function linkIcon(href: string, size = 20): ReactNode {
@@ -140,49 +143,36 @@ function drawBlock(
 }
 
 /**
- * A selling section in the editor, before the sale card (#189): its words
- * and picture, with "Not on sale yet" where the product's price goes and a
- * button that does nothing.
- */
-const notOnSale = (props: Record<string, unknown>) => (
-  <FeaturedPack
-    {...(props as ComponentProps<typeof FeaturedPack>)}
-    price={CREATOR_SELLING_WORDS.saleCard.notOnSaleYet}
-    headingAs="p"
-  />
-);
-
-/**
  * A page's saved blocks as the grid draws them, in reading order. A block
  * that isn't filled in yet is left out, or, in the editor (`unfinished`),
  * drawn by that function instead, so the creator sees where it will go.
- * A selling section shows only in the editor for now: nothing is on sale
- * until the sale card (#189) and the buy route (#190) draw it for buyers.
+ *
+ * A selling section (#188) shows on the live page only with a product and
+ * the price its version carries (withLivePrices, from the Put on sale
+ * press the version pins), its button a plain link to its buy page. In
+ * the editor it shows the price of its product now (`products`), or "Not
+ * on sale yet" before one is picked. Draft previews and preview links
+ * draw drafts, which never carry a price: they leave it out.
  */
 export function pageBlocks(
   blocks: Pick<Block, 'id' | 'type' | 'props'>[],
-  unfinished?: (block: { id: string; missing: string[] }) => ReactNode
+  unfinished?: (block: { id: string; missing: string[] }) => ReactNode,
+  products?: readonly Product[] | null
 ): SiteGridBlock[] {
   return blocks.flatMap((block) => {
     const panel = blockPanel(block.type);
     if (!panel) return [];
-    if (isSellingBlock(block.type) && !unfinished) return [];
     const { props, missing } = readyProps(block.type, block.props);
     if (missing.length && !unfinished) return [];
-    return [
-      {
-        id: block.id,
-        kind: panel.kind,
-        children: missing.length
-          ? unfinished?.({ id: block.id, missing })
-          : isSellingBlock(block.type)
-            ? notOnSale(props)
-            : drawBlock(
-                block.type as EditorBlockType,
-                props,
-                Boolean(unfinished)
-              ),
-      },
-    ];
+    const selling = isSellingBlock(block.type);
+    const children = missing.length
+      ? unfinished?.({ id: block.id, missing })
+      : selling
+        ? unfinished
+          ? editorFeaturedProduct(block.props, props, products)
+          : liveFeaturedProduct(block.id, block.props, props)
+        : drawBlock(block.type as EditorBlockType, props, Boolean(unfinished));
+    if (selling && !children) return [];
+    return [{ id: block.id, kind: panel.kind, children }];
   });
 }

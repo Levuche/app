@@ -18,9 +18,9 @@ import {
   TextIcon,
   UserIcon,
 } from '@/components/app-icons';
-import type { EditorBlockType } from '@/lib/blocks';
 import { packLockLine, packNote, type PackShown } from '@/lib/packs';
 import {
+  type AddableType,
   canAdd,
   findSections,
   PACK_NAMES,
@@ -29,7 +29,7 @@ import {
   shownGroups,
   type SectionChoice,
 } from '@/lib/section-menu';
-import { CREATOR_SELLING_WORDS, SECTION_PACK_WORDS } from '@/lib/selling-copy';
+import { SECTION_PACK_WORDS } from '@/lib/selling-copy';
 
 /**
  * A stand-in for each section's picture, by group, until the panel shows a
@@ -60,7 +60,7 @@ const count = (n: number) => (n === 1 ? '1 section' : `${n} sections`);
  * (PackLockFlow, #196); picking one says what's in its pack and where to
  * buy it, in Settings > Section packs (`packsHref`). Adding them comes with
  * #197. `selling` (sellingVisible, #186) lists the selling sections too,
- * which say they come next when picked.
+ * added like the rest (#188).
  */
 export function SectionPicker({
   onPick,
@@ -68,7 +68,7 @@ export function SectionPicker({
   packs = [],
   packsHref,
 }: {
-  onPick: (type: EditorBlockType) => void;
+  onPick: (type: AddableType) => void;
   selling?: boolean;
   /** Each paid pack, owned or not, with its price (packsShown). */
   packs?: readonly PackShown[];
@@ -107,40 +107,6 @@ export function SectionPicker({
         `[data-section="${lastLocked.current}"]`
       )?.focus();
   }, [locked]);
-
-  if (locked?.soon) {
-    return (
-      <div
-        ref={root}
-        className="flex flex-col gap-4 pt-1"
-        data-section-picker
-        data-section-note={locked.type}
-      >
-        <button
-          type="button"
-          onClick={() => setLocked(null)}
-          className="text-lv-link text-small inline-flex min-h-10 cursor-pointer items-center gap-1.5 self-start border-0 bg-transparent p-0 font-[inherit] font-semibold"
-        >
-          <ArrowLeftIcon /> Back to sections
-        </button>
-        <div className="flex items-center gap-3">
-          <span
-            aria-hidden
-            className="bg-lv-surface-2 text-lv-text-2 grid h-12 w-16 shrink-0 place-items-center rounded-lg"
-          >
-            {GROUP_ICONS[locked.group]}
-          </span>
-          <h3 tabIndex={-1} className="text-lead m-0 font-bold outline-none">
-            {locked.label}
-          </h3>
-        </div>
-        <p className="m-0">{locked.hint}.</p>
-        <p className="text-lv-text-2 m-0">
-          {CREATOR_SELLING_WORDS.section.comesNext}
-        </p>
-      </div>
-    );
-  }
 
   if (locked?.pack) {
     const shown = packOf(locked.pack);
@@ -207,7 +173,6 @@ export function SectionPicker({
         type="button"
         data-section={choice.type}
         data-section-locked={choice.pack}
-        data-section-soon={choice.soon ? '' : undefined}
         onClick={() => {
           if (canAdd(choice)) return onPick(choice.type);
           lastLocked.current = choice.type;

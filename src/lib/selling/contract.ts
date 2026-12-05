@@ -380,6 +380,59 @@ export const pausedSeller: Schema = {
   },
 };
 
+/**
+ * workspaces.items.list, 200: one page of the workspace's own items. The
+ * contract describes the page; each item in `docs` is "not described yet",
+ * so it's held to what the app reads (the item's shape as items.get gives
+ * it, with any status a seller sees).
+ */
+export const workspaceItems: Schema = {
+  type: 'object',
+  required: ['docs', 'page', 'limit', 'hasNextPage'],
+  properties: {
+    docs: {
+      type: 'array',
+      items: {
+        ...item,
+        properties: {
+          ...(item.properties ?? {}),
+          status: {
+            type: 'string',
+            enum: [
+              'draft',
+              'pending_review',
+              'published',
+              'unlisted',
+              'archived',
+              'rejected',
+            ],
+          },
+        },
+      },
+    },
+    counts: {
+      type: 'object',
+      properties: Object.fromEntries(
+        [
+          'archived',
+          'draft',
+          'pending_review',
+          'published',
+          'rejected',
+          'unlisted',
+        ].map((status) => [status, integer])
+      ),
+    },
+    hasNextPage: { type: 'boolean' },
+    hasPrevPage: { type: 'boolean' },
+    limit: integer,
+    page: integer,
+    pagingCounter: integer,
+    totalDocs: integer,
+    totalPages: integer,
+  },
+};
+
 /** Each operation the stand-in answers, by Buildbase's operationId. */
 export const OPERATIONS = {
   'items.get': {
@@ -411,6 +464,10 @@ export const OPERATIONS = {
       404: commerceRefusal('ORDER_NOT_FOUND'),
       503: commerceRefusal('SELLING_UNAVAILABLE'),
     },
+  },
+  'workspaces.items.list': {
+    path: 'GET /api/v1/public/workspaces/{workspaceId}/items',
+    answers: { 200: workspaceItems, 400: validationRefusal },
   },
   'workspaces.selling.list': {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/selling',

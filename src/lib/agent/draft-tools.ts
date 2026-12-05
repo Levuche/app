@@ -152,7 +152,9 @@ async function checked(
   ];
   const merged: Record<string, unknown> = { ...before, ...sent.set };
   for (const name of sent.cleared) delete merged[name];
-  const saved = savedProps(type, merged);
+  // A product only ever comes from the creator's pick (rule 12): an
+  // agent's save keeps the one saved and can't set one.
+  const saved = savedProps(type, merged, before);
   if (!saved) problems.push('These settings are too long to save.');
   if (problems.length || !saved)
     throw new McpToolError(`The section wasn’t saved. ${problems.join(' ')}`, {

@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { GuideLink } from '@/components/guide-link';
 import { SiteTabs } from '@/components/site-tabs';
 import { PrivacyReminder } from '@/components/privacy-reminder';
-import { detailsKind } from '@/lib/blocks';
+import { detailsKind, isSellingBlock } from '@/lib/blocks';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { hasDraftChanges, siteStore } from '@/lib/db';
@@ -14,7 +14,11 @@ import { policyCount, privacyReminder } from '@/lib/legal';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
 import { PACKS, packsShown } from '@/lib/packs';
 import { ownFiles } from '@/lib/publish';
-import { loadSellingContext, sellingSources } from '@/lib/selling';
+import {
+  loadProducts,
+  loadSellingContext,
+  sellingSources,
+} from '@/lib/selling';
 import { needsSellingCheck } from '@/lib/selling/gates';
 import { addedByAgents } from '@/lib/selling/sale-note';
 import { sellingVisible } from '@/lib/selling/switches';
@@ -93,6 +97,21 @@ export default async function EditPage({ params, searchParams }: Props) {
         })
       ).context
     : null;
+  // The products a selling section's picker lists (#188), read only for a
+  // page whose selling is visible and that has a selling section: any
+  // other page asks Buildbase nothing (rule 14). The editor asks for them
+  // itself when a selling section is added.
+  const visible = sellingVisible(site, process.env);
+  const products =
+    visible && blocks.some((one) => isSellingBlock(one.type))
+      ? await loadProducts(
+          sellingSources({
+            serverUrl: buildbase.serverUrl,
+            sessionId: await currentSessionId(),
+          }),
+          workspaceId
+        )
+      : undefined;
   const remind = privacyReminder(
     blocks.map((one) => one.type),
     legal,
@@ -117,7 +136,8 @@ export default async function EditPage({ params, searchParams }: Props) {
             initialTab={tab === 'design' ? 'design' : 'sections'}
             missingFiles={missingFiles}
             readOnly={!can(SITE_EDIT)}
-            selling={sellingVisible(site, process.env)}
+            selling={visible}
+            initialProducts={products}
             packs={packsShown(packs, offers)}
             addedByAgents={[...addedByAgents(agentChanges)]}
             heading={<h1 className="text-title m-0">Edit your page</h1>}

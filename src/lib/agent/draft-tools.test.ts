@@ -555,7 +555,7 @@ test('the catalog lists what the editor lists, for pages in and out of the pilot
   const expected = (selling: boolean) =>
     [
       ...sectionChoices({ selling })
-        .filter((choice) => canAdd(choice) || (selling && choice.soon))
+        .filter((choice) => canAdd(choice))
         .map((choice) => choice.type),
       ...LINK_BLOCKS,
     ].sort();
