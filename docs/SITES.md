@@ -130,7 +130,9 @@ short link's clicks. Page views and clicks also go to Analytics Engine
   indexed. `levuche.page` itself shows a short intro to Levuche (what it
   does, Get started into the app, Learn more on levuche.com); `www` and
   any other path there redirect to it. The dev host's root shows the same
-  intro. The app shows and links each page's address with `siteAddress`
+  intro. Its price is read from Buildbase's public add-on list (the `site`
+  add-on), never typed in; when Buildbase doesn't answer, the intro names
+  no price. The app shows and links each page's address with `siteAddress`
   (`src/lib/handle.ts`): the dev build sets `NEXT_PUBLIC_SITES_PATH_HOST`
   (deploy.yml, same value as the Worker's `SITES_PATH_HOST`) so app-dev
   shows `sites-dev.levuche.com/<handle>`; unset, it's `<handle>.levuche.page`.
