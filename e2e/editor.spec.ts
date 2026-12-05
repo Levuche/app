@@ -615,12 +615,14 @@ test('a creator picks a look, a colour and a layout on the Design tab (#3)', asy
   // A ready colour is one tap, and shows which one is in use.
   const accents = page.getByRole('group', { name: 'Ready accent colours' });
   await accents.getByRole('button', { name: 'Violet' }).click();
-  await expect(page.getByLabel('Buttons and links')).toHaveValue('#7c3aed');
+  await expect(
+    page.getByLabel('Buttons and links', { exact: true })
+  ).toHaveValue('#7c3aed');
   await expect(accents.getByRole('button', { name: 'Violet' })).toHaveAttribute(
     'aria-pressed',
     'true'
   );
-  await page.getByLabel('Buttons and links').fill('#1d4ed8');
+  await page.getByLabel('Buttons and links', { exact: true }).fill('#1d4ed8');
   await expect(accents.getByRole('button', { name: 'Violet' })).toHaveAttribute(
     'aria-pressed',
     'false'
@@ -654,7 +656,9 @@ test('a creator picks a look, a colour and a layout on the Design tab (#3)', asy
   await page.reload();
   await page.getByRole('button', { name: 'Design', exact: true }).click();
   await expect(page.getByRole('radio', { name: 'Clean' })).toBeChecked();
-  await expect(page.getByLabel('Buttons and links')).toHaveValue('#1d4ed8');
+  await expect(
+    page.getByLabel('Buttons and links', { exact: true })
+  ).toHaveValue('#1d4ed8');
   await expect(page.getByRole('radio', { name: /One column/ })).toBeChecked();
   await expect(
     page
@@ -719,14 +723,16 @@ test('a creator picks light, dark or the visitor’s device (#3)', async ({
   await expect(
     versions.getByRole('radio', { name: 'Dark version' })
   ).toBeChecked();
-  await page.getByLabel('Page background').fill('#101828');
+  await page.getByLabel('Page background', { exact: true }).fill('#101828');
   await saved(page);
   await seePreview(page);
   await expect(preview).toHaveAttribute('data-site', 'dark');
   await expect(preview).toHaveAttribute('style', /--site-bg:\s*#101828/);
   await backToEditing();
   await versions.getByRole('radio', { name: 'Light version' }).check();
-  await expect(page.getByLabel('Page background')).toHaveValue('#ffffff');
+  await expect(page.getByLabel('Page background', { exact: true })).toHaveValue(
+    '#ffffff'
+  );
   await seePreview(page);
   await expect(preview).toHaveAttribute('data-site', 'light');
   await backToEditing();
@@ -744,7 +750,70 @@ test('a creator picks light, dark or the visitor’s device (#3)', async ({
     .getByRole('group', { name: 'Colours for' })
     .getByRole('radio', { name: 'Dark version' })
     .check();
-  await expect(page.getByLabel('Page background')).toHaveValue('#101828');
+  await expect(page.getByLabel('Page background', { exact: true })).toHaveValue(
+    '#101828'
+  );
+});
+
+test('a light brand colour is kept as picked, saying how the page shows it (#247)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Yellow brand');
+  await page.goto(`/sites/${id}/edit`);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  const backToEditing = async () => {
+    const edit = page
+      .locator('[data-editor-bar]')
+      .getByRole('button', { name: 'Edit', exact: true });
+    if (await edit.isVisible()) await edit.click();
+  };
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await page.locator('[data-look="clean"]').click();
+
+  // A code pasted in the box, as brand colours come.
+  const code = page.getByLabel('Buttons and links: colour code');
+  await code.fill('#FDE047');
+  await code.press('Enter');
+  await expect(code).toHaveValue('#fde047');
+  await expect(
+    page.getByLabel('Buttons and links', { exact: true })
+  ).toHaveValue('#fde047');
+  const note = page.locator('[data-color-note="design-accent"]');
+  await expect(note).toContainText(
+    'Shown a shade darker on your page so buttons and links stand out'
+  );
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  // A dark page shows it as picked.
+  await page
+    .getByRole('button', { name: /^Keep it as picked on a \w+ page$/ })
+    .click();
+  await expect(note).toHaveCount(0);
+  await saved(page);
+  await seePreview(page);
+  await expect(preview).toHaveAttribute('data-site', 'dark');
+  await expect(preview).toHaveAttribute('style', /--site-accent:\s*#fde047/);
+  await backToEditing();
+
+  // What was picked is kept with the draft.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(page.getByLabel('Buttons and links: colour code')).toHaveValue(
+    '#fde047'
+  );
+
+  // A code that isn't one says so, and changes nothing.
+  const bg = page.getByLabel('Page background: colour code');
+  const before = await bg.inputValue();
+  await bg.fill('yellowish');
+  await bg.press('Tab');
+  await expect(page.getByText('That isn’t a colour code.')).toBeVisible();
+  await expect(bg).toHaveAttribute('aria-invalid', 'true');
+  await bg.fill(before);
+  await bg.press('Tab');
+  await expect(page.getByText('That isn’t a colour code.')).toHaveCount(0);
 });
 
 test('a viewer sees the page but cannot change it', async ({
@@ -777,7 +846,9 @@ test('a viewer sees the page but cannot change it', async ({
   await expect(page.getByLabel(/^Name \(needed\)$/)).toBeDisabled();
   await page.getByRole('button', { name: 'Design', exact: true }).click();
   await expect(page.getByRole('radio', { name: 'Clean' })).toBeDisabled();
-  await expect(page.getByLabel('Buttons and links')).toBeDisabled();
+  await expect(
+    page.getByLabel('Buttons and links', { exact: true })
+  ).toBeDisabled();
 });
 
 // A 1×1 PNG, as a camera roll might hand it over.

@@ -355,8 +355,23 @@ what's my link. Visits and clicks join as a fourth with #27.
   whether the page colour is dark, and `BACKGROUND_PRESETS`, four light then
   four dark) as `aria-pressed` buttons in a group named "Ready accent
   colours" / "Ready page colours" (keep "Buttons and links" and "Page
-  background" out of those names: e2e finds the pickers by label). A test
-  checks each ready accent reads at 3:1 and `withAccent` keeps it as is. The page background is
+  background" out of those names: e2e finds the pickers by label, exact).
+  Beside each picker is a box for its code ("Buttons and links: colour
+  code", `hexCode` reads #rgb or #rrggbb with or without #, Enter or
+  leaving it applies, a wrong code says so and changes nothing). A test
+  checks each ready accent reads at 3:1 and `withAccent` keeps it as is.
+  The colour the creator picked is kept (#247): `withAccent` records it in
+  `design.picked` (`light`, and `dark` for a page with two versions;
+  `readDesign` keeps hex codes only, `designTheme` drops it), the field
+  shows `pickedAccent`, and `accentMoved` gives the shades the page uses
+  where `fixContrast` moved it (buttons 3:1, links 4.5:1), which the note
+  under the field names ("Shown a shade darker on your page so buttons and
+  links stand out: …"). `pageForPicked` finds the first `BACKGROUND_PRESETS`
+  colour that shows buttons exactly as picked, offered as "Keep it as
+  picked on a … page". `withBackground` and `withScheme` fit the pick to
+  the new page afresh, so it comes back as picked where it reads;
+  `withLook` and `withLookColors` forget it. Keeping the exact colour on
+  any page (a border doing the contrast work) needs ui's buttons first. The page background is
   `SiteTheme.background` (ui 0.8.0): `readDesign` keeps glow, gradient,
   pattern and picture through ui's `cleanPageBackground`, a picture only
   on https or uploaded here (`isPictureAddress` in `src/lib/pictures.ts`,
