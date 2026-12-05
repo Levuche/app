@@ -126,8 +126,10 @@ props, savedAt)` saves only when it still equals `savedAt` and answers
 ## Handles
 
 `src/lib/handle.ts`: 3–30 chars, `[a-z0-9]+(-[a-z0-9]+)*`,
-`RESERVED_HANDLES` (Levuche words, official-looking words, brands) plus
-`reserved` rows. `createSite` creates the Buildbase workspace, then one D1
+`RESERVED_HANDLES` (Levuche words, official-looking words, brands),
+`looksLikeLevuche` (any handle with "levuche" in it, or read as it: look-alike
+letters such as 1/i for l, and one letter changed, added or dropped, #251),
+plus `reserved` rows. `createSite` creates the Buildbase workspace, then one D1
 batch (site, handle, home page with starter blocks); if the handle is
 taken the workspace is deleted again. `/api/handles?handle=` answers
 availability and up to 3 suggestions.
