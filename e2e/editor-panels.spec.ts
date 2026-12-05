@@ -508,6 +508,14 @@ test('a group is one row that says what it holds, and opens (#181)', async ({
   await card.getByLabel(/^Name/).fill('Asha Rao');
   await card.getByLabel(/^Phone/).fill('+91 98765 43210');
   await expect(card.locator('summary')).toContainText('Asha Rao · 1 more set');
+  // An address ui's checker refuses says so once the box is left (#261).
+  const email = card.getByLabel(/^Email/);
+  await email.fill('not an email');
+  await email.blur();
+  await expect(email).toHaveAttribute('aria-invalid', 'true');
+  await expect(card).toContainText('That isn’t an email address.');
+  await email.fill('');
+  await expect(email).not.toHaveAttribute('aria-invalid', 'true');
   await saved(page);
   await expectNoA11yViolations(page);
 

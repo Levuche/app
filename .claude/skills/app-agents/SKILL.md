@@ -111,8 +111,14 @@ true)`** (`tools.ts`): `siteAccess`, then `SITE_EDIT`, else `forbidden`.
 - **Check what an agent sends strictly**: `settingsProblems` (unknown
   setting, value that doesn't fit, list items that would be dropped, a part
   of a kept item that doesn't fit such as 7 stars out of 5, a fraction
-  where the field takes whole numbers, too many items), and pictures only from `keptFiles` or already in the section
-  (`pictureAddresses`). Refuse with `invalid_settings` and save nothing.
+  where the field takes whole numbers, too many items, words longer than
+  `TEXT_LIMITS` in `field-limits.ts`, an email or phone ui's
+  `cleanEmail`/`cleanPhone` refuse), and pictures only from `keptFiles` or
+  already in the section (`pictureAddresses`). Refuse with
+  `invalid_settings` and save nothing. `sectionSettingsSchema` adds each
+  limit as `maxLength` and in the description ("At most 300 characters."),
+  since some AI apps drop the keyword; keep the two in step through
+  `textLimit`, never a number typed in the tool.
   Empty required settings come back as `still_needs`, not as errors.
 - **Save over the version you read**: `updateBlockIf(id, props,
 block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
