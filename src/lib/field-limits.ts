@@ -4,9 +4,10 @@ import { cleanEmail, cleanPhone, type SettingField } from '@levuche/ui';
  * How much a typed-in setting holds, and the settings that hold an email
  * address or a phone number (#261). The editor's boxes stop at these
  * lengths, and the save action, Publish and an AI agent's tools check them
- * again (blocks.ts), so nothing longer reaches a page another way. ui's
- * registry has no lengths of its own yet (asked for in Levuche/ui); these
- * are the lengths the editor's boxes have always had.
+ * again (blocks.ts), so nothing longer reaches a page another way. Since ui
+ * 0.13.0 each text field carries its own `maxLength` and `kind`, and those
+ * win: a page and ui's `fitsSetting` hold words to them. TEXT_LIMITS are
+ * only for a field without one.
  */
 
 /** The most characters a setting of each typed-in kind holds. */
@@ -17,9 +18,16 @@ export const TEXT_LIMITS: Readonly<Partial<Record<string, number>>> = {
   longText: 5000,
 };
 
-/** The most characters `field` takes; undefined when it isn't typed in. */
-export const textLimit = (field: Pick<SettingField, 'type'>) =>
-  TEXT_LIMITS[field.type];
+/**
+ * The most characters `field` takes: its own `maxLength` from ui, else its
+ * kind's; undefined when it isn't typed in.
+ */
+export const textLimit = (
+  field: Pick<SettingField, 'type'> & { maxLength?: unknown }
+) =>
+  typeof field.maxLength === 'number'
+    ? field.maxLength
+    : TEXT_LIMITS[field.type];
 
 /** "3,000", the way the app writes a count. */
 export const countWords = (count: number) => count.toLocaleString('en-US');
@@ -31,11 +39,12 @@ export const showsCount = (length: number, limit: number) =>
 export type ContactKind = 'email' | 'phone';
 
 /**
- * Whether a text setting holds an email address or a phone number, by its
- * name, as Save contact's Email and Phone.
+ * Whether a text setting holds an email address or a phone number: by ui's
+ * `kind`, or by its name, as Save contact's Email and Phone.
  */
 export function contactKind(field: SettingField): ContactKind | undefined {
   if (field.type !== 'text') return undefined;
+  if (field.kind === 'email' || field.kind === 'phone') return field.kind;
   if (field.name === 'email') return 'email';
   if (field.name === 'phone') return 'phone';
   return undefined;

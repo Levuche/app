@@ -167,26 +167,7 @@ function liveHtml(type: string, props: Record<string, unknown>) {
  * When ui fixes one, the last test below fails: take it off this list, so
  * the section is held to every rule again.
  */
-const KNOWN: Record<string, { issue: string; allows: RegExp }> = {
-  // Profile's turning words: their pause button does nothing.
-  'creator-header': { issue: 'Levuche/ui#158', allows: /motion_pause/ },
-  // "Keep the number out of the page code" draws the button as a <span>
-  // with no link, and "Let visitors change the message" a box whose words
-  // never reach the link.
-  'message-card': {
-    issue: 'Levuche/ui#148',
-    allows: /^(a button drawn as a <span> with no link|a <textarea\b)/,
-  },
-  // The pop-up: a button that opens a dialog, with the link inside it.
-  'booking-embed': {
-    issue: 'Levuche/ui#146',
-    allows: /^a <(button|dialog)\b/,
-  },
-  'ticket-embed': {
-    issue: 'Levuche/ui#146',
-    allows: /^a <(button|dialog)\b/,
-  },
-};
+const KNOWN: Record<string, { issue: string; allows: RegExp }> = {};
 
 test('the no-script check finds presses without a link and controls that need a script', () => {
   const ok = [

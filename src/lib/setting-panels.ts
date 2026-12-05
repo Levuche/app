@@ -29,7 +29,6 @@ const MORE = new Set([
   'playLabel',
   'id',
   'fileName',
-  'hideFromSource',
   'lat',
   'lng',
   'level',
@@ -46,7 +45,6 @@ const STYLE = new Set(['avatarRing', 'tint', 'arrow', 'line', 'vertical']);
 const CONTENT = new Set([
   'followers',
   'start',
-  'defaultOpen',
   'buttonAction',
   'verifiedLabel',
 ]);
