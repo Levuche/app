@@ -176,6 +176,12 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   `SYSTEM_SECRET`, `/mcp` answers 503 and `/.well-known` 404.
 - Only `oauth-protected-resource*`, `oauth-authorization-server*` and
   `openid-configuration` are served under `/.well-known`.
+- **robots.txt must let agents read the public files** (#320): agents'
+  fetch tools obey it and refused `/api/agent/tools` under `Disallow: /`.
+  `robotsFor` (`src/lib/robots.ts`) allows `AGENT_PATHS` (`/.well-known/`,
+  `/mcp/server-card`, `/api/agent/tools`) on the production app only
+  (`appUrl` is `PRODUCTION_APP_URL`); app-dev, previews and e2e stay
+  `Disallow: /`. A new public agent file adds its path to `AGENT_PATHS`.
 
 ## Connected agents (the creator's side)
 
@@ -218,6 +224,8 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   keeps, `settingsProblems` on `sell`, the note and the 403.
 - `src/lib/agent/prompts.test.ts`: the prompt and instructions leave
   selling steps to the creator.
+- `src/lib/robots.test.ts`: production's robots.txt allows the agent files
+  and nothing else; every other copy of the app disallows everything.
 - `src/lib/agent/agent.test.ts` (`npm test`): access, tools with a fake
   `ctx`, token audience and secret, revocation times. Build the fake `ctx`
   in a function: `db` exists only after `before()`.

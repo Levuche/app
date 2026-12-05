@@ -29,6 +29,11 @@ set, `/mcp` answers 503 and the documents 404. The console steps are the
 owner's (agent client, token and revoke addresses, the permissions on the
 Agent readiness tab).
 
+Agents' fetch tools obey robots.txt, so production's `robots.txt` allows
+the public files an agent reads first (`/.well-known/`, `/mcp/server-card`,
+`/api/agent/tools`) and disallows the rest (`src/lib/robots.ts`, #320).
+app-dev and previews still disallow everything.
+
 ## Where the creator connects and disconnects
 
 The account menu's **AI agents** opens the app's own screen, `/agents`
