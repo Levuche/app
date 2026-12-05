@@ -11,6 +11,36 @@ test.skip(
   'Needs the stand-in Buildbase server, a local database and the sites Worker.'
 );
 
+test('a live page’s head says its language and whether it is dark (#252, #285)', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const { id, handle } = await livePage(page, request, 'Head of the page');
+  const head = async () => {
+    const html = await (await request.get(`${SITES}/${handle}`)).text();
+    return {
+      lang: html.match(/<html lang="([^"]*)"/)?.[1],
+      scheme: html.match(/<meta name="color-scheme" content="([^"]*)"/)?.[1],
+    };
+  };
+  // A page that never picked a language or look: English and light.
+  expect(await head()).toEqual({ lang: 'en', scheme: 'light' });
+
+  // The Night look makes the page dark, and the browser is told so.
+  await page.goto(`${APP}/sites/${id}/edit`);
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await page.locator('[data-look="night"]').click();
+  await expect(page.getByRole('radio', { name: 'Night' })).toBeChecked();
+  await expect(page.locator('[data-save]')).toHaveText('Saved');
+  await page.goto(`${APP}/sites/${id}/publish`);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Version 2 is live.'
+  );
+  expect(await head()).toEqual({ lang: 'en', scheme: 'dark' });
+});
+
 test('a page published in the app is read back from the sites Worker', async ({
   page,
   request,
