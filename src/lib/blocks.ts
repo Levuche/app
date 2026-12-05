@@ -38,7 +38,9 @@ import { CREATOR_SELLING_WORDS } from './selling-copy.ts';
  * registry groups them (section-menu.ts names the groups). Each one draws
  * the same on a live page, which runs no script, as in the editor: no
  * player, form, copy button or anything that waits for a click to work
- * (section-menu.test.ts draws each one to check). Sections that need
+ * (no-script-sections.test.ts draws each one, and each block a pasted link
+ * or an agent adds, to check; the few ui still draws with a script are
+ * listed there with their ui issue). Sections that need
  * selling (#28), packs (#32) or script on live pages come later.
  */
 export const EDITOR_BLOCKS = [
