@@ -245,20 +245,39 @@ export type DetailsKind = 'sells' | 'collects' | null;
 /**
  * Whether a block sells (takes a payment) or collects visitors' details (a
  * form or a newsletter sign-up), from its @levuche/ui registry entry: the
- * props the app fills in say so (`onSubmit` for a form, `sellState` or
- * `renderBuy` for a buy button).
+ * props the app fills in say what it can do (`onSubmit` for a form,
+ * `sellState` or `renderBuy` for a buy button).
+ *
+ * `linked` says whether the block is linked to a real product
+ * (`sellsProduct` in src/lib/blocks.ts). A block that can sell but isn't
+ * linked sells nothing: a booking or membership card with a typed price and
+ * a link elsewhere takes no payment here (B4). Left out when the caller
+ * can't tell, as for a block that sells without a product setting: then a
+ * block that can sell counts as selling, as before.
  */
 export function detailsKindOf(
-  info: { group: string; appOnly: readonly string[] } | undefined
+  info: { group: string; appOnly: readonly string[] } | undefined,
+  linked?: boolean
 ): DetailsKind {
   if (!info) return null;
-  const sells =
+  const sellingForm =
+    info.group === 'selling' && info.appOnly.includes('onSubmit');
+  const canSell =
     info.appOnly.includes('sellState') ||
     info.appOnly.includes('renderBuy') ||
-    (info.group === 'selling' && info.appOnly.includes('onSubmit'));
-  if (sells) return 'sells';
-  return info.appOnly.includes('onSubmit') ? 'collects' : null;
+    sellingForm;
+  if (canSell && linked !== false) return 'sells';
+  // A checkout form with nothing to sell asks for nothing either.
+  return info.appOnly.includes('onSubmit') && !sellingForm ? 'collects' : null;
 }
+
+/** The words of the reminder to add a Privacy policy, by why it shows. */
+export const PRIVACY_REMINDER_WORDS = {
+  sells:
+    'Your page sells to visitors. Add your Privacy policy before it goes live, so buyers know how you use their details.',
+  collects:
+    'Your page asks visitors for their details. Add your Privacy policy before it goes live, so they know how you use them.',
+} as const;
 
 /**
  * A policy written in Levuche, as much as the checks here need: its kind
@@ -290,23 +309,30 @@ export function policyCount(
   );
 }
 
+/** A section as the reminder reads it: its type and saved settings. */
+export interface ReminderBlock {
+  type: string;
+  props?: unknown;
+}
+
 /**
  * What the creator is reminded of before publishing: a page that sells or
  * collects visitors' details with no Privacy policy, linked or written, to
  * show. A written one counts once a version of it is published, as only
- * those go out with the page. A reminder, never a block on publishing.
- * Null when there's nothing to say.
+ * those go out with the page. `kindOf` reads each section as saved, so a
+ * section that could sell counts only once it's linked to a product. A
+ * reminder, never a block on publishing. Null when there's nothing to say.
  */
 export function privacyReminder(
-  blockTypes: readonly string[],
+  blocks: readonly ReminderBlock[],
   legal: unknown,
-  kindOf: (type: string) => DetailsKind,
+  kindOf: (block: ReminderBlock) => DetailsKind,
   isSafe: HrefCheck,
   written: readonly WrittenPolicy[] = []
 ): 'sells' | 'collects' | null {
   if (formLinks(legal, isSafe).length) return null;
   if (written.some((one) => one.kind === 'privacy' && one.newest)) return null;
-  const kinds = blockTypes.map(kindOf);
+  const kinds = blocks.map(kindOf);
   if (kinds.includes('sells')) return 'sells';
   return kinds.includes('collects') ? 'collects' : null;
 }

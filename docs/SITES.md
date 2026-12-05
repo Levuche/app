@@ -512,7 +512,11 @@ link), then written other pages, then linked other pages
 - **A reminder, not a block.** When a page has a block that sells or
   collects visitors' details (from ui's registry: `detailsKind` in
   `src/lib/blocks.ts`) and no Privacy policy link, the editor and the
-  Publish screen say so and link to the policies. Publishing still works.
+  Publish screen say so and link to the policies, and `publish_site` gives
+  agents the same as `privacy_reminder`. Publishing still works. A block
+  sells only when it's linked to a real product (`sellsProduct`): a
+  booking or membership card with a typed price and a link elsewhere takes
+  no payment here, so it brings no reminder.
 
 ## Pictures
 

@@ -10,10 +10,12 @@
 import {
   LOOK_SETTINGS,
   blockInfo,
+  cleanSellRef,
   fitsSetting,
   isAppStoreLink,
   isSafeHref,
   parseRichText,
+  sellKind,
   settingDefaults,
   settingShown,
   socialCardNeedsLink,
@@ -36,6 +38,7 @@ import { contactAdvice, linkLogin } from './full-link.ts';
 import { detailsKindOf } from './legal.ts';
 import { isPictureAddress } from './pictures.ts';
 import { sectionLinkProblems, sectionRuledSettings } from './section-links.ts';
+import { hasProductSetting, linksToProduct } from './selling/product-link.ts';
 import { CREATOR_SELLING_WORDS } from './selling-copy.ts';
 
 /**
@@ -302,12 +305,37 @@ export function blockPanel(type: string): BlockPanel | undefined {
   };
 }
 
+/** Whether a saved `sell` ref names one of the creator's own items. */
+const isCreatorProduct = (ref: unknown) => {
+  const clean = cleanSellRef(ref);
+  return clean !== null && sellKind(clean) === 'item';
+};
+
 /**
- * Whether a block sells or collects visitors' details, from its registry
- * entry, for the reminder to add a Privacy policy (#10). Any block ui knows,
- * offered in the editor or not.
+ * Whether a section sells: linked to a real product by any of its product
+ * settings, at any depth (src/lib/selling/product-link.ts). The one check
+ * for every section, so one ui adds later with a product setting needs
+ * nothing here. A typed price with no product isn't a sale.
  */
-export const detailsKind = (type: string) => detailsKindOf(blockInfo(type));
+export function sellsProduct(type: string, props: unknown): boolean {
+  const settings = blockInfo(type)?.settings ?? [];
+  return linksToProduct(settings, props, isCreatorProduct);
+}
+
+/**
+ * Whether a section sells or collects visitors' details, from its registry
+ * entry and its saved settings, for the reminder to add a Privacy policy
+ * (#10). A section that can sell counts only once it's linked to a product
+ * (B4). Any block ui knows, offered in the editor or not.
+ */
+export function detailsKind(block: { type: string; props?: unknown }) {
+  const info = blockInfo(block.type);
+  const linked =
+    info && hasProductSetting(info.settings)
+      ? sellsProduct(block.type, block.props)
+      : undefined;
+  return detailsKindOf(info, linked);
+}
 
 /** What a new block of `type` starts with: empty lists, nothing made up. */
 export function newBlockProps(

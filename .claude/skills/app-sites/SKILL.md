@@ -275,9 +275,15 @@ layouts, preview })` inside `CreatorTheme`.
   (PackCheckout's `consent` slot sits there). Not drawn anywhere yet: no
   form or shop block is offered and live pages run no forms. Wire them in
   when such a block is added.
-- The privacy reminder (editor, Publish) uses `detailsKind` (ui registry:
-  `onSubmit` = collects details, `sellState`/`renderBuy` or a selling form
-  = sells). It never blocks a publish.
+- The privacy reminder (editor, Publish, `publish_site`'s
+  `privacy_reminder`) uses `detailsKind(block)` (ui registry: `onSubmit` =
+  collects details, `sellState`/`renderBuy` or a selling form = can sell).
+  A block that can sell sells only once one of its product settings, at any
+  depth, holds a real product ref: `sellsProduct(type, props)` in
+  `src/lib/blocks.ts`, over `src/lib/selling/product-link.ts` (B4). Use
+  that one check wherever "does this section sell" comes up, so a new
+  section with a `type: 'product'` setting needs nothing more. It never
+  blocks a publish.
 
 ## The separate CSS build
 
