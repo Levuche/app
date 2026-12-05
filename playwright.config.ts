@@ -14,7 +14,9 @@ import { defineConfig, devices } from '@playwright/test';
  * - Against a deployed site, such as a pull request's preview link:
  *   `E2E_BASE_URL=https://pr-12-levuche-app-dev.levuche-com.workers.dev npm run e2e`.
  *   Nothing is started locally then, and the tests that need the stand-in
- *   server are skipped.
+ *   server are skipped. Preview links are behind Cloudflare Access, so the
+ *   specs that run there import `test` from e2e/fixtures.ts, which sends the
+ *   Access service token (CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET).
  */
 const baseURL = process.env.E2E_BASE_URL?.replace(/\/+$/, '');
 const port = 3100;
