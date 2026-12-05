@@ -236,7 +236,9 @@ export default async function SitePage({ params, searchParams }: Props) {
                   Your changes aren’t live yet
                 </h2>
                 <p className="m-0">
-                  Visitors still see the page as you last published it.
+                  {offline
+                    ? 'Your page is taken down, so visitors see it once an admin puts it back online.'
+                    : 'Visitors still see the page as you last published it.'}
                 </p>
                 <Link
                   href={`/sites/${workspaceId}/publish`}

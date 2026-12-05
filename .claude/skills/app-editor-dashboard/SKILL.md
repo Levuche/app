@@ -173,7 +173,10 @@ what's my link. Visits and clicks join as a fourth with #27.
   online"); `publish` when live or taken down with changes
   (`data-next="publish"`, primary link "Review and publish"; changes are
   `hasDraftChanges(site) || policiesChanged(written)`, as on Publish, so a
-  policy published but not live yet counts); `setup` while
+  policy published but not live yet counts; on a taken-down page, which
+  only an editor who isn't an admin gets here, it says visitors see it
+  once an admin puts it back online, not that they still see the last
+  version); `setup` while
   first steps aren't done (and not paused) → `FirstSteps`. None when all is
   done. Changes waiting to go live beat optional setup (a live page with
   no policies yet still says "Review and publish" first). Tests that mean
@@ -951,7 +954,10 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   `PayoutsPaused` note (`data-payouts-paused`) above the form.
 - All clear: `SellingSummary` ("Selling on this page", one
   `data-sale-row` per section) and the button reads "Publish and put N
-  things on sale" (`publishLabel`). "You get about" joins each row once kit
+  things on sale" (`publishLabel`). It is `PressOnce`
+  (`src/components/press-once.tsx`): disabled and reading "Publishing…"
+  while the form is sent, so a double press doesn't publish a copy as
+  the next version. "You get about" joins each row once kit
   releases `feeSplit` (#189). The hidden `sellingSeen` is `salesSeen`;
   `publishSite` answers `done=selling-changed` when the sales differ, and
   `done=selling-<code>` / `selling-cant-check` when a gate holds

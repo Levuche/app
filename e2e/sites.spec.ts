@@ -319,6 +319,39 @@ test('an admin takes a live site down and puts it back', async ({
   await expect(page.locator('[data-status="live"]')).toHaveText('Live');
 });
 
+test('an editor of a page that’s taken down isn’t told visitors see it', async ({
+  page,
+  request,
+}) => {
+  const handle = newHandle();
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Down for now', handle);
+  makeLive(handle);
+  expect(
+    (await request.post(`${MOCK}/e2e/paid`, { data: { workspaceId: id } })).ok()
+  ).toBe(true);
+  await page.goto(`/sites/${id}/settings?open=more`);
+  await page.getByRole('button', { name: 'Take your page down' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Put back online' })
+  ).toBeVisible();
+
+  // An editor can't put it back, so their next step is publishing, and it
+  // says visitors don't see the page at all for now.
+  const editor = newCreator();
+  const added = await request.post(`${MOCK}/e2e/members`, {
+    data: { workspaceId: id, session: editor, role: 'editor' },
+  });
+  expect(added.ok()).toBe(true);
+  await signInAs(page, editor);
+  await page.goto(`/sites/${id}`);
+  const next = page.locator('[data-next="publish"]');
+  await expect(next).toContainText(
+    'Your page is taken down, so visitors see it once an admin puts it back online.'
+  );
+  await expect(next).not.toContainText('Visitors still see the page');
+});
+
 test('an admin deletes the page and brings it back within 30 days', async ({
   page,
 }) => {

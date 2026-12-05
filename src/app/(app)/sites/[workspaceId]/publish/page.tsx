@@ -5,6 +5,7 @@ import { BuyButton } from '@/components/buy-button';
 import { TrackOutcome } from '@/components/track-outcome';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
+import { PressOnce } from '@/components/press-once';
 import { PrivacyReminder } from '@/components/privacy-reminder';
 import {
   PayoutsPaused,
@@ -344,12 +345,12 @@ export default async function PublishPage({ params, searchParams }: Props) {
                       What changed, for your version history.
                     </p>
                   </div>
-                  <button
-                    type="submit"
+                  <PressOnce
                     className={buttonClasses('primary', 'self-start')}
+                    busy="Publishing…"
                   >
                     {publishLabel(check, 'Publish')}
-                  </button>
+                  </PressOnce>
                 </form>
               ) : null}
             </>
