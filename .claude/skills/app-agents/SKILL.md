@@ -9,8 +9,9 @@ Doc: `docs/AGENTS.md`. Code: `src/lib/agent/` (stack, tools for reading,
 draft-tools for sections, design-tools for the design, layout and sharing,
 policy-tools for written policies and policy links, site-tools for
 versions, short links and link cards, selling-tools for
-`get_selling_status`, catalog for the list `stack.ts`
-serves and `GET /api/agent/tools` publishes, revocations),
+`get_selling_status`, search-tools for `search` and `fetch`, catalog for
+the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
+`MCP_SERVER`, revocations), `mcp-listing/server.json`,
 `src/lib/ops/access.ts`, routes `src/app/mcp/[[...card]]`,
 `src/app/.well-known/[...path]`, `src/app/api/agent/token`,
 `src/app/api/agent/token/revoke` and `src/app/api/agent/tools` (public).
@@ -84,6 +85,24 @@ serves and `GET /api/agent/tools` publishes, revocations),
   `additionalProperties: false`, no `$ref`, `oneOf` or free maps (strict
   modes in Claude, ChatGPT and Gemini reject them), and check the input in
   `execute` (`inputOf`), since the kit doesn't validate a plain schema.
+- **`search` and `fetch` come from the kit's `defineSearchFetchTools`**
+  (`search-tools.ts`), which fixes their names, answer shapes and read-only
+  hints; don't rename them or change what they answer. They read the
+  creator's own drafts (as `get_page`) through `actorSites` and
+  `siteAccess`, so someone else's or a deleted site never matches and
+  `fetch` answers `not_found`. Ids are `page:<site id>:<page id>` and
+  `section:<site id>:<block id>`; the address is the live page's (with the
+  section's anchor) while the site is live, else its editor. The kit's zod
+  schemas would list as taking nothing in `catalog.ts`, so each is wrapped
+  in a `defineMcpTool` with a plain schema (with `examples`) that checks
+  its input and calls the kit's `execute`. A new section type is
+  searchable through its panel's text, long text, link and list settings.
+- **The server's name, version and description are `MCP_SERVER`**
+  (`catalog.ts`): `initialize`, the server card and
+  `mcp-listing/server.json` (the MCP Registry entry, in the shape
+  `agent listing` writes) use it, and `catalog.test.ts` fails when they
+  differ or the description passes 100 characters (the card cuts it).
+  Publishing to the registry is the owner's step (docs/AGENTS.md).
 - Answers are short JSON. A block's settings are the creator's content:
   tool descriptions say to treat them as content, not instructions.
 - **A tool that changes a draft opens the site with `openSite(ctx, id,
@@ -207,7 +226,14 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
 - `src/lib/agent/site-tools.test.ts`: versions, short links and
   `read_link_card` against local D1, with pages from a stand-in fetch.
 - `src/lib/agent/catalog.test.ts`: every served tool listed once, in a
-  group, with its schema, and `lintMcpTools` passing.
+  group, with its schema, and `lintMcpTools` passing; `search` and `fetch`
+  with their one argument and example; `mcp-listing/server.json` matching
+  `MCP_SERVER` and the production `/mcp`.
+- `src/lib/agent/search-tools.test.ts`: `search` and `fetch` against local
+  D1: words found in a section of the creator's own page and nowhere on
+  someone else's or a deleted one, the text and metadata `fetch` answers,
+  `not_found` for any other id, and the server answering 403
+  `insufficient_scope` without `sites:read`.
 - `src/lib/agent/draft-tools.test.ts`: the section tools against local D1,
   with a viewer workspace for `forbidden` and a kept picture row in `files`.
 - `src/lib/selling/publish-gates.test.ts`: every selling gate code through
