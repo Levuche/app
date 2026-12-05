@@ -45,6 +45,7 @@ import {
   blockPanel,
   isSellingBlock,
   readyProps,
+  sectionHeading,
   type EditorBlockType,
 } from '@/lib/blocks';
 import type { Block } from '@/lib/db';
@@ -134,7 +135,7 @@ function drawBlock(
       const Drawn = PLAIN_BLOCKS[type] as ComponentType<
         Record<string, unknown>
       >;
-      return <Drawn {...props} />;
+      return <Drawn {...props} {...sectionHeading(type, inEditor)} />;
     }
   }
 }

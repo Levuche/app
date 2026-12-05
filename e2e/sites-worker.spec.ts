@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { livePage, newCreator, signInAs, SITES } from './live-page';
+import { APP, livePage, newCreator, signInAs, SITES } from './live-page';
 
 // The levuche.page Worker (sites/) in the end-to-end run (#185):
 // playwright.config.ts starts it with wrangler dev on port 3102, sharing
@@ -31,4 +31,44 @@ test('a page published in the app is read back from the sites Worker', async ({
   // A handle nobody has is not a page.
   const free = await request.get(`${SITES}/${handle}x`);
   expect(free.status()).toBe(404);
+});
+
+test('a live page’s section titles are h2 under the profile’s h1 (#287)', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const { id, handle } = await livePage(page, request, 'Heading levels');
+
+  // A map, whose place is drawn as a title (ui's own level is h3).
+  await page.goto(`${APP}/sites/${id}/edit`);
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  const sheet = page.getByRole('dialog', {
+    name: 'Add a section',
+    exact: true,
+  });
+  await sheet.getByLabel('Find a section').fill('map');
+  await sheet.locator('[data-section="map-card"]').click();
+  await expect(sheet).toBeHidden();
+  await page
+    .locator('[data-editor-block="map-card"] [data-setting="place"] input')
+    .fill('Riverside studio');
+  await expect(page.locator('[data-save]')).toHaveText('Saved');
+  await page.goto(`${APP}/sites/${id}/publish`);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Version 2 is live.'
+  );
+
+  const html = await (await request.get(`${SITES}/${handle}`)).text();
+  const levels = [...html.matchAll(/<h([1-6])[\s>]/g)].map((m) => +m[1]);
+  // One h1 first, then no level skipped on the way down.
+  expect(levels[0]).toBe(1);
+  expect(levels.filter((level) => level === 1)).toHaveLength(1);
+  levels.forEach((level, i) => {
+    if (i) expect(level).toBeLessThanOrEqual(levels[i - 1] + 1);
+  });
+  expect(html).toMatch(/<h2[^>]*>(?:(?!<\/h2>).)*Riverside studio/s);
 });

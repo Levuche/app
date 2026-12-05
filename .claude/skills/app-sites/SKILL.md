@@ -183,6 +183,10 @@ layouts, preview })` inside `CreatorTheme`.
 - `src/components/page-blocks.tsx` `pageBlocks(blocks)` → `readyProps`
   (safe links, https or uploaded pictures, unfinished items dropped; a
   block missing required fields is left off the live page).
+- Outline: the profile's name is the live page's one h1; every section
+  whose registry `appOnly` lists `headingAs` gets `h2` there through
+  `sectionHeading` in `src/lib/blocks.ts` (#287). In the editor sections
+  keep ui's own level and the profile is a `p`.
 - `preview` renders a `div`, not `main`.
 
 ## Policies (#10)
