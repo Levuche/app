@@ -93,7 +93,11 @@ always go through your sections in the order of your Sections list.
   change the card's link, choose **Read the page again** in the card's
   settings: the title, line, picture and icon the page has now replace the
   card's, and anything the page doesn't have stays as you left it. Your
-  live page changes when you next publish. The [component
+  live page changes when you next publish. A pasted song, video or post
+  fills in its title and cover picture the same way. On your live page it
+  shows that cover with a link to play it on its own site; one with no
+  cover, a calendar and a booking page shown in the page appear there as a
+  link instead. The [component
   gallery](https://levuche.com/components) shows every section in each of
   its styles; press **Copy link** on one and paste it in the editor to add
   that section as shown, with your own pictures to add. To

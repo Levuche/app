@@ -96,6 +96,25 @@ export const LINK_BLOCKS = [
   'booking-embed',
 ] as const;
 
+/**
+ * The players a pasted link adds (paste-link.ts): each plays one service's
+ * link, and gets its title and cover read when the link is added (#255),
+ * since a live page shows the cover and a link out, not the player.
+ */
+export const PLAYER_BLOCKS = [
+  'youtube-video',
+  'spotify-embed',
+  'soundcloud-embed',
+  'apple-music-embed',
+  'deezer-embed',
+  'tiktok-video',
+  'instagram-post',
+  'link-embed',
+] as const satisfies readonly (typeof LINK_BLOCKS)[number][];
+
+export const isPlayerBlock = (type: string) =>
+  (PLAYER_BLOCKS as readonly string[]).includes(type);
+
 /** Every block the editor can put on a page, and save. */
 export const OFFERED_BLOCKS = [...EDITOR_BLOCKS, ...LINK_BLOCKS] as const;
 export type EditorBlockType = (typeof OFFERED_BLOCKS)[number];

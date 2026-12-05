@@ -891,6 +891,17 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   Dismiss; Ctrl/Cmd+Z outside a field also undoes while it shows.
   "Removed X." goes after 5 s. Blocks start with only the link, so most
   show "Add what it is to show this block." until typed.
+- Player (#255, `PLAYER_BLOCKS` in `blocks.ts`): `addFromLink` posts
+  `{ link, kind: 'player' }` to the same link-card route, which calls
+  `playerDetails` (`src/lib/player-details.ts`): the service's keyless
+  oEmbed (`OEMBED`: YouTube, Spotify, SoundCloud, TikTok, Vimeo, Loom;
+  Apple Music, Deezer and Instagram have none open) for `title` and
+  `thumbnail_url`, then the page's og tags for what's missing, picture kept
+  with `keepPicture`. YouTube gets its title only (its cover is copied at
+  publish, `video-covers.ts`). `fillPlayer` in `link-details.ts` sets
+  `title`/`poster` only where empty, and the note's "Add …" is worked out
+  again after. e2e answers player reads with an error in `openEditor`, so
+  no test reaches the web; a test that wants a read routes it itself.
 - Link card (#5): starts with `{ href, title: site name }`, then
   `fillFromPage` fetches `POST /api/sites/[workspaceId]/link-card`
   (`{ link }`, JSON only, same site only) and gets `{ ok }` or `{ error }`.
