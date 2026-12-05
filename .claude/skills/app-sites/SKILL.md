@@ -40,7 +40,7 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 | State      | Shows                                                         | HTTP |
 | ---------- | ------------------------------------------------------------- | ---- |
 | `free`     | "This address is free" + "Make it yours" (app `/new?handle=`) | 404  |
-| `none`     | reserved: "No page here"                                      | 404  |
+| `none`     | not claimable (`handleProblem`, #251): "No page here"         | 404  |
 | `not-live` | "Not live yet"                                                | 404  |
 | `offline`  | "Not available" (owner took it offline)                       | 404  |
 | `paused`   | "Not available"                                               | 404  |
