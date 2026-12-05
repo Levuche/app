@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AgentChangeList } from '@/components/agent-change-list';
+import { PressOnce } from '@/components/press-once';
 import { dashboardActor, type Fresh, freshRequest } from '@/lib/agent/confirm';
 import { actorSite } from '@/lib/agent/held';
 import {
@@ -38,6 +39,10 @@ function outcomeWords(request: AgentRequest) {
     return typeof outcome.message === 'string'
       ? outcome.message
       : 'It didn’t work.';
+  if (request.status === 'running')
+    return 'It started and hasn’t finished yet. Refresh this page in a moment to see what came of it.';
+  if (request.status === 'cancelled')
+    return 'The agent was disconnected, so nothing happened.';
   if (request.status !== 'done') return null;
   const at = typeof outcome.address === 'string' ? outcome.address : null;
   if (request.tool === 'publish_policy' && typeof outcome.version === 'number')
@@ -152,7 +157,9 @@ export default async function AgentRequestPage({
           ? 'Something changed while you were looking. Look it over again before you confirm.'
           : said === 'cant'
             ? 'This can’t happen now, so nothing changed.'
-            : ''}
+            : said === 'error' && waiting
+              ? 'Levuche couldn’t confirm this just now, so nothing happened and it’s still waiting for you. Try Confirm again in a moment.'
+              : ''}
       </p>
 
       <section
@@ -224,25 +231,25 @@ export default async function AgentRequestPage({
           {fresh?.ok ? (
             <>
               <input type="hidden" name="seen" value={fresh.seen} />
-              <button
-                type="submit"
+              <PressOnce
                 formAction={confirmAgentRequest}
                 className={buttonClasses('primary')}
+                busy="Confirming…"
               >
                 {request.tool === 'buy_site' ||
                 request.tool === 'buy_section_pack'
                   ? 'Confirm and go to checkout'
                   : 'Confirm'}
-              </button>
+              </PressOnce>
             </>
           ) : null}
-          <button
-            type="submit"
+          <PressOnce
             formAction={declineAgentRequest}
             className={buttonClasses(fresh?.ok ? 'outline' : 'primary')}
+            busy="Declining…"
           >
             Decline
-          </button>
+          </PressOnce>
         </form>
       ) : null}
 
