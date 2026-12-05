@@ -358,8 +358,23 @@ what's my link. Visits and clicks join as a fourth with #27.
   whether the page colour is dark, and `BACKGROUND_PRESETS`, four light then
   four dark) as `aria-pressed` buttons in a group named "Ready accent
   colours" / "Ready page colours" (keep "Buttons and links" and "Page
-  background" out of those names: e2e finds the pickers by label). A test
-  checks each ready accent reads at 3:1 and `withAccent` keeps it as is. The page background is
+  background" out of those names: e2e finds the pickers by label, exact).
+  Beside each picker is a box for its code ("Buttons and links: colour
+  code", `hexCode` reads #rgb or #rrggbb with or without #, Enter or
+  leaving it applies, a wrong code says so and changes nothing). A test
+  checks each ready accent reads at 3:1 and `withAccent` keeps it as is.
+  The colour the creator picked is kept (#247): `withAccent` records it in
+  `design.picked` (`light`, and `dark` for a page with two versions;
+  `readDesign` keeps hex codes only, `designTheme` drops it), the field
+  shows `pickedAccent`, and `accentMoved` gives the shades the page uses
+  where `fixContrast` moved it (buttons 3:1, links 4.5:1), which the note
+  under the field names ("Shown a shade darker on your page so buttons and
+  links stand out: …"). `pageForPicked` finds the first `BACKGROUND_PRESETS`
+  colour that shows buttons exactly as picked, offered as "Keep it as
+  picked on a … page". `withBackground` and `withScheme` fit the pick to
+  the new page afresh, so it comes back as picked where it reads;
+  `withLook` and `withLookColors` forget it. Keeping the exact colour on
+  any page (a border doing the contrast work) needs ui's buttons first. The page background is
   `SiteTheme.background` (ui 0.8.0): `readDesign` keeps glow, gradient,
   pattern and picture through ui's `cleanPageBackground`, a picture only
   on https or uploaded here (`isPictureAddress` in `src/lib/pictures.ts`,
@@ -516,9 +531,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     "Back to sections" returns focus to its row with the search kept.
     The lock (`[data-pack-lock]`, PackLockFlow, #196) reads "[Pack] pack ·
     [price] for this page" (`packLockLine`), the price from the pack's
-    Buildbase offer (`packsShown`), or the pack's name alone when there is
-    no offer or Buildbase couldn't list them; "[Pack] pack · on this page"
-    once owned. The note sends the creator to Settings > Section packs
+    Buildbase offer (`packsShown`), "[Pack] pack · coming soon" when there
+    is no offer (production today), or the pack's name alone when what the
+    page owns can't be read; "[Pack] pack · on this page" once owned.
+    With no offer, the note, Settings > Section packs ("Coming soon" in its
+    row and on each pack) and the help guides (`publishing.md`,
+    `editing.md`) say packs are coming soon, not "not on sale" (owner, 4 Dec
+    2026: show what isn't there yet as upcoming). The note sends the creator to Settings > Section packs
     ("See section packs") to buy. Adding locked sections to the draft and
     Publish's `pack-missing` line come with #197; until then nothing locked
     can reach a page. The Media pack's players stay unlocked, added from a
@@ -536,9 +555,22 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   video, Text, Trust, Contact, Places and codes), and `findSections` (word
   starts, names first, `searchWords` from help). Only blocks that draw the
   same on a live page, which runs no script: `section-menu.test.ts` fails
-  for one that is `client`, needs fetched data or a form, has a needed
-  setting the panel can't show, or draws a `<button>`, `<form>` or
-  `<iframe>` (Profile's motion pause button aside). Selling cards
+  for one that is `client`, needs fetched data or a form, or has a needed
+  setting the panel can't show. `no-script-sections.test.ts` (#254) draws
+  every block the editor can add (`OFFERED_BLOCKS`: Add, Paste and
+  agents) with `renderToStaticMarkup`, with its least settings, every
+  setting, and each choice and toggle in turn (samples after ui's
+  `e2e/setting-samples.ts`), and fails when a press isn't an `<a>` with a
+  real address (`https`, `mailto:`, `tel:`, `sms:`, a site path, `#id`, or
+  `data:` with `download`) or anything needs a script (`<button>`,
+  `<dialog>`, `<form>`, `<iframe>`, `<script>`, `<textarea>`, `<input>`,
+  `<select>`, `role="button"`, `data-action` off a link, ui's button look
+  on a `<span>`). The checker is `src/test/no-script.ts`. Its `KNOWN` list
+  holds the sections ui still draws with a script, each with its ui issue
+  and the problems it may show: Profile's pause button (ui#158), the
+  Message button's hidden link and editable message (ui#148), and Booking
+  page and Tickets pop-ups (ui#146). A third test fails once ui fixes one,
+  so it comes off the list and is held to every rule again. Selling cards
   (booking, membership) link to `href` while `sell` waits on #28.
   Selling sections (#186): `SELLING_CHOICES` (today Featured product,
   `featured-pack`) are listed only when `sellingVisible(site, env)` is
@@ -546,7 +578,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `selling` to `PageEditor` and on to `SectionPicker`, which uses
   `sectionChoices`/`shownGroups`/`findSections` with `{ selling }`. They
   carry `soon: true`, so `canAdd` is false: picking one opens a note
-  ("Putting things on sale comes next…", `data-section-soon`) with Back
+  ("Putting things on sale is coming soon…", `data-section-soon`) with Back
   to sections. Their name, line ("One product with a Buy button",
   PackLockFlow), group label and that note come from
   `src/lib/selling-copy.ts` (below). The kill switch never hides them; it only stops orders.
@@ -571,7 +603,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `PLAIN_BLOCKS` component in `src/components/page-blocks.tsx` (drawn with
   readyProps as they are). The settings panel is
   generated from ui's registry (`blockInfo`, `LOOK_SETTINGS`); a new ui prop
-  shows up by itself. Fields carry `data-setting` paths;
+  shows up by itself. `NOT_YET` (in `blocks.ts`) leaves out settings ui has
+  that Levuche doesn't fill in yet, and `NOT_YET_WORDS` rewords a choice
+  that would promise them: the social card's `postLimit` and `postRatio`,
+  and "Large (latest posts coming soon)", until #5 fetches posts (#260).
+  `blockProblems` asks a social card for a username its platform can make
+  a link from, or an address of its own (`socialCardProblem`; Discord and
+  Spotify always need the address). Fields carry `data-setting` paths;
   `src/lib/edit-paths.ts` reads and sets values by path, so a part picked on
   the page focuses its field.
 - Settings controls (#174, milestone "Compact settings", plan in #173):
@@ -591,8 +629,8 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   picked-part focus skips `button[data-help]`). The control names the help
   in `aria-describedby` even while it's hidden. Long text starts two lines
   tall and grows (`field-sizing-content`, up to `max-h-64`). Saved values
-  must not change in this work; agents' schema (`settingsToJsonSchema`)
-  isn't touched. Add a new field type as a new file plus one `case`.
+  must not change in this work. Add a new field type as a new file plus
+  one `case`.
 - Which tab a setting is on: `settingPanel(field)` in
   `src/lib/setting-panels.ts` (ui's `panel` hint first, shipped in ui
   0.12.0; then name lists; then type: colour, number and optional choices
@@ -723,17 +761,53 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
 - `creator-header` renders `headingAs="p"` in the app so the screen's h1
   stays unique; creator pages inside the app reset to `text-base`.
 
+- How much a setting holds (#261): `TEXT_LIMITS` in
+  `src/lib/field-limits.ts` (text 300, link and picture 2,000, long text
+  5,000; ui's registry has no lengths yet). The boxes take `textLimit` as
+  `maxLength` and show "285 of 300 characters" (`LengthCount` in
+  `settings/parts.tsx`, named in `aria-describedby`) from nine tenths of
+  it. The server checks again: `savedProps` refuses a longer value and
+  the save action says which (`saveProblem`: "Name is 3,000 characters
+  long. Keep it to 300."); `blockProblems` lists it at Publish;
+  `settingsProblems` and the agent schema's `maxLength` cover agents.
+  Save contact's Email and Phone (`contactKind`: a text setting named
+  `email` or `phone`) are checked with ui's `cleanEmail` and `cleanPhone`
+  under the box once it's left (with an email or phone keyboard), at
+  Publish and for agents. Never write a second limit or checker in a
+  control: change `field-limits.ts`.
 - A link or picture field (`settings/text.tsx`, `settings/picture.tsx`) completes an address
   typed without its start ("example.com/cakes") to `https://…` when the
   field is left, with `fullLink` in `src/lib/full-link.ts` (only a name
   with a dot and a letter ending; mailto:, tel:, /paths, #anchors, emails
-  and words are left alone). A link that's still not one after leaving
-  says so under its field, not only in the publish list's "Fix links".
+  and words are left alone). A link field (not a picture) first runs
+  `contactLink`: an email address becomes `mailto:` and a phone number
+  (7 to 15 digits) `tel:` (#286). A link that's still not one after leaving
+  says so under its field, not only in the publish list's "Fix links";
+  `contactAdvice` words it for an email or phone number, never "start it
+  with https://". A web link with a login (`https://name@mail.com`,
+  `linkLogin`) opens the mail site's home page, so `fitsValue` refuses it
+  and it never reaches the live page.
   Policy links (`policy-actions.ts`) and short-link targets
   (`short-link-actions.ts`) run the same `fullLink` on the server before
   their checks. `legal.ts` and `short-links.ts` keep no imports, so it's
   applied in the actions, not there. Form errors say "Fix what's marked.",
   not "below": the marked box is usually above the message.
+- Each section's own rule for its link (#249): `sectionFieldProblem(type,
+props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
+  for that section (`youtubeId`, `spotifyEmbed` and the other players,
+  `calendarEmbed`/`ticketsFor` or https, `cleanMessageTarget` for the
+  Message card's `to` by `channel`) and says what's wrong in plain words
+  (a channel or playlist in a YouTube section, another service's link, a
+  short Share link, a profile, a number a message can't go to). The editor
+  passes it to `SectionSettings` as `fieldProblem`, which provides it as
+  the `FieldRule` context (`components/settings/parts.tsx`); `TextControl`
+  shows it under the box once it's left (after the "isn't a full link"
+  check, with `aria-invalid` and the same error id). `blockProblems` lists
+  it for Publish and `settingsProblems(type, props, current)` refuses an
+  agent's change, checked against the section as it will be
+  (`sectionRuledSettings`: changing a Message card's channel alone checks
+  the number already there). A new section whose link ui parses needs a
+  `PLAYERS` entry or a rule in `sectionFieldProblem`.
 
 ### Pasting a link (#12)
 
@@ -743,8 +817,21 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
 youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   `socialProfileHref` round-tripped (the platform's address for the handle
   in the link must be the same address) for profiles. Keep no list of
-  sites in the app: a site ui doesn't know becomes a link. If a booking or
-  map link should be told apart, that parser belongs in ui first.
+  sites in the app: a site ui doesn't know becomes a link. Two lists are
+  the exception, in `src/lib/section-links.ts` (#249): `BOOKING_PAGES`
+  (`isBookingPage`), as ui frames any https page as a booking page, so
+  Booking page is offered only for a booking service's page, and first;
+  and `SHORT_SHARE_HOSTS` (`shortShareService`), the apps' short Share
+  links, which `pasteLink` sends to `openShortLink`: POST
+  `/api/sites/[workspaceId]/share-link` (`share-link-read.ts`: `SITE_EDIT`,
+  `linkReadsUsedUp`) runs `openShareLink` (`share-links.ts`), which follows
+  up to 5 redirects by hand, checking each with `canFetchLink`, stops at the
+  first address the service's own player takes (or a last page's canonical
+  / og:url that it takes), and drops share trackers (`si`, `utm_*`,
+  TikTok's `_r`/`_t`…) when the link still plays without them. The note
+  says "Opening the … Share link…", then the player is added as any pasted
+  link; on failure nothing is added and the note says to open it and paste
+  the full link. A map parser still belongs in ui first.
 - Component links from the public gallery (website `/components`) come
   first: `componentChoice` reads them with ui's `readComponentLink`, only
   from `COMPONENT_LINK_ORIGINS` (levuche.com, www, dev.levuche.com), only
@@ -754,8 +841,8 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   (`galleryUrl` in `src/lib/site.ts`: `${websiteUrl}/components`,
   levuche.com in production, the dev site everywhere else).
 - One choice (player, calendar, tickets) is added at once; more (profile:
-  card or link; any other page: link, link card, booking page, map, QR
-  code) open
+  card or link; a booking service's page: booking page, then the rest; any
+  other page: link, link card, map, QR code) open
   `LinkMenu` (`edit/link-menu.tsx`): `role="menu"` with `menuitem`s named
   by their label and described by their hint, first item focused, arrows,
   Home/End, Escape, Cancel or a click outside close it and focus goes back.
@@ -899,7 +986,11 @@ Publish.
 
 Under the Page tab; h1 always "Publish". `publishProblems(draft, kept)`
 (`src/lib/publish.ts`) lists "Needs a fix" items linking to
-`edit?block=<id>`; Publish shows only when none. It also flags an uploaded
+`edit?block=<id>`; Publish shows only when none. `blockProblems` names
+numbers out of range, fractions where a field steps in whole numbers
+(`wholeOnly`, so 2.5 rows) and colours ui can't use, at any depth
+(`unusableValues`: "“7” for stars in quote 2 won’t show. Use a whole number
+from 1 to 5.", #257); `readyProps` leaves them out of the page. It also flags an uploaded
 picture no longer kept for the page (`kept` from `keptFiles` over
 `draftFiles`; `MISSING_PICTURE` on that block) and colours too faint to
 read (`designProblems`, ui's `contrastIssues`, one `Design` item linking to
@@ -915,7 +1006,12 @@ Publish sheet, list the policies (`PolicyPins`, `policies/policy-pins.tsx`):
 each published one ticked at its newest version, drafts as "not included,
 publish it first". A hidden `policies` field marks that a choice was made,
 so `chosenPolicies(form)` reads none ticked as none, and no field as all.
-Earlier versions (Settings → More) list each version's policies. Right after publishing, a `data-live-link` card
+Earlier versions (Settings → More) list each version's policies.
+Before `store.publish`, `videoCovers` (`src/lib/video-covers.ts`, #262)
+copies YouTube's cover for each video section with none into the site's
+pictures and passes it as `covers`: the version shows it, the draft keeps
+what the creator chose (`withCovers` in `db.ts`). Agents' `publish_draft`
+does the same. Right after publishing, a `data-live-link` card
 "Your page is live" with the link and a primary Share. Earlier versions
 and the private link are in Settings → More. Outcome via `?done=`.
 
@@ -923,7 +1019,11 @@ What AI agents changed since the live version shows above the form, in a
 bordered `data-agent-changes` region "Changed by an AI agent"
 (`agentChangeLines`): one line per section with "See it"
 (`edit?block=<id>`) and each link written out ("Goes to …",
-`data-agent-link`), one line per page reordered. The form's hidden
+`data-agent-link`), one line per page reordered. A section's links include
+those written inside its text (`textLinks`, `RICH_TEXT` in `blocks.ts`:
+the `text` of a text section and of a policy page), so a link hidden in a paragraph is written out
+too, and `blockProblems` stops publishing when one won't open ("The link to
+“…” in your text won’t open", #258). The form's hidden
 `agentSeen` is the newest change listed; `publishSite` answers
 `done=agent-changed` and publishes nothing when a newer one exists. The
 editor's sheet shows "Look over the changes" (a link here) instead of its

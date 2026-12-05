@@ -118,9 +118,9 @@ export function packLockLine(
   shown: Pick<PackShown, 'name' | 'owned' | 'price'>
 ) {
   if (shown.owned) return `${shown.name} · on this page`;
-  return shown.price
-    ? `${shown.name} · ${shown.price} for this page`
-    : shown.name;
+  if (shown.price) return `${shown.name} · ${shown.price} for this page`;
+  // With no offer, no pack can be had yet; unread, say only its name.
+  return shown.owned === null ? shown.name : `${shown.name} · coming soon`;
 }
 
 /** The note under a pack sections' list in Add a section. */
@@ -130,7 +130,7 @@ export function packNote(shown: Pick<PackShown, 'name' | 'owned' | 'price'>) {
   if (shown.owned) return `This page has the ${shown.name}.`;
   if (shown.price)
     return `Buy the ${shown.name} for this page in Settings, under Section packs. Everything without a lock is free.`;
-  return 'Packs aren’t on sale yet. Everything without a lock is free.';
+  return 'Section packs are coming soon. Everything without a lock is free.';
 }
 
 /** What Settings says after a pack's checkout, from ?done= and ?pack=. */

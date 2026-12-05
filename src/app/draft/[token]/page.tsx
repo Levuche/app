@@ -43,7 +43,7 @@ export default async function DraftPreview({ params }: Props) {
         A preview of {siteAddress(found.handle)} before it&apos;s published.
       </p>
       <CreatorPage
-        blocks={pageBlocks(home.blocks)}
+        blocks={pageBlocks(home.blocks, undefined, { forVisitors: true })}
         frame={home.frame}
         theme={designTheme(readDesign(found.draft.theme))}
         footer={

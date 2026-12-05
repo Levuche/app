@@ -112,16 +112,24 @@ never reads the dashboard's cookie.
 
 The section tools (`src/lib/agent/draft-tools.ts`) need `SITE_EDIT` on the
 site as well, like the editor, and check strictly: a setting the section
-doesn't have, a value that doesn't fit (a link that won't open, a word
-outside a choice, a list item missing a part) or more items than a list
-takes is refused with `invalid_settings` and nothing is saved, where the
+doesn't have, a value that doesn't fit (a link that won't open, a link
+its section can't use, such as a YouTube channel in a video section or a
+name where a WhatsApp number goes, a word outside a choice, a number out of
+range or a fraction where the field takes whole numbers, a list item
+missing a part or with a part that doesn't fit, such as 7 stars out of 5,
+words longer than the setting takes, an email address or phone number that
+isn't one) or more items than a list takes is refused with
+`invalid_settings` and nothing is saved, where the
 editor keeps a half-typed value in the draft (`settingsProblems` in
 `src/lib/blocks.ts`). Required settings left empty aren't errors: the
 answer lists them as `still_needs`, and the section stays off the live
 page until they're filled. A picture must be one the site already keeps
 (`keptFiles`), or one the section already showed; an address from anywhere
 else is refused, so an agent can't put a stranger's picture or a tracking
-pixel on a page.
+pixel on a page. `get_section_schema` gives each typed setting's most
+characters as `maxLength` and in its description: 300 for words on one
+line, 2,000 for a link or picture address and 5,000 for long text, the
+same limits the editor's boxes have (`src/lib/field-limits.ts`).
 
 `upload_picture` (`src/lib/agent/picture-tool.ts`) is how an agent brings a
 picture in. It takes the picture's file itself as `data` (base64, a
@@ -225,7 +233,10 @@ The design tools (`src/lib/agent/design-tools.ts`) do what the editor's
 Design tab and Settings do, through the same helpers (`withLook`,
 `withScheme`, `withAccent`, `withBackground`, `withFont`,
 `withPageBackground`, `withPagePicture` and the rest in `src/lib/design.ts`),
-so colours stay readable and a look brings its own shapes. Only the tab's
+so colours stay readable and a look brings its own shapes. A colour too
+light or dark to stand out is answered as picked (`buttons_and_links`)
+with the shades the page uses (`buttons_shown_as`, `links_shown_as`), as
+the Design tab says under the field (#247). Only the tab's
 choices are taken: anything else is `invalid_arguments` and nothing is
 saved (`readDesign` alone would drop it quietly). A background picture must
 be one the site keeps, as for sections. A call that changes nothing isn't
@@ -349,7 +360,9 @@ when). The Publish screen lists those since the live version
 (`agentChangeLines` in `src/lib/publish.ts`), one line per section as it
 comes to now (added then changed is "added", added then removed is
 nothing), each with a link to it in the editor and up to five of its
-links written out in full, so a link's words can't hide where it goes. The
+links written out in full, so a link's words can't hide where it goes.
+Links written inside a section's text count too (`textLinks`), and one
+that won't open stops publishing until it's fixed. The
 editor's Publish sheet sends the creator there instead of publishing while
 any agent change is waiting. The Publish form carries the time of the
 newest change it listed (`agentSeen`); if an agent changed the draft after

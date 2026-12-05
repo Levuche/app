@@ -1,14 +1,30 @@
 'use client';
 
 import { isSafeHref } from '@levuche/ui';
-import { useId, useState } from 'react';
-import { fullLink } from '@/lib/full-link';
+import { useContext, useId, useState } from 'react';
+import { cleanLink } from '@/lib/clean-link';
+import {
+  CONTACT_ERRORS,
+  contactKind,
+  fitsContact,
+  showsCount,
+  textLimit,
+} from '@/lib/field-limits';
+import {
+  contactAdvice,
+  contactLink,
+  fullLink,
+  linkLogin,
+} from '@/lib/full-link';
 import {
   FieldRow,
+  LengthCount,
   asText,
   control,
   describedBy,
+  describedByAll,
   fallbackOf,
+  FieldRule,
   partIds,
   type ControlProps,
 } from './parts';
@@ -17,52 +33,83 @@ const PLACEHOLDERS: Partial<Record<string, string>> = {
   link: 'https://…',
 };
 
+/** What a phone keyboard shows for each kind of contact (#261). */
+const INPUT_MODES = { email: 'email', phone: 'tel' } as const;
+
 /**
  * Words on one line or a link: a box beside its label. A
  * link is completed to https:// when the box is left ("example.com/cakes"),
  * and one that still isn't a link says so under its row, not only in the
- * list of what's left to finish.
+ * list of what's left to finish. An email or phone setting (contactKind)
+ * is checked the same way with ui's checkers, and the count shows near
+ * the box's limit (#261). So does a link or number the section can't use
+ * (a channel in a video section, a number a message can't go to:
+ * FieldRule, #249).
  */
 export function TextControl({
   field,
   value,
   onChange,
   disabled,
+  path,
 }: ControlProps) {
   const id = useId();
+  const rule = useContext(FieldRule);
   const [left, setLeft] = useState(false);
   const typed = asText(value ?? fallbackOf(field));
   const isLink = field.type === 'link';
+  const kind = contactKind(field);
+  const limit = textLimit(field) ?? 300;
+  const done = left && typed.trim() !== '';
   const brokenLink =
-    isLink && left && typed.trim() !== '' && !isSafeHref(typed);
-  const error = partIds(id).error;
+    isLink && done && (!isSafeHref(typed) || linkLogin(typed) !== '');
+  const brokenContact =
+    kind !== undefined && done && !fitsContact(kind, typed.trim());
+  const wrong =
+    left && !brokenLink && !brokenContact ? rule(path, typed) : null;
+  const broken = brokenLink || brokenContact || Boolean(wrong);
+  const ids = partIds(id);
+  const counted = showsCount(typed.length, limit);
   return (
     <FieldRow
       id={id}
       field={field}
       labelFor={id}
       after={
-        brokenLink ? (
-          <p id={error} className="text-lv-danger text-small m-0 font-semibold">
-            That isn’t a full link. Start it with https://, or use mailto:, tel:
-            or a path such as /about.
-          </p>
-        ) : null
+        <>
+          {broken ? (
+            <p
+              id={ids.error}
+              className="text-lv-danger text-small m-0 font-semibold"
+            >
+              {brokenLink
+                ? (contactAdvice(typed) ??
+                  'That isn’t a full link. Start it with https://, or use mailto:, tel: or a path such as /about.')
+                : kind && brokenContact
+                  ? CONTACT_ERRORS[kind]
+                  : wrong}
+            </p>
+          ) : null}
+          <LengthCount id={id} length={typed.length} limit={limit} />
+        </>
       }
     >
       <input
         id={id}
         type="text"
-        inputMode={field.type === 'text' ? undefined : 'url'}
+        inputMode={kind ? INPUT_MODES[kind] : isLink ? 'url' : undefined}
         autoComplete="off"
-        spellCheck={field.type === 'text'}
+        spellCheck={field.type === 'text' && !kind}
         placeholder={PLACEHOLDERS[field.type]}
         className={control}
         value={typed}
         disabled={disabled}
-        aria-describedby={brokenLink ? error : describedBy(id, field)}
-        aria-invalid={brokenLink || undefined}
-        maxLength={field.type === 'text' ? 300 : 2000}
+        aria-describedby={describedByAll(
+          broken ? ids.error : describedBy(id, field),
+          counted && ids.count
+        )}
+        aria-invalid={broken || undefined}
+        maxLength={limit}
         onChange={(e) => {
           setLeft(false);
           onChange(e.target.value);
@@ -70,8 +117,10 @@ export function TextControl({
         onBlur={(e) => {
           setLeft(true);
           if (!isLink) return;
-          // "example.com/cakes" becomes https://example.com/cakes.
-          const full = fullLink(e.target.value);
+          // "example.com/cakes" becomes https://example.com/cakes, an
+          // email address mailto: and a phone number tel: (#286), without
+          // the parts an app adds to say who shared it (#290).
+          const full = cleanLink(fullLink(contactLink(e.target.value)));
           if (full !== e.target.value) onChange(full);
         }}
       />

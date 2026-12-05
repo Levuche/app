@@ -162,6 +162,38 @@ export interface PageSnapshot extends Pick<
   layouts: Record<string, unknown>;
 }
 
+/**
+ * Covers copied for YouTube sections at publish (#262, video-covers.ts), by
+ * section id: the video setting they were copied for, and the picture.
+ */
+export type VideoCovers = Readonly<
+  Record<string, { video: string; poster: string }>
+>;
+
+/**
+ * `snapshot` with each YouTube section in `covers` showing its cover, while
+ * it still has the same video and no cover of the creator's.
+ */
+function withCovers(snapshot: SiteSnapshot, covers: VideoCovers): SiteSnapshot {
+  if (Object.keys(covers).length === 0) return snapshot;
+  return {
+    ...snapshot,
+    pages: snapshot.pages.map((page) => ({
+      ...page,
+      blocks: page.blocks.map((block) => {
+        const cover = covers[block.id];
+        const props = block.props;
+        return cover &&
+          block.type === 'youtube-video' &&
+          props.video === cover.video &&
+          !(typeof props.poster === 'string' && props.poster.trim())
+          ? { ...block, props: { ...props, poster: cover.poster } }
+          : block;
+      }),
+    })),
+  };
+}
+
 /** A whole site, frozen: what a version holds and what the draft is now. */
 export interface SiteSnapshot {
   theme: Record<string, unknown>;
@@ -781,14 +813,20 @@ export function siteStore(
        * checks' current confirmations, pinned in version_sales. Only this
        * site's records are pinned.
        */
-      confirmationIds: readonly string[] = []
+      confirmationIds: readonly string[] = [],
+      /**
+       * YouTube's covers, copied for the sections that have none (#262):
+       * the version shows them; the draft stays as the creator left it.
+       */
+      covers: VideoCovers = {}
     ): Promise<number | null> {
       for (let attempt = 0; attempt < 3; attempt++) {
         const site = await get(siteId);
         if (!site || !['unpublished', 'live', 'offline'].includes(site.status))
           return null;
-        const snapshot = await readDraft(db, siteId);
-        if (!snapshot) return null;
+        const draft = await readDraft(db, siteId);
+        if (!draft) return null;
+        const snapshot = withCovers(draft, covers);
         const row = await db
           .prepare(
             'SELECT coalesce(max(number), 0) + 1 AS next FROM versions WHERE site_id = ?1'

@@ -32,19 +32,14 @@ Putting it at your link for everyone takes buying it once.
 Only a page's admins can buy. Your receipt is in **Settings**, under
 **Payment**.
 
-## Buy a section pack
+## Section packs (coming soon)
 
-Sections with a lock come in packs, such as the **Growth pack**. A pack is
-bought once for one page and works only there. Everything without a lock is
-free.
+Sections with a lock will come in packs, such as the **Growth pack**. A pack
+will be bought once for one page and work only there. Packs are coming soon:
+until then, sections with a lock can't go on a page, and everything without a
+lock is free.
 
-1. In **Settings**, open **Section packs**. Each pack shows what's in it and
-   its price for this page.
-2. Choose **Buy** on the pack, then pay on the secure checkout page.
-3. You come back to **Section packs**, which says the pack is yours.
-
-Only a page's admins can buy a pack. Your receipt is in **Settings**, under
-**Payment**.
+In **Settings**, **Section packs** shows what's in each pack.
 
 ## If something goes wrong
 

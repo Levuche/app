@@ -130,7 +130,9 @@ short link's clicks. Page views and clicks also go to Analytics Engine
   indexed. `levuche.page` itself shows a short intro to Levuche (what it
   does, Get started into the app, Learn more on levuche.com); `www` and
   any other path there redirect to it. The dev host's root shows the same
-  intro. The app shows and links each page's address with `siteAddress`
+  intro. Its price is read from Buildbase's public add-on list (the `site`
+  add-on), never typed in; when Buildbase doesn't answer, the intro names
+  no price. The app shows and links each page's address with `siteAddress`
   (`src/lib/handle.ts`): the dev build sets `NEXT_PUBLIC_SITES_PATH_HOST`
   (deploy.yml, same value as the Worker's `SITES_PATH_HOST`) so app-dev
   shows `sites-dev.levuche.com/<handle>`; unset, it's `<handle>.levuche.page`.
@@ -175,7 +177,10 @@ short link's clicks. Page views and clicks also go to Analytics Engine
   hidden from search sends `noindex` on every page and has no sitemap (see
   [Sharing and search](#sharing-and-search)).
 - **Safety.** A strict Content Security Policy (no scripts, no forms,
-  pictures and videos from https only), HSTS and no cookies. The app's
+  pictures and videos from https only), HSTS and no cookies. Nothing loads
+  from another site before the visitor presses it: a YouTube section's
+  cover is the creator's own or a copy of YouTube's kept with the site's
+  pictures when it was published (#262), never YouTube's from Google. The app's
   session cookie is for levuche.com, so it never reaches levuche.page.
   Every answer carries `Cache-Control: no-transform`, so Cloudflare adds
   nothing on the way out (its Web Analytics beacon, email obfuscation),
@@ -370,7 +375,9 @@ buying, or the publish form, which posts to the publish screen's
 with nothing to change.
 
 - **Which blocks:** `EDITOR_BLOCKS` in `src/lib/blocks.ts`, 23 core blocks
-  from @levuche/ui that draw the same on a live page (no script), in the
+  from @levuche/ui that draw the same on a live page (no script; checked by
+  `src/lib/no-script-sections.test.ts`, which lists the few ui still draws
+  with a script, each with its ui issue), in the
   "Add a section" sidebar, grouped and searchable (`src/lib/section-menu.ts`),
   which also lists the paid packs' sections locked, with their pack's name
   and its price for the page (#196), so none of them can reach a page until
@@ -382,8 +389,22 @@ with nothing to change.
   text field), or into "Paste a link" in the Add sheet, adds the block it fits, right
   after the selected block: a video or song plays in a player, a public
   calendar or an event page shows as itself, a social profile becomes a
-  card or a link, and any other page a link, a link card, a booking page,
-  map or QR code. A link card reads the page's title, description, preview
+  card or a link, a booking service's page (Calendly, Cal.com and the like,
+  `isBookingPage`) a booking page first, and any other page a link, a link
+  card, map or QR code. A short Share link (spotify.link, on.soundcloud.com,
+  vm.tiktok.com, link.deezer.com) is opened on the server first, following
+  its redirects with the same checks as a link card's page, and adds the
+  player for the full link it leads to (`src/lib/share-links.ts`, POST
+  `/api/sites/[workspaceId]/share-link`, #249); one that can't be opened adds
+  nothing and says how to get the full link.
+- **Each section's own link rule (#249):** `src/lib/section-links.ts` runs
+  ui's own parsers on the link a section was given (a YouTube section's
+  video, a player's link, a calendar's, tickets' or booking page's https
+  address, a Message card's number, username or email for its channel).
+  The editor says what's wrong under the box once it's left ("That's a
+  YouTube channel, not a video. For a channel, use a Social card."),
+  Publish lists it under "Needs a fix" (`blockProblems`), and an agent's
+  change is refused with the same words (`settingsProblems`). A link card reads the page's title, description, preview
   picture and icon on the server (#5, `src/lib/link-details.ts`) and keeps
   copies of the pictures, so the live page loads nothing from that site.
   **Read the page again** in the card's settings reads it afresh.
