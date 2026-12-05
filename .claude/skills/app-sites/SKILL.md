@@ -18,6 +18,7 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 | `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                                                    |
 | `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS                                    |
 | `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`) |
+| `structured-data.ts`                  | JSON-LD in a live page's head (#321): `creatorJsonLd`, `socialAccounts` (`structured-data.test.ts`)               |
 | `stats.ts`                            | page view and click points for Analytics Engine (`PAGE_STATS`); `deviceClass`, `referrerHost`, `record`           |
 | `site.css`                            | Tailwind entry with explicit `@source` lines                                                                      |
 | `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                    |
@@ -107,6 +108,19 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
   `X-Robots-Tag: noindex`, sitemap 404s, robots.txt still `Allow: /` with
   no Sitemap line (crawlers must read the noindex). The page cache key and
   ETag carry `h=0|1`, so flipping it needs no purge or publish.
+- JSON-LD (#321): `render.page` puts `creatorJsonLd(...)`
+  (`structured-data.ts`) in the head: `ProfilePage` with the creator as
+  `Person` (`profile()` of the page, else of the home page, else
+  the handle) and `sameAs` from `socialAccounts`, plus `WebSite` on the home
+  page. It reuses the page's `noindex` (a page kept to its link or a site
+  hidden from search), so those pages get none; policies, missing states
+  and the app's preview link never call it. `sameAs` reads the untagged
+  blocks through `readyProps`, from Social icons and Social card only (a
+  link list can hold anyone's links); full https only, deduplicated, paid
+  links and the site's own host left out. Always `Person`: nothing in a page
+  says it's a business yet. Write it only through `jsonLdScript`, which
+  escapes `<`, `>` and `&`. A data block runs nothing, so the CSP stays.
+  The dev Worker draws it too (its pages send `X-Robots-Tag: noindex`).
 - Tagging: `snapshot.settings.tagLinks` → `tagOutboundLinks()` on the
   blocks before drawing: any `href` to another host gets
   `utm_source=levuche&utm_medium=referral`; skipped for `sponsored: true`
