@@ -30,6 +30,7 @@ import {
 import { contactAdvice, linkLogin } from './full-link.ts';
 import { detailsKindOf } from './legal.ts';
 import { isPictureAddress } from './pictures.ts';
+import { sectionLinkProblems, sectionRuledSettings } from './section-links.ts';
 import { CREATOR_SELLING_WORDS } from './selling-copy.ts';
 
 /**
@@ -699,6 +700,9 @@ export function blockProblems(type: string, props: unknown): string[] {
     ...contactProblems(panel.settings, value),
     ...lengthProblems(type, value)
   );
+  // Each section's own rule for its link: a video that plays, a booking
+  // page on https, a number a message can go to (#249).
+  problems.push(...sectionLinkProblems(type, value));
   return problems;
 }
 
@@ -786,7 +790,12 @@ export function pictureAddresses(type: string, props: unknown): string[] {
  * that would be left off the page. Empty when everything fits. Required
  * fields still empty aren't problems here: readyProps lists them.
  */
-export function settingsProblems(type: string, props: unknown): string[] {
+export function settingsProblems(
+  type: string,
+  props: unknown,
+  /** The section's settings before these, for a rule that reads another. */
+  current: Record<string, unknown> = {}
+): string[] {
   const panel = blockPanel(type);
   if (!panel) return ['Levuche doesn’t offer this section.'];
   if (!isRecord(props)) return ['Send the settings as an object.'];
@@ -855,6 +864,15 @@ export function settingsProblems(type: string, props: unknown): string[] {
     ...contactProblems([...fields.values()], sent),
     ...lengthProblems(type, sent)
   );
+  // The section's own rule for its link, when a setting it reads is sent
+  // (#249): a video link that plays, a number a message can go to.
+  if (sectionRuledSettings(type).some((name) => name in props))
+    for (const problem of sectionLinkProblems(type, { ...current, ...props })) {
+      const name = sectionRuledSettings(type)[0];
+      problems.push(
+        `“${name}” (${fields.get(name)?.label ?? name}): ${problem}`
+      );
+    }
   return problems;
 }
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { isSafeHref } from '@levuche/ui';
-import { useId, useState } from 'react';
+import { useContext, useId, useState } from 'react';
 import { cleanLink } from '@/lib/clean-link';
 import {
   CONTACT_ERRORS,
@@ -24,6 +24,7 @@ import {
   describedBy,
   describedByAll,
   fallbackOf,
+  FieldRule,
   partIds,
   type ControlProps,
 } from './parts';
@@ -41,15 +42,19 @@ const INPUT_MODES = { email: 'email', phone: 'tel' } as const;
  * and one that still isn't a link says so under its row, not only in the
  * list of what's left to finish. An email or phone setting (contactKind)
  * is checked the same way with ui's checkers, and the count shows near
- * the box's limit (#261).
+ * the box's limit (#261). So does a link or number the section can't use
+ * (a channel in a video section, a number a message can't go to:
+ * FieldRule, #249).
  */
 export function TextControl({
   field,
   value,
   onChange,
   disabled,
+  path,
 }: ControlProps) {
   const id = useId();
+  const rule = useContext(FieldRule);
   const [left, setLeft] = useState(false);
   const typed = asText(value ?? fallbackOf(field));
   const isLink = field.type === 'link';
@@ -60,7 +65,9 @@ export function TextControl({
     isLink && done && (!isSafeHref(typed) || linkLogin(typed) !== '');
   const brokenContact =
     kind !== undefined && done && !fitsContact(kind, typed.trim());
-  const broken = brokenLink || brokenContact;
+  const wrong =
+    left && !brokenLink && !brokenContact ? rule(path, typed) : null;
+  const broken = brokenLink || brokenContact || Boolean(wrong);
   const ids = partIds(id);
   const counted = showsCount(typed.length, limit);
   return (
@@ -78,9 +85,9 @@ export function TextControl({
               {brokenLink
                 ? (contactAdvice(typed) ??
                   'That isn’t a full link. Start it with https://, or use mailto:, tel: or a path such as /about.')
-                : kind
+                : kind && brokenContact
                   ? CONTACT_ERRORS[kind]
-                  : null}
+                  : wrong}
             </p>
           ) : null}
           <LengthCount id={id} length={typed.length} limit={limit} />
