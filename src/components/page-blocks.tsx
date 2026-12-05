@@ -123,6 +123,7 @@ const LOOK_KEYS = [
   'colors',
   'font',
   'background',
+  'surface',
   'hideOn',
   'hover',
 ] as const;

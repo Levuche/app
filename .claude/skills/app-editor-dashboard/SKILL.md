@@ -636,7 +636,9 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   0.12.0; then name lists; then type: colour, number and optional choices
   are Style, the rest Content; screen-reader words, link behaviour and
   `hideOn` are More). The shared look goes on Style (Hide on on More) with
-  the unset choice "As the section has it". Empty tabs aren't drawn and a
+  the unset choice "As the section has it". Card style (`surface`, ui
+  0.15.0) is a group on Style: fill, own colour over the accent, words
+  and a shadow in that colour; ui keeps the words readable. Empty tabs aren't drawn and a
   one-tab section draws no tabs (Space has no Content). The editor keeps
   the open tab per section (`panels` state); `openSection(id, path)` sets
   it from `panelOfPath(type, path)` before the focus effect runs, so a
