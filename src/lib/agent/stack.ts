@@ -15,7 +15,7 @@ import { appUrl } from '@/lib/site';
 import { agentCallsUsedUp } from '@/lib/limiters';
 import { database, fileBucket } from '@/lib/sites';
 import { agentRevocations } from './revocations';
-import { agentTools, BUILTIN_TOOLS, MCP_PATH } from './catalog';
+import { agentTools, BUILTIN_TOOLS, MCP_PATH, MCP_SERVER } from './catalog';
 import { GROUP_SCOPES } from './held';
 import { agentPrompts, LEVUCHE_INSTRUCTIONS } from './prompts';
 import { type AgentContext, SCOPES } from './tools';
@@ -67,15 +67,11 @@ export async function agentStack(): Promise<AgentStack | null> {
     environment: buildbase.environment,
     siteUrl: appUrl,
     secret: systemSecret,
-    site: {
-      name: 'Levuche',
-      description:
-        'Build and edit your Levuche creator page. Changes stay in your draft until you press Publish in Levuche.',
-    },
+    site: { name: 'Levuche', description: MCP_SERVER.description },
     discovery: { a2aCard: false, personalAgent: false },
     mcp: {
       path: MCP_PATH,
-      serverInfo: { name: 'levuche', version: '0.1.0' },
+      serverInfo: { name: MCP_SERVER.name, version: MCP_SERVER.version },
       // catalog.ts lists them, so GET /api/agent/tools shows the same.
       tools: agentTools,
       builtinTools: { include: [...BUILTIN_TOOLS] },

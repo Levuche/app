@@ -32,6 +32,7 @@ import appleTouchIcon from '../../public/apple-touch-icon.png';
 import type { InApp, Missing, Renderer } from './serve';
 import { introDescription, payOnceWords } from './price';
 import { androidOpenUrl, pictureOrigins } from './visitor';
+import { creatorJsonLd } from './structured-data';
 
 function document({
   title,
@@ -40,6 +41,7 @@ function document({
   image,
   imageAlt,
   noindex = false,
+  structuredData = '',
   inApp,
   design = {},
   children,
@@ -50,6 +52,8 @@ function document({
   image?: string | null;
   imageAlt?: string;
   noindex?: boolean;
+  /** JSON-LD as an escaped script element (creatorJsonLd), or nothing. */
+  structuredData?: string;
   inApp: InApp;
   /** A creator's page design; Levuche's own pages are light and English. */
   design?: PageDesign;
@@ -116,7 +120,7 @@ function document({
   // the root's style holds only colour codes and fixed words (#285).
   const lang = pageLanguage(design);
   const root = pageRootStyle(design);
-  return `<!doctype html><html lang="${lang}" style="${root}"><head>${meta}<style>${css}</style></head><body class="bg-lv-bg text-lv-text font-sans antialiased">${body}</body></html>`;
+  return `<!doctype html><html lang="${lang}" style="${root}"><head>${meta}${structuredData}<style>${css}</style></head><body class="bg-lv-bg text-lv-text font-sans antialiased">${body}</body></html>`;
 }
 
 /**
@@ -436,6 +440,8 @@ export const render: Renderer = {
       image: sharePicture,
       imageAlt: siteName,
       noindex,
+      // Who the page is about (#321), only where search engines may list it.
+      structuredData: creatorJsonLd({ site, page, home, noindex }),
       inApp,
       design,
       children: (

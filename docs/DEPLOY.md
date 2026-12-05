@@ -18,7 +18,10 @@ GitHub Actions, the same way as the website (Levuche/website, docs/DEPLOY.md).
   runs the end-to-end tests against it.
 
 Every page sends `noindex` and `robots.txt` blocks every crawler: the app is
-for signed-in creators, not for search.
+for signed-in creators, not for search. On `app.levuche.com` only,
+`robots.txt` allows the public agent files (`/.well-known/`,
+`/mcp/server-card`, `/api/agent/tools`), so agents' fetch tools can read
+them ([AGENTS.md](AGENTS.md)); app-dev and previews block everything.
 
 Nothing secret goes in the repo. Don't also connect the repo to Cloudflare's
 own Git builds (Workers Builds), or every push would deploy twice.

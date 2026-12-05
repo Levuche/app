@@ -19,6 +19,7 @@ import { uploadPicture } from './picture-tool.ts';
 import { policyTools } from './policy-tools.ts';
 import { agentPrompts } from './prompts.ts';
 import { publishSite } from './publish-tool.ts';
+import { searchFetchTools } from './search-tools.ts';
 import { sellingTools } from './selling-tools.ts';
 import { siteTools } from './site-tools.ts';
 import { readTools, SCOPES } from './tools.ts';
@@ -26,9 +27,23 @@ import { readTools, SCOPES } from './tools.ts';
 /** Where the MCP server answers. */
 export const MCP_PATH = '/mcp';
 
+/**
+ * The server as it names itself: on `initialize`, in its server card at
+ * /mcp/server-card, and in mcp-listing/server.json for the MCP Registry
+ * (catalog.test.ts checks the three agree). The description fits the
+ * registry's 100 characters, so the card doesn't cut it short.
+ */
+export const MCP_SERVER = {
+  name: 'levuche',
+  version: '0.1.0',
+  description:
+    'Build and edit your Levuche creator page. Changes stay in your draft until you press Publish.',
+} as const;
+
 /** The app's own tools. */
 export const agentTools = [
   ...readTools,
+  ...searchFetchTools,
   ...draftTools,
   ...designTools,
   ...policyTools,
@@ -75,6 +90,8 @@ type Group = keyof typeof TOOL_GROUPS;
 const GROUP_OF: Record<string, Group> = {
   list_sites: 'pages',
   get_page: 'pages',
+  search: 'pages',
+  fetch: 'pages',
   list_versions: 'pages',
   list_short_links: 'pages',
   publish_site: 'pages',
