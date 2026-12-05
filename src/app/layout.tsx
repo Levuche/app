@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { BuildbaseProvider } from '@/components/buildbase-provider';
 import { NewRelicBrowser } from '@/components/new-relic-browser';
 import { ThemeProvider } from '@/components/theme-provider';
+import { LevucheWebMcpTools } from '@/components/web-mcp-tools';
 import { appUrl, site } from '@/lib/site';
 import '@buildbase/sdk/css';
 import './globals.css';
@@ -41,6 +42,7 @@ export default function RootLayout({
           <BuildbaseProvider>{children}</BuildbaseProvider>
         </ThemeProvider>
         <NewRelicBrowser />
+        <LevucheWebMcpTools />
       </body>
     </html>
   );

@@ -191,6 +191,16 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
 - Buildbase's built-in tools are on by include list only
   (`get_user_profile`). Don't add workspace, billing or selling ones
   (`catalog.test.ts` fails on any commerce or billing built-in).
+- **WebMCP**: `src/components/web-mcp-tools.tsx` (root layout) registers
+  three read-only tools through the SDK's `WebMcpTools`. Keep them to what a
+  signed-out visitor could read: a WebMCP tool runs in the creator's tab
+  without asking, so anything that reads or changes a page belongs on
+  `/mcp`, behind the creator's permission. Cloudflare's checker scores
+  WebMCP by loading `/` in a browser; the e2e stubs
+  `document.modelContext` and checks the names.
+- **DNS-AID** (Cloudflare's checker): SVCB records under `_agents` in the
+  levuche.com zone, with DNSSEC on, are a Cloudflare DNS change, not code
+  (docs/AGENTS.md).
 
 ## Tokens
 
