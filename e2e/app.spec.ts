@@ -4,8 +4,11 @@ import { WEBSITE } from './website';
 
 test.describe('home, signed out', () => {
   test('asks to sign in, with a way back to the website', async ({ page }) => {
+    // The home page answers 200, so agents can read it and its Link
+    // header (a rewrite to /sign-in in next.config.ts); every other page
+    // still answers a signed-out visitor with a 401, below.
     const response = await page.goto('/');
-    expect(response?.status()).toBe(401);
+    expect(response?.status()).toBe(200);
     await expect(
       page.getByRole('heading', { level: 1, name: 'Sign in to Levuche' })
     ).toBeVisible();
@@ -31,6 +34,16 @@ test.describe('home, signed out', () => {
       await expectNoA11yViolations(page);
     });
   }
+});
+
+test('any other page asks a signed-out visitor to sign in, with a 401', async ({
+  page,
+}) => {
+  const response = await page.goto('/new');
+  expect(response?.status()).toBe(401);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Sign in to Levuche' })
+  ).toBeVisible();
 });
 
 test('an unknown page shows the 404 page', async ({ page }) => {

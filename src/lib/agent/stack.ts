@@ -12,6 +12,7 @@ import {
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { buildbase } from '@/lib/buildbase-config';
 import { appUrl } from '@/lib/site';
+import { agentSkill } from '@/lib/agent-discovery';
 import { agentCallsUsedUp } from '@/lib/limiters';
 import { database, fileBucket } from '@/lib/sites';
 import { agentRevocations } from './revocations';
@@ -68,7 +69,17 @@ export async function agentStack(): Promise<AgentStack | null> {
     siteUrl: appUrl,
     secret: systemSecret,
     site: { name: 'Levuche', description: MCP_SERVER.description },
-    discovery: { a2aCard: false, personalAgent: false },
+    // The discovery documents under /.well-known (docs/AGENTS.md): no A2A
+    // card or personal-agent manifest, as the app has no agent of its own.
+    // llms.txt is the app's own route; agent.json and the Link header name
+    // it. The agent skill (src/lib/agent-discovery.ts) is listed in
+    // /.well-known/agent-skills/.
+    discovery: {
+      a2aCard: false,
+      personalAgent: false,
+      llmsTxtServed: true,
+      skills: [agentSkill({ appUrl })],
+    },
     mcp: {
       path: MCP_PATH,
       serverInfo: { name: MCP_SERVER.name, version: MCP_SERVER.version },

@@ -10,8 +10,7 @@ built with Buildbase's agent kit (`@buildbase/sdk/mcp`).
 1. The agent reads `/.well-known/oauth-protected-resource/mcp`, which names
    Buildbase as the sign-in server and the permissions (`sites:read`,
    `sites:edit`). The app also serves Buildbase's own sign-in document at
-   `/.well-known/oauth-authorization-server`. Nothing else under
-   `/.well-known` is answered.
+   `/.well-known/oauth-authorization-server`.
 2. The creator signs in with Buildbase and allows the agent the
    permissions it asks for (consent is Buildbase's screen).
 3. Buildbase calls `POST /api/agent/token` with the Levuche agent client's
@@ -29,10 +28,41 @@ set, `/mcp` answers 503 and the documents 404. The console steps are the
 owner's (agent client, token and revoke addresses, the permissions on the
 Agent readiness tab).
 
+## How an agent finds the server
+
+The home page (`/`) sends a `Link` header naming the documents below, and
+answers a signed-out visitor with the sign-in screen and a 200 (a rewrite to
+`/sign-in` in `next.config.ts`), so agents and readiness checkers can read
+it. Every other page still answers a signed-out visitor with a 401. Asked
+for Markdown (`Accept: text/markdown`), `/` answers `/index.md`.
+
+| Address                                         | What it is                                          | Built by                                   |
+| ----------------------------------------------- | --------------------------------------------------- | ------------------------------------------ |
+| `/llms.txt`                                     | What the app is and where an agent starts           | `src/lib/agent-discovery.ts`               |
+| `/auth.md`                                      | How an agent signs in (503 until agents are set up) | `src/lib/agent-discovery.ts`               |
+| `/index.md`                                     | The home page as Markdown                           | `src/lib/agent-discovery.ts`               |
+| `/sitemap.xml`                                  | The public agent files                              | `src/lib/agent-discovery.ts`               |
+| `/robots.txt`                                   | Below                                               | `src/lib/robots.ts`                        |
+| `/.well-known/security.txt`                     | Where to report a security problem (GitHub)         | `src/lib/agent-discovery.ts`               |
+| `/.well-known/agent.json`                       | The site's agent manifest                           | the agent stack                            |
+| `/.well-known/mcp/server-card.json`, `mcp.json` | The MCP server card                                 | the agent stack                            |
+| `/.well-known/ai-catalog.json`, `api-catalog`   | The AI and API catalogs                             | the agent stack                            |
+| `/.well-known/agent-skills/`                    | The `levuche-page` skill                            | the agent stack, from `agent-discovery.ts` |
+
+Nothing else under `/.well-known` is answered (no A2A card: the app has no
+agent of its own). An MCP client posting to `/mcp/` reaches the server;
+every other address ending in `/` still redirects to the one without.
+Buildbase's agent doctor
+(`npx @buildbase/sdk agent doctor --url https://app.levuche.com/mcp --site https://app.levuche.com`)
+and Cloudflare's isitagentready.com check all of it.
+
 Agents' fetch tools obey robots.txt, so production's `robots.txt` allows
-the public files an agent reads first (`/.well-known/`, `/mcp/server-card`,
-`/api/agent/tools`) and disallows the rest (`src/lib/robots.ts`, #320).
-app-dev and previews still disallow everything.
+the public files an agent reads first (`AGENT_PATHS`: `/.well-known/`,
+`/mcp/server-card`, `/api/agent/tools`, `/llms.txt`, `/auth.md`,
+`/index.md`, `/sitemap.xml`) and disallows the rest, for every robot and for
+a group naming the known AI crawlers, with a `Content-Signal` that never
+allows training (`src/lib/robots.ts`, #320). app-dev and previews still
+disallow everything.
 
 ## Where the creator connects and disconnects
 
