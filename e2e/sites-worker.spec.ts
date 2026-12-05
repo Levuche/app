@@ -39,6 +39,16 @@ test('a live page’s head says its language and whether it is dark (#252, #285)
     'Version 2 is live.'
   );
   expect(await head()).toEqual({ lang: 'en', scheme: 'dark' });
+
+  // The browser draws the page itself dark too, not only the sections:
+  // Levuche's stylesheet would otherwise keep <html> light (#285).
+  await page.goto(`${SITES}/${handle}`);
+  const root = await page.evaluate(() => {
+    const html = getComputedStyle(document.documentElement);
+    return { scheme: html.colorScheme, background: html.backgroundColor };
+  });
+  expect(root.scheme).toBe('dark');
+  expect(root.background).not.toBe('rgb(255, 255, 255)');
 });
 
 test('a page published in the app is read back from the sites Worker', async ({

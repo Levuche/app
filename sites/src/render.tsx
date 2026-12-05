@@ -11,6 +11,7 @@ import {
   colorScheme,
   designTheme,
   pageLanguage,
+  pageRootStyle,
   readDesign,
   type PageDesign,
 } from '../../src/lib/design';
@@ -111,9 +112,11 @@ function document({
     </>
   );
   // The stylesheet is our own, built from sites/src/site.css: never a creator's words.
-  // readDesign keeps only a language tag (letters, digits and hyphens).
+  // readDesign keeps only a language tag (letters, digits and hyphens), and
+  // the root's style holds only colour codes and fixed words (#285).
   const lang = pageLanguage(design);
-  return `<!doctype html><html lang="${lang}"><head>${meta}<style>${css}</style></head><body class="bg-lv-bg text-lv-text font-sans antialiased">${body}</body></html>`;
+  const root = pageRootStyle(design);
+  return `<!doctype html><html lang="${lang}" style="${root}"><head>${meta}<style>${css}</style></head><body class="bg-lv-bg text-lv-text font-sans antialiased">${body}</body></html>`;
 }
 
 /**
