@@ -184,10 +184,19 @@ const EDITABLE_TYPES: ReadonlySet<SettingField['type']> = new Set([
 ]);
 
 /**
- * The shared look fields the panel offers on every block. The rest of the
- * look (backgrounds, motion, own colours and fonts) comes later.
+ * The shared look fields the panel offers on every block, with the card
+ * style (surface: fill, own colour, words and a shadow in that colour). The
+ * rest of the look (backgrounds, motion, own colours and fonts) comes later.
  */
-const LOOK_NAMES = ['tone', 'size', 'radius', 'align', 'shadow', 'hideOn'];
+const LOOK_NAMES = [
+  'tone',
+  'size',
+  'radius',
+  'align',
+  'shadow',
+  'surface',
+  'hideOn',
+];
 
 /** Keeps the fields the panel can show, inside groups and lists too. */
 function editable(fields: readonly SettingField[]): SettingField[] {
