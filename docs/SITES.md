@@ -295,6 +295,19 @@ editors (viewers see it with nothing to change). The rules are in
   the page. Not part of the draft: it applies at once, like taking a site
   offline (`sites.hide_from_search`). People with the link can still open
   the page.
+- **Who the page is about** (#321), for search engines and AI answers.
+  Each live page that may be listed carries JSON-LD in its head
+  (`sites/src/structured-data.ts`): a `ProfilePage` whose `mainEntity` is
+  the creator as a `Person` (the name, tagline and photo of the page's
+  profile section, or the home page's when it has none, else the handle;
+  the site's address; and `sameAs` with the full https links of the page's
+  Social icons and Social card sections, each account once, paid links
+  left out). The home page also has a `WebSite` with the name its title
+  shows. A page kept to its link and a site hidden from search (the pages
+  that say `noindex`) carry none, nor do policy pages, the preview link or
+  any page that isn't live. Every `<`, `>` and `&` in it is written as a
+  `\u` escape, so a creator's words can't end the element. Products and
+  offers come with selling (#183).
 
 ## Reports and pauses
 
