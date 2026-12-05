@@ -1161,3 +1161,34 @@ test('two sections removed one after the other both stay gone', async ({
   await page.reload();
   expect(await blockList(page)).toEqual(['creator-header']);
 });
+
+test('a quote with no name asks for who said it, not for quotes (#294)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Kind words');
+  await page.goto(`/sites/${id}/edit`);
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  const sheet = page.getByRole('dialog', {
+    name: 'Add a section',
+    exact: true,
+  });
+  await sheet.getByLabel('Find a section').fill('testimonials');
+  await sheet.locator('[data-section="testimonials"]').click();
+  await expect(sheet).toBeHidden();
+  const section = page.locator('[data-editor-block="testimonials"]');
+  await section.getByRole('button', { name: 'Add quote', exact: true }).click();
+  await section
+    .locator('[data-setting="items.0.quote"]')
+    .locator('textarea, input')
+    .first()
+    .fill('Every class left me calmer.');
+  await saved(page);
+
+  await seePreview(page);
+  await expect(page.locator('[data-preview-screen]')).toContainText(
+    'Add who said it to quote 1 to show this section.'
+  );
+});
