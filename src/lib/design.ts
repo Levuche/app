@@ -524,6 +524,33 @@ export function colorScheme(
   return scheme;
 }
 
+/**
+ * The style on a live page's <html> (#285): its color-scheme and its page
+ * colour. Levuche's own stylesheet gives <html> Levuche's light colours and
+ * color-scheme, which a color-scheme meta tag doesn't override, so a dark
+ * page still showed light scrollbars and a white band when pulled past its
+ * edge. Only colour codes and fixed words go in, so it's safe in an
+ * attribute. A page that follows the device gets each version's colour.
+ */
+export function pageRootStyle(design: PageDesign): string {
+  const scheme = colorScheme(design);
+  const page = (version: DesignVersion) => {
+    const bg = designColors(design, version).bg;
+    return bg ? colorHex(bg) : null;
+  };
+  let background: string | null;
+  if (scheme === 'light dark') {
+    const light = page('light');
+    const dark = page('dark');
+    background = light && dark ? `light-dark(${light}, ${dark})` : null;
+  } else {
+    background = page('light');
+  }
+  return background
+    ? `color-scheme:${scheme};background-color:${background}`
+    : `color-scheme:${scheme}`;
+}
+
 /** `a` moved `amount` (0 to 1) of the way to `b`, as #rrggbb. */
 export function mix(a: string, b: string, amount: number): string {
   const from = colorHex(a);

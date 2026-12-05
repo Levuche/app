@@ -211,8 +211,12 @@ three on every page. Creators can't set their own icon yet.
 `<html lang>` is `pageLanguage` (the design's checked language tag, else
 `en`, #252) and `<meta name="color-scheme">` is `colorScheme` (`light dark`
 when the page follows the device, else `dark` when white reads better on
-the page colour, as on Night, #285), both in `src/lib/design.ts`. Intro
-and missing pages are Levuche's own: English and light.
+the page colour, as on Night, #285), both in `src/lib/design.ts`.
+`<html style>` is `pageRootStyle`: that color-scheme and the page colour
+(`light-dark(…)` for a page that follows the device). The meta tag alone
+isn't enough, because `@levuche/kit`'s theme gives a root without
+`data-lv` Levuche's light colours and `color-scheme: light`. Intro and
+missing pages are Levuche's own: English and light.
 
 ## Drawing creator pages (shared by editor, overview, draft, live)
 
