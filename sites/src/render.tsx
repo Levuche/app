@@ -29,6 +29,7 @@ import faviconIco from '../../public/favicon.ico';
 import faviconSvg from '../../public/favicon.svg';
 import appleTouchIcon from '../../public/apple-touch-icon.png';
 import type { InApp, Missing, Renderer } from './serve';
+import { introDescription, payOnceWords } from './price';
 import { androidOpenUrl, pictureOrigins } from './visitor';
 
 function document({
@@ -255,7 +256,7 @@ function Missing({
 }
 
 /** What Levuche does, for the intro on levuche.page itself. */
-const INTRO_POINTS: ReadonlyArray<[string, string]> = [
+const introPoints = (price: string | null): [string, string][] => [
   [
     'Your own address.',
     'Get yourname.levuche.page: one name, one site, yours alone.',
@@ -268,7 +269,7 @@ const INTRO_POINTS: ReadonlyArray<[string, string]> = [
     'One link for every reel.',
     'Put it in your bio and send every follower to one place.',
   ],
-  ['Pay once.', '$9 per page, with no monthly fee.'],
+  ['Pay once.', payOnceWords(price)],
 ];
 
 /**
@@ -281,10 +282,12 @@ function Intro({
   app,
   website,
   free,
+  price,
 }: {
   app: string;
   website: string;
   free?: { handle: string; address: string };
+  price: string | null;
 }) {
   const button =
     'inline-flex min-h-12 items-center justify-center rounded-full border-2 px-6 font-semibold no-underline';
@@ -314,7 +317,7 @@ function Intro({
         </>
       )}
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
-        {INTRO_POINTS.map(([lead, rest]) => (
+        {introPoints(price).map(([lead, rest]) => (
           <li key={lead} className="flex gap-3">
             <span aria-hidden="true" className="text-lv-primary font-bold">
               ✓
@@ -394,14 +397,13 @@ export const render: Renderer = {
     if (!response.ok) throw new Error('The sharing picture was not drawn');
     return response.arrayBuffer();
   },
-  intro({ inApp, url, app, website }) {
+  intro({ inApp, url, app, website, price }) {
     return document({
       title: 'Levuche: your link in bio, now a website',
-      description:
-        'Levuche turns your Instagram link into a small website in your own brand. Pay $9 once.',
+      description: introDescription(price),
       url,
       inApp,
-      children: <Intro app={app} website={website} />,
+      children: <Intro app={app} website={website} price={price} />,
     });
   },
   page({
@@ -506,7 +508,7 @@ export const render: Renderer = {
       ? faviconIco
       : appleTouchIcon) as unknown as ArrayBuffer;
   },
-  missing({ why, site, inApp, url, app, website }) {
+  missing({ why, site, inApp, url, app, website, price }) {
     const here = site.path ? `${site.base}/${site.path}` : `${site.base}/`;
     return document({
       title: MISSING[why].title,
@@ -517,6 +519,7 @@ export const render: Renderer = {
           <Intro
             app={app}
             website={website}
+            price={price}
             free={{
               handle: site.handle,
               address: site.base.replace(/^https:\/\//, ''),

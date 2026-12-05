@@ -30,6 +30,14 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 1. GET/HEAD only (else 405).
 2. Bare `levuche.page`, `www`, or the dev host's `/` → the Levuche intro
    ("Get started" into the app, "Learn more" on levuche.com). Cache 5 min.
+   Its price ("Pay once. $9 per page", the description's "Pay $9 once") is
+   read, never typed (#284): `sitePrice(env)` (`price.ts`) fetches
+   Buildbase's public add-on list (`publicAddOnsUrl`, org id plus the dev
+   environment key) with a 2 s timeout and a 5 min edge cache, and
+   `sitePriceFrom` (`src/lib/site-price.ts`) takes the `site` add-on's
+   one-time price, USD first. No org set, no answer, a recurring or
+   term-limited add-on or no set price gives null, and the words name no
+   price. A free address's intro reads it the same way.
    The intro and the missing pages promise no selling (#194: no "shop",
    "sell", "buyers"); `selling-copy.test.ts` reads `render.tsx` and fails on
    one. Selling words on a page come from `src/lib/selling-copy.ts`, shown
@@ -256,7 +264,9 @@ page starts using classes from a new app component, add that file to the
   drawer's WebAssembly.
   `npm run sites:build` is CI's dry run.
 - Deploy runs from `deploy.yml` with `--var BUILD_ID:<sha>` so old cached
-  HTML isn't reused. The sites Worker reads the app's D1 and has no
+  HTML isn't reused, and `--var BUILDBASE_ORG_ID` (plus
+  `BUILDBASE_ENVIRONMENT` on dev) from the app's own repository
+  variables, for the intro's price. The sites Worker reads the app's D1 and has no
   `migrations_dir`; the app's deploy migrates.
 - Dev: `sites-dev.levuche.com/<handle>` (`SITES_PATH_HOST`), noindex.
   The app's dev build sets `NEXT_PUBLIC_SITES_PATH_HOST` to the same host

@@ -41,9 +41,10 @@ import {
   SECURITY_HEADERS,
   sitemapXml,
 } from './visitor.ts';
+import { sitePrice, type PriceConfig } from './price.ts';
 import { record, type StatsDataset } from './stats.ts';
 
-export interface SitesEnv extends SitesConfig {
+export interface SitesEnv extends SitesConfig, PriceConfig {
   DB: D1Database;
   /** "true" on the dev Worker: nothing it serves is ever indexed. */
   SITES_NOINDEX?: string;
@@ -145,6 +146,8 @@ export interface Renderer {
     app: string;
     /** The environment's website (WEBSITE_URL), no slash at the end. */
     website: string;
+    /** What one page costs, read from Buildbase (#284); null names none. */
+    price: string | null;
   }): string | Promise<string>;
   missing(input: {
     why: Missing;
@@ -154,6 +157,8 @@ export interface Renderer {
     app: string;
     /** The environment's website (WEBSITE_URL), no slash at the end. */
     website: string;
+    /** For a free address's intro, as `intro`'s; null for any other. */
+    price: string | null;
   }): string | Promise<string>;
 }
 
@@ -330,6 +335,7 @@ export async function failed(
       url: url.href,
       app: appUrl(env),
       website: websiteUrl(env),
+      price: null,
     });
     return new Response(head ? null : html, {
       status: 500,
@@ -391,7 +397,13 @@ export async function serve(
     if (url.host !== target.host || url.pathname !== '/')
       return Response.redirect(home, 301);
     return answer(
-      await render.intro({ inApp, url: home, app, website }),
+      await render.intro({
+        inApp,
+        url: home,
+        app,
+        website,
+        price: await sitePrice(env),
+      }),
       200,
       headers(env, 'text/html; charset=utf-8', {
         'Cache-Control': 'public, max-age=300',
@@ -417,6 +429,7 @@ export async function serve(
         url: url.href,
         app,
         website,
+        price: null,
       }),
       404,
       headers(env, 'text/html; charset=utf-8', {
@@ -466,6 +479,8 @@ export async function serve(
         url: url.href,
         app,
         website,
+        // Only a free address shows the intro, with its price.
+        price: why === 'free' ? await sitePrice(env) : null,
       }),
       MISSING_STATUS[why],
       headers(env, 'text/html; charset=utf-8', {
