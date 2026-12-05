@@ -131,14 +131,14 @@ true)`** (`tools.ts`): `siteAccess`, then `SITE_EDIT`, else `forbidden`.
   setting, value that doesn't fit, list items that would be dropped, a part
   of a kept item that doesn't fit such as 7 stars out of 5, a fraction
   where the field takes whole numbers, too many items, words longer than
-  `TEXT_LIMITS` in `field-limits.ts`, an email or phone ui's
+  `textLimit` in `field-limits.ts` (ui's own `maxLength` since 0.13.0), an email or phone ui's
   `cleanEmail`/`cleanPhone` refuse, a link its section can't use:
   `sectionLinkProblems`, #249, checked against the section as it will be,
   so `draft-tools.ts` passes the section's current settings as `current`),
   and pictures only from `keptFiles` or already in the section
   (`pictureAddresses`). Refuse with `invalid_settings` and save nothing.
   `sectionSettingsSchema` adds each limit as `maxLength` and in the
-  description ("At most 300 characters."), since some AI apps drop the
+  description ("At most 80 characters."), since some AI apps drop the
   keyword; keep the two in step through `textLimit`, never a number typed
   in the tool.
   Empty required settings come back as `still_needs`, not as errors.
@@ -202,15 +202,43 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   `agent_revocations`: a token whose `iat` is at or before the agent's
   disconnect time is refused. `/api/agent/token/revoke` records it.
 - The stack is built once per isolate from the Worker's secrets; with no
-  `SYSTEM_SECRET`, `/mcp` answers 503 and `/.well-known` 404.
-- Only `oauth-protected-resource*`, `oauth-authorization-server*` and
-  `openid-configuration` are served under `/.well-known`.
+  `SYSTEM_SECRET`, `/mcp` and `/auth.md` answer 503 and `/.well-known` 404
+  (but `security.txt`).
+- `/.well-known/[...path]` serves an allow-list (`SERVED`): the OAuth
+  documents, and the stack's `agent.json`, `mcp/server-card.json`,
+  `mcp.json`, `ai-catalog.json`, `api-catalog` and `agent-skills/`.
+  `security.txt` is the app's own (`securityText`) and answers without the
+  stack. Everything else 404s; the A2A card and `poppy.json` are off in the
+  stack's `discovery` (the app has no agent of its own).
+- **Agent discovery documents** (`src/lib/agent-discovery.ts`, pure, also
+  imported by `next.config.ts`): `/llms.txt`, `/auth.md` (503 without the
+  stack, H1 must name `auth.md`), `/index.md`, `/sitemap.xml`,
+  `security.txt`, the `levuche-page` agent skill (only tool names the
+  server serves; a test checks) and the home page's `Link` header. Buildbase's
+  agent doctor (`npx @buildbase/sdk agent doctor --url <app>/mcp --site
+<app>`) and isitagentready.com check them all; run the doctor against a
+  local `npm run e2e:build` + `next start` with the stand-in server (only
+  `auth.as` fails there, as the stand-in has no authorization-server
+  metadata, and `mcp.tools` needs `BUILDBASE_DOCTOR_TOKEN`).
+- **The home page answers a signed-out visitor 200**: a `beforeFiles`
+  rewrite in `next.config.ts` sends `/` without the session cookie
+  (`signInCookieName`, the kit's `sessionCookieName` written out, as the
+  config can't import the kit) to `/sign-in`, and `/` asking for Markdown
+  to `/index.md`. Readiness checkers read `/` and its Link header; a 401
+  there failed every check (Cloudflare's scan refused to run). Every other
+  page still answers 401.
+- **`/mcp/` must not redirect**: Next's own trailing-slash 308 broke POSTs
+  to `/mcp/`. `skipTrailingSlashRedirect` is on, a rewrite serves `/mcp/`,
+  and `redirects()` puts the 308 back for every other address. A new route
+  that needs a trailing slash goes in that pattern's exception.
 - **robots.txt must let agents read the public files** (#320): agents'
   fetch tools obey it and refused `/api/agent/tools` under `Disallow: /`.
-  `robotsFor` (`src/lib/robots.ts`) allows `AGENT_PATHS` (`/.well-known/`,
-  `/mcp/server-card`, `/api/agent/tools`) on the production app only
-  (`appUrl` is `PRODUCTION_APP_URL`); app-dev, previews and e2e stay
-  `Disallow: /`. A new public agent file adds its path to `AGENT_PATHS`.
+  `robotsFor` (`src/lib/robots.ts`, text from the SDK's `robotsTxt`, served
+  by `src/app/robots.txt/route.ts`) allows `AGENT_PATHS` on the production
+  app only (`appUrl` is `PRODUCTION_APP_URL`), for `*` and a group naming
+  the SDK's `AI_BOT_USER_AGENTS`, with `Content-Signal` (never ai-train)
+  and a `Sitemap` line; app-dev, previews and e2e stay `Disallow: /`. A
+  new public agent file adds its path to `AGENT_PATHS`.
 
 ## Connected agents (the creator's side)
 
@@ -261,7 +289,13 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
 - `src/lib/agent/prompts.test.ts`: the prompt and instructions leave
   selling steps to the creator.
 - `src/lib/robots.test.ts`: production's robots.txt allows the agent files
-  and nothing else; every other copy of the app disallows everything.
+  and nothing else, for `*` and every named AI crawler; every other copy of
+  the app disallows everything.
+- `src/lib/agent-discovery.test.ts`: the Link header's relations, the
+  Markdown Accept pattern, llms.txt, auth.md, the sitemap, security.txt's
+  expiry and the skill's tool names.
+- `e2e/agent.spec.ts` also follows every Link on `/` (200 each), reads the
+  discovery documents, and posts to `/mcp/` without a redirect.
 - `src/lib/agent/agent.test.ts` (`npm test`): access, tools with a fake
   `ctx`, token audience and secret, revocation times. Build the fake `ctx`
   in a function: `db` exists only after `before()`.

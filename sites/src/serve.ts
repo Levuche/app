@@ -9,7 +9,7 @@ import type {
   SiteSnapshot,
   SiteStatus,
 } from '../../src/lib/db.ts';
-import { RESERVED_HANDLES } from '../../src/lib/handle.ts';
+import { handleProblem } from '../../src/lib/handle.ts';
 import {
   movedPolicy,
   pinnedPolicies,
@@ -204,8 +204,9 @@ export async function findSite(
       publishedAt: string | null;
       hideFromSearch: 0 | 1 | null;
     }>();
-  // Names kept for Levuche in code can't be claimed, so they aren't free.
-  if (!row) return { kind: RESERVED_HANDLES.has(handle) ? 'none' : 'free' };
+  // A name the app won't let anyone claim (kept for Levuche in code, or
+  // read as "levuche") isn't free, so it never offers "Make it yours".
+  if (!row) return { kind: handleProblem(handle) ? 'none' : 'free' };
   if (row.kind === 'reserved') return { kind: 'none' };
   // An old handle past its time is free, though its row may still be there.
   if (
@@ -213,7 +214,7 @@ export async function findSite(
     row.freeAt &&
     row.freeAt <= new Date().toISOString()
   )
-    return { kind: RESERVED_HANDLES.has(handle) ? 'none' : 'free' };
+    return { kind: handleProblem(handle) ? 'none' : 'free' };
   if (row.kind === 'held' && row.current)
     return { kind: 'moved', handle: row.current };
   if (row.kind === 'held' || !row.siteId || !row.status)

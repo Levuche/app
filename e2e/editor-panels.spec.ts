@@ -275,6 +275,38 @@ test('a choice shows every option as buttons, and Auto leaves it out (#176)', as
   await expect(block).not.toHaveAttribute('data-block-size', 'lg');
 });
 
+test('Picture shape keeps its shape in the editor’s preview (ui#141)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Shape');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  await profile.getByRole('tab', { name: 'Style' }).click();
+  const shape = profile.getByRole('radiogroup', {
+    name: 'Picture shape',
+    exact: true,
+  });
+  await shape.getByRole('radio', { name: 'Square' }).click();
+  await saved(page);
+  await seePreview(page);
+  const avatar = page.locator(
+    '[data-preview-screen] [data-block="creator-header"] [data-edit="avatar"]'
+  );
+  const corner = () =>
+    avatar.evaluate((el) =>
+      parseFloat(getComputedStyle(el).borderTopLeftRadius)
+    );
+  // Edit mode's soft corners used to round every picture (ui 0.12.0).
+  await expect.poll(corner).toBe(0);
+
+  await page.goto(`/sites/${id}/edit`);
+  await profile.getByRole('tab', { name: 'Style' }).click();
+  await shape.getByRole('radio', { name: 'Circle' }).click();
+  await saved(page);
+  await seePreview(page);
+  await expect.poll(corner).toBeGreaterThan(20);
+});
+
 test('switches, chips, and settings that show once another is set (#177)', async ({
   page,
 }) => {
@@ -529,10 +561,14 @@ test('a group is one row that says what it holds, and opens (#181)', async ({
   // In the middle of the screen, clear of the phone's bar at the bottom.
   await button.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const box = await button.boundingBox();
-  // Its lower right corner: the middle is the button's words, which are
-  // typed on, and on a phone the section's bar covers its top.
+  // Low in its right end: the middle is the button's words, which are
+  // typed on, and on a phone the section's bar covers its top. Not the very
+  // corner: since ui 0.13.0 edit mode keeps the button's round ends
+  // (ui#141), and a click there lands on the section around it.
+  const width = box?.width ?? 16;
+  const height = box?.height ?? 16;
   await button.click({
-    position: { x: (box?.width ?? 8) - 4, y: (box?.height ?? 8) - 4 },
+    position: { x: width - height * 0.4, y: height * 0.75 },
   });
   await expect(card).toHaveAttribute('open', '');
   await expect(card.getByLabel(/^Name/)).toBeFocused();

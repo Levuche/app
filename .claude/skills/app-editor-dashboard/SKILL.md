@@ -173,7 +173,10 @@ what's my link. Visits and clicks join as a fourth with #27.
   online"); `publish` when live or taken down with changes
   (`data-next="publish"`, primary link "Review and publish"; changes are
   `hasDraftChanges(site) || policiesChanged(written)`, as on Publish, so a
-  policy published but not live yet counts); `setup` while
+  policy published but not live yet counts; on a taken-down page, which
+  only an editor who isn't an admin gets here, it says visitors see it
+  once an admin puts it back online, not that they still see the last
+  version); `setup` while
   first steps aren't done (and not paused) → `FirstSteps`. None when all is
   done. Changes waiting to go live beat optional setup (a live page with
   no policies yet still says "Review and publish" first). Tests that mean
@@ -758,17 +761,19 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
 - `creator-header` renders `headingAs="p"` in the app so the screen's h1
   stays unique; creator pages inside the app reset to `text-base`.
 
-- How much a setting holds (#261): `TEXT_LIMITS` in
-  `src/lib/field-limits.ts` (text 300, link and picture 2,000, long text
-  5,000; ui's registry has no lengths yet). The boxes take `textLimit` as
-  `maxLength` and show "285 of 300 characters" (`LengthCount` in
+- How much a setting holds (#261): since ui 0.13.0 a text field's own
+  `maxLength` in ui's registry (Profile's name 80, a title 120, long text
+  2,000, an email 254), and `TEXT_LIMITS` in `src/lib/field-limits.ts`
+  (text 300, link and picture 2,000, long text 5,000) only for a field
+  without one: `textLimit` reads both. The boxes take `textLimit` as
+  `maxLength` and show "75 of 80 characters" (`LengthCount` in
   `settings/parts.tsx`, named in `aria-describedby`) from nine tenths of
   it. The server checks again: `savedProps` refuses a longer value and
   the save action says which (`saveProblem`: "Name is 3,000 characters
-  long. Keep it to 300."); `blockProblems` lists it at Publish;
+  long. Keep it to 80."); `blockProblems` lists it at Publish;
   `settingsProblems` and the agent schema's `maxLength` cover agents.
-  Save contact's Email and Phone (`contactKind`: a text setting named
-  `email` or `phone`) are checked with ui's `cleanEmail` and `cleanPhone`
+  Save contact's Email and Phone (`contactKind`: ui's `kind` `email` or
+  `phone`, else a text setting named so) are checked with ui's `cleanEmail` and `cleanPhone`
   under the box once it's left (with an email or phone keyboard), at
   Publish and for agents. Never write a second limit or checker in a
   control: change `field-limits.ts`.
@@ -886,6 +891,17 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   Dismiss; Ctrl/Cmd+Z outside a field also undoes while it shows.
   "Removed X." goes after 5 s. Blocks start with only the link, so most
   show "Add what it is to show this block." until typed.
+- Player (#255, `PLAYER_BLOCKS` in `blocks.ts`): `addFromLink` posts
+  `{ link, kind: 'player' }` to the same link-card route, which calls
+  `playerDetails` (`src/lib/player-details.ts`): the service's keyless
+  oEmbed (`OEMBED`: YouTube, Spotify, SoundCloud, TikTok, Vimeo, Loom;
+  Apple Music, Deezer and Instagram have none open) for `title` and
+  `thumbnail_url`, then the page's og tags for what's missing, picture kept
+  with `keepPicture`. YouTube gets its title only (its cover is copied at
+  publish, `video-covers.ts`). `fillPlayer` in `link-details.ts` sets
+  `title`/`poster` only where empty, and the note's "Add …" is worked out
+  again after. e2e answers player reads with an error in `openEditor`, so
+  no test reaches the web; a test that wants a read routes it itself.
 - Link card (#5): starts with `{ href, title: site name }`, then
   `fillFromPage` fetches `POST /api/sites/[workspaceId]/link-card`
   (`{ link }`, JSON only, same site only) and gets `{ ok }` or `{ error }`.
@@ -1051,7 +1067,11 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   `PayoutsPaused` note (`data-payouts-paused`) above the form.
 - All clear: `SellingSummary` ("Selling on this page", one
   `data-sale-row` per section) and the button reads "Publish and put N
-  things on sale" (`publishLabel`). "You get about" joins each row once kit
+  things on sale" (`publishLabel`). It is `PressOnce`
+  (`src/components/press-once.tsx`): disabled and reading "Publishing…"
+  while the form is sent, so a double press doesn't publish a copy as
+  the next version; so is the editor's Publish sheet button (also held
+  while the last change saves). "You get about" joins each row once kit
   releases `feeSplit` (#189). The hidden `sellingSeen` is `salesSeen`;
   `publishSite` answers `done=selling-changed` when the sales differ, and
   `done=selling-<code>` / `selling-cant-check` when a gate holds
@@ -1069,6 +1089,8 @@ form while `publishing.byAgents` (docs/AGENTS.md).
 The buy box's button is `BuyButton` (`src/components/buy-button.tsx`): a
 plain submit for `buyAddOn.bind(null, 'site')` that also sends the analytics event
 `checkout_opened` (`value` in major units from `priceValue`, `currency`).
+It is disabled while its form is pending (`useFormStatus`) and reads
+"Opening checkout…", so a double press opens one checkout, not two.
 The checkout starts on the server, so the Buildbase SDK's own
 `checkout_started` never fires for it; keep this event, it's the second
 step of the staff funnel (`docs/FUNNEL.md`). Ids and amounts only, never
@@ -1086,6 +1108,15 @@ a name, email or page address.
   else lands on `done=not-allowed` (Publish) or `done=pack-not-allowed`
   (Settings), and no checkout opens. e2e proves it by sending an admin's
   form with an editor's cookie.
+- The page itself is never offered twice (owner, 5 Dec 2026).
+  `buyStep` (`src/lib/billing.ts`) decides the buy box: `buy`;
+  `confirming` when back with `?done=paid` before the entitlement shows
+  the page bought ("Your payment is being confirmed", "There's nothing
+  more to pay", no Buy button); or `cant-check` when Buildbase sent no
+  composed entitlement (`getSite().paidKnown`, `entitlementIsKnown`), so
+  nothing is sold. `buyAddOn` refuses a bought page with
+  `done=already-paid` and an unknown one with `done=unknown`, both saying
+  nothing was charged. e2e covers both boxes in `publish.spec.ts`.
 - Owned packs come from `getSite().packs` (`ownedPacks` in
   `src/lib/owned-packs.ts`, server only): the workspace's entitlement read
   with `featureState(…, { strictAbsent: true })`. Buildbase fails open,
@@ -1238,6 +1269,37 @@ counts and size buckets only, never page text, links, names or emails.
   `CHANGELOG.md`; read ui's on GitHub at the tag (`gh api` on
   `repos/Levuche/ui/contents/CHANGELOG.md?ref=vX.Y.Z` with the raw
   Accept header).
+
+## @levuche/ui 0.13.0: what changed for the app
+
+Its CHANGELOG's "An app must change", and where the app does each (5 Dec
+2026, `chore/ui-0.13.0`; tests in `src/lib/ui-0-13.test.ts`):
+
+- Stricter `isSafeHref`, `cleanPhone` (a country code is needed) and
+  `isSafeColor`/`isEventTime`: `blockProblems` already calls them, so
+  Publish names what the page would now leave out.
+- Text lengths and kinds: `textLimit` and `contactKind` read the field's
+  own `maxLength` and `kind` (above). The editor, save action, Publish and
+  agents all go through them.
+- A required field that doesn't show isn't asked for: `readFields` asks
+  ui's `settingShown` (with the block's defaults, and the values beside a
+  list or group for `../name`), so a picture marked "Only decoration"
+  publishes with no description.
+- `socialCardProblem` asks ui's `socialCardNeedsLink` (a pasted profile
+  link or a Mastodon `name@server` needs no address); `appBadgeProblems`
+  names a badge whose link isn't the app's page in its store
+  (`isAppStoreLink`), which ui leaves off the page.
+- `hideFromSource` (Message button) and `defaultOpen` (FAQ) became
+  `appOnly`: `readyProps` reads only registry settings, so a saved
+  `hideFromSource` is dropped, and `withOpenQuestion` turns a saved
+  `defaultOpen: n` into `open: true` on question n (one past the last
+  opens the last).
+- Not in the list, done too: a calendar's secret iCal address is refused
+  at Publish (`isPrivateCalendarAddress`, in `section-links.ts`), since ui
+  now draws nothing for it.
+- The no-script test's `KNOWN` list is empty: Profile's word ring,
+  Message button, Booking page and Tickets all work with no script now.
+  The sample page leaves out social `icon`s so ui draws each platform's mark.
 
 ## Decisions the owner made (keep them)
 

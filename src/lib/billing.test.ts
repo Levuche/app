@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { IAddOnOffer } from '@buildbase/sdk';
 import {
+  buyStep,
   checkoutRefusal,
   formatPrice,
   isPaid,
@@ -63,6 +64,32 @@ test('prices read in the currency’s own units', () => {
   assert.equal(formatPrice({ amount: 900, currency: 'usd' }), '$9.00');
   assert.equal(formatPrice({ amount: 1250, currency: 'EUR' }), '€12.50');
   assert.equal(formatPrice({ amount: 900, currency: 'jpy' }), '¥900');
+});
+
+test('a bought page is never offered for sale again', () => {
+  const known = true;
+  assert.equal(buyStep({ paid: true, known, done: undefined }), null);
+  assert.equal(buyStep({ paid: true, known, done: 'paid' }), null);
+  assert.equal(buyStep({ paid: false, known, done: undefined }), 'buy');
+  assert.equal(buyStep({ paid: false, known, done: 'not-paid' }), 'buy');
+});
+
+test('right after paying, before Buildbase switches the page on, nothing more is sold', () => {
+  assert.equal(
+    buyStep({ paid: false, known: true, done: 'paid' }),
+    'confirming'
+  );
+});
+
+test('with no answer from Buildbase about the page, it isn’t sold', () => {
+  assert.equal(
+    buyStep({ paid: false, known: false, done: undefined }),
+    'cant-check'
+  );
+  assert.equal(
+    buyStep({ paid: false, known: false, done: 'paid' }),
+    'cant-check'
+  );
 });
 
 test('a reason it can’t be bought says what to do', () => {

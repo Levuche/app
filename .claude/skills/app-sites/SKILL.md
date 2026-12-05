@@ -49,7 +49,7 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 | State      | Shows                                                         | HTTP |
 | ---------- | ------------------------------------------------------------- | ---- |
 | `free`     | "This address is free" + "Make it yours" (app `/new?handle=`) | 404  |
-| `none`     | reserved: "No page here"                                      | 404  |
+| `none`     | not claimable (`handleProblem`, #251): "No page here"         | 404  |
 | `not-live` | "Not live yet"                                                | 404  |
 | `offline`  | "Not available" (owner took it offline)                       | 404  |
 | `paused`   | "Not available"                                               | 404  |
@@ -69,7 +69,14 @@ JavaScript**, CSS inlined. `pageBlocks(blocks, undefined, { forVisitors:
 true })` (also the private preview link): a YouTube section shows the
 creator's cover, the copy kept at publish (#262, `video-covers.ts`) or
 none, never ui's default from `i.ytimg.com`, so nothing loads from Google
-before Play. Foot: `SiteFooter` (CreatorPage's `footer`,
+before Play. A player with no cover, a calendar and an inline booking page
+are drawn for visitors as a `LinkCard` row (`look="text"`, keeps the
+section's look, `[data-link-row]`) instead of ui's tall empty box (#255):
+`linkRowHref` in `src/lib/link-rows.ts` says where it goes, `undefined`
+keeps the section, `null` leaves it out. A calendar links only
+`calendarEmbed(src).src`, never the pasted address (a secret
+`…/private-…/basic.ics` gives null, so no row). Covers come from the paste
+(`player-details.ts`, below the editor skill's link card notes). Foot: `SiteFooter` (CreatorPage's `footer`,
 inside the creator's theme): the creator's policy links from
 `snapshot.legal`, then small print "Made with Levuche", Levuche Terms,
 Levuche Privacy, Cookie policy (`levucheLegal(WEBSITE_URL)`: levuche.com,

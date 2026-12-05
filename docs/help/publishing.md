@@ -50,7 +50,12 @@ In **Settings**, **Section packs** shows what's in each pack.
   bought, you can publish.
 - **"You didn't finish paying, so nothing was charged."**: choose **Buy
   for** again when you're ready.
-- **"Your payment is still being confirmed"**: reload the page in a moment.
+- **"Your payment is still being confirmed"**: there's nothing more to
+  pay, so **Buy for** isn't shown meanwhile. Reload the page in a moment.
+- **"This page is already bought, so nothing was charged."**: publish it
+  whenever you're ready.
+- **"We couldn't check whether this page is bought"**: nothing is charged
+  or sold until we can. Reload the page in a moment.
 - **"That didn't publish."**: reload the page and try again.
 - **"Your page is taken down"**: the new version is ready, and visitors see it
   once an admin chooses **Put back online** (see

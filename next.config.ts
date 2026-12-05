@@ -1,6 +1,11 @@
 import type { NextConfig } from 'next';
 import { initOpenNextCloudflareForDev } from '@opennextjs/cloudflare';
 import { TAG_SCRIPT_ORIGINS } from '@buildbase/sdk/tracking';
+import {
+  DISCOVERY_LINK_HEADER,
+  MARKDOWN_ACCEPT,
+  signInCookieName,
+} from './src/lib/agent-discovery.ts';
 import { CRISP_CONNECT_ORIGINS, CRISP_SCRIPT_ORIGIN } from './src/lib/crisp.ts';
 import {
   NEW_RELIC_CONNECT_ORIGINS,
@@ -135,9 +140,19 @@ const securityHeaders = [
   },
 ];
 
+/** The session cookie this deploy's sign-in sets (src/lib/buildbase.ts). */
+const sessionCookie = signInCookieName(
+  process.env.NEXT_PUBLIC_BUILDBASE_ENVIRONMENT
+);
+
 const nextConfig: NextConfig = {
   // No `x-powered-by: Next.js` header.
   poweredByHeader: false,
+  // Next.js answers an address ending in `/` with a redirect to the one
+  // without, POST included. An MCP client posting to `/mcp/` must reach the
+  // server instead (Buildbase's agent doctor checks), so the redirect is
+  // made here, in redirects(), for every other address.
+  skipTrailingSlashRedirect: true,
   // Browser source maps only for New Relic (#165): the deploy job sends them
   // and deletes them before deploying (scripts/new-relic-sourcemaps.mjs).
   productionBrowserSourceMaps: Boolean(
@@ -160,9 +175,52 @@ const nextConfig: NextConfig = {
     // (src/lib/buildbase.ts, requireUser).
     authInterrupts: true,
   },
+  async redirects() {
+    return [
+      // What Next.js does itself without skipTrailingSlashRedirect, except
+      // for /mcp/, which the rewrite below serves.
+      {
+        source: '/:path((?!mcp/?$).+)/',
+        destination: '/:path',
+        permanent: true,
+      },
+    ];
+  },
+  async rewrites() {
+    return {
+      beforeFiles: [
+        // An MCP client posting to /mcp/ reaches the server.
+        { source: '/mcp/', destination: '/mcp' },
+        // The home page as Markdown, for a request that asks for it
+        // (src/app/index.md).
+        {
+          source: '/',
+          destination: '/index.md',
+          has: [{ type: 'header', key: 'accept', value: MARKDOWN_ACCEPT }],
+        },
+        // A signed-out visitor's home page is the sign-in screen with a
+        // 200 (src/app/sign-in), so agents and readiness checkers can read
+        // it and its Link header. Every other page still answers them with
+        // a 401 (src/app/unauthorized.tsx).
+        {
+          source: '/',
+          destination: '/sign-in',
+          missing: [{ type: 'cookie', key: sessionCookie }],
+        },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
+      // The home page names the documents agents read (Link, RFC 8288,
+      // src/lib/agent-discovery.ts).
+      {
+        source: '/',
+        headers: [{ key: 'Link', value: DISCOVERY_LINK_HEADER }],
+      },
       // Private draft previews (#21): never indexed or kept by a cache.
       {
         source: '/draft/:token',

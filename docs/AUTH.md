@@ -9,7 +9,12 @@ either ends it on both.
 1. A signed-out visitor opens any app page. `requireUser()` finds no valid
    session and calls Next.js's `unauthorized()`, so the visitor gets the
    sign-in screen (`src/app/unauthorized.tsx`) with a 401, at the same
-   address. Nothing the page renders reaches them.
+   address. Nothing the page renders reaches them. The home page (`/`) is
+   the one exception: a request without the session cookie is rewritten to
+   `/sign-in` (`next.config.ts`), the same screen with a 200, so AI agents
+   and readiness checkers can read it and its `Link` header
+   ([AGENTS.md](AGENTS.md)). A cookie whose session has ended still gets
+   the 401 there.
 2. **Sign in** sends them to Buildbase's hosted page, which signs them in or
    creates their account.
 3. Buildbase sends them back to the app with a one-time code. The browser

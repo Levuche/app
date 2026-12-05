@@ -1,7 +1,6 @@
 import {
   AppIcon,
   BookingCard,
-  CameraIcon,
   CreatorFooter,
   CreatorHeader,
   EmailIcon,
@@ -26,21 +25,19 @@ import {
  * on it loads from another site.
  */
 
+// No icon: ui draws each platform's own mark from its address (0.13.0).
 const SOCIALS = [
   {
     label: 'Instagram',
     href: 'https://www.instagram.com/example',
-    icon: <CameraIcon size={20} />,
   },
   {
     label: 'YouTube',
     href: 'https://www.youtube.com/@example',
-    icon: <VideoIcon size={20} />,
   },
   {
     label: 'Website',
     href: 'https://example.com',
-    icon: <GlobeIcon size={20} />,
   },
 ];
 
