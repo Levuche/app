@@ -478,6 +478,53 @@ test('update_section changes only what it sends, and null empties', async () => 
   );
 });
 
+test('a membership card’s period sent as "" or null shows no period (B1)', async () => {
+  const card = {
+    title: 'Every guide',
+    price: '$49',
+    perks: ['All 13 guides'],
+    href: 'https://example.com/join',
+  };
+  const added = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'membership-card',
+    settings: { ...card, period: '' },
+  });
+  assert.equal(added.section.settings.period, '');
+  assert.deepEqual(added.section.still_needs, []);
+
+  // Set, then emptied with null: saved empty, not removed, so the card
+  // doesn't go back to "/ month".
+  const set = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+    settings: { period: 'year' },
+  });
+  assert.equal(set.section.settings.period, 'year');
+  const emptied = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+    settings: { period: null },
+  });
+  assert.equal(emptied.section.settings.period, '');
+
+  // Left out, the card keeps its own "/ month", as before.
+  const plain = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'membership-card',
+    settings: card,
+  });
+  assert.equal('period' in plain.section.settings, false);
+
+  const { settings } = await call<{
+    settings: { properties: Record<string, { description?: string }> };
+  }>(getSectionSchema, { type: 'membership-card' });
+  assert.match(
+    settings.properties.period.description ?? '',
+    /Send "" or null to show none/
+  );
+});
+
 test("an editor save over a version it didn't see is refused", async () => {
   const store = siteStore(db, { workspaceId: MINE });
   const [id] = await homeIds();
