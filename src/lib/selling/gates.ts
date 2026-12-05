@@ -23,7 +23,7 @@ import {
   type ItemSell,
 } from '@levuche/ui';
 import { formatPrice } from '../billing.ts';
-import { LINK_BLOCKS } from '../blocks.ts';
+import { packOnSale } from '../packs.ts';
 import { PACK_NAMES, type PaidPack, sectionName } from '../section-menu.ts';
 import {
   CREATOR_SELLING_WORDS,
@@ -43,6 +43,12 @@ export interface DraftBlock {
 /** The draft's pages, or the editor's one page as `{ pages: [{ blocks }] }`. */
 export interface DraftLike {
   pages: readonly { blocks: readonly DraftBlock[] }[];
+  /**
+   * The pack sections the page keeps without owning their pack (#197,
+   * `pack_grants`): players that were live before packs went on sale.
+   * siteStore.draft gives them; left out, none is kept.
+   */
+  kept?: readonly string[];
 }
 
 /** A section that sells: it has a `sell` ref, or it's a selling section. */
@@ -62,14 +68,6 @@ export interface PackSection {
   label: string;
   pack: PaidPack;
 }
-
-/**
- * Sections in a paid pack that stay free for now: the players a pasted
- * link adds (#12), offered to every page before packs (levuche-selling
- * rule 15). The packs deploy that closes the pasted-link leak keeps the
- * ones already on pages with `pack_grants` and drops this list.
- */
-export const KEPT_FREE: ReadonlySet<string> = new Set(LINK_BLOCKS);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -99,11 +97,16 @@ export function sellingSections(draft: DraftLike): SellingSection[] {
     }));
 }
 
-/** The draft's sections from paid packs (KEPT_FREE aside), in page order. */
+/**
+ * The draft's sections from paid packs, in page order, leaving out the
+ * ones the page keeps from before packs (`draft.kept`, levuche-selling
+ * rule 15): a copy of a kept player is a new section, so it isn't kept.
+ */
 export function packSections(draft: DraftLike): PackSection[] {
+  const kept = new Set(draft.kept ?? []);
   return blocksOf(draft).flatMap((block) => {
     const pack = blockInfo(block.type)?.pack;
-    if (!pack || !isPaidPack(pack) || KEPT_FREE.has(block.type)) return [];
+    if (!pack || !isPaidPack(pack) || kept.has(block.id)) return [];
     return [
       {
         blockId: block.id,
@@ -372,6 +375,65 @@ export function sellingGates(
   };
 }
 
+/**
+ * The packs a page owns as the checks take them, from the packs the editor
+ * shows (packsShown): not known when they couldn't be read.
+ */
+export function packsOwnedOf(
+  shown: readonly { pack: PaidPack; owned: boolean | null }[]
+): PacksOwned {
+  if (!shown.length || shown.some((one) => one.owned === null))
+    return { known: false };
+  return {
+    known: true,
+    owned: shown.flatMap((one) => (one.owned ? [one.pack] : [])),
+  };
+}
+
+/**
+ * What the checks compare a page with when it has pack sections and no
+ * selling section (#197): only the packs it owns matter then, which the
+ * app already knows, so nothing more is read. The editor uses it for a
+ * pack section added since the page loaded. Never for a page that sells.
+ */
+export function packsContext(
+  workspaceId: string,
+  packs: PacksOwned,
+  prices?: SellingContext['prices']
+): SellingContext {
+  return {
+    workspaceId,
+    paid: false,
+    open: false,
+    seller: null,
+    holder: false,
+    terms: { current: false, reason: 'not-accepted', version: null },
+    termsAgreed: null,
+    confirmations: {},
+    items: {},
+    policies: { terms: false, refund: false, privacy: false },
+    packs,
+    prices,
+  };
+}
+
+/**
+ * The draft's pack sections that can't go live yet, by section id, with
+ * their pack: for "Goes live once the [Pack] pack is bought" in the
+ * editor. Every one when the packs owned aren't known.
+ */
+export function packsHeldBack(
+  draft: DraftLike,
+  packs: PacksOwned
+): Map<string, PaidPack> {
+  const owned = new Set(packs.known ? packs.owned : []);
+  return new Map(
+    packSections(draft)
+      .filter((section) => !owned.has(section.pack))
+      .map((section) => [section.blockId, section.pack])
+  );
+}
+
 /** Where each fix button goes, under a page's address in the app. */
 export function sellingPaths(workspaceId: string) {
   const at = `/sites/${workspaceId}`;
@@ -402,6 +464,12 @@ export interface GateLine {
   href: string;
   /** The fix opens a section of the page (the editor does it in place). */
   blockId: string | null;
+  /**
+   * pack-missing: the other fix, taking the section off the page ("Remove
+   * the section"). When the pack isn't on sale it's the only one, and
+   * `fix` says the same.
+   */
+  remove?: { label: string; blockId: string };
 }
 
 /** The words and the fix for one gate, from selling-copy.ts. */
@@ -419,6 +487,19 @@ export function gateLine(
   if (gate.code === 'pack-missing') {
     const words = SECTION_PACK_WORDS.needsAFix['pack-missing'];
     const pack = gate.pack ? packWord(gate.pack) : '';
+    const remove = gate.blockId
+      ? { label: words.remove, blockId: gate.blockId }
+      : undefined;
+    // Media and Feeds aren't sold yet: taking the section off is the fix.
+    if (gate.pack && !packOnSale(gate.pack))
+      return {
+        code: gate.code,
+        line: words.lineNotOnSale(section, pack),
+        fix: words.remove,
+        href: gate.blockId ? paths.section(gate.blockId) : paths.packs,
+        blockId: null,
+        remove,
+      };
     const price = gate.pack ? context.prices?.packs?.[gate.pack] : undefined;
     return {
       code: gate.code,
@@ -426,6 +507,7 @@ export function gateLine(
       fix: price ? words.fix(pack, price) : words.fixNoPrice(pack),
       href: paths.packs,
       blockId: null,
+      remove,
     };
   }
   const words = CREATOR_SELLING_WORDS.publish.needsAFix[gate.code];

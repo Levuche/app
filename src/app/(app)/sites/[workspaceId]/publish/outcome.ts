@@ -40,5 +40,7 @@ export function outcome(
   if (done === 'not-changed')
     return 'That version didn’t go live. Reload the page and try again.';
   if (done === 'policy-removed') return 'The policy is removed.';
+  if (done === 'section-removed')
+    return 'The section is off your draft. Your live page hasn’t changed.';
   return null;
 }

@@ -17,24 +17,35 @@ const WORDS = CREATOR_SELLING_WORDS.publish;
 /**
  * The selling checks' Needs a fix lines (#192, SellingPublishFlow), on the
  * editor's Publish sheet and the publish screen: one line per gate with its
- * one fix button, as `<li>`s for the list both already have. A fix that
- * opens a section calls `onOpenSection` where the editor gives one (it
- * opens the section in place), and links to it otherwise.
+ * fix button, as `<li>`s for the list both already have. A fix that opens a
+ * section calls `onOpenSection` where the editor gives one (it opens the
+ * section in place), and links to it otherwise. A pack section's line
+ * (#197) also offers "Remove the section": `onRemoveSection` in the editor,
+ * or `removeAction` (a form) on the publish screen; with neither, only its
+ * buy fix shows.
  */
 export function SellingLines({
   check,
   context,
   workspaceId,
   onOpenSection,
+  onRemoveSection,
+  removeAction,
 }: {
   check: SellingCheck;
   context: Pick<SellingContext, 'prices'> | null;
   workspaceId: string;
   onOpenSection?: (blockId: string) => void;
+  onRemoveSection?: (blockId: string) => void;
+  removeAction?: (form: FormData) => void | Promise<void>;
 }) {
   if (check.state !== 'checked') return null;
   return check.gates.map((gate, at) => {
     const shown = gateLine(gate, { workspaceId, prices: context?.prices });
+    const remove = shown.remove;
+    const canRemove = Boolean(remove && (onRemoveSection || removeAction));
+    // A pack not on sale has Remove as its only fix.
+    const onlyRemove = remove !== undefined && shown.fix === remove.label;
     return (
       <li
         key={`${gate.code}:${gate.blockId ?? at}`}
@@ -42,7 +53,7 @@ export function SellingLines({
         data-selling-gate={gate.code}
       >
         {shown.line}{' '}
-        {shown.blockId && onOpenSection ? (
+        {onlyRemove && canRemove ? null : shown.blockId && onOpenSection ? (
           <button
             type="button"
             className={link}
@@ -55,6 +66,33 @@ export function SellingLines({
             {shown.fix}
           </Link>
         )}
+        {remove && canRemove ? (
+          <>
+            {onlyRemove ? null : <span aria-hidden> · </span>}
+            {onRemoveSection ? (
+              <button
+                type="button"
+                className={link}
+                data-remove-section={remove.blockId}
+                onClick={() => onRemoveSection(remove.blockId)}
+              >
+                {remove.label}
+              </button>
+            ) : (
+              <form action={removeAction} className="inline">
+                <input type="hidden" name="workspaceId" value={workspaceId} />
+                <input type="hidden" name="blockId" value={remove.blockId} />
+                <button
+                  type="submit"
+                  className={link}
+                  data-remove-section={remove.blockId}
+                >
+                  {remove.label}
+                </button>
+              </form>
+            )}
+          </>
+        ) : null}
       </li>
     );
   });

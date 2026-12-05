@@ -20,6 +20,7 @@ import {
   type Pack,
   PACK_NAMES,
   packFeature,
+  packOnSale,
   packPrice,
   PACKS,
   packsPath,
@@ -159,6 +160,11 @@ async function packBuyable(
     throw new McpToolError(`This page already has the ${name}.`, {
       code: 'nothing_to_change',
     });
+  // Media and Feeds wait until they work on live pages (#197).
+  if (!packOnSale(pack))
+    throw new McpToolError(`The ${name} isn’t on sale yet.`, {
+      code: 'not_now',
+    });
   if (!actor.addOns)
     throw new McpToolError('Levuche can’t reach buying from here.', {
       code: 'not_now',
@@ -191,7 +197,7 @@ export const buySectionPack: HeldAction = {
   group: 'billing',
   title: 'Ask the creator to buy a section pack',
   description:
-    'Asks the creator to buy a section pack (growth, media, feeds or developer) for one page, so its sections can go live there. It always waits for them: they look it over and pay on the checkout page themselves, in Levuche. Only an admin of the page can buy it, and only a pack the page doesn’t have.',
+    'Asks the creator to buy a section pack for one page, so its sections can go live there. Growth and developer are on sale now; media and feeds come later. It always waits for them: they look it over and pay on the checkout page themselves, in Levuche. Only an admin of the page can buy it, and only a pack the page doesn’t have.',
   properties: {
     site_id: siteIdInput,
     pack: {

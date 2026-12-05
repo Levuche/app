@@ -12,7 +12,7 @@ import { readDesign } from '@/lib/design';
 import { keptFiles } from '@/lib/files';
 import { policyCount, privacyReminder } from '@/lib/legal';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
-import { PACKS, packsShown } from '@/lib/packs';
+import { PACKS, packPrices, packsShown } from '@/lib/packs';
 import { ownFiles } from '@/lib/publish';
 import { loadSellingContext, sellingSources } from '@/lib/selling';
 import { needsSellingCheck } from '@/lib/selling/gates';
@@ -53,16 +53,27 @@ export default async function EditPage({ params, searchParams }: Props) {
   // can still buy; none when what it owns can't be read (fail closed).
   const pricesWanted =
     packs.known && PACKS.some((pack) => !packs.owned.has(pack));
-  const [blocks, layouts, legal, theme, policies, agentChanges, offers] =
-    await Promise.all([
-      store.blocks(home.id),
-      store.layouts(home.id),
-      store.legal(site.id),
-      store.theme(site.id),
-      policyStore(db, { workspaceId }).list(site.id),
-      store.agentChanges(site.id, site.livePublishedAt),
-      pricesWanted ? listAddOns(workspaceId) : null,
-    ]);
+  const [
+    blocks,
+    layouts,
+    legal,
+    theme,
+    policies,
+    agentChanges,
+    offers,
+    keptPlayers,
+  ] = await Promise.all([
+    store.blocks(home.id),
+    store.layouts(home.id),
+    store.legal(site.id),
+    store.theme(site.id),
+    policyStore(db, { workspaceId }).list(site.id),
+    store.agentChanges(site.id, site.livePublishedAt),
+    pricesWanted ? listAddOns(workspaceId) : null,
+    // Players kept from before packs (#197): they need no pack.
+    store.keptSections(site.id),
+  ]);
+  const shownPacks = packsShown(packs, offers);
   // Uploaded pictures no longer kept for this page, for Publish's checks.
   const shown = [
     ...ownFiles(readDesign(theme).background),
@@ -72,7 +83,7 @@ export default async function EditPage({ params, searchParams }: Props) {
   const missingFiles = shown.filter((id) => !kept.has(id));
   // The selling checks' context (#192), only for a page that sells or has
   // pack sections: a page of free sections reads and asks nothing more.
-  const page = { pages: [{ blocks }] };
+  const page = { pages: [{ blocks }], kept: keptPlayers };
   const selling = needsSellingCheck(page)
     ? (
         await loadSellingContext({
@@ -90,6 +101,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             sessionId: await currentSessionId(),
             packs,
           }),
+          prices: { packs: packPrices(shownPacks) },
         })
       ).context
     : null;
@@ -118,7 +130,8 @@ export default async function EditPage({ params, searchParams }: Props) {
             missingFiles={missingFiles}
             readOnly={!can(SITE_EDIT)}
             selling={sellingVisible(site, process.env)}
-            packs={packsShown(packs, offers)}
+            packs={shownPacks}
+            kept={keptPlayers}
             addedByAgents={[...addedByAgents(agentChanges)]}
             heading={<h1 className="text-title m-0">Edit your page</h1>}
             help={<GuideLink guide="editing" />}

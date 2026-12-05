@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  blockInfo,
   BlockFrame,
   EditMode,
   PreviewMode,
@@ -23,6 +24,7 @@ import {
   ArrowUpIcon,
   ChevronDownIcon,
   ComputerIcon,
+  LockIcon,
   CopyIcon,
   EyeIcon,
   LinkIcon,
@@ -51,7 +53,12 @@ import { firstSteps } from '@/lib/first-steps';
 import type { LinkCardRead } from '@/lib/link-card';
 import { fillLinkCard, refreshLinkCard } from '@/lib/link-details';
 import type { PageFrame } from '@/lib/page-layout';
-import { linkChoices, linkFromPaste, type LinkChoice } from '@/lib/paste-link';
+import {
+  linkChoices,
+  linkFromPaste,
+  packPlayerFor,
+  type LinkChoice,
+} from '@/lib/paste-link';
 import {
   designProblems,
   MISSING_BACKGROUND,
@@ -60,7 +67,7 @@ import {
 } from '@/lib/publish';
 import { panelOfPath, type Panel } from '@/lib/setting-panels';
 import { galleryUrl } from '@/lib/site';
-import type { PackShown } from '@/lib/packs';
+import { canTryPack, type PackShown, packPrices } from '@/lib/packs';
 import {
   addBlock,
   type EditResult,
@@ -81,10 +88,17 @@ import {
   SellingSummary,
 } from '@/components/selling-publish';
 import {
+  packsContext,
+  packsHeldBack,
+  packsOwnedOf,
+  packWord,
   salesSeen,
   sellingGates,
+  sellingPaths,
+  sellingSections,
   type SellingContext,
 } from '@/lib/selling/gates';
+import { SECTION_PACK_WORDS } from '@/lib/selling-copy';
 import { saleNote } from '@/lib/selling/sale-note';
 import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
@@ -93,6 +107,7 @@ import { type AddedSection, ArrangeBoard, placeAdded } from './arrange-board';
 import { SectionSettings } from './section-settings';
 import { DesignPanel } from './design-panel';
 import { pictureUploader } from './picture-uploader';
+import { KeptPlayer, PackInDraft, ShowAsPlayer } from './pack-notes';
 import { ReadAgain, type Rereading } from './read-again';
 import { SetupStrip } from './setup-strip';
 
@@ -199,7 +214,8 @@ export function PageEditor({
   setup,
   publishing,
   selling = false,
-  packs,
+  packs = [],
+  kept = [],
   addedByAgents = [],
 }: {
   workspaceId: string;
@@ -242,6 +258,11 @@ export function PageEditor({
    * section (#196).
    */
   packs?: readonly PackShown[];
+  /**
+   * The pack sections the page keeps from before packs (#197,
+   * `pack_grants`): players that stay without the Media pack.
+   */
+  kept?: readonly string[];
   /**
    * The sections an AI agent added since the live version: a selling one
    * reads "Not on sale yet · added by your assistant" (#193).
@@ -570,6 +591,16 @@ export function PageEditor({
       ...(card ? { reading: 'busy' as const } : {}),
     });
     if (card) await fillFromPage(block, choice.props);
+  };
+
+  /**
+   * "Show it as a player with the Media pack" on a link card (#197): the
+   * player takes the card's place in the draft, filled in with its link,
+   * and goes live once the pack is bought.
+   */
+  const showAsPlayer = async (card: Block, player: LinkChoice) => {
+    const made = await addAt(player.type, card.id, player.props);
+    if (made) await remove(card.id);
   };
 
   /**
@@ -908,6 +939,25 @@ export function PageEditor({
     target?.focus({ preventScroll: true });
   }, [asked]);
 
+  // The selling checks on the sections as they are now: `free` for a page
+  // of free sections, which shows nothing of them.
+  // Pack sections (#197) are checked against the packs this editor shows,
+  // so one added since the page loaded is checked too, with no new read.
+  const draft = { pages: [{ blocks }], kept };
+  const owned = packsOwnedOf(packs);
+  const prices = { packs: packPrices(packs) };
+  const sellingContext: SellingContext | null = publishing.selling
+    ? {
+        ...publishing.selling,
+        packs: owned,
+        prices: { ...publishing.selling.prices, ...prices },
+      }
+    : sellingSections(draft).length
+      ? null
+      : packsContext(workspaceId, owned, prices);
+  const sellingCheck = sellingGates(draft, sellingContext);
+  const heldBack = packsHeldBack(draft, owned);
+  const packsHref = sellingPaths(workspaceId).packs;
   const drawn = pageBlocks(blocks, ({ id, missing }) => (
     <button
       type="button"
@@ -974,6 +1024,17 @@ export function PageEditor({
                 onAdd: () => openAdd(block.id),
               })}
         >
+          {heldBack.has(block.id) ? (
+            <p
+              data-pack-preview={heldBack.get(block.id)}
+              className="text-site-text-2 text-small m-0 mb-1 inline-flex items-center gap-1"
+            >
+              <LockIcon size={14} />
+              {SECTION_PACK_WORDS.inDraft.title(
+                packWord(heldBack.get(block.id)!)
+              )}
+            </p>
+          ) : null}
           {shown.children}
         </BlockFrame>
       ),
@@ -1003,12 +1064,6 @@ export function PageEditor({
     ...designProblems(design),
   ];
   const { published, paid, status } = publishing;
-  // The selling checks on the sections as they are now: `free` for a page
-  // of free sections, which shows nothing of them.
-  const sellingCheck = sellingGates(
-    { pages: [{ blocks }] },
-    publishing.selling
-  );
   const sellingHeld = sellingBlocks(sellingCheck);
   const changes = publishing.changes || changedHere || !published;
   const publishWord = published ? 'Update your page' : 'Publish';
@@ -1166,6 +1221,16 @@ export function PageEditor({
                     block,
                     addedByAgents.includes(block.id)
                   );
+                  const held = heldBack.get(block.id);
+                  const player =
+                    block.type === 'link-card'
+                      ? packPlayerFor(block.props.href)
+                      : null;
+                  const playerPack = player
+                    ? packs.find(
+                        (one) => one.pack === blockInfo(player.type)?.pack
+                      )
+                    : undefined;
                   const open = block.id === selected;
                   return (
                     <li
@@ -1211,6 +1276,16 @@ export function PageEditor({
                                 {note}
                               </span>
                             ) : null}
+                            {held ? (
+                              <span
+                                data-pack-note={held}
+                                className="text-small text-lv-text-2 font-normal"
+                              >
+                                {SECTION_PACK_WORDS.inDraft.title(
+                                  packWord(held)
+                                )}
+                              </span>
+                            ) : null}
                           </span>
                           <ChevronDownIcon
                             aria-hidden
@@ -1223,6 +1298,19 @@ export function PageEditor({
                           id={`section-${block.id}`}
                           className="border-lv-border flex flex-col gap-4 border-t-2 p-4"
                         >
+                          {held ? (
+                            <PackInDraft pack={held} href={packsHref} />
+                          ) : null}
+                          {kept.includes(block.id) ? <KeptPlayer /> : null}
+                          {player && !readOnly ? (
+                            <ShowAsPlayer
+                              pack={playerPack?.pack ?? 'media'}
+                              canTry={Boolean(
+                                playerPack && canTryPack(playerPack)
+                              )}
+                              onShow={() => void showAsPlayer(block, player)}
+                            />
+                          ) : null}
                           {block.type === 'link-card' && !readOnly ? (
                             <ReadAgain
                               href={String(block.props.href ?? '')}
@@ -1595,12 +1683,15 @@ export function PageEditor({
                   ) : null}
                   <SellingLines
                     check={sellingCheck}
-                    context={publishing.selling}
+                    context={sellingContext}
                     workspaceId={workspaceId}
                     onOpenSection={(id) => {
                       publishSheet.current?.close();
                       showSettings(id);
                     }}
+                    onRemoveSection={
+                      readOnly ? undefined : (id) => void removeSection(id)
+                    }
                   />
                 </ul>
               </>

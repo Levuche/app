@@ -11,6 +11,7 @@ import { draftFiles, publishProblems } from '@/lib/publish';
 import { loadSellingContext, sellingSources } from '@/lib/selling';
 import {
   needsSellingCheck,
+  packSections,
   salesSeen,
   sellingRefusal,
 } from '@/lib/selling/gates';
@@ -151,4 +152,19 @@ export async function setPreviewLink(form: FormData) {
   const on = form.get('on') === 'true';
   await store.setPreview(site.id, on);
   done(workspaceId, on ? 'preview-on' : 'preview-off', 'versions');
+}
+
+/**
+ * "Remove the section" on a pack section's Needs a fix line (#197): takes
+ * that section off the draft, then back to Publish, which checks again.
+ * Only a section of a paid pack; anything else is left alone.
+ */
+export async function removePackSection(form: FormData) {
+  const { workspaceId, site, store } = await editable(form);
+  const blockId = String(form.get('blockId') ?? '');
+  const draft = await store.draft(site.id);
+  const section = draft ? packSections(draft) : [];
+  if (section.some((one) => one.blockId === blockId))
+    await store.removeBlock(blockId);
+  done(workspaceId, 'section-removed');
 }

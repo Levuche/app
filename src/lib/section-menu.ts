@@ -18,11 +18,18 @@ import {
   blockPanel,
   EDITOR_BLOCKS,
   isEditorBlock,
+  LINK_BLOCKS,
+  PACK_BLOCKS,
   type EditorBlockType,
 } from './blocks.ts';
 import { searchWords } from './help.ts';
 import { CREATOR_SELLING_WORDS } from './selling-copy.ts';
-import { PACK_NAMES, type Pack } from './packs.ts';
+import {
+  canTryPack,
+  PACK_NAMES,
+  type Pack,
+  type PackShown,
+} from './packs.ts';
 
 /** ui's groups in creators' words, in the panel's order. */
 export const SECTION_GROUPS: readonly { id: BlockGroup; label: string }[] = [
@@ -77,22 +84,16 @@ export const PAID_PACKS = BLOCK_PACKS.filter(
 );
 
 /**
- * The names of the sections in the paid packs that the panel doesn't offer
- * yet, in creators' words, as the Packs board names them.
+ * The names of the sections in the paid packs that can't go on a page yet,
+ * in creators' words, as the Packs board names them. The ones that can are
+ * named in blocks.ts (LABELS).
  */
 const LOCKED_LABELS: Record<string, string> = {
   'discount-code': 'Discount code',
   countdown: 'Countdown',
-  'logo-strip': 'Logo strip',
   'text-strip': 'Scrolling words',
-  'stats-row': 'Big numbers',
-  timeline: 'Timeline',
   'locked-link': 'Locked link',
-  'top-picks': 'Top picks',
   'review-summary': 'Reviews',
-  'goal-tracker': 'Goal',
-  'progress-list': 'Progress bars',
-  'reel-grid': 'Reel grid',
   'image-carousel': 'Pictures to swipe',
   'tile-gallery': 'Tile gallery',
   'video-tile': 'Video tile',
@@ -102,18 +103,15 @@ const LOCKED_LABELS: Record<string, string> = {
   'latest-videos': 'Latest videos',
   'latest-posts': 'Latest posts',
   'live-status': 'Live status',
-  'event-list': 'Events',
-  'now-playing': 'Now playing',
   'github-profile': 'GitHub profile',
   'contribution-graph': 'Contributions',
   'repo-card': 'Repository',
   'repo-list': 'Repositories',
   'package-stats': 'Package stats',
-  'tech-stack': 'Tech stack',
 };
 
 /**
- * Lines for locked sections whose summary in ui's registry isn't in
+ * Lines for pack sections whose summary in ui's registry isn't in
  * creators' words; the rest use the summary as it is.
  */
 const LOCKED_HINTS: Record<string, string> = {
@@ -130,10 +128,16 @@ export interface SectionChoice {
   hint: string;
   group: BlockGroup;
   /**
-   * The paid pack it's in, when it's locked: listed so creators see what
-   * packs hold and what each costs, but not added yet (#197).
+   * The paid pack it's in: listed with a lock, its pack's name and price,
+   * so creators see what packs hold and cost before building.
    */
   pack?: PaidPack;
+  /**
+   * A pack section that can be tried in the draft (PACK_BLOCKS, #197): it
+   * draws on a live page, so it's added once its pack can be tried
+   * (canTry). A pack section without it can't go on a page yet.
+   */
+  ready?: true;
   /**
    * A selling section (#186), listed only on a page whose selling is
    * visible (sellingVisible in src/lib/selling/switches.ts), but not added
@@ -142,11 +146,27 @@ export interface SectionChoice {
   soon?: true;
 }
 
-/** A section the panel adds, as opposed to a locked one. */
+/** A free section the panel adds, as opposed to a pack or selling one. */
 export const canAdd = (
   choice: SectionChoice
 ): choice is SectionChoice & { type: EditorBlockType; pack: undefined } =>
   !choice.pack && !choice.soon && isEditorBlock(choice.type);
+
+/**
+ * A pack section the panel adds to the draft (#197): one that draws on a
+ * live page, from a pack the page owns or can buy now (canTryPack), with
+ * the price shown. It goes live once the pack is bought.
+ */
+export const canTry = (
+  choice: SectionChoice,
+  packs: readonly PackShown[]
+): choice is SectionChoice & { type: EditorBlockType; pack: PaidPack } =>
+  Boolean(
+    choice.pack &&
+    choice.ready &&
+    isEditorBlock(choice.type) &&
+    packs.some((one) => one.pack === choice.pack && canTryPack(one))
+  );
 
 /**
  * The selling sections (#186): free (ui's core pack), listed only for a
@@ -163,19 +183,22 @@ export const SELLING_CHOICES: readonly SectionChoice[] = [
 ];
 
 /**
- * The sections in the paid packs that the panel lists locked: every one
- * that isn't offered already (a pasted link still adds the Media pack's
- * players, as before).
+ * The sections in the paid packs, listed with a lock: every one but the
+ * players a pasted link starts (a link card offers them, #197). The ones
+ * in PACK_BLOCKS can be tried in a draft; the rest can't go on a page yet.
  */
-const LOCKED_CHOICES: readonly SectionChoice[] = PAID_PACKS.flatMap((pack) =>
+const PACK_CHOICES: readonly SectionChoice[] = PAID_PACKS.flatMap((pack) =>
   blocksInPack(pack)
-    .filter((info) => !isEditorBlock(info.id))
+    .filter((info) => !(LINK_BLOCKS as readonly string[]).includes(info.id))
     .map((info) => ({
       type: info.id,
-      label: LOCKED_LABELS[info.id] ?? info.id,
+      label: blockPanel(info.id)?.label ?? LOCKED_LABELS[info.id] ?? info.id,
       hint: LOCKED_HINTS[info.id] ?? info.summary,
       group: info.group,
       pack,
+      ...((PACK_BLOCKS as readonly string[]).includes(info.id)
+        ? { ready: true as const }
+        : {}),
     }))
 );
 
@@ -193,7 +216,7 @@ export const SECTION_CHOICES: readonly SectionChoice[] = SECTION_GROUPS.flatMap(
         group: group.id,
       })
     ),
-    ...LOCKED_CHOICES.filter((choice) => choice.group === group.id),
+    ...PACK_CHOICES.filter((choice) => choice.group === group.id),
   ]
 );
 

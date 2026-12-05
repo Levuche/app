@@ -13,6 +13,7 @@ import {
   isAddOnFeature,
   ownsPack,
   packOfFeature,
+  packOnSale,
   packsPath,
 } from '@/lib/packs';
 import { appUrl } from '@/lib/site';
@@ -68,6 +69,8 @@ export async function buyAddOn(slug: string, form: FormData) {
     // Fail closed: what the page owns must be known before selling it more.
     if (!packs.known) done(workspaceId, slug, 'unknown');
     if (ownsPack(packs, pack)) done(workspaceId, slug, 'owned');
+    // Media and Feeds wait until they work on live pages (#197).
+    if (!packOnSale(pack)) done(workspaceId, slug, 'not-for-sale');
   } else if (slug === SITE_FEATURE && paid) done(workspaceId, slug, 'paid');
 
   const offer = await addOnFor(workspaceId, slug);

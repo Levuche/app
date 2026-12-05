@@ -11,6 +11,7 @@ import {
   LOOK_SETTINGS,
   blockInfo,
   fitsSetting,
+  isPaidPack,
   isSafeHref,
   type BlockKind,
   type SettingField,
@@ -75,8 +76,48 @@ export const LINK_BLOCKS = [
   'booking-embed',
 ] as const;
 
+/**
+ * The players a pasted link added to any page before packs (#12): the
+ * Media pack's, from ui's registry (spotify-embed and the rest; YouTube,
+ * calendars, tickets and booking pages are free). Since #197 a pasted link
+ * makes a link card that offers the player with the pack, and the ones
+ * already published are kept (`pack_grants`, migration 0019, whose list
+ * must stay this one: blocks.test.ts checks it).
+ */
+export const PACK_PLAYERS: readonly string[] = LINK_BLOCKS.filter((type) => {
+  const pack = blockInfo(type)?.pack;
+  return pack !== undefined && isPaidPack(pack);
+});
+
+/**
+ * The sections in Levuche's paid section packs that can be tried in a
+ * draft (#197): each draws the same on a live page, which runs no script
+ * and fetches nothing (section-menu.test.ts draws each one to check). They
+ * are saved and drawn like any block, and go live only once the page owns
+ * their pack (the Publish checks' `pack-missing`). The rest of the packs'
+ * sections (a countdown, a discount code's copy button, the feeds the app
+ * would have to fetch) stay locked until live pages can run them. Add a
+ * section offers them only for a pack on sale or owned (canTryPack).
+ */
+export const PACK_BLOCKS = [
+  'logo-strip',
+  'stats-row',
+  'timeline',
+  'top-picks',
+  'goal-tracker',
+  'progress-list',
+  'tech-stack',
+  'reel-grid',
+  'event-list',
+  'now-playing',
+] as const;
+
 /** Every block the editor can put on a page, and save. */
-export const OFFERED_BLOCKS = [...EDITOR_BLOCKS, ...LINK_BLOCKS] as const;
+export const OFFERED_BLOCKS = [
+  ...EDITOR_BLOCKS,
+  ...LINK_BLOCKS,
+  ...PACK_BLOCKS,
+] as const;
 export type EditorBlockType = (typeof OFFERED_BLOCKS)[number];
 
 export const isEditorBlock = (type: string): type is EditorBlockType =>
@@ -207,6 +248,17 @@ const LABELS: Record<EditorBlockType, string> = {
   testimonials: 'Testimonials',
   'faq-list': 'Questions and answers',
   'message-card': 'Message button',
+  // Pack sections (#197), named as the Packs board names them.
+  'logo-strip': 'Logo strip',
+  'stats-row': 'Big numbers',
+  timeline: 'Timeline',
+  'top-picks': 'Top picks',
+  'goal-tracker': 'Goal',
+  'progress-list': 'Progress bars',
+  'tech-stack': 'Tech stack',
+  'reel-grid': 'Reel grid',
+  'event-list': 'Events',
+  'now-playing': 'Now playing',
 };
 
 /**

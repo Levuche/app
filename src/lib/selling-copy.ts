@@ -548,18 +548,28 @@ export const SECTION_PACK_WORDS = {
   /** Before packs go on sale (#32). Not on a board. */
   notOnSaleYet:
     'Packs aren’t on sale yet, so this section can’t go on a page yet. Everything without a lock is free.',
-  /** Under a pack section in Add a section until adding them lands (#197). */
-  addComesNext:
-    'Adding pack sections to a page comes next, so this section can’t go on a page yet.',
+  /**
+   * Under a pack section in Add a section that live pages can't show yet
+   * (a countdown, a copy button, a feed the app would fetch; #197).
+   */
+  comesLater:
+    'This section can’t go on a page yet, because your live page can’t show it. It comes in a later update.',
+  /** A pack section in the draft of a page without its pack (#197). */
   inDraft: {
     title: (pack: string) => `Goes live once the ${pack} pack is bought`,
     body: 'You can edit and preview it now; buy the pack before you publish.',
+    /** When the pack isn't on sale yet (Media, Feeds). */
+    notOnSale: (pack: string) =>
+      `The ${pack} pack isn’t on sale yet, so this section can’t go live yet.`,
     button: 'See the pack',
   },
   needsAFix: {
     'pack-missing': {
       line: (section: string, pack: string) =>
         `${section}: it’s in the ${pack} pack, which this page hasn’t bought.`,
+      /** When the pack isn't on sale yet: only Remove the section fixes it. */
+      lineNotOnSale: (section: string, pack: string) =>
+        `${section}: it’s in the ${pack} pack, which isn’t on sale yet.`,
       fix: (pack: string, price: Money) => `Buy the ${pack} pack for ${price}`,
       /** When the pack's price can't be shown. */
       fixNoPrice: (pack: string) => `Buy the ${pack} pack`,
@@ -569,7 +579,14 @@ export const SECTION_PACK_WORDS = {
   checkoutNote: 'You pay on a secure checkout page, then come back here.',
   bought: (pack: string) => `Thanks, the ${pack} pack is yours for this page.`,
   keptPlayer: 'This player came with your page before packs. It stays.',
+  /** On a link card made from a pasted player link (#197). */
   showAsPlayer: (pack: string) => `Show it as a player with the ${pack} pack`,
+  /** For an AI agent, on a pack section in list_sections (#197). */
+  forAgent: (pack: string) =>
+    `In the ${pack} pack: it can go in the draft, and goes live once the creator buys the pack for this page.`,
+  /** Under it, when that pack isn't on sale yet. */
+  playerNotOnSale: (pack: string) =>
+    `The ${pack} pack isn’t on sale yet, so this stays a link card for now.`,
 } as const;
 
 /**

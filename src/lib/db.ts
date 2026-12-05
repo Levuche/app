@@ -176,6 +176,13 @@ export interface SiteSnapshot {
   settings?: { tagLinks?: boolean };
 }
 
+/**
+ * A site's draft as siteStore.draft gives it: the snapshot publishing would
+ * make, and the pack sections the page keeps from before packs (#197),
+ * which the Publish checks leave out. `kept` never goes into a version.
+ */
+export type Draft = SiteSnapshot & { kept: string[] };
+
 /** A change an AI agent made to a draft (migration 0013). */
 export interface AgentChange {
   pageId: string;
@@ -755,9 +762,35 @@ export function siteStore(
           .all<AgentChange>()
       ).results.reverse(),
 
-    /** The site's draft as it would be published; null for another's site. */
-    async draft(siteId: string) {
-      return (await get(siteId)) ? readDraft(db, siteId) : null;
+    /**
+     * The site's draft as it would be published, with the pack sections it
+     * keeps from before packs (`kept`, #197) for the Publish checks; null
+     * for another's site.
+     */
+    async draft(siteId: string): Promise<Draft | null> {
+      if (!(await get(siteId))) return null;
+      const [snapshot, kept] = await Promise.all([
+        readDraft(db, siteId),
+        this.keptSections(siteId),
+      ]);
+      return snapshot && { ...snapshot, kept };
+    },
+
+    /**
+     * The pack sections the site keeps without owning their pack (#197):
+     * the players it had published before packs (pack_grants, filled by
+     * migration 0019 and never written by the app). Section ids; none for
+     * another workspace's site.
+     */
+    async keptSections(siteId: string): Promise<string[]> {
+      const { results } = await db
+        .prepare(
+          `SELECT block_id AS id FROM pack_grants
+           WHERE site_id = ?2 AND ${OWN_SITE} ORDER BY block_id`
+        )
+        .bind(workspaceId, siteId)
+        .all<{ id: string }>();
+      return results.map((row) => row.id);
     },
 
     /**

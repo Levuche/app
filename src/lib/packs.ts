@@ -29,6 +29,18 @@ export const PACK_NAMES: Record<Pack, string> = {
 export const isPack = (value: unknown): value is Pack =>
   (PACKS as readonly unknown[]).includes(value);
 
+/**
+ * The packs the app sells now (#197): Growth and Developer go on sale
+ * first. Media and Feeds join only once their players and feeds work on
+ * live pages, which run no script and fetch nothing yet (app-sites): until
+ * then neither shows a price, neither can be bought, here or by an AI
+ * agent, whatever Buildbase offers. Adding one here is the whole switch.
+ */
+export const PACKS_ON_SALE: readonly Pack[] = ['growth', 'developer'];
+
+/** Whether the app sells the pack now (PACKS_ON_SALE). */
+export const packOnSale = (pack: Pack) => PACKS_ON_SALE.includes(pack);
+
 /** The Buildbase feature a pack's add-on switches on: `pack-<pack>`. */
 export const packFeature = (pack: Pack) => `pack-${pack}`;
 
@@ -97,7 +109,9 @@ export function packsShown(
   return PACKS.map((pack) => {
     const owned = packs.known ? packs.owned.has(pack) : null;
     const offer =
-      owned === false && offers ? addOnOffer(offers, packFeature(pack)) : null;
+      owned === false && offers && packOnSale(pack)
+        ? addOnOffer(offers, packFeature(pack))
+        : null;
     const forSale = Boolean(offer?.purchasable && offer.price);
     return {
       pack,
@@ -130,8 +144,26 @@ export function packNote(shown: Pick<PackShown, 'name' | 'owned' | 'price'>) {
   if (shown.owned) return `This page has the ${shown.name}.`;
   if (shown.price)
     return `Buy the ${shown.name} for this page in Settings, under Section packs. Everything without a lock is free.`;
-  return 'Packs aren’t on sale yet. Everything without a lock is free.';
+  return `The ${shown.name} isn’t on sale yet. Everything without a lock is free.`;
 }
+
+/**
+ * Whether the page may try the pack's sections in its draft (#197): it
+ * owns the pack, or the pack is on sale with a price to show, so the
+ * creator knows what going live costs before building with it. A pack
+ * that can't be bought (not on sale yet, or not readable) isn't tried:
+ * the page couldn't publish it.
+ */
+export const canTryPack = (shown: Pick<PackShown, 'owned' | 'price'>) =>
+  shown.owned === true || (shown.owned === false && shown.price !== null);
+
+/** Each pack's price in words, for the Publish checks' Buy buttons. */
+export const packPrices = (
+  shown: readonly PackShown[]
+): Partial<Record<Pack, string>> =>
+  Object.fromEntries(
+    shown.flatMap((one) => (one.price ? [[one.pack, one.price]] : []))
+  );
 
 /** What Settings says after a pack's checkout, from ?done= and ?pack=. */
 export function packOutcome(

@@ -19,7 +19,11 @@ export const sellingBlock = (
   type: 'booking-card',
   props,
 });
-export const draftOf = (...blocks: DraftBlock[]) => ({ pages: [{ blocks }] });
+export const draftOf = (
+  ...blocks: DraftBlock[]
+): { pages: { blocks: DraftBlock[] }[]; kept?: readonly string[] } => ({
+  pages: [{ blocks }],
+});
 
 /** Every check clear: one section on sale. */
 export function clear(): SellingContext {

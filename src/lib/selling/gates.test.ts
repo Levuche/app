@@ -16,9 +16,12 @@ import {
 import type { SellingContext, SellingGate } from './gates.ts';
 
 const {
-  KEPT_FREE,
+  gateLine,
   needsSellingCheck,
+  packsContext,
   packSections,
+  packsHeldBack,
+  packsOwnedOf,
   salesSeen,
   sellingGates,
   sellingRefusal,
@@ -44,9 +47,10 @@ test('a page of free sections is free, with or without a context', () => {
     // A booking card that sells nothing is a free section.
     { id: 'k', type: 'booking-card', props: { title: 'Book' } },
     { id: 'n', type: 'booking-card', props: { sell: null } },
-    // The players a pasted link adds stay free (rule 15).
+    // A player kept from before packs (rule 15, pack_grants) is free.
     { id: 'p', type: 'spotify-embed', props: {} }
   );
+  free.kept = ['p'];
   assert.equal(needsSellingCheck(free), false);
   assert.deepEqual(sellingSections(free), []);
   assert.deepEqual(packSections(free), []);
@@ -54,11 +58,86 @@ test('a page of free sections is free, with or without a context', () => {
   assert.deepEqual(sellingGates(free, clear()), { state: 'free' });
   assert.equal(sellingRefusal({ state: 'free' }), null);
   assert.equal(salesSeen({ state: 'free' }), '');
-  for (const type of KEPT_FREE)
+  // YouTube, calendars, tickets and booking pages are free sections.
+  for (const type of [
+    'youtube-video',
+    'calendar-embed',
+    'ticket-embed',
+    'booking-embed',
+  ])
     assert.equal(
       needsSellingCheck(draftOf({ id: 'x', type, props: {} })),
-      false
+      false,
+      type
     );
+});
+
+test('a player is kept by its own section only: a copy needs the pack', () => {
+  const draft = draftOf(
+    { id: 'kept', type: 'spotify-embed', props: {} },
+    { id: 'copy', type: 'spotify-embed', props: {} }
+  );
+  draft.kept = ['kept'];
+  assert.deepEqual(
+    packSections(draft).map((one) => [one.blockId, one.pack]),
+    [['copy', 'media']]
+  );
+  // Nothing kept: both need the Media pack, as any new player does.
+  assert.equal(packSections({ ...draft, kept: undefined }).length, 2);
+});
+
+test('the editor checks pack sections with the packs it shows, reading nothing more', () => {
+  const shown = (owned: boolean | null) =>
+    (['growth', 'media', 'feeds', 'developer'] as const).map((pack) => ({
+      pack,
+      owned: pack === 'growth' ? owned : false,
+    }));
+  assert.deepEqual(packsOwnedOf(shown(true)), {
+    known: true,
+    owned: ['growth'],
+  });
+  assert.deepEqual(packsOwnedOf(shown(null)), { known: false });
+  assert.deepEqual(packsOwnedOf([]), { known: false });
+
+  const draft = draftOf(
+    { id: 't', type: 'timeline', props: {} },
+    { id: 'x', type: 'text-block', props: { text: 'Hi' } }
+  );
+  const without = packsContext('w', packsOwnedOf(shown(false)));
+  assert.deepEqual(codes(gatesOf(draft, without)), ['pack-missing']);
+  assert.deepEqual([...packsHeldBack(draft, without.packs)], [['t', 'growth']]);
+  const bought = packsContext('w', packsOwnedOf(shown(true)));
+  assert.deepEqual(gatesOf(draft, bought), []);
+  assert.deepEqual([...packsHeldBack(draft, bought.packs)], []);
+  // Not known: nothing publishes, every pack section reads as held back.
+  const unknown = packsContext('w', { known: false });
+  assert.deepEqual(sellingGates(draft, unknown), { state: 'cant-check' });
+  assert.equal(packsHeldBack(draft, unknown.packs).size, 1);
+});
+
+test('a pack section’s line: Buy with the price, or only Remove while its pack isn’t on sale', async () => {
+  const { SECTION_PACK_WORDS } = await import('../selling-copy.ts');
+  const words = SECTION_PACK_WORDS.needsAFix['pack-missing'];
+  const price = formatPrice({ amount: MADE_UP_AMOUNT, currency: 'usd' });
+  const growth = gateLine(
+    {
+      code: 'pack-missing',
+      blockId: 't',
+      section: 'Timeline',
+      pack: 'growth',
+    },
+    { workspaceId: 'w', prices: { packs: { growth: price } } }
+  );
+  assert.equal(growth.line, words.line('Timeline', 'Growth'));
+  assert.equal(growth.fix, words.fix('Growth', price));
+  assert.deepEqual(growth.remove, { label: words.remove, blockId: 't' });
+  const media = gateLine(
+    { code: 'pack-missing', blockId: 'r', section: 'Reel grid', pack: 'media' },
+    { workspaceId: 'w', prices: { packs: { media: price } } }
+  );
+  assert.equal(media.line, words.lineNotOnSale('Reel grid', 'Media'));
+  assert.equal(media.fix, words.remove);
+  assert.deepEqual(media.remove, { label: words.remove, blockId: 'r' });
 });
 
 test('every check clear: one row on sale, nothing held back', () => {

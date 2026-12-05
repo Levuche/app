@@ -29,6 +29,7 @@ import {
 import {
   blockPanel,
   isEditorBlock,
+  PACK_PLAYERS,
   savedProps,
   type EditorBlockType,
 } from './blocks.ts';
@@ -136,7 +137,11 @@ const PLAYERS: Record<
   loom: { type: 'link-embed', label: 'Video', hint: 'Plays in your page' },
 };
 
-/** The player for a link, or null when no player takes it. */
+/**
+ * The player for a link, or null when no player takes it. It may be a
+ * Media pack player (PACK_PLAYERS): linkChoices then makes a link card,
+ * which offers it (packPlayerFor).
+ */
 function playerFor(link: string): LinkChoice | null {
   const embed = embedFor(link, { youtubeId });
   if (!embed) return null;
@@ -154,6 +159,25 @@ function playerFor(link: string): LinkChoice | null {
     };
   return { type, label, hint, props: { url: link } };
 }
+
+/**
+ * The Media pack player a link card's link would make (#197), for the
+ * card's "Show it as a player with the Media pack"; null when the link
+ * plays in a free player (YouTube) or in none.
+ */
+export function packPlayerFor(link: unknown): LinkChoice | null {
+  if (typeof link !== 'string' || !linkFromPaste(link)) return null;
+  const player = playerFor(link);
+  return player && PACK_PLAYERS.includes(player.type) ? player : null;
+}
+
+/** The link card a pasted link starts, before its page is read (#5). */
+const cardChoice = (link: string): LinkChoice => ({
+  type: 'link-card',
+  label: 'Link card',
+  hint: 'The page’s picture and title, filled in from the link',
+  props: { href: link, title: linkTitle(link) },
+});
 
 /** An address as two addresses are compared: no www, no trailing slash. */
 function sameAddress(a: URL, b: URL) {
@@ -226,7 +250,9 @@ const linkChoice = (link: string, title = linkTitle(link)): LinkChoice => ({
  * menu.
  *
  * - A video, song, playlist, post or recording that a player in ui takes:
- *   that player.
+ *   that player, when it's free (YouTube). A player in the Media pack
+ *   (Spotify and the rest, #197) makes a link card instead, which offers
+ *   the player with the pack.
  * - A component link from Levuche's gallery: that section, as it was shown.
  * - A public calendar, or an event's ticket page: the calendar or tickets.
  * - A social profile: a card with a follow button, or a link.
@@ -243,7 +269,8 @@ export function linkChoices(text: string): LinkChoice[] {
   if (component) return [component];
 
   const player = playerFor(link);
-  if (player) return [player];
+  if (player)
+    return [PACK_PLAYERS.includes(player.type) ? cardChoice(link) : player];
 
   if (calendarEmbed(link))
     return [
@@ -284,12 +311,7 @@ export function linkChoices(text: string): LinkChoice[] {
 
   return [
     linkChoice(link),
-    {
-      type: 'link-card',
-      label: 'Link card',
-      hint: 'The page’s picture and title, filled in from the link',
-      props: { href: link, title: linkTitle(link) },
-    },
+    cardChoice(link),
     // A booking page shows in a frame, which takes https only.
     ...(/^https:/i.test(link)
       ? [

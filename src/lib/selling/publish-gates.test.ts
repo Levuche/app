@@ -8,7 +8,7 @@
 // version here is made up. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -270,13 +270,35 @@ before(async () => {
   const freeHome = (await free.pages(freeSite.id)).find((page) => page.isHome);
   assert.ok(freeHome);
   assert.ok(await free.addBlock(freeHome.id, 'text-block', { text: 'Hi' }));
-  // The players a pasted link adds stay free (rule 15).
-  assert.ok(
-    await free.addBlock(freeHome.id, 'spotify-embed', {
-      url: 'https://open.spotify.com/track/0000000000000000000000',
-    })
-  );
+  // A player a pasted link added before packs, published then: the
+  // backfill keeps it (rule 15, #197), so the page stays free.
+  const player = await free.addBlock(freeHome.id, 'spotify-embed', {
+    url: 'https://open.spotify.com/track/0000000000000000000000',
+  });
+  assert.ok(player);
+  keptPlayerId = player.id;
+  assert.ok(await free.publish(freeSite.id, HOLDER, null));
+  await backfill();
 });
+
+/** scripts/pack-grants-backfill.sql, the same INSERT as migration 0019. */
+const BACKFILL = readFileSync(
+  new URL('../../../scripts/pack-grants-backfill.sql', import.meta.url),
+  'utf8'
+);
+const MIGRATION = readFileSync(
+  new URL('../../../migrations/0019_pack_grants.sql', import.meta.url),
+  'utf8'
+);
+const insertOf = (sql: string) =>
+  sql
+    .slice(sql.indexOf('INSERT OR IGNORE'))
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n')
+    .trim();
+const backfill = () => db.prepare(insertOf(BACKFILL)).run();
+let keptPlayerId = '';
 
 after(async () => {
   if (savedEnv === undefined) delete process.env.SELLING;
@@ -373,7 +395,7 @@ const TURN_ON: Record<
       store().updateBlock(sellingBlockId, { ...BOOKING, sell: SELL });
   },
   'pack-missing': async () => {
-    const block = await store().addBlock(homeId, 'reel-grid', {});
+    const block = await store().addBlock(homeId, 'timeline', {});
     assert.ok(block);
     return () => store().removeBlock(block.id);
   },
@@ -384,8 +406,8 @@ function copyFor(code: (typeof SELLING_GATES)[number], section: string) {
   if (code === 'pack-missing') {
     const words = SECTION_PACK_WORDS.needsAFix['pack-missing'];
     return {
-      line: words.line(section, 'Media'),
-      fix: words.fixNoPrice('Media'),
+      line: words.line(section, 'Growth'),
+      fix: words.fixNoPrice('Growth'),
     };
   }
   const words = CREATOR_SELLING_WORDS.publish.needsAFix[code];
@@ -523,6 +545,94 @@ test('a page of free sections reads nothing and answers as before', async () => 
   ]);
   // No Buildbase selling call, no seam asked.
   assert.deepEqual(world.calls, []);
+});
+
+test('a player live before packs is kept by the backfill; a new one needs the pack', async () => {
+  reset();
+  // The script and the migration run the same INSERT, for the same types.
+  assert.equal(insertOf(BACKFILL), insertOf(MIGRATION));
+  const { PACK_PLAYERS } = await import('../blocks.ts');
+  const listed = [...insertOf(MIGRATION).matchAll(/'([a-z-]+-[a-z-]+)'/g)]
+    .map((match) => match[1])
+    .filter((type) => type !== 'before-packs');
+  assert.deepEqual(listed.sort(), [...PACK_PLAYERS].sort());
+
+  const free = siteStore(db, { workspaceId: FREE });
+  const site = await free.current();
+  assert.ok(site);
+  const home = (await free.pages(site.id)).find((page) => page.isHome);
+  assert.ok(home);
+  // The published player is kept; running the backfill again changes
+  // nothing; another workspace sees none of it.
+  assert.deepEqual(await free.keptSections(site.id), [keptPlayerId]);
+  await backfill();
+  assert.deepEqual(await free.keptSections(site.id), [keptPlayerId]);
+  assert.deepEqual(await store().keptSections(site.id), []);
+  const draft = await free.draft(site.id);
+  assert.deepEqual(draft?.kept, [keptPlayerId]);
+  // Publishing again keeps it, and asks nothing (rule 14 holds).
+  assert.deepEqual((await serverCheck(FREE)).check, { state: 'free' });
+  assert.deepEqual(world.calls, []);
+
+  // A new player, as a copy or added since, isn't kept: it needs the
+  // Media pack, which isn't on sale, so Remove the section is the fix.
+  const copy = await free.addBlock(home.id, 'spotify-embed', {
+    url: 'https://open.spotify.com/track/0000000000000000000000',
+  });
+  assert.ok(copy);
+  try {
+    const { check } = await serverCheck(FREE);
+    assert.equal(check.state, 'checked');
+    if (check.state !== 'checked') return;
+    assert.deepEqual(
+      check.gates.map((gate) => [gate.code, gate.blockId, gate.pack]),
+      [['pack-missing', copy.id, 'media']]
+    );
+    const shown = gateLine(check.gates[0], { workspaceId: FREE });
+    const words = SECTION_PACK_WORDS.needsAFix['pack-missing'];
+    assert.equal(shown.line, words.lineNotOnSale('Spotify', 'Media'));
+    assert.equal(shown.fix, words.remove);
+    assert.deepEqual(shown.remove, { label: words.remove, blockId: copy.id });
+    // Its pack owned, it goes.
+    world.packs = { known: true, owned: ['media'] };
+    assert.equal(sellingRefusal((await serverCheck(FREE)).check), null);
+  } finally {
+    await free.removeBlock(copy.id);
+  }
+  // A grant never reaches a version: it isn't in the snapshot.
+  const version = await db
+    .prepare('SELECT snapshot FROM versions WHERE site_id = ?1')
+    .bind(site.id)
+    .first<{ snapshot: string }>();
+  assert.equal('kept' in JSON.parse(version?.snapshot ?? '{}'), false);
+});
+
+test('a pack section’s line offers its pack’s price and Remove the section', async () => {
+  reset();
+  const putBack = await TURN_ON['pack-missing']();
+  try {
+    const { check } = await serverCheck();
+    assert.equal(check.state, 'checked');
+    if (check.state !== 'checked') return;
+    const [gate] = check.gates;
+    const words = SECTION_PACK_WORDS.needsAFix['pack-missing'];
+    const price = formatPrice({ amount: MADE_UP_AMOUNT, currency: 'usd' });
+    const shown = gateLine(gate, {
+      workspaceId: SELLS,
+      prices: { packs: { growth: price } },
+    });
+    assert.equal(shown.fix, words.fix('Growth', price));
+    assert.equal(shown.href, sellingPaths(SELLS).packs);
+    assert.deepEqual(shown.remove, {
+      label: words.remove,
+      blockId: gate.blockId,
+    });
+    // Bought, the line clears and the page publishes.
+    world.packs = { known: true, owned: ['growth'] };
+    assert.equal(sellingRefusal((await serverCheck()).check), null);
+  } finally {
+    await putBack?.();
+  }
 });
 
 test('publish pins the sales it put on sale, and only this page’s', async () => {

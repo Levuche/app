@@ -22,6 +22,7 @@ import type { EditorBlockType } from '@/lib/blocks';
 import { packLockLine, packNote, type PackShown } from '@/lib/packs';
 import {
   canAdd,
+  canTry,
   findSections,
   PACK_NAMES,
   type PaidPack,
@@ -57,10 +58,12 @@ const count = (n: number) => (n === 1 ? '1 section' : `${n} sections`);
  * it's for and a place for its picture. Picking one the panel adds calls
  * `onPick`; the editor adds it and opens it. Sections in a paid pack show a
  * lock with the pack's name and its price for this page, from Buildbase
- * (PackLockFlow, #196); picking one says what's in its pack and where to
- * buy it, in Settings > Section packs (`packsHref`). Adding them comes with
- * #197. `selling` (sellingVisible, #186) lists the selling sections too,
- * which say they come next when picked.
+ * (PackLockFlow, #196). One that live pages can show is added to the draft
+ * when its pack is owned or on sale (canTry, #197), to try before buying;
+ * any other says what's in its pack and where to buy it, in Settings >
+ * Section packs (`packsHref`), or that it comes later. `selling`
+ * (sellingVisible, #186) lists the selling sections too, which say they
+ * come next when picked.
  */
 export function SectionPicker({
   onPick,
@@ -188,7 +191,9 @@ export function SectionPicker({
           </ul>
         </div>
         <p className="m-0">{packNote(shown)}</p>
-        <p className="text-lv-text-2 m-0">{SECTION_PACK_WORDS.addComesNext}</p>
+        {locked.ready ? null : (
+          <p className="text-lv-text-2 m-0">{SECTION_PACK_WORDS.comesLater}</p>
+        )}
         {packsHref && shown.owned !== null ? (
           <Link
             href={packsHref}
@@ -209,7 +214,8 @@ export function SectionPicker({
         data-section-locked={choice.pack}
         data-section-soon={choice.soon ? '' : undefined}
         onClick={() => {
-          if (canAdd(choice)) return onPick(choice.type);
+          if (canAdd(choice) || canTry(choice, packs))
+            return onPick(choice.type);
           lastLocked.current = choice.type;
           setLocked(choice);
         }}

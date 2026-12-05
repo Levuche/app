@@ -40,12 +40,20 @@ import {
 import { loadSellingContext, sellingSources } from '@/lib/selling';
 import {
   needsSellingCheck,
+  packSections,
   salesSeen,
   type SellingCheck,
 } from '@/lib/selling/gates';
-import { addOnFor, database, getSite, SITE_EDIT } from '@/lib/sites';
+import { packPrices, packsShown } from '@/lib/packs';
+import {
+  addOnFor,
+  database,
+  getSite,
+  listAddOns,
+  SITE_EDIT,
+} from '@/lib/sites';
 import { buyAddOn } from '../buy-actions';
-import { publishSite } from './actions';
+import { publishSite, removePackSection } from './actions';
 import { PolicyPins } from '../policies/policy-pins';
 import { outcome } from './outcome';
 
@@ -101,6 +109,19 @@ export default async function PublishPage({ params, searchParams }: Props) {
   const offer = mustBuy ? await addOnFor(workspaceId, SITE_FEATURE) : null;
   const price = offer ? priceWords(offer) : null;
   const cost = offer?.price ? formatPrice(offer.price) : null;
+  // The packs' prices for the pack sections' Buy buttons (#197), only when
+  // the draft has a section from a pack the page doesn't own.
+  const packsWanted = Boolean(
+    draft &&
+    packs.known &&
+    packSections(draft).some((one) => !packs.owned.has(one.pack))
+  );
+  const prices = {
+    page: cost,
+    packs: packsWanted
+      ? packPrices(packsShown(packs, await listAddOns(workspaceId)))
+      : {},
+  };
   const selling: { check: SellingCheck; context: unknown } =
     draft && sells
       ? await loadSellingContext({
@@ -118,7 +139,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
             sessionId: await currentSessionId(),
             packs,
           }),
-          prices: { page: cost },
+          prices,
         })
       : { check: { state: 'free' }, context: null };
   const check = selling.check;
@@ -287,8 +308,9 @@ export default async function PublishPage({ params, searchParams }: Props) {
                 {fixList}
                 <SellingLines
                   check={check}
-                  context={{ prices: { page: cost } }}
+                  context={{ prices }}
                   workspaceId={workspaceId}
+                  removeAction={editable ? removePackSection : undefined}
                 />
               </ul>
               {mustBuy ? buyBox : null}

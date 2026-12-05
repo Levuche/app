@@ -26,8 +26,12 @@ import {
 import { type AgentChange, type Block, MAX_BLOCKS } from '../db.ts';
 import { fileUrl, isFileId, keptFiles } from '../files.ts';
 import { SELLING_CHOICES } from '../section-menu.ts';
-import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
-import { sellOf } from '../selling/gates.ts';
+import { isPack } from '../packs.ts';
+import {
+  CREATOR_SELLING_WORDS,
+  SECTION_PACK_WORDS,
+} from '../selling-copy.ts';
+import { packWord, sellOf } from '../selling/gates.ts';
 import { sellingVisible } from '../selling/switches.ts';
 import { appUrl } from '../site.ts';
 import {
@@ -213,10 +217,15 @@ async function findSection(site: Site, sectionId: unknown) {
 
 /** One section type, as list_sections and get_section_catalog name it. */
 function sectionSummary(type: (typeof OFFERED_BLOCKS)[number]) {
+  const pack = blockInfo(type)?.pack;
   return {
     type,
     name: blockPanel(type)?.label ?? type,
     shows: blockInfo(type)?.summary ?? '',
+    // A section from a paid pack goes live once the page owns it (#197).
+    ...(pack && isPack(pack)
+      ? { pack, pack_note: SECTION_PACK_WORDS.forAgent(packWord(pack)) }
+      : {}),
     ...((LINK_BLOCKS as readonly string[]).includes(type)
       ? {
           on_live_page:
