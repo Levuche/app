@@ -35,6 +35,7 @@ import {
   POLICY_KINDS,
   POLICY_SUGGESTIONS,
   type PolicyFields,
+  freeSlug,
   slugFrom,
   STARTING_TEXT,
 } from '../policies.ts';
@@ -286,10 +287,7 @@ export const createPolicy = defineMcpTool<never, AgentContext>({
     if (slug === undefined) {
       // A free address from the title, as the app picks one.
       const taken = await store.takenSlugs(site.site.id);
-      const base = suggestion?.slug ?? (slugFrom(title) || 'policy');
-      slug = base;
-      for (let n = 2; taken.has(slug) && n < 100; n++)
-        slug = `${base.slice(0, 36)}-${n}`;
+      slug = freeSlug(suggestion?.slug ?? slugFrom(title), taken);
     }
     const fields = await checked(ctx, site, site_id as string, {
       title,

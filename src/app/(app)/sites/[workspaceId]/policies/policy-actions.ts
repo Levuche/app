@@ -20,6 +20,7 @@ import {
   type PolicyKind,
   policyNote,
   type PolicyFieldErrors,
+  freeSlug,
   slugFrom,
   STARTING_TEXT,
 } from '@/lib/policies';
@@ -108,10 +109,7 @@ async function startPolicy(
   const title = suggestion?.title ?? typed;
   const taken = await store.takenSlugs(siteId);
   // A free address from the title: shipping, then shipping-2…
-  const base = suggestion?.slug ?? (slugFrom(title) || 'policy');
-  let slug = base;
-  for (let n = 2; taken.has(slug) && n < 100; n++)
-    slug = `${base.slice(0, 36)}-${n}`;
+  const slug = freeSlug(suggestion?.slug ?? slugFrom(title), taken);
   const checked = checkPolicyFields(
     {
       title,
