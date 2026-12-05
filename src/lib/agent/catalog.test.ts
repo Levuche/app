@@ -2,6 +2,7 @@
 // server serves is in it once, in a group, with its arguments and the
 // permission it needs, and the directories' rules pass. Run with `npm test`.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   builtinMcpTools,
@@ -10,8 +11,15 @@ import {
 } from '@buildbase/sdk/mcp';
 import '../../test/load-ui.ts';
 
-const { agentToolCatalog, agentTools, BUILTIN_TOOLS, TOOL_GROUPS } =
-  await import('./catalog.ts');
+const {
+  agentToolCatalog,
+  agentTools,
+  BUILTIN_TOOLS,
+  MCP_PATH,
+  MCP_SERVER,
+  TOOL_GROUPS,
+} = await import('./catalog.ts');
+const { PRODUCTION_APP_URL } = await import('../site.ts');
 
 const catalog = agentToolCatalog('https://app.levuche-test.com/mcp');
 
@@ -38,6 +46,43 @@ test('every tool is listed once, in a group, with its schema and scopes', () => 
     'read_link_card',
   ])
     assert.ok(names.includes(name), name);
+});
+
+test('search and fetch are listed as reads, with their arguments and an example', () => {
+  for (const name of ['search', 'fetch']) {
+    const tool = catalog.tools.find((one) => one.name === name);
+    assert.ok(tool, name);
+    assert.equal(tool.group, 'pages', name);
+    assert.equal(tool.read_only, true, name);
+    assert.equal(tool.destructive, false, name);
+    assert.deepEqual(tool.scopes, ['sites:read'], name);
+    const schema = tool.input_schema as {
+      properties: Record<string, { examples?: unknown[] }>;
+      required?: string[];
+    };
+    const argument = name === 'search' ? 'query' : 'id';
+    assert.deepEqual(Object.keys(schema.properties), [argument], name);
+    assert.deepEqual(schema.required, [argument], name);
+    assert.equal(schema.properties[argument].examples?.length, 1, name);
+  }
+});
+
+test('the MCP Registry entry names the production server as its card does', () => {
+  const entry = JSON.parse(
+    readFileSync(
+      new URL('../../../mcp-listing/server.json', import.meta.url),
+      'utf8'
+    )
+  );
+  assert.match(entry.$schema, /\/schemas\/2025-12-11\/server\.schema\.json$/);
+  // The card's name: the endpoint's host reversed, then the server's name.
+  assert.equal(entry.name, `com.levuche.app/${MCP_SERVER.name}`);
+  assert.equal(entry.version, MCP_SERVER.version);
+  assert.equal(entry.description, MCP_SERVER.description);
+  assert.ok(entry.description.length <= 100);
+  assert.deepEqual(entry.remotes, [
+    { type: 'streamable-http', url: `${PRODUCTION_APP_URL}${MCP_PATH}` },
+  ]);
 });
 
 test('actions beyond the draft need their own permission, and say so', () => {

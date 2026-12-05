@@ -67,6 +67,8 @@ never reads the dashboard's cookie.
 | ------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `list_sites`              | `sites:read`    | The creator's pages: id, name, address, status, draft news                                                                           |
 | `get_page`                | `sites:read`    | One page of a draft: its sections, in order, with settings                                                                           |
+| `search`                  | `sites:read`    | The creator's pages and sections whose words match: id, title, address                                                               |
+| `fetch`                   | `sites:read`    | One page or section from `search` as plain text, with its details                                                                    |
 | `list_sections`           | `sites:read`    | The sections a page can hold: type, name, what each shows; with a `site_id`, also that page's selling sections (added never on sale) |
 | `get_section_schema`      | `sites:read`    | One section's settings as JSON Schema (from @levuche/ui); a selling section's needs its `site_id`                                    |
 | `get_section_catalog`     | `sites:read`    | Every section with all its settings, in one call; `site_id` as `list_sections`                                                       |
@@ -158,6 +160,56 @@ so the agent can put them in a card's settings. It needs `SITE_EDIT` and
 counts on `LINK_LIMITER`. `list_versions` and `list_short_links` read what
 the Publish screen and Settings show: the versions with the live one
 marked, and each short link with its clicks. They name no user.
+
+### Search and fetch, for deep research and company knowledge
+
+ChatGPT's deep research and company knowledge read a connected app only
+through two read-only tools named exactly `search` and `fetch`.
+`src/lib/agent/search-tools.ts` builds them with the kit's
+`defineSearchFetchTools`, which fixes their names, result shapes
+(`results` of `id`, `title` and `url`; `id`, `title`, `text`, `url` and
+`metadata`), output schemas and read-only hints. Both need `sites:read`.
+
+- `search({ query })` reads every site `list_sites` would list, each
+  opened with `siteAccess` as `get_page` does (a deleted one is left out),
+  and looks for the query's words, in any case and without accents, in
+  each page's and section's words: text, written-out text (the text
+  block's marks taken out) and links, never pictures or settings like
+  colours. Pages and sections that match come back best first, at most 20.
+- `fetch({ id })` answers one of them as plain text: a page as its
+  sections' names and words, a section as its words, with `metadata`
+  (`site_id`, `page_path`, `section_id`, `section_type`, whether the page
+  is live and has changes that aren't live yet). Text is cut at 50,000
+  characters (`truncated`). Anything else, someone else's site included,
+  is `not_found`.
+- Ids are `page:<site_id>:<page_id>` and `section:<site_id>:<section_id>`;
+  a section id is the one `get_page` gives.
+- Both read the draft, as `get_page` does (`read_from: 'draft'`). The
+  address is the live page while the page is live (at the section's jump
+  link when it has one), otherwise its place in the editor
+  (`/sites/<site_id>/edit?block=<section_id>`), which only the creator's
+  team can open, so every result can be cited.
+- The kit's own input schemas are zod, which the public list shows as no
+  arguments, so the tools take the kit's `execute` with closed, plain JSON
+  Schema like every other tool (with an example each) and check the input
+  first.
+
+### Listing on the MCP Registry
+
+`mcp-listing/server.json` is the server's entry for the official MCP
+Registry (schema 2025-12-11), in the folder and shape
+`npx @buildbase/sdk agent listing --url https://app.levuche.com/mcp`
+writes (a re-run keeps it and writes its checklists beside it). It says
+what the server card at `/mcp/server-card` says: the name
+`com.levuche.app/levuche` (the endpoint's host reversed, then the server's
+name), the description and version from `MCP_SERVER` in
+`src/lib/agent/catalog.ts` (the registry takes 100 characters at most) and
+the production address. `catalog.test.ts` fails when they drift apart.
+Publishing it is public and the owner's: after agents are on in production
+(#319), prove the namespace (a DNS TXT record on levuche.com, since the
+app serves nothing else under `/.well-known`), then `mcp-publisher login` and
+`mcp-publisher publish` from `mcp-listing/`. Each publish needs a new
+`version`.
 
 ### Selling: agents draft, creators commit
 
@@ -377,13 +429,15 @@ starts over.
 
 ## Testing
 
-`src/lib/agent/agent.test.ts` (with `npm test`) covers access, the read
-tools, tokens and disconnecting; `src/lib/agent/draft-tools.test.ts` the
-section tools, the change list and `publish_site`, with Featured product
-in and out of the pilot; `src/lib/selling/publish-gates.test.ts` the
-selling checks, `get_selling_status` and the refusals over a version that
-sells; `src/lib/selling/sale-note.test.ts` the note, what a save keeps and
-the 403; `catalog.test.ts` that no tool offers to commit selling.
+`src/lib/agent/agent.test.ts` (with `npm test`) covers access, the read tools,
+tokens and disconnecting; `src/lib/agent/search-tools.test.ts` `search` and
+`fetch` (only the creator's own pages, the text, and the server refusing both
+without `sites:read`); `src/lib/agent/draft-tools.test.ts` the section tools,
+the change list and `publish_site`, with Featured product in and out of the
+pilot; `src/lib/selling/publish-gates.test.ts` the selling checks,
+`get_selling_status` and the refusals over a version that sells;
+`src/lib/selling/sale-note.test.ts` the note, what a save keeps and the 403;
+`catalog.test.ts` that no tool offers to commit selling.
 `e2e/agent.spec.ts` calls a local build's `/mcp`
 with tokens minted with the test secret in `e2e/e2e.env`. On a deployed
 Worker, `npx @buildbase/sdk agent doctor --url https://app-dev.levuche.com/mcp`
