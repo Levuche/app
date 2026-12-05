@@ -2,7 +2,12 @@
 
 import { isSafeHref } from '@levuche/ui';
 import { useId, useState } from 'react';
-import { fullLink } from '@/lib/full-link';
+import {
+  contactAdvice,
+  contactLink,
+  fullLink,
+  linkLogin,
+} from '@/lib/full-link';
 import {
   FieldRow,
   asText,
@@ -34,7 +39,10 @@ export function TextControl({
   const typed = asText(value ?? fallbackOf(field));
   const isLink = field.type === 'link';
   const brokenLink =
-    isLink && left && typed.trim() !== '' && !isSafeHref(typed);
+    isLink &&
+    left &&
+    typed.trim() !== '' &&
+    (!isSafeHref(typed) || linkLogin(typed) !== '');
   const error = partIds(id).error;
   return (
     <FieldRow
@@ -44,8 +52,8 @@ export function TextControl({
       after={
         brokenLink ? (
           <p id={error} className="text-lv-danger text-small m-0 font-semibold">
-            That isn’t a full link. Start it with https://, or use mailto:, tel:
-            or a path such as /about.
+            {contactAdvice(typed) ??
+              'That isn’t a full link. Start it with https://, or use mailto:, tel: or a path such as /about.'}
           </p>
         ) : null
       }
@@ -70,8 +78,9 @@ export function TextControl({
         onBlur={(e) => {
           setLeft(true);
           if (!isLink) return;
-          // "example.com/cakes" becomes https://example.com/cakes.
-          const full = fullLink(e.target.value);
+          // "example.com/cakes" becomes https://example.com/cakes, an
+          // email address mailto: and a phone number tel: (#286).
+          const full = fullLink(contactLink(e.target.value));
           if (full !== e.target.value) onChange(full);
         }}
       />
