@@ -88,6 +88,14 @@ The sites Worker (`sites/`, [SITES.md](SITES.md)) deploys with the app:
    Creator pages run no scripts, so the beacon it adds would only be
    blocked. The Worker sends `no-transform`, which stops it being added
    anyway, so this keeps the dashboard honest rather than fixing pages.
+5. **Analytics Engine** (#167, #245). The sites Worker writes each page view
+   and click to an Analytics Engine dataset: `levuche_page_stats` from
+   `main` and `levuche_page_stats_dev` from `dev` (`PAGE_STATS` in
+   `sites/wrangler.jsonc`, [SITES.md](SITES.md)). Turn Analytics Engine on
+   once for the account (Workers & Pages > Analytics Engine); the datasets
+   are made on the first write. Until it's on, Cloudflare refuses the sites
+   Worker's deploy with error 10089 and the Worker keeps its last version.
+   It is on in the Levuche account.
 
 ## Security headers
 

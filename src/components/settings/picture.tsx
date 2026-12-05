@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { PictureIcon } from '@/components/app-icons';
 import { buttonClasses } from '@/lib/button';
+import { textLimit } from '@/lib/field-limits';
 import { fullLink } from '@/lib/full-link';
 import {
   FieldRow,
@@ -84,7 +85,7 @@ export function PictureControl({
               value={address}
               disabled={disabled}
               aria-describedby={describedBy(id, field)}
-              maxLength={2000}
+              maxLength={textLimit(field)}
               onChange={(e) => onChange(e.target.value)}
               onBlur={(e) => {
                 // "example.com/cat.jpg" becomes https://example.com/cat.jpg.
