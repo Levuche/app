@@ -99,6 +99,14 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
   blocks before drawing: any `href` to another host gets
   `utm_source=levuche&utm_medium=referral`; skipped for `sponsored: true`
   (link or block), existing `utm_*`/`ref`, mailto/tel, Levuche's hosts.
+- Share-tracking parts (#290): `cleanLink()` (src/lib/clean-link.ts, no
+  imports) drops ad click ids (fbclid, gclid…) from any link, and a known
+  app's own share parts plus its `utm_*` (Instagram `igsh`, YouTube and
+  Spotify `si`, TikTok `_t`/`_r`/`web_id`…, X `s`/`t`, LinkedIn, Reddit,
+  Pinterest, Snapchat, Facebook). Other parts stay byte for byte. It runs in
+  `readyProps` on every link field (live page and preview), in `taggedHref`
+  before the already-tagged check, in `linkFromPaste`, and when a link box
+  is left. A new app's parts go in its `SHARE_PARTS` with a test.
 - Levuche's own links (always on): `levucheLink()` (src/lib/sharing.ts)
   tags every link from levuche.page to levuche.com or the app with
   `utm_source=levuche_page&utm_medium=creator_page&utm_campaign=<slot>`

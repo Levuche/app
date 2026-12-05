@@ -32,6 +32,7 @@ import {
   savedProps,
   type EditorBlockType,
 } from './blocks.ts';
+import { cleanLink } from './clean-link.ts';
 
 /** One block a pasted link can become, filled in with the link. */
 export interface LinkChoice {
@@ -58,7 +59,8 @@ export function linkFromPaste(text: string): string | null {
   if (!/^https?:\/\//i.test(value) || !isSafeHref(value)) return null;
   try {
     // A page on the web has a host with a dot in it.
-    return new URL(value).hostname.includes('.') ? value : null;
+    // Without the parts the app added to say who shared it (#290).
+    return new URL(value).hostname.includes('.') ? cleanLink(value) : null;
   } catch {
     return null;
   }
