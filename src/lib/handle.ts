@@ -217,11 +217,66 @@ export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
   'cloudflare',
 ]);
 
+/**
+ * Letters and digits a visitor could read as another: 1 or i for l, 0 for
+ * o, 3 for e, v for u and so on. Both sides of the check below go through
+ * it, so "levuche" and "1evuche" read the same.
+ */
+const LOOK_ALIKES: Readonly<Record<string, string>> = {
+  '0': 'o',
+  '1': 'l',
+  i: 'l',
+  '3': 'e',
+  '4': 'a',
+  '5': 's',
+  '7': 't',
+  '8': 'b',
+  v: 'u',
+};
+
+const lookAlike = (value: string) =>
+  [...value.replace(/-/g, '')].map((c) => LOOK_ALIKES[c] ?? c).join('');
+
+const LEVUCHE = lookAlike('levuche');
+
+/** Whether `a` becomes `b` by changing, adding or dropping one letter. */
+function oneEditApart(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  return (
+    a.slice(i + 1) === b.slice(i + 1) || // one changed
+    a.slice(i) === b.slice(i + 1) || // one added to b
+    a.slice(i + 1) === b.slice(i) // one dropped from b
+  );
+}
+
+/**
+ * Whether a handle has "levuche" in it, or something read as it: with
+ * hyphens taken out, look-alike letters (ievuche, 1evuche, levuch3) and one
+ * letter changed, added or dropped (levuch, levvuche), anywhere in the
+ * name (levuche-support, mail-levuche), so no page can pass for ours (#251).
+ */
+export function looksLikeLevuche(value: string): boolean {
+  const name = lookAlike(value.toLowerCase());
+  for (let start = 0; start < name.length; start++)
+    for (
+      let length = LEVUCHE.length - 1;
+      length <= LEVUCHE.length + 1;
+      length++
+    ) {
+      if (start + length > name.length) break;
+      if (oneEditApart(name.slice(start, start + length), LEVUCHE)) return true;
+    }
+  return false;
+}
+
 /** Why a handle can't be claimed, before asking the database, or null. */
 export function handleProblem(value: string): string | null {
   if (!isHandle(value))
     return 'Use 3 to 30 lowercase letters and numbers, with single hyphens between them.';
-  if (RESERVED_HANDLES.has(value)) return `${value} is kept for Levuche.`;
+  if (RESERVED_HANDLES.has(value) || looksLikeLevuche(value))
+    return `${value} is kept for Levuche.`;
   return null;
 }
 
