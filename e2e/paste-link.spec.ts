@@ -25,6 +25,16 @@ async function signInAs(page: Page, session: string) {
 
 /** A new site, with its editor open. */
 async function openEditor(page: Page, name: string) {
+  // A pasted player's title and cover are read from its service (#255):
+  // here that read fails, so nothing reaches the web and each player
+  // starts as pasted. A test that wants a read answers it itself.
+  await page.route('**/api/sites/*/link-card', (route) =>
+    route.request().postDataJSON()?.kind === 'player'
+      ? route.fulfill({
+          json: { error: 'That link’s page couldn’t be read.' },
+        })
+      : route.fallback()
+  );
   await signInAs(page, newCreator());
   await page.goto('/new');
   await page.getByLabel('Page name').fill(name);
@@ -134,6 +144,33 @@ test('a pasted video link adds a video under the selected block, and Undo takes 
     'social-icons',
     'link-list',
   ]);
+});
+
+test('a pasted player fills in its title from its service (#255)', async ({
+  page,
+}) => {
+  await openEditor(page, 'Pasted player');
+  const asked: unknown[] = [];
+  await page.route('**/api/sites/*/link-card', (route) => {
+    const body = route.request().postDataJSON();
+    asked.push(body);
+    return route.fulfill({ json: { ok: { title: 'Songs for baking' } } });
+  });
+  const link = 'https://open.spotify.com/album/1A2GTWGtFfWp7KSQTwWOyo';
+  await focusNothing(page);
+  await paste(page, link);
+  await expect(notice(page)).toContainText(
+    'Added Spotify, filled in from the page.'
+  );
+  await saved(page);
+  expect(asked).toEqual([{ link, kind: 'player' }]);
+  await expect(page.locator('[data-setting="title"] input')).toHaveValue(
+    'Songs for baking'
+  );
+  // Its title was the one thing it needed, so the note asks for nothing.
+  await expect(notice(page).getByRole('button', { name: /^Add / })).toHaveCount(
+    0
+  );
 });
 
 test('Ctrl+Z right after a paste takes the block back', async ({ page }) => {

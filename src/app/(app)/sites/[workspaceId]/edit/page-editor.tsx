@@ -45,6 +45,7 @@ import { Sheet } from '@/components/sheet';
 import {
   blockPanel,
   blockProblems,
+  isPlayerBlock,
   missingParts,
   readyProps,
 } from '@/lib/blocks';
@@ -58,7 +59,7 @@ import { designTheme, type DesignVersion, type PageDesign } from '@/lib/design';
 import { pathsUp, readAt, setAt } from '@/lib/edit-paths';
 import { firstSteps } from '@/lib/first-steps';
 import type { LinkCardRead } from '@/lib/link-card';
-import { fillLinkCard, refreshLinkCard } from '@/lib/link-details';
+import { fillLinkCard, fillPlayer, refreshLinkCard } from '@/lib/link-details';
 import type { PageFrame } from '@/lib/page-layout';
 import { linkChoices, linkFromPaste, type LinkChoice } from '@/lib/paste-link';
 import {
@@ -573,15 +574,22 @@ export function PageEditor({
     const needs = blockPanel(choice.type)?.settings.find((field) =>
       missing.has(field.label)
     );
-    const card = choice.type === 'link-card';
+    // A link card reads its page (#5), a player its title and cover (#255).
+    const reads =
+      choice.type === 'link-card'
+        ? 'card'
+        : isPlayerBlock(choice.type)
+          ? 'player'
+          : null;
     setPasted({
       kind: 'added',
       id: block.id,
       label: blockPanel(choice.type)?.label ?? choice.label,
       needs: needs && { name: needs.name, label: needs.label },
-      ...(card ? { reading: 'busy' as const } : {}),
+      ...(reads ? { reading: 'busy' as const } : {}),
     });
-    if (card) await fillFromPage(block, choice.props);
+    if (reads === 'card') await fillFromPage(block, choice.props);
+    if (reads === 'player') await fillPlayerFromLink(block, choice.props);
   };
 
   /**
@@ -589,12 +597,15 @@ export function PageEditor({
    * action: those run one at a time, so a slow page here would hold up
    * every save made meanwhile. Null when the request itself failed.
    */
-  const readPage = async (href: string): Promise<LinkCardRead | null> => {
+  const readPage = async (
+    href: string,
+    kind?: 'player'
+  ): Promise<LinkCardRead | null> => {
     try {
       const answer = await fetch(`/api/sites/${workspaceId}/link-card`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ link: href }),
+        body: JSON.stringify(kind ? { link: href, kind } : { link: href }),
       });
       return answer.ok ? ((await answer.json()) as LinkCardRead) : null;
     } catch {
@@ -646,6 +657,40 @@ export function PageEditor({
     setPasted((note) =>
       note?.kind === 'added' && note.id === block.id
         ? { ...note, reading: next ? 'filled' : 'failed' }
+        : note
+    );
+  };
+
+  /**
+   * Fills a pasted player's title and cover (#255), read from its service
+   * on the server and the cover kept in the site's pictures, only where
+   * the creator hasn't set them since. A live page shows that cover and a
+   * link out, so without one it drew an empty box. The note then asks only
+   * for what is still missing.
+   */
+  const fillPlayerFromLink = async (
+    block: Block,
+    started: Record<string, unknown>
+  ) => {
+    const link = String(started.url ?? started.video ?? '');
+    const read = await readPage(link, 'player');
+    const ok = read && 'ok' in read ? read.ok : null;
+    const current = blocksNow.current.find((b) => b.id === block.id);
+    const next = ok && current ? fillPlayer(current.props, ok) : null;
+    if (current && next) change(current, next);
+    const missing = new Set(
+      readyProps(block.type, next ?? current?.props ?? started).missing
+    );
+    const needs = blockPanel(block.type)?.settings.find((field) =>
+      missing.has(field.label)
+    );
+    setPasted((note) =>
+      note?.kind === 'added' && note.id === block.id
+        ? {
+            ...note,
+            needs: needs && { name: needs.name, label: needs.label },
+            reading: next ? 'filled' : 'failed',
+          }
         : note
     );
   };
