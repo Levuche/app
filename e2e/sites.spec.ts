@@ -154,6 +154,40 @@ test('a kept-back address is refused when sent', async ({ page }) => {
   ).toHaveText('help is kept for Levuche.');
 });
 
+test('an address typed with capitals, dots or accents is fixed, not blocked (#288)', async ({
+  page,
+}) => {
+  const handle = newHandle();
+  await signInAs(page, newCreator());
+  await page.goto('/new');
+  const address = page.getByLabel('Address');
+  const check = page.getByRole('status').filter({ hasText: /levuche/i });
+
+  // An Instagram-style name: the rule, and the address it makes to pick.
+  await address.fill(`${handle}.yoga`);
+  await expect(
+    page.getByRole('status').filter({ hasText: 'lowercase letters' })
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: `Use ${handle}-yoga.levuche.page` })
+    .click();
+  await expect(address).toHaveValue(`${handle}-yoga`);
+  await expect(check).toHaveText(`${handle}-yoga.levuche.page is free.`);
+
+  // Accents are dropped, not turned into hyphens.
+  await address.fill(`${handle}-anaïs`);
+  await expect(
+    page.getByRole('button', { name: `Use ${handle}-anais.levuche.page` })
+  ).toBeVisible();
+
+  // Capitals and a space around it: said to be free, and the page is made.
+  await page.getByLabel('Page name').fill('Ananya Yoga');
+  await address.fill(` ${handle.toUpperCase()} `);
+  await expect(check).toHaveText(`${handle}.levuche.page is free.`);
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+});
+
 test('signed out, the address check answers nothing', async ({ request }) => {
   const response = await request.get('/api/handles?handle=sam');
   expect(response.status()).toBe(401);

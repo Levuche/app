@@ -4,7 +4,12 @@ import { useActionState, useEffect, useId, useState } from 'react';
 import { useHandleCheck } from '@/components/handle-check';
 import { useTrackEvent } from '@/hooks/use-track-event';
 import { buttonClasses } from '@/lib/button';
-import { addressAround, HANDLE, siteAddress } from '@/lib/handle';
+import {
+  addressAround,
+  HANDLE,
+  siteAddress,
+  TYPED_HANDLE_PATTERN,
+} from '@/lib/handle';
 import { policyDay } from '@/lib/policies';
 import { changeHandle } from './handle-actions';
 
@@ -91,7 +96,7 @@ export function ChangeHandle({
               required
               minLength={HANDLE.min}
               maxLength={HANDLE.max}
-              pattern={HANDLE.pattern}
+              pattern={TYPED_HANDLE_PATTERN}
               autoCapitalize="none"
               autoComplete="off"
               spellCheck={false}

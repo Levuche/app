@@ -134,6 +134,13 @@ batch (site, handle, home page with starter blocks); if the handle is
 taken the workspace is deleted again. `/api/handles?handle=` answers
 availability and up to 3 suggestions.
 
+Typing (#288): the server and the live check lowercase and trim; address
+boxes use `TYPED_HANDLE_PATTERN` (the rule with capitals and spaces
+around it), not `HANDLE.pattern`, so the browser doesn't block what the
+check calls free. `handleFrom` makes any text a handle's shape (accents
+dropped, dots, underscores and spaces as one hyphen); a name that isn't a
+handle gets the one it makes, then names close to it, as suggestions.
+
 Changing a handle (#31): `changeHandle(siteId, handle)` in one batch frees
 expired held rows, takes back one of the site's own held rows if that's
 the name, turns the current row into `held` with `free_at` = now +
