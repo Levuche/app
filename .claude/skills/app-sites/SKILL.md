@@ -64,7 +64,11 @@ robots, and a failed count never stops the visitor) and writes a `click`
 point (see "Page stats"); an unknown name is
 `no-page`. Short links follow the site's state, so they stop when it's
 taken down or paused. 5. Live: drawn from the live version's snapshot, static HTML, **no
-JavaScript**, CSS inlined. Foot: `SiteFooter` (CreatorPage's `footer`,
+JavaScript**, CSS inlined. `pageBlocks(blocks, undefined, { forVisitors:
+true })` (also the private preview link): a YouTube section shows the
+creator's cover, the copy kept at publish (#262, `video-covers.ts`) or
+none, never ui's default from `i.ytimg.com`, so nothing loads from Google
+before Play. Foot: `SiteFooter` (CreatorPage's `footer`,
 inside the creator's theme): the creator's policy links from
 `snapshot.legal`, then small print "Made with Levuche", Levuche Terms,
 Levuche Privacy, Cookie policy (`levucheLegal(WEBSITE_URL)`: levuche.com,
