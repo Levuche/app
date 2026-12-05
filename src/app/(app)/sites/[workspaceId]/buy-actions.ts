@@ -57,7 +57,7 @@ function done(workspaceId: string, feature: string, outcome: string): never {
  */
 export async function buyAddOn(slug: string, form: FormData) {
   const workspaceId = String(form.get('workspaceId') ?? '');
-  const [{ paid, packs, can }] = await Promise.all([
+  const [{ paid, paidKnown, packs, can }] = await Promise.all([
     getSite(workspaceId),
     requireUser(),
   ]);
@@ -68,7 +68,11 @@ export async function buyAddOn(slug: string, form: FormData) {
     // Fail closed: what the page owns must be known before selling it more.
     if (!packs.known) done(workspaceId, slug, 'unknown');
     if (ownsPack(packs, pack)) done(workspaceId, slug, 'owned');
-  } else if (slug === SITE_FEATURE && paid) done(workspaceId, slug, 'paid');
+  } else if (slug === SITE_FEATURE) {
+    // Never sold twice: bought already, or not known (fail closed, as packs).
+    if (paid) done(workspaceId, slug, 'already-paid');
+    if (!paidKnown) done(workspaceId, slug, 'unknown');
+  }
 
   const offer = await addOnFor(workspaceId, slug);
   if (!offer?.purchasable) done(workspaceId, slug, 'not-for-sale');

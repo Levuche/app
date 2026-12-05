@@ -969,6 +969,8 @@ form while `publishing.byAgents` (docs/AGENTS.md).
 The buy box's button is `BuyButton` (`src/components/buy-button.tsx`): a
 plain submit for `buyAddOn.bind(null, 'site')` that also sends the analytics event
 `checkout_opened` (`value` in major units from `priceValue`, `currency`).
+It is disabled while its form is pending (`useFormStatus`) and reads
+"Opening checkout…", so a double press opens one checkout, not two.
 The checkout starts on the server, so the Buildbase SDK's own
 `checkout_started` never fires for it; keep this event, it's the second
 step of the staff funnel (`docs/FUNNEL.md`). Ids and amounts only, never
@@ -986,6 +988,15 @@ a name, email or page address.
   else lands on `done=not-allowed` (Publish) or `done=pack-not-allowed`
   (Settings), and no checkout opens. e2e proves it by sending an admin's
   form with an editor's cookie.
+- The page itself is never offered twice (owner, 5 Dec 2026).
+  `buyStep` (`src/lib/billing.ts`) decides the buy box: `buy`;
+  `confirming` when back with `?done=paid` before the entitlement shows
+  the page bought ("Your payment is being confirmed", "There's nothing
+  more to pay", no Buy button); or `cant-check` when Buildbase sent no
+  composed entitlement (`getSite().paidKnown`, `entitlementIsKnown`), so
+  nothing is sold. `buyAddOn` refuses a bought page with
+  `done=already-paid` and an unknown one with `done=unknown`, both saying
+  nothing was charged. e2e covers both boxes in `publish.spec.ts`.
 - Owned packs come from `getSite().packs` (`ownedPacks` in
   `src/lib/owned-packs.ts`, server only): the workspace's entitlement read
   with `featureState(…, { strictAbsent: true })`. Buildbase fails open,

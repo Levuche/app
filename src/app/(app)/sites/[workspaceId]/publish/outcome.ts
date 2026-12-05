@@ -15,6 +15,10 @@ export function outcome(
     return paid
       ? 'Thanks, your page is bought. Publish it whenever you’re ready.'
       : 'Thanks. Your payment is still being confirmed, so reload this page in a moment.';
+  if (done === 'already-paid')
+    return 'This page is already bought, so nothing was charged. Publish it whenever you’re ready.';
+  if (done === 'unknown')
+    return 'We couldn’t check whether this page is bought, so nothing was charged. Reload in a moment.';
   if (done === 'not-paid')
     return 'You didn’t finish paying, so nothing was charged.';
   if (done === 'needs-buying')

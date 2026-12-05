@@ -22,6 +22,32 @@ export const isPaid = (workspace: Pick<IWorkspace, 'entitlement'>) =>
   workspace.entitlement?.features?.[SITE_FEATURE] === true;
 
 /**
+ * What the Publish page offers about buying a page not bought yet (#19),
+ * so the same page is never sold twice from there:
+ * - `buy`: the Buy box;
+ * - `confirming`: back from paying (`?done=paid`) before Buildbase has
+ *   switched the page on, so no second checkout is offered;
+ * - `cant-check`: Buildbase sent no entitlement for the page (`known`
+ *   false), so whether it is bought isn't known and it isn't sold.
+ * A bought page needs none of them: null.
+ */
+export type BuyStep = 'buy' | 'confirming' | 'cant-check';
+
+export function buyStep({
+  paid,
+  known,
+  done,
+}: {
+  paid: boolean;
+  known: boolean;
+  done: string | undefined;
+}): BuyStep | null {
+  if (paid) return null;
+  if (!known) return 'cant-check';
+  return done === 'paid' ? 'confirming' : 'buy';
+}
+
+/**
  * The add-on that switches `feature` on, among those Buildbase offers a
  * workspace: one that can be bought now if there is one. Found by what it
  * grants, so its slug, name and price can change in Buildbase.

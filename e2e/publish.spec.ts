@@ -162,6 +162,14 @@ test('a page is bought before it first goes live', async ({ page }) => {
   );
   await expect(page.getByRole('button', { name: 'Publish' })).toHaveCount(0);
 
+  // Back from paying before Buildbase has switched the page on: nothing
+  // more is sold, so the same page can't be bought twice.
+  await page.goto(`/sites/${id}/publish?done=paid`);
+  await expect(buy).toContainText('Your payment is being confirmed');
+  await expect(buy).toContainText('There’s nothing more to pay.');
+  await expect(page.getByRole('button', { name: /^Buy for/ })).toHaveCount(0);
+  await page.goto(`/sites/${id}/publish`);
+
   await page.getByRole('button', { name: 'Buy for $9.00' }).click();
   // Wait for the checkout page, so Pay is pressed there and not mid-way.
   await expect(page.getByRole('heading', { name: 'Pay $9.00' })).toBeVisible();
@@ -175,6 +183,26 @@ test('a page is bought before it first goes live', async ({ page }) => {
   await expect(page.getByRole('status').first()).toHaveText(
     'Version 1 is live.'
   );
+});
+
+test('a page Buildbase gave no answer about isn’t sold', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'No answer yet');
+  await removeEmptyBlocks(page, id);
+  const unknown = await request.post(`${MOCK}/e2e/entitlement`, {
+    data: { workspaceId: id, known: false },
+  });
+  expect(unknown.ok()).toBe(true);
+
+  await page.goto(`/sites/${id}/publish`);
+  await expect(page.locator('[data-buy]')).toContainText(
+    'We couldn’t check whether this page is bought just now'
+  );
+  await expect(page.getByRole('button', { name: /^Buy for/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Publish' })).toHaveCount(0);
 });
 
 test('an editor asks an admin to buy the page', async ({ page, request }) => {
