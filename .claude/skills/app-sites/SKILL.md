@@ -110,6 +110,10 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
   page's `og:image` points at it (`summary_large_image`).
 - Title/description: `shareText()` = page's own `shareTitle` /
   `shareDescription`, else profile name (or handle) / tagline.
+  `profile()` gives the tagline without its `**bold**`/`*italic*` marks
+  (`withoutMarks`, B2), so the description, the picture and the page's
+  structured data never show asterisks; it mirrors ui's `plainWords`,
+  since sharing.ts can't import @levuche/ui.
 - `hideFromSearch` comes from `findSite` (the `sites` row, not the
   version): page gets `<meta name="robots" content="noindex">` and
   `X-Robots-Tag: noindex`, sitemap 404s, robots.txt still `Allow: /` with
