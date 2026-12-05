@@ -40,7 +40,12 @@ import { pageBlocks } from '@/components/page-blocks';
 import { PictureUploads } from '@/components/settings-fields';
 import { SwatchThemeProvider } from '@/components/settings/swatch-theme';
 import { Sheet } from '@/components/sheet';
-import { blockPanel, blockProblems, readyProps } from '@/lib/blocks';
+import {
+  blockPanel,
+  blockProblems,
+  missingParts,
+  readyProps,
+} from '@/lib/blocks';
 import { sizeBucket } from '@/lib/editor-events';
 import { buttonClasses } from '@/lib/button';
 import type { Block } from '@/lib/db';
@@ -908,18 +913,23 @@ export function PageEditor({
     target?.focus({ preventScroll: true });
   }, [asked]);
 
-  const drawn = pageBlocks(blocks, ({ id, missing }) => (
-    <button
-      type="button"
-      onClick={() => setSelected(id)}
-      className="border-site-border text-site-text-2 rounded-tile w-full cursor-pointer border-2 border-dashed bg-transparent p-4 text-start font-[inherit]"
-    >
-      <span className="text-site-text block font-semibold">
-        {blockPanel(blocks.find((b) => b.id === id)?.type ?? '')?.label}
-      </span>
-      Add {missing.join(' and ').toLowerCase()} to show this section.
-    </button>
-  ));
+  const drawn = pageBlocks(blocks, ({ id }) => {
+    const block = blocks.find((b) => b.id === id);
+    // Names the part still empty, "who said it to quote 1" (#294).
+    const missing = missingParts(block?.type ?? '', block?.props);
+    return (
+      <button
+        type="button"
+        onClick={() => setSelected(id)}
+        className="border-site-border text-site-text-2 rounded-tile w-full cursor-pointer border-2 border-dashed bg-transparent p-4 text-start font-[inherit]"
+      >
+        <span className="text-site-text block font-semibold">
+          {blockPanel(block?.type ?? '')?.label}
+        </span>
+        Add {missing.join(' and ').toLowerCase()} to show this section.
+      </button>
+    );
+  });
 
   // A section added below another goes right under it on each screen the
   // creator arranged, and that arrangement is saved (#9, #12). Screens left
