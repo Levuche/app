@@ -10,7 +10,12 @@ import {
   McpToolError,
   type McpToolContext,
 } from '@buildbase/sdk/mcp';
-import { blockInfo, settingsToJsonSchema } from '@levuche/ui';
+import {
+  blockInfo,
+  settingsToJsonSchema,
+  type JsonSchema,
+  type SettingField,
+} from '@levuche/ui';
 import {
   blockPanel,
   isEditorBlock,
@@ -20,10 +25,17 @@ import {
   OFFERED_BLOCKS,
   pictureAddresses,
   readyProps,
+  saveProblem,
   savedProps,
   settingsProblems,
 } from '../blocks.ts';
 import { type AgentChange, type Block, MAX_BLOCKS } from '../db.ts';
+import {
+  CONTACT_NOTES,
+  contactKind,
+  countWords,
+  textLimit,
+} from '../field-limits.ts';
 import { fileUrl, isFileId, keptFiles } from '../files.ts';
 import { SELLING_CHOICES } from '../section-menu.ts';
 import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
@@ -144,16 +156,21 @@ async function checked(
   // hasn't got, or one only the creator sets (a product, its price), is
   // refused either way.
   const problems = [
-    ...settingsProblems(type, {
-      ...sent.set,
-      ...Object.fromEntries(sent.cleared.map((name) => [name, null])),
-    }),
+    ...settingsProblems(
+      type,
+      {
+        ...sent.set,
+        ...Object.fromEntries(sent.cleared.map((name) => [name, null])),
+      },
+      before
+    ),
     ...(await pictureProblems(ctx, site, type, sent.set, before)),
   ];
   const merged: Record<string, unknown> = { ...before, ...sent.set };
   for (const name of sent.cleared) delete merged[name];
   const saved = savedProps(type, merged);
-  if (!saved) problems.push('These settings are too long to save.');
+  // A setting that's too long is named already; otherwise say why.
+  if (!saved && !problems.length) problems.push(saveProblem(type, merged));
   if (problems.length || !saved)
     throw new McpToolError(`The section wasn’t saved. ${problems.join(' ')}`, {
       code: 'invalid_settings',
@@ -233,9 +250,77 @@ function sectionSummary(type: (typeof OFFERED_BLOCKS)[number]) {
  */
 export function sectionSettingsSchema(type: string) {
   const panel = blockPanel(type)!;
-  return settingsToJsonSchema([...panel.settings, ...panel.look], {
-    notes: { picture: PICTURE_NOTE },
-  });
+  const fields = [...panel.settings, ...panel.look];
+  return limitedProperties(
+    fields,
+    settingsToJsonSchema(fields, { notes: { picture: PICTURE_NOTE } })
+  );
+}
+
+/** JSON Schema with a string's most characters, which ui's type leaves out. */
+type LimitedSchema = JsonSchema & {
+  maxLength?: number;
+  properties?: Record<string, LimitedSchema>;
+  items?: LimitedSchema;
+};
+
+/** `schema` (an object's) with each of `fields` limited, at any depth. */
+function limitedProperties(
+  fields: readonly SettingField[],
+  schema: LimitedSchema
+): LimitedSchema {
+  const properties = schema.properties;
+  if (!properties) return schema;
+  return {
+    ...schema,
+    properties: Object.fromEntries(
+      Object.entries(properties).map(([name, property]) => {
+        const field = fields.find((f) => f.name === name);
+        return [name, field ? limitedSetting(field, property) : property];
+      })
+    ),
+  };
+}
+
+/**
+ * A setting's schema with the most characters it takes (TEXT_LIMITS, #261)
+ * as maxLength and in its description, since some AI apps drop the
+ * keyword, and what an email or phone setting holds. The tools check both
+ * again (settingsProblems).
+ */
+function limitedSetting(
+  field: SettingField,
+  schema: LimitedSchema
+): LimitedSchema {
+  if (field.type === 'group') return limitedProperties(field.fields, schema);
+  if (field.type === 'list' && schema.items)
+    return {
+      ...schema,
+      items: field.fields
+        ? limitedProperties(field.fields, schema.items)
+        : limitedSetting(
+            {
+              name: field.name,
+              label: field.itemLabel ?? 'Item',
+              type: field.of ?? 'text',
+            } as SettingField,
+            schema.items
+          ),
+    };
+  const limit = textLimit(field);
+  if (limit === undefined || schema.type !== 'string') return schema;
+  const kind = contactKind(field);
+  return {
+    ...schema,
+    maxLength: limit,
+    description: [
+      schema.description,
+      kind ? CONTACT_NOTES[kind] : undefined,
+      `At most ${countWords(limit)} characters.`,
+    ]
+      .filter(Boolean)
+      .join(' '),
+  };
 }
 
 /**

@@ -30,6 +30,14 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 1. GET/HEAD only (else 405).
 2. Bare `levuche.page`, `www`, or the dev host's `/` → the Levuche intro
    ("Get started" into the app, "Learn more" on levuche.com). Cache 5 min.
+   Its price ("Pay once. $9 per page", the description's "Pay $9 once") is
+   read, never typed (#284): `sitePrice(env)` (`price.ts`) fetches
+   Buildbase's public add-on list (`publicAddOnsUrl`, org id plus the dev
+   environment key) with a 2 s timeout and a 5 min edge cache, and
+   `sitePriceFrom` (`src/lib/site-price.ts`) takes the `site` add-on's
+   one-time price, USD first. No org set, no answer, a recurring or
+   term-limited add-on or no set price gives null, and the words name no
+   price. A free address's intro reads it the same way.
    The intro and the missing pages promise no selling (#194: no "shop",
    "sell", "buyers"); `selling-copy.test.ts` reads `render.tsx` and fails on
    one. Selling words on a page come from `src/lib/selling-copy.ts`, shown
@@ -56,7 +64,11 @@ robots, and a failed count never stops the visitor) and writes a `click`
 point (see "Page stats"); an unknown name is
 `no-page`. Short links follow the site's state, so they stop when it's
 taken down or paused. 5. Live: drawn from the live version's snapshot, static HTML, **no
-JavaScript**, CSS inlined. Foot: `SiteFooter` (CreatorPage's `footer`,
+JavaScript**, CSS inlined. `pageBlocks(blocks, undefined, { forVisitors:
+true })` (also the private preview link): a YouTube section shows the
+creator's cover, the copy kept at publish (#262, `video-covers.ts`) or
+none, never ui's default from `i.ytimg.com`, so nothing loads from Google
+before Play. Foot: `SiteFooter` (CreatorPage's `footer`,
 inside the creator's theme): the creator's policy links from
 `snapshot.legal`, then small print "Made with Levuche", Levuche Terms,
 Levuche Privacy, Cookie policy (`levucheLegal(WEBSITE_URL)`: levuche.com,
@@ -99,6 +111,14 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
   blocks before drawing: any `href` to another host gets
   `utm_source=levuche&utm_medium=referral`; skipped for `sponsored: true`
   (link or block), existing `utm_*`/`ref`, mailto/tel, Levuche's hosts.
+- Share-tracking parts (#290): `cleanLink()` (src/lib/clean-link.ts, no
+  imports) drops ad click ids (fbclid, gclid…) from any link, and a known
+  app's own share parts plus its `utm_*` (Instagram `igsh`, YouTube and
+  Spotify `si`, TikTok `_t`/`_r`/`web_id`…, X `s`/`t`, LinkedIn, Reddit,
+  Pinterest, Snapchat, Facebook). Other parts stay byte for byte. It runs in
+  `readyProps` on every link field (live page and preview), in `taggedHref`
+  before the already-tagged check, in `linkFromPaste`, and when a link box
+  is left. A new app's parts go in its `SHARE_PARTS` with a test.
 - Levuche's own links (always on): `levucheLink()` (src/lib/sharing.ts)
   tags every link from levuche.page to levuche.com or the app with
   `utm_source=levuche_page&utm_medium=creator_page&utm_campaign=<slot>`
@@ -248,8 +268,13 @@ page starts using classes from a new app component, add that file to the
   drawer's WebAssembly.
   `npm run sites:build` is CI's dry run.
 - Deploy runs from `deploy.yml` with `--var BUILD_ID:<sha>` so old cached
-  HTML isn't reused. The sites Worker reads the app's D1 and has no
-  `migrations_dir`; the app's deploy migrates.
+  HTML isn't reused, and `--var BUILDBASE_ORG_ID` (plus
+  `BUILDBASE_ENVIRONMENT` on dev) from the app's own repository
+  variables, for the intro's price. The sites Worker reads the app's D1 and has no
+  `migrations_dir`; the app's deploy migrates. It also writes to Analytics
+  Engine (`PAGE_STATS`: `levuche_page_stats`, `levuche_page_stats_dev`),
+  which must be on for the account, or Cloudflare refuses the deploy with
+  error 10089 (#245, docs/DEPLOY.md).
 - Dev: `sites-dev.levuche.com/<handle>` (`SITES_PATH_HOST`), noindex.
   The app's dev build sets `NEXT_PUBLIC_SITES_PATH_HOST` to the same host
   (deploy.yml) so `siteAddress` shows dev addresses. Build every address in

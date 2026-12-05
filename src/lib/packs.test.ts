@@ -133,6 +133,10 @@ test('the lock reads “[Pack] pack · [price] for this page”', () => {
   );
   assert.equal(
     packLockLine({ name: 'Media pack', owned: false, price: null }),
+    'Media pack · coming soon'
+  );
+  assert.equal(
+    packLockLine({ name: 'Media pack', owned: null, price: null }),
     'Media pack'
   );
   assert.equal(
@@ -145,7 +149,7 @@ test('the lock reads “[Pack] pack · [price] for this page”', () => {
   );
   assert.match(
     packNote({ name: 'Media pack', owned: false, price: null }),
-    /aren’t on sale yet/
+    /coming soon/
   );
   assert.match(
     packNote({ name: 'Media pack', owned: null, price: null }),

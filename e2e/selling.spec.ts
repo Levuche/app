@@ -75,7 +75,7 @@ test('selling sections show only for a page in the selling pilot', async ({
   await expect(page.locator(`[data-pilot="${handle}"]`)).toBeVisible();
   await expectNoA11yViolations(page);
 
-  // Now Add a section lists Featured product, which says it comes next.
+  // Now Add a section lists Featured product, which says it's coming soon.
   await signInAs(page, creator);
   sheet = await openAddSection(page, id);
   const featured = sheet.locator('[data-section="featured-pack"]');
@@ -83,7 +83,7 @@ test('selling sections show only for a page in the selling pilot', async ({
   await expect(featured).toHaveAttribute('data-section-soon', '');
   await featured.click();
   await expect(
-    sheet.getByText('Putting things on sale comes next')
+    sheet.getByText('Putting things on sale is coming soon')
   ).toBeVisible();
   await expectNoA11yViolations(page);
   await sheet.getByRole('button', { name: 'Back to sections' }).click();

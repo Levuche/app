@@ -190,7 +190,7 @@ export const CREATOR_SELLING_WORDS = {
      * can't be added yet. Not on a board; says only what's true today.
      */
     comesNext:
-      'Putting things on sale comes next, so this section can’t go on a page yet.',
+      'Putting things on sale is coming soon, so this section can’t go on a page yet.',
   },
 
   /**
@@ -547,10 +547,10 @@ export const SECTION_PACK_WORDS = {
   lock: (pack: string, price: Money) => `${pack} pack · ${price} for this page`,
   /** Before packs go on sale (#32). Not on a board. */
   notOnSaleYet:
-    'Packs aren’t on sale yet, so this section can’t go on a page yet. Everything without a lock is free.',
+    'Section packs are coming soon, so this section can’t go on a page yet. Everything without a lock is free.',
   /** Under a pack section in Add a section until adding them lands (#197). */
   addComesNext:
-    'Adding pack sections to a page comes next, so this section can’t go on a page yet.',
+    'Adding pack sections to a page is coming soon, so this section can’t go on a page yet.',
   inDraft: {
     title: (pack: string) => `Goes live once the ${pack} pack is bought`,
     body: 'You can edit and preview it now; buy the pack before you publish.',

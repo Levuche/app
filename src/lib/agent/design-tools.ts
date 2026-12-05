@@ -32,6 +32,8 @@ import {
   PICTURE_POSITIONS,
   pictureCover,
   readDesign,
+  accentMoved,
+  pickedAccent,
   withAccent,
   withBackground,
   withFont,
@@ -120,7 +122,15 @@ function designAnswer(design: PageDesign) {
   const scheme = designScheme(design);
   const colours = (version: 'light' | 'dark') => {
     const colors = designColors(design, version);
-    return { buttons_and_links: colors.accent, page: colors.bg };
+    // The colour picked, and the shades the page uses where it had to move
+    // it so buttons and links stand out (#247).
+    const moved = accentMoved(design, version);
+    return {
+      buttons_and_links: pickedAccent(design, version) ?? colors.accent,
+      page: colors.bg,
+      ...(moved?.buttons ? { buttons_shown_as: moved.buttons } : {}),
+      ...(moved?.links ? { links_shown_as: moved.links } : {}),
+    };
   };
   const picture = designPicture(design);
   return {
@@ -241,7 +251,8 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       font: { type: 'string', enum: ids(DESIGN_FONTS) },
       buttons_and_links: {
         type: 'string',
-        description: 'The colour of buttons and links, as #rrggbb.',
+        description:
+          'The colour of buttons and links, as #rrggbb. A colour too light (or dark) to stand out on the page is shown a shade darker (or lighter): the answer gives those shades as buttons_shown_as and links_shown_as.',
       },
       page: {
         type: 'string',

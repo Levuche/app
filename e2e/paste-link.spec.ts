@@ -159,7 +159,8 @@ test('a page that fits more than one block offers a menu', async ({ page }) => {
   await paste(page, link);
   const menu = page.getByRole('menu', { name: 'Add this link as' });
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole('menuitem')).toHaveCount(5);
+  // Link, Link card, Map, QR code: not a booking page, as it isn't one (#249).
+  await expect(menu.getByRole('menuitem')).toHaveCount(4);
   // The first choice has the keyboard; the arrow keys move between them.
   await expect(menu.getByRole('menuitem', { name: LINK })).toBeFocused();
   await page.keyboard.press('ArrowDown');
@@ -202,6 +203,46 @@ test('a page that fits more than one block offers a menu', async ({ page }) => {
     'social-icons',
     'link-list',
   ]);
+});
+
+test('a booking service’s page offers a booking page first (#249)', async ({
+  page,
+}) => {
+  await openEditor(page, 'Pasted booking');
+  await focusNothing(page);
+  await paste(page, 'https://calendly.com/riya/30min');
+  const menu = page.getByRole('menu', { name: 'Add this link as' });
+  await expect(menu.getByRole('menuitem')).toHaveCount(5);
+  await expect(
+    menu.getByRole('menuitem', { name: /^Booking page\b/ })
+  ).toBeFocused();
+  await page.keyboard.press('Escape');
+});
+
+test('a link its section can’t use says why under its box (#249)', async ({
+  page,
+}) => {
+  await openEditor(page, 'Wrong link');
+  await focusNothing(page);
+  await paste(page, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  await expect(notice(page)).toContainText('Added Video.');
+  await saved(page);
+
+  const field = page.locator('[data-setting="video"]');
+  const box = field.locator('input');
+  await box.fill('https://www.youtube.com/@riyabakes');
+  await box.press('Tab');
+  await expect(
+    field.getByText(/That’s a YouTube channel, not a video\./)
+  ).toBeVisible();
+  await expect(box).toHaveAttribute('aria-invalid', 'true');
+  await expectNoA11yViolations(page);
+
+  // A video's link takes the message away.
+  await box.fill('https://youtu.be/dQw4w9WgXcQ');
+  await box.press('Tab');
+  await expect(field.getByText(/YouTube channel/)).toHaveCount(0);
+  await expect(box).not.toHaveAttribute('aria-invalid', 'true');
 });
 
 test('a social profile can become a card', async ({ page }) => {
@@ -357,4 +398,25 @@ test('a link card reads its page again when asked (#5)', async ({ page }) => {
   await expect(again.getByRole('status')).toHaveText(
     'Already up to date with the page.'
   );
+});
+
+test('a pasted share link loses the parts the app added to say who shared it (#290)', async ({
+  page,
+}) => {
+  await openEditor(page, 'Shared link');
+  await focusNothing(page);
+  await paste(
+    page,
+    'https://www.example.com/cakes?fbclid=IwAR0x&discount=SAVE10'
+  );
+  const menu = page.getByRole('menu', { name: 'Add this link as' });
+  await menu.getByRole('menuitem', { name: LINK }).click();
+  await expect(notice(page)).toContainText('Added Links.');
+  await saved(page);
+  await seePreview(page);
+  await expect(
+    page
+      .locator('[data-preview-screen]')
+      .getByRole('link', { name: /example\.com/ })
+  ).toHaveAttribute('href', 'https://www.example.com/cakes?discount=SAVE10');
 });

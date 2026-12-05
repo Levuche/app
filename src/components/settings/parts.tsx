@@ -1,8 +1,9 @@
 'use client';
 
 import type { SettingField } from '@levuche/ui';
-import { useState, type ReactNode } from 'react';
+import { createContext, useState, type ReactNode } from 'react';
 import { HelpIcon } from '@/components/app-icons';
+import { countWords, showsCount } from '@/lib/field-limits';
 
 /*
  * The pieces every setting's control is drawn with: its row (the label
@@ -10,6 +11,15 @@ import { HelpIcon } from '@/components/app-icons';
  * line behind a small Help button. One file per kind of control sits
  * beside this one; settings-fields.tsx picks which one draws a field.
  */
+
+/**
+ * The open section's own rule for a setting (#249, section-links.ts), by
+ * the setting's path: what's wrong with this value, or null. A control
+ * shows it under its row once the box is left.
+ */
+export const FieldRule = createContext<
+  (path: string, value: string) => string | null
+>(() => null);
 
 /** What every control is given. */
 export type ControlProps = {
@@ -39,6 +49,7 @@ export const partIds = (id: string) => ({
   help: `${id}-help`,
   label: `${id}-label`,
   error: `${id}-error`,
+  count: `${id}-count`,
 });
 
 /** "(needed)" after the label of a field the section can't show without. */
@@ -141,3 +152,29 @@ export function FieldRow({
 /** What a control's aria-describedby names: its help line, when it has one. */
 export const describedBy = (id: string, field: SettingField) =>
   field.help ? partIds(id).help : undefined;
+
+/** Ids for aria-describedby, the ones that are set, or undefined. */
+export const describedByAll = (...ids: (string | undefined | false)[]) =>
+  ids.filter(Boolean).join(' ') || undefined;
+
+/**
+ * "285 of 300 characters" under a box from nine tenths of its limit
+ * (#261), so a creator sees the end coming before the box stops taking
+ * letters.
+ */
+export function LengthCount({
+  id,
+  length,
+  limit,
+}: {
+  /** From useId(): the line is `${id}-count`. */
+  id: string;
+  length: number;
+  limit: number;
+}) {
+  return showsCount(length, limit) ? (
+    <p id={partIds(id).count} className="text-lv-text-2 text-small m-0">
+      {countWords(length)} of {countWords(limit)} characters
+    </p>
+  ) : null;
+}

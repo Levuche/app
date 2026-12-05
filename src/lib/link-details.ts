@@ -119,7 +119,7 @@ async function fetchChecked(
 }
 
 /** Up to `limit` bytes of a body, or null when it holds more and `whole`. */
-async function readUpTo(
+export async function readUpTo(
   response: Response,
   limit: number,
   whole: boolean,
