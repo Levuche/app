@@ -1,7 +1,12 @@
 'use server';
 
 import { isArrangeScreen, readArrangement } from '@/lib/arrange';
-import { savedProps, isEditorBlock, newBlockProps } from '@/lib/blocks';
+import {
+  isEditorBlock,
+  newBlockProps,
+  saveProblem,
+  savedProps,
+} from '@/lib/blocks';
 import { requireUser } from '@/lib/buildbase';
 import { type Block, MAX_BLOCKS, siteStore } from '@/lib/db';
 import { readDesign } from '@/lib/design';
@@ -66,7 +71,7 @@ export async function saveBlock(
   const edit = await editableStore(workspaceId);
   if (!edit) return { error: NOT_ALLOWED };
   const saved = savedProps(type, props);
-  if (!saved) return { error: 'This section holds too much to save.' };
+  if (!saved) return { error: saveProblem(type, props) };
   const page = await edit.store.blockPage(blockId);
   const current = page
     ? (await edit.store.blocks(page)).find((b) => b.id === blockId)

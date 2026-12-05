@@ -20,6 +20,13 @@ import {
   type SettingField,
 } from '@levuche/ui';
 import { cleanLink } from './clean-link.ts';
+import {
+  CONTACT_WORDS,
+  contactKind,
+  countWords,
+  fitsContact,
+  textLimit,
+} from './field-limits.ts';
 import { contactAdvice, linkLogin } from './full-link.ts';
 import { detailsKindOf } from './legal.ts';
 import { isPictureAddress } from './pictures.ts';
@@ -309,9 +316,11 @@ export const MAX_PROPS_LENGTH = 20_000;
 /**
  * What's saved for a block: only the fields its panel has, and the ones
  * the app owns in a block that sells (APP_OWNED_SETTINGS), as plain JSON.
- * Null when it isn't an object or is too long. Values are checked again,
- * one by one, when the page is drawn (readyProps), so a half-typed link is
- * kept in the draft without ever reaching the page.
+ * Null when it isn't an object, a setting holds more than it takes
+ * (lengthProblems, #261) or the whole is too long (saveProblem says
+ * which). Values are checked again, one by one, when the page is drawn
+ * (readyProps), so a half-typed link is kept in the draft without ever
+ * reaching the page.
  */
 export function savedProps(
   type: string,
@@ -328,9 +337,106 @@ export function savedProps(
       ([name, value]) => names.has(name) && value !== undefined
     )
   );
+  if (lengthProblems(type, kept).length) return null;
   const json = JSON.stringify(kept);
   if (json.length > MAX_PROPS_LENGTH) return null;
   return JSON.parse(json);
+}
+
+/** Why savedProps refused a block's settings, for the editor to say. */
+export const saveProblem = (type: string, props: unknown) =>
+  lengthProblems(type, props)[0] ?? 'This section holds too much to save.';
+
+/** A string typed into a block, with its field and where it sits. */
+type Typed = { field: SettingField; value: string; where: string };
+
+/**
+ * Every string typed into `value`, at any depth: `where` says where a
+ * nested one sits, as " in contact card" or " in question 2".
+ */
+function typedValues(
+  fields: readonly SettingField[],
+  value: Record<string, unknown>,
+  where = ''
+): Typed[] {
+  return fields.flatMap((field): Typed[] => {
+    const own = value[field.name];
+    if (typeof own === 'string') return [{ field, value: own, where }];
+    if (field.type === 'group' && isRecord(own))
+      return typedValues(
+        field.fields,
+        own,
+        ` in ${field.label.toLowerCase()}${where}`
+      );
+    if (field.type !== 'list' || !Array.isArray(own)) return [];
+    const item = field.itemLabel ?? 'Item';
+    return own.flatMap((entry, i): Typed[] => {
+      if (field.fields)
+        return isRecord(entry)
+          ? typedValues(
+              field.fields,
+              entry,
+              ` in ${item.toLowerCase()} ${i + 1}${where}`
+            )
+          : [];
+      return typeof entry === 'string'
+        ? [
+            {
+              field: {
+                name: field.name,
+                label: `${item} ${i + 1}`,
+                type: field.of ?? 'text',
+              } as SettingField,
+              value: entry,
+              where: ` in ${field.label.toLowerCase()}${where}`,
+            },
+          ]
+        : [];
+    });
+  });
+}
+
+/**
+ * Words longer than their setting takes (TEXT_LIMITS, #261), as "Name is
+ * 3,000 characters long. Keep it to 300.", one line per setting. The
+ * editor's boxes stop there, so only another way in (an AI agent, a
+ * script calling the save action) gets here.
+ */
+export function lengthProblems(type: string, props: unknown): string[] {
+  const panel = blockPanel(type);
+  if (!panel || !isRecord(props)) return [];
+  return typedValues([...panel.settings, ...panel.look], props).flatMap(
+    ({ field, value, where }) => {
+      const limit = textLimit(field);
+      return limit !== undefined && value.length > limit
+        ? [
+            `${field.label}${where} is ${countWords(value.length)} characters long. Keep it to ${countWords(limit)}.`,
+          ]
+        : [];
+    }
+  );
+}
+
+/**
+ * Email addresses and phone numbers that ui's checkers refuse, as
+ * "“not an email” for email in contact card isn’t an email address…".
+ * The card would leave them out without a word.
+ */
+function contactProblems(
+  fields: readonly SettingField[],
+  value: Record<string, unknown>
+): string[] {
+  return typedValues(fields, value).flatMap(
+    ({ field, value: typed, where }) => {
+      const kind = contactKind(field);
+      const shown = typed.trim();
+      return kind && shown && !fitsContact(kind, shown)
+        ? [
+            `“${shown.slice(0, 60)}” for ${field.label.toLowerCase()}${where} ${CONTACT_WORDS[kind]}`,
+          ]
+        : [];
+    }
+  );
 }
 
 /** Addresses on the page: a link must be safe, a picture on https. */
@@ -589,6 +695,10 @@ export function blockProblems(type: string, props: unknown): string[] {
   problems.push(...unusableValues([...panel.settings, ...panel.look], value));
   const social = type === 'social-card' ? socialCardProblem(panel, value) : '';
   if (social) problems.push(social);
+  problems.push(
+    ...contactProblems(panel.settings, value),
+    ...lengthProblems(type, value)
+  );
   return problems;
 }
 
@@ -737,6 +847,14 @@ export function settingsProblems(type: string, props: unknown): string[] {
     if (readField(field, value) === undefined)
       problems.push(`“${name}” (${field.label}) doesn’t fit: ${hint(field)}`);
   }
+  // Too long, or not an email or phone, at any depth (#261).
+  const sent = Object.fromEntries(
+    Object.entries(props).filter(([name]) => fields.has(name))
+  );
+  problems.push(
+    ...contactProblems([...fields.values()], sent),
+    ...lengthProblems(type, sent)
+  );
   return problems;
 }
 
