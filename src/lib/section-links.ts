@@ -14,6 +14,7 @@
 import {
   appleMusicEmbed,
   calendarEmbed,
+  isPrivateCalendarAddress,
   cleanMessageTarget,
   deezerEmbed,
   embedFor,
@@ -215,6 +216,14 @@ export function sectionFieldProblem(
       ? null
       : messageTargetProblem(props.channel, link);
   }
+  // A secret iCal address shows every event to anyone: ui draws nothing
+  // for it (0.13.0), and nobody should publish it anyway.
+  if (
+    type === 'calendar-embed' &&
+    name === 'src' &&
+    isPrivateCalendarAddress(link)
+  )
+    return 'This is your calendar’s secret address. Use its public address instead.';
   if (!isSafeHref(link)) return null;
   if (type === 'youtube-video' && name === 'video') return youtubeProblem(link);
   if (name === 'url' && type in PLAYERS) return playerProblem(type, link);

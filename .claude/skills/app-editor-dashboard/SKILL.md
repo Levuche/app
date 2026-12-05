@@ -761,17 +761,19 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
 - `creator-header` renders `headingAs="p"` in the app so the screen's h1
   stays unique; creator pages inside the app reset to `text-base`.
 
-- How much a setting holds (#261): `TEXT_LIMITS` in
-  `src/lib/field-limits.ts` (text 300, link and picture 2,000, long text
-  5,000; ui's registry has no lengths yet). The boxes take `textLimit` as
-  `maxLength` and show "285 of 300 characters" (`LengthCount` in
+- How much a setting holds (#261): since ui 0.13.0 a text field's own
+  `maxLength` in ui's registry (Profile's name 80, a title 120, long text
+  2,000, an email 254), and `TEXT_LIMITS` in `src/lib/field-limits.ts`
+  (text 300, link and picture 2,000, long text 5,000) only for a field
+  without one: `textLimit` reads both. The boxes take `textLimit` as
+  `maxLength` and show "75 of 80 characters" (`LengthCount` in
   `settings/parts.tsx`, named in `aria-describedby`) from nine tenths of
   it. The server checks again: `savedProps` refuses a longer value and
   the save action says which (`saveProblem`: "Name is 3,000 characters
-  long. Keep it to 300."); `blockProblems` lists it at Publish;
+  long. Keep it to 80."); `blockProblems` lists it at Publish;
   `settingsProblems` and the agent schema's `maxLength` cover agents.
-  Save contact's Email and Phone (`contactKind`: a text setting named
-  `email` or `phone`) are checked with ui's `cleanEmail` and `cleanPhone`
+  Save contact's Email and Phone (`contactKind`: ui's `kind` `email` or
+  `phone`, else a text setting named so) are checked with ui's `cleanEmail` and `cleanPhone`
   under the box once it's left (with an email or phone keyboard), at
   Publish and for agents. Never write a second limit or checker in a
   control: change `field-limits.ts`.
@@ -1256,6 +1258,37 @@ counts and size buckets only, never page text, links, names or emails.
   `CHANGELOG.md`; read ui's on GitHub at the tag (`gh api` on
   `repos/Levuche/ui/contents/CHANGELOG.md?ref=vX.Y.Z` with the raw
   Accept header).
+
+## @levuche/ui 0.13.0: what changed for the app
+
+Its CHANGELOG's "An app must change", and where the app does each (5 Dec
+2026, `chore/ui-0.13.0`; tests in `src/lib/ui-0-13.test.ts`):
+
+- Stricter `isSafeHref`, `cleanPhone` (a country code is needed) and
+  `isSafeColor`/`isEventTime`: `blockProblems` already calls them, so
+  Publish names what the page would now leave out.
+- Text lengths and kinds: `textLimit` and `contactKind` read the field's
+  own `maxLength` and `kind` (above). The editor, save action, Publish and
+  agents all go through them.
+- A required field that doesn't show isn't asked for: `readFields` asks
+  ui's `settingShown` (with the block's defaults, and the values beside a
+  list or group for `../name`), so a picture marked "Only decoration"
+  publishes with no description.
+- `socialCardProblem` asks ui's `socialCardNeedsLink` (a pasted profile
+  link or a Mastodon `name@server` needs no address); `appBadgeProblems`
+  names a badge whose link isn't the app's page in its store
+  (`isAppStoreLink`), which ui leaves off the page.
+- `hideFromSource` (Message button) and `defaultOpen` (FAQ) became
+  `appOnly`: `readyProps` reads only registry settings, so a saved
+  `hideFromSource` is dropped, and `withOpenQuestion` turns a saved
+  `defaultOpen: n` into `open: true` on question n (one past the last
+  opens the last).
+- Not in the list, done too: a calendar's secret iCal address is refused
+  at Publish (`isPrivateCalendarAddress`, in `section-links.ts`), since ui
+  now draws nothing for it.
+- The no-script test's `KNOWN` list is empty: Profile's word ring,
+  Message button, Booking page and Tickets all work with no script now.
+  The sample page leaves out social `icon`s so ui draws each platform's mark.
 
 ## Decisions the owner made (keep them)
 

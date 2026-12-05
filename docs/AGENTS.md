@@ -134,9 +134,11 @@ page until they're filled. A picture must be one the site already keeps
 (`keptFiles`), or one the section already showed; an address from anywhere
 else is refused, so an agent can't put a stranger's picture or a tracking
 pixel on a page. `get_section_schema` gives each typed setting's most
-characters as `maxLength` and in its description: 300 for words on one
-line, 2,000 for a link or picture address and 5,000 for long text, the
-same limits the editor's boxes have (`src/lib/field-limits.ts`).
+characters as `maxLength` and in its description: each field's own length
+from @levuche/ui (80 for a name, 120 for a title, 2,000 for long text), or
+300 for other words on one line, 2,000 for a link or picture address and
+5,000 for other long text, the same limits the editor's boxes have
+(`src/lib/field-limits.ts`).
 
 `upload_picture` (`src/lib/agent/picture-tool.ts`) is how an agent brings a
 picture in. It takes the picture's file itself as `data` (base64, a

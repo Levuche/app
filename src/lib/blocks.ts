@@ -11,8 +11,13 @@ import {
   LOOK_SETTINGS,
   blockInfo,
   fitsSetting,
+  isAppStoreLink,
   isSafeHref,
   parseRichText,
+  settingDefaults,
+  settingShown,
+  socialCardNeedsLink,
+  type AppStoreName,
   type BlockKind,
   type RichInline,
   socialProfileHref,
@@ -515,17 +520,26 @@ function unusableValues(
   });
 }
 
-/** The fields of `value` that fit, and the labels of required ones missing. */
+/**
+ * The fields of `value` that fit, and the labels of required ones missing.
+ * A required field that doesn't show, by ui's `when` (settingShown), isn't
+ * asked for: a picture marked only decoration needs no description.
+ * `parent` is the values beside the list or group `value` sits in, for a
+ * `when` that names `../name`.
+ */
 function readFields(
   fields: readonly SettingField[],
-  value: Record<string, unknown>
+  value: Record<string, unknown>,
+  parent?: Record<string, unknown>
 ): { props: Record<string, unknown>; missing: string[] } {
   const props: Record<string, unknown> = {};
   const missing: string[] = [];
+  const beside = { ...settingDefaults(fields), ...value };
   for (const field of fields) {
-    const read = readField(field, value[field.name]);
+    const read = readField(field, value[field.name], value);
     if (read === undefined) {
-      if (field.required) missing.push(field.label);
+      if (field.required && settingShown(field, beside, parent))
+        missing.push(field.label);
     } else {
       props[field.name] = read;
     }
@@ -534,7 +548,12 @@ function readFields(
 }
 
 /** A field's value as the block takes it, or undefined when it's not set. */
-function readField(field: SettingField, value: unknown): unknown {
+function readField(
+  field: SettingField,
+  value: unknown,
+  /** The values beside `field`, for the fields of a list or group in it. */
+  beside?: Record<string, unknown>
+): unknown {
   if (value === undefined || value === null) return undefined;
   if (field.type === 'list') {
     if (!Array.isArray(value)) return undefined;
@@ -542,7 +561,7 @@ function readField(field: SettingField, value: unknown): unknown {
     const items = field.fields
       ? value.flatMap((item) => {
           if (!isRecord(item)) return [];
-          const read = readFields(field.fields ?? [], item);
+          const read = readFields(field.fields ?? [], item, beside);
           return read.missing.length ? [] : [read.props];
         })
       : value.filter((item) =>
@@ -555,7 +574,7 @@ function readField(field: SettingField, value: unknown): unknown {
   }
   if (field.type === 'group') {
     if (!isRecord(value)) return undefined;
-    const read = readFields(field.fields, value);
+    const read = readFields(field.fields, value, beside);
     return read.missing.length ? undefined : read.props;
   }
   if (!fitsValue(field, value)) return undefined;
@@ -578,10 +597,34 @@ export interface ReadyBlock {
 export function readyProps(type: string, props: unknown): ReadyBlock {
   const panel = blockPanel(type);
   if (!panel) return { props: {}, missing: ['A section Levuche knows'] };
-  const value = isRecord(props) ? props : {};
+  const value = withOpenQuestion(type, isRecord(props) ? props : {});
   const shown = readFields(panel.settings, value);
   const look = readFields(panel.look, value);
   return { props: { ...look.props, ...shown.props }, missing: shown.missing };
+}
+
+/**
+ * An FAQ saved with "Open at first" (`defaultOpen`, counted from 0), which
+ * ui 0.13.0 took off the creator's settings, opens that question with its
+ * own "Start open" instead; one past the last opens the last, as ui does.
+ */
+function withOpenQuestion(
+  type: string,
+  value: Record<string, unknown>
+): Record<string, unknown> {
+  const at = value.defaultOpen;
+  const items = value.items;
+  if (type !== 'faq-list' || !Array.isArray(items) || !items.length)
+    return value;
+  if (typeof at !== 'number' || !Number.isInteger(at) || at < 0) return value;
+  if (items.some((item) => isRecord(item) && item.open === true)) return value;
+  const open = Math.min(at, items.length - 1);
+  return {
+    ...value,
+    items: items.map((item, i) =>
+      i === open && isRecord(item) ? { ...item, open: true } : item
+    ),
+  };
 }
 
 /** A list item someone has started typing into. */
@@ -607,7 +650,7 @@ export function missingParts(type: string, props: unknown): string[] {
       return label;
     const at = items.findIndex(isStarted);
     if (at < 0) return label;
-    const empty = readFields(field.fields, items[at]).missing;
+    const empty = readFields(field.fields, items[at], value).missing;
     if (!empty.length) return label;
     return `${empty.join(' and ')} to ${field.itemLabel ?? 'item'} ${at + 1}`;
   });
@@ -662,7 +705,7 @@ export function blockProblems(type: string, props: unknown): string[] {
     const unfinished = items.filter(
       (item) =>
         isStarted(item) &&
-        readFields(field.fields ?? [], item).missing.length > 0
+        readFields(field.fields ?? [], item, value).missing.length > 0
     ).length;
     if (unfinished) {
       started.add(field.label);
@@ -698,6 +741,7 @@ export function blockProblems(type: string, props: unknown): string[] {
   problems.push(...unusableValues([...panel.settings, ...panel.look], value));
   const social = type === 'social-card' ? socialCardProblem(panel, value) : '';
   if (social) problems.push(social);
+  if (type === 'app-badges') problems.push(...appBadgeProblems(value));
   problems.push(
     ...contactProblems(panel.settings, value),
     ...lengthProblems(type, value)
@@ -765,14 +809,42 @@ function socialCardProblem(
     return '';
   // A typed address is checked with the section's other links.
   if (typeof value.href === 'string' && value.href.trim()) return '';
+  // ui's own test of whether the button has somewhere to go (0.13.0): it
+  // also takes a pasted profile link and a Mastodon name with its server.
+  if (!socialCardNeedsLink(value)) return '';
   const handle = typeof value.handle === 'string' ? value.handle.trim() : '';
-  if (socialProfileHref(platform as SocialPlatform, handle)) return '';
   const name = field.optionLabels?.[String(platform)] ?? String(platform);
   if (!socialProfileHref(platform as SocialPlatform, 'name'))
     return `Add the address of your ${name} profile. ${name} needs the full address, not only a username.`;
   return handle
     ? `“${handle.slice(0, 40)}” isn’t a username Levuche can turn into a link to ${name}. Use the username as it is in your ${name} address, or add the profile’s address.`
     : `Add your ${name} username or the profile’s address, so the button has somewhere to go.`;
+}
+
+const STORE_PAGES: Readonly<Record<AppStoreName, string>> = {
+  'app-store': 'the App Store badge has to be the app’s page on apps.apple.com',
+  'google-play':
+    'the Google Play badge has to be the app’s page on play.google.com',
+};
+
+/**
+ * A store badge whose link isn't the app's page in that store: ui leaves
+ * such a badge off the page (isAppStoreLink, 0.13.0). A link that won't
+ * open at all is already named with the section's other links.
+ */
+function appBadgeProblems(value: Record<string, unknown>): string[] {
+  const apps = Array.isArray(value.apps) ? value.apps : [];
+  return apps.flatMap((app) => {
+    if (!isRecord(app) || typeof app.href !== 'string') return [];
+    const store = app.store as AppStoreName;
+    const href = app.href.trim();
+    if (!(store in STORE_PAGES) || !href || !isSafeHref(href)) return [];
+    return isAppStoreLink(store, href)
+      ? []
+      : [
+          `“${href.slice(0, 60)}” won’t show: the link on ${STORE_PAGES[store]}.`,
+        ];
+  });
 }
 
 /** Every picture address typed into a block's settings, at any depth. */

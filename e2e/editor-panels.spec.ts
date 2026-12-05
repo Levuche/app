@@ -275,6 +275,38 @@ test('a choice shows every option as buttons, and Auto leaves it out (#176)', as
   await expect(block).not.toHaveAttribute('data-block-size', 'lg');
 });
 
+test('Picture shape keeps its shape in the editor’s preview (ui#141)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Shape');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  await profile.getByRole('tab', { name: 'Style' }).click();
+  const shape = profile.getByRole('radiogroup', {
+    name: 'Picture shape',
+    exact: true,
+  });
+  await shape.getByRole('radio', { name: 'Square' }).click();
+  await saved(page);
+  await seePreview(page);
+  const avatar = page.locator(
+    '[data-preview-screen] [data-block="creator-header"] [data-edit="avatar"]'
+  );
+  const corner = () =>
+    avatar.evaluate((el) =>
+      parseFloat(getComputedStyle(el).borderTopLeftRadius)
+    );
+  // Edit mode's soft corners used to round every picture (ui 0.12.0).
+  await expect.poll(corner).toBe(0);
+
+  await page.goto(`/sites/${id}/edit`);
+  await profile.getByRole('tab', { name: 'Style' }).click();
+  await shape.getByRole('radio', { name: 'Circle' }).click();
+  await saved(page);
+  await seePreview(page);
+  await expect.poll(corner).toBeGreaterThan(20);
+});
+
 test('switches, chips, and settings that show once another is set (#177)', async ({
   page,
 }) => {

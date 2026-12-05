@@ -330,20 +330,20 @@ test('the schema gives each setting its most characters, and a longer one is ref
     type: 'creator-header',
   });
   const name = header.settings.properties?.name;
-  assert.equal(name?.maxLength, 300);
-  assert.match(name?.description ?? '', /At most 300 characters\./);
+  assert.equal(name?.maxLength, 80);
+  assert.match(name?.description ?? '', /At most 80 characters\./);
   const contact = (
     await call<{ settings: Property }>(getSectionSchema, {
       type: 'save-contact',
     })
   ).settings.properties?.contact?.properties;
-  assert.equal(contact?.email?.maxLength, 300);
+  assert.equal(contact?.email?.maxLength, 254);
   assert.match(contact?.email?.description ?? '', /An email address/);
-  assert.match(contact?.address?.description ?? '', /At most 5,000/);
+  assert.match(contact?.address?.description ?? '', /At most 300 characters/);
   const faq = (
     await call<{ settings: Property }>(getSectionSchema, { type: 'faq-list' })
   ).settings.properties?.items?.items?.properties;
-  assert.equal(faq?.answer?.maxLength, 5000);
+  assert.equal(faq?.answer?.maxLength, 2000);
 
   const count = (await homeIds()).length;
   await assert.rejects(
@@ -359,7 +359,7 @@ test('the schema gives each setting its most characters, and a longer one is ref
     (error: unknown) =>
       error instanceof McpToolError &&
       error.code === 'invalid_settings' &&
-      error.message.includes('Name is 3,000 characters long. Keep it to 300.')
+      error.message.includes('Name is 3,000 characters long. Keep it to 80.')
   );
   await fails(
     addSection,
