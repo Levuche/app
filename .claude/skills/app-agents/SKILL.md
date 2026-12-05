@@ -74,6 +74,22 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   `agent_settings` ("ask" unless the creator chose "allow"; `billing`
   always asks), a summary written from the checked arguments, never the
   agent's words, and `claim` before anything runs so a confirm runs once.
+  The confirm page's Confirm goes through `confirmRequest`
+  (`confirm-run.ts`, type imports only): every way it stops short has a
+  named outcome the page shows (`?done=changed|cant|error`; a request that
+  is still waiting never comes back without words), an error before the
+  claim leaves it waiting, an action that ran is never marked failed, and
+  noting the outcome is tried twice. Its buttons are `PressOnce` with
+  `formAction`, so a press shows "Confirming…" and can't be repeated. A
+  new outcome word for a status goes in `outcomeWords` on the page.
+- **"This connector requires additional permissions" is the AI app's own
+  wording** for the kit's step-up 403. Levuche already names the missing
+  scope twice: in the `WWW-Authenticate` header
+  (`Bearer error="insufficient_scope", scope="..."`) and in the result
+  text ("create_site needs the sites:manage scope, which this connection
+  was not granted..."). Declared
+  `requiredScopes` are checked by the kit before `execute`, so that text
+  doesn't pass through `formatToolError`.
   `siteAccess` gives `paid`, and `{ allowDeleted: true }` for restore.
 - **Each tool names its permission** in `requiredScopes` (`SCOPES` in
   `tools.ts`): `sites:read` to read, `sites:edit` to change a draft. A new
@@ -199,6 +215,16 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
 - Buildbase's built-in tools are on by include list only
   (`get_user_profile`). Don't add workspace, billing or selling ones
   (`catalog.test.ts` fails on any commerce or billing built-in).
+- **WebMCP**: `src/components/web-mcp-tools.tsx` (root layout) registers
+  three read-only tools through the SDK's `WebMcpTools`. Keep them to what a
+  signed-out visitor could read: a WebMCP tool runs in the creator's tab
+  without asking, so anything that reads or changes a page belongs on
+  `/mcp`, behind the creator's permission. Cloudflare's checker scores
+  WebMCP by loading `/` in a browser; the e2e stubs
+  `document.modelContext` and checks the names.
+- **DNS-AID** (Cloudflare's checker): SVCB records under `_agents` in the
+  levuche.com zone, with DNSSEC on, are a Cloudflare DNS change, not code
+  (docs/AGENTS.md).
 
 ## Tokens
 
@@ -277,6 +303,10 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   not bought refused, a changed draft seen on Confirm.
 - `src/lib/agent/site-tools.test.ts`: versions, short links and
   `read_link_card` against local D1, with pages from a stand-in fetch.
+- `src/lib/agent/confirm-run.test.ts`: one Confirm on the request page,
+  with stand-ins: runs once for any kind of request, two presses run it
+  once, every stop has its outcome, errors before the claim leave it
+  waiting, an action that ran is never marked failed.
 - `src/lib/agent/catalog.test.ts`: every served tool listed once, in a
   group, with its schema, and `lintMcpTools` passing; `search` and `fetch`
   with their one argument and example; `mcp-listing/server.json` matching
