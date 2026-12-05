@@ -568,7 +568,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `PLAIN_BLOCKS` component in `src/components/page-blocks.tsx` (drawn with
   readyProps as they are). The settings panel is
   generated from ui's registry (`blockInfo`, `LOOK_SETTINGS`); a new ui prop
-  shows up by itself. Fields carry `data-setting` paths;
+  shows up by itself. `NOT_YET` (in `blocks.ts`) leaves out settings ui has
+  that Levuche doesn't fill in yet, and `NOT_YET_WORDS` rewords a choice
+  that would promise them: the social card's `postLimit` and `postRatio`,
+  and "Large (latest posts coming soon)", until #5 fetches posts (#260).
+  `blockProblems` asks a social card for a username its platform can make
+  a link from, or an address of its own (`socialCardProblem`; Discord and
+  Spotify always need the address). Fields carry `data-setting` paths;
   `src/lib/edit-paths.ts` reads and sets values by path, so a part picked on
   the page focuses its field.
 - Settings controls (#174, milestone "Compact settings", plan in #173):
