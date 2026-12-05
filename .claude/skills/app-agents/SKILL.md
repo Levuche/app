@@ -146,7 +146,9 @@ true)`** (`tools.ts`): `siteAccess`, then `SITE_EDIT`, else `forbidden`.
 - **Check what an agent sends strictly**: `settingsProblems` (unknown
   setting, value that doesn't fit, list items that would be dropped, a part
   of a kept item that doesn't fit such as 7 stars out of 5, a fraction
-  where the field takes whole numbers, too many items, words longer than
+  where the field takes whole numbers, too many items, a part of a group
+  that doesn't fit or a list in a group with too many items such as a
+  card's `media` with four pictures (C4), words longer than
   `textLimit` in `field-limits.ts` (ui's own `maxLength` since 0.13.0), an email or phone ui's
   `cleanEmail`/`cleanPhone` refuse, a link its section can't use:
   `sectionLinkProblems`, #249, checked against the section as it will be,
