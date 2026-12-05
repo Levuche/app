@@ -15,6 +15,7 @@ import { shortLinkStore } from '../../src/lib/short-link-store.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { locate, movedTo } from './locate.ts';
 import { failed, type Renderer, serve, type SitesEnv } from './serve.ts';
+import { deviceClass, referrerHost, type StatsDataset } from './stats.ts';
 import {
   androidOpenUrl,
   finish,
@@ -483,6 +484,46 @@ test('the dev host is never indexed, and only GET and HEAD are answered', async 
   assert.equal(await devHome.text(), 'intro https://sites-dev.levuche.com/');
 });
 
+test('each Worker sends its links to its own website and app (#292)', async () => {
+  await liveSite('ws-links', 'links-look');
+  const seen: string[] = [];
+  const noting: Renderer = {
+    ...renderer,
+    page({ app, website }) {
+      seen.push(`page ${app} ${website}`);
+      return 'page';
+    },
+    intro({ app, website }) {
+      seen.push(`intro ${app} ${website}`);
+      return 'intro';
+    },
+    missing({ why, app, website }) {
+      seen.push(`missing ${why} ${app} ${website}`);
+      return 'missing';
+    },
+  };
+  const dev: SitesEnv = {
+    ...env,
+    SITES_PATH_HOST: 'sites-dev.levuche.com',
+    APP_URL: 'https://app-dev.levuche.com',
+    WEBSITE_URL: 'https://dev.levuche.com/',
+  };
+  for (const address of [
+    'https://sites-dev.levuche.com/links-look',
+    'https://sites-dev.levuche.com/',
+    'https://sites-dev.levuche.com/nobody-has-this',
+  ])
+    await serve(new Request(address), dev, noting);
+  // With nothing set, the production addresses.
+  await serve(new Request('https://links-look.levuche.page/'), env, noting);
+  assert.deepEqual(seen, [
+    'page https://app-dev.levuche.com https://dev.levuche.com',
+    'intro https://app-dev.levuche.com https://dev.levuche.com',
+    'missing free https://app-dev.levuche.com https://dev.levuche.com',
+    'page https://app.levuche.com https://levuche.com',
+  ]);
+});
+
 test('a social app’s own browser is told apart, and gets its own copy', async () => {
   const instagram =
     'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 Instagram 312.0.0';
@@ -834,4 +875,241 @@ test('a short link sends the visitor straight on, tagged, and counts it', async 
   assert.equal(off.status, 404);
   assert.equal(await off.text(), 'missing offline');
   assert.equal((await links.list(site.id))[0]?.clicks, 2);
+});
+
+/** An Analytics Engine stand-in that keeps every point written. */
+function statsDataset() {
+  const points: Parameters<StatsDataset['writeDataPoint']>[0][] = [];
+  const dataset: StatsDataset & { points: typeof points } = {
+    points,
+    writeDataPoint(point) {
+      points.push(point);
+    },
+  };
+  return dataset;
+}
+
+/** A request as Cloudflare hands it over, with the visitor's country. */
+function visitor(url: string, init: RequestInit = {}, country = 'NL') {
+  const request = new Request(url, init);
+  Object.defineProperty(request, 'cf', { value: { country } });
+  return request;
+}
+
+const IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148';
+
+test('a person’s view writes one point with only the counted fields', async () => {
+  const { site } = await liveSite('ws-stats', 'counted-one');
+  const stats = statsDataset();
+  const withStats = { ...env, PAGE_STATS: stats };
+  const response = await serve(
+    visitor('https://counted-one.levuche.page/?utm_source=x&email=a', {
+      headers: {
+        'User-Agent': IPHONE,
+        Referer: 'https://www.instagram.com/some/profile?igsh=secret',
+        'CF-Connecting-IP': '203.0.113.9',
+        Cookie: 'id=1',
+      },
+    }),
+    withStats,
+    renderer,
+    memoryCache()
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(stats.points, [
+    {
+      indexes: [site.id],
+      blobs: ['view', '/', 'NL', 'phone', 'www.instagram.com'],
+      doubles: [1],
+    },
+  ]);
+  // Nothing of the visitor's address, query, cookie or full user agent.
+  const written = JSON.stringify(stats.points);
+  for (const kept of [
+    '203.0.113.9',
+    'utm_source',
+    'email',
+    'id=1',
+    'igsh',
+    'profile',
+    'Mozilla',
+  ])
+    assert.ok(!written.includes(kept), kept);
+
+  // A cached copy and a browser's still-good copy are views too.
+  const cache = memoryCache();
+  const desk = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' };
+  const first = await serve(
+    visitor('https://counted-one.levuche.page/', { headers: desk }, 'XX'),
+    withStats,
+    renderer,
+    cache
+  );
+  await serve(
+    visitor('https://counted-one.levuche.page/', { headers: desk }, 'DE'),
+    withStats,
+    renderer,
+    cache
+  );
+  const unchanged = await serve(
+    visitor('https://counted-one.levuche.page/', {
+      headers: { ...desk, 'If-None-Match': first.headers.get('ETag') ?? '' },
+    }),
+    withStats,
+    renderer
+  );
+  assert.equal(unchanged.status, 304);
+  assert.deepEqual(
+    stats.points.slice(1).map((point) => point.blobs),
+    [
+      ['view', '/', 'XX', 'desktop', ''],
+      ['view', '/', 'DE', 'desktop', ''],
+      ['view', '/', 'NL', 'desktop', ''],
+    ]
+  );
+});
+
+test('robots, HEAD, other addresses and a missing binding write no point', async () => {
+  await liveSite('ws-stats-none', 'not-counted');
+  const stats = statsDataset();
+  const withStats = { ...env, PAGE_STATS: stats };
+  const at = (path: string, init: RequestInit = {}) =>
+    serve(
+      visitor(`https://not-counted.levuche.page/${path}`, init),
+      withStats,
+      renderer
+    );
+  const phone = { headers: { 'User-Agent': IPHONE } };
+
+  for (const agent of [
+    'facebookexternalhit/1.1',
+    'Mozilla/5.0 (compatible; Googlebot/2.1)',
+    'Slackbot-LinkExpanding 1.0',
+  ])
+    assert.equal(
+      (await at('', { headers: { 'User-Agent': agent } })).status,
+      200
+    );
+  // No user agent at all, and a HEAD from a phone.
+  assert.equal((await at('')).status, 200);
+  assert.equal((await at('', { ...phone, method: 'HEAD' })).status, 200);
+  for (const path of ['robots.txt', 'sitemap.xml', 'favicon.ico', 'nothing'])
+    await at(path, phone);
+  assert.equal(stats.points.length, 0);
+
+  // A site that isn't live counts nothing either.
+  const { store, site } = await liveSite('ws-stats-off', 'counted-off');
+  await store.setOffline(site.id, true);
+  await serve(
+    visitor('https://counted-off.levuche.page/', phone),
+    withStats,
+    renderer
+  );
+  assert.equal(stats.points.length, 0);
+
+  // With no binding (local dev, tests) the page is served as ever.
+  const plain = await serve(
+    visitor('https://not-counted.levuche.page/', phone),
+    env,
+    renderer
+  );
+  assert.equal(plain.status, 200);
+
+  // A binding that fails never stops the page.
+  const broken: StatsDataset = {
+    writeDataPoint() {
+      throw new Error('Analytics Engine is down');
+    },
+  };
+  const error = console.error;
+  console.error = () => undefined;
+  try {
+    const served = await serve(
+      visitor('https://not-counted.levuche.page/', phone),
+      { ...env, PAGE_STATS: broken },
+      renderer
+    );
+    assert.equal(served.status, 200);
+  } finally {
+    console.error = error;
+  }
+});
+
+test('a short link writes a click point, beside its count', async () => {
+  const { site } = await liveSite('ws-stats-go', 'clicks-here');
+  const links = shortLinkStore(env.DB, { workspaceId: 'ws-stats-go' });
+  assert.ok(
+    await links.create(
+      site.id,
+      {
+        name: 'spring',
+        target: 'https://shop.example.com/sale',
+        source: '',
+        medium: '',
+        campaign: '',
+      },
+      'user-1'
+    )
+  );
+  const stats = statsDataset();
+  const withStats = { ...env, PAGE_STATS: stats };
+  const go = (init: RequestInit) =>
+    serve(
+      visitor('https://clicks-here.levuche.page/go/spring?ref=bio', init, 'US'),
+      withStats,
+      renderer
+    );
+  const tablet = {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)',
+      Referer: 'https://clicks-here.levuche.page/',
+    },
+  };
+  assert.equal((await go(tablet)).status, 302);
+  await go({ headers: { 'User-Agent': 'facebookexternalhit/1.1' } });
+  await go({ ...tablet, method: 'HEAD' });
+  assert.deepEqual(stats.points, [
+    {
+      indexes: [site.id],
+      blobs: [
+        'click',
+        '/go/spring',
+        'US',
+        'tablet',
+        'clicks-here.levuche.page',
+      ],
+      doubles: [1],
+    },
+  ]);
+  assert.equal((await links.list(site.id))[0]?.clicks, 1);
+});
+
+test('stats keep only a rough device and the referrer’s host', () => {
+  assert.equal(deviceClass(IPHONE), 'phone');
+  assert.equal(
+    deviceClass(
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Mobile Safari/537.36'
+    ),
+    'phone'
+  );
+  assert.equal(
+    deviceClass(
+      'Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 Safari/537.36'
+    ),
+    'tablet'
+  );
+  assert.equal(deviceClass('Mozilla/5.0 (iPad; CPU OS 17_0)'), 'tablet');
+  assert.equal(
+    deviceClass('Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)'),
+    'desktop'
+  );
+  assert.equal(deviceClass(null), 'desktop');
+  assert.equal(
+    referrerHost('https://L.Instagram.com/?u=x#y'),
+    'l.instagram.com'
+  );
+  assert.equal(referrerHost('android-app://com.google.android.gm/'), '');
+  assert.equal(referrerHost('not an address'), '');
+  assert.equal(referrerHost(null), '');
 });

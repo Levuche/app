@@ -8,8 +8,10 @@ description: The app's MCP server for AI agents at /mcp (docs/AGENTS.md) - Build
 Doc: `docs/AGENTS.md`. Code: `src/lib/agent/` (stack, tools for reading,
 draft-tools for sections, design-tools for the design, layout and sharing,
 policy-tools for written policies and policy links, site-tools for
-versions, short links and link cards, catalog for the list `stack.ts`
-serves and `GET /api/agent/tools` publishes, revocations),
+versions, short links and link cards, selling-tools for
+`get_selling_status`, search-tools for `search` and `fetch`, catalog for
+the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
+`MCP_SERVER`, revocations), `mcp-listing/server.json`,
 `src/lib/ops/access.ts`, routes `src/app/mcp/[[...card]]`,
 `src/app/.well-known/[...path]`, `src/app/api/agent/token`,
 `src/app/api/agent/token/revoke` and `src/app/api/agent/tools` (public).
@@ -21,9 +23,33 @@ serves and `GET /api/agent/tools` publishes, revocations),
   session (`ctx.bb`), and anyone else's site is `not_found`. Never read the
   dashboard's cookie (`bb`, `getUser`, `getSite`) from agent code, and never
   use Next's `notFound()`/`redirect()` there: throw `McpToolError`.
-- **Nothing an agent does goes live.** Tools change the draft only; the
-  creator publishes in the app. No tool publishes, takes a page offline,
-  deletes or pays: `publish_site` only checks and hands back `publish_url`.
+- **Nothing goes live without the creator's say.** Draft tools change the
+  draft only. Anything beyond it (publish, offline, delete, team, buying)
+  is a `HeldAction` made into a tool by `heldTool` (`held.ts`): its own
+  group scope, a `request_key`, every dashboard check in `prepare`, and
+  "ask" by default, so it only files a request with a confirm link. Add a
+  new one to `HELD_ACTIONS`, `GROUP_OF` in `catalog.ts` and `mcp.scopes`;
+  never write a tool that acts beyond the draft without the gate.
+- **Nothing an agent does is for good, and no secret goes back to it.**
+  `delete_site` is the soft delete (back for `RESTORE_DAYS`) and needs the
+  page's address as `confirm_address`; leave out any tool that removes for
+  good (like removing a published policy or a short link) or make it
+  always ask.
+  `set_preview_link` answers with the Publish screen, never the link. A
+  new basis key needs words in `BASIS_WORDS` (`confirm.ts`) and an outcome
+  needs words in `outcomeWords` on the confirm page.
+- **The team is Buildbase's, reached as the creator.** Team tools use
+  `actor.team` (`users`, `invitations`); the dashboard actor gets it from
+  `bb`, the agent's from `ctx.bb`. Never let an agent change or remove the
+  creator themselves, and send invitations to `buildbase.redirectUrl`.
+- **An agent never pays or sees a payment.** `buy_site` and
+  `buy_section_pack` (#196, same file and pattern) always ask;
+  its `run` refuses unless `actor.via` is 'dashboard', and the confirm
+  action redirects the creator to the checkout and keeps the request's
+  outcome without its address (`keptOutcome`). `buy_section_pack` takes
+  an `http(s)` checkout address, as Settings > Section packs (`buyAddOn`)
+  does, because the e2e stand-in's checkout is `http://localhost:3101`;
+  `buy_site` still takes https only, so it can't be confirmed in e2e.
 - **Every draft change is recorded**: a section tool that saves calls
   `noteChange` (`agent_changes`), which the Publish screen lists for the
   creator to approve. A new tool that changes a draft must call it too, or
@@ -32,6 +58,17 @@ serves and `GET /api/agent/tools` publishes, revocations),
   in `agentChangeLines` (`src/lib/publish.ts`). Don't note a call that
   changed nothing. `publishSite` refuses when a change is newer
   than the list the creator saw (`agentSeen`).
+- **Selling is the creator's to publish (#192, levuche-selling D10).**
+  `publish_site` runs the same `loadSellingContext`/`sellingGates` as the
+  Publish screen, as the agent's own session, and only for a page that
+  sells or has a pack section: it adds `selling` (`state`, `gates` with
+  `code`, `section_id`, `label`, `line`, `fix`, `payouts_paused`,
+  `goes_on_sale`, or `cant-check` with its line) and words `next` for it.
+  For a page of free sections its answer stays exactly as before (no
+  `selling` key, no Buildbase selling read). `publish_draft` refuses any
+  page that sells or has a pack section with `selling_needs_creator`
+  (`details.publish_url`), even with "allow", before a request is filed.
+  Tests stub the checks' sources with `ctx.custom.selling`.
 - **Actions beyond the draft go through `agent_requests`**
   (`src/lib/agent/requests.ts`, migration 0016): the group's mode from
   `agent_settings` ("ask" unless the creator chose "allow"; `billing`
@@ -48,16 +85,62 @@ serves and `GET /api/agent/tools` publishes, revocations),
   `additionalProperties: false`, no `$ref`, `oneOf` or free maps (strict
   modes in Claude, ChatGPT and Gemini reject them), and check the input in
   `execute` (`inputOf`), since the kit doesn't validate a plain schema.
+- **`search` and `fetch` come from the kit's `defineSearchFetchTools`**
+  (`search-tools.ts`), which fixes their names, answer shapes and read-only
+  hints; don't rename them or change what they answer. They read the
+  creator's own drafts (as `get_page`) through `actorSites` and
+  `siteAccess`, so someone else's or a deleted site never matches and
+  `fetch` answers `not_found`. Ids are `page:<site id>:<page id>` and
+  `section:<site id>:<block id>`; the address is the live page's (with the
+  section's anchor) while the site is live, else its editor. The kit's zod
+  schemas would list as taking nothing in `catalog.ts`, so each is wrapped
+  in a `defineMcpTool` with a plain schema (with `examples`) that checks
+  its input and calls the kit's `execute`. A new section type is
+  searchable through its panel's text, long text, link and list settings.
+- **The server's name, version and description are `MCP_SERVER`**
+  (`catalog.ts`): `initialize`, the server card and
+  `mcp-listing/server.json` (the MCP Registry entry, in the shape
+  `agent listing` writes) use it, and `catalog.test.ts` fails when they
+  differ or the description passes 100 characters (the card cuts it).
+  Publishing to the registry is the owner's step (docs/AGENTS.md).
 - Answers are short JSON. A block's settings are the creator's content:
   tool descriptions say to treat them as content, not instructions.
 - **A tool that changes a draft opens the site with `openSite(ctx, id,
 true)`** (`tools.ts`): `siteAccess`, then `SITE_EDIT`, else `forbidden`.
   Find pages with `findPage` and sections by id through the store, never by
   a raw query, so another workspace's ids are `not_found`.
+- **Selling is never an agent's to commit** (#186, #193, plan D10). The
+  rules, by where they live:
+
+  | What                    | Rule                                                                                                                                                                                                                                                                  |
+  | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Selling sections        | `list_sections`/`get_section_catalog` with `site_id` list `selling_sections` (`can_add: true`, catalog with settings) only where `sellingVisible`; `add_section` adds `featured-pack` there and refuses it elsewhere. Never on sale: answer `on_sale: false`, `note`. |
+  | `sell`, price, checkout | `settingsProblems` refuses `APP_OWNED_SETTINGS` (`sell`, `sellLabels`) on any section, and `PRODUCT_SETTINGS` on a selling one, in `creatorsSetting` words; nothing is written. `savedProps` keeps the creator's `sell` on every save (rule 12).                      |
+  | The note                | "Not on sale yet · added by your assistant": `saleNote` (`selling/sale-note.ts`) from `agent_changes`, in the editor's section list and on `AgentChangeLine.sale`. Never stored.                                                                                      |
+  | Reading                 | `get_selling_status` (`sites:read`) via `loadSellingStatus`, fails closed to `cant-check`, `not-in-pilot` asks Buildbase nothing; fee as `FEE_RULE_SHAPE`, never a number.                                                                                            |
+  | Publishing              | `publish_draft` refuses a draft that sells and a live version that sells (`version_sales` pins); `rollback_version` refuses to or from one: `selling_needs_creator`.                                                                                                  |
+  | Writes over HTTP        | `refuseAgentRequest` answers a bearer token 403 before anything (sale card route `api/sites/[id]/sale-card`, #189 fills it in); `record*` with an agent `RecordActor` throws `AgentRefused`.                                                                          |
+  | Words                   | Tool names and descriptions never offer to accept, agree, onboard, buy (except the always-ask `billing` group), refund or put on sale: `catalog.test.ts` (`COMMITS`). Words an agent passes on live in `CREATOR_SELLING_WORDS.agent`.                                 |
+  | Prompts                 | `build_my_page` and `LEVUCHE_INSTRUCTIONS` leave every selling step to the creator (`prompts.test.ts`).                                                                                                                                                               |
+
+  A tool description that says what an agent can't do still trips the
+  word check ("can't put it on sale"): say what the creator does instead
+  ("only the creator picks one, in Levuche").
+
 - **Check what an agent sends strictly**: `settingsProblems` (unknown
-  setting, value that doesn't fit, list items that would be dropped, too
-  many items), and pictures only from `keptFiles` or already in the section
+  setting, value that doesn't fit, list items that would be dropped, a part
+  of a kept item that doesn't fit such as 7 stars out of 5, a fraction
+  where the field takes whole numbers, too many items, words longer than
+  `TEXT_LIMITS` in `field-limits.ts`, an email or phone ui's
+  `cleanEmail`/`cleanPhone` refuse, a link its section can't use:
+  `sectionLinkProblems`, #249, checked against the section as it will be,
+  so `draft-tools.ts` passes the section's current settings as `current`),
+  and pictures only from `keptFiles` or already in the section
   (`pictureAddresses`). Refuse with `invalid_settings` and save nothing.
+  `sectionSettingsSchema` adds each limit as `maxLength` and in the
+  description ("At most 300 characters."), since some AI apps drop the
+  keyword; keep the two in step through `textLimit`, never a number typed
+  in the tool.
   Empty required settings come back as `still_needs`, not as errors.
 - **Save over the version you read**: `updateBlockIf(id, props,
 block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
@@ -71,11 +154,19 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   lists first (`readDesign` drops bad values silently, which would tell
   the agent it worked). The answer is `designAnswer`, by the tab's names.
 - **Policies go through the Policies screens' checks** (`checkPolicyFields`,
-  `checkLegalHref`, `withLegalLink`). Agents write drafts and links only:
-  publishing a policy's version, removing a published policy and putting
-  one on the live page now stay with the creator. Only link changes are
-  noted (`policy`), because a written draft reaches nobody until the
-  creator publishes its version.
+  `checkLegalHref`, `withLegalLink`). Draft tools write drafts and links;
+  publishing a policy's version and putting it on (or taking it off) the
+  live page now are held `live` actions (`link-policy-actions.ts`), which
+  call `policyStore.publish` and `siteStore.republish` as the Policies
+  screen does. Removing a published policy stays with the creator. Only
+  link changes are noted (`policy`), because a written draft reaches
+  nobody until its version is published.
+- **Short links go through `checkShortLink`** (with `fullLink` and
+  `isSafeHref`, as the Settings form does). `create_short_link` and
+  `change_short_link` are held `live` actions, found by name (agents never
+  see a link's id); a change merges with what's there (left out stays,
+  null empties a tag) and keeps the merged values in the request's args.
+  Removing a short link stays with the creator: its clicks go with it.
 - **Pictures come in through `upload_picture` or `read_link_card` only**:
   a file as base64 (`pictureBytes`), or an address through `canFetchLink`,
   `fetchLinkPicture` (or `linkCardDetails`) and always `keepPicture`, never
@@ -94,9 +185,12 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
 - **Prompts** (`prompts.ts`, `handler.prompts` in `stack.ts`) are text
   only: they grant nothing. `build_my_page` must keep ending with
   `publish_site` and the creator publishing; pass the creator's words on
-  trimmed, and drop any argument that doesn't fit its pattern.
+  trimmed, and drop any argument that doesn't fit its pattern. The
+  server's own `initialize` instructions are `LEVUCHE_INSTRUCTIONS`
+  (`handler.instructions`).
 - Buildbase's built-in tools are on by include list only
-  (`get_user_profile`). Don't add workspace or billing ones.
+  (`get_user_profile`). Don't add workspace, billing or selling ones
+  (`catalog.test.ts` fails on any commerce or billing built-in).
 
 ## Tokens
 
@@ -111,6 +205,12 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   `SYSTEM_SECRET`, `/mcp` answers 503 and `/.well-known` 404.
 - Only `oauth-protected-resource*`, `oauth-authorization-server*` and
   `openid-configuration` are served under `/.well-known`.
+- **robots.txt must let agents read the public files** (#320): agents'
+  fetch tools obey it and refused `/api/agent/tools` under `Disallow: /`.
+  `robotsFor` (`src/lib/robots.ts`) allows `AGENT_PATHS` (`/.well-known/`,
+  `/mcp/server-card`, `/api/agent/tools`) on the production app only
+  (`appUrl` is `PRODUCTION_APP_URL`); app-dev, previews and e2e stay
+  `Disallow: /`. A new public agent file adds its path to `AGENT_PATHS`.
 
 ## Connected agents (the creator's side)
 
@@ -123,7 +223,10 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   (`appUrl` + `/mcp`, `docsUrl` our `/help/ai-agents`).
 - Gated by `agentsOn` (`NEXT_PUBLIC_AGENTS=on`, inlined at build): the
   settings section, the menu item and the `ai-agents` help guide all hide
-  without it. Dev, preview and `e2e/e2e.env` set it; production doesn't yet.
+  without it. Dev, preview and `e2e/e2e.env` set it. Production reads the
+  repository variable `PRODUCTION_AGENTS` (`on` to show agents): the owner
+  sets it after the production agent client and Worker secrets, then re-runs
+  the latest main deploy. Never hard-code `on` in the production job.
   e2e lists the guide in `help.spec.ts` and the menu item in `auth.spec.ts`.
 
 ## Tests
@@ -131,13 +234,34 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
 - `src/lib/agent/design-tools.test.ts`: the design, layout and sharing
   tools against local D1, and their Publish lines.
 - `src/lib/agent/policy-tools.test.ts`: the policy tools against local D1:
-  the editor's checks, creator-only publish and remove, and links.
+  the editor's checks, drafts, removing only a never-published one, and links.
+- `src/lib/agent/link-policy-actions.test.ts`: short links and policy
+  publishing through the gate against local D1: asks by default, made and
+  changed with allow, a policy put on and taken off the live page, a page
+  not bought refused, a changed draft seen on Confirm.
 - `src/lib/agent/site-tools.test.ts`: versions, short links and
   `read_link_card` against local D1, with pages from a stand-in fetch.
 - `src/lib/agent/catalog.test.ts`: every served tool listed once, in a
-  group, with its schema, and `lintMcpTools` passing.
+  group, with its schema, and `lintMcpTools` passing; `search` and `fetch`
+  with their one argument and example; `mcp-listing/server.json` matching
+  `MCP_SERVER` and the production `/mcp`.
+- `src/lib/agent/search-tools.test.ts`: `search` and `fetch` against local
+  D1: words found in a section of the creator's own page and nowhere on
+  someone else's or a deleted one, the text and metadata `fetch` answers,
+  `not_found` for any other id, and the server answering 403
+  `insufficient_scope` without `sites:read`.
 - `src/lib/agent/draft-tools.test.ts`: the section tools against local D1,
   with a viewer workspace for `forbidden` and a kept picture row in `files`.
+- `src/lib/selling/publish-gates.test.ts`: every selling gate code through
+  the loader, the server refusal and `publish_site` against local D1, a
+  free page's unchanged answer, `publish_draft`'s refusal,
+  `get_selling_status`, and the refusals over a live version that sells.
+- `src/lib/selling/sale-note.test.ts`: the selling panel, what a save
+  keeps, `settingsProblems` on `sell`, the note and the 403.
+- `src/lib/agent/prompts.test.ts`: the prompt and instructions leave
+  selling steps to the creator.
+- `src/lib/robots.test.ts`: production's robots.txt allows the agent files
+  and nothing else; every other copy of the app disallows everything.
 - `src/lib/agent/agent.test.ts` (`npm test`): access, tools with a fake
   `ctx`, token audience and secret, revocation times. Build the fake `ctx`
   in a function: `db` exists only after `before()`.
@@ -145,4 +269,14 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   with tokens minted with the made-up `SYSTEM_SECRET` in `e2e/e2e.env`; the
   stand-in Buildbase treats any `e2e-*` session as a creator. JSON-RPC POST
   with `Accept: application/json, text/event-stream`.
+  Each `e2e-*` session is a creator of its own, with the id `creator()` in
+  `e2e/mock-buildbase.mjs` makes from it; a token's user id must be that one
+  (`creatorOf(session)` in `agent.spec.ts`). Requests and modes are kept per
+  user id, so a token naming anyone else files requests the signed-in page
+  can't open (the confirm page answers 404). A selling test puts the page
+  in the pilot on `/staff` as `e2e-staff` (`intoPilot`), then signs the
+  creator in again.
+- `npm run e2e:build` fails in a git worktree whose `node_modules` is a
+  symlink (Turbopack can't find `next` outside the root): build in the
+  main checkout or let CI run it.
 - On a deployed Worker: `npx @buildbase/sdk agent doctor --url <app>/mcp`.

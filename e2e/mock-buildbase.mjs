@@ -29,12 +29,24 @@
 //   report alert, src/lib/report-alert.ts) for the org API key in e2e.env,
 //   keeping each Idempotency-Key once as Buildbase does. GET /e2e/emails
 //   lists what was sent. Test only.
+// - Selling (#185): sellers, items, guest item checkout, orders by token,
+//   Pause seller and their test helpers (/e2e/seller, /e2e/item,
+//   /e2e/selling-off, /e2e/rate-limit, /e2e/calls) are in
+//   e2e/stand-in-selling.mjs, which says what each one answers. Its
+//   /item-checkout page stands in for Stripe's. The paid packs' add-ons
+//   (pack-<name>) are listed with the site's offer, at a made-up test
+//   amount; POST /e2e/paid { workspaceId, feature } switches one on without
+//   paying. POST /e2e/entitlement { workspaceId, known: false } makes the
+//   workspace's entitlement one Buildbase couldn't compose (no standing and
+//   no plan), so the app must fail closed on packs; known: true brings it
+//   back. Test only.
 //
 // Answers have Buildbase's shapes: the auth routes and permissions/me in its
 // { success, data } wrapper, the rest bare. Anything else answers 404. Every request is logged, so the
 // test output shows what the app asked for.
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
+import { createSelling } from './stand-in-selling.mjs';
 
 // The same values are in e2e/auth.spec.ts.
 const CODE = 'E2EsignInCode0000000000000000000';
@@ -48,6 +60,7 @@ const CREATOR = {
 
 // The org API key in e2e/e2e.env (a made-up value).
 const API_TOKEN = '000000000000000000000e2e:e2e-not-a-key';
+const selling = createSelling({ apiToken: API_TOKEN });
 /** Transactional emails sent, by Idempotency-Key. */
 const emails = new Map();
 
@@ -91,12 +104,16 @@ const SETTINGS = {
         'workspace:members:role-change',
         'workspace:billing:view',
         'workspace:billing:manage',
+        // Selling (#185): to be confirmed against the development
+        // environment once selling is set up there (phase 0).
+        'workspace:selling:view',
         'app:site:edit',
       ],
       editor: [
         'workspace:settings:view',
         'workspace:members:view',
         'workspace:billing:view',
+        'workspace:selling:view',
         'app:site:edit',
       ],
       viewer: ['workspace:settings:view', 'workspace:members:view'],
@@ -124,24 +141,39 @@ const OFFER = {
   maxPerSubject: 1,
   price: { currency: 'usd', amount: 900 },
 };
-const isPaid = (id) =>
-  workspaces.get(id)?.workspace.entitlement.features.site === true;
-function pay(id) {
-  workspaces.get(id).workspace.entitlement.features.site = true;
+// The paid packs' add-ons (pack-growth and so on), each switching its
+// pack-<name> feature on. The amount is a made-up test amount, not a price.
+const PACK_OFFERS = ['growth', 'media', 'feeds', 'developer'].map((pack) => ({
+  id: `offer-pack-${pack}`,
+  slug: `pack-${pack}`,
+  name: `${pack[0].toUpperCase()}${pack.slice(1)} pack`,
+  shape: 'lifetime',
+  items: [
+    { itemSlug: `pack-${pack}`, itemKind: 'feature', quantityPerUnit: 1 },
+  ],
+  maxPerSubject: 1,
+  price: { currency: 'usd', amount: 100 },
+}));
+const ALL_OFFERS = [OFFER, ...PACK_OFFERS];
+const featureOf = (offer) => offer.items[0].itemSlug;
+const isPaid = (id, feature = 'site') =>
+  workspaces.get(id)?.workspace.entitlement.features[feature] === true;
+function pay(id, feature = 'site') {
+  workspaces.get(id).workspace.entitlement.features[feature] = true;
 }
 const offers = (id) => ({
   currency: 'usd',
   locked: false,
-  offers: [
-    isPaid(id)
+  offers: ALL_OFFERS.map((offer) =>
+    isPaid(id, featureOf(offer))
       ? {
-          ...OFFER,
-          held: [{ id: 'grant-1' }],
+          ...offer,
+          held: [{ id: `grant-${offer.slug}` }],
           purchasable: false,
           reason: 'max_per_subject_reached',
         }
-      : { ...OFFER, held: [], purchasable: true },
-  ],
+      : { ...offer, held: [], purchasable: true }
+  ),
 });
 
 const cors = {
@@ -152,6 +184,11 @@ const cors = {
 };
 
 function send(res, status, body) {
+  if (typeof body === 'string') {
+    // Buildbase's plain-text answers, such as 401 Unauthorized.
+    res.writeHead(status, { ...cors, 'Content-Type': 'text/plain' });
+    return res.end(body);
+  }
   res.writeHead(status, { ...cors, 'Content-Type': 'application/json' });
   res.end(body === undefined ? undefined : JSON.stringify(body));
 }
@@ -223,9 +260,17 @@ createServer(async (req, res) => {
   if (req.method === 'GET' && path === '/e2e/emails')
     return send(res, 200, [...emails.values()]);
   if (req.method === 'POST' && path === '/e2e/paid') {
-    const { workspaceId } = await readJson(req);
+    const { workspaceId, feature = 'site' } = await readJson(req);
     if (!workspaces.has(workspaceId)) return send(res, 404, {});
-    pay(workspaceId);
+    pay(workspaceId, feature);
+    return send(res, 200, { success: true });
+  }
+  if (req.method === 'POST' && path === '/e2e/entitlement') {
+    const { workspaceId, known = true } = await readJson(req);
+    const entitlement = workspaces.get(workspaceId)?.workspace.entitlement;
+    if (!entitlement) return send(res, 404, {});
+    if (known) entitlement.standing = 'none';
+    else delete entitlement.standing;
     return send(res, 200, { success: true });
   }
   if (req.method === 'GET' && path === '/checkout') {
@@ -234,9 +279,13 @@ createServer(async (req, res) => {
     const done = new URL('/checkout/done', 'http://localhost:3101');
     done.search = searchParams.toString();
     const cancel = searchParams.get('cancel') ?? '';
+    const offer = ALL_OFFERS.find(
+      (one) => featureOf(one) === (searchParams.get('feature') ?? 'site')
+    );
+    const amount = `$${((offer?.price.amount ?? 0) / 100).toFixed(2)}`;
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(
-      `<!doctype html><html lang="en"><title>Test checkout</title><main><h1>Pay $9.00</h1>` +
+      `<!doctype html><html lang="en"><title>Test checkout</title><main><h1>Pay ${amount}</h1>` +
         `<form method="post" action="${done.href.replace(/&/g, '&amp;')}"><button>Pay</button></form>` +
         `<a href="${cancel.replace(/&/g, '&amp;')}">Cancel</a></main></html>`
     );
@@ -244,8 +293,41 @@ createServer(async (req, res) => {
   if (req.method === 'POST' && path === '/checkout/done') {
     const { searchParams } = new URL(req.url, 'http://localhost');
     const workspaceId = searchParams.get('workspace') ?? '';
-    if (workspaces.has(workspaceId)) pay(workspaceId);
+    if (workspaces.has(workspaceId))
+      pay(workspaceId, searchParams.get('feature') ?? 'site');
     res.writeHead(303, { Location: searchParams.get('success') ?? '/' });
+    return res.end();
+  }
+  if (req.method === 'GET' && path === '/item-checkout') {
+    // Stripe's page for a guest's item checkout, as far as the tests need it.
+    const { searchParams } = new URL(req.url, 'http://localhost');
+    const orderId = searchParams.get('order') ?? '';
+    const shown = selling.checkoutPage(orderId);
+    if (!shown) return send(res, 404, { message: 'No open checkout' });
+    const done = new URL('/item-checkout/done', 'http://localhost:3101');
+    done.searchParams.set('order', orderId);
+    const cancel = new URL(done);
+    cancel.searchParams.set('cancel', '1');
+    const total = `${(shown.total / 100).toFixed(2)} ${shown.currency.toUpperCase()}`;
+    const escape = (text) =>
+      text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end(
+      `<!doctype html><html lang="en"><title>Test checkout</title><main>` +
+        `<h1>Pay ${escape(total)}</h1><p>${escape(shown.title)}</p>` +
+        `<form method="post" action="${escape(done.href)}"><button>Pay</button></form>` +
+        `<form method="post" action="${escape(cancel.href)}"><button>Cancel</button></form>` +
+        `</main></html>`
+    );
+  }
+  if (req.method === 'POST' && path === '/item-checkout/done') {
+    const { searchParams } = new URL(req.url, 'http://localhost');
+    const back = selling.finishCheckout(
+      searchParams.get('order') ?? '',
+      searchParams.get('cancel') !== '1'
+    );
+    if (!back) return send(res, 404, { message: 'No open checkout' });
+    res.writeHead(303, { Location: back });
     return res.end();
   }
   if (req.method === 'POST' && path === '/e2e/members') {
@@ -257,6 +339,19 @@ createServer(async (req, res) => {
   }
 
   const user = creator(req.headers['x-session-id']);
+  const sold = await selling.route(req.method, path, {
+    headers: req.headers,
+    query: new URL(req.url, 'http://localhost').searchParams,
+    body: () => readJson(req),
+    member: (workspaceId) => {
+      if (!user) return { status: 401, body: { message: 'Session expired' } };
+      const given = role(workspaceId, user);
+      if (!given || !PERMISSIONS[given].includes('workspace:selling:view'))
+        return { status: 403, body: { message: 'Not allowed' } };
+      return undefined;
+    },
+  });
+  if (sold) return send(res, sold.status, sold.body);
   if (
     req.method === 'GET' &&
     /^\/api\/v1\/public\/(?!workspaces\/)[\w-]+\/settings$/.test(path)
@@ -288,11 +383,13 @@ createServer(async (req, res) => {
       if (!PERMISSIONS[given].includes('workspace:billing:manage'))
         return send(res, 403, { message: 'Not allowed' });
       const { offerSlug, successUrl, cancelUrl } = await readJson(req);
-      if (offerSlug !== OFFER.slug || isPaid(billingId))
+      const offer = ALL_OFFERS.find((one) => one.slug === offerSlug);
+      if (!offer || isPaid(billingId, featureOf(offer)))
         return send(res, 409, { reason: 'max_per_subject_reached' });
       const page = new URL('/checkout', 'http://localhost:3101');
       page.search = new URLSearchParams({
         workspace: billingId,
+        feature: featureOf(offer),
         success: successUrl,
         cancel: cancelUrl,
       }).toString();
@@ -323,7 +420,10 @@ createServer(async (req, res) => {
         roles: SETTINGS.workspace.roles,
         createdBy: user.id,
         features: {},
-        entitlement: { planSlug: null, features: {} },
+        // As Buildbase composes it for a workspace with no plan: `standing`
+        // says the answer is known, so features it doesn't name are locked
+        // when read with strictAbsent (section packs, #196).
+        entitlement: { planSlug: null, standing: 'none', features: {} },
       };
       workspaces.set(_id, { workspace, roles: new Map([[user.id, 'admin']]) });
       return send(res, 200, workspace);

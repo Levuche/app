@@ -154,6 +154,40 @@ test('a kept-back address is refused when sent', async ({ page }) => {
   ).toHaveText('help is kept for Levuche.');
 });
 
+test('an address typed with capitals, dots or accents is fixed, not blocked (#288)', async ({
+  page,
+}) => {
+  const handle = newHandle();
+  await signInAs(page, newCreator());
+  await page.goto('/new');
+  const address = page.getByLabel('Address');
+  const check = page.getByRole('status').filter({ hasText: /levuche/i });
+
+  // An Instagram-style name: the rule, and the address it makes to pick.
+  await address.fill(`${handle}.yoga`);
+  await expect(
+    page.getByRole('status').filter({ hasText: 'lowercase letters' })
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: `Use ${handle}-yoga.levuche.page` })
+    .click();
+  await expect(address).toHaveValue(`${handle}-yoga`);
+  await expect(check).toHaveText(`${handle}-yoga.levuche.page is free.`);
+
+  // Accents are dropped, not turned into hyphens.
+  await address.fill(`${handle}-anaïs`);
+  await expect(
+    page.getByRole('button', { name: `Use ${handle}-anais.levuche.page` })
+  ).toBeVisible();
+
+  // Capitals and a space around it: said to be free, and the page is made.
+  await page.getByLabel('Page name').fill('Ananya Yoga');
+  await address.fill(` ${handle.toUpperCase()} `);
+  await expect(check).toHaveText(`${handle}.levuche.page is free.`);
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+});
+
 test('signed out, the address check answers nothing', async ({ request }) => {
   const response = await request.get('/api/handles?handle=sam');
   expect(response.status()).toBe(401);
@@ -382,16 +416,27 @@ test('a viewer can look at a site but not change it', async ({
   ).toBeVisible();
 });
 
-test('the switcher moves between sites', async ({ page }) => {
+test('the site list and the switcher lead to each site', async ({ page }) => {
   await signInAs(page, newCreator());
   const first = await makeSite(page, 'Bakery');
   const second = await makeSite(page, 'Bookshop');
 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your pages' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Bakery/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Bookshop/ })).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Bakery', exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Bookshop', exact: true })
+  ).toBeVisible();
   await expectNoA11yViolations(page);
+
+  // Each card says where the page stands, and goes straight to its editor.
+  const card = page.locator(`[data-site-card="${first}"]`);
+  await expect(card.locator('[data-status]')).toHaveText('Not live yet');
+  await expect(card).toContainText('Not published yet');
+  await card.getByRole('link', { name: 'Edit Bakery' }).click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${first}/edit$`));
 
   await page.goto(`/sites/${second}`);
   await page.getByRole('button', { name: 'Bookshop' }).click();

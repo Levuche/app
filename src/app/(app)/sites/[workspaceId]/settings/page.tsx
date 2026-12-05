@@ -1,3 +1,5 @@
+import { TrackedSubmit } from '@/components/tracked-submit';
+import { TrackOutcome } from '@/components/track-outcome';
 import { isSafeHref, qrEncode, qrSvg } from '@levuche/ui';
 import type { Metadata } from 'next';
 import { PowerIcon } from '@/components/app-icons';
@@ -5,19 +7,20 @@ import { GuideLink } from '@/components/guide-link';
 import { SettingRow } from '@/components/setting-row';
 import { SiteSettingButton } from '@/components/site-switcher';
 import { SiteTabs } from '@/components/site-tabs';
-import { BILLING_VIEW } from '@/lib/billing';
+import { BILLING_MANAGE, BILLING_VIEW } from '@/lib/billing';
 import { requireUser } from '@/lib/buildbase';
 import { buttonClasses } from '@/lib/button';
 import { HOLD_DAYS, siteStore } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
 import { LEGAL_HINTS, LEGAL_KINDS, LEGAL_LABELS, readLegal } from '@/lib/legal';
+import { packOutcome, PACKS, packsShown } from '@/lib/packs';
 import { MAX_POLICIES, policyState } from '@/lib/policies';
 import { policyStore } from '@/lib/policy-store';
 import { shareCard, shareText } from '@/lib/sharing';
 import { shortLinkStore } from '@/lib/short-link-store';
 import { clicksText, shortLinkAddress } from '@/lib/short-links';
 import { appUrl } from '@/lib/site';
-import { database, getSite, SITE_EDIT } from '@/lib/sites';
+import { database, getSite, listAddOns, SITE_EDIT } from '@/lib/sites';
 import { setSiteOffline } from '../actions';
 import { ChangeHandle } from '../change-handle';
 import { DeleteSite } from '../delete-site';
@@ -33,6 +36,7 @@ import {
   ShareLookSettings,
   TagLinksSetting,
 } from '../sharing-settings';
+import { packsValue, SectionPacks } from '../section-packs';
 import { ShortLinks } from '../short-links';
 import { EarlierVersions, PrivateLink } from '../versions';
 
@@ -41,6 +45,8 @@ type Props = {
   searchParams: Promise<{
     open?: string | string[];
     done?: string | string[];
+    pack?: string | string[];
+    why?: string | string[];
   }>;
 };
 
@@ -50,7 +56,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** The rows a link can open, and the parts of More that open More. */
-type Row = 'name' | 'sharing' | 'links' | 'policies' | 'payment' | 'more';
+type Row =
+  'name' | 'sharing' | 'links' | 'policies' | 'payment' | 'packs' | 'more';
 const IN_MORE = [
   'team',
   'versions',
@@ -110,23 +117,36 @@ function Part({
 export default async function SettingsPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const query = await searchParams;
-  const [{ site, role, can, paid, memberNames }, user] = await Promise.all([
-    getSite(workspaceId),
-    requireUser(),
-  ]);
+  const [{ site, role, can, paid, packs, memberNames }, user] =
+    await Promise.all([getSite(workspaceId), requireUser()]);
   const store = siteStore(await database(), { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
-  const [blocks, legal, draft, versions, token, written, shortLinks, held] =
-    await Promise.all([
-      home ? store.blocks(home.id) : [],
-      store.legal(site.id),
-      store.draft(site.id),
-      store.versions(site.id),
-      store.previewToken(site.id),
-      policyStore(await database(), { workspaceId }).list(site.id),
-      shortLinkStore(await database(), { workspaceId }).list(site.id),
-      store.heldHandles(site.id),
-    ]);
+  // Prices only for packs the page can still buy; none when what it owns
+  // can't be read (fail closed).
+  const pricesWanted =
+    packs.known && PACKS.some((pack) => !packs.owned.has(pack));
+  const [
+    blocks,
+    legal,
+    draft,
+    versions,
+    token,
+    written,
+    shortLinks,
+    held,
+    offers,
+  ] = await Promise.all([
+    home ? store.blocks(home.id) : [],
+    store.legal(site.id),
+    store.draft(site.id),
+    store.versions(site.id),
+    store.previewToken(site.id),
+    policyStore(await database(), { workspaceId }).list(site.id),
+    shortLinkStore(await database(), { workspaceId }).list(site.id),
+    store.heldHandles(site.id),
+    pricesWanted ? listAddOns(workspaceId) : null,
+  ]);
+  const packList = packsShown(packs, offers);
   const editable = can(SITE_EDIT);
   const address = siteAddress(site.handle);
   const saved = readLegal(legal, isSafeHref);
@@ -181,17 +201,25 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   const asked = first(query.open) ?? '';
   const open = (row: Row) =>
     asked === row || (row === 'more' && IN_MORE.includes(asked));
-  const said = outcome(first(query.done), {
-    offline: site.status === 'offline',
-    paid,
-    why: undefined,
-  });
+  const said =
+    packOutcome(
+      first(query.done),
+      first(query.pack),
+      packs,
+      first(query.why)
+    ) ??
+    outcome(first(query.done), {
+      offline: site.status === 'offline',
+      paid,
+      why: undefined,
+    });
   const who = (id: string) =>
     id === user.id ? 'you' : (memberNames.get(id) ?? 'a teammate');
   const team = memberNames.size > 1;
 
   return (
     <>
+      <TrackOutcome workspaceId={workspaceId} done={first(query.done)} />
       <SiteTabs workspaceId={workspaceId} current="settings" />
       <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
         <div className="flex max-w-2xl flex-wrap items-end justify-between gap-2">
@@ -316,6 +344,19 @@ export default async function SettingsPage({ params, searchParams }: Props) {
           ) : null}
 
           <SettingRow
+            id="packs"
+            title="Section packs"
+            value={packsValue(packList)}
+            open={open('packs')}
+          >
+            <SectionPacks
+              workspaceId={workspaceId}
+              shown={packList}
+              canBuy={can(BILLING_MANAGE)}
+            />
+          </SettingRow>
+
+          <SettingRow
             id="more"
             title="More"
             value="Team, earlier versions, private link, search, taking your page down and deleting it"
@@ -382,13 +423,13 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                       ? 'Visitors see that your page isn’t available until you put it back. Nothing is deleted.'
                       : 'Your last published version goes live again at the same link.'}
                   </p>
-                  <button
-                    type="submit"
+                  <TrackedSubmit
+                    event={live ? 'went_offline' : undefined}
                     className={buttonClasses(live ? 'danger' : 'outline')}
                   >
                     <PowerIcon />
                     {live ? 'Take your page down' : 'Put back online'}
-                  </button>
+                  </TrackedSubmit>
                 </form>
               </Part>
             ) : null}

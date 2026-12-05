@@ -1,17 +1,24 @@
 import type { Metadata } from 'next';
-import { isSafeHref } from '@levuche/ui';
+import { isSafeHref, type PageLayouts } from '@levuche/ui';
 import { notFound } from 'next/navigation';
 import { GuideLink } from '@/components/guide-link';
 import { SiteTabs } from '@/components/site-tabs';
 import { PrivacyReminder } from '@/components/privacy-reminder';
 import { detailsKind } from '@/lib/blocks';
+import { currentSessionId } from '@/lib/buildbase';
+import { buildbase } from '@/lib/buildbase-config';
 import { hasDraftChanges, siteStore } from '@/lib/db';
 import { readDesign } from '@/lib/design';
 import { keptFiles } from '@/lib/files';
 import { policyCount, privacyReminder } from '@/lib/legal';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
+import { PACKS, packsShown } from '@/lib/packs';
 import { ownFiles } from '@/lib/publish';
-import { database, getSite, SITE_EDIT } from '@/lib/sites';
+import { loadSellingContext, sellingSources } from '@/lib/selling';
+import { needsSellingCheck } from '@/lib/selling/gates';
+import { addedByAgents } from '@/lib/selling/sale-note';
+import { sellingVisible } from '@/lib/selling/switches';
+import { database, getSite, listAddOns, SITE_EDIT } from '@/lib/sites';
 import { FreshEditor } from './fresh-editor';
 import { PageEditor } from './page-editor';
 
@@ -37,18 +44,25 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function EditPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const { block, tab } = await searchParams;
-  const { site, can, paid } = await getSite(workspaceId);
+  const { site, can, paid, memberNames, packs } = await getSite(workspaceId);
   const db = await database();
   const store = siteStore(db, { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   if (!home) notFound();
-  const [blocks, legal, theme, policies, agentChanges] = await Promise.all([
-    store.blocks(home.id),
-    store.legal(site.id),
-    store.theme(site.id),
-    policyStore(db, { workspaceId }).list(site.id),
-    store.agentChanges(site.id, site.livePublishedAt),
-  ]);
+  // Prices for the locks in Add a section (#196), only for packs the page
+  // can still buy; none when what it owns can't be read (fail closed).
+  const pricesWanted =
+    packs.known && PACKS.some((pack) => !packs.owned.has(pack));
+  const [blocks, layouts, legal, theme, policies, agentChanges, offers] =
+    await Promise.all([
+      store.blocks(home.id),
+      store.layouts(home.id),
+      store.legal(site.id),
+      store.theme(site.id),
+      policyStore(db, { workspaceId }).list(site.id),
+      store.agentChanges(site.id, site.livePublishedAt),
+      pricesWanted ? listAddOns(workspaceId) : null,
+    ]);
   // Uploaded pictures no longer kept for this page, for Publish's checks.
   const shown = [
     ...ownFiles(readDesign(theme).background),
@@ -56,6 +70,29 @@ export default async function EditPage({ params, searchParams }: Props) {
   ];
   const kept = await keptFiles(db, site.id, shown);
   const missingFiles = shown.filter((id) => !kept.has(id));
+  // The selling checks' context (#192), only for a page that sells or has
+  // pack sections: a page of free sections reads and asks nothing more.
+  const page = { pages: [{ blocks }] };
+  const selling = needsSellingCheck(page)
+    ? (
+        await loadSellingContext({
+          db,
+          workspaceId,
+          site,
+          draft: page,
+          legal,
+          policies,
+          paid,
+          members: new Set(memberNames.keys()),
+          env: process.env,
+          sources: sellingSources({
+            serverUrl: buildbase.serverUrl,
+            sessionId: await currentSessionId(),
+            packs,
+          }),
+        })
+      ).context
+    : null;
   const remind = privacyReminder(
     blocks.map((one) => one.type),
     legal,
@@ -75,10 +112,14 @@ export default async function EditPage({ params, searchParams }: Props) {
             frame={home.frame}
             initialDesign={readDesign(theme)}
             initialBlocks={blocks}
+            initialLayouts={layouts as PageLayouts}
             initialSelected={typeof block === 'string' ? block : undefined}
             initialTab={tab === 'design' ? 'design' : 'sections'}
             missingFiles={missingFiles}
             readOnly={!can(SITE_EDIT)}
+            selling={sellingVisible(site, process.env)}
+            packs={packsShown(packs, offers)}
+            addedByAgents={[...addedByAgents(agentChanges)]}
             heading={<h1 className="text-title m-0">Edit your page</h1>}
             help={<GuideLink guide="editing" />}
             notice={<PrivacyReminder why={remind} workspaceId={workspaceId} />}
@@ -96,6 +137,7 @@ export default async function EditPage({ params, searchParams }: Props) {
               status: site.status,
               policies,
               byAgents: agentChanges.length > 0,
+              selling,
             }}
           />
         </FreshEditor>

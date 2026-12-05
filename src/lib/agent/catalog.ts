@@ -9,30 +9,64 @@ import {
 } from '@buildbase/sdk/mcp';
 import { designTools } from './design-tools.ts';
 import { draftTools } from './draft-tools.ts';
+import { GROUP_SCOPES, getRequest } from './held.ts';
+import { linkPolicyTools } from './link-policy-actions.ts';
+import { liveTools } from './live-actions.ts';
+import { deleteTools, manageTools } from './manage-actions.ts';
+import { listTeam, teamTools } from './team-actions.ts';
+import { buyPackTool, buyTool } from './buy-action.ts';
 import { uploadPicture } from './picture-tool.ts';
 import { policyTools } from './policy-tools.ts';
 import { agentPrompts } from './prompts.ts';
 import { publishSite } from './publish-tool.ts';
+import { searchFetchTools } from './search-tools.ts';
+import { sellingTools } from './selling-tools.ts';
 import { siteTools } from './site-tools.ts';
 import { readTools, SCOPES } from './tools.ts';
 
 /** Where the MCP server answers. */
 export const MCP_PATH = '/mcp';
 
+/**
+ * The server as it names itself: on `initialize`, in its server card at
+ * /mcp/server-card, and in mcp-listing/server.json for the MCP Registry
+ * (catalog.test.ts checks the three agree). The description fits the
+ * registry's 100 characters, so the card doesn't cut it short.
+ */
+export const MCP_SERVER = {
+  name: 'levuche',
+  version: '0.1.0',
+  description:
+    'Build and edit your Levuche creator page. Changes stay in your draft until you press Publish.',
+} as const;
+
 /** The app's own tools. */
 export const agentTools = [
   ...readTools,
+  ...searchFetchTools,
   ...draftTools,
   ...designTools,
   ...policyTools,
+  ...sellingTools,
   ...siteTools,
   uploadPicture,
   publishSite,
+  ...liveTools,
+  ...linkPolicyTools,
+  ...manageTools,
+  ...deleteTools,
+  listTeam,
+  ...teamTools,
+  buyTool,
+  buyPackTool,
+  getRequest,
 ];
 
 /**
  * Buildbase's built-in tools the app serves: only the creator's own
- * profile. The rest act on workspaces and billing outside the app's rules.
+ * profile. The rest act on workspaces, billing and selling outside the
+ * app's rules (an agent never buys, sells or refunds: #193), so they stay
+ * off; catalog.test.ts fails if one of those is ever served.
  */
 export const BUILTIN_TOOLS = ['get_user_profile'] as const;
 
@@ -43,6 +77,12 @@ export const TOOL_GROUPS = {
   design: 'Design and sharing',
   media: 'Pictures and links',
   policies: 'Policies',
+  selling: 'Selling',
+  live: 'Your live page',
+  manage: 'Making and changing pages',
+  delete: 'Deleting pages',
+  team: 'Your team',
+  billing: 'Buying',
   account: 'Account',
 } as const;
 type Group = keyof typeof TOOL_GROUPS;
@@ -50,6 +90,8 @@ type Group = keyof typeof TOOL_GROUPS;
 const GROUP_OF: Record<string, Group> = {
   list_sites: 'pages',
   get_page: 'pages',
+  search: 'pages',
+  fetch: 'pages',
   list_versions: 'pages',
   list_short_links: 'pages',
   publish_site: 'pages',
@@ -66,6 +108,29 @@ const GROUP_OF: Record<string, Group> = {
   set_sharing: 'design',
   upload_picture: 'media',
   read_link_card: 'media',
+  get_selling_status: 'selling',
+  publish_draft: 'live',
+  rollback_version: 'live',
+  set_offline: 'live',
+  set_hidden_from_search: 'live',
+  create_short_link: 'live',
+  change_short_link: 'live',
+  publish_policy: 'live',
+  set_policy_on_live_page: 'live',
+  create_site: 'manage',
+  change_address: 'manage',
+  set_preview_link: 'manage',
+  ask_to_look_again: 'manage',
+  delete_site: 'delete',
+  restore_site: 'delete',
+  list_team: 'team',
+  invite_to_team: 'team',
+  change_team_role: 'team',
+  remove_from_team: 'team',
+  withdraw_invitation: 'team',
+  buy_site: 'billing',
+  buy_section_pack: 'billing',
+  get_request: 'live',
   get_user_profile: 'account',
 };
 
@@ -114,7 +179,17 @@ export function agentToolCatalog(mcpUrl: string) {
     scopes: {
       [SCOPES.read]: 'Read the creator’s pages, drafts and settings.',
       [SCOPES.edit]:
-        'Change the creator’s drafts. Nothing goes live until the creator presses Publish in Levuche.',
+        'Change the creator’s drafts. Nothing goes live until the creator publishes.',
+      [GROUP_SCOPES.live]:
+        'Publish, go back to another version, take a page offline or hide it from search, make or change short links, and publish policies or put them on the live page. The creator chooses in Levuche whether each one waits for them to confirm (the default) or happens at once.',
+      [GROUP_SCOPES.manage]:
+        'Make a new page, change a page’s address, turn its private preview link on or off, and ask the Levuche team to look again at a paused page. Ask or Allow, as above.',
+      [GROUP_SCOPES.delete]:
+        'Delete a page, which can be brought back for 30 days, and bring a deleted page back. Ask or Allow, as above.',
+      [GROUP_SCOPES.team]:
+        'See who works on a page, invite someone, change a teammate’s role, remove a teammate or withdraw an invitation. Admins only, never the creator themselves. Ask or Allow, as above.',
+      [GROUP_SCOPES.billing]:
+        'Ask the creator to buy a page so it can go live, or a section pack for a page. It always waits for them: they confirm and pay on the checkout page themselves.',
     },
     groups: TOOL_GROUPS,
     tools: entries.map((entry) => {

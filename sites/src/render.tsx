@@ -7,7 +7,14 @@ import type { PageLayouts } from '@levuche/ui';
 import type { ReactNode } from 'react';
 import { CreatorPage } from '../../src/components/creator-page';
 import { pageBlocks } from '../../src/components/page-blocks';
-import { designTheme, readDesign } from '../../src/lib/design';
+import {
+  colorScheme,
+  designTheme,
+  pageLanguage,
+  pageRootStyle,
+  readDesign,
+  type PageDesign,
+} from '../../src/lib/design';
 import { SiteFooter } from '../../src/components/site-footer';
 import { PolicyView } from '../../src/components/policy-view';
 import { SharePicture } from '../../src/components/share-picture';
@@ -23,9 +30,9 @@ import faviconIco from '../../public/favicon.ico';
 import faviconSvg from '../../public/favicon.svg';
 import appleTouchIcon from '../../public/apple-touch-icon.png';
 import type { InApp, Missing, Renderer } from './serve';
+import { introDescription, payOnceWords } from './price';
 import { androidOpenUrl, pictureOrigins } from './visitor';
-
-const WEBSITE = 'https://levuche.com';
+import { creatorJsonLd } from './structured-data';
 
 function document({
   title,
@@ -34,7 +41,9 @@ function document({
   image,
   imageAlt,
   noindex = false,
+  structuredData = '',
   inApp,
+  design = {},
   children,
 }: {
   title: string;
@@ -43,7 +52,11 @@ function document({
   image?: string | null;
   imageAlt?: string;
   noindex?: boolean;
+  /** JSON-LD as an escaped script element (creatorJsonLd), or nothing. */
+  structuredData?: string;
   inApp: InApp;
+  /** A creator's page design; Levuche's own pages are light and English. */
+  design?: PageDesign;
   children: ReactNode;
 }) {
   const body = renderToStaticMarkup(
@@ -99,11 +112,15 @@ function document({
         name="twitter:card"
         content={image ? 'summary_large_image' : 'summary'}
       />
-      <meta name="color-scheme" content="light" />
+      <meta name="color-scheme" content={colorScheme(design)} />
     </>
   );
   // The stylesheet is our own, built from sites/src/site.css: never a creator's words.
-  return `<!doctype html><html lang="en"><head>${meta}<style>${css}</style></head><body class="bg-lv-bg text-lv-text font-sans antialiased">${body}</body></html>`;
+  // readDesign keeps only a language tag (letters, digits and hyphens), and
+  // the root's style holds only colour codes and fixed words (#285).
+  const lang = pageLanguage(design);
+  const root = pageRootStyle(design);
+  return `<!doctype html><html lang="${lang}" style="${root}"><head>${meta}${structuredData}<style>${css}</style></head><body class="bg-lv-bg text-lv-text font-sans antialiased">${body}</body></html>`;
 }
 
 /**
@@ -152,7 +169,7 @@ const MISSING: Record<
   free: {
     title: 'This address is free',
     say: (handle) =>
-      `Nobody has ${handle}.levuche.page yet. It could be yours: make a page for your links, your shop and your bookings.`,
+      `Nobody has ${handle}.levuche.page yet. It could be yours: make one page for all your links.`,
     link: 'claim',
   },
   none: {
@@ -194,12 +211,14 @@ function Missing({
   base,
   url,
   app,
+  website,
 }: {
   why: Missing;
   handle: string;
   base: string;
   url: string;
   app: string;
+  website: string;
 }) {
   const { title, say, link } = MISSING[why];
   const linkClass =
@@ -207,7 +226,7 @@ function Missing({
   return (
     <main className="mx-auto flex min-h-[80dvh] max-w-xl flex-col items-center justify-center gap-4 px-6 py-16 text-center">
       <a
-        href={levucheLink(WEBSITE, 'logo')}
+        href={levucheLink(website, 'logo')}
         className="text-logo text-lv-brand mb-4 no-underline"
       >
         levuche
@@ -234,7 +253,7 @@ function Missing({
         </a>
       ) : null}
       <a
-        href={levucheLink(WEBSITE, 'made_with')}
+        href={levucheLink(website, 'made_with')}
         className="text-lv-text-2 mt-6 text-sm underline-offset-4 hover:underline"
       >
         Made with Levuche
@@ -244,7 +263,7 @@ function Missing({
 }
 
 /** What Levuche does, for the intro on levuche.page itself. */
-const INTRO_POINTS: ReadonlyArray<[string, string]> = [
+const introPoints = (price: string | null): [string, string][] => [
   [
     'Your own address.',
     'Get yourname.levuche.page: one name, one site, yours alone.',
@@ -254,53 +273,58 @@ const INTRO_POINTS: ReadonlyArray<[string, string]> = [
     'Build your page in your own brand. It looks right on every phone.',
   ],
   [
-    'Sell what you make.',
-    'Packs, prompts and guides. Buyers pay by card and download straight away.',
-  ],
-  [
     'One link for every reel.',
     'Put it in your bio and send every follower to one place.',
   ],
-  ['Pay once.', '$9 per page, with no monthly fee.'],
+  ['Pay once.', payOnceWords(price)],
 ];
 
 /**
  * What Levuche is, a way to start and a way to read more: levuche.page
- * itself, and (with `free`) an address nobody has yet, which it offers.
+ * itself, and (with `free`) an address nobody has yet, which it offers:
+ * its handle, and the address as this Worker serves it (maya.levuche.page,
+ * or sites-dev.levuche.com/maya on dev).
  */
-function Intro({ app, free }: { app: string; free?: string }) {
+function Intro({
+  app,
+  website,
+  free,
+  price,
+}: {
+  app: string;
+  website: string;
+  free?: { handle: string; address: string };
+  price: string | null;
+}) {
   const button =
     'inline-flex min-h-12 items-center justify-center rounded-full border-2 px-6 font-semibold no-underline';
   return (
     <main className="mx-auto flex min-h-[90dvh] max-w-2xl flex-col justify-center gap-6 px-6 py-16">
       <a
-        href={levucheLink(WEBSITE, 'logo')}
+        href={levucheLink(website, 'logo')}
         className="text-logo text-lv-brand no-underline"
       >
         levuche
       </a>
       {free ? (
         <>
-          <h1 className="text-h1 m-0 break-words">
-            {free}.levuche.page is free
-          </h1>
+          <h1 className="text-h1 m-0 break-words">{free.address} is free</h1>
           <p className="text-lead text-lv-text-2 m-0">
             Nobody has this address yet. It could be yours: Levuche turns your
-            Instagram link into a small website that sells your packs, prompts
-            and guides.
+            Instagram link into a small website in your own brand.
           </p>
         </>
       ) : (
         <>
-          <h1 className="text-h1 m-0">Your link in bio, now a shop.</h1>
+          <h1 className="text-h1 m-0">Your link in bio, now a website.</h1>
           <p className="text-lead text-lv-text-2 m-0">
-            Levuche turns your Instagram link into a small website that sells
-            your packs, prompts and guides.
+            Levuche turns your Instagram link into a small website in your own
+            brand.
           </p>
         </>
       )}
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
-        {INTRO_POINTS.map(([lead, rest]) => (
+        {introPoints(price).map(([lead, rest]) => (
           <li key={lead} className="flex gap-3">
             <span aria-hidden="true" className="text-lv-primary font-bold">
               ✓
@@ -316,7 +340,7 @@ function Intro({ app, free }: { app: string; free?: string }) {
         <a
           href={levucheLink(
             free
-              ? `${app}/new?handle=${encodeURIComponent(free)}`
+              ? `${app}/new?handle=${encodeURIComponent(free.handle)}`
               : `${app}/new`,
             'claim'
           )}
@@ -325,7 +349,7 @@ function Intro({ app, free }: { app: string; free?: string }) {
           {free ? 'Make it yours' : 'Get started'}
         </a>
         <a
-          href={levucheLink(WEBSITE, 'learn_more')}
+          href={levucheLink(website, 'learn_more')}
           className={`${button} border-lv-border text-lv-link bg-transparent`}
         >
           Learn more
@@ -380,17 +404,26 @@ export const render: Renderer = {
     if (!response.ok) throw new Error('The sharing picture was not drawn');
     return response.arrayBuffer();
   },
-  intro({ inApp, url, app }) {
+  intro({ inApp, url, app, website, price }) {
     return document({
-      title: 'Levuche: your link in bio, now a shop',
-      description:
-        'Levuche turns your Instagram link into a small website that sells your packs, prompts and guides. Pay $9 once.',
+      title: 'Levuche: your link in bio, now a website',
+      description: introDescription(price),
       url,
       inApp,
-      children: <Intro app={app} />,
+      children: <Intro app={app} website={website} price={price} />,
     });
   },
-  page({ site, page, snapshot, inApp, app, noindex, sharePicture, policies }) {
+  page({
+    site,
+    page,
+    snapshot,
+    inApp,
+    app,
+    website,
+    noindex,
+    sharePicture,
+    policies,
+  }) {
     const { title, description } = shareText(page, site.handle);
     const home = snapshot.pages.find((one) => one.path === '') ?? page;
     const { title: siteName } = shareText(home, site.handle);
@@ -399,6 +432,7 @@ export const render: Renderer = {
     const blocks = snapshot.settings?.tagLinks
       ? tagOutboundLinks(page.blocks, [new URL(site.base).hostname])
       : page.blocks;
+    const design = readDesign(snapshot.theme);
     return document({
       title: page.path && !page.shareTitle ? `${page.title} | ${title}` : title,
       description,
@@ -406,12 +440,15 @@ export const render: Renderer = {
       image: sharePicture,
       imageAlt: siteName,
       noindex,
+      // Who the page is about (#321), only where search engines may list it.
+      structuredData: creatorJsonLd({ site, page, home, noindex }),
       inApp,
+      design,
       children: (
         <CreatorPage
-          blocks={pageBlocks(blocks)}
+          blocks={pageBlocks(blocks, undefined, { forVisitors: true })}
           frame={page.frame}
-          theme={designTheme(readDesign(snapshot.theme))}
+          theme={designTheme(design)}
           layouts={page.layouts as PageLayouts}
           footer={
             <SiteFooter
@@ -420,6 +457,7 @@ export const render: Renderer = {
               base={site.base}
               report={reportUrl(app, site.handle, page.path)}
               handle={site.handle}
+              website={website}
             />
           }
         />
@@ -432,6 +470,7 @@ export const render: Renderer = {
     snapshot,
     inApp,
     app,
+    website,
     noindex,
     sharePicture,
     policies,
@@ -440,6 +479,7 @@ export const render: Renderer = {
     const { title: siteName } = home
       ? shareText(home, site.handle)
       : { title: site.handle };
+    const design = readDesign(snapshot.theme);
     return document({
       title: `${policy.title} | ${siteName}`,
       description: policy.description || null,
@@ -448,10 +488,11 @@ export const render: Renderer = {
       imageAlt: siteName,
       noindex,
       inApp,
+      design,
       children: (
         <PolicyView
           policy={policy}
-          theme={designTheme(readDesign(snapshot.theme))}
+          theme={designTheme(design)}
           pageName={siteName}
           home={`${site.base}/`}
           footer={
@@ -461,6 +502,7 @@ export const render: Renderer = {
               base={site.base}
               report={reportUrl(app, site.handle, policy.slug)}
               handle={site.handle}
+              website={website}
             />
           }
         />
@@ -475,7 +517,7 @@ export const render: Renderer = {
       ? faviconIco
       : appleTouchIcon) as unknown as ArrayBuffer;
   },
-  missing({ why, site, inApp, url, app }) {
+  missing({ why, site, inApp, url, app, website, price }) {
     const here = site.path ? `${site.base}/${site.path}` : `${site.base}/`;
     return document({
       title: MISSING[why].title,
@@ -483,7 +525,15 @@ export const render: Renderer = {
       inApp,
       children:
         why === 'free' ? (
-          <Intro app={app} free={site.handle} />
+          <Intro
+            app={app}
+            website={website}
+            price={price}
+            free={{
+              handle: site.handle,
+              address: site.base.replace(/^https:\/\//, ''),
+            }}
+          />
         ) : (
           <Missing
             why={why}
@@ -491,6 +541,7 @@ export const render: Renderer = {
             base={site.base}
             url={why === 'error' ? url : here}
             app={app}
+            website={website}
           />
         ),
     });

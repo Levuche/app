@@ -64,13 +64,17 @@ export const MAX_LEGAL_HREF = 500;
 export type HrefCheck = (href: string) => boolean;
 
 /**
- * Levuche's own policies on levuche.com, in small print at the foot of every
- * creator page, after the creator's own. A creator can't remove them.
+ * Levuche's own policies, in small print at the foot of every creator page,
+ * after the creator's own. A creator can't remove them. `website` is the
+ * environment's website, with no slash at the end: levuche.com for
+ * production pages, dev.levuche.com for dev pages (#292).
  */
-export const LEVUCHE_LEGAL: ReadonlyArray<{ label: string; href: string }> = [
-  { label: 'Levuche Terms', href: 'https://levuche.com/terms' },
-  { label: 'Levuche Privacy', href: 'https://levuche.com/privacy' },
-  { label: 'Cookie policy', href: 'https://levuche.com/cookies' },
+export const levucheLegal = (
+  website: string
+): ReadonlyArray<{ label: string; href: string }> => [
+  { label: 'Levuche Terms', href: `${website}/terms` },
+  { label: 'Levuche Privacy', href: `${website}/privacy` },
+  { label: 'Cookie policy', href: `${website}/cookies` },
 ];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

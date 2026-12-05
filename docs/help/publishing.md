@@ -32,6 +32,15 @@ Putting it at your link for everyone takes buying it once.
 Only a page's admins can buy. Your receipt is in **Settings**, under
 **Payment**.
 
+## Section packs (coming soon)
+
+Sections with a lock will come in packs, such as the **Growth pack**. A pack
+will be bought once for one page and work only there. Packs are coming soon:
+until then, sections with a lock can't go on a page, and everything without a
+lock is free.
+
+In **Settings**, **Section packs** shows what's in each pack.
+
 ## If something goes wrong
 
 - **Needs a fix**: a section has something missing, or a link that doesn't

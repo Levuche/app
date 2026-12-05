@@ -6,7 +6,10 @@ import { PowerIcon, PublishIcon } from '@/components/app-icons';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
 import { SiteTabs } from '@/components/site-tabs';
+import { BILLING_MANAGE } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
+import { currentSessionId } from '@/lib/buildbase';
+import { buildbase } from '@/lib/buildbase-config';
 import { hasDraftChanges, siteStore } from '@/lib/db';
 import { designTheme, readDesign } from '@/lib/design';
 import { firstSteps } from '@/lib/first-steps';
@@ -14,15 +17,34 @@ import { siteAddress } from '@/lib/handle';
 import { policyCount } from '@/lib/legal';
 import { pauseNotice } from '@/lib/moderation';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
+import { loadTermsChange, sellingSources } from '@/lib/selling';
+import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+import { CREATOR_AGREEMENTS } from '@/lib/selling/decisions';
+import { sellingRecords } from '@/lib/selling/records';
+import { site as levuche } from '@/lib/site';
 import { SITE_STATUS } from '@/lib/site-status';
 import { database, getSite, purgeOldSites, SITE_EDIT } from '@/lib/sites';
 import { setSiteOffline } from './actions';
 import { DeletedSite } from './deleted-site';
+import { ExampleIdeas } from './example-ideas';
 import { FirstSteps } from './first-steps';
 import { PagePreview } from './page-preview';
 import { PausedNotice } from './paused-notice';
+import { TermsChange } from './terms-change';
 
-type Props = { params: Promise<{ workspaceId: string }> };
+type Props = {
+  params: Promise<{ workspaceId: string }>;
+  searchParams?: Promise<{ done?: string | string[] }>;
+};
+
+/** What Agree on the Seller terms sheet did (#198), from `?done=`. */
+function termsOutcome(done: string | undefined, version: string | null) {
+  const words = CREATOR_SELLING_WORDS.termsChange;
+  if (done === 'terms-agreed' && version) return words.agreed(version);
+  if (done === 'terms-changed') return words.changedSince;
+  if (done === 'terms-failed') return words.failed;
+  return null;
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
@@ -50,10 +72,12 @@ const when = (iso: string) =>
  * none when all is done), and what's my link (to copy or share). Everything
  * set once or rarely is in Settings; editing is the Page tab. Under the
  * status, which version visitors see and when it was published (#21,
- * #25). Visits and clicks join as a fourth answer with #27.
+ * #25). Visits and clicks join as a fourth answer with #27. Last, for
+ * editors, a few example pages to borrow sections from (#172).
  */
-export default async function SitePage({ params }: Props) {
+export default async function SitePage({ params, searchParams }: Props) {
   const { site, role, can } = await getSite((await params).workspaceId, true);
+  const done = (await searchParams)?.done;
   // Now and then, pages deleted long enough ago go for good (#26).
   after(purgeOldSites);
   if (site.status === 'deleted')
@@ -76,6 +100,38 @@ export default async function SitePage({ params }: Props) {
     policyStore(db, { workspaceId }).list(site.id),
   ]);
   const editor = can(SITE_EDIT);
+  // A new Seller terms or fee version to agree to (#198), for a page that
+  // agreed to the Seller terms before; any other page reads nothing more.
+  const termsChange = editor
+    ? await loadTermsChange({
+        db,
+        workspaceId,
+        site,
+        draft: await store.draft(site.id),
+        sources: sellingSources({
+          serverUrl: buildbase.serverUrl,
+          sessionId: await currentSessionId(),
+        }),
+        env: process.env,
+      }).catch((error: unknown) => {
+        console.error(
+          JSON.stringify({
+            message: 'Could not check the Seller terms',
+            error: error instanceof Error ? error.message : 'unknown',
+          })
+        );
+        return null;
+      })
+    : null;
+  const said = Array.isArray(done) ? done[0] : done;
+  const agreedWords = termsOutcome(
+    said,
+    said === 'terms-agreed'
+      ? ((await sellingRecords(db, workspaceId).consents(site.id))
+          .filter((one) => one.kind === 'seller-terms')
+          .at(-1)?.version ?? null)
+      : null
+  );
   const live = site.status === 'live';
   const offline = site.status === 'offline';
   // A policy published but not on the live page yet counts as a change, as
@@ -152,8 +208,22 @@ export default async function SitePage({ params }: Props) {
           />
         ) : null}
 
+        {agreedWords ? (
+          <p role="status" data-terms-outcome className="m-0 font-semibold">
+            {agreedWords}
+          </p>
+        ) : null}
+
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
           <div className="flex min-w-0 flex-col gap-5">
+            {termsChange ? (
+              <TermsChange
+                workspaceId={workspaceId}
+                change={termsChange}
+                canAgree={can(BILLING_MANAGE)}
+                termsHref={`${levuche.websiteUrl}/${CREATOR_AGREEMENTS['seller-terms'].docSlug}`}
+              />
+            ) : null}
             {next === 'setup' ? (
               <FirstSteps workspaceId={workspaceId} steps={steps} />
             ) : next === 'publish' ? (
@@ -226,6 +296,10 @@ export default async function SitePage({ params }: Props) {
                 share={live ? (next ? 'outline' : 'primary') : undefined}
               />
             </section>
+
+            {editor && !paused ? (
+              <ExampleIdeas workspaceId={workspaceId} />
+            ) : null}
           </div>
 
           <aside

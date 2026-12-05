@@ -1,5 +1,5 @@
 import { CreatorFooter, isSafeHref } from '@levuche/ui';
-import { customLinks, LEVUCHE_LEGAL, legalLinks } from '@/lib/legal';
+import { customLinks, legalLinks, levucheLegal } from '@/lib/legal';
 import { footerPolicyLinks, type ShownPolicy } from '@/lib/policy-pins';
 import { levucheLink, type LevucheLinkSlot } from '@/lib/sharing';
 import { site } from '@/lib/site';
@@ -30,6 +30,7 @@ export function SiteFooter({
   base = '',
   report,
   handle,
+  website = site.websiteUrl,
 }: {
   /** The site's saved policy links (SiteSnapshot.legal). */
   legal: unknown;
@@ -43,6 +44,12 @@ export function SiteFooter({
    * campaign tags naming it (levucheLink). Left out in the app's previews.
    */
   handle?: string;
+  /**
+   * The environment's website, for "Made with Levuche" and Levuche's own
+   * policies: the sites Worker passes its WEBSITE_URL; the app's previews
+   * use the app's own (site.websiteUrl).
+   */
+  website?: string;
 }) {
   const own = (href: string, slot: LevucheLinkSlot) =>
     handle ? levucheLink(href, slot, handle) : href;
@@ -56,10 +63,10 @@ export function SiteFooter({
       )}
       credit={
         <span className="flex flex-wrap items-center gap-x-3">
-          <a href={own(site.websiteUrl, 'made_with')} className={small}>
+          <a href={own(website, 'made_with')} className={small}>
             Made with Levuche
           </a>
-          {LEVUCHE_LEGAL.map((link) => (
+          {levucheLegal(website).map((link) => (
             <a
               key={link.href}
               href={own(link.href, legalSlot(link.href))}

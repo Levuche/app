@@ -6,6 +6,7 @@ import { captureReferral } from '@buildbase/sdk/tracking';
 import { buildbaseEnvironmentId } from '@levuche/kit';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { NewRelicUser } from '@/components/new-relic-user';
 import { useConsentCategories } from '@/hooks/use-consent-categories';
 import { agentsOn, buildbase, isAuthConfigured } from '@/lib/buildbase-config';
 import { appUrl, site } from '@/lib/site';
@@ -86,7 +87,8 @@ export function BuildbaseProvider({ children }: { children: React.ReactNode }) {
       // its own sign-in client, so a tag attached there only loads on
       // app.levuche.com.
       tracking={{}}
-      // The app shows its own state (the button reads "Signing in…"), so
+      // The app shows its own state (the Sign in button turns off, then
+      // reads "Signing in…"), so
       // Buildbase's full-screen "Redirecting..." cover stays off.
       fullScreenLoader={false}
       auth={{
@@ -118,6 +120,7 @@ export function BuildbaseProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
       <ConsentBanner />
+      <NewRelicUser />
     </SaaSOSProvider>
   );
 }

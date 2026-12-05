@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { mintAgentToken } from '@buildbase/sdk/mcp';
 import {
   expect,
@@ -6,6 +6,7 @@ import {
   type Page,
   test,
 } from '@playwright/test';
+import { expectNoA11yViolations } from './a11y';
 
 // AI agents at /mcp (docs/AGENTS.md), against a local build: the sign-in
 // documents, the token check, and the tools acting as the creator behind
@@ -24,6 +25,13 @@ const APP = 'http://localhost:3100';
 const ENDPOINT = `${APP}/mcp`;
 const SECRET = 'e2e-agent-signing-secret-not-a-real-one-0000000000';
 const CLIENT_SECRET = 'e2e-agent-client-secret';
+/**
+ * The creator the stand-in Buildbase signs in for an `e2e-*` session
+ * (creator() in e2e/mock-buildbase.mjs): a token names the same person the
+ * page's session does, so the creator sees what their agent asked.
+ */
+const creatorOf = (session: string) =>
+  createHash('sha256').update(session).digest('hex').slice(0, 24);
 
 /** A call as Buildbase signs it: an HS256 JWT with the agent client's secret. */
 function fromBuildbase(claims: Record<string, unknown>) {
@@ -43,7 +51,7 @@ function fromBuildbase(claims: Record<string, unknown>) {
 
 /** A grant as Buildbase sends it to the token route. */
 const grant = (sessionId: string, more: Record<string, unknown> = {}) => ({
-  id: 'e2e-agent-user',
+  id: creatorOf(sessionId),
   email: 'creator@example.com',
   clientId: 'e2e-agent',
   scope: ['sites:read'],
@@ -153,9 +161,11 @@ test("an agent lists its tools and the creator's pages", async ({
   const token = await tokenFor('e2e-agent-2');
   const tools = await call(request, 'tools/list', {}, token);
   expect(tools.status()).toBe(200);
-  const names = ((await tools.json()).result.tools as { name: string }[]).map(
-    (tool) => tool.name
-  );
+  const served = (await tools.json()).result.tools as {
+    name: string;
+    inputSchema?: { properties?: Record<string, unknown> };
+  }[];
+  const names = served.map((tool) => tool.name);
   expect(names).toEqual(
     expect.arrayContaining([
       'list_sites',
@@ -186,10 +196,15 @@ test("an agent lists its tools and the creator's pages", async ({
       'get_user_profile',
     ])
   );
-  // Agents hand publishing to the creator: no tool makes a page live.
+  // Buildbase's own publish and delete tools are never served.
   expect(names).not.toContain('publish');
-  expect(names).not.toContain('publish_policy');
   expect(names).not.toContain('delete_workspace');
+  // What makes something live is a held tool: it takes a request_key and
+  // waits for the creator's Confirm in Levuche unless they chose otherwise.
+  for (const name of ['publish_draft', 'publish_policy', 'create_short_link']) {
+    const tool = served.find((entry) => entry.name === name);
+    expect(tool?.inputSchema?.properties).toHaveProperty('request_key');
+  }
 
   const listed = await call(
     request,
@@ -270,7 +285,7 @@ test('Buildbase mints a token, and disconnecting the agent ends it', async ({
 
   const revoked = await request.post('/api/agent/token/revoke', {
     headers: fromBuildbase({
-      userId: 'e2e-agent-user',
+      userId: creatorOf('e2e-agent-5'),
       clientId: 'e2e-agent-5',
       reason: 'user_disconnected',
     }),
@@ -285,7 +300,7 @@ test('the token route refuses a revoke call and a grant with no agent', async ({
 }) => {
   for (const claims of [
     {
-      userId: 'e2e-agent-user',
+      userId: creatorOf('e2e-agent-x'),
       clientId: 'e2e-agent',
       reason: 'token_revoked',
     },
@@ -303,7 +318,7 @@ test('the token route refuses a revoke call and a grant with no agent', async ({
 
 test('a revoke call that names no agent is refused', async ({ request }) => {
   const answer = await request.post('/api/agent/token/revoke', {
-    headers: fromBuildbase({ userId: 'e2e-agent-user', reason: 'x' }),
+    headers: fromBuildbase({ userId: creatorOf('e2e-agent-x'), reason: 'x' }),
     data: {},
   });
   expect(answer.status()).toBe(400);
@@ -432,6 +447,88 @@ test('the creator looks over what an agent changed before it goes live', async (
   await expect(list).toHaveCount(0);
 });
 
+test('an agent asks to publish, and the creator confirms it in Levuche', async ({
+  page,
+  request,
+}) => {
+  const session = `e2e-agent-confirm-${Date.now()}`;
+  const siteId = await boughtSite(page, request, session);
+  const site = { site_id: siteId };
+
+  // Without the live page permission, the call asks the agent to get it.
+  const drafts = await tokenFor(session, {
+    scope: ['sites:read', 'sites:edit'],
+  });
+  const refused = await call(
+    request,
+    'tools/call',
+    { name: 'publish_draft', arguments: { ...site, request_key: 'nope' } },
+    drafts
+  );
+  expect(refused.status()).toBe(403);
+  expect(refused.headers()['www-authenticate']).toContain('sites:live');
+
+  const token = await tokenFor(session, {
+    scope: ['sites:read', 'sites:edit', 'sites:live'],
+  });
+  const ready = await tool(request, token, 'publish_site', site);
+  for (const fix of ready.needs_fixing)
+    if (fix.section_id)
+      await tool(request, token, 'remove_section', {
+        ...site,
+        section_id: fix.section_id,
+      });
+  await tool(request, token, 'add_section', {
+    ...site,
+    type: 'link-list',
+    settings: { links: [{ label: 'Shop', href: 'https://shop.example/maya' }] },
+  });
+
+  // By default it only asks: nothing goes live until the creator confirms.
+  const asked = await tool(request, token, 'publish_draft', {
+    ...site,
+    request_key: 'publish-1',
+  });
+  expect(asked.status).toBe('waiting_for_creator');
+  expect(asked.confirm_url).toMatch(/\/agents\/requests\/[0-9a-f]{32}$/);
+  const { sites } = await tool(request, token, 'list_sites', {});
+  expect(
+    sites.find((one: { site_id: string }) => one.site_id === siteId).status
+  ).not.toBe('live');
+
+  await page.goto(new URL(asked.confirm_url).pathname);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'An AI agent asks' })
+  ).toBeVisible();
+  await expect(page.locator('[data-request-summary]')).toContainText(
+    'levuche.page'
+  );
+  await expect(
+    page.getByText('Goes to https://shop.example/maya')
+  ).toBeVisible();
+  await expectNoA11yViolations(page);
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.locator('[data-request-status]')).toContainText(
+    'Version 1 is live'
+  );
+
+  // The agent sees what came of it, and the same key never runs again.
+  const after = await tool(request, token, 'get_request', {
+    request_id: asked.request_id,
+  });
+  expect(after.status).toBe('done');
+  const again = await tool(request, token, 'publish_draft', {
+    ...site,
+    request_key: 'publish-1',
+  });
+  expect(again.status).toBe('done');
+  expect(again.request_id).toBe(asked.request_id);
+
+  // It's on the creator's AI agents screen.
+  await page.goto('/agents');
+  await expect(page.locator('[data-agent-requests]')).toContainText('Done');
+});
+
 test('an agent builds a whole page, and the creator publishes it', async ({
   page,
   request,
@@ -530,4 +627,125 @@ test('an agent builds a whole page, and the creator publishes it', async ({
     after.sites.find((one: { site_id: string }) => one.site_id === siteId)
       ?.has_unpublished_changes
   ).toBe(false);
+});
+
+/**
+ * Staff put a page in the selling pilot on /staff (sites.selling_allowed,
+ * with SELLING=on in e2e/e2e.env), as e2e/selling.spec.ts does; then the
+ * creator is signed in again.
+ */
+async function intoPilot(page: Page, handle: string, creator: string) {
+  const signIn = async (session: string) => {
+    await page.goto('about:blank');
+    await page.context().clearCookies();
+    await page
+      .context()
+      .addCookies([
+        { name: 'bb-session-id-testtest', value: session, url: APP },
+      ]);
+  };
+  // In STAFF_USER_IDS in e2e/e2e.env.
+  await signIn('e2e-staff');
+  await page.goto('/staff');
+  await page.getByLabel('Page address to add').fill(handle);
+  await page.getByRole('button', { name: 'Add to the pilot' }).click();
+  await expect(page.getByRole('status').first()).toHaveText(
+    'That page is in the selling pilot.'
+  );
+  await signIn(creator);
+}
+
+test('an agent adds Featured product, never on sale, and can’t put it on sale', async ({
+  page,
+  request,
+}) => {
+  const NOTE = 'Not on sale yet · added by your assistant';
+  const session = `e2e-agent-selling-${Date.now()}`;
+  const siteId = await boughtSite(page, request, session);
+  const handle = `a-${createHmac('sha256', session).digest('hex').slice(0, 8)}`;
+  const token = await tokenFor(session, {
+    scope: ['sites:read', 'sites:edit', 'sites:live'],
+  });
+  const site = { site_id: siteId };
+
+  // Out of the pilot, the page has no selling sections to add.
+  const before = await tool(request, token, 'list_sections', site);
+  expect(before.selling_sections).toBeUndefined();
+  await intoPilot(page, handle, session);
+
+  // In the pilot: listed as the editor lists it, and added as not on sale.
+  const { selling_sections } = await tool(request, token, 'list_sections', {
+    ...site,
+  });
+  expect(selling_sections).toEqual([
+    expect.objectContaining({ type: 'featured-pack', can_add: true }),
+  ]);
+  const refused = await call(
+    request,
+    'tools/call',
+    {
+      name: 'add_section',
+      arguments: {
+        ...site,
+        type: 'featured-pack',
+        settings: {
+          title: 'My guide',
+          sell: { itemId: 'made-up', variantId: 'v1', priceId: 'p1' },
+        },
+      },
+    },
+    token
+  );
+  expect((await refused.json()).result.isError).toBe(true);
+  const added = await tool(request, token, 'add_section', {
+    ...site,
+    type: 'featured-pack',
+    settings: { title: 'My guide', detail: 'Forty pages of tips.' },
+  });
+  expect(added.note).toBe(NOTE);
+  expect(added.section.on_sale).toBe(false);
+  expect(added.section.settings.sell).toBeUndefined();
+
+  // The agent reads where selling stands; only the creator moves it on.
+  const status = await tool(request, token, 'get_selling_status', site);
+  expect(status.selling).toBe('checked');
+  expect(status.seller).toBe('not-set-up');
+  expect(status.draft_sections).toEqual([
+    expect.objectContaining({
+      section_id: added.section.section_id,
+      state: 'not-on-sale',
+      added_by_assistant: true,
+      note: NOTE,
+    }),
+  ]);
+  const publish = await call(
+    request,
+    'tools/call',
+    { name: 'publish_draft', arguments: { ...site, request_key: 'sell-1' } },
+    token
+  );
+  const published = (await publish.json()).result;
+  expect(published.isError).toBe(true);
+  expect(published.content[0].text).toContain('only the creator can publish');
+
+  // The editor lists it as not on sale, added by the assistant.
+  await page.goto(`/sites/${siteId}/edit`);
+  await expect(
+    page.locator('[data-editor-block="featured-pack"] [data-sale-note]')
+  ).toHaveText(NOTE);
+
+  // Publish lists it under the agent's changes, as not on sale.
+  await page.goto(`/sites/${siteId}/publish`);
+  const list = page.getByRole('region', { name: 'Changed by an AI agent' });
+  await expect(list).toContainText('Featured product');
+  await expect(list.locator('[data-sale-note]')).toHaveText(`${NOTE}.`);
+  await expectNoA11yViolations(page);
+
+  // The sale card's Put on sale answers an agent's token with 403.
+  const putOnSale = await request.post(`/api/sites/${siteId}/sale-card`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { section_id: added.section.section_id },
+  });
+  expect(putOnSale.status()).toBe(403);
+  expect((await putOnSale.json()).error).toBe('agent_refused');
 });

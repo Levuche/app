@@ -1,0 +1,614 @@
+/*
+ * Every selling word a creator or a buyer reads (#194), in one place, so
+ * the words match the selling boards in Levuche/design word for word and
+ * one test (selling-copy.test.ts) can check them all for banned words.
+ *
+ * The boards: StartSellingFlow, SaleCardFlow, BuyerPreviewFlow,
+ * SellingPublishFlow and PackLockFlow (app screens) and BuyerJourneyFlow
+ * (the creator's page, /buy and the order page). Where a board shows a
+ * placeholder ($[PRICE], [FEE]%, [Section], [ORDER NO]) the words here take
+ * it as a parameter: prices and fees come from the product and from
+ * feeSplit at runtime, never from this file. No number of money is ever
+ * written here.
+ *
+ * Exports, and what the banned-words test checks:
+ * - CREATOR_SELLING_WORDS and BUYER_SELLING_WORDS: every check, "pack"
+ *   included (a creator sells a product, never a pack).
+ * - SECTION_PACK_WORDS: Levuche's own section packs, the one place "pack"
+ *   is right; every other check still applies.
+ * - STAFF_SELLING_WORDS: the /staff screen, for Levuche's own team, which
+ *   may name the provider; not shown to creators or buyers.
+ * - STRIPE_AGREEMENT_SENTENCE: Stripe's own sentence, quoted as Stripe
+ *   gives it; the one exemption.
+ *
+ * Wording awaiting the owner's read: the boards' agent wrote these and the
+ * owner hasn't confirmed them yet (design PR #42). Use them as they are;
+ * when the owner answers, change them here and drop them from this list.
+ * - The five Start selling step titles (CREATOR_SELLING_WORDS.startSelling
+ *   .steps.*.title).
+ * - The Needs a fix lines for selling-off, holder-missing and sell-kind
+ *   (CREATOR_SELLING_WORDS.needsAFix).
+ * - Payouts paused (CREATOR_SELLING_WORDS.publish.payoutsPaused).
+ * - Can't check selling (CREATOR_SELLING_WORDS.publish.cantCheck).
+ * - Not on a board, added with the publish gates (#192): the fix buttons
+ *   when no price can be shown (publish.buyPage, the pack's fixNoPrice), the
+ *   refusals after a publish that didn't go out (publish.refused,
+ *   publish.changed) and the agent's lines (publish.agentRefused,
+ *   publish.agentFixFirst).
+ * - Not on a board, added for a new Seller terms or fee version (#198):
+ *   every line of CREATOR_SELLING_WORDS.termsChange. Its feeRise sentence
+ *   and the 30 days' notice are a PROPOSAL for counsel too.
+ * Also open with the owner: sale card version A or B (the "I confirm the
+ * above" box, saleCard.confirmBox, is drawn only in version B).
+ */
+
+import type { SellState } from '@levuche/ui';
+
+/** Money already written for people (the product's price, or a feeSplit line). */
+type Money = string;
+
+/**
+ * The four states a selling section draws on the creator's page: ui's
+ * SellState (since ui 0.12.0), listed so tests can walk them.
+ */
+export const SELL_STATES = [
+  'idle',
+  'sold_out',
+  'unavailable',
+  'not_taking_orders',
+] as const satisfies readonly SellState[];
+
+export type SellStateCode = SellState;
+
+/**
+ * The states /buy decides every time it opens, because a cached page never
+ * repaints (levuche-selling, rule 11).
+ */
+export const BUY_STATES = [
+  'sold-out',
+  'not-on-sale',
+  'not-taking-orders',
+  'busy',
+] as const;
+
+export type BuyStateCode = (typeof BUY_STATES)[number];
+
+/**
+ * The publish checks for a page that sells (sellingGates, levuche-selling
+ * "Publish gates"). A new gate adds its code here and its words in
+ * needsAFix, or the test fails.
+ */
+export const SELLING_GATES = [
+  'page-not-paid',
+  'selling-off',
+  'seller-not-ready',
+  'holder-missing',
+  'terms-stale',
+  'section-unconfirmed',
+  'price-changed',
+  'product-gone',
+  'policies-missing',
+  'sell-kind',
+  'pack-missing',
+] as const;
+
+export type SellingGateCode = (typeof SELLING_GATES)[number];
+
+/**
+ * Stripe's agreement sentence under the Seller-terms box, quoted as Stripe
+ * gives it (StartSellingFlow, step 2). Exempt from the banned words: it
+ * names Stripe's own agreement.
+ */
+export const STRIPE_AGREEMENT_SENTENCE =
+  'By registering your account, you agree to our Seller terms and the Stripe Connected Account Agreement.';
+
+/** A Needs a fix line on Publish, with its one fix button. */
+interface FixLine {
+  line: (section: string, ...rest: string[]) => string;
+  fix?: (...values: string[]) => string;
+}
+
+/**
+ * The four fee lines (ui's SaleSplit), on Start selling, the sale card,
+ * See what buyers see and the Publish summary. Each amount comes from
+ * feeSplit; the percent from the page's fee rule.
+ */
+const SALE_SPLIT = {
+  buyerPays: 'Buyer pays',
+  levucheFee: (feePercent: string) => `Levuche fee (${feePercent}%)`,
+  cardFee: 'Stripe’s card fee, about',
+  youGet: 'You get about',
+  /** A fee line's amount, taken off the price. */
+  minus: (amount: Money) => `−${amount}`,
+  payout:
+    'Stripe sets when you’re paid. Your first payout usually takes longer.',
+} as const;
+
+/**
+ * The Needs a fix line and fix button for each selling gate on Publish
+ * (SellingPublishFlow). pack-missing is about Levuche's own section packs:
+ * its words are in SECTION_PACK_WORDS.needsAFix.
+ */
+const NEEDS_A_FIX: Readonly<
+  Record<Exclude<SellingGateCode, 'pack-missing'>, FixLine>
+> = {
+  'page-not-paid': {
+    line: () => 'Buy your page to publish it.',
+    fix: (price) => `Buy for ${price}`,
+  },
+  'selling-off': {
+    line: () =>
+      'Selling is off on this page right now. Hide its selling sections to publish the rest.',
+    fix: () => 'Hide selling sections',
+  },
+  'seller-not-ready': {
+    line: () => 'Selling isn’t set up for this page.',
+    fix: () => 'Start selling',
+  },
+  'holder-missing': {
+    line: () =>
+      'The person who set up selling no longer has access to this page. Someone who can pay for it needs to set it up again.',
+    fix: () => 'Start selling',
+  },
+  'terms-stale': {
+    line: () => 'Agree to the new Seller terms to keep selling changes.',
+    fix: () => 'Read and agree',
+  },
+  'section-unconfirmed': {
+    line: (section) => `${section}: confirm the sale details.`,
+    fix: () => 'Open the section',
+  },
+  'price-changed': {
+    line: (section, newPrice) =>
+      `${section}: its price changed to ${newPrice}. Confirm the new price to put it back on sale.`,
+    fix: () => 'Confirm new price',
+  },
+  'product-gone': {
+    line: (section) => `${section}: its product isn’t on sale any more.`,
+    fix: () => 'Pick a product',
+  },
+  'policies-missing': {
+    line: () =>
+      'Your page sells, so it needs your Terms, Refund policy and Privacy policy.',
+    fix: () => 'Write them',
+  },
+  'sell-kind': {
+    line: (section) => `${section}: it can only sell a product from this page.`,
+    fix: () => 'Pick a product',
+  },
+};
+
+/** Words a creator reads about selling, in the app. */
+export const CREATOR_SELLING_WORDS = {
+  /** The Selling group and its section in Add a section (PackLockFlow). */
+  section: {
+    group: 'Selling',
+    name: 'Featured product',
+    hint: 'One product with a Buy button',
+    /**
+     * Before the sale card comes (#186): a selling section is listed but
+     * can't be added yet. Not on a board; says only what's true today.
+     */
+    comesNext:
+      'Putting things on sale is coming soon, so this section can’t go on a page yet.',
+  },
+
+  /**
+   * What an AI agent reads about selling (#193, plan D10): it may add a
+   * selling section and read the selling status; the creator does every
+   * step that commits. Agents pass these on to the creator, so they're
+   * checked like the rest. Not on a board.
+   */
+  agent: {
+    /** A selling section in list_sections and get_section_catalog. */
+    canAdd:
+      'You can add it with add_section. It reads “Not on sale yet · added by your assistant” until the creator picks the product in Levuche and puts it on sale there.',
+    /** add_section's answer for a selling section. */
+    added:
+      'Added, not on sale. Tell the creator: they pick the product in Levuche and put it on sale there; you can’t.',
+    /** settingsProblems: a setting only the creator's product sets. */
+    creatorsSetting: (name: string) =>
+      `“${name}” is the creator’s to set, in Levuche: they pick the product, and its price comes with it.`,
+    /** add_section or get_section_schema on a page that doesn't sell. */
+    notOnThisPage:
+      'This page doesn’t show selling sections. Call list_sections with its site_id for the ones it does.',
+    /** get_selling_status. */
+    status: {
+      notInPilot: 'This page doesn’t sell: selling isn’t open to it yet.',
+      next: 'Only the creator agrees to the Seller terms, sets up payments, picks products and puts them on sale, in Levuche. Tell them what’s left; don’t try it yourself.',
+      feeRule:
+        'Levuche takes a small fee on each sale, only when the creator sells. The creator sees the numbers in Levuche before anything goes on sale; don’t quote one.',
+    },
+    /** publish_draft or rollback_version when the live page sells. */
+    liveSells:
+      'The live page sells, so only the creator can change what’s live, from the Publish screen in Levuche.',
+  },
+
+  /** Start selling, /sites/<id>/selling (StartSellingFlow). */
+  startSelling: {
+    title: 'Start selling',
+    lead: 'You’re the seller. Taxes, refunds and disputes are yours.',
+    stepsLabel: 'Steps to start selling',
+    stepOf: (step: number, of: number) => `Step ${step} of ${of}`,
+    done: 'Done',
+    steps: {
+      buyPage: {
+        title: 'Buy your page',
+        done: 'Your page is bought',
+        body: 'Selling opens once your page is bought, so nothing is left to pay after you set up payments.',
+        button: (price: Money) => `Buy for ${price}`,
+        note: 'You pay on a secure checkout page, then come back here.',
+      },
+      sellerTerms: {
+        title: 'Agree to the Seller terms',
+        done: 'Seller terms agreed',
+        feeIntro: (price: Money) =>
+          `Levuche takes a small fee on each sale, only when you sell. For a sale at ${price}:`,
+        /** The box: "I’m 18 or over and agree to the [Seller terms] and the [Levuche Terms]". */
+        box: {
+          before: 'I’m 18 or over and agree to the',
+          sellerTerms: 'Seller terms',
+          and: 'and the',
+          levucheTerms: 'Levuche Terms',
+        },
+        button: 'Agree and continue',
+      },
+      payments: {
+        title: 'Set up payments with Stripe',
+        done: 'Payments set up',
+        body: 'Stripe checks who you are and where to send your money. It takes about 5 to 10 minutes; you can leave and come back.',
+      },
+      policies: {
+        title: 'Add your Terms, Refund and Privacy policies',
+        done: 'Policies added',
+        body: 'Buyers read these before they pay. Start from our text for downloads and change what you need.',
+        terms: 'Terms',
+        refund: 'Refund policy',
+        privacy: 'Privacy policy',
+        written: 'Written',
+        notWritten: 'Not written yet',
+        button: 'Write your policies',
+      },
+      firstProduct: {
+        title: 'Add your first product',
+        done: 'First product added',
+        body: 'Add what you’ll sell. Its price is set with the product, and your page always shows that price.',
+        button: 'Add a product',
+      },
+    },
+    ready: {
+      line: 'Your page can sell. Add a Featured product section and put it on sale.',
+      button: 'Edit your page',
+    },
+    /** A teammate who can't pay for the page: no checklist, no box. */
+    noBillingRights: {
+      title: 'Ask an admin of this page to set up selling.',
+      body: 'Only someone who can pay for this page can agree to the Seller terms and set up payments.',
+    },
+  },
+
+  /** The fee lines, wherever a creator reads them. */
+  saleSplit: SALE_SPLIT,
+
+  /** The sale card in a selling section's settings (SaleCardFlow). */
+  saleCard: {
+    notOnSaleYet: 'Not on sale yet',
+    addedByAssistant: 'Not on sale yet · added by your assistant',
+    goesOnSale: 'Goes on sale when you publish',
+    offSale: 'Off sale',
+    product: 'Product',
+    priceSetInProducts: 'Price set in your products.',
+    openProducts: 'Open products',
+    price: 'Price',
+    priceLocked: (price: Money) => `${price}, locked to the product`,
+    downloadFacts: 'Selling a download: you’re the seller and handle refunds.',
+    termsHeading: 'Seller terms: downloads',
+    /** "By putting this on sale … follows the [Creator rules], and Levuche’s fee is N%." */
+    smallPrint: (feePercent: string) => ({
+      before:
+        'By putting this on sale you confirm you may sell it, it follows the',
+      link: 'Creator rules',
+      after: `, and Levuche’s fee is ${feePercent}%.`,
+    }),
+    /** Version B only (the owner picks A or B). */
+    confirmBox: 'I confirm the above',
+    putOnSale: 'Put on sale',
+    seeWhatBuyersSee: 'See what buyers see',
+    confirmAgain:
+      'Changing the product or its price asks you to confirm again.',
+    priceChanged: (newPrice: Money) =>
+      `Its price changed to ${newPrice}. Confirm the new price to put it back on sale.`,
+    confirmNewPrice: 'Confirm new price',
+    noProducts: {
+      title: 'No products yet',
+      body: 'Set up selling for this page, then pick the product to sell here.',
+      button: 'Start selling',
+      assistant:
+        'Your assistant can add this section. Picking the product and Put on sale are yours.',
+    },
+  },
+
+  /** See what buyers see (BuyerPreviewFlow). */
+  buyerPreview: {
+    title: 'See what buyers see',
+    lead: 'Your Featured product section, as a buyer meets it. The payment step is Stripe’s own page.',
+    stepLabel: 'Step',
+    steps: {
+      onPage: 'On your page',
+      checkout: 'Checkout summary',
+      payment: 'Payment',
+      order: 'Order page',
+    },
+    /** The grey frame that stands for Stripe's page. */
+    paymentFrame: {
+      title: 'Card payment on Stripe’s page',
+      refunds: (refundWindow: string) => `Refunds: ${refundWindow}`,
+      note: 'Stripe’s own checkout. We never redraw it.',
+    },
+    receipt: 'Buyers also get an email receipt that names you as the seller.',
+    whatYouGet: {
+      title: 'What you get',
+      forEachSale: (product: string) => `For each sale of ${product}:`,
+      refunds:
+        'Refunds are yours: answer requests in Sales, under Settings > Selling.',
+    },
+  },
+
+  /**
+   * A new Seller terms or fee version (#198): the Home card, its sheet and
+   * Agree, once per page. Not on a board yet. The fee-rise sentence is a
+   * PROPOSAL for counsel to confirm (#198), as is its 30 days' notice
+   * (FEE_RISE_NOTICE_DAYS in src/lib/selling/decisions.ts).
+   */
+  termsChange: {
+    /** The Home card's title before the date. */
+    title: (date: string) => `Seller terms change on ${date}`,
+    /** The Home card's title once the date has come and it isn't agreed. */
+    titleChanged: (date: string) => `Seller terms changed on ${date}`,
+    /** PROPOSAL, counsel to confirm (#198): a fee rise's notice. */
+    feeRise: (date: string) =>
+      `From ${date}, selling on this page means you agree to the new terms.`,
+    /** Before the date: nothing stops meanwhile. */
+    meanwhile:
+      'Your sections stay on sale. Agree once for this page, whenever you’re ready.',
+    /** After the date: live sales go on, changes wait. */
+    changesWait:
+      'Your sections stay on sale. Agree to the new Seller terms to keep selling changes.',
+    open: 'See what’s changing',
+    /** The sheet's title. */
+    sheetTitle: (date: string) => `What’s changing on ${date}`,
+    /** The sheet's short list, one line per change (TERMS_CHANGES). */
+    changes: {
+      'fee-rise': 'Levuche’s fee on each sale goes up.',
+      'fee-cut': 'Levuche’s fee on each sale goes down.',
+      'seller-terms': 'The Seller terms change.',
+      'creator-rules': 'The Creator rules change.',
+    },
+    sections: 'Your sections on sale',
+    /** A live section's net before and after, from feeSplit. */
+    net: (now: Money, date: string, after: Money) =>
+      `You get about ${now}, from ${date} ${after}`,
+    /** When the fee doesn't change for it. */
+    netSame: (now: Money) => `You get about ${now}, the same after`,
+    /** When the new fee can't be shown yet. */
+    netLater: (now: Money) =>
+      `You get about ${now} now. The new amount shows here once the new fee is set.`,
+    /** When nothing can be worked out (the fee can't be read). */
+    cantShow: 'Your amounts can’t be shown right now. Try again later.',
+    readTerms: 'Read the new Seller terms',
+    once: 'You agree once for this page, not for each section.',
+    agree: 'Agree',
+    /** A teammate who can't pay for the page. */
+    askAdmin: 'Ask someone who can pay for this page to agree.',
+    /** After Agree. */
+    agreed: (version: string) =>
+      `Thanks. You agreed to Seller terms version ${version} for this page.`,
+    /** The version or the fee changed after the sheet was opened. */
+    changedSince:
+      'The Seller terms or the fee changed while you were reading, so nothing was agreed. Look again, then agree.',
+    /** Agree couldn't be recorded. */
+    failed: 'That didn’t go through. Try again.',
+  },
+
+  /** Publish on a page that sells (SellingPublishFlow). */
+  publish: {
+    needsAFix: NEEDS_A_FIX,
+    cantCheck: {
+      line: 'Can’t check selling right now, try again',
+      nothingPublished: 'Nothing was published. Your draft is saved.',
+      button: 'Try again',
+    },
+    /**
+     * page-not-paid's fix button when the page's price can't be shown (the
+     * editor's sheet doesn't load it); the publish screen says "Buy for".
+     */
+    buyPage: 'Buy your page',
+    /** After a publish the server refused for a selling line. */
+    refused:
+      'Nothing was published. Fix what’s listed under Needs a fix, then publish.',
+    /** After a publish whose selling changed since the sheet was opened. */
+    changed:
+      'Selling on this page changed after you opened Publish, so nothing was published. Look it over again, then publish.',
+    /**
+     * What an AI agent is told when it tries to publish a page that sells
+     * or has sections still to buy: a person publishes those.
+     */
+    agentRefused:
+      'This page sells, or has sections still to buy, so only the creator can publish it, from the Publish screen in Levuche.',
+    /** An AI agent's next step (publish_site) while selling lines stand. */
+    agentFixFirst:
+      'Selling needs a fix before this page can go live, and only the creator can make it, in Levuche. Give them publish_url.',
+    /** A warning, never a block: Publish stays on. */
+    payoutsPaused: {
+      line: 'Stripe has paused payouts for this page. Buyers can still pay; see Settings > Selling.',
+      button: 'Open Selling',
+    },
+    summary: {
+      title: 'Selling on this page',
+      price: 'Price',
+      youGet: SALE_SPLIT.youGet,
+      seeWhatBuyersSee: 'See what buyers see',
+      termsAgreed: (version: string, date: string) =>
+        `Seller terms version ${version}, agreed ${date}.`,
+      button: (count: number) =>
+        count === 1
+          ? 'Publish and put 1 thing on sale'
+          : `Publish and put ${count} things on sale`,
+    },
+  },
+} as const;
+
+/** Words a buyer reads: the section on the page, /buy and the order page. */
+export const BUYER_SELLING_WORDS = {
+  /** The section on the creator's page, by its state (BuyerJourneyFlow). */
+  sellState: {
+    idle: 'Buy',
+    sold_out: 'Sold out',
+    unavailable: 'Not on sale right now',
+    not_taking_orders: 'Not taking orders right now',
+  } satisfies Record<SellStateCode, string>,
+
+  /** /buy, when it can't sell; every state has a way back. */
+  buyState: {
+    'sold-out': {
+      title: 'Sold out',
+      body: (creator: string) => `${creator} hasn’t added more yet.`,
+    },
+    'not-on-sale': { title: 'Not on sale right now' },
+    'not-taking-orders': { title: 'Not taking orders right now' },
+    busy: {
+      title: 'Lots of people are buying right now.',
+      body: () => 'Try again in a minute.',
+      button: 'Try again',
+    },
+  } satisfies Record<
+    BuyStateCode,
+    { title: string; body?: (creator: string) => string; button?: string }
+  >,
+  backToPage: 'Back to the page',
+
+  /** /buy: the checkout summary. */
+  checkout: {
+    download: 'Download it straight after paying.',
+    price: 'Price',
+    soldBy: (creator: string) => `Sold by ${creator}`,
+    /** "By buying, you agree to [creator]’s [Terms] and [Refund policy]." */
+    agree: (creator: string) => ({
+      before: `By buying, you agree to ${creator}’s`,
+      terms: 'Terms',
+      and: 'and',
+      refund: 'Refund policy',
+      after: '.',
+    }),
+    refunds: (refundText: string) => `Refunds: ${refundText}`,
+    privacy: (creator: string) => ({
+      before: `How ${creator} uses your name and email:`,
+      link: 'Privacy policy',
+    }),
+    name: 'Your name',
+    email: 'Email',
+    emailHint: 'Your receipt and download link go here.',
+    button: 'Continue to payment',
+    hosted: (creator: string) => ({
+      line: `${creator} sells this through Levuche, which hosts the page.`,
+      link: 'Buying from a creator',
+    }),
+    /** Shown only when the waiver is turned on (after the pilot). */
+    waiver:
+      'I want to download now and understand I lose my 14-day right to cancel.',
+  },
+
+  /** The order page, themed as the creator. */
+  order: {
+    number: (order: string) => `Order ${order}`,
+    confirming: {
+      title: 'Confirming your payment',
+      body: 'This takes a few seconds. The page refreshes by itself.',
+    },
+    paid: {
+      title: 'Thanks, it’s yours',
+      line: (order: string, email: string) =>
+        `Order ${order}. A receipt that names the seller is on its way to ${email}.`,
+      file: (kind: string, size: string) => `${kind} · ${size}`,
+      download: 'Download',
+      questions: 'Questions or a refund?',
+      writeTo: (creator: string) => `Write to ${creator}`,
+      waiverGiven:
+        'You asked to download now, so the 14-day right to cancel no longer applies.',
+    },
+  },
+} as const;
+
+/**
+ * Levuche's own section packs (PackLockFlow): the one set of creator words
+ * where "pack" is right. Every other banned word is still checked.
+ */
+export const SECTION_PACK_WORDS = {
+  lock: (pack: string, price: Money) => `${pack} pack · ${price} for this page`,
+  /** Before packs go on sale (#32). Not on a board. */
+  notOnSaleYet:
+    'Section packs are coming soon, so this section can’t go on a page yet. Everything without a lock is free.',
+  /** Under a pack section in Add a section until adding them lands (#197). */
+  addComesNext:
+    'Adding pack sections to a page is coming soon, so this section can’t go on a page yet.',
+  inDraft: {
+    title: (pack: string) => `Goes live once the ${pack} pack is bought`,
+    body: 'You can edit and preview it now; buy the pack before you publish.',
+    button: 'See the pack',
+  },
+  needsAFix: {
+    'pack-missing': {
+      line: (section: string, pack: string) =>
+        `${section}: it’s in the ${pack} pack, which this page hasn’t bought.`,
+      fix: (pack: string, price: Money) => `Buy the ${pack} pack for ${price}`,
+      /** When the pack's price can't be shown. */
+      fixNoPrice: (pack: string) => `Buy the ${pack} pack`,
+      remove: 'Remove the section',
+    },
+  },
+  checkoutNote: 'You pay on a secure checkout page, then come back here.',
+  bought: (pack: string) => `Thanks, the ${pack} pack is yours for this page.`,
+  keptPlayer: 'This player came with your page before packs. It stays.',
+  showAsPlayer: (pack: string) => `Show it as a player with the ${pack} pack`,
+} as const;
+
+/**
+ * The selling part of /staff, for Levuche's own team. Not creator or buyer
+ * text, so it may name the provider (the banned-words test skips it).
+ */
+export const STAFF_SELLING_WORDS = {
+  done: {
+    'seller-not-paused':
+      'The site is paused, but Buildbase didn’t pause its seller. Press Pause again to retry.',
+    'selling-on': 'Selling is on: pages in the pilot take orders again.',
+    'selling-off': 'Selling is off: no page takes orders until it’s turned on.',
+    allowed: 'That page is in the selling pilot.',
+    disallowed: 'That page is out of the selling pilot.',
+    'no-page': 'No page has that address.',
+  },
+  heading: 'Selling',
+  notBuilt:
+    'Selling isn’t on in this deploy (SELLING), so no page sells whatever these say.',
+  killSwitch: {
+    on: 'Pages in the pilot take orders.',
+    off: 'No page takes orders.',
+    about:
+      'This is the kill switch: it stops every page at once, with no deploy.',
+    turnOff: 'Turn selling off',
+    turnOn: 'Turn selling on',
+  },
+  pilot: {
+    title: 'Pages in the pilot',
+    empty: 'No pages yet.',
+    row: (address: string, status: string, selling: boolean) =>
+      `${address}, ${status}${selling ? ', selling' : ', not selling yet'}`,
+    takeOut: (handle: string) => `Take ${handle} out`,
+    addLabel: 'Page address to add',
+    add: 'Add to the pilot',
+  },
+  log: {
+    selling: (on: boolean) => `Selling turned ${on ? 'on' : 'off'}`,
+    pilot: (handle: string | null, added: boolean) =>
+      `${handle ?? 'A removed page'} ${added ? 'added to' : 'taken out of'} the pilot`,
+  },
+} as const;

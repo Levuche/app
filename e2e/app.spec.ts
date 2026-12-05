@@ -1,16 +1,17 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { expectNoA11yViolations } from './a11y';
+import { WEBSITE } from './website';
 
 test.describe('home, signed out', () => {
-  test('asks to sign in, with a way back to levuche.com', async ({ page }) => {
+  test('asks to sign in, with a way back to the website', async ({ page }) => {
     const response = await page.goto('/');
     expect(response?.status()).toBe(401);
     await expect(
       page.getByRole('heading', { level: 1, name: 'Sign in to Levuche' })
     ).toBeVisible();
     await expect(
-      page.getByRole('link', { name: 'Go to levuche.com' })
-    ).toHaveAttribute('href', 'https://levuche.com');
+      page.getByRole('link', { name: `Go to ${new URL(WEBSITE).host}` })
+    ).toHaveAttribute('href', WEBSITE);
   });
 
   for (const scheme of ['light', 'dark'] as const) {
@@ -20,7 +21,7 @@ test.describe('home, signed out', () => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto('/');
       await expect(page.locator('html')).toHaveAttribute('data-lv', scheme);
-      // The button stays off ("Signing in…") until the browser has asked
+      // The button stays off until the browser has asked
       // Buildbase whether there is a session. On a preview that answer comes
       // over the network, sometimes just as axe runs, and axe skips a
       // disabled button. Check the settled page, with the button on.
@@ -74,6 +75,11 @@ test('sends the security policy, report-only off app.levuche.com', async ({
   expect(policy).toContain("frame-ancestors 'none'");
   expect(policy).toContain("object-src 'none'");
   expect(policy).toContain('report-uri /api/csp-report');
+  // New Relic (#161) and Crisp (#203) load from and talk to their own hosts.
+  expect(policy).toContain('https://js-agent.newrelic.com');
+  expect(policy).toContain('https://bam.nr-data.net');
+  expect(policy).toContain('https://client.crisp.chat');
+  expect(policy).toContain('wss://*.crisp.chat');
   expect(headers['reporting-endpoints']).toBe('csp="/api/csp-report"');
 });
 

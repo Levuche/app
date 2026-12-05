@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { agentRequests, GROUP_TEXT, STATUS_TEXT } from '@/lib/agent/requests';
 import { requireUser } from '@/lib/buildbase';
@@ -78,7 +79,12 @@ export default async function AgentsPage() {
                 data-status={request.status}
                 className="border-lv-border flex flex-col gap-1 border-b-2 py-3"
               >
-                <span>{request.summary}</span>
+                <Link
+                  href={`/agents/requests/${request.id}`}
+                  className="text-lv-link font-semibold break-words underline-offset-4 hover:underline"
+                >
+                  {request.summary}
+                </Link>
                 <span className="text-lv-text-2 text-small">
                   {GROUP_TEXT[request.group].name} ·{' '}
                   {STATUS_TEXT[request.status]} · {policyDay(request.createdAt)}

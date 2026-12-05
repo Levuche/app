@@ -5,6 +5,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import type { LegalLinks } from './legal';
 import type { PageFrame } from './page-layout';
+import { sellingRecords } from './selling/records.ts';
 import type { StarterBlock } from './starter';
 
 export type SiteStatus =
@@ -31,6 +32,18 @@ export interface Site {
   hideFromSearch: boolean;
   /** When it was deleted (#26); null unless its status is 'deleted'. */
   deletedAt: string | null;
+  /**
+   * The page is in the selling pilot (#186): staff turn it on. Off, it
+   * shows no selling sections (src/lib/selling/switches.ts).
+   */
+  sellingAllowed: boolean;
+  /** Buildbase's seller id, once the page has started selling (D3). */
+  sellerRef: string | null;
+  /**
+   * The seller's account holder (D3): the Buildbase user who agreed and
+   * did Stripe's form. Null before selling starts.
+   */
+  sellingHolder: string | null;
 }
 
 /** How long a deleted site can be brought back as it was (#26). */
@@ -114,7 +127,8 @@ type PageRow = Omit<Page, 'isHome' | 'hidden' | 'removed'> &
 const SITES = `SELECT s.id, h.handle, s.status, s.live_version AS liveVersion,
   s.draft_changed_at AS draftChangedAt, s.created_at AS createdAt,
   s.tag_links AS tagLinks, s.hide_from_search AS hideFromSearch,
-  s.deleted_at AS deletedAt,
+  s.deleted_at AS deletedAt, s.selling_allowed AS sellingAllowed,
+  s.seller_ref AS sellerRef, s.selling_holder AS sellingHolder,
   (SELECT v.published_at FROM versions v WHERE v.site_id = s.id
    AND v.number = s.live_version) AS livePublishedAt
   FROM sites s JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
@@ -122,13 +136,14 @@ const SITES = `SELECT s.id, h.handle, s.status, s.live_version AS liveVersion,
 
 const OWN_SITE = 'site_id IN (SELECT id FROM sites WHERE workspace_id = ?1)';
 
-type SiteRow = Omit<Site, 'tagLinks' | 'hideFromSearch'> &
-  Record<'tagLinks' | 'hideFromSearch', 0 | 1>;
+type SiteRow = Omit<Site, 'tagLinks' | 'hideFromSearch' | 'sellingAllowed'> &
+  Record<'tagLinks' | 'hideFromSearch' | 'sellingAllowed', 0 | 1>;
 
 const toSite = (row: SiteRow): Site => ({
   ...row,
   tagLinks: row.tagLinks === 1,
   hideFromSearch: row.hideFromSearch === 1,
+  sellingAllowed: row.sellingAllowed === 1,
 });
 
 /** The most blocks one page can hold. */
@@ -145,6 +160,38 @@ export interface PageSnapshot extends Pick<
   blocks: Pick<Block, 'id' | 'type' | 'props'>[];
   /** The creator's own grid arrangements, by screen, where they saved any. */
   layouts: Record<string, unknown>;
+}
+
+/**
+ * Covers copied for YouTube sections at publish (#262, video-covers.ts), by
+ * section id: the video setting they were copied for, and the picture.
+ */
+export type VideoCovers = Readonly<
+  Record<string, { video: string; poster: string }>
+>;
+
+/**
+ * `snapshot` with each YouTube section in `covers` showing its cover, while
+ * it still has the same video and no cover of the creator's.
+ */
+function withCovers(snapshot: SiteSnapshot, covers: VideoCovers): SiteSnapshot {
+  if (Object.keys(covers).length === 0) return snapshot;
+  return {
+    ...snapshot,
+    pages: snapshot.pages.map((page) => ({
+      ...page,
+      blocks: page.blocks.map((block) => {
+        const cover = covers[block.id];
+        const props = block.props;
+        return cover &&
+          block.type === 'youtube-video' &&
+          props.video === cover.video &&
+          !(typeof props.poster === 'string' && props.poster.trim())
+          ? { ...block, props: { ...props, poster: cover.poster } }
+          : block;
+      }),
+    })),
+  };
 }
 
 /** A whole site, frozen: what a version holds and what the draft is now. */
@@ -304,6 +351,12 @@ export function siteStore(
 
   return {
     get,
+
+    /**
+     * The selling records (#186): insert and read only, and refused for an
+     * agent (src/lib/selling/records.ts).
+     */
+    selling: sellingRecords(db, workspaceId),
 
     /** The workspace's sites, oldest first, leaving out deleted ones. */
     list: async () =>
@@ -754,14 +807,26 @@ export function siteStore(
        * The policies it shows (#10), each at its newest published version.
        * Left out: every policy that has a published version.
        */
-      policyIds?: string[]
+      policyIds?: string[],
+      /**
+       * The Put on sale presses the version carries (#192): the selling
+       * checks' current confirmations, pinned in version_sales. Only this
+       * site's records are pinned.
+       */
+      confirmationIds: readonly string[] = [],
+      /**
+       * YouTube's covers, copied for the sections that have none (#262):
+       * the version shows them; the draft stays as the creator left it.
+       */
+      covers: VideoCovers = {}
     ): Promise<number | null> {
       for (let attempt = 0; attempt < 3; attempt++) {
         const site = await get(siteId);
         if (!site || !['unpublished', 'live', 'offline'].includes(site.status))
           return null;
-        const snapshot = await readDraft(db, siteId);
-        if (!snapshot) return null;
+        const draft = await readDraft(db, siteId);
+        if (!draft) return null;
+        const snapshot = withCovers(draft, covers);
         const row = await db
           .prepare(
             'SELECT coalesce(max(number), 0) + 1 AS next FROM versions WHERE site_id = ?1'
@@ -814,6 +879,21 @@ export function siteStore(
                 siteId,
                 number,
                 policyIds ? JSON.stringify(policyIds) : null
+              ),
+            db
+              .prepare(
+                `INSERT INTO version_sales (site_id, version, confirmation_id)
+                 SELECT c.site_id, ?3, c.id FROM sale_confirmations c
+                 WHERE c.site_id = ?2
+                 AND c.site_id IN (SELECT id FROM sites WHERE workspace_id = ?1)
+                 AND c.id IN (SELECT value FROM json_each(?4))
+                 AND EXISTS (SELECT 1 FROM versions WHERE site_id = ?2 AND number = ?3)`
+              )
+              .bind(
+                workspaceId,
+                siteId,
+                number,
+                JSON.stringify(confirmationIds)
               ),
           ]);
           return inserted.meta.changes > 0 ? number : null;
@@ -924,6 +1004,15 @@ export function siteStore(
                  AND ?1 IS NOT NULL AND ${made}`
               )
               .bind(workspaceId, siteId, number, policyId, keep ? 1 : 0),
+            // What the live version had on sale stays on sale (#192).
+            db
+              .prepare(
+                `INSERT INTO version_sales (site_id, version, confirmation_id)
+                 SELECT site_id, ?3, confirmation_id FROM version_sales
+                 WHERE site_id = ?2 AND version = ?4
+                 AND ?1 IS NOT NULL AND ${made}`
+              )
+              .bind(workspaceId, siteId, number, live),
             // A draft that differed from the live version still differs
             // from the new one, which is published a moment after it.
             db
@@ -1161,6 +1250,58 @@ export function siteStore(
         .bind(workspaceId, siteId, Number(hidden))
         .run();
       return meta.changes > 0;
+    },
+
+    /**
+     * A page's own arrangements on the grid (#9), by screen. A screen with
+     * none uses the grid's starting one. Empty when the page isn't this
+     * workspace's.
+     */
+    async layouts(pageId: string): Promise<Record<string, unknown>> {
+      const { results } = await db
+        .prepare(
+          `SELECT screen, items FROM layouts WHERE page_id = ?2
+           AND page_id IN (SELECT id FROM pages WHERE ${OWN_SITE})`
+        )
+        .bind(workspaceId, pageId)
+        .all<{ screen: string; items: string }>();
+      return Object.fromEntries(
+        results.map((row) => [row.screen, JSON.parse(row.items)])
+      );
+    },
+
+    /**
+     * Saves a page's arrangement on one screen in its draft (#9), checked
+     * by the caller (readArrangement), or with null goes back to the grid's
+     * starting one. False when it isn't this workspace's page.
+     */
+    async saveLayout(
+      pageId: string,
+      screen: 'phone' | 'tablet' | 'desktop',
+      items: { i: string; x: number; y: number; w: number; h: number }[] | null
+    ) {
+      const page = await db
+        .prepare(`SELECT id FROM pages WHERE id = ?2 AND ${OWN_SITE}`)
+        .bind(workspaceId, pageId)
+        .first<{ id: string }>();
+      if (!page) return false;
+      if (items === null) {
+        await db
+          .prepare('DELETE FROM layouts WHERE page_id = ?1 AND screen = ?2')
+          .bind(pageId, screen)
+          .run();
+        return true;
+      }
+      await db
+        .prepare(
+          `INSERT INTO layouts (page_id, screen, items) VALUES (?1, ?2, ?3)
+           ON CONFLICT (page_id, screen) DO UPDATE SET items = excluded.items,
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE items != excluded.items`
+        )
+        .bind(pageId, screen, JSON.stringify(items))
+        .run();
+      return true;
     },
 
     /** Changes a page's draft. False when it isn't this workspace's page. */

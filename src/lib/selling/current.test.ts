@@ -1,0 +1,238 @@
+// Whether a creator's Put on sale press and Seller terms still hold
+// (current.ts, #186), and the three switches (switches.ts). Pure, so no
+// database. Run with `npm test`.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  type AgreementVersion,
+  CARD_KEYS,
+  cardCurrent,
+  nextTermsToAgree,
+  pageTermsCurrent,
+  type SaleCard,
+} from './current.ts';
+import { sellingOpen, sellingVisible } from './switches.ts';
+
+const card: SaleCard = {
+  itemId: '64b000000000000000000001',
+  variantId: 'default',
+  priceId: 'usd-1200',
+  amount: 1200,
+  currency: 'usd',
+  typeKey: 'download',
+};
+
+const changed: { [K in keyof SaleCard]: SaleCard[K] } = {
+  itemId: '64b000000000000000000002',
+  variantId: 'large',
+  priceId: 'usd-1500',
+  amount: 1500,
+  currency: 'eur',
+  typeKey: 'course',
+};
+
+test('a press holds while the section sells the same thing at the same price', () => {
+  assert.equal(cardCurrent(card, { ...card }), true);
+  // Currencies are compared without case.
+  assert.equal(cardCurrent(card, { ...card, currency: 'USD' }), true);
+});
+
+test('changing any one key of the card makes the press stale', () => {
+  assert.deepEqual(
+    [...CARD_KEYS],
+    ['itemId', 'variantId', 'priceId', 'amount', 'currency', 'typeKey']
+  );
+  for (const key of CARD_KEYS)
+    assert.equal(
+      cardCurrent(card, { ...card, [key]: changed[key] }),
+      false,
+      `${key} changed`
+    );
+});
+
+test('a press never made, or a section with nothing on sale, is not current', () => {
+  assert.equal(cardCurrent(null, card), false);
+  assert.equal(cardCurrent(card, null), false);
+  assert.equal(cardCurrent(undefined, undefined), false);
+});
+
+test('nothing but the six keys counts: extra fields change nothing', () => {
+  const pressed = { ...card, feeRuleHash: 'a'.repeat(64), termsVersion: '1' };
+  const now = { ...card, feeRuleHash: 'b'.repeat(64), termsVersion: '2' };
+  assert.equal(cardCurrent(pressed, now), true);
+});
+
+const hash = (n: number) => String(n).repeat(64).slice(0, 64);
+const versions: AgreementVersion[] = [
+  {
+    version: '2026-12-01',
+    effectiveAt: '2026-12-01T00:00:00.000Z',
+    textHash: hash(1),
+  },
+  {
+    version: '2027-02-01',
+    effectiveAt: '2027-02-01T00:00:00.000Z',
+    textHash: hash(2),
+  },
+];
+const before = new Date('2027-01-15T00:00:00.000Z');
+const after = new Date('2027-03-01T00:00:00.000Z');
+
+test('the accepted version in effect, with the text shown, is current', () => {
+  assert.deepEqual(
+    pageTermsCurrent(
+      { version: '2026-12-01', textHash: hash(1) },
+      versions,
+      before
+    ),
+    { current: true, version: '2026-12-01' }
+  );
+});
+
+test('a version not yet in effect does not count until its day', () => {
+  // Accepting the next one early doesn't make the page current before it.
+  assert.deepEqual(
+    pageTermsCurrent(
+      { version: '2027-02-01', textHash: hash(2) },
+      versions,
+      before
+    ),
+    { current: false, reason: 'new-version', version: '2026-12-01' }
+  );
+  assert.deepEqual(
+    pageTermsCurrent(
+      { version: '2027-02-01', textHash: hash(2) },
+      versions,
+      after
+    ),
+    { current: true, version: '2027-02-01' }
+  );
+});
+
+test('a new version in effect, no acceptance or no version is stale', () => {
+  assert.deepEqual(
+    pageTermsCurrent(
+      { version: '2026-12-01', textHash: hash(1) },
+      versions,
+      after
+    ),
+    { current: false, reason: 'new-version', version: '2027-02-01' }
+  );
+  assert.deepEqual(pageTermsCurrent(null, versions, after), {
+    current: false,
+    reason: 'not-accepted',
+    version: '2027-02-01',
+  });
+  assert.deepEqual(
+    pageTermsCurrent(null, versions, new Date('2026-01-01T00:00:00.000Z')),
+    { current: false, reason: 'no-version', version: null }
+  );
+});
+
+test('a known version whose text changed fails closed', () => {
+  assert.deepEqual(
+    pageTermsCurrent(
+      { version: '2026-12-01', textHash: hash(3) },
+      versions,
+      before
+    ),
+    { current: false, reason: 'text-changed', version: '2026-12-01' }
+  );
+});
+
+test('a terms bump leaves every card current and only the terms stale', () => {
+  const accepted = { version: '2026-12-01', textHash: hash(1) };
+  const cards = [card, { ...card, itemId: changed.itemId }];
+  assert.ok(cards.every((one) => cardCurrent(one, { ...one })));
+  assert.equal(pageTermsCurrent(accepted, versions, before).current, true);
+  // The bump takes effect: the presses still hold, the page's terms don't.
+  assert.ok(cards.every((one) => cardCurrent(one, { ...one })));
+  assert.equal(pageTermsCurrent(accepted, versions, after).current, false);
+});
+
+test('a page takes orders only with every switch on, and shows sections without the kill switch', () => {
+  for (const built of [true, false])
+    for (const killSwitchOn of [true, false])
+      for (const sellingAllowed of [true, false]) {
+        const env = built ? { SELLING: 'on' } : {};
+        assert.equal(
+          sellingOpen({ sellingAllowed }, { env, killSwitchOn }),
+          built && killSwitchOn && sellingAllowed,
+          JSON.stringify({ built, killSwitchOn, sellingAllowed })
+        );
+        assert.equal(
+          sellingVisible({ sellingAllowed }, env),
+          built && sellingAllowed
+        );
+      }
+  // Only the exact word turns the deploy's setting on.
+  assert.equal(
+    sellingVisible({ sellingAllowed: true }, { SELLING: 'yes' }),
+    false
+  );
+});
+
+// A new Seller terms version (#198): agreed once per page, early or late,
+// with an injected clock either side of its date.
+const v1 = versions[0];
+const v2 = versions[1];
+const agreedV1 = { version: v1.version, textHash: v1.textHash };
+const agreedV2 = { version: v2.version, textHash: v2.textHash };
+
+test('agreeing early to the next version keeps the page current, before and after its date', () => {
+  // Agreed to the one in effect, then early to the next: current throughout.
+  assert.deepEqual(pageTermsCurrent([agreedV1, agreedV2], versions, before), {
+    current: true,
+    version: v1.version,
+  });
+  assert.deepEqual(pageTermsCurrent([agreedV1, agreedV2], versions, after), {
+    current: true,
+    version: v2.version,
+  });
+  // Without agreeing to the next one, its date makes the page stale.
+  assert.deepEqual(pageTermsCurrent([agreedV1], versions, after), {
+    current: false,
+    reason: 'new-version',
+    version: v2.version,
+  });
+  // A late Agree after the date makes it current again at once.
+  assert.equal(
+    pageTermsCurrent([agreedV1, agreedV2], versions, after).current,
+    true
+  );
+});
+
+test('the next version to agree to: none before it is announced, then it, then none', () => {
+  const announced = versions.map((one, at) => ({
+    ...one,
+    announcedAt:
+      at === 0 ? '2026-11-01T00:00:00.000Z' : '2026-12-20T00:00:00.000Z',
+  }));
+  const quiet = new Date('2026-12-10T00:00:00.000Z');
+  // A page that never agreed is asked by Start selling, not here.
+  assert.equal(nextTermsToAgree([], announced, before), null);
+  // Not announced yet: nothing to show.
+  assert.equal(nextTermsToAgree([agreedV1], announced, quiet), null);
+  // Announced, date still to come.
+  assert.deepEqual(nextTermsToAgree([agreedV1], announced, before), {
+    version: announced[1],
+    inEffect: false,
+  });
+  // Its date has come and it isn't agreed: still asked, now in effect.
+  assert.deepEqual(nextTermsToAgree([agreedV1], announced, after), {
+    version: announced[1],
+    inEffect: true,
+  });
+  // Agreed once for the page: nothing more to ask, either side of the date.
+  assert.equal(nextTermsToAgree([agreedV1, agreedV2], announced, before), null);
+  assert.equal(nextTermsToAgree([agreedV1, agreedV2], announced, after), null);
+  // An agreement whose text changed doesn't count as agreed.
+  assert.deepEqual(
+    nextTermsToAgree(
+      [agreedV1, { ...agreedV2, textHash: hash(9) }],
+      announced,
+      before
+    )?.version.version,
+    v2.version
+  );
+});

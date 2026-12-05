@@ -41,8 +41,10 @@ import {
   SECURITY_HEADERS,
   sitemapXml,
 } from './visitor.ts';
+import { sitePrice, type PriceConfig } from './price.ts';
+import { record, type StatsDataset } from './stats.ts';
 
-export interface SitesEnv extends SitesConfig {
+export interface SitesEnv extends SitesConfig, PriceConfig {
   DB: D1Database;
   /** "true" on the dev Worker: nothing it serves is ever indexed. */
   SITES_NOINDEX?: string;
@@ -50,9 +52,21 @@ export interface SitesEnv extends SitesConfig {
   BUILD_ID?: string;
   /** The app, for links to make a site and to report one. */
   APP_URL?: string;
+  /**
+   * The marketing website, for "Made with Levuche", "Learn more" and
+   * Levuche's own policies: levuche.com in production, dev.levuche.com for
+   * the dev Worker (#292).
+   */
+  WEBSITE_URL?: string;
+  /**
+   * Analytics Engine dataset for page views and short-link clicks (#167).
+   * Missing in local dev and tests, where nothing is recorded.
+   */
+  PAGE_STATS?: StatsDataset;
 }
 
 const DEFAULT_APP = 'https://app.levuche.com';
+const DEFAULT_WEBSITE = 'https://levuche.com';
 
 /** Why a site address has no page to show. */
 export type Missing =
@@ -99,6 +113,8 @@ export interface Renderer {
     inApp: InApp;
     url: string;
     app: string;
+    /** The environment's website (WEBSITE_URL), no slash at the end. */
+    website: string;
     /** Ask search engines not to list the page (#7). */
     noindex: boolean;
     /** The site's sharing picture, as a full address (#7). */
@@ -113,6 +129,8 @@ export interface Renderer {
     snapshot: SiteSnapshot;
     inApp: InApp;
     app: string;
+    /** The environment's website (WEBSITE_URL), no slash at the end. */
+    website: string;
     noindex: boolean;
     sharePicture: string;
     policies: ShownPolicy[];
@@ -126,6 +144,10 @@ export interface Renderer {
     inApp: InApp;
     url: string;
     app: string;
+    /** The environment's website (WEBSITE_URL), no slash at the end. */
+    website: string;
+    /** What one page costs, read from Buildbase (#284); null names none. */
+    price: string | null;
   }): string | Promise<string>;
   missing(input: {
     why: Missing;
@@ -133,6 +155,10 @@ export interface Renderer {
     inApp: InApp;
     url: string;
     app: string;
+    /** The environment's website (WEBSITE_URL), no slash at the end. */
+    website: string;
+    /** For a free address's intro, as `intro`'s; null for any other. */
+    price: string | null;
   }): string | Promise<string>;
 }
 
@@ -262,6 +288,9 @@ const NO_CACHE = { 'Cache-Control': 'no-store' };
 const appUrl = (env: SitesEnv) =>
   (env.APP_URL || DEFAULT_APP).replace(/\/+$/, '');
 
+const websiteUrl = (env: SitesEnv) =>
+  (env.WEBSITE_URL || DEFAULT_WEBSITE).replace(/\/+$/, '');
+
 /**
  * Where Levuche's own intro lives, when this request is for it: the bare
  * domain, www, or the dev host's root. Null for a site address.
@@ -305,6 +334,8 @@ export async function failed(
       inApp: inAppBrowser(request.headers.get('User-Agent')),
       url: url.href,
       app: appUrl(env),
+      website: websiteUrl(env),
+      price: null,
     });
     return new Response(head ? null : html, {
       status: 500,
@@ -338,6 +369,7 @@ export async function serve(
   const noindex = env.SITES_NOINDEX === 'true';
   const inApp = inAppBrowser(request.headers.get('User-Agent'));
   const app = appUrl(env);
+  const website = websiteUrl(env);
 
   // The icons, at the root of every host, whatever state its site is in.
   const iconName = url.pathname.slice(1);
@@ -365,7 +397,13 @@ export async function serve(
     if (url.host !== target.host || url.pathname !== '/')
       return Response.redirect(home, 301);
     return answer(
-      await render.intro({ inApp, url: home, app }),
+      await render.intro({
+        inApp,
+        url: home,
+        app,
+        website,
+        price: await sitePrice(env),
+      }),
       200,
       headers(env, 'text/html; charset=utf-8', {
         'Cache-Control': 'public, max-age=300',
@@ -390,6 +428,8 @@ export async function serve(
         inApp,
         url: url.href,
         app,
+        website,
+        price: null,
       }),
       404,
       headers(env, 'text/html; charset=utf-8', {
@@ -432,7 +472,16 @@ export async function serve(
 
   const missing = async (why: Missing) =>
     answer(
-      await render.missing({ why, site, inApp, url: url.href, app }),
+      await render.missing({
+        why,
+        site,
+        inApp,
+        url: url.href,
+        app,
+        website,
+        // Only a free address shows the intro, with its price.
+        price: why === 'free' ? await sitePrice(env) : null,
+      }),
       MISSING_STATUS[why],
       headers(env, 'text/html; charset=utf-8', {
         ...NO_CACHE,
@@ -455,6 +504,17 @@ export async function serve(
 
   const version = live.liveVersion!;
   const hidden = live.hideFromSearch;
+  // A person's GET is counted (#167); HEAD and the robots that read a link
+  // before anyone opens it aren't.
+  const person = !head && isCountedVisit(request.headers.get('User-Agent'));
+  const count = (kind: 'view' | 'click') => {
+    if (person)
+      record(env.PAGE_STATS, kind, request, {
+        siteId: live.siteId,
+        path: site.path,
+        version,
+      });
+  };
 
   // A short link (#30): straight on to its target, with no page between.
   // Never kept, so a changed target works at once and each visit counts.
@@ -463,9 +523,10 @@ export async function serve(
     const link = await shortLinkFor(env.DB, live.siteId, linkName);
     const target = link && shortLinkTarget(link);
     if (!link || !target) return missing('no-page');
-    if (!head && isCountedVisit(request.headers.get('User-Agent')))
+    if (person)
       // A count that fails mustn't stop the visitor.
       await countClick(env.DB, link.id).catch(() => undefined);
+    count('click');
     return new Response(null, {
       status: 302,
       headers: headers(env, 'text/plain', {
@@ -560,8 +621,11 @@ export async function serve(
     );
   }
 
-  if (request.headers.get('If-None-Match') === etag)
+  // The browser's copy of this version is still good: a view all the same.
+  if (request.headers.get('If-None-Match') === etag) {
+    count('view');
     return new Response(null, { status: 304, headers: pageHeaders });
+  }
 
   const key = new Request(
     `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}`
@@ -571,6 +635,7 @@ export async function serve(
     const robots = kept.headers.get('X-Robots-Tag');
     if (robots && !noindex) pageHeaders.set('X-Robots-Tag', robots);
     pageHeaders.set('X-Levuche-Cache', 'hit');
+    count('view');
     return answer(await kept.text(), kept.status, pageHeaders);
   }
 
@@ -611,6 +676,7 @@ export async function serve(
         inApp,
         url: url.href,
         app,
+        website,
         noindex: unlisted,
         sharePicture,
         policies,
@@ -621,6 +687,7 @@ export async function serve(
         snapshot,
         inApp,
         app,
+        website,
         noindex: unlisted,
         sharePicture,
         policies,
@@ -637,5 +704,6 @@ export async function serve(
     })
   );
   pageHeaders.set('X-Levuche-Cache', 'miss');
+  count('view');
   return answer(html, 200, pageHeaders);
 }

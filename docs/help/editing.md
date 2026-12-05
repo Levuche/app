@@ -22,46 +22,59 @@ many of your first steps are done. **See your steps** opens the full list on
 - Choose a section in the list to open it in place, with its settings under
   its name. Choosing a part of it on the preview opens it too. Choose its
   name again to close it.
-- Open **Style** in a section to change its colours, size, corners, how it
-  lines up and its shadow, or to hide it on some screens.
+- An open section's settings are in three tabs: **Content** (what it
+  shows), **Style** (its colours, size, corners, how it lines up and its
+  shadow) and **More** (words for screen readers, how links open, and
+  **Hide on** to hide it on some screens). The tabs stay at the top while
+  you scroll a long one.
+- Choices show every option at once: tap one, or **Auto** to leave it to
+  the section. A colour has a swatch: tap it for your page's own colours,
+  any colour, or to go back to the page's colour, or type a code like
+  `#1a73e8`. A size or amount has a slider and a box for an exact number.
+- A list, like your links, shows one line for each: its title and where it
+  goes. Tap a line to open it. Drag it by its dots, or use **Up** and
+  **Down**, to move it; **Copy** and **Remove** are there too. **Add**
+  opens the new one ready to type in.
+- A few settings together, like a contact card's details, fold into one
+  line that says what's filled in. Tap it to open them.
+- Some settings only show once they matter: the words for a tick show
+  once the tick is on.
 
 ## Change how your page looks
 
 Choose **Design** above your sections (**Sections** takes you back), or
-the **Brand** tab, which has the same choices and your logo.
+the **Brand** tab, which has the same choices and your logo. You can pick a
+look, light or dark, colours, a background, a font and a layout, and the
+preview changes as you pick. [Your brand](brand.md) goes through each one.
 
-- **Look**: start from a ready-made look, like Clean, Night or Paper. It sets
-  your page's colours, font, corners and buttons in one go.
-- **Light or dark**: your page always light, always dark, or **Match the
-  visitor's device**, so each visitor sees it light or dark as their phone
-  or computer is set. Every look has a light and a dark version.
-- **Colours**: pick the colour of your buttons and links, and of your page's
-  background. If words would be hard to read on your colours, they change
-  on their own. **Use … colours again** puts the look's own colours back.
-  If your page matches the visitor's device, choose **Light version** or
-  **Dark version** to change that version's colours; the preview shows it.
-- **Background**: plain, a soft glow of your buttons' colour, a fade, two
-  colours, faint dots or a faint grid, drawn behind your sections. For a
-  glow, choose where it starts. **Two colours** runs from your page colour
-  into your buttons' colour, as softly as your words need; choose whether
-  it runs down, diagonally or across, and whether it drifts across once as
-  the page opens (in under five seconds, and never for visitors whose
-  device asks for less motion). If words would be hard to read on a glow or a pattern,
-  it turns fainter on its own. Cards keep their own colour.
-- **A picture** as the background: pick one of ours (soft colours, dunes,
-  paper or a night sky) or upload a JPEG, PNG or WebP picture of your own,
-  and it goes behind your sections, under your page colour so words stay
-  readable. Choose how much colour goes over it (**More picture**,
-  **Even** or **More colour**) and which part shows (top, middle or
-  bottom). It never gets so light that words are hard to read. Pick
-  another background and back, and your picture is still there.
-- **Font**: Plain, Rounded, Book or Code. Each one is a font your visitors'
-  phones and computers already have, so your page loads fast.
-- **Layout on tablets and computers**: your profile beside the rest, or
-  everything in one column. On phones, everything is one column.
+## Arrange your sections on each screen
 
-The preview changes as you pick. Like everything else, visitors see your
-new design once you publish.
+With your profile beside the rest (the first **Layout** choice), you can
+place each section yourself, on a phone, a tablet and a computer
+separately. Above the preview, choose **Arrange**, then pick the screen
+under **Arrange for**.
+
+- **Move a section**: drag it. The others make room, and nothing leaves a
+  gap: sections rise as far as they can.
+- **Resize it**: drag the small square in its corner. Each kind of section
+  keeps to the sizes it looks right at.
+- **Put two side by side**: make one narrower, then move it beside the
+  other.
+- **With a keyboard**: Tab to a section, then use the arrow keys to move it,
+  or hold Shift with them to make it wider, narrower, taller or shorter.
+  Screen readers hear where it is now.
+- **Undo** and **Redo** (or Ctrl+Z and Ctrl+Shift+Z, Cmd on a Mac) step
+  through what you changed. **Start over** puts that screen back as
+  Levuche arranges it.
+
+A section you add below another one, or a copy you make with
+**Duplicate**, goes right under that section on every screen you arranged,
+and a copy is as big as the one it copies. Sections added at the end go at
+the bottom.
+
+Choose **Done** to see your page again. Your arrangement saves by itself,
+and visitors see it once you publish. Screen readers and the Tab key
+always go through your sections in the order of your Sections list.
 
 ## Add, move and remove sections
 
@@ -69,14 +82,18 @@ new design once you publish.
   side with every section, in groups such as **Links**, **Offers** and
   **Trust**, each with a line on what it's for. Choose a group, or type in
   **Find a section** (try "questions" or "picture"), then pick one. It goes
-  at the end of your page and opens. Sections with a lock are in a paid
-  pack, such as the **Media pack**; packs aren't on sale yet, so picking one
-  shows what's in its pack. You can also paste a link there, or
+  at the end of your page and opens. Sections with a lock will be in a paid
+  pack, such as the **Media pack**. Picking one shows what's in its pack.
+  Packs, and adding their sections to your page, are coming soon. You can also paste a link there, or
   anywhere on the editor, to add the video, song or page it points to. A
   **Link card** fills in the page's own title, line, picture and icon for
   you; change any of them, or leave the picture out, in the section's
   settings. Some sites don't let their page be read, and then the card
-  keeps the site's name for you to change. The [component
+  keeps the site's name for you to change. When the page changes, or you
+  change the card's link, choose **Read the page again** in the card's
+  settings: the title, line, picture and icon the page has now replace the
+  card's, and anything the page doesn't have stays as you left it. Your
+  live page changes when you next publish. The [component
   gallery](https://levuche.com/components) shows every section in each of
   its styles; press **Copy link** on one and paste it in the editor to add
   that section as shown, with your own pictures to add. To
@@ -93,9 +110,11 @@ A page holds up to 60 sections.
 
 ## Add a picture
 
-Choose the picture's setting and pick a JPEG, PNG or WebP file under 5 MB.
-It's made smaller before it uploads. Each page has room for 100 MB of
-pictures.
+Choose **Upload** beside the picture's thumbnail and pick a JPEG, PNG or
+WebP file under 5 MB, or drop the file on its row. **Replace** swaps it
+and **Remove** takes it off. To use a picture that's already online,
+choose **Use an address** and paste its link. A picture is made smaller
+before it uploads. Each page has room for 100 MB of pictures.
 
 ## See it on other screens
 

@@ -1,0 +1,114 @@
+import { expect, test } from '@playwright/test';
+import { APP, livePage, newCreator, signInAs, SITES } from './live-page';
+
+// The levuche.page Worker (sites/) in the end-to-end run (#185):
+// playwright.config.ts starts it with wrangler dev on port 3102, sharing
+// the app's local D1 database, with the handle as the first part of the
+// path (SITES_PATH_HOST=localhost), as the dev Worker takes it. Skipped on a
+// deployed preview, which has no Worker of its own.
+test.skip(
+  Boolean(process.env.E2E_BASE_URL),
+  'Needs the stand-in Buildbase server, a local database and the sites Worker.'
+);
+
+test('a live page’s head says its language and whether it is dark (#252, #285)', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const { id, handle } = await livePage(page, request, 'Head of the page');
+  const head = async () => {
+    const html = await (await request.get(`${SITES}/${handle}`)).text();
+    return {
+      lang: html.match(/<html lang="([^"]*)"/)?.[1],
+      scheme: html.match(/<meta name="color-scheme" content="([^"]*)"/)?.[1],
+    };
+  };
+  // A page that never picked a language or look: English and light.
+  expect(await head()).toEqual({ lang: 'en', scheme: 'light' });
+
+  // The Night look makes the page dark, and the browser is told so.
+  await page.goto(`${APP}/sites/${id}/edit`);
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await page.locator('[data-look="night"]').click();
+  await expect(page.getByRole('radio', { name: 'Night' })).toBeChecked();
+  await expect(page.locator('[data-save]')).toHaveText('Saved');
+  await page.goto(`${APP}/sites/${id}/publish`);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Version 2 is live.'
+  );
+  expect(await head()).toEqual({ lang: 'en', scheme: 'dark' });
+
+  // The browser draws the page itself dark too, not only the sections:
+  // Levuche's stylesheet would otherwise keep <html> light (#285).
+  await page.goto(`${SITES}/${handle}`);
+  const root = await page.evaluate(() => {
+    const html = getComputedStyle(document.documentElement);
+    return { scheme: html.colorScheme, background: html.backgroundColor };
+  });
+  expect(root.scheme).toBe('dark');
+  expect(root.background).not.toBe('rgb(255, 255, 255)');
+});
+
+test('a page published in the app is read back from the sites Worker', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const { handle } = await livePage(page, request, 'Worker smoke page');
+
+  const live = await request.get(`${SITES}/${handle}`);
+  expect(live.status()).toBe(200);
+  const html = await live.text();
+  expect(html).toContain('<title>Worker smoke page</title>');
+
+  // And in the browser, as a visitor with no account.
+  await page.context().clearCookies();
+  await page.goto(`${SITES}/${handle}`);
+  await expect(page).toHaveTitle('Worker smoke page');
+
+  // A handle nobody has is not a page.
+  const free = await request.get(`${SITES}/${handle}x`);
+  expect(free.status()).toBe(404);
+});
+
+test('a live page’s section titles are h2 under the profile’s h1 (#287)', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const { id, handle } = await livePage(page, request, 'Heading levels');
+
+  // A map, whose place is drawn as a title (ui's own level is h3).
+  await page.goto(`${APP}/sites/${id}/edit`);
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  const sheet = page.getByRole('dialog', {
+    name: 'Add a section',
+    exact: true,
+  });
+  await sheet.getByLabel('Find a section').fill('map');
+  await sheet.locator('[data-section="map-card"]').click();
+  await expect(sheet).toBeHidden();
+  await page
+    .locator('[data-editor-block="map-card"] [data-setting="place"] input')
+    .fill('Riverside studio');
+  await expect(page.locator('[data-save]')).toHaveText('Saved');
+  await page.goto(`${APP}/sites/${id}/publish`);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Version 2 is live.'
+  );
+
+  const html = await (await request.get(`${SITES}/${handle}`)).text();
+  const levels = [...html.matchAll(/<h([1-6])[\s>]/g)].map((m) => +m[1]);
+  // One h1 first, then no level skipped on the way down.
+  expect(levels[0]).toBe(1);
+  expect(levels.filter((level) => level === 1)).toHaveLength(1);
+  levels.forEach((level, i) => {
+    if (i) expect(level).toBeLessThanOrEqual(levels[i - 1] + 1);
+  });
+  expect(html).toMatch(/<h2[^>]*>(?:(?!<\/h2>).)*Riverside studio/s);
+});

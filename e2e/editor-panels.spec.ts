@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
+import { expectNoA11yViolations } from './a11y';
 
 // The page editor's left column (Sections or Design) and the draft it
 // shows after leaving and coming back, against the stand-in Buildbase
@@ -166,4 +167,434 @@ test('a link typed without https:// is completed when you leave the field', asyn
   await address.press('Tab');
   await expect(address).toHaveValue('cakes please');
   await expect(field.getByText('That isn’t a full link.')).toBeVisible();
+
+  // An email address or phone number becomes the link it means (#286).
+  await address.fill('riya@example.com');
+  await address.press('Tab');
+  await expect(address).toHaveValue('mailto:riya@example.com');
+  await address.fill('+91 98765 43210');
+  await address.press('Tab');
+  await expect(address).toHaveValue('tel:+919876543210');
+  // https:// in front of an email opens the mail site, so it says what to use.
+  await address.fill('https://riya@example.com');
+  await address.press('Tab');
+  await expect(
+    field.getByText(
+      'That opens example.com, not the email address riya@example.com. Use mailto:riya@example.com.'
+    )
+  ).toBeVisible();
+});
+
+test('an open section’s settings are in Content, Style and More tabs (#175)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Tabs');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  const tab = (name: string) => profile.getByRole('tab', { name });
+  // Profile is open on load, on Content: its name, not its colours.
+  await expect(tab('Content')).toHaveAttribute('aria-selected', 'true');
+  await expect(profile.getByLabel(/^Name \(needed\)$/)).toBeVisible();
+  await expect(profile.getByLabel('Name colour', { exact: true })).toHaveCount(
+    0
+  );
+
+  // Arrow keys move along the tabs.
+  await tab('Content').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tab('Style')).toBeFocused();
+  await expect(tab('Style')).toHaveAttribute('aria-selected', 'true');
+  await expect(
+    profile.getByLabel('Name colour', { exact: true })
+  ).toBeVisible();
+  await expect(profile.getByLabel('Colours', { exact: true })).toBeVisible();
+  await expectNoA11yViolations(page);
+  await page.keyboard.press('End');
+  await expect(tab('More')).toHaveAttribute('aria-selected', 'true');
+  await expect(
+    profile.getByRole('group', { name: 'Hide on', exact: true })
+  ).toBeVisible();
+
+  // A part picked on the page opens the tab that holds its setting.
+  await tab('Style').click();
+  await seePreview(page);
+  await page
+    .locator('[data-preview-screen] [data-block="creator-header"]')
+    .locator('[data-edit="avatar"]')
+    .click();
+  await expect(tab('Content')).toHaveAttribute('aria-selected', 'true');
+  // Its upload, the first part of its row with no address typed (#179).
+  await expect(profile.getByLabel('Upload profile picture')).toBeFocused();
+});
+
+test('a choice shows every option as buttons, and Auto leaves it out (#176)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Choices');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  await profile.getByRole('tab', { name: 'Style' }).click();
+  const size = profile.getByRole('radiogroup', { name: 'Size', exact: true });
+  await expect(size.getByRole('radio', { name: 'Auto' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  );
+  await size.getByRole('radio', { name: 'Large' }).click();
+  await expect(size.getByRole('radio', { name: 'Large' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  );
+  await saved(page);
+  await seePreview(page);
+  const block = page.locator(
+    '[data-preview-screen] [data-block="creator-header"]'
+  );
+  await expect(block).toHaveAttribute('data-block-size', 'lg');
+
+  // Arrow keys move along and pick; Auto takes the size off again.
+  await page.goto(`/sites/${id}/edit`);
+  await profile.getByRole('tab', { name: 'Style' }).click();
+  await size.getByRole('radio', { name: 'Large' }).focus();
+  await page.keyboard.press('Home');
+  await expect(size.getByRole('radio', { name: 'Auto' })).toBeFocused();
+  await expect(size.getByRole('radio', { name: 'Auto' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  );
+  await saved(page);
+
+  // Colours are swatches of the page's own colours, named by their option.
+  await expect(
+    profile
+      .getByRole('radiogroup', { name: 'Colours', exact: true })
+      .getByRole('radio', { name: 'Accent' })
+  ).toBeVisible();
+  await expectNoA11yViolations(page);
+
+  await seePreview(page);
+  await expect(block).not.toHaveAttribute('data-block-size', 'lg');
+});
+
+test('switches, chips, and settings that show once another is set (#177)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Switches');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  const tick = profile.getByRole('switch', { name: 'Verified tick' });
+  const words = profile.getByLabel('What screen readers say for the tick');
+  await expect(tick).toHaveAttribute('aria-checked', 'false');
+  await expect(words).toHaveCount(0);
+  await tick.click();
+  await expect(tick).toHaveAttribute('aria-checked', 'true');
+  await expect(words).toBeVisible();
+  await saved(page);
+  // The row's label switches it too.
+  await profile.getByText('Verified tick', { exact: true }).click();
+  await expect(tick).toHaveAttribute('aria-checked', 'false');
+  await expect(words).toHaveCount(0);
+  await saved(page);
+
+  await profile.getByRole('tab', { name: 'More' }).click();
+  const hideOn = profile.getByRole('group', { name: 'Hide on', exact: true });
+  const phones = hideOn.getByRole('button', { name: 'Phones' });
+  await expect(phones).toHaveAttribute('aria-pressed', 'false');
+  await phones.click();
+  await expect(phones).toHaveAttribute('aria-pressed', 'true');
+  await saved(page);
+  await expectNoA11yViolations(page);
+});
+
+test('a ranged number is a slider, and a colour opens the page’s colours (#178)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Sliders');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  await profile.getByRole('tab', { name: 'Style' }).click();
+
+  // The slider and its box move together; arrows move the slider.
+  const size = profile.getByRole('slider', { name: 'Picture size' });
+  const exact = profile
+    .locator('[data-setting="avatarSize"]')
+    .getByRole('spinbutton', { name: 'Exact value' });
+  await expect(size).toHaveValue('76');
+  await size.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(size).toHaveValue('80');
+  await expect(exact).toHaveValue('80');
+  await exact.fill('120');
+  await expect(size).toHaveValue('120');
+  await saved(page);
+
+  // The swatch opens the page's colours; Escape gives focus back.
+  const tint = profile.locator('[data-setting="nameTint"]');
+  const swatch = tint.getByRole('button', { name: 'Choose a colour' });
+  const code = profile.getByLabel('Own name colour', { exact: true });
+  await swatch.click();
+  const colours = page.getByRole('dialog', { name: 'Own name colour' });
+  await expect(colours).toBeVisible();
+  await expectNoA11yViolations(page);
+  await page.keyboard.press('Escape');
+  await expect(colours).toBeHidden();
+  await expect(swatch).toBeFocused();
+  await page.keyboard.press('Enter');
+  await colours.getByRole('button', { name: 'Accent' }).click();
+  await expect(colours).toBeHidden();
+  await expect(code).toHaveValue(/^#[0-9a-f]{6}$/);
+  await saved(page);
+
+  // A typed code is kept as typed; one that can't be read says so.
+  await code.fill('#zz0000');
+  await code.blur();
+  await expect(tint.getByText(/isn’t a colour code/)).toBeVisible();
+  await code.fill('#123456');
+  await saved(page);
+  await page.reload();
+  await profile.getByRole('tab', { name: 'Style' }).click();
+  await expect(code).toHaveValue('#123456');
+  await expect(
+    profile.getByRole('slider', { name: 'Picture size' })
+  ).toHaveValue('120');
+
+  await seePreview(page);
+  await expect(
+    page
+      .locator('[data-preview-screen] [data-block="creator-header"]')
+      .locator('[data-edit="avatar"]')
+  ).toHaveAttribute('style', /width:\s*120px/);
+});
+
+test('a list is one line per item, moved by drag or Up and Down (#180)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Lists');
+  await page.goto(`/sites/${id}/edit`);
+  const links = page.getByRole('button', { name: 'Links', exact: true });
+  if ((await links.getAttribute('aria-expanded')) !== 'true')
+    await links.click();
+  const section = page.locator('[data-editor-block="link-list"]');
+  const add = section.getByRole('button', { name: 'Add link', exact: true });
+  // Each new link opens with its title box focused; the one before folds.
+  for (const [i, title] of ['Cakes', 'Bread', 'Tea'].entries()) {
+    await add.click();
+    const box = section
+      .locator(`[data-setting="links.${i}.label"]`)
+      .getByLabel(/^Title/);
+    await expect(box).toBeFocused();
+    await box.fill(title);
+    await section
+      .locator(`[data-setting="links.${i}.href"]`)
+      .getByLabel(/^Address/)
+      .fill(`https://example.com/${title.toLowerCase()}`);
+  }
+  await saved(page);
+  const items = section.locator('[data-list-item]');
+  await expect(items).toHaveCount(3);
+  await expect(items.nth(0).locator('summary')).toContainText('Cakes');
+  await expect(items.nth(0).locator('summary')).toContainText(
+    'example.com/cakes'
+  );
+  await expect(section.locator('details[open]')).toHaveCount(1);
+  await expectNoA11yViolations(page);
+
+  // Up moves the open one, and says where it went.
+  await section.getByRole('button', { name: 'Move link 3 up' }).click();
+  await expect(section.locator('[data-list-said]')).toHaveText(
+    'Link 3 moved to place 2 of 3.'
+  );
+  await expect(items.nth(1).locator('summary')).toContainText('Tea');
+  await expect(items.nth(1).locator('details')).toHaveAttribute('open', '');
+  await saved(page);
+
+  // The handle drags one to the top.
+  await items
+    .nth(1)
+    .locator('[data-drag-handle]')
+    .dragTo(items.nth(0).locator('summary'), {
+      targetPosition: { x: 40, y: 4 },
+    });
+  await expect(items.nth(0).locator('summary')).toContainText('Tea');
+  await saved(page);
+  await seePreview(page);
+  const preview = page.locator(
+    '[data-preview-screen] [data-block="link-list"]'
+  );
+  await expect(preview.getByRole('link').first()).toContainText('Tea');
+
+  // A link picked on the page opens its item, with its address focused.
+  await preview
+    .locator('[data-edit="links.2.href"]')
+    .click({ position: { x: 4, y: 4 } });
+  await expect(
+    section.locator('[data-setting="links.2.href"]').getByLabel(/^Address/)
+  ).toBeFocused();
+  await expect(items.nth(2).locator('details')).toHaveAttribute('open', '');
+});
+
+test('a long item title ends in … inside its panel, with its open arrow in view (#293)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Long quotes');
+  await page.goto(`/sites/${id}/edit`);
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  const sheet = page.getByRole('dialog', {
+    name: 'Add a section',
+    exact: true,
+  });
+  await sheet.getByLabel('Find a section').fill('testimonials');
+  await sheet.locator('[data-section="testimonials"]').click();
+  await expect(sheet).toBeHidden();
+  const section = page.locator('[data-editor-block="testimonials"]');
+  await section.getByRole('button', { name: 'Add quote', exact: true }).click();
+  await section
+    .locator('[data-setting="items.0.quote"]')
+    .locator('textarea, input')
+    .first()
+    .fill('Every class left me calmer and stronger than the last. '.repeat(4));
+  await section
+    .locator('[data-setting="items.0.name"]')
+    .locator('input')
+    .first()
+    .fill('Asha');
+  await saved(page);
+
+  const item = section.locator('[data-list-item="0"]');
+  const row = item.locator('summary');
+  const title = row.locator('span.truncate').first();
+  // The title is cut short with "…" rather than widening the list.
+  expect(await title.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
+    true
+  );
+  const panel = await section.boundingBox();
+  const line = await row.boundingBox();
+  const arrow = await row.locator('svg').last().boundingBox();
+  if (!panel || !line || !arrow) throw new Error('the list isn’t drawn');
+  const right = panel.x + panel.width;
+  expect(line.x + line.width).toBeLessThanOrEqual(right + 1);
+  expect(arrow.x + arrow.width).toBeLessThanOrEqual(right + 1);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    )
+  ).toBe(true);
+});
+
+test('a group is one row that says what it holds, and opens (#181)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'Groups');
+  await page.goto(`/sites/${id}/edit`);
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  const sheet = page.getByRole('dialog', {
+    name: 'Add a section',
+    exact: true,
+  });
+  await sheet.getByLabel('Find a section').fill('save contact');
+  await sheet.locator('[data-section="save-contact"]').click();
+  await expect(sheet).toBeHidden();
+  const section = page.locator('[data-editor-block="save-contact"]');
+  const card = section.locator('[data-setting="contact"] details');
+  await expect(card.locator('summary')).toContainText('Contact card');
+  await expect(card.locator('summary')).toContainText('Not set');
+  await expect(card).not.toHaveAttribute('open', '');
+
+  await card.locator('summary').click();
+  await expect(card).toHaveAttribute('open', '');
+  await card.getByLabel(/^Name/).fill('Asha Rao');
+  await card.getByLabel(/^Phone/).fill('+91 98765 43210');
+  await expect(card.locator('summary')).toContainText('Asha Rao · 1 more set');
+  // An address ui's checker refuses says so once the box is left (#261).
+  const email = card.getByLabel(/^Email/);
+  await email.fill('not an email');
+  await email.blur();
+  await expect(email).toHaveAttribute('aria-invalid', 'true');
+  await expect(card).toContainText('That isn’t an email address.');
+  await email.fill('');
+  await expect(email).not.toHaveAttribute('aria-invalid', 'true');
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  // Folded again, a part picked on the page opens it and focuses its box.
+  await card.locator('summary').click();
+  await expect(card).not.toHaveAttribute('open', '');
+  await seePreview(page);
+  const button = page
+    .locator('[data-preview-screen] [data-block="save-contact"]')
+    .locator('[data-edit="contact"]');
+  // In the middle of the screen, clear of the phone's bar at the bottom.
+  await button.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const box = await button.boundingBox();
+  // Its lower right corner: the middle is the button's words, which are
+  // typed on, and on a phone the section's bar covers its top.
+  await button.click({
+    position: { x: (box?.width ?? 8) - 4, y: (box?.height ?? 8) - 4 },
+  });
+  await expect(card).toHaveAttribute('open', '');
+  await expect(card.getByLabel(/^Name/)).toBeFocused();
+});
+
+test('on a phone, an open section fits the screen, keeps its tabs in view and passes axe (#182)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const id = await makeSite(page, 'Phone');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  const sideways = () =>
+    page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth
+    );
+  for (const name of ['Content', 'Style', 'More']) {
+    await profile.getByRole('tab', { name }).click();
+    await expect(profile.getByRole('tab', { name })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+    // Nothing on the tab pushes the page wider than the phone.
+    expect(await sideways(), `${name} scrolls sideways`).toBeLessThanOrEqual(0);
+    await expectNoA11yViolations(page, '[data-editor-block="creator-header"]');
+  }
+
+  // A row's label sits above its box at this width.
+  await profile.getByRole('tab', { name: 'Content' }).click();
+  const name = profile.getByLabel(/^Name \(needed\)$/);
+  const label = profile.locator('label', { hasText: /^Name/ }).first();
+  const [box, words] = await Promise.all([
+    name.boundingBox(),
+    label.boundingBox(),
+  ]);
+  expect(words!.y + words!.height).toBeLessThanOrEqual(box!.y + 1);
+
+  // Scrolled down the tab, the tabs stay at the top of the screen.
+  await profile.getByRole('tab', { name: 'Style' }).click();
+  await page.evaluate(() => window.scrollBy(0, 600));
+  const tabs = await profile.getByRole('tablist').boundingBox();
+  expect(tabs!.y).toBeGreaterThanOrEqual(0);
+  expect(tabs!.y).toBeLessThan(40);
+
+  // The colours pop over inside the screen: low on the screen, above
+  // the swatch.
+  const swatch = profile
+    .locator('[data-setting="nameTint"]')
+    .getByRole('button', { name: 'Choose a colour' });
+  await swatch.evaluate((one) =>
+    window.scrollBy(0, one.getBoundingClientRect().top - 600)
+  );
+  const under = (await swatch.boundingBox())!;
+  await swatch.click();
+  const colours = page.getByRole('dialog', { name: 'Own name colour' });
+  await expect(colours).toBeVisible();
+  const pop = (await colours.boundingBox())!;
+  expect(pop.x).toBeGreaterThanOrEqual(0);
+  expect(pop.x + pop.width).toBeLessThanOrEqual(360);
+  expect(pop.y).toBeGreaterThanOrEqual(0);
+  expect(pop.y + pop.height).toBeLessThanOrEqual(under.y);
+  await page.keyboard.press('Escape');
 });

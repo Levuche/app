@@ -119,7 +119,7 @@ async function fetchChecked(
 }
 
 /** Up to `limit` bytes of a body, or null when it holds more and `whole`. */
-async function readUpTo(
+export async function readUpTo(
   response: Response,
   limit: number,
   whole: boolean,
@@ -417,4 +417,35 @@ export function fillLinkCard(
   }
   if (empty('favicon')) set('favicon', read.favicon);
   return changed ? next : null;
+}
+
+/**
+ * A link card's settings with what its page says now (#5), for "Read the
+ * page again": the title, line, picture and icon the page gives replace the
+ * card's, and whatever the page leaves out stays as it was. A new picture
+ * drops the old picture's description unless the page gives one. Null when
+ * nothing changes.
+ */
+export function refreshLinkCard(
+  props: Record<string, unknown>,
+  read: {
+    title?: string;
+    detail?: string;
+    image?: string;
+    imageAlt?: string;
+    favicon?: string;
+  }
+): Record<string, unknown> | null {
+  const next = { ...props };
+  for (const name of ['title', 'detail', 'favicon'] as const)
+    if (read[name]) next[name] = read[name];
+  if (read.image && read.image !== props.image) {
+    next.image = read.image;
+    if (read.imageAlt) next.imageAlt = read.imageAlt;
+    else delete next.imageAlt;
+  } else if (read.image && read.imageAlt) next.imageAlt = read.imageAlt;
+  const same = (Object.keys({ ...props, ...next }) as string[]).every(
+    (name) => props[name] === next[name]
+  );
+  return same ? null : next;
 }

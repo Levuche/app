@@ -3,7 +3,12 @@
  * listed here shows as "Needs a fix", with a link to the block in the
  * editor (or its Design tab), and publishing waits until the list is empty.
  */
-import { contrastIssues, isSafeHref, pageBackgroundIssues } from '@levuche/ui';
+import {
+  anchorId,
+  contrastIssues,
+  isSafeHref,
+  pageBackgroundIssues,
+} from '@levuche/ui';
 import {
   blockPanel,
   blockProblems,
@@ -13,6 +18,7 @@ import {
 import type { AgentChange, SiteSnapshot } from './db.ts';
 import { designTheme, readDesign, type PageDesign } from './design.ts';
 import { privacyReminder, type WrittenPolicy } from './legal.ts';
+import { saleNote } from './selling/sale-note.ts';
 import { appUrl } from './site.ts';
 
 export interface NeedsFix {
@@ -73,6 +79,19 @@ export function designProblems(design: PageDesign): string[] {
 }
 
 /**
+ * The name a jump link (#name) uses to reach this section, as the live page
+ * writes it, or '' when the section has none.
+ */
+export function linkName(type: string, props: unknown): string {
+  const field = blockPanel(type)?.settings.find((one) => one.name === 'id');
+  const value =
+    field && props && typeof props === 'object'
+      ? (props as Record<string, unknown>).id
+      : undefined;
+  return typeof value === 'string' ? anchorId(value) : '';
+}
+
+/**
  * The draft's problems. `kept` is the uploaded pictures still kept for the
  * page (keptFiles); without it, pictures aren't checked.
  */
@@ -82,8 +101,16 @@ export function publishProblems(
 ): NeedsFix[] {
   const fixes: NeedsFix[] = [];
   for (const page of draft.pages) {
+    // A jump link reaches only the first section with its name (#246).
+    const anchors = new Set<string>();
     for (const block of page.blocks) {
       const problems = [...blockProblems(block.type, block.props)];
+      const anchor = linkName(block.type, block.props);
+      if (anchor && anchors.has(anchor))
+        problems.push(
+          `“#${anchor}” already takes visitors to another section on this page. Give this one another name for links.`
+        );
+      if (anchor) anchors.add(anchor);
       if (kept && ownFiles(block.props).some((id) => !kept.has(id)))
         problems.push(MISSING_PICTURE);
       if (problems.length)
@@ -138,6 +165,11 @@ export interface AgentChangeLine {
   what: 'added' | 'changed' | 'removed' | 'reordered' | 'layout' | 'site';
   /** Where the section's links really go, so nothing hides behind words. */
   links: string[];
+  /**
+   * A selling section that isn't on sale (#193): "Not on sale yet · added
+   * by your assistant" for one an agent added, else "Not on sale yet".
+   */
+  sale?: string;
 }
 
 /** The most links shown for one section on the Publish sheet. */
@@ -236,13 +268,15 @@ export function agentChangeLines(
   }
   return [...lines.values()].map((line) => {
     const now = line.blockId ? blocks.get(line.blockId) : undefined;
-    return now
-      ? {
-          ...line,
-          links: [
-            ...new Set(linkAddresses(now.block.type, now.block.props)),
-          ].slice(0, AGENT_LINKS_SHOWN),
-        }
-      : line;
+    if (!now) return line;
+    const sale = saleNote(now.block, line.what === 'added');
+    return {
+      ...line,
+      links: [...new Set(linkAddresses(now.block.type, now.block.props))].slice(
+        0,
+        AGENT_LINKS_SHOWN
+      ),
+      ...(sale ? { sale } : {}),
+    };
   });
 }

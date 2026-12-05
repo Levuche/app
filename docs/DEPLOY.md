@@ -18,7 +18,10 @@ GitHub Actions, the same way as the website (Levuche/website, docs/DEPLOY.md).
   runs the end-to-end tests against it.
 
 Every page sends `noindex` and `robots.txt` blocks every crawler: the app is
-for signed-in creators, not for search.
+for signed-in creators, not for search. On `app.levuche.com` only,
+`robots.txt` allows the public agent files (`/.well-known/`,
+`/mcp/server-card`, `/api/agent/tools`), so agents' fetch tools can read
+them ([AGENTS.md](AGENTS.md)); app-dev and previews block everything.
 
 Nothing secret goes in the repo. Don't also connect the repo to Cloudflare's
 own Git builds (Workers Builds), or every push would deploy twice.
@@ -88,6 +91,14 @@ The sites Worker (`sites/`, [SITES.md](SITES.md)) deploys with the app:
    Creator pages run no scripts, so the beacon it adds would only be
    blocked. The Worker sends `no-transform`, which stops it being added
    anyway, so this keeps the dashboard honest rather than fixing pages.
+5. **Analytics Engine** (#167, #245). The sites Worker writes each page view
+   and click to an Analytics Engine dataset: `levuche_page_stats` from
+   `main` and `levuche_page_stats_dev` from `dev` (`PAGE_STATS` in
+   `sites/wrangler.jsonc`, [SITES.md](SITES.md)). Turn Analytics Engine on
+   once for the account (Workers & Pages > Analytics Engine); the datasets
+   are made on the first write. Until it's on, Cloudflare refuses the sites
+   Worker's deploy with error 10089 and the Worker keeps its last version.
+   It is on in the Levuche account.
 
 ## Security headers
 
@@ -152,6 +163,21 @@ npx wrangler secret put BUILDBASE_API_TOKEN
 npx wrangler secret put REPORT_ALERT_TO
 ```
 
+Selling (#186) is off on a deploy unless its `SELLING` variable is `on`
+(a plain variable, not a secret). Even then a page sells only once staff put
+it in the selling pilot on `/staff` and turn the kill switch on there. For
+the staff pause to pause a page's seller in Buildbase too, the API role of
+`BUILDBASE_API_TOKEN` also needs admin rights for marketplace sellers;
+without them the pause still works on levuche.page and `/staff` says the
+seller was not paused.
+
+`STRIPE_FEE_ESTIMATE` (a plain variable, #198) is Stripe's processing fee
+estimate the app takes off each sale when it shows a creator "You get
+about": JSON `{"percentBps":…,"fixedMinor":…,"currency":"usd"}`, set by the
+owner. Levuche's own fee is never set here: it comes from Buildbase's fee
+rule at runtime. Unset, the nets aren't shown. `SELLER_TERMS_VERSIONS` is
+read only by test builds (`e2e/e2e.env`); leave it unset on a deploy.
+
 ## Deploying again
 
 **Actions** > **Deploy to Cloudflare** > **Run workflow**, then pick `dev` or
@@ -167,3 +193,47 @@ loads only on app.levuche.com; app-dev uses the dev client and stays
 untracked unless a tag is attached there too. The cookie banner asks before
 anything sets a cookie (Google tags start in Consent Mode with cookies off),
 and "Cookie settings" in the account menu opens it again.
+
+Microsoft Clarity is a tag in the same place, attached to the dev client
+first. Its hosts are in the CSP (`scripts.clarity.ms`, `*.clarity.ms`),
+which the SDK's own list misses.
+
+## Errors (New Relic)
+
+Errors and page timings from creators' browsers go to New Relic Browser
+(`src/lib/new-relic.ts`), the way Buildbase's own console does it. It is
+off until these repository variables are set; the dev deploy job passes
+them, production doesn't yet:
+
+| Variable                | What                                                 |
+| ----------------------- | ---------------------------------------------------- |
+| `NEW_RELIC_ACCOUNT_ID`  | the New Relic account id (a number)                  |
+| `NEW_RELIC_BROWSER_KEY` | the browser license key, `NRJS-…` (public by design) |
+| `NEW_RELIC_APP_ID`      | the app's own browser application id (a number)      |
+| `NEW_RELIC_REGION`      | `eu` for an EU account; empty for US                 |
+
+They come from New Relic's browser app setup ("copy/paste" method). The
+agent sets no cookies and records no sessions, so it isn't behind the
+cookie banner. It hides draft and upload tokens before anything leaves the
+page. `src/app/error.tsx` and `src/app/global-error.tsx` send the error
+with where it was caught and the code the page shows.
+
+Readable stack traces (#165): with the GitHub secret
+`NEW_RELIC_USER_API_KEY` (a New Relic **user** key) set, the dev build
+makes browser source maps, `scripts/new-relic-sourcemaps.mjs` sends them to
+New Relic, and deletes every `.map` before the deploy, so none is served.
+Without the secret no maps are built. A failed upload never stops a deploy.
+
+Server errors from the Workers stay in Cloudflare's Workers observability.
+Sending them to New Relic too is a Cloudflare setting, not code: see #204.
+
+## Live chat (Crisp)
+
+"Chat with us" in the account menu opens Crisp (`src/lib/crisp.ts`), the
+way Buildbase's console offers it. It shows only when the repository
+variable `CRISP_WEBSITE_ID` is set (Crisp > Settings > Website settings >
+Setup instructions, a public id); the dev deploy job passes it, production
+doesn't yet. Crisp loads on the first press, so nobody who never chats gets
+its cookies. It is told the Buildbase user id, never an email or a name,
+and signing out resets its session. Its hosts are in the CSP
+(`client.crisp.chat`, `*.crisp.chat` over https and wss).

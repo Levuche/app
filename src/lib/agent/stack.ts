@@ -15,8 +15,9 @@ import { appUrl } from '@/lib/site';
 import { agentCallsUsedUp } from '@/lib/limiters';
 import { database, fileBucket } from '@/lib/sites';
 import { agentRevocations } from './revocations';
-import { agentTools, BUILTIN_TOOLS, MCP_PATH } from './catalog';
-import { agentPrompts } from './prompts';
+import { agentTools, BUILTIN_TOOLS, MCP_PATH, MCP_SERVER } from './catalog';
+import { GROUP_SCOPES } from './held';
+import { agentPrompts, LEVUCHE_INSTRUCTIONS } from './prompts';
 import { type AgentContext, SCOPES } from './tools';
 
 export { MCP_PATH };
@@ -66,24 +67,31 @@ export async function agentStack(): Promise<AgentStack | null> {
     environment: buildbase.environment,
     siteUrl: appUrl,
     secret: systemSecret,
-    site: {
-      name: 'Levuche',
-      description:
-        'Build and edit your Levuche creator page. Changes stay in your draft until you press Publish in Levuche.',
-    },
+    site: { name: 'Levuche', description: MCP_SERVER.description },
     discovery: { a2aCard: false, personalAgent: false },
     mcp: {
       path: MCP_PATH,
-      serverInfo: { name: 'levuche', version: '0.1.0' },
+      serverInfo: { name: MCP_SERVER.name, version: MCP_SERVER.version },
       // catalog.ts lists them, so GET /api/agent/tools shows the same.
       tools: agentTools,
       builtinTools: { include: [...BUILTIN_TOOLS] },
-      scopes: [SCOPES.read, SCOPES.edit],
+      scopes: [
+        SCOPES.read,
+        SCOPES.edit,
+        GROUP_SCOPES.live,
+        GROUP_SCOPES.manage,
+        GROUP_SCOPES.delete,
+        GROUP_SCOPES.team,
+        GROUP_SCOPES.billing,
+      ],
       auth: {
         resourceMetadataUrl: verifier.resourceMetadataUrl,
         // A tool needing a permission the agent wasn't given stays listed,
         // and calling it asks the creator for that permission.
         stepUp: true,
+        // A first sign-in asks only to read and change drafts; each group
+        // beyond the draft is asked for the first time a call needs it.
+        challengeScope: [SCOPES.read, SCOPES.edit],
         async verify(token, request) {
           const auth = await verifier.verify(token, request);
           if (!auth?.userId || !auth.sessionId) return null;
@@ -105,6 +113,7 @@ export async function agentStack(): Promise<AgentStack | null> {
         },
       },
       handler: {
+        instructions: LEVUCHE_INSTRUCTIONS,
         prompts: agentPrompts,
         context: async (): Promise<AgentContext> => ({
           db: await database(),

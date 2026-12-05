@@ -7,6 +7,8 @@
 import type { IWorkspace, ScopedActions } from '@buildbase/sdk';
 import type { D1Database } from '@cloudflare/workers-types';
 import { isPaid } from '../billing.ts';
+import { ownedPacks } from '../owned-packs.ts';
+import type { OwnedPacks } from '../packs.ts';
 import { type Site, siteStore } from '../db.ts';
 
 /** The app's own Buildbase permission to change a site: admins and editors. */
@@ -15,11 +17,16 @@ export const SITE_EDIT = 'app:site:edit';
 /** A workspace id: 24 hex characters. */
 export const isWorkspaceId = (value: string) => /^[0-9a-f]{24}$/.test(value);
 
-/** The Buildbase calls a site check needs, for this session. */
+/**
+ * The Buildbase calls a site check needs, for this session, and the two a
+ * new page needs (making its workspace, and removing it again if the page
+ * can't be made).
+ */
 export type WorkspaceActions = Pick<
   ScopedActions['workspace'],
   'list' | 'get' | 'permissions'
->;
+> &
+  Partial<Pick<ScopedActions['workspace'], 'create' | 'delete'>>;
 
 /** Who is acting: the creator, from the dashboard or through an agent. */
 export interface Actor {
@@ -30,6 +37,10 @@ export interface Actor {
   clientId?: string;
   /** Buildbase, as this creator's session. */
   workspace: WorkspaceActions;
+  /** Buildbase's team calls, as this creator's session, where they're needed. */
+  team?: Pick<ScopedActions, 'users' | 'invitations'>;
+  /** Buildbase's add-on calls, to buy a page, where they're needed. */
+  addOns?: ScopedActions['addOns'];
 }
 
 export type ActorSite = Site &
@@ -73,9 +84,13 @@ export type SiteAccess =
       role: string;
       /** Whether the site has been bought (#19): it can't go live until then. */
       paid: boolean;
+      /** The section packs it owns (#196), read with strictAbsent. */
+      packs: OwnedPacks;
       /** A permission as Buildbase resolves it; admins hold every one. */
       can: (permission: string) => boolean;
       store: ReturnType<typeof siteStore>;
+      /** The workspace's members' user ids (the selling checks' holder). */
+      members: ReadonlySet<string>;
     }
   | {
       ok: false;
@@ -125,8 +140,14 @@ export async function siteAccess(
     site: withWorkspace(site, workspace),
     role,
     paid: isPaid(workspace),
+    packs: ownedPacks(workspace.entitlement),
     can: (permission) =>
       role === 'admin' || me.permissions.includes(permission),
     store,
+    members: new Set(
+      (workspace.users ?? []).map(
+        (user) => (user as { id?: string }).id ?? user._id
+      )
+    ),
   };
 }

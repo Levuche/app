@@ -138,11 +138,11 @@ test('a page that only looks like a profile is a plain link', () => {
   assert.equal(socialProfile('https://example.com/@riya'), null);
 });
 
-test('any other page is a link first, or a card, booking page, map or code', () => {
+test('any other page is a link first, or a card, map or code', () => {
   const choices = linkChoices('https://www.example.com/cakes');
   assert.deepEqual(
     choices.map((c) => c.type),
-    ['link-list', 'link-card', 'booking-embed', 'map-card', 'qr-code']
+    ['link-list', 'link-card', 'map-card', 'qr-code']
   );
   assert.deepEqual(choices[0].props, {
     links: [{ label: 'example.com', href: 'https://www.example.com/cakes' }],
@@ -152,13 +152,37 @@ test('any other page is a link first, or a card, booking page, map or code', () 
     href: 'https://www.example.com/cakes',
     title: 'example.com',
   });
-  // A booking page shows in a frame, which takes https only.
-  assert.deepEqual(types('http://example.com/book'), [
+  // A page that isn't a booking service's isn't offered as one (#249).
+  assert.deepEqual(types('https://example.com/book'), [
     'link-list',
     'link-card',
     'map-card',
     'qr-code',
   ]);
+});
+
+test('a booking service’s page is a booking page first (#249)', () => {
+  for (const link of [
+    'https://calendly.com/riya/30min',
+    'https://cal.com/riya',
+    'https://riya.as.me/',
+    'https://book.squareup.com/appointments/abc123',
+    'https://calendar.app.google/AbCdEf123',
+  ]) {
+    const choices = linkChoices(link);
+    assert.equal(choices[0].type, 'booking-embed', link);
+    assert.deepEqual(choices[0].props, { src: link });
+    assert.deepEqual(
+      choices.slice(1).map((c) => c.type),
+      ['link-list', 'link-card', 'map-card', 'qr-code'],
+      link
+    );
+  }
+  // A frame takes https only, so an http booking link is only a link.
+  assert.equal(
+    types('http://calendly.com/riya').includes('booking-embed'),
+    false
+  );
 });
 
 test('every choice is a block the editor saves, with the link kept', () => {

@@ -90,18 +90,21 @@ test('a short link can’t point at another short link on levuche.page', () => {
   for (const target of [
     'https://maya.levuche.page/go/other',
     'https://levuche.page/go/x',
+    // A dev page's short link, where the handle comes first (#292).
+    'https://sites-dev.levuche.com/maya/go/other',
   ])
     assert.match(
       checkShortLink({ name: 'a', target }, { isSafeHref }).errors?.target ??
         '',
       /not at another short link/
     );
-  assert.ok(
-    checkShortLink(
-      { name: 'a', target: 'https://maya.levuche.page/privacy' },
-      { isSafeHref }
-    ).fields
-  );
+  for (const target of [
+    'https://maya.levuche.page/privacy',
+    'https://sites-dev.levuche.com/maya/privacy',
+    // A dev page whose handle is "go" is a page, not a short link.
+    'https://sites-dev.levuche.com/go/privacy',
+  ])
+    assert.ok(checkShortLink({ name: 'a', target }, { isSafeHref }).fields);
 });
 
 test('tags are kept to one short line', () => {

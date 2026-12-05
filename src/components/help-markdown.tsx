@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Fragment } from 'react';
-import type { Block, Inline } from '@/lib/help';
+import { type Block, type Inline, PICTURE_SIZE } from '@/lib/help';
+import { onOurWebsite } from '@/lib/site';
 
 const link = 'text-lv-link font-semibold underline underline-offset-4';
 const code =
@@ -32,11 +33,12 @@ function Inlines({ inlines }: { inlines: Inline[] }) {
         );
       case 'link':
         // Guides and app paths stay in the app; an https address opens
-        // without passing on where the creator came from.
+        // without passing on where the creator came from. A guide's
+        // levuche.com links go to this environment's website (#292).
         return inline.href.startsWith('https://') ? (
           <a
             key={i}
-            href={inline.href}
+            href={onOurWebsite(inline.href)}
             rel="noopener noreferrer"
             className={link}
           >
@@ -104,6 +106,21 @@ export function HelpMarkdown({
           </List>
         );
       }
+      case 'picture':
+        return (
+          // eslint-disable-next-line @next/next/no-img-element -- a guide's own picture from public/, drawn at its size scaled to fit
+          <img
+            key={i}
+            src={block.src}
+            alt={block.alt}
+            width={PICTURE_SIZE.width}
+            height={PICTURE_SIZE.height}
+            loading="lazy"
+            decoding="async"
+            data-guide-picture
+            className="border-lv-border rounded-tile h-auto w-full max-w-full border-2"
+          />
+        );
       case 'code':
         return (
           <pre

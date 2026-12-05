@@ -3,8 +3,10 @@
 import { schemeTheme } from '@levuche/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SiteSettingButton } from '@/components/site-switcher';
+import { useTrackEvent } from '@/hooks/use-track-event';
 import type { Block } from '@/lib/db';
 import { designTheme, type DesignVersion, type PageDesign } from '@/lib/design';
+import { sizeBucket } from '@/lib/editor-events';
 import type { PageFrame } from '@/lib/page-layout';
 import { PagePreview } from '../page-preview';
 import { saveDesign, savePageFrame, type EditResult } from '../edit/actions';
@@ -54,7 +56,12 @@ export function BrandScreen({
   const [frame, setFrame] = useState(initialFrame);
   const [version, setVersion] = useState<DesignVersion>('light');
   const [save, setSave] = useState<Saving>({ kind: 'idle' });
-  const [upload] = useState(() => pictureUploader(workspaceId));
+  const send = useTrackEvent();
+  const [upload] = useState(() =>
+    pictureUploader(workspaceId, (bytes) =>
+      send('picture_uploaded', { size: sizeBucket(bytes) })
+    )
+  );
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const waiting = useRef(initialDesign);
   const pending = useRef(0);

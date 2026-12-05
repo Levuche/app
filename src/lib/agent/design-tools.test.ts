@@ -132,7 +132,16 @@ test('get_design reads the design, layouts, sharing and every choice', async () 
   assert.ok(answer.choices.looks.some((one) => one.look === 'night'));
   assert.deepEqual(
     answer.choices.fonts.map((one) => one.font),
-    ['plain', 'rounded', 'book', 'code']
+    [
+      'plain',
+      'rounded',
+      'book',
+      'code',
+      'heavy-plain',
+      'book-plain',
+      'rounded-plain',
+      'code-plain',
+    ]
   );
 });
 
@@ -157,6 +166,18 @@ test('set_design changes the look, colours, font and background as the tab does'
   assert.ok(site);
   const saved = readDesign(await store().theme(site.id));
   assert.equal(saved.look, 'soft');
+
+  // A light colour is kept as picked, with the shades the page uses (#247).
+  const yellow = await call<{ design: Design }>(setDesign, {
+    site_id: MINE,
+    buttons_and_links: '#fde047',
+  });
+  const shown = yellow.design.colours as Record<string, string>;
+  assert.equal(shown.buttons_and_links, '#fde047');
+  assert.match(shown.buttons_shown_as, /^#[0-9a-f]{6}$/);
+  assert.notEqual(shown.buttons_shown_as, '#fde047');
+  assert.match(shown.links_shown_as, /^#[0-9a-f]{6}$/);
+  await call(setDesign, { site_id: MINE, buttons_and_links: '#7b2ff7' });
 
   // Device's own light or dark: each version has its colours.
   const auto = await call<{ design: Design }>(setDesign, {

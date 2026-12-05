@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { expectNoA11yViolations } from './a11y';
 
 /*
@@ -12,6 +13,7 @@ const GUIDES = [
   'Signing in to Levuche',
   'Your pages',
   'Editing your page',
+  'Your brand',
   'Publishing your page',
   'Your policies',
   'Short links and QR codes',
@@ -232,6 +234,11 @@ test.describe('from the app', () => {
     await expect(
       page.getByRole('link', { name: 'Help: Editing your page' })
     ).toHaveAttribute('href', '/help/editing');
+
+    await page.goto(`${overview}/brand`);
+    await expect(
+      page.getByRole('link', { name: 'Help: Your brand' })
+    ).toHaveAttribute('href', '/help/brand');
 
     await page.goto(`${overview}/publish`);
     const help = page.getByRole('link', { name: 'Help: Publishing your page' });

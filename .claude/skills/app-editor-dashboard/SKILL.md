@@ -15,7 +15,7 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | Route                                     | File(s) in `src/app/`                                       | What                                                                  |
 | ----------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
 | `/`                                       | `(app)/page.tsx`                                            | 0 sites → `/new`; 1 → its Home; more → "Your sites" grid              |
-| `/new`                                    | `(app)/new/{page,new-site-form,actions}.tsx`                | name + handle with live check, `createSite`, then the Brand step      |
+| `/new`                                    | `(app)/new/{page,new-site-form,example-choice,actions}.tsx` | name + handle with live check, layout or example, `createSite`, Brand |
 | `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                          |
 | `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                           |
 | `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)               |
@@ -28,7 +28,37 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | `/draft/[token]`, `/preview`              |                                                             | private draft, sample page                                            |
 | `/help`, `/help/[guide]`                  | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                     |
 
-## Shell
+## Starting from an example (#171)
+
+`/new?example=<category>/<slug>` (levuche.com's "Make a page like this")
+shows `ExampleChoice` (name, theme colours, its sections, "Start blank
+instead") and sends `example` in a hidden field. `src/lib/example-start.ts`
+reads it (`exampleFrom`, anything unknown is the usual start) and
+`siteStart(name, example, layout)` gives `exampleStarter` (sections and design,
+lists empty, words, links, pictures and the verified tick gone) and
+`exampleTheme`, which `createSite` saves through `readDesign` and
+`setTheme`. Keep @levuche/ui out of `starter.ts`: `db.test.ts` imports it
+without the ui loader. The form sends the Buildbase event
+`start_from_example` with only the category. With an example the form
+leaves out the "Start with" layouts (the example decides the sections);
+without one, `siteStart` falls back to `starterBlocks(name, layout)`.
+Tests: `example-start.test.ts` and two in `e2e/editor.spec.ts`.
+
+Picking one (#172): with no `?example=`, `/new` shows `ExamplePicker`
+under the form (a blank start stays first and needs no tap): category pills
+(`aria-pressed`), six examples at a time, each a link to `?example=`
+keeping `?handle=`. The overview's `ExampleIdeas` card (editors, not while
+paused) shows three examples, the same for a site every time; each opens a
+`Sheet` with "Use this layout", which asks again, then
+`addExampleSections` adds the starter's sections to the end of the home
+page's draft (never a second header, never past `MAX_BLOCKS`, never
+published). `ExampleThumb` (`src/components/example-thumb.tsx`) draws an
+example at 390 px and scales it, inert and hidden from screen readers,
+only once it nears the screen; pictures come from `examplesOrigin`
+(`src/lib/site.ts`: levuche.com for production, dev.levuche.com otherwise).
+It draws the example's own links and buttons, so never put it inside a
+link or button: it sits beside one whose `after:absolute after:inset-0`
+covers the card, and tests find cards with `getByRole`, which skips it.
 
 - `src/app/layout.tsx`: ThemeProvider (`data-lv`), BuildbaseProvider,
   `@buildbase/sdk/css` then `globals.css`; body `bg-lv-bg text-lv-text`.
@@ -41,6 +71,13 @@ justify-between gap-4 border-b border-lv-border` with the `levuche`
   `onClick` (a link can't take `popoverTarget`) and opens the help panel
   (below); a new tab still gets the page.
 - Simple pages (sign in, errors, 404): `PageShell`, centred `max-w-form`.
+- The sign-in screen's button (`sign-in.tsx`) is off while the browser asks
+  Buildbase about a session, and reads "Signing in…" only once signing in
+  has started. Both words sit in one grid cell (the longer one invisible),
+  so the button keeps one width. Anything that waits on sign-in or loaded
+  data holds its final size meanwhile (`levuche-design-system`, Components).
+  The header is a fixed `h-14`, so the switcher's label settling never
+  moves the rest.
 
 ## Layout rules
 
@@ -58,6 +95,11 @@ flex w-full flex-1 flex-col gap-6">`. Form step: `max-w-form`. Editor:
   `text-copy` to `text-body`, `rounded-box p-box` to `rounded-card p-card`,
   `rounded-xl` to `rounded-tile`. `grep -rnE 'text-(section|item|copy|sm|xs)|rounded-box|p-box' src`
   should find nothing (app#87 merged with them and needed a fix).
+- A `<fieldset>` is as wide as its widest line unless it has `min-w-0`
+  (browsers give it `min-width: min-content`), so `truncate` inside it
+  never cuts: a long quote ran the settings list past its panel and hid
+  the item's arrow (#293). Give every fieldset in a flex or narrow column
+  `min-w-0`.
 - Fields: `border-lv-field-border` (3:1), never `border-lv-border`, which is
   for cards and dividers. Kit sets the focus ring; don't add one.
 - Card: `bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3
@@ -104,6 +146,16 @@ page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
 - In e2e, scope locators: `getByRole('navigation', { name: 'Your page' })`
   for tabs, `getByRole('main')` for a screen's own buttons.
 
+## Your pages (`/`, `src/app/(app)/page.tsx`)
+
+Only with two or more sites (none → `/new`, one → its Home). Each card
+(`[data-site-card=<workspaceId>]`, #25): the name linking to Home, the
+status badge (`SITE_STATUS`, "Deleted" for a deleted one, `[data-status]`),
+"Changes not live yet" when `hasDraftChanges` and a version is live, the
+address (a link only while live), "Version N, published <day>" or "Not
+published yet", and an **Edit** link (`Edit <name>`) to the editor, left
+off a deleted site. No whole-card link: the card holds several links.
+
 ## Home (`/sites/[workspaceId]`)
 
 Answers three things and nothing else: is my page up, what do I do next,
@@ -145,6 +197,27 @@ what's my link. Visits and clicks join as a fourth with #27.
   `useLinkStatus`), a spinner while the next screen loads. There's no
   `loading.tsx`: each screen draws its own `SiteTabs`, so one would blank
   the tabs.
+- Seller terms change card (#198, `terms-change.tsx`), editors only, first
+  in the left column: `section[data-terms-change=<version>]` "Seller terms
+  change on [date]" (after the date "Seller terms changed on [date]"), a
+  `[data-fee-rise]` line for a fee rise (PROPOSAL wording, 30 days'
+  notice, both for counsel), and "See what's changing" opening
+  `Sheet#terms-sheet`: `[data-terms-change-line]` items, one
+  `[data-section-net=<blockId>]` per live section on sale ("You get about
+  $X, from [date] $Y"), or `[data-terms-cant-show]`, the link to
+  `${site.websiteUrl}/seller-terms`, and Agree (a form for
+  `terms-actions.ts` `agreeToSellerTerms`, which recomputes the card and
+  records one `consents` row with the fee shown; `BILLING_MANAGE` only,
+  others read "ask an admin"). Agree shows only when the card is `ready`
+  (the new fee is readable in Buildbase). The outcome is
+  `?done=terms-agreed|terms-changed|terms-failed`, a
+  `p[role=status][data-terms-outcome]`. The card comes from
+  `loadTermsChange` (`src/lib/selling.ts`) and `termsChangeCard`
+  (`src/lib/selling/terms-change.ts`): no card and no Buildbase read for a
+  page that never agreed to the Seller terms. Nets use
+  `feeSplitForNow` (`src/lib/selling/fees.ts`, Buildbase's rule plus the
+  deploy's `STRIPE_FEE_ESTIMATE`), which kit's `feeSplit` replaces.
+  e2e: `seller-terms.spec.ts`, with the stand-in's `/e2e/fee-rule`.
 - "Your link" card: address (a link when live), `status.detail`,
   `CopyAddress` with `share` (primary when nothing else is next, outline
   otherwise; none until live). `PausedNotice` when paused.
@@ -155,6 +228,22 @@ what's my link. Visits and clicks join as a fourth with #27.
 - Not on Home (moved to Settings): name, teammates, billing, sharing look,
   policies, search, taking the page down. No Edit or Publish buttons: the
   Page tab is one tap away.
+
+## Starting layouts (`/new`, #18)
+
+- `src/lib/starter.ts`: `STARTING_LAYOUTS` (links, the default; video;
+  shop; minimal), each a list of block types after the `creator-header`.
+  `starterBlocks(name, layout)` fills in only the page name; every required
+  list starts empty, so a new page has nothing of the creator's own
+  (`hasOwnContent` stays false) and publish asks for each empty section.
+- The form's `[data-starting-layouts]` fieldset: native radios named
+  `layout`, each with `aria-label` set to the layout's name and its hint as
+  the description, a small drawing (`Sketch`) of the sections. Works before
+  script loads; `createSite` reads it with `startingLayout()`, which falls
+  back to links for anything the form never offered.
+- Not yet: a single pack layout (packs, #32), a shop that sells (#28) and
+  per-screen layouts (#9). The agents' `create_site` still uses the default
+  layout.
 
 ## Settings (`/sites/[workspaceId]/settings`)
 
@@ -173,7 +262,9 @@ what's my link. Visits and clicks join as a fourth with #27.
   form (`addShortLink`); a note when the page isn't live),
   **policies** (`PolicyCards`, `policies/policy-cards.tsx`; viewers
   see the cards with no forms), **payment** (`BILLING_VIEW` only, "Bought" / "Not bought
-  yet", Buildbase's subscription tab). Then **More**, closed, holding
+  yet", Buildbase's subscription tab), **packs** ("Section packs",
+  `section-packs.tsx`, #196: owned and available packs; see Buying below).
+  Then **More**, closed, holding
   `Part`s (`data-more`, h2): team, versions (`EarlierVersions`), private
   (`PrivateLink`, both in `versions.tsx`), tags (`TagLinksSetting`), search
   (`SearchSetting`), visibility (admins, live or taken down: "Take your
@@ -190,7 +281,8 @@ what's my link. Visits and clicks join as a fourth with #27.
   `#<id>` to scroll. Actions that land here (rollback, private link) use
   `done(..., 'versions')` in `publish/actions.ts`, which redirects to
   `settings?open=versions&done=…`; `outcome()` (`publish/outcome.ts`) words
-  the status line for both screens.
+  the status line for both screens; a pack's `done=pack-…` is worded first
+  by `packOutcome` (`src/lib/packs.ts`).
 - `SiteSettingButton` (`site-switcher.tsx`) is an outline button that opens
   a Buildbase settings tab ('general', 'users', 'subscription'), disabled
   until Buildbase's current workspace is this site. Don't redesign those
@@ -228,14 +320,24 @@ what's my link. Visits and clicks join as a fourth with #27.
   tab). It picks a look (`[data-look]` tiles over `SITE_LOOK_NAMES`), two
   colours ("Buttons and links", "Page background"), a page background
   (`[data-page-backgrounds]`, `PAGE_BACKGROUNDS`: Plain, Glow, Fade, Two
-  colours, Dots, Grid, and "Where the glow starts" for a glow, "Which way
+  colours, Dots, Grid, Stars, and "Where the glow starts" for a glow, "Which way
   it runs" (`GRADIENT_ANGLES`) and the checkbox "Drift across once as the
   page opens" (`[data-gradient-move]`, `withGradientMove`: ui's
   `move`, a 4.8 s drift behind `prefers-reduced-motion: no-preference`, so
-  it needs no pause button and no script) for Two colours; then "A picture", with
+  it needs no pause button and no script) for Two colours; the checkbox
+  "Twinkle as the page opens" (`[data-stars-twinkle]`, `withStarsTwinkle`,
+  on by default, at opacity 24) for Stars, ui's `stars` pattern drawn as a
+  mask on the page's `::before`, so its computed `background-image` stays
+  `none` and a test reads the `::before` mask instead; then "A picture", with
   `[data-page-picture]` holding "Pick one of ours" (`[data-ready-pictures]`,
   `BACKGROUND_PICTURES`), the upload, "Page colour over it" and "Which part
-  shows"), a font (`DESIGN_FONTS`)
+  shows"), a font (`DESIGN_FONTS`: four single fonts, then four pairs whose
+  `display` goes on names and headings over plain words; `withFont` always
+  sets `displayFont`, to the pair's or the same font, since `designTheme`
+  lays the design over its look and a look's own display font, like
+  Bold's, would otherwise stay on headings; `designFont` matches font and
+  display, so Bold reads as "Heavy and plain"; ids reach agents'
+  `set_design` too)
   and the frame. Design saves through `saveDesign` (debounced on the
   `'design'` timer key) into `sites.theme`; the frame through
   `savePageFrame` into `pages.frame`. Both go live with the next publish.
@@ -248,13 +350,35 @@ what's my link. Visits and clicks join as a fourth with #27.
   never picked a look stores `{}` and `designTheme({})` is `{}`, so old
   pages keep ui's default look; never default it to a look. `withAccent`
   and `withBackground` run `fixContrast`, and `design.test.ts` checks every
-  look × colour passes `contrastIssues`. The page background is
+  look × colour passes `contrastIssues`. Under each colour picker,
+  `ColorField` shows ready colours (`ACCENT_PRESETS` light/dark, chosen by
+  whether the page colour is dark, and `BACKGROUND_PRESETS`, four light then
+  four dark) as `aria-pressed` buttons in a group named "Ready accent
+  colours" / "Ready page colours" (keep "Buttons and links" and "Page
+  background" out of those names: e2e finds the pickers by label, exact).
+  Beside each picker is a box for its code ("Buttons and links: colour
+  code", `hexCode` reads #rgb or #rrggbb with or without #, Enter or
+  leaving it applies, a wrong code says so and changes nothing). A test
+  checks each ready accent reads at 3:1 and `withAccent` keeps it as is.
+  The colour the creator picked is kept (#247): `withAccent` records it in
+  `design.picked` (`light`, and `dark` for a page with two versions;
+  `readDesign` keeps hex codes only, `designTheme` drops it), the field
+  shows `pickedAccent`, and `accentMoved` gives the shades the page uses
+  where `fixContrast` moved it (buttons 3:1, links 4.5:1), which the note
+  under the field names ("Shown a shade darker on your page so buttons and
+  links stand out: …"). `pageForPicked` finds the first `BACKGROUND_PRESETS`
+  colour that shows buttons exactly as picked, offered as "Keep it as
+  picked on a … page". `withBackground` and `withScheme` fit the pick to
+  the new page afresh, so it comes back as picked where it reads;
+  `withLook` and `withLookColors` forget it. Keeping the exact colour on
+  any page (a border doing the contrast work) needs ui's buttons first. The page background is
   `SiteTheme.background` (ui 0.8.0): `readDesign` keeps glow, gradient,
   pattern and picture through ui's `cleanPageBackground`, a picture only
   on https or uploaded here (`isPictureAddress` in `src/lib/pictures.ts`,
   the same test a block's picture field passes). The panel uploads through
   the editor's `pictureUploader` (field name `background`, 2000px) and the
-  shared `PictureUpload` button from `settings-fields.tsx`.
+  shared `PictureUpload` button (`settings/picture.tsx`, re-exported from
+  `settings-fields.tsx`).
   `withPagePicture` starts at ui's `MIN_DIM` and lets `fitBackground` raise
   it to the lightest readable cover; `PICTURE_COVERS` (no look
   reads below about a 67% cover, so More picture is `MIN_DIM`, fitted) and `pictureCover` pick the
@@ -305,7 +429,10 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `[data-brand-saving]`. Both screens share the draft theme, so a change on
   one shows on the other after a load. `pictureUploader` lives in
   `edit/picture-uploader.ts` for both. Leaving the screen inside the app
-  saves a pick still waiting on its 700 ms.
+  saves a pick still waiting on its 700 ms. Its Help is `GuideLink brand`
+  (`docs/help/brand.md`, "Your brand"), which holds every Design choice in
+  detail; the editing guide only points there, so a new Design choice is
+  written up in brand.md and the editing guide is left alone.
 - First run (#18): `createSite` redirects to `/sites/id/brand?start=1`, the
   Brand screen with h1 "Make it look like yours", `[data-first-run-step]`
   "Step 2 of 2" (`/new` says "Step 1 of 2") and the primary link "Next:
@@ -344,8 +471,10 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   - Left (`w-full lg:max-w-md xl:max-w-lg`): h2 "Sections", an `<ol>` of
     accordion items: `<h3><button aria-expanded aria-controls>` with the
     number, name and a chevron; the open one (`data-open`, the selected
-    block, Profile on load) holds its fields, a closed `<details>` "Style"
-    when it has look fields, and Up, Down, Duplicate, Remove (labelled
+    block, Profile on load) holds its settings in tabs Content | Style |
+    More (`edit/section-settings.tsx`, #175; an ARIA tablist with arrow
+    keys, only the open tab's fields drawn), and Up, Down, Duplicate,
+    Remove under them in every tab (labelled
     "Move X up", "Remove X"…). Remove is immediate: `remove()` takes the
     block out of the list before the server answers and puts it back where
     it was if `removeBlock` fails, because server actions go out one at a
@@ -395,12 +524,21 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     its group, with a lock and its pack's name (`[data-section-locked=
 <pack>]`). Picking one adds nothing: the list gives way to a note
     (`[data-section-note=<type>]`, focus on its name) saying which pack
-    holds it, the pack's sections, and that packs aren't on sale yet;
+    holds it, the pack's sections, and where to buy it;
     "Back to sections" returns focus to its row with the search kept.
-    When packs are built (#32), the note grows PacksFlow's "Add to your
-    draft" and "Buy the pack" and Publish checks the pack; until then
-    nothing locked can reach a page. The Media pack's players stay
-    unlocked, added from a pasted link as before.
+    The lock (`[data-pack-lock]`, PackLockFlow, #196) reads "[Pack] pack ·
+    [price] for this page" (`packLockLine`), the price from the pack's
+    Buildbase offer (`packsShown`), "[Pack] pack · coming soon" when there
+    is no offer (production today), or the pack's name alone when what the
+    page owns can't be read; "[Pack] pack · on this page" once owned.
+    With no offer, the note, Settings > Section packs ("Coming soon" in its
+    row and on each pack) and the help guides (`publishing.md`,
+    `editing.md`) say packs are coming soon, not "not on sale" (owner, 4 Dec
+    2026: show what isn't there yet as upcoming). The note sends the creator to Settings > Section packs
+    ("See section packs") to buy. Adding locked sections to the draft and
+    Publish's `pack-missing` line come with #197; until then nothing locked
+    can reach a page. The Media pack's players stay unlocked, added from a
+    pasted link as before.
   - Publish (`#publish-page`, "Publish your page" / "Update your page"),
     first that applies: paused; fixes from `blockProblems` on the blocks as
     they are now, each with "Fix x" that opens the section; not bought →
@@ -414,10 +552,42 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   video, Text, Trust, Contact, Places and codes), and `findSections` (word
   starts, names first, `searchWords` from help). Only blocks that draw the
   same on a live page, which runs no script: `section-menu.test.ts` fails
-  for one that is `client`, needs fetched data or a form, has a needed
-  setting the panel can't show, or draws a `<button>`, `<form>` or
-  `<iframe>` (Profile's motion pause button aside). Selling cards
+  for one that is `client`, needs fetched data or a form, or has a needed
+  setting the panel can't show. `no-script-sections.test.ts` (#254) draws
+  every block the editor can add (`OFFERED_BLOCKS`: Add, Paste and
+  agents) with `renderToStaticMarkup`, with its least settings, every
+  setting, and each choice and toggle in turn (samples after ui's
+  `e2e/setting-samples.ts`), and fails when a press isn't an `<a>` with a
+  real address (`https`, `mailto:`, `tel:`, `sms:`, a site path, `#id`, or
+  `data:` with `download`) or anything needs a script (`<button>`,
+  `<dialog>`, `<form>`, `<iframe>`, `<script>`, `<textarea>`, `<input>`,
+  `<select>`, `role="button"`, `data-action` off a link, ui's button look
+  on a `<span>`). The checker is `src/test/no-script.ts`. Its `KNOWN` list
+  holds the sections ui still draws with a script, each with its ui issue
+  and the problems it may show: Profile's pause button (ui#158), the
+  Message button's hidden link and editable message (ui#148), and Booking
+  page and Tickets pop-ups (ui#146). A third test fails once ui fixes one,
+  so it comes off the list and is held to every rule again. Selling cards
   (booking, membership) link to `href` while `sell` waits on #28.
+  Selling sections (#186): `SELLING_CHOICES` (today Featured product,
+  `featured-pack`) are listed only when `sellingVisible(site, env)` is
+  true (`SELLING=on` and the page in the selling pilot); the page passes
+  `selling` to `PageEditor` and on to `SectionPicker`, which uses
+  `sectionChoices`/`shownGroups`/`findSections` with `{ selling }`. They
+  carry `soon: true`, so `canAdd` is false: picking one opens a note
+  ("Putting things on sale is coming soon…", `data-section-soon`) with Back
+  to sections. Their name, line ("One product with a Buy button",
+  PackLockFlow), group label and that note come from
+  `src/lib/selling-copy.ts` (below). The kill switch never hides them; it only stops orders.
+  Once on a page (today only an AI agent's `add_section` puts one there,
+  #193), a selling section (`SELLING_BLOCKS`, `isSellingBlock`) has a panel
+  without what comes with its product (`PRODUCT_SETTINGS`: price, old
+  price, saving line, checkout elsewhere), every save keeps its `sell`
+  (`APP_OWNED_SETTINGS` in `savedProps`), the section list shows its
+  `saleNote` ("Not on sale yet", "· added by your assistant" for ids in
+  `addedByAgents`, `data-sale-note`), and `pageBlocks` draws it only in
+  the editor, with "Not on sale yet" for its price: live pages, the
+  preview and preview links leave it out until #189 and #190.
   Left out for now: players and embeds (dead on live pages), forms,
   `client` blocks, feeds and products; paid-pack sections are listed
   locked (`LOCKED_LABELS` names each, `LOCKED_HINTS` rewords a registry
@@ -430,9 +600,142 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `PLAIN_BLOCKS` component in `src/components/page-blocks.tsx` (drawn with
   readyProps as they are). The settings panel is
   generated from ui's registry (`blockInfo`, `LOOK_SETTINGS`); a new ui prop
-  shows up by itself. Fields carry `data-setting` paths;
+  shows up by itself. `NOT_YET` (in `blocks.ts`) leaves out settings ui has
+  that Levuche doesn't fill in yet, and `NOT_YET_WORDS` rewords a choice
+  that would promise them: the social card's `postLimit` and `postRatio`,
+  and "Large (latest posts coming soon)", until #5 fetches posts (#260).
+  `blockProblems` asks a social card for a username its platform can make
+  a link from, or an address of its own (`socialCardProblem`; Discord and
+  Spotify always need the address). Fields carry `data-setting` paths;
   `src/lib/edit-paths.ts` reads and sets values by path, so a part picked on
   the page focuses its field.
+- Settings controls (#174, milestone "Compact settings", plan in #173):
+  `src/components/settings-fields.tsx` only picks a control per field
+  type (`SettingControl`) and keeps the exports (`SettingsFields`,
+  `PictureUploads`, `PictureUpload`, `UploadPicture`). Each type has its
+  own file in `src/components/settings/` (text, long-text, date-time,
+  number, toggle, choice, picture, list, group), all drawn with
+  `FieldRow` from `settings/parts.tsx`: the label beside the control once
+  the panel is 20rem wide (`@container` on the `SettingsFields` root,
+  label column 7.5rem), above it when narrower or for `layout="stacked"`
+  (long words). Help sits under the row: always shown for a needed field,
+  otherwise behind a 32px Help toggle (`data-help`, `aria-pressed`, not
+  `aria-expanded`, which tests use to find a section's own button;
+  `aria-label="Help"`,
+  not "About X", so `getByLabel('Title')` still finds only the box; the
+  picked-part focus skips `button[data-help]`). The control names the help
+  in `aria-describedby` even while it's hidden. Long text starts two lines
+  tall and grows (`field-sizing-content`, up to `max-h-64`). Saved values
+  must not change in this work. Add a new field type as a new file plus
+  one `case`.
+- Which tab a setting is on: `settingPanel(field)` in
+  `src/lib/setting-panels.ts` (ui's `panel` hint first, shipped in ui
+  0.12.0; then name lists; then type: colour, number and optional choices
+  are Style, the rest Content; screen-reader words, link behaviour and
+  `hideOn` are More). The shared look goes on Style (Hide on on More) with
+  the unset choice "As the section has it". Empty tabs aren't drawn and a
+  one-tab section draws no tabs (Space has no Content). The editor keeps
+  the open tab per section (`panels` state); `openSection(id, path)` sets
+  it from `panelOfPath(type, path)` before the focus effect runs, so a
+  part picked on the page lands on its field. `setting-panels.test.ts`
+  checks every offered section; a new setting that lands on the wrong tab
+  goes in one of the name lists there.
+- How a single choice is drawn: `choiceControl(field)` in
+  `src/lib/choice-control.ts` (#176; tested over every section's
+  choices). Swatches for `tone`, `nameColor`, `titleColor`; small drawings
+  (`settings/option-icons.tsx`) for `align`, `radius`, `shadow`,
+  `avatarShape`, `ratio`, `postRatio`, `buttonVariant`; buttons with names
+  for up to 4 options of at most 14 characters (30 together); else the
+  browser's `<select>`. `multiple` stays checkboxes (#177). All rows are
+  `Segments` (`settings/segments.tsx`): `role="radiogroup"` named by the
+  row's label (`getByRole('radiogroup', { name: 'Size', exact: true })`),
+  one tab stop, arrows and Home/End move and pick. A choice with no
+  default starts with **Auto** (tooltip: the `unsetLabel`), which removes
+  the key. Swatches use the creator's colours: the editor gives its theme
+  through `SwatchThemeProvider`, and `InPageColours` puts only the
+  `--site-*` colours around them (`data-site`, `display: contents`).
+- On/off and several-at-once (#177): a toggle is a `role="switch"`
+  button at the row's end (`FieldRow layout="end"`; its `<label>` switches
+  it too; find it with `getByRole('switch', { name })`). A `multiple`
+  choice is chips: `aria-pressed` buttons in a `role="group"` named by
+  the row (Hide on has phone, tablet and computer icons). No checkbox is
+  left in a section's settings.
+- Settings that show only once another is set: `fieldShows` and
+  `dependsOn` in `src/lib/field-shows.ts`. ui's `when` hint (0.12.0) wins:
+  `{ field, is: [values] }` or `{ field, filled: true }`, with a field left
+  out read as its default (the download button is on until turned off);
+  `is` is a list, not one value. The table covers settings ui has no hint
+  for yet. `../name` (beside the group) isn't followed yet, so such a
+  setting always shows. Covered: the tick's words with the tick, a turn's speed with
+  words to turn, Paid and nofollow with a link, the featured label, the
+  download words, a picture's words with a picture, map style and caption
+  with the map, the email subject with email. A hidden one keeps its
+  value and is drawn as an empty `data-setting` with `data-shows-with`, so
+  a part picked for it focuses the setting it waits on. The tick's words
+  sit on Content, under the tick, not on More.
+- Numbers and colours (#178): a number with `min` and `max` is a slider
+  with a small "Exact value" box beside it, kept in step (`slides` in
+  `src/lib/number-slider.ts`; latitude and longitude stay boxes). The
+  field's label names the slider (`getByRole('slider', { name })`). A
+  colour is a swatch button ("Choose a colour") and the code box, which
+  the label names, so `getByLabel` still fills a code. The swatch opens a
+  native `popover` (`role="dialog"`, "Colours for …") with the page's
+  accent, band, text, links and background (read from the swatches'
+  computed colour and saved as a hex code), the browser's picker, and
+  "Use the page's colour" (or "Use the default") to unset. Escape closes
+  it and focus stays on the swatch. A code isSafeColor can't read says so
+  under the row once the box is left; it is still saved as typed.
+- Pictures (#179): one row, `PictureControl` in `settings/picture.tsx`: a
+  48px thumbnail (a dashed tile when unset, a picture icon "Can't show
+  this picture" when it won't load), Upload or Replace (the file box drawn
+  as a button, named "Upload profile picture"), Remove, and "Use an
+  address" (`aria-pressed`, not `aria-expanded`), which shows the address
+  box, labelled "<label> address" so `getByLabel(/^Profile picture/)`
+  still reads the value. It starts open for an address not uploaded here.
+  A file dropped on `[data-picture-row]` uploads too. The status line is
+  the shared `usePictureUpload`/`UploadStatus`, which the Design tab's
+  `PictureUpload` uses as well. A part picked on the page focuses the first
+  shown control of its setting (hidden ones are skipped), so a picture
+  with no address gets its upload button.
+- Lists (#180): `settings/list.tsx` draws each item as a native
+  `<details>` in `[data-list-item="i"]`: a drag handle
+  (`[data-drag-handle]`, pointer and touch, `aria-hidden` since Up and
+  Down do the same), the item's title and a quiet second line
+  (`listItemSummary` in `src/lib/list-summary.ts`: first words, else its
+  address or choice, else "Link 2"), and a chevron. One item is open at a
+  time (`open` state; the summary's click is handled, not native). The open
+  item has Move up, Move down, Copy and Remove (named "Move link 3 up",
+  "Remove link 3"); a sr-only `[data-list-said]` status says where an item
+  went. Add and Copy open the new item and focus its first box. The
+  editor's focus effect opens closed `<details>` around a picked setting
+  before focusing it, so `links.2.href` lands in its item. Don't put
+  `aria-expanded` on anything inside a section's settings: e2e finds the
+  section's own button by it. Plain lists (`of`) stay one box a line with
+  a Remove icon.
+- Groups (#181): `settings/group.tsx` folds a group (Save contact's card)
+  to one `<details>` row: its label and `groupSummary` ("Asha Rao · 2 more
+  set", or "Not set"), with its fields in a `role="group"` under it. An
+  empty group still unsets the key. The focus effect picks the first shown
+  control of a picked setting, then opens every closed `<details>` around
+  it, so picking the whole card (`contact`) opens it on Name. When the
+  shared look's Background group is offered, its Kind can be a choice of
+  tiles with `fieldShows` hiding the other kinds' fields, inside this row.
+- ui's hints (Levuche/ui#133, #182): `fieldShows` follows a field's
+  `when` first: `is` is a list of values, compared with the setting's
+  value or its default; otherwise the setting must be filled and not
+  false. A `when` naming `../x` (a group's neighbour) isn't followed, so
+  that field always shows. `choiceControl` maps ui's `control`: tiles to
+  icons (a tile with no drawing in `option-icons.tsx` shows its name;
+  `hasOptionIcon` says which), menu to select, chips to segments for a
+  single choice; an unknown hint falls back to the editor's own rule.
+- Phone (#182): a FieldRow puts its label beside the box only from a
+  22.5rem container, so at 360px every label sits above. The tabs stick
+  to the window's top (`bg-lv-card` strip, `-mx-4` to cover the
+  section's padding) and the tab panel's `[&_*]:scroll-mt-20` keeps a
+  focused setting clear of them. The colour popover opens above its swatch
+  when there's no room under it, and scrolls inside when the screen is
+  short. editor-panels.spec checks 360px with no sideways scroll and axe
+  on each tab.
 - Saving: debounce 700 ms per block, `beforeunload` warning while pending,
   actions return `EditResult`. Limits: 60 blocks a page, 20,000 chars a
   block.
@@ -455,17 +758,53 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
 - `creator-header` renders `headingAs="p"` in the app so the screen's h1
   stays unique; creator pages inside the app reset to `text-base`.
 
-- A link or picture field (`settings-fields.tsx`) completes an address
+- How much a setting holds (#261): `TEXT_LIMITS` in
+  `src/lib/field-limits.ts` (text 300, link and picture 2,000, long text
+  5,000; ui's registry has no lengths yet). The boxes take `textLimit` as
+  `maxLength` and show "285 of 300 characters" (`LengthCount` in
+  `settings/parts.tsx`, named in `aria-describedby`) from nine tenths of
+  it. The server checks again: `savedProps` refuses a longer value and
+  the save action says which (`saveProblem`: "Name is 3,000 characters
+  long. Keep it to 300."); `blockProblems` lists it at Publish;
+  `settingsProblems` and the agent schema's `maxLength` cover agents.
+  Save contact's Email and Phone (`contactKind`: a text setting named
+  `email` or `phone`) are checked with ui's `cleanEmail` and `cleanPhone`
+  under the box once it's left (with an email or phone keyboard), at
+  Publish and for agents. Never write a second limit or checker in a
+  control: change `field-limits.ts`.
+- A link or picture field (`settings/text.tsx`, `settings/picture.tsx`) completes an address
   typed without its start ("example.com/cakes") to `https://…` when the
   field is left, with `fullLink` in `src/lib/full-link.ts` (only a name
   with a dot and a letter ending; mailto:, tel:, /paths, #anchors, emails
-  and words are left alone). A link that's still not one after leaving
-  says so under its field, not only in the publish list's "Fix links".
+  and words are left alone). A link field (not a picture) first runs
+  `contactLink`: an email address becomes `mailto:` and a phone number
+  (7 to 15 digits) `tel:` (#286). A link that's still not one after leaving
+  says so under its field, not only in the publish list's "Fix links";
+  `contactAdvice` words it for an email or phone number, never "start it
+  with https://". A web link with a login (`https://name@mail.com`,
+  `linkLogin`) opens the mail site's home page, so `fitsValue` refuses it
+  and it never reaches the live page.
   Policy links (`policy-actions.ts`) and short-link targets
   (`short-link-actions.ts`) run the same `fullLink` on the server before
   their checks. `legal.ts` and `short-links.ts` keep no imports, so it's
   applied in the actions, not there. Form errors say "Fix what's marked.",
   not "below": the marked box is usually above the message.
+- Each section's own rule for its link (#249): `sectionFieldProblem(type,
+props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
+  for that section (`youtubeId`, `spotifyEmbed` and the other players,
+  `calendarEmbed`/`ticketsFor` or https, `cleanMessageTarget` for the
+  Message card's `to` by `channel`) and says what's wrong in plain words
+  (a channel or playlist in a YouTube section, another service's link, a
+  short Share link, a profile, a number a message can't go to). The editor
+  passes it to `SectionSettings` as `fieldProblem`, which provides it as
+  the `FieldRule` context (`components/settings/parts.tsx`); `TextControl`
+  shows it under the box once it's left (after the "isn't a full link"
+  check, with `aria-invalid` and the same error id). `blockProblems` lists
+  it for Publish and `settingsProblems(type, props, current)` refuses an
+  agent's change, checked against the section as it will be
+  (`sectionRuledSettings`: changing a Message card's channel alone checks
+  the number already there). A new section whose link ui parses needs a
+  `PLAYERS` entry or a rule in `sectionFieldProblem`.
 
 ### Pasting a link (#12)
 
@@ -475,26 +814,69 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
 youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   `socialProfileHref` round-tripped (the platform's address for the handle
   in the link must be the same address) for profiles. Keep no list of
-  sites in the app: a site ui doesn't know becomes a link. If a booking or
-  map link should be told apart, that parser belongs in ui first.
+  sites in the app: a site ui doesn't know becomes a link. Two lists are
+  the exception, in `src/lib/section-links.ts` (#249): `BOOKING_PAGES`
+  (`isBookingPage`), as ui frames any https page as a booking page, so
+  Booking page is offered only for a booking service's page, and first;
+  and `SHORT_SHARE_HOSTS` (`shortShareService`), the apps' short Share
+  links, which `pasteLink` sends to `openShortLink`: POST
+  `/api/sites/[workspaceId]/share-link` (`share-link-read.ts`: `SITE_EDIT`,
+  `linkReadsUsedUp`) runs `openShareLink` (`share-links.ts`), which follows
+  up to 5 redirects by hand, checking each with `canFetchLink`, stops at the
+  first address the service's own player takes (or a last page's canonical
+  / og:url that it takes), and drops share trackers (`si`, `utm_*`,
+  TikTok's `_r`/`_t`…) when the link still plays without them. The note
+  says "Opening the … Share link…", then the player is added as any pasted
+  link; on failure nothing is added and the note says to open it and paste
+  the full link. A map parser still belongs in ui first.
 - Component links from the public gallery (website `/components`) come
   first: `componentChoice` reads them with ui's `readComponentLink`, only
   from `COMPONENT_LINK_ORIGINS` (levuche.com, www, dev.levuche.com), only
   for `OFFERED_BLOCKS`, settings through `savedProps`, pictures never
   (ui drops them). A component link for a block the editor doesn't offer
   falls through to an ordinary link. The Add sheet links to the gallery
-  (`galleryUrl` in `src/lib/site.ts`: levuche.com in production, the dev
-  site everywhere else).
+  (`galleryUrl` in `src/lib/site.ts`: `${websiteUrl}/components`,
+  levuche.com in production, the dev site everywhere else).
 - One choice (player, calendar, tickets) is added at once; more (profile:
-  card or link; any other page: link, link card, booking page, map, QR
-  code) open
+  card or link; a booking service's page: booking page, then the rest; any
+  other page: link, link card, map, QR code) open
   `LinkMenu` (`edit/link-menu.tsx`): `role="menu"` with `menuitem`s named
   by their label and described by their hint, first item focused, arrows,
   Home/End, Escape, Cancel or a click outside close it and focus goes back.
 - Where: right after the selected block (the profile when the editor
   opens), at the end when none is. `addAt` returns the new block. The grid
   places it on every screen (`besideLayouts`; a saved arrangement goes
-  through ui's `fitLayout`, which adds new blocks at the bottom).
+  through ui's `fitLayout`, which adds new blocks at the bottom). A block
+  added with `after` (Add below, a paste with a section selected,
+  Duplicate, which passes `copy`) is noted in the `added` ref; an effect
+  after the next render runs `placeAdded` (arrange-board.tsx) on each
+  screen with a saved arrangement: right under `after`, at its left edge
+  (`placeBelow` in arrange.ts), a copy at its original's size kept to
+  `limitsFor`, anything else at the size `fitLayout` gives, then saves it
+  through `changeLayout`. Screens the grid arranges need nothing. Don't
+  save an arrangement just because the editor opened: that would mark the
+  draft changed.
+- Arrange (#9): the preview header's **Arrange** (`[data-arrange-toggle]`,
+  `beside` frame and editors only) swaps the preview for `ArrangeBoard`
+  (`edit/arrange-board.tsx`, `[data-arrange=<screen>]`): its own "Arrange
+  for" screen group (drives the editor's `screen`), Undo/Redo (and
+  Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Y, per screen), Start over (null = the
+  grid's own arrangement) and Done. Tiles (`[data-arrange-section]`) are
+  buttons named by their content: the name, then the rest of `placeWords`
+  in an sr-only span (also in `data-place`, which e2e reads), with the
+  visible "w × h" aria-hidden; an aria-label would fail axe's
+  label-content-name-mismatch. In reading order; arrows move, Shift+arrows
+  resize, pointer drag moves and the corner square (`[data-arrange-corner]`)
+  resizes, `touch-none` for tablets. The rules are in `src/lib/arrange.ts`
+  (no imports, unit tested): `settle` lets every section rise as far as it
+  can in its order from the top (a `y` between rows picks its place),
+  `nudge` moves past the next section up or down, sizes keep to ui's
+  `limitsFor`. `changeLayout` in the editor updates `layouts` (also passed
+  to both previews) and saves after `SAVE_AFTER_MS` under the timer key
+  `layout:<screen>` through `saveLayout` (checks with `readArrangement`
+  against the page's blocks, then `siteStore.saveLayout`). The board's
+  tiles show names and sizes, not the sections themselves; Done shows the
+  real page.
 - The paste listener is on `document` and ignores pastes into inputs,
   textareas, selects and contenteditable (the page's own words). The "Or
   paste a link" field in the Add card does the same for touch screens,
@@ -510,6 +892,13 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   It is a route and not a server action on purpose: Next.js runs a page's
   server actions one at a time, so a slow page read held up every save
   after it (e2e "a slow link card read doesn't hold up other changes").
+  The same read (`readPage`) backs "Read the page again" in an open link
+  card's settings (`ReadAgain` in `edit/read-again.tsx`, above the fields,
+  `[data-read-again]`, a button and a `role=status` line):
+  `refreshLinkCard` in `link-details.ts` replaces title, line, picture and
+  icon with what the page gives and keeps the rest; a new picture with no
+  description drops the old description. No timed refresh: a card changes
+  only when the creator asks, and the live page only when they publish.
   Keep slow reads out of `actions.ts`. `readLinkCard` in
   `src/lib/link-card.ts` checks `SITE_EDIT`, then reads the
   page's head (`src/lib/link-details.ts`: open-web addresses only, every
@@ -522,8 +911,8 @@ youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
   `.example` address, which is never fetched, so CI needs no web.
 - Live pages (levuche.page) run no script and frame nothing (`app-sites`),
   so players, maps, calendars and booking pop-ups show only their cover
-  there until that changes. Packs aren't checked by the app yet: the media
-  pack's players are offered to everyone.
+  there until that changes. Publish doesn't check packs yet (#197): the
+  media pack's players are offered to everyone.
 
 ## Policies (Settings → "Your policies")
 
@@ -594,11 +983,18 @@ Publish.
 
 Under the Page tab; h1 always "Publish". `publishProblems(draft, kept)`
 (`src/lib/publish.ts`) lists "Needs a fix" items linking to
-`edit?block=<id>`; Publish shows only when none. It also flags an uploaded
+`edit?block=<id>`; Publish shows only when none. `blockProblems` names
+numbers out of range, fractions where a field steps in whole numbers
+(`wholeOnly`, so 2.5 rows) and colours ui can't use, at any depth
+(`unusableValues`: "“7” for stars in quote 2 won’t show. Use a whole number
+from 1 to 5.", #257); `readyProps` leaves them out of the page. It also flags an uploaded
 picture no longer kept for the page (`kept` from `keptFiles` over
 `draftFiles`; `MISSING_PICTURE` on that block) and colours too faint to
 read (`designProblems`, ui's `contrastIssues`, one `Design` item linking to
-`edit?tab=design`). The editor's Publish sheet runs the same checks
+`edit?tab=design`). Two sections on one page with the same name for links
+(`linkName`, ui's `anchorId` over a setting named `id`) flag the later one,
+since a jump link reaches only the first (#246). `blockProblems` drops "in
+<list>" when the list is the section's only one. The editor's Publish sheet runs the same checks
 client-side: `missingFiles` comes from `edit/page.tsx`, the design from
 its state. `publishSite` re-runs them on the server. Then the buy box if not paid (`levuche-sign-in-billing`), then the
 publish form with an optional note (≤200), only when never published or
@@ -607,7 +1003,12 @@ Publish sheet, list the policies (`PolicyPins`, `policies/policy-pins.tsx`):
 each published one ticked at its newest version, drafts as "not included,
 publish it first". A hidden `policies` field marks that a choice was made,
 so `chosenPolicies(form)` reads none ticked as none, and no field as all.
-Earlier versions (Settings → More) list each version's policies. Right after publishing, a `data-live-link` card
+Earlier versions (Settings → More) list each version's policies.
+Before `store.publish`, `videoCovers` (`src/lib/video-covers.ts`, #262)
+copies YouTube's cover for each video section with none into the site's
+pictures and passes it as `covers`: the version shows it, the draft keeps
+what the creator chose (`withCovers` in `db.ts`). Agents' `publish_draft`
+does the same. Right after publishing, a `data-live-link` card
 "Your page is live" with the link and a primary Share. Earlier versions
 and the private link are in Settings → More. Outcome via `?done=`.
 
@@ -615,19 +1016,94 @@ What AI agents changed since the live version shows above the form, in a
 bordered `data-agent-changes` region "Changed by an AI agent"
 (`agentChangeLines`): one line per section with "See it"
 (`edit?block=<id>`) and each link written out ("Goes to …",
-`data-agent-link`), one line per page reordered. The form's hidden
+`data-agent-link`), one line per page reordered. A section's links include
+those written inside its text (`textLinks`, `RICH_TEXT` in `blocks.ts`:
+the `text` of a text section and of a policy page), so a link hidden in a paragraph is written out
+too, and `blockProblems` stops publishing when one won't open ("The link to
+“…” in your text won’t open", #258). The form's hidden
 `agentSeen` is the newest change listed; `publishSite` answers
 `done=agent-changed` and publishes nothing when a newer one exists. The
 editor's sheet shows "Look over the changes" (a link here) instead of its
 form while `publishing.byAgents` (docs/AGENTS.md).
 
+### Selling checks on Publish (#192)
+
+- One list, `sellingGates(draft, context)` (`src/lib/selling/gates.ts`,
+  pure), runs on the editor's Publish sheet, this screen, `publishSite` and
+  the agent's `publish_site`. Its context comes only from
+  `loadSellingContext` (`src/lib/selling.ts`), the one place that asks
+  Buildbase about selling (seller, items) with the creator's session.
+- Free sections go ahead (rule 14): `needsSellingCheck(draft)` is false for
+  a page with no `sell` ref, no `selling`-group section and no paid-pack
+  section (the pasted-link players in `KEPT_FREE` count as free). Then
+  nothing is loaded, no hidden `sellingSeen`, no lines, no summary, and the
+  button keeps its word. The e2e test `selling-gates.spec.ts` guards it,
+  with the stand-in's `/e2e/reads` showing no seller or item read.
+- Lines are `<li data-needs-fix data-selling-gate=<code>>` in the same list
+  as `publishProblems`, one fix each (`gateLine`, words from
+  `selling-copy.ts`). Fixes go to `sellingPaths(workspaceId)`: `/publish#buy`
+  (the buy box has `id="buy"`), `/selling` and `/settings?open=selling`
+  (Start selling and Settings > Selling, #187), `?open=policies`,
+  `?open=packs` (#196) or the section (`edit?block=<id>`; the sheet opens
+  it in place). `selling-off` opens the first selling section.
+- Anything unread fails closed: `SellingCantCheck` (`role=alert`,
+  `data-selling-cant-check`) instead of the form; payouts paused is only a
+  `PayoutsPaused` note (`data-payouts-paused`) above the form.
+- All clear: `SellingSummary` ("Selling on this page", one
+  `data-sale-row` per section) and the button reads "Publish and put N
+  things on sale" (`publishLabel`). "You get about" joins each row once kit
+  releases `feeSplit` (#189). The hidden `sellingSeen` is `salesSeen`;
+  `publishSite` answers `done=selling-changed` when the sales differ, and
+  `done=selling-<code>` / `selling-cant-check` when a gate holds
+  (`sellingRefusalWords` words them). It then pins the sales' confirmation
+  ids to the new version (`version_sales`, see `app-data`).
+- Start selling records the account holder and the Seller terms (#187):
+  until then `SELLER_TERMS_VERSIONS` is empty, every selling page shows
+  terms-stale, and the all-clear is covered by unit tests only. Test builds
+  set the versions through the `SELLER_TERMS_VERSIONS` env (JSON, in
+  `e2e/e2e.env`); a deploy leaves it unset. A new version (#198) holds
+  terms-stale only from its date; agreeing early on Home is kept, and a
+  terms or fee change never makes a sale card stale (`cardCurrent` reads
+  six keys only).
+
 The buy box's button is `BuyButton` (`src/components/buy-button.tsx`): a
-plain submit for `buySite` that also sends the analytics event
+plain submit for `buyAddOn.bind(null, 'site')` that also sends the analytics event
 `checkout_opened` (`value` in major units from `priceValue`, `currency`).
 The checkout starts on the server, so the Buildbase SDK's own
 `checkout_started` never fires for it; keep this event, it's the second
 step of the staff funnel (`docs/FUNNEL.md`). Ids and amounts only, never
 a name, email or page address.
+
+## Buying: the page and section packs (`buy-actions.ts`, #196)
+
+- One server action, `buyAddOn(slug, form)`, bound per form
+  (`buyAddOn.bind(null, 'pack-media')`). The slug comes from the browser,
+  so only `site` and the four `pack-<name>` features are taken
+  (`isAddOnFeature`). The offer is found by the feature it grants
+  (`addOnOffer`, `addOnFor`), never by slug, name or price; prices live in
+  Buildbase (Billing > Add-ons).
+- Needs `workspace:billing:manage` (admins), checked on every call: anyone
+  else lands on `done=not-allowed` (Publish) or `done=pack-not-allowed`
+  (Settings), and no checkout opens. e2e proves it by sending an admin's
+  form with an editor's cookie.
+- Owned packs come from `getSite().packs` (`ownedPacks` in
+  `src/lib/owned-packs.ts`, server only): the workspace's entitlement read
+  with `featureState(…, { strictAbsent: true })`. Buildbase fails open,
+  so only `granted` owns a pack. With no composed answer (no `standing`
+  and no plan) it's `known: false`: Settings says "Can't check right now",
+  locks show no price, nothing is sold (`done=pack-unknown`).
+- A pack's checkout comes back to `packsPath` (Settings, `?open=packs`,
+  `done=pack-paid|pack-not-paid|pack-owned|pack-not-for-sale|pack-not-bought`
+  and `pack=<name>`); `packOutcome` words it, and says "Thanks, the
+  [Pack] pack is yours for this page." only when the entitlement shows it.
+- Settings > Section packs (`section-packs.tsx`, row `packs`) lists each
+  pack, owned or with its price and "Buy the [Pack] pack for [price]"
+  (admins) or "Ask an admin of this page to buy it." Its Buy is a plain
+  submit, not `BuyButton`: `checkout_opened` counts pages only, for the
+  staff funnel.
+- `src/lib/packs.ts` has no Buildbase client and no @levuche/ui, so the
+  editor's client code imports it; keep `featureState` out of it (it
+  would bundle the SDK into the editor).
 
 ## Help (`/help`, `/help/[guide]`)
 
@@ -650,6 +1126,18 @@ a name, email or page address.
   `/app-path`; anything else keeps its words and loses the link. Straight
   quotes become curly ones outside code. The file's `#` is the screen's h1
   (`text-title`), `##` is h2 (`text-section`), `###` h3 (`text-item`).
+- **Pictures in guides**: a line that is only `![words](pictures/name.png)`
+  (lower-case, hyphens, PNG) is a picture, drawn as a bordered `<img>` from
+  `/guide-pictures/name.png` at 1280x800 (`PICTURE_SIZE`), lazy, with
+  `data-guide-picture`; any other image line stays words. Search leaves
+  pictures out. `help.test.ts` fails while a named file is missing from
+  `public/guide-pictures/`, isn't 1280x800, or sits there unused.
+- **Taking them**: `e2e/help-pictures.spec.ts` (desktop project, not on
+  previews) makes two pages and saves each screen at 1280x800, light, in
+  `test-results/help-pictures/`; CI keeps that folder as the `help-pictures`
+  artifact for 14 days. This sandbox can't download artifacts (the blob
+  host is refused), so copy them in from a machine that can, or run the
+  spec where Playwright's browser is installed.
 - **Search** `searchGuides` matches every word against the starts of words
   (title 3, summary and headings 2, the rest 1), ignoring case, accents and
   apostrophes. `HelpSearch` (client) filters as you type and keeps
@@ -684,6 +1172,72 @@ help-panel.tsx`) wraps the `(app)` layout with `GUIDES` (about 10 KB of
   steps, then "If something goes wrong" quoting the screen's own messages).
   Name buttons exactly as the screen does, in bold. Only features that are
   on `dev`. Pictures or recordings of the steps are still to come (#37).
+
+## Analytics events (#166)
+
+The editor's steps go to Google Analytics through the Buildbase SDK's
+`track()`, as the creator's cookie choice allows. Names and props live in
+`src/lib/editor-events.ts` (listed in docs/FUNNEL.md); props are kinds,
+counts and size buckets only, never page text, links, names or emails.
+
+- Client code: `useTrackEvent()` (`src/hooks/use-track-event.ts`) gives a
+  stable `send(name, props)` that never throws. Call it after the action
+  succeeded, not before.
+- An action that redirects with `?done=` is tracked on the page it lands
+  on: `<TrackOutcome workspaceId done>` maps it with `outcomeEvent()`
+  (publish, rollback, preview link). `useTrackOnce` keeps it to once per
+  tab, so a re-render or reload doesn't send it again.
+- `useActionState` forms send in an effect on `[state]` when the state
+  carries `said` (handle, short link). `<TrackedSubmit event>` sends on
+  press for an action that returns nothing to read (taking a page down).
+- A new step: add its name to `EditorEvent`, send it after success, add a
+  line to docs/FUNNEL.md.
+
+## Selling words (`src/lib/selling-copy.ts`, #194)
+
+- Every selling string a creator or buyer reads lives there, word for word
+  from the selling boards (design PR #42: StartSellingFlow, SaleCardFlow,
+  BuyerPreviewFlow, BuyerJourneyFlow, SellingPublishFlow, PackLockFlow).
+  Don't write selling words in a component; add them there and import.
+- Placeholders on the boards (`$[PRICE]`, `[FEE]%`, `[Section]`) are
+  function parameters: prices from the product, fees from `feeSplit`. No
+  money number in the file; the test fails on one (`$1`, `5%`).
+- Exports: `CREATOR_SELLING_WORDS`, `BUYER_SELLING_WORDS` (banned words and
+  "pack" checked), `SECTION_PACK_WORDS` (Levuche's own packs, the one place
+  "pack" is right), `STAFF_SELLING_WORDS` (/staff, may say Buildbase),
+  `STRIPE_AGREEMENT_SENTENCE` (the one exemption). Codes: `SELL_STATES`
+  (the section's four states, typed as ui's `SellState` since ui 0.12.0),
+  `BUY_STATES` (/buy), `SELLING_GATES` (a new gate needs its Needs a fix
+  words or the test fails).
+- Wording the boards' agent wrote and the owner hasn't read yet is listed
+  in the file's top comment (Start selling step titles; Needs a fix for
+  selling-off, holder-missing, sell-kind; payouts paused; can't check).
+  Change it there when the owner answers.
+
+## @levuche/ui 0.12.0: what changed for the app
+
+- `SellState` is `idle`, `sold_out`, `unavailable`, `not_taking_orders`
+  (no `sending` or `error`); `SellLabels` is `soldOut`, `unavailable`,
+  `notTakingOrders`. `SELL_STATES` is checked against it.
+- A creator's page sells items only (`sell` is `ItemSell`), and the buy
+  press is a plain link: a selling block needs `buyHref`
+  (`/buy/<section>`) or it shows "Not on sale right now". Nothing may read
+  `data-sell` any more. `BuyRender` takes `sell: ItemSell` and `href`. The
+  app draws no buy link yet (no `/buy` route), so nothing passes
+  `buyHref` today: whoever adds `/buy` must pass it on the live page.
+- `cleanPageBackground` always returns a pattern's `move`; `design.ts`
+  already handles it.
+- The ui `when`, `panel` and `control` setting hints now ship (see
+  Editor). `choiceControl` reads only the app's own control names, so a
+  ui hint of `menu`, `tiles`, `slider` or `chips` falls back to the app's
+  own rule.
+- Moving the pin: `npm install` alone keeps the old git commit in
+  `package-lock.json`, so install the tag by name
+  (`npm install "@levuche/ui@github:Levuche/ui#vX.Y.Z"`) and check
+  `node_modules/@levuche/ui/package.json`. The package has no
+  `CHANGELOG.md`; read ui's on GitHub at the tag (`gh api` on
+  `repos/Levuche/ui/contents/CHANGELOG.md?ref=vX.Y.Z` with the raw
+  Accept header).
 
 ## Decisions the owner made (keep them)
 

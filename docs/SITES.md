@@ -21,7 +21,8 @@ to a workspace work on that site with the role they were given.
 
 `createSite` (`src/app/(app)/new/actions.ts`) checks the name and the handle
 (`src/lib/handle.ts`), makes the Buildbase workspace, then the site, its
-handle and its home page with the starting layout (`src/lib/starter.ts`) in
+handle and its home page with the starting layout the creator picked
+(`STARTING_LAYOUTS` in `src/lib/starter.ts`) in
 one database batch. If the handle is taken, the
 workspace is deleted again, so a workspace never stands without its site.
 Buildbase's own refusals become plain messages: a name the creator already
@@ -121,14 +122,34 @@ Visitors see an "offline" page meanwhile (#23). Deleting a site comes later.
 
 Live sites are served by their own Worker, `levuche-sites` (`sites/`), not
 by the app. It reads the app's database and writes to it only to count a
-short link's clicks.
+short link's clicks. Page views and clicks also go to Analytics Engine
+([Page stats](#page-stats)).
 
 - **Addresses.** `<handle>.levuche.page` in production. The dev Worker
   answers on one address, `sites-dev.levuche.com/<handle>`, and is never
   indexed. `levuche.page` itself shows a short intro to Levuche (what it
   does, Get started into the app, Learn more on levuche.com); `www` and
   any other path there redirect to it. The dev host's root shows the same
-  intro.
+  intro. Its price is read from Buildbase's public add-on list (the `site`
+  add-on), never typed in; when Buildbase doesn't answer, the intro names
+  no price. The app shows and links each page's address with `siteAddress`
+  (`src/lib/handle.ts`): the dev build sets `NEXT_PUBLIC_SITES_PATH_HOST`
+  (deploy.yml, same value as the Worker's `SITES_PATH_HOST`) so app-dev
+  shows `sites-dev.levuche.com/<handle>`; unset, it's `<handle>.levuche.page`.
+  Never write `.levuche.page` by hand in the app: on dev it opens
+  production, which says the address is free (#292).
+- **Website links.** Each environment's links stay on its own domain
+  (#292). In the app, `websiteUrl` (`src/lib/site.ts`) is levuche.com for
+  the production app and dev.levuche.com for every other copy (app-dev,
+  previews); the cookie banner's privacy link, the seller terms, the
+  gallery, the examples, "Go to levuche.com" and a help guide's
+  levuche.com links (`onOurWebsite`) all use it. The sites Worker reads
+  `WEBSITE_URL` (levuche.com, or dev.levuche.com for `--env dev`) for
+  "Made with Levuche", "Learn more" and Levuche's own policies
+  (`levucheLegal`), and `APP_URL` for Get started and Report this page.
+  Stripe's return addresses and sign-in come back to `appUrl`, so each
+  environment's checkout returns to its own app. Never write
+  `https://levuche.com` by hand in the app or the Worker.
 - **The page.** The live version's snapshot, drawn with the same blocks and
   frame as the editor's preview, as static HTML with the stylesheet inlined
   (`sites/src/site.css`, built by `npm run sites:css`). No scripts run, so
@@ -156,7 +177,10 @@ short link's clicks.
   hidden from search sends `noindex` on every page and has no sitemap (see
   [Sharing and search](#sharing-and-search)).
 - **Safety.** A strict Content Security Policy (no scripts, no forms,
-  pictures and videos from https only), HSTS and no cookies. The app's
+  pictures and videos from https only), HSTS and no cookies. Nothing loads
+  from another site before the visitor presses it: a YouTube section's
+  cover is the creator's own or a copy of YouTube's kept with the site's
+  pictures when it was published (#262), never YouTube's from Google. The app's
   session cookie is for levuche.com, so it never reaches levuche.page.
   Every answer carries `Cache-Control: no-transform`, so Cloudflare adds
   nothing on the way out (its Web Analytics beacon, email obfuscation),
@@ -172,7 +196,8 @@ short link's clicks.
   target with its tracking tags (`utm_source`, `utm_medium`,
   `utm_campaign`) added, with `no-store`, so a change works at once (#30).
   A GET from a person adds one to its clicks; a HEAD and the robots apps
-  send to preview a link don't (`isCountedVisit`). A name with no link is
+  send to preview a link don't (`isCountedVisit`); the same GET writes a
+  click to [Page stats](#page-stats). A name with no link is
   the site's not-found page, and a site that isn't live says why, as for
   any other address. `go` is kept back from policy addresses. Creators
   make them under Settings, Short links and QR codes, with a QR code each
@@ -185,6 +210,49 @@ short link's clicks.
 Run it locally with `npm run sites:dev` (it builds the stylesheet and the
 picture drawer first); its tests are in `sites/src/serve.test.ts`
 (`npm test`).
+
+## Page stats
+
+Creator pages run no scripts and set no cookies, so their visitors need no
+cookie banner: no Sentry, GA4, Clarity, Crisp or other tag goes on them.
+Views and clicks are counted by the sites Worker itself, which sees every
+request, in Workers Analytics Engine (#167). The reading side, views on the
+overview, comes with #27.
+
+- **Where.** The `PAGE_STATS` binding in `sites/wrangler.jsonc`: dataset
+  `levuche_page_stats` in production, `levuche_page_stats_dev` on the dev
+  Worker. Cloudflare makes a dataset on its first write.
+- **What counts.** A GET by a person (`isCountedVisit`: a user agent that
+  isn't a search engine's, a link preview's or a headless browser's) of a
+  live site's page or written policy is one `view`, whether the page is
+  drawn, comes from the cache, or the browser's copy is still good (304).
+  A short link (`/go/<name>`) is one `click`, beside the click count in D1.
+- **What doesn't.** HEAD, robots and link previews, requests with no user
+  agent, `robots.txt`, `sitemap.xml`, the sharing picture, icons, redirects
+  (old handles, moved policies) and every page that says a site isn't
+  there, isn't live or has no such page.
+- **What a point holds** (`sites/src/stats.ts`): `index1` the site id;
+  `blob1` `view` or `click`; `blob2` the path (`/`, `/shop`, `/go/spring`);
+  `blob3` the country Cloudflare gives (`request.cf.country`, two letters,
+  or empty); `blob4` `phone`, `tablet` or `desktop` from the user agent;
+  `blob5` the referrer's host only (empty when there's none); `double1` the
+  live version number.
+- **What's never kept.** The visitor's IP, their full user agent, the query
+  string, the referrer's path or query, and nothing is set or read on the
+  visitor's device. The Worker's invocation logs stay off for the same
+  reason.
+- **Safety.** No binding (local dev, tests) records nothing; a failed write
+  is logged and never stops the page. Writes don't block the answer.
+- **Limits** (Cloudflare's docs, read 2026-12-02): up to 20 blobs, 20
+  doubles and one index (at most 96 bytes) per point, 16 KB of blobs, 250
+  points per request; data kept three months, and adaptively sampled, so
+  count with `SUM(_sample_interval)`, not `COUNT()`. Workers Paid includes
+  10 million points written and 1 million read queries a month (Free:
+  100,000 written and 10,000 read a day); Cloudflare says it doesn't bill
+  for them yet.
+- **Reading** (later, #27): the SQL API, with a Cloudflare API token that
+  has Account Analytics read, for example
+  `SELECT blob2 AS path, SUM(_sample_interval) AS views FROM levuche_page_stats WHERE index1 = '<site id>' AND blob1 = 'view' AND timestamp > NOW() - INTERVAL '7' DAY GROUP BY path`.
 
 ## Sharing and search
 
@@ -232,6 +300,19 @@ editors (viewers see it with nothing to change). The rules are in
   the page. Not part of the draft: it applies at once, like taking a site
   offline (`sites.hide_from_search`). People with the link can still open
   the page.
+- **Who the page is about** (#321), for search engines and AI answers.
+  Each live page that may be listed carries JSON-LD in its head
+  (`sites/src/structured-data.ts`): a `ProfilePage` whose `mainEntity` is
+  the creator as a `Person` (the name, tagline and photo of the page's
+  profile section, or the home page's when it has none, else the handle;
+  the site's address; and `sameAs` with the full https links of the page's
+  Social icons and Social card sections, each account once, paid links
+  left out). The home page also has a `WebSite` with the name its title
+  shows. A page kept to its link and a site hidden from search (the pages
+  that say `noindex`) carry none, nor do policy pages, the preview link or
+  any page that isn't live. Every `<`, `>` and `&` in it is written as a
+  `\u` escape, so a creator's words can't end the element. Products and
+  offers come with selling (#183).
 
 ## Reports and pauses
 
@@ -307,20 +388,39 @@ buying, or the publish form, which posts to the publish screen's
 with nothing to change.
 
 - **Which blocks:** `EDITOR_BLOCKS` in `src/lib/blocks.ts`, 23 core blocks
-  from @levuche/ui that draw the same on a live page (no script), in the
+  from @levuche/ui that draw the same on a live page (no script; checked by
+  `src/lib/no-script-sections.test.ts`, which lists the few ui still draws
+  with a script, each with its ui issue), in the
   "Add a section" sidebar, grouped and searchable (`src/lib/section-menu.ts`),
-  which also lists the paid packs' sections locked, with their pack's name,
-  so none of them can reach a page until packs are built (#32);
+  which also lists the paid packs' sections locked, with their pack's name
+  and its price for the page (#196), so none of them can reach a page until
+  #197 adds them to the draft; a pack is bought per page in Settings >
+  Section packs, as a Buildbase add-on granting `pack-<name>`;
   and `LINK_BLOCKS`, players, calendars, tickets and booking pages, which only
   a pasted link adds.
 - **Pasting a link (#12):** a link pasted anywhere in the editor (outside a
   text field), or into "Paste a link" in the Add sheet, adds the block it fits, right
   after the selected block: a video or song plays in a player, a public
   calendar or an event page shows as itself, a social profile becomes a
-  card or a link, and any other page a link, a link card, a booking page,
-  map or QR code. A link card reads the page's title, description, preview
+  card or a link, a booking service's page (Calendly, Cal.com and the like,
+  `isBookingPage`) a booking page first, and any other page a link, a link
+  card, map or QR code. A short Share link (spotify.link, on.soundcloud.com,
+  vm.tiktok.com, link.deezer.com) is opened on the server first, following
+  its redirects with the same checks as a link card's page, and adds the
+  player for the full link it leads to (`src/lib/share-links.ts`, POST
+  `/api/sites/[workspaceId]/share-link`, #249); one that can't be opened adds
+  nothing and says how to get the full link.
+- **Each section's own link rule (#249):** `src/lib/section-links.ts` runs
+  ui's own parsers on the link a section was given (a YouTube section's
+  video, a player's link, a calendar's, tickets' or booking page's https
+  address, a Message card's number, username or email for its channel).
+  The editor says what's wrong under the box once it's left ("That's a
+  YouTube channel, not a video. For a channel, use a Social card."),
+  Publish lists it under "Needs a fix" (`blockProblems`), and an agent's
+  change is refused with the same words (`settingsProblems`). A link card reads the page's title, description, preview
   picture and icon on the server (#5, `src/lib/link-details.ts`) and keeps
   copies of the pictures, so the live page loads nothing from that site.
+  **Read the page again** in the card's settings reads it afresh.
   When more than one fits, a menu asks which. `linkChoices` in
   `src/lib/paste-link.ts` picks them with @levuche/ui's own link checks
   and parsers only. The editor has no undo of its own yet, so the "Added …"
@@ -341,8 +441,13 @@ with nothing to change.
   this block." in its place. `pageBlocks` in `src/components/page-blocks.tsx`
   turns saved blocks into the grid's blocks for the editor and, later, the
   live page.
-- **Layout** follows the page's frame and the grid's own arrangement on
-  each screen; moving blocks by hand on the grid comes later.
+- **Layout** follows the page's frame. In the `beside` frame the creator
+  can arrange the sections on each screen in the editor (#9, **Arrange**,
+  `edit/arrange-board.tsx`), saved per screen in `layouts` with the draft;
+  a screen with no arrangement uses the grid's own (`besideLayouts`). A
+  section added below another (Add, a pasted link, Duplicate) goes right
+  under it on each arranged screen, and that arrangement is saved too
+  (`placeAdded`); one added at the end goes at the bottom (`fitLayout`).
 
 Nothing reaches visitors until the site is published (see Publishing).
 
@@ -393,7 +498,8 @@ link), then written other pages, then linked other pages
   kinds no written policy covers, in the order Privacy policy, Terms,
   Refund policy, Legal notice; then, in small print beside
   "Made with Levuche", Levuche's Terms, Privacy and Cookie policy on
-  levuche.com (`LEVUCHE_LEGAL`), which a creator can't take off, and, on
+  the environment's website (`levucheLegal`), which a creator can't take
+  off, and, on
   the live page, "Report this page". The private preview link shows the
   same foot with the draft's links and every policy's newest version; a
   version published before policies came shows Levuche's links only.
@@ -469,3 +575,14 @@ turns the preview link on and off, and checks a viewer can't publish.
 https), checks the foot of the preview lists the creator's links before
 Levuche's, and checks a viewer can't change them; `src/lib/legal.test.ts`
 covers the link checks, the order and the reminder.
+
+The sites Worker runs in the end-to-end tests too (#185): Playwright starts
+it with `wrangler dev` on port 3102, on the app's local D1, taking the
+handle from the path (`localhost:3102/<handle>`). `e2e/sites-worker.spec.ts`
+publishes a page and reads it back from there; `e2e/buy.spec.ts` checks
+out from a live page through the stand-in Buildbase in Chromium, Firefox
+and WebKit. The stand-in's selling routes and helpers are in
+`e2e/stand-in-selling.mjs`, and `src/lib/selling/stand-in.test.ts` checks
+each of their answers against Buildbase's published API contract
+(`src/lib/selling/contract.ts`), and against recorded dev answers in
+`src/lib/selling/fixtures/` once there are some.

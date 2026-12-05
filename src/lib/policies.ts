@@ -159,16 +159,46 @@ export const RESERVED_POLICY_SLUGS: ReadonlySet<string> = new Set([
   'static',
 ]);
 
+/**
+ * `slug` cut to at most `max` characters after a whole word (#289), so a
+ * long title's address never ends mid-word or in a dash. A first word
+ * longer than `max` is cut where it must be.
+ */
+function cutSlug(slug: string, max: number): string {
+  if (slug.length <= max) return slug;
+  const end = slug.slice(0, max + 1).lastIndexOf('-');
+  return (end > 0 ? slug.slice(0, end) : slug.slice(0, max)).replace(/-+$/, '');
+}
+
 /** "Shipping & Returns!" → "shipping-returns", for a new policy's address. */
 export function slugFrom(title: string): string {
-  return title
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, MAX_POLICY_SLUG)
-    .replace(/-+$/g, '');
+  return cutSlug(
+    title
+      .normalize('NFKD')
+      .replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, ''),
+    MAX_POLICY_SLUG
+  );
+}
+
+/**
+ * A free address for a new policy, from `base` (a suggested kind's, or
+ * one made from its title): `base` itself, or `base-2`, `base-3`… cut
+ * after a whole word to make room, each checked by `slugError` before it's
+ * offered (#289). The form's own check says why when none is free.
+ */
+export function freeSlug(base: string, taken: ReadonlySet<string>): string {
+  const start = cutSlug(base, MAX_POLICY_SLUG) || 'policy';
+  const free = (slug: string) => slugError(slug, taken) === null;
+  if (free(start)) return start;
+  for (let n = 2; n < 100; n++) {
+    const end = `-${n}`;
+    const slug = `${cutSlug(start, MAX_POLICY_SLUG - end.length)}${end}`;
+    if (free(slug)) return slug;
+  }
+  return start;
 }
 
 /**

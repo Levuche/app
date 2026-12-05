@@ -29,6 +29,11 @@ set, `/mcp` answers 503 and the documents 404. The console steps are the
 owner's (agent client, token and revoke addresses, the permissions on the
 Agent readiness tab).
 
+Agents' fetch tools obey robots.txt, so production's `robots.txt` allows
+the public files an agent reads first (`/.well-known/`, `/mcp/server-card`,
+`/api/agent/tools`) and disallows the rest (`src/lib/robots.ts`, #320).
+app-dev and previews still disallow everything.
+
 ## Where the creator connects and disconnects
 
 The account menu's **AI agents** opens the app's own screen, `/agents`
@@ -45,8 +50,11 @@ into ChatGPT, Claude or another AI app: the `mcp` config on
 All of this (the screen, the menu item and the guide) shows only when the
 build sets `NEXT_PUBLIC_AGENTS=on` (`agentsOn` in
 `src/lib/buildbase-config.ts`): the dev and preview workflows and
-`e2e/e2e.env` do; production turns it on when its own agent client and
-secrets are set up.
+`e2e/e2e.env` do. Production builds with it only when the repository
+variable `PRODUCTION_AGENTS` is `on` (Settings > Secrets and variables >
+Actions > Variables). Set it after production's agent client and both
+Worker secrets are in place, then re-run the latest production deploy so
+the build picks it up. Clearing it and re-running turns agents off again.
 
 ## What an agent can do
 
@@ -55,47 +63,80 @@ Each tool acts as the creator, through `src/lib/ops/access.ts`: `Actor`
 the creator's own Buildbase session, `not_found` for anyone else's). It
 never reads the dashboard's cookie.
 
-| Tool                   | Permission   | Does                                                         |
-| ---------------------- | ------------ | ------------------------------------------------------------ |
-| `list_sites`           | `sites:read` | The creator's pages: id, name, address, status, draft news   |
-| `get_page`             | `sites:read` | One page of a draft: its sections, in order, with settings   |
-| `list_sections`        | `sites:read` | The sections a page can hold: type, name, what each shows    |
-| `get_section_schema`   | `sites:read` | One section's settings as JSON Schema (from @levuche/ui)     |
-| `get_section_catalog`  | `sites:read` | Every section with all its settings, in one call             |
-| `add_section`          | `sites:edit` | Adds a section to a page of the draft, at the end or a place |
-| `update_section`       | `sites:edit` | Changes some settings of a section; `null` empties one       |
-| `remove_section`       | `sites:edit` | Takes a section out of the draft                             |
-| `reorder_sections`     | `sites:edit` | Puts a page's sections in a new order (every id, once)       |
-| `upload_picture`       | `sites:edit` | Keeps a picture with the site's own: its file, or an address |
-| `read_link_card`       | `sites:edit` | A link's title, description, picture and icon for a card     |
-| `get_design`           | `sites:read` | The design, each page's layout, sharing words, every choice  |
-| `set_design`           | `sites:edit` | Look, light or dark, two colours, font, page background      |
-| `set_page_layout`      | `sites:edit` | A page beside (profile column) or in one column              |
-| `set_sharing`          | `sites:edit` | Search and sharing title and description, link tagging       |
-| `list_policies`        | `sites:read` | Written policies, links to the creator's own, the kinds      |
-| `get_policy`           | `sites:read` | One written policy's draft or newest version, its versions   |
-| `create_policy`        | `sites:edit` | Starts a written policy as a draft (one of each kind)        |
-| `update_policy`        | `sites:edit` | Changes a policy's draft: title, description, address, text  |
-| `discard_policy_draft` | `sites:edit` | Back to the newest published version                         |
-| `remove_policy`        | `sites:edit` | Removes a policy that was never published                    |
-| `set_policy_link`      | `sites:edit` | Links (or unlinks) the creator's own policy page elsewhere   |
-| `list_versions`        | `sites:read` | The published versions, newest first, and which one is live  |
-| `list_short_links`     | `sites:read` | Short links: address, where each goes, tags and clicks       |
-| `publish_site`         | `sites:edit` | What still needs a fix, and where the creator publishes      |
-| `get_user_profile`     | (Buildbase)  | Who the agent is connected as                                |
+| Tool                      | Permission      | Does                                                                                                                                 |
+| ------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `list_sites`              | `sites:read`    | The creator's pages: id, name, address, status, draft news                                                                           |
+| `get_page`                | `sites:read`    | One page of a draft: its sections, in order, with settings                                                                           |
+| `search`                  | `sites:read`    | The creator's pages and sections whose words match: id, title, address                                                               |
+| `fetch`                   | `sites:read`    | One page or section from `search` as plain text, with its details                                                                    |
+| `list_sections`           | `sites:read`    | The sections a page can hold: type, name, what each shows; with a `site_id`, also that page's selling sections (added never on sale) |
+| `get_section_schema`      | `sites:read`    | One section's settings as JSON Schema (from @levuche/ui); a selling section's needs its `site_id`                                    |
+| `get_section_catalog`     | `sites:read`    | Every section with all its settings, in one call; `site_id` as `list_sections`                                                       |
+| `add_section`             | `sites:edit`    | Adds a section to a page of the draft, at the end or a place                                                                         |
+| `update_section`          | `sites:edit`    | Changes some settings of a section; `null` empties one                                                                               |
+| `remove_section`          | `sites:edit`    | Takes a section out of the draft                                                                                                     |
+| `reorder_sections`        | `sites:edit`    | Puts a page's sections in a new order (every id, once)                                                                               |
+| `upload_picture`          | `sites:edit`    | Keeps a picture with the site's own: its file, or an address                                                                         |
+| `read_link_card`          | `sites:edit`    | A link's title, description, picture and icon for a card                                                                             |
+| `get_design`              | `sites:read`    | The design, each page's layout, sharing words, every choice                                                                          |
+| `set_design`              | `sites:edit`    | Look, light or dark, two colours, font, page background                                                                              |
+| `set_page_layout`         | `sites:edit`    | A page beside (profile column) or in one column                                                                                      |
+| `set_sharing`             | `sites:edit`    | Search and sharing title and description, link tagging                                                                               |
+| `list_policies`           | `sites:read`    | Written policies, links to the creator's own, the kinds                                                                              |
+| `get_policy`              | `sites:read`    | One written policy's draft or newest version, its versions                                                                           |
+| `create_policy`           | `sites:edit`    | Starts a written policy as a draft (one of each kind)                                                                                |
+| `update_policy`           | `sites:edit`    | Changes a policy's draft: title, description, address, text                                                                          |
+| `discard_policy_draft`    | `sites:edit`    | Back to the newest published version                                                                                                 |
+| `remove_policy`           | `sites:edit`    | Removes a policy that was never published                                                                                            |
+| `set_policy_link`         | `sites:edit`    | Links (or unlinks) the creator's own policy page elsewhere                                                                           |
+| `get_selling_status`      | `sites:read`    | Where selling stands: seller, Seller terms, sections on sale, the draft's selling sections, the fee's parts (never a number)         |
+| `list_versions`           | `sites:read`    | The published versions, newest first, and which one is live                                                                          |
+| `list_short_links`        | `sites:read`    | Short links: address, where each goes, tags and clicks                                                                               |
+| `publish_site`            | `sites:edit`    | What still needs a fix, and where the creator publishes                                                                              |
+| `publish_draft`           | `sites:live`    | Publishes the draft (Ask or Allow, below)                                                                                            |
+| `rollback_version`        | `sites:live`    | Makes another version the live one (Ask or Allow)                                                                                    |
+| `set_offline`             | `sites:live`    | Takes the page offline or back, admins only (Ask or Allow)                                                                           |
+| `set_hidden_from_search`  | `sites:live`    | Hides the page from search or not (Ask or Allow)                                                                                     |
+| `create_short_link`       | `sites:live`    | Makes a short link under the page's address (Ask or Allow)                                                                           |
+| `change_short_link`       | `sites:live`    | Changes where a short link goes, or its tags (Ask or Allow)                                                                          |
+| `publish_policy`          | `sites:live`    | Publishes a policy's draft, for the next publish or now (Ask/Allow)                                                                  |
+| `set_policy_on_live_page` | `sites:live`    | Puts a policy on the live page now, or takes it off (Ask or Allow)                                                                   |
+| `create_site`             | `sites:manage`  | Makes a new, unpublished page with a name and address (Ask or Allow)                                                                 |
+| `change_address`          | `sites:manage`  | Gives a page a new address, admins only (Ask or Allow)                                                                               |
+| `set_preview_link`        | `sites:manage`  | Turns the private preview link on or off (Ask or Allow)                                                                              |
+| `ask_to_look_again`       | `sites:manage`  | Asks the Levuche team to look again at a paused page                                                                                 |
+| `delete_site`             | `sites:delete`  | Deletes a page, back for 30 days, admins only (Ask or Allow)                                                                         |
+| `restore_site`            | `sites:delete`  | Brings a deleted page back, admins only (Ask or Allow)                                                                               |
+| `list_team`               | `sites:team`    | Who works on a page, and invitations waiting, admins only                                                                            |
+| `invite_to_team`          | `sites:team`    | Emails someone an invitation with a role (Ask or Allow)                                                                              |
+| `change_team_role`        | `sites:team`    | Gives a teammate another role (Ask or Allow)                                                                                         |
+| `remove_from_team`        | `sites:team`    | Takes a teammate off the page (Ask or Allow)                                                                                         |
+| `withdraw_invitation`     | `sites:team`    | Withdraws an invitation not yet accepted (Ask or Allow)                                                                              |
+| `buy_site`                | `sites:billing` | Asks the creator to buy a page; always waits, they pay themselves                                                                    |
+| `buy_section_pack`        | `sites:billing` | Asks the creator to buy a section pack for a page, admins only; always waits, they pay themselves                                    |
+| `get_request`             | `sites:read`    | What came of a request that waited for the creator                                                                                   |
+| `get_user_profile`        | (Buildbase)     | Who the agent is connected as                                                                                                        |
 
 The section tools (`src/lib/agent/draft-tools.ts`) need `SITE_EDIT` on the
 site as well, like the editor, and check strictly: a setting the section
-doesn't have, a value that doesn't fit (a link that won't open, a word
-outside a choice, a list item missing a part) or more items than a list
-takes is refused with `invalid_settings` and nothing is saved, where the
+doesn't have, a value that doesn't fit (a link that won't open, a link
+its section can't use, such as a YouTube channel in a video section or a
+name where a WhatsApp number goes, a word outside a choice, a number out of
+range or a fraction where the field takes whole numbers, a list item
+missing a part or with a part that doesn't fit, such as 7 stars out of 5,
+words longer than the setting takes, an email address or phone number that
+isn't one) or more items than a list takes is refused with
+`invalid_settings` and nothing is saved, where the
 editor keeps a half-typed value in the draft (`settingsProblems` in
 `src/lib/blocks.ts`). Required settings left empty aren't errors: the
 answer lists them as `still_needs`, and the section stays off the live
 page until they're filled. A picture must be one the site already keeps
 (`keptFiles`), or one the section already showed; an address from anywhere
 else is refused, so an agent can't put a stranger's picture or a tracking
-pixel on a page.
+pixel on a page. `get_section_schema` gives each typed setting's most
+characters as `maxLength` and in its description: 300 for words on one
+line, 2,000 for a link or picture address and 5,000 for long text, the
+same limits the editor's boxes have (`src/lib/field-limits.ts`).
 
 `upload_picture` (`src/lib/agent/picture-tool.ts`) is how an agent brings a
 picture in. It takes the picture's file itself as `data` (base64, a
@@ -119,6 +160,110 @@ so the agent can put them in a card's settings. It needs `SITE_EDIT` and
 counts on `LINK_LIMITER`. `list_versions` and `list_short_links` read what
 the Publish screen and Settings show: the versions with the live one
 marked, and each short link with its clicks. They name no user.
+
+### Search and fetch, for deep research and company knowledge
+
+ChatGPT's deep research and company knowledge read a connected app only
+through two read-only tools named exactly `search` and `fetch`.
+`src/lib/agent/search-tools.ts` builds them with the kit's
+`defineSearchFetchTools`, which fixes their names, result shapes
+(`results` of `id`, `title` and `url`; `id`, `title`, `text`, `url` and
+`metadata`), output schemas and read-only hints. Both need `sites:read`.
+
+- `search({ query })` reads every site `list_sites` would list, each
+  opened with `siteAccess` as `get_page` does (a deleted one is left out),
+  and looks for the query's words, in any case and without accents, in
+  each page's and section's words: text, written-out text (the text
+  block's marks taken out) and links, never pictures or settings like
+  colours. Pages and sections that match come back best first, at most 20.
+- `fetch({ id })` answers one of them as plain text: a page as its
+  sections' names and words, a section as its words, with `metadata`
+  (`site_id`, `page_path`, `section_id`, `section_type`, whether the page
+  is live and has changes that aren't live yet). Text is cut at 50,000
+  characters (`truncated`). Anything else, someone else's site included,
+  is `not_found`.
+- Ids are `page:<site_id>:<page_id>` and `section:<site_id>:<section_id>`;
+  a section id is the one `get_page` gives.
+- Both read the draft, as `get_page` does (`read_from: 'draft'`). The
+  address is the live page while the page is live (at the section's jump
+  link when it has one), otherwise its place in the editor
+  (`/sites/<site_id>/edit?block=<section_id>`), which only the creator's
+  team can open, so every result can be cited.
+- The kit's own input schemas are zod, which the public list shows as no
+  arguments, so the tools take the kit's `execute` with closed, plain JSON
+  Schema like every other tool (with an example each) and check the input
+  first.
+
+### Listing on the MCP Registry
+
+`mcp-listing/server.json` is the server's entry for the official MCP
+Registry (schema 2025-12-11), in the folder and shape
+`npx @buildbase/sdk agent listing --url https://app.levuche.com/mcp`
+writes (a re-run keeps it and writes its checklists beside it). It says
+what the server card at `/mcp/server-card` says: the name
+`com.levuche.app/levuche` (the endpoint's host reversed, then the server's
+name), the description and version from `MCP_SERVER` in
+`src/lib/agent/catalog.ts` (the registry takes 100 characters at most) and
+the production address. `catalog.test.ts` fails when they drift apart.
+Publishing it is public and the owner's: after agents are on in production
+(#319), prove the namespace (a DNS TXT record on levuche.com, since the
+app serves nothing else under `/.well-known`), then `mcp-publisher login` and
+`mcp-publisher publish` from `mcp-listing/`. Each publish needs a new
+`version`.
+
+### Selling: agents draft, creators commit
+
+Selling is never an agent's to commit (#193, plan D10, levuche-selling
+"What AI agents may never do"). No tool accepts or agrees to any terms,
+sets up payments, picks a product or a price, puts anything on sale, buys
+(the `billing` group only files a request the creator confirms and pays
+for themselves) or refunds, and Buildbase's own selling and billing tools
+stay off (`BUILTIN_TOOLS` is `get_user_profile` only). `catalog.test.ts`
+fails if a tool's name or description offers any of these.
+
+What an agent may do:
+
+- **Add a selling section, not on sale.** On a page whose selling is
+  visible (`sellingVisible`: the deploy's `SELLING` and the page in the
+  pilot), `list_sections` and `get_section_catalog` list Featured product
+  (`featured-pack`) under `selling_sections` with `can_add: true`, as the
+  editor's Add a section lists it, and `add_section` adds it. Anywhere else
+  it is refused (`invalid_arguments`). The section's panel leaves out what
+  comes with its product (`PRODUCT_SETTINGS`: price, old price, saving line,
+  a checkout elsewhere) and `settingsProblems` refuses those and any `sell`
+  or `sellLabels` an agent sends, to any section, with nothing written.
+  Every save keeps the creator's `sell` as it is (`APP_OWNED_SETTINGS` in
+  `savedProps`), so an agent changing a section's words never takes it off
+  sale. The answer says `on_sale: false` and "Not on sale yet · added by
+  your assistant", which the editor's list of sections and the Publish
+  screen's list of agent changes show too (`saleNote`,
+  `src/lib/selling/sale-note.ts`, from `agent_changes`). A selling section
+  is drawn only in the editor until the sale card (#189) and the buy route
+  (#190): live pages and preview links leave it out.
+- **Read where selling stands.** `get_selling_status`
+  (`src/lib/agent/selling-tools.ts`) reads the same context the Publish
+  checks use (`loadSellingStatus` in `src/lib/selling.ts`, as the agent's
+  own session, failing closed to `cant-check`): whether the page takes
+  orders, the seller (`not-set-up`, `not-ready`, `ready`), the account
+  holder, the Seller terms, the policies, the sections on sale on the live
+  version (`version_sales`), each selling section of the draft
+  (`not-on-sale`, `goes-on-sale`, `needs-fix`) with the checks' codes, and
+  the fee's parts by name (`FEE_RULE_SHAPE`), never a number. For a page
+  outside the pilot it answers `not-in-pilot` and asks Buildbase nothing.
+- **Report the gate codes** with `publish_site` (below).
+
+What it can't do, besides the above: `publish_draft` refuses a page that
+sells and also one whose live version sells (publishing would take it off
+sale), and `rollback_version` refuses going to or from a version that
+sells, each with `selling_needs_creator`. A selling write a person makes in
+the app needs the dashboard's cookie: `refuseAgentRequest`
+(`src/lib/selling/person-only.ts`) answers any request with a bearer token
+403 first, as `POST /api/sites/<id>/sale-card` (the sale card's Put on
+sale, filled in by #189) does, and `sellingRecords` refuses an agent
+`RecordActor` (`AgentRefused`). The `levuche` server's instructions
+(`LEVUCHE_INSTRUCTIONS` in `prompts.ts`, sent on `initialize`) and
+`build_my_page` say the same: an agent may add Featured product and read
+the status; the creator does the rest in Levuche.
 
 ### The public tool list
 
@@ -145,7 +290,10 @@ The design tools (`src/lib/agent/design-tools.ts`) do what the editor's
 Design tab and Settings do, through the same helpers (`withLook`,
 `withScheme`, `withAccent`, `withBackground`, `withFont`,
 `withPageBackground`, `withPagePicture` and the rest in `src/lib/design.ts`),
-so colours stay readable and a look brings its own shapes. Only the tab's
+so colours stay readable and a look brings its own shapes. A colour too
+light or dark to stand out is answered as picked (`buttons_and_links`)
+with the shades the page uses (`buttons_shown_as`, `links_shown_as`), as
+the Design tab says under the field (#247). Only the tab's
 choices are taken: anything else is `invalid_arguments` and nothing is
 saved (`readDesign` alone would drop it quietly). A background picture must
 be one the site keeps, as for sections. A call that changes nothing isn't
@@ -154,24 +302,24 @@ listed as a change.
 The policy tools (`src/lib/agent/policy-tools.ts`) do what the Policies
 screens do, through `checkPolicyFields`, `checkLegalHref` and
 `withLegalLink`: an agent writes and changes drafts and sets links to the
-creator's own policy pages. Publishing a policy's version stays with the
-creator, so a policy an agent wrote reaches visitors only once the creator
-publishes that version and then the page; only a policy that was never
-published can be removed. A link change is listed on Publish (`policy`).
+creator's own policy pages. Publishing a policy's version, and putting it
+on the live page now, are in the `live` group below
+(`src/lib/agent/link-policy-actions.ts`), so they ask the creator first by
+default; only a policy that was never published can be removed. A link
+change is listed on Publish (`policy`).
 
-Kept for the creator, in the app, because they reach visitors at once or
-can't be undone: publishing, buying, going back to an older version,
-publishing a policy's version, removing a published policy, putting a
-policy on the live page now, hiding from search engines, short
-links, changing the address, taking the page offline, deleting it, and the
-team.
+Everything beyond the draft goes through "Ask or Allow" below. Kept for the
+creator, in the app, because they can't be undone: removing a published
+policy and removing a short link (its clicks go with it).
 
 The server also offers one prompt, `build_my_page` (`src/lib/agent/prompts.ts`,
 `sites:read`): the creator says what the page is for (`about`, at most
 1000 characters, passed on as their words) and, if they like, which page;
 it walks the agent through the tools above and ends with `publish_site`,
-so the creator publishes. A prompt only gives the agent text; every tool
-still checks itself.
+so the creator publishes. On `initialize` the server (`levuche`) sends its
+own instructions too (`LEVUCHE_INSTRUCTIONS`). Neither suggests a selling
+step an agent can't take (`prompts.test.ts`). A prompt only gives the
+agent text; every tool still checks itself.
 
 Each creator and agent gets 120 calls a minute (`AGENT_LIMITER` in
 `wrangler.jsonc`, through the kit's `rateLimit` hook): past that, `/mcp`
@@ -186,7 +334,7 @@ The creator asked for agents to do everything they can do in Levuche, with
 the choice of being asked each time. These actions come in groups, each
 with its own permission: `live` (publish, roll back, offline, search,
 short links, policies), `manage` (new page, address, preview link, asking
-for a second look), `delete` (delete and restore, removing a policy),
+for a second look), `delete` (delete a page and bring it back),
 `team` (members and invitations) and `billing` (buying a page). For each
 of the first four the creator chooses "Ask me each time" (the default) or
 "Allow without asking"; buying always asks.
@@ -200,14 +348,67 @@ Levuche; a Confirm runs it once (`claim`), as the signed-in creator. Only
 the creator whose agent made a request can see it. One agent can keep at
 most 20 waiting, the same request key answers with the same request, and
 disconnecting an agent cancels what it left waiting. The creator's choices
-are in `agent_settings`. The tools themselves arrive group by group.
+are in `agent_settings`. The tools arrive group by group: the live page
+group (`src/lib/agent/live-actions.ts`), then the pages and deleting groups
+(`src/lib/agent/manage-actions.ts`). Nothing an agent can do deletes for
+good: `delete_site` is the dashboard's delete, which can be undone for
+`RESTORE_DAYS`, and needs the page's address as `confirm_address`.
+`set_preview_link` never gives the agent the link: anyone with it can open
+the draft, so the creator shares it from the Publish screen. `create_site`
+makes the Buildbase workspace as the creator (`actor.workspace.create`) and
+removes it again if the page can't be made, as the New page screen does. The team group
+(`src/lib/agent/team-actions.ts`) uses Buildbase's own team calls as the
+creator (`actor.team`: `users` and `invitations`), admins only, and never
+changes or removes the creator themselves, so an agent can't lock them out.
+Invitations land on the app's own sign-in address (`buildbase.redirectUrl`),
+never the agent app's. Buying
+(`src/lib/agent/buy-action.ts`) always waits for the creator, whatever
+they chose for the other groups: `run` refuses unless the creator is
+acting, and Confirm sends their own browser to Buildbase's checkout. The
+request keeps only that the checkout started (`keptOutcome`), never its
+address, so the agent never sees where to pay.
+
+How it works (`src/lib/agent/held.ts`): each action is a `HeldAction` with
+`prepare`, which runs every check the dashboard's button runs and writes
+the summary and basis, and `run`. `heldTool` makes the agent's tool: it
+needs the group's own scope (`GROUP_SCOPES`: `sites:live`, `sites:manage`,
+`sites:delete`, `sites:team`, `sites:billing`), takes a `request_key`,
+prepares, then either runs at once ("allow", status `done`) or files the
+request and answers `waiting_for_creator` with `confirm_url`
+(`/agents/requests/<id>`). A refusal comes back at once, so nothing is
+filed for what couldn't run. `get_request` tells the agent what came of
+it. With `stepUp`, a tool whose scope the agent lacks answers 403
+`insufficient_scope` naming it, so the agent's app asks the creator for
+that group once; `challengeScope` keeps the first sign-in to `sites:read`
+and `sites:edit`. Each new scope must also be on the Buildbase console's
+Agent readiness tab.
+
+The confirm page (`src/app/(app)/agents/requests/[id]/`) never acts on
+opening. It prepares the action again as the signed-in creator
+(`freshRequest` in `confirm.ts`), shows the summary, what changed since the
+agent asked, and for a publish what agents changed and where each link
+goes. Confirm checks the agent wasn't disconnected since, that what the
+creator saw is still what would run (a fingerprint, `seen`), claims the
+request and runs it once; Decline ends it. Every action is in
+`HELD_ACTIONS` (`held-actions.ts`), so both sides use the same checks.
 
 ## The creator approves every publish
 
-Nothing an agent does goes live: a page is published only when the creator
-presses Publish in the app. `publish_site` (`src/lib/agent/publish-tool.ts`)
-changes nothing: it runs the Publish checks and answers with `publish_url`,
-the Publish screen, for the agent to give the creator.
+A page goes live only when the creator publishes it: on the Publish screen,
+by confirming an agent's `publish_draft` request, or, if they chose "Allow
+without asking" for their live page, by asking their agent to publish.
+`publish_site` (`src/lib/agent/publish-tool.ts`) changes nothing: it runs
+the Publish checks and answers with `publish_url`, the Publish screen.
+Versions an agent published carry "(by an AI agent)" in their note.
+
+A page that sells, or has a section from a paid section pack, is published
+only by the creator on the Publish screen (#192). `publish_site` runs the
+same selling checks as that screen and adds `selling`: each held-back
+check's `code`, the line the creator reads and its fix, whether payouts are
+paused, and how many things would go on sale. `publish_draft` refuses such
+a page with `selling_needs_creator` and the Publish screen's address, and
+so does it, and `rollback_version`, when the live version sells (#193). A
+page of free sections gets the same answers as before.
 
 Every change a section or design tool makes is kept in `agent_changes`
 (migration 0013, widened by 0015 for `design`, `layout`, `sharing` and `policy`: the
@@ -216,7 +417,9 @@ when). The Publish screen lists those since the live version
 (`agentChangeLines` in `src/lib/publish.ts`), one line per section as it
 comes to now (added then changed is "added", added then removed is
 nothing), each with a link to it in the editor and up to five of its
-links written out in full, so a link's words can't hide where it goes. The
+links written out in full, so a link's words can't hide where it goes.
+Links written inside a section's text count too (`textLinks`), and one
+that won't open stops publishing until it's fixed. The
 editor's Publish sheet sends the creator there instead of publishing while
 any agent change is waiting. The Publish form carries the time of the
 newest change it listed (`agentSeen`); if an agent changed the draft after
@@ -226,9 +429,16 @@ starts over.
 
 ## Testing
 
-`src/lib/agent/agent.test.ts` (with `npm test`) covers access, the read
-tools, tokens and disconnecting; `src/lib/agent/draft-tools.test.ts` the
-section tools, the change list and `publish_site`. `e2e/agent.spec.ts` calls a local build's `/mcp`
+`src/lib/agent/agent.test.ts` (with `npm test`) covers access, the read tools,
+tokens and disconnecting; `src/lib/agent/search-tools.test.ts` `search` and
+`fetch` (only the creator's own pages, the text, and the server refusing both
+without `sites:read`); `src/lib/agent/draft-tools.test.ts` the section tools,
+the change list and `publish_site`, with Featured product in and out of the
+pilot; `src/lib/selling/publish-gates.test.ts` the selling checks,
+`get_selling_status` and the refusals over a version that sells;
+`src/lib/selling/sale-note.test.ts` the note, what a save keeps and the 403;
+`catalog.test.ts` that no tool offers to commit selling.
+`e2e/agent.spec.ts` calls a local build's `/mcp`
 with tokens minted with the test secret in `e2e/e2e.env`. On a deployed
 Worker, `npx @buildbase/sdk agent doctor --url https://app-dev.levuche.com/mcp`
 checks the sign-in documents and the tools.

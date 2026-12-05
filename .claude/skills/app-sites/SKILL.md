@@ -18,6 +18,8 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 | `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                                                    |
 | `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS                                    |
 | `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`) |
+| `structured-data.ts`                  | JSON-LD in a live page's head (#321): `creatorJsonLd`, `socialAccounts` (`structured-data.test.ts`)               |
+| `stats.ts`                            | page view and click points for Analytics Engine (`PAGE_STATS`); `deviceClass`, `referrerHost`, `record`           |
 | `site.css`                            | Tailwind entry with explicit `@source` lines                                                                      |
 | `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                    |
 | `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                      |
@@ -29,6 +31,18 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 1. GET/HEAD only (else 405).
 2. Bare `levuche.page`, `www`, or the dev host's `/` → the Levuche intro
    ("Get started" into the app, "Learn more" on levuche.com). Cache 5 min.
+   Its price ("Pay once. $9 per page", the description's "Pay $9 once") is
+   read, never typed (#284): `sitePrice(env)` (`price.ts`) fetches
+   Buildbase's public add-on list (`publicAddOnsUrl`, org id plus the dev
+   environment key) with a 2 s timeout and a 5 min edge cache, and
+   `sitePriceFrom` (`src/lib/site-price.ts`) takes the `site` add-on's
+   one-time price, USD first. No org set, no answer, a recurring or
+   term-limited add-on or no set price gives null, and the words name no
+   price. A free address's intro reads it the same way.
+   The intro and the missing pages promise no selling (#194: no "shop",
+   "sell", "buyers"); `selling-copy.test.ts` reads `render.tsx` and fails on
+   one. Selling words on a page come from `src/lib/selling-copy.ts`, shown
+   only where `sellingOpen(site)` is true.
 3. Not a valid handle address → "No page here" (404).
 4. `findSite(db, handle)`:
 
@@ -47,14 +61,20 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 Non-live states: `no-store`, `noindex`, Levuche wordmark to levuche.com. 4b. Live and the path is `go/<name>` (`shortLinkName`, #30): 302 to
 `shortLinkTarget(link)` with `no-store` and `X-Robots-Tag: noindex`; a GET
 from a person adds a click (`isCountedVisit` leaves out HEAD and preview
-robots, and a failed count never stops the visitor); an unknown name is
+robots, and a failed count never stops the visitor) and writes a `click`
+point (see "Page stats"); an unknown name is
 `no-page`. Short links follow the site's state, so they stop when it's
 taken down or paused. 5. Live: drawn from the live version's snapshot, static HTML, **no
-JavaScript**, CSS inlined. Foot: `SiteFooter` (CreatorPage's `footer`,
+JavaScript**, CSS inlined. `pageBlocks(blocks, undefined, { forVisitors:
+true })` (also the private preview link): a YouTube section shows the
+creator's cover, the copy kept at publish (#262, `video-covers.ts`) or
+none, never ui's default from `i.ytimg.com`, so nothing loads from Google
+before Play. Foot: `SiteFooter` (CreatorPage's `footer`,
 inside the creator's theme): the creator's policy links from
 `snapshot.legal`, then small print "Made with Levuche", Levuche Terms,
-Levuche Privacy, Cookie policy (levuche.com, `LEVUCHE_LEGAL`, can't be
-removed) and "Report this page" (`${APP_URL}/report/<handle>`, `nofollow`).
+Levuche Privacy, Cookie policy (`levucheLegal(WEBSITE_URL)`: levuche.com,
+or dev.levuche.com on dev; can't be removed) and "Report this page"
+(`${APP_URL}/report/<handle>`, `nofollow`).
 See "Policies" below. 6. Cache: Cache API key includes handle, live version, path, in-app flag
 and `BUILD_ID`; weak ETag; `max-age=0, must-revalidate`; header
 `X-Levuche-Cache: hit`. A publish or rollback changes the version, so
@@ -88,10 +108,31 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
   `X-Robots-Tag: noindex`, sitemap 404s, robots.txt still `Allow: /` with
   no Sitemap line (crawlers must read the noindex). The page cache key and
   ETag carry `h=0|1`, so flipping it needs no purge or publish.
+- JSON-LD (#321): `render.page` puts `creatorJsonLd(...)`
+  (`structured-data.ts`) in the head: `ProfilePage` with the creator as
+  `Person` (`profile()` of the page, else of the home page, else
+  the handle) and `sameAs` from `socialAccounts`, plus `WebSite` on the home
+  page. It reuses the page's `noindex` (a page kept to its link or a site
+  hidden from search), so those pages get none; policies, missing states
+  and the app's preview link never call it. `sameAs` reads the untagged
+  blocks through `readyProps`, from Social icons and Social card only (a
+  link list can hold anyone's links); full https only, deduplicated, paid
+  links and the site's own host left out. Always `Person`: nothing in a page
+  says it's a business yet. Write it only through `jsonLdScript`, which
+  escapes `<`, `>` and `&`. A data block runs nothing, so the CSP stays.
+  The dev Worker draws it too (its pages send `X-Robots-Tag: noindex`).
 - Tagging: `snapshot.settings.tagLinks` → `tagOutboundLinks()` on the
   blocks before drawing: any `href` to another host gets
   `utm_source=levuche&utm_medium=referral`; skipped for `sponsored: true`
   (link or block), existing `utm_*`/`ref`, mailto/tel, Levuche's hosts.
+- Share-tracking parts (#290): `cleanLink()` (src/lib/clean-link.ts, no
+  imports) drops ad click ids (fbclid, gclid…) from any link, and a known
+  app's own share parts plus its `utm_*` (Instagram `igsh`, YouTube and
+  Spotify `si`, TikTok `_t`/`_r`/`web_id`…, X `s`/`t`, LinkedIn, Reddit,
+  Pinterest, Snapchat, Facebook). Other parts stay byte for byte. It runs in
+  `readyProps` on every link field (live page and preview), in `taggedHref`
+  before the already-tagged check, in `linkFromPaste`, and when a link box
+  is left. A new app's parts go in its `SHARE_PARTS` with a test.
 - Levuche's own links (always on): `levucheLink()` (src/lib/sharing.ts)
   tags every link from levuche.page to levuche.com or the app with
   `utm_source=levuche_page&utm_medium=creator_page&utm_campaign=<slot>`
@@ -122,8 +163,40 @@ Workers Logs keeps only what the code logs (`console.error` in
 `worker.ts`): `wrangler.jsonc` sets `logs.invocation_logs: false`, because
 invocation logs store each visitor request's headers, IP and user agent
 included, for 7 days. Keep it off; never log a request's headers, IP or
-query string from the code either. Page stats are planned separately and
-count on the server without keeping any of these.
+query string from the code either. Page stats (below) count on the server
+without keeping any of these.
+
+## Page stats (#167)
+
+Doc: `docs/SITES.md` "Page stats". Recording only; the read side (overview
+views, SQL API with an Account Analytics read token) is #27.
+
+- Binding `PAGE_STATS` in `sites/wrangler.jsonc`: dataset
+  `levuche_page_stats`, and `levuche_page_stats_dev` under `env.dev`
+  (bindings aren't inheritable, so env.dev repeats it). Cloudflare makes
+  the dataset on its first write; nothing to create by hand.
+- `serve.ts` computes `person = !head && isCountedVisit(ua)` once the site
+  is live, and `count('view' | 'click')` calls `record()` (`stats.ts`).
+  A `view` is written for a page or written policy that is drawn, a cache
+  hit, or a 304; a `click` for `/go/<name>` (beside D1's `countClick`).
+  Nothing for robots.txt, sitemap, share picture, icons, redirects or
+  missing states.
+- Point shape (keep it stable, #27 reads it): `index1` site id; `blob1`
+  kind; `blob2` `/` + path; `blob3` `request.cf.country` (two letters or
+  ''); `blob4` `deviceClass(ua)` phone/tablet/desktop; `blob5`
+  `referrerHost(Referer)`; `double1` live version. Add new fields at the
+  end (`blob6`, `double2`), never reorder.
+- Never write the IP, full user agent, query string, referrer path, or
+  anything from cookies. No cookie or script on the page for stats, ever.
+- `record()` does nothing without the binding (tests, local dev) and
+  catches a throwing `writeDataPoint` (logs once, page still served). Don't
+  `await` it: `writeDataPoint` is non-blocking and returns void.
+- Tests: `serve.test.ts` passes a stand-in `PAGE_STATS` and a request with
+  `cf` set via `Object.defineProperty` (Node's `Request` drops `cf`).
+- Limits (Cloudflare docs, read 2026-12-02): 20 blobs, 20 doubles, 1 index
+  (≤ 96 bytes) per point, 16 KB blobs, 250 points per request, 3 months'
+  retention, sampled (count with `SUM(_sample_interval)`). Workers Paid:
+  10M points written and 1M reads a month included; not billed yet.
 
 ## Icons
 
@@ -133,6 +206,17 @@ the site's state, `max-age=86400`. The bytes are the app's `public/` files,
 bundled by the Text (svg) and Data (ico, png) rules in `wrangler.jsonc`
 and returned by `Renderer.icon`. `document()` in `render.tsx` links all
 three on every page. Creators can't set their own icon yet.
+
+`document()` also takes the page's `design` (creator pages and policies):
+`<html lang>` is `pageLanguage` (the design's checked language tag, else
+`en`, #252) and `<meta name="color-scheme">` is `colorScheme` (`light dark`
+when the page follows the device, else `dark` when white reads better on
+the page colour, as on Night, #285), both in `src/lib/design.ts`.
+`<html style>` is `pageRootStyle`: that color-scheme and the page colour
+(`light-dark(…)` for a page that follows the device). The meta tag alone
+isn't enough, because `@levuche/kit`'s theme gives a root without
+`data-lv` Levuche's light colours and `color-scheme: light`. Intro and
+missing pages are Levuche's own: English and light.
 
 ## Drawing creator pages (shared by editor, overview, draft, live)
 
@@ -144,6 +228,10 @@ layouts, preview })` inside `CreatorTheme`.
 - `src/components/page-blocks.tsx` `pageBlocks(blocks)` → `readyProps`
   (safe links, https or uploaded pictures, unfinished items dropped; a
   block missing required fields is left off the live page).
+- Outline: the profile's name is the live page's one h1; every section
+  whose registry `appOnly` lists `headingAs` gets `h2` there through
+  `sectionHeading` in `src/lib/blocks.ts` (#287). In the editor sections
+  keep ui's own level and the profile is a `p`.
 - `preview` renders a `div`, not `main`.
 
 ## Policies (#10)
@@ -166,6 +254,10 @@ layouts, preview })` inside `CreatorTheme`.
   `${base}/${slug}`, then links for kinds no written one covers. `base` is
   `site.base` live and `/draft/<token>` on the preview, where
   `/draft/<token>/<slug>` shows `newestPolicies` (drafts marked).
+- A new policy's address (`src/lib/policies.ts`): `slugFrom(title)` cuts
+  after a whole word at `MAX_POLICY_SLUG` (40); `freeSlug(base, taken)`
+  adds `-2`, `-3`… cut to make room, each checked by `slugError` (#289).
+  The app's Add policy and the agent's policy tool both use it.
 - Adding a component a live page draws (like `policy-view.tsx`) needs an
   `@source` line in `sites/src/site.css`.
 - Decided by the owner's team (2026-11-26): the creator's links first;
@@ -194,10 +286,55 @@ page starts using classes from a new app component, add that file to the
   drawer's WebAssembly.
   `npm run sites:build` is CI's dry run.
 - Deploy runs from `deploy.yml` with `--var BUILD_ID:<sha>` so old cached
-  HTML isn't reused. The sites Worker reads the app's D1 and has no
-  `migrations_dir`; the app's deploy migrates.
+  HTML isn't reused, and `--var BUILDBASE_ORG_ID` (plus
+  `BUILDBASE_ENVIRONMENT` on dev) from the app's own repository
+  variables, for the intro's price. The sites Worker reads the app's D1 and has no
+  `migrations_dir`; the app's deploy migrates. It also writes to Analytics
+  Engine (`PAGE_STATS`: `levuche_page_stats`, `levuche_page_stats_dev`),
+  which must be on for the account, or Cloudflare refuses the deploy with
+  error 10089 (#245, docs/DEPLOY.md).
 - Dev: `sites-dev.levuche.com/<handle>` (`SITES_PATH_HOST`), noindex.
+  The app's dev build sets `NEXT_PUBLIC_SITES_PATH_HOST` to the same host
+  (deploy.yml) so `siteAddress` shows dev addresses. Build every address in
+  the app with `siteAddress`, never `${handle}.levuche.page`: on dev that
+  opens production, whose page says the address is free (#292).
+  The dev Worker's `WEBSITE_URL` is dev.levuche.com and `APP_URL`
+  app-dev.levuche.com, so a dev page's "Made with Levuche", policies,
+  Get started and Report links stay on dev. In the app, `websiteUrl`
+  (`src/lib/site.ts`) does the same; never write `https://levuche.com` by
+  hand (use `websiteUrl`, `galleryUrl`, `examplesOrigin` or
+  `onOurWebsite`).
+  `<handle>.dev.levuche.page` would need a certificate past Universal
+  SSL (it covers one subdomain level): Advanced Certificate Manager, a paid
+  add-on, or a separate dev domain.
 - Speed: `npm run sites:speed <address>`.
+
+## In the end-to-end tests (#185)
+
+- `playwright.config.ts` starts the Worker itself:
+  `npm run sites:css && npm run sites:og`, then, in `sites/`,
+  `wrangler dev --port 3102 --persist-to ../.wrangler/state
+--local-upstream localhost:3102` with
+  `--var SITES_PATH_HOST:localhost --var SITES_NOINDEX:true
+--var APP_URL:http://localhost:3100`. It uses the top-level config, whose
+  D1 id is the app's, so it reads the same local database `next start`
+  and `wrangler d1 migrations apply DB --local` use. Never `--env dev`
+  there: that's the dev D1's id, a different local file, and pages
+  published in the test would never show.
+- **`--local-upstream` is required.** Without it wrangler dev hands the
+  Worker the first route's host, `levuche.page`, so every request reads as
+  the bare domain and gets the intro (or a 301 to `/`), never a page.
+- `locate` compares the hostname, not the port, so `localhost:3102/<handle>`
+  works. The root `/` of the path host 301s to `https://localhost/`
+  (`introHome`), so the server's ready check is `/favicon.ico`, which
+  answers on every host.
+- `e2e/live-page.ts` signs in and publishes a page (`livePage`);
+  `e2e/sites-worker.spec.ts` reads it back from port 3102 (desktop only);
+  `e2e/buy.spec.ts` runs in the buy-chromium, buy-firefox and buy-webkit
+  projects (local runs only). On a deployed preview both are skipped.
+- The Worker keeps pages in `caches.default`, in wrangler dev too: a test
+  that changes a live page and reads it again needs a new handle or a
+  new version, not the same address read twice.
 
 ## Pitfalls
 
@@ -205,7 +342,7 @@ page starts using classes from a new app component, add that file to the
   `static.cloudflareinsights.com/beacon.min.js` into every page, which the
   CSP blocks (console error, seen 2026-12-01). `no-transform` stops it;
   keep the zone's Web Analytics off too (`docs/DEPLOY.md`). Don't loosen
-  the CSP for it: tracking for pages is planned separately.
+  the CSP for it: pages are counted by the Worker ("Page stats").
 - A Data rule in `wrangler.jsonc` must keep `"fallthrough": true`, or
   wrangler drops its own `**/*.bin` Data rule and the picture drawer's font
   (`Geist-Regular.ttf.bin`) fails to bundle.

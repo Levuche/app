@@ -12,18 +12,35 @@ import {
   blockInfo,
   fitsSetting,
   isSafeHref,
+  parseRichText,
   type BlockKind,
+  type RichInline,
+  socialProfileHref,
+  type SocialPlatform,
   type SettingField,
 } from '@levuche/ui';
+import { cleanLink } from './clean-link.ts';
+import {
+  CONTACT_WORDS,
+  contactKind,
+  countWords,
+  fitsContact,
+  textLimit,
+} from './field-limits.ts';
+import { contactAdvice, linkLogin } from './full-link.ts';
 import { detailsKindOf } from './legal.ts';
 import { isPictureAddress } from './pictures.ts';
+import { sectionLinkProblems, sectionRuledSettings } from './section-links.ts';
+import { CREATOR_SELLING_WORDS } from './selling-copy.ts';
 
 /**
  * The blocks the "Add a section" panel offers, in its order: grouped as ui's
  * registry groups them (section-menu.ts names the groups). Each one draws
  * the same on a live page, which runs no script, as in the editor: no
  * player, form, copy button or anything that waits for a click to work
- * (section-menu.test.ts draws each one to check). Sections that need
+ * (no-script-sections.test.ts draws each one, and each block a pasted link
+ * or an agent adds, to check; the few ui still draws with a script are
+ * listed there with their ui issue). Sections that need
  * selling (#28), packs (#32) or script on live pages come later.
  */
 export const EDITOR_BLOCKS = [
@@ -81,6 +98,49 @@ export type EditorBlockType = (typeof OFFERED_BLOCKS)[number];
 export const isEditorBlock = (type: string): type is EditorBlockType =>
   (OFFERED_BLOCKS as readonly string[]).includes(type);
 
+/**
+ * The selling sections (#186, #193): saved and edited like any block once
+ * on a page, but added only on a page whose selling is visible
+ * (sellingVisible), and for now only by an AI agent's add_section, as
+ * "Not on sale yet". The creator's Add a section lists them as coming
+ * next until the sale card (#189) lets them pick a product.
+ */
+export const SELLING_BLOCKS = ['featured-pack'] as const;
+export type SellingBlockType = (typeof SELLING_BLOCKS)[number];
+
+export const isSellingBlock = (type: string): type is SellingBlockType =>
+  (SELLING_BLOCKS as readonly string[]).includes(type);
+
+/**
+ * A selling section's settings that come with the product, not typed: its
+ * price (rule 2: the price shown is the product's), an old price and its
+ * saving line, and a checkout on another site (creator pages sell their
+ * own products only, rule 3). The panel leaves them out, and an agent that
+ * sends one is refused.
+ */
+export const PRODUCT_SETTINGS: readonly string[] = [
+  'price',
+  'was',
+  'saveLabel',
+  'href',
+  'newTab',
+  'sponsored',
+  'nofollow',
+];
+
+/**
+ * The settings the app owns in a block that can sell: the `sell` ref the
+ * sale card writes when the creator picks a product, and the words shown
+ * when it can't be bought. Never typed in a panel, never taken from an AI
+ * agent, and kept as they are by every save (levuche-selling rule 12: a
+ * save that drops `sell` takes a product off sale without a word).
+ */
+export const APP_OWNED_SETTINGS = ['sell', 'sellLabels'] as const;
+
+/** Whether a block takes a product to sell (a `sell` setting in ui). */
+const sellsProducts = (type: string) =>
+  Boolean(blockInfo(type)?.settings.some((field) => field.type === 'product'));
+
 /** The field types the panel can show. */
 const EDITABLE_TYPES: ReadonlySet<SettingField['type']> = new Set([
   'text',
@@ -112,6 +172,37 @@ function editable(fields: readonly SettingField[]): SettingField[] {
         : field.type === 'group'
           ? { ...field, fields: editable(field.fields) }
           : field
+    );
+}
+
+/**
+ * Settings ui offers that Levuche doesn't fill in yet, left out of the
+ * panel until they work: a social card's latest posts wait for #5 (#260).
+ */
+const NOT_YET: Readonly<Record<string, readonly string[]>> = {
+  'social-card': ['postLimit', 'postRatio'],
+};
+
+/** Choice words that would promise what isn't there yet (#260). */
+const NOT_YET_WORDS: Readonly<
+  Record<string, Record<string, Record<string, string>>>
+> = {
+  'social-card': { tile: { '2x2': 'Large (latest posts coming soon)' } },
+};
+
+/** A block's fields without what isn't there yet, in honest words. */
+function forNow(type: string, fields: SettingField[]): SettingField[] {
+  const left = NOT_YET[type] ?? [];
+  const words = NOT_YET_WORDS[type] ?? {};
+  return fields
+    .filter((field) => !left.includes(field.name))
+    .map((field) =>
+      field.type === 'choice' && words[field.name]
+        ? {
+            ...field,
+            optionLabels: { ...field.optionLabels, ...words[field.name] },
+          }
+        : field
     );
 }
 
@@ -165,14 +256,22 @@ const LABELS: Record<EditorBlockType, string> = {
   'message-card': 'Message button',
 };
 
-/** A block's settings panel, or undefined for a block R1 doesn't offer. */
+/**
+ * A block's settings panel, or undefined for a block the app doesn't
+ * save. A selling section's panel leaves out what comes with its product.
+ */
 export function blockPanel(type: string): BlockPanel | undefined {
-  const info = isEditorBlock(type) ? blockInfo(type) : undefined;
-  if (!info || !isEditorBlock(type)) return undefined;
+  const selling = isSellingBlock(type);
+  const info = isEditorBlock(type) || selling ? blockInfo(type) : undefined;
+  if (!info) return undefined;
   return {
-    label: LABELS[type],
+    label: selling
+      ? CREATOR_SELLING_WORDS.section.name
+      : LABELS[type as EditorBlockType],
     kind: info.kind,
-    settings: editable(info.settings),
+    settings: forNow(type, editable(info.settings)).filter(
+      (field) => !selling || !PRODUCT_SETTINGS.includes(field.name)
+    ),
     look: LOOK_SETTINGS.filter((field) => LOOK_NAMES.includes(field.name)).map(
       (field) => ({ ...field, default: undefined }) as SettingField
     ),
@@ -187,7 +286,9 @@ export function blockPanel(type: string): BlockPanel | undefined {
 export const detailsKind = (type: string) => detailsKindOf(blockInfo(type));
 
 /** What a new block of `type` starts with: empty lists, nothing made up. */
-export function newBlockProps(type: EditorBlockType): Record<string, unknown> {
+export function newBlockProps(
+  type: EditorBlockType | SellingBlockType
+): Record<string, unknown> {
   const props: Record<string, unknown> = {};
   for (const field of blockPanel(type)?.settings ?? []) {
     if (field.type === 'list' && field.required) props[field.name] = [];
@@ -198,14 +299,31 @@ export function newBlockProps(type: EditorBlockType): Record<string, unknown> {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/**
+ * On a live page the profile's name is its one h1, so every other section's
+ * title is an h2 under it, not ui's usual h3 (#287). Only blocks whose
+ * heading level the app sets (the registry's `appOnly`) take one. In the
+ * editor they keep ui's own, as the page sits inside the editor's headings.
+ */
+export const sectionHeading = (
+  type: string,
+  inEditor: boolean
+): { headingAs?: 'h2' } =>
+  !inEditor && blockInfo(type)?.appOnly.includes('headingAs')
+    ? { headingAs: 'h2' }
+    : {};
+
 /** The longest a block's saved settings can be, as JSON. */
 export const MAX_PROPS_LENGTH = 20_000;
 
 /**
- * What's saved for a block: only the fields its panel has, as plain JSON.
- * Null when it isn't an object or is too long. Values are checked again,
- * one by one, when the page is drawn (readyProps), so a half-typed link is
- * kept in the draft without ever reaching the page.
+ * What's saved for a block: only the fields its panel has, and the ones
+ * the app owns in a block that sells (APP_OWNED_SETTINGS), as plain JSON.
+ * Null when it isn't an object, a setting holds more than it takes
+ * (lengthProblems, #261) or the whole is too long (saveProblem says
+ * which). Values are checked again, one by one, when the page is drawn
+ * (readyProps), so a half-typed link is kept in the draft without ever
+ * reaching the page.
  */
 export function savedProps(
   type: string,
@@ -213,24 +331,188 @@ export function savedProps(
 ): Record<string, unknown> | null {
   const panel = blockPanel(type);
   if (!panel || !isRecord(props)) return null;
-  const names = new Set([...panel.settings, ...panel.look].map((f) => f.name));
+  const names = new Set([
+    ...[...panel.settings, ...panel.look].map((f) => f.name),
+    ...(sellsProducts(type) ? APP_OWNED_SETTINGS : []),
+  ]);
   const kept = Object.fromEntries(
     Object.entries(props).filter(
       ([name, value]) => names.has(name) && value !== undefined
     )
   );
+  if (lengthProblems(type, kept).length) return null;
   const json = JSON.stringify(kept);
   if (json.length > MAX_PROPS_LENGTH) return null;
   return JSON.parse(json);
 }
 
+/** Why savedProps refused a block's settings, for the editor to say. */
+export const saveProblem = (type: string, props: unknown) =>
+  lengthProblems(type, props)[0] ?? 'This section holds too much to save.';
+
+/** A string typed into a block, with its field and where it sits. */
+type Typed = { field: SettingField; value: string; where: string };
+
+/**
+ * Every string typed into `value`, at any depth: `where` says where a
+ * nested one sits, as " in contact card" or " in question 2".
+ */
+function typedValues(
+  fields: readonly SettingField[],
+  value: Record<string, unknown>,
+  where = ''
+): Typed[] {
+  return fields.flatMap((field): Typed[] => {
+    const own = value[field.name];
+    if (typeof own === 'string') return [{ field, value: own, where }];
+    if (field.type === 'group' && isRecord(own))
+      return typedValues(
+        field.fields,
+        own,
+        ` in ${field.label.toLowerCase()}${where}`
+      );
+    if (field.type !== 'list' || !Array.isArray(own)) return [];
+    const item = field.itemLabel ?? 'Item';
+    return own.flatMap((entry, i): Typed[] => {
+      if (field.fields)
+        return isRecord(entry)
+          ? typedValues(
+              field.fields,
+              entry,
+              ` in ${item.toLowerCase()} ${i + 1}${where}`
+            )
+          : [];
+      return typeof entry === 'string'
+        ? [
+            {
+              field: {
+                name: field.name,
+                label: `${item} ${i + 1}`,
+                type: field.of ?? 'text',
+              } as SettingField,
+              value: entry,
+              where: ` in ${field.label.toLowerCase()}${where}`,
+            },
+          ]
+        : [];
+    });
+  });
+}
+
+/**
+ * Words longer than their setting takes (TEXT_LIMITS, #261), as "Name is
+ * 3,000 characters long. Keep it to 300.", one line per setting. The
+ * editor's boxes stop there, so only another way in (an AI agent, a
+ * script calling the save action) gets here.
+ */
+export function lengthProblems(type: string, props: unknown): string[] {
+  const panel = blockPanel(type);
+  if (!panel || !isRecord(props)) return [];
+  return typedValues([...panel.settings, ...panel.look], props).flatMap(
+    ({ field, value, where }) => {
+      const limit = textLimit(field);
+      return limit !== undefined && value.length > limit
+        ? [
+            `${field.label}${where} is ${countWords(value.length)} characters long. Keep it to ${countWords(limit)}.`,
+          ]
+        : [];
+    }
+  );
+}
+
+/**
+ * Email addresses and phone numbers that ui's checkers refuse, as
+ * "“not an email” for email in contact card isn’t an email address…".
+ * The card would leave them out without a word.
+ */
+function contactProblems(
+  fields: readonly SettingField[],
+  value: Record<string, unknown>
+): string[] {
+  return typedValues(fields, value).flatMap(
+    ({ field, value: typed, where }) => {
+      const kind = contactKind(field);
+      const shown = typed.trim();
+      return kind && shown && !fitsContact(kind, shown)
+        ? [
+            `“${shown.slice(0, 60)}” for ${field.label.toLowerCase()}${where} ${CONTACT_WORDS[kind]}`,
+          ]
+        : [];
+    }
+  );
+}
+
 /** Addresses on the page: a link must be safe, a picture on https. */
 function fitsValue(field: SettingField, value: unknown): boolean {
   if (field.type === 'picture') return isPictureAddress(value);
-  if (field.type === 'link') return isSafeHref(value as string);
+  // "https://name@mail.com" opens mail.com's home page, not the address.
+  if (field.type === 'link')
+    return isSafeHref(value as string) && !linkLogin(value as string);
   if (field.type === 'text' || field.type === 'longText')
     return typeof value === 'string' && value.trim() !== '';
+  if (field.type === 'number' && wholeOnly(field) && !Number.isInteger(value))
+    return false;
   return fitsSetting(field, value);
+}
+
+type NumberField = Extract<SettingField, { type: 'number' }>;
+
+/**
+ * A number field that steps in whole numbers, such as stars or rows, takes
+ * no fractions: the page would draw 2.5 rows (#257).
+ */
+const wholeOnly = (field: NumberField) =>
+  field.step !== undefined &&
+  Number.isInteger(field.step) &&
+  (field.min === undefined || Number.isInteger(field.min));
+
+/** What a number field takes, as "a whole number from 1 to 5". */
+function numberWords(field: NumberField): string {
+  const kind = wholeOnly(field) ? 'a whole number' : 'a number';
+  if (field.min !== undefined && field.max !== undefined)
+    return `${kind} from ${field.min} to ${field.max}`;
+  if (field.min !== undefined) return `${kind} of at least ${field.min}`;
+  if (field.max !== undefined) return `${kind} of at most ${field.max}`;
+  return kind;
+}
+
+/**
+ * Numbers and colours set on a block that the page can't use, at any depth,
+ * in plain words: the page would quietly leave them out (#257).
+ */
+function unusableValues(
+  fields: readonly SettingField[],
+  value: Record<string, unknown>,
+  where = ''
+): string[] {
+  return fields.flatMap((field) => {
+    const own = value[field.name];
+    if (own === undefined || own === null || own === '') return [];
+    if (field.type === 'group')
+      return isRecord(own) ? unusableValues(field.fields, own, where) : [];
+    if (field.type === 'list') {
+      if (!Array.isArray(own) || !field.fields) return [];
+      const item = (field.itemLabel ?? 'item').toLowerCase();
+      return own.flatMap((entry, i) =>
+        isRecord(entry)
+          ? unusableValues(field.fields ?? [], entry, ` in ${item} ${i + 1}`)
+          : []
+      );
+    }
+    if (fitsValue(field, own)) return [];
+    const shown = `“${String(own).slice(0, 40)}” for ${field.label.toLowerCase()}${where}`;
+    if (field.type === 'number')
+      return [
+        typeof own === 'number'
+          ? `${shown} won’t show. Use ${numberWords(field)}.`
+          : `${shown} isn’t a number. Use ${numberWords(field)}.`,
+      ];
+    if (field.type === 'colour')
+      return [
+        `${shown} isn’t a colour a page can use. Use one such as #1a73e8.`,
+      ];
+    return [];
+  });
 }
 
 /** The fields of `value` that fit, and the labels of required ones missing. */
@@ -276,11 +558,10 @@ function readField(field: SettingField, value: unknown): unknown {
     const read = readFields(field.fields, value);
     return read.missing.length ? undefined : read.props;
   }
-  return fitsValue(field, value)
-    ? typeof value === 'string'
-      ? value.trim()
-      : value
-    : undefined;
+  if (!fitsValue(field, value)) return undefined;
+  if (typeof value !== 'string') return value;
+  // A link copied from an app loses the parts that say who shared it (#290).
+  return field.type === 'link' ? cleanLink(value.trim()) : value.trim();
 }
 
 export interface ReadyBlock {
@@ -301,6 +582,35 @@ export function readyProps(type: string, props: unknown): ReadyBlock {
   const shown = readFields(panel.settings, value);
   const look = readFields(panel.look, value);
   return { props: { ...look.props, ...shown.props }, missing: shown.missing };
+}
+
+/** A list item someone has started typing into. */
+const isStarted = (item: unknown): item is Record<string, unknown> =>
+  isRecord(item) &&
+  Object.values(item).some((v) => v !== '' && v !== undefined);
+
+/**
+ * What `readyProps` finds missing, in words that name the part to fill in
+ * (#294). A needed list whose items are all unfinished names the first
+ * started item's empty fields, "who said it to quote 1", not the list
+ * ("quotes"), which the creator has already started.
+ */
+export function missingParts(type: string, props: unknown): string[] {
+  const { missing } = readyProps(type, props);
+  const panel = blockPanel(type);
+  if (!panel) return missing;
+  const value = isRecord(props) ? props : {};
+  return missing.map((label) => {
+    const field = panel.settings.find((one) => one.label === label);
+    const items = field ? value[field.name] : undefined;
+    if (field?.type !== 'list' || !field.fields || !Array.isArray(items))
+      return label;
+    const at = items.findIndex(isStarted);
+    if (at < 0) return label;
+    const empty = readFields(field.fields, items[at]).missing;
+    if (!empty.length) return label;
+    return `${empty.join(' and ')} to ${field.itemLabel ?? 'item'} ${at + 1}`;
+  });
 }
 
 /** Every link and picture typed into `value`, with its field, at any depth. */
@@ -344,28 +654,29 @@ export function blockProblems(type: string, props: unknown): string[] {
   const value = isRecord(props) ? props : {};
   const problems: string[] = [];
   const started = new Set<string>();
+  const lists = panel.settings.filter((field) => field.type === 'list').length;
   for (const field of panel.settings) {
     const items = value[field.name];
     if (field.type !== 'list' || !field.fields || !Array.isArray(items))
       continue;
     const unfinished = items.filter(
       (item) =>
-        isRecord(item) &&
-        Object.values(item).some((v) => v !== '' && v !== undefined) &&
+        isStarted(item) &&
         readFields(field.fields ?? [], item).missing.length > 0
     ).length;
     if (unfinished) {
       started.add(field.label);
       const item = (field.itemLabel ?? 'item').toLowerCase();
-      // "in links" says nothing when the section is Links already.
+      // "in accounts" says nothing when it's the section's only list (#246).
       const where =
-        field.label.toLowerCase() === panel.label.toLowerCase()
+        lists === 1 || field.label.toLowerCase() === panel.label.toLowerCase()
           ? ''
           : ` in ${field.label.toLowerCase()}`;
+      const items = item.endsWith('s') ? item : `${item}s`;
       problems.push(
         unfinished === 1
           ? `Finish or remove the unfinished ${item}${where}.`
-          : `Finish or remove ${unfinished} unfinished ${item}s${where}.`
+          : `Finish or remove ${unfinished} unfinished ${items}${where}.`
       );
     }
   }
@@ -378,10 +689,90 @@ export function blockProblems(type: string, props: unknown): string[] {
       problems.push(
         field.type === 'picture'
           ? `A picture address has to start with https://.`
-          : `“${address.slice(0, 60)}” isn’t a full link. Start it with https://.`
+          : (contactAdvice(address, `“${address.slice(0, 60)}”`) ??
+              `“${address.slice(0, 60)}” isn’t a full link. Start it with https://.`)
       );
   }
+  for (const address of new Set(textLinks(type, value)))
+    if (!isSafeHref(address)) problems.push(textLinkProblem(address));
+  problems.push(...unusableValues([...panel.settings, ...panel.look], value));
+  const social = type === 'social-card' ? socialCardProblem(panel, value) : '';
+  if (social) problems.push(social);
+  problems.push(
+    ...contactProblems(panel.settings, value),
+    ...lengthProblems(type, value)
+  );
+  // Each section's own rule for its link: a video that plays, a booking
+  // page on https, a number a message can go to (#249).
+  problems.push(...sectionLinkProblems(type, value));
   return problems;
+}
+
+/**
+ * The settings ui draws as formatted text (RichText), where a creator or
+ * an agent can write a link: [words](https://…) or an address in full.
+ */
+const RICH_TEXT: Readonly<Record<string, readonly string[]>> = {
+  'text-block': ['text'],
+  'creator-policy': ['text'],
+};
+
+/** The links written inside a block's formatted text, as written (#258). */
+export function textLinks(type: string, props: unknown): string[] {
+  if (!isRecord(props)) return [];
+  const found: string[] = [];
+  const walk = (runs: readonly RichInline[]) => {
+    for (const run of runs) {
+      if (run.type === 'link') found.push(run.href.trim());
+      if (run.type !== 'text') walk(run.children);
+    }
+  };
+  for (const name of RICH_TEXT[type] ?? []) {
+    for (const block of parseRichText(asString(props[name]))) {
+      if (block.type === 'paragraph') block.lines.forEach(walk);
+      else if (block.type === 'list') block.items.forEach(walk);
+      else walk(block.line);
+    }
+  }
+  return found.filter(Boolean);
+}
+
+const asString = (value: unknown) => (typeof value === 'string' ? value : '');
+
+/**
+ * What to do with a link in formatted text that won't open: the page
+ * draws it as plain words, so nobody can follow it (#258).
+ */
+function textLinkProblem(address: string): string {
+  const shown = address.slice(0, 60);
+  return address.includes('@') && !address.includes('/')
+    ? `The link to “${shown}” in your text won’t open. Put mailto: in front of it.`
+    : `The link to “${shown}” in your text won’t open. Start it with https://.`;
+}
+
+/**
+ * A social card's follow button needs somewhere to go: its own profile
+ * address, or a username the platform's address can be made from (#260).
+ * Empty when it has one, or when the platform is still to be picked.
+ */
+function socialCardProblem(
+  panel: BlockPanel,
+  value: Record<string, unknown>
+): string {
+  const field = panel.settings.find((f) => f.name === 'platform');
+  const platform = value.platform;
+  if (field?.type !== 'choice' || !field.options.includes(platform as never))
+    return '';
+  // A typed address is checked with the section's other links.
+  if (typeof value.href === 'string' && value.href.trim()) return '';
+  const handle = typeof value.handle === 'string' ? value.handle.trim() : '';
+  if (socialProfileHref(platform as SocialPlatform, handle)) return '';
+  const name = field.optionLabels?.[String(platform)] ?? String(platform);
+  if (!socialProfileHref(platform as SocialPlatform, 'name'))
+    return `Add the address of your ${name} profile. ${name} needs the full address, not only a username.`;
+  return handle
+    ? `“${handle.slice(0, 40)}” isn’t a username Levuche can turn into a link to ${name}. Use the username as it is in your ${name} address, or add the profile’s address.`
+    : `Add your ${name} username or the profile’s address, so the button has somewhere to go.`;
 }
 
 /** Every picture address typed into a block's settings, at any depth. */
@@ -401,7 +792,12 @@ export function pictureAddresses(type: string, props: unknown): string[] {
  * that would be left off the page. Empty when everything fits. Required
  * fields still empty aren't problems here: readyProps lists them.
  */
-export function settingsProblems(type: string, props: unknown): string[] {
+export function settingsProblems(
+  type: string,
+  props: unknown,
+  /** The section's settings before these, for a rule that reads another. */
+  current: Record<string, unknown> = {}
+): string[] {
   const panel = blockPanel(type);
   if (!panel) return ['Levuche doesn’t offer this section.'];
   if (!isRecord(props)) return ['Send the settings as an object.'];
@@ -411,6 +807,15 @@ export function settingsProblems(type: string, props: unknown): string[] {
   const problems: string[] = [];
   for (const [name, value] of Object.entries(props)) {
     const field = fields.get(name);
+    // Selling is the creator's to commit (#193): a product, its price or
+    // anything else that puts a section on sale never comes from an agent.
+    if (
+      (APP_OWNED_SETTINGS as readonly string[]).includes(name) ||
+      (isSellingBlock(type) && PRODUCT_SETTINGS.includes(name))
+    ) {
+      problems.push(CREATOR_SELLING_WORDS.agent.creatorsSetting(name));
+      continue;
+    }
     if (!field) {
       problems.push(`“${name}” isn’t a setting of this section.`);
       continue;
@@ -431,6 +836,19 @@ export function settingsProblems(type: string, props: unknown): string[] {
         problems.push(
           `${value.length - kept} of the items in “${name}” (${field.label}) don’t fit or miss a required part, so they wouldn’t show.`
         );
+      // A part that doesn't fit is left out of an item that still shows,
+      // such as 7 stars out of 5 (#257). An empty part changes nothing.
+      value.forEach((item, i) => {
+        if (!field.fields || !isRecord(item)) return;
+        for (const part of field.fields) {
+          const sent = item[part.name];
+          if (sent === undefined || sent === null || sent === '') continue;
+          if (readField(part, sent) === undefined)
+            problems.push(
+              `Item ${i + 1} of “${name}”: “${part.name}” (${part.label}) doesn’t fit: ${hint(part)}`
+            );
+        }
+      });
       if (field.max !== undefined && value.length > field.max)
         problems.push(
           `“${name}” (${field.label}) takes at most ${field.max} items.`
@@ -440,6 +858,23 @@ export function settingsProblems(type: string, props: unknown): string[] {
     if (readField(field, value) === undefined)
       problems.push(`“${name}” (${field.label}) doesn’t fit: ${hint(field)}`);
   }
+  // Too long, or not an email or phone, at any depth (#261).
+  const sent = Object.fromEntries(
+    Object.entries(props).filter(([name]) => fields.has(name))
+  );
+  problems.push(
+    ...contactProblems([...fields.values()], sent),
+    ...lengthProblems(type, sent)
+  );
+  // The section's own rule for its link, when a setting it reads is sent
+  // (#249): a video link that plays, a number a message can go to.
+  if (sectionRuledSettings(type).some((name) => name in props))
+    for (const problem of sectionLinkProblems(type, { ...current, ...props })) {
+      const name = sectionRuledSettings(type)[0];
+      problems.push(
+        `“${name}” (${fields.get(name)?.label ?? name}): ${problem}`
+      );
+    }
   return problems;
 }
 
@@ -453,7 +888,9 @@ function hint(field: SettingField): string {
     case 'choice':
       return `use one of ${field.options.map((o) => JSON.stringify(o)).join(', ')}.`;
     case 'number':
-      return 'use a number in range.';
+      return `use ${numberWords(field)}.`;
+    case 'colour':
+      return 'use a colour such as #1a73e8.';
     case 'toggle':
       return 'use true or false.';
     case 'list':
@@ -465,11 +902,18 @@ function hint(field: SettingField): string {
   }
 }
 
-/** Every link address typed into a block's settings, at any depth. */
+/**
+ * Every link address typed into a block's settings, at any depth, and
+ * every link written in its formatted text (#258), so the Publish sheet
+ * shows where each section sends visitors.
+ */
 export function linkAddresses(type: string, props: unknown): string[] {
   const panel = blockPanel(type);
   if (!panel || !isRecord(props)) return [];
-  return addresses(panel.settings, props)
-    .filter(({ field }) => field.type === 'link')
-    .map(({ value }) => value.trim());
+  return [
+    ...addresses(panel.settings, props)
+      .filter(({ field }) => field.type === 'link')
+      .map(({ value }) => value.trim()),
+    ...textLinks(type, props),
+  ];
 }

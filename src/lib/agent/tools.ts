@@ -12,6 +12,8 @@ import {
 } from '@buildbase/sdk/mcp';
 import { hasDraftChanges, type Page } from '../db.ts';
 import type { FileBucket } from '../files.ts';
+import { siteAddress } from '../handle.ts';
+import type { SellingSources } from '../selling.ts';
 import {
   type Actor,
   actorSites,
@@ -24,6 +26,11 @@ export interface AgentContext {
   db: D1Database;
   /** The pictures' bucket (R2 `FILES`), for upload_picture. */
   files?: FileBucket;
+  /**
+   * Stand-ins for the selling checks' sources (src/lib/selling.ts), for
+   * tests only: left out, publish_site asks Buildbase.
+   */
+  selling?: Partial<SellingSources>;
 }
 
 /** The permissions agents ask for, as set in the Buildbase console. */
@@ -40,6 +47,8 @@ export function agentActor(ctx: McpToolContext<AgentContext>): Actor {
     via: 'agent',
     clientId: typeof clientId === 'string' ? clientId : undefined,
     workspace: ctx.bb.workspace,
+    team: { users: ctx.bb.users, invitations: ctx.bb.invitations },
+    addOns: ctx.bb.addOns,
   };
 }
 
@@ -137,7 +146,7 @@ export const listSites = defineMcpTool<never, AgentContext>({
       sites: sites.map((site) => ({
         site_id: site.workspaceId,
         name: site.name,
-        address: `https://${site.handle}.levuche.page`,
+        address: `https://${siteAddress(site.handle)}`,
         status: site.status,
         has_unpublished_changes: hasDraftChanges(site),
       })),

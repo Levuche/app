@@ -3,11 +3,14 @@
 import {
   BlockFrame,
   EditMode,
+  OUTSIDE_SERVICES,
   PreviewMode,
   schemeTheme,
   type BlockDropPlace,
+  type EmbedService,
   type EditChange,
   type EditPick,
+  type PageLayouts,
 } from '@levuche/ui';
 import Link from 'next/link';
 import {
@@ -33,18 +36,29 @@ import {
   TrashIcon,
 } from '@/components/app-icons';
 import { CreatorPage } from '@/components/creator-page';
+import { useTrackEvent } from '@/hooks/use-track-event';
 import { IconButton } from '@/components/icon-button';
 import { pageBlocks } from '@/components/page-blocks';
-import { PictureUploads, SettingsFields } from '@/components/settings-fields';
+import { PictureUploads } from '@/components/settings-fields';
+import { SwatchThemeProvider } from '@/components/settings/swatch-theme';
 import { Sheet } from '@/components/sheet';
-import { blockPanel, blockProblems, readyProps } from '@/lib/blocks';
+import {
+  blockPanel,
+  blockProblems,
+  missingParts,
+  readyProps,
+} from '@/lib/blocks';
+import { sectionFieldProblem, shortShareService } from '@/lib/section-links';
+import type { ShareLinkRead } from '@/lib/share-link-read';
+import { sizeBucket } from '@/lib/editor-events';
 import { buttonClasses } from '@/lib/button';
 import type { Block } from '@/lib/db';
+import { ARRANGE_SCREENS, type ArrangeScreen, type Place } from '@/lib/arrange';
 import { designTheme, type DesignVersion, type PageDesign } from '@/lib/design';
 import { pathsUp, readAt, setAt } from '@/lib/edit-paths';
 import { firstSteps } from '@/lib/first-steps';
 import type { LinkCardRead } from '@/lib/link-card';
-import { fillLinkCard } from '@/lib/link-details';
+import { fillLinkCard, refreshLinkCard } from '@/lib/link-details';
 import type { PageFrame } from '@/lib/page-layout';
 import { linkChoices, linkFromPaste, type LinkChoice } from '@/lib/paste-link';
 import {
@@ -53,7 +67,9 @@ import {
   MISSING_PICTURE,
   ownFiles,
 } from '@/lib/publish';
+import { panelOfPath, type Panel } from '@/lib/setting-panels';
 import { galleryUrl } from '@/lib/site';
+import type { PackShown } from '@/lib/packs';
 import {
   addBlock,
   type EditResult,
@@ -61,14 +77,32 @@ import {
   removeBlock,
   saveBlock,
   saveDesign,
+  saveLayout,
   savePageFrame,
 } from './actions';
 import { publishSite } from '../publish/actions';
+import {
+  PayoutsPaused,
+  publishLabel,
+  SellingCantCheck,
+  sellingBlocks,
+  SellingLines,
+  SellingSummary,
+} from '@/components/selling-publish';
+import {
+  salesSeen,
+  sellingGates,
+  type SellingContext,
+} from '@/lib/selling/gates';
+import { saleNote } from '@/lib/selling/sale-note';
 import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
 import { SectionPicker } from './section-picker';
+import { type AddedSection, ArrangeBoard, placeAdded } from './arrange-board';
+import { SectionSettings } from './section-settings';
 import { DesignPanel } from './design-panel';
 import { pictureUploader } from './picture-uploader';
+import { ReadAgain, type Rereading } from './read-again';
 import { SetupStrip } from './setup-strip';
 
 /** How long typing has to stop before a block is saved. */
@@ -107,6 +141,8 @@ type Pasted =
       reading?: 'busy' | 'filled' | 'failed';
     }
   | { kind: 'removed'; label: string }
+  /** A short Share link being opened for its full link (#249), or not. */
+  | { kind: 'opening' | 'unopened'; service: string }
   /** A section taken off the page, with what it said, to put back. */
   | { kind: 'deleted'; block: Block; at: number; label: string };
 
@@ -125,6 +161,12 @@ export type Publishing = {
    * creator publishes from the publish screen, which lists those changes.
    */
   byAgents: boolean;
+  /**
+   * What the selling checks compare the page with (#192), read on the
+   * server when the page sells or has pack sections; null otherwise, or
+   * when it couldn't be read (the sheet then can't check, and says so).
+   */
+  selling: SellingContext | null;
 };
 
 /** The menu of blocks a pasted link can become, while it's open. */
@@ -157,6 +199,7 @@ export function PageEditor({
   frame: initialFrame,
   initialDesign,
   initialBlocks,
+  initialLayouts = {},
   initialSelected,
   initialTab = 'sections',
   missingFiles,
@@ -166,6 +209,9 @@ export function PageEditor({
   notice,
   setup,
   publishing,
+  selling = false,
+  packs,
+  addedByAgents = [],
 }: {
   workspaceId: string;
   pageId: string;
@@ -173,6 +219,8 @@ export function PageEditor({
   /** The page's saved design (#3): its look, colours and font. */
   initialDesign: PageDesign;
   initialBlocks: Block[];
+  /** Where the sections sit on each screen, where the creator arranged them (#9). */
+  initialLayouts?: PageLayouts;
   /** The block to open with, when it's on the page. */
   initialSelected?: string;
   /** The left column to open with: Design for the publish checks' colours. */
@@ -195,8 +243,28 @@ export function PageEditor({
    */
   setup?: { policies: number };
   publishing: Publishing;
+  /**
+   * The page shows selling sections in Add a section (sellingVisible,
+   * #186): on for pages in the selling pilot.
+   */
+  selling?: boolean;
+  /**
+   * Each paid pack: owned or not and its price, for the locks in Add a
+   * section (#196).
+   */
+  packs?: readonly PackShown[];
+  /**
+   * The sections an AI agent added since the live version: a selling one
+   * reads "Not on sale yet · added by your assistant" (#193).
+   */
+  addedByAgents?: readonly string[];
 }) {
-  const [uploadPicture] = useState(() => pictureUploader(workspaceId));
+  const send = useTrackEvent();
+  const [uploadPicture] = useState(() =>
+    pictureUploader(workspaceId, (bytes) =>
+      send('picture_uploaded', { size: sizeBucket(bytes) })
+    )
+  );
   const [blocks, setBlocks] = useState(initialBlocks);
   // The blocks as they are now, for work that finishes later (#5).
   const blocksNow = useRef(blocks);
@@ -221,6 +289,11 @@ export function PageEditor({
    */
   const [version, setVersion] = useState<DesignVersion>('light');
   const [frame, setFrame] = useState(initialFrame);
+  /** The creator's own arrangement on each screen (#9), and whether it's being changed. */
+  const [layouts, setLayouts] = useState<PageLayouts>(initialLayouts);
+  const [arranging, setArranging] = useState(false);
+  /** Sections added below another one, still to be put under it on each arranged screen. */
+  const added = useRef(new Map<string, AddedSection>());
   const [save, setSave] = useState<SaveState>({ kind: 'saved' });
   /** On a phone, which half shows: the sections or the preview. */
   const [view, setView] = useState<'edit' | 'preview'>('edit');
@@ -250,6 +323,8 @@ export function PageEditor({
    * the panel itself), and a count that asks for it once it's drawn.
    */
   const showSetting = useRef<string | null>(null);
+  /** The settings tab open in each section, while the editor is open. */
+  const [panels, setPanels] = useState<Record<string, Panel>>({});
   const [asked, setAsked] = useState(0);
   const settingsRef = useRef<HTMLElement>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -343,6 +418,36 @@ export function PageEditor({
     );
   };
 
+  /**
+   * A new arrangement for one screen (#9), or null for the grid's own:
+   * it shows at once and saves once the moving stops.
+   */
+  const changeLayout = (on: ArrangeScreen, given: Place[] | null) => {
+    // Undo can bring back a place for a section removed since.
+    const places =
+      given &&
+      given.filter((place) =>
+        blocksNow.current.some((block) => block.id === place.i)
+      );
+    setLayouts((was) => {
+      const next = { ...was };
+      if (places) next[on] = places;
+      else delete next[on];
+      return next;
+    });
+    setSave({ kind: 'saving' });
+    const key = `layout:${on}`;
+    const waiting = timers.current.get(key);
+    if (waiting) clearTimeout(waiting);
+    timers.current.set(
+      key,
+      setTimeout(() => {
+        timers.current.delete(key);
+        void run(saveLayout(workspaceId, pageId, on, places));
+      }, SAVE_AFTER_MS)
+    );
+  };
+
   /** A new design shows at once and saves once the picking stops. */
   const changeDesign = (next: PageDesign) => {
     setDesign(next);
@@ -373,11 +478,14 @@ export function PageEditor({
   const addAt = async (
     type: string,
     after?: string,
-    props?: Record<string, unknown>
+    props?: Record<string, unknown>,
+    copy = false
   ): Promise<Block | null> => {
     const block = await run(addBlock(workspaceId, pageId, type));
     if (!block) return null;
+    send('block_added', { type });
     seen(block);
+    if (after) added.current.set(block.id, { after, copy });
     const made = props ? { ...block, props } : block;
     const at = after ? blocks.findIndex((b) => b.id === after) + 1 : -1;
     setBlocks((all) => {
@@ -433,7 +541,10 @@ export function PageEditor({
     removed.current.add(id);
     setBlocks((all) => all.filter((b) => b.id !== id));
     setSelected((current) => (current === id ? null : current));
-    if (await run(removeBlock(workspaceId, id))) return true;
+    if (await run(removeBlock(workspaceId, id))) {
+      if (block) send('block_removed', { type: block.type });
+      return true;
+    }
     removed.current.delete(id);
     if (block)
       setBlocks((all) =>
@@ -446,8 +557,9 @@ export function PageEditor({
 
   /**
    * Adds the block a pasted link becomes (#12), right after the selected
-   * block (at the end when none is), filled in with the link. The grid
-   * places it on every screen as it places any block (page-layout.ts).
+   * block (at the end when none is), filled in with the link. On a screen
+   * the creator arranged it goes right under that block, and on the others
+   * the grid places it as it places any block (page-layout.ts).
    */
   const addFromLink = async (choice: LinkChoice) => {
     setLinkMenu(null);
@@ -472,6 +584,49 @@ export function PageEditor({
   };
 
   /**
+   * Reads the page a link card points to (#5). A plain fetch, not a server
+   * action: those run one at a time, so a slow page here would hold up
+   * every save made meanwhile. Null when the request itself failed.
+   */
+  const readPage = async (href: string): Promise<LinkCardRead | null> => {
+    try {
+      const answer = await fetch(`/api/sites/${workspaceId}/link-card`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ link: href }),
+      });
+      return answer.ok ? ((await answer.json()) as LinkCardRead) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  /**
+   * "Read the page again" on a link card (#5): what its page says now
+   * replaces the card's title, line, picture and icon, so a card stays up
+   * to date when the page changes or the link does.
+   */
+  const [rereading, setRereading] = useState<
+    (Rereading & { id: string }) | null
+  >(null);
+  const readAgain = async (block: Block) => {
+    setRereading({ id: block.id, state: 'busy' });
+    const read = await readPage(String(block.props.href ?? ''));
+    const current = blocksNow.current.find((b) => b.id === block.id);
+    if (!read || !('ok' in read) || !current) {
+      setRereading({
+        id: block.id,
+        state: 'failed',
+        message: read && 'error' in read ? read.error : undefined,
+      });
+      return;
+    }
+    const next = refreshLinkCard(current.props, read.ok);
+    if (next) change(current, next);
+    setRereading({ id: block.id, state: next ? 'updated' : 'same' });
+  };
+
+  /**
    * Fills a link card in from the page it links to (#5): its title, line,
    * picture and icon, only where the creator hasn't typed anything since.
    */
@@ -479,20 +634,7 @@ export function PageEditor({
     block: Block,
     started: Record<string, unknown>
   ) => {
-    const href = String(started.href ?? '');
-    // A plain fetch, not a server action: those run one at a time, so a
-    // slow page here would hold up every save made meanwhile.
-    let read: LinkCardRead | null = null;
-    try {
-      const answer = await fetch(`/api/sites/${workspaceId}/link-card`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ link: href }),
-      });
-      read = answer.ok ? ((await answer.json()) as LinkCardRead) : null;
-    } catch {
-      read = null;
-    }
+    const read = await readPage(String(started.href ?? ''));
     const ok = read && 'ok' in read ? read.ok : null;
     const current = blocksNow.current.find((b) => b.id === block.id);
     const next =
@@ -508,11 +650,45 @@ export function PageEditor({
   };
 
   /**
+   * A short Share link pasted (#249): the server opens it for the full
+   * link, which then adds its player as any pasted link. One that can't be
+   * opened adds nothing and says how to get the full link, since a link
+   * card for spotify.link isn't what was meant.
+   */
+  const openShortLink = async (
+    link: string,
+    service: EmbedService,
+    from: HTMLElement | null
+  ) => {
+    const name = OUTSIDE_SERVICES[service]?.name ?? service;
+    setPasted({ kind: 'opening', service: name });
+    let full: string | null = null;
+    try {
+      const answer = await fetch(`/api/sites/${workspaceId}/share-link`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ link }),
+      });
+      const read = answer.ok ? ((await answer.json()) as ShareLinkRead) : null;
+      full = read && 'ok' in read ? read.ok : null;
+    } catch {
+      full = null;
+    }
+    if (full && latest.current.pasteLink(full, from)) return;
+    setPasted({ kind: 'unopened', service: name });
+  };
+
+  /**
    * Text pasted into the editor: a link adds its block, or opens the menu
    * when more than one block fits. False when the text isn't a link, so
    * the paste goes on as usual.
    */
   const pasteLink = (text: string, from: HTMLElement | null) => {
+    const short = shortShareService(linkFromPaste(text) ?? '');
+    if (short) {
+      void openShortLink(linkFromPaste(text) ?? text.trim(), short, from);
+      return true;
+    }
     const choices = linkChoices(text);
     if (choices.length === 0) return false;
     if (choices.length === 1) {
@@ -683,7 +859,7 @@ export function PageEditor({
       timers.current.delete(block.id);
       void saveProps(block.id, block.type, block.props);
     }
-    void addAt(block.type, block.id, block.props);
+    void addAt(block.type, block.id, block.props, true);
   };
 
   /** Words typed on the page itself, saved like any other change. */
@@ -714,6 +890,10 @@ export function PageEditor({
     setView('edit');
     chooseTab('sections');
     setSelected(id);
+    // Switch to the tab that holds the field (#175), so it can be focused.
+    const type = blocks.find((b) => b.id === id)?.type;
+    const panel = id && type && path ? panelOfPath(type, path) : undefined;
+    if (id && panel) setPanels((was) => ({ ...was, [id]: panel }));
     showSetting.current = path;
     setAsked((n) => n + 1);
   };
@@ -731,7 +911,7 @@ export function PageEditor({
     showSetting.current = null;
     const panel = settingsRef.current;
     if (path === null || !panel) return;
-    const field = path
+    let field = path
       ? pathsUp(path)
           .map((path) =>
             panel.querySelector<HTMLElement>(
@@ -740,27 +920,79 @@ export function PageEditor({
           )
           .find(Boolean)
       : null;
-    const control = field?.querySelector<HTMLElement>(
-      'input:not([type="file"]), textarea, select, button'
-    );
+    // A setting hidden until another is set (#177) opens that one instead.
+    const showsWith = field?.dataset.showsWith;
+    if (field && showsWith)
+      field = panel.querySelector<HTMLElement>(
+        `[data-setting="${CSS.escape(showsWith)}"]`
+      );
+    // A folded list item (#180) around it opens first.
+    for (
+      let fold = field?.closest('details:not([open])');
+      fold;
+      fold = fold.parentElement?.closest('details:not([open])')
+    )
+      (fold as HTMLDetailsElement).open = true;
+    // The first control shown (a picture's address box may be folded
+    // away, #179), but not a row's Help button, which sits before it.
+    const control = [
+      ...(field?.querySelectorAll<HTMLElement>(
+        'input, textarea, select, button:not([data-help])'
+      ) ?? []),
+    ].find((one) => !one.closest('[hidden]'));
+    // A folded list item or group (#180, #181) around it opens first.
+    for (
+      let fold = (control ?? field)?.closest('details:not([open])');
+      fold;
+      fold = fold.parentElement?.closest('details:not([open])')
+    )
+      (fold as HTMLDetailsElement).open = true;
     const target =
       control ?? panel.querySelector<HTMLElement>('button[aria-expanded]');
     target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     target?.focus({ preventScroll: true });
   }, [asked]);
 
-  const drawn = pageBlocks(blocks, ({ id, missing }) => (
-    <button
-      type="button"
-      onClick={() => setSelected(id)}
-      className="border-site-border text-site-text-2 rounded-tile w-full cursor-pointer border-2 border-dashed bg-transparent p-4 text-start font-[inherit]"
-    >
-      <span className="text-site-text block font-semibold">
-        {blockPanel(blocks.find((b) => b.id === id)?.type ?? '')?.label}
-      </span>
-      Add {missing.join(' and ').toLowerCase()} to show this section.
-    </button>
-  ));
+  const drawn = pageBlocks(blocks, ({ id }) => {
+    const block = blocks.find((b) => b.id === id);
+    // Names the part still empty, "who said it to quote 1" (#294).
+    const missing = missingParts(block?.type ?? '', block?.props);
+    return (
+      <button
+        type="button"
+        onClick={() => setSelected(id)}
+        className="border-site-border text-site-text-2 rounded-tile w-full cursor-pointer border-2 border-dashed bg-transparent p-4 text-start font-[inherit]"
+      >
+        <span className="text-site-text block font-semibold">
+          {blockPanel(block?.type ?? '')?.label}
+        </span>
+        Add {missing.join(' and ').toLowerCase()} to show this section.
+      </button>
+    );
+  });
+
+  // A section added below another goes right under it on each screen the
+  // creator arranged, and that arrangement is saved (#9, #12). Screens left
+  // to the grid place it themselves.
+  useEffect(() => {
+    if (added.current.size === 0) return;
+    const sections = drawn.map(({ id, kind, side }) => ({
+      id,
+      kind,
+      side,
+      name: '',
+    }));
+    for (const on of ARRANGE_SCREENS) {
+      const next = placeAdded(sections, layouts, on, added.current);
+      if (next) changeLayout(on, next);
+    }
+    for (const id of added.current.keys())
+      if (
+        sections.some((section) => section.id === id) ||
+        !blocks.some((block) => block.id === id)
+      )
+        added.current.delete(id);
+  });
 
   // Each block in the frame that gives it its buttons on the page. The
   // blocks themselves have none: the frame only reports what was pressed,
@@ -821,6 +1053,13 @@ export function PageEditor({
     ...designProblems(design),
   ];
   const { published, paid, status } = publishing;
+  // The selling checks on the sections as they are now: `free` for a page
+  // of free sections, which shows nothing of them.
+  const sellingCheck = sellingGates(
+    { pages: [{ blocks }] },
+    publishing.selling
+  );
+  const sellingHeld = sellingBlocks(sellingCheck);
   const changes = publishing.changes || changedHere || !published;
   const publishWord = published ? 'Update your page' : 'Publish';
   const settled = save.kind === 'saved';
@@ -973,6 +1212,10 @@ export function PageEditor({
                 {blocks.map((block, i) => {
                   const info = blockPanel(block.type);
                   const name = info?.label ?? block.type;
+                  const note = saleNote(
+                    block,
+                    addedByAgents.includes(block.id)
+                  );
                   const open = block.id === selected;
                   return (
                     <li
@@ -1008,8 +1251,16 @@ export function PageEditor({
                           >
                             {i + 1}
                           </span>
-                          <span className="min-w-0 flex-1 truncate">
-                            {name}
+                          <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="truncate">{name}</span>
+                            {note ? (
+                              <span
+                                data-sale-note
+                                className="text-small text-lv-text-2 font-normal"
+                              >
+                                {note}
+                              </span>
+                            ) : null}
                           </span>
                           <ChevronDownIcon
                             aria-hidden
@@ -1022,31 +1273,42 @@ export function PageEditor({
                           id={`section-${block.id}`}
                           className="border-lv-border flex flex-col gap-4 border-t-2 p-4"
                         >
-                          <PictureUploads.Provider value={uploadPicture}>
-                            <SettingsFields
-                              fields={info.settings}
-                              values={block.props}
-                              disabled={readOnly}
-                              onChange={(props) => change(block, props)}
+                          {block.type === 'link-card' && !readOnly ? (
+                            <ReadAgain
+                              href={String(block.props.href ?? '')}
+                              state={
+                                rereading?.id === block.id ? rereading : null
+                              }
+                              onRead={() => void readAgain(block)}
                             />
-                          </PictureUploads.Provider>
-                          {info.look.length ? (
-                            <details className="group/look border-lv-border flex flex-col gap-4 border-t-2 pt-3">
-                              <summary className="hover:text-lv-link min-h-control flex cursor-pointer list-none items-center justify-between gap-2 font-semibold transition-colors [&::-webkit-details-marker]:hidden">
-                                Style
-                                <ChevronDownIcon className="transition-transform group-open/look:rotate-180 motion-reduce:transition-none" />
-                              </summary>
-                              <div className="pt-4">
-                                <SettingsFields
-                                  fields={info.look}
-                                  values={block.props}
-                                  disabled={readOnly}
-                                  unsetLabel="As the section has it"
-                                  onChange={(props) => change(block, props)}
-                                />
-                              </div>
-                            </details>
                           ) : null}
+                          <PictureUploads.Provider value={uploadPicture}>
+                            <SwatchThemeProvider value={theme}>
+                              <SectionSettings
+                                id={`section-${block.id}`}
+                                settings={info.settings}
+                                look={info.look}
+                                values={block.props}
+                                disabled={readOnly}
+                                panel={panels[block.id]}
+                                onPanel={(panel) =>
+                                  setPanels((was) => ({
+                                    ...was,
+                                    [block.id]: panel,
+                                  }))
+                                }
+                                onChange={(props) => change(block, props)}
+                                fieldProblem={(path, value) =>
+                                  sectionFieldProblem(
+                                    block.type,
+                                    block.props,
+                                    path,
+                                    value
+                                  )
+                                }
+                              />
+                            </SwatchThemeProvider>
+                          </PictureUploads.Provider>
                           {readOnly ? null : (
                             <div className="border-lv-border -mx-1 flex flex-wrap gap-1 border-t-2 pt-3">
                               <button
@@ -1130,6 +1392,17 @@ export function PageEditor({
             >
               Preview
             </h2>
+            {!readOnly && frame === 'beside' ? (
+              <button
+                type="button"
+                aria-pressed={arranging}
+                data-arrange-toggle
+                className={buttonClasses(arranging ? 'primary' : 'outline')}
+                onClick={() => setArranging((was) => !was)}
+              >
+                {arranging ? 'Done arranging' : 'Arrange'}
+              </button>
+            ) : null}
             <div
               role="group"
               aria-label="Screen"
@@ -1159,12 +1432,30 @@ export function PageEditor({
               className="bg-lv-bg rounded-card mx-auto w-full overflow-x-auto text-base shadow-sm transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
               style={{ maxWidth: SCREENS[screen].width }}
             >
-              {readOnly ? (
+              {arranging && !readOnly && frame === 'beside' ? (
+                <ArrangeBoard
+                  sections={drawn.map((shown) => ({
+                    id: shown.id,
+                    kind: shown.kind,
+                    side: shown.side,
+                    name:
+                      blockPanel(
+                        blocks.find((b) => b.id === shown.id)?.type ?? ''
+                      )?.label ?? 'Section',
+                  }))}
+                  layouts={layouts}
+                  screen={screen}
+                  onScreen={setScreen}
+                  onChange={changeLayout}
+                  onDone={() => setArranging(false)}
+                />
+              ) : readOnly ? (
                 <PreviewMode>
                   <CreatorPage
                     blocks={preview}
                     frame={frame}
                     theme={theme}
+                    layouts={layouts}
                     preview
                   />
                 </PreviewMode>
@@ -1186,6 +1477,7 @@ export function PageEditor({
                     blocks={preview}
                     frame={frame}
                     theme={theme}
+                    layouts={layouts}
                     preview
                   />
                 </EditMode>
@@ -1283,7 +1575,13 @@ export function PageEditor({
               </a>
               , copy one’s link and paste it here.
             </p>
-            <SectionPicker key={addOpened} onPick={(type) => void add(type)} />
+            <SectionPicker
+              key={addOpened}
+              selling={selling}
+              packs={packs}
+              packsHref={`/sites/${workspaceId}/settings?open=packs#packs`}
+              onPick={(type) => void add(type)}
+            />
           </Sheet>
 
           <Sheet
@@ -1304,7 +1602,12 @@ export function PageEditor({
                   See why, and ask us to look again
                 </Link>
               </p>
-            ) : blocks.length === 0 || fixes.length || designFixes.length ? (
+            ) : sellingCheck.state === 'cant-check' ? (
+              <SellingCantCheck retry={`/sites/${workspaceId}/edit`} />
+            ) : blocks.length === 0 ||
+              fixes.length ||
+              designFixes.length ||
+              sellingHeld ? (
               <>
                 <p className="m-0">
                   Fix these first. Nothing changes for visitors until you
@@ -1348,6 +1651,15 @@ export function PageEditor({
                       </button>
                     </li>
                   ) : null}
+                  <SellingLines
+                    check={sellingCheck}
+                    context={publishing.selling}
+                    workspaceId={workspaceId}
+                    onOpenSection={(id) => {
+                      publishSheet.current?.close();
+                      showSettings(id);
+                    }}
+                  />
                 </ul>
               </>
             ) : !paid ? (
@@ -1384,6 +1696,14 @@ export function PageEditor({
             ) : (
               <form action={publishSite} className="flex flex-col gap-3">
                 <input type="hidden" name="workspaceId" value={workspaceId} />
+                {sellingCheck.state === 'free' ? null : (
+                  <input
+                    type="hidden"
+                    name="sellingSeen"
+                    value={salesSeen(sellingCheck)}
+                  />
+                )}
+                <PayoutsPaused check={sellingCheck} workspaceId={workspaceId} />
                 {status === 'offline' ? (
                   <p className="m-0">
                     Your page is taken down, so visitors see this version once
@@ -1396,6 +1716,10 @@ export function PageEditor({
                       : 'Your page goes up at your link for anyone to see.'}
                   </p>
                 )}
+                <SellingSummary
+                  check={sellingCheck}
+                  workspaceId={workspaceId}
+                />
                 <PolicyPins
                   workspaceId={workspaceId}
                   policies={publishing.policies}
@@ -1423,7 +1747,9 @@ export function PageEditor({
                   disabled={!settled}
                   className={buttonClasses('primary', 'self-start')}
                 >
-                  {settled ? publishWord : 'Saving your last change…'}
+                  {settled
+                    ? publishLabel(sellingCheck, publishWord)
+                    : 'Saving your last change…'}
                 </button>
               </form>
             )}
@@ -1491,7 +1817,11 @@ export function PageEditor({
                 : pastedNote?.kind === 'removed' ||
                     pastedNote?.kind === 'deleted'
                   ? `Removed ${pastedNote.label}.`
-                  : null}
+                  : pastedNote?.kind === 'opening'
+                    ? `Opening the ${pastedNote.service} Share link…`
+                    : pastedNote?.kind === 'unopened'
+                      ? `That ${pastedNote.service} Share link couldn’t be opened. Open it, then paste the full link from your browser.`
+                      : null}
           </PastedNotice>
         </>
       )}

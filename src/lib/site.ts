@@ -8,21 +8,49 @@ export const appUrl = (
   process.env.NEXT_PUBLIC_APP_URL?.trim() || PRODUCTION_APP_URL
 ).replace(/\/+$/, '');
 
+/** The production marketing website. */
+export const PRODUCTION_WEBSITE_URL = 'https://levuche.com';
+/** The dev marketing website, with dev's legal pages, gallery and examples. */
+export const DEV_WEBSITE_URL = 'https://dev.levuche.com';
+
+/**
+ * The marketing website that goes with this copy of the app: levuche.com for
+ * the production app, the dev site for every other copy (app-dev, previews,
+ * tests), so each environment's links (privacy, terms, the gallery, the
+ * examples) stay on its own domain (#292).
+ */
+export const websiteUrl =
+  appUrl === PRODUCTION_APP_URL ? PRODUCTION_WEBSITE_URL : DEV_WEBSITE_URL;
+
 export const site = {
   name: 'Levuche',
-  description:
-    'Connect your social accounts, build your pages, sell and get paid.',
-  /** The marketing website, for links out of the app. */
-  websiteUrl: 'https://levuche.com',
+  description: 'Build your page in your own brand and share it with one link.',
+  /** The marketing website, for links out of the app (websiteUrl). */
+  websiteUrl,
   themeColor: '#24257A',
 } as const;
 
 /**
- * The public component gallery, where a creator copies a section's link to
- * paste into the editor: levuche.com's for the production app, the dev
- * site's for every other copy (app-dev, previews, tests).
+ * A link written for levuche.com (in a help guide, say), moved to this
+ * environment's website; any other link stays as it is.
  */
-export const galleryUrl =
-  appUrl === PRODUCTION_APP_URL
-    ? `${site.websiteUrl}/components`
-    : 'https://dev.levuche.com/components';
+export function onOurWebsite(href: string): string {
+  if (
+    href !== PRODUCTION_WEBSITE_URL &&
+    !href.startsWith(`${PRODUCTION_WEBSITE_URL}/`)
+  )
+    return href;
+  return `${websiteUrl}${href.slice(PRODUCTION_WEBSITE_URL.length)}`;
+}
+
+/**
+ * The public component gallery, where a creator copies a section's link to
+ * paste into the editor, on this environment's website.
+ */
+export const galleryUrl = `${websiteUrl}/components`;
+
+/**
+ * The site whose example pages (#171, #172) the app links to and takes
+ * pictures from: this environment's website, as galleryUrl.
+ */
+export const examplesOrigin = websiteUrl;
