@@ -190,6 +190,18 @@ typed and `highlight: "AI"`; the words match with or without their `*`
 marks. Left out, a title draws exactly as typed. Nothing in the app
 handles it beyond ui's registry (`src/lib/highlight-anywhere.test.ts`).
 
+Link icons and markers (C16) come with the schema like any other setting.
+A link list, link card and featured link take `marker`, what a link shows
+at its far end: `arrow`, `external` (↗, read out as "(another site)"),
+`auto` (↗ for an http(s) address, the arrow for the creator's own pages)
+or `none`. A link list takes `iconColor` for its rows' icon tiles, and each
+row an `emoji` and its own `iconColor`; a card's icon media takes `color`;
+the profile takes `verifiedColor` for the tick. An agent rebuilding a page
+with ↗ on its outside links and peach icon tiles sends `marker: "auto"`
+and `iconColor: "#ffd9c2"`. Left out, each section draws exactly as before.
+Nothing in the app handles them beyond ui's registry
+(`src/lib/link-markers.test.ts`).
+
 `upload_picture` (`src/lib/agent/picture-tool.ts`) is how an agent brings a
 picture in. It takes the picture's file itself as `data` (base64, a
 `data:image/...;base64,` start is fine), or a public `url`, one of the two.
