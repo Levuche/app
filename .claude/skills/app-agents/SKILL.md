@@ -139,16 +139,16 @@ true)`** (`tools.ts`): `siteAccess`, then `SITE_EDIT`, else `forbidden`.
 - **Selling is never an agent's to commit** (#186, #193, plan D10). The
   rules, by where they live:
 
-  | What                    | Rule                                                                                                                                                                                                                                                                  |
-  | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | Selling sections        | `list_sections`/`get_section_catalog` with `site_id` list `selling_sections` (`can_add: true`, catalog with settings) only where `sellingVisible`; `add_section` adds `featured-pack` there and refuses it elsewhere. Never on sale: answer `on_sale: false`, `note`. |
-  | `sell`, price, checkout | `settingsProblems` refuses `APP_OWNED_SETTINGS` (`sell`, `sellLabels`) on any section, and `PRODUCT_SETTINGS` on a selling one, in `creatorsSetting` words; nothing is written. `savedProps` keeps the creator's `sell` on every save (rule 12).                      |
-  | The note                | "Not on sale yet · added by your assistant": `saleNote` (`selling/sale-note.ts`) from `agent_changes`, in the editor's section list and on `AgentChangeLine.sale`. Never stored.                                                                                      |
-  | Reading                 | `get_selling_status` (`sites:read`) via `loadSellingStatus`, fails closed to `cant-check`, `not-in-pilot` asks Buildbase nothing; fee as `FEE_RULE_SHAPE`, never a number.                                                                                            |
-  | Publishing              | `publish_draft` refuses a draft that sells and a live version that sells (`version_sales` pins); `rollback_version` refuses to or from one: `selling_needs_creator`.                                                                                                  |
-  | Writes over HTTP        | `refuseAgentRequest` answers a bearer token 403 before anything (sale card route `api/sites/[id]/sale-card`, #189 fills it in); `record*` with an agent `RecordActor` throws `AgentRefused`.                                                                          |
-  | Words                   | Tool names and descriptions never offer to accept, agree, onboard, buy (except the always-ask `billing` group), refund or put on sale: `catalog.test.ts` (`COMMITS`). Words an agent passes on live in `CREATOR_SELLING_WORDS.agent`.                                 |
-  | Prompts                 | `build_my_page` and `LEVUCHE_INSTRUCTIONS` leave every selling step to the creator (`prompts.test.ts`).                                                                                                                                                               |
+  | What                    | Rule                                                                                                                                                                                                                                                                                                          |
+  | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Selling sections        | `list_sections`/`get_section_catalog` with `site_id` list `selling_sections` (`can_add: true`, catalog with settings) only where `sellingVisible`; `add_section` adds `featured-pack` there and refuses it elsewhere. Never on sale: answer `on_sale: false`, `note`.                                         |
+  | `sell`, price, checkout | `settingsProblems` refuses `APP_OWNED_SETTINGS` (`sell`, `sellLabels`) on any section, a product inside a list or group (a collection's items, C8), and `PRODUCT_SETTINGS` on a selling one, in `creatorsSetting` words; nothing is written. `savedProps` keeps the creator's `sell` on every save (rule 12). |
+  | The note                | "Not on sale yet · added by your assistant": `saleNote` (`selling/sale-note.ts`) from `agent_changes`, in the editor's section list and on `AgentChangeLine.sale`. Never stored.                                                                                                                              |
+  | Reading                 | `get_selling_status` (`sites:read`) via `loadSellingStatus`, fails closed to `cant-check`, `not-in-pilot` asks Buildbase nothing; fee as `FEE_RULE_SHAPE`, never a number.                                                                                                                                    |
+  | Publishing              | `publish_draft` refuses a draft that sells and a live version that sells (`version_sales` pins); `rollback_version` refuses to or from one: `selling_needs_creator`.                                                                                                                                          |
+  | Writes over HTTP        | `refuseAgentRequest` answers a bearer token 403 before anything (sale card route `api/sites/[id]/sale-card`, #189 fills it in); `record*` with an agent `RecordActor` throws `AgentRefused`.                                                                                                                  |
+  | Words                   | Tool names and descriptions never offer to accept, agree, onboard, buy (except the always-ask `billing` group), refund or put on sale: `catalog.test.ts` (`COMMITS`). Words an agent passes on live in `CREATOR_SELLING_WORDS.agent`.                                                                         |
+  | Prompts                 | `build_my_page` and `LEVUCHE_INSTRUCTIONS` leave every selling step to the creator (`prompts.test.ts`).                                                                                                                                                                                                       |
 
   A tool description that says what an agent can't do still trips the
   word check ("can't put it on sale"): say what the creator does instead
@@ -171,14 +171,16 @@ true)`** (`tools.ts`): `siteAccess`, then `SITE_EDIT`, else `forbidden`.
   keyword; keep the two in step through `textLimit`, never a number typed
   in the tool.
   Empty required settings come back as `still_needs`, not as errors.
-- **Empty can mean "show none"**: a text setting the section fills with its
-  own words when left out (a membership card's "/ month") is listed in
-  `EMPTY_HIDES` in `blocks.ts`. There `""` is accepted and saved, `null`
-  from an agent is saved as `""` (`withEmptied`), and the page shows none;
-  left out, the section keeps its own words, so older pages don't change.
-  The schema description says so, and the editor's box shows the word
-  (`unsetShows`) until it's typed in or cleared (B1). Add a setting to that
-  table rather than special-casing it in a tool.
+- **Empty can mean "show none"**: an optional text setting where empty is
+  kept as typed (a membership card's period, B1) is listed in `EMPTY_HIDES`
+  in `blocks.ts` (`keepsEmpty`). There `""` is accepted and saved, `null`
+  from an agent is saved as `""` (`withEmptied`), and the page shows none.
+  Where the section still fills in its own words when one is left out, the
+  entry gives that word as `unsetShows`: the schema description says so,
+  and the editor's box shows it until it's typed in or cleared. Since ui
+  #228 a membership card left without a period shows none too, so its
+  entry has no `unsetShows`. Add a setting to that table rather than
+  special-casing it in a tool.
 - **A card's price is a group, not `price` words** (C5): link, featured and
   text cards (and ui's action card) take a `price` group of `value`, `was`,
   `saveLabel`, `period`, `note` and `size`. The membership, booking and
@@ -200,6 +202,18 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   theme: they keep colours readable. Check each value against the tab's
   lists first (`readDesign` drops bad values silently, which would tell
   the agent it worked). The answer is `designAnswer`, by the tab's names.
+  Sizing (`page_width`, `section_gap`, `card_corners`, `button_corners`,
+  `SIZING_FIELDS`) is a whole px in ui's range or null for the usual, and
+  is applied after the look, which clears exact corners.
+  `set_design` also takes `entrance` (none, fade, rise, stagger: how
+  sections appear) and `hover` (lift, tint, zoom, glow, none) through
+  `withEntrance` and `withHover`; a new look keeps the entrance.
+  `custom_css` (C19) is the site's own CSS: refused unless ui's
+  `customStyleIssues` finds nothing (`styleProblems` in
+  `src/lib/custom-style.ts` gives "custom_css, line 2: …"), null or ""
+  takes it off, and it stays across looks. A section's `customCss` (its
+  look) is checked the same way in `settingsProblems`. Never save a style
+  with problems: the page would draw none of it.
 - **Policies go through the Policies screens' checks** (`checkPolicyFields`,
   `checkLegalHref`, `withLegalLink`). Draft tools write drafts and links;
   publishing a policy's version and putting it on (or taking it off) the
@@ -207,7 +221,10 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   call `policyStore.publish` and `siteStore.republish` as the Policies
   screen does. Removing a published policy stays with the creator. Only
   link changes are noted (`policy`), because a written draft reaches
-  nobody until its version is published.
+  nobody until its version is published. `set_footer` sets the site's own
+  footer (`sites.legal.footer`, `src/lib/footer.ts`): a partial update,
+  null clears one part, `checkFooter` names each bad link by path; it is
+  noted as `policy` too, so Publish lists it under policy links.
 - **Short links go through `checkShortLink`** (with `fullLink` and
   `isSafeHref`, as the Settings form does). `create_short_link` and
   `change_short_link` are held `live` actions, found by name (agents never
@@ -220,6 +237,13 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   the kit's `fetchPublicUrl` or a raw fetch. Fetching counts on
   `LINK_LIMITER`; `upload_picture` needs a `request_key`
   (`agent_uploads`). The tool context's `files` is the R2 bucket.
+  Fonts come in through `upload_font` (C11): base64 `data`, a `name`, a
+  `weight` and `italic`, kept with `keepFont` and added to the design with
+  `withOwnFont`; `set_design` then picks it by name as `body_font` or
+  `heading_font` (with `text_size`; `font` can't be sent with either).
+  `set_design`'s background and `set_sharing`'s `picture`/`icon` take only
+  a kept file of the site's own (from `upload_picture`) or the current value;
+  `bar_color` goes through `barColorHex` and is answered lowercase.
 - **Every tool goes in `catalog.ts`** (`agentTools`, and a group in
   `GROUP_OF`), never straight into `stack.ts`: the public list at
   `GET /api/agent/tools` and levuche.com/agents/tools read it, and

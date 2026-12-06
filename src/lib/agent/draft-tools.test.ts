@@ -548,8 +548,7 @@ test('a membership card’s period sent as "" or null shows no period (B1)', asy
   assert.equal(added.section.settings.period, '');
   assert.deepEqual(added.section.still_needs, []);
 
-  // Set, then emptied with null: saved empty, not removed, so the card
-  // doesn't go back to "/ month".
+  // Set, then emptied with null: saved empty, not removed.
   const set = await call<{ section: Section }>(updateSection, {
     site_id: MINE,
     section_id: added.section.section_id,
@@ -563,7 +562,7 @@ test('a membership card’s period sent as "" or null shows no period (B1)', asy
   });
   assert.equal(emptied.section.settings.period, '');
 
-  // Left out, the card keeps its own "/ month", as before.
+  // Left out, it stays left out (and shows no period either, ui #228).
   const plain = await call<{ section: Section }>(addSection, {
     site_id: MINE,
     type: 'membership-card',
@@ -576,7 +575,7 @@ test('a membership card’s period sent as "" or null shows no period (B1)', asy
   }>(getSectionSchema, { type: 'membership-card' });
   assert.match(
     settings.properties.period.description ?? '',
-    /Send "" or null to show none/
+    /send "" or null, to show none/
   );
 });
 

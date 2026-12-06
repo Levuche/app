@@ -24,8 +24,9 @@ many of your first steps are done. **See your steps** opens the full list on
   name again to close it.
 - An open section's settings are in three tabs: **Content** (what it
   shows), **Style** (its colours, size, corners, how it lines up and its
-  shadow) and **More** (words for screen readers, how links open, and
-  **Hide on** to hide it on some screens). The tabs stay at the top while
+  shadow) and **More** (words for screen readers, how links open,
+  **Hide on** to hide it on some screens, and **Custom style (advanced)**
+  for your own CSS on that section: see Brand and design). The tabs stay at the top while
   you scroll a long one.
 - Choices show every option at once: tap one, or **Auto** to leave it to
   the section. A colour has a swatch: tap it for your page's own colours,
@@ -39,6 +40,17 @@ many of your first steps are done. **See your steps** opens the full list on
   line that says what's filled in. Tap it to open them.
 - Some settings only show once they matter: the words for a tick show
   once the tick is on.
+- **Words to set apart**, on your profile's tagline, a heading, a text
+  section or a card's title, shows those words in italics in your page's
+  display font, like "Get paid with _AI_". Type them as they are in the
+  title; the `*` marks around them can be there or not.
+- **At the end**, on a list of links, a link card or a featured link,
+  picks what each link shows at its far end: a round arrow, ↗ for a link
+  to another site, ↗ only for links that leave your page, or nothing. Under
+  Style, **Icon tile colour** paints the small square behind each link's
+  icon, and a link's **Icon** can be an emoji in place of the usual one.
+- **Tick colour**, on your profile, paints the verified tick, like a blue
+  one. It shows once the verified tick is on.
 
 ## Change how your page looks
 
