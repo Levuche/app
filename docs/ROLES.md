@@ -74,6 +74,14 @@ owner and admins only.
 - Screens show a control through `<Allowed access action>`, which shows
   the "who can" line instead, and a read-only screen shows the one
   `<ReadOnlyNotice>`, naming the owner to ask (#436).
+- Access can change while a screen is open (#437). A refused action
+  redraws the screen, so a lowered role sees it read-only straight away.
+  Someone taken off the page sees "You’re no longer on this page" in a
+  browser that had it open, and a plain "not found" anywhere else, so
+  nobody learns which pages exist. Two people (or a person and an AI
+  agent) changing the same section, design, arrangement or policy draft
+  never overwrite each other unseen: the later save is refused with
+  "changed somewhere else… Reload to see the latest".
 - A screen someone may open but not change shows it read-only, with one
   line saying who can ("Only admins can change the address"). A screen
   someone may not open at all, or data they may not see (money, buyers,

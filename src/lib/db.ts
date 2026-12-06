@@ -113,10 +113,12 @@ export type BlockSave =
   { ok: true; updatedAt: string } | { ok: false; reason: 'gone' | 'changed' };
 
 /**
- * A block's new saved time: now, or a millisecond after the last one when a
- * save lands within the same millisecond, so each save gets its own time.
+ * A row's new saved time: now, or a millisecond after the last one when a
+ * save lands within the same millisecond, so each save gets its own time
+ * and a save naming the time it saw can't match a newer one (blocks here,
+ * policy drafts in policy-store.ts).
  */
-const NEXT_UPDATED_AT = `CASE
+export const NEXT_UPDATED_AT = `CASE
   WHEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now') > updated_at
   THEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
   ELSE strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds') END`;
@@ -1185,11 +1187,21 @@ export function siteStore(
 
     /** The site's theme as saved in the draft (#3); read it with readDesign. */
     async theme(siteId: string): Promise<unknown> {
+      const saved = await this.savedTheme(siteId);
+      return saved === null ? {} : JSON.parse(saved);
+    },
+
+    /**
+     * The site's theme exactly as stored, to hand back to setTheme as the
+     * theme a save expects to replace (#437). Null when it isn't this
+     * workspace's.
+     */
+    async savedTheme(siteId: string): Promise<string | null> {
       const row = await db
         .prepare('SELECT theme FROM sites WHERE id = ?2 AND workspace_id = ?1')
         .bind(workspaceId, siteId)
         .first<{ theme: string }>();
-      return row ? JSON.parse(row.theme) : {};
+      return row?.theme ?? null;
     },
 
     /**
@@ -1197,8 +1209,16 @@ export function siteStore(
      * (src/lib/design.ts) leaves it, so it goes live with the next publish.
      * Saving the same theme again doesn't mark the draft as changed. False
      * when the site isn't this workspace's or is deleted.
+     *
+     * With `replacing`, the stored theme (savedTheme) the save was checked
+     * against, it saves only over that same theme, in the one statement, and
+     * says 'changed' when someone else saved one meanwhile (#437).
      */
-    async setTheme(siteId: string, theme: Record<string, unknown>) {
+    async setTheme(
+      siteId: string,
+      theme: Record<string, unknown>,
+      replacing?: string
+    ): Promise<boolean | 'changed'> {
       const json = JSON.stringify(theme);
       await db
         .prepare(
@@ -1206,18 +1226,19 @@ export function siteStore(
            draft_changed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
            WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'
-           AND theme != ?3`
+           AND theme != ?3 AND (?4 IS NULL OR theme = ?4)`
         )
-        .bind(workspaceId, siteId, json)
+        .bind(workspaceId, siteId, json, replacing ?? null)
         .run();
       const row = await db
         .prepare(
-          `SELECT 1 AS own FROM sites
+          `SELECT theme FROM sites
            WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'`
         )
         .bind(workspaceId, siteId)
-        .first<{ own: 1 }>();
-      return row !== null;
+        .first<{ theme: string }>();
+      if (!row) return false;
+      return replacing === undefined || row.theme === json || 'changed';
     },
 
     /**
@@ -1274,20 +1295,71 @@ export function siteStore(
     },
 
     /**
+     * A page's arrangement on one screen exactly as stored, to hand back to
+     * saveLayout as the one a save expects to replace (#437). Null when it
+     * has none (the grid's starting one).
+     */
+    async savedLayout(pageId: string, screen: string): Promise<string | null> {
+      const row = await db
+        .prepare(
+          `SELECT items FROM layouts WHERE page_id = ?2 AND screen = ?3
+           AND page_id IN (SELECT id FROM pages WHERE ${OWN_SITE})`
+        )
+        .bind(workspaceId, pageId, screen)
+        .first<{ items: string }>();
+      return row?.items ?? null;
+    },
+
+    /**
      * Saves a page's arrangement on one screen in its draft (#9), checked
      * by the caller (readArrangement), or with null goes back to the grid's
      * starting one. False when it isn't this workspace's page.
+     *
+     * With `replacing`, the stored arrangement (savedLayout, null for none)
+     * the save was checked against, it saves only over that same one and
+     * says 'changed' when someone else saved one meanwhile (#437).
      */
     async saveLayout(
       pageId: string,
       screen: 'phone' | 'tablet' | 'desktop',
-      items: { i: string; x: number; y: number; w: number; h: number }[] | null
-    ) {
+      items: { i: string; x: number; y: number; w: number; h: number }[] | null,
+      replacing?: string | null
+    ): Promise<boolean | 'changed'> {
       const page = await db
         .prepare(`SELECT id FROM pages WHERE id = ?2 AND ${OWN_SITE}`)
         .bind(workspaceId, pageId)
         .first<{ id: string }>();
       if (!page) return false;
+      if (replacing !== undefined) {
+        const json = items && JSON.stringify(items);
+        if (json === null)
+          await db
+            .prepare(
+              `DELETE FROM layouts WHERE page_id = ?1 AND screen = ?2
+               AND items IS ?3`
+            )
+            .bind(pageId, screen, replacing)
+            .run();
+        else if (replacing === null)
+          await db
+            .prepare(
+              `INSERT INTO layouts (page_id, screen, items) VALUES (?1, ?2, ?3)
+               ON CONFLICT (page_id, screen) DO NOTHING`
+            )
+            .bind(pageId, screen, json)
+            .run();
+        else
+          await db
+            .prepare(
+              `UPDATE layouts SET items = ?3,
+               updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+               WHERE page_id = ?1 AND screen = ?2 AND items = ?4`
+            )
+            .bind(pageId, screen, json, replacing)
+            .run();
+        // Saved when the arrangement is now the one asked for.
+        return (await this.savedLayout(pageId, screen)) === json || 'changed';
+      }
       if (items === null) {
         await db
           .prepare('DELETE FROM layouts WHERE page_id = ?1 AND screen = ?2')

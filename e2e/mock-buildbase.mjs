@@ -18,7 +18,8 @@
 //   get, permissions/me and delete, for members only (403 otherwise), with
 //   the roles and permission set up in the Buildbase development environment.
 // - POST /e2e/members { workspaceId, session, role } adds a teammate, as an
-//   accepted invitation would. Test only.
+//   accepted invitation would, or changes their role. DELETE /e2e/members
+//   { workspaceId, session } takes them off the team (#437). Test only.
 // - POST /e2e/invitation { workspaceId, session, role } invites the person
 //   behind a session (#435). Test only. GET .../invitations lists theirs,
 //   and PATCH .../invitations/<id>/accept or /reject answers one.
@@ -393,6 +394,13 @@ createServer(async (req, res) => {
     const user = creator(session);
     if (!user || !workspaces.has(workspaceId)) return send(res, 404, {});
     workspaces.get(workspaceId).roles.set(user.id, given);
+    return send(res, 200, { success: true });
+  }
+  if (req.method === 'DELETE' && path === '/e2e/members') {
+    const { workspaceId, session } = await readJson(req);
+    const user = creator(session);
+    if (!user || !workspaces.has(workspaceId)) return send(res, 404, {});
+    workspaces.get(workspaceId).roles.delete(user.id);
     return send(res, 200, { success: true });
   }
   if (req.method === 'POST' && path === '/e2e/invitation') {

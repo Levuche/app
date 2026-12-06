@@ -9,7 +9,8 @@ import {
 } from '@/lib/blocks';
 import { requireUser } from '@/lib/buildbase';
 import { type Block, MAX_BLOCKS, siteStore } from '@/lib/db';
-import { readDesign } from '@/lib/design';
+import { readDesign, sameDesign } from '@/lib/design';
+import { sameJson } from '@/lib/same-json';
 import { startUpload } from '@/lib/files';
 import { isPageFrame } from '@/lib/page-layout';
 import {
@@ -132,6 +133,19 @@ export const moveBlock = siteAction(
   }
 );
 
+/** What the arrange board says when it was rearranged elsewhere (#437). */
+const ARRANGEMENT_CHANGED_ELSEWHERE =
+  'This screen was rearranged somewhere else, so your last move wasn’t saved. Reload to see the latest.';
+
+/** Just where each section sits, to compare two arrangements by. */
+const placesOf = (value: unknown) =>
+  Array.isArray(value)
+    ? value.map((place: Record<string, unknown>) => {
+        const { i, x, y, w, h } = place ?? {};
+        return { i, x, y, w, h };
+      })
+    : null;
+
 /**
  * Saves where the page's sections sit on one screen (#9), as arranged in
  * the editor, or with null goes back to the grid's starting arrangement.
@@ -145,7 +159,8 @@ export const saveLayout = siteAction(
     workspaceId: string,
     pageId: string,
     screen: string,
-    items: unknown
+    items: unknown,
+    seen: unknown
   ): Promise<EditResult> => {
     const edit = await editing(site);
     if (!isArrangeScreen(screen)) return { error: 'Pick a screen to arrange.' };
@@ -159,7 +174,12 @@ export const saveLayout = siteAction(
             'That arrangement has a section that’s gone. Reload to see the latest.',
         };
     }
-    return (await edit.store.saveLayout(pageId, screen, places))
+    const stored = await edit.store.savedLayout(pageId, screen);
+    if (!sameJson(placesOf(stored && JSON.parse(stored)), placesOf(seen)))
+      return { error: ARRANGEMENT_CHANGED_ELSEWHERE };
+    const saved = await edit.store.saveLayout(pageId, screen, places, stored);
+    if (saved === 'changed') return { error: ARRANGEMENT_CHANGED_ELSEWHERE };
+    return saved
       ? { ok: true }
       : { error: 'This page is gone. Reload to see the latest.' };
   }
@@ -198,9 +218,15 @@ export const startPictureUpload = siteAction(
   }
 );
 
+/** What the design screens say when the design was saved elsewhere (#437). */
+const DESIGN_CHANGED_ELSEWHERE =
+  'The design was changed somewhere else, so your last change wasn’t saved. Reload to see the latest.';
+
 /**
  * Saves the page's design from the Design tab (#3): a look, its colours and
  * font. Only what readDesign keeps is saved, so nothing else reaches CSS.
+ * `seen` is the design the screen last knew was saved: when another tab or
+ * an AI agent saved a different one meanwhile, nothing changes (#437).
  */
 export const saveDesign = siteAction(
   'edit',
@@ -208,10 +234,20 @@ export const saveDesign = siteAction(
   async (
     { site },
     workspaceId: string,
-    design: unknown
+    design: unknown,
+    seen: unknown
   ): Promise<EditResult> => {
     const edit = await editing(site);
-    const saved = await edit.store.setTheme(edit.site.id, readDesign(design));
+    const stored = await edit.store.savedTheme(edit.site.id);
+    if (stored === null) return { error: 'This page can’t be changed now.' };
+    if (!sameDesign(JSON.parse(stored), seen))
+      return { error: DESIGN_CHANGED_ELSEWHERE };
+    const saved = await edit.store.setTheme(
+      edit.site.id,
+      readDesign(design),
+      stored
+    );
+    if (saved === 'changed') return { error: DESIGN_CHANGED_ELSEWHERE };
     return saved ? { ok: true } : { error: 'This page can’t be changed now.' };
   }
 );

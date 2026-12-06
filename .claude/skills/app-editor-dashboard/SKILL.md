@@ -321,6 +321,24 @@ what's my link. Visits and clicks join as a fourth with #27.
   section since, nothing is saved and the editor shows "This section was
   changed somewhere else… Reload to see the latest." Always save a block
   through `saveProps`, never `saveBlock` directly.
+- **Design and arrangements are compare-and-set too** (#437):
+  `useCheckedSaves(initial, send)` (`src/lib/use-checked-saves.ts`) keeps,
+  per key, the value last known saved, queues saves one after another and
+  hands `send(key, next, seen)`. `useDesignSave` (`edit/use-design-save.ts`)
+  is the one way the editor's Design panel and the Brand screen save the
+  design; the arrange board saves each screen through it in
+  `page-editor.tsx`. `saveDesign(workspaceId, design, seen)` and
+  `saveLayout(..., items, seen)` refuse with "…changed/rearranged somewhere
+  else… Reload to see the latest." The policy editor sends `savedAt` (the
+  draft's `updatedAt`, moved on by each save's answer) the same way.
+- **Access changes while a screen is open** (#437): a refusal from
+  `siteAction` also calls Next's `refresh()`, so a lowered role redraws the
+  screen read-only while the refusal's words show. Someone taken off the
+  page gets `sites/[workspaceId]/not-found.tsx`: `PageGone`
+  (`src/components/pages-on.tsx`) says "You’re no longer on this page" only
+  to a browser that had opened it (`RememberPageOn` in `site-tabs.tsx`,
+  kept in this browser alone), and a plain not-found to anyone else, so it
+  never tells who's on which page.
 - Making a page (`new/actions.ts`) redirects to the editor, not Home (#18).
   e2e `makeSite` helpers wait for `/edit` and then `goto` Home, so tests
   that start on Home keep working; new tests can stay in the editor.

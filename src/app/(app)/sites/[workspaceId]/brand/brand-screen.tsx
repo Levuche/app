@@ -9,7 +9,8 @@ import { designTheme, type DesignVersion, type PageDesign } from '@/lib/design';
 import { sizeBucket } from '@/lib/editor-events';
 import type { PageFrame } from '@/lib/page-layout';
 import { PagePreview } from '../page-preview';
-import { saveDesign, savePageFrame, type EditResult } from '../edit/actions';
+import { savePageFrame, type EditResult } from '../edit/actions';
+import { useDesignSave } from '../edit/use-design-save';
 import { DesignPanel } from '../edit/design-panel';
 import { pictureUploader } from '../edit/picture-uploader';
 import { ReadOnlyNotice } from '@/components/role-notice';
@@ -57,6 +58,7 @@ export function BrandScreen({
   ownerName?: string | null;
 }) {
   const [design, setDesign] = useState(initialDesign);
+  const storeDesign = useDesignSave(workspaceId, initialDesign);
   const [frame, setFrame] = useState(initialFrame);
   const [version, setVersion] = useState<DesignVersion>('light');
   const [save, setSave] = useState<Saving>({ kind: 'idle' });
@@ -103,9 +105,9 @@ export function BrandScreen({
       if (!timer.current) return;
       clearTimeout(timer.current);
       timer.current = undefined;
-      void saveDesign(workspaceId, waiting.current);
+      void storeDesign(waiting.current);
     },
-    [workspaceId]
+    [storeDesign]
   );
 
   const changeDesign = (next: PageDesign) => {
@@ -115,7 +117,7 @@ export function BrandScreen({
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timer.current = undefined;
-      void run(saveDesign(workspaceId, next));
+      void run(storeDesign(next));
     }, SAVE_AFTER_MS);
   };
 

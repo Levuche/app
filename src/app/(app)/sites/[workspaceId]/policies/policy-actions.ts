@@ -293,7 +293,13 @@ export interface PolicyState {
   said?: string;
   /** Why nothing was saved. */
   failed?: string;
+  /** The draft's saved time after this save, for the next one (#437). */
+  savedAt?: string;
 }
+
+/** What the editor says when the draft was saved somewhere else (#437). */
+const DRAFT_CHANGED_ELSEWHERE =
+  'Someone else changed this draft since you opened it, so your last change wasn’t saved. Copy anything you want to keep, then reload to see theirs.';
 
 /**
  * Saves the policy's draft as it's typed, and with intent=publish then
@@ -316,10 +322,18 @@ export const savePolicy = siteAction(
         errors: checked.errors,
         failed: 'Not saved yet. Fix what’s marked.',
       };
-    if (!(await store.saveDraft(site.id, policyId, checked.fields)))
+    const savedAt = form.get('savedAt');
+    const saved = await store.saveDraft(
+      site.id,
+      policyId,
+      checked.fields,
+      typeof savedAt === 'string' ? savedAt : undefined
+    );
+    if (saved === 'changed') return { failed: DRAFT_CHANGED_ELSEWHERE };
+    if (!saved)
       return { failed: 'That didn’t save. Reload the page and try again.' };
     if (intent !== 'publish' && intent !== 'publish-now')
-      return { said: 'Saved' };
+      return { said: 'Saved', savedAt: saved.updatedAt };
     const number = await store.publish(site.id, policyId, {
       note: policyNote(form.get('note')),
       by: user.id,

@@ -536,6 +536,41 @@ test('a viewer sees their role and who to ask, and only the controls theirs (#43
   await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
 });
 
+test('someone taken off a page is told so; anyone else gets not found (#437)', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Studio');
+  const teammate = newCreator();
+  const added = await request.post(`${MOCK}/e2e/members`, {
+    data: { workspaceId: id, session: teammate, role: 'editor' },
+  });
+  expect(added.ok()).toBe(true);
+
+  await signInAs(page, teammate);
+  await page.goto(`/sites/${id}`);
+  await expect(page.locator('[data-site-tabs]')).toBeVisible();
+
+  const removed = await request.delete(`${MOCK}/e2e/members`, {
+    data: { workspaceId: id, session: teammate },
+  });
+  expect(removed.ok()).toBe(true);
+  await page.goto(`/sites/${id}/settings`);
+  await expect(
+    page.getByRole('heading', { name: 'You’re no longer on this page' })
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Your pages' }).click();
+  await expect(page).not.toHaveURL(new RegExp(id));
+
+  // Someone who never had it open can't tell it's there.
+  await signInAs(page, newCreator());
+  await page.goto(`/sites/${id}`);
+  await expect(
+    page.getByRole('heading', { name: 'Page not found' })
+  ).toBeVisible();
+});
+
 test('the site list and the switcher lead to each site', async ({ page }) => {
   await signInAs(page, newCreator());
   const first = await makeSite(page, 'Bakery');

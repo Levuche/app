@@ -6,7 +6,9 @@ import {
   PencilIcon,
 } from '@/components/app-icons';
 import { LinkPending } from '@/components/link-pending';
+import { RememberPageOn } from '@/components/pages-on';
 import { RoleChip } from '@/components/role-notice';
+import { requireUser } from '@/lib/buildbase';
 import { getSite } from '@/lib/sites';
 import { cn } from '@levuche/kit';
 
@@ -35,7 +37,8 @@ const TABS: {
  * so it's a button on the Page tab and the next step on Home, not a tab.
  * Help is in the account menu and each screen's own guide link. Beside
  * the tabs, a chip says the person's role on a page others work on too
- * (#436).
+ * (#436). Every screen with these tabs notes that the page was open here,
+ * so a removed teammate is told so (#437).
  */
 export async function SiteTabs({
   workspaceId,
@@ -44,7 +47,10 @@ export async function SiteTabs({
   workspaceId: string;
   current: SiteTab;
 }) {
-  const { role, isOwner, memberNames } = await getSite(workspaceId, true);
+  const [{ role, isOwner, memberNames }, user] = await Promise.all([
+    getSite(workspaceId, true),
+    requireUser(),
+  ]);
   return (
     <nav
       aria-label="Your page"
@@ -79,6 +85,7 @@ export async function SiteTabs({
           );
         })}
       </ul>
+      <RememberPageOn userId={user.id} workspaceId={workspaceId} />
       <RoleChip role={role} isOwner={isOwner} team={memberNames.size > 1} />
     </nav>
   );

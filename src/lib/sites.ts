@@ -13,6 +13,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
+import { refresh } from 'next/cache';
 import { agentRequests } from '@/lib/agent/requests';
 import { addOnOffer, isPaid } from '@/lib/billing';
 import { bb, currentSessionId, requireUser } from '@/lib/buildbase';
@@ -163,7 +164,7 @@ export async function getSite(workspaceId: string, deleted = false) {
 /** getSite's one ask of Buildbase per request, deleted or not. */
 const loadSite = cache(async (workspaceId: string) => {
   if (!/^[0-9a-f]{24}$/.test(workspaceId)) notFound();
-  await requireUser();
+  const user = await requireUser();
   const [workspace, me, db] = await Promise.all([
     bb.workspace.get(workspaceId),
     bb.workspace.permissions(workspaceId),
@@ -175,6 +176,12 @@ const loadSite = cache(async (workspaceId: string) => {
   if (!me.role) notFound();
   const site = await siteStore(db, { workspaceId }).current();
   if (!site) notFound();
+  const memberNames = new Map(
+    (workspace.users ?? []).map((one) => [
+      (one as { id?: string }).id ?? one._id,
+      one.name,
+    ])
+  );
 
   return {
     site: withWorkspace(site, workspace),
@@ -197,12 +204,16 @@ const loadSite = cache(async (workspaceId: string) => {
      */
     packs: ownedPacks(workspace.entitlement),
     /** The workspace's members' names, by Buildbase user id. */
-    memberNames: new Map(
-      (workspace.users ?? []).map((user) => [
-        (user as { id?: string }).id ?? user._id,
-        user.name,
-      ])
-    ),
+    memberNames,
+    /**
+     * Who someone is, said to the signed-in person (#437): "you", a
+     * teammate's name, or "a former teammate" for someone no longer on the
+     * team (or no one known). For "Published by …" and "… changed this".
+     */
+    who: (userId: string | null | undefined) =>
+      userId === user.id
+        ? 'you'
+        : (userId && memberNames.get(userId)) || 'a former teammate',
     /**
      * The owner's name, to say who to ask when something isn't theirs to
      * change (#436); null when Buildbase doesn't list it.
@@ -239,12 +250,13 @@ export async function addOnFor(workspaceId: string, feature: string) {
   return offers ? addOnOffer(offers, feature) : null;
 }
 
-/**
- * Guards a server action on one page (#436): `siteAction('edit', { workspace,
- * refused }, run)` is the action, run with getSite's answer only for someone
- * who may take it (site-action.ts).
- */
 /** One page's access, as getSite answers it and siteAction hands it on. */
 export type SiteAccess = Awaited<ReturnType<typeof getSite>>;
 
-export const siteAction = guardWith(getSite);
+/**
+ * Guards a server action on one page (#436): `siteAction('edit', { workspace,
+ * refused }, run)` is the action, run with getSite's answer only for someone
+ * who may take it (site-action.ts). A refusal also refreshes the screen, so
+ * a role lowered while the page was open redraws it read-only (#437).
+ */
+export const siteAction = guardWith(getSite, { onRefused: refresh });
