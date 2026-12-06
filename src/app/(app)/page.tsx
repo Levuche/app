@@ -11,7 +11,7 @@ import { hasDraftChanges } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
 import { SITE_STATUS } from '@/lib/site-status';
 import { roleName } from '@/lib/permissions';
-import { listSites } from '@/lib/sites';
+import { hasInvitationsWaiting, listSites } from '@/lib/sites';
 
 const badge =
   'inline-flex items-center rounded-full px-3 py-1 text-small font-bold';
@@ -44,12 +44,17 @@ export default async function Home({
   const bb = (await searchParams).bb;
   const joining = [bb].flat().some((one) => one?.includes('invite'));
   const sites = await listSites();
-  if (sites.length === 0)
+  if (sites.length === 0) {
+    // Decided here, not in the browser, which would know only after its
+    // own ask of Buildbase came back.
+    const waiting = await hasInvitationsWaiting();
+    if (!waiting && !joining) redirect('/new');
     return (
       <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-5">
-        <NoPagesYet joining={joining} />
+        <NoPagesYet waiting={waiting} />
       </main>
     );
+  }
   if (sites.length === 1 && !joining)
     redirect(`/sites/${sites[0].workspaceId}`);
 
