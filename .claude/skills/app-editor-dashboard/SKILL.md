@@ -817,11 +817,30 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
 
 - `src/lib/paste-link.ts` `linkChoices(text)` picks the blocks, best first,
   **only with ui's own checks**: `isSafeHref` (is it a link at all; only
-  one absolute http(s) address, no words around it), `embedFor(link, {
-youtubeId })` for players, `calendarEmbed`, `ticketsFor`, and
-  `socialProfileHref` round-tripped (the platform's address for the handle
-  in the link must be the same address) for profiles. Keep no list of
-  sites in the app: a site ui doesn't know becomes a link. Two lists are
+  one absolute http(s) address, no words around it; `withScheme` first
+  puts `https://` before an address typed without it, as
+  `instagram.com/riya`, when its host is plain labels ending in a letters
+  TLD), `embedFor(link, { youtubeId })` for players, `calendarEmbed`,
+  `ticketsFor`, and for profiles (`socialProfile`): ui's
+  `socialPlatformFromHref` (twitter.com is X; m., mobile. and country
+  hosts count), ui's `cleanUsername(platform, link)` for the handle (it
+  reads /in/, /channel/UC…, @name, bsky /profile/, Mastodon, and turns
+  away ui's own NOT_A_PROFILE words), then `socialProfileHref` round-
+  tripped: the platform's address for that handle must be the same
+  address, compared by `profileHost` (no www/m/mobile, fr.linkedin and
+  fr.pinterest as the bare host, twitter.com as x.com, threads.com as
+  threads.net) and path. **Don't read the handle from the last path part
+  and round-trip it alone**: `socialProfileHref('x', 'home')` is
+  `https://x.com/home`, so x.com/home, instagram.com/explore and
+  github.com/settings came back as profiles, and profile.php as a handle
+  (the 6 Dec bugs on #12). The app's `NOT_A_PROFILE` (platform pages:
+  home, settings, notifications, messages, jobs…) and any `.php` handle
+  are turned away too, since ui's list lacks some; move them to ui's
+  NOT_A_PROFILE and drop the app's copy when ui has them. A YouTube link's
+  start (`t=95`, `95s`, `1m35s`, `#t=`, embed `start=`) goes into the
+  block's `start` (`youtubeStart`); the link itself is kept as pasted.
+  Keep no list of sites in the app: a site ui doesn't know becomes a link.
+  Two lists are
   the exception, in `src/lib/section-links.ts` (#249): `BOOKING_PAGES`
   (`isBookingPage`), as ui frames any https page as a booking page, so
   Booking page is offered only for a booking service's page, and first;

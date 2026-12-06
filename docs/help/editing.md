@@ -85,7 +85,13 @@ always go through your sections in the order of your Sections list.
   at the end of your page and opens. Sections with a lock will be in a paid
   pack, such as the **Media pack**. Picking one shows what's in its pack.
   Packs, and adding their sections to your page, are coming soon. You can also paste a link there, or
-  anywhere on the editor, to add the video, song or page it points to. A
+  anywhere on the editor, to add the video, song or page it points to,
+  with or without `https://` in front. A YouTube link that starts part way
+  in (one copied with **Start at**) starts there on your page too; change
+  it in the section's **Start at**. A link to your profile, copied from a
+  phone or a country's site (or from twitter.com), offers a card for that
+  profile; a link to a site's own page, such as a search, a group or its
+  home page, is added as a link instead. A
   **Link card** fills in the page's own title, line, picture and icon for
   you; change any of them, or leave the picture out, in the section's
   settings. Some sites don't let their page be read, and then the card

@@ -6,22 +6,25 @@
  * Every check is @levuche/ui's own: `isSafeHref` decides whether the text is
  * a link the page may use, the embed parsers (`embedFor` with `youtubeId`,
  * `calendarEmbed`, `ticketsFor`) decide which player takes it, and the
- * social profile addresses (`socialProfileHref`) decide whose profile it is.
- * So a site ui learns to play is picked up here too, and the blocks check
- * the same link again when they draw it. The one list of sites kept here is
- * of booking services (`isBookingPage`, section-links.ts, #249), as ui
- * frames any https page as a booking page.
+ * social profile helpers (`socialPlatformFromHref`, `cleanUsername`,
+ * `socialProfileHref`) decide whose profile it is. So a site ui learns to
+ * play is picked up here too, and the blocks check the same link again when
+ * they draw it. The one list of sites kept here is of booking services
+ * (`isBookingPage`, section-links.ts, #249), as ui frames any https page as
+ * a booking page; and the one list of words is of a platform's own pages
+ * (`NOT_A_PROFILE`), which ui's list doesn't all have yet.
  *
  * Plain data and functions, so they run in the editor and in tests.
  */
 import {
   calendarEmbed,
+  cleanUsername,
   embedFor,
   isSafeHref,
   readComponentLink,
+  socialPlatformFromHref,
   socialProfileHref,
   SOCIAL_PLATFORM_INFO,
-  SOCIAL_PLATFORMS,
   ticketsFor,
   youtubeId,
   type EmbedService,
@@ -51,13 +54,33 @@ export interface LinkChoice {
 const MAX_LINK_LENGTH = 2000;
 
 /**
+ * The text with "https://" put in front when it's an address typed without
+ * it, as "instagram.com/riya" or "www.example.com": a host of letters,
+ * digits, dots and hyphens ending in a name of letters (.com, .page), then
+ * nothing or a path. Anything else is given back as it was.
+ */
+function withScheme(value: string): string {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return value;
+  const host = value.split(/[/?#]/, 1)[0];
+  const labels = host.split('.');
+  const plain = labels.every((label) =>
+    /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label)
+  );
+  return labels.length > 1 && plain && /^[a-z]{2,63}$/i.test(labels.at(-1)!)
+    ? `https://${value}`
+    : value;
+}
+
+/**
  * The link in pasted text, or null when the text isn't one link to a web
  * page: words around it, a relative address, or anything ui's `isSafeHref`
- * turns away (javascript:, hidden characters…).
+ * turns away (javascript:, hidden characters…). An address typed without
+ * "https://" counts, and gets it.
  */
 export function linkFromPaste(text: string): string | null {
-  const value = text.trim();
-  if (!value || value.length > MAX_LINK_LENGTH || /\s/.test(value)) return null;
+  const typed = text.trim();
+  if (!typed || typed.length > MAX_LINK_LENGTH || /\s/.test(typed)) return null;
+  const value = withScheme(typed);
   if (!/^https?:\/\//i.test(value) || !isSafeHref(value)) return null;
   try {
     // A page on the web has a host with a dot in it.
@@ -140,13 +163,45 @@ const PLAYERS: Record<
   loom: { type: 'link-embed', label: 'Video', hint: 'Plays in your page' },
 };
 
+/**
+ * Where a YouTube link starts playing, in whole seconds, from its `t`
+ * (`95`, `95s`, `1m35s`, `1h2m3s`) or an embed link's `start`, in the query
+ * or after "#". Undefined when it has none, or starts at 0.
+ */
+export function youtubeStart(link: string): number | undefined {
+  let url: URL;
+  try {
+    url = new URL(link);
+  } catch {
+    return undefined;
+  }
+  const hash = new URLSearchParams(url.hash.slice(1));
+  const value = [url.searchParams, hash]
+    .flatMap((params) => [params.get('t'), params.get('start')])
+    .find((one) => one !== null)
+    ?.trim()
+    .toLowerCase();
+  if (!value) return undefined;
+  let seconds: number;
+  if (/^\d{1,6}s?$/.test(value)) seconds = parseInt(value, 10);
+  else {
+    const parts = /^(?:(\d{1,3})h)?(?:(\d{1,4})m)?(?:(\d{1,6})s)?$/.exec(value);
+    if (!parts || !(parts[1] || parts[2] || parts[3])) return undefined;
+    const [hours, minutes, secs] = parts.slice(1).map((n) => Number(n ?? 0));
+    seconds = hours * 3600 + minutes * 60 + secs;
+  }
+  return seconds > 0 ? seconds : undefined;
+}
+
 /** The player for a link, or null when no player takes it. */
 function playerFor(link: string): LinkChoice | null {
   const embed = embedFor(link, { youtubeId });
   if (!embed) return null;
   const { type, label, hint } = PLAYERS[embed.service];
-  // The YouTube block keeps the whole link, and plays a Short upright.
-  if (embed.service === 'youtube')
+  // The YouTube block keeps the whole link, plays a Short upright, and
+  // starts where the link does (its `start`, which ui's player reads).
+  if (embed.service === 'youtube') {
+    const start = youtubeStart(link);
     return {
       type,
       label,
@@ -154,23 +209,112 @@ function playerFor(link: string): LinkChoice | null {
       props: {
         video: link,
         ...(embed.shape === 'vertical' ? { vertical: true } : {}),
+        ...(start ? { start } : {}),
       },
     };
+  }
   return { type, label, hint, props: { url: link } };
 }
 
-/** An address as two addresses are compared: no www, no trailing slash. */
+/**
+ * A platform's own pages, which a profile's address can look like
+ * (x.com/home, instagram.com/explore, github.com/settings). ui's
+ * `cleanUsername` turns away some itself (its own NOT_A_PROFILE: home,
+ * explore, groups, profile.php…) but not all (settings, notifications,
+ * messages…), so this list holds them all until ui's does.
+ * Lower case, compared with the handle read from the link. A handle that
+ * ends in ".php" (home.php, story.php) is a page of the site's too.
+ */
+export const NOT_A_PROFILE = new Set([
+  'about',
+  'account',
+  'accounts',
+  'ads',
+  'bookmarks',
+  'business',
+  'careers',
+  'collections',
+  'compose',
+  'dashboard',
+  'developers',
+  'direct',
+  'directory',
+  'download',
+  'downloads',
+  'enterprise',
+  'events',
+  'explore',
+  'features',
+  'feed',
+  'friends',
+  'gaming',
+  'groups',
+  'hashtag',
+  'help',
+  'home',
+  'i',
+  'ideas',
+  'intent',
+  'jobs',
+  'legal',
+  'login',
+  'logout',
+  'marketplace',
+  'messages',
+  'notifications',
+  'pages',
+  'pricing',
+  'privacy',
+  'search',
+  'settings',
+  'share',
+  'sharer',
+  'signup',
+  'sponsors',
+  'support',
+  'terms',
+  'topics',
+  'tos',
+  'trending',
+  'videos',
+  'watch',
+]);
+
+/**
+ * The host a platform's profiles are compared on: without "www.", a
+ * phone's "m." or "mobile.", a country's "fr." on LinkedIn and Pinterest,
+ * and with the old name for the new (twitter.com is x.com, threads.com is
+ * threads.net, as ui writes them).
+ */
+function profileHost(url: URL): string {
+  const SAME_SITE: Record<string, string> = {
+    'twitter.com': 'x.com',
+    'threads.com': 'threads.net',
+  };
+  const host = url.hostname
+    .toLowerCase()
+    .replace(/\.$/, '')
+    .replace(/^(?:www|m|mobile)\./, '')
+    .replace(/^[a-z]{2}\.(linkedin\.com|pinterest\.com)$/, '$1');
+  return SAME_SITE[host] ?? host;
+}
+
+/** An address as two addresses are compared: the host as above, no
+ * trailing slash, in any case. */
 function sameAddress(a: URL, b: URL) {
-  const host = (url: URL) => url.hostname.toLowerCase().replace(/^www\./, '');
   const path = (url: URL) => url.pathname.replace(/\/+$/, '').toLowerCase();
-  return host(a) === host(b) && path(a) === path(b);
+  return profileHost(a) === profileHost(b) && path(a) === path(b);
 }
 
 /**
  * The social profile a link opens, when it's a profile's own address on one
- * of ui's platforms: the platform's address for the handle in the link has
- * to be this same address, so a post, a search or another site isn't taken
- * for a profile.
+ * of ui's platforms. ui reads the platform from the host
+ * (`socialPlatformFromHref`, twitter.com as X, m. and country hosts too)
+ * and the handle from the path (`cleanUsername`, which turns away a post, a
+ * share page or a group); the handle mustn't be one of a platform's own
+ * pages (`NOT_A_PROFILE`, or a .php page); and the platform's address for that handle
+ * (`socialProfileHref`) has to be this same address, so a post, a search or
+ * another site isn't taken for a profile.
  */
 export function socialProfile(
   link: string
@@ -181,29 +325,19 @@ export function socialProfile(
   } catch {
     return null;
   }
-  const parts = url.pathname.split('/').filter(Boolean);
-  // The handle is the last part of the path (instagram.com/name,
-  // linkedin.com/in/name), or the first part of the host (name.substack.com).
-  const handles = new Set(
-    [parts[parts.length - 1], url.hostname.split('.')[0]]
-      .filter((part): part is string => Boolean(part))
-      .map((part) => {
-        try {
-          return decodeURIComponent(part).replace(/^@/, '');
-        } catch {
-          return '';
-        }
-      })
-      .filter(Boolean)
-  );
-  for (const platform of SOCIAL_PLATFORMS) {
-    for (const handle of handles) {
-      const profile = socialProfileHref(platform, handle);
-      if (profile && sameAddress(new URL(profile), url))
-        return { platform, handle };
-    }
-  }
-  return null;
+  const platform = socialPlatformFromHref(link);
+  if (!platform) return null;
+  const handle = cleanUsername(platform, link);
+  if (
+    !handle ||
+    NOT_A_PROFILE.has(handle.toLowerCase()) ||
+    /\.php$/i.test(handle)
+  )
+    return null;
+  const profile = socialProfileHref(platform, handle);
+  return profile && sameAddress(new URL(profile), url)
+    ? { platform, handle }
+    : null;
 }
 
 /** A link's name in a list of links: the site, without "www.". */

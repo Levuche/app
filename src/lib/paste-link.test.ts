@@ -4,8 +4,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../test/load-ui.ts';
 
-const { componentChoice, linkChoices, linkFromPaste, socialProfile } =
-  await import('./paste-link.ts');
+const {
+  componentChoice,
+  linkChoices,
+  linkFromPaste,
+  NOT_A_PROFILE,
+  socialProfile,
+  youtubeStart,
+} = await import('./paste-link.ts');
 const { componentLink } = await import('@levuche/ui');
 const { blockProblems, isEditorBlock, readyProps, savedProps } =
   await import('./blocks.ts');
@@ -19,8 +25,13 @@ test('text that is not one link to a web page adds nothing', () => {
     'Fresh bread every Saturday',
     'see https://example.com',
     'https://example.com and more',
-    'example.com',
     '/about',
+    'riya@example.com',
+    'v1.2',
+    'localhost:3000',
+    'bread.',
+    '.example.com',
+    'exa_mple.com/cakes',
     '#links',
     'mailto:riya@example.com',
     'javascript:alert(1)',
@@ -38,6 +49,28 @@ test('a link is read without the spaces around it', () => {
   assert.equal(
     linkFromPaste('  https://example.com/cakes\n'),
     'https://example.com/cakes'
+  );
+});
+
+test('a link typed without https:// is read with it (#12)', () => {
+  assert.equal(linkFromPaste('example.com'), 'https://example.com');
+  assert.equal(
+    linkFromPaste('www.example.com/cakes?size=big'),
+    'https://www.example.com/cakes?size=big'
+  );
+  assert.equal(
+    linkFromPaste('instagram.com/riya.bakes'),
+    'https://instagram.com/riya.bakes'
+  );
+  assert.deepEqual(types('youtu.be/dQw4w9WgXcQ'), ['youtube-video']);
+  assert.deepEqual(types('instagram.com/riya.bakes'), [
+    'social-card',
+    'link-list',
+  ]);
+  // The share parts are still dropped (#290).
+  assert.equal(
+    linkFromPaste('open.spotify.com/album/1A2GTWGtFfWp7KSQTwWOyo?si=abc'),
+    'https://open.spotify.com/album/1A2GTWGtFfWp7KSQTwWOyo'
   );
 });
 
@@ -59,6 +92,44 @@ test('a YouTube video becomes a video, filled in with the link', () => {
   assert.deepEqual(
     linkChoices('https://www.youtube.com/shorts/dQw4w9WgXcQ')[0].props,
     { video: 'https://www.youtube.com/shorts/dQw4w9WgXcQ', vertical: true }
+  );
+});
+
+test('a YouTube link with a start time keeps it (#12)', () => {
+  const cases: [string, number][] = [
+    ['https://youtu.be/dQw4w9WgXcQ?t=95', 95],
+    ['https://youtu.be/dQw4w9WgXcQ?t=95s', 95],
+    ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1m35s', 95],
+    ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1h2m3s', 3723],
+    ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=2m', 120],
+    ['https://www.youtube.com/watch?v=dQw4w9WgXcQ#t=40', 40],
+    ['https://www.youtube.com/embed/dQw4w9WgXcQ?start=30', 30],
+    ['https://m.youtube.com/watch?v=dQw4w9WgXcQ&t=10', 10],
+  ];
+  for (const [link, start] of cases) {
+    assert.equal(youtubeStart(link), start, link);
+    assert.deepEqual(linkChoices(link)[0].props, { video: link, start }, link);
+  }
+  // A link with no start, one at 0 or one that can't be read starts at the
+  // beginning, as before.
+  for (const link of [
+    'https://youtu.be/dQw4w9WgXcQ',
+    'https://youtu.be/dQw4w9WgXcQ?t=0',
+    'https://youtu.be/dQw4w9WgXcQ?t=soon',
+    'https://youtu.be/dQw4w9WgXcQ?t=1x',
+    'https://youtu.be/dQw4w9WgXcQ?t=',
+  ]) {
+    assert.equal(youtubeStart(link), undefined, link);
+    assert.deepEqual(linkChoices(link)[0].props, { video: link }, link);
+  }
+  // A Short starts where its link says too.
+  assert.deepEqual(
+    linkChoices('https://www.youtube.com/shorts/dQw4w9WgXcQ?t=5')[0].props,
+    {
+      video: 'https://www.youtube.com/shorts/dQw4w9WgXcQ?t=5',
+      vertical: true,
+      start: 5,
+    }
   );
 });
 
@@ -136,6 +207,116 @@ test('a page that only looks like a profile is a plain link', () => {
   assert.equal(socialProfile('https://github.com/riya/bread-timer'), null);
   assert.equal(socialProfile('https://instagram.example.com/riya'), null);
   assert.equal(socialProfile('https://example.com/@riya'), null);
+  assert.equal(socialProfile('https://x.com/riya/status/1234567890'), null);
+  assert.equal(socialProfile('https://pin.it/1AbCdEf'), null);
+});
+
+test('a platform’s own pages are not profiles, but plain links (#12)', () => {
+  const pages = [
+    'https://x.com/home',
+    'https://x.com/explore',
+    'https://x.com/i/bookmarks',
+    'https://x.com/intent/post?text=hi',
+    'https://x.com/search?q=bread',
+    'https://x.com/settings',
+    'https://x.com/notifications',
+    'https://x.com/messages',
+    'https://twitter.com/home',
+    'https://www.instagram.com/explore/',
+    'https://www.instagram.com/explore/tags/bread/',
+    'https://www.instagram.com/accounts/login/',
+    'https://www.instagram.com/direct/inbox/',
+    'https://www.facebook.com/groups/1234567890',
+    'https://www.facebook.com/groups/breadlovers/',
+    'https://www.facebook.com/profile.php?id=100012345678901',
+    'https://www.facebook.com/marketplace',
+    'https://www.facebook.com/watch',
+    'https://www.facebook.com/events/1234567890',
+    'https://www.facebook.com/share/1AbCdEf/',
+    'https://m.facebook.com/home.php',
+    'https://github.com/settings',
+    'https://github.com/explore',
+    'https://github.com/notifications',
+    'https://github.com/marketplace',
+    'https://www.twitch.tv/directory',
+    'https://www.pinterest.com/search/pins/?q=bread',
+    'https://www.pinterest.com/ideas/',
+    'https://dribbble.com/search/bread',
+    'https://t.me/share/url?url=https%3A%2F%2Fexample.com',
+  ];
+  for (const link of pages) {
+    assert.equal(socialProfile(link), null, link);
+    const choices = linkChoices(link);
+    assert.ok(!types(link).includes('social-card'), link);
+    // The plain link's name is the site, never the page's last word.
+    assert.equal(choices[0].type, 'link-list', link);
+    const [{ label }] = choices[0].props.links as { label: string }[];
+    assert.ok(!/profile|home|explore|groups/i.test(label), `${link}: ${label}`);
+  }
+  assert.deepEqual(
+    (
+      linkChoices('https://www.facebook.com/profile.php?id=100012345678901')[0]
+        .props.links as unknown[]
+    )[0],
+    {
+      label: 'facebook.com',
+      href: 'https://www.facebook.com/profile.php?id=100012345678901',
+    }
+  );
+  // Every word in the list is turned away on any platform that reads a
+  // handle from the first part of the path.
+  for (const word of NOT_A_PROFILE) {
+    for (const host of ['x.com', 'www.instagram.com', 'github.com']) {
+      const link = `https://${host}/${word}`;
+      assert.equal(socialProfile(link), null, link);
+    }
+  }
+});
+
+test('a profile from a phone, a country site or twitter.com is a profile (#12)', () => {
+  const cases: [string, string, string][] = [
+    ['https://twitter.com/riya', 'x', 'riya'],
+    ['https://mobile.twitter.com/riya', 'x', 'riya'],
+    ['https://www.x.com/riya', 'x', 'riya'],
+    ['https://m.facebook.com/riya.bakes', 'facebook', 'riya.bakes'],
+    ['https://m.tiktok.com/@riya', 'tiktok', 'riya'],
+    ['https://m.youtube.com/@riyabakes', 'youtube', 'riyabakes'],
+    ['https://m.twitch.tv/riya', 'twitch', 'riya'],
+    ['https://fr.linkedin.com/in/riya-k', 'linkedin', 'riya-k'],
+    ['https://fr.pinterest.com/riya/', 'pinterest', 'riya'],
+    [
+      'https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv',
+      'youtube',
+      'UCabcdefghijklmnopqrstuv',
+    ],
+    ['https://www.threads.com/@riya', 'threads', 'riya'],
+    // ui reads these handles itself, so they come with it.
+    ['https://www.threads.net/@riya', 'threads', 'riya'],
+    [
+      'https://bsky.app/profile/riya.bsky.social',
+      'bluesky',
+      'riya.bsky.social',
+    ],
+    ['https://mastodon.social/@riya', 'mastodon', 'riya@mastodon.social'],
+    [
+      'https://www.linkedin.com/company/levuche/',
+      'linkedin',
+      'company/levuche',
+    ],
+  ];
+  for (const [link, platform, handle] of cases) {
+    assert.deepEqual(socialProfile(link), { platform, handle }, link);
+    const choices = linkChoices(link);
+    assert.equal(choices[0].type, 'social-card', link);
+    // The card keeps the link as pasted.
+    assert.deepEqual(choices[0].props, { platform, handle, href: link }, link);
+  }
+  assert.equal(linkChoices('https://twitter.com/riya')[0].label, 'X card');
+  // A link typed without https:// from a phone.
+  assert.deepEqual(socialProfile(linkFromPaste('m.facebook.com/riya.bakes')!), {
+    platform: 'facebook',
+    handle: 'riya.bakes',
+  });
 });
 
 test('any other page is a link first, or a card, map or code', () => {
@@ -188,6 +369,7 @@ test('a booking service’s page is a booking page first (#249)', () => {
 test('every choice is a block the editor saves, with the link kept', () => {
   for (const link of [
     'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    'https://youtu.be/dQw4w9WgXcQ?t=1m35s',
     'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M',
     'https://soundcloud.com/riya/sets/mornings',
     'https://music.apple.com/us/album/morning/1440857781',
@@ -198,6 +380,11 @@ test('every choice is a block the editor saves, with the link kept', () => {
     'https://calendar.google.com/calendar/embed?src=riya%40example.com',
     'https://www.eventbrite.com/e/bread-class-tickets-123456789012',
     'https://www.instagram.com/riya.bakes/',
+    'https://twitter.com/riya',
+    'https://mastodon.social/@riya',
+    'https://bsky.app/profile/riya.bsky.social',
+    'https://x.com/home',
+    'https://www.facebook.com/profile.php?id=100012345678901',
     'https://www.example.com/cakes',
   ]) {
     for (const choice of linkChoices(link)) {
