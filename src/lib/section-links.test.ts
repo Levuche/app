@@ -10,6 +10,7 @@ const {
   sectionFieldProblem,
   sectionLinkProblems,
   sectionRuledSettings,
+  shortProfileService,
   shortShareService,
 } = await import('./section-links.ts');
 const { blockProblems, settingsProblems } = await import('./blocks.ts');
@@ -258,4 +259,30 @@ test('short Share links are told apart from full ones', () => {
     null
   );
   assert.equal(shortShareService('not a link'), null);
+});
+
+test('a profile’s short Share link is known by its platform (#12)', () => {
+  assert.equal(shortProfileService('https://pin.it/1AbCdEf'), 'pinterest');
+  assert.equal(
+    shortProfileService('https://www.facebook.com/share/1AbCdEfGh/'),
+    'facebook'
+  );
+  assert.equal(
+    shortProfileService('https://m.facebook.com/share/1AbCdEfGh'),
+    'facebook'
+  );
+  for (const link of [
+    // A post's, a reel's or a video's Share link never leads to a profile.
+    'https://www.facebook.com/share/p/1AbCdEfGh/',
+    'https://www.facebook.com/share/r/1AbCdEfGh/',
+    'https://www.facebook.com/share/v/1AbCdEfGh/',
+    'https://www.facebook.com/riya.bakes',
+    'https://www.pinterest.com/riyabakes/',
+    'https://pin.it/',
+    'https://spotify.link/abc123',
+    'not a link',
+  ])
+    assert.equal(shortProfileService(link), null, link);
+  // A player's short link stays a player's.
+  assert.equal(shortProfileService('https://vm.tiktok.com/ZM8abc/'), null);
 });

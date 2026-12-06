@@ -5,11 +5,14 @@
  * site's storage; the browser then sends the picture straight to that
  * address (src/app/api/uploads/[token]/route.ts, finishUpload), which reads
  * and cleans the bytes before keeping them. Pictures no draft, version or
- * theme uses any more are removed (sweepFiles).
+ * theme, sharing picture or site icon uses any more are removed
+ * (sweepFiles).
  *
  * The database and the bucket are passed in, so this runs in tests too.
  */
 import type { D1Database } from '@cloudflare/workers-types';
+import type { FontFormat } from '@levuche/ui';
+import { MAX_FONT_BYTES, MAX_SITE_FONTS, readFontFormat } from './fonts.ts';
 import {
   isPictureType,
   MAX_PICTURE_BYTES,
@@ -42,6 +45,9 @@ export const KEEP_UNUSED_MINUTES = 60;
 
 export const fileKey = (id: string) => `files/${id}`;
 
+/** Where an uploaded font's bytes are kept (C11). */
+export const fontKey = (id: string) => `fonts/${id}`;
+
 /** The address a picture is shown at, under the app's own address. */
 export const fileUrl = (appUrl: string, id: string) =>
   `${appUrl.replace(/\/$/, '')}/files/${id}`;
@@ -69,14 +75,15 @@ const newToken = () =>
   ).join('');
 
 /**
- * The bytes a site holds or has been promised: its pictures, and uploads
- * that may still arrive.
+ * The bytes a site holds or has been promised: its pictures, its fonts
+ * (C11), and uploads that may still arrive.
  */
 export async function storageUsed(db: D1Database, siteId: string) {
   const row = await db
     .prepare(
       `SELECT
          (SELECT COALESCE(SUM(bytes), 0) FROM files WHERE site_id = ?1) +
+         (SELECT COALESCE(SUM(bytes), 0) FROM site_fonts WHERE site_id = ?1) +
          (SELECT COALESCE(SUM(bytes), 0) FROM uploads
           WHERE site_id = ?1 AND expires_at > ?2) AS used`
     )
@@ -236,6 +243,63 @@ export async function keepPicture(
   };
 }
 
+export interface StoredFont {
+  id: string;
+  siteId: string;
+  format: FontFormat;
+  bytes: number;
+}
+
+export type KeepFontResult =
+  | { font: StoredFont }
+  | { error: 'wrong-type' | 'too-big' | 'too-many' | 'full' };
+
+/**
+ * Keeps a font file for a site (C11): once its first bytes read as a WOFF2,
+ * WOFF, TrueType or OpenType file, no bigger than MAX_FONT_BYTES, while the
+ * site keeps fewer than MAX_SITE_FONTS and has room. The name it goes by is
+ * the theme's, checked there; nothing here reads or keeps one.
+ */
+export async function keepFont(
+  db: D1Database,
+  bucket: FileBucket,
+  font: { siteId: string; by: string; bytes: Uint8Array }
+): Promise<KeepFontResult> {
+  const sent = font.bytes;
+  if (sent.length === 0 || sent.length > MAX_FONT_BYTES)
+    return { error: 'too-big' };
+  const format = readFontFormat(sent);
+  if (!format) return { error: 'wrong-type' };
+  const count = await db
+    .prepare('SELECT COUNT(*) AS n FROM site_fonts WHERE site_id = ?1')
+    .bind(font.siteId)
+    .first<{ n: number }>();
+  if ((count?.n ?? 0) >= MAX_SITE_FONTS) return { error: 'too-many' };
+  if ((await storageUsed(db, font.siteId)) + sent.length > SITE_STORAGE_BYTES)
+    return { error: 'full' };
+  const id = crypto.randomUUID();
+  await bucket.put(fontKey(id), sent, {
+    httpMetadata: { contentType: `font/${format}` },
+  });
+  await db
+    .prepare(
+      `INSERT INTO site_fonts (id, site_id, format, bytes, uploaded_by)
+       VALUES (?1, ?2, ?3, ?4, ?5)`
+    )
+    .bind(id, font.siteId, format, sent.length, font.by)
+    .run();
+  return { font: { id, siteId: font.siteId, format, bytes: sent.length } };
+}
+
+/** A kept font, to serve it: only one that still has its row. */
+export async function storedFont(db: D1Database, id: string) {
+  if (!isFileId(id)) return null;
+  return db
+    .prepare('SELECT id, format, bytes FROM site_fonts WHERE id = ?1')
+    .bind(id)
+    .first<{ id: string; format: FontFormat; bytes: number }>();
+}
+
 /** A kept picture, to show it: only one that still has its row. */
 export async function storedFile(db: D1Database, id: string) {
   if (!isFileId(id)) return null;
@@ -269,7 +333,8 @@ export async function keptFiles(
 /**
  * Removes a site's pictures that nothing uses: not its draft (on any page,
  * removed ones too, so a page brought back keeps its pictures), not any
- * published version, not its theme. Pictures newer than an hour stay, as
+ * published version, not its theme or its sharing picture and icon (C17).
+ * Pictures newer than an hour stay, as
  * one may be between upload and save. Also clears its spent upload
  * addresses. Returns how many pictures went.
  */
@@ -293,7 +358,9 @@ export async function sweepFiles(
            SELECT 1 FROM versions v
            WHERE v.site_id = ?1 AND instr(v.snapshot, f.id) > 0)
          AND NOT EXISTS (
-           SELECT 1 FROM sites s WHERE s.id = ?1 AND instr(s.theme, f.id) > 0)`
+           SELECT 1 FROM sites s WHERE s.id = ?1 AND (instr(s.theme, f.id) > 0
+             OR instr(coalesce(s.share_picture, ''), f.id) > 0
+             OR instr(coalesce(s.site_icon, ''), f.id) > 0))`
     )
     .bind(siteId, before)
     .all<{ id: string }>();
@@ -301,11 +368,28 @@ export async function sweepFiles(
     .prepare('DELETE FROM uploads WHERE site_id = ?1 AND expires_at <= ?2')
     .bind(siteId, now)
     .run();
+  // Fonts (C11) live only in the theme and the versions published with it.
+  const fonts = await db
+    .prepare(
+      `SELECT f.id FROM site_fonts f
+       WHERE f.site_id = ?1 AND f.created_at < ?2
+         AND NOT EXISTS (
+           SELECT 1 FROM versions v
+           WHERE v.site_id = ?1 AND instr(v.snapshot, f.id) > 0)
+         AND NOT EXISTS (
+           SELECT 1 FROM sites s WHERE s.id = ?1 AND instr(s.theme, f.id) > 0)`
+    )
+    .bind(siteId, before)
+    .all<{ id: string }>();
   const ids = results.map((row) => row.id);
-  if (ids.length === 0) return 0;
-  await bucket.delete(ids.map(fileKey));
-  await db.batch(
-    ids.map((id) => db.prepare('DELETE FROM files WHERE id = ?1').bind(id))
-  );
-  return ids.length;
+  const fontIds = fonts.results.map((row) => row.id);
+  if (ids.length === 0 && fontIds.length === 0) return 0;
+  await bucket.delete([...ids.map(fileKey), ...fontIds.map(fontKey)]);
+  await db.batch([
+    ...ids.map((id) => db.prepare('DELETE FROM files WHERE id = ?1').bind(id)),
+    ...fontIds.map((id) =>
+      db.prepare('DELETE FROM site_fonts WHERE id = ?1').bind(id)
+    ),
+  ]);
+  return ids.length + fontIds.length;
 }

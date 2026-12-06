@@ -140,7 +140,8 @@ available, and nothing is deleted. To bring your last published version back
 at the same link, choose **Put back online** on **Home**.
 
 If the payment for your page is refunded or disputed, Levuche takes the page
-down the same way, and **Home** says why. Nothing is deleted: once an admin
+down the same way, and **Home** says why. The page's owner also gets an
+email saying the page is offline and why. Nothing is deleted: once an admin
 buys the page again (**Buy your page** on Home), they can put it back online
 at the same link.
 
