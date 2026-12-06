@@ -14,6 +14,35 @@ import type { D1Database } from '@cloudflare/workers-types';
 import type { FormAnswer, FormAnswerProblem } from '@levuche/ui';
 import { canFetchLink } from './link-details.ts';
 
+/**
+ * Who may see answers and where they go (docs/ROLES.md): answers are the
+ * page's audience, like its inbox, so seeing them is app:audience:view and
+ * sending them on to a webhook is app:audience:manage ("send sign-ups on").
+ * Both owner and admins only; Buildbase gives admins every permission.
+ */
+export const ANSWERS_VIEW = 'app:audience:view';
+export const ANSWERS_MANAGE = 'app:audience:manage';
+
+/** What a role without ANSWERS_MANAGE is told when it changes a webhook. */
+export const WEBHOOK_NOT_ALLOWED =
+  'Only the owner and admins can send answers to a webhook.';
+
+/** A form section's webhook, as saved, or '' when it has none. */
+function webhookOf(props: unknown) {
+  const sendTo = (props as { sendTo?: { webhook?: unknown } } | null)?.sendTo;
+  return typeof sendTo?.webhook === 'string' ? sendTo.webhook.trim() : '';
+}
+
+/**
+ * Whether saving `after` over `before` sets, changes or removes a form
+ * section's webhook: a change only the owner and admins may make.
+ */
+export const formWebhookChanged = (
+  type: string,
+  before: unknown,
+  after: unknown
+) => type === 'form-section' && webhookOf(before) !== webhookOf(after);
+
 /** The query a form posts to, and the one its page shows once it's sent. */
 export const FORM_QUERY = 'form';
 export const SENT_QUERY = 'sent';

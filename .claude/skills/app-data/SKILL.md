@@ -130,7 +130,8 @@ store.takenSlugs(siteId, policyId))` before `create` or `saveDraft`.
   (`listFormAnswers`, `markAnswersRead`, `deleteFormAnswer`). One row per
   checked send: the answers as JSON, no IP, user agent or cookie.
   `delete-site.ts` deletes them with the site's other rows, and the
-  foreign key cascades too.
+  foreign key cascades too. They're audience data: read them only after
+  `can(ANSWERS_VIEW)` (`app:audience:view`, docs/ROLES.md).
 - `blocks.updated_at` is a block's version: `updateBlock` and
   `updateBlockIf` set it with `NEXT_UPDATED_AT`, which always moves forward
   (a millisecond past the last value if the clock hasn't). `updateBlockIf(id,

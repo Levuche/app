@@ -11,6 +11,7 @@ const {
   formBlockId,
   formEmail,
   formWebhookBody,
+  formWebhookChanged,
   postFormWebhook,
   sendFormEmail,
   visitorFormProps,
@@ -69,6 +70,22 @@ test('the editor keeps where answers go and what opens after', () => {
   });
   // With no question, there's nothing to show.
   assert.ok(readyProps('form-section', {}).missing.length > 0);
+});
+
+test('setting, changing or removing a form’s webhook is a change of its own', () => {
+  const hook = {
+    sendTo: { email: true, webhook: 'https://hooks.example.com/x' },
+  };
+  assert.equal(formWebhookChanged('form-section', {}, hook), true);
+  assert.equal(formWebhookChanged('form-section', hook, {}), true);
+  assert.equal(
+    formWebhookChanged('form-section', hook, {
+      title: 'New',
+      sendTo: { email: false, webhook: 'https://hooks.example.com/x' },
+    }),
+    false
+  );
+  assert.equal(formWebhookChanged('faq-list', {}, hook), false);
 });
 
 test('the email lists every answer, in the form’s order', () => {
