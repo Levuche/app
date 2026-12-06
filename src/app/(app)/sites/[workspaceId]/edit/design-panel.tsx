@@ -589,12 +589,17 @@ export function DesignPanel({
         </div>
       </fieldset>
 
-      <fieldset
-        disabled={readOnly}
-        className="m-0 border-0 p-0"
+      {/* A group, not a fieldset: the settings rows lay out in a size
+          container, which a fieldset around them left with no height. */}
+      <div
+        role="group"
+        aria-labelledby="design-sizing"
+        className="flex flex-col"
         data-design-sizing
       >
-        <legend className={legend}>Size and spacing</legend>
+        <p id="design-sizing" className={legend}>
+          Size and spacing
+        </p>
         <p className={`${hint} mb-3`}>
           In pixels, for every page. Phones always use their whole width.
         </p>
@@ -621,12 +626,13 @@ export function DesignPanel({
             type="button"
             className={buttonClasses('quiet', 'mt-3 self-start px-3')}
             onClick={() => onDesign(withoutSizing(design))}
+            disabled={readOnly}
             data-design-sizing-reset
           >
             Back to the usual sizes
           </button>
         ) : null}
-      </fieldset>
+      </div>
 
       <fieldset disabled={readOnly} className="m-0 border-0 p-0">
         <legend className={legend}>Layout on tablets and computers</legend>

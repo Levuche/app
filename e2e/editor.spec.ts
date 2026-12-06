@@ -1199,32 +1199,36 @@ test('a creator sets the page width, the space between sections and exact corner
   // Nothing set yet, so nothing to put back; each box shows the usual.
   await expect(page.locator('[data-design-sizing-reset]')).toHaveCount(0);
 
+  const rows = async (when: string) =>
+    console.log(
+      `C18 sizing rows ${when}`,
+      JSON.stringify(
+        await sizing
+          .locator('input[aria-label="Exact value"]')
+          .evaluateAll((boxes) =>
+            boxes.map((box) => {
+              const chain = [];
+              for (
+                let at: Element | null = box;
+                at && chain.length < 12;
+                at = at.parentElement
+              ) {
+                const css = getComputedStyle(at);
+                const more = `${css.contentVisibility}|${css.contain}|${css.containerType}|${css.height}`;
+                const rect = at.getBoundingClientRect();
+                chain.push(
+                  `${at.tagName.toLowerCase()}${at.getAttribute('data-setting') ? `[${at.getAttribute('data-setting')}]` : ''} ${css.display}/${css.visibility}/${css.overflow} ${Math.round(rect.width)}x${Math.round(rect.height)}${at.hasAttribute('hidden') ? ' hidden' : ''} ${more}`
+                );
+              }
+              return chain;
+            })
+          )
+      )
+    );
+  // TEMP diagnostic (C18): why the next box read as hidden in CI.
+  await rows('before');
   await exact('width').fill('488');
-  // TEMP diagnostic (C18): why the next box reads as hidden in CI.
-  console.log(
-    'C18 sizing rows',
-    JSON.stringify(
-      await sizing
-        .locator('input[aria-label="Exact value"]')
-        .evaluateAll((boxes) =>
-          boxes.map((box) => {
-            const chain = [];
-            for (
-              let at: Element | null = box;
-              at && chain.length < 12;
-              at = at.parentElement
-            ) {
-              const css = getComputedStyle(at);
-              const rect = at.getBoundingClientRect();
-              chain.push(
-                `${at.tagName.toLowerCase()}${at.getAttribute('data-setting') ? `[${at.getAttribute('data-setting')}]` : ''} ${css.display}/${css.visibility}/${css.overflow} ${Math.round(rect.width)}x${Math.round(rect.height)}${at.hasAttribute('hidden') ? ' hidden' : ''}`
-              );
-            }
-            return chain;
-          })
-        )
-    )
-  );
+  await rows('after');
   await exact('sectionGap').fill('12');
   await exact('radius').fill('22');
   await saved(page);
