@@ -32,6 +32,8 @@ let db: D1Database;
 const MINE = 'a'.repeat(24);
 const OTHERS = 'b'.repeat(24);
 const VIEWING = 'd'.repeat(24);
+/** A site the creator runs as an admin, who may see its answers. */
+const RUNS = 'e'.repeat(24);
 const objects = new Map<string, Uint8Array>();
 const bucket: FileBucket = {
   async put(key, value) {
@@ -83,6 +85,7 @@ before(async () => {
   assert.ok(made && typeof made === 'object');
   assert.ok(await siteStore(db, { workspaceId: OTHERS }).create('notmaya'));
   assert.ok(await siteStore(db, { workspaceId: VIEWING }).create('mayaviews'));
+  assert.ok(await siteStore(db, { workspaceId: RUNS }).create('mayaruns'));
 });
 
 after(async () => {
@@ -97,7 +100,14 @@ const workspace = {
     return { _id: id, name: id } as IWorkspace;
   },
   permissions: async (id: string) => ({
-    role: id === OTHERS ? null : id === VIEWING ? 'viewer' : 'editor',
+    role:
+      id === OTHERS
+        ? null
+        : id === VIEWING
+          ? 'viewer'
+          : id === RUNS
+            ? 'admin'
+            : 'editor',
     isOwner: false,
     permissions: id === MINE ? ['app:site:edit'] : [],
   }),
@@ -169,10 +179,10 @@ test('list_short_links gives each link, where it goes and its clicks', async () 
   await fails(listShortLinks, { site_id: OTHERS }, 'not_found');
 });
 
-test('list_form_answers gives what visitors sent, newest first, only on their own sites', async () => {
+test('list_form_answers gives what visitors sent, newest first, to the owner and admins only', async () => {
   const site = await db
     .prepare(`SELECT id FROM sites WHERE workspace_id = ?1`)
-    .bind(MINE)
+    .bind(RUNS)
     .first<{ id: string }>();
   assert.ok(site);
   for (const name of ['Asha', 'Ben'])
@@ -196,7 +206,7 @@ test('list_form_answers gives what visitors sent, newest first, only on their ow
       sent_at: string;
       answers: { question: string; key?: string; value: string }[];
     }[];
-  }>(listFormAnswersTool, { site_id: MINE });
+  }>(listFormAnswersTool, { site_id: RUNS });
   assert.deepEqual(
     answers.map((one) => one.answers[0].value),
     ['Ben', 'Asha']
@@ -208,14 +218,17 @@ test('list_form_answers gives what visitors sent, newest first, only on their ow
   });
   assert.equal(answers[0].section_id, 'b1');
   const older = await call<{ answers: unknown[] }>(listFormAnswersTool, {
-    site_id: MINE,
+    site_id: RUNS,
     before: answers[0].sent_at,
   });
   assert.equal(older.answers.length, 1);
   await fails(listFormAnswersTool, { site_id: OTHERS }, 'not_found');
+  // An editor or a viewer changes or looks at the page, not its audience.
+  await fails(listFormAnswersTool, { site_id: MINE }, 'forbidden');
+  await fails(listFormAnswersTool, { site_id: VIEWING }, 'forbidden');
   await fails(
     listFormAnswersTool,
-    { site_id: MINE, limit: 0 },
+    { site_id: RUNS, limit: 0 },
     'invalid_arguments'
   );
   assert.deepEqual(listFormAnswersTool.requiredScopes, ['sites:read']);

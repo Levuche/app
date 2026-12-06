@@ -68,6 +68,9 @@ which link and which page, and how many go on to sign up.
   within 7 days, and, separately, checkouts opened that were paid.
 - **Publish rate:** pages published within 7 days of being created.
 - **Activation:** a published page with at least 10 views and 1 link
-  click within 7 days of its first publish. Needs page stats (Phase 1).
+  click within 7 days of its first publish. Needs page stats (Phase 1),
+  planned in [ANALYTICS.md](ANALYTICS.md): link clicks come from app#457,
+  the daily totals from app#460, and the staff view that shows it is
+  app#464.
 - **Churn:** a page published, then taken offline or deleted within 30
   days of its first publish.
