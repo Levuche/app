@@ -45,8 +45,9 @@ Conventions: TEXT ids, ISO timestamps
   only that workspace's rows. Never query a table by id alone elsewhere.
   Exceptions: `takenHandles`, `draftByPreviewToken`, `src/lib/moderation.ts`,
   `src/lib/agent/revocations.ts` (not site data, Buildbase ids only),
-  `src/lib/billing-events.ts` (a signed Buildbase event names the
-  workspace; it finds the site by `workspace_id`),
+  `src/lib/billing-events.ts` and `src/lib/billing-email.ts` (a signed
+  Buildbase event names the workspace; they find the site by
+  `workspace_id`, and the email's read checks `id` and `workspace_id`),
   and the sites Worker's `shortLinkFor`/`countClick` (only for a site it
   found live).
 - Publish copies the whole draft (pages, blocks, layouts, theme) into the
@@ -194,7 +195,9 @@ Staff get a "Reports (N)" header link (`openReportCount`). Alerts:
 one INSERT OR IGNORE that also checks the cap, `ALERTS_PER_DAY` = 20 or
 `REPORT_ALERTS_PER_DAY`, rows over a week old cleared; a failed send calls
 `releaseReportAlert` so the next report retries)
-then `sendReportAlert` (src/lib/report-alert.ts) POSTs to Buildbase
+then `sendReportAlert` (src/lib/report-alert.ts, on the shared
+`sendTransactionalEmail` in `src/lib/transactional-email.ts`, which the
+creator's billing email uses too) POSTs to Buildbase
 `/api/v1/server/emails/send` with `BUILDBASE_API_TOKEN` and an
 `Idempotency-Key` of `report-<siteId>-<day>`, run in `after()` from the
 report action. Off unless `BUILDBASE_API_TOKEN` and `REPORT_ALERT_TO` are
@@ -241,8 +244,19 @@ people in one browser clears localStorage too (`signInAs` in
   `refunded`) when a refund takes an add-on back. Unknown events: 200,
   logged as `ignored`.
 - The creator reads the hold with `billingHold(db, workspaceId, siteId)`
-  (scoped like `pauseNotice`); staff read `billingEventLog`. No creator
-  email: the app has no path to email a creator.
+  (scoped like `pauseNotice`); staff read `billingEventLog`.
+- Creator email: `handleBuildbaseWebhook` calls `onTakenOffline` only for
+  a fresh `offline` outcome, after the batch, and swallows its throw (the
+  answer stays 200). The route defers `tellCreatorOffline`
+  (`src/lib/billing-email.ts`) with `after()`. It re-checks the page is
+  still offline with its hold, reads the owner's address (else the first
+  admin's) with the org key from `GET /api/workspaces/{id}` (org API,
+  needs `workspaces` read on the key's role; returns `createdBy` and
+  `users` with emails; the id is the workspace `_id` the app stores), then
+  `sendTransactionalEmail` with key `billing-<eventId>-creator`. Never
+  throws; logs the result, never an address. The app keeps no emails, and
+  `billing_events` is insert-only, so the result isn't stored there.
+  Tests use a fake `fetch` standing in for both Buildbase calls.
 - e2e: `e2e/billing-events.spec.ts` signs events with the made-up
   `BUILDBASE_WEBHOOK_SECRET` in `e2e/e2e.env`; the stand-in answers the
   public catalog and `POST /e2e/unpaid`.

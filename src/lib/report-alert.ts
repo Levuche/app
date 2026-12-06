@@ -14,12 +14,13 @@ import {
   type ReportReason,
 } from './moderation.ts';
 import { appUrl } from './site.ts';
+import {
+  type EmailConfig,
+  emailConfig,
+  sendTransactionalEmail,
+} from './transactional-email.ts';
 
-export interface AlertConfig {
-  /** Buildbase's API, as the app's sign-in uses. */
-  serverUrl: string;
-  /** `<orgId>:<secret>`. */
-  token: string;
+export interface AlertConfig extends EmailConfig {
   /** The team inbox. */
   to: string;
   /** The app's address, for the link to the staff screen. */
@@ -38,14 +39,12 @@ export function alertConfig(
   env: Record<string, string | undefined> = process.env,
   urls = { serverUrl: buildbase.serverUrl, appUrl }
 ): AlertConfig | null {
-  const token = env.BUILDBASE_API_TOKEN?.trim();
+  const email = emailConfig(env, urls.serverUrl);
   const to = env.REPORT_ALERT_TO?.trim();
-  if (!token || !token.includes(':') || !to || !/^[^\s@]+@[^\s@]+$/.test(to))
-    return null;
+  if (!email || !to || !/^[^\s@]+@[^\s@]+$/.test(to)) return null;
   const perDay = Number(env.REPORT_ALERTS_PER_DAY);
   return {
-    serverUrl: urls.serverUrl.replace(/\/+$/, ''),
-    token,
+    ...email,
     to,
     appUrl: urls.appUrl.replace(/\/+$/, ''),
     perDay: Number.isInteger(perDay) && perDay > 0 ? perDay : ALERTS_PER_DAY,
@@ -76,38 +75,22 @@ export function alertMessage(input: {
 }
 
 /**
- * Sends the alert. Never throws: a report is already saved before this
- * runs, and a failed email only logs a line with Buildbase's status.
- * `key` makes a retry of the same alert send nothing twice.
+ * Sends the alert (./transactional-email.ts). Never throws: a report is
+ * already saved before this runs, and a failed email only logs a line with
+ * Buildbase's status. `key` makes a retry of the same alert send nothing
+ * twice.
  */
-export async function sendReportAlert(
+export function sendReportAlert(
   config: AlertConfig,
   message: { subject: string; text: string },
   key: string,
   fetchFn: typeof fetch = fetch
 ): Promise<boolean> {
-  try {
-    const response = await fetchFn(
-      `${config.serverUrl}/api/v1/server/emails/send`,
-      {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${config.token}`,
-          'content-type': 'application/json',
-          'idempotency-key': key,
-        },
-        body: JSON.stringify({
-          to: { email: config.to },
-          subject: message.subject,
-          text: message.text,
-        }),
-      }
-    );
-    if (response.ok) return true;
-    console.error('report-alert-failed', response.status);
-    return false;
-  } catch {
-    console.error('report-alert-failed', 'network');
-    return false;
-  }
+  return sendTransactionalEmail(
+    config,
+    { to: config.to, ...message },
+    key,
+    'report-alert-failed',
+    fetchFn
+  );
 }

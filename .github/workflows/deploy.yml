@@ -53,7 +53,8 @@ jobs:
       # PRODUCTION_AGENTS variable (below).
       NEXT_PUBLIC_AGENTS: 'on'
       # New Relic Browser (docs/DEPLOY.md): public ids, repository
-      # variables. Unset, the agent stays off. Production gets them later.
+      # variables. Unset, the agent stays off. Production reads its own
+      # PRODUCTION_* variables (below), so these never reach it.
       NEXT_PUBLIC_NEW_RELIC_ACCOUNT_ID: ${{ vars.NEW_RELIC_ACCOUNT_ID }}
       NEXT_PUBLIC_NEW_RELIC_LICENSE_KEY: ${{ vars.NEW_RELIC_BROWSER_KEY }}
       NEXT_PUBLIC_NEW_RELIC_APP_ID: ${{ vars.NEW_RELIC_APP_ID }}
@@ -151,6 +152,16 @@ jobs:
       # PRODUCTION_AGENTS is "on". Set it only after production's agent client
       # and both Worker secrets are in place, then re-run this deploy.
       NEXT_PUBLIC_AGENTS: ${{ vars.PRODUCTION_AGENTS }}
+      # New Relic Browser and Crisp chat (docs/DEPLOY.md): the same public
+      # ids as dev, from production's own variables, so a value set for dev
+      # never turns a tool on here. Unset, nothing loads. The owner sets
+      # them only once levuche.com's Cookies and Privacy pages name these
+      # tools (Levuche/website#126).
+      NEXT_PUBLIC_NEW_RELIC_ACCOUNT_ID: ${{ vars.PRODUCTION_NEW_RELIC_ACCOUNT_ID }}
+      NEXT_PUBLIC_NEW_RELIC_LICENSE_KEY: ${{ vars.PRODUCTION_NEW_RELIC_BROWSER_KEY }}
+      NEXT_PUBLIC_NEW_RELIC_APP_ID: ${{ vars.PRODUCTION_NEW_RELIC_APP_ID }}
+      NEXT_PUBLIC_NEW_RELIC_REGION: ${{ vars.PRODUCTION_NEW_RELIC_REGION }}
+      NEXT_PUBLIC_CRISP_WEBSITE_ID: ${{ vars.PRODUCTION_CRISP_WEBSITE_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -173,8 +184,17 @@ jobs:
       - name: Apply database migrations (production)
         run: npx wrangler d1 migrations apply DB --remote
 
+      # As in dev: the browser source maps go to New Relic and are deleted
+      # before the deploy (#165). The user key reaches the build only once
+      # PRODUCTION_NEW_RELIC_APP_ID is set; until then no maps are built
+      # and this is the same as npm run cf:deploy.
       - name: Build and deploy (production)
-        run: npm run cf:deploy
+        env:
+          NEW_RELIC_USER_API_KEY: ${{ vars.PRODUCTION_NEW_RELIC_APP_ID && secrets.NEW_RELIC_USER_API_KEY || '' }}
+        run: |
+          npx opennextjs-cloudflare build
+          node scripts/new-relic-sourcemaps.mjs "$NEXT_PUBLIC_APP_URL"
+          npx opennextjs-cloudflare deploy
 
       # The sites Worker (#23): <handle>.levuche.page. It answers only once
       # the levuche.page zone has its wildcard record (docs/DEPLOY.md).
