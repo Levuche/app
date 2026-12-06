@@ -55,9 +55,11 @@ copied in, by their request key ([AGENTS.md](AGENTS.md)), and
 (#198), `0019_video_covers.sql` for the copies of YouTube's covers kept
 at publish (#262), `0020_form_answers.sql` for the answers a form
 section takes on a live page (C7), `0021_site_fonts.sql` for fonts
-creators upload (C11), and `0022_billing_events.sql` for Buildbase's
-billing events and a page's billing hold (#282,
-[SITES.md](SITES.md#billing-events)):
+creators upload (C11), `0022_billing_events.sql` for Buildbase's billing
+events and a page's billing hold (#282, [SITES.md](SITES.md#billing-events)),
+and `0023_sharing_look.sql` for a site's own sharing picture, browser bar
+colour and icon (`sites.share_picture`, `bar_color`, `site_icon`, part of
+the draft, [SITES.md](SITES.md#sharing-and-search)):
 
 | Table                | One row per                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -437,6 +437,73 @@ test('set_page_layout and set_sharing change the draft', async () => {
   await fails(setSharing, { site_id: MINE }, 'invalid_arguments');
 });
 
+test('set_sharing sets a sharing picture, bar colour and icon from the site (C17)', async () => {
+  const kept = fileUrl(appUrl, KEPT);
+  const set = await call<{
+    sharing: {
+      picture: string | null;
+      bar_color: string | null;
+      icon: string | null;
+    };
+  }>(setSharing, {
+    site_id: MINE,
+    picture: kept,
+    bar_color: '#F6F0E6',
+    icon: kept,
+  });
+  assert.deepEqual(
+    {
+      picture: set.sharing.picture,
+      bar_color: set.sharing.bar_color,
+      icon: set.sharing.icon,
+    },
+    { picture: kept, bar_color: '#f6f0e6', icon: kept }
+  );
+  const read = await call<{
+    sharing: { picture: string; bar_color: string; icon: string };
+  }>(getDesign, { site_id: MINE });
+  assert.equal(read.sharing.picture, kept);
+  assert.equal(read.sharing.bar_color, '#f6f0e6');
+  assert.equal(read.sharing.icon, kept);
+  // It's the draft's, and goes out with a publish.
+  const site = await store().current();
+  assert.ok(site);
+  const draft = await store().draft(site.id);
+  assert.equal(draft?.settings?.sharePicture, kept);
+  assert.equal(draft?.settings?.barColor, '#f6f0e6');
+  assert.equal(draft?.settings?.siteIcon, kept);
+
+  // Only the site's own pictures, and a plain colour.
+  for (const bad of [
+    { picture: fileUrl(appUrl, NOT_KEPT) },
+    { icon: 'https://elsewhere.test/icon.png' },
+    { bar_color: 'orange' },
+    { bar_color: '#12345' },
+    { picture: 3 },
+  ])
+    await fails(setSharing, { site_id: MINE, ...bad }, 'invalid_arguments');
+
+  // Changing only the colour keeps the pictures; null takes each away.
+  const colour = await call<{
+    sharing: { picture: string | null; bar_color: string | null };
+  }>(setSharing, { site_id: MINE, bar_color: '#abc' });
+  assert.equal(colour.sharing.bar_color, '#aabbcc');
+  assert.equal(colour.sharing.picture, kept);
+  const cleared = await call<{
+    sharing: {
+      picture: string | null;
+      bar_color: string | null;
+      icon: string | null;
+    };
+  }>(setSharing, { site_id: MINE, picture: null, bar_color: null, icon: null });
+  assert.deepEqual(
+    [cleared.sharing.picture, cleared.sharing.bar_color, cleared.sharing.icon],
+    [null, null, null]
+  );
+  const plain = await store().draft(site.id);
+  assert.deepEqual(Object.keys(plain?.settings ?? {}), ['tagLinks']);
+});
+
 test("a creator who can only view a site, or isn't in it, can't change it", async () => {
   await fails(setDesign, { site_id: VIEWING, look: 'bold' }, 'forbidden');
   await fails(setDesign, { site_id: OTHERS, look: 'bold' }, 'not_found');

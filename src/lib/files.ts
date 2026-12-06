@@ -5,7 +5,8 @@
  * site's storage; the browser then sends the picture straight to that
  * address (src/app/api/uploads/[token]/route.ts, finishUpload), which reads
  * and cleans the bytes before keeping them. Pictures no draft, version or
- * theme uses any more are removed (sweepFiles).
+ * theme, sharing picture or site icon uses any more are removed
+ * (sweepFiles).
  *
  * The database and the bucket are passed in, so this runs in tests too.
  */
@@ -332,7 +333,8 @@ export async function keptFiles(
 /**
  * Removes a site's pictures that nothing uses: not its draft (on any page,
  * removed ones too, so a page brought back keeps its pictures), not any
- * published version, not its theme. Pictures newer than an hour stay, as
+ * published version, not its theme or its sharing picture and icon (C17).
+ * Pictures newer than an hour stay, as
  * one may be between upload and save. Also clears its spent upload
  * addresses. Returns how many pictures went.
  */
@@ -356,7 +358,9 @@ export async function sweepFiles(
            SELECT 1 FROM versions v
            WHERE v.site_id = ?1 AND instr(v.snapshot, f.id) > 0)
          AND NOT EXISTS (
-           SELECT 1 FROM sites s WHERE s.id = ?1 AND instr(s.theme, f.id) > 0)`
+           SELECT 1 FROM sites s WHERE s.id = ?1 AND (instr(s.theme, f.id) > 0
+             OR instr(coalesce(s.share_picture, ''), f.id) > 0
+             OR instr(coalesce(s.site_icon, ''), f.id) > 0))`
     )
     .bind(siteId, before)
     .all<{ id: string }>();
