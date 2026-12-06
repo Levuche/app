@@ -335,6 +335,68 @@ test('set_design sets the page width, gaps and exact corners, and null resets th
   await call(setDesign, { site_id: MINE, look: 'soft' });
 });
 
+test('set_design sets the site’s custom style, refuses an unsafe one and null takes it off', async () => {
+  const css = 'h2 { letter-spacing: -0.02em }\n.card { border-radius: 22px }';
+  const set = await call<{ design: Design & { custom_css: string | null } }>(
+    setDesign,
+    { site_id: MINE, custom_css: css }
+  );
+  assert.equal(set.design.custom_css, css);
+  const site = await store().current();
+  assert.ok(site);
+  assert.equal(readDesign(await store().theme(site.id)).customCss, css);
+
+  // Kept across a new look, and read back with its rules.
+  await call(setDesign, { site_id: MINE, look: 'night' });
+  const read = await call<{
+    design: { custom_css: string | null };
+    choices: { custom_css: { max_length: number; shows: string } };
+  }>(getDesign, { site_id: MINE });
+  assert.equal(read.design.custom_css, css);
+  assert.equal(read.choices.custom_css.max_length, 10000);
+  assert.match(read.choices.custom_css.shows, /url\(\)/);
+
+  // Anything that could load from another site, or reach outside the
+  // page, is refused with the line to change, and nothing is saved.
+  for (const unsafe of [
+    'body { background: url(https://x.example/a.png) }',
+    '@import "https://x.example/a.css";',
+    'h2 { color: red }\np { background: u\\72 l(x) }',
+    '.x { position: fixed; inset: 0 }',
+    '</style><script>alert(1)</script>',
+    'a { color: red',
+    7,
+  ]) {
+    const before = await store().theme(site.id);
+    await fails(
+      setDesign,
+      { site_id: MINE, custom_css: unsafe },
+      'invalid_arguments'
+    );
+    assert.deepEqual(await store().theme(site.id), before);
+  }
+  await assert.rejects(
+    async () =>
+      setDesign.execute(
+        {
+          site_id: MINE,
+          custom_css: 'p { color: red }\np { background: url(x) }',
+        } as never,
+        ctx()
+      ),
+    (error: unknown) =>
+      error instanceof McpToolError && /custom_css, line 2/.test(error.message)
+  );
+
+  const off = await call<{ design: { custom_css: string | null } }>(setDesign, {
+    site_id: MINE,
+    custom_css: null,
+  });
+  assert.equal(off.design.custom_css, null);
+  assert.equal(readDesign(await store().theme(site.id)).customCss, undefined);
+  await call(setDesign, { site_id: MINE, look: 'soft' });
+});
+
 test('a background picture must be one the site has', async () => {
   await fails(
     setDesign,

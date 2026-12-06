@@ -12,6 +12,7 @@ import {
   isSafeFont,
   lookTheme,
   MAX_FONT_FACES,
+  MAX_SITE_CSS,
   MIN_DIM,
   PAGE_SIZING_SETTINGS,
   PAGE_MOTION_SETTINGS,
@@ -41,6 +42,7 @@ import {
   type SiteTheme,
   type NumberSetting,
 } from '@levuche/ui';
+import { fitsStyle } from './custom-style.ts';
 import { isFontAddress } from './fonts.ts';
 import { isPictureAddress } from './pictures.ts';
 
@@ -380,6 +382,14 @@ export function readDesign(raw: unknown): PageDesign {
   }
   const picked = readPicked(raw.picked, scheme === 'auto');
   if (picked) design.picked = picked;
+  // The creator's own CSS for the site (C19), kept as typed so the Design
+  // tab can say what to change; the page draws it only once it's right.
+  if (
+    typeof raw.customCss === 'string' &&
+    raw.customCss.trim() &&
+    raw.customCss.length <= MAX_SITE_CSS
+  )
+    design.customCss = raw.customCss;
   return design;
 }
 
@@ -451,6 +461,8 @@ export function withLook(design: PageDesign, look: SiteLookName): PageDesign {
     // The page's width and the space between sections aren't part of a
     // look, so they stay (C18). Exact corners go: the look brings its own.
     ...keptSizing(design),
+    // So does the creator's own custom style (C19).
+    ...(design.customCss ? { customCss: design.customCss } : {}),
   };
   // The look brings its fonts; the creator's uploaded fonts and text size
   // stay, as neither is part of a look (C11).
@@ -1338,6 +1350,9 @@ export function designTheme(design: PageDesign): SiteTheme {
   delete theme.look;
   delete theme.darkColors;
   delete theme.picked;
+  // Custom style draws only as written: none of it while ui finds something
+  // to change, the same as a section's (C19).
+  if (!fitsStyle(theme.customCss, 'site')) delete theme.customCss;
   const base: SiteTheme & { look?: SiteLookName } = baseOf(design);
   delete base.look;
   delete base.darkColors;
@@ -1458,4 +1473,19 @@ export function sizingFields(
 export function pageFontPreloads(design: PageDesign) {
   const theme = designTheme(design);
   return fontPreloads(theme.fonts ?? [], [theme.font, theme.headingFont]);
+}
+
+/*
+ * Custom style (C19): the creator's own CSS for every page of the site,
+ * scoped to the page by @levuche/ui. Kept as typed; the page draws it only
+ * when ui finds nothing to change in it (designTheme).
+ */
+
+/** The design with its custom style set, or taken off when it's empty. */
+export function withCustomCss(design: PageDesign, css: unknown): PageDesign {
+  const next: PageDesign = { ...design };
+  delete next.customCss;
+  if (typeof css === 'string' && css.trim())
+    next.customCss = css.slice(0, MAX_SITE_CSS);
+  return next;
 }

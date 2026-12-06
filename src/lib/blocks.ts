@@ -28,6 +28,7 @@ import {
   type SettingField,
 } from '@levuche/ui';
 import { cleanLink } from './clean-link.ts';
+import { cssScope, fitsStyle, styleProblems } from './custom-style.ts';
 import {
   CONTACT_WORDS,
   contactKind,
@@ -196,7 +197,8 @@ const EDITABLE_TYPES: ReadonlySet<SettingField['type']> = new Set([
  * the badge (tag: words, colour, where it sits, tilt and a hide-after
  * date), the live status (presence: Online, Open now and the rest, by
  * hand or from opening hours in a time zone, on the section's picture or
- * card) and a heading font of its own (C11). The rest of the look
+ * card), a heading font of its own (C11) and the section's own custom
+ * style (C19, checked and scoped by ui). The rest of the look
  * (backgrounds, motion, own colours and the font for words) comes later.
  */
 const LOOK_NAMES = [
@@ -214,6 +216,7 @@ const LOOK_NAMES = [
   // Page states (C14): show a section only after, or only until, a visitor
   // action. Only a live page leaves it out; the editor shows it, marked.
   'showWhen',
+  'customCss',
 ];
 
 /**
@@ -624,6 +627,14 @@ function fitsValue(field: SettingField, value: unknown): boolean {
   // "https://name@mail.com" opens mail.com's home page, not the address.
   if (field.type === 'link')
     return isSafeHref(value as string) && !linkLogin(value as string);
+  // Custom style (C19) draws only when ui finds nothing to change in it.
+  const scope = cssScope(field);
+  if (scope)
+    return (
+      typeof value === 'string' &&
+      value.trim() !== '' &&
+      fitsStyle(value, scope)
+    );
   if (field.type === 'text' || field.type === 'longText')
     return typeof value === 'string' && value.trim() !== '';
   if (field.type === 'number' && wholeOnly(field) && !Number.isInteger(value))
@@ -676,6 +687,17 @@ function unusableValues(
       );
     }
     if (fitsValue(field, own)) return [];
+    // What to change in custom style, line by line (C19). One too long
+    // already says so (lengthProblems).
+    const scope = cssScope(field);
+    if (scope) {
+      const limit = textLimit(field);
+      return typeof own === 'string' &&
+        limit !== undefined &&
+        own.length > limit
+        ? []
+        : styleProblems(own, scope, `${field.label}${where}`);
+    }
     const shown = `“${String(own).slice(0, 40)}” for ${field.label.toLowerCase()}${where}`;
     if (field.type === 'number')
       return [
@@ -1109,6 +1131,21 @@ export function settingsProblems(
         problems.push(
           `“${name}” (${field.label}) takes at most ${field.max} items.`
         );
+      continue;
+    }
+    const scope = cssScope(field);
+    if (scope) {
+      // What ui would refuse in custom style, by line (C19).
+      const limit = textLimit(field);
+      if (
+        typeof value === 'string' &&
+        (limit === undefined || value.length <= limit)
+      )
+        problems.push(
+          ...styleProblems(value, scope, `“${name}” (${field.label})`)
+        );
+      else if (typeof value !== 'string')
+        problems.push(`“${name}” (${field.label}) has to be text: CSS.`);
       continue;
     }
     // A part of a group that doesn't fit is left out without a word, as a

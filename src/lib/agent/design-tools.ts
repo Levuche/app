@@ -2,7 +2,7 @@
 // (docs/AGENTS.md): the Design tab's choices (a ready-made look, light or
 // dark, two colours, fonts for words and headings, a text size, a page
 // background, fonts the creator uploads, sizes and spacing, how the page
-// moves), a page's layout on bigger
+// moves, the site's own custom style), a page's layout on bigger
 // screens, and the search and sharing words. Each one does what the editor
 // does, through the same helpers in src/lib/design.ts, and checks strictly:
 // a value the editor doesn't offer is an error the agent can fix. All of it
@@ -18,6 +18,7 @@ import {
   MAX_CORNER_RADIUS,
   MAX_PAGE_WIDTH,
   MAX_SECTION_GAP,
+  MAX_SITE_CSS,
   MIN_PAGE_WIDTH,
   settingsToJsonSchema,
   SITE_FONTS,
@@ -28,6 +29,7 @@ import {
   type SiteLookName,
   type SiteTextSize,
 } from '@levuche/ui';
+import { styleProblems } from '../custom-style.ts';
 import type { AgentChange } from '../db.ts';
 import {
   DESIGN_ENTRANCES,
@@ -67,6 +69,7 @@ import {
   withBackground,
   withBodyFont,
   withEntrance,
+  withCustomCss,
   withFont,
   withGlowCorner,
   withGradientAngle,
@@ -200,6 +203,11 @@ const CHOICES = {
     shows: hint,
   })),
   hovers: DESIGN_HOVERS.map(({ id, hint }) => ({ hover: id, shows: hint })),
+  custom_css: {
+    max_length: MAX_SITE_CSS,
+    shows:
+      'The site’s own CSS (custom style), for what no setting covers, as h2 { letter-spacing: -0.02em }. It is scoped to the page: body, :root or & mean the page itself, and it never reaches the editor. Plain properties, @media, @supports, @container and @keyframes are allowed. url(), image-set(), attr(), @import, @font-face, nested rules, escapes, position: fixed and anything outside the page are refused, so no picture, font or script loads from another site. A section’s own customCss (in set_section) wins over this.',
+  },
   layouts: [
     {
       layout: 'beside',
@@ -276,6 +284,7 @@ function designAnswer(design: PageDesign) {
       : {}),
     entrance: designEntrance(design),
     hover: designHover(design),
+    custom_css: design.customCss ?? null,
   };
 }
 
@@ -393,7 +402,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
   name: 'set_design',
   title: 'Change a site’s design',
   description:
-    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, fonts, shapes and hover; colours and fonts sent with it go over it, so send hover after look if you want both. entrance (how sections appear as the page opens) stays across looks; it and hover are always still for visitors who ask for less motion. page_width and section_gap stay across looks; card_corners and button_corners are cleared by a new look, so send them with or after it. Colours stay readable: words are moved just enough to read on them. Saved in the draft; the creator publishes. Call get_design for the choices.',
+    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, fonts, shapes and hover; colours and fonts sent with it go over it, so send hover after look if you want both. entrance (how sections appear as the page opens) stays across looks; it and hover are always still for visitors who ask for less motion. page_width and section_gap stay across looks; card_corners and button_corners are cleared by a new look, so send them with or after it. Colours stay readable: words are moved just enough to read on them. custom_css is the site’s own CSS, checked and scoped to the page: one with anything to change is refused with each line to change. Saved in the draft; the creator publishes. Call get_design for the choices.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -502,6 +511,12 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         description:
           'What links and linked cards do under the pointer and on tap: lift, tint, zoom (the picture grows), glow or none. A section’s look hover wins over it.',
       },
+      custom_css: {
+        type: ['string', 'null'],
+        maxLength: MAX_SITE_CSS,
+        description:
+          'The site’s own CSS for every page (custom style), replacing any before, for what no setting covers: as h2 { letter-spacing: -0.02em }. Scoped to the page: body, :root or & mean the page itself. url(), image-set(), attr(), @import, @font-face, nested rules, escapes, position: fixed and selectors outside the page are refused. null or an empty string takes it off. Stays across looks.',
+      },
     },
     required: ['site_id'],
     additionalProperties: false,
@@ -539,6 +554,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'button_corners',
       'entrance',
       'hover',
+      'custom_css',
     ]);
     const site = await openSite(ctx, sent.site_id, true);
     const before = readDesign(await site.store.theme(site.site.id));
@@ -630,6 +646,18 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       !has('hover') || oneOf(ids(DESIGN_HOVERS), sent.hover),
       'hover is lift, tint, zoom, glow or none.'
     );
+    // Custom style (C19): refused, line by line, unless ui draws it as
+    // written, so nothing half-kept reaches the page.
+    if (has('custom_css') && sent.custom_css !== null) {
+      if (typeof sent.custom_css !== 'string')
+        problems.push('custom_css is text (CSS), or null to take it off.');
+      else if (sent.custom_css.length > MAX_SITE_CSS)
+        problems.push(
+          `custom_css is ${sent.custom_css.length.toLocaleString('en-US')} characters long. Keep it to ${MAX_SITE_CSS.toLocaleString('en-US')}.`
+        );
+      else
+        problems.push(...styleProblems(sent.custom_css, 'site', 'custom_css'));
+    }
     if (problems.length) invalid(problems, 'The design');
 
     let design = before;
@@ -797,6 +825,8 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         design,
         sent.hover as (typeof DESIGN_HOVERS)[number]['id']
       );
+
+    if (has('custom_css')) design = withCustomCss(design, sent.custom_css);
 
     const saved = readDesign(design);
     if (JSON.stringify(saved) !== JSON.stringify(before)) {
