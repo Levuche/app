@@ -528,6 +528,9 @@ test('a viewer sees their role and who to ask, and only the controls theirs (#43
   await expect(page.locator('[data-read-only-notice]')).toContainText(
     'Ask Sam Rivera, the owner, or an admin'
   );
+  await expect(
+    page.locator('[data-read-only-notice] [data-guide-link="team"]')
+  ).toHaveAccessibleName('Help: Working as a team');
   await expect(page.locator('[data-who-can="delete"]')).toHaveText(
     'Only the owner can delete this page or bring it back.'
   );

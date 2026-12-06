@@ -392,6 +392,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
             <SiteSettingButton tab="users">
               {team ? 'Teammates and invitations' : 'Invite a teammate'}
             </SiteSettingButton>
+            <GuideLink guide="team" className="-ml-3 self-start" />
             {isOwner ? (
               team ? (
                 <p className="text-lv-text-2 m-0">

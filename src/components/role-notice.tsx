@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { GuideLink } from '@/components/guide-link';
 import {
   type Action,
   ACTIONS,
@@ -20,7 +21,8 @@ export const readOnlyWords = (ownerName: string | null, thing = 'this page') =>
 
 /**
  * The one notice for someone who can look at a page but not change it
- * (#436), on every screen a viewer can open: it says so and who to ask.
+ * (#436), on every screen a viewer can open: it says so and who to ask,
+ * with the team guide beside it (#440).
  */
 export function ReadOnlyNotice({
   ownerName,
@@ -31,9 +33,13 @@ export function ReadOnlyNotice({
   thing?: string;
 }) {
   return (
-    <p data-read-only-notice className="m-0">
-      {readOnlyWords(ownerName, thing)}
-    </p>
+    <div
+      data-read-only-notice
+      className="flex flex-wrap items-center gap-x-2 gap-y-1"
+    >
+      <p className="m-0">{readOnlyWords(ownerName, thing)}</p>
+      <GuideLink guide="team" className="-ml-3" />
+    </div>
   );
 }
 

@@ -23,7 +23,9 @@ what your page is for, and the agent works through it step by step.
   hold with all its settings.
 - See your published versions, and your short links with their clicks.
 - Add, change, remove and reorder sections in your draft, as you can in the
-  editor. It can't change anything in a page where you're a viewer.
+  editor. It works with your role on each page and never more, so it can't
+  change anything in a page where you're a viewer (see
+  [Working as a team](team.md)).
 - Add a picture, sent as a file or from a public web address, kept with
   your page's own pictures.
 - Fill a link card from the page it links to: its title, description and
@@ -44,13 +46,14 @@ what your page is for, and the agent works through it step by step.
   on or off, and ask us to look again at a paused page. It asks you first
   in the same way. It never sees your preview link: you share that from
   **Publish**.
-- Delete a page, which you can bring back for 30 days, and bring it back.
+- Delete a page you own, which you can bring back for 30 days, and bring it
+  back.
   It asks you first in the same way, and has to name the page's address.
 
 - See who works on your page, invite someone, change what a teammate can
-  do, remove a teammate, or withdraw an invitation, if you're an admin of
-  the page. It asks you first in the same way, and it can never change or
-  remove you.
+  do, remove a teammate, or withdraw an invitation, if you're the owner or
+  an admin of the page. It asks you first in the same way, and it can never
+  change or remove you or the page's owner.
 
 - Ask you to buy a page so it can go live. This always waits for you,
   whatever you chose: you confirm in Levuche and pay on the checkout page

@@ -1,0 +1,101 @@
+# Working as a team
+
+Invite people to work on a page with you, and choose what each of them can
+do. A page's team is free, up to 10 people.
+
+## Roles
+
+Everyone on a page has one of four roles. You see yours on **Settings**,
+under **Team**, and beside the page's tabs on a larger screen.
+
+- **Owner**: the person who made the page. They can do everything, and some
+  things only they can do (see below).
+- **Admin**: everything but deleting the page, including the team, buying
+  and selling.
+- **Editor**: change the page and publish it.
+- **Viewer**: look at the page and its traffic without changing anything.
+
+| What you can do                                        | Owner | Admin | Editor | Viewer |
+| ------------------------------------------------------ | :---: | :---: | :----: | :----: |
+| Open the page, its draft, versions and traffic         |  Yes  |  Yes  |  Yes   |  Yes   |
+| See who's on the team and their roles                  |  Yes  |  Yes  |  Yes   |  Yes   |
+| Change sections, brand, policies and short links       |  Yes  |  Yes  |  Yes   |   No   |
+| Publish, go back to a version, turn on a preview link  |  Yes  |  Yes  |  Yes   |   No   |
+| Change the page's name, picture and address            |  Yes  |  Yes  |   No   |   No   |
+| Take the page down and put it back                     |  Yes  |  Yes  |   No   |   No   |
+| Buy the page or section packs, see receipts            |  Yes  |  Yes  |   No   |   No   |
+| Put things on sale                                     |  Yes  |  Yes  |   No   |   No   |
+| See teammates' emails and invitations waiting          |  Yes  |  Yes  |   No   |   No   |
+| Invite, change a role, remove a teammate               |  Yes  |  Yes  |   No   |   No   |
+| Accept the Seller terms and connect the account to pay |  Yes  |  No   |   No   |   No   |
+| Delete the page and bring it back                      |  Yes  |  No   |   No   |   No   |
+| Leave the page                                         |  No   |  Yes  |  Yes   |  Yes   |
+
+Where something isn't yours to change, the screen still shows it, with a
+line saying who can.
+
+## Invite someone
+
+1. On **Settings**, open **Team** and choose **Invite a teammate** (or
+   **Teammates and invitations** once you have some).
+2. Enter their email and pick their role.
+3. They get an email with a link. It opens Levuche and asks them to accept,
+   signing them in or letting them make an account first.
+
+Invitations still waiting count toward the 10 people. You can resend or
+withdraw one from the same place.
+
+## Accept an invitation
+
+Open the link in the email, or find the invitation on **Your pages** or on
+a page's **Home**, and choose **Accept**. The page opens and says once what
+your role lets you do. **Decline** takes the invitation away. If you have
+no page of your own yet, you can still make one afterwards.
+
+## Change a role or remove someone
+
+The owner and admins can do this from **Teammates and invitations**. A
+change counts straight away: someone made a viewer sees the page read-only
+the next time they act on it, and someone removed can no longer open it.
+Nobody can change the owner's role or remove the owner.
+
+## Leave a page
+
+To stop working on a page someone else owns, open **Settings**, then
+**Team**, and choose **Leave this page**. Nothing on the page changes, and
+any AI agent you connected loses the page too. An admin can invite you
+again.
+
+If you pay for the page's subscription, you stay on it until the
+subscription is moved to someone else or cancelled.
+
+## What only the owner can do
+
+- **Delete the page**, and bring it back within 30 days.
+- **Connect the account that gets paid** and accept the Seller terms. The
+  owner is the seller: money from sales goes to their account.
+- **Stay**: the owner can't leave their own page. To stop working on it,
+  delete it.
+
+A page's ownership can't be handed to someone else. To share the running
+of it, make them an admin. While other people work on a page you own, you
+can't delete your Levuche account: delete the page or remove them first.
+
+## AI agents
+
+An AI agent you connect works with your role on each page and never more.
+If your role changes, the agent's next request follows the new role. See
+[AI agents](ai-agents.md).
+
+## If something goes wrong
+
+- **"You can look at this page, but not change it."**: you're a viewer.
+  Ask the owner or an admin, who the line names, if something needs
+  changing.
+- **"You’re no longer on this page"**: you were removed, or you left. The
+  page is gone from **Your pages**.
+- **An invitation won't send because the team is full**: a page has up to
+  10 people, invitations waiting counted. Remove someone or withdraw an
+  invitation first.
+- **No invitation email**: check your spam folder, or ask an admin to
+  resend it from **Teammates and invitations**.
