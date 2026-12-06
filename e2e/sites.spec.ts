@@ -531,7 +531,10 @@ test('a viewer sees their role and who to ask, and only the controls theirs (#43
   await expect(page.locator('[data-who-can="delete"]')).toHaveText(
     'Only the owner can delete this page or bring it back.'
   );
-  await expect(page.locator('[data-who-can="rename"]')).toBeVisible();
+  // In the closed Name row, so read, not seen.
+  await expect(page.locator('[data-who-can="rename"]')).toHaveText(
+    'Only the owner and admins can change the page’s name and picture.'
+  );
   await expect(page.locator('[data-site-setting="general"]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
 });
@@ -566,7 +569,9 @@ test('the site list and the switcher lead to each site', async ({ page }) => {
   await switcher.getByRole('button', { name: 'Switch to' }).click();
   await expect(page).toHaveURL(new RegExp(`/sites/${first}$`));
   await expect(page.getByRole('heading', { name: 'Bakery' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Bakery' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Bakery', exact: true })
+  ).toBeVisible();
 });
 
 test("a site's tabs and first steps lead to each screen", async ({
