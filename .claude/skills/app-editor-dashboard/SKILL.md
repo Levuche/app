@@ -522,7 +522,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     scrolls. "Paste a link" form first, then `SectionPicker`
     (`edit/section-picker.tsx`, `[data-section-picker]`): "Find a section"
     search and the "Groups" buttons (`aria-pressed`, `[data-section-group]`)
-    in a sticky top, a `role="status"` count ("52 sections", "7 sections in
+    in a sticky top, a `role="status"` count ("54 sections", "7 sections in
     Trust", "No sections match …"), then rows (`[data-section=<type>]`):
     a picture slot (`[data-section-preview]`, a group icon until real
     previews come), the name and a line on what it's for. With All and no
@@ -565,7 +565,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   isn't on the panel, since the sale card picks it; a save keeps it, and
   `sellsProduct` counts a collection with one as selling (B4, any depth,
   `selling/product-link.ts`). `collection.test.ts` checks both.
-- Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (24, in panel
+- Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (25, in panel
   order) are the "Add a section" sidebar. `src/lib/section-menu.ts` gives
   each its line (`HINTS`, creators' words) and group (ui's registry
   `group`, named in `SECTION_GROUPS`: Profile, Links, Offers, Pictures and
@@ -873,6 +873,27 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   NOT_A_PROFILE and drop the app's copy when ui has them. A YouTube link's
   start (`t=95`, `95s`, `1m35s`, `#t=`, embed `start=`) goes into the
   block's `start` (`youtubeStart`); the link itself is kept as pasted.
+  A YouTube channel's tab (`/@name/videos`, `shorts`, `streams`,
+  `featured`, `about`, `playlists`… in `YOUTUBE_TABS`) is compared without
+  the tab (`withoutChannelTab`), `music.youtube.com` as `youtube.com` and
+  `telegram.me` as `t.me` (`profileHost`), and `name.medium.com` with no
+  path is the Medium profile `name` (`mediumProfile`; ui reads only
+  `medium.com/@name`, minus Medium's own `MEDIUM_SITES`). Chat links
+  (`messageLink`): one path part, tried as WhatsApp (`+` and the digits),
+  Telegram and Messenger with ui's `cleanMessageTarget`, kept only when
+  ui's `messageHref` for it gives the same address back (so the hosts are
+  ui's), `text` into `message` (`cleanMessageText`): a Message button
+  first (after the Telegram card for t.me), waiting only for Name. Google
+  Maps (`mapPlace`, the app's until ui has a map reader): google.com or a
+  country's `/maps…`, `maps.google.*`, `maps.app.goo.gl/<code>`,
+  `goo.gl/maps/<code>`, https only; the place's name from `/place/<name>`,
+  `/search/<name>` or `q`/`query`, the pin from `!3d…!4d…`, else the
+  map's middle `@lat,lng`: Map first. Map is still offered last but one
+  for any other page (#12 doesn't ask to drop it). A YouTube playlist
+  (`list=`, no video) and a Luma event's own page (`lu.ma/<slug>`, no
+  `evt-` id for ui's `lumaTickets`) are `cardPage`: Link card first, then
+  Link and QR code; ui's YouTube player takes one video, and a Luma slug
+  can't be framed.
   Keep no list of sites in the app: a site ui doesn't know becomes a link.
   Two lists are
   the exception, in `src/lib/section-links.ts` (#249): `BOOKING_PAGES`
@@ -888,7 +909,13 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   TikTok's `_r`/`_t`…) when the link still plays without them. The note
   says "Opening the … Share link…", then the player is added as any pasted
   link; on failure nothing is added and the note says to open it and paste
-  the full link. A map parser still belongs in ui first.
+  the full link. A profile's short Share link (`shortProfileService`:
+  `pin.it/<code>`, `facebook.com/share/<code>`, never `/share/p|r|v/`,
+  which are posts) goes the same way, stopping at the first address that
+  `socialProfile` reads as that platform's profile, returned without its
+  query (`profileOnly`); a pin, a post or a sign-in page on the way gives
+  the failure note, so nothing is added for a pin.it to a pin (paste the
+  full link). A map parser still belongs in ui (`mapPlace` is a stop-gap).
 - Component links from the public gallery (website `/components`) come
   first: `componentChoice` reads them with ui's `readComponentLink`, only
   from `COMPONENT_LINK_ORIGINS` (levuche.com, www, dev.levuche.com), only
@@ -898,8 +925,10 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   (`galleryUrl` in `src/lib/site.ts`: `${websiteUrl}/components`,
   levuche.com in production, the dev site everywhere else).
 - One choice (player, calendar, tickets) is added at once; more (profile:
-  card or link; a booking service's page: booking page, then the rest; any
-  other page: link, link card, map, QR code) open
+  card or link; a chat link: Message button, link, QR code; a map: Map,
+  link, QR code; a playlist or Luma page: link card, link, QR code; a
+  booking service's page: booking page, then the rest; any other page:
+  link, link card, map, QR code) open
   `LinkMenu` (`edit/link-menu.tsx`): `role="menu"` with `menuitem`s named
   by their label and described by their hint, first item focused, arrows,
   Home/End, Escape, Cancel or a click outside close it and focus goes back.
