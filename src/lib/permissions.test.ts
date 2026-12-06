@@ -133,12 +133,14 @@ function matrix() {
     });
 }
 
-/** The needs a "Checked by" cell names, or none for the agents' row. */
+/** The needs a "Checked by" cell names, or none for the agents' row and public ones. */
 function needsOf(checkedBy: string): string[] {
   if (checkedBy === 'membership') return [MEMBER];
   if (checkedBy === 'membership, not the owner') return [NOT_OWNER];
   if (checkedBy.startsWith('owner')) return [OWNER];
   if (checkedBy.includes("person's")) return [];
+  // Public to everyone, like an uploaded font: no role is checked.
+  if (checkedBy.startsWith('none')) return [];
   const permission = /`([^`]+)`/.exec(checkedBy)?.[1];
   assert.ok(permission, `a need in "${checkedBy}"`);
   // `workspace:members:*` is inviting, removing and changing roles.
