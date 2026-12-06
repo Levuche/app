@@ -15,27 +15,27 @@ import {
   sellingRefusal,
 } from '@/lib/selling/gates';
 import { chosenPolicies } from '../policies/policy-pins';
-import { database, fileBucket, getSite, SITE_EDIT } from '@/lib/sites';
+import { WHO_CAN } from '@/lib/permissions';
+import { database, fileBucket, getSite, SITE_PUBLISH } from '@/lib/sites';
 import { videoCovers } from '@/lib/video-covers';
 
 /*
  * Publishing (#21): each action checks with Buildbase, on every call, that
- * the signed-in creator may change this site (SITE_EDIT: admins and
- * editors), whatever the page showed, and nothing goes live on a site that
+ * the signed-in creator may publish this site (SITE_PUBLISH: the owner,
+ * admins and editors), whatever the page showed, and nothing goes live on a site that
  * hasn't been bought (#19), checked with Buildbase the same way. Nothing
  * needs clearing after a publish or rollback: the levuche.page Worker caches
  * each page under its version number (sites/src/serve.ts), so the next
  * visit reads the new version.
  */
 
-async function editable(form: FormData) {
+async function publishable(form: FormData) {
   const workspaceId = String(form.get('workspaceId') ?? '');
   const [{ site, can, paid, packs, memberNames }, user] = await Promise.all([
     getSite(workspaceId),
     requireUser(),
   ]);
-  if (!can(SITE_EDIT))
-    throw new Error('You can look at this page, but not change it.');
+  if (!can(SITE_PUBLISH)) throw new Error(WHO_CAN.publish);
   return {
     workspaceId,
     site,
@@ -72,7 +72,7 @@ function done(
  */
 export async function publishSite(form: FormData) {
   const { workspaceId, site, paid, packs, user, members, store } =
-    await editable(form);
+    await publishable(form);
   const db = await database();
   const draft = await store.draft(site.id);
   // The same list as the Publish sheet (sellingGates): any line, or no
@@ -145,7 +145,7 @@ export async function publishSite(form: FormData) {
 
 /** Makes another version the live one; the draft stays as it is. */
 export async function rollbackSite(form: FormData) {
-  const { workspaceId, site, paid, store } = await editable(form);
+  const { workspaceId, site, paid, store } = await publishable(form);
   if (!paid) done(workspaceId, 'needs-buying');
   const number = Number(form.get('number'));
   const changed =
@@ -155,7 +155,7 @@ export async function rollbackSite(form: FormData) {
 
 /** Turns the private preview link on, with a new address, or off. */
 export async function setPreviewLink(form: FormData) {
-  const { workspaceId, site, store } = await editable(form);
+  const { workspaceId, site, store } = await publishable(form);
   const on = form.get('on') === 'true';
   await store.setPreview(site.id, on);
   done(workspaceId, on ? 'preview-on' : 'preview-off', 'versions');

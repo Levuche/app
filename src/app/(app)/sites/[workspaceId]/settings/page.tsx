@@ -33,7 +33,14 @@ import {
 import { shortLinkStore } from '@/lib/short-link-store';
 import { clicksText, shortLinkAddress } from '@/lib/short-links';
 import { appUrl } from '@/lib/site';
-import { database, getSite, listAddOns, SITE_EDIT } from '@/lib/sites';
+import {
+  database,
+  getSite,
+  listAddOns,
+  SITE_EDIT,
+  SITE_MANAGE,
+  SITE_PUBLISH,
+} from '@/lib/sites';
 import { setSiteOffline } from '../actions';
 import { ChangeHandle } from '../change-handle';
 import { DeleteSite } from '../delete-site';
@@ -138,7 +145,7 @@ function Part({
 export default async function SettingsPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const query = await searchParams;
-  const [{ site, role, can, paid, packs, memberNames }, user] =
+  const [{ site, role, isOwner, can, paid, packs, memberNames }, user] =
     await Promise.all([getSite(workspaceId), requireUser()]);
   const store = siteStore(await database(), { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
@@ -289,7 +296,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               handle={site.handle}
               held={held}
               holdDays={HOLD_DAYS}
-              admin={role === 'admin' && site.status !== 'paused'}
+              admin={can(SITE_MANAGE) && site.status !== 'paused'}
             />
           </SettingRow>
 
@@ -428,7 +435,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                 workspaceId={workspaceId}
                 site={site}
                 versions={versions}
-                editable={editable}
+                editable={can(SITE_PUBLISH)}
                 who={who}
               />
             </Part>
@@ -437,7 +444,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               <PrivateLink
                 workspaceId={workspaceId}
                 previewUrl={token ? `${appUrl}/draft/${token}` : null}
-                editable={editable}
+                editable={can(SITE_PUBLISH)}
               />
             </Part>
 
@@ -457,7 +464,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               />
             </Part>
 
-            {role === 'admin' && (live || site.status === 'offline') ? (
+            {can(SITE_MANAGE) && (live || site.status === 'offline') ? (
               <Part
                 id="visibility"
                 title={live ? 'Take your page down' : 'Put your page back'}
@@ -484,7 +491,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               </Part>
             ) : null}
 
-            {role === 'admin' ? (
+            {isOwner ? (
               <Part id="delete" title="Delete this page">
                 <DeleteSite
                   workspaceId={workspaceId}

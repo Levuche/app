@@ -108,7 +108,7 @@ const workspace = {
             ? 'admin'
             : 'editor',
     isOwner: false,
-    permissions: id === MINE ? ['app:site:edit'] : [],
+    permissions: id === MINE ? ['app:site:edit', 'app:site:publish'] : [],
   }),
 } as unknown as ScopedActions['workspace'];
 

@@ -151,7 +151,7 @@ export const changeAddress: HeldAction = {
   async prepare(actor, env, input) {
     const handle = handleOf(input.handle);
     const { site, store } = await actorSite(actor, env.db, input.site_id, {
-      admin: true,
+      allow: 'manage',
     });
     if (site.status === 'paused')
       throw new McpToolError(
@@ -181,7 +181,7 @@ export const changeAddress: HeldAction = {
   async run(actor, env, args) {
     const handle = handleOf(args.handle);
     const { site, store } = await actorSite(actor, env.db, args.site_id, {
-      admin: true,
+      allow: 'manage',
     });
     const changed = await store.changeHandle(site.id, handle);
     if (changed === true)
@@ -221,7 +221,7 @@ export const setPreviewLink: HeldAction = {
   async prepare(actor, env, input) {
     const on = flag(input.on, 'on');
     const { site, store } = await actorSite(actor, env.db, input.site_id, {
-      edit: true,
+      allow: 'publish',
     });
     const now = Boolean(await store.previewToken(site.id));
     if (!on && !now)
@@ -242,7 +242,7 @@ export const setPreviewLink: HeldAction = {
   async run(actor, env, args) {
     const on = flag(args.on, 'on');
     const { site, store } = await actorSite(actor, env.db, args.site_id, {
-      edit: true,
+      allow: 'publish',
     });
     await store.setPreview(site.id, on);
     return {
@@ -283,7 +283,7 @@ export const askToLookAgain: HeldAction = {
   async prepare(actor, env, input) {
     const note = noteOf(input.note);
     const { site } = await actorSite(actor, env.db, input.site_id, {
-      edit: true,
+      allow: 'edit',
     });
     const notice = await pauseNotice(env.db, site.workspaceId, site.id);
     if (!notice)
@@ -305,7 +305,7 @@ export const askToLookAgain: HeldAction = {
   async run(actor, env, args) {
     const note = noteOf(args.note);
     const { site } = await actorSite(actor, env.db, args.site_id, {
-      edit: true,
+      allow: 'edit',
     });
     const sent = await appeal(env.db, {
       workspaceId: site.workspaceId,
@@ -338,7 +338,7 @@ export const deleteSite: HeldAction = {
   destructive: true,
   async prepare(actor, env, input) {
     const { site } = await actorSite(actor, env.db, input.site_id, {
-      admin: true,
+      allow: 'delete',
     });
     const typed =
       typeof input.confirm_address === 'string'
@@ -358,7 +358,7 @@ export const deleteSite: HeldAction = {
   },
   async run(actor, env, args) {
     const { site, store } = await actorSite(actor, env.db, args.site_id, {
-      admin: true,
+      allow: 'delete',
     });
     if (args.confirm_address !== site.handle)
       throw new McpToolError('The page’s address changed.', {
@@ -382,7 +382,7 @@ export const restoreSite: HeldAction = {
   destructive: false,
   async prepare(actor, env, input) {
     const { site } = await actorSite(actor, env.db, input.site_id, {
-      admin: true,
+      allow: 'delete',
       allowDeleted: true,
     });
     if (site.status !== 'deleted')
@@ -404,7 +404,7 @@ export const restoreSite: HeldAction = {
   },
   async run(actor, env, args) {
     const { site, store } = await actorSite(actor, env.db, args.site_id, {
-      admin: true,
+      allow: 'delete',
       allowDeleted: true,
     });
     if (!(await store.restoreSite(site.id)))

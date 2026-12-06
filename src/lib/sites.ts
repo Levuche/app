@@ -11,11 +11,12 @@ import { addOnOffer, isPaid } from '@/lib/billing';
 import { bb, requireUser } from '@/lib/buildbase';
 import { type Site, siteStore } from '@/lib/db';
 import { purgeDeletedSites } from '@/lib/delete-site';
+import { holds, meets, type Need } from '@/lib/permissions';
 import { ownedPacks } from '@/lib/owned-packs';
 import type { FileBucket } from '@/lib/files';
 
-/** The app's own Buildbase permission to change a site: admins and editors. */
-export { SITE_EDIT } from '@/lib/ops/access';
+/** What each action needs (docs/ROLES.md): the one list is permissions.ts. */
+export { SITE_EDIT, SITE_MANAGE, SITE_PUBLISH } from '@/lib/permissions';
 
 export type CreatorSite = Site &
   Pick<IWorkspace, 'name' | 'image'> & { workspaceId: string };
@@ -108,6 +109,8 @@ export const getSite = cache(async (workspaceId: string, deleted = false) => {
   return {
     site: withWorkspace(site, workspace),
     role: me.role,
+    /** Whether the signed-in person made the page (Buildbase's isOwner). */
+    isOwner: me.isOwner === true,
     /**
      * Whether the site has been bought (#19), from Buildbase's answer for
      * this request: it can't go live until it has.
@@ -131,8 +134,9 @@ export const getSite = cache(async (workspaceId: string, deleted = false) => {
       ])
     ),
     /** A permission as Buildbase resolves it; admins hold every one. */
-    can: (permission: string) =>
-      me.role === 'admin' || me.permissions.includes(permission),
+    can: (permission: string) => holds(me, permission),
+    /** A need from permissions.ts: a permission, the owner or the team. */
+    may: (need: Need) => meets(me, need),
   };
 });
 

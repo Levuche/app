@@ -13,20 +13,21 @@ import {
   MAX_SHARE_DESCRIPTION,
   MAX_SHARE_TITLE,
 } from '@/lib/sharing';
-import { database, getSite, SITE_EDIT } from '@/lib/sites';
+import { WHO_CAN } from '@/lib/permissions';
+import { database, getSite, SITE_EDIT, SITE_MANAGE } from '@/lib/sites';
 
 /**
  * Takes the site at /sites/<workspace id> offline, or puts it back live.
- * Only the site's admins can, checked here with Buildbase on every call,
+ * Only the owner and admins can (SITE_MANAGE), checked here with Buildbase
+ * on every call,
  * whatever the page showed. Visitors see an "offline" page meanwhile
  * (served by the levuche.page Worker, #23).
  */
 export async function setSiteOffline(form: FormData) {
   const workspaceId = String(form.get('workspaceId') ?? '');
   const offline = form.get('offline') === 'true';
-  const { site, role, paid } = await getSite(workspaceId);
-  if (role !== 'admin')
-    throw new Error('Only admins of this page can take it offline.');
+  const { site, can, paid } = await getSite(workspaceId);
+  if (!can(SITE_MANAGE)) throw new Error(WHO_CAN.manage);
   // Back online is going live again, which a site has to be bought for (#19).
   if (!offline && !paid)
     redirect(`/sites/${workspaceId}/publish?done=needs-buying`);
@@ -41,13 +42,12 @@ export async function setSiteOffline(form: FormData) {
  * Deletes the site at /sites/<workspace id> (#26) once its admin has typed
  * its handle to confirm. Visitors see at once that it was removed; it can
  * be brought back as it was for RESTORE_DAYS, then it's removed for good.
- * Only the site's admins can, checked here with Buildbase on every call.
+ * Only the site's owner can, checked here with Buildbase on every call.
  */
 export async function deleteSite(form: FormData) {
   const workspaceId = String(form.get('workspaceId') ?? '');
-  const { site, role } = await getSite(workspaceId);
-  if (role !== 'admin')
-    throw new Error('Only admins of this page can delete it.');
+  const { site, isOwner } = await getSite(workspaceId);
+  if (!isOwner) throw new Error(WHO_CAN.delete);
   const typed = String(form.get('confirm') ?? '')
     .trim()
     .toLowerCase();
@@ -60,13 +60,12 @@ export async function deleteSite(form: FormData) {
 
 /**
  * Brings a deleted site back as it was (#26), within RESTORE_DAYS of
- * deleting it. Only the site's admins can, checked with Buildbase.
+ * deleting it. Only the site's owner can, checked with Buildbase.
  */
 export async function restoreSite(form: FormData) {
   const workspaceId = String(form.get('workspaceId') ?? '');
-  const { site, role } = await getSite(workspaceId, true);
-  if (role !== 'admin')
-    throw new Error('Only admins of this page can bring it back.');
+  const { site, isOwner } = await getSite(workspaceId, true);
+  if (!isOwner) throw new Error(WHO_CAN.delete);
   await siteStore(await database(), { workspaceId }).restoreSite(site.id);
   revalidatePath('/', 'layout');
   redirect(`/sites/${workspaceId}`);

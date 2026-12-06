@@ -26,7 +26,7 @@ import {
 } from '@/lib/policies';
 import { siteStore } from '@/lib/db';
 import { canRepublish, policyStore } from '@/lib/policy-store';
-import { database, getSite, SITE_EDIT } from '@/lib/sites';
+import { database, getSite, SITE_EDIT, SITE_PUBLISH } from '@/lib/sites';
 
 /*
  * A creator's own policies (#10). Each action checks with Buildbase, on
@@ -50,7 +50,8 @@ async function editable(form: FormData) {
     allowed: can(SITE_EDIT),
     // "Put it on my live page now" makes a new page version, so the page
     // has to be live (or taken down, ready to go back) and bought.
-    onLivePage: paid && canRepublish(site),
+    // It publishes, so it needs SITE_PUBLISH as well as SITE_EDIT.
+    onLivePage: paid && canRepublish(site) && can(SITE_PUBLISH),
     store: policyStore(await database(), { workspaceId }),
   };
 }

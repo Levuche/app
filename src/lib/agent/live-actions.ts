@@ -60,7 +60,7 @@ async function refuseSellingVersions(
 
 /** The site, checked for a publish: editable, bought, publishable, fixed. */
 async function publishable(actor: Actor, env: ActionEnv, siteId: unknown) {
-  const access = await actorSite(actor, env.db, siteId, { edit: true });
+  const access = await actorSite(actor, env.db, siteId, { allow: 'publish' });
   const { site, store } = access;
   if (site.status === 'paused')
     throw new McpToolError(
@@ -200,7 +200,9 @@ async function rollbackable(
   input: Record<string, unknown>
 ) {
   const number = versionNumber(input.number);
-  const access = await actorSite(actor, env.db, input.site_id, { edit: true });
+  const access = await actorSite(actor, env.db, input.site_id, {
+    allow: 'publish',
+  });
   const { site, store } = access;
   if (!access.paid) throw needsBuying();
   if (site.status !== 'live' && site.status !== 'offline')
@@ -264,7 +266,7 @@ async function offlineable(
 ) {
   const offline = flag(input.offline, 'offline');
   const access = await actorSite(actor, env.db, input.site_id, {
-    admin: true,
+    allow: 'manage',
   });
   const { site } = access;
   if (offline && site.status !== 'live')
@@ -338,7 +340,7 @@ export const setHiddenFromSearch: HeldAction = {
   async prepare(actor, env, input) {
     const hidden = flag(input.hidden, 'hidden');
     const { site } = await actorSite(actor, env.db, input.site_id, {
-      edit: true,
+      allow: 'edit',
     });
     if (site.hideFromSearch === hidden)
       throw new McpToolError(
@@ -359,7 +361,7 @@ export const setHiddenFromSearch: HeldAction = {
   async run(actor, env, args) {
     const hidden = flag(args.hidden, 'hidden');
     const { site, store } = await actorSite(actor, env.db, args.site_id, {
-      edit: true,
+      allow: 'edit',
     });
     if (!(await store.setHiddenFromSearch(site.id, hidden)))
       throw new McpToolError('That didn’t change. Try again.', {

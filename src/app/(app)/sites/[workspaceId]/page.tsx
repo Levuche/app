@@ -24,7 +24,13 @@ import { CREATOR_AGREEMENTS } from '@/lib/selling/decisions';
 import { sellingRecords } from '@/lib/selling/records';
 import { site as levuche } from '@/lib/site';
 import { SITE_STATUS } from '@/lib/site-status';
-import { database, getSite, purgeOldSites, SITE_EDIT } from '@/lib/sites';
+import {
+  database,
+  getSite,
+  purgeOldSites,
+  SITE_EDIT,
+  SITE_MANAGE,
+} from '@/lib/sites';
 import { setSiteOffline } from './actions';
 import { BillingHoldNotice } from './billing-hold-notice';
 import { DeletedSite } from './deleted-site';
@@ -78,7 +84,7 @@ const when = (iso: string) =>
  * editors, a few example pages to borrow sections from (#172).
  */
 export default async function SitePage({ params, searchParams }: Props) {
-  const { site, role, can, paid } = await getSite(
+  const { site, isOwner, can, paid } = await getSite(
     (await params).workspaceId,
     true
   );
@@ -86,7 +92,7 @@ export default async function SitePage({ params, searchParams }: Props) {
   // Now and then, pages deleted long enough ago go for good (#26).
   after(purgeOldSites);
   if (site.status === 'deleted')
-    return <DeletedSite site={site} isAdmin={role === 'admin'} />;
+    return <DeletedSite site={site} isOwner={isOwner} />;
   const workspaceId = site.workspaceId;
   const address = siteAddress(site.handle);
   const status = SITE_STATUS[site.status];
@@ -162,7 +168,7 @@ export default async function SitePage({ params, searchParams }: Props) {
     ? null
     : hold
       ? null
-      : offline && role === 'admin'
+      : offline && can(SITE_MANAGE)
         ? 'back-online'
         : changes && (live || offline)
           ? 'publish'
@@ -226,7 +232,7 @@ export default async function SitePage({ params, searchParams }: Props) {
             workspaceId={workspaceId}
             hold={hold}
             paid={paid}
-            isAdmin={role === 'admin'}
+            canManage={can(SITE_MANAGE)}
             canBuy={can(BILLING_MANAGE)}
           />
         ) : null}

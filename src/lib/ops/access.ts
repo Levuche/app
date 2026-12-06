@@ -7,12 +7,13 @@
 import type { IWorkspace, ScopedActions } from '@buildbase/sdk';
 import type { D1Database } from '@cloudflare/workers-types';
 import { isPaid } from '../billing.ts';
+import { holds, meets, type Need } from '../permissions.ts';
 import { ownedPacks } from '../owned-packs.ts';
 import type { OwnedPacks } from '../packs.ts';
 import { type Site, siteStore } from '../db.ts';
 
-/** The app's own Buildbase permission to change a site: admins and editors. */
-export const SITE_EDIT = 'app:site:edit';
+/** Changing, publishing and managing a page: the one list is permissions.ts. */
+export { SITE_EDIT, SITE_MANAGE, SITE_PUBLISH } from '../permissions.ts';
 
 /** A workspace id: 24 hex characters. */
 export const isWorkspaceId = (value: string) => /^[0-9a-f]{24}$/.test(value);
@@ -82,12 +83,16 @@ export type SiteAccess =
       ok: true;
       site: ActorSite;
       role: string;
+      /** Whether the actor made the page (Buildbase's isOwner). */
+      isOwner: boolean;
       /** Whether the site has been bought (#19): it can't go live until then. */
       paid: boolean;
       /** The section packs it owns (#196), read with strictAbsent. */
       packs: OwnedPacks;
       /** A permission as Buildbase resolves it; admins hold every one. */
       can: (permission: string) => boolean;
+      /** A need from permissions.ts: a permission, the owner or the team. */
+      may: (need: Need) => boolean;
       store: ReturnType<typeof siteStore>;
       /** The workspace's members' user ids (the selling checks' holder). */
       members: ReadonlySet<string>;
@@ -139,10 +144,11 @@ export async function siteAccess(
     ok: true,
     site: withWorkspace(site, workspace),
     role,
+    isOwner: me.isOwner === true,
     paid: isPaid(workspace),
     packs: ownedPacks(workspace.entitlement),
-    can: (permission) =>
-      role === 'admin' || me.permissions.includes(permission),
+    can: (permission) => holds(me, permission),
+    may: (need) => meets(me, need),
     store,
     members: new Set(
       (workspace.users ?? []).map(

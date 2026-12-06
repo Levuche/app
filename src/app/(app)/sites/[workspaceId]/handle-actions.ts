@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { HOLD_DAYS, MAX_HELD_HANDLES, siteStore } from '@/lib/db';
 import { handleProblem, siteAddress } from '@/lib/handle';
-import { database, getSite } from '@/lib/sites';
+import { WHO_CAN } from '@/lib/permissions';
+import { database, getSite, SITE_MANAGE } from '@/lib/sites';
 
 export interface HandleState {
   /** What's in the box: the new handle, or what was typed when it failed. */
@@ -15,7 +16,8 @@ export interface HandleState {
 }
 
 /**
- * Changes the site's address (#31). Admins only, checked with Buildbase on
+ * Changes the site's address (#31). The owner and admins only
+ * (SITE_MANAGE), checked with Buildbase on
  * every call, as it changes every link to the page. The old address sends
  * visitors on to the new one for HOLD_DAYS, then anyone can take it.
  */
@@ -27,12 +29,8 @@ export async function changeHandle(
   const handle = String(form.get('handle') ?? '')
     .trim()
     .toLowerCase();
-  const { site, role } = await getSite(workspaceId);
-  if (role !== 'admin')
-    return {
-      handle,
-      failed: 'Only an admin of this page can change its address.',
-    };
+  const { site, can } = await getSite(workspaceId);
+  if (!can(SITE_MANAGE)) return { handle, failed: WHO_CAN.manage };
   const problem = handleProblem(handle);
   if (problem) return { handle, failed: problem };
   const changed = await siteStore(await database(), {

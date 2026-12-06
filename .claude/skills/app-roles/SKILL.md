@@ -35,9 +35,17 @@ request that leaves it empty.
 - Check permissions, never role names. Only the owner is checked by
   `isOwner` (admins hold every permission, so delete and Stripe connect
   can't be a permission).
+- The one list is `src/lib/permissions.ts`: each action (`ACTIONS`), the
+  permission constants (`SITE_EDIT`, `SITE_PUBLISH`, `SITE_MANAGE`,
+  `AUDIENCE_*`, Buildbase's `BILLING_*`, `SELLING_*`, `MEMBERS_*`), what
+  Buildbase grants each role (`ROLE_GRANTS`), and the "who can" line for
+  each action (`WHO_CAN`). A new action gets its row there and in
+  `docs/ROLES.md` together; `permissions.test.ts` fails if they differ.
 - Check on the server every time: server functions via `getSite()`
-  (`src/lib/sites.ts`), agent tools via `siteAccess()`
-  (`src/lib/ops/access.ts`). A hidden button is not a check.
+  (`src/lib/sites.ts`: `can`, `may`, `isOwner`), agent tools via
+  `actorSite(actor, db, id, { allow: action })` or
+  `openSite(ctx, id, action)`, both on `siteAccess()` (`src/lib/ops/access.ts`). A hidden
+  button is not a check.
 - Agent tools never give an agent more than its person's permissions.
 - Money, buyers, emails and subscribers are hidden from roles without the
   view permission, with no hint of the numbers.

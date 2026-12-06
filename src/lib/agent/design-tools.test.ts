@@ -85,7 +85,7 @@ const workspace = {
   permissions: async (id: string) => ({
     role: id === OTHERS ? null : id === VIEWING ? 'viewer' : 'editor',
     isOwner: false,
-    permissions: id === MINE ? ['app:site:edit'] : [],
+    permissions: id === MINE ? ['app:site:edit', 'app:site:publish'] : [],
   }),
 } as unknown as ScopedActions['workspace'];
 
