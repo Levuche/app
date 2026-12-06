@@ -367,9 +367,30 @@ planned in [ANALYTICS.md](ANALYTICS.md) (parent #455).
   10 million points written and 1 million read queries a month (Free:
   100,000 written and 10,000 read a day); Cloudflare says it doesn't bill
   for them yet.
-- **Reading** (later, #27): the SQL API, with a Cloudflare API token that
-  has Account Analytics read, for example
-  `SELECT blob2 AS path, SUM(_sample_interval) AS views FROM levuche_page_stats WHERE index1 = '<site id>' AND blob1 = 'view' AND timestamp > NOW() - INTERVAL '7' DAY GROUP BY path`.
+- **Reading** (#460): `src/lib/page-stats.ts` reads Analytics Engine
+  through the SQL API (`POST /client/v4/accounts/<account>/analytics_engine/sql`,
+  `Authorization: Bearer CF_ANALYTICS_TOKEN`), for one site's last 7, 30 or
+  90 days (`readRecent`), today included. Site ids are checked to be ids,
+  days to be days, and the dataset name, before any SQL is written; every
+  count is `SUM(_sample_interval)` and every query has a lower time bound.
+  Answers are kept 5 minutes in the Cache API. No token, a 429 or a 5xx is
+  a typed "unavailable", logged, never thrown into a page.
+- **Daily totals** (#460): the sites Worker's Cron Trigger (`0 3 * * *`,
+  dev and production) runs `runRollup` (`src/lib/page-stats-rollup.ts`):
+  yesterday's points by site, kind and dimension into `page_stats_daily`
+  in D1 ([DATABASE.md](DATABASE.md)), then deletes rows older than 25
+  months. 12 months on the Stats tab come from there (`readStats`), and so
+  do the days of a short range when Analytics Engine can't be read. To run
+  a missed day again: `runRollup(config, db, { day: 'YYYY-MM-DD' })`, from
+  the staff view (#464) while Analytics Engine still has it (3 months).
+- **Config.** The secret `CF_ANALYTICS_TOKEN` (Account Analytics Read) on
+  `levuche-sites` and `levuche-app`, dev and production, is the owner's to
+  add. The account id comes from the `CLOUDFLARE_ACCOUNT_ID` GitHub
+  variable at deploy (`--var CF_ACCOUNT_ID`, never written in the repo); if
+  it's missing, the reader asks Cloudflare which account the token is for.
+  `PAGE_STATS_DATASET` names the dataset (`levuche_page_stats`, or
+  `_dev`). Tests stand in for the SQL API with
+  `src/test/analytics-engine.mjs`.
 
 ## Sharing and search
 

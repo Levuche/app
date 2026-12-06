@@ -109,6 +109,13 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
     )
     .bind(fileId, site.id)
     .run();
+  await db
+    .prepare(
+      `INSERT INTO page_stats_daily (site_id, day, kind, dim, value, count)
+       VALUES (?1, '2026-12-01', 'view', 'total', '', 4)`
+    )
+    .bind(site.id)
+    .run();
   await store.deleteSite(site.id);
   await db
     .prepare('UPDATE sites SET deleted_at = ?2 WHERE id = ?1')
@@ -145,6 +152,7 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
     'policies',
     'version_policies',
     'short_links',
+    'page_stats_daily',
   ])
     assert.equal(await count(table, old.site.id), 0, table);
   assert.equal(await old.store.current(), undefined);
@@ -157,6 +165,7 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
   assert.equal(await count('pages', recent.site.id), 1);
   assert.equal(await count('policies', recent.site.id), 1);
   assert.equal(await count('short_links', recent.site.id), 1);
+  assert.equal(await count('page_stats_daily', recent.site.id), 1);
   assert.equal(await recent.store.restoreSite(recent.site.id), true);
 
   // Nothing left to remove.

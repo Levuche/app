@@ -53,8 +53,10 @@ copied in, by their request key ([AGENTS.md](AGENTS.md)), and
 `0017_selling.sql` for selling's records and switches (#186),
 `0018_terms_fee_versions.sql` for the fee kept with a Seller terms consent
 (#198), `0019_video_covers.sql` for the copies of YouTube's covers kept
-at publish (#262), and `0022_billing_events.sql` for Buildbase's billing
-events and a page's billing hold (#282, [SITES.md](SITES.md#billing-events)):
+at publish (#262), `0022_billing_events.sql` for Buildbase's billing
+events and a page's billing hold (#282, [SITES.md](SITES.md#billing-events)),
+and `0023_page_stats_daily.sql` for page stats' daily totals (#460,
+[ANALYTICS.md](ANALYTICS.md) section 7):
 
 | Table                | One row per                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -146,6 +148,15 @@ off when its row is missing). Selling sections show in the editor with the
 first two; orders are taken only with all three. `sites.seller_ref` is the
 page's seller in Buildbase and `sites.selling_holder` its pinned holder
 (plan D3); pausing a page also pauses that seller when there is one.
+
+`page_stats_daily` holds one row per site, UTC day, kind (`view`,
+`click`, `link`), dimension (`total`, or one of `DIMENSIONS` in
+`src/lib/page-stats.ts`) and value, with its count: the top 50 values a
+day and the rest as `(other)`, written by the sites Worker's nightly job
+(`runRollup` in `src/lib/page-stats-rollup.ts`, 03:00 UTC) with
+`INSERT … ON CONFLICT DO UPDATE`, so a re-run is safe. Only totals: no
+time of day, nothing about one visit. Rows older than 25 months are
+deleted by the same job (D4), and a purged site's go with it.
 
 Form entries get their own table in a later migration.
 

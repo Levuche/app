@@ -75,6 +75,14 @@ export interface SitesEnv extends SitesConfig, PriceConfig {
    * such as "DE,AT". Empty by default; set as a Worker var, no code change.
    */
   STATS_PING_OFF?: string;
+  /** Secret: a Cloudflare token with Account Analytics Read (#460). */
+  CF_ANALYTICS_TOKEN?: string;
+  /** The account id, passed at deploy from the CLOUDFLARE_ACCOUNT_ID variable. */
+  CF_ACCOUNT_ID?: string;
+  /** The PAGE_STATS binding's dataset name, for reading it back. */
+  PAGE_STATS_DATASET?: string;
+  /** Cloudflare's API; set only by tests to a stand-in. */
+  CF_API_BASE?: string;
 }
 
 const DEFAULT_APP = 'https://app.levuche.com';

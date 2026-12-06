@@ -106,6 +106,7 @@ jobs:
         run: >-
           npm run sites:deploy:dev --
           --var "BUILD_ID:${GITHUB_SHA}"
+          --var "CF_ACCOUNT_ID:${CLOUDFLARE_ACCOUNT_ID}"
           --var "BUILDBASE_ORG_ID:${NEXT_PUBLIC_BUILDBASE_ORG_ID}"
           --var "BUILDBASE_ENVIRONMENT:${NEXT_PUBLIC_BUILDBASE_ENVIRONMENT}"
 
@@ -202,6 +203,7 @@ jobs:
         run: >-
           npm run sites:deploy --
           --var "BUILD_ID:${GITHUB_SHA}"
+          --var "CF_ACCOUNT_ID:${CLOUDFLARE_ACCOUNT_ID}"
           --var "BUILDBASE_ORG_ID:${NEXT_PUBLIC_BUILDBASE_ORG_ID}"
 
       - name: Smoke test
