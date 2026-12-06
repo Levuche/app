@@ -224,8 +224,17 @@ within the site's 100 MB, and keeps it in R2 under `fonts/<id>` with a
 `site_fonts` row (migration 0021). The face goes in the draft design's
 `fonts`, at most 8; one for the same name, weight and style replaces the old
 one, so a call sent twice keeps one face. `set_design` then picks it by name
-as `body_font` or `heading_font`, as it picks a font from `font_list`. A
-font nothing uses is swept as a picture is.
+as `body_font`, `heading_font` or `highlight_font`, as it picks a font
+from `font_list`. A font nothing uses is swept as a picture is.
+
+Words set apart (a section's highlight, or words marked in a title) take a
+font (`highlight_font`) and a colour (`highlight_colour`) of their own in
+`set_design`, apart from the headings. The colour must read on the page as
+text does (4.5 to 1, in light and dark for a page that follows the device),
+or it's refused with the ratio; a later page colour that makes it
+unreadable takes it off, with a `note` in the answer. A new look clears
+both. A section can have its own colour (`highlightColor` in its look),
+which publishing checks on that section's tone.
 
 `read_link_card` (`src/lib/agent/site-tools.ts`) reads a link's page as the
 editor's link card does, through `linkCardDetails`

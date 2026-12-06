@@ -12,12 +12,14 @@ import {
   designBodyFont,
   designFontChoices,
   designHeadingFont,
+  designHighlightFont,
   designTextSize,
   fontRoom,
   ownFontNames,
   type PageDesign,
   withBodyFont,
   withHeadingFont,
+  withHighlightFont,
   withOwnFont,
   withoutOwnFont,
   withTextSize,
@@ -55,7 +57,8 @@ const weightName = (face: SiteFontFace) =>
       String(face.weight));
 
 /**
- * The Design tab's type (C11): a font for headings and one for words, from
+ * The Design tab's type (C11): a font for headings, one for words set apart
+ * in them and one for words, from
  * the fonts devices already have or ones the creator uploads, and the size
  * of the words. Each change shows in the preview at once.
  */
@@ -76,6 +79,7 @@ export function FontFields({
   const own = choices.filter((one) => one.own);
   const body = designBodyFont(design);
   const heading = designHeadingFont(design);
+  const highlight = designHighlightFont(design);
   const size = designTextSize(design);
   const options = (
     <>
@@ -125,6 +129,27 @@ export function FontFields({
           <option value="">Same as words</option>
           {options}
         </select>
+      </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor={`${id}-highlight`} className="font-semibold">
+          Words set apart
+        </label>
+        <select
+          id={`${id}-highlight`}
+          className={control}
+          value={highlight ?? ''}
+          data-font-field="highlight"
+          aria-describedby={`${id}-highlight-hint`}
+          onChange={(event) =>
+            onDesign(withHighlightFont(design, event.target.value || null))
+          }
+        >
+          <option value="">Same as headings</option>
+          {options}
+        </select>
+        <p id={`${id}-highlight-hint`} className={hint}>
+          The words you set apart in a heading or title.
+        </p>
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor={`${id}-body`} className="font-semibold">

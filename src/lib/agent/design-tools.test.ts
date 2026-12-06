@@ -733,6 +733,51 @@ test('set_design picks fonts for words and headings, and a text size', async () 
     await fails(setDesign, input, 'invalid_arguments');
 });
 
+test('set_design gives words set apart a font and a colour', async () => {
+  type Set = TypeDesign & {
+    highlight_font: string | null;
+    highlight_colour: string | null;
+  };
+  const { design } = await call<{ design: Set }>(setDesign, {
+    site_id: MINE,
+    look: 'clean',
+    scheme: 'light',
+    heading_font: 'slab',
+    highlight_font: 'book',
+    highlight_colour: '#9A3E16',
+  });
+  assert.equal(design.heading_font, 'slab');
+  assert.equal(design.highlight_font, 'book');
+  assert.equal(design.highlight_colour, '#9a3e16');
+  // One that wouldn't read is refused, saying why.
+  await fails(
+    setDesign,
+    { site_id: MINE, highlight_colour: '#f6e0d0' },
+    'invalid_arguments'
+  );
+  for (const input of [
+    { site_id: MINE, highlight_font: 'Comic Sans' },
+    { site_id: MINE, highlight_colour: 'orange' },
+  ])
+    await fails(setDesign, input, 'invalid_arguments');
+  // A darker page makes it unreadable: it goes, and the answer says so.
+  const dark = await call<{ design: Set; note?: string }>(setDesign, {
+    site_id: MINE,
+    page: '#111111',
+  });
+  assert.equal(dark.design.highlight_colour, null);
+  assert.match(dark.note ?? '', /went back to their own colour/);
+  // Both back.
+  const back = await call<{ design: Set }>(setDesign, {
+    site_id: MINE,
+    page: '#ffffff',
+    highlight_font: null,
+    highlight_colour: null,
+  });
+  assert.equal(back.design.highlight_font, null);
+  assert.equal(back.design.highlight_colour, null);
+});
+
 /** An R2 bucket in memory. */
 function memoryBucket() {
   const objects = new Map<string, Uint8Array>();

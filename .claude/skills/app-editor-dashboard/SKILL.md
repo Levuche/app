@@ -394,7 +394,15 @@ what's my link. Visits and clicks join as a fourth with #27.
   `/api/sites/<ws>/fonts`). `withBodyFont`, `withHeadingFont` (null:
   headings follow words), `withTextSize`, `withOwnFont`, `withoutOwnFont`;
   `withFont` still maps an old preset onto the pair (a pair sets
-  `headingFont`, a single font removes it); and
+  `headingFont`, a single font removes it). Words set apart (the Gui
+  Paulino rebuild) take their own font (`highlightFont`, the "Words set
+  apart" select, `withHighlightFont`, null: they follow the headings) and
+  colour (`highlightColor`, `HighlightColorField` under the page colours,
+  `withHighlightColor`). A colour that fails `highlightColorProblem` (ui's
+  `highlightColorIssue`, text contrast, every version of an auto page) isn't
+  kept and the field says why; `designTheme` drops one a later page colour
+  made unreadable; a new look clears both. A section's own `highlightColor`
+  (in `LOOK_NAMES`) is checked on its tone in `publishProblems`; and
   "Movement" (`[data-design-motion]`, C12: "How
   sections appear", `[data-design-entrance]`, `DESIGN_ENTRANCES` over ui's
   `SITE_ENTRANCES`, labels from `PAGE_MOTION_SETTINGS`; `withEntrance`

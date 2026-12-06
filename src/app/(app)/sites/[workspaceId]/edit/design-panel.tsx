@@ -31,6 +31,7 @@ import {
   DESIGN_SCHEMES,
   designColors,
   designEntrance,
+  designHighlightColor,
   designHover,
   designLayers,
   designPageBackground,
@@ -39,33 +40,36 @@ import {
   designSizing,
   type DesignVersion,
   GLOW_CORNERS,
-  GRADIENT_ANGLES,
   glowCorner,
+  GRADIENT_ANGLES,
   gradientAngle,
-  hexCode,
   gradientMoves,
-  starsTwinkle,
   hasOwnColors,
+  hexCode,
+  highlightColorProblem,
   PAGE_BACKGROUNDS,
-  pageForPicked,
   type PageDesign,
+  pageForPicked,
+  pickedAccent,
   PICTURE_COVERS,
   PICTURE_POSITIONS,
   pictureCover,
-  pickedAccent,
   readableOn,
   SIZING_KEYS,
   sizingFields,
+  starsTwinkle,
   withAccent,
   withBackground,
+  withCustomCss,
   withEntrance,
   withGlowCorner,
   withGradientAngle,
   withGradientMove,
+  withHighlightColor,
   withHover,
-  withStarsTwinkle,
   withLook,
   withLookColors,
+  withoutSizing,
   withPageBackground,
   withPageLayers,
   withPagePicture,
@@ -73,8 +77,7 @@ import {
   withPicturePosition,
   withScheme,
   withSizing,
-  withCustomCss,
-  withoutSizing,
+  withStarsTwinkle,
 } from '@/lib/design';
 import type { PageFrame } from '@/lib/page-layout';
 import { FontFields, type UploadFont } from './font-fields';
@@ -325,6 +328,12 @@ export function DesignPanel({
             onChange={(hex) =>
               onDesign(withBackground(design, hex, both ? version : 'light'))
             }
+          />
+          <HighlightColorField
+            design={design}
+            fallback={colors.text ?? (darkPage ? '#f5f5f5' : '#171717')}
+            readOnly={readOnly}
+            onDesign={onDesign}
           />
           {design.look && hasOwnColors(design) && !readOnly ? (
             <button
@@ -767,6 +776,69 @@ export function DesignPanel({
  * (#3, #18). The ready colour in use shows pressed.
  */
 /**
+ * The colour of words set apart (the Gui Paulino rebuild): the words a
+ * creator marks in a heading or title. Left unset they keep the words' own
+ * colour. A colour that wouldn't read on the page isn't kept, and says why.
+ */
+function HighlightColorField({
+  design,
+  fallback,
+  readOnly,
+  onDesign,
+}: {
+  design: PageDesign;
+  fallback: string;
+  readOnly: boolean;
+  onDesign: (design: PageDesign) => void;
+}) {
+  const [refused, setRefused] = useState<string | null>(null);
+  const own = designHighlightColor(design);
+  return (
+    <div className="flex flex-col gap-2" data-design-highlight-colour>
+      <ColorField
+        id="design-highlight"
+        label="Words set apart"
+        value={own ?? undefined}
+        fallback={fallback}
+        presets={[]}
+        presetsLabel="Ready colours for words set apart"
+        onChange={(hex) => {
+          const problem = highlightColorProblem(design, hex);
+          if (problem) {
+            setRefused(
+              `${hex} reads at ${problem.ratio} to 1 on your ${design.scheme === 'auto' ? `${problem.version} ` : ''}page, and words set apart need ${problem.needed} to 1. Try a ${problem.version === 'dark' ? 'lighter' : 'darker'} shade.`
+            );
+            return;
+          }
+          setRefused(null);
+          onDesign(withHighlightColor(design, hex));
+        }}
+        note={
+          refused ??
+          (own
+            ? undefined
+            : 'The words you set apart in headings take their own colour until you pick one.')
+        }
+        noteAction={
+          own && !readOnly ? (
+            <button
+              type="button"
+              className={buttonClasses('quiet', 'self-start px-3')}
+              onClick={() => {
+                setRefused(null);
+                onDesign(withHighlightColor(design, null));
+              }}
+            >
+              Use the words’ own colour
+            </button>
+          ) : null
+        }
+      />
+    </div>
+  );
+}
+
+/**
  * One of the Design tab's colours: the browser's picker, a box for its
  * code (brand colours usually come as one, #247), ready colours, and an
  * optional note under it with a button to act on it.
@@ -860,36 +932,38 @@ function ColorField({
           That isn’t a colour code. Use one like #fde047.
         </p>
       ) : null}
-      <div
-        role="group"
-        aria-label={presetsLabel}
-        data-color-presets={id}
-        className="flex flex-wrap gap-2"
-      >
-        {presets.map((preset) => {
-          const on = preset.hex.toLowerCase() === hex.toLowerCase();
-          return (
-            <button
-              key={preset.hex}
-              type="button"
-              title={preset.name}
-              aria-label={preset.name}
-              aria-pressed={on}
-              onClick={() => {
-                setTyped(null);
-                setWrong(false);
-                onChange(preset.hex);
-              }}
-              className={`border-lv-border size-8 cursor-pointer rounded-full border-2 transition-transform duration-150 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:hover:scale-100 motion-reduce:transition-none motion-reduce:hover:scale-100 ${
-                on
-                  ? 'ring-lv-text ring-offset-lv-card ring-2 ring-offset-2'
-                  : ''
-              }`}
-              style={{ background: preset.hex }}
-            />
-          );
-        })}
-      </div>
+      {presets.length ? (
+        <div
+          role="group"
+          aria-label={presetsLabel}
+          data-color-presets={id}
+          className="flex flex-wrap gap-2"
+        >
+          {presets.map((preset) => {
+            const on = preset.hex.toLowerCase() === hex.toLowerCase();
+            return (
+              <button
+                key={preset.hex}
+                type="button"
+                title={preset.name}
+                aria-label={preset.name}
+                aria-pressed={on}
+                onClick={() => {
+                  setTyped(null);
+                  setWrong(false);
+                  onChange(preset.hex);
+                }}
+                className={`border-lv-border size-8 cursor-pointer rounded-full border-2 transition-transform duration-150 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:hover:scale-100 motion-reduce:transition-none motion-reduce:hover:scale-100 ${
+                  on
+                    ? 'ring-lv-text ring-offset-lv-card ring-2 ring-offset-2'
+                    : ''
+                }`}
+                style={{ background: preset.hex }}
+              />
+            );
+          })}
+        </div>
+      ) : null}
       {note ? (
         <p id={noteId} className={hint} data-color-note={id}>
           {note}
