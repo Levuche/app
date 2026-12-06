@@ -74,6 +74,11 @@ owner and admins only.
 - Screens show a control through `<Allowed access action>`, which shows
   the "who can" line instead, and a read-only screen shows the one
   `<ReadOnlyNotice>`, naming the owner to ask (#436).
+- Money (#438): buying and Levuche's terms go through `siteAction('buy')`,
+  Seller terms through `siteAction('connectPayouts')` (the owner, as seller
+  of record), and Put on sale refuses anyone without `sell`, an editor
+  included: editors lay out a selling section but don't put it on sale.
+  Screens decide with `getSite().allows(action)`, the same check.
 - Access can change while a screen is open (#437). A refused action
   redraws the screen, so a lowered role sees it read-only straight away.
   Someone taken off the page sees "You’re no longer on this page" in a

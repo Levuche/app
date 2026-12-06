@@ -21,6 +21,8 @@ import { buildbase } from '@/lib/buildbase-config';
 import { type Site, siteStore } from '@/lib/db';
 import { purgeDeletedSites } from '@/lib/delete-site';
 import {
+  type Action,
+  allowed,
   holds,
   type Membership,
   meets,
@@ -223,6 +225,8 @@ const loadSite = cache(async (workspaceId: string) => {
     can: (permission: string) => holds(me, permission),
     /** A need from permissions.ts: a permission, the owner or the team. */
     may: (need: Need) => meets(me, need),
+    /** Whether they may take one of permissions.ts's actions, by its name. */
+    allows: (action: Action) => allowed(me, action),
   };
 });
 

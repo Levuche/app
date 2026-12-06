@@ -399,7 +399,6 @@ export const CREATOR_SELLING_WORDS = {
     once: 'You agree once for this page, not for each section.',
     agree: 'Agree',
     /** A teammate who can't pay for the page. */
-    askAdmin: 'Ask someone who can pay for this page to agree.',
     /** After Agree. */
     agreed: (version: string) =>
       `Thanks. You agreed to Seller terms version ${version} for this page.`,
