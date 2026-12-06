@@ -117,7 +117,8 @@ never reads the dashboard's cookie.
 | `upload_picture`          | `sites:edit`    | Keeps a picture with the site's own: its file, or an address                                                                         |
 | `read_link_card`          | `sites:edit`    | A link's title, description, picture and icon for a card                                                                             |
 | `get_design`              | `sites:read`    | The design, each page's layout, sharing words, every choice                                                                          |
-| `set_design`              | `sites:edit`    | Look, light or dark, two colours, font, page background                                                                              |
+| `set_design`              | `sites:edit`    | Look, light or dark, two colours, fonts for words and headings, text size, page background                                           |
+| `upload_font`             | `sites:edit`    | Keeps a font file (WOFF2, WOFF, TTF or OTF) and adds it to the design's own fonts                                                    |
 | `set_page_layout`         | `sites:edit`    | A page beside (profile column) or in one column                                                                                      |
 | `set_sharing`             | `sites:edit`    | Search and sharing title and description, link tagging                                                                               |
 | `list_policies`           | `sites:read`    | Written policies, links to the creator's own, the kinds                                                                              |
@@ -191,6 +192,17 @@ answers with the same picture (`agent_uploads`, migration 0014), so a call
 sent twice after a dropped connection keeps one copy. A picture nothing
 uses is swept on the next publish once it's an hour old, as an upload from
 the editor is.
+
+`upload_font` (`src/lib/agent/design-tools.ts`, C11) keeps a font file the
+agent sends as base64 `data`, with its `name`, `weight` (100 to 900, or
+`variable`) and `italic`. `keepFont` reads the kind of file from its first
+bytes (WOFF2, WOFF, TTF or OTF), takes at most 2 MB and 16 files a site,
+within the site's 100 MB, and keeps it in R2 under `fonts/<id>` with a
+`site_fonts` row (migration 0021). The face goes in the draft design's
+`fonts`, at most 8; one for the same name, weight and style replaces the old
+one, so a call sent twice keeps one face. `set_design` then picks it by name
+as `body_font` or `heading_font`, as it picks a font from `font_list`. A
+font nothing uses is swept as a picture is.
 
 `read_link_card` (`src/lib/agent/site-tools.ts`) reads a link's page as the
 editor's link card does, through `linkCardDetails`

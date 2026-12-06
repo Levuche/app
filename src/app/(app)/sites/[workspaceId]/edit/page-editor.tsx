@@ -103,6 +103,7 @@ import { SectionPicker } from './section-picker';
 import { type AddedSection, ArrangeBoard, placeAdded } from './arrange-board';
 import { SectionSettings } from './section-settings';
 import { DesignPanel } from './design-panel';
+import { fontUploader } from './font-uploader';
 import { pictureUploader } from './picture-uploader';
 import { ReadAgain, type Rereading } from './read-again';
 import { SetupStrip } from './setup-strip';
@@ -267,6 +268,7 @@ export function PageEditor({
       send('picture_uploaded', { size: sizeBucket(bytes) })
     )
   );
+  const [uploadFont] = useState(() => fontUploader(workspaceId));
   const [blocks, setBlocks] = useState(initialBlocks);
   // The blocks as they are now, for work that finishes later (#5).
   const blocksNow = useRef(blocks);
@@ -1241,6 +1243,7 @@ export function PageEditor({
                 readOnly={readOnly}
                 version={version}
                 upload={uploadPicture}
+                uploadFont={uploadFont}
                 onDesign={changeDesign}
                 onFrame={changeFrame}
                 onVersion={setVersion}

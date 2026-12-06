@@ -1,26 +1,37 @@
 import {
+  cleanFontFaces,
   cleanPageBackground,
   colorHex,
   contrastRatio,
+  firstFontFamily,
   fixContrast,
+  fontPreloads,
   fixPageBackground,
   isSafeColor,
   isSafeFont,
   lookTheme,
+  MAX_FONT_FACES,
   MIN_DIM,
   SITE_CARD_STYLES,
+  SITE_FONTS,
   SITE_HOVERS,
   SITE_LOOK_NAMES,
   SITE_LOOKS,
+  SITE_TEXT_SIZES,
+  siteFont,
+  siteFontStack,
   type BackgroundCorner,
   type BackgroundPosition,
   type ImageBackground,
   type PageBackground,
   type SiteColors,
+  type SiteFontFace,
   type SiteLookName,
   type SiteScheme,
+  type SiteTextSize,
   type SiteTheme,
 } from '@levuche/ui';
+import { isFontAddress } from './fonts.ts';
 import { isPictureAddress } from './pictures.ts';
 
 /*
@@ -294,10 +305,17 @@ export function readDesign(raw: unknown): PageDesign {
   if (cards) design.cards = cards;
   const hover = oneOf(SITE_HOVERS, raw.hover);
   if (hover) design.hover = hover;
-  for (const key of ['font', 'displayFont'] as const) {
+  for (const key of ['font', 'displayFont', 'headingFont'] as const) {
     const value = raw[key];
     if (typeof value === 'string' && isSafeFont(value)) design[key] = value;
   }
+  const textSize = oneOf(SITE_TEXT_SIZES, raw.textSize);
+  if (textSize && textSize !== 'normal') design.textSize = textSize;
+  // Fonts the creator uploaded (C11), only from this app's own storage.
+  const fonts = cleanFontFaces(raw.fonts).filter((face) =>
+    isFontAddress(face.src)
+  );
+  if (fonts.length) design.fonts = fonts;
   if (
     isRecord(raw.background) &&
     oneOf(KEPT_BACKGROUNDS, raw.background.type) &&
@@ -381,7 +399,14 @@ export function lookDesign(
  * stays, made readable on the new look's colours.
  */
 export function withLook(design: PageDesign, look: SiteLookName): PageDesign {
-  const next = lookDesign(look, design.scheme === 'auto' ? 'auto' : undefined);
+  const next: PageDesign = lookDesign(
+    look,
+    design.scheme === 'auto' ? 'auto' : undefined
+  );
+  // The look brings its fonts; the creator's uploaded fonts and text size
+  // stay, as neither is part of a look (C11).
+  if (design.fonts) next.fonts = design.fonts;
+  if (design.textSize) next.textSize = design.textSize;
   return design.background
     ? fitBackground({ ...next, background: design.background })
     : next;
@@ -480,8 +505,192 @@ export function designFont(design: PageDesign): DesignFontId | undefined {
 export function withFont(design: PageDesign, id: DesignFontId): PageDesign {
   const font = DESIGN_FONTS.find((one) => one.id === id);
   if (!font) return design;
-  return { ...design, font: font.font, displayFont: font.display ?? font.font };
+  // A pair's display font is the heading font too (C11).
+  const next: PageDesign = {
+    ...design,
+    font: font.font,
+    displayFont: font.display ?? font.font,
+  };
+  if (font.display) next.headingFont = font.display;
+  else delete next.headingFont;
+  return next;
 }
+
+/*
+ * Type on the page (C11): a font for words and one for headings, each from
+ * @levuche/ui's list of fonts devices already have or one the creator
+ * uploaded, and a text size. A design that never chose them draws as before:
+ * headings follow the page's font, at the size every page had.
+ */
+
+/** A font a design can use: one from the list, or one the creator uploaded. */
+export type DesignFontChoice = {
+  /** A SITE_FONTS id, or an uploaded font's name. */
+  id: string;
+  label: string;
+  stack: string;
+  own: boolean;
+};
+
+/** The families of the fonts the creator uploaded, in the order added. */
+export function ownFontNames(design: PageDesign): string[] {
+  return [...new Set((design.fonts ?? []).map((face) => face.family))];
+}
+
+/** Every font the design can pick for words or headings. */
+export function designFontChoices(design: PageDesign): DesignFontChoice[] {
+  return [
+    ...SITE_FONTS.map(({ id, label, stack }) => ({
+      id,
+      label,
+      stack,
+      own: false,
+    })),
+    ...ownFontNames(design).map((name) => ({
+      id: name,
+      label: name,
+      stack: siteFontStack(name),
+      own: true,
+    })),
+  ];
+}
+
+/** The font list for a choice: a SITE_FONTS id or an uploaded font's name. */
+export function fontStackFor(
+  design: PageDesign,
+  choice: string
+): string | undefined {
+  const listed = siteFont(choice);
+  if (listed) return listed.stack;
+  return ownFontNames(design).includes(choice)
+    ? siteFontStack(choice)
+    : undefined;
+}
+
+/** Which choice a font list is, if it's one of the design's choices. */
+function choiceOf(design: PageDesign, stack: string | undefined) {
+  if (!stack) return undefined;
+  const listed = SITE_FONTS.find((one) => one.stack === stack);
+  if (listed) return listed.id;
+  const family = firstFontFamily(stack);
+  return family && ownFontNames(design).includes(family) ? family : undefined;
+}
+
+/** The font for words, as a choice; undefined for the app's own font. */
+export function designBodyFont(design: PageDesign): string | undefined {
+  return choiceOf(design, design.font ?? baseOf(design).font);
+}
+
+/**
+ * The font for headings, as a choice, or null when headings follow the
+ * font for words.
+ */
+export function designHeadingFont(design: PageDesign): string | null {
+  return design.headingFont
+    ? (choiceOf(design, design.headingFont) ?? null)
+    : null;
+}
+
+/** The text size: compact, normal or large. */
+export function designTextSize(design: PageDesign): SiteTextSize {
+  return design.textSize ?? 'normal';
+}
+
+/**
+ * The design with another font for words. Headings keep their own font,
+ * or follow this one; so do words set apart, as one font for everything.
+ */
+export function withBodyFont(design: PageDesign, choice: string): PageDesign {
+  const stack = fontStackFor(design, choice);
+  if (!stack) return design;
+  return { ...design, font: stack, displayFont: design.headingFont ?? stack };
+}
+
+/**
+ * The design with another font for headings, or with headings back on the
+ * font for words (null). Words set apart take the heading font too.
+ */
+export function withHeadingFont(
+  design: PageDesign,
+  choice: string | null
+): PageDesign {
+  const next: PageDesign = { ...design };
+  if (choice === null) {
+    delete next.headingFont;
+    const font = design.font ?? baseOf(design).font;
+    if (font) next.displayFont = font;
+    else delete next.displayFont;
+    return next;
+  }
+  const stack = fontStackFor(design, choice);
+  if (!stack) return design;
+  return { ...next, headingFont: stack, displayFont: stack };
+}
+
+/** The design at another text size; normal is every page's own. */
+export function withTextSize(
+  design: PageDesign,
+  size: SiteTextSize
+): PageDesign {
+  const next: PageDesign = { ...design };
+  if (size === 'normal') delete next.textSize;
+  else next.textSize = size;
+  return next;
+}
+
+/**
+ * The design with one more uploaded font file, at most MAX_FONT_FACES. A
+ * file for the same name, weight and style takes the old one's place.
+ * Picking it for words or headings is a separate step.
+ */
+export function withOwnFont(
+  design: PageDesign,
+  face: SiteFontFace
+): PageDesign {
+  const [clean] = cleanFontFaces([face]).filter((one) =>
+    isFontAddress(one.src)
+  );
+  if (!clean) return design;
+  const others = (design.fonts ?? []).filter(
+    (one) =>
+      !(
+        one.family === clean.family &&
+        one.weight === clean.weight &&
+        one.weightTo === clean.weightTo &&
+        one.style === clean.style
+      )
+  );
+  if (others.length >= MAX_FONT_FACES) return design;
+  return { ...design, fonts: [...others, clean] };
+}
+
+/**
+ * The design without one uploaded font file. When its name has no file
+ * left, words or headings that used it go back to the look's font.
+ */
+export function withoutOwnFont(design: PageDesign, src: string): PageDesign {
+  const fonts = (design.fonts ?? []).filter((face) => face.src !== src);
+  let next: PageDesign = { ...design, fonts };
+  if (!fonts.length) delete next.fonts;
+  const gone = ownFontNames(design).filter(
+    (name) => !ownFontNames(next).includes(name)
+  );
+  const uses = (stack?: string) =>
+    Boolean(stack && gone.includes(firstFontFamily(stack) ?? ''));
+  if (uses(next.headingFont)) next = withHeadingFont(next, null);
+  if (uses(next.font)) {
+    delete next.font;
+    const base = baseOf(next);
+    if (base.font) next.font = base.font;
+    next.displayFont = next.headingFont ?? next.font;
+    if (!next.displayFont) delete next.displayFont;
+  }
+  return next;
+}
+
+/** How many more font files the design can take. */
+export const fontRoom = (design: PageDesign) =>
+  MAX_FONT_FACES - (design.fonts?.length ?? 0);
 
 /**
  * The colours the page shows: the design's own over its look's. For a page
@@ -987,4 +1196,15 @@ export function designTheme(design: PageDesign): SiteTheme {
     ...(Object.keys(colors).length ? { colors } : {}),
     ...(Object.keys(darkColors).length ? { darkColors } : {}),
   };
+}
+
+/**
+ * The uploaded font files a page starts loading with its first answer
+ * (C11): at most one for its words and one for its headings, the upright
+ * file nearest regular weight. Fonts from the device's own list load
+ * nothing, so a page without uploaded fonts preloads nothing.
+ */
+export function pageFontPreloads(design: PageDesign) {
+  const theme = designTheme(design);
+  return fontPreloads(theme.fonts ?? [], [theme.font, theme.headingFont]);
 }

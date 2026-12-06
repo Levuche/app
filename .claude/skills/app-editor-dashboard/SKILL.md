@@ -340,7 +340,14 @@ what's my link. Visits and clicks join as a fourth with #27.
   lays the design over its look and a look's own display font, like
   Bold's, would otherwise stay on headings; `designFont` matches font and
   display, so Bold reads as "Heavy and plain"; ids reach agents'
-  `set_design` too)
+  `set_design` too). C11 replaced the font tiles with `FontFields`
+  (`font-fields.tsx`, `[data-design-type]`): Headings and Words selects
+  over ui's `SITE_FONTS` and "Your fonts", Text size radios, and "Your own
+  fonts" (upload through `fontUploader`, a POST of the raw file to
+  `/api/sites/<ws>/fonts`). `withBodyFont`, `withHeadingFont` (null:
+  headings follow words), `withTextSize`, `withOwnFont`, `withoutOwnFont`;
+  `withFont` still maps an old preset onto the pair (a pair sets
+  `headingFont`, a single font removes it)
   and the frame. Design saves through `saveDesign` (debounced on the
   `'design'` timer key) into `sites.theme`; the frame through
   `savePageFrame` into `pages.frame`. Both go live with the next publish.
@@ -416,8 +423,10 @@ what's my link. Visits and clicks join as a fourth with #27.
   helpers take a `DesignVersion` and change one version (`inVersion`), and
   the editor's `version` state picks it: "Colours for" (`[data-design-versions]`)
   and the preview, drawn with ui's `schemeTheme(theme, version)`. `withLook`
-  keeps auto and otherwise takes the look's own light or dark. Fonts are device stacks only (the
-  live CSP allows no font files). `serve.ts` and the share picture still
+  keeps auto and otherwise takes the look's own light or dark. Fonts are device stacks, or
+  files the creator uploaded to the app's `/fonts/` (the live CSP allows
+  font files from the app's origin only; `readDesign` keeps `fonts` only at
+  `isFontAddress`). `serve.ts` and the share picture still
   read the raw theme.
 
 Owner's picks (30 Nov 2026): sections open in place, one Add, Publish as a

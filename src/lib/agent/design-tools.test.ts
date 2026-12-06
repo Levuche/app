@@ -15,8 +15,14 @@ import { getPlatformProxy } from 'wrangler';
 import '../../test/load-ui.ts';
 import { siteStore } from '../db.ts';
 
-const { designTools, getDesign, setDesign, setPageLayout, setSharing } =
-  await import('./design-tools.ts');
+const {
+  designTools,
+  getDesign,
+  setDesign,
+  setPageLayout,
+  setSharing,
+  uploadFont,
+} = await import('./design-tools.ts');
 const { readDesign } = await import('../design.ts');
 const { fileUrl } = await import('../files.ts');
 const { appUrl } = await import('../site.ts');
@@ -349,5 +355,148 @@ test('the Publish screen lists the design, layout and sharing an agent changed',
       ['Home', 'layout'],
       ['Search and sharing, and link tagging', 'site'],
     ]
+  );
+});
+
+/* Type on the page (C11). */
+
+type TypeDesign = Design & {
+  body_font: string | null;
+  heading_font: string | null;
+  text_size: string;
+  own_fonts: { name: string; files: { weight: unknown; style: string }[] }[];
+};
+
+test('set_design picks fonts for words and headings, and a text size', async () => {
+  const listed = await call<{
+    choices: { font_list: { font: string }[]; text_sizes: string[] };
+  }>(getDesign, { site_id: MINE });
+  assert.ok(listed.choices.font_list.length >= 15);
+  assert.deepEqual(listed.choices.text_sizes, ['compact', 'normal', 'large']);
+  const { design } = await call<{ design: TypeDesign }>(setDesign, {
+    site_id: MINE,
+    body_font: 'humanist',
+    heading_font: 'slab',
+    text_size: 'large',
+  });
+  assert.equal(design.body_font, 'humanist');
+  assert.equal(design.heading_font, 'slab');
+  assert.equal(design.text_size, 'large');
+  // Headings back on the font for words, and the size back to normal.
+  const back = await call<{ design: TypeDesign }>(setDesign, {
+    site_id: MINE,
+    heading_font: null,
+    text_size: 'normal',
+  });
+  assert.equal(back.design.heading_font, null);
+  assert.equal(back.design.text_size, 'normal');
+  const site = await store().current();
+  assert.ok(site);
+  const saved = readDesign(await store().theme(site.id));
+  assert.equal(saved.headingFont, undefined);
+  assert.equal(saved.textSize, undefined);
+  for (const input of [
+    { site_id: MINE, body_font: 'Comic Sans' },
+    { site_id: MINE, heading_font: 'x; } h1 { display: none' },
+    { site_id: MINE, text_size: 'huge' },
+    { site_id: MINE, font: 'book', body_font: 'humanist' },
+  ])
+    await fails(setDesign, input, 'invalid_arguments');
+});
+
+/** An R2 bucket in memory. */
+function memoryBucket() {
+  const objects = new Map<string, Uint8Array>();
+  return {
+    objects,
+    async put(key: string, value: Uint8Array) {
+      objects.set(key, value);
+    },
+    async get() {
+      return null;
+    },
+    async delete(keys: string | string[]) {
+      for (const key of [keys].flat()) objects.delete(key);
+    },
+  };
+}
+
+/** A small WOFF2 file, as base64: its header, which gives its length. */
+function woff2() {
+  const bytes = new Uint8Array(100);
+  bytes.set([0x77, 0x4f, 0x46, 0x32, 0, 1, 0, 0, 0, 0, 0, 100, 0, 3]);
+  return btoa(String.fromCharCode(...bytes));
+}
+
+test('upload_font keeps a font file and adds it to the design', async () => {
+  const bucket = memoryBucket();
+  const withFiles = () =>
+    ({ ...(ctx() as object), custom: { db, files: bucket } }) as never;
+  const send = async (input: object) =>
+    (await uploadFont.execute(
+      { site_id: MINE, data: woff2(), ...input } as never,
+      withFiles()
+    )) as { design: TypeDesign };
+  const first = await send({ name: 'Inter Tight', weight: 'variable' });
+  assert.deepEqual(first.design.own_fonts, [
+    { name: 'Inter Tight', files: [{ weight: '100 to 900', style: 'normal' }] },
+  ]);
+  assert.equal(bucket.objects.size, 1);
+  // Sent again, it replaces its own face rather than adding a second.
+  const again = await send({ name: 'Inter Tight', weight: 'variable' });
+  assert.equal(again.design.own_fonts[0].files.length, 1);
+  // Then set_design picks it by name.
+  const picked = await call<{ design: TypeDesign }>(setDesign, {
+    site_id: MINE,
+    heading_font: 'Inter Tight',
+  });
+  assert.equal(picked.design.heading_font, 'Inter Tight');
+  const site = await store().current();
+  assert.ok(site);
+  const saved = readDesign(await store().theme(site.id));
+  assert.match(saved.headingFont ?? '', /^'Inter Tight', /);
+  assert.match(saved.fonts?.[0].src ?? '', new RegExp(`^${appUrl}/fonts/`));
+
+  for (const input of [
+    { name: 'Inter"}body{x', weight: '400' },
+    { name: 'Inter', weight: 'heavy' },
+    { name: 'Inter', weight: '400', data: 'not base64!' },
+  ])
+    await assert.rejects(
+      async () =>
+        uploadFont.execute(
+          { site_id: MINE, data: woff2(), ...input } as never,
+          withFiles()
+        ),
+      (error: unknown) =>
+        error instanceof McpToolError && error.code === 'invalid_arguments'
+    );
+  await assert.rejects(
+    async () =>
+      uploadFont.execute(
+        {
+          site_id: MINE,
+          data: btoa('<svg xmlns="http://www.w3.org/2000/svg"/>'.repeat(3)),
+          name: 'Inter',
+          weight: '400',
+        } as never,
+        withFiles()
+      ),
+    (error: unknown) =>
+      error instanceof McpToolError && error.code === 'invalid_font'
+  );
+  await assert.rejects(
+    async () =>
+      uploadFont.execute(
+        {
+          site_id: VIEWING,
+          data: woff2(),
+          name: 'Inter',
+          weight: '400',
+        } as never,
+        withFiles()
+      ),
+    (error: unknown) =>
+      error instanceof McpToolError && error.code === 'forbidden'
   );
 });

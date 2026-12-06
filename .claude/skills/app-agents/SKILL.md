@@ -197,6 +197,10 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   the kit's `fetchPublicUrl` or a raw fetch. Fetching counts on
   `LINK_LIMITER`; `upload_picture` needs a `request_key`
   (`agent_uploads`). The tool context's `files` is the R2 bucket.
+  Fonts come in through `upload_font` (C11): base64 `data`, a `name`, a
+  `weight` and `italic`, kept with `keepFont` and added to the design with
+  `withOwnFont`; `set_design` then picks it by name as `body_font` or
+  `heading_font` (with `text_size`; `font` can't be sent with either).
 - **Every tool goes in `catalog.ts`** (`agentTools`, and a group in
   `GROUP_OF`), never straight into `stack.ts`: the public list at
   `GET /api/agent/tools` and levuche.com/agents/tools read it, and

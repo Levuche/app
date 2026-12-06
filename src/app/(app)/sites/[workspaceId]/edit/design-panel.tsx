@@ -17,10 +17,8 @@ import {
   ACCENT_PRESETS,
   accentMoved,
   BACKGROUND_PRESETS,
-  DESIGN_FONTS,
   DESIGN_SCHEMES,
   designColors,
-  designFont,
   designPageBackground,
   designPicture,
   designScheme,
@@ -43,7 +41,6 @@ import {
   readableOn,
   withAccent,
   withBackground,
-  withFont,
   withGlowCorner,
   withGradientAngle,
   withGradientMove,
@@ -57,6 +54,7 @@ import {
   withScheme,
 } from '@/lib/design';
 import type { PageFrame } from '@/lib/page-layout';
+import { FontFields, type UploadFont } from './font-fields';
 
 /** A tile for one choice: a hidden radio, drawn as the whole tile. */
 const tile =
@@ -86,7 +84,8 @@ const VERSIONS: { value: DesignVersion; label: string }[] = [
 /**
  * The editor's Design tab (#3): how the whole page looks, top to bottom in
  * the order people decide. A ready-made look first, then light, dark or the
- * visitor's device, two colours, the font and the layout on bigger screens.
+ * visitor's device, two colours, fonts and text size (C11, with fonts the
+ * creator uploads through `uploadFont`) and the layout on bigger screens.
  * Each change shows in the preview at once and saves as the draft; the
  * editor does the saving.
  *
@@ -101,6 +100,7 @@ export function DesignPanel({
   readOnly,
   version,
   upload,
+  uploadFont,
   onDesign,
   onFrame,
   onVersion,
@@ -110,6 +110,7 @@ export function DesignPanel({
   readOnly: boolean;
   version: DesignVersion;
   upload?: UploadPicture;
+  uploadFont?: UploadFont;
   onDesign: (design: PageDesign) => void;
   onFrame: (frame: PageFrame) => void;
   onVersion: (version: DesignVersion) => void;
@@ -128,7 +129,6 @@ export function DesignPanel({
   const darkPage =
     readableOn((colors.bg && colorHex(colors.bg)) || pageFallback) ===
     '#ffffff';
-  const font = designFont(design);
   const corner = glowCorner(design);
   const angle = gradientAngle(design);
   const moves = gradientMoves(design);
@@ -545,42 +545,12 @@ export function DesignPanel({
         ) : null}
       </fieldset>
 
-      <fieldset disabled={readOnly} className="m-0 border-0 p-0">
-        <legend className={`${legend} mb-3`}>Font</legend>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {DESIGN_FONTS.map((one) => (
-            <label key={one.id} className="relative" data-font={one.id}>
-              <input
-                type="radio"
-                name="design-font"
-                value={one.id}
-                checked={font === one.id}
-                onChange={() => onDesign(withFont(design, one.id))}
-                className="peer sr-only"
-              />
-              <span className={`${tile} items-start`}>
-                <span aria-hidden className="flex items-baseline gap-1.5">
-                  <span
-                    className="text-title leading-none font-bold"
-                    style={{ fontFamily: one.display ?? one.font }}
-                  >
-                    Aa
-                  </span>
-                  {one.display ? (
-                    <span
-                      className="text-lv-text-2 leading-none"
-                      style={{ fontFamily: one.font }}
-                    >
-                      Aa
-                    </span>
-                  ) : null}
-                </span>
-                <span className="font-semibold">{one.label}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <FontFields
+        design={design}
+        readOnly={readOnly}
+        upload={uploadFont}
+        onDesign={onDesign}
+      />
 
       <fieldset disabled={readOnly} className="m-0 border-0 p-0">
         <legend className={legend}>Layout on tablets and computers</legend>

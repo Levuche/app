@@ -21,6 +21,8 @@ import {
   finish,
   inAppBrowser,
   pickEncoding,
+  SECURITY_HEADERS,
+  securityHeaders,
   sitemapXml,
 } from './visitor.ts';
 
@@ -159,6 +161,11 @@ test('a live site serves its published home page, cached by version', async () =
   assert.match(
     first.headers.get('Content-Security-Policy') ?? '',
     /default-src 'none'/
+  );
+  // Uploaded fonts load from the app, and from nowhere else (C11).
+  assert.match(
+    first.headers.get('Content-Security-Policy') ?? '',
+    /; font-src https:\/\/app\.levuche\.com;/
   );
   assert.equal(first.headers.get('Set-Cookie'), null);
   assert.equal(first.headers.get('X-Robots-Tag'), null);
@@ -1115,4 +1122,24 @@ test('stats keep only a rough device and the referrer’s host', () => {
   assert.equal(referrerHost('android-app://com.google.android.gm/'), '');
   assert.equal(referrerHost('not an address'), '');
   assert.equal(referrerHost(null), '');
+});
+
+test('the page takes fonts from the app only, and nothing else changes', () => {
+  const policy = (app: string) =>
+    securityHeaders(app)['Content-Security-Policy'];
+  assert.equal(
+    policy('https://app-dev.levuche.com/somewhere'),
+    SECURITY_HEADERS['Content-Security-Policy'].replace(
+      "style-src 'unsafe-inline'",
+      "style-src 'unsafe-inline'; font-src https://app-dev.levuche.com"
+    )
+  );
+  // An address that isn't one leaves fonts blocked, as before.
+  for (const app of ['', 'not an address', 'javascript:alert(1)'])
+    assert.equal(policy(app), SECURITY_HEADERS['Content-Security-Policy']);
+  const fonts = securityHeaders('https://app.levuche.com');
+  for (const name of Object.keys(SECURITY_HEADERS))
+    if (name !== 'Content-Security-Policy')
+      assert.equal(fonts[name], SECURITY_HEADERS[name], name);
+  assert.equal(Object.keys(fonts).length, Object.keys(SECURITY_HEADERS).length);
 });

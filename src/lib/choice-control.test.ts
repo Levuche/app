@@ -51,6 +51,8 @@ test('the shared look is drawn as buttons, pictures and swatches', () => {
     align: 'icons',
     shadow: 'icons',
     surface: 'group',
+    // The font list is long, so it keeps the browser's list (C11).
+    headingFont: 'select',
     hideOn: 'many',
   });
 });

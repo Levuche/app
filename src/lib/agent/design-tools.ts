@@ -1,6 +1,7 @@
 // The tools an AI agent changes a site's design and page settings with
 // (docs/AGENTS.md): the Design tab's choices (a ready-made look, light or
-// dark, two colours, a font, a page background), a page's layout on bigger
+// dark, two colours, fonts for words and headings, a text size, a page
+// background, and fonts the creator uploads), a page's layout on bigger
 // screens, and the search and sharing words. Each one does what the editor
 // does, through the same helpers in src/lib/design.ts, and checks strictly:
 // a value the editor doesn't offer is an error the agent can fix. All of it
@@ -11,21 +12,34 @@ import {
   McpToolError,
   type McpToolContext,
 } from '@buildbase/sdk/mcp';
-import { SITE_LOOK_NAMES, SITE_LOOKS, type SiteLookName } from '@levuche/ui';
+import {
+  SITE_FONTS,
+  SITE_LOOK_NAMES,
+  SITE_LOOKS,
+  SITE_TEXT_SIZES,
+  type SiteLookName,
+  type SiteTextSize,
+} from '@levuche/ui';
 import type { AgentChange } from '../db.ts';
 import {
   DESIGN_FONTS,
   DESIGN_SCHEMES,
+  designBodyFont,
   designColors,
   designFont,
+  designFontChoices,
+  designHeadingFont,
   designPageBackground,
   designPicture,
   designScheme,
+  designTextSize,
+  fontRoom,
   GLOW_CORNERS,
   glowCorner,
   GRADIENT_ANGLES,
   gradientAngle,
   hasOwnColors,
+  ownFontNames,
   PAGE_BACKGROUNDS,
   type PageDesign,
   PICTURE_COVERS,
@@ -36,9 +50,11 @@ import {
   pickedAccent,
   withAccent,
   withBackground,
+  withBodyFont,
   withFont,
   withGlowCorner,
   withGradientAngle,
+  withHeadingFont,
   withLook,
   withLookColors,
   withPageBackground,
@@ -46,8 +62,25 @@ import {
   withPictureCover,
   withPicturePosition,
   withScheme,
+  withOwnFont,
+  withTextSize,
 } from '../design.ts';
-import { fileUrl, isFileId, keptFiles } from '../files.ts';
+import {
+  fileUrl,
+  isFileId,
+  keepFont,
+  keptFiles,
+  sweepFiles,
+} from '../files.ts';
+import { cleanFontName, fontFace } from '../font-faces.ts';
+import {
+  FONT_WEIGHTS,
+  type FontWeightId,
+  MAX_FONT_BYTES,
+  MAX_SITE_FONTS,
+} from '../fonts.ts';
+import { megabytes, SITE_STORAGE_BYTES } from '../pictures.ts';
+import { pictureBytes } from './picture-tool.ts';
 import { PAGE_FRAMES, type PageFrame } from '../page-layout.ts';
 import {
   cleanShareText,
@@ -83,6 +116,12 @@ const CHOICES = {
   })),
   schemes: DESIGN_SCHEMES.map(({ id, hint }) => ({ scheme: id, shows: hint })),
   fonts: DESIGN_FONTS.map(({ id, label }) => ({ font: id, name: label })),
+  font_list: SITE_FONTS.map(({ id, label, kind }) => ({
+    font: id,
+    name: label,
+    kind,
+  })),
+  text_sizes: [...SITE_TEXT_SIZES],
   backgrounds: [
     ...PAGE_BACKGROUNDS.map(({ id, hint }) => ({
       background: id,
@@ -137,6 +176,21 @@ function designAnswer(design: PageDesign) {
     look: design.look ?? null,
     scheme,
     font: designFont(design) ?? null,
+    body_font: designBodyFont(design) ?? null,
+    heading_font: designHeadingFont(design),
+    text_size: designTextSize(design),
+    own_fonts: ownFontNames(design).map((name) => ({
+      name,
+      files: (design.fonts ?? [])
+        .filter((face) => face.family === name)
+        .map((face) => ({
+          weight:
+            face.weight === face.weightTo
+              ? face.weight
+              : `${face.weight} to ${face.weightTo}`,
+          style: face.style ?? 'normal',
+        })),
+    })),
     colours:
       scheme === 'auto'
         ? { light: colours('light'), dark: colours('dark') }
@@ -196,7 +250,7 @@ export const getDesign = defineMcpTool<never, AgentContext>({
   name: 'get_design',
   title: 'Read a site’s design',
   description:
-    'Reads the site’s design as the editor’s Design tab shows it (look, light or dark, font, colours, page background), each page’s layout, the home page’s search and sharing words, and every choice set_design, set_page_layout and set_sharing take.',
+    'Reads the site’s design as the editor’s Design tab shows it (look, light or dark, fonts, text size, colours, page background), each page’s layout, the home page’s search and sharing words, and every choice set_design, set_page_layout and set_sharing take.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -237,7 +291,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
   name: 'set_design',
   title: 'Change a site’s design',
   description:
-    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, font and shapes, so send look first and colours after if you want both. Colours stay readable: words are moved just enough to read on them. Saved in the draft; the creator publishes. Call get_design for the choices.',
+    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, fonts and shapes; colours and fonts sent with it go over it. Colours stay readable: words are moved just enough to read on them. Saved in the draft; the creator publishes. Call get_design for the choices.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -248,7 +302,28 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         enum: ids(DESIGN_SCHEMES),
         description: 'Light, dark, or as each visitor’s device is set (auto).',
       },
-      font: { type: 'string', enum: ids(DESIGN_FONTS) },
+      font: {
+        type: 'string',
+        enum: ids(DESIGN_FONTS),
+        description:
+          'A ready font or pair, as before. body_font and heading_font pick each on its own.',
+      },
+      body_font: {
+        type: 'string',
+        description:
+          'The font for words: a font from get_design’s font_list, or the name of one of own_fonts.',
+      },
+      heading_font: {
+        type: ['string', 'null'],
+        description:
+          'The font for headings, as body_font takes it. null puts headings back on the font for words.',
+      },
+      text_size: {
+        type: 'string',
+        enum: [...SITE_TEXT_SIZES],
+        description:
+          'The size of all words on the page. Normal is every page’s own; sizes follow the visitor’s own text size.',
+      },
       buttons_and_links: {
         type: 'string',
         description:
@@ -301,6 +376,9 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'look',
       'scheme',
       'font',
+      'body_font',
+      'heading_font',
+      'text_size',
       'buttons_and_links',
       'page',
       'version',
@@ -331,6 +409,14 @@ export const setDesign = defineMcpTool<never, AgentContext>({
     check(
       !has('font') || oneOf(ids(DESIGN_FONTS), sent.font),
       'font is one of get_design’s fonts.'
+    );
+    check(
+      !(has('font') && (has('body_font') || has('heading_font'))),
+      'Send font, or body_font and heading_font, not both.'
+    );
+    check(
+      !has('text_size') || oneOf(SITE_TEXT_SIZES, sent.text_size),
+      'text_size is compact, normal or large.'
     );
     for (const key of ['buttons_and_links', 'page'] as const)
       check(
@@ -389,6 +475,29 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         design,
         sent.font as (typeof DESIGN_FONTS)[number]['id']
       );
+    // A look may bring its fonts, so these come after it.
+    const fontChoice = (value: unknown) =>
+      typeof value === 'string' &&
+      designFontChoices(design).some((one) => one.id === value);
+    check(
+      !has('body_font') || fontChoice(sent.body_font),
+      'body_font is a font from get_design’s font_list, or the name of one of own_fonts.'
+    );
+    check(
+      !has('heading_font') ||
+        sent.heading_font === null ||
+        fontChoice(sent.heading_font),
+      'heading_font is a font from get_design’s font_list, the name of one of own_fonts, or null.'
+    );
+    if (has('body_font') && fontChoice(sent.body_font))
+      design = withBodyFont(design, sent.body_font as string);
+    if (has('heading_font'))
+      design = withHeadingFont(
+        design,
+        sent.heading_font === null ? null : (sent.heading_font as string)
+      );
+    if (has('text_size') && oneOf(SITE_TEXT_SIZES, sent.text_size))
+      design = withTextSize(design, sent.text_size as SiteTextSize);
 
     if (sent.background === 'picture') {
       const src = sent.picture as string;
@@ -477,6 +586,141 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       site_id: sent.site_id,
       design: designAnswer(saved),
       next: 'Saved in the draft. Call publish_site when the page is ready, so the creator can publish it.',
+    };
+  },
+});
+
+/** The longest base64 a font of MAX_FONT_BYTES takes, with room. */
+const MAX_FONT_DATA = Math.ceil(MAX_FONT_BYTES / 3) * 4 + 100;
+
+const FONT_REFUSED = {
+  'wrong-type': 'That file isn’t a WOFF2, WOFF, TTF or OTF font.',
+  'too-big': `The font is bigger than ${megabytes(MAX_FONT_BYTES)}.`,
+  'too-many': `The site has ${MAX_SITE_FONTS} font files. The creator can remove fonts they don’t use in Levuche, then publish.`,
+  full: `The site’s pictures and fonts are using all of its ${megabytes(SITE_STORAGE_BYTES)}.`,
+} as const;
+
+export const uploadFont = defineMcpTool<never, AgentContext>({
+  name: 'upload_font',
+  title: 'Add a font to the design',
+  description: `Keeps a font file in the site’s own storage and adds it to the design’s own_fonts, for set_design’s body_font or heading_font. Send the file as data (base64): WOFF2, WOFF, TTF or OTF, at most ${megabytes(MAX_FONT_BYTES)}. Send one file for each weight and style, or one variable font for every weight. Use only a font the creator may use on the web. A file for the same name, weight and style replaces the old one.`,
+  inputSchema: {
+    type: 'object',
+    properties: {
+      site_id: siteIdInput,
+      data: {
+        type: 'string',
+        description: 'The font file as base64.',
+        maxLength: MAX_FONT_DATA,
+      },
+      name: {
+        type: 'string',
+        description:
+          'The font’s name, as "Inter Tight": up to 40 letters, numbers, spaces or hyphens.',
+        maxLength: 40,
+      },
+      weight: {
+        type: 'string',
+        enum: FONT_WEIGHTS.map((one) => one.id),
+        description:
+          'The weight the file is for, as 400 for regular or 700 for bold, or variable for every weight.',
+      },
+      italic: { type: 'boolean', description: 'Whether the file is italic.' },
+    },
+    required: ['site_id', 'data', 'name', 'weight'],
+    additionalProperties: false,
+  },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  requiredScopes: [SCOPES.edit],
+  async execute(input, ctx) {
+    const sent = inputOf(input, [
+      'site_id',
+      'data',
+      'name',
+      'weight',
+      'italic',
+    ]);
+    const problems: string[] = [];
+    const family = cleanFontName(sent.name);
+    if (!family)
+      problems.push(
+        'name is up to 40 letters, numbers, spaces or hyphens, starting with a letter or number.'
+      );
+    const weight = FONT_WEIGHTS.find((one) => one.id === sent.weight);
+    if (!weight) problems.push('weight is one of 100 to 900, or variable.');
+    if (sent.italic !== undefined && typeof sent.italic !== 'boolean')
+      problems.push('italic is true or false.');
+    const bytes =
+      typeof sent.data === 'string' && sent.data.length <= MAX_FONT_DATA
+        ? pictureBytes(sent.data)
+        : null;
+    if (!bytes)
+      problems.push(
+        `data is the font file as base64, at most ${megabytes(MAX_FONT_BYTES)}.`
+      );
+    if (problems.length) invalid(problems, 'The font');
+
+    const site = await openSite(ctx, sent.site_id, true);
+    const { db, files } = ctx.custom;
+    if (!files)
+      throw new McpToolError('Fonts can’t be kept here right now.', {
+        code: 'not_available',
+      });
+    const before = readDesign(await site.store.theme(site.site.id));
+    const replaces = (before.fonts ?? []).some(
+      (face) =>
+        face.family === family &&
+        face.weight === weight!.from &&
+        face.weightTo === weight!.to &&
+        face.style === (sent.italic ? 'italic' : 'normal')
+    );
+    if (!replaces && fontRoom(before) <= 0)
+      invalid(
+        [
+          'The design has as many font files as it can take. The creator can remove one in the Design tab.',
+        ],
+        'The font'
+      );
+    // A good moment to clear out files nothing uses any more.
+    await sweepFiles(db, files, site.site.id);
+    const kept = await keepFont(db, files, {
+      siteId: site.site.id,
+      by: agentActor(ctx).userId,
+      bytes: bytes!,
+    });
+    if ('error' in kept)
+      throw new McpToolError(FONT_REFUSED[kept.error], {
+        code: kept.error === 'full' ? 'storage_full' : 'invalid_font',
+      });
+    const design = readDesign(
+      withOwnFont(
+        before,
+        fontFace({
+          id: kept.font.id,
+          format: kept.font.format,
+          family: family!,
+          weight: weight!.id as FontWeightId,
+          italic: sent.italic === true,
+        })
+      )
+    );
+    if (!(await site.store.setTheme(site.site.id, design)))
+      throw new McpToolError('This site can’t be changed now.', {
+        code: 'conflict',
+      });
+    await noteChange(ctx, site, {
+      pageId: (await homePage(site)).id,
+      action: 'design',
+    });
+    return {
+      site_id: sent.site_id,
+      design: designAnswer(design),
+      next: `Send body_font or heading_font "${family}" with set_design to use it. Saved in the draft; the creator publishes.`,
     };
   },
 });
@@ -626,4 +870,10 @@ export const setSharing = defineMcpTool<never, AgentContext>({
 });
 
 /** The design and page-settings tools; stack.ts serves them. */
-export const designTools = [getDesign, setDesign, setPageLayout, setSharing];
+export const designTools = [
+  getDesign,
+  setDesign,
+  uploadFont,
+  setPageLayout,
+  setSharing,
+];

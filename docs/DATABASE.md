@@ -52,8 +52,9 @@ to do beyond the draft and each creator's Ask or Allow choice per group, `0014_a
 copied in, by their request key ([AGENTS.md](AGENTS.md)), and
 `0017_selling.sql` for selling's records and switches (#186),
 `0018_terms_fee_versions.sql` for the fee kept with a Seller terms consent
-(#198), and `0019_video_covers.sql` for the copies of YouTube's covers kept
-at publish (#262):
+(#198), `0019_video_covers.sql` for the copies of YouTube's covers kept
+at publish (#262), and `0021_site_fonts.sql` for fonts creators upload
+(C11):
 
 | Table                | One row per                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -66,6 +67,7 @@ at publish (#262):
 | `reports`            | visitor's report: reason, details and a copy of the live version at that moment                                                                          |
 | `moderation_log`     | pause, unpause, closed reports or creator's appeal: who, when and why                                                                                    |
 | `files`              | uploaded picture: its site, type, size in bytes and pixels; the bytes are in R2                                                                          |
+| `site_fonts`         | uploaded font: its site, kind (WOFF2, WOFF, TrueType or OpenType) and size in bytes; the bytes are in R2 under `fonts/<id>`                              |
 | `uploads`            | upload address not yet used: the hash of its token, the site, type and size promised                                                                     |
 | `policies`           | policy a creator writes: its kind, place in the footer, and when it was removed                                                                          |
 | `policy_versions`    | policy's draft (at most one) or published version: title, address, text, note                                                                            |

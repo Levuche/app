@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0019, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0021, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -33,6 +33,7 @@ payment details.
 | `0017_selling`              | #186. Insert-only (triggers abort UPDATE and DELETE): `consents` (site, user, kind `seller-terms`, doc slug, version, sha256 `text_hash`, `accepted_at`, 2-letter country or NULL, `via` CHECK `dashboard`), `sale_confirmations` (a Put on sale press: block, item, variant, price, amount in minor units, lower-case currency, type, `fee_rule_hash`, `terms_version`, user), `buyer_consents` (order, site, block, item, kind, wording version; UNIQUE(order, kind); no email, name, address or IP), `selling_switches` (log: `ops_flags.selling` or `sites.selling_allowed`, value, actor, at). Pins: `version_sales` (site, version, confirmation; cascades with versions). Switches: `sites.selling_allowed` (0/1, the pilot), `sites.seller_ref`, `sites.selling_holder`, `ops_flags` (only `selling`, the kill switch, seeded 0). Store: `siteStore(...).selling` (`src/lib/selling/records.ts`, reads and inserts only) and `src/lib/selling/switches.ts`. |
 | `0018_terms_fee_versions`   | #198. `consents` gains `fee_rule_hash` (sha256 hex or NULL) and `fee_rule` (Buildbase's fee rule as `feeRuleText` writes it, JSON ≤ 2000 chars, or NULL): the fee shown when the creator agreed, kept so the Home card can show "before" nets. Still insert-only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `0019_video_covers`         | #262. `video_covers` (site → `sites` ON DELETE CASCADE, YouTube `video_id` 1–64 chars, `file_id`, `created_at`; key site and video): the copy of YouTube's cover that `videoCovers` (`src/lib/video-covers.ts`) kept with `keepPicture` at publish, reused by the next publish. Read JOINed with `files`, so a swept copy drops out and is made again. `purgeDeletedSites` deletes its rows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `0021_site_fonts`           | C11. `site_fonts` (site → `sites` ON DELETE CASCADE, `format` woff2/woff/truetype/opentype, `bytes` 1–2 MB, `uploaded_by`, `created_at`): a font a creator uploaded, kept in R2 at `fonts/<id>` by `keepFont` and served at `/fonts/<id>.<ending>`. Counts toward the site's storage; `sweepFiles` removes ones no theme or version names after an hour; `purgeDeletedSites` deletes rows and keys. (0020 is taken by an open PR.)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -168,6 +169,16 @@ version or theme names, and anything under an hour old). `keptFiles(db,
 siteId, ids)` says which pictures are this site's (publish checks: one
 uploaded for another page, or gone, needs a fix). Buckets must exist
 before a deploy; turning R2 on needs the owner's card.
+
+Fonts (C11) don't use the `files` table (its CHECK allows pictures only):
+`POST /api/sites/<ws>/fonts?name&weight&italic` (raw bytes,
+`application/octet-stream`, same-origin, `SITE_EDIT`) → `keepFont(db,
+bucket, { siteId, by, bytes })` reads the kind from the header
+(`readFontFormat`: WOFF2, WOFF, TrueType, OpenType), ≤2 MB, ≤16 a site,
+room left → `fonts/<id>` + `site_fonts` row → served at
+`/fonts/<id>.<ending>` (immutable, `Access-Control-Allow-Origin: *`,
+CORP cross-origin, `CSP: sandbox`, nosniff). The name is checked by ui's
+`isSafeFontFamily`; the face goes into `sites.theme.fonts`.
 
 ## Reports and pauses
 

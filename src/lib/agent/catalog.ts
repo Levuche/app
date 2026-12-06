@@ -104,6 +104,7 @@ const GROUP_OF: Record<string, Group> = {
   reorder_sections: 'sections',
   get_design: 'design',
   set_design: 'design',
+  upload_font: 'design',
   set_page_layout: 'design',
   set_sharing: 'design',
   upload_picture: 'media',
