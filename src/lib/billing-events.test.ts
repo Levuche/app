@@ -11,6 +11,12 @@ import { after, before, test } from 'node:test';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import {
+  creatorAddress,
+  offlineEmailKey,
+  offlineMessage,
+  tellCreatorOffline,
+} from './billing-email.ts';
+import {
   billingEventLog,
   billingHold,
   type CatalogAddOn,
@@ -18,6 +24,7 @@ import {
   handleBuildbaseWebhook,
   holdWords,
   readEvent,
+  type Takedown,
 } from './billing-events.ts';
 import { siteStore } from './db.ts';
 import { pauseSite, unpauseSite } from './moderation.ts';
@@ -119,6 +126,7 @@ const send = (
   options: {
     secret?: string;
     catalog?: () => Promise<CatalogAddOn[] | null>;
+    onTakenOffline?: (takedown: Takedown) => Promise<unknown>;
   } = {}
 ) =>
   handleBuildbaseWebhook({
@@ -127,6 +135,7 @@ const send = (
     secret: 'secret' in options ? options.secret : SECRET,
     db,
     catalog: options.catalog ?? catalog,
+    onTakenOffline: options.onTakenOffline,
   });
 
 async function liveSite(workspaceId: string, handle: string) {
@@ -488,4 +497,259 @@ test('readEvent and featureOf read only what they trust', () => {
     null
   );
   assert.equal(featureOf(undefined), null);
+});
+
+// The creator's email (src/lib/billing-email.ts). Made-up key, server and
+// addresses only.
+const EMAIL_CONFIG = { serverUrl: 'https://api.example', token: 'org:secret' };
+const APP = 'https://app.example';
+
+/** A stand-in Buildbase: the workspace read and the email send. */
+function fakeBuildbase(
+  workspace: (id: string) => Response = () =>
+    Response.json({
+      createdBy: { _id: 'u-owner', email: 'owner@example.com' },
+      users: [
+        { _id: 'u-owner', email: 'owner@example.com', role: 'admin' },
+        { _id: 'u-ed', email: 'editor@example.com', role: 'editor' },
+      ],
+    }),
+  sendStatus = 202
+) {
+  const sends: { key: string; body: Record<string, unknown> }[] = [];
+  const lookups: { url: string; auth: string }[] = [];
+  const fetchFn = (async (url: string, init: RequestInit = {}) => {
+    const headers = (init.headers ?? {}) as Record<string, string>;
+    if (url.endsWith('/api/v1/server/emails/send')) {
+      sends.push({
+        key: headers['idempotency-key'],
+        body: JSON.parse(String(init.body)),
+      });
+      return new Response('{}', { status: sendStatus });
+    }
+    const match = url.match(/\/api\/workspaces\/([^/]+)$/);
+    if (match) {
+      lookups.push({ url, auth: headers.authorization });
+      return workspace(decodeURIComponent(match[1]));
+    }
+    return new Response('not found', { status: 404 });
+  }) as typeof fetch;
+  return { fetchFn, sends, lookups };
+}
+
+/** The webhook's hook, sending the email inline (the route defers it). */
+const emailing =
+  (fetchFn: typeof fetch, config: typeof EMAIL_CONFIG | null = EMAIL_CONFIG) =>
+  (takedown: Takedown) =>
+    tellCreatorOffline(db, takedown, { config, appUrl: APP, fetchFn });
+
+/** Runs `fn` with console.error and console.log quiet. */
+async function quietly<T>(fn: () => Promise<T>) {
+  const [error, log] = [console.error, console.log];
+  console.error = () => {};
+  console.log = () => {};
+  try {
+    return await fn();
+  } finally {
+    [console.error, console.log] = [error, log];
+  }
+}
+
+test('taking a live page offline emails its owner once, with the event’s key', async () => {
+  await liveSite('ws-mail-once', 'mail-once');
+  const bb = fakeBuildbase();
+  const d = refunded('ws-mail-once');
+  const answer = await quietly(() =>
+    send(d, { onTakenOffline: emailing(bb.fetchFn) })
+  );
+  assert.equal(answer.status, 200);
+  assert.equal(answer.body.outcome, 'offline');
+  assert.deepEqual(bb.lookups, [
+    {
+      url: 'https://api.example/api/workspaces/ws-mail-once',
+      auth: 'Bearer org:secret',
+    },
+  ]);
+  assert.equal(bb.sends.length, 1);
+  const [{ key, body }] = bb.sends;
+  assert.equal(key, `billing-${d.id}-creator`);
+  assert.equal(key, offlineEmailKey(d.id));
+  assert.deepEqual(body.to, { email: 'owner@example.com' });
+  assert.equal(body.subject, 'Your page mail-once.levuche.page is offline');
+  assert.match(String(body.text), /refunded or disputed/);
+  assert.match(String(body.text), /Put back online: https:\/\/app\.example$/);
+  assert.doesNotMatch(String(body.text), /ws-mail-once|evt_/);
+
+  // A retry of the same delivery sends nothing more.
+  const again = await quietly(() =>
+    send(d, { onTakenOffline: emailing(bb.fetchFn) })
+  );
+  assert.equal(again.body.duplicate, true);
+  assert.equal(bb.sends.length, 1);
+});
+
+test('no email for a page that wasn’t live, a kept or ignored event, or a pack', async () => {
+  const bb = fakeBuildbase();
+  const hook = emailing(bb.fetchFn);
+  const { store, site } = await liveSite('ws-mail-none', 'mail-none');
+  // Kept: the workspace still holds the feature.
+  const kept = await send(refunded('ws-mail-none', { reason: 'upgraded' }), {
+    onTakenOffline: hook,
+  });
+  assert.equal(kept.body.outcome, 'kept');
+  // A pack, payment.refunded and an unknown event.
+  const pack = await send(
+    refunded('ws-mail-none', {
+      offerSlug: 'media-offer',
+      offerId: 'offer-media',
+    }),
+    { onTakenOffline: hook }
+  );
+  assert.equal(pack.body.outcome, 'pack-locked');
+  const charge = await send(
+    delivery('payment.refunded', {
+      workspaceId: 'ws-mail-none',
+      fullyRefunded: true,
+    }),
+    { onTakenOffline: hook }
+  );
+  assert.equal(charge.body.outcome, 'logged');
+  const other = await send(
+    delivery('user.registered', { workspaceId: 'ws-mail-none' }),
+    { onTakenOffline: hook }
+  );
+  assert.equal(other.body.outcome, 'ignored');
+  // Held: the page was already offline.
+  assert.equal(await store.setOffline(site.id, true), true);
+  const held = await send(refunded('ws-mail-none'), { onTakenOffline: hook });
+  assert.equal(held.body.outcome, 'held');
+  assert.equal(bb.sends.length, 0);
+  assert.equal(bb.lookups.length, 0);
+});
+
+test('the webhook still answers 200 and keeps the page down when the email fails', async () => {
+  const refusing = fakeBuildbase(undefined, 429);
+  const { site } = await liveSite('ws-mail-fail', 'mail-fail');
+  const answer = await quietly(() =>
+    send(refunded('ws-mail-fail'), {
+      onTakenOffline: emailing(refusing.fetchFn),
+    })
+  );
+  assert.equal(answer.status, 200);
+  assert.equal(answer.body.outcome, 'offline');
+  assert.equal(refusing.sends.length, 1);
+  assert.equal((await siteRow(site.id))?.status, 'offline');
+
+  // Buildbase unreachable, or a hook that throws: still 200, still down.
+  const unreachable = (async () => {
+    throw new Error('offline');
+  }) as unknown as typeof fetch;
+  for (const [ws, hook] of [
+    ['ws-mail-net', emailing(unreachable)],
+    [
+      'ws-mail-throw',
+      async () => {
+        throw new Error('boom');
+      },
+    ],
+  ] as const) {
+    const { site: one } = await liveSite(ws, ws.slice(3));
+    const result = await quietly(() =>
+      send(refunded(ws), { onTakenOffline: hook })
+    );
+    assert.equal(result.status, 200);
+    assert.equal(result.body.outcome, 'offline');
+    assert.equal((await siteRow(one.id))?.status, 'offline');
+  }
+});
+
+test('with no API key the email is off and nothing is asked of Buildbase', async () => {
+  const bb = fakeBuildbase();
+  const { site } = await liveSite('ws-mail-off', 'mail-off');
+  let result: unknown;
+  const answer = await quietly(() =>
+    send(refunded('ws-mail-off'), {
+      onTakenOffline: async (takedown) => {
+        result = await emailing(bb.fetchFn, null)(takedown);
+      },
+    })
+  );
+  assert.equal(answer.status, 200);
+  assert.equal(result, 'off');
+  assert.equal(bb.lookups.length + bb.sends.length, 0);
+  assert.equal((await siteRow(site.id))?.status, 'offline');
+});
+
+test('a page put back online before the email goes gets none', async () => {
+  const bb = fakeBuildbase();
+  const { store, site } = await liveSite('ws-mail-back', 'mail-back');
+  const result = await quietly(async () => {
+    let takedown: Takedown | undefined;
+    await send(refunded('ws-mail-back'), {
+      onTakenOffline: async (one) => {
+        takedown = one;
+      },
+    });
+    assert.ok(takedown);
+    assert.equal(await store.setOffline(site.id, false), true);
+    return tellCreatorOffline(db, takedown, {
+      config: EMAIL_CONFIG,
+      appUrl: APP,
+      fetchFn: bb.fetchFn,
+    });
+  });
+  assert.equal(result, 'no-page');
+  assert.equal(bb.sends.length, 0);
+});
+
+test('the address is the owner’s, else the first admin’s; none when unreadable', async () => {
+  const read = (body: unknown, status = 200) =>
+    creatorAddress(
+      EMAIL_CONFIG,
+      'ws-1',
+      fakeBuildbase(() => Response.json(body, { status })).fetchFn
+    );
+  assert.equal(
+    await read({
+      createdBy: 'u-2',
+      users: [
+        { _id: 'u-1', email: 'admin@example.com', role: 'admin' },
+        { _id: 'u-2', email: 'owner@example.com', role: 'admin' },
+      ],
+    }),
+    'owner@example.com'
+  );
+  assert.equal(
+    await read({
+      createdBy: null,
+      users: [
+        { _id: 'u-1', email: 'editor@example.com', role: 'editor' },
+        { _id: 'u-2', email: 'not an address', role: 'admin' },
+        { _id: 'u-3', email: 'admin@example.com', role: 'admin' },
+      ],
+    }),
+    'admin@example.com'
+  );
+  await quietly(async () => {
+    assert.equal(await read({ users: [] }), null);
+    assert.equal(await read({}, 401), null);
+    assert.equal(await read('not json at all'), null);
+  });
+});
+
+test('the email names the address and the reason, with no amounts or ids', () => {
+  const words = (reason: string) =>
+    offlineMessage({ handle: 'sam', reason, appUrl: APP }).text;
+  assert.match(words('expired'), /time it was bought for has ended/);
+  assert.match(words('payment_not_completed'), /didn’t go through/);
+  assert.match(words('admin_revoked'), /purchase was taken back/);
+  const { subject, text } = offlineMessage({
+    handle: 'sam',
+    reason: 'refunded',
+    appUrl: APP,
+  });
+  assert.equal(subject, 'Your page sam.levuche.page is offline');
+  assert.match(text, /sam\.levuche\.page offline/);
+  assert.match(text, /Buy your page, then Put back online/);
+  assert.doesNotMatch(text, /\$|\d{2,}/);
 });
