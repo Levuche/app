@@ -44,6 +44,15 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   `actor.team` (`users`, `invitations`); the dashboard actor gets it from
   `bb`, the agent's from `ctx.bb`. Never let an agent change or remove the
   creator themselves, and send invitations to `buildbase.redirectUrl`.
+- **An agent has its creator's role, checked on every call (#439).** A
+  tool names the action it needs (`allow` in `openSite`/`actorSite`, an
+  action from `src/lib/permissions.ts`, never a raw permission or a role
+  name), and a refusal is `forbidden` with the action's `WHO_CAN` words.
+  Don't cache a role between calls: a lowered or removed role counts on the
+  next one. `siteAccess` gives `ownerId`; team tools mark the owner
+  (`is_owner`) and refuse to change or remove them. Role words in a summary
+  or description come from `ROLE_SCOPE`/`aRole`, never written out again.
+  The role table is in docs/AGENTS.md, "Roles".
 - **An agent never pays or sees a payment.** `buy_site` and
   `buy_section_pack` (#196, same file and pattern) always ask;
   its `run` refuses unless `actor.via` is 'dashboard', and the confirm

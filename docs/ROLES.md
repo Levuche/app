@@ -87,6 +87,11 @@ to the page's admins.
   of record), and Put on sale refuses anyone without `sell`, an editor
   included: editors lay out a selling section but don't put it on sale.
   Screens decide with `getSite().allows(action)`, the same check.
+- AI agents (#439) have their person's role on each page, checked on every
+  call by the action's name (`actorSite(..., { allow })`), so a lowered or
+  removed role counts from the next call. A refusal is `forbidden` with the
+  same "who can" line. The team tools mark the owner and refuse to change
+  or remove them, and an invitation's summary says what the role allows.
 - Access can change while a screen is open (#437). A refused action
   redraws the screen, so a lowered role sees it read-only straight away.
   Someone taken off the page sees "You’re no longer on this page" in a

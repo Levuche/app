@@ -190,7 +190,7 @@ export function agentToolCatalog(mcpUrl: string) {
       [GROUP_SCOPES.delete]:
         'Delete a page, which can be brought back for 30 days, and bring a deleted page back. Ask or Allow, as above.',
       [GROUP_SCOPES.team]:
-        'See who works on a page, invite someone, change a teammate’s role, remove a teammate or withdraw an invitation. Admins only, never the creator themselves. Ask or Allow, as above.',
+        'See who works on a page, invite someone, change a teammate’s role, remove a teammate or withdraw an invitation. The owner and admins only, never the page’s owner or the creator themselves. Ask or Allow, as above.',
       [GROUP_SCOPES.billing]:
         'Ask the creator to buy a page so it can go live, or a section pack for a page. It always waits for them: they confirm and pay on the checkout page themselves.',
     },

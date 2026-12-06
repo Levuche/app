@@ -1,14 +1,16 @@
 // The team group (docs/AGENTS.md, "Ask or Allow", permission sites:team):
 // who works on a page, inviting someone, changing a teammate's role,
 // removing a teammate, and withdrawing an invitation. The team lives in
-// Buildbase (the page's workspace), as on the dashboard's Users tab, and
-// only an admin of the page changes it, as there. An agent never removes
-// the creator themselves, so it can't lock them out of their own page.
+// Buildbase (the page's workspace), as on Settings → Team (#434), and only
+// the owner or an admin changes it, as there. An agent never removes the
+// creator themselves, so it can't lock them out of their own page. Roles
+// are worded from permissions.ts, as on the Team screen (#439).
 import type { ScopedActions } from '@buildbase/sdk';
 import { defineMcpTool, McpToolError } from '@buildbase/sdk/mcp';
 import { buildbase } from '../buildbase-config.ts';
 import { siteAddress } from '../handle.ts';
 import type { Actor } from '../ops/access.ts';
+import { aRole, ROLE_SCOPE } from '../permissions.ts';
 import { actorSite, type HeldAction, heldTool } from './held.ts';
 import {
   type AgentContext,
@@ -21,19 +23,15 @@ import {
 export const TEAM_ROLES = ['admin', 'editor', 'viewer'] as const;
 type TeamRole = (typeof TEAM_ROLES)[number];
 
-const ROLE_WORDS: Record<TeamRole, string> = {
-  admin: 'an admin (everything, including the team and buying)',
-  editor: 'an editor (changes and publishes the page)',
-  viewer: 'a viewer (looks at the page, changes nothing)',
-};
+/** A role and what it may do: "an editor (changes and publishes the page)". */
+const roleWords = (role: TeamRole) => `${aRole(role)} (${ROLE_SCOPE[role]})`;
 
 const address = (handle: string) => `https://${siteAddress(handle)}`;
 
 const ROLE_INPUT = {
   type: 'string',
   enum: [...TEAM_ROLES],
-  description:
-    'admin (everything, including the team and buying), editor (changes and publishes the page) or viewer (looks at it).',
+  description: `${TEAM_ROLES.map((role) => `${role} (${ROLE_SCOPE[role]})`).join(', ')}. The owner and admins can give any of them.`,
 } as const;
 
 const USER_INPUT = {
@@ -85,10 +83,16 @@ interface Teammate {
   name: string | null;
   email: string | null;
   role: string;
+  /** The page's owner, who can't be changed or removed. */
+  is_owner: boolean;
   is_you: boolean;
 }
 
-async function teammates(actor: Actor, workspaceId: string) {
+async function teammates(
+  actor: Actor,
+  workspaceId: string,
+  ownerId: string | null
+) {
   const rows = await teamOf(actor).users.list(workspaceId);
   return rows.map((row): Teammate => {
     const user = typeof row.user === 'string' ? null : row.user;
@@ -98,6 +102,7 @@ async function teammates(actor: Actor, workspaceId: string) {
       name: user?.name || null,
       email: user?.email || null,
       role: row.role,
+      is_owner: id === ownerId,
       is_you: id === actor.userId,
     };
   });
@@ -140,7 +145,7 @@ export const listTeam = defineMcpTool<never, AgentContext>({
   name: 'list_team',
   title: 'See who works on a page',
   description:
-    'The page’s teammates (user_id, name, email, role, and which one is the creator) and the invitations still waiting. Only an admin of the page can see the team.',
+    'The page’s teammates (user_id, name, email, role, which one is the page’s owner and which one is the creator you act for) and the invitations still waiting. Only the owner and admins of the page can see the team.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -152,12 +157,12 @@ export const listTeam = defineMcpTool<never, AgentContext>({
   async execute(input, ctx) {
     const { site_id: siteId } = inputOf(input, ['site_id']);
     const actor = agentActor(ctx);
-    const { site } = await actorSite(actor, ctx.custom.db, siteId, {
+    const { site, ownerId } = await actorSite(actor, ctx.custom.db, siteId, {
       allow: 'seeInvitations',
     });
     try {
       const [members, invitations] = await Promise.all([
-        teammates(actor, site.workspaceId),
+        teammates(actor, site.workspaceId, ownerId),
         pendingInvitations(actor, site.workspaceId),
       ]);
       return { site_id: site.workspaceId, members, invitations };
@@ -172,7 +177,7 @@ export const inviteToTeam: HeldAction = {
   group: 'team',
   title: 'Invite someone to work on a page',
   description:
-    'Emails someone an invitation to join the page’s team with a role. Only an admin of the page can.',
+    'Emails someone an invitation to join the page’s team with a role. Only the owner or an admin of the page can.',
   properties: {
     site_id: siteIdInput,
     email: {
@@ -187,12 +192,12 @@ export const inviteToTeam: HeldAction = {
   async prepare(actor, env, input) {
     const email = emailOf(input.email);
     const role = roleOf(input.role);
-    const { site } = await actorSite(actor, env.db, input.site_id, {
+    const { site, ownerId } = await actorSite(actor, env.db, input.site_id, {
       allow: 'invite',
     });
     try {
       const [members, invitations] = await Promise.all([
-        teammates(actor, site.workspaceId),
+        teammates(actor, site.workspaceId, ownerId),
         pendingInvitations(actor, site.workspaceId),
       ]);
       if (members.some((one) => one.email?.toLowerCase() === email))
@@ -209,7 +214,7 @@ export const inviteToTeam: HeldAction = {
     return {
       workspaceId: site.workspaceId,
       args: { site_id: site.workspaceId, email, role },
-      summary: `Email ${email} an invitation to work on ${address(site.handle)} as ${ROLE_WORDS[role]}.`,
+      summary: `Email ${email} an invitation to work on ${address(site.handle)} as ${roleWords(role)}.`,
       basis: { invited: false, handle: site.handle },
     };
   },
@@ -233,16 +238,29 @@ export const inviteToTeam: HeldAction = {
   },
 };
 
-/** A teammate other than the creator, checked, or the refusal. */
-async function otherTeammate(actor: Actor, workspaceId: string, id: string) {
+/**
+ * A teammate other than the creator and the page's owner, checked, or the
+ * refusal: nobody changes the owner's role or removes them (#439).
+ */
+async function otherTeammate(
+  actor: Actor,
+  workspaceId: string,
+  id: string,
+  ownerId: string | null
+) {
   if (id === actor.userId)
     throw new McpToolError(
       'An agent can’t change or remove the creator themselves.',
       { code: 'forbidden' }
     );
+  if (id === ownerId)
+    throw new McpToolError(
+      'That’s the page’s owner. Nobody can change their role or remove them.',
+      { code: 'forbidden' }
+    );
   let found: Teammate | undefined;
   try {
-    found = (await teammates(actor, workspaceId)).find(
+    found = (await teammates(actor, workspaceId, ownerId)).find(
       (one) => one.user_id === id
     );
   } catch (error) {
@@ -265,17 +283,17 @@ export const changeTeamRole: HeldAction = {
   group: 'team',
   title: 'Change what a teammate can do',
   description:
-    'Gives a teammate another role on the page. Only an admin of the page can, and never for the creator themselves.',
+    'Gives a teammate another role on the page. Only the owner or an admin of the page can, and never for the creator themselves.',
   properties: { site_id: siteIdInput, user_id: USER_INPUT, role: ROLE_INPUT },
   required: ['site_id', 'user_id', 'role'],
   destructive: false,
   async prepare(actor, env, input) {
     const id = userIdOf(input.user_id);
     const role = roleOf(input.role);
-    const { site } = await actorSite(actor, env.db, input.site_id, {
+    const { site, ownerId } = await actorSite(actor, env.db, input.site_id, {
       allow: 'changeRole',
     });
-    const one = await otherTeammate(actor, site.workspaceId, id);
+    const one = await otherTeammate(actor, site.workspaceId, id, ownerId);
     if (one.role === role)
       throw new McpToolError(`They are already ${role}.`, {
         code: 'nothing_to_change',
@@ -283,17 +301,17 @@ export const changeTeamRole: HeldAction = {
     return {
       workspaceId: site.workspaceId,
       args: { site_id: site.workspaceId, user_id: id, role },
-      summary: `Make ${who(one)} ${ROLE_WORDS[role]} on ${address(site.handle)}, in place of ${one.role}.`,
+      summary: `Make ${who(one)} ${roleWords(role)} on ${address(site.handle)}, in place of ${one.role}.`,
       basis: { role: one.role, handle: site.handle },
     };
   },
   async run(actor, env, args) {
     const id = userIdOf(args.user_id);
     const role = roleOf(args.role);
-    const { site } = await actorSite(actor, env.db, args.site_id, {
+    const { site, ownerId } = await actorSite(actor, env.db, args.site_id, {
       allow: 'changeRole',
     });
-    await otherTeammate(actor, site.workspaceId, id);
+    await otherTeammate(actor, site.workspaceId, id, ownerId);
     try {
       await teamOf(actor).users.updateRole(site.workspaceId, id, role);
     } catch (error) {
@@ -308,16 +326,16 @@ export const removeFromTeam: HeldAction = {
   group: 'team',
   title: 'Remove a teammate',
   description:
-    'Takes someone off the page’s team, so they can no longer open it in Levuche. Only an admin of the page can, and never the creator themselves.',
+    'Takes someone off the page’s team, so they can no longer open it in Levuche. Only the owner or an admin of the page can, and never the creator themselves.',
   properties: { site_id: siteIdInput, user_id: USER_INPUT },
   required: ['site_id', 'user_id'],
   destructive: true,
   async prepare(actor, env, input) {
     const id = userIdOf(input.user_id);
-    const { site } = await actorSite(actor, env.db, input.site_id, {
+    const { site, ownerId } = await actorSite(actor, env.db, input.site_id, {
       allow: 'removeMember',
     });
-    const one = await otherTeammate(actor, site.workspaceId, id);
+    const one = await otherTeammate(actor, site.workspaceId, id, ownerId);
     return {
       workspaceId: site.workspaceId,
       args: { site_id: site.workspaceId, user_id: id },
@@ -327,10 +345,10 @@ export const removeFromTeam: HeldAction = {
   },
   async run(actor, env, args) {
     const id = userIdOf(args.user_id);
-    const { site } = await actorSite(actor, env.db, args.site_id, {
+    const { site, ownerId } = await actorSite(actor, env.db, args.site_id, {
       allow: 'removeMember',
     });
-    await otherTeammate(actor, site.workspaceId, id);
+    await otherTeammate(actor, site.workspaceId, id, ownerId);
     try {
       await teamOf(actor).users.remove(site.workspaceId, id);
     } catch (error) {
@@ -374,7 +392,7 @@ export const withdrawInvitation: HeldAction = {
   group: 'team',
   title: 'Withdraw an invitation',
   description:
-    'Withdraws an invitation that hasn’t been accepted, so its link stops working. Only an admin of the page can.',
+    'Withdraws an invitation that hasn’t been accepted, so its link stops working. Only the owner or an admin of the page can.',
   properties: {
     site_id: siteIdInput,
     invitation_id: {

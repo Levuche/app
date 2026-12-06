@@ -183,6 +183,17 @@ export function aRole(role: string, isOwner = false) {
   return `${/^[aeiou]/.test(named) ? 'an' : 'a'} ${named}`;
 }
 
+/**
+ * What each role may do, as a phrase after its name ("an editor (changes
+ * and publishes the page)"), for AI agents' team tools (#439). Says the
+ * same as ROLES_IN_A_LINE and ROLE_LETS_YOU, which the screens use.
+ */
+export const ROLE_SCOPE: Record<'admin' | 'editor' | 'viewer', string> = {
+  admin: 'everything but deleting the page, the team and buying included',
+  editor: 'changes and publishes the page',
+  viewer: 'looks at the page and its traffic, changes nothing',
+};
+
 /** What each role does, in one line, for Settings → Team and invitations. */
 export const ROLES_IN_A_LINE =
   'admins look after everything but deleting the page, editors change and publish it, and viewers look without changing anything';
