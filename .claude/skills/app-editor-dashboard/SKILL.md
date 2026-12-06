@@ -1226,8 +1226,16 @@ a name, email or page address.
   previews) makes two pages and saves each screen at 1280x800, light, in
   `test-results/help-pictures/`; CI keeps that folder as the `help-pictures`
   artifact for 14 days. This sandbox can't download artifacts (the blob
-  host is refused), so copy them in from a machine that can, or run the
-  spec where Playwright's browser is installed.
+  host is refused) or install Playwright's browser, so push the guide work
+  on a `docs/` branch: the CI job **Guide pictures branch** then puts the
+  pictures on `guide-pictures/<branch>` (pictures only, one commit, force
+  pushed, ignored by CI). `git fetch origin guide-pictures/<branch>`, then
+  `git show FETCH_HEAD:<name>.png > public/guide-pictures/<name>.png` for
+  each name the guide uses, then add the picture lines.
+- **Marking what to press**: `mark(page, selector, badge?)` rings the first
+  match in the brand colour (`--lv-primary`), with a numbered badge when the
+  guide's steps refer to it; `unmark(page)` after the picture. Mark the
+  one part a step names (a button, a card), never the whole screen.
 - **Search** `searchGuides` matches every word against the starts of words
   (title 3, summary and headings 2, the rest 1), ignoring case, accents and
   apostrophes. `HelpSearch` (client) filters as you type and keeps

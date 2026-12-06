@@ -27,6 +27,25 @@ teammates. You can have up to 5 pages.
 
 If the address is taken, pick another; your page name stays filled in.
 
+## Start from an example
+
+You can start from one of the example pages on levuche.com instead of a
+blank one. Your page gets the example's sections and its theme, but none of
+its words, links or pictures: you fill each section in with your own.
+
+1. On **Make a page**, scroll to **Or start from an example**. Pick a kind
+   of page, like music or food, then choose an example. The button under
+   the list, like **Show 6 more**, shows the rest.
+2. A card at the top says **Starting from** and the example's name, with
+   its colours and the sections your page will open with. **See the
+   example** opens it on levuche.com.
+3. Give your page a name and an address, then choose **Make the page**.
+
+To go back to a blank page, choose **Start blank instead** on the card.
+
+On levuche.com, each example page has **Make a page like this**. It opens
+**Make a page** in the app with that example already chosen.
+
 ## Find your way around
 
 Each page has four tabs under the top bar:
