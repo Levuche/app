@@ -110,29 +110,21 @@ time.
 
 ## Work with teammates
 
-In **Settings**, open **Team**. It says how many people work on the page.
-Choose **Invite a teammate** (or **Teammates and invitations** once you have
-some) to invite people, choose what they can do, change a role, remove
-someone, or resend or withdraw an invitation. A page's team has up to 10
-people, invitations still waiting counted.
+In **Settings**, open **Team**. It says how many people work on the page
+and your role. Choose **Invite a teammate** (or **Teammates and
+invitations** once you have some) to invite people, change a role, remove
+someone, or resend or withdraw an invitation. A page's team is free, up to
+10 people.
 
 - **Admin**: everything but deleting the page, including the team, buying
   and selling.
 - **Editor**: change the page and publish it.
 - **Viewer**: look at the page and its traffic without changing anything.
 
-Only the owner and admins can change the team. Everyone on it sees who else
-is on it and their role.
-
-When you're invited, the email's link opens Levuche and asks you to accept,
-signing you in first if needed. Invitations waiting for you also show on
-**Your pages** and on a page's **Home**, with **Accept** and **Decline**.
-Accepting opens the page and says what your role lets you do. If you have
-no page of your own yet, you can still make one after accepting.
-
-To stop working on a page someone else owns, choose **Leave this page**
-under **Team**. The owner can't leave their own page; they can delete it
-instead.
+Invitations waiting for you show on **Your pages** and on a page's
+**Home**. To stop working on a page someone else owns, choose **Leave this
+page** under **Team**. See [Working as a team](team.md) for what each role
+can do, and what only the owner can.
 
 ## Share your link
 

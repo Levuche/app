@@ -465,3 +465,20 @@ test('every link between guides goes to a guide and a heading that exist', () =>
         );
     }
 });
+
+test('the team guide says what was decided for team roles (#440)', () => {
+  const team = guides.find((guide) => guide.slug === 'team');
+  assert.ok(team, 'docs/help/team.md');
+  for (const heading of ['Roles', 'Leave a page', 'What only the owner can do'])
+    assert.ok(team.headings.includes(heading), heading);
+  for (const said of [
+    'free, up to 10 people',
+    'ownership can’t be handed',
+    'can’t delete your Levuche account',
+    'Connect the account that gets paid',
+  ])
+    assert.ok(
+      team.body.replaceAll("'", '’').includes(said.replaceAll("'", '’')),
+      said
+    );
+});

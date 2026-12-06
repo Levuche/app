@@ -50,7 +50,9 @@ fromForm, refused: refusedAsMessage }, async ({ site }, previous, form) =>
   (`can`, `may`, `isOwner`, `ownerName`, cached once per request) and show a
   control through `<Allowed access action>` (`src/components/role-notice.tsx`),
   which renders the WHO_CAN line instead; a screen someone can only look at
-  shows `<ReadOnlyNotice ownerName>`, naming the owner to ask. Reuse
+  shows `<ReadOnlyNotice ownerName>`, naming the owner to ask, with
+  `GuideLink team` beside it. A change to what a role can do is written up
+  in `docs/help/team.md` (its table) as well as `docs/ROLES.md`. Reuse
   Buildbase's SDK screens and hooks (members, invitations, `usePermissions`,
   `WhenPermission`) before building one. Agent tools via
   `actorSite(actor, db, id, { allow: action })` or
