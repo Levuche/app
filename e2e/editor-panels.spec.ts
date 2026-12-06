@@ -423,10 +423,13 @@ test('a list is one line per item, moved by drag or Up and Down (#180)', async (
   await saved(page);
   const items = section.locator('[data-list-item]');
   await expect(items).toHaveCount(3);
-  await expect(items.nth(0).locator('summary')).toContainText('Cakes');
-  await expect(items.nth(0).locator('summary')).toContainText(
-    'example.com/cakes'
-  );
+  // Each item's own row: a link's "Open over the page" is a group inside it.
+  await expect(
+    items.nth(0).locator(':scope > details > summary')
+  ).toContainText('Cakes');
+  await expect(
+    items.nth(0).locator(':scope > details > summary')
+  ).toContainText('example.com/cakes');
   await expect(section.locator('details[open]')).toHaveCount(1);
   await expectNoA11yViolations(page);
 
@@ -435,18 +438,25 @@ test('a list is one line per item, moved by drag or Up and Down (#180)', async (
   await expect(section.locator('[data-list-said]')).toHaveText(
     'Link 3 moved to place 2 of 3.'
   );
-  await expect(items.nth(1).locator('summary')).toContainText('Tea');
-  await expect(items.nth(1).locator('details')).toHaveAttribute('open', '');
+  await expect(
+    items.nth(1).locator(':scope > details > summary')
+  ).toContainText('Tea');
+  await expect(items.nth(1).locator(':scope > details')).toHaveAttribute(
+    'open',
+    ''
+  );
   await saved(page);
 
   // The handle drags one to the top.
   await items
     .nth(1)
     .locator('[data-drag-handle]')
-    .dragTo(items.nth(0).locator('summary'), {
+    .dragTo(items.nth(0).locator(':scope > details > summary'), {
       targetPosition: { x: 40, y: 4 },
     });
-  await expect(items.nth(0).locator('summary')).toContainText('Tea');
+  await expect(
+    items.nth(0).locator(':scope > details > summary')
+  ).toContainText('Tea');
   await saved(page);
   await seePreview(page);
   const preview = page.locator(
@@ -461,7 +471,10 @@ test('a list is one line per item, moved by drag or Up and Down (#180)', async (
   await expect(
     section.locator('[data-setting="links.2.href"]').getByLabel(/^Address/)
   ).toBeFocused();
-  await expect(items.nth(2).locator('details')).toHaveAttribute('open', '');
+  await expect(items.nth(2).locator(':scope > details')).toHaveAttribute(
+    'open',
+    ''
+  );
 });
 
 test('a long item title ends in … inside its panel, with its open arrow in view (#293)', async ({
