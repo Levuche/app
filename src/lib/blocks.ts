@@ -243,27 +243,34 @@ function forNow(type: string, fields: SettingField[]): SettingField[] {
           ? ({
               ...field,
               help: hides[field.name].help,
-              unsetShows: hides[field.name].unsetShows,
+              keepsEmpty: true,
+              ...(hides[field.name].unsetShows
+                ? { unsetShows: hides[field.name].unsetShows }
+                : {}),
             } as SettingField)
           : field
     );
 }
 
 /**
- * Text settings a section fills with its own words when they're left out,
- * where an empty value means "show none" instead: a membership card's
- * "/ month" (B1), so a one-time price shows no period. Left out, the card
- * keeps writing its own word in the page's language, so pages saved before
- * this stay as they were. `unsetShows` is that word in English, which the
- * editor's box shows until the creator types or clears it.
+ * Optional text settings where an empty value is kept as typed and means
+ * "show none" (B1): a membership card's period, so a one-time price shows
+ * no "/ month". An agent may send "" or null for one, and it's saved empty
+ * rather than refused. `unsetShows`, where a section still fills in its own
+ * words when one is left out, is that word in English, which the editor's
+ * box shows until the creator types or clears it. Since ui #228 (Levuche/ui
+ * issue #164) a membership card left without a period shows none too, so it
+ * has no `unsetShows`.
  */
 const EMPTY_HIDES: Readonly<
-  Record<string, Readonly<Record<string, { help: string; unsetShows: string }>>>
+  Record<
+    string,
+    Readonly<Record<string, { help: string; unsetShows?: string }>>
+  >
 > = {
   'membership-card': {
     period: {
-      help: 'Shown as "/ month". Clear it for a one-time price.',
-      unsetShows: 'month',
+      help: 'Leave it empty for a one-time price, or type "month" for one that repeats.',
     },
   },
 };
@@ -275,6 +282,10 @@ const EMPTY_HIDES: Readonly<
  */
 export const unsetShows = (field: SettingField): string | undefined =>
   (field as { unsetShows?: string }).unsetShows;
+
+/** Whether an empty value of `field` is kept as typed (EMPTY_HIDES). */
+export const keepsEmpty = (field: SettingField): boolean =>
+  Boolean((field as { keepsEmpty?: boolean }).keepsEmpty);
 
 /** Whether an empty `name` on a `type` section shows none (EMPTY_HIDES). */
 export const emptyHides = (type: string, name: string): boolean =>
@@ -650,11 +661,7 @@ function readField(
 ): unknown {
   if (value === undefined || value === null) return undefined;
   // Cleared on purpose: the section shows none of its own words (B1).
-  if (
-    unsetShows(field) !== undefined &&
-    typeof value === 'string' &&
-    value.trim() === ''
-  )
+  if (keepsEmpty(field) && typeof value === 'string' && value.trim() === '')
     return '';
   if (field.type === 'list') {
     if (!Array.isArray(value)) return undefined;
