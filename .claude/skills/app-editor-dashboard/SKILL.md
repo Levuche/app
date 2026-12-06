@@ -645,6 +645,14 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   part picked on the page lands on its field. `setting-panels.test.ts`
   checks every offered section; a new setting that lands on the wrong tab
   goes in one of the name lists there.
+- Link icons and markers (C16) are plain ui settings the panel draws like
+  any other: `marker` (a choice, "At the end") on link list, link card and
+  featured link; `iconColor` on a link list and its rows, `color` in a
+  card's icon media and `verifiedColor` on the profile, all colours under
+  Style; and a list row's `emoji` ("Icon"). On the page, a row's emoji
+  takes the place of the icon `withIcons` gives every row in
+  `page-blocks.tsx`, so a creator's emoji always shows. Nothing else in the
+  app reads them (`src/lib/link-markers.test.ts`).
 - How a single choice is drawn: `choiceControl(field)` in
   `src/lib/choice-control.ts` (#176; tested over every section's
   choices). Swatches for `tone`, `nameColor`, `titleColor`; small drawings

@@ -39,6 +39,13 @@ many of your first steps are done. **See your steps** opens the full list on
   line that says what's filled in. Tap it to open them.
 - Some settings only show once they matter: the words for a tick show
   once the tick is on.
+- **At the end**, on a list of links, a link card or a featured link,
+  picks what each link shows at its far end: a round arrow, ↗ for a link
+  to another site, ↗ only for links that leave your page, or nothing. Under
+  Style, **Icon tile colour** paints the small square behind each link's
+  icon, and a link's **Icon** can be an emoji in place of the usual one.
+- **Tick colour**, on your profile, paints the verified tick, like a blue
+  one. It shows once the verified tick is on.
 
 ## Change how your page looks
 
