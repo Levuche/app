@@ -122,7 +122,8 @@ Visitors see an "offline" page meanwhile (#23). Deleting a site comes later.
 
 Live sites are served by their own Worker, `levuche-sites` (`sites/`), not
 by the app. It reads the app's database and writes to it only to count a
-short link's clicks. Page views and clicks also go to Analytics Engine
+short link's clicks and to keep a form section's answers ([Forms](#forms)).
+Page views and clicks also go to Analytics Engine
 ([Page stats](#page-stats)).
 
 - **Addresses.** `<handle>.levuche.page` in production. The dev Worker
@@ -210,6 +211,56 @@ short link's clicks. Page views and clicks also go to Analytics Engine
 Run it locally with `npm run sites:dev` (it builds the stylesheet and the
 picture drawer first); its tests are in `sites/src/serve.test.ts`
 (`npm test`).
+
+## Forms
+
+A form section (`form-section`, C7) asks the creator's own questions: short
+and long answers, an email, a phone number, pick one and pick any (with
+options in named groups), some required. A live page runs no script, so it
+is plain HTML. On a live page `pageBlocks` gives each form section
+`action="?form=<block id>"` (`visitorFormProps`, `src/lib/forms.ts`). The
+browser checks required questions, emails and lengths, and outlines what's
+missing, before it sends. The CSP allows `form-action 'self'` and nothing
+else.
+
+The sites Worker takes the one POST a site has, `?form=<block id>` on a
+live page (`sites/src/forms.ts`):
+
+- **Checks.** It refuses a send from another site (`Origin`,
+  `Sec-Fetch-Site`), to a block that isn't a form section on that page of
+  the live version, that isn't a form, or that's over `MAX_FORM_BYTES`. It
+  then checks the answers with ui's `checkFormAnswers`, as the browser can
+  be skipped. A problem draws the page again (422, never kept) with what
+  the visitor typed and a line beside each question.
+- **Spam.** A send with the hidden `website` box filled is thanked and
+  dropped. `FORM_LIMITER` takes 5 sends a minute from one visitor to one
+  site, counted in memory by Cloudflare. A site takes at most
+  `ANSWERS_PER_HOUR` answers an hour, whoever sends them. Either limit
+  draws the form again with "That didn't go through" (429).
+- **Kept.** A good send is one `form_answers` row: the page, the block,
+  the live version and the checked answers. No IP, user agent or cookie.
+  Rows go with the site when it's purged.
+- **Passed on.** After the visitor has their answer (`waitUntil`), the
+  answer is emailed to the page's admins and posted to the form's webhook,
+  as the form's "Where answers go" asks. The email reads the workspace's
+  admins from Buildbase and sends through its transactional email API, with
+  the Worker secret `BUILDBASE_API_TOKEN` (an org API key whose role may
+  read `workspaces` and create `emails_api_sends`). Unset, answers are kept
+  and posted to the webhook, but not emailed. The webhook is an https
+  address on the open web only (`canFetchLink`). No redirect is followed,
+  and it gets 5 seconds. How each went is noted on the row.
+- **After.** With no `next` link, the visitor goes on (303) to
+  `?sent=<block id>`. That page shows the form's thank-you, drawn for them
+  alone: never cached or counted, and `noindex`. With `next`, the Worker
+  answers the thank-you page at once with a `<meta http-equiv="refresh">`
+  to it. With `passAnswers`, the answers whose question has a key are added
+  to that link (`formNextHref`). A refresh, not a redirect, because a
+  browser holds a form's redirect to `form-action`.
+
+The creator reads the answers in the app (Answers, on the page's
+overview), and agents read them with `list_form_answers`. A page with a
+form section asks for a Privacy policy, as any section that collects
+details (`detailsKindOf` in `src/lib/legal.ts`).
 
 ## Page stats
 

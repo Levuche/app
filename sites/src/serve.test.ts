@@ -7,6 +7,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+// Registers the hooks that let a form send load @levuche/ui (C7).
+import '../../src/test/load-ui.ts';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from '../../src/lib/db.ts';
@@ -61,9 +63,12 @@ after(async () => {
 const renderer: Renderer & { drawn: number; pictures: number } = {
   drawn: 0,
   pictures: 0,
-  page({ site, page, inApp, noindex, sharePicture, policies }) {
+  page({ site, page, inApp, noindex, sharePicture, policies, form, refresh }) {
     renderer.drawn += 1;
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}`;
+    const sent = form
+      ? ` form=${form.blockId}:${form.status}${form.problems ? ` problems=${JSON.stringify(form.problems)}` : ''}${form.values ? ` values=${JSON.stringify(form.values)}` : ''}`
+      : '';
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}`;
   },
   policy({ site, policy, noindex, policies }) {
     renderer.drawn += 1;
@@ -1115,4 +1120,210 @@ test('stats keep only a rough device and the referrer’s host', () => {
   assert.equal(referrerHost('android-app://com.google.android.gm/'), '');
   assert.equal(referrerHost('not an address'), '');
   assert.equal(referrerHost(null), '');
+});
+
+/** A live site whose home page has a form section, and that section's id. */
+async function formSite(handle: string, props: Record<string, unknown>) {
+  const store = siteStore(env.DB, { workspaceId: `ws-${handle}` });
+  const site = await store.create(handle, [
+    ...starterBlocks(handle),
+    { type: 'form-section', props },
+  ]);
+  assert.ok(site);
+  assert.equal(await store.publish(site.id, 'user-1', null), 1);
+  const row = await env.DB.prepare(
+    `SELECT b.id FROM blocks b JOIN pages p ON p.id = b.page_id
+     WHERE p.site_id = ?1 AND b.type = 'form-section'`
+  )
+    .bind(site.id)
+    .first<{ id: string }>();
+  assert.ok(row);
+  return { siteId: site.id, blockId: row.id };
+}
+
+const QUESTIONS = {
+  title: 'Book a call',
+  fields: [
+    { label: 'Your name', required: true, key: 'name' },
+    { label: 'Email', type: 'email', required: true, key: 'email' },
+    {
+      label: 'What do you need?',
+      type: 'choice',
+      options: [{ label: 'A website' }, { label: 'A shop' }],
+    },
+  ],
+};
+
+const send = (
+  url: string,
+  fields: Record<string, string | string[]>,
+  headers: Record<string, string> = {},
+  later?: (work: Promise<unknown>) => void
+) => {
+  const body = new URLSearchParams();
+  for (const [name, value] of Object.entries(fields))
+    for (const one of [value].flat()) body.append(name, one);
+  return serve(
+    new Request(url, {
+      method: 'POST',
+      body,
+      headers: { Origin: new URL(url).origin, ...headers },
+    }),
+    env,
+    renderer,
+    memoryCache(),
+    later
+  );
+};
+
+const answersOf = async (siteId: string) =>
+  (
+    await env.DB.prepare(
+      'SELECT block_id AS blockId, answers FROM form_answers WHERE site_id = ?1'
+    )
+      .bind(siteId)
+      .all<{ blockId: string; answers: string }>()
+  ).results;
+
+test('a form send is checked, kept and sent on to the thank-you', async () => {
+  const { siteId, blockId } = await formSite('formsam', QUESTIONS);
+  const at = `https://formsam.levuche.page/?form=${blockId}`;
+  const work: Promise<unknown>[] = [];
+  const response = await send(
+    at,
+    { q0: 'Asha', q1: 'asha@example.com', q2: 'A shop', website: '' },
+    {},
+    (one) => work.push(one)
+  );
+  assert.equal(response.status, 303);
+  assert.equal(
+    response.headers.get('Location'),
+    `https://formsam.levuche.page/?sent=${blockId}`
+  );
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  await Promise.all(work);
+  const kept = await answersOf(siteId);
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0].blockId, blockId);
+  assert.deepEqual(JSON.parse(kept[0].answers), [
+    { label: 'Your name', type: 'text', key: 'name', value: 'Asha' },
+    { label: 'Email', type: 'email', key: 'email', value: 'asha@example.com' },
+    { label: 'What do you need?', type: 'choice', value: 'A shop' },
+  ]);
+
+  // The thank-you is drawn for this visitor, never kept or listed.
+  const cache = memoryCache();
+  const thanks = await get(
+    `https://formsam.levuche.page/?sent=${blockId}`,
+    {},
+    cache
+  );
+  assert.equal(thanks.status, 200);
+  assert.equal(thanks.headers.get('Cache-Control'), 'no-store');
+  assert.match(await thanks.text(), new RegExp(`form=${blockId}:sent`));
+  const plain = await get('https://formsam.levuche.page/', {}, cache);
+  assert.doesNotMatch(await plain.text(), /form=/);
+});
+
+test('a send with problems draws the form again, and keeps nothing', async () => {
+  const { siteId, blockId } = await formSite('formbad', QUESTIONS);
+  const response = await send(`https://formbad.levuche.page/?form=${blockId}`, {
+    q0: 'Asha',
+    q1: 'asha@',
+    q2: 'A boat',
+  });
+  assert.equal(response.status, 422);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  const html = await response.text();
+  assert.match(html, /problems=\{"q1":"email","q2":"choice"\}/);
+  assert.match(html, /values=\{"q0":"Asha","q1":"asha@","q2":"A boat"\}/);
+  assert.deepEqual(await answersOf(siteId), []);
+});
+
+test('a bot that fills the hidden box is thanked, and nothing is kept', async () => {
+  const { siteId, blockId } = await formSite('formbot', QUESTIONS);
+  const response = await send(`https://formbot.levuche.page/?form=${blockId}`, {
+    q0: 'Bot',
+    q1: 'bot@example.com',
+    website: 'https://spam.example',
+  });
+  assert.equal(response.status, 303);
+  assert.deepEqual(await answersOf(siteId), []);
+});
+
+test('a send from another site, to no form, or not a form is refused', async () => {
+  const { siteId, blockId } = await formSite('formguard', QUESTIONS);
+  const at = `https://formguard.levuche.page/?form=${blockId}`;
+  const good = { q0: 'Asha', q1: 'asha@example.com' };
+  assert.equal(
+    (await send(at, good, { Origin: 'https://evil.example' })).status,
+    403
+  );
+  assert.equal(
+    (await send(at, good, { 'Sec-Fetch-Site': 'cross-site' })).status,
+    403
+  );
+  assert.equal(
+    (await send('https://formguard.levuche.page/?form=nope', good)).status,
+    404
+  );
+  const json = await serve(
+    new Request(at, {
+      method: 'POST',
+      body: '{}',
+      headers: { 'Content-Type': 'application/json' },
+    }),
+    env,
+    renderer
+  );
+  assert.equal(json.status, 400);
+  // A POST that names no form is still not allowed.
+  const bare = await serve(
+    new Request('https://formguard.levuche.page/', { method: 'POST' }),
+    env,
+    renderer
+  );
+  assert.equal(bare.status, 405);
+  assert.deepEqual(await answersOf(siteId), []);
+});
+
+test('a form with a next link goes on there, with the answers it passes', async () => {
+  const { blockId } = await formSite('formnext', {
+    ...QUESTIONS,
+    next: 'https://cal.example.com/me',
+    passAnswers: true,
+  });
+  const response = await send(
+    `https://formnext.levuche.page/?form=${blockId}`,
+    { q0: 'Asha', q1: 'asha@example.com' }
+  );
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  const html = await response.text();
+  assert.match(html, new RegExp(`form=${blockId}:sent`));
+  assert.match(
+    html,
+    /refresh=https:\/\/cal\.example\.com\/me\?name=Asha&email=asha%40example\.com/
+  );
+});
+
+test('a site takes at most so many answers an hour', async () => {
+  const { siteId, blockId } = await formSite('formcap', QUESTIONS);
+  const { ANSWERS_PER_HOUR } = await import('../../src/lib/forms.ts');
+  const insert = env.DB.prepare(
+    `INSERT INTO form_answers (id, site_id, page_path, block_id, version, answers)
+     VALUES (?1, ?2, '', ?3, 1, '[]')`
+  );
+  await env.DB.batch(
+    Array.from({ length: ANSWERS_PER_HOUR }, (_, n) =>
+      insert.bind(`cap-${n}`, siteId, blockId)
+    )
+  );
+  const response = await send(`https://formcap.levuche.page/?form=${blockId}`, {
+    q0: 'Asha',
+    q1: 'asha@example.com',
+  });
+  assert.equal(response.status, 429);
+  assert.match(await response.text(), new RegExp(`form=${blockId}:error`));
+  assert.equal((await answersOf(siteId)).length, ANSWERS_PER_HOUR);
 });

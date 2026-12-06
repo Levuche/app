@@ -28,7 +28,16 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 
 ## Request → page
 
-1. GET/HEAD only (else 405).
+1. GET/HEAD only (else 405), except a POST with `?form=<block id>`: a
+   form section's send (C7, `sites/src/forms.ts`, docs/SITES.md "Forms").
+   It's checked with ui's `checkFormAnswers`, kept in `form_answers`, then
+   emailed to the page's admins (Buildbase, the optional secret
+   `BUILDBASE_API_TOKEN`) and posted to its webhook through `waitUntil`.
+   A good send gets 303 to `?sent=<block id>` (drawn fresh, `no-store`);
+   problems redraw the page with 422; the `FORM_LIMITER` binding and 100
+   an hour per site give 429; a cross-site send 403. With a next link the
+   sent page goes on by `<meta http-equiv="refresh">`, since CSP
+   `form-action 'self'` holds a redirect elsewhere.
 2. Bare `levuche.page`, `www`, or the dev host's `/` → the Levuche intro
    ("Get started" into the app, "Learn more" on levuche.com). Cache 5 min.
    Its price ("Pay once. $9 per page", the description's "Pay $9 once") is

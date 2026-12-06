@@ -11,6 +11,7 @@ import {
   FaqList,
   FeaturedLink,
   FeaturedPack,
+  FormSection,
   GlobeIcon,
   filled,
   ImageGrid,
@@ -50,6 +51,7 @@ import {
   type EditorBlockType,
 } from '@/lib/blocks';
 import type { Block } from '@/lib/db';
+import { visitorFormProps, type FormState } from '@/lib/forms';
 import { linkRowHref } from '@/lib/link-rows';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
@@ -91,6 +93,7 @@ const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
   testimonials: Testimonials,
   'faq-list': FaqList,
   'message-card': MessageCard,
+  'form-section': FormSection,
   'map-card': MapCard,
   'qr-code': QrCode,
   'youtube-video': YouTubeVideo,
@@ -228,12 +231,20 @@ export function pageBlocks(
   unfinished?: (block: { id: string; missing: string[] }) => ReactNode,
   {
     forVisitors = false,
+    forms,
   }: {
     /**
      * Drawn for visitors (a live page, the private preview link), not the
      * creator: nothing loads from another site before it's pressed (#262).
      */
     forVisitors?: boolean;
+    /**
+     * Drawn on a live page, where a form section posts to the sites Worker
+     * (C7): each one gets its address, and the one just sent its state.
+     * Left out (the editor, previews, the private link), a form sends
+     * nowhere.
+     */
+    forms?: { state?: FormState | null };
   } = {}
 ): SiteGridBlock[] {
   return blocks.flatMap((block) => {
@@ -252,7 +263,9 @@ export function pageBlocks(
             ? notOnSale(props)
             : drawBlock(
                 block.type as EditorBlockType,
-                props,
+                forms && block.type === 'form-section'
+                  ? { ...props, ...visitorFormProps(block.id, forms.state) }
+                  : props,
                 Boolean(unfinished),
                 forVisitors
               ),
