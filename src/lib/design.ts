@@ -7,6 +7,7 @@ import {
   firstFontFamily,
   fixContrast,
   fontPreloads,
+  highlightColorIssue,
   fixPageBackground,
   isSafeColor,
   isSafeFont,
@@ -355,10 +356,22 @@ export function readDesign(raw: unknown): PageDesign {
   Object.assign(design, cleanSizing(raw as SiteSizing));
   const entrance = oneOf(SITE_ENTRANCES, raw.entrance);
   if (entrance && entrance !== 'none') design.entrance = entrance;
-  for (const key of ['font', 'displayFont', 'headingFont'] as const) {
+  for (const key of [
+    'font',
+    'displayFont',
+    'headingFont',
+    'highlightFont',
+  ] as const) {
     const value = raw[key];
     if (typeof value === 'string' && isSafeFont(value)) design[key] = value;
   }
+  // A colour for words set apart (the Gui Paulino rebuild), as a plain
+  // colour code.
+  const highlightColor =
+    typeof raw.highlightColor === 'string' && isSafeColor(raw.highlightColor)
+      ? colorHex(raw.highlightColor)
+      : null;
+  if (highlightColor) design.highlightColor = highlightColor;
   const textSize = oneOf(SITE_TEXT_SIZES, raw.textSize);
   if (textSize && textSize !== 'normal') design.textSize = textSize;
   // Fonts the creator uploaded (C11), only from this app's own storage.
@@ -478,7 +491,9 @@ export function withLook(design: PageDesign, look: SiteLookName): PageDesign {
   // stay, as neither is part of a look (C11).
   if (design.fonts) next.fonts = design.fonts;
   if (design.textSize) next.textSize = design.textSize;
-  // How sections appear isn't part of a look, so it stays (C12).
+  // How sections appear isn't part of a look, so it stays (C12). A font and
+  // a colour for words set apart go: the look brings its own fonts and
+  // colours, which they were picked to sit with.
   if (design.entrance) next.entrance = design.entrance;
   return design.background
     ? fitBackground({ ...next, background: design.background })
@@ -711,6 +726,94 @@ export function withTextSize(
   return next;
 }
 
+/*
+ * Words set apart (the Gui Paulino rebuild): the words a creator marks in a
+ * heading or a title can take a font and a colour of their own. Left
+ * unset, they keep the heading font and the words' own colour, as before.
+ */
+
+/**
+ * The font for words set apart, as a choice, or null when they follow the
+ * heading font.
+ */
+export function designHighlightFont(design: PageDesign): string | null {
+  return design.highlightFont
+    ? (choiceOf(design, design.highlightFont) ?? null)
+    : null;
+}
+
+/**
+ * The design with another font for words set apart, or with them back on
+ * the heading font (null).
+ */
+export function withHighlightFont(
+  design: PageDesign,
+  choice: string | null
+): PageDesign {
+  const next: PageDesign = { ...design };
+  if (choice === null) {
+    delete next.highlightFont;
+    return next;
+  }
+  const stack = fontStackFor(design, choice);
+  if (!stack) return design;
+  return { ...next, highlightFont: stack };
+}
+
+/** The colour for words set apart, as #rrggbb, or null for the words' own. */
+export function designHighlightColor(design: PageDesign): string | null {
+  return design.highlightColor ?? null;
+}
+
+/**
+ * Why a colour for words set apart wouldn't read on the page (or, with
+ * `look`, on a section's tone), in light or dark (for a page that follows
+ * the device, either), or null when it reads. Words set apart can sit in a paragraph, so they need what text
+ * needs.
+ */
+export function highlightColorProblem(
+  design: PageDesign,
+  color: string,
+  look?: { tone?: unknown }
+): { version: DesignVersion; ratio: number; needed: number } | null {
+  const versions: DesignVersion[] =
+    design.scheme === 'auto'
+      ? ['light', 'dark']
+      : [designScheme(design) === 'dark' ? 'dark' : 'light'];
+  // A section's own colour is checked on its own tone.
+  const tone =
+    look && typeof look.tone === 'string'
+      ? ({ tone: look.tone } as Parameters<typeof highlightColorIssue>[2])
+      : undefined;
+  for (const version of versions) {
+    const issue = highlightColorIssue(
+      color,
+      { colors: designColors(design, version) },
+      tone
+    );
+    if (issue) return { version, ratio: issue.ratio, needed: issue.needed };
+  }
+  return null;
+}
+
+/**
+ * The design with a colour for words set apart, or with them back on the
+ * words' own colour (null). A colour that wouldn't read is left out.
+ */
+export function withHighlightColor(
+  design: PageDesign,
+  color: string | null
+): PageDesign {
+  const next: PageDesign = { ...design };
+  if (color === null) {
+    delete next.highlightColor;
+    return next;
+  }
+  const hex = isSafeColor(color) ? colorHex(color) : null;
+  if (!hex || highlightColorProblem(design, hex)) return design;
+  return { ...next, highlightColor: hex };
+}
+
 /**
  * The design with one more uploaded font file, at most MAX_FONT_FACES. A
  * file for the same name, weight and style takes the old one's place.
@@ -751,6 +854,7 @@ export function withoutOwnFont(design: PageDesign, src: string): PageDesign {
   const uses = (stack?: string) =>
     Boolean(stack && gone.includes(firstFontFamily(stack) ?? ''));
   if (uses(next.headingFont)) next = withHeadingFont(next, null);
+  if (uses(next.highlightFont)) delete next.highlightFont;
   if (uses(next.font)) {
     delete next.font;
     const base = baseOf(next);
@@ -1363,6 +1467,13 @@ export function designTheme(design: PageDesign): SiteTheme {
   // Custom style draws only as written: none of it while ui finds something
   // to change, the same as a section's (C19).
   if (!fitsStyle(theme.customCss, 'site')) delete theme.customCss;
+  // A colour for words set apart that a later change of page colour made
+  // hard to read gives way to the words' own colour.
+  if (
+    theme.highlightColor &&
+    highlightColorProblem(design, theme.highlightColor)
+  )
+    delete theme.highlightColor;
   const base: SiteTheme & { look?: SiteLookName } = baseOf(design);
   delete base.look;
   delete base.darkColors;

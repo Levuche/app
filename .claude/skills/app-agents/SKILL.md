@@ -239,8 +239,11 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   (`agent_uploads`). The tool context's `files` is the R2 bucket.
   Fonts come in through `upload_font` (C11): base64 `data`, a `name`, a
   `weight` and `italic`, kept with `keepFont` and added to the design with
-  `withOwnFont`; `set_design` then picks it by name as `body_font` or
-  `heading_font` (with `text_size`; `font` can't be sent with either).
+  `withOwnFont`; `set_design` then picks it by name as `body_font`,
+  `heading_font` or `highlight_font` (with `text_size`; `font` can't be
+  sent with the first two). `highlight_colour` is refused when it wouldn't
+  read (`highlightColorProblem`); a change of page colour that makes the
+  saved one unreadable drops it and the answer's `note` says so.
   `set_design`'s background and `set_sharing`'s `picture`/`icon` take only
   a kept file of the site's own (from `upload_picture`) or the current value;
   `bar_color` goes through `barColorHex` and is answered lowercase.

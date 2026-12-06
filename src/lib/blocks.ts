@@ -211,6 +211,8 @@ const LOOK_NAMES = [
   'tag',
   'presence',
   'headingFont',
+  // A section's own colour for words set apart (the Gui Paulino rebuild).
+  'highlightColor',
   'hideOn',
   'overlay',
   // Page states (C14): show a section only after, or only until, a visitor

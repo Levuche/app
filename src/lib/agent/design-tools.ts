@@ -44,6 +44,9 @@ import {
   designLayers,
   designFontChoices,
   designHeadingFont,
+  designHighlightColor,
+  designHighlightFont,
+  highlightColorProblem,
   designPageBackground,
   designPicture,
   designScheme,
@@ -74,6 +77,8 @@ import {
   withGlowCorner,
   withGradientAngle,
   withHeadingFont,
+  withHighlightColor,
+  withHighlightFont,
   withHover,
   withLook,
   withLookColors,
@@ -243,6 +248,8 @@ function designAnswer(design: PageDesign) {
     font: designFont(design) ?? null,
     body_font: designBodyFont(design) ?? null,
     heading_font: designHeadingFont(design),
+    highlight_font: designHighlightFont(design),
+    highlight_colour: designHighlightColor(design),
     text_size: designTextSize(design),
     own_fonts: ownFontNames(design).map((name) => ({
       name,
@@ -402,7 +409,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
   name: 'set_design',
   title: 'Change a site’s design',
   description:
-    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, fonts, shapes and hover; colours and fonts sent with it go over it, so send hover after look if you want both. entrance (how sections appear as the page opens) stays across looks; it and hover are always still for visitors who ask for less motion. page_width and section_gap stay across looks; card_corners and button_corners are cleared by a new look, so send them with or after it. Colours stay readable: words are moved just enough to read on them. custom_css is the site’s own CSS, checked and scoped to the page: one with anything to change is refused with each line to change. Saved in the draft; the creator publishes. Call get_design for the choices.',
+    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, fonts, shapes and hover; colours and fonts sent with it go over it, so send hover after look if you want both. entrance (how sections appear as the page opens) stays across looks; it and hover are always still for visitors who ask for less motion. page_width and section_gap stay across looks; card_corners, button_corners, highlight_font and highlight_colour are cleared by a new look, so send them with or after it. Colours stay readable: words are moved just enough to read on them. custom_css is the site’s own CSS, checked and scoped to the page: one with anything to change is refused with each line to change. Saved in the draft; the creator publishes. Call get_design for the choices.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -428,6 +435,16 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         type: ['string', 'null'],
         description:
           'The font for headings, as body_font takes it. null puts headings back on the font for words.',
+      },
+      highlight_font: {
+        type: ['string', 'null'],
+        description:
+          'The font for words set apart (a section’s highlight, or *words* marked in a title), as body_font takes it, so they can differ from the headings around them. null puts them back on the heading font.',
+      },
+      highlight_colour: {
+        type: ['string', 'null'],
+        description:
+          'The colour of words set apart, as #rrggbb, for the whole page. It must read on the page as text does (4.5 to 1), in light and dark for a page that follows the device; one that doesn’t is refused. Cards keep their words’ colour; a section can have its own (highlightColor in set_section’s look). null puts them back on the words’ own colour.',
       },
       text_size: {
         type: 'string',
@@ -536,6 +553,8 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'font',
       'body_font',
       'heading_font',
+      'highlight_font',
+      'highlight_colour',
       'text_size',
       'buttons_and_links',
       'page',
@@ -709,6 +728,33 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       );
     if (has('text_size') && oneOf(SITE_TEXT_SIZES, sent.text_size))
       design = withTextSize(design, sent.text_size as SiteTextSize);
+    // Words set apart (the Gui Paulino rebuild), after the look and the
+    // colours, which they have to sit with.
+    check(
+      !has('highlight_font') ||
+        sent.highlight_font === null ||
+        fontChoice(sent.highlight_font),
+      'highlight_font is a font from get_design’s font_list, the name of one of own_fonts, or null.'
+    );
+    if (has('highlight_font'))
+      design = withHighlightFont(
+        design,
+        sent.highlight_font === null ? null : (sent.highlight_font as string)
+      );
+    if (has('highlight_colour') && sent.highlight_colour !== null) {
+      const colour = sent.highlight_colour;
+      if (typeof colour !== 'string' || !HEX.test(colour))
+        problems.push('highlight_colour is a colour as #rrggbb, or null.');
+      else {
+        const problem = highlightColorProblem(design, colour);
+        if (problem)
+          problems.push(
+            `highlight_colour ${colour} reads at ${problem.ratio} to 1 on the ${problem.version} page; words set apart need ${problem.needed} to 1. Pick a ${problem.version === 'dark' ? 'lighter' : 'darker'} shade.`
+          );
+        else design = withHighlightColor(design, colour);
+      }
+    } else if (has('highlight_colour'))
+      design = withHighlightColor(design, null);
 
     if (sent.background === 'picture') {
       const src = sent.picture as string;
@@ -828,6 +874,15 @@ export const setDesign = defineMcpTool<never, AgentContext>({
 
     if (has('custom_css')) design = withCustomCss(design, sent.custom_css);
 
+    // A colour for words set apart that the new page colours made hard to
+    // read goes back to the words' own colour, and the answer says so.
+    const unreadHighlight =
+      design.highlightColor &&
+      highlightColorProblem(design, design.highlightColor)
+        ? design.highlightColor
+        : null;
+    if (unreadHighlight) design = withHighlightColor(design, null);
+
     const saved = readDesign(design);
     if (JSON.stringify(saved) !== JSON.stringify(before)) {
       if (!(await site.store.setTheme(site.site.id, saved)))
@@ -842,6 +897,11 @@ export const setDesign = defineMcpTool<never, AgentContext>({
     return {
       site_id: sent.site_id,
       design: designAnswer(saved),
+      ...(unreadHighlight
+        ? {
+            note: `Words set apart went back to their own colour: ${unreadHighlight} no longer reads on the new page colours. Send highlight_colour again with a shade that does.`,
+          }
+        : {}),
       next: 'Saved in the draft. Call publish_site when the page is ready, so the creator can publish it.',
     };
   },
@@ -860,7 +920,7 @@ const FONT_REFUSED = {
 export const uploadFont = defineMcpTool<never, AgentContext>({
   name: 'upload_font',
   title: 'Add a font to the design',
-  description: `Keeps a font file in the site’s own storage and adds it to the design’s own_fonts, for set_design’s body_font or heading_font. Send the file as data (base64): WOFF2, WOFF, TTF or OTF, at most ${megabytes(MAX_FONT_BYTES)}. Send one file for each weight and style, or one variable font for every weight. Use only a font the creator may use on the web. A file for the same name, weight and style replaces the old one.`,
+  description: `Keeps a font file in the site’s own storage and adds it to the design’s own_fonts, for set_design’s body_font, heading_font or highlight_font. Send the file as data (base64): WOFF2, WOFF, TTF or OTF, at most ${megabytes(MAX_FONT_BYTES)}. Send one file for each weight and style, or one variable font for every weight. Use only a font the creator may use on the web. A file for the same name, weight and style replaces the old one.`,
   inputSchema: {
     type: 'object',
     properties: {
@@ -977,7 +1037,7 @@ export const uploadFont = defineMcpTool<never, AgentContext>({
     return {
       site_id: sent.site_id,
       design: designAnswer(design),
-      next: `Send body_font or heading_font "${family}" with set_design to use it. Saved in the draft; the creator publishes.`,
+      next: `Send body_font, heading_font or highlight_font "${family}" with set_design to use it. Saved in the draft; the creator publishes.`,
     };
   },
 });

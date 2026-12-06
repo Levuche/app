@@ -51,6 +51,11 @@ const {
   withOwnFont,
   withoutOwnFont,
   withTextSize,
+  designHighlightColor,
+  designHighlightFont,
+  highlightColorProblem,
+  withHighlightColor,
+  withHighlightFont,
   ACCENT_PRESETS,
   BACKGROUND_PRESETS,
   DESIGN_FONTS,
@@ -60,7 +65,7 @@ const {
   PICTURE_COVERS,
 } = await import('./design.ts');
 const { appUrl } = await import('./site.ts');
-const { designProblems } = await import('./publish.ts');
+const { designProblems, publishProblems } = await import('./publish.ts');
 const {
   contrastIssues,
   contrastRatio,
@@ -748,6 +753,80 @@ test('headings and words take fonts of their own', () => {
   assert.equal(withBodyFont(design, 'comic'), design);
   assert.equal(withHeadingFont(design, 'comic'), design);
   assert.equal(designFontChoices({}).length, SITE_FONTS.length);
+});
+
+test('words set apart take a font and a colour of their own', () => {
+  let design = withHeadingFont(lookDesign('clean'), 'slab');
+  assert.equal(designHighlightFont(design), null);
+  assert.equal(designHighlightColor(design), null);
+  design = withHighlightFont(design, 'book');
+  design = withHighlightColor(design, '#9A3E16');
+  assert.equal(designHighlightFont(design), 'book');
+  assert.equal(designHighlightColor(design), '#9a3e16');
+  const theme = designTheme(readDesign(design));
+  assert.equal(theme.highlightFont, listed('book'));
+  assert.equal(theme.highlightColor, '#9a3e16');
+  // Headings keep their own font.
+  assert.equal(theme.headingFont, listed('slab'));
+  assert.equal(theme.displayFont, listed('slab'));
+  const style = siteThemeStyle(theme) as Record<string, string>;
+  assert.equal(style['--site-highlight-font'], listed('book'));
+  assert.equal(style['--site-highlight-color'], '#9a3e16');
+  // A colour too light to read on a light page isn't kept.
+  assert.ok(highlightColorProblem(design, '#f6e0d0'));
+  assert.equal(withHighlightColor(design, '#f6e0d0'), design);
+  assert.equal(withHighlightColor(design, 'url(x)'), design);
+  // Back to the heading font and the words' own colour.
+  const back = withHighlightColor(withHighlightFont(design, null), null);
+  assert.equal(back.highlightFont, undefined);
+  assert.equal(back.highlightColor, undefined);
+  // An unknown font changes nothing; a new look clears both.
+  assert.equal(withHighlightFont(design, 'comic'), design);
+  const moved = withLook(design, 'bold');
+  assert.equal(moved.highlightFont, undefined);
+  assert.equal(moved.highlightColor, undefined);
+  // Nothing unsafe is read from a save.
+  const read = readDesign({
+    highlightFont: 'x; } h1 { display: none',
+    highlightColor: 'url(x)',
+  });
+  assert.equal(read.highlightFont, undefined);
+  assert.equal(read.highlightColor, undefined);
+});
+
+test('a colour for words set apart that stops reading isn’t drawn', () => {
+  const light = withHighlightColor(lookDesign('clean'), '#9A3E16');
+  assert.equal(designTheme(light).highlightColor, '#9a3e16');
+  // The page turned dark around it: the words go back to their own colour.
+  const dark = withBackground(light, '#111111', 'light');
+  assert.equal(designTheme(dark).highlightColor, undefined);
+});
+
+test('a section’s own colour for words set apart has to read on it', () => {
+  const draft = (highlightColor: string) =>
+    ({
+      theme: lookDesign('clean'),
+      legal: {},
+      pages: [
+        {
+          title: 'Home',
+          blocks: [
+            {
+              id: 'b1',
+              type: 'section-heading',
+              props: { title: 'Hello', highlightColor },
+            },
+          ],
+        },
+      ],
+    }) as unknown as Parameters<typeof publishProblems>[0];
+  const fix = (color: string) =>
+    publishProblems(draft(color)).find((one) => one.blockId === 'b1');
+  assert.equal(fix('#9A3E16'), undefined);
+  assert.match(
+    fix('#f6e0d0')?.problems.join(' ') ?? '',
+    /Words set apart in its colour read at/
+  );
 });
 
 test('the old ready pairs map onto the heading font', () => {
