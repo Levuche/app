@@ -202,15 +202,22 @@ which the SDK's own list misses.
 
 Errors and page timings from creators' browsers go to New Relic Browser
 (`src/lib/new-relic.ts`), the way Buildbase's own console does it. It is
-off until these repository variables are set; the dev deploy job passes
-them, production doesn't yet:
+off on a deploy until its variables are set. The dev job reads the
+repository variables; the production job reads its own `PRODUCTION_`
+ones, so a value set for dev never turns New Relic on at app.levuche.com:
 
-| Variable                | What                                                 |
-| ----------------------- | ---------------------------------------------------- |
-| `NEW_RELIC_ACCOUNT_ID`  | the New Relic account id (a number)                  |
-| `NEW_RELIC_BROWSER_KEY` | the browser license key, `NRJS-…` (public by design) |
-| `NEW_RELIC_APP_ID`      | the app's own browser application id (a number)      |
-| `NEW_RELIC_REGION`      | `eu` for an EU account; empty for US                 |
+| dev (repository variable) | production                         | What                                                 |
+| ------------------------- | ---------------------------------- | ---------------------------------------------------- |
+| `NEW_RELIC_ACCOUNT_ID`    | `PRODUCTION_NEW_RELIC_ACCOUNT_ID`  | the New Relic account id (a number)                  |
+| `NEW_RELIC_BROWSER_KEY`   | `PRODUCTION_NEW_RELIC_BROWSER_KEY` | the browser license key, `NRJS-…` (public by design) |
+| `NEW_RELIC_APP_ID`        | `PRODUCTION_NEW_RELIC_APP_ID`      | the app's own browser application id (a number)      |
+| `NEW_RELIC_REGION`        | `PRODUCTION_NEW_RELIC_REGION`      | `eu` for an EU account; empty for US                 |
+
+Set the production ones as repository variables or as variables of the
+`production` environment (only the production job reads those); they may
+hold the same values as dev's. **Leave them empty until levuche.com's
+Cookies and Privacy pages name New Relic and Crisp (Levuche/website#126).**
+Then set them and run the production deploy again.
 
 They come from New Relic's browser app setup ("copy/paste" method). The
 agent sets no cookies and records no sessions, so it isn't behind the
@@ -222,7 +229,9 @@ Readable stack traces (#165): with the GitHub secret
 `NEW_RELIC_USER_API_KEY` (a New Relic **user** key) set, the dev build
 makes browser source maps, `scripts/new-relic-sourcemaps.mjs` sends them to
 New Relic, and deletes every `.map` before the deploy, so none is served.
-Without the secret no maps are built. A failed upload never stops a deploy.
+The production build does the same with the same secret, but only once
+`PRODUCTION_NEW_RELIC_APP_ID` is set. Without them no maps are built. A
+failed upload never stops a deploy.
 
 Server errors from the Workers stay in Cloudflare's Workers observability.
 Sending them to New Relic too is a Cloudflare setting, not code: see #204.
@@ -232,8 +241,10 @@ Sending them to New Relic too is a Cloudflare setting, not code: see #204.
 "Chat with us" in the account menu opens Crisp (`src/lib/crisp.ts`), the
 way Buildbase's console offers it. It shows only when the repository
 variable `CRISP_WEBSITE_ID` is set (Crisp > Settings > Website settings >
-Setup instructions, a public id); the dev deploy job passes it, production
-doesn't yet. Crisp loads on the first press, so nobody who never chats gets
-its cookies. It is told the Buildbase user id, never an email or a name,
-and signing out resets its session. Its hosts are in the CSP
+Setup instructions, a public id) for dev, and `PRODUCTION_CRISP_WEBSITE_ID`
+(a repository variable or one of the `production` environment, possibly the
+same id) for production. Leave the production one empty until
+Levuche/website#126 is published. Crisp loads on the first press, so
+nobody who never chats gets its cookies. It is told the Buildbase user id,
+never an email or a name, and signing out resets its session. Its hosts are in the CSP
 (`client.crisp.chat`, `*.crisp.chat` over https and wss).
