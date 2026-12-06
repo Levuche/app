@@ -58,6 +58,9 @@ export function CreatorPage({
       )}
       {footer ? (
         <div
+          // The sites Worker counts each footer link's press under this
+          // (#457, sites/src/pings.ts).
+          data-page-footer=""
           className={`mx-auto mt-10 w-full ${frame === 'column' ? 'max-w-site' : 'max-w-6xl'}`}
         >
           {footer}
