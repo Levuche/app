@@ -4,7 +4,10 @@
  * the browser on to the full one. ui's players need the full link, so a
  * short one pasted on the page is opened here first: the server follows
  * its redirects, one at a time, and keeps the first address on the way
- * that the service's own player takes.
+ * that the service's own player takes. A profile's short Share link
+ * (pin.it/…, facebook.com/share/…, #12) is opened the same way for the
+ * first address that is a profile on that platform (paste-link.ts's
+ * `socialProfile`), without its query.
  *
  * Each address is checked before it's asked for (canFetchLink, as a link
  * card's page), only the first few hops are followed, and nothing but an
@@ -15,14 +18,20 @@
  * Plain functions with `fetch` passed in, so they run in the Worker and in
  * tests.
  */
-import { embedFor, youtubeId, type EmbedService } from '@levuche/ui';
+import {
+  embedFor,
+  youtubeId,
+  type EmbedService,
+  type SocialPlatform,
+} from '@levuche/ui';
 import {
   canFetchLink,
   FETCH_MS,
   type FetchOptions,
   readUpTo,
 } from './link-details.ts';
-import { shortShareService } from './section-links.ts';
+import { socialProfile } from './paste-link.ts';
+import { shortProfileService, shortShareService } from './section-links.ts';
 
 /** Hops followed before giving up: Share links take one to three. */
 const MAX_HOPS = 5;
@@ -54,6 +63,18 @@ function withoutTrackers(link: string, service: EmbedService): string {
   return plays(clean, service) ? clean : link;
 }
 
+/** Whether `link` is a profile's own address on `platform`. */
+const isProfile = (link: string, platform: SocialPlatform) =>
+  socialProfile(link)?.platform === platform;
+
+/** A profile's address without its query or "#", where share details go. */
+function profileOnly(link: string): string {
+  const url = new URL(link);
+  url.search = '';
+  url.hash = '';
+  return url.toString();
+}
+
 /** The canonical address a page names for itself, from its head. */
 function canonicalOf(html: string, base: string): string | null {
   const tags = html.match(/<(?:link|meta)\b[^>]*>/gi) ?? [];
@@ -75,19 +96,31 @@ function canonicalOf(html: string, base: string): string | null {
 
 /**
  * The full link a short Share link leads to, when its service's player
- * takes it, or null: when the text isn't a short Share link, can't be
- * fetched, leads somewhere else or never reaches a link that plays.
+ * takes it (or, for a profile's short link, when it's that profile's own
+ * address), or null: when the text isn't a short Share link, can't be
+ * fetched, leads somewhere else or never reaches such a link.
  */
 export async function openShareLink(
   link: string,
   options: FetchOptions = {}
 ): Promise<string | null> {
   const service = shortShareService(link);
-  if (!service) return null;
+  const platform = service ? null : shortProfileService(link);
+  if (!service && !platform) return null;
+  /** The full link, when `at` is the one this short link leads to. */
+  const reached = (at: string) =>
+    service
+      ? plays(at, service)
+        ? withoutTrackers(at, service)
+        : null
+      : platform && isProfile(at, platform)
+        ? profileOnly(at)
+        : null;
   const run = options.fetch ?? fetch;
   let url = link.trim();
   for (let hop = 0; hop <= MAX_HOPS; hop += 1) {
-    if (hop > 0 && plays(url, service)) return withoutTrackers(url, service);
+    const full = hop > 0 ? reached(url) : null;
+    if (full) return full;
     if (!canFetchLink(url)) return null;
     let response: Response;
     try {
@@ -123,9 +156,7 @@ export async function openShareLink(
       /<\/head\s*>|<body[\s>]/i.test(text)
     );
     const named = bytes && canonicalOf(new TextDecoder().decode(bytes), url);
-    return named && plays(named, service)
-      ? withoutTrackers(named, service)
-      : null;
+    return named ? reached(named) : null;
   }
   return null;
 }
