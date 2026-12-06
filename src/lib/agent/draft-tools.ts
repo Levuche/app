@@ -40,6 +40,11 @@ import {
   textLimit,
 } from '../field-limits.ts';
 import { fileUrl, isFileId, keptFiles } from '../files.ts';
+import {
+  ANSWERS_MANAGE,
+  formWebhookChanged,
+  WEBHOOK_NOT_ALLOWED,
+} from '../forms.ts';
 import { SELLING_CHOICES } from '../section-menu.ts';
 import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
 import { sellOf } from '../selling/gates.ts';
@@ -193,6 +198,13 @@ async function checked(
   const merged: Record<string, unknown> = { ...before, ...sent.set };
   for (const name of sent.cleared) delete merged[name];
   const saved = savedProps(type, merged);
+  // An agent has its person's role: a webhook is owner and admins only.
+  if (
+    saved &&
+    formWebhookChanged(type, before, saved) &&
+    !site.can(ANSWERS_MANAGE)
+  )
+    problems.push(WEBHOOK_NOT_ALLOWED);
   // A setting that's too long is named already; otherwise say why.
   if (!saved && !problems.length) problems.push(saveProblem(type, merged));
   if (problems.length || !saved)

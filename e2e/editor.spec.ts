@@ -370,9 +370,9 @@ test('the Add sidebar finds sections by group and by search', async ({
   const sections = sheet.locator('[data-section]');
 
   // Every section, under its group's heading, each with room for a picture:
-  // 23 to add and 29 locked in paid packs.
-  await expect(count).toHaveText('52 sections');
-  await expect(sections).toHaveCount(52);
+  // 25 to add and 29 locked in paid packs.
+  await expect(count).toHaveText('54 sections');
+  await expect(sections).toHaveCount(54);
   await expect(sheet.locator('[data-section-locked]')).toHaveCount(29);
   await expect(sheet.getByRole('heading', { name: 'Trust' })).toBeVisible();
   await expect(
@@ -410,7 +410,7 @@ test('the Add sidebar finds sections by group and by search', async ({
     .getByRole('button', { name: 'Add a section', exact: true })
     .click();
   await expect(sheet.getByLabel('Find a section')).toHaveValue('');
-  await expect(count).toHaveText('52 sections');
+  await expect(count).toHaveText('54 sections');
 
   // A locked section says which pack holds it and where to buy it (the
   // stand-in offers every pack, #196), and adds nothing yet.
@@ -1004,6 +1004,59 @@ test('a creator runs two colours behind the page (#3)', async ({ page }) => {
   await expect(drift).toHaveCount(0);
 });
 
+test('a creator layers dots and a glow behind the page (C10)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Layers');
+  await page.goto(`/sites/${id}/edit?tab=design`);
+  await page.locator('[data-look="clean"]').click();
+  const backgrounds = page.locator('[data-page-backgrounds]');
+
+  // The ready-made one: faint dots over a glow from one corner.
+  await backgrounds.getByRole('radio', { name: /^A glow with dots/ }).check();
+  await saved(page);
+  await seePreview(page);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  await expect(preview).toHaveAttribute('data-page-background', 'layers');
+  await expect(preview).toHaveAttribute(
+    'style',
+    /--page-layers:\s*radial-gradient\(/
+  );
+  const edit = page
+    .locator('[data-editor-bar]')
+    .getByRole('button', { name: 'Edit', exact: true });
+  if (await edit.isVisible()) await edit.click();
+
+  // Their own list starts from it, one row a layer.
+  await backgrounds.getByRole('radio', { name: /^Your own layers/ }).check();
+  const layers = page.locator('[data-page-layers]');
+  await expect(layers.locator('details')).toHaveCount(2);
+  await expectNoA11yViolations(page);
+  // A row opens to show its settings and its Remove.
+  await layers.locator('summary').first().click();
+  await layers.getByRole('button', { name: 'Remove layer 1' }).click();
+  await expect(layers.locator('details')).toHaveCount(1);
+  await saved(page);
+
+  // Saved as the draft: just the glow, as their own list.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(
+    backgrounds.getByRole('radio', { name: /^Your own layers/ })
+  ).toBeChecked();
+  await expect(layers.locator('details')).toHaveCount(1);
+
+  // With no layer left the page is plain again.
+  await layers.locator('summary').first().click();
+  await layers.getByRole('button', { name: 'Remove layer 1' }).click();
+  await expect(
+    backgrounds.getByRole('radio', { name: /^Plain/ })
+  ).toBeChecked();
+  await expect(layers).toHaveCount(0);
+  await saved(page);
+});
+
 test('a creator puts twinkling stars behind the page (#3)', async ({
   page,
 }) => {
@@ -1319,4 +1372,43 @@ test('a quote with no name asks for who said it, not for quotes (#294)', async (
   await expect(page.locator('[data-preview-screen]')).toContainText(
     'Add who said it to quote 1 to show this section.'
   );
+});
+
+test('a creator picks how sections appear and what links do under the pointer (C12)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Moving page');
+  await page.goto(`/sites/${id}/edit?tab=design`);
+  const motion = page.locator('[data-design-motion]');
+  const entrance = motion.locator('[data-design-entrance]');
+  const hover = motion.locator('[data-design-hover]');
+  await expect(
+    entrance.getByRole('radio', { name: /^Already there/ })
+  ).toBeChecked();
+  await entrance.getByRole('radio', { name: /^One after another/ }).check();
+  await hover.getByRole('radio', { name: /^Glow/ }).check();
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  await seePreview(page);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  await expect(preview).toHaveAttribute('data-entrance', 'stagger');
+  await expect(preview).toHaveAttribute('data-hover', 'glow');
+  const edit = page
+    .locator('[data-editor-bar]')
+    .getByRole('button', { name: 'Edit', exact: true });
+  if (await edit.isVisible()) await edit.click();
+
+  // Kept through a reload; Already there takes the entrance off.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(
+    entrance.getByRole('radio', { name: /^One after another/ })
+  ).toBeChecked();
+  await expect(hover.getByRole('radio', { name: /^Glow/ })).toBeChecked();
+  await entrance.getByRole('radio', { name: /^Already there/ }).check();
+  await saved(page);
+  await seePreview(page);
+  await expect(preview).not.toHaveAttribute('data-entrance', /.*/);
 });

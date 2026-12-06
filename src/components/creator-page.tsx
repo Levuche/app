@@ -33,6 +33,7 @@ export function CreatorPage({
   layouts,
   preview = false,
   footer,
+  overlays,
 }: {
   blocks: SiteGridBlock[];
   frame: PageFrame;
@@ -45,6 +46,11 @@ export function CreatorPage({
   preview?: boolean;
   /** The foot of the page, in the creator's theme: SiteFooter. */
   footer?: ReactNode;
+  /**
+   * The sheets and pop-ups the page's links open (pageOverlaySheets), in the
+   * creator's theme so they take its colours.
+   */
+  overlays?: ReactNode;
 }) {
   return (
     <CreatorTheme
@@ -64,6 +70,7 @@ export function CreatorPage({
           {footer}
         </div>
       ) : null}
+      {overlays}
       {preview ? null : <BackToTop targetId={PAGE_TOP_ID} />}
     </CreatorTheme>
   );

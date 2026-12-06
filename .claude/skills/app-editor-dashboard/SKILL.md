@@ -123,17 +123,18 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
 Written for creators, not developers: few places, plain words, one main
 button per screen.
 
-- Four tabs, `SiteTabs` (`src/components/site-tabs.tsx`), drawn by each
+- Five tabs, `SiteTabs` (`src/components/site-tabs.tsx`), drawn by each
   screen above its `<main>` (not in a layout, so `getSite` redirects stay
   simple): **Home** `/sites/id`, **Page** `/sites/id/edit` (Publish counts
-  as Page), **Brand** `/sites/id/brand` (#3), **Settings**
+  as Page), **Brand** `/sites/id/brand` (#3), **Answers**
+  `/sites/id/answers` (form answers, C7), **Settings**
   `/sites/id/settings`. `<nav aria-label="Your
 page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
   one, full width on a phone with each icon over its name (`text-small`,
-  `flex-col` below `sm`). Four side-by-side labels overflowed 390 px, and a
+  `flex-col` below `sm`). Four side-by-side labels already overflowed 390 px, and a
   real phone (Playwright's `phone`/`tablet` projects, `isMobile`) then
   widens the page, so the editor's fixed bar was covered and its Preview
-  button couldn't be pressed. `e2e/brand.spec.ts` checks all four tabs fit
+  button couldn't be pressed. `e2e/brand.spec.ts` checks all five tabs fit
   at 360 px with nothing scrolling sideways; keep it passing when a tab is
   added. No side menu: the old `SiteFrame`/`site-nav`
   is gone. Add a tab only when a screen is used weekly (Design #3, Inbox,
@@ -334,25 +335,54 @@ what's my link. Visits and clicks join as a fourth with #27.
   `none` and a test reads the `::before` mask instead; then "A picture", with
   `[data-page-picture]` holding "Pick one of ours" (`[data-ready-pictures]`,
   `BACKGROUND_PICTURES`), the upload, "Page colour over it" and "Which part
-  shows"), a font (`DESIGN_FONTS`: four single fonts, then four pairs whose
+  shows"; then "Your own layers" (C10, ui's `layers`), whose list is
+  `[data-page-layers]`: `SettingsFields` with ui's
+  `BACKGROUND_LAYERS_SETTING` and values `{ type: 'layers', layers }`,
+  inside `PictureUploads.Provider` from the panel's `upload`. Every change
+  goes through `withPageLayers` (read like a saved theme, then
+  `fitBackground`, which makes ui's layers gentler until words read); an
+  empty list is Plain. The ready-made "A glow with dots" (`dots-glow`) is
+  such a list: `designPageBackground` calls dots then one glow with no own
+  colours `dots-glow`, any other list `layers`, and `startingLayers` opens
+  "Your own layers" from the list it has, dots over its picture, or
+  `dots-glow`. Keep new preset labels from starting with an existing one's
+  name: e2e picks them by `/^Name/`), a font (`DESIGN_FONTS`: four single fonts, then four pairs whose
   `display` goes on names and headings over plain words; `withFont` always
   sets `displayFont`, to the pair's or the same font, since `designTheme`
   lays the design over its look and a look's own display font, like
   Bold's, would otherwise stay on headings; `designFont` matches font and
   display, so Bold reads as "Heavy and plain"; ids reach agents'
-  `set_design` too), "Size and spacing" (`[data-design-sizing]`, C18:
+  `set_design` too). C11 replaced the font tiles with `FontFields`
+  (`font-fields.tsx`, `[data-design-type]`): Headings and Words selects
+  over ui's `SITE_FONTS` and "Your fonts", Text size radios, and "Your own
+  fonts" (upload through `fontUploader`, a POST of the raw file to
+  `/api/sites/<ws>/fonts`). `withBodyFont`, `withHeadingFont` (null:
+  headings follow words), `withTextSize`, `withOwnFont`, `withoutOwnFont`;
+  `withFont` still maps an old preset onto the pair (a pair sets
+  `headingFont`, a single font removes it); and
+  "Movement" (`[data-design-motion]`, C12: "How
+  sections appear", `[data-design-entrance]`, `DESIGN_ENTRANCES` over ui's
+  `SITE_ENTRANCES`, labels from `PAGE_MOTION_SETTINGS`; `withEntrance`
+  leaves `none` out of the saved theme, `withLook` keeps the entrance; and
+  "Links and cards under the pointer", `[data-design-hover]`,
+  `DESIGN_HOVERS`; `designHover` is the design's own, else its look's,
+  and a new look brings its own back. ui animates `SitePage`'s children and
+  `SiteGrid`'s blocks, CSS only, so CreatorPage needs nothing more); and
+  "Size and spacing" (`[data-design-sizing]`, C18:
   ui's `PAGE_SIZING_SETTINGS` through `SettingsFields`, with
   `sizingFields(design, frame)` giving each slider the page's usual size
   from `usualSizing` as its start, so nothing is saved until moved;
   `withSizing` per key, `withoutSizing` behind "Back to the usual sizes"
   (`[data-design-sizing-reset]`); `withLook` keeps width and gap, drops
   exact corners)
+
   and the frame. Design saves through `saveDesign` (debounced on the
   `'design'` timer key) into `sites.theme`; the frame through
   `savePageFrame` into `pages.frame`. Both go live with the next publish.
   The tab is kept in the address by `chooseTab` (`history.replaceState`,
   `?tab=design`, which `page.tsx` reads), so a reload or a fresh read stays
   on it; always switch through `chooseTab`, never `setTab`.
+
 - `src/lib/design.ts` owns the theme: `readDesign` is the only way a saved
   theme reaches CSS (render, draft link, Home, editor all call it), and
   `designTheme(readDesign(raw))` is what `CreatorPage` gets. A page that
@@ -382,8 +412,8 @@ what's my link. Visits and clicks join as a fourth with #27.
   `withLook` and `withLookColors` forget it. Keeping the exact colour on
   any page (a border doing the contrast work) needs ui's buttons first. The page background is
   `SiteTheme.background` (ui 0.8.0): `readDesign` keeps glow, gradient,
-  pattern and picture through ui's `cleanPageBackground`, a picture only
-  on https or uploaded here (`isPictureAddress` in `src/lib/pictures.ts`,
+  pattern, picture and layers through ui's `cleanPageBackground`, a picture
+  (a layer's too, through `keptLayers`) only on https or uploaded here (`isPictureAddress` in `src/lib/pictures.ts`,
   the same test a block's picture field passes). The panel uploads through
   the editor's `pictureUploader` (field name `background`, 2000px) and the
   shared `PictureUpload` button (`settings/picture.tsx`, re-exported from
@@ -422,8 +452,10 @@ what's my link. Visits and clicks join as a fourth with #27.
   helpers take a `DesignVersion` and change one version (`inVersion`), and
   the editor's `version` state picks it: "Colours for" (`[data-design-versions]`)
   and the preview, drawn with ui's `schemeTheme(theme, version)`. `withLook`
-  keeps auto and otherwise takes the look's own light or dark. Fonts are device stacks only (the
-  live CSP allows no font files). `serve.ts` and the share picture still
+  keeps auto and otherwise takes the look's own light or dark. Fonts are device stacks, or
+  files the creator uploaded to the app's `/fonts/` (the live CSP allows
+  font files from the app's origin only; `readDesign` keeps `fonts` only at
+  `isFontAddress`). `serve.ts` and the share picture still
   read the raw theme.
 
 Owner's picks (30 Nov 2026): sections open in place, one Add, Publish as a
@@ -516,7 +548,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     scrolls. "Paste a link" form first, then `SectionPicker`
     (`edit/section-picker.tsx`, `[data-section-picker]`): "Find a section"
     search and the "Groups" buttons (`aria-pressed`, `[data-section-group]`)
-    in a sticky top, a `role="status"` count ("52 sections", "7 sections in
+    in a sticky top, a `role="status"` count ("54 sections", "7 sections in
     Trust", "No sections match …"), then rows (`[data-section=<type>]`):
     a picture slot (`[data-section-preview]`, a group icon until real
     previews come), the name and a line on what it's for. With All and no
@@ -554,7 +586,12 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     "Buy your page" link to `/publish`; nothing changed → says so; else a
     form posting `publishSite` with "What changed? (optional)", disabled
     while a save is pending. It lands on `/publish?done=published-N`.
-- Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (23, in panel
+- The collection (`collection`, C8 of the clone test): items are typed
+  by hand for now. Each item's and the closing row's `sell` (a product)
+  isn't on the panel, since the sale card picks it; a save keeps it, and
+  `sellsProduct` counts a collection with one as selling (B4, any depth,
+  `selling/product-link.ts`). `collection.test.ts` checks both.
+- Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (25, in panel
   order) are the "Add a section" sidebar. `src/lib/section-menu.ts` gives
   each its line (`HINTS`, creators' words) and group (ui's registry
   `group`, named in `SECTION_GROUPS`: Profile, Links, Offers, Pictures and
@@ -597,6 +634,12 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `addedByAgents`, `data-sale-note`), and `pageBlocks` draws it only in
   the editor, with "Not on sale yet" for its price: live pages, the
   preview and preview links leave it out until #189 and #190.
+  Page states (C14): every section's "Show after a visitor action"
+  (`showWhen`, in `LOOK_NAMES`, on the More tab) and a form's "Then turn on
+  a state" (`setsState`). The editor draws every section; the section list
+  says when one shows (`stateNote` in `src/lib/page-states.ts`,
+  `data-state-note`: "Shows only once “answered” is on"). Only
+  `pageBlocks({ forVisitors })` leaves sections out, by its `states`.
   Left out for now: players and embeds (dead on live pages), forms,
   `client` blocks, feeds and products; paid-pack sections are listed
   locked (`LOCKED_LABELS` names each, `LOCKED_HINTS` rewords a registry
@@ -644,13 +687,38 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `hideOn` are More). The shared look goes on Style (Hide on on More) with
   the unset choice "As the section has it". Card style (`surface`, ui
   0.15.0) is a group on Style: fill, own colour over the accent, words
-  and a shadow in that colour; ui keeps the words readable. Empty tabs aren't drawn and a
+  and a shadow in that colour; ui keeps the words readable. Badge (`tag`,
+  ui after 0.15.0) is a group on Style too: words, colour, style, where
+  (above, inside a corner, across the edge), corner, tilt and a hide-after
+  date. Live status (`presence`, ui after 0.15.0, C9) is a group on Style
+  too: by hand or from opening hours (a list inside the group, up to 14
+  stretches, with a time zone), what shows outside them, dot or dot with
+  words, on the picture or the card, corner and overlap. It's `presence`,
+  not `status`, because some sections have a `status` of their own. A new
+  look key goes in both `LOOK_NAMES` (`src/lib/blocks.ts`) and `LOOK_KEYS`
+  (`src/components/page-blocks.tsx`). `settingsProblems` names a group's
+  part that doesn't fit (a tilt of 45, a colour like `red; x`), since reading a group
+  drops it without a word. Empty tabs aren't drawn and a
   one-tab section draws no tabs (Space has no Content). The editor keeps
   the open tab per section (`panels` state); `openSection(id, path)` sets
   it from `panelOfPath(type, path)` before the focus effect runs, so a
   part picked on the page lands on its field. `setting-panels.test.ts`
   checks every offered section; a new setting that lands on the wrong tab
   goes in one of the name lists there.
+- Words to set apart (`highlight`, ui's `HIGHLIGHT_SETTING`, C15) is a plain
+  text field on Content, beside the title, on every section ui gives it
+  (offered now: profile, section heading, text, link, featured link,
+  booking and membership cards). The page editor's `readValue` gives the
+  title as saved, so typing a title in place starts from its `*` marks even
+  where the page draws them as italics. Nothing else in the app reads it.
+- Link icons and markers (C16) are plain ui settings the panel draws like
+  any other: `marker` (a choice, "At the end") on link list, link card and
+  featured link; `iconColor` on a link list and its rows, `color` in a
+  card's icon media and `verifiedColor` on the profile, all colours under
+  Style; and a list row's `emoji` ("Icon"). On the page, a row's emoji
+  takes the place of the icon `withIcons` gives every row in
+  `page-blocks.tsx`, so a creator's emoji always shows. Nothing else in the
+  app reads them (`src/lib/link-markers.test.ts`).
 - How a single choice is drawn: `choiceControl(field)` in
   `src/lib/choice-control.ts` (#176; tested over every section's
   choices). Swatches for `tone`, `nameColor`, `titleColor`; small drawings
@@ -845,6 +913,27 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   NOT_A_PROFILE and drop the app's copy when ui has them. A YouTube link's
   start (`t=95`, `95s`, `1m35s`, `#t=`, embed `start=`) goes into the
   block's `start` (`youtubeStart`); the link itself is kept as pasted.
+  A YouTube channel's tab (`/@name/videos`, `shorts`, `streams`,
+  `featured`, `about`, `playlists`… in `YOUTUBE_TABS`) is compared without
+  the tab (`withoutChannelTab`), `music.youtube.com` as `youtube.com` and
+  `telegram.me` as `t.me` (`profileHost`), and `name.medium.com` with no
+  path is the Medium profile `name` (`mediumProfile`; ui reads only
+  `medium.com/@name`, minus Medium's own `MEDIUM_SITES`). Chat links
+  (`messageLink`): one path part, tried as WhatsApp (`+` and the digits),
+  Telegram and Messenger with ui's `cleanMessageTarget`, kept only when
+  ui's `messageHref` for it gives the same address back (so the hosts are
+  ui's), `text` into `message` (`cleanMessageText`): a Message button
+  first (after the Telegram card for t.me), waiting only for Name. Google
+  Maps (`mapPlace`, the app's until ui has a map reader): google.com or a
+  country's `/maps…`, `maps.google.*`, `maps.app.goo.gl/<code>`,
+  `goo.gl/maps/<code>`, https only; the place's name from `/place/<name>`,
+  `/search/<name>` or `q`/`query`, the pin from `!3d…!4d…`, else the
+  map's middle `@lat,lng`: Map first. Map is still offered last but one
+  for any other page (#12 doesn't ask to drop it). A YouTube playlist
+  (`list=`, no video) and a Luma event's own page (`lu.ma/<slug>`, no
+  `evt-` id for ui's `lumaTickets`) are `cardPage`: Link card first, then
+  Link and QR code; ui's YouTube player takes one video, and a Luma slug
+  can't be framed.
   Keep no list of sites in the app: a site ui doesn't know becomes a link.
   Two lists are
   the exception, in `src/lib/section-links.ts` (#249): `BOOKING_PAGES`
@@ -860,7 +949,13 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   TikTok's `_r`/`_t`…) when the link still plays without them. The note
   says "Opening the … Share link…", then the player is added as any pasted
   link; on failure nothing is added and the note says to open it and paste
-  the full link. A map parser still belongs in ui first.
+  the full link. A profile's short Share link (`shortProfileService`:
+  `pin.it/<code>`, `facebook.com/share/<code>`, never `/share/p|r|v/`,
+  which are posts) goes the same way, stopping at the first address that
+  `socialProfile` reads as that platform's profile, returned without its
+  query (`profileOnly`); a pin, a post or a sign-in page on the way gives
+  the failure note, so nothing is added for a pin.it to a pin (paste the
+  full link). A map parser still belongs in ui (`mapPlace` is a stop-gap).
 - Component links from the public gallery (website `/components`) come
   first: `componentChoice` reads them with ui's `readComponentLink`, only
   from `COMPONENT_LINK_ORIGINS` (levuche.com, www, dev.levuche.com), only
@@ -870,8 +965,10 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   (`galleryUrl` in `src/lib/site.ts`: `${websiteUrl}/components`,
   levuche.com in production, the dev site everywhere else).
 - One choice (player, calendar, tickets) is added at once; more (profile:
-  card or link; a booking service's page: booking page, then the rest; any
-  other page: link, link card, map, QR code) open
+  card or link; a chat link: Message button, link, QR code; a map: Map,
+  link, QR code; a playlist or Luma page: link card, link, QR code; a
+  booking service's page: booking page, then the rest; any other page:
+  link, link card, map, QR code) open
   `LinkMenu` (`edit/link-menu.tsx`): `role="menu"` with `menuitem`s named
   by their label and described by their hint, first item focused, arrows,
   Home/End, Escape, Cancel or a click outside close it and focus goes back.
@@ -1370,7 +1467,8 @@ app-dev after merge: phone and desktop, light and dark, signed in
 `data-section-picker`, `data-section-group`, `data-section-preview`,
 `data-add-after`,
 `data-settings`, `data-setting-row`, `data-more`, `data-live-link`,
-`data-share`, `data-tag-links`. Paste in e2e by
+`data-share`, `data-tag-links`, `data-share-own-picture`, `data-site-icon`,
+`data-bar-color` (C17). Paste in e2e by
 dispatching a `ClipboardEvent('paste')` with a `DataTransfer`
 (`e2e/paste-link.spec.ts`): headless Chromium doesn't paste on Ctrl+V.
 

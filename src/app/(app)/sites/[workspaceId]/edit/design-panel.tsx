@@ -1,9 +1,16 @@
 'use client';
 
-import { colorHex, SITE_LOOK_NAMES, SITE_LOOKS } from '@levuche/ui';
+import {
+  BACKGROUND_LAYERS_SETTING,
+  colorHex,
+  SITE_LOOK_NAMES,
+  SITE_LOOKS,
+  type BackgroundLayer,
+} from '@levuche/ui';
 import { useState, type ReactNode } from 'react';
 import {
   PictureUpload,
+  PictureUploads,
   SettingsFields,
   type UploadPicture,
 } from '@/components/settings-fields';
@@ -18,10 +25,13 @@ import {
   ACCENT_PRESETS,
   accentMoved,
   BACKGROUND_PRESETS,
-  DESIGN_FONTS,
+  DESIGN_ENTRANCES,
+  DESIGN_HOVERS,
   DESIGN_SCHEMES,
   designColors,
-  designFont,
+  designEntrance,
+  designHover,
+  designLayers,
   designPageBackground,
   designPicture,
   designScheme,
@@ -47,14 +57,16 @@ import {
   sizingFields,
   withAccent,
   withBackground,
-  withFont,
+  withEntrance,
   withGlowCorner,
   withGradientAngle,
   withGradientMove,
+  withHover,
   withStarsTwinkle,
   withLook,
   withLookColors,
   withPageBackground,
+  withPageLayers,
   withPagePicture,
   withPictureCover,
   withPicturePosition,
@@ -63,6 +75,7 @@ import {
   withoutSizing,
 } from '@/lib/design';
 import type { PageFrame } from '@/lib/page-layout';
+import { FontFields, type UploadFont } from './font-fields';
 
 /** A tile for one choice: a hidden radio, drawn as the whole tile. */
 const tile =
@@ -92,9 +105,11 @@ const VERSIONS: { value: DesignVersion; label: string }[] = [
 /**
  * The editor's Design tab (#3): how the whole page looks, top to bottom in
  * the order people decide. A ready-made look first, then light, dark or the
- * visitor's device, two colours, the font, sizes and spacing, and the
- * layout on bigger screens. Each change shows in the preview at once and
- * saves as the draft; the editor does the saving.
+ * visitor's device, two colours, fonts and text size (C11, with fonts the
+ * creator uploads through `uploadFont`), sizes and spacing (C18), how the
+ * page moves and the layout on bigger screens.
+ * Each change shows in the preview at once and saves as the draft; the
+ * editor does the saving.
  *
  * A page that follows the device has a light and a dark version of its
  * colours. `version` is the one the colour fields change and the preview
@@ -107,6 +122,7 @@ export function DesignPanel({
   readOnly,
   version,
   upload,
+  uploadFont,
   onDesign,
   onFrame,
   onVersion,
@@ -116,6 +132,7 @@ export function DesignPanel({
   readOnly: boolean;
   version: DesignVersion;
   upload?: UploadPicture;
+  uploadFont?: UploadFont;
   onDesign: (design: PageDesign) => void;
   onFrame: (frame: PageFrame) => void;
   onVersion: (version: DesignVersion) => void;
@@ -134,8 +151,9 @@ export function DesignPanel({
   const darkPage =
     readableOn((colors.bg && colorHex(colors.bg)) || pageFallback) ===
     '#ffffff';
-  const font = designFont(design);
   const sizing = designSizing(design);
+  const entrance = designEntrance(design);
+  const hover = designHover(design);
   const corner = glowCorner(design);
   const angle = gradientAngle(design);
   const moves = gradientMoves(design);
@@ -146,8 +164,17 @@ export function DesignPanel({
   const [lastPicture, setLastPicture] = useState<typeof picture>();
   // Picked "A picture" with none yet: the pictures to pick from wait.
   const [picking, setPicking] = useState(false);
-  const background = picking ? 'picture' : designPageBackground(design);
+  // Picked "Your own layers": the list stays open, even while it matches a
+  // ready-made one.
+  const [ownLayers, setOwnLayers] = useState(false);
+  const shown = designPageBackground(design);
+  const background = picking
+    ? 'picture'
+    : ownLayers && shown === 'dots-glow'
+      ? 'layers'
+      : shown;
   const ready = backgroundPictureId(picture?.src);
+  const layers = designLayers(design);
 
   return (
     <div className="flex flex-col gap-6" data-design-panel>
@@ -328,6 +355,7 @@ export function DesignPanel({
               onChange={() => {
                 if (picture) setLastPicture(picture);
                 setPicking(false);
+                setOwnLayers(false);
                 onDesign(withPageBackground(design, one.id));
               }}
             >
@@ -340,6 +368,7 @@ export function DesignPanel({
             value="picture"
             checked={background === 'picture'}
             onChange={() => {
+              setOwnLayers(false);
               if (lastPicture)
                 onDesign(withPagePicture(design, lastPicture.src, lastPicture));
               else setPicking(true);
@@ -351,7 +380,47 @@ export function DesignPanel({
               readable.
             </span>
           </Choice>
+          <Choice
+            name="design-background"
+            value="layers"
+            checked={background === 'layers'}
+            onChange={() => {
+              setPicking(false);
+              onDesign(withPageLayers(design, startingLayers(design)));
+              // A list that's the ready-made dots and a glow still reads
+              // as that, so open the list as the creator's own.
+              setOwnLayers(true);
+            }}
+          >
+            <span className="font-semibold">Your own layers</span>
+            <span className={hint}>
+              Patterns, glows and a picture together, such as dots over a glow
+              from one corner.
+            </span>
+          </Choice>
         </div>
+        {background === 'layers' && layers ? (
+          <div className="mt-4 ml-8" data-page-layers>
+            <PictureUploads.Provider value={upload ?? null}>
+              <SettingsFields
+                fields={[BACKGROUND_LAYERS_SETTING]}
+                values={{ type: 'layers', layers }}
+                disabled={readOnly}
+                path="background."
+                onChange={(values) => {
+                  const next = Array.isArray(values.layers)
+                    ? (values.layers as BackgroundLayer[])
+                    : [];
+                  onDesign(
+                    next.length
+                      ? withPageLayers(design, next)
+                      : withPageBackground(design, 'plain')
+                  );
+                }}
+              />
+            </PictureUploads.Provider>
+          </div>
+        ) : null}
         {background === 'picture' ? (
           <div className="mt-4 ml-8 flex flex-col gap-4" data-page-picture>
             <fieldset className="m-0 border-0 p-0" data-ready-pictures>
@@ -552,41 +621,58 @@ export function DesignPanel({
         ) : null}
       </fieldset>
 
-      <fieldset disabled={readOnly} className="m-0 border-0 p-0">
-        <legend className={`${legend} mb-3`}>Font</legend>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {DESIGN_FONTS.map((one) => (
-            <label key={one.id} className="relative" data-font={one.id}>
-              <input
-                type="radio"
-                name="design-font"
+      <FontFields
+        design={design}
+        readOnly={readOnly}
+        upload={uploadFont}
+        onDesign={onDesign}
+      />
+
+      <fieldset
+        disabled={readOnly}
+        className="m-0 border-0 p-0"
+        data-design-motion
+      >
+        <legend className={legend}>Movement</legend>
+        <p className={`${hint} mb-3`}>
+          Always still for visitors who ask their device for less motion.
+        </p>
+        <fieldset className="m-0 mb-4 border-0 p-0" data-design-entrance>
+          <legend className={`${legend} mb-2`}>How sections appear</legend>
+          <div className="flex flex-col gap-2">
+            {DESIGN_ENTRANCES.map((one) => (
+              <Choice
+                key={one.id}
+                name="design-entrance"
                 value={one.id}
-                checked={font === one.id}
-                onChange={() => onDesign(withFont(design, one.id))}
-                className="peer sr-only"
-              />
-              <span className={`${tile} items-start`}>
-                <span aria-hidden className="flex items-baseline gap-1.5">
-                  <span
-                    className="text-title leading-none font-bold"
-                    style={{ fontFamily: one.display ?? one.font }}
-                  >
-                    Aa
-                  </span>
-                  {one.display ? (
-                    <span
-                      className="text-lv-text-2 leading-none"
-                      style={{ fontFamily: one.font }}
-                    >
-                      Aa
-                    </span>
-                  ) : null}
-                </span>
+                checked={entrance === one.id}
+                onChange={() => onDesign(withEntrance(design, one.id))}
+              >
                 <span className="font-semibold">{one.label}</span>
-              </span>
-            </label>
-          ))}
-        </div>
+                <span className={hint}>{one.hint}</span>
+              </Choice>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset className="m-0 border-0 p-0" data-design-hover>
+          <legend className={`${legend} mb-2`}>
+            Links and cards under the pointer
+          </legend>
+          <div className="flex flex-col gap-2">
+            {DESIGN_HOVERS.map((one) => (
+              <Choice
+                key={one.id}
+                name="design-hover"
+                value={one.id}
+                checked={hover === one.id}
+                onChange={() => onDesign(withHover(design, one.id))}
+              >
+                <span className="font-semibold">{one.label}</span>
+                <span className={hint}>{one.hint}</span>
+              </Choice>
+            ))}
+          </div>
+        </fieldset>
       </fieldset>
 
       {/* A group, not a fieldset: inside a fieldset, the rows' size
@@ -793,6 +879,25 @@ function ColorField({
       {noteAction}
     </div>
   );
+}
+
+/**
+ * The layers a creator starts their own list from: the list they have, or
+ * faint dots over their picture, or the ready-made dots and a glow.
+ */
+function startingLayers(design: PageDesign): BackgroundLayer[] {
+  const layers = designLayers(design);
+  if (layers) return layers;
+  const picture = designPicture(design);
+  if (picture)
+    return [
+      { type: 'pattern', pattern: 'dots' },
+      { ...picture, type: 'image' },
+    ];
+  const ready = PAGE_BACKGROUNDS.find((one) => one.id === 'dots-glow');
+  return ready?.background?.type === 'layers'
+    ? (structuredClone(ready.background.layers) as BackgroundLayer[])
+    : [];
 }
 
 function Choice({

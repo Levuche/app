@@ -77,12 +77,34 @@ your page colour so words stay readable.
 - It never gets so light that words are hard to read.
 - Pick another background and back, and your picture is still there.
 
-## Font
+## Fonts and text size
 
-Choose **Plain**, **Rounded**, **Book** or **Code** for everything, or a
-pair, like **Heavy and plain**: the first for your name and headings, over
-plain words that read well small. Each tile shows its letters in that font. Every font is one your
-visitors' phones and computers already have, so your page loads fast.
+- **Headings**: a font for your name and headings, or **Same as words**.
+- **Words**: a font for everything else.
+- **Text size**: **Compact**, **Normal** or **Large**. Sizes follow your
+  visitors' own text size, so zooming in still works.
+
+The fonts under **On every device** are ones your visitors' phones and
+computers already have, so your page loads fast. A section can have its own
+heading font too, under **Style**.
+
+To use your own font, choose a WOFF2, WOFF, TTF or OTF file under 2 MB
+under **Your own fonts**, give it a name, pick its weight and press **Add
+the font**. Add a file for each weight and style, or one variable font for
+every weight. Only upload a font you're allowed to use on the web.
+
+## Movement
+
+- **How sections appear**: **Already there** (the default), **Fade in**,
+  **Rise**, or **One after another**, where your sections rise in from the
+  top down. It plays once as your page opens, in under a second and a half.
+  A section with its own **When it appears** keeps that one.
+- **Links and cards under the pointer**: **Lift**, **Deepen the colour**,
+  **Zoom the picture**, **Glow** or **Stay still**. Each look comes with
+  one; pick another and it stays until you pick a new look. A section can
+  pick its own under **Under the pointer**.
+- Nothing moves for visitors who ask their phone or computer for less
+  motion.
 
 ## Size and spacing
 
@@ -114,5 +136,7 @@ everything is one column.
   this page. Ask an admin to make you an editor.
 - **"This picture is too big"** or **"couldn't be opened"**: use a JPEG, PNG
   or WebP picture under 5 MB.
+- **"This file isn't a font that can be used"** or **"This font is too
+  big"**: use a WOFF2, WOFF, TTF or OTF font under 2 MB.
 - **Your live page still looks the same**: changes go live when you
   [publish](publishing.md).

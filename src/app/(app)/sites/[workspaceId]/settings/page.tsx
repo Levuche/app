@@ -1,6 +1,12 @@
 import { TrackedSubmit } from '@/components/tracked-submit';
 import { TrackOutcome } from '@/components/track-outcome';
-import { isSafeHref, qrEncode, qrSvg } from '@levuche/ui';
+import {
+  colorHex,
+  isSafeHref,
+  qrEncode,
+  qrSvg,
+  SCHEME_COLORS,
+} from '@levuche/ui';
 import type { Metadata } from 'next';
 import { PowerIcon } from '@/components/app-icons';
 import { GuideLink } from '@/components/guide-link';
@@ -11,12 +17,19 @@ import { BILLING_MANAGE, BILLING_VIEW } from '@/lib/billing';
 import { requireUser } from '@/lib/buildbase';
 import { buttonClasses } from '@/lib/button';
 import { HOLD_DAYS, siteStore } from '@/lib/db';
+import { footerSummary, readFooter } from '@/lib/footer';
 import { siteAddress } from '@/lib/handle';
 import { LEGAL_HINTS, LEGAL_KINDS, LEGAL_LABELS, readLegal } from '@/lib/legal';
 import { packOutcome, PACKS, packsShown } from '@/lib/packs';
 import { MAX_POLICIES, policyState } from '@/lib/policies';
 import { policyStore } from '@/lib/policy-store';
-import { shareCard, shareText } from '@/lib/sharing';
+import { designColors, designScheme, readDesign } from '@/lib/design';
+import {
+  barColorHex,
+  readSharingLook,
+  shareCard,
+  shareText,
+} from '@/lib/sharing';
 import { shortLinkStore } from '@/lib/short-link-store';
 import { clicksText, shortLinkAddress } from '@/lib/short-links';
 import { appUrl } from '@/lib/site';
@@ -24,6 +37,7 @@ import { database, getSite, listAddOns, SITE_EDIT } from '@/lib/sites';
 import { setSiteOffline } from '../actions';
 import { ChangeHandle } from '../change-handle';
 import { DeleteSite } from '../delete-site';
+import { FooterSettings } from '../footer-settings';
 import {
   type KindCard,
   type PageCard,
@@ -57,7 +71,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /** The rows a link can open, and the parts of More that open More. */
 type Row =
-  'name' | 'sharing' | 'links' | 'policies' | 'payment' | 'packs' | 'more';
+  | 'name'
+  | 'sharing'
+  | 'links'
+  | 'policies'
+  | 'footer'
+  | 'payment'
+  | 'packs'
+  | 'more';
 const IN_MORE = [
   'team',
   'versions',
@@ -150,6 +171,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   const editable = can(SITE_EDIT);
   const address = siteAddress(site.handle);
   const saved = readLegal(legal, isSafeHref);
+  const footer = readFooter(legal);
   // Your policies: each of the four kinds, written here or linked, then
   // other pages, the same order as the page's footer.
   const writtenCard = (
@@ -184,6 +206,14 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     ...pages.map((one) => one.written?.title ?? one.link?.title ?? ''),
   ];
   const defaults = shareText({ blocks }, site.handle);
+  // The site's own sharing picture, bar colour and icon (C17), and the page
+  // colour, offered as the bar colour.
+  const look = readSharingLook(draft?.settings);
+  const design = readDesign(draft?.theme ?? {});
+  const pageBg =
+    designColors(design).bg ??
+    SCHEME_COLORS[designScheme(design) === 'dark' ? 'dark' : 'light'].bg;
+  const pageColor = barColorHex((pageBg && colorHex(pageBg)) || null);
   const live = site.status === 'live';
   // Each short link with its QR code, drawn here so the page sends no
   // encoder to the browser.
@@ -279,6 +309,8 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               defaults={defaults}
               title={home?.shareTitle ?? null}
               description={home?.shareDescription ?? null}
+              look={look}
+              pageColor={pageColor}
             />
           </SettingRow>
 
@@ -322,6 +354,24 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               }
               kinds={kinds}
               pages={pages}
+            />
+          </SettingRow>
+
+          <SettingRow
+            id="footer"
+            title="Footer"
+            value={footerSummary(footer)}
+            open={open('footer')}
+          >
+            <p className="m-0">
+              Small links, a copyright line and credits of your own, at the
+              bottom of every page, above your policies. Changes show on your
+              page once you publish.
+            </p>
+            <FooterSettings
+              workspaceId={workspaceId}
+              editable={editable}
+              footer={footer}
             />
           </SettingRow>
 

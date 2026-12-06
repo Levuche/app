@@ -9,6 +9,7 @@
  */
 import {
   LOOK_SETTINGS,
+  SITE_FONTS,
   blockInfo,
   cleanSellRef,
   fitsSetting,
@@ -38,7 +39,11 @@ import { contactAdvice, linkLogin } from './full-link.ts';
 import { detailsKindOf } from './legal.ts';
 import { isPictureAddress } from './pictures.ts';
 import { sectionLinkProblems, sectionRuledSettings } from './section-links.ts';
-import { hasProductSetting, linksToProduct } from './selling/product-link.ts';
+import {
+  hasProductSetting,
+  linksToProduct,
+  productRefs,
+} from './selling/product-link.ts';
 import { CREATOR_SELLING_WORDS } from './selling-copy.ts';
 
 /**
@@ -64,6 +69,7 @@ export const EDITOR_BLOCKS = [
   'app-badges',
   'booking-card',
   'membership-card',
+  'collection',
   'site-image',
   'image-grid',
   'text-block',
@@ -73,6 +79,7 @@ export const EDITOR_BLOCKS = [
   'testimonials',
   'faq-list',
   'message-card',
+  'form-section',
   'map-card',
   'qr-code',
 ] as const;
@@ -185,8 +192,12 @@ const EDITABLE_TYPES: ReadonlySet<SettingField['type']> = new Set([
 
 /**
  * The shared look fields the panel offers on every block, with the card
- * style (surface: fill, own colour, words and a shadow in that colour). The
- * rest of the look (backgrounds, motion, own colours and fonts) comes later.
+ * style (surface: fill, own colour, words and a shadow in that colour),
+ * the badge (tag: words, colour, where it sits, tilt and a hide-after
+ * date), the live status (presence: Online, Open now and the rest, by
+ * hand or from opening hours in a time zone, on the section's picture or
+ * card) and a heading font of its own (C11). The rest of the look
+ * (backgrounds, motion, own colours and the font for words) comes later.
  */
 const LOOK_NAMES = [
   'tone',
@@ -195,8 +206,32 @@ const LOOK_NAMES = [
   'align',
   'shadow',
   'surface',
+  'tag',
+  'presence',
+  'headingFont',
   'hideOn',
+  'overlay',
+  // Page states (C14): show a section only after, or only until, a visitor
+  // action. Only a live page leaves it out; the editor shows it, marked.
+  'showWhen',
 ];
+
+/**
+ * A section's own heading font (C11), picked from the fonts devices already
+ * have rather than typed as a font list. Left empty, the section's headings
+ * take the page's heading font.
+ */
+const sectionHeadingFont = (field: SettingField): SettingField => ({
+  name: field.name,
+  label: 'Heading font',
+  type: 'choice',
+  options: SITE_FONTS.map((font) => font.stack),
+  optionLabels: Object.fromEntries(
+    SITE_FONTS.map((font) => [font.stack, font.label])
+  ),
+  help: 'Left empty, the page’s heading font.',
+  panel: field.panel,
+});
 
 /** Keeps the fields the panel can show, inside groups and lists too. */
 function editable(fields: readonly SettingField[]): SettingField[] {
@@ -332,6 +367,7 @@ const LABELS: Record<EditorBlockType, string> = {
   'app-badges': 'App badges',
   'booking-card': 'Booking',
   'membership-card': 'Membership',
+  collection: 'Collection',
   'image-grid': 'Picture grid',
   'section-heading': 'Heading',
   'quote-block': 'Quote',
@@ -339,6 +375,7 @@ const LABELS: Record<EditorBlockType, string> = {
   testimonials: 'Testimonials',
   'faq-list': 'Questions and answers',
   'message-card': 'Message button',
+  'form-section': 'Form',
 };
 
 /**
@@ -358,7 +395,10 @@ export function blockPanel(type: string): BlockPanel | undefined {
       (field) => !selling || !PRODUCT_SETTINGS.includes(field.name)
     ),
     look: LOOK_SETTINGS.filter((field) => LOOK_NAMES.includes(field.name)).map(
-      (field) => ({ ...field, default: undefined }) as SettingField
+      (field) =>
+        (field.name === 'headingFont'
+          ? sectionHeadingFont(field)
+          : { ...field, default: undefined }) as SettingField
     ),
   };
 }
@@ -528,6 +568,32 @@ export function lengthProblems(type: string, props: unknown): string[] {
         : [];
     }
   );
+}
+
+/**
+ * A list inside a group sent with more items than it takes, as a card's
+ * media with four pictures where a fan takes three (C4): the page shows
+ * the first ones only, so say so.
+ */
+function groupListProblems(
+  fields: readonly SettingField[],
+  props: Record<string, unknown>
+): string[] {
+  return fields.flatMap((field) => {
+    const value = props[field.name];
+    if (field.type !== 'group' || !isRecord(value)) return [];
+    return field.fields.flatMap((part) => {
+      const sent = value[part.name];
+      return part.type === 'list' &&
+        part.max !== undefined &&
+        Array.isArray(sent) &&
+        sent.length > part.max
+        ? [
+            `“${field.name}” (${field.label}): “${part.name}” (${part.label}) takes at most ${part.max} items.`,
+          ]
+        : [];
+    });
+  });
 }
 
 /**
@@ -996,6 +1062,16 @@ export function settingsProblems(
       problems.push(CREATOR_SELLING_WORDS.agent.creatorsSetting(name));
       continue;
     }
+    // The same for a product inside a list or group, as a collection's
+    // items (C8): the panel leaves it out, and only the creator picks it.
+    const own = blockInfo(type)?.settings.find((f) => f.name === name);
+    if (
+      own?.type !== 'product' &&
+      productRefs(own ? [own] : [], props).length
+    ) {
+      problems.push(CREATOR_SELLING_WORDS.agent.creatorsSetting('sell'));
+      continue;
+    }
     if (!field) {
       problems.push(`“${name}” isn’t a setting of this section.`);
       continue;
@@ -1035,6 +1111,18 @@ export function settingsProblems(
         );
       continue;
     }
+    // A part of a group that doesn't fit is left out without a word, as a
+    // badge's tilt of 45° (C3), so say which.
+    if (field.type === 'group' && isRecord(value)) {
+      for (const part of field.fields) {
+        const sent = value[part.name];
+        if (sent === undefined || sent === null || sent === '') continue;
+        if (readField(part, sent, value) === undefined)
+          problems.push(
+            `“${name}” (${field.label}): “${part.name}” (${part.label}) doesn’t fit: ${hint(part)}`
+          );
+      }
+    }
     if (readField(field, value) === undefined)
       problems.push(`“${name}” (${field.label}) doesn’t fit: ${hint(field)}`);
   }
@@ -1044,6 +1132,7 @@ export function settingsProblems(
   );
   problems.push(
     ...contactProblems([...fields.values()], sent),
+    ...groupListProblems([...fields.values()], sent),
     ...lengthProblems(type, sent)
   );
   // The section's own rule for its link, when a setting it reads is sent

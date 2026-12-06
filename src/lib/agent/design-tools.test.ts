@@ -15,8 +15,14 @@ import { getPlatformProxy } from 'wrangler';
 import '../../test/load-ui.ts';
 import { siteStore } from '../db.ts';
 
-const { designTools, getDesign, setDesign, setPageLayout, setSharing } =
-  await import('./design-tools.ts');
+const {
+  designTools,
+  getDesign,
+  setDesign,
+  setPageLayout,
+  setSharing,
+  uploadFont,
+} = await import('./design-tools.ts');
 const { readDesign } = await import('../design.ts');
 const { fileUrl } = await import('../files.ts');
 const { appUrl } = await import('../site.ts');
@@ -116,6 +122,7 @@ type Design = {
   picture?: string;
   glow_corner?: string;
   sizing: Record<string, number | null>;
+  background_layers?: Record<string, unknown>[];
 };
 
 const store = () => siteStore(db, { workspaceId: MINE });
@@ -201,6 +208,46 @@ test('set_design changes the look, colours, font and background as the tab does'
   assert.equal(back.design.own_colours, false);
 });
 
+test('set_design sets how sections appear and the hover, and a new look keeps the entrance', async () => {
+  const set = await call<{
+    design: Design & { entrance: string; hover: string };
+  }>(setDesign, { site_id: MINE, entrance: 'stagger', hover: 'glow' });
+  assert.equal(set.design.entrance, 'stagger');
+  assert.equal(set.design.hover, 'glow');
+  const site = await store().current();
+  assert.ok(site);
+  const saved = readDesign(await store().theme(site.id));
+  assert.equal(saved.entrance, 'stagger');
+  assert.equal(saved.hover, 'glow');
+
+  // A new look brings its own hover, and the entrance stays.
+  const looked = await call<{
+    design: Design & { entrance: string; hover: string };
+  }>(setDesign, { site_id: MINE, look: 'clean' });
+  assert.equal(looked.design.entrance, 'stagger');
+  assert.equal(looked.design.hover, 'lift');
+
+  // None takes the entrance off the saved theme.
+  const still = await call<{ design: Design & { entrance: string } }>(
+    setDesign,
+    { site_id: MINE, entrance: 'none' }
+  );
+  assert.equal(still.design.entrance, 'none');
+  assert.equal(readDesign(await store().theme(site.id)).entrance, undefined);
+
+  const { choices } = await call<{
+    choices: { entrances: { entrance: string }[]; hovers: { hover: string }[] };
+  }>(getDesign, { site_id: MINE });
+  assert.deepEqual(
+    choices.entrances.map((one) => one.entrance),
+    ['none', 'fade', 'rise', 'stagger']
+  );
+  assert.deepEqual(
+    choices.hovers.map((one) => one.hover),
+    ['lift', 'tint', 'zoom', 'glow', 'none']
+  );
+});
+
 test("set_design refuses what the Design tab doesn't offer, and saves nothing", async () => {
   const site = await store().current();
   assert.ok(site);
@@ -222,6 +269,8 @@ test("set_design refuses what the Design tab doesn't offer, and saves nothing", 
     { site_id: MINE, section_gap: 12.5 },
     { site_id: MINE, card_corners: -1 },
     { site_id: MINE, button_corners: 49 },
+    { site_id: MINE, entrance: 'spin' },
+    { site_id: MINE, hover: 'shake' },
   ])
     await fails(setDesign, input, 'invalid_arguments');
   assert.deepEqual(await store().theme(site.id), before);
@@ -315,6 +364,97 @@ test('a background picture must be one the site has', async () => {
   assert.equal(design.picture, fileUrl(appUrl, KEPT));
 });
 
+test('set_design takes a list of layers, with only the site’s own pictures (C10)', async () => {
+  // The schema as JSON, to look into without typing every level.
+  const schema = JSON.parse(JSON.stringify(setDesign.inputSchema)).properties;
+  assert.ok(schema.background.enum.includes('layers'));
+  assert.equal(schema.background_layers.type, 'array');
+  assert.equal(schema.background_layers.maxItems, 6);
+  assert.ok(
+    schema.background_layers.items.properties.corner.enum.includes('center')
+  );
+
+  const layers = [
+    { type: 'pattern', pattern: 'dots', color: 'text', opacity: 10 },
+    {
+      type: 'glow',
+      ownColor: '#f4a582',
+      corner: 'top-end',
+      size: 120,
+      strength: 20,
+    },
+  ];
+  await fails(
+    setDesign,
+    { site_id: MINE, background: 'layers' },
+    'invalid_arguments'
+  );
+  await fails(
+    setDesign,
+    { site_id: MINE, background: 'dots', background_layers: layers },
+    'invalid_arguments'
+  );
+  await fails(
+    setDesign,
+    { site_id: MINE, background: 'layers', background_layers: [] },
+    'invalid_arguments'
+  );
+  await fails(
+    setDesign,
+    {
+      site_id: MINE,
+      background: 'layers',
+      background_layers: [{ type: 'nothing' }],
+    },
+    'invalid_arguments'
+  );
+  await fails(
+    setDesign,
+    {
+      site_id: MINE,
+      background: 'layers',
+      background_layers: [
+        ...layers,
+        { type: 'image', src: fileUrl(appUrl, NOT_KEPT), dim: 80 },
+      ],
+    },
+    'invalid_arguments'
+  );
+
+  const { design } = await call<{ design: Design }>(setDesign, {
+    site_id: MINE,
+    background: 'layers',
+    background_layers: [
+      ...layers,
+      { type: 'image', src: fileUrl(appUrl, KEPT), dim: 80 },
+    ],
+  });
+  assert.equal(design.background, 'layers');
+  assert.deepEqual(
+    design.background_layers?.map((one) => one.type),
+    ['pattern', 'glow', 'image']
+  );
+  assert.equal(design.background_layers?.[1]?.ownColor, '#f4a582');
+  assert.equal(design.background_layers?.[1]?.corner, 'top-end');
+  const site = await store().current();
+  assert.ok(site);
+  const saved = readDesign(await store().theme(site.id));
+  assert.equal(saved.background?.type, 'layers');
+
+  // The ready-made dots and a glow reads as itself; plain clears the list.
+  const preset = await call<{ design: Design }>(setDesign, {
+    site_id: MINE,
+    background: 'dots-glow',
+  });
+  assert.equal(preset.design.background, 'dots-glow');
+  const plain = await call<{ design: Design }>(setDesign, {
+    site_id: MINE,
+    background: 'plain',
+  });
+  assert.equal(plain.design.background, 'plain');
+  assert.equal(plain.design.background_layers, undefined);
+});
+
 test('set_page_layout and set_sharing change the draft', async () => {
   const layout = await call<{ page: { layout: string } }>(setPageLayout, {
     site_id: MINE,
@@ -361,6 +501,73 @@ test('set_page_layout and set_sharing change the draft', async () => {
     'invalid_arguments'
   );
   await fails(setSharing, { site_id: MINE }, 'invalid_arguments');
+});
+
+test('set_sharing sets a sharing picture, bar colour and icon from the site (C17)', async () => {
+  const kept = fileUrl(appUrl, KEPT);
+  const set = await call<{
+    sharing: {
+      picture: string | null;
+      bar_color: string | null;
+      icon: string | null;
+    };
+  }>(setSharing, {
+    site_id: MINE,
+    picture: kept,
+    bar_color: '#F6F0E6',
+    icon: kept,
+  });
+  assert.deepEqual(
+    {
+      picture: set.sharing.picture,
+      bar_color: set.sharing.bar_color,
+      icon: set.sharing.icon,
+    },
+    { picture: kept, bar_color: '#f6f0e6', icon: kept }
+  );
+  const read = await call<{
+    sharing: { picture: string; bar_color: string; icon: string };
+  }>(getDesign, { site_id: MINE });
+  assert.equal(read.sharing.picture, kept);
+  assert.equal(read.sharing.bar_color, '#f6f0e6');
+  assert.equal(read.sharing.icon, kept);
+  // It's the draft's, and goes out with a publish.
+  const site = await store().current();
+  assert.ok(site);
+  const draft = await store().draft(site.id);
+  assert.equal(draft?.settings?.sharePicture, kept);
+  assert.equal(draft?.settings?.barColor, '#f6f0e6');
+  assert.equal(draft?.settings?.siteIcon, kept);
+
+  // Only the site's own pictures, and a plain colour.
+  for (const bad of [
+    { picture: fileUrl(appUrl, NOT_KEPT) },
+    { icon: 'https://elsewhere.test/icon.png' },
+    { bar_color: 'orange' },
+    { bar_color: '#12345' },
+    { picture: 3 },
+  ])
+    await fails(setSharing, { site_id: MINE, ...bad }, 'invalid_arguments');
+
+  // Changing only the colour keeps the pictures; null takes each away.
+  const colour = await call<{
+    sharing: { picture: string | null; bar_color: string | null };
+  }>(setSharing, { site_id: MINE, bar_color: '#abc' });
+  assert.equal(colour.sharing.bar_color, '#aabbcc');
+  assert.equal(colour.sharing.picture, kept);
+  const cleared = await call<{
+    sharing: {
+      picture: string | null;
+      bar_color: string | null;
+      icon: string | null;
+    };
+  }>(setSharing, { site_id: MINE, picture: null, bar_color: null, icon: null });
+  assert.deepEqual(
+    [cleared.sharing.picture, cleared.sharing.bar_color, cleared.sharing.icon],
+    [null, null, null]
+  );
+  const plain = await store().draft(site.id);
+  assert.deepEqual(Object.keys(plain?.settings ?? {}), ['tagLinks']);
 });
 
 test("a creator who can only view a site, or isn't in it, can't change it", async () => {
@@ -415,5 +622,148 @@ test('the Publish screen lists the design, layout and sharing an agent changed',
       ['Home', 'layout'],
       ['Search and sharing, and link tagging', 'site'],
     ]
+  );
+});
+
+/* Type on the page (C11). */
+
+type TypeDesign = Design & {
+  body_font: string | null;
+  heading_font: string | null;
+  text_size: string;
+  own_fonts: { name: string; files: { weight: unknown; style: string }[] }[];
+};
+
+test('set_design picks fonts for words and headings, and a text size', async () => {
+  const listed = await call<{
+    choices: { font_list: { font: string }[]; text_sizes: string[] };
+  }>(getDesign, { site_id: MINE });
+  assert.ok(listed.choices.font_list.length >= 15);
+  assert.deepEqual(listed.choices.text_sizes, ['compact', 'normal', 'large']);
+  const { design } = await call<{ design: TypeDesign }>(setDesign, {
+    site_id: MINE,
+    body_font: 'humanist',
+    heading_font: 'slab',
+    text_size: 'large',
+  });
+  assert.equal(design.body_font, 'humanist');
+  assert.equal(design.heading_font, 'slab');
+  assert.equal(design.text_size, 'large');
+  // Headings back on the font for words, and the size back to normal.
+  const back = await call<{ design: TypeDesign }>(setDesign, {
+    site_id: MINE,
+    heading_font: null,
+    text_size: 'normal',
+  });
+  assert.equal(back.design.heading_font, null);
+  assert.equal(back.design.text_size, 'normal');
+  const site = await store().current();
+  assert.ok(site);
+  const saved = readDesign(await store().theme(site.id));
+  assert.equal(saved.headingFont, undefined);
+  assert.equal(saved.textSize, undefined);
+  for (const input of [
+    { site_id: MINE, body_font: 'Comic Sans' },
+    { site_id: MINE, heading_font: 'x; } h1 { display: none' },
+    { site_id: MINE, text_size: 'huge' },
+    { site_id: MINE, font: 'book', body_font: 'humanist' },
+  ])
+    await fails(setDesign, input, 'invalid_arguments');
+});
+
+/** An R2 bucket in memory. */
+function memoryBucket() {
+  const objects = new Map<string, Uint8Array>();
+  return {
+    objects,
+    async put(key: string, value: Uint8Array) {
+      objects.set(key, value);
+    },
+    async get() {
+      return null;
+    },
+    async delete(keys: string | string[]) {
+      for (const key of [keys].flat()) objects.delete(key);
+    },
+  };
+}
+
+/** A small WOFF2 file, as base64: its header, which gives its length. */
+function woff2() {
+  const bytes = new Uint8Array(100);
+  bytes.set([0x77, 0x4f, 0x46, 0x32, 0, 1, 0, 0, 0, 0, 0, 100, 0, 3]);
+  return btoa(String.fromCharCode(...bytes));
+}
+
+test('upload_font keeps a font file and adds it to the design', async () => {
+  const bucket = memoryBucket();
+  const withFiles = () =>
+    ({ ...(ctx() as object), custom: { db, files: bucket } }) as never;
+  const send = async (input: object) =>
+    (await uploadFont.execute(
+      { site_id: MINE, data: woff2(), ...input } as never,
+      withFiles()
+    )) as { design: TypeDesign };
+  const first = await send({ name: 'Inter Tight', weight: 'variable' });
+  assert.deepEqual(first.design.own_fonts, [
+    { name: 'Inter Tight', files: [{ weight: '100 to 900', style: 'normal' }] },
+  ]);
+  assert.equal(bucket.objects.size, 1);
+  // Sent again, it replaces its own face rather than adding a second.
+  const again = await send({ name: 'Inter Tight', weight: 'variable' });
+  assert.equal(again.design.own_fonts[0].files.length, 1);
+  // Then set_design picks it by name.
+  const picked = await call<{ design: TypeDesign }>(setDesign, {
+    site_id: MINE,
+    heading_font: 'Inter Tight',
+  });
+  assert.equal(picked.design.heading_font, 'Inter Tight');
+  const site = await store().current();
+  assert.ok(site);
+  const saved = readDesign(await store().theme(site.id));
+  assert.match(saved.headingFont ?? '', /^'Inter Tight', /);
+  assert.match(saved.fonts?.[0].src ?? '', new RegExp(`^${appUrl}/fonts/`));
+
+  for (const input of [
+    { name: 'Inter"}body{x', weight: '400' },
+    { name: 'Inter', weight: 'heavy' },
+    { name: 'Inter', weight: '400', data: 'not base64!' },
+  ])
+    await assert.rejects(
+      async () =>
+        uploadFont.execute(
+          { site_id: MINE, data: woff2(), ...input } as never,
+          withFiles()
+        ),
+      (error: unknown) =>
+        error instanceof McpToolError && error.code === 'invalid_arguments'
+    );
+  await assert.rejects(
+    async () =>
+      uploadFont.execute(
+        {
+          site_id: MINE,
+          data: btoa('<svg xmlns="http://www.w3.org/2000/svg"/>'.repeat(3)),
+          name: 'Inter',
+          weight: '400',
+        } as never,
+        withFiles()
+      ),
+    (error: unknown) =>
+      error instanceof McpToolError && error.code === 'invalid_font'
+  );
+  await assert.rejects(
+    async () =>
+      uploadFont.execute(
+        {
+          site_id: VIEWING,
+          data: woff2(),
+          name: 'Inter',
+          weight: '400',
+        } as never,
+        withFiles()
+      ),
+    (error: unknown) =>
+      error instanceof McpToolError && error.code === 'forbidden'
   );
 });
