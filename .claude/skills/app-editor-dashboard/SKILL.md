@@ -149,7 +149,9 @@ page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
 ## Your pages (`/`, `src/app/(app)/page.tsx`)
 
 Only with two or more sites (none → `NoPagesYet` in
-`src/components/invitations-waiting.tsx`: invitations waiting, else `/new`;
+`src/components/invitations-waiting.tsx` when `hasInvitationsWaiting()`
+in sites.ts finds one or an invitation link's `?bb=` is open, else `/new`,
+decided on the server so the page never leaves before the SDK's list loads;
 one → its Home, unless an invitation link's `?bb=` is on the address).
 `InvitationsWaiting` there and on Home is the SDK's `PendingInvitations`,
 not rebuilt (#435); the emailed link's screen is the SDK's own

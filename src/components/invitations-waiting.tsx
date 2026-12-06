@@ -1,10 +1,9 @@
 'use client';
 
 import type { IWorkspace } from '@buildbase/sdk';
-import { PendingInvitations, useMyInvitations } from '@buildbase/sdk/react';
+import { PendingInvitations } from '@buildbase/sdk/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
 import { PlusIcon } from '@/components/app-icons';
 import { buttonClasses } from '@/lib/button';
 
@@ -36,28 +35,14 @@ export function InvitationsWaiting() {
 }
 
 /**
- * Signed in with no pages yet (#435). Someone who was invited sees their
- * invitations first, with making their own page below; anyone else goes on
- * to make a page, as before. Following an invitation link (`joining`) stays
- * here, so Buildbase's invitation screen can open over it.
+ * Signed in with no pages yet (#435), with an invitation waiting or an
+ * invitation link open (Your pages decides which on the server, and sends
+ * everyone else on to make a page). Invitations come first, with making
+ * their own page below; an invitation link stays here, so Buildbase's
+ * invitation screen can open over it.
  */
-export function NoPagesYet({ joining }: { joining: boolean }) {
-  const router = useRouter();
+export function NoPagesYet({ waiting }: { waiting: boolean }) {
   const land = useLandOnPage();
-  const { invitations, loading } = useMyInvitations();
-  const waiting = invitations.length > 0;
-
-  useEffect(() => {
-    if (!loading && !waiting && !joining) router.replace('/new');
-  }, [loading, waiting, joining, router]);
-
-  if (!waiting && !joining)
-    return (
-      <p role="status" className="m-0">
-        Opening…
-      </p>
-    );
-
   return (
     <div data-no-pages-yet className="flex max-w-2xl flex-col gap-5">
       <h1 className="text-title m-0">
