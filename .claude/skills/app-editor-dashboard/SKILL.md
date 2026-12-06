@@ -511,7 +511,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     scrolls. "Paste a link" form first, then `SectionPicker`
     (`edit/section-picker.tsx`, `[data-section-picker]`): "Find a section"
     search and the "Groups" buttons (`aria-pressed`, `[data-section-group]`)
-    in a sticky top, a `role="status"` count ("52 sections", "7 sections in
+    in a sticky top, a `role="status"` count ("54 sections", "7 sections in
     Trust", "No sections match …"), then rows (`[data-section=<type>]`):
     a picture slot (`[data-section-preview]`, a group icon until real
     previews come), the name and a line on what it's for. With All and no
@@ -549,7 +549,12 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     "Buy your page" link to `/publish`; nothing changed → says so; else a
     form posting `publishSite` with "What changed? (optional)", disabled
     while a save is pending. It lands on `/publish?done=published-N`.
-- Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (23, in panel
+- The collection (`collection`, C8 of the clone test): items are typed
+  by hand for now. Each item's and the closing row's `sell` (a product)
+  isn't on the panel, since the sale card picks it; a save keeps it, and
+  `sellsProduct` counts a collection with one as selling (B4, any depth,
+  `selling/product-link.ts`). `collection.test.ts` checks both.
+- Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (25, in panel
   order) are the "Add a section" sidebar. `src/lib/section-menu.ts` gives
   each its line (`HINTS`, creators' words) and group (ui's registry
   `group`, named in `SECTION_GROUPS`: Profile, Links, Offers, Pictures and

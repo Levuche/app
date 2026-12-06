@@ -38,7 +38,11 @@ import { contactAdvice, linkLogin } from './full-link.ts';
 import { detailsKindOf } from './legal.ts';
 import { isPictureAddress } from './pictures.ts';
 import { sectionLinkProblems, sectionRuledSettings } from './section-links.ts';
-import { hasProductSetting, linksToProduct } from './selling/product-link.ts';
+import {
+  hasProductSetting,
+  linksToProduct,
+  productRefs,
+} from './selling/product-link.ts';
 import { CREATOR_SELLING_WORDS } from './selling-copy.ts';
 
 /**
@@ -64,6 +68,7 @@ export const EDITOR_BLOCKS = [
   'app-badges',
   'booking-card',
   'membership-card',
+  'collection',
   'site-image',
   'image-grid',
   'text-block',
@@ -329,6 +334,7 @@ const LABELS: Record<EditorBlockType, string> = {
   'app-badges': 'App badges',
   'booking-card': 'Booking',
   'membership-card': 'Membership',
+  collection: 'Collection',
   'image-grid': 'Picture grid',
   'section-heading': 'Heading',
   'quote-block': 'Quote',
@@ -1022,6 +1028,16 @@ export function settingsProblems(
       (isSellingBlock(type) && PRODUCT_SETTINGS.includes(name))
     ) {
       problems.push(CREATOR_SELLING_WORDS.agent.creatorsSetting(name));
+      continue;
+    }
+    // The same for a product inside a list or group, as a collection's
+    // items (C8): the panel leaves it out, and only the creator picks it.
+    const own = blockInfo(type)?.settings.find((f) => f.name === name);
+    if (
+      own?.type !== 'product' &&
+      productRefs(own ? [own] : [], props).length
+    ) {
+      problems.push(CREATOR_SELLING_WORDS.agent.creatorsSetting('sell'));
       continue;
     }
     if (!field) {
