@@ -94,6 +94,7 @@ const GROUP_OF: Record<string, Group> = {
   fetch: 'pages',
   list_versions: 'pages',
   list_short_links: 'pages',
+  list_form_answers: 'pages',
   publish_site: 'pages',
   list_sections: 'sections',
   get_section_schema: 'sections',

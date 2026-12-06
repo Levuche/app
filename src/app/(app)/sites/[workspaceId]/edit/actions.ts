@@ -18,6 +18,11 @@ import {
   MAX_PICTURE_BYTES,
   SITE_STORAGE_BYTES,
 } from '@/lib/pictures';
+import {
+  ANSWERS_MANAGE,
+  formWebhookChanged,
+  WEBHOOK_NOT_ALLOWED,
+} from '@/lib/forms';
 import { fromFirst } from '@/lib/site-action';
 import { database, siteAction } from '@/lib/sites';
 
@@ -72,7 +77,7 @@ export const saveBlock = siteAction(
   'edit',
   EDIT,
   async (
-    { site },
+    { site, can },
     workspaceId: string,
     blockId: string,
     type: string,
@@ -88,6 +93,9 @@ export const saveBlock = siteAction(
       : undefined;
     if (!current || current.type !== type || typeof savedAt !== 'string')
       return { error: 'This section is gone. Reload to see the latest.' };
+    // Answers sent on to a webhook leave Levuche: owner and admins only.
+    if (formWebhookChanged(type, current.props, saved) && !can(ANSWERS_MANAGE))
+      return { error: WEBHOOK_NOT_ALLOWED };
     const result = await edit.store.updateBlockIf(blockId, saved, savedAt);
     if (result.ok) return { ok: result.updatedAt };
     return {

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { PageLayouts } from '@levuche/ui';
 import { CreatorPage } from '@/components/creator-page';
-import { pageBlocks } from '@/components/page-blocks';
+import { pageBlocks, pageOverlaySheets } from '@/components/page-blocks';
 import { siteAddress } from '@/lib/handle';
 import { REPORT_REASONS, reportCopy } from '@/lib/moderation';
 import { database } from '@/lib/sites';
@@ -82,6 +82,7 @@ export default async function ReportedPage({ params }: Props) {
         <div className="text-body">
           <CreatorPage
             blocks={pageBlocks(page.blocks)}
+            overlays={pageOverlaySheets(page.blocks)}
             frame={page.frame}
             layouts={page.layouts as PageLayouts}
           />

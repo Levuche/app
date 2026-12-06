@@ -43,8 +43,14 @@ import {
 } from './visitor.ts';
 import { sitePrice, type PriceConfig } from './price.ts';
 import { record, type StatsDataset } from './stats.ts';
+import type { FormEnv } from './forms.ts';
+import {
+  formBlockId,
+  SENT_QUERY,
+  type FormState,
+} from '../../src/lib/forms.ts';
 
-export interface SitesEnv extends SitesConfig, PriceConfig {
+export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv {
   DB: D1Database;
   /** "true" on the dev Worker: nothing it serves is ever indexed. */
   SITES_NOINDEX?: string;
@@ -121,6 +127,10 @@ export interface Renderer {
     sharePicture: string;
     /** The written policies this page version shows, for the footer (#10). */
     policies: ShownPolicy[];
+    /** A form section just sent from this page, and how it went (C7). */
+    form?: FormState | null;
+    /** Where the page sends the visitor on to at once: a form's next link. */
+    refresh?: string;
   }): string | Promise<string>;
   /** One of the site's policies on a page of its own, at `/{slug}` (#10). */
   policy(input: {
@@ -355,10 +365,15 @@ export async function serve(
   request: Request,
   env: SitesEnv,
   render: Renderer,
-  cache?: Cache
+  cache?: Cache,
+  /** Work to finish after the answer is sent (the Worker's waitUntil). */
+  later: (work: Promise<unknown>) => void = () => undefined
 ): Promise<Response> {
   const head = request.method === 'HEAD';
-  if (request.method !== 'GET' && !head)
+  // A form section's send (C7) is the one POST a site takes.
+  const post =
+    request.method === 'POST' && formBlockId(new URL(request.url)) !== null;
+  if (request.method !== 'GET' && !head && !post)
     return new Response(null, {
       status: 405,
       headers: headers(env, 'text/plain', { Allow: 'GET, HEAD' }),
@@ -517,6 +532,67 @@ export async function serve(
       });
   };
 
+  // A form section's send (C7): checked, kept and passed on, then the page
+  // again, drawn for this visitor alone and never kept.
+  if (post) {
+    const [snapshot, policies] = await Promise.all([
+      versionSnapshot(env.DB, live.siteId, version),
+      pinnedPolicies(env.DB, live.siteId, version),
+    ]);
+    if (!snapshot) return missing('no-page');
+    // Loaded only for a send: it reads @levuche/ui's checks, which a page
+    // view never needs.
+    const { receiveForm } = await import('./forms.ts');
+    const outcome = await receiveForm({
+      request,
+      url,
+      env,
+      site,
+      siteId: live.siteId,
+      version,
+      snapshot,
+      blockId: formBlockId(url)!,
+      appUrl: app,
+      later,
+    });
+    if (outcome.kind === 'refused')
+      return new Response(null, {
+        status: outcome.status,
+        headers: headers(env, 'text/plain', NO_CACHE),
+      });
+    if (outcome.kind === 'sent')
+      return new Response(null, {
+        status: 303,
+        headers: headers(env, 'text/plain', {
+          ...NO_CACHE,
+          Location: outcome.location,
+        }),
+      });
+    const page = snapshot.pages.find((one) => one.path === site.path)!;
+    const picture = await sitePicture(snapshot, site, page);
+    return answer(
+      await render.page({
+        site,
+        page,
+        snapshot,
+        inApp,
+        url: url.href,
+        app,
+        website,
+        noindex: true,
+        sharePicture: `${site.base}/${sharePicturePath(picture!.hash)}`,
+        policies,
+        form: outcome.state,
+        refresh: outcome.kind === 'next' ? outcome.next : undefined,
+      }),
+      outcome.kind === 'next' ? 200 : outcome.status,
+      headers(env, 'text/html; charset=utf-8', {
+        ...NO_CACHE,
+        'X-Robots-Tag': 'noindex',
+      })
+    );
+  }
+
   // A short link (#30): straight on to its target, with no page between.
   // Never kept, so a changed target works at once and each visit counts.
   const linkName = shortLinkName(site.path);
@@ -622,8 +698,13 @@ export async function serve(
     );
   }
 
+  // A page just after its form was sent (C7) shows the thank-you: drawn
+  // for this visitor alone, never kept, and not counted again.
+  const sentForm = formBlockId(url, SENT_QUERY);
+  const fresh = sentForm !== null;
+
   // The browser's copy of this version is still good: a view all the same.
-  if (request.headers.get('If-None-Match') === etag) {
+  if (!fresh && request.headers.get('If-None-Match') === etag) {
     count('view');
     return new Response(null, { status: 304, headers: pageHeaders });
   }
@@ -631,7 +712,7 @@ export async function serve(
   const key = new Request(
     `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}`
   );
-  const kept = await cache?.match(key);
+  const kept = fresh ? undefined : await cache?.match(key);
   if (kept) {
     const robots = kept.headers.get('X-Robots-Tag');
     if (robots && !noindex) pageHeaders.set('X-Robots-Tag', robots);
@@ -678,9 +759,10 @@ export async function serve(
         url: url.href,
         app,
         website,
-        noindex: unlisted,
+        noindex: unlisted || fresh,
         sharePicture,
         policies,
+        form: sentForm ? { blockId: sentForm, status: 'sent' } : null,
       })
     : await render.policy({
         site,
@@ -693,6 +775,15 @@ export async function serve(
         sharePicture,
         policies,
       });
+  if (fresh && page)
+    return answer(
+      html,
+      200,
+      headers(env, 'text/html; charset=utf-8', {
+        ...NO_CACHE,
+        'X-Robots-Tag': 'noindex',
+      })
+    );
   if (unlisted && !noindex) pageHeaders.set('X-Robots-Tag', 'noindex');
   await cache?.put(
     key,
