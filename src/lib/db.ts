@@ -718,12 +718,15 @@ export function siteStore(
     /**
      * Takes a live site offline, or puts an offline one back live with the
      * version it had. Paused (by the Levuche team), unpublished and deleted
-     * sites don't change. True when the site changed.
+     * sites don't change. True when the site changed. Either way clears a
+     * billing hold (#282): putting a page back online needs it bought, which
+     * the caller checks, and taking it down is the creator's own choice.
      */
     async setOffline(siteId: string, offline: boolean) {
       const { meta } = await db
         .prepare(
           `UPDATE sites SET status = ?3,
+           billing_hold = NULL, billing_hold_at = NULL,
            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
            WHERE id = ?2 AND workspace_id = ?1 AND status = ?4
            AND live_version IS NOT NULL`

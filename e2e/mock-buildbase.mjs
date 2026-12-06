@@ -25,6 +25,11 @@
 //   /checkout page, whose Pay and Cancel buttons send the browser back as
 //   Stripe's page does; paying switches the feature on.
 // - POST /e2e/paid { workspaceId } switches it on without paying. Test only.
+// - POST /e2e/unpaid { workspaceId, feature } switches it off again, as a
+//   refund does (#282). Test only.
+// - GET /api/v1/public/<org>/add-ons is the public add-on catalog (no
+//   session): every offer with what it grants, which the billing webhook
+//   reads to tell which feature a revoked offer was for (#282).
 // - POST /api/v1/server/emails/send queues a transactional email (the
 //   report alert, src/lib/report-alert.ts) for the org API key in e2e.env,
 //   keeping each Idempotency-Key once as Buildbase does. GET /e2e/emails
@@ -265,6 +270,25 @@ createServer(async (req, res) => {
     pay(workspaceId, feature);
     return send(res, 200, { success: true });
   }
+  if (req.method === 'POST' && path === '/e2e/unpaid') {
+    const { workspaceId, feature = 'site' } = await readJson(req);
+    const entitlement = workspaces.get(workspaceId)?.workspace.entitlement;
+    if (!entitlement) return send(res, 404, {});
+    delete entitlement.features[feature];
+    return send(res, 200, { success: true });
+  }
+  if (req.method === 'GET' && /^\/api\/v1\/public\/[^/]+\/add-ons$/.test(path))
+    return send(res, 200, {
+      addOns: ALL_OFFERS.map(({ id, slug, name, shape, items }) => ({
+        id,
+        slug,
+        name,
+        shape,
+        payerType: 'workspace',
+        items: items.map((item) => ({ ...item, mode: 'add' })),
+        pricingVariants: [],
+      })),
+    });
   if (req.method === 'POST' && path === '/e2e/entitlement') {
     const { workspaceId, known = true } = await readJson(req);
     const entitlement = workspaces.get(workspaceId)?.workspace.entitlement;

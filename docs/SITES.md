@@ -78,6 +78,61 @@ only moves a site between `live` and `offline`, keeping its live version.
 A site the Levuche team paused, or one never published, doesn't move.
 Visitors see an "offline" page meanwhile (#23). Deleting a site comes later.
 
+A page whose payment Buildbase takes back is taken offline the same way
+([Billing events](#billing-events)), with the reason kept in
+`sites.billing_hold`; putting it back online needs it bought again and
+clears the reason.
+
+## Billing events
+
+`POST /api/webhooks/buildbase` (#282) takes Buildbase's signed events, the
+one endpoint for every Buildbase event the app handles (the buyer receipt,
+#199, joins it). The logic is `handleBuildbaseWebhook` in
+`src/lib/billing-events.ts`.
+
+- **Checks, in order.** No `BUILDBASE_WEBHOOK_SECRET` set: 503 and nothing
+  read. Then the signature over the raw body with the SDK's
+  `verifyWebhookSignature` (`x-buildbase-signature` and
+  `x-buildbase-timestamp`, at most five minutes old), or
+  `verifyStandardWebhook` when only the Standard Webhooks headers come: a
+  bad, missing or stale one is 401. A body that isn't an event, has no
+  `evt_` id, or whose id differs from `x-buildbase-event-id` is 400.
+- **Once per event.** Every event id is written to `billing_events` in the
+  same batch as what it does, so a retry or a replay answers 200 with
+  `duplicate` and changes nothing.
+- **`addon.revoked`, `addon.expired`** for the page's own add-on (the one
+  granting `site`): a live page goes offline (only live to offline, its
+  live version kept, as Set offline); an offline, paused or deleted one
+  stays down and gets the hold too, so unpausing or bringing it back gives
+  `offline`, not `live`. A never-published page gets nothing: it can't
+  publish unpaid. Reasons that leave the feature held (`max_per_subject`,
+  `upgraded`, `version_moved`, `included_in_plan`, or a refunded upgrade
+  that gave the older version back) change nothing; any other reason, a new
+  one included, takes the page down (failing closed is safe: Put back
+  online asks Buildbase again). `addon.expired` names its item;
+  `addon.revoked` names only the offer, so its feature is read from
+  Buildbase's public add-on catalog (`/api/v1/public/<org>/add-ons`); with
+  the catalog unreadable the event answers 503 and Buildbase retries.
+- **Section packs.** A `pack-…` revoke changes nothing at once: the publish
+  checks already refuse a page with a pack section it doesn't own
+  (`pack-missing`), so the next publish needs those sections taken out.
+  The live version keeps them until then.
+- **`payment.refunded`** is logged only: it names a charge, which may be a
+  pack's, and a refund that takes an add-on back also sends
+  `addon.revoked` (reason `refunded`), which does the work.
+- **Any other event** answers 200 and is logged as `ignored`.
+- **Telling the creator.** Home shows "Your page was taken offline" with
+  the reason (`BillingHoldNotice`), a Buy link for those who manage billing,
+  and Put back online for admins once it's bought again. There is no email
+  yet: the app has no way to email a creator (the only email goes to the
+  team, for reports).
+- **Staff.** `/staff` lists the latest events under "Billing events", with
+  the page, the add-on, Buildbase's reason and what the app did.
+
+Setting it up is the owner's (docs/DEPLOY.md): the endpoint and its secret
+in the Buildbase console, development first, the Worker secret, and an
+Access bypass for this one path on app-dev.
+
 ## Publishing
 
 `/sites/<workspace id>/publish` (#21), under the Page tab. Admins and editors publish; viewers see the versions in Settings, under More.
@@ -204,8 +259,8 @@ short link's clicks. Page views and clicks also go to Analytics Engine
   (drawn with @levuche/ui's `qrEncode` and `qrSvg`) to save as SVG.
 - **Paying.** The Worker can't ask Buildbase about a site's plan, so it goes
   by the live status, which only a paid publish sets (#19). A refund or a
-  dispute doesn't take a site down yet; that needs Buildbase's billing
-  events.
+  dispute takes a site down through Buildbase's billing events, which the
+  app turns into `offline` ([Billing events](#billing-events), #282).
 
 Run it locally with `npm run sites:dev` (it builds the stylesheet and the
 picture drawer first); its tests are in `sites/src/serve.test.ts`

@@ -7,6 +7,7 @@ import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
 import { SiteTabs } from '@/components/site-tabs';
 import { BILLING_MANAGE } from '@/lib/billing';
+import { billingHold } from '@/lib/billing-events';
 import { buttonClasses } from '@/lib/button';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
@@ -25,6 +26,7 @@ import { site as levuche } from '@/lib/site';
 import { SITE_STATUS } from '@/lib/site-status';
 import { database, getSite, purgeOldSites, SITE_EDIT } from '@/lib/sites';
 import { setSiteOffline } from './actions';
+import { BillingHoldNotice } from './billing-hold-notice';
 import { DeletedSite } from './deleted-site';
 import { ExampleIdeas } from './example-ideas';
 import { FirstSteps } from './first-steps';
@@ -76,7 +78,10 @@ const when = (iso: string) =>
  * editors, a few example pages to borrow sections from (#172).
  */
 export default async function SitePage({ params, searchParams }: Props) {
-  const { site, role, can } = await getSite((await params).workspaceId, true);
+  const { site, role, can, paid } = await getSite(
+    (await params).workspaceId,
+    true
+  );
   const done = (await searchParams)?.done;
   // Now and then, pages deleted long enough ago go for good (#26).
   after(purgeOldSites);
@@ -91,6 +96,11 @@ export default async function SitePage({ params, searchParams }: Props) {
       : null;
 
   const db = await database();
+  // Taken offline because Buildbase took its payment back (#282).
+  const hold =
+    site.status === 'offline'
+      ? await billingHold(db, workspaceId, site.id)
+      : null;
   const store = siteStore(db, { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   const [blocks, legal, theme, written] = await Promise.all([
@@ -146,16 +156,19 @@ export default async function SitePage({ params, searchParams }: Props) {
   });
 
   // The one next step, in order of what matters most: a page taken down,
-  // then changes visitors don't see yet, then setting up the rest.
+  // then changes visitors don't see yet, then setting up the rest. A page
+  // taken down for its payment says so in its own notice instead.
   const next: 'setup' | 'back-online' | 'publish' | null = !editor
     ? null
-    : offline && role === 'admin'
-      ? 'back-online'
-      : changes && (live || offline)
-        ? 'publish'
-        : steps.some((step) => !step.done) && !paused
-          ? 'setup'
-          : null;
+    : hold
+      ? null
+      : offline && role === 'admin'
+        ? 'back-online'
+        : changes && (live || offline)
+          ? 'publish'
+          : steps.some((step) => !step.done) && !paused
+            ? 'setup'
+            : null;
 
   return (
     <>
@@ -205,6 +218,16 @@ export default async function SitePage({ params, searchParams }: Props) {
             workspaceId={workspaceId}
             notice={paused}
             canAppeal={editor}
+          />
+        ) : null}
+
+        {hold ? (
+          <BillingHoldNotice
+            workspaceId={workspaceId}
+            hold={hold}
+            paid={paid}
+            isAdmin={role === 'admin'}
+            canBuy={can(BILLING_MANAGE)}
           />
         ) : null}
 

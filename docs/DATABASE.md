@@ -52,8 +52,9 @@ to do beyond the draft and each creator's Ask or Allow choice per group, `0014_a
 copied in, by their request key ([AGENTS.md](AGENTS.md)), and
 `0017_selling.sql` for selling's records and switches (#186),
 `0018_terms_fee_versions.sql` for the fee kept with a Seller terms consent
-(#198), and `0019_video_covers.sql` for the copies of YouTube's covers kept
-at publish (#262):
+(#198), `0019_video_covers.sql` for the copies of YouTube's covers kept
+at publish (#262), and `0022_billing_events.sql` for Buildbase's billing
+events and a page's billing hold (#282, [SITES.md](SITES.md#billing-events)):
 
 | Table                | One row per                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -84,9 +85,12 @@ at publish (#262):
 | `ops_flags`          | the team's switch for every page at once: today only `selling`, the kill switch (off until turned on)                                                    |
 | `selling_switches`   | flip of the kill switch or of a page's place in the selling pilot: which, to what, who and when; insert-only                                             |
 | `video_covers`       | site and YouTube video: the copy of YouTube's cover a live page shows when the creator gave none (#262)                                                  |
+| `billing_events`     | Buildbase billing event, by its id: name, workspace, site, add-on feature, reason and what the app did; replays change nothing; insert-only (#282)       |
 
 A site's status is one of `unpublished`, `live`, `offline` (taken down by
-the creator), `paused` (by the Levuche team) or `deleted`. Any change to a
+the creator, or by Levuche when Buildbase took its payment back:
+`sites.billing_hold` then holds Buildbase's reason, #282), `paused` (by the
+Levuche team) or `deleted`. Any change to a
 page, block or layout moves the site's `draft_changed_at` (by triggers), so
 a live site whose draft is newer than its live version shows as "live with
 draft changes".
