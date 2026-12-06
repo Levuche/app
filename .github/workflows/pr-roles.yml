@@ -1,0 +1,65 @@
+name: Roles
+
+# Every pull request plans its roles and permissions before it ships
+# (docs/ROLES.md, CLAUDE.md "Roles first"). This fails a pull request whose
+# "Roles and permissions" part is missing, has no box ticked, or ticks
+# "Planned below" with no rows. It reads only the pull request's text and
+# runs no code from the branch. Make it a required check on dev and main.
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: roles-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  roles:
+    name: Roles planned
+    if: github.event.pull_request.user.login != 'dependabot[bot]' && github.head_ref != 'dev'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Check "Roles and permissions"
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          python3 -I - <<'PY'
+          import os, re, sys
+          body = re.sub(r"<!--.*?-->", "", os.environ.get("BODY") or "", flags=re.S)
+          m = re.search(r"^##\s*Roles and permissions\s*$(.*?)(?=^##\s|\Z)", body, flags=re.M | re.S)
+          def fail(msg):
+              print(f"::error::{msg} See docs/ROLES.md and the pull request template.")
+              sys.exit(1)
+          if not m:
+              fail('Add the "Roles and permissions" part to the pull request and plan the roles for this change.')
+          part = m.group(1)
+          none = re.search(r"^\s*-\s*\[[xX]\]\s*Nothing changes for roles", part, flags=re.M)
+          planned = re.search(r"^\s*-\s*\[[xX]\]\s*Planned below", part, flags=re.M)
+          if not none and not planned:
+              fail('Tick one box under "Roles and permissions".')
+          if none and planned:
+              fail('Tick only one box under "Roles and permissions".')
+          if planned:
+              rows = []
+              for line in part.splitlines():
+                  s = line.strip()
+                  if not s.startswith("|"):
+                      continue
+                  cells = [c.strip() for c in s.strip("|").split("|")]
+                  if all(re.fullmatch(r":?-+:?", c) or c == "" for c in cells):
+                      continue
+                  if cells and cells[0].lower().startswith("action or data"):
+                      continue
+                  rows.append(cells)
+              if not rows:
+                  fail('You ticked "Planned below": add a row for each new action or kind of data.')
+              print(f"Roles planned: {len(rows)} row(s).")
+          else:
+              print("No change for roles.")
+          PY
