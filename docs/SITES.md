@@ -350,6 +350,23 @@ editors (viewers see it with nothing to change). The rules are in
   WebP, which it can't read, so the Worker asks Cloudflare Images for a
   JPEG; where that's off, the picture shows initials
   ([DEPLOY.md](DEPLOY.md)). The default font covers Latin scripts.
+- **Your own sharing picture** (optional). A creator can upload a picture
+  (or give an https address) to show in place of the drawn one. The
+  Worker serves it at `<site>/share-<hash>.jpg`, cut to 1200 × 630 as a
+  JPEG by Cloudflare Images, because uploads are WebP, which some apps
+  don't show. If it can't be read, the drawn card is sent instead. The
+  hash covers the picture's address, so a new picture gives a new address.
+- **Browser bar colour** (optional). A colour code like `#f6f0e6` becomes
+  the page's `theme-color`, which some phone browsers paint behind the
+  address bar. Settings offers "Use my page colour" from the design.
+- **Site icon** (optional). A picture the creator uploads replaces
+  Levuche's icon in browser tabs and on home screens. The Worker serves
+  it at `<site>/icon-<hash>.png`, cut square to 180 × 180; where it can't
+  be cut, the address redirects to the picture itself.
+- These three are site-wide and part of the draft (`sites.share_picture`,
+  `sites.bar_color`, `sites.site_icon`, migration 0023), so they go live
+  with the next publish. Left empty, the page looks exactly as before.
+  Agents set them with `set_sharing` ([AGENTS.md](AGENTS.md)).
 - **Tag links to other sites** (off by default). Links to other sites get
   `utm_source=levuche&utm_medium=referral`, so the sites they point to can
   see the visit came from the creator's page (visitors' browsers send no

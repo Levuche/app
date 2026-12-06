@@ -197,6 +197,9 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   the kit's `fetchPublicUrl` or a raw fetch. Fetching counts on
   `LINK_LIMITER`; `upload_picture` needs a `request_key`
   (`agent_uploads`). The tool context's `files` is the R2 bucket.
+  `set_design`'s background and `set_sharing`'s `picture`/`icon` take only
+  a kept file of the site's own (from `upload_picture`) or the current value;
+  `bar_color` goes through `barColorHex` and is answered lowercase.
 - **Every tool goes in `catalog.ts`** (`agentTools`, and a group in
   `GROUP_OF`), never straight into `stack.ts`: the public list at
   `GET /api/agent/tools` and levuche.com/agents/tools read it, and

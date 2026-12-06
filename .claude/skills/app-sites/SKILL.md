@@ -108,6 +108,15 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
   302 to the current one. Cached in the Cache API by hash + `BUILD_ID`,
   `max-age=31536000, immutable`, CORP `cross-origin`, `noindex`. Every
   page's `og:image` points at it (`summary_large_image`).
+- C17 sharing look (site-wide, draft, migration 0023, read by
+  `readSharingLook(snapshot.settings)`): an own picture puts
+  `picture` in the card (absent when unset, so old hashes hold) and the
+  path becomes `share-<hash>.jpg`, cut 1200x630 JPEG by `render.picture`
+  (`cutPicture`, cf image, cover, q85, jpeg/png only, 5MB cap); unreadable
+  → the drawn card as PNG. `icon-<hash>.png` (`iconHash`, `SITE_ICON_SIDE` 180) is cut square; uncuttable → 302 to the source, no icon → 404. Both
+  go through `keptPicture` (Cache API by name + `BUILD_ID`). `pageLook()`
+  gives render `look`: `<meta name="theme-color">` and the creator's icon
+  links in place of Levuche's. Nothing set → head as before.
 - Title/description: `shareText()` = page's own `shareTitle` /
   `shareDescription`, else profile name (or handle) / tagline.
   `profile()` gives the tagline without its `**bold**`/`*italic*` marks

@@ -29,7 +29,7 @@ import css from '../generated/site.css';
 import faviconIco from '../../public/favicon.ico';
 import faviconSvg from '../../public/favicon.svg';
 import appleTouchIcon from '../../public/apple-touch-icon.png';
-import type { InApp, Missing, Renderer } from './serve';
+import type { InApp, Missing, PageLook, Renderer } from './serve';
 import { introDescription, payOnceWords } from './price';
 import { androidOpenUrl, pictureOrigins } from './visitor';
 import { creatorJsonLd } from './structured-data';
@@ -44,6 +44,7 @@ function document({
   structuredData = '',
   inApp,
   design = {},
+  look,
   children,
 }: {
   title: string;
@@ -57,8 +58,13 @@ function document({
   inApp: InApp;
   /** A creator's page design; Levuche's own pages are light and English. */
   design?: PageDesign;
+  /** The creator's browser bar colour and site icon (C17), when set. */
+  look?: PageLook;
   children: ReactNode;
 }) {
+  // The creator's own picture is a photo they chose; the drawn one is a PNG
+  // of a known size (C17).
+  const imageType = image?.endsWith('.jpg') ? 'image/jpeg' : 'image/png';
   const body = renderToStaticMarkup(
     <>
       {inApp ? <OpenInBrowser inApp={inApp} url={url} /> : null}
@@ -81,10 +87,23 @@ function document({
       {description ? <meta name="description" content={description} /> : null}
       {noindex ? <meta name="robots" content="noindex" /> : null}
       <link rel="canonical" href={url} />
-      {/* Levuche's icons, at the root of every host (serve.ts, ICONS). */}
-      <link rel="icon" href="/favicon.ico" sizes="48x48" />
-      <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-      <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+      {look?.icon ? (
+        <>
+          {/* The creator's own icon (C17), a square PNG (serve.ts). */}
+          <link rel="icon" href={look.icon} type="image/png" />
+          <link rel="apple-touch-icon" href={look.icon} />
+        </>
+      ) : (
+        <>
+          {/* Levuche's icons, at the root of every host (serve.ts, ICONS). */}
+          <link rel="icon" href="/favicon.ico" sizes="48x48" />
+          <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+          <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        </>
+      )}
+      {look?.barColor ? (
+        <meta name="theme-color" content={look.barColor} />
+      ) : null}
       <meta property="og:type" content="profile" />
       <meta property="og:title" content={title} />
       <meta property="og:url" content={url} />
@@ -94,7 +113,7 @@ function document({
       {image ? (
         <>
           <meta property="og:image" content={image} />
-          <meta property="og:image:type" content="image/png" />
+          <meta property="og:image:type" content={imageType} />
           <meta
             property="og:image:width"
             content={String(SHARE_PICTURE.width)}
@@ -374,21 +393,46 @@ const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
  * isn't already a JPEG or PNG gives initials.
  */
 async function photoData(photo: string | null) {
-  if (!photo?.startsWith('https://')) return null;
+  const cut = await cutPicture(photo, {
+    width: 400,
+    height: 400,
+    format: 'jpeg',
+  });
+  if (!cut) return null;
+  const bytes = new Uint8Array(cut.bytes);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return `data:${cut.type};base64,${btoa(binary)}`;
+}
+
+/**
+ * A picture on https, cut to `width` × `height` (cover) as a JPEG or PNG
+ * by Cloudflare (Images transformations on the levuche.page zone,
+ * docs/DEPLOY.md). Where that's off, a picture already a JPEG or PNG
+ * comes back as it is, and any other is null. Null too when it can't be
+ * fetched or is too big.
+ */
+async function cutPicture(
+  src: string | null,
+  {
+    width,
+    height,
+    format,
+  }: { width: number; height: number; format: 'jpeg' | 'png' }
+): Promise<{ bytes: ArrayBuffer; type: string } | null> {
+  if (!src?.startsWith('https://')) return null;
   try {
-    const response = await fetch(photo, {
+    const response = await fetch(src, {
       signal: AbortSignal.timeout(4000),
-      cf: { image: { width: 400, height: 400, fit: 'cover', format: 'jpeg' } },
+      cf: { image: { width, height, fit: 'cover', format, quality: 85 } },
     } as RequestInit);
     const type = response.headers.get('Content-Type')?.split(';')[0].trim();
     if (!response.ok || (type !== 'image/jpeg' && type !== 'image/png'))
       return null;
-    const bytes = new Uint8Array(await response.arrayBuffer());
+    const bytes = await response.arrayBuffer();
     if (bytes.byteLength > MAX_PHOTO_BYTES) return null;
-    let binary = '';
-    for (let i = 0; i < bytes.length; i += 0x8000)
-      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return `data:${type};base64,${btoa(binary)}`;
+    return { bytes, type };
   } catch {
     return null;
   }
@@ -403,6 +447,9 @@ export const render: Renderer = {
     );
     if (!response.ok) throw new Error('The sharing picture was not drawn');
     return response.arrayBuffer();
+  },
+  picture({ src, width, height, format }) {
+    return cutPicture(src, { width, height, format });
   },
   intro({ inApp, url, app, website, price }) {
     return document({
@@ -423,6 +470,7 @@ export const render: Renderer = {
     noindex,
     sharePicture,
     policies,
+    look,
   }) {
     const { title, description } = shareText(page, site.handle);
     const home = snapshot.pages.find((one) => one.path === '') ?? page;
@@ -444,6 +492,7 @@ export const render: Renderer = {
       structuredData: creatorJsonLd({ site, page, home, noindex }),
       inApp,
       design,
+      look,
       children: (
         <CreatorPage
           blocks={pageBlocks(blocks, undefined, { forVisitors: true })}
@@ -474,6 +523,7 @@ export const render: Renderer = {
     noindex,
     sharePicture,
     policies,
+    look,
   }) {
     const home = snapshot.pages.find((one) => one.path === '');
     const { title: siteName } = home
@@ -489,6 +539,7 @@ export const render: Renderer = {
       noindex,
       inApp,
       design,
+      look,
       children: (
         <PolicyView
           policy={policy}

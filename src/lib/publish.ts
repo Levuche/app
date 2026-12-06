@@ -54,11 +54,13 @@ export const MISSING_BACKGROUND =
   'Your background picture has gone. Upload it again or pick another background.';
 
 /**
- * Every uploaded picture the draft shows, its background picture
- * included, to look up with keptFiles.
+ * Every uploaded picture the draft shows, its background picture, sharing
+ * picture and site icon included, to look up with keptFiles.
  */
 export const draftFiles = (draft: SiteSnapshot) => [
   ...ownFiles(readDesign(draft.theme).background),
+  // The sharing picture and site icon (C17).
+  ...ownFiles([draft.settings?.sharePicture, draft.settings?.siteIcon]),
   ...draft.pages.flatMap((page) =>
     page.blocks.flatMap((block) => ownFiles(block.props))
   ),

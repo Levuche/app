@@ -53,8 +53,11 @@ copied in, by their request key ([AGENTS.md](AGENTS.md)), and
 `0017_selling.sql` for selling's records and switches (#186),
 `0018_terms_fee_versions.sql` for the fee kept with a Seller terms consent
 (#198), `0019_video_covers.sql` for the copies of YouTube's covers kept
-at publish (#262), and `0022_billing_events.sql` for Buildbase's billing
-events and a page's billing hold (#282, [SITES.md](SITES.md#billing-events)):
+at publish (#262), `0022_billing_events.sql` for Buildbase's billing
+events and a page's billing hold (#282, [SITES.md](SITES.md#billing-events)),
+and `0023_sharing_look.sql` for a site's own sharing picture, browser bar
+colour and icon (`sites.share_picture`, `bar_color`, `site_icon`, part of
+the draft, [SITES.md](SITES.md#sharing-and-search)):
 
 | Table                | One row per                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |

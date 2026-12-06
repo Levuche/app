@@ -61,9 +61,9 @@ after(async () => {
 const renderer: Renderer & { drawn: number; pictures: number } = {
   drawn: 0,
   pictures: 0,
-  page({ site, page, inApp, noindex, sharePicture, policies }) {
+  page({ site, page, inApp, noindex, sharePicture, policies, look }) {
     renderer.drawn += 1;
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}`;
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}`;
   },
   policy({ site, policy, noindex, policies }) {
     renderer.drawn += 1;
@@ -73,6 +73,17 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     renderer.pictures += 1;
     return new TextEncoder().encode(`picture of ${card.name}`)
       .buffer as ArrayBuffer;
+  },
+  // A picture whose address says "broken" can't be read.
+  async picture({ src, width, height, format }) {
+    renderer.pictures += 1;
+    if (src.includes('broken')) return null;
+    return {
+      bytes: new TextEncoder().encode(
+        `${src} cut to ${width}x${height} ${format}`
+      ).buffer as ArrayBuffer,
+      type: `image/${format}`,
+    };
   },
   intro({ url }) {
     return `intro ${url}`;
@@ -399,6 +410,7 @@ test('when answering fails, the visitor gets the error page', async () => {
     page: () => '',
     policy: () => '',
     share: async () => new ArrayBuffer(0),
+    picture: async () => null,
     intro: () => '',
     icon: () => '',
     missing: () => {
@@ -631,6 +643,110 @@ test('a live site has a sharing picture, at an address that changes with it', as
   // A site that isn't live has none.
   await store.setOffline(site.id, true);
   assert.equal((await get(now)).status, 404);
+});
+
+test('a site’s own sharing picture, bar colour and icon (C17)', async () => {
+  const { store, site } = await liveSite('ws-own-look', 'own-look');
+  const cache = memoryCache();
+  const before = await (
+    await get('https://own-look.levuche.page/', {}, cache)
+  ).text();
+  // None set: the page is as it was, with the drawn picture.
+  assert.match(before, /share-[0-9a-f]{16}\.png bar=none icon=none/);
+
+  assert.ok(
+    await store.setSharingLook(site.id, {
+      picture: 'https://pictures.test/wide.jpg',
+      barColor: '#f6f0e6',
+      icon: 'https://pictures.test/square.png',
+    })
+  );
+  // Draft only until it's published.
+  assert.match(
+    await (await get('https://own-look.levuche.page/', {}, cache)).text(),
+    /bar=none icon=none/
+  );
+  assert.equal(await store.publish(site.id, 'user-1', null), 2);
+  const page = await (
+    await get('https://own-look.levuche.page/', {}, cache)
+  ).text();
+  const found =
+    /picture=(\S+share-[0-9a-f]{16}\.jpg) bar=#f6f0e6 icon=(\S+icon-[0-9a-f]{16}\.png) /.exec(
+      page
+    );
+  assert.ok(found, page);
+  const [, pictureAt, iconAt] = found;
+
+  // The picture is sent as a photo, cut to what apps show, and kept.
+  const picture = await get(pictureAt, {}, cache);
+  assert.equal(picture.status, 200);
+  assert.equal(picture.headers.get('Content-Type'), 'image/jpeg');
+  assert.equal(
+    await picture.text(),
+    'https://pictures.test/wide.jpg cut to 1200x630 jpeg'
+  );
+  const again = await get(pictureAt, {}, cache);
+  assert.equal(again.headers.get('X-Levuche-Cache'), 'hit');
+  assert.equal(again.headers.get('Content-Type'), 'image/jpeg');
+  // The old drawn picture's address goes on to it.
+  const old = await get(/picture=(\S+)/.exec(before)![1], {}, cache);
+  assert.equal(old.status, 302);
+  assert.equal(old.headers.get('Location'), pictureAt);
+
+  // The icon, a square PNG.
+  const icon = await get(iconAt, {}, cache);
+  assert.equal(icon.status, 200);
+  assert.equal(icon.headers.get('Content-Type'), 'image/png');
+  assert.equal(
+    await icon.text(),
+    'https://pictures.test/square.png cut to 180x180 png'
+  );
+
+  // A picture that can't be read: the drawn card stands in, and an icon
+  // that can't be cut is sent on as it is.
+  assert.ok(
+    await store.setSharingLook(site.id, {
+      picture: 'https://pictures.test/broken.jpg',
+      barColor: null,
+      icon: 'https://pictures.test/broken.png',
+    })
+  );
+  assert.equal(await store.publish(site.id, 'user-1', null), 3);
+  const next = await (
+    await get('https://own-look.levuche.page/', {}, cache)
+  ).text();
+  assert.match(next, /bar=none/);
+  const brokenAt = /picture=(\S+share-[0-9a-f]{16}\.jpg)/.exec(next)![1];
+  assert.notEqual(brokenAt, pictureAt);
+  const drawn = await get(brokenAt, {}, cache);
+  assert.equal(drawn.headers.get('Content-Type'), 'image/png');
+  assert.equal(await drawn.text(), 'picture of own-look');
+  const newIcon = /icon=(\S+)/.exec(next)![1];
+  const sentOn = await get(newIcon, {}, cache);
+  assert.equal(sentOn.status, 302);
+  assert.equal(
+    sentOn.headers.get('Location'),
+    'https://pictures.test/broken.png'
+  );
+  // The old icon's address goes on to the new one.
+  const movedIcon = await get(iconAt, {}, cache);
+  assert.equal(movedIcon.status, 302);
+  assert.equal(movedIcon.headers.get('Location'), newIcon);
+
+  // Taken away, the site has Levuche's icon and no icon address.
+  assert.ok(
+    await store.setSharingLook(site.id, {
+      picture: null,
+      barColor: null,
+      icon: null,
+    })
+  );
+  assert.equal(await store.publish(site.id, 'user-1', null), 4);
+  const plain = await (
+    await get('https://own-look.levuche.page/', {}, cache)
+  ).text();
+  assert.match(plain, /share-[0-9a-f]{16}\.png bar=none icon=none/);
+  assert.equal((await get(newIcon, {}, cache)).status, 404);
 });
 
 test('a site hidden from search says noindex at once, with no sitemap', async () => {
