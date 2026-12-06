@@ -1004,6 +1004,59 @@ test('a creator runs two colours behind the page (#3)', async ({ page }) => {
   await expect(drift).toHaveCount(0);
 });
 
+test('a creator layers dots and a glow behind the page (C10)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Layers');
+  await page.goto(`/sites/${id}/edit?tab=design`);
+  await page.locator('[data-look="clean"]').click();
+  const backgrounds = page.locator('[data-page-backgrounds]');
+
+  // The ready-made one: faint dots over a glow from one corner.
+  await backgrounds.getByRole('radio', { name: /^A glow with dots/ }).check();
+  await saved(page);
+  await seePreview(page);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  await expect(preview).toHaveAttribute('data-page-background', 'layers');
+  await expect(preview).toHaveAttribute(
+    'style',
+    /--page-layers:\s*radial-gradient\(/
+  );
+  const edit = page
+    .locator('[data-editor-bar]')
+    .getByRole('button', { name: 'Edit', exact: true });
+  if (await edit.isVisible()) await edit.click();
+
+  // Their own list starts from it, one row a layer.
+  await backgrounds.getByRole('radio', { name: /^Your own layers/ }).check();
+  const layers = page.locator('[data-page-layers]');
+  await expect(layers.locator('details')).toHaveCount(2);
+  await expectNoA11yViolations(page);
+  // A row opens to show its settings and its Remove.
+  await layers.locator('summary').first().click();
+  await layers.getByRole('button', { name: 'Remove layer 1' }).click();
+  await expect(layers.locator('details')).toHaveCount(1);
+  await saved(page);
+
+  // Saved as the draft: just the glow, as their own list.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(
+    backgrounds.getByRole('radio', { name: /^Your own layers/ })
+  ).toBeChecked();
+  await expect(layers.locator('details')).toHaveCount(1);
+
+  // With no layer left the page is plain again.
+  await layers.locator('summary').first().click();
+  await layers.getByRole('button', { name: 'Remove layer 1' }).click();
+  await expect(
+    backgrounds.getByRole('radio', { name: /^Plain/ })
+  ).toBeChecked();
+  await expect(layers).toHaveCount(0);
+  await saved(page);
+});
+
 test('a creator puts twinkling stars behind the page (#3)', async ({
   page,
 }) => {
