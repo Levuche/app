@@ -6,7 +6,10 @@ import { renderToStaticMarkup } from 'react-dom/server.edge';
 import type { PageLayouts } from '@levuche/ui';
 import type { ReactNode } from 'react';
 import { CreatorPage } from '../../src/components/creator-page';
-import { pageBlocks } from '../../src/components/page-blocks';
+import {
+  pageBlocks,
+  pageOverlaySheets,
+} from '../../src/components/page-blocks';
 import {
   colorScheme,
   designTheme,
@@ -44,6 +47,7 @@ function document({
   structuredData = '',
   inApp,
   design = {},
+  refresh,
   children,
 }: {
   title: string;
@@ -57,6 +61,12 @@ function document({
   inApp: InApp;
   /** A creator's page design; Levuche's own pages are light and English. */
   design?: PageDesign;
+  /**
+   * Where to send the visitor on to at once, with no script: a form's next
+   * link, once its answers are in (C7). The page shows the thank-you too,
+   * for a browser that doesn't follow it.
+   */
+  refresh?: string;
   children: ReactNode;
 }) {
   const body = renderToStaticMarkup(
@@ -80,6 +90,9 @@ function document({
       <title>{title}</title>
       {description ? <meta name="description" content={description} /> : null}
       {noindex ? <meta name="robots" content="noindex" /> : null}
+      {refresh ? (
+        <meta httpEquiv="refresh" content={`0;url=${refresh}`} />
+      ) : null}
       <link rel="canonical" href={url} />
       {/* Levuche's icons, at the root of every host (serve.ts, ICONS). */}
       <link rel="icon" href="/favicon.ico" sizes="48x48" />
@@ -423,6 +436,8 @@ export const render: Renderer = {
     noindex,
     sharePicture,
     policies,
+    form,
+    refresh,
   }) {
     const { title, description } = shareText(page, site.handle);
     const home = snapshot.pages.find((one) => one.path === '') ?? page;
@@ -444,9 +459,17 @@ export const render: Renderer = {
       structuredData: creatorJsonLd({ site, page, home, noindex }),
       inApp,
       design,
+      refresh,
       children: (
         <CreatorPage
-          blocks={pageBlocks(blocks, undefined, { forVisitors: true })}
+          blocks={pageBlocks(blocks, undefined, {
+            forVisitors: true,
+            forms: { state: form },
+          })}
+          overlays={pageOverlaySheets(blocks, {
+            forVisitors: true,
+            forms: { state: form },
+          })}
           frame={page.frame}
           theme={designTheme(design)}
           layouts={page.layouts as PageLayouts}

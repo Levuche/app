@@ -120,6 +120,13 @@ store.takenSlugs(siteId, policyId))` before `create` or `saveDraft`.
   this workspace's). The rules (`src/lib/short-links.ts`) have no imports,
   so the sites Worker uses them too; `shortLinkTarget` adds the tags as
   `utm_*` and refuses anything not https. Purging a site deletes them.
+- Form answers (C7, migration 0020) live in `form_answers`, written only
+  by the sites Worker and read through `src/lib/forms.ts`
+  (`listFormAnswers`, `markAnswersRead`, `deleteFormAnswer`). One row per
+  checked send: the answers as JSON, no IP, user agent or cookie.
+  `delete-site.ts` deletes them with the site's other rows, and the
+  foreign key cascades too. They're audience data: read them only after
+  `can(ANSWERS_VIEW)` (`app:audience:view`, docs/ROLES.md).
 - `blocks.updated_at` is a block's version: `updateBlock` and
   `updateBlockIf` set it with `NEXT_UPDATED_AT`, which always moves forward
   (a millisecond past the last value if the clock hasn't). `updateBlockIf(id,

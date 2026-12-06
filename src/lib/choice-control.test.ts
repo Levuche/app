@@ -52,6 +52,7 @@ test('the shared look is drawn as buttons, pictures and swatches', () => {
     shadow: 'icons',
     surface: 'group',
     tag: 'group',
+    overlay: 'text',
     hideOn: 'many',
   });
 });
