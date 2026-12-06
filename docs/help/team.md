@@ -25,6 +25,7 @@ under **Team**, and beside the page's tabs on a larger screen.
 | Take the page down and put it back                     |  Yes  |  Yes  |   No   |   No   |
 | Buy the page or section packs, see receipts            |  Yes  |  Yes  |   No   |   No   |
 | Put things on sale                                     |  Yes  |  Yes  |   No   |   No   |
+| See a form's answers, send them on to a webhook        |  Yes  |  Yes  |   No   |   No   |
 | See teammates' emails and invitations waiting          |  Yes  |  Yes  |   No   |   No   |
 | Invite, change a role, remove a teammate               |  Yes  |  Yes  |   No   |   No   |
 | Accept the Seller terms and connect the account to pay |  Yes  |  No   |   No   |   No   |
