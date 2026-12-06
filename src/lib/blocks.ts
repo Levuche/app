@@ -9,6 +9,7 @@
  */
 import {
   LOOK_SETTINGS,
+  SITE_FONTS,
   blockInfo,
   cleanSellRef,
   fitsSetting,
@@ -27,6 +28,7 @@ import {
   type SettingField,
 } from '@levuche/ui';
 import { cleanLink } from './clean-link.ts';
+import { cssScope, fitsStyle, styleProblems } from './custom-style.ts';
 import {
   CONTACT_WORDS,
   contactKind,
@@ -38,7 +40,11 @@ import { contactAdvice, linkLogin } from './full-link.ts';
 import { detailsKindOf } from './legal.ts';
 import { isPictureAddress } from './pictures.ts';
 import { sectionLinkProblems, sectionRuledSettings } from './section-links.ts';
-import { hasProductSetting, linksToProduct } from './selling/product-link.ts';
+import {
+  hasProductSetting,
+  linksToProduct,
+  productRefs,
+} from './selling/product-link.ts';
 import { CREATOR_SELLING_WORDS } from './selling-copy.ts';
 
 /**
@@ -64,6 +70,7 @@ export const EDITOR_BLOCKS = [
   'app-badges',
   'booking-card',
   'membership-card',
+  'collection',
   'site-image',
   'image-grid',
   'text-block',
@@ -186,10 +193,13 @@ const EDITABLE_TYPES: ReadonlySet<SettingField['type']> = new Set([
 
 /**
  * The shared look fields the panel offers on every block, with the card
- * style (surface: fill, own colour, words and a shadow in that colour) and
+ * style (surface: fill, own colour, words and a shadow in that colour),
  * the badge (tag: words, colour, where it sits, tilt and a hide-after
- * date). The rest of the look (backgrounds, motion, own colours and fonts)
- * comes later.
+ * date), the live status (presence: Online, Open now and the rest, by
+ * hand or from opening hours in a time zone, on the section's picture or
+ * card), a heading font of its own (C11) and the section's own custom
+ * style (C19, checked and scoped by ui). The rest of the look
+ * (backgrounds, motion, own colours and the font for words) comes later.
  */
 const LOOK_NAMES = [
   'tone',
@@ -199,9 +209,32 @@ const LOOK_NAMES = [
   'shadow',
   'surface',
   'tag',
+  'presence',
+  'headingFont',
   'hideOn',
   'overlay',
+  // Page states (C14): show a section only after, or only until, a visitor
+  // action. Only a live page leaves it out; the editor shows it, marked.
+  'showWhen',
+  'customCss',
 ];
+
+/**
+ * A section's own heading font (C11), picked from the fonts devices already
+ * have rather than typed as a font list. Left empty, the section's headings
+ * take the page's heading font.
+ */
+const sectionHeadingFont = (field: SettingField): SettingField => ({
+  name: field.name,
+  label: 'Heading font',
+  type: 'choice',
+  options: SITE_FONTS.map((font) => font.stack),
+  optionLabels: Object.fromEntries(
+    SITE_FONTS.map((font) => [font.stack, font.label])
+  ),
+  help: 'Left empty, the page’s heading font.',
+  panel: field.panel,
+});
 
 /** Keeps the fields the panel can show, inside groups and lists too. */
 function editable(fields: readonly SettingField[]): SettingField[] {
@@ -248,27 +281,34 @@ function forNow(type: string, fields: SettingField[]): SettingField[] {
           ? ({
               ...field,
               help: hides[field.name].help,
-              unsetShows: hides[field.name].unsetShows,
+              keepsEmpty: true,
+              ...(hides[field.name].unsetShows
+                ? { unsetShows: hides[field.name].unsetShows }
+                : {}),
             } as SettingField)
           : field
     );
 }
 
 /**
- * Text settings a section fills with its own words when they're left out,
- * where an empty value means "show none" instead: a membership card's
- * "/ month" (B1), so a one-time price shows no period. Left out, the card
- * keeps writing its own word in the page's language, so pages saved before
- * this stay as they were. `unsetShows` is that word in English, which the
- * editor's box shows until the creator types or clears it.
+ * Optional text settings where an empty value is kept as typed and means
+ * "show none" (B1): a membership card's period, so a one-time price shows
+ * no "/ month". An agent may send "" or null for one, and it's saved empty
+ * rather than refused. `unsetShows`, where a section still fills in its own
+ * words when one is left out, is that word in English, which the editor's
+ * box shows until the creator types or clears it. Since ui #228 (Levuche/ui
+ * issue #164) a membership card left without a period shows none too, so it
+ * has no `unsetShows`.
  */
 const EMPTY_HIDES: Readonly<
-  Record<string, Readonly<Record<string, { help: string; unsetShows: string }>>>
+  Record<
+    string,
+    Readonly<Record<string, { help: string; unsetShows?: string }>>
+  >
 > = {
   'membership-card': {
     period: {
-      help: 'Shown as "/ month". Clear it for a one-time price.',
-      unsetShows: 'month',
+      help: 'Leave it empty for a one-time price, or type "month" for one that repeats.',
     },
   },
 };
@@ -280,6 +320,10 @@ const EMPTY_HIDES: Readonly<
  */
 export const unsetShows = (field: SettingField): string | undefined =>
   (field as { unsetShows?: string }).unsetShows;
+
+/** Whether an empty value of `field` is kept as typed (EMPTY_HIDES). */
+export const keepsEmpty = (field: SettingField): boolean =>
+  Boolean((field as { keepsEmpty?: boolean }).keepsEmpty);
 
 /** Whether an empty `name` on a `type` section shows none (EMPTY_HIDES). */
 export const emptyHides = (type: string, name: string): boolean =>
@@ -326,6 +370,7 @@ const LABELS: Record<EditorBlockType, string> = {
   'app-badges': 'App badges',
   'booking-card': 'Booking',
   'membership-card': 'Membership',
+  collection: 'Collection',
   'image-grid': 'Picture grid',
   'section-heading': 'Heading',
   'quote-block': 'Quote',
@@ -353,7 +398,10 @@ export function blockPanel(type: string): BlockPanel | undefined {
       (field) => !selling || !PRODUCT_SETTINGS.includes(field.name)
     ),
     look: LOOK_SETTINGS.filter((field) => LOOK_NAMES.includes(field.name)).map(
-      (field) => ({ ...field, default: undefined }) as SettingField
+      (field) =>
+        (field.name === 'headingFont'
+          ? sectionHeadingFont(field)
+          : { ...field, default: undefined }) as SettingField
     ),
   };
 }
@@ -579,6 +627,14 @@ function fitsValue(field: SettingField, value: unknown): boolean {
   // "https://name@mail.com" opens mail.com's home page, not the address.
   if (field.type === 'link')
     return isSafeHref(value as string) && !linkLogin(value as string);
+  // Custom style (C19) draws only when ui finds nothing to change in it.
+  const scope = cssScope(field);
+  if (scope)
+    return (
+      typeof value === 'string' &&
+      value.trim() !== '' &&
+      fitsStyle(value, scope)
+    );
   if (field.type === 'text' || field.type === 'longText')
     return typeof value === 'string' && value.trim() !== '';
   if (field.type === 'number' && wholeOnly(field) && !Number.isInteger(value))
@@ -631,6 +687,17 @@ function unusableValues(
       );
     }
     if (fitsValue(field, own)) return [];
+    // What to change in custom style, line by line (C19). One too long
+    // already says so (lengthProblems).
+    const scope = cssScope(field);
+    if (scope) {
+      const limit = textLimit(field);
+      return typeof own === 'string' &&
+        limit !== undefined &&
+        own.length > limit
+        ? []
+        : styleProblems(own, scope, `${field.label}${where}`);
+    }
     const shown = `“${String(own).slice(0, 40)}” for ${field.label.toLowerCase()}${where}`;
     if (field.type === 'number')
       return [
@@ -682,11 +749,7 @@ function readField(
 ): unknown {
   if (value === undefined || value === null) return undefined;
   // Cleared on purpose: the section shows none of its own words (B1).
-  if (
-    unsetShows(field) !== undefined &&
-    typeof value === 'string' &&
-    value.trim() === ''
-  )
+  if (keepsEmpty(field) && typeof value === 'string' && value.trim() === '')
     return '';
   if (field.type === 'list') {
     if (!Array.isArray(value)) return undefined;
@@ -1021,6 +1084,16 @@ export function settingsProblems(
       problems.push(CREATOR_SELLING_WORDS.agent.creatorsSetting(name));
       continue;
     }
+    // The same for a product inside a list or group, as a collection's
+    // items (C8): the panel leaves it out, and only the creator picks it.
+    const own = blockInfo(type)?.settings.find((f) => f.name === name);
+    if (
+      own?.type !== 'product' &&
+      productRefs(own ? [own] : [], props).length
+    ) {
+      problems.push(CREATOR_SELLING_WORDS.agent.creatorsSetting('sell'));
+      continue;
+    }
     if (!field) {
       problems.push(`“${name}” isn’t a setting of this section.`);
       continue;
@@ -1058,6 +1131,21 @@ export function settingsProblems(
         problems.push(
           `“${name}” (${field.label}) takes at most ${field.max} items.`
         );
+      continue;
+    }
+    const scope = cssScope(field);
+    if (scope) {
+      // What ui would refuse in custom style, by line (C19).
+      const limit = textLimit(field);
+      if (
+        typeof value === 'string' &&
+        (limit === undefined || value.length <= limit)
+      )
+        problems.push(
+          ...styleProblems(value, scope, `“${name}” (${field.label})`)
+        );
+      else if (typeof value !== 'string')
+        problems.push(`“${name}” (${field.label}) has to be text: CSS.`);
       continue;
     }
     // A part of a group that doesn't fit is left out without a word, as a

@@ -13,13 +13,17 @@ import {
   type FileBucket,
   fileKey,
   finishUpload,
+  fontKey,
+  keepFont,
   keepPicture,
   keptFiles,
   startUpload,
   storageUsed,
   storedFile,
+  storedFont,
   sweepFiles,
 } from './files.ts';
+import { MAX_FONT_BYTES, MAX_SITE_FONTS } from './fonts.ts';
 import { MAX_PICTURE_BYTES, MAX_SIDE, SITE_STORAGE_BYTES } from './pictures.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-files-'));
@@ -275,6 +279,39 @@ test('pictures nothing uses are removed, once an hour old', async () => {
     assert.ok(await storedFile(db, kept.file.id));
 });
 
+test('a site’s own sharing picture and icon (C17) are kept while set', async () => {
+  const site = await newSite('files-sharing-look');
+  const store = siteStore(db, { workspaceId: 'files-sharing-look' });
+  const { bucket } = memoryBucket();
+  const picture = await upload(site.id, png(), bucket);
+  const icon = await upload(site.id, png(), bucket);
+  assert.ok('file' in picture && 'file' in icon);
+  assert.ok(
+    await store.setSharingLook(site.id, {
+      picture: `https://app.levuche.com/files/${picture.file.id}`,
+      barColor: null,
+      icon: `https://app.levuche.com/files/${icon.file.id}`,
+    })
+  );
+  await db
+    .prepare(
+      `UPDATE files SET created_at = '2000-01-01T00:00:00.000Z'
+       WHERE id IN (?1, ?2)`
+    )
+    .bind(picture.file.id, icon.file.id)
+    .run();
+  assert.equal(await sweepFiles(db, bucket, site.id), 0);
+  // Taken away (never published), they go.
+  assert.ok(
+    await store.setSharingLook(site.id, {
+      picture: null,
+      barColor: '#f6f0e6',
+      icon: null,
+    })
+  );
+  assert.equal(await sweepFiles(db, bucket, site.id), 2);
+});
+
 test("a page's own pictures are kept for it, and only for it", async () => {
   const site = await newSite('files-kept');
   const other = await newSite('files-kept-other');
@@ -330,4 +367,96 @@ test('a picture copied from a linked page is kept like an upload (#5)', async ()
     }),
     { error: 'too-large' }
   );
+});
+
+/** A small WOFF2 file: its header, which gives its own length. */
+function woff2(length = 200) {
+  const bytes = new Uint8Array(length);
+  bytes.set([...text('wOF2'), 0, 1, 0, 0, ...be32(length), 0, 3]);
+  return bytes;
+}
+
+test('a font file is kept for a site, and only a font file (C11)', async () => {
+  const site = await newSite('fonts-kept');
+  const { bucket, objects } = memoryBucket();
+  const kept = await keepFont(db, bucket, {
+    siteId: site.id,
+    by: 'creator-1',
+    bytes: woff2(),
+  });
+  assert.ok('font' in kept);
+  assert.equal(kept.font.format, 'woff2');
+  assert.ok(objects.has(fontKey(kept.font.id)));
+  assert.deepEqual(await storedFont(db, kept.font.id), {
+    id: kept.font.id,
+    format: 'woff2',
+    bytes: 200,
+  });
+  // It counts toward the site's storage.
+  assert.equal(await storageUsed(db, site.id), 200);
+  for (const bytes of [
+    png(),
+    new Uint8Array(),
+    new TextEncoder().encode('<svg/>'),
+  ])
+    assert.deepEqual(
+      await keepFont(db, bucket, { siteId: site.id, by: 'creator-1', bytes }),
+      { error: bytes.length ? 'wrong-type' : 'too-big' }
+    );
+  assert.deepEqual(
+    await keepFont(db, bucket, {
+      siteId: site.id,
+      by: 'creator-1',
+      bytes: woff2(MAX_FONT_BYTES + 1),
+    }),
+    { error: 'too-big' }
+  );
+  assert.equal(await storedFont(db, 'not-an-id'), null);
+});
+
+test('a site keeps at most MAX_SITE_FONTS font files', async () => {
+  const site = await newSite('fonts-many');
+  const { bucket } = memoryBucket();
+  for (let n = 0; n < MAX_SITE_FONTS; n++)
+    assert.ok(
+      'font' in
+        (await keepFont(db, bucket, {
+          siteId: site.id,
+          by: 'creator-1',
+          bytes: woff2(),
+        }))
+    );
+  assert.deepEqual(
+    await keepFont(db, bucket, {
+      siteId: site.id,
+      by: 'creator-1',
+      bytes: woff2(),
+    }),
+    { error: 'too-many' }
+  );
+});
+
+test('fonts the theme and versions don’t use are removed, once an hour old', async () => {
+  const site = await newSite('fonts-sweep');
+  const store = siteStore(db, { workspaceId: 'fonts-sweep' });
+  const { bucket, objects } = memoryBucket();
+  const keep = () =>
+    keepFont(db, bucket, { siteId: site.id, by: 'creator-1', bytes: woff2() });
+  const [used, published, unused] = [await keep(), await keep(), await keep()];
+  assert.ok('font' in used && 'font' in published && 'font' in unused);
+  const face = (id: string) => ({
+    family: 'Brand',
+    src: `https://app.levuche.com/fonts/${id}.woff2`,
+  });
+  await store.setTheme(site.id, { fonts: [face(published.font.id)] });
+  assert.equal(await store.publish(site.id, 'creator-1', null), 1);
+  await store.setTheme(site.id, { fonts: [face(used.font.id)] });
+  await db
+    .prepare(`UPDATE site_fonts SET created_at = '2000-01-01T00:00:00.000Z'`)
+    .run();
+  assert.equal(await sweepFiles(db, bucket, site.id), 1);
+  assert.equal(await storedFont(db, unused.font.id), null);
+  assert.equal(objects.has(fontKey(unused.font.id)), false);
+  for (const kept of [used, published])
+    assert.ok(await storedFont(db, kept.font.id));
 });

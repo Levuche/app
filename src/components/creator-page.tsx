@@ -10,6 +10,12 @@ import type { ReactNode } from 'react';
 import { BackToTop } from '@/components/back-to-top';
 import { besideLayouts, isSideBlock, type PageFrame } from '@/lib/page-layout';
 
+/**
+ * A section as the page draws it: the grid's block, with the section's own
+ * custom style (C19) when it has one that ui draws as written.
+ */
+export type PageBlock = SiteGridBlock & { customCss?: string };
+
 /** The id of a creator page's <main>, where "Back to top" takes the visitor. */
 export const PAGE_TOP_ID = 'top';
 
@@ -25,6 +31,8 @@ export const PAGE_TOP_ID = 'top';
  * Either way, screen readers and the Tab key follow the order of `blocks`,
  * and a "Back to top" button shows up once the visitor has scrolled.
  * `footer` (SiteFooter) goes under the page, as wide as its frame.
+ * The theme's custom style and each section's (C19) go in the page's own
+ * stylesheet, each scoped to the page or its section.
  */
 export function CreatorPage({
   blocks,
@@ -35,7 +43,7 @@ export function CreatorPage({
   footer,
   overlays,
 }: {
-  blocks: SiteGridBlock[];
+  blocks: PageBlock[];
   frame: PageFrame;
   theme?: SiteTheme;
   layouts?: PageLayouts;
@@ -55,6 +63,7 @@ export function CreatorPage({
   return (
     <CreatorTheme
       theme={theme}
+      sectionCss={blocks.map((block) => block.customCss)}
       className="min-h-dvh px-4 py-6 sm:px-6 sm:py-10"
     >
       {frame === 'column' ? (
@@ -64,7 +73,8 @@ export function CreatorPage({
       )}
       {footer ? (
         <div
-          className={`mx-auto mt-10 w-full ${frame === 'column' ? 'max-w-site' : 'max-w-6xl'}`}
+          // As wide as the page above it, its own width (C18) included.
+          className={`mx-auto mt-10 w-full ${frame === 'column' ? 'max-w-site' : 'max-w-[var(--site-page-width,72rem)]'}`}
         >
           {footer}
         </div>
@@ -79,7 +89,7 @@ function OneColumn({
   blocks,
   preview,
 }: {
-  blocks: SiteGridBlock[];
+  blocks: PageBlock[];
   preview: boolean;
 }) {
   return (
@@ -107,7 +117,7 @@ function BesideGrid({
   layouts,
   preview,
 }: {
-  blocks: SiteGridBlock[];
+  blocks: PageBlock[];
   layouts?: PageLayouts;
   preview: boolean;
 }) {

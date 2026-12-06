@@ -31,6 +31,12 @@ export interface CustomLink {
  */
 export type LegalLinks = Partial<Record<LegalKind, string>> & {
   custom?: CustomLink[];
+  /**
+   * The creator's own footer (C13): small links, copyright and credits.
+   * Read and written with src/lib/footer.ts (readFooter, withFooter);
+   * readLegal leaves it out, and withLegalLink keeps it as saved.
+   */
+  footer?: Record<string, unknown>;
 };
 
 /** The most links to other pages a site keeps. */

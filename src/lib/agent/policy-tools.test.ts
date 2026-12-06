@@ -24,6 +24,7 @@ const {
   listPolicies,
   policyTools,
   removePolicy,
+  setFooter,
   setPolicyLink,
   updatePolicy,
 } = await import('./policy-tools.ts');
@@ -281,6 +282,95 @@ test('set_policy_link links, changes and takes off the creator’s own pages', a
     { site_id: MINE, title: 'Gone', href: null },
   ])
     await fails(setPolicyLink, input, 'invalid_arguments');
+});
+
+test('set_footer sets the site’s own footer, keeps its policy links, and checks every link', async () => {
+  type Footer = {
+    footer: {
+      menu: { label: string; href: string }[];
+      copyright: string | null;
+      credits: string | null;
+      layout: string;
+    };
+    next: string;
+  };
+  await call(setPolicyLink, {
+    site_id: MINE,
+    kind: 'notice',
+    href: 'https://maya.example/notice',
+  });
+  const set = await call<Footer>(setFooter, {
+    site_id: MINE,
+    menu: [
+      { label: 'All guides', href: '/guides' },
+      { label: 'Prefer email?', href: 'mailto:maya@example.com' },
+    ],
+    copyright: '© {year} Maya',
+    layout: 'center',
+  });
+  assert.deepEqual(set.footer, {
+    menu: [
+      { label: 'All guides', href: '/guides' },
+      { label: 'Prefer email?', href: 'mailto:maya@example.com' },
+    ],
+    copyright: '© {year} Maya',
+    credits: null,
+    layout: 'center',
+  });
+  // Only the fields sent change; null clears one.
+  const changed = await call<Footer>(setFooter, {
+    site_id: MINE,
+    credits: 'Photos by Ana',
+    copyright: null,
+  });
+  assert.equal(changed.footer.copyright, null);
+  assert.equal(changed.footer.credits, 'Photos by Ana');
+  assert.equal(changed.footer.menu.length, 2);
+  const same = await call<Footer>(setFooter, {
+    site_id: MINE,
+    credits: 'Photos by Ana',
+  });
+  assert.match(same.next, /Nothing changed/);
+  // The policy links are still there, and list_policies shows the footer.
+  const listed = await call<{
+    links: { notice: string | null };
+    footer: Footer['footer'];
+  }>(listPolicies, { site_id: MINE });
+  assert.equal(listed.links.notice, 'https://maya.example/notice');
+  assert.equal(listed.footer.credits, 'Photos by Ana');
+  // A policy link changed afterwards keeps the footer.
+  await call(setPolicyLink, {
+    site_id: MINE,
+    kind: 'notice',
+    href: 'https://maya.example/notice-2',
+  });
+  const after = await call<{ footer: Footer['footer'] }>(listPolicies, {
+    site_id: MINE,
+  });
+  assert.equal(after.footer.menu.length, 2);
+  for (const input of [
+    { site_id: MINE },
+    { site_id: MINE, menu: [{ label: 'Bad', href: 'javascript:alert(1)' }] },
+    { site_id: MINE, menu: [{ label: '', href: '/x' }] },
+    { site_id: MINE, copyright: 'x'.repeat(161) },
+    { site_id: MINE, layout: 'diagonal' },
+    { site_id: MINE, colour: 'red' },
+  ])
+    await fails(setFooter, input, 'invalid_arguments');
+  await fails(setFooter, { site_id: VIEWING, credits: 'Hi' }, 'forbidden');
+  // Clearing every part takes the footer off.
+  const cleared = await call<Footer>(setFooter, {
+    site_id: MINE,
+    menu: null,
+    credits: null,
+    layout: null,
+  });
+  assert.deepEqual(cleared.footer, {
+    menu: [],
+    copyright: null,
+    credits: null,
+    layout: 'spread',
+  });
 });
 
 test("a creator who can only view a site, or isn't in it, can't change its policies", async () => {
