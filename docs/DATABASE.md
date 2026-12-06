@@ -54,8 +54,9 @@ copied in, by their request key ([AGENTS.md](AGENTS.md)), and
 `0018_terms_fee_versions.sql` for the fee kept with a Seller terms consent
 (#198), `0019_video_covers.sql` for the copies of YouTube's covers kept
 at publish (#262), `0020_form_answers.sql` for the answers a form
-section takes on a live page (C7), and `0022_billing_events.sql` for
-Buildbase's billing events and a page's billing hold (#282,
+section takes on a live page (C7), `0021_site_fonts.sql` for fonts
+creators upload (C11), and `0022_billing_events.sql` for Buildbase's
+billing events and a page's billing hold (#282,
 [SITES.md](SITES.md#billing-events)):
 
 | Table                | One row per                                                                                                                                              |
@@ -69,6 +70,7 @@ Buildbase's billing events and a page's billing hold (#282,
 | `reports`            | visitor's report: reason, details and a copy of the live version at that moment                                                                          |
 | `moderation_log`     | pause, unpause, closed reports or creator's appeal: who, when and why                                                                                    |
 | `files`              | uploaded picture: its site, type, size in bytes and pixels; the bytes are in R2                                                                          |
+| `site_fonts`         | uploaded font: its site, kind (WOFF2, WOFF, TrueType or OpenType) and size in bytes; the bytes are in R2 under `fonts/<id>`                              |
 | `uploads`            | upload address not yet used: the hash of its token, the site, type and size promised                                                                     |
 | `policies`           | policy a creator writes: its kind, place in the footer, and when it was removed                                                                          |
 | `policy_versions`    | policy's draft (at most one) or published version: title, address, text, note                                                                            |

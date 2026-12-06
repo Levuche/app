@@ -38,7 +38,7 @@ import {
 import {
   inAppBrowser,
   robotsTxt,
-  SECURITY_HEADERS,
+  securityHeaders,
   sitemapXml,
 } from './visitor.ts';
 import { sitePrice, type PriceConfig } from './price.ts';
@@ -288,7 +288,7 @@ function headers(
   extra: Record<string, string> = {}
 ) {
   const all = new Headers({
-    ...SECURITY_HEADERS,
+    ...securityHeaders(appUrl(env)),
     'Content-Type': type,
     ...extra,
   });

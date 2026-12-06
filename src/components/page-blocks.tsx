@@ -132,6 +132,7 @@ const LOOK_KEYS = [
   'effect',
   'colors',
   'font',
+  'headingFont',
   'background',
   'surface',
   'tag',

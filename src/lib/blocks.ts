@@ -9,6 +9,7 @@
  */
 import {
   LOOK_SETTINGS,
+  SITE_FONTS,
   blockInfo,
   cleanSellRef,
   fitsSetting,
@@ -191,12 +192,12 @@ const EDITABLE_TYPES: ReadonlySet<SettingField['type']> = new Set([
 
 /**
  * The shared look fields the panel offers on every block, with the card
- * style (surface: fill, own colour, words and a shadow in that colour) and
+ * style (surface: fill, own colour, words and a shadow in that colour),
  * the badge (tag: words, colour, where it sits, tilt and a hide-after
- * date) and the live status (presence: Online, Open now and the rest, by
+ * date), the live status (presence: Online, Open now and the rest, by
  * hand or from opening hours in a time zone, on the section's picture or
- * card). The rest of the look (backgrounds, motion, own colours and fonts)
- * comes later.
+ * card) and a heading font of its own (C11). The rest of the look
+ * (backgrounds, motion, own colours and the font for words) comes later.
  */
 const LOOK_NAMES = [
   'tone',
@@ -207,12 +208,30 @@ const LOOK_NAMES = [
   'surface',
   'tag',
   'presence',
+  'headingFont',
   'hideOn',
   'overlay',
   // Page states (C14): show a section only after, or only until, a visitor
   // action. Only a live page leaves it out; the editor shows it, marked.
   'showWhen',
 ];
+
+/**
+ * A section's own heading font (C11), picked from the fonts devices already
+ * have rather than typed as a font list. Left empty, the section's headings
+ * take the page's heading font.
+ */
+const sectionHeadingFont = (field: SettingField): SettingField => ({
+  name: field.name,
+  label: 'Heading font',
+  type: 'choice',
+  options: SITE_FONTS.map((font) => font.stack),
+  optionLabels: Object.fromEntries(
+    SITE_FONTS.map((font) => [font.stack, font.label])
+  ),
+  help: 'Left empty, the page’s heading font.',
+  panel: field.panel,
+});
 
 /** Keeps the fields the panel can show, inside groups and lists too. */
 function editable(fields: readonly SettingField[]): SettingField[] {
@@ -365,7 +384,10 @@ export function blockPanel(type: string): BlockPanel | undefined {
       (field) => !selling || !PRODUCT_SETTINGS.includes(field.name)
     ),
     look: LOOK_SETTINGS.filter((field) => LOOK_NAMES.includes(field.name)).map(
-      (field) => ({ ...field, default: undefined }) as SettingField
+      (field) =>
+        (field.name === 'headingFont'
+          ? sectionHeadingFont(field)
+          : { ...field, default: undefined }) as SettingField
     ),
   };
 }
