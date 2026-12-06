@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0019, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0022, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -33,6 +33,7 @@ payment details.
 | `0017_selling`              | #186. Insert-only (triggers abort UPDATE and DELETE): `consents` (site, user, kind `seller-terms`, doc slug, version, sha256 `text_hash`, `accepted_at`, 2-letter country or NULL, `via` CHECK `dashboard`), `sale_confirmations` (a Put on sale press: block, item, variant, price, amount in minor units, lower-case currency, type, `fee_rule_hash`, `terms_version`, user), `buyer_consents` (order, site, block, item, kind, wording version; UNIQUE(order, kind); no email, name, address or IP), `selling_switches` (log: `ops_flags.selling` or `sites.selling_allowed`, value, actor, at). Pins: `version_sales` (site, version, confirmation; cascades with versions). Switches: `sites.selling_allowed` (0/1, the pilot), `sites.seller_ref`, `sites.selling_holder`, `ops_flags` (only `selling`, the kill switch, seeded 0). Store: `siteStore(...).selling` (`src/lib/selling/records.ts`, reads and inserts only) and `src/lib/selling/switches.ts`. |
 | `0018_terms_fee_versions`   | #198. `consents` gains `fee_rule_hash` (sha256 hex or NULL) and `fee_rule` (Buildbase's fee rule as `feeRuleText` writes it, JSON ≤ 2000 chars, or NULL): the fee shown when the creator agreed, kept so the Home card can show "before" nets. Still insert-only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `0019_video_covers`         | #262. `video_covers` (site → `sites` ON DELETE CASCADE, YouTube `video_id` 1–64 chars, `file_id`, `created_at`; key site and video): the copy of YouTube's cover that `videoCovers` (`src/lib/video-covers.ts`) kept with `keepPicture` at publish, reused by the next publish. Read JOINed with `files`, so a swept copy drops out and is made again. `purgeDeletedSites` deletes its rows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `0022_billing_events`       | #282. `billing_events` (Buildbase `evt_` id as key, event name, `event_at`, workspace, site, add-on `feature`, `offer_slug`, `reason`, `outcome` CHECKed to `OUTCOMES` in `src/lib/billing-events.ts`; insert-only by trigger) and `sites.billing_hold`/`billing_hold_at` (Buildbase's reason a page was taken offline for its payment; cleared by `setOffline`). 0020 and 0021 are taken by open PRs #420 and #424.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -44,6 +45,8 @@ Conventions: TEXT ids, ISO timestamps
   only that workspace's rows. Never query a table by id alone elsewhere.
   Exceptions: `takenHandles`, `draftByPreviewToken`, `src/lib/moderation.ts`,
   `src/lib/agent/revocations.ts` (not site data, Buildbase ids only),
+  `src/lib/billing-events.ts` (a signed Buildbase event names the
+  workspace; it finds the site by `workspace_id`),
   and the sites Worker's `shortLinkFor`/`countClick` (only for a site it
   found live).
 - Publish copies the whole draft (pages, blocks, layouts, theme) into the
@@ -197,6 +200,43 @@ Buildbase SDK save the address as its sign-in return note in localStorage
 (10 minutes); the next page with a session follows it. A test that switches
 people in one browser clears localStorage too (`signInAs` in
 `e2e/report.spec.ts`), or the jump interrupts its next `page.goto`.
+
+## Billing events (#282)
+
+- `POST /api/webhooks/buildbase` hands each delivery to
+  `handleBuildbaseWebhook` (`src/lib/billing-events.ts`, plain Node, tested
+  in `billing-events.test.ts` against D1). Order: no
+  `BUILDBASE_WEBHOOK_SECRET` → 503 before reading; signature (SDK
+  `verifyWebhookSignature` on `x-buildbase-*`, `verifyStandardWebhook` when
+  only `webhook-*` came) → 401; not an event / no `evt_` id / id differs
+  from `x-buildbase-event-id` → 400.
+- Replays: the `billing_events` row is the first statement of the batch
+  that acts, so a second delivery of one id fails on the primary key and
+  changes nothing (a SELECT first answers the common retry). Never act
+  outside that batch.
+- `addon.revoked` names only the offer: its feature (`site` or `pack-…`) is
+  read from Buildbase's public catalog (`/api/v1/public/<org>/add-ons`, no
+  session), found by what it grants, never by slug. Catalog unreadable →
+  503, nothing written, Buildbase retries. `addon.expired` carries
+  `itemSlug`.
+- A `site` revoke takes a live page offline as `setOffline` does and sets
+  `sites.billing_hold`; offline, paused and deleted pages get the hold too
+  (`status_before_delete` live → offline in the same batch, and
+  `unpauseSite` gives back offline when a hold is set). Unpublished pages
+  get none. Reasons in `KEEPS` (`max_per_subject`, `upgraded`,
+  `version_moved`, `included_in_plan`) and refunded upgrades
+  (`restoredGrantIds`) change nothing; any other reason fails closed.
+- Pack revokes only log: the publish gates' `pack-missing` already holds
+  pack sections back at the next publish. `payment.refunded` only logs: a
+  charge can be a pack's, and Buildbase sends `addon.revoked` (reason
+  `refunded`) when a refund takes an add-on back. Unknown events: 200,
+  logged as `ignored`.
+- The creator reads the hold with `billingHold(db, workspaceId, siteId)`
+  (scoped like `pauseNotice`); staff read `billingEventLog`. No creator
+  email: the app has no path to email a creator.
+- e2e: `e2e/billing-events.spec.ts` signs events with the made-up
+  `BUILDBASE_WEBHOOK_SECRET` in `e2e/e2e.env`; the stand-in answers the
+  public catalog and `POST /e2e/unpaid`.
 
 ## Selling records and switches (#186)
 

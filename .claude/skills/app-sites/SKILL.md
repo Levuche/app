@@ -376,7 +376,9 @@ page starts using classes from a new app component, add that file to the
   `RESERVED_POLICY_SLUGS`. Policy addresses have no slash, so they never
   meet a `go/<name>` path.
 - The sites Worker can't ask Buildbase about payment; it trusts `live`,
-  which only a paid publish sets. Refunds don't take a page down yet.
+  which only a paid publish sets. A refund or dispute reaches it as
+  `offline`, set by the app's billing webhook (#282, docs/SITES.md
+  "Billing events"); the Worker itself still never asks Buildbase.
 - Live pages run no JavaScript; don't ship a block feature that needs it
   without a plan for live pages.
 - ui's `CreatorFooter` draws its policy `<nav>` even with no links, so a

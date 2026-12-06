@@ -163,6 +163,35 @@ npx wrangler secret put BUILDBASE_API_TOKEN
 npx wrangler secret put REPORT_ALERT_TO
 ```
 
+Billing events (#282, [SITES.md](SITES.md#billing-events)): a page whose
+payment is refunded, disputed or ended goes offline only once Buildbase
+sends its events to the app. Development first, then production, by the
+owner (the agent connector never changes webhooks):
+
+1. In the Buildbase console, in the **development** environment, add a
+   webhook endpoint at `https://app-dev.levuche.com/api/webhooks/buildbase`
+   subscribed to `addon.revoked`, `addon.expired` and `payment.refunded`,
+   and copy its signing secret (shown once).
+2. Set it on the dev Worker, never in the repo:
+
+   ```sh
+   npx wrangler secret put BUILDBASE_WEBHOOK_SECRET --env dev
+   ```
+
+3. app-dev is behind Cloudflare Access, which would answer Buildbase with
+   its sign-in page. Add an Access application (or a Bypass policy) for the
+   path `app-dev.levuche.com/api/webhooks/buildbase` only; the signature
+   is what protects it.
+4. Check it: refund a dev page's payment in test mode (Stripe test card,
+   no money moves). The dev page goes offline, Home says why, and `/staff`
+   lists the event under "Billing events". The endpoint's delivery log in
+   the console shows 200.
+5. Repeat 1 and 2 in **production** with
+   `https://app.levuche.com/api/webhooks/buildbase` and
+   `npx wrangler secret put BUILDBASE_WEBHOOK_SECRET`.
+
+Until the secret is set, the endpoint answers 503 and reads nothing.
+
 Selling (#186) is off on a deploy unless its `SELLING` variable is `on`
 (a plain variable, not a secret). Even then a page sells only once staff put
 it in the selling pilot on `/staff` and turn the kill switch on there. For

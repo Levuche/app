@@ -333,7 +333,9 @@ export async function pauseSite(
 
 /**
  * Unpauses a site, back to the status it had when it was paused, and logs
- * it. False when the site isn't paused.
+ * it. A page Buildbase took the payment back for while it was paused
+ * (`billing_hold`, #282) comes back offline, not live. False when the site
+ * isn't paused.
  */
 export async function unpauseSite(
   db: D1Database,
@@ -356,6 +358,7 @@ export async function unpauseSite(
       .prepare(
         `UPDATE sites SET status = CASE
            WHEN ?2 IN ('live', 'offline') AND live_version IS NULL THEN 'unpublished'
+           WHEN ?2 = 'live' AND billing_hold IS NOT NULL THEN 'offline'
            ELSE ?2 END,
          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
          WHERE id = ?1 AND status = 'paused'`

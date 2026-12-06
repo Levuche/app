@@ -132,6 +132,11 @@ choose **Take your page down**. Visitors see that your page isn't
 available, and nothing is deleted. To bring your last published version back
 at the same link, choose **Put back online** on **Home**.
 
+If the payment for your page is refunded or disputed, Levuche takes the page
+down the same way, and **Home** says why. Nothing is deleted: once an admin
+buys the page again (**Buy your page** on Home), they can put it back online
+at the same link.
+
 ## Delete your page
 
 Admins can delete the page: in **Settings**, open **More**, then under
@@ -150,5 +155,8 @@ back within 30 days, it's still bought.
   different one.
 - **"You already have a page with that name"**: give this one another name.
 - **"You've made as many pages as your account allows"**: you have 5 pages.
+- **"Your page was taken offline"** on Home: its payment was refunded,
+  disputed or ended, so it's no longer bought. An admin can buy it again,
+  then choose **Put back online**.
 - **"Page not found"** in the app: you aren't a teammate on that page, or it
   was removed. Ask its admin to invite you.

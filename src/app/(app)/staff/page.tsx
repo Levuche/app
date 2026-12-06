@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { billingEventLog, OUTCOME_WORDS } from '@/lib/billing-events';
 import { buttonClasses } from '@/lib/button';
 import { siteAddress } from '@/lib/handle';
 import {
@@ -69,14 +70,16 @@ export default async function StaffPage({ searchParams }: Props) {
   await requireStaff();
   const { done } = await searchParams;
   const db = await database();
-  const [reported, paused, log, sellingOn, pilot, flips] = await Promise.all([
-    openReports(db),
-    pausedSites(db),
-    moderationLog(db),
-    readKillSwitch(db),
-    sellingPages(db),
-    sellingSwitchLog(db),
-  ]);
+  const [reported, paused, log, sellingOn, pilot, flips, billing] =
+    await Promise.all([
+      openReports(db),
+      pausedSites(db),
+      moderationLog(db),
+      readKillSwitch(db),
+      sellingPages(db),
+      sellingSwitchLog(db),
+      billingEventLog(db),
+    ]);
   const built = sellingBuilt(process.env);
 
   return (
@@ -353,6 +356,32 @@ export default async function StaffPage({ searchParams }: Props) {
                   ? SELLING.log.selling(Boolean(flip.value))
                   : SELLING.log.pilot(flip.handle ?? null, Boolean(flip.value))}
                 , {when(flip.at)}, by {flip.actor}
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      <section aria-labelledby="billing" className="flex flex-col gap-4">
+        <h2 id="billing" className="text-lead m-0 font-bold">
+          Billing events
+        </h2>
+        <p className="m-0">
+          What Buildbase sent about page payments and section packs (#282), and
+          what Levuche did with each. A page whose payment was refunded,
+          disputed or ended goes offline, and its creator sees why.
+        </p>
+        {billing.length === 0 ? (
+          <p className="m-0">Nothing yet.</p>
+        ) : (
+          <ol className="m-0 flex flex-col gap-2 pl-5">
+            {billing.map((entry) => (
+              <li key={entry.eventId} data-billing-event={entry.outcome}>
+                <span className="font-semibold">{entry.event}</span>{' '}
+                {entry.handle ? siteAddress(entry.handle) : 'no page'}
+                {entry.feature ? `, ${entry.feature}` : ''}
+                {entry.reason ? ` (${entry.reason})` : ''}:{' '}
+                {OUTCOME_WORDS[entry.outcome]}, {when(entry.receivedAt)}
               </li>
             ))}
           </ol>
