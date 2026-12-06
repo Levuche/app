@@ -1,9 +1,17 @@
 'use client';
 
-import { colorHex, SITE_LOOK_NAMES, SITE_LOOKS } from '@levuche/ui';
+import {
+  BACKGROUND_LAYERS_SETTING,
+  colorHex,
+  SITE_LOOK_NAMES,
+  SITE_LOOKS,
+  type BackgroundLayer,
+} from '@levuche/ui';
 import { useState, type ReactNode } from 'react';
 import {
   PictureUpload,
+  PictureUploads,
+  SettingsFields,
   type UploadPicture,
 } from '@/components/settings-fields';
 import {
@@ -21,6 +29,7 @@ import {
   DESIGN_SCHEMES,
   designColors,
   designFont,
+  designLayers,
   designPageBackground,
   designPicture,
   designScheme,
@@ -51,6 +60,7 @@ import {
   withLook,
   withLookColors,
   withPageBackground,
+  withPageLayers,
   withPagePicture,
   withPictureCover,
   withPicturePosition,
@@ -139,8 +149,17 @@ export function DesignPanel({
   const [lastPicture, setLastPicture] = useState<typeof picture>();
   // Picked "A picture" with none yet: the pictures to pick from wait.
   const [picking, setPicking] = useState(false);
-  const background = picking ? 'picture' : designPageBackground(design);
+  // Picked "Your own layers": the list stays open, even while it matches a
+  // ready-made one.
+  const [ownLayers, setOwnLayers] = useState(false);
+  const shown = designPageBackground(design);
+  const background = picking
+    ? 'picture'
+    : ownLayers && shown === 'dots-glow'
+      ? 'layers'
+      : shown;
   const ready = backgroundPictureId(picture?.src);
+  const layers = designLayers(design);
 
   return (
     <div className="flex flex-col gap-6" data-design-panel>
@@ -321,6 +340,7 @@ export function DesignPanel({
               onChange={() => {
                 if (picture) setLastPicture(picture);
                 setPicking(false);
+                setOwnLayers(false);
                 onDesign(withPageBackground(design, one.id));
               }}
             >
@@ -333,6 +353,7 @@ export function DesignPanel({
             value="picture"
             checked={background === 'picture'}
             onChange={() => {
+              setOwnLayers(false);
               if (lastPicture)
                 onDesign(withPagePicture(design, lastPicture.src, lastPicture));
               else setPicking(true);
@@ -344,7 +365,47 @@ export function DesignPanel({
               readable.
             </span>
           </Choice>
+          <Choice
+            name="design-background"
+            value="layers"
+            checked={background === 'layers'}
+            onChange={() => {
+              setPicking(false);
+              onDesign(withPageLayers(design, startingLayers(design)));
+              // A list that's the ready-made dots and a glow still reads
+              // as that, so open the list as the creator's own.
+              setOwnLayers(true);
+            }}
+          >
+            <span className="font-semibold">Your own layers</span>
+            <span className={hint}>
+              Patterns, glows and a picture together, such as dots over a glow
+              from one corner.
+            </span>
+          </Choice>
         </div>
+        {background === 'layers' && layers ? (
+          <div className="mt-4 ml-8" data-page-layers>
+            <PictureUploads.Provider value={upload ?? null}>
+              <SettingsFields
+                fields={[BACKGROUND_LAYERS_SETTING]}
+                values={{ type: 'layers', layers }}
+                disabled={readOnly}
+                path="background."
+                onChange={(values) => {
+                  const next = Array.isArray(values.layers)
+                    ? (values.layers as BackgroundLayer[])
+                    : [];
+                  onDesign(
+                    next.length
+                      ? withPageLayers(design, next)
+                      : withPageBackground(design, 'plain')
+                  );
+                }}
+              />
+            </PictureUploads.Provider>
+          </div>
+        ) : null}
         {background === 'picture' ? (
           <div className="mt-4 ml-8 flex flex-col gap-4" data-page-picture>
             <fieldset className="m-0 border-0 p-0" data-ready-pictures>
@@ -740,6 +801,25 @@ function ColorField({
       {noteAction}
     </div>
   );
+}
+
+/**
+ * The layers a creator starts their own list from: the list they have, or
+ * faint dots over their picture, or the ready-made dots and a glow.
+ */
+function startingLayers(design: PageDesign): BackgroundLayer[] {
+  const layers = designLayers(design);
+  if (layers) return layers;
+  const picture = designPicture(design);
+  if (picture)
+    return [
+      { type: 'pattern', pattern: 'dots' },
+      { ...picture, type: 'image' },
+    ];
+  const ready = PAGE_BACKGROUNDS.find((one) => one.id === 'dots-glow');
+  return ready?.background?.type === 'layers'
+    ? (structuredClone(ready.background.layers) as BackgroundLayer[])
+    : [];
 }
 
 function Choice({

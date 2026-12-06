@@ -13,7 +13,9 @@ import {
   SITE_LOOK_NAMES,
   SITE_LOOKS,
   type BackgroundCorner,
+  type BackgroundLayer,
   type BackgroundPosition,
+  type CleanLayer,
   type ImageBackground,
   type PageBackground,
   type SiteColors,
@@ -121,6 +123,18 @@ export const PAGE_BACKGROUNDS = [
     hint: 'Little stars joined by faint lines, like constellations.',
     background: { type: 'pattern', pattern: 'stars', opacity: 24, move: true },
   },
+  {
+    id: 'dots-glow',
+    label: 'A glow with dots',
+    hint: 'Faint dots over a soft glow of your buttons’ colour from one corner.',
+    background: {
+      type: 'layers',
+      layers: [
+        { type: 'pattern', pattern: 'dots' },
+        { type: 'glow', corner: 'top-end' },
+      ],
+    },
+  },
 ] as const satisfies readonly {
   id: string;
   label: string;
@@ -130,10 +144,11 @@ export const PAGE_BACKGROUNDS = [
 export type PageBackgroundId = (typeof PAGE_BACKGROUNDS)[number]['id'];
 
 /**
- * A page background the Design tab offers: one of PAGE_BACKGROUNDS, or a
- * picture the creator uploads, under a layer of the page colour.
+ * A page background the Design tab offers: one of PAGE_BACKGROUNDS, a
+ * picture the creator uploads, under a layer of the page colour, or the
+ * creator's own list of layers.
  */
-export type PageBackgroundChoice = PageBackgroundId | 'picture';
+export type PageBackgroundChoice = PageBackgroundId | 'picture' | 'layers';
 
 /**
  * How much of the page colour covers a background picture, so words stay
@@ -232,7 +247,27 @@ export const GLOW_CORNERS = [
 ] as const satisfies readonly { id: BackgroundCorner; label: string }[];
 
 /** The kinds of page background a saved theme may keep. */
-const KEPT_BACKGROUNDS = ['glow', 'gradient', 'pattern', 'image'] as const;
+const KEPT_BACKGROUNDS = [
+  'glow',
+  'gradient',
+  'pattern',
+  'image',
+  'layers',
+] as const;
+
+/**
+ * A saved list of layers with any picture that isn't on https or uploaded
+ * here left out, as a single picture background would be dropped.
+ */
+function keptLayers(raw: Record<string, unknown>): PageBackground {
+  if (raw.type !== 'layers' || !Array.isArray(raw.layers))
+    return raw as PageBackground;
+  const layers = raw.layers.filter(
+    (layer) =>
+      !isRecord(layer) || layer.type !== 'image' || isPictureAddress(layer.src)
+  );
+  return { ...raw, layers } as PageBackground;
+}
 
 const COLOR_KEYS: readonly (keyof SiteColors)[] = [
   'bg',
@@ -304,7 +339,7 @@ export function readDesign(raw: unknown): PageDesign {
     // A picture is one on https or uploaded here, as a block's is.
     (raw.background.type !== 'image' || isPictureAddress(raw.background.src))
   ) {
-    const background = cleanPageBackground(raw.background as PageBackground);
+    const background = cleanPageBackground(keptLayers(raw.background));
     if (background) design.background = background;
   }
   if (
@@ -773,7 +808,41 @@ export function designPageBackground(
         one.background.pattern === background.pattern
     )?.id;
   }
+  if (background.type === 'layers') {
+    const [front, back, ...rest] = designLayers(design) ?? [];
+    return front?.type === 'pattern' &&
+      front.pattern === 'dots' &&
+      !front.ownColor &&
+      back?.type === 'glow' &&
+      !back.ownColor &&
+      !rest.length
+      ? 'dots-glow'
+      : 'layers';
+  }
   return undefined;
+}
+
+/** The design's layers, front first, as they're drawn, if it has a list. */
+export function designLayers(design: PageDesign): CleanLayer[] | undefined {
+  const background = cleanPageBackground(design.background);
+  return background?.type === 'layers' ? background.layers : undefined;
+}
+
+/**
+ * The design with its own list of layers behind every section, front
+ * first, made readable on its colours. Unsafe colours, pictures that
+ * aren't on https or uploaded here, and layers past six are left out; with
+ * none left the design is unchanged.
+ */
+export function withPageLayers(
+  design: PageDesign,
+  layers: readonly BackgroundLayer[]
+): PageDesign {
+  const background = readDesign({
+    background: { type: 'layers', layers },
+  }).background;
+  if (!background) return design;
+  return fitBackground({ ...design, background });
 }
 
 /**

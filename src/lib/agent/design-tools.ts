@@ -11,13 +11,21 @@ import {
   McpToolError,
   type McpToolContext,
 } from '@buildbase/sdk/mcp';
-import { SITE_LOOK_NAMES, SITE_LOOKS, type SiteLookName } from '@levuche/ui';
+import {
+  BACKGROUND_LAYERS_SETTING,
+  settingsToJsonSchema,
+  SITE_LOOK_NAMES,
+  SITE_LOOKS,
+  type BackgroundLayer,
+  type SiteLookName,
+} from '@levuche/ui';
 import type { AgentChange } from '../db.ts';
 import {
   DESIGN_FONTS,
   DESIGN_SCHEMES,
   designColors,
   designFont,
+  designLayers,
   designPageBackground,
   designPicture,
   designScheme,
@@ -42,6 +50,7 @@ import {
   withLook,
   withLookColors,
   withPageBackground,
+  withPageLayers,
   withPagePicture,
   withPictureCover,
   withPicturePosition,
@@ -92,6 +101,11 @@ const CHOICES = {
       background: 'picture',
       shows:
         'A picture behind every section, under a layer of the page colour. Send it as picture.',
+    },
+    {
+      background: 'layers',
+      shows:
+        'Your own list of layers, such as dots over a glow from one corner. Send them as background_layers, the front one first.',
     },
   ],
   picture_covers: PICTURE_COVERS.map(({ id, label }) => ({
@@ -154,8 +168,33 @@ function designAnswer(design: PageDesign) {
       ? { gradient_angle: gradientAngle(design) }
       : {}),
     ...(glowCorner(design) ? { glow_corner: glowCorner(design) } : {}),
+    ...(designLayers(design)
+      ? { background_layers: designLayers(design) }
+      : {}),
   };
 }
+
+/** The pictures in a list of layers. */
+const layerPictures = (layers: unknown): string[] =>
+  Array.isArray(layers)
+    ? layers.flatMap((layer) =>
+        layer?.type === 'image' && typeof layer.src === 'string'
+          ? [layer.src]
+          : []
+      )
+    : [];
+
+/** set_design's background_layers, as the Design tab's layer list. */
+const LAYERS_SCHEMA = {
+  ...settingsToJsonSchema([BACKGROUND_LAYERS_SETTING], {
+    notes: {
+      picture:
+        'Only a picture this site already has: an address from upload_picture.',
+    },
+  }).properties?.layers,
+  description:
+    'With background layers: the layers, the front one first. Up to six, with one picture. Words are kept readable on them.',
+};
 
 /** Notes the change for the Publish screen, as made by this agent. */
 async function noteChange(
@@ -270,8 +309,9 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       },
       background: {
         type: 'string',
-        enum: [...ids(PAGE_BACKGROUNDS), 'picture'],
+        enum: [...ids(PAGE_BACKGROUNDS), 'picture', 'layers'],
       },
+      background_layers: LAYERS_SCHEMA,
       picture: {
         type: 'string',
         description:
@@ -307,6 +347,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'own_colours',
       'background',
       'picture',
+      'background_layers',
       'picture_cover',
       'picture_position',
       'gradient_angle',
@@ -354,12 +395,26 @@ export const setDesign = defineMcpTool<never, AgentContext>({
     );
     check(
       !has('background') ||
-        oneOf([...ids(PAGE_BACKGROUNDS), 'picture'], sent.background),
+        oneOf([...ids(PAGE_BACKGROUNDS), 'picture', 'layers'], sent.background),
       'background is one of get_design’s backgrounds.'
     );
     check(
       (sent.background === 'picture') === has('picture'),
       'Send a picture with background picture, and only then.'
+    );
+    check(
+      (sent.background === 'layers') === has('background_layers'),
+      'Send background_layers with background layers, and only then.'
+    );
+    check(
+      !has('background_layers') ||
+        (Array.isArray(sent.background_layers) &&
+          sent.background_layers.length > 0 &&
+          sent.background_layers.every(
+            (layer) =>
+              typeof layer === 'object' && layer !== null && 'type' in layer
+          )),
+      'background_layers is a list of layers, each with its type.'
     );
     if (problems.length) invalid(problems, 'The design');
 
@@ -405,6 +460,31 @@ export const setDesign = defineMcpTool<never, AgentContext>({
           'picture must be one this site has: an address from upload_picture.'
         );
       else design = withPagePicture(design, src, designPicture(before));
+    } else if (sent.background === 'layers') {
+      const layers = sent.background_layers as BackgroundLayer[];
+      const had = new Set(layerPictures(designLayers(before)));
+      const prefix = fileUrl(appUrl, '');
+      const wanted = layerPictures(layers).filter((src) => !had.has(src));
+      const fileIds = wanted.map((src) =>
+        src.startsWith(prefix) ? src.slice(prefix.length) : ''
+      );
+      const kept = await keptFiles(
+        ctx.custom.db,
+        site.site.id,
+        fileIds.filter(isFileId)
+      );
+      if (wanted.some((_, i) => !kept.has(fileIds[i])))
+        problems.push(
+          'A picture in background_layers must be one this site has: an address from upload_picture.'
+        );
+      else {
+        const next = withPageLayers(design, layers);
+        if (next === design)
+          problems.push(
+            'background_layers has no layer the page can draw: check each one’s type and values.'
+          );
+        design = next;
+      }
     } else if (has('background')) {
       design = withPageBackground(
         design,

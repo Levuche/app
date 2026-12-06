@@ -115,6 +115,7 @@ type Design = {
   background: string | null;
   picture?: string;
   glow_corner?: string;
+  background_layers?: Record<string, unknown>[];
 };
 
 const store = () => siteStore(db, { workspaceId: MINE });
@@ -247,6 +248,97 @@ test('a background picture must be one the site has', async () => {
   });
   assert.equal(design.background, 'picture');
   assert.equal(design.picture, fileUrl(appUrl, KEPT));
+});
+
+test('set_design takes a list of layers, with only the site’s own pictures (C10)', async () => {
+  // The schema as JSON, to look into without typing every level.
+  const schema = JSON.parse(JSON.stringify(setDesign.inputSchema)).properties;
+  assert.ok(schema.background.enum.includes('layers'));
+  assert.equal(schema.background_layers.type, 'array');
+  assert.equal(schema.background_layers.maxItems, 6);
+  assert.ok(
+    schema.background_layers.items.properties.corner.enum.includes('center')
+  );
+
+  const layers = [
+    { type: 'pattern', pattern: 'dots', color: 'text', opacity: 10 },
+    {
+      type: 'glow',
+      ownColor: '#f4a582',
+      corner: 'top-end',
+      size: 120,
+      strength: 20,
+    },
+  ];
+  await fails(
+    setDesign,
+    { site_id: MINE, background: 'layers' },
+    'invalid_arguments'
+  );
+  await fails(
+    setDesign,
+    { site_id: MINE, background: 'dots', background_layers: layers },
+    'invalid_arguments'
+  );
+  await fails(
+    setDesign,
+    { site_id: MINE, background: 'layers', background_layers: [] },
+    'invalid_arguments'
+  );
+  await fails(
+    setDesign,
+    {
+      site_id: MINE,
+      background: 'layers',
+      background_layers: [{ type: 'nothing' }],
+    },
+    'invalid_arguments'
+  );
+  await fails(
+    setDesign,
+    {
+      site_id: MINE,
+      background: 'layers',
+      background_layers: [
+        ...layers,
+        { type: 'image', src: fileUrl(appUrl, NOT_KEPT), dim: 80 },
+      ],
+    },
+    'invalid_arguments'
+  );
+
+  const { design } = await call<{ design: Design }>(setDesign, {
+    site_id: MINE,
+    background: 'layers',
+    background_layers: [
+      ...layers,
+      { type: 'image', src: fileUrl(appUrl, KEPT), dim: 80 },
+    ],
+  });
+  assert.equal(design.background, 'layers');
+  assert.deepEqual(
+    design.background_layers?.map((one) => one.type),
+    ['pattern', 'glow', 'image']
+  );
+  assert.equal(design.background_layers?.[1]?.ownColor, '#f4a582');
+  assert.equal(design.background_layers?.[1]?.corner, 'top-end');
+  const site = await store().current();
+  assert.ok(site);
+  const saved = readDesign(await store().theme(site.id));
+  assert.equal(saved.background?.type, 'layers');
+
+  // The ready-made dots and a glow reads as itself; plain clears the list.
+  const preset = await call<{ design: Design }>(setDesign, {
+    site_id: MINE,
+    background: 'dots-glow',
+  });
+  assert.equal(preset.design.background, 'dots-glow');
+  const plain = await call<{ design: Design }>(setDesign, {
+    site_id: MINE,
+    background: 'plain',
+  });
+  assert.equal(plain.design.background, 'plain');
+  assert.equal(plain.design.background_layers, undefined);
 });
 
 test('set_page_layout and set_sharing change the draft', async () => {
