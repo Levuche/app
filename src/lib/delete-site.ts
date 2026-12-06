@@ -60,6 +60,7 @@ export async function purgeDeletedSites(
       db.prepare('DELETE FROM version_sales WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM policies WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM short_links WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM form_answers WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM versions WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM files WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM uploads WHERE site_id = ?1').bind(id),
