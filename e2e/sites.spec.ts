@@ -452,6 +452,45 @@ test('a viewer can look at a site but not change it', async ({
   ).toBeVisible();
 });
 
+test('someone invited with no pages of their own accepts and lands on the page (#435)', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Bakery');
+
+  const invited = newCreator();
+  const sent = await request.post(`${MOCK}/e2e/invitation`, {
+    data: { workspaceId: id, session: invited, role: 'editor' },
+  });
+  expect(sent.ok()).toBe(true);
+
+  // Your pages shows the invitation rather than sending them to make one.
+  await signInAs(page, invited);
+  await page.goto('/');
+  await expect(
+    page.getByRole('heading', { name: 'You’re invited', level: 1 })
+  ).toBeVisible();
+  await expect(page.locator('[data-no-pages-yet]')).toContainText('Bakery');
+  await expect(
+    page.getByRole('link', { name: 'Or make your own page' })
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Accept' }).click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}\\?done=joined$`));
+  await expect(page.locator('[data-joined]')).toHaveText(
+    'You’re an editor on Bakery. You can change it and publish it.'
+  );
+});
+
+test('someone with no pages and no invitations goes on to make one', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/new$/);
+});
+
 test('the site list and the switcher lead to each site', async ({ page }) => {
   await signInAs(page, newCreator());
   const first = await makeSite(page, 'Bakery');

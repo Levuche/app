@@ -5,6 +5,7 @@ import { after } from 'next/server';
 import { PowerIcon, PublishIcon } from '@/components/app-icons';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
+import { InvitationsWaiting } from '@/components/invitations-waiting';
 import { SiteTabs } from '@/components/site-tabs';
 import { BILLING_MANAGE } from '@/lib/billing';
 import { billingHold } from '@/lib/billing-events';
@@ -17,6 +18,7 @@ import { firstSteps } from '@/lib/first-steps';
 import { siteAddress } from '@/lib/handle';
 import { policyCount } from '@/lib/legal';
 import { pauseNotice } from '@/lib/moderation';
+import { roleName } from '@/lib/permissions';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
 import { loadTermsChange, sellingSources } from '@/lib/selling';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
@@ -44,6 +46,22 @@ type Props = {
   params: Promise<{ workspaceId: string }>;
   searchParams?: Promise<{ done?: string | string[] }>;
 };
+
+/**
+ * Said once, on landing here from an accepted invitation (#435,
+ * `?done=joined`): the role, and what it lets them do.
+ */
+function joinedWords(name: string, role: string, isOwner: boolean) {
+  const named = roleName(role, isOwner);
+  const which = /^[AEIOU]/.test(named) ? 'an' : 'a';
+  const can: Record<string, string> = {
+    admin: 'You can change everything but deleting it, the team included.',
+    editor: 'You can change it and publish it.',
+    viewer:
+      'You can look at it and its traffic. Ask an admin if you need to change it.',
+  };
+  return `You’re ${which} ${named.toLowerCase()} on ${name}. ${can[role] ?? ''}`.trim();
+}
 
 /** What Agree on the Seller terms sheet did (#198), from `?done=`. */
 function termsOutcome(done: string | undefined, version: string | null) {
@@ -84,7 +102,7 @@ const when = (iso: string) =>
  * editors, a few example pages to borrow sections from (#172).
  */
 export default async function SitePage({ params, searchParams }: Props) {
-  const { site, isOwner, can, paid } = await getSite(
+  const { site, role, isOwner, can, paid } = await getSite(
     (await params).workspaceId,
     true
   );
@@ -215,9 +233,15 @@ export default async function SitePage({ params, searchParams }: Props) {
           <GuideLink guide="sites" />
         </div>
 
-        {!editor ? (
+        {said === 'joined' ? (
+          <p role="status" data-joined className="m-0 font-semibold">
+            {joinedWords(site.name, role, isOwner)}
+          </p>
+        ) : !editor ? (
           <p className="m-0">You can look at this page, but not change it.</p>
         ) : null}
+
+        <InvitationsWaiting />
 
         {paused ? (
           <PausedNotice
