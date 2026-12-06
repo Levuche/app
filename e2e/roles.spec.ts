@@ -66,7 +66,17 @@ const ROLES = Object.keys(EXPECTED) as Role[];
 
 const newCreator = () => `e2e-${randomUUID()}`;
 
+/**
+ * Switches the person signed in. Buildbase's browser client keeps the
+ * session in storage as well as the cookie, and would put the last
+ * person's back on its next refresh, so both are cleared.
+ */
 async function signInAs(page: Page, session: string) {
+  if (page.url().startsWith(APP))
+    await page.evaluate(() => {
+      localStorage.clear();
+      sessionStorage.clear();
+    });
   await page.context().clearCookies();
   await page.context().addCookies([{ name: COOKIE, value: session, url: APP }]);
 }
