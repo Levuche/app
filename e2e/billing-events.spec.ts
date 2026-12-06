@@ -1,4 +1,4 @@
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 import { APP, livePage, MOCK, newCreator, signInAs, SITES } from './live-page';
@@ -7,7 +7,8 @@ import { APP, livePage, MOCK, newCreator, signInAs, SITES } from './live-page';
 // own add-on takes the live page offline, its creator sees why on Home, the
 // team sees the event on /staff, and buying again puts it back. Events are
 // signed with BUILDBASE_WEBHOOK_SECRET from e2e/e2e.env (made up); the
-// stand-in Buildbase answers the public add-on catalog the webhook reads.
+// stand-in Buildbase answers the public add-on catalog the webhook reads,
+// and the workspace read and email send behind the creator's email.
 test.skip(
   Boolean(process.env.E2E_BASE_URL),
   'Needs the stand-in Buildbase server, a local database and the sites Worker.'
@@ -86,6 +87,25 @@ test('a refunded page payment takes the page offline, and buying again brings it
     headers: refund.headers,
   });
   expect(await again.json()).toMatchObject({ duplicate: true });
+
+  // The creator gets one email, after the answer, even with the retry.
+  const sent = async () =>
+    (
+      (await (await request.get(`${MOCK}/e2e/emails`)).json()) as {
+        to: { email: string };
+        subject: string;
+        text: string;
+      }[]
+    ).filter((one) => one.subject.includes(`${handle}.levuche.page`));
+  await expect.poll(async () => (await sent()).length).toBe(1);
+  const [email] = await sent();
+  // The stand-in's address for this creator (e2e/mock-buildbase.mjs).
+  const owner = createHash('sha256').update(creator).digest('hex').slice(0, 24);
+  expect(email.to.email).toBe(`${owner}@example.com`);
+  expect(email.subject).toBe(`Your page ${handle}.levuche.page is offline`);
+  expect(email.text).toContain('refunded or disputed');
+  expect(email.text).toContain('Put back online');
+  expect(email.text).not.toContain(id);
 
   // Visitors see that it isn't available.
   expect((await request.get(`${SITES}/${handle}`)).status()).toBe(404);

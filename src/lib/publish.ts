@@ -7,6 +7,7 @@ import {
   anchorId,
   contrastIssues,
   isSafeHref,
+  PAGE_CUSTOM_STYLE_SETTING,
   pageBackgroundIssues,
 } from '@levuche/ui';
 import {
@@ -15,6 +16,7 @@ import {
   detailsKind,
   linkAddresses,
 } from './blocks.ts';
+import { styleProblems } from './custom-style.ts';
 import type { AgentChange, SiteSnapshot } from './db.ts';
 import { designTheme, readDesign, type PageDesign } from './design.ts';
 import { privacyReminder, type WrittenPolicy } from './legal.ts';
@@ -54,11 +56,13 @@ export const MISSING_BACKGROUND =
   'Your background picture has gone. Upload it again or pick another background.';
 
 /**
- * Every uploaded picture the draft shows, its background picture
- * included, to look up with keptFiles.
+ * Every uploaded picture the draft shows, its background picture, sharing
+ * picture and site icon included, to look up with keptFiles.
  */
 export const draftFiles = (draft: SiteSnapshot) => [
   ...ownFiles(readDesign(draft.theme).background),
+  // The sharing picture and site icon (C17).
+  ...ownFiles([draft.settings?.sharePicture, draft.settings?.siteIcon]),
   ...draft.pages.flatMap((page) =>
     page.blocks.flatMap((block) => ownFiles(block.props))
   ),
@@ -71,11 +75,15 @@ export const draftFiles = (draft: SiteSnapshot) => [
  */
 export function designProblems(design: PageDesign): string[] {
   const theme = designTheme(design);
-  return [...contrastIssues(theme), ...pageBackgroundIssues(theme)].map(
-    (issue) =>
-      // "Links on cards are…", "Text on cards is…": the first word decides.
-      `${issue.label} ${/^\S+s /.test(issue.label) ? 'are' : 'is'} too faint to read.`
-  );
+  return [
+    ...[...contrastIssues(theme), ...pageBackgroundIssues(theme)].map(
+      (issue) =>
+        // "Links on cards are…", "Text on cards is…": the first word decides.
+        `${issue.label} ${/^\S+s /.test(issue.label) ? 'are' : 'is'} too faint to read.`
+    ),
+    // The site's custom style, line by line, until ui draws it (C19).
+    ...styleProblems(design.customCss, 'site', PAGE_CUSTOM_STYLE_SETTING.label),
+  ];
 }
 
 /**

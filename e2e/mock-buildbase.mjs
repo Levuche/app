@@ -31,9 +31,13 @@
 //   session): every offer with what it grants, which the billing webhook
 //   reads to tell which feature a revoked offer was for (#282).
 // - POST /api/v1/server/emails/send queues a transactional email (the
-//   report alert, src/lib/report-alert.ts) for the org API key in e2e.env,
+//   report alert, src/lib/report-alert.ts, and the creator's billing email,
+//   src/lib/billing-email.ts) for the org API key in e2e.env,
 //   keeping each Idempotency-Key once as Buildbase does. GET /e2e/emails
 //   lists what was sent. Test only.
+// - GET /api/workspaces/<id> is the organization API's workspace read for
+//   the same key: its owner (createdBy) and users with their emails, which
+//   the billing webhook's creator email reads (#282).
 // - Selling (#185): sellers, items, guest item checkout, orders by token,
 //   Pause seller and their test helpers (/e2e/seller, /e2e/item,
 //   /e2e/selling-off, /e2e/rate-limit, /e2e/calls) are in
@@ -293,6 +297,26 @@ createServer(async (req, res) => {
   }
   if (req.method === 'GET' && path === '/e2e/emails')
     return send(res, 200, [...emails.values()]);
+  // The organization API's workspace read, with the org API key: the
+  // billing webhook's creator email reads the owner's address here (#282).
+  const orgWorkspace = path.match(/^\/api\/workspaces\/([0-9a-f]{24})$/);
+  if (req.method === 'GET' && orgWorkspace) {
+    if (req.headers.authorization !== `Bearer ${API_TOKEN}`)
+      return send(res, 401, 'Unauthorized');
+    const held = workspaces.get(orgWorkspace[1]);
+    if (!held) return send(res, 404, {});
+    const person = (one) => ({ _id: one.id, email: one.email, name: one.name });
+    const { workspace, roles } = held;
+    const owner = workspace.users.find((one) => one.id === workspace.createdBy);
+    return send(res, 200, {
+      ...workspace,
+      createdBy: owner ? person(owner) : workspace.createdBy,
+      users: workspace.users.map((one) => ({
+        ...person(one),
+        role: roles.get(one.id),
+      })),
+    });
+  }
   if (req.method === 'POST' && path === '/e2e/paid') {
     const { workspaceId, feature = 'site' } = await readJson(req);
     if (!workspaces.has(workspaceId)) return send(res, 404, {});

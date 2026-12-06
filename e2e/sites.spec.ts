@@ -472,14 +472,19 @@ test('the site list and the switcher lead to each site', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/sites/${first}/edit$`));
 
   await page.goto(`/sites/${second}`);
-  await page.getByRole('button', { name: 'Bookshop' }).click();
+  // Exact names: the overview's example ideas (picked by the site's id) can
+  // include "Little Ink Bookshop" or "Corner Crumb Bakery".
+  await page.getByRole('button', { name: 'Bookshop', exact: true }).click();
   // Buildbase's switcher: the open site, then "Switch to" on each other one.
   const switcher = page.getByRole('dialog');
   await expect(switcher.getByText('Bakery', { exact: true })).toBeVisible();
   await switcher.getByRole('button', { name: 'Switch to' }).click();
   await expect(page).toHaveURL(new RegExp(`/sites/${first}$`));
   await expect(page.getByRole('heading', { name: 'Bakery' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Bakery' })).toBeVisible();
+  // Exact: the page's example ideas can name a bakery of their own.
+  await expect(
+    page.getByRole('button', { name: 'Bakery', exact: true })
+  ).toBeVisible();
 });
 
 test("a site's tabs and first steps lead to each screen", async ({

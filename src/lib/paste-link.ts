@@ -18,16 +18,21 @@
  */
 import {
   calendarEmbed,
+  cleanMessageTarget,
+  cleanMessageText,
   cleanUsername,
   embedFor,
   isSafeHref,
+  messageHref,
   readComponentLink,
   socialPlatformFromHref,
   socialProfileHref,
   SOCIAL_PLATFORM_INFO,
+  TEXT_LIMITS,
   ticketsFor,
   youtubeId,
   type EmbedService,
+  type MessageChannel,
   type SocialPlatform,
 } from '@levuche/ui';
 import { isBookingPage } from './section-links.ts';
@@ -221,7 +226,9 @@ function playerFor(link: string): LinkChoice | null {
  * (x.com/home, instagram.com/explore, github.com/settings). ui's
  * `cleanUsername` turns away some itself (its own NOT_A_PROFILE: home,
  * explore, groups, profile.php…) but not all (settings, notifications,
- * messages…), so this list holds them all until ui's does.
+ * messages…), so this list holds them all until ui's does, with
+ * Telegram's own pages (joinchat, proxy, addstickers…) that a Message
+ * button's username can look like too.
  * Lower case, compared with the handle read from the link. A handle that
  * ends in ".php" (home.php, story.php) is a page of the site's too.
  */
@@ -229,12 +236,16 @@ export const NOT_A_PROFILE = new Set([
   'about',
   'account',
   'accounts',
+  'addemoji',
+  'addstickers',
+  'addtheme',
   'ads',
   'bookmarks',
   'business',
   'careers',
   'collections',
   'compose',
+  'confirmphone',
   'dashboard',
   'developers',
   'direct',
@@ -256,6 +267,7 @@ export const NOT_A_PROFILE = new Set([
   'ideas',
   'intent',
   'jobs',
+  'joinchat',
   'legal',
   'login',
   'logout',
@@ -265,11 +277,14 @@ export const NOT_A_PROFILE = new Set([
   'pages',
   'pricing',
   'privacy',
+  'proxy',
   'search',
+  'setlanguage',
   'settings',
   'share',
   'sharer',
   'signup',
+  'socks',
   'sponsors',
   'support',
   'terms',
@@ -284,12 +299,15 @@ export const NOT_A_PROFILE = new Set([
  * The host a platform's profiles are compared on: without "www.", a
  * phone's "m." or "mobile.", a country's "fr." on LinkedIn and Pinterest,
  * and with the old name for the new (twitter.com is x.com, threads.com is
- * threads.net, as ui writes them).
+ * threads.net, as ui writes them). YouTube Music shows the same channels
+ * as YouTube, and telegram.me the same names as t.me.
  */
 function profileHost(url: URL): string {
   const SAME_SITE: Record<string, string> = {
     'twitter.com': 'x.com',
     'threads.com': 'threads.net',
+    'music.youtube.com': 'youtube.com',
+    'telegram.me': 't.me',
   };
   const host = url.hostname
     .toLowerCase()
@@ -307,6 +325,72 @@ function sameAddress(a: URL, b: URL) {
 }
 
 /**
+ * The tabs of a YouTube channel's page (youtube.com/@name/videos): the
+ * channel's own page still, so read as its profile.
+ */
+const YOUTUBE_TABS = new Set([
+  'about',
+  'community',
+  'featured',
+  'playlists',
+  'podcasts',
+  'shorts',
+  'streams',
+  'videos',
+]);
+
+/** The address without a YouTube channel's tab at its end. */
+function withoutChannelTab(url: URL): URL {
+  const parts = url.pathname.split('/').filter(Boolean);
+  if (parts.length < 2 || !YOUTUBE_TABS.has(parts.at(-1)!.toLowerCase()))
+    return url;
+  const page = new URL(url);
+  page.pathname = `/${parts.slice(0, -1).join('/')}`;
+  return page;
+}
+
+/**
+ * Medium's own sites under medium.com, which a writer's own address
+ * (name.medium.com) looks like.
+ */
+const MEDIUM_SITES = new Set([
+  'api',
+  'blog',
+  'cdn-images-1',
+  'cdn-images-2',
+  'email',
+  'go',
+  'link',
+  'miro',
+  'policy',
+  'press',
+  'status',
+]);
+
+/**
+ * A Medium writer's own address, name.medium.com with no path, as the
+ * profile medium.com/@name: ui reads only the second. Null for any other.
+ */
+function mediumProfile(
+  url: URL
+): { platform: SocialPlatform; handle: string } | null {
+  const host = url.hostname.toLowerCase().replace(/\.$/, '');
+  const name = /^([a-z0-9][a-z0-9-]{0,61}[a-z0-9]?)\.medium\.com$/.exec(
+    host
+  )?.[1];
+  if (
+    !name ||
+    url.pathname.replace(/\/+$/, '') !== '' ||
+    /^(?:www|m|mobile)$/.test(name) ||
+    MEDIUM_SITES.has(name) ||
+    NOT_A_PROFILE.has(name) ||
+    !socialProfileHref('medium', name)
+  )
+    return null;
+  return { platform: 'medium', handle: name };
+}
+
+/**
  * The social profile a link opens, when it's a profile's own address on one
  * of ui's platforms. ui reads the platform from the host
  * (`socialPlatformFromHref`, twitter.com as X, m. and country hosts too)
@@ -314,7 +398,9 @@ function sameAddress(a: URL, b: URL) {
  * share page or a group); the handle mustn't be one of a platform's own
  * pages (`NOT_A_PROFILE`, or a .php page); and the platform's address for that handle
  * (`socialProfileHref`) has to be this same address, so a post, a search or
- * another site isn't taken for a profile.
+ * another site isn't taken for a profile. A YouTube channel's tab
+ * (/videos, /shorts…) counts as the channel, and a Medium writer's own
+ * name.medium.com as their profile.
  */
 export function socialProfile(
   link: string
@@ -327,6 +413,10 @@ export function socialProfile(
   }
   const platform = socialPlatformFromHref(link);
   if (!platform) return null;
+  if (platform === 'medium') {
+    const writer = mediumProfile(url);
+    if (writer) return writer;
+  }
   const handle = cleanUsername(platform, link);
   if (
     !handle ||
@@ -335,9 +425,153 @@ export function socialProfile(
   )
     return null;
   const profile = socialProfileHref(platform, handle);
-  return profile && sameAddress(new URL(profile), url)
+  const page = platform === 'youtube' ? withoutChannelTab(url) : url;
+  return profile && sameAddress(new URL(profile), page)
     ? { platform, handle }
     : null;
+}
+
+/**
+ * The Message button a chat link opens (wa.me/<number>, t.me/<name>,
+ * m.me/<name>): its channel, the number or name as ui's
+ * `cleanMessageTarget` takes it, and the ready message from its `text`.
+ * ui's own `messageHref` for that channel and name has to give this same
+ * address back, so only a chat link counts. Null for any other link.
+ */
+export function messageLink(
+  link: string
+): { channel: MessageChannel; to: string; message?: string } | null {
+  let url: URL;
+  try {
+    url = new URL(link);
+  } catch {
+    return null;
+  }
+  const parts = url.pathname.split('/').filter(Boolean);
+  if (parts.length !== 1) return null;
+  let name: string;
+  try {
+    name = decodeURIComponent(parts[0]);
+  } catch {
+    return null;
+  }
+  if (NOT_A_PROFILE.has(name.toLowerCase())) return null;
+  const CHANNELS: readonly MessageChannel[] = [
+    'whatsapp',
+    'telegram',
+    'messenger',
+  ];
+  for (const channel of CHANNELS) {
+    const to = cleanMessageTarget(
+      channel,
+      channel === 'whatsapp' ? `+${name}` : name
+    );
+    const chat = to && messageHref({ channel, to });
+    if (!to || !chat || !sameAddress(new URL(chat), url)) continue;
+    const message = cleanMessageText(url.searchParams.get('text')).trim();
+    return { channel, to, ...(message ? { message } : {}) };
+  }
+  return null;
+}
+
+/** The hosts of Google Maps: google.com and each country's, maps. too. */
+const GOOGLE_HOST =
+  /^(?:www\.|maps\.)?google\.(?:com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/;
+
+/** A latitude and longitude in range, or null. */
+function coordinates(lat: string, lng: string) {
+  const [y, x] = [Number(lat), Number(lng)];
+  return Number.isFinite(y) &&
+    Number.isFinite(x) &&
+    Math.abs(y) <= 90 &&
+    Math.abs(x) <= 180
+    ? { lat: Number(y.toFixed(6)), lng: Number(x.toFixed(6)) }
+    : null;
+}
+
+/** A place's name as a map link writes it, made plain, or undefined. */
+function placeName(value: string | null | undefined): string | undefined {
+  if (!value) return undefined;
+  let name: string;
+  try {
+    name = decodeURIComponent(value.replace(/\+/g, ' '));
+  } catch {
+    return undefined;
+  }
+  name = name.replace(/\s+/g, ' ').trim();
+  // A pin's coordinates aren't a name, nor is anything with hidden marks.
+  if (!name || /[\u0000-\u001f\u007f]/.test(name)) return undefined;
+  if (/^-?\d+(\.\d+)?,\s*-?\d+(\.\d+)?$/.test(name)) return undefined;
+  return Array.from(name).slice(0, TEXT_LIMITS.name).join('');
+}
+
+/**
+ * The place a Google Maps link shows, for a Map: a place's page
+ * (google.com/maps/place/<name>/@<lat>,<lng>…), a search, or a short Share
+ * link (maps.app.goo.gl/…, goo.gl/maps/…), with the place's name and pin
+ * where the link has them (a short link has neither). Null for any other
+ * link. ui has no map link reader yet, so this one is the app's until it
+ * does.
+ */
+export function mapPlace(
+  link: string
+): { place?: string; lat?: number; lng?: number } | null {
+  let url: URL;
+  try {
+    url = new URL(link);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:') return null;
+  const host = url.hostname.toLowerCase().replace(/\.$/, '');
+  const parts = url.pathname.split('/').filter(Boolean);
+  if (host === 'maps.app.goo.gl') return parts.length === 1 ? {} : null;
+  if (host === 'goo.gl')
+    return parts[0] === 'maps' && parts.length === 2 ? {} : null;
+  if (!GOOGLE_HOST.test(host)) return null;
+  const onMaps = host.startsWith('maps.') || parts[0] === 'maps';
+  if (!onMaps) return null;
+  const path = parts[0] === 'maps' ? parts.slice(1) : parts;
+  // The pin itself (!3d…!4d…), else the map's middle (@lat,lng,zoom).
+  const pin = /!3d(-?\d{1,3}(?:\.\d+)?)!4d(-?\d{1,3}(?:\.\d+)?)/.exec(
+    url.pathname
+  );
+  const middle = path
+    .map((part) => /^@(-?\d{1,3}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)/.exec(part))
+    .find(Boolean);
+  const at =
+    (pin && coordinates(pin[1], pin[2])) ??
+    (middle && coordinates(middle[1], middle[2])) ??
+    null;
+  const place =
+    (path[0] === 'place' || path[0] === 'search'
+      ? placeName(path[1])
+      : undefined) ??
+    placeName(url.searchParams.get('query') ?? url.searchParams.get('q'));
+  return { ...(place ? { place } : {}), ...(at ?? {}) };
+}
+
+/**
+ * A page of a service ui knows but can't play or frame, which a Link card
+ * shows best (its own picture and title): a YouTube playlist, as ui's
+ * YouTube player takes one video only, and a Luma event's own page
+ * (lu.ma/<name>), whose address has no event id for the Tickets frame.
+ */
+function cardPage(link: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(link);
+  } catch {
+    return false;
+  }
+  const host = url.hostname.toLowerCase().replace(/^www\./, '');
+  if (host === 'lu.ma' || host === 'luma.com')
+    return url.pathname.replace(/\/+$/, '') !== '';
+  return (
+    socialPlatformFromHref(link) === 'youtube' &&
+    !youtubeId(link) &&
+    Boolean(url.searchParams.get('list'))
+  );
 }
 
 /** A link's name in a list of links: the site, without "www.". */
@@ -357,6 +591,41 @@ const linkChoice = (link: string, title = linkTitle(link)): LinkChoice => ({
   props: { links: [{ label: title, href: link }] },
 });
 
+/** A card that shows the page's own picture and title. */
+const linkCardChoice = (link: string): LinkChoice => ({
+  type: 'link-card',
+  label: 'Link card',
+  hint: 'The page’s picture and title, filled in from the link',
+  props: { href: link, title: linkTitle(link) },
+});
+
+/** A QR code that opens the link. */
+const qrChoice = (link: string): LinkChoice => ({
+  type: 'qr-code',
+  label: 'QR code',
+  hint: 'A code people scan to open the link',
+  props: { value: link },
+});
+
+/** The words for each chat a Message button opens. */
+const CHAT_NAMES: Partial<Record<MessageChannel, string>> = {
+  whatsapp: 'WhatsApp',
+  telegram: 'Telegram',
+  messenger: 'Messenger',
+};
+
+/** A Message button for a chat link, or null when it isn't one. */
+function messageChoice(link: string): LinkChoice | null {
+  const chat = messageLink(link);
+  if (!chat) return null;
+  return {
+    type: 'message-card',
+    label: `Message on ${CHAT_NAMES[chat.channel] ?? 'chat'}`,
+    hint: 'A button that opens a chat with you',
+    props: { ...chat },
+  };
+}
+
 /**
  * The blocks pasted text can become, the best first. Empty when it isn't a
  * link; one choice when only one block fits, which the editor adds straight
@@ -367,7 +636,12 @@ const linkChoice = (link: string, title = linkTitle(link)): LinkChoice => ({
  *   that player.
  * - A component link from Levuche's gallery: that section, as it was shown.
  * - A public calendar, or an event's ticket page: the calendar or tickets.
- * - A social profile: a card with a follow button, or a link.
+ * - A social profile: a card with a follow button, or a link (and for a
+ *   Telegram name, a Message button too).
+ * - A chat link (wa.me, t.me, m.me): a Message button first.
+ * - A Google Maps place or Share link: a Map first, with the place's name
+ *   and pin where the link has them.
+ * - A YouTube playlist or a Luma event's own page: a Link card first.
  * - A booking service's page (Calendly, Cal.com and the like): a booking
  *   page first, then the choices of any other page.
  * - Any other web page: a link, a card that shows the page's own picture
@@ -405,6 +679,7 @@ export function linkChoices(text: string): LinkChoice[] {
       },
     ];
 
+  const message = messageChoice(link);
   const profile = socialProfile(link);
   if (profile) {
     const { name } = SOCIAL_PLATFORM_INFO[profile.platform];
@@ -419,9 +694,29 @@ export function linkChoices(text: string): LinkChoice[] {
           href: link,
         },
       },
+      ...(message ? [message] : []),
       linkChoice(link, name),
     ];
   }
+  if (message) return [message, linkChoice(link), qrChoice(link)];
+
+  const place = mapPlace(link);
+  if (place)
+    return [
+      {
+        type: 'map-card',
+        label: 'Map',
+        hint: place.place
+          ? 'This place, with this link for directions'
+          : 'A place, with this link for directions',
+        props: { ...place, directionsHref: link },
+      },
+      linkChoice(link),
+      qrChoice(link),
+    ];
+
+  if (cardPage(link))
+    return [linkCardChoice(link), linkChoice(link), qrChoice(link)];
 
   return [
     // Only a booking service's page, which is https (#249).
@@ -436,23 +731,13 @@ export function linkChoices(text: string): LinkChoice[] {
         ]
       : []),
     linkChoice(link),
-    {
-      type: 'link-card',
-      label: 'Link card',
-      hint: 'The page’s picture and title, filled in from the link',
-      props: { href: link, title: linkTitle(link) },
-    },
+    linkCardChoice(link),
     {
       type: 'map-card',
       label: 'Map',
       hint: 'A place, with this link for directions',
       props: { directionsHref: link },
     },
-    {
-      type: 'qr-code',
-      label: 'QR code',
-      hint: 'A code people scan to open the link',
-      props: { value: link },
-    },
+    qrChoice(link),
   ];
 }
