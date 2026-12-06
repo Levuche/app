@@ -181,6 +181,15 @@ from @levuche/ui (80 for a name, 120 for a title, 2,000 for long text), or
 5,000 for other long text, the same limits the editor's boxes have
 (`src/lib/field-limits.ts`).
 
+Words to set apart (`highlight`, ui's shared `HIGHLIGHT_SETTING`, C15) come
+with the schema like any other setting: the profile, a section heading, a
+text section and the link, featured link, booking and membership cards take
+words from their title (text for a text section), shown in italics in the
+display font. An agent rebuilding "Get paid with _AI_" sends the title as
+typed and `highlight: "AI"`; the words match with or without their `*`
+marks. Left out, a title draws exactly as typed. Nothing in the app
+handles it beyond ui's registry (`src/lib/highlight-anywhere.test.ts`).
+
 `upload_picture` (`src/lib/agent/picture-tool.ts`) is how an agent brings a
 picture in. It takes the picture's file itself as `data` (base64, a
 `data:image/...;base64,` start is fine), or a public `url`, one of the two.

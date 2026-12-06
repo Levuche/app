@@ -39,6 +39,10 @@ many of your first steps are done. **See your steps** opens the full list on
   line that says what's filled in. Tap it to open them.
 - Some settings only show once they matter: the words for a tick show
   once the tick is on.
+- **Words to set apart**, on your profile's tagline, a heading, a text
+  section or a card's title, shows those words in italics in your page's
+  display font, like "Get paid with _AI_". Type them as they are in the
+  title; the `*` marks around them can be there or not.
 
 ## Change how your page looks
 
