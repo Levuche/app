@@ -230,6 +230,32 @@ owner. Levuche's own fee is never set here: it comes from Buildbase's fee
 rule at runtime. Unset, the nets aren't shown. `SELLER_TERMS_VERSIONS` is
 read only by test builds (`e2e/e2e.env`); leave it unset on a deploy.
 
+## Help guides on levuche.com
+
+After each deploy, the deploy workflow copies `docs/help/*.md` into
+Buildbase Docs, folder `guides`, so levuche.com/docs/guides shows the same
+words as the app's Help screen (#469, `scripts/sync-help-docs.mjs`). Dev
+writes the Buildbase dev environment, `main` writes production. It only
+changes docs tagged `synced`, never deletes, and leaves out the AI agents
+guide where agents are off.
+
+To turn it on (the owner):
+
+1. In the Buildbase console (each environment: dev, then production), make
+   a role with only `docs`, `docs_folders`, `docs_tags` and `assets`, and an
+   API key with that role. Never reuse the Worker's `BUILDBASE_API_TOKEN`,
+   which has admin rights.
+2. Add the keys as repository secrets: `BUILDBASE_DOCS_TOKEN` (dev) and
+   `BUILDBASE_PRODUCTION_DOCS_TOKEN`.
+3. Read the job's dry run after the next deploy (**Copy the help guides to
+   the dev docs**): it lists each doc it would create or update.
+4. Set the repository variable `HELP_DOCS_SYNC` to `write` (dev) or
+   `PRODUCTION_HELP_DOCS_SYNC` to `write` (production) and deploy again.
+
+Without a secret the job only lists the docs; without `write` it runs
+`--dry-run`. To see it locally: `node scripts/sync-help-docs.mjs --dry-run`
+(add `BUILDBASE_DOCS_TOKEN` to compare with what's there).
+
 ## Deploying again
 
 **Actions** > **Deploy to Cloudflare** > **Run workflow**, then pick `dev` or

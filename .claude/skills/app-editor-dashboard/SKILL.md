@@ -1235,6 +1235,23 @@ a name, email or page address.
   artifact for 14 days. This sandbox can't download artifacts (the blob
   host is refused), so copy them in from a machine that can, or run the
   spec where Playwright's browser is installed.
+- **On levuche.com too** (#469): `scripts/sync-help-docs.mjs` copies the
+  guides into Buildbase Docs, folder `guides`, after each deploy (jobs
+  `help-docs-dev` and `help-docs` in `deploy.yml`; setup in
+  `docs/DEPLOY.md`). The pure part is `src/lib/help-docs.ts`: order from
+  `SOURCES` (read as text, since help-guides.ts imports `.md`), the `#`
+  title taken off (it's the doc's title), front matter `order`, `kind`,
+  `appVersion` (website docs/DOCS.md), `x.md` → `/docs/guides/x`, `#id` →
+  `#md-id` (the website prefixes heading ids), app paths → the app's own
+  URL, pictures uploaded once per file version as `help-<name>-<sha>.png`.
+  It only changes docs tagged `synced`, never deletes, skips a slug taken
+  in another folder (doc slugs are the org's, not the folder's) and leaves
+  out `ai-agents` where agents are off. Words are copied, never edited: a
+  guide's wording change reaches the website on the next deploy, so keep
+  "coming soon" true in the guide itself. Doc API notes: `POST /api/docs`
+  takes only a title (draft, random slug), so slug, folder and text go in a
+  PATCH; a published doc's slug and folder can't change; lists answer the
+  doc's `folder` populated and filter with `filter={"folder":"<id>"}`.
 - **Search** `searchGuides` matches every word against the starts of words
   (title 3, summary and headings 2, the rest 1), ignoring case, accents and
   apostrophes. `HelpSearch` (client) filters as you type and keeps
