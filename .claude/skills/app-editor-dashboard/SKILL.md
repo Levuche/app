@@ -1458,7 +1458,8 @@ app-dev after merge: phone and desktop, light and dark, signed in
 `data-section-picker`, `data-section-group`, `data-section-preview`,
 `data-add-after`,
 `data-settings`, `data-setting-row`, `data-more`, `data-live-link`,
-`data-share`, `data-tag-links`. Paste in e2e by
+`data-share`, `data-tag-links`, `data-share-own-picture`, `data-site-icon`,
+`data-bar-color` (C17). Paste in e2e by
 dispatching a `ClipboardEvent('paste')` with a `DataTransfer`
 (`e2e/paste-link.spec.ts`): headless Chromium doesn't paste on Ctrl+V.
 

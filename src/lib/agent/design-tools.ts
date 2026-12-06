@@ -95,9 +95,11 @@ import { megabytes, SITE_STORAGE_BYTES } from '../pictures.ts';
 import { pictureBytes } from './picture-tool.ts';
 import { PAGE_FRAMES, type PageFrame } from '../page-layout.ts';
 import {
+  barColorHex,
   cleanShareText,
   MAX_SHARE_DESCRIPTION,
   MAX_SHARE_TITLE,
+  type SharingLook,
 } from '../sharing.ts';
 import { appUrl } from '../site.ts';
 import {
@@ -299,7 +301,7 @@ export const getDesign = defineMcpTool<never, AgentContext>({
   name: 'get_design',
   title: 'Read a site’s design',
   description:
-    'Reads the site’s design as the editor’s Design tab shows it (look, light or dark, fonts, text size, colours, page background, how sections appear and what links do under the pointer), each page’s layout, the home page’s search and sharing words, and every choice set_design, set_page_layout and set_sharing take.',
+    'Reads the site’s design as the editor’s Design tab shows it (look, light or dark, fonts, text size, colours, page background, how sections appear and what links do under the pointer), each page’s layout, the site’s search and sharing words, sharing picture, browser bar colour and icon, and every choice set_design, set_page_layout and set_sharing take.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -311,9 +313,10 @@ export const getDesign = defineMcpTool<never, AgentContext>({
   async execute(input, ctx) {
     const { site_id } = inputOf(input, ['site_id']);
     const site = await openSite(ctx, site_id);
-    const [theme, pages] = await Promise.all([
+    const [theme, pages, look] = await Promise.all([
       site.store.theme(site.site.id),
       site.store.pages(site.site.id),
+      site.store.sharingLook(site.site.id),
     ]);
     const home = pages.find((page) => page.isHome);
     return {
@@ -330,6 +333,9 @@ export const getDesign = defineMcpTool<never, AgentContext>({
         title: home?.shareTitle ?? null,
         description: home?.shareDescription ?? null,
         tag_links: site.site.tagLinks,
+        picture: look?.picture ?? null,
+        bar_color: look?.barColor ?? null,
+        icon: look?.icon ?? null,
       },
       choices: CHOICES,
     };
@@ -899,8 +905,8 @@ export const setPageLayout = defineMcpTool<never, AgentContext>({
 
 export const setSharing = defineMcpTool<never, AgentContext>({
   name: 'set_sharing',
-  title: 'Change search and sharing words',
-  description: `Sets the title and description search engines and apps show for the site (up to ${MAX_SHARE_TITLE} and ${MAX_SHARE_DESCRIPTION} characters; null goes back to the profile's name and tagline), and whether links to other sites are tagged so they can see visitors came from this page. Send only what to change. Saved in the draft; the creator publishes.`,
+  title: 'Change how the site looks when shared',
+  description: `Sets the title and description search engines and apps show for the site (up to ${MAX_SHARE_TITLE} and ${MAX_SHARE_DESCRIPTION} characters; null goes back to the profile's name and tagline), the picture shown with its link, the colour of the browser bar on phones, the site's icon, and whether links to other sites are tagged so they can see visitors came from this page. Pictures are addresses from upload_picture. Send only what to change; null takes a picture or the colour away. Saved in the draft; the creator publishes.`,
   inputSchema: {
     type: 'object',
     properties: {
@@ -911,6 +917,21 @@ export const setSharing = defineMcpTool<never, AgentContext>({
         maxLength: MAX_SHARE_DESCRIPTION,
       },
       tag_links: { type: 'boolean' },
+      picture: {
+        type: ['string', 'null'],
+        description:
+          'The picture shown when the site’s link is shared, in place of the one made from the profile: an address from upload_picture. It’s cut to 1200 × 630, so a wide picture works best. null goes back to the one made from the profile.',
+      },
+      bar_color: {
+        type: ['string', 'null'],
+        description:
+          'The colour phones paint their browser’s bar on the site, as #rrggbb (often the page colour). null leaves it to the browser.',
+      },
+      icon: {
+        type: ['string', 'null'],
+        description:
+          'The site’s icon in browser tabs, bookmarks and on home screens, in place of Levuche’s: an address from upload_picture. It’s cut to a square, so a square picture of at least 180 pixels works best. null goes back to Levuche’s.',
+      },
     },
     required: ['site_id'],
     additionalProperties: false,
@@ -923,12 +944,16 @@ export const setSharing = defineMcpTool<never, AgentContext>({
   },
   requiredScopes: [SCOPES.edit],
   async execute(input, ctx) {
-    const { site_id, title, description, tag_links } = inputOf(input, [
-      'site_id',
-      'title',
-      'description',
-      'tag_links',
-    ]);
+    const { site_id, title, description, tag_links, picture, bar_color, icon } =
+      inputOf(input, [
+        'site_id',
+        'title',
+        'description',
+        'tag_links',
+        'picture',
+        'bar_color',
+        'icon',
+      ]);
     const problems: string[] = [];
     for (const [name, value, max] of [
       ['title', title, MAX_SHARE_TITLE],
@@ -943,15 +968,68 @@ export const setSharing = defineMcpTool<never, AgentContext>({
     if (tag_links !== undefined && typeof tag_links !== 'boolean')
       problems.push('tag_links is true or false.');
     if (
+      bar_color !== undefined &&
+      bar_color !== null &&
+      !barColorHex(bar_color)
+    )
+      problems.push('bar_color is a colour as #rrggbb, or null.');
+    for (const [name, value] of [
+      ['picture', picture],
+      ['icon', icon],
+    ] as const)
+      if (value !== undefined && value !== null && typeof value !== 'string')
+        problems.push(`${name} is an address from upload_picture, or null.`);
+    if (
       title === undefined &&
       description === undefined &&
-      tag_links === undefined
+      tag_links === undefined &&
+      picture === undefined &&
+      bar_color === undefined &&
+      icon === undefined
     )
-      problems.push('Send title, description or tag_links.');
+      problems.push(
+        'Send title, description, tag_links, picture, bar_color or icon.'
+      );
     if (problems.length) invalid(problems, 'Search and sharing');
 
     const site = await openSite(ctx, site_id, true);
     const home = await homePage(site);
+    const lookBefore = await site.store.sharingLook(site.site.id);
+    if (!lookBefore)
+      throw new McpToolError('That site is gone. Call list_sites again.', {
+        code: 'not_found',
+      });
+    // A picture is one this site keeps (from upload_picture), or the one it
+    // already has, as set_design's background picture.
+    const ownPicture = async (src: string, now: string | null) => {
+      if (src === now) return true;
+      const prefix = fileUrl(appUrl, '');
+      const id = src.startsWith(prefix) ? src.slice(prefix.length) : '';
+      return (
+        isFileId(id) &&
+        (await keptFiles(ctx.custom.db, site.site.id, [id])).has(id)
+      );
+    };
+    for (const [name, value, now] of [
+      ['picture', picture, lookBefore.picture],
+      ['icon', icon, lookBefore.icon],
+    ] as const)
+      if (typeof value === 'string' && !(await ownPicture(value, now)))
+        problems.push(
+          `${name} must be one this site has: an address from upload_picture.`
+        );
+    if (problems.length) invalid(problems, 'Search and sharing');
+    const look: SharingLook = {
+      picture:
+        picture === undefined ? lookBefore.picture : (picture as string | null),
+      barColor:
+        bar_color === undefined ? lookBefore.barColor : barColorHex(bar_color),
+      icon: icon === undefined ? lookBefore.icon : (icon as string | null),
+    };
+    const newLook =
+      look.picture !== lookBefore.picture ||
+      look.barColor !== lookBefore.barColor ||
+      look.icon !== lookBefore.icon;
     const words = {
       title:
         title === undefined
@@ -970,7 +1048,8 @@ export const setSharing = defineMcpTool<never, AgentContext>({
     const saved =
       (!newWords || (await site.store.setPageSharing(home.id, words))) &&
       (!newTagging ||
-        (await site.store.setTagLinks(site.site.id, tag_links as boolean)));
+        (await site.store.setTagLinks(site.site.id, tag_links as boolean))) &&
+      (!newLook || (await site.store.setSharingLook(site.site.id, look)));
     if (!saved)
       throw new McpToolError(
         'That didn’t save. Call get_design and try again.',
@@ -978,7 +1057,7 @@ export const setSharing = defineMcpTool<never, AgentContext>({
           code: 'conflict',
         }
       );
-    if (newWords || newTagging)
+    if (newWords || newTagging || newLook)
       await noteChange(ctx, site, { pageId: home.id, action: 'sharing' });
     return {
       site_id,
@@ -986,6 +1065,9 @@ export const setSharing = defineMcpTool<never, AgentContext>({
         ...words,
         tag_links:
           tag_links === undefined ? site.site.tagLinks : (tag_links as boolean),
+        picture: look.picture,
+        bar_color: look.barColor,
+        icon: look.icon,
       },
       next: 'Saved in the draft. Call publish_site when the page is ready, so the creator can publish it.',
     };

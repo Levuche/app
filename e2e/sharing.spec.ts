@@ -75,10 +75,35 @@ test('a creator sets the title, description and link tags, and hides the page fr
     'Saved. Visitors see it once you publish.'
   );
 
+  // The browser bar colour (C17): a code, or the page colour in a tap.
+  const bar = card.getByLabel('Browser bar colour');
+  await bar.fill('orange');
+  await card.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(card.locator('[data-sharing-status]')).toHaveText(
+    'Write the bar colour as a code like #f6f0e6, or leave it empty.'
+  );
+  await card.getByRole('button', { name: 'Use my page colour' }).click();
+  await expect(bar).toHaveValue(/^#[0-9a-f]{6}$/);
+  await bar.fill('#F6F0E6');
+  await card.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(card.locator('[data-sharing-status]')).toHaveText(
+    'Saved. Visitors see it once you publish.'
+  );
+
   await page.goto(`/sites/${id}/settings?open=sharing`);
   await expect(card.getByLabel('Title')).toHaveValue(
     'Share me: packs and guides'
   );
+  await expect(card.getByLabel('Browser bar colour')).toHaveValue('#f6f0e6');
+  // The creator's own picture and icon can be uploaded here.
+  await expect(
+    card
+      .locator('[data-share-own-picture]')
+      .getByText('Your own sharing picture', { exact: true })
+  ).toBeVisible();
+  await expect(
+    card.locator('[data-site-icon]').getByText('Site icon', { exact: true })
+  ).toBeVisible();
   await expect(card.getByLabel('Description')).toHaveValue(
     'Prompt packs for makers.'
   );
@@ -124,6 +149,7 @@ test('a viewer sees the sharing settings but cannot change them', async ({
   await page.goto(`/sites/${id}/settings?open=sharing`);
   const card = sharing(page);
   await expect(card.getByLabel('Title')).toBeDisabled();
+  await expect(card.getByLabel('Browser bar colour')).toBeDisabled();
   await expect(card.getByRole('button')).toHaveCount(0);
   await page.goto(`/sites/${id}/settings?open=tags`);
   const tags = more(page).locator('[data-more="tags"]');

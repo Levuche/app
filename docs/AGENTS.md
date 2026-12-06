@@ -120,7 +120,7 @@ never reads the dashboard's cookie.
 | `set_design`              | `sites:edit`    | Look, light or dark, two colours, fonts for words and headings, text size, page background, how sections appear, hover               |
 | `upload_font`             | `sites:edit`    | Keeps a font file (WOFF2, WOFF, TTF or OTF) and adds it to the design's own fonts                                                    |
 | `set_page_layout`         | `sites:edit`    | A page beside (profile column) or in one column                                                                                      |
-| `set_sharing`             | `sites:edit`    | Search and sharing title and description, link tagging                                                                               |
+| `set_sharing`             | `sites:edit`    | Sharing title and description, link tagging, sharing picture, bar colour, icon                                                       |
 | `list_policies`           | `sites:read`    | Written policies, links to the creator's own, the kinds, the site's own footer                                                       |
 | `get_policy`              | `sites:read`    | One written policy's draft or newest version, its versions                                                                           |
 | `create_policy`           | `sites:edit`    | Starts a written policy as a draft (one of each kind)                                                                                |

@@ -279,6 +279,39 @@ test('pictures nothing uses are removed, once an hour old', async () => {
     assert.ok(await storedFile(db, kept.file.id));
 });
 
+test('a site’s own sharing picture and icon (C17) are kept while set', async () => {
+  const site = await newSite('files-sharing-look');
+  const store = siteStore(db, { workspaceId: 'files-sharing-look' });
+  const { bucket } = memoryBucket();
+  const picture = await upload(site.id, png(), bucket);
+  const icon = await upload(site.id, png(), bucket);
+  assert.ok('file' in picture && 'file' in icon);
+  assert.ok(
+    await store.setSharingLook(site.id, {
+      picture: `https://app.levuche.com/files/${picture.file.id}`,
+      barColor: null,
+      icon: `https://app.levuche.com/files/${icon.file.id}`,
+    })
+  );
+  await db
+    .prepare(
+      `UPDATE files SET created_at = '2000-01-01T00:00:00.000Z'
+       WHERE id IN (?1, ?2)`
+    )
+    .bind(picture.file.id, icon.file.id)
+    .run();
+  assert.equal(await sweepFiles(db, bucket, site.id), 0);
+  // Taken away (never published), they go.
+  assert.ok(
+    await store.setSharingLook(site.id, {
+      picture: null,
+      barColor: '#f6f0e6',
+      icon: null,
+    })
+  );
+  assert.equal(await sweepFiles(db, bucket, site.id), 2);
+});
+
 test("a page's own pictures are kept for it, and only for it", async () => {
   const site = await newSite('files-kept');
   const other = await newSite('files-kept-other');

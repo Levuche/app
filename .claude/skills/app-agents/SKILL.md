@@ -223,6 +223,9 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   `weight` and `italic`, kept with `keepFont` and added to the design with
   `withOwnFont`; `set_design` then picks it by name as `body_font` or
   `heading_font` (with `text_size`; `font` can't be sent with either).
+  `set_design`'s background and `set_sharing`'s `picture`/`icon` take only
+  a kept file of the site's own (from `upload_picture`) or the current value;
+  `bar_color` goes through `barColorHex` and is answered lowercase.
 - **Every tool goes in `catalog.ts`** (`agentTools`, and a group in
   `GROUP_OF`), never straight into `stack.ts`: the public list at
   `GET /api/agent/tools` and levuche.com/agents/tools read it, and
