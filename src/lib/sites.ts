@@ -1,14 +1,22 @@
 // A creator's sites. Each site is one Buildbase workspace (docs/SITES.md):
 // Buildbase keeps its name, picture, members and roles; the app's database
 // keeps the site itself (src/lib/db.ts). Server code only.
-import { entitlementIsKnown, type IWorkspace } from '@buildbase/sdk';
+import {
+  ApiVersion,
+  actionableInvitations,
+  environmentId,
+  entitlementIsKnown,
+  type IWorkspace,
+  WorkspaceApi,
+} from '@buildbase/sdk';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { agentRequests } from '@/lib/agent/requests';
 import { addOnOffer, isPaid } from '@/lib/billing';
-import { bb, requireUser } from '@/lib/buildbase';
+import { bb, currentSessionId, requireUser } from '@/lib/buildbase';
+import { buildbase } from '@/lib/buildbase-config';
 import { type Site, siteStore } from '@/lib/db';
 import { purgeDeletedSites } from '@/lib/delete-site';
 import { holds, meets, type Need } from '@/lib/permissions';
@@ -44,6 +52,32 @@ const withWorkspace = (
  * whose deleted site is gone for good is deleted in Buildbase here, when
  * the creator is one of its admins, since only their session can.
  */
+/**
+ * Whether any invitation is waiting for the signed-in person (#435), asked
+ * of Buildbase on the server, so Your pages knows before it renders whether
+ * to show them or go on to make a page. False when Buildbase can't say:
+ * Your pages lists them again once there is a page.
+ */
+export async function hasInvitationsWaiting() {
+  const sessionId = await currentSessionId();
+  if (!sessionId) return false;
+  // The server client has no "my invitations", so this is the SDK's own
+  // workspace API (the one PendingInvitations reads), as this person.
+  const api = new WorkspaceApi({
+    serverUrl: buildbase.serverUrl,
+    version: ApiVersion.V1,
+    orgId: environmentId(buildbase.orgId, buildbase.environment),
+    environment: buildbase.environment,
+    sessionId,
+  });
+  try {
+    return actionableInvitations(await api.myInvitations()).length > 0;
+  } catch (error) {
+    console.error('Buildbase did not list the invitations', error);
+    return false;
+  }
+}
+
 export const listSites = cache(async () => {
   await requireUser();
   const [workspaces, db] = await Promise.all([bb.workspace.list(), database()]);

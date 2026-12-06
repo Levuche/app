@@ -23,6 +23,10 @@ The owner can't leave, be removed or have their role changed, and
 ownership can't be handed over (Buildbase has no transfer). The invite
 form picks Editor; anyone who joins without a role gets viewer.
 
+Only the person an invitation was sent to sees it and can accept or decline
+it, signed in with that email; Buildbase checks it and gives them the role it
+names (#435). It isn't a page action, so it isn't in the matrix.
+
 ## The matrix
 
 One matrix for every page; no per-page changes.

@@ -9,13 +9,16 @@ A creator can have several sites and switch between them; teammates invited
 to a workspace work on that site with the role they were given. The team
 is changed in Buildbase's own members screen (Settings → Team, #434), themed
 with the SDK's CSS rather than rebuilt; Levuche adds only the row's count and
-Leave, which Buildbase checks again.
+Leave, which Buildbase checks again. Joining (#435) is Buildbase's too: its
+invitation screen opens from the emailed link on any page, and its list of
+invitations waiting shows on Your pages and on Home; accepting lands on the
+page's Home (`?done=joined`), which says once what the role allows.
 
 ## Addresses
 
 | Address                          | Page                                                                                      |
 | -------------------------------- | ----------------------------------------------------------------------------------------- |
-| `/`                              | No sites: on to `/new`. One site: on to it. More: the list of sites.                      |
+| `/`                              | No sites: invitations waiting, else on to `/new`. One site: on to it. More: the list.     |
 | `/new`                           | Make a site: its name and its handle on levuche.page.                                     |
 | `/sites/<workspace id>`          | The site's Home: status, the next step, link and Share. "Page not found" for non-members. |
 | `/sites/<workspace id>/settings` | The site's Settings: name, sharing, policies, payment, team, and More.                    |

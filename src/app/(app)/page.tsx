@@ -2,11 +2,15 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ExternalIcon, PencilIcon } from '@/components/app-icons';
 import { GuideLink } from '@/components/guide-link';
+import {
+  InvitationsWaiting,
+  NoPagesYet,
+} from '@/components/invitations-waiting';
 import { buttonClasses } from '@/lib/button';
 import { hasDraftChanges } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
 import { SITE_STATUS } from '@/lib/site-status';
-import { listSites } from '@/lib/sites';
+import { hasInvitationsWaiting, listSites } from '@/lib/sites';
 
 const badge =
   'inline-flex items-center rounded-full px-3 py-1 text-small font-bold';
@@ -25,11 +29,33 @@ const day = (iso: string) =>
  * they don't see yet, with its live link and a way into the editor. Deleted
  * sites are listed until they go for good (#26), so they can be brought
  * back from their own Home.
+ *
+ * Invitations come first (#435): someone with no pages sees the ones
+ * waiting for them before making their own, and Your pages lists them
+ * above the cards. An invitation link (`?bb=action:invite,…`) stays on this
+ * screen, so Buildbase's invitation screen opens over it.
  */
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ bb?: string | string[] }>;
+}) {
+  const bb = (await searchParams).bb;
+  const joining = [bb].flat().some((one) => one?.includes('invite'));
   const sites = await listSites();
-  if (sites.length === 0) redirect('/new');
-  if (sites.length === 1) redirect(`/sites/${sites[0].workspaceId}`);
+  if (sites.length === 0) {
+    // Decided here, not in the browser, which would know only after its
+    // own ask of Buildbase came back.
+    const waiting = await hasInvitationsWaiting();
+    if (!waiting && !joining) redirect('/new');
+    return (
+      <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-5">
+        <NoPagesYet waiting={waiting} />
+      </main>
+    );
+  }
+  if (sites.length === 1 && !joining)
+    redirect(`/sites/${sites[0].workspaceId}`);
 
   return (
     <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-5">
@@ -37,6 +63,7 @@ export default async function Home() {
         <h1 className="text-title m-0">Your pages</h1>
         <GuideLink guide="sites" />
       </div>
+      <InvitationsWaiting />
       <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
         {sites.map((site) => {
           const home = `/sites/${site.workspaceId}`;

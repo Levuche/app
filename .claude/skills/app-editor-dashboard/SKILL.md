@@ -14,7 +14,7 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 
 | Route                                     | File(s) in `src/app/`                                       | What                                                                  |
 | ----------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
-| `/`                                       | `(app)/page.tsx`                                            | 0 sites → `/new`; 1 → its Home; more → "Your sites" grid              |
+| `/`                                       | `(app)/page.tsx`                                            | 0 sites → invitations or `/new`; 1 → its Home; more → "Your sites"    |
 | `/new`                                    | `(app)/new/{page,new-site-form,example-choice,actions}.tsx` | name + handle with live check, layout or example, `createSite`, Brand |
 | `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                          |
 | `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                           |
@@ -149,7 +149,14 @@ page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
 
 ## Your pages (`/`, `src/app/(app)/page.tsx`)
 
-Only with two or more sites (none → `/new`, one → its Home). Each card
+Only with two or more sites (none → `NoPagesYet` in
+`src/components/invitations-waiting.tsx` when `hasInvitationsWaiting()`
+in sites.ts finds one or an invitation link's `?bb=` is open, else `/new`,
+decided on the server so the page never leaves before the SDK's list loads;
+one → its Home, unless an invitation link's `?bb=` is on the address).
+`InvitationsWaiting` there and on Home is the SDK's `PendingInvitations`,
+not rebuilt (#435); the emailed link's screen is the SDK's own
+`InvitationLanding`, mounted by its provider. Each card
 (`[data-site-card=<workspaceId>]`, #25): the name linking to Home, the
 status badge (`SITE_STATUS`, "Deleted" for a deleted one, `[data-status]`),
 "Changes not live yet" when `hasDraftChanges` and a version is live, the
