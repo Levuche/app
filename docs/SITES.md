@@ -380,8 +380,9 @@ Creator pages run no scripts and set no cookies but the page-state cookie a
 visitor's own press sets (see [Page states](#page-states)), so their
 visitors need no cookie banner: no Sentry, GA4, Clarity, Crisp or other tag goes on them.
 Views and clicks are counted by the sites Worker itself, which sees every
-request, in Workers Analytics Engine (#167). The reading side, views on the
-overview, comes with #27.
+request, in Workers Analytics Engine (#167). What comes next, visit
+sources, link clicks, the reader, the Stats tab and the staff view, is
+planned in [ANALYTICS.md](ANALYTICS.md) (parent #455).
 
 - **Where.** The `PAGE_STATS` binding in `sites/wrangler.jsonc`: dataset
   `levuche_page_stats` in production, `levuche_page_stats_dev` on the dev
