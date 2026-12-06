@@ -35,6 +35,7 @@ import {
   designPageBackground,
   designPicture,
   designScheme,
+  designSizing,
   type DesignVersion,
   GLOW_CORNERS,
   GRADIENT_ANGLES,
@@ -52,6 +53,8 @@ import {
   pictureCover,
   pickedAccent,
   readableOn,
+  SIZING_KEYS,
+  sizingFields,
   withAccent,
   withBackground,
   withEntrance,
@@ -68,6 +71,8 @@ import {
   withPictureCover,
   withPicturePosition,
   withScheme,
+  withSizing,
+  withoutSizing,
 } from '@/lib/design';
 import type { PageFrame } from '@/lib/page-layout';
 import { FontFields, type UploadFont } from './font-fields';
@@ -101,8 +106,8 @@ const VERSIONS: { value: DesignVersion; label: string }[] = [
  * The editor's Design tab (#3): how the whole page looks, top to bottom in
  * the order people decide. A ready-made look first, then light, dark or the
  * visitor's device, two colours, fonts and text size (C11, with fonts the
- * creator uploads through `uploadFont`), how the page moves and the layout
- * on bigger screens.
+ * creator uploads through `uploadFont`), sizes and spacing (C18), how the
+ * page moves and the layout on bigger screens.
  * Each change shows in the preview at once and saves as the draft; the
  * editor does the saving.
  *
@@ -146,6 +151,7 @@ export function DesignPanel({
   const darkPage =
     readableOn((colors.bg && colorHex(colors.bg)) || pageFallback) ===
     '#ffffff';
+  const sizing = designSizing(design);
   const entrance = designEntrance(design);
   const hover = designHover(design);
   const corner = glowCorner(design);
@@ -668,6 +674,52 @@ export function DesignPanel({
           </div>
         </fieldset>
       </fieldset>
+
+      {/* A group, not a fieldset: inside a fieldset, the rows' size
+          container (SettingsFields) lost its height once a value changed,
+          so every slider vanished. */}
+      <div
+        role="group"
+        aria-labelledby="design-sizing"
+        className="flex flex-col"
+        data-design-sizing
+      >
+        <p id="design-sizing" className={legend}>
+          Size and spacing
+        </p>
+        <p className={`${hint} mb-3`}>
+          In pixels, for every page. Phones always use their whole width.
+        </p>
+        <SettingsFields
+          fields={sizingFields(design, frame)}
+          values={sizing}
+          disabled={readOnly}
+          onChange={(values) => {
+            let next = design;
+            for (const key of SIZING_KEYS) {
+              const px = values[key];
+              next = withSizing(
+                next,
+                key,
+                typeof px === 'number' ? px : undefined,
+                { typing: true }
+              );
+            }
+            onDesign(next);
+          }}
+        />
+        {Object.keys(sizing).length ? (
+          <button
+            type="button"
+            className={buttonClasses('quiet', 'mt-3 self-start px-3')}
+            onClick={() => onDesign(withoutSizing(design))}
+            disabled={readOnly}
+            data-design-sizing-reset
+          >
+            Back to the usual sizes
+          </button>
+        ) : null}
+      </div>
 
       <fieldset disabled={readOnly} className="m-0 border-0 p-0">
         <legend className={legend}>Layout on tablets and computers</legend>

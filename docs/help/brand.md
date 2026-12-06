@@ -106,6 +106,23 @@ every weight. Only upload a font you're allowed to use on the web.
 - Nothing moves for visitors who ask their phone or computer for less
   motion.
 
+## Size and spacing
+
+Set, in pixels, for every page:
+
+- **Content width**: how wide your page grows on a big screen. About 480
+  makes a narrow column of links, 1152 or more a wide portfolio. Phones
+  always use their whole width.
+- **Space between sections**: small for a tight page, large for an airy
+  one.
+- **Card corners** and **Button corners**: exactly how round they are, 0
+  for square. These replace the look's corners, and a section with its own
+  corners keeps them.
+
+Each slider starts at your page's usual size. **Back to the usual sizes**
+puts them all back. Width and spacing stay when you choose another look;
+exact corners go back to the new look's.
+
 ## Layout on tablets and computers
 
 Choose **Profile beside the rest** or **One column**. On phones,

@@ -1234,6 +1234,61 @@ test('a section’s Edit button on the page brings back the Sections tab', async
   ).toHaveAttribute('aria-expanded', 'true');
 });
 
+test('a creator sets the page width, the space between sections and exact corners (C18)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Narrow column');
+  await page.goto(`/sites/${id}/edit`);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  const sizing = page.locator('[data-design-sizing]');
+  const exact = (name: string) =>
+    sizing.locator(`[data-setting="${name}"]`).getByLabel('Exact value');
+
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(
+    sizing.getByLabel('Content width', { exact: true })
+  ).toBeVisible();
+  // Nothing set yet, so nothing to put back; each box shows the usual.
+  await expect(page.locator('[data-design-sizing-reset]')).toHaveCount(0);
+
+  await exact('width').fill('488');
+  await exact('sectionGap').fill('12');
+  await exact('radius').fill('22');
+  await saved(page);
+  await seePreview(page);
+  await expect(preview).toHaveAttribute('data-page-width', '');
+  await expect(preview).toHaveAttribute('data-section-gap', '');
+  await expect(preview).toHaveAttribute(
+    'style',
+    /--site-page-width:\s*30\.5rem/
+  );
+  await expect(preview).toHaveAttribute('style', /--site-radius:\s*22px/);
+  const edit = page
+    .locator('[data-editor-bar]')
+    .getByRole('button', { name: 'Edit', exact: true });
+  if (await edit.isVisible()) await edit.click();
+
+  // Saved as the draft.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(exact('width')).toHaveValue('488');
+  await expect(exact('radius')).toHaveValue('22');
+  await expectNoA11yViolations(page);
+
+  // A new look keeps the width and spacing, and brings its own corners.
+  await page.locator('[data-look="night"]').click();
+  await saved(page);
+  await expect(exact('width')).toHaveValue('488');
+  await expect(exact('radius')).not.toHaveValue('22');
+
+  // All back to the usual sizes in one press.
+  await page.locator('[data-design-sizing-reset]').click();
+  await saved(page);
+  await expect(exact('width')).not.toHaveValue('488');
+  await expect(page.locator('[data-design-sizing-reset]')).toHaveCount(0);
+});
+
 test('the Design tab opens even when clicked before the page’s script loads', async ({
   page,
 }) => {

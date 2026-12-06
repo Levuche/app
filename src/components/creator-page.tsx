@@ -64,7 +64,8 @@ export function CreatorPage({
       )}
       {footer ? (
         <div
-          className={`mx-auto mt-10 w-full ${frame === 'column' ? 'max-w-site' : 'max-w-6xl'}`}
+          // As wide as the page above it, its own width (C18) included.
+          className={`mx-auto mt-10 w-full ${frame === 'column' ? 'max-w-site' : 'max-w-[var(--site-page-width,72rem)]'}`}
         >
           {footer}
         </div>

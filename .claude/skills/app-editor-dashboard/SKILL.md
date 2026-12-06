@@ -367,13 +367,22 @@ what's my link. Visits and clicks join as a fourth with #27.
   "Links and cards under the pointer", `[data-design-hover]`,
   `DESIGN_HOVERS`; `designHover` is the design's own, else its look's,
   and a new look brings its own back. ui animates `SitePage`'s children and
-  `SiteGrid`'s blocks, CSS only, so CreatorPage needs nothing more)
+  `SiteGrid`'s blocks, CSS only, so CreatorPage needs nothing more); and
+  "Size and spacing" (`[data-design-sizing]`, C18:
+  ui's `PAGE_SIZING_SETTINGS` through `SettingsFields`, with
+  `sizingFields(design, frame)` giving each slider the page's usual size
+  from `usualSizing` as its start, so nothing is saved until moved;
+  `withSizing` per key, `withoutSizing` behind "Back to the usual sizes"
+  (`[data-design-sizing-reset]`); `withLook` keeps width and gap, drops
+  exact corners)
+
   and the frame. Design saves through `saveDesign` (debounced on the
   `'design'` timer key) into `sites.theme`; the frame through
   `savePageFrame` into `pages.frame`. Both go live with the next publish.
   The tab is kept in the address by `chooseTab` (`history.replaceState`,
   `?tab=design`, which `page.tsx` reads), so a reload or a fresh read stays
   on it; always switch through `chooseTab`, never `setTab`.
+
 - `src/lib/design.ts` owns the theme: `readDesign` is the only way a saved
   theme reaches CSS (render, draft link, Home, editor all call it), and
   `designTheme(readDesign(raw))` is what `CreatorPage` gets. A page that

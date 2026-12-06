@@ -101,62 +101,62 @@ Each tool acts as the creator, through `src/lib/ops/access.ts`: `Actor`
 the creator's own Buildbase session, `not_found` for anyone else's). It
 never reads the dashboard's cookie.
 
-| Tool                      | Permission      | Does                                                                                                                                 |
-| ------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `list_sites`              | `sites:read`    | The creator's pages: id, name, address, status, draft news                                                                           |
-| `get_page`                | `sites:read`    | One page of a draft: its sections, in order, with settings                                                                           |
-| `search`                  | `sites:read`    | The creator's pages and sections whose words match: id, title, address                                                               |
-| `fetch`                   | `sites:read`    | One page or section from `search` as plain text, with its details                                                                    |
-| `list_sections`           | `sites:read`    | The sections a page can hold: type, name, what each shows; with a `site_id`, also that page's selling sections (added never on sale) |
-| `get_section_schema`      | `sites:read`    | One section's settings as JSON Schema (from @levuche/ui); a selling section's needs its `site_id`                                    |
-| `get_section_catalog`     | `sites:read`    | Every section with all its settings, in one call; `site_id` as `list_sections`                                                       |
-| `add_section`             | `sites:edit`    | Adds a section to a page of the draft, at the end or a place                                                                         |
-| `update_section`          | `sites:edit`    | Changes some settings of a section; `null` empties one                                                                               |
-| `remove_section`          | `sites:edit`    | Takes a section out of the draft                                                                                                     |
-| `reorder_sections`        | `sites:edit`    | Puts a page's sections in a new order (every id, once)                                                                               |
-| `upload_picture`          | `sites:edit`    | Keeps a picture with the site's own: its file, or an address                                                                         |
-| `read_link_card`          | `sites:edit`    | A link's title, description, picture and icon for a card                                                                             |
-| `get_design`              | `sites:read`    | The design, each page's layout, sharing words, every choice                                                                          |
-| `set_design`              | `sites:edit`    | Look, light or dark, two colours, fonts for words and headings, text size, page background, how sections appear, hover               |
-| `upload_font`             | `sites:edit`    | Keeps a font file (WOFF2, WOFF, TTF or OTF) and adds it to the design's own fonts                                                    |
-| `set_page_layout`         | `sites:edit`    | A page beside (profile column) or in one column                                                                                      |
-| `set_sharing`             | `sites:edit`    | Sharing title and description, link tagging, sharing picture, bar colour, icon                                                       |
-| `list_policies`           | `sites:read`    | Written policies, links to the creator's own, the kinds, the site's own footer                                                       |
-| `get_policy`              | `sites:read`    | One written policy's draft or newest version, its versions                                                                           |
-| `create_policy`           | `sites:edit`    | Starts a written policy as a draft (one of each kind)                                                                                |
-| `update_policy`           | `sites:edit`    | Changes a policy's draft: title, description, address, text                                                                          |
-| `discard_policy_draft`    | `sites:edit`    | Back to the newest published version                                                                                                 |
-| `remove_policy`           | `sites:edit`    | Removes a policy that was never published                                                                                            |
-| `set_policy_link`         | `sites:edit`    | Links (or unlinks) the creator's own policy page elsewhere                                                                           |
-| `set_footer`              | `sites:edit`    | The site's own footer: small links, copyright line ({year} for this year), credits, layout; null clears one                          |
-| `get_selling_status`      | `sites:read`    | Where selling stands: seller, Seller terms, sections on sale, the draft's selling sections, the fee's parts (never a number)         |
-| `list_versions`           | `sites:read`    | The published versions, newest first, and which one is live                                                                          |
-| `list_short_links`        | `sites:read`    | Short links: address, where each goes, tags and clicks                                                                               |
-| `list_form_answers`       | `sites:read`    | Answers visitors sent through the page's forms, newest first: page, section, each question and answer                                |
-| `publish_site`            | `sites:edit`    | What still needs a fix, and where the creator publishes                                                                              |
-| `publish_draft`           | `sites:live`    | Publishes the draft (Ask or Allow, below)                                                                                            |
-| `rollback_version`        | `sites:live`    | Makes another version the live one (Ask or Allow)                                                                                    |
-| `set_offline`             | `sites:live`    | Takes the page offline or back, admins only (Ask or Allow)                                                                           |
-| `set_hidden_from_search`  | `sites:live`    | Hides the page from search or not (Ask or Allow)                                                                                     |
-| `create_short_link`       | `sites:live`    | Makes a short link under the page's address (Ask or Allow)                                                                           |
-| `change_short_link`       | `sites:live`    | Changes where a short link goes, or its tags (Ask or Allow)                                                                          |
-| `publish_policy`          | `sites:live`    | Publishes a policy's draft, for the next publish or now (Ask/Allow)                                                                  |
-| `set_policy_on_live_page` | `sites:live`    | Puts a policy on the live page now, or takes it off (Ask or Allow)                                                                   |
-| `create_site`             | `sites:manage`  | Makes a new, unpublished page with a name and address (Ask or Allow)                                                                 |
-| `change_address`          | `sites:manage`  | Gives a page a new address, admins only (Ask or Allow)                                                                               |
-| `set_preview_link`        | `sites:manage`  | Turns the private preview link on or off (Ask or Allow)                                                                              |
-| `ask_to_look_again`       | `sites:manage`  | Asks the Levuche team to look again at a paused page                                                                                 |
-| `delete_site`             | `sites:delete`  | Deletes a page, back for 30 days, admins only (Ask or Allow)                                                                         |
-| `restore_site`            | `sites:delete`  | Brings a deleted page back, admins only (Ask or Allow)                                                                               |
-| `list_team`               | `sites:team`    | Who works on a page, and invitations waiting, admins only                                                                            |
-| `invite_to_team`          | `sites:team`    | Emails someone an invitation with a role (Ask or Allow)                                                                              |
-| `change_team_role`        | `sites:team`    | Gives a teammate another role (Ask or Allow)                                                                                         |
-| `remove_from_team`        | `sites:team`    | Takes a teammate off the page (Ask or Allow)                                                                                         |
-| `withdraw_invitation`     | `sites:team`    | Withdraws an invitation not yet accepted (Ask or Allow)                                                                              |
-| `buy_site`                | `sites:billing` | Asks the creator to buy a page; always waits, they pay themselves                                                                    |
-| `buy_section_pack`        | `sites:billing` | Asks the creator to buy a section pack for a page, admins only; always waits, they pay themselves                                    |
-| `get_request`             | `sites:read`    | What came of a request that waited for the creator                                                                                   |
-| `get_user_profile`        | (Buildbase)     | Who the agent is connected as                                                                                                        |
+| Tool                      | Permission      | Does                                                                                                                                                                      |
+| ------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_sites`              | `sites:read`    | The creator's pages: id, name, address, status, draft news                                                                                                                |
+| `get_page`                | `sites:read`    | One page of a draft: its sections, in order, with settings                                                                                                                |
+| `search`                  | `sites:read`    | The creator's pages and sections whose words match: id, title, address                                                                                                    |
+| `fetch`                   | `sites:read`    | One page or section from `search` as plain text, with its details                                                                                                         |
+| `list_sections`           | `sites:read`    | The sections a page can hold: type, name, what each shows; with a `site_id`, also that page's selling sections (added never on sale)                                      |
+| `get_section_schema`      | `sites:read`    | One section's settings as JSON Schema (from @levuche/ui); a selling section's needs its `site_id`                                                                         |
+| `get_section_catalog`     | `sites:read`    | Every section with all its settings, in one call; `site_id` as `list_sections`                                                                                            |
+| `add_section`             | `sites:edit`    | Adds a section to a page of the draft, at the end or a place                                                                                                              |
+| `update_section`          | `sites:edit`    | Changes some settings of a section; `null` empties one                                                                                                                    |
+| `remove_section`          | `sites:edit`    | Takes a section out of the draft                                                                                                                                          |
+| `reorder_sections`        | `sites:edit`    | Puts a page's sections in a new order (every id, once)                                                                                                                    |
+| `upload_picture`          | `sites:edit`    | Keeps a picture with the site's own: its file, or an address                                                                                                              |
+| `read_link_card`          | `sites:edit`    | A link's title, description, picture and icon for a card                                                                                                                  |
+| `get_design`              | `sites:read`    | The design, each page's layout, sharing words, every choice                                                                                                               |
+| `set_design`              | `sites:edit`    | Look, light or dark, two colours, fonts for words and headings, text size, page background, page width, space between sections, exact corners, how sections appear, hover |
+| `upload_font`             | `sites:edit`    | Keeps a font file (WOFF2, WOFF, TTF or OTF) and adds it to the design's own fonts                                                                                         |
+| `set_page_layout`         | `sites:edit`    | A page beside (profile column) or in one column                                                                                                                           |
+| `set_sharing`             | `sites:edit`    | Sharing title and description, link tagging, sharing picture, bar colour, icon                                                                                            |
+| `list_policies`           | `sites:read`    | Written policies, links to the creator's own, the kinds, the site's own footer                                                                                            |
+| `get_policy`              | `sites:read`    | One written policy's draft or newest version, its versions                                                                                                                |
+| `create_policy`           | `sites:edit`    | Starts a written policy as a draft (one of each kind)                                                                                                                     |
+| `update_policy`           | `sites:edit`    | Changes a policy's draft: title, description, address, text                                                                                                               |
+| `discard_policy_draft`    | `sites:edit`    | Back to the newest published version                                                                                                                                      |
+| `remove_policy`           | `sites:edit`    | Removes a policy that was never published                                                                                                                                 |
+| `set_policy_link`         | `sites:edit`    | Links (or unlinks) the creator's own policy page elsewhere                                                                                                                |
+| `set_footer`              | `sites:edit`    | The site's own footer: small links, copyright line ({year} for this year), credits, layout; null clears one                                                               |
+| `get_selling_status`      | `sites:read`    | Where selling stands: seller, Seller terms, sections on sale, the draft's selling sections, the fee's parts (never a number)                                              |
+| `list_versions`           | `sites:read`    | The published versions, newest first, and which one is live                                                                                                               |
+| `list_short_links`        | `sites:read`    | Short links: address, where each goes, tags and clicks                                                                                                                    |
+| `list_form_answers`       | `sites:read`    | Answers visitors sent through the page's forms, newest first: page, section, each question and answer                                                                     |
+| `publish_site`            | `sites:edit`    | What still needs a fix, and where the creator publishes                                                                                                                   |
+| `publish_draft`           | `sites:live`    | Publishes the draft (Ask or Allow, below)                                                                                                                                 |
+| `rollback_version`        | `sites:live`    | Makes another version the live one (Ask or Allow)                                                                                                                         |
+| `set_offline`             | `sites:live`    | Takes the page offline or back, admins only (Ask or Allow)                                                                                                                |
+| `set_hidden_from_search`  | `sites:live`    | Hides the page from search or not (Ask or Allow)                                                                                                                          |
+| `create_short_link`       | `sites:live`    | Makes a short link under the page's address (Ask or Allow)                                                                                                                |
+| `change_short_link`       | `sites:live`    | Changes where a short link goes, or its tags (Ask or Allow)                                                                                                               |
+| `publish_policy`          | `sites:live`    | Publishes a policy's draft, for the next publish or now (Ask/Allow)                                                                                                       |
+| `set_policy_on_live_page` | `sites:live`    | Puts a policy on the live page now, or takes it off (Ask or Allow)                                                                                                        |
+| `create_site`             | `sites:manage`  | Makes a new, unpublished page with a name and address (Ask or Allow)                                                                                                      |
+| `change_address`          | `sites:manage`  | Gives a page a new address, admins only (Ask or Allow)                                                                                                                    |
+| `set_preview_link`        | `sites:manage`  | Turns the private preview link on or off (Ask or Allow)                                                                                                                   |
+| `ask_to_look_again`       | `sites:manage`  | Asks the Levuche team to look again at a paused page                                                                                                                      |
+| `delete_site`             | `sites:delete`  | Deletes a page, back for 30 days, admins only (Ask or Allow)                                                                                                              |
+| `restore_site`            | `sites:delete`  | Brings a deleted page back, admins only (Ask or Allow)                                                                                                                    |
+| `list_team`               | `sites:team`    | Who works on a page, and invitations waiting, admins only                                                                                                                 |
+| `invite_to_team`          | `sites:team`    | Emails someone an invitation with a role (Ask or Allow)                                                                                                                   |
+| `change_team_role`        | `sites:team`    | Gives a teammate another role (Ask or Allow)                                                                                                                              |
+| `remove_from_team`        | `sites:team`    | Takes a teammate off the page (Ask or Allow)                                                                                                                              |
+| `withdraw_invitation`     | `sites:team`    | Withdraws an invitation not yet accepted (Ask or Allow)                                                                                                                   |
+| `buy_site`                | `sites:billing` | Asks the creator to buy a page; always waits, they pay themselves                                                                                                         |
+| `buy_section_pack`        | `sites:billing` | Asks the creator to buy a section pack for a page, admins only; always waits, they pay themselves                                                                         |
+| `get_request`             | `sites:read`    | What came of a request that waited for the creator                                                                                                                        |
+| `get_user_profile`        | (Buildbase)     | Who the agent is connected as                                                                                                                                             |
 
 The section tools (`src/lib/agent/draft-tools.ts`) need `SITE_EDIT` on the
 site as well, like the editor, and check strictly: a setting the section
