@@ -121,13 +121,14 @@ never reads the dashboard's cookie.
 | `upload_font`             | `sites:edit`    | Keeps a font file (WOFF2, WOFF, TTF or OTF) and adds it to the design's own fonts                                                    |
 | `set_page_layout`         | `sites:edit`    | A page beside (profile column) or in one column                                                                                      |
 | `set_sharing`             | `sites:edit`    | Search and sharing title and description, link tagging                                                                               |
-| `list_policies`           | `sites:read`    | Written policies, links to the creator's own, the kinds                                                                              |
+| `list_policies`           | `sites:read`    | Written policies, links to the creator's own, the kinds, the site's own footer                                                       |
 | `get_policy`              | `sites:read`    | One written policy's draft or newest version, its versions                                                                           |
 | `create_policy`           | `sites:edit`    | Starts a written policy as a draft (one of each kind)                                                                                |
 | `update_policy`           | `sites:edit`    | Changes a policy's draft: title, description, address, text                                                                          |
 | `discard_policy_draft`    | `sites:edit`    | Back to the newest published version                                                                                                 |
 | `remove_policy`           | `sites:edit`    | Removes a policy that was never published                                                                                            |
 | `set_policy_link`         | `sites:edit`    | Links (or unlinks) the creator's own policy page elsewhere                                                                           |
+| `set_footer`              | `sites:edit`    | The site's own footer: small links, copyright line ({year} for this year), credits, layout; null clears one                          |
 | `get_selling_status`      | `sites:read`    | Where selling stands: seller, Seller terms, sections on sale, the draft's selling sections, the fee's parts (never a number)         |
 | `list_versions`           | `sites:read`    | The published versions, newest first, and which one is live                                                                          |
 | `list_short_links`        | `sites:read`    | Short links: address, where each goes, tags and clicks                                                                               |

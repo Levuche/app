@@ -117,6 +117,7 @@ const GROUP_OF: Record<string, Group> = {
   set_hidden_from_search: 'live',
   create_short_link: 'live',
   change_short_link: 'live',
+  set_footer: 'policies',
   publish_policy: 'live',
   set_policy_on_live_page: 'live',
   create_site: 'manage',

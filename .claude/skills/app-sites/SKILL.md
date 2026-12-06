@@ -105,8 +105,11 @@ there's only the home page) loses `opens` and stays a plain link. The
 editor keeps such sections in place under "Shows only in the pop-up…" and
 draws no dialogs; the live page, the private preview link and the staff
 report view draw them. Foot: `SiteFooter` (CreatorPage's `footer`,
-inside the creator's theme): the creator's policy links from
-`snapshot.legal`, then small print "Made with Levuche", Levuche Terms,
+inside the creator's theme): the creator's own footer from
+`snapshot.legal.footer` when they wrote one (small links, copyright line,
+credits; `footerProps` in `src/lib/footer.ts` starts a "/page" link at the
+base), the creator's policy links from `snapshot.legal`, then small print
+"Made with Levuche", Levuche Terms,
 Levuche Privacy, Cookie policy (`levucheLegal(WEBSITE_URL)`: levuche.com,
 or dev.levuche.com on dev; can't be removed) and "Report this page"
 (`${APP_URL}/report/<handle>`, `nofollow`).

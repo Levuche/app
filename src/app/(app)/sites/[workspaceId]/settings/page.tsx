@@ -11,6 +11,7 @@ import { BILLING_MANAGE, BILLING_VIEW } from '@/lib/billing';
 import { requireUser } from '@/lib/buildbase';
 import { buttonClasses } from '@/lib/button';
 import { HOLD_DAYS, siteStore } from '@/lib/db';
+import { footerSummary, readFooter } from '@/lib/footer';
 import { siteAddress } from '@/lib/handle';
 import { LEGAL_HINTS, LEGAL_KINDS, LEGAL_LABELS, readLegal } from '@/lib/legal';
 import { packOutcome, PACKS, packsShown } from '@/lib/packs';
@@ -24,6 +25,7 @@ import { database, getSite, listAddOns, SITE_EDIT } from '@/lib/sites';
 import { setSiteOffline } from '../actions';
 import { ChangeHandle } from '../change-handle';
 import { DeleteSite } from '../delete-site';
+import { FooterSettings } from '../footer-settings';
 import {
   type KindCard,
   type PageCard,
@@ -57,7 +59,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /** The rows a link can open, and the parts of More that open More. */
 type Row =
-  'name' | 'sharing' | 'links' | 'policies' | 'payment' | 'packs' | 'more';
+  | 'name'
+  | 'sharing'
+  | 'links'
+  | 'policies'
+  | 'footer'
+  | 'payment'
+  | 'packs'
+  | 'more';
 const IN_MORE = [
   'team',
   'versions',
@@ -150,6 +159,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   const editable = can(SITE_EDIT);
   const address = siteAddress(site.handle);
   const saved = readLegal(legal, isSafeHref);
+  const footer = readFooter(legal);
   // Your policies: each of the four kinds, written here or linked, then
   // other pages, the same order as the page's footer.
   const writtenCard = (
@@ -322,6 +332,24 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               }
               kinds={kinds}
               pages={pages}
+            />
+          </SettingRow>
+
+          <SettingRow
+            id="footer"
+            title="Footer"
+            value={footerSummary(footer)}
+            open={open('footer')}
+          >
+            <p className="m-0">
+              Small links, a copyright line and credits of your own, at the
+              bottom of every page, above your policies. Changes show on your
+              page once you publish.
+            </p>
+            <FooterSettings
+              workspaceId={workspaceId}
+              editable={editable}
+              footer={footer}
             />
           </SettingRow>
 
