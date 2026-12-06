@@ -91,7 +91,18 @@ always go through your sections in the order of your Sections list.
   it in the section's **Start at**. A link to your profile, copied from a
   phone or a country's site (or from twitter.com), offers a card for that
   profile; a link to a site's own page, such as a search, a group or its
-  home page, is added as a link instead. A
+  home page, is added as a link instead. A channel's tab on YouTube (its
+  **Videos** or **Shorts**), the channel on YouTube Music and your own
+  `name.medium.com` offer a profile card too. A Pinterest or Facebook **Share** link to
+  your profile (`pin.it/…`, `facebook.com/share/…`) is opened for the
+  profile first; if it can't be, open it and paste the address your
+  browser shows. A WhatsApp, Telegram or Messenger chat link (`wa.me/…`,
+  `t.me/…`, `m.me/…`) offers a **Message button** with the number or
+  name, and the ready message if the link has one: add your name. A
+  Google Maps place offers a **Map** with the place's name and pin filled
+  in (a short `maps.app.goo.gl` link gives neither, so type the place).
+  A YouTube playlist or a Luma event's own page offers a **Link card**
+  first, as neither can play or open its tickets in your page yet. A
   **Link card** fills in the page's own title, line, picture and icon for
   you; change any of them, or leave the picture out, in the section's
   settings. Some sites don't let their page be read, and then the card

@@ -1,11 +1,15 @@
 import { environmentId } from '@buildbase/sdk';
+import { after } from 'next/server';
+import { tellCreatorOffline } from '@/lib/billing-email';
 import {
   type CatalogAddOn,
   handleBuildbaseWebhook,
   WEBHOOK_MAX_BYTES,
 } from '@/lib/billing-events';
 import { buildbase } from '@/lib/buildbase-config';
+import { appUrl } from '@/lib/site';
 import { database } from '@/lib/sites';
+import { emailConfig } from '@/lib/transactional-email';
 
 /**
  * POST /api/webhooks/buildbase: Buildbase's signed events (#282), one
@@ -14,7 +18,8 @@ import { database } from '@/lib/sites';
  * the Buildbase console (development first) and the secret is the Worker
  * secret BUILDBASE_WEBHOOK_SECRET (docs/DEPLOY.md). Without it every
  * delivery answers 503 and nothing is read. The work is in
- * src/lib/billing-events.ts.
+ * src/lib/billing-events.ts; a page taken offline emails its creator after
+ * the answer (src/lib/billing-email.ts, off without BUILDBASE_API_TOKEN).
  */
 export const dynamic = 'force-dynamic';
 
@@ -53,12 +58,18 @@ export async function POST(request: Request) {
   if (!secret?.trim()) return json({ error: 'not-configured' }, 503);
   if (Number(request.headers.get('content-length') ?? 0) > WEBHOOK_MAX_BYTES)
     return json({ error: 'too-large' }, 413);
+  const db = await database();
   const answer = await handleBuildbaseWebhook({
     body: await request.text(),
     headers: request.headers,
     secret,
-    db: await database(),
+    db,
     catalog,
+    // After the answer, so Buildbase never waits on (or retries for) it.
+    onTakenOffline: async (takedown) =>
+      after(() =>
+        tellCreatorOffline(db, takedown, { config: emailConfig(), appUrl })
+      ),
   });
   return json(answer.body, answer.status);
 }
