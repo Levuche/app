@@ -45,7 +45,7 @@ import {
   salesSeen,
   type SellingCheck,
 } from '@/lib/selling/gates';
-import { addOnFor, database, getSite, SITE_EDIT } from '@/lib/sites';
+import { addOnFor, database, getSite, SITE_PUBLISH } from '@/lib/sites';
 import { buyAddOn } from '../buy-actions';
 import { publishSite } from './actions';
 import { PolicyPins } from '../policies/policy-pins';
@@ -90,7 +90,8 @@ export default async function PublishPage({ params, searchParams }: Props) {
     ? publishProblems(draft, await keptFiles(db, site.id, draftFiles(draft)))
     : [];
   const remind = draft ? draftPrivacyReminder(draft, policies) : null;
-  const editable = can(SITE_EDIT);
+  // Publishing needs SITE_PUBLISH (the owner, admins and editors).
+  const editable = can(SITE_PUBLISH);
   const canPublish = ['unpublished', 'live', 'offline'].includes(site.status);
   const doneNow = Array.isArray(done) ? done[0] : done;
   const said = outcome(doneNow, {

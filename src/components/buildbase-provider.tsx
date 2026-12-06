@@ -19,10 +19,18 @@ const json = { 'Content-Type': 'application/json' };
  * switcher's "Create workspace" and the settings' danger zone are hidden,
  * and no plan picker opens by itself (a page is bought on its own, #19).
  * Connected agents shows only where agents can connect (`agentsOn`).
+ * Permissions is hidden too: every page has the same roles (docs/ROLES.md),
+ * so a page never changes what a role may do on its own.
  */
 const ui = {
   workspaceSwitcher: { createButton: false },
-  settings: { sections: { danger: false, 'connected-agents': agentsOn } },
+  settings: {
+    sections: {
+      danger: false,
+      permissions: false,
+      'connected-agents': agentsOn,
+    },
+  },
   behavior: { autoOpenPlanDialog: false },
 };
 

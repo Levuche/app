@@ -4,9 +4,10 @@ Who may do what on a Levuche page. This file is the one list: every
 feature that adds an action, a screen or a kind of data adds its row here
 in the same pull request (see "Before you build a feature" below).
 
-Decided on 6 December 2026 in #431. Until #432 and #433 ship, the code
-still checks some of these by role name; `docs/SITES.md` "Roles and
-checks" says what the code does today.
+Decided on 6 December 2026 in #431. The code's list is
+`src/lib/permissions.ts` (#433): every action below and what it needs.
+`permissions.test.ts` checks this matrix against it and against what
+Buildbase grants each role, so a change to one without the other fails.
 
 ## Roles
 
@@ -45,7 +46,7 @@ One matrix for every page; no per-page changes.
 | Team     | See names and roles                                                                                                                                         |   ✓   |   ✓   |   ✓    |   ✓    | `workspace:members:view`   |
 | Team     | See emails and pending invitations                                                                                                                          |   ✓   |   ✓   |        |        | `workspace:members:invite` |
 | Team     | Invite any role, resend, withdraw, change roles, remove anyone but the owner                                                                                |   ✓   |   ✓   |        |        | `workspace:members:*`      |
-| Team     | Leave the page                                                                                                                                              |       |   ✓   |   ✓    |   ✓    | membership                 |
+| Team     | Leave the page                                                                                                                                              |       |   ✓   |   ✓    |   ✓    | membership, not the owner  |
 | Agents   | Connect an AI agent: it works with its person's role, never more; buying always asks                                                                        |   ✓   |   ✓   |   ✓    |   ✓    | the person's permissions   |
 
 Notices follow the same lines (#443): money and audience notices go to the
@@ -56,10 +57,12 @@ owner and admins only.
 - Check a **permission**, never a role name. The one exception is the owner
   (`isOwner`), because Buildbase locks every permission on for admins.
 - `getSite(workspaceId)` (screens and server functions) and
-  `siteAccess()` (AI agents) give `can(permission)` and `isOwner`, asked of
-  Buildbase once per request. A role Levuche doesn't know (a custom role
-  made in the console) gets exactly its permissions and shows its
-  Buildbase name.
+  `siteAccess()` (AI agents) give `can(permission)`, `may(need)` and
+  `isOwner`, asked of Buildbase once per request. Agent tools name the
+  action: `actorSite(actor, db, id, { allow: 'publish' })`. Refusals and
+  "who can" lines come from `WHO_CAN` in `permissions.ts`. A role Levuche
+  doesn't know (a custom role made in the console) gets exactly its
+  permissions and shows its Buildbase name (`roleName`).
 - Every server function, route and agent tool checks before it reads or
   writes, whatever the screen showed. Hiding a button is not a check.
 - A screen someone may open but not change shows it read-only, with one

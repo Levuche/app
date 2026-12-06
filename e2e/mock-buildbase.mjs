@@ -82,7 +82,8 @@ function creator(session) {
 }
 
 // The development environment's settings (Settings > Workspaces), with what
-// each role may do (app:site:edit is the app's own permission).
+// each role may do as set up for team roles (#432, src/lib/permissions.ts
+// ROLE_GRANTS; the app:* permissions are the app's own).
 const SETTINGS = {
   billing: { onboarding: { mode: 'none' } },
   workspace: {
@@ -98,6 +99,22 @@ const SETTINGS = {
     maxWorkspaceUsers: 10,
     customPermissions: [
       { key: 'app:site:edit', label: 'Edit the site', group: 'Site' },
+      { key: 'app:site:publish', label: 'Publish the site', group: 'Site' },
+      {
+        key: 'app:site:manage',
+        label: 'Manage the address and taking the page down',
+        group: 'Site',
+      },
+      {
+        key: 'app:audience:view',
+        label: 'See the inbox and subscribers',
+        group: 'Audience',
+      },
+      {
+        key: 'app:audience:manage',
+        label: 'Export, email and send on subscribers',
+        group: 'Audience',
+      },
     ],
     permissions: {
       admin: [
@@ -107,21 +124,33 @@ const SETTINGS = {
         'workspace:members:invite',
         'workspace:members:remove',
         'workspace:members:role-change',
+        'workspace:features:view',
+        'workspace:features:edit',
         'workspace:billing:view',
         'workspace:billing:manage',
-        // Selling (#185): to be confirmed against the development
-        // environment once selling is set up there (phase 0).
+        'workspace:usage:view',
+        'workspace:usage:record',
         'workspace:selling:view',
+        'workspace:selling:manage',
         'app:site:edit',
+        'app:site:publish',
+        'app:site:manage',
+        'app:audience:view',
+        'app:audience:manage',
       ],
       editor: [
         'workspace:settings:view',
         'workspace:members:view',
-        'workspace:billing:view',
-        'workspace:selling:view',
+        'workspace:features:view',
+        'workspace:usage:view',
         'app:site:edit',
+        'app:site:publish',
       ],
-      viewer: ['workspace:settings:view', 'workspace:members:view'],
+      viewer: [
+        'workspace:settings:view',
+        'workspace:members:view',
+        'workspace:features:view',
+      ],
     },
   },
 };

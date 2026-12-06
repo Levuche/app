@@ -404,30 +404,38 @@ offline or not live yet).
 
 ## Roles and checks
 
-Set up in the Buildbase development environment (Settings > Workspaces);
-production needs the same before launch:
+Four roles: the owner (who made the page, fixed), admin, editor and
+viewer. Who may do what is `docs/ROLES.md`; the code's list of every
+action and what it needs is `src/lib/permissions.ts` (#433), and nothing
+checks a role by name. Buildbase grants each role its permissions in
+Workspace configuration (#432), development first, then production:
 
-| Role   | May                                                        |
-| ------ | ---------------------------------------------------------- |
-| admin  | everything, including teammates, billing and the site      |
-| editor | change the site (`app:site:edit`)                          |
-| viewer | look at the site (the role a new teammate gets by default) |
+| Role   | Buildbase grants                                                                                               |
+| ------ | -------------------------------------------------------------------------------------------------------------- |
+| admin  | everything (Buildbase locks it on), including `app:site:manage`, `app:audience:view` and `app:audience:manage` |
+| editor | `app:site:edit`, `app:site:publish`, settings, members, features and usage views                               |
+| viewer | settings, members and features views                                                                           |
 
-`app:site:edit` is the app's own permission ("Edit the site"). A creator
-can have up to 5 sites, and new accounts start with none (no workspace is
-made for them).
+The owner is an admin with `isOwner`: only they delete the page, bring it
+back and connect the account that gets paid. A creator can own up to 5
+pages and be on 20, up to 10 people per page, and new accounts start with
+none (no workspace is made for them). The default role is viewer.
 
 Every page and server function goes through `src/lib/sites.ts`:
 
 - `listSites()`: the signed-in creator's sites.
-- `getSite(workspaceId)`: the site, the creator's role and `can(permission)`,
-  asked of Buildbase once per request. Anyone who isn't a member gets
-  `notFound()`, the same as for a site that doesn't exist, so site ids can't
-  be probed.
+- `getSite(workspaceId)`: the site, the creator's role, `isOwner`,
+  `can(permission)` and `may(need)`, asked of Buildbase once per request.
+  Anyone who isn't a member gets `notFound()`, the same as for a site that
+  doesn't exist, so site ids can't be probed.
 
-A server function that changes a site must check
-`can(SITE_EDIT)` itself before it writes, whatever the page showed, as the
-editor's do (`src/app/(app)/sites/[workspaceId]/edit/actions.ts`).
+AI agents go through `siteAccess()` in `src/lib/ops/access.ts`, which
+answers the same way. A server function that changes a site must check
+itself before it writes, whatever the page showed: `can(SITE_EDIT)` for the
+draft (`src/app/(app)/sites/[workspaceId]/edit/actions.ts`),
+`can(SITE_PUBLISH)` to publish, roll back or set the preview link,
+`can(SITE_MANAGE)` for the address and taking the page down, and `isOwner`
+to delete or bring back.
 
 ## The page editor
 
