@@ -144,7 +144,7 @@ export const changeAddress: HeldAction = {
   tool: 'change_address',
   group: 'manage',
   title: 'Change a page’s address',
-  description: `Gives the page a new address on levuche.page. The old one sends visitors on to the new one for ${HOLD_DAYS} days, then anyone can take it. Only an admin of the page can.`,
+  description: `Gives the page a new address on levuche.page. The old one sends visitors on to the new one for ${HOLD_DAYS} days, then anyone can take it. Only the owner or an admin of the page can.`,
   properties: { site_id: siteIdInput, handle: HANDLE_INPUT },
   required: ['site_id', 'handle'],
   destructive: true,
@@ -325,7 +325,7 @@ export const deleteSite: HeldAction = {
   tool: 'delete_site',
   group: 'delete',
   title: 'Delete a page',
-  description: `Deletes the page: visitors see that it was removed. It can be brought back as it was for ${RESTORE_DAYS} days with restore_site, then it’s removed for good. Only an admin of the page can. confirm_address must be the page’s address, as a check that it’s the right page.`,
+  description: `Deletes the page: visitors see that it was removed. It can be brought back as it was for ${RESTORE_DAYS} days with restore_site, then it’s removed for good. Only the page’s owner can. confirm_address must be the page’s address, as a check that it’s the right page.`,
   properties: {
     site_id: siteIdInput,
     confirm_address: {
@@ -376,7 +376,7 @@ export const restoreSite: HeldAction = {
   tool: 'restore_site',
   group: 'delete',
   title: 'Bring a deleted page back',
-  description: `Brings a deleted page back as it was, live again if it was live, within ${RESTORE_DAYS} days of deleting it. Only an admin of the page can.`,
+  description: `Brings a deleted page back as it was, live again if it was live, within ${RESTORE_DAYS} days of deleting it. Only the page’s owner can.`,
   properties: { site_id: siteIdInput },
   required: ['site_id'],
   destructive: false,

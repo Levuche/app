@@ -7,7 +7,6 @@
 import { McpToolError } from '@buildbase/sdk/mcp';
 import {
   addOnOffer,
-  BILLING_MANAGE,
   checkoutRefusal,
   priceWords,
   siteOffer,
@@ -40,12 +39,8 @@ const backTo = (workspaceId: string, outcome: string) =>
 
 /** The page, checked for buying, with the add-on that sells it. */
 async function buyable(actor: Actor, env: ActionEnv, siteId: unknown) {
-  const access = await actorSite(actor, env.db, siteId);
+  const access = await actorSite(actor, env.db, siteId, { allow: 'buy' });
   const { site } = access;
-  if (!access.can(BILLING_MANAGE))
-    throw new McpToolError('Only an admin of this page can buy it.', {
-      code: 'forbidden',
-    });
   if (access.paid)
     throw new McpToolError('This page has already been bought.', {
       code: 'nothing_to_change',
@@ -70,7 +65,7 @@ export const buySite: HeldAction = {
   group: 'billing',
   title: 'Ask the creator to buy a page',
   description:
-    'Asks the creator to buy the page, so it can go live. It always waits for them: they look it over and pay on the checkout page themselves, in Levuche. Only an admin of the page can buy it.',
+    'Asks the creator to buy the page, so it can go live. It always waits for them: they look it over and pay on the checkout page themselves, in Levuche. Only the owner or an admin of the page can buy it.',
   properties: { site_id: siteIdInput },
   required: ['site_id'],
   destructive: false,
@@ -142,13 +137,10 @@ async function packBuyable(
     });
   const pack: Pack = input.pack;
   const name = PACK_NAMES[pack];
-  const access = await actorSite(actor, env.db, input.site_id);
+  const access = await actorSite(actor, env.db, input.site_id, {
+    allow: 'buy',
+  });
   const { site } = access;
-  if (!access.can(BILLING_MANAGE))
-    throw new McpToolError(
-      'Only an admin of this page can buy for it. Ask one of them to buy the pack in Levuche, in Settings, under Section packs.',
-      { code: 'forbidden' }
-    );
   // Fail closed: what the page owns must be known before selling it more.
   if (!access.packs.known)
     throw new McpToolError(
@@ -191,7 +183,7 @@ export const buySectionPack: HeldAction = {
   group: 'billing',
   title: 'Ask the creator to buy a section pack',
   description:
-    'Asks the creator to buy a section pack (growth, media, feeds or developer) for one page, so its sections can go live there. It always waits for them: they look it over and pay on the checkout page themselves, in Levuche. Only an admin of the page can buy it, and only a pack the page doesn’t have.',
+    'Asks the creator to buy a section pack (growth, media, feeds or developer) for one page, so its sections can go live there. It always waits for them: they look it over and pay on the checkout page themselves, in Levuche. Only the owner or an admin of the page can buy it, and only a pack the page doesn’t have.',
   properties: {
     site_id: siteIdInput,
     pack: {
