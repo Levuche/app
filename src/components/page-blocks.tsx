@@ -1,6 +1,7 @@
 import {
   AppBadges,
   AppleMusicEmbed,
+  blockShows,
   BookingCard,
   BookingEmbed,
   CalendarEmbed,
@@ -278,6 +279,7 @@ export function pageBlocks(
   {
     forVisitors = false,
     forms,
+    states,
   }: {
     /**
      * Drawn for visitors (a live page, the private preview link), not the
@@ -291,10 +293,17 @@ export function pageBlocks(
      * nowhere.
      */
     forms?: { state?: FormState | null };
+    /**
+     * The visitor's page states (C14). Drawn for visitors, a section set to
+     * show only after (or only until) a state is on shows only then. The
+     * editor shows every section, each marked by ui.
+     */
+    states?: readonly string[];
   } = {}
 ): SiteGridBlock[] {
   return readyBlocks(blocks, Boolean(unfinished)).flatMap((block) => {
     if (block.overlay && !unfinished) return [];
+    if (forVisitors && !blockShows(block.props.showWhen, states)) return [];
     const drawn = drawReady(block, unfinished, forVisitors, forms);
     return [
       {
@@ -317,25 +326,29 @@ export function pageOverlaySheets(
   {
     forVisitors = false,
     forms,
+    states,
   }: {
     forVisitors?: boolean;
     /** As for pageBlocks: a form in a sheet or pop-up posts on a live page. */
     forms?: { state?: FormState | null };
+    /** As for pageBlocks: the visitor's page states (C14). */
+    states?: readonly string[];
   } = {}
 ): ReactNode[] {
-  return overlaySheets(readyBlocks(blocks, false)).map(
-    ({ overlay, blocks: inside }) => (
-      <SiteOverlay key={overlay.id} overlay={overlay}>
-        {inside.map((block) => (
-          <div
-            key={block.id}
-            data-page-block={block.id}
-            className="flex min-w-0 flex-col"
-          >
-            {drawReady(block, undefined, forVisitors, forms)}
-          </div>
-        ))}
-      </SiteOverlay>
-    )
+  const ready = readyBlocks(blocks, false).filter(
+    (block) => !forVisitors || blockShows(block.props.showWhen, states)
   );
+  return overlaySheets(ready).map(({ overlay, blocks: inside }) => (
+    <SiteOverlay key={overlay.id} overlay={overlay}>
+      {inside.map((block) => (
+        <div
+          key={block.id}
+          data-page-block={block.id}
+          className="flex min-w-0 flex-col"
+        >
+          {drawReady(block, undefined, forVisitors, forms)}
+        </div>
+      ))}
+    </SiteOverlay>
+  ));
 }

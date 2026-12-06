@@ -249,7 +249,8 @@ Page views and clicks also go to Analytics Engine
   hidden from search sends `noindex` on every page and has no sitemap (see
   [Sharing and search](#sharing-and-search)).
 - **Safety.** A strict Content Security Policy (no scripts, no forms,
-  pictures and videos from https only), HSTS and no cookies. Nothing loads
+  pictures and videos from https only), HSTS and no cookies but one a
+  visitor's own press sets for [page states](#page-states). Nothing loads
   from another site before the visitor presses it: a YouTube section's
   cover is the creator's own or a copy of YouTube's kept with the site's
   pictures when it was published (#262), never YouTube's from Google. The app's
@@ -333,10 +334,51 @@ overview), and agents read them with `list_form_answers`. A page with a
 form section asks for a Privacy policy, as any section that collects
 details (`detailsKindOf` in `src/lib/legal.ts`).
 
+## Page states
+
+A section can show or hide once a visitor has done something (C14): a
+thank-you after a form, free resources unlocked by an email, next steps
+after a booking, with a way back. ui says what a state is and which
+sections it shows (`src/system/page-state.ts` in `@levuche/ui`); the app's
+part is `src/lib/page-states.ts`.
+
+- **Setting.** Any section's "Show after a visitor action" (`showWhen`, a
+  shared look setting): a state name, as `answered`, and "Only once it’s
+  on" (`after`, the default) or "Only until it’s on" (`before`). A form
+  section's "Then turn on a state" (`setsState`) turns one on once its
+  answers are in. A link to `?state=answered` turns one on, and
+  `?state=-answered` turns it off ("Change my answers"). Names are cleaned
+  to letters, digits and dashes, at most 32 characters.
+- **Live page.** A live page runs no script, so the Worker does it. A link
+  with `?state=` comes to the Worker, which keeps the visitor's states in
+  one cookie (`page_state`, names joined by dots) and answers 303 to the
+  same address without `state`: never kept, `noindex`, nothing set for a
+  HEAD. Only states the site's pages use are kept (`siteStates`), at most
+  8, so a made-up address can't fill the cookie. A form with `setsState`
+  sets the same cookie on its 303 or its next page, only when the answers
+  were taken. `pageBlocks` leaves out, for visitors, every section whose
+  `showWhen` says it doesn't show (`blockShows`).
+- **The cookie.** Set only by the visitor's own press or send, and only to
+  draw the page they asked for: functional, so it needs no consent. It
+  holds names of states, never answers or who the visitor is. `HttpOnly`,
+  `SameSite=Lax`, `Secure` on https, kept 180 days, and only on the site's
+  own address (its path on the dev host). Stats never read it.
+- **Caching.** A request with no `page_state` cookie and no `?state=` is
+  answered exactly as before, without loading ui's state rules. A visitor
+  with states gets `Cache-Control: private`, `Vary: User-Agent, Cookie` and
+  an ETag ending `-s<states>`. The data centre keeps one copy per set of
+  states the site uses (`&s=` on the cache key), never shared with a
+  visitor without them.
+- **Editor.** The editor shows every section, with a line under its name:
+  "Shows only once “answered” is on", or a form's "Turns on “answered” once
+  sent". The private preview link shows the page as a new visitor sees it,
+  or in the states its own `?state=` names, kept nowhere.
+
 ## Page stats
 
-Creator pages run no scripts and set no cookies, so their visitors need no
-cookie banner: no Sentry, GA4, Clarity, Crisp or other tag goes on them.
+Creator pages run no scripts and set no cookies but the page-state cookie a
+visitor's own press sets (see [Page states](#page-states)), so their
+visitors need no cookie banner: no Sentry, GA4, Clarity, Crisp or other tag goes on them.
 Views and clicks are counted by the sites Worker itself, which sees every
 request, in Workers Analytics Engine (#167). The reading side, views on the
 overview, comes with #27.

@@ -49,6 +49,7 @@ import {
   SENT_QUERY,
   type FormState,
 } from '../../src/lib/forms.ts';
+import { hasStateCookie, STATE_QUERY } from '../../src/lib/page-state-names.ts';
 
 export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv {
   DB: D1Database;
@@ -131,6 +132,8 @@ export interface Renderer {
     form?: FormState | null;
     /** Where the page sends the visitor on to at once: a form's next link. */
     refresh?: string;
+    /** The visitor's page states (C14): which sections they see. */
+    states?: readonly string[];
   }): string | Promise<string>;
   /** One of the site's policies on a page of its own, at `/{slug}` (#10). */
   policy(input: {
@@ -532,6 +535,44 @@ export async function serve(
       });
   };
 
+  // The visitor's page states (C14), kept in a cookie on the site's address:
+  // which sections they see. None for nearly everyone, and then the page is
+  // drawn and kept exactly as before, without loading @levuche/ui's state
+  // rules at all.
+  const cookie = request.headers.get('Cookie');
+  const stateLink = !post && url.searchParams.has(STATE_QUERY);
+  const stateTools =
+    post || stateLink || hasStateCookie(cookie)
+      ? await import('../../src/lib/page-states.ts')
+      : null;
+  const states = stateTools?.visitorStates(cookie) ?? [];
+
+  // A link to ?state=name (or ?state=-name, the way back) turns a page state
+  // on or off for this visitor, then goes on to the page without it. Only
+  // states the site uses are kept. Never kept, and not a view: the page it
+  // goes on to is.
+  if (stateLink && stateTools) {
+    const redirect = new Headers(
+      headers(env, 'text/plain', {
+        ...NO_CACHE,
+        Location: stateTools.withoutStateLink(url),
+        'X-Robots-Tag': 'noindex',
+      })
+    );
+    // A HEAD (a link preview reading the address) changes nothing.
+    if (!head) {
+      const snapshot = await versionSnapshot(env.DB, live.siteId, version);
+      const next = stateTools.followStateLink(
+        url,
+        states,
+        stateTools.siteStates(snapshot?.pages ?? [])
+      );
+      if (next)
+        redirect.append('Set-Cookie', stateTools.stateCookie(next, site.base));
+    }
+    return new Response(null, { status: 303, headers: redirect });
+  }
+
   // A form section's send (C7): checked, kept and passed on, then the page
   // again, drawn for this visitor alone and never kept.
   if (post) {
@@ -560,13 +601,27 @@ export async function serve(
         status: outcome.status,
         headers: headers(env, 'text/plain', NO_CACHE),
       });
+    // A form that turns on a page state (C14) keeps it for this visitor.
+    const sets =
+      outcome.kind === 'sent' || outcome.kind === 'next'
+        ? outcome.setsState
+        : undefined;
+    const nowStates =
+      sets && stateTools ? stateTools.withFormState(states, sets) : states;
+    const keep = (init: Headers) => {
+      if (sets && stateTools)
+        init.append('Set-Cookie', stateTools.stateCookie(nowStates, site.base));
+      return init;
+    };
     if (outcome.kind === 'sent')
       return new Response(null, {
         status: 303,
-        headers: headers(env, 'text/plain', {
-          ...NO_CACHE,
-          Location: outcome.location,
-        }),
+        headers: keep(
+          headers(env, 'text/plain', {
+            ...NO_CACHE,
+            Location: outcome.location,
+          })
+        ),
       });
     const page = snapshot.pages.find((one) => one.path === site.path)!;
     const picture = await sitePicture(snapshot, site, page);
@@ -584,12 +639,15 @@ export async function serve(
         policies,
         form: outcome.state,
         refresh: outcome.kind === 'next' ? outcome.next : undefined,
+        states: nowStates,
       }),
       outcome.kind === 'next' ? 200 : outcome.status,
-      headers(env, 'text/html; charset=utf-8', {
-        ...NO_CACHE,
-        'X-Robots-Tag': 'noindex',
-      })
+      keep(
+        headers(env, 'text/html; charset=utf-8', {
+          ...NO_CACHE,
+          'X-Robots-Tag': 'noindex',
+        })
+      )
     );
   }
 
@@ -668,11 +726,16 @@ export async function serve(
   // Each version is drawn once per data centre and browser kind, then kept:
   // a publish or a rollback changes the version, so the old copy is never
   // asked for again. Hiding the site from search gets its own copy.
-  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}-${env.BUILD_ID ?? 'dev'}"`;
+  // A visitor with page states (C14) gets the copy drawn for those states,
+  // which is theirs alone: never kept by anyone between them and the site.
+  const stateTag = states.length ? `-s${[...states].sort().join('.')}` : '';
+  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
   const pageHeaders = headers(env, 'text/html; charset=utf-8', {
-    'Cache-Control': 'public, max-age=0, must-revalidate',
+    'Cache-Control': states.length
+      ? 'private, max-age=0, must-revalidate'
+      : 'public, max-age=0, must-revalidate',
     ETag: etag,
-    Vary: 'User-Agent',
+    Vary: states.length ? 'User-Agent, Cookie' : 'User-Agent',
   });
 
   if (site.path === 'sitemap.xml') {
@@ -709,8 +772,17 @@ export async function serve(
     return new Response(null, { status: 304, headers: pageHeaders });
   }
 
+  // The data centre keeps one copy for each set of states the site uses;
+  // a name it doesn't use draws nothing different, so it gets no copy.
+  const keptStates = states.length
+    ? await versionSnapshot(env.DB, live.siteId, version).then((snapshot) =>
+        stateTools!
+          .siteStates(snapshot?.pages ?? [])
+          .filter((name) => states.includes(name))
+      )
+    : [];
   const key = new Request(
-    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}`
+    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
   );
   const kept = fresh ? undefined : await cache?.match(key);
   if (kept) {
@@ -763,6 +835,7 @@ export async function serve(
         sharePicture,
         policies,
         form: sentForm ? { blockId: sentForm, status: 'sent' } : null,
+        states: keptStates,
       })
     : await render.policy({
         site,

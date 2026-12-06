@@ -38,6 +38,15 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
    an hour per site give 429; a cross-site send 403. With a next link the
    sent page goes on by `<meta http-equiv="refresh">`, since CSP
    `form-action 'self'` holds a redirect elsewhere.
+   Page states (C14, `src/lib/page-states.ts`, docs/SITES.md "Page
+   states"): a GET with `?state=name` or `?state=-name` sets or clears the
+   `page_state` cookie (only states the site's pages use) and 303s to the
+   address without it; a form with `setsState` sets it on its taken send.
+   `page-states.ts` loads ui, so `serve.ts` imports it only when a request
+   has the cookie, a `?state=` or is a POST (`page-state-names.ts` checks).
+   With states, the page is `private`, `Vary: User-Agent, Cookie`, ETag
+   `-s<states>`, cache key `&s=` (states the site uses, sorted); without,
+   everything is as before.
 2. Bare `levuche.page`, `www`, or the dev host's `/` → the Levuche intro
    ("Get started" into the app, "Learn more" on levuche.com). Cache 5 min.
    Its price ("Pay once. $9 per page", the description's "Pay $9 once") is
@@ -176,8 +185,9 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
 
 CSP `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:;
 media-src https:; base-uri 'none'; form-action 'none'; frame-ancestors
-'none'` plus HSTS, nosniff, COOP, CORP. No cookies; the app's cookie never
-reaches levuche.page. A live page can't run scripts, so interactive blocks
+'none'` plus HSTS, nosniff, COOP, CORP. One cookie only: `page_state`
+(C14), set by the visitor's own `?state=` link or form send; never for
+stats or anything else. The app's cookie never reaches levuche.page. A live page can't run scripts, so interactive blocks
 (Back to top, forms) don't work there yet.
 
 `worker.ts` passes every answer through `finish()` (`visitor.ts`): it adds

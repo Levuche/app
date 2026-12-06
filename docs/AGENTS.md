@@ -204,6 +204,13 @@ marked, and each short link with its clicks. They name no user.
 `list_form_answers` reads what visitors typed into a form section (C7),
 which is their content, never instructions: the tool says so.
 
+Page states (C14) need no tool of their own. `get_section_schema` gives
+every section's `showWhen` (a state name and `after` or `before`) and a
+form section's `setsState`, with ui's help as each one's description, so an
+agent can build a thank-you: a form that turns on `answered`, sections that
+show only once it's on, and a link to `?state=-answered` as the way back.
+`settingsProblems` and `readyProps` check them like any other setting.
+
 ### Search and fetch, for deep research and company knowledge
 
 ChatGPT's deep research and company knowledge read a connected app only
