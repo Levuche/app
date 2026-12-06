@@ -207,6 +207,46 @@ test('set_design changes the look, colours, font and background as the tab does'
   assert.equal(back.design.own_colours, false);
 });
 
+test('set_design sets how sections appear and the hover, and a new look keeps the entrance', async () => {
+  const set = await call<{
+    design: Design & { entrance: string; hover: string };
+  }>(setDesign, { site_id: MINE, entrance: 'stagger', hover: 'glow' });
+  assert.equal(set.design.entrance, 'stagger');
+  assert.equal(set.design.hover, 'glow');
+  const site = await store().current();
+  assert.ok(site);
+  const saved = readDesign(await store().theme(site.id));
+  assert.equal(saved.entrance, 'stagger');
+  assert.equal(saved.hover, 'glow');
+
+  // A new look brings its own hover, and the entrance stays.
+  const looked = await call<{
+    design: Design & { entrance: string; hover: string };
+  }>(setDesign, { site_id: MINE, look: 'clean' });
+  assert.equal(looked.design.entrance, 'stagger');
+  assert.equal(looked.design.hover, 'lift');
+
+  // None takes the entrance off the saved theme.
+  const still = await call<{ design: Design & { entrance: string } }>(
+    setDesign,
+    { site_id: MINE, entrance: 'none' }
+  );
+  assert.equal(still.design.entrance, 'none');
+  assert.equal(readDesign(await store().theme(site.id)).entrance, undefined);
+
+  const { choices } = await call<{
+    choices: { entrances: { entrance: string }[]; hovers: { hover: string }[] };
+  }>(getDesign, { site_id: MINE });
+  assert.deepEqual(
+    choices.entrances.map((one) => one.entrance),
+    ['none', 'fade', 'rise', 'stagger']
+  );
+  assert.deepEqual(
+    choices.hovers.map((one) => one.hover),
+    ['lift', 'tint', 'zoom', 'glow', 'none']
+  );
+});
+
 test("set_design refuses what the Design tab doesn't offer, and saves nothing", async () => {
   const site = await store().current();
   assert.ok(site);
@@ -222,6 +262,8 @@ test("set_design refuses what the Design tab doesn't offer, and saves nothing", 
     { site_id: MINE, own_colours: true },
     { site_id: MINE, background: 'picture' },
     { site_id: MINE, colour: '#000000' },
+    { site_id: MINE, entrance: 'spin' },
+    { site_id: MINE, hover: 'shake' },
   ])
     await fails(setDesign, input, 'invalid_arguments');
   assert.deepEqual(await store().theme(site.id), before);

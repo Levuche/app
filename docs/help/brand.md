@@ -93,6 +93,19 @@ under **Your own fonts**, give it a name, pick its weight and press **Add
 the font**. Add a file for each weight and style, or one variable font for
 every weight. Only upload a font you're allowed to use on the web.
 
+## Movement
+
+- **How sections appear**: **Already there** (the default), **Fade in**,
+  **Rise**, or **One after another**, where your sections rise in from the
+  top down. It plays once as your page opens, in under a second and a half.
+  A section with its own **When it appears** keeps that one.
+- **Links and cards under the pointer**: **Lift**, **Deepen the colour**,
+  **Zoom the picture**, **Glow** or **Stay still**. Each look comes with
+  one; pick another and it stays until you pick a new look. A section can
+  pick its own under **Under the pointer**.
+- Nothing moves for visitors who ask their phone or computer for less
+  motion.
+
 ## Layout on tablets and computers
 
 Choose **Profile beside the rest** or **One column**. On phones,

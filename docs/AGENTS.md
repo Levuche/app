@@ -117,7 +117,7 @@ never reads the dashboard's cookie.
 | `upload_picture`          | `sites:edit`    | Keeps a picture with the site's own: its file, or an address                                                                         |
 | `read_link_card`          | `sites:edit`    | A link's title, description, picture and icon for a card                                                                             |
 | `get_design`              | `sites:read`    | The design, each page's layout, sharing words, every choice                                                                          |
-| `set_design`              | `sites:edit`    | Look, light or dark, two colours, fonts for words and headings, text size, page background                                           |
+| `set_design`              | `sites:edit`    | Look, light or dark, two colours, fonts for words and headings, text size, page background, how sections appear, hover               |
 | `upload_font`             | `sites:edit`    | Keeps a font file (WOFF2, WOFF, TTF or OTF) and adds it to the design's own fonts                                                    |
 | `set_page_layout`         | `sites:edit`    | A page beside (profile column) or in one column                                                                                      |
 | `set_sharing`             | `sites:edit`    | Search and sharing title and description, link tagging                                                                               |

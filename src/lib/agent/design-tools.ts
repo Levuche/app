@@ -1,7 +1,8 @@
 // The tools an AI agent changes a site's design and page settings with
 // (docs/AGENTS.md): the Design tab's choices (a ready-made look, light or
 // dark, two colours, fonts for words and headings, a text size, a page
-// background, and fonts the creator uploads), a page's layout on bigger
+// background, fonts the creator uploads, how the page moves), a page's
+// layout on bigger
 // screens, and the search and sharing words. Each one does what the editor
 // does, through the same helpers in src/lib/design.ts, and checks strictly:
 // a value the editor doesn't offer is an error the agent can fix. All of it
@@ -25,10 +26,14 @@ import {
 } from '@levuche/ui';
 import type { AgentChange } from '../db.ts';
 import {
+  DESIGN_ENTRANCES,
   DESIGN_FONTS,
+  DESIGN_HOVERS,
   DESIGN_SCHEMES,
   designBodyFont,
   designColors,
+  designEntrance,
+  designHover,
   designFont,
   designLayers,
   designFontChoices,
@@ -55,10 +60,12 @@ import {
   withAccent,
   withBackground,
   withBodyFont,
+  withEntrance,
   withFont,
   withGlowCorner,
   withGradientAngle,
   withHeadingFont,
+  withHover,
   withLook,
   withLookColors,
   withPageBackground,
@@ -153,6 +160,11 @@ const CHOICES = {
     name: label,
   })),
   glow_corners: ids(GLOW_CORNERS),
+  entrances: DESIGN_ENTRANCES.map(({ id, hint }) => ({
+    entrance: id,
+    shows: hint,
+  })),
+  hovers: DESIGN_HOVERS.map(({ id, hint }) => ({ hover: id, shows: hint })),
   layouts: [
     {
       layout: 'beside',
@@ -221,6 +233,8 @@ function designAnswer(design: PageDesign) {
     ...(designLayers(design)
       ? { background_layers: designLayers(design) }
       : {}),
+    entrance: designEntrance(design),
+    hover: designHover(design),
   };
 }
 
@@ -285,7 +299,7 @@ export const getDesign = defineMcpTool<never, AgentContext>({
   name: 'get_design',
   title: 'Read a site’s design',
   description:
-    'Reads the site’s design as the editor’s Design tab shows it (look, light or dark, fonts, text size, colours, page background), each page’s layout, the home page’s search and sharing words, and every choice set_design, set_page_layout and set_sharing take.',
+    'Reads the site’s design as the editor’s Design tab shows it (look, light or dark, fonts, text size, colours, page background, how sections appear and what links do under the pointer), each page’s layout, the home page’s search and sharing words, and every choice set_design, set_page_layout and set_sharing take.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -326,7 +340,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
   name: 'set_design',
   title: 'Change a site’s design',
   description:
-    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, fonts and shapes; colours and fonts sent with it go over it. Colours stay readable: words are moved just enough to read on them. Saved in the draft; the creator publishes. Call get_design for the choices.',
+    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, fonts, shapes and hover; colours and fonts sent with it go over it, so send hover after look if you want both. entrance (how sections appear as the page opens) stays across looks; it and hover are always still for visitors who ask for less motion. Colours stay readable: words are moved just enough to read on them. Saved in the draft; the creator publishes. Call get_design for the choices.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -395,6 +409,18 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         enum: GRADIENT_ANGLES.map((one) => one.angle),
       },
       glow_corner: { type: 'string', enum: ids(GLOW_CORNERS) },
+      entrance: {
+        type: 'string',
+        enum: ids(DESIGN_ENTRANCES),
+        description:
+          'How the page’s sections appear as it opens: none, fade, rise, or stagger (one after another, top to bottom). Once, in under a second and a half. A section with its own look motion keeps it.',
+      },
+      hover: {
+        type: 'string',
+        enum: ids(DESIGN_HOVERS),
+        description:
+          'What links and linked cards do under the pointer and on tap: lift, tint, zoom (the picture grows), glow or none. A section’s look hover wins over it.',
+      },
     },
     required: ['site_id'],
     additionalProperties: false,
@@ -426,6 +452,8 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'picture_position',
       'gradient_angle',
       'glow_corner',
+      'entrance',
+      'hover',
     ]);
     const site = await openSite(ctx, sent.site_id, true);
     const before = readDesign(await site.store.theme(site.site.id));
@@ -497,6 +525,14 @@ export const setDesign = defineMcpTool<never, AgentContext>({
               typeof layer === 'object' && layer !== null && 'type' in layer
           )),
       'background_layers is a list of layers, each with its type.'
+    );
+    check(
+      !has('entrance') || oneOf(ids(DESIGN_ENTRANCES), sent.entrance),
+      'entrance is none, fade, rise or stagger.'
+    );
+    check(
+      !has('hover') || oneOf(ids(DESIGN_HOVERS), sent.hover),
+      'hover is lift, tint, zoom, glow or none.'
     );
     if (problems.length) invalid(problems, 'The design');
 
@@ -645,6 +681,17 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       design = withGlowCorner(
         design,
         sent.glow_corner as (typeof GLOW_CORNERS)[number]['id']
+      );
+
+    if (has('entrance'))
+      design = withEntrance(
+        design,
+        sent.entrance as (typeof DESIGN_ENTRANCES)[number]['id']
+      );
+    if (has('hover'))
+      design = withHover(
+        design,
+        sent.hover as (typeof DESIGN_HOVERS)[number]['id']
       );
 
     const saved = readDesign(design);

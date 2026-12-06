@@ -12,7 +12,9 @@ import {
   lookTheme,
   MAX_FONT_FACES,
   MIN_DIM,
+  PAGE_MOTION_SETTINGS,
   SITE_CARD_STYLES,
+  SITE_ENTRANCES,
   SITE_FONTS,
   SITE_HOVERS,
   SITE_LOOK_NAMES,
@@ -27,7 +29,9 @@ import {
   type ImageBackground,
   type PageBackground,
   type SiteColors,
+  type SiteEntrance,
   type SiteFontFace,
+  type SiteHover,
   type SiteLookName,
   type SiteScheme,
   type SiteTextSize,
@@ -340,6 +344,8 @@ export function readDesign(raw: unknown): PageDesign {
   if (cards) design.cards = cards;
   const hover = oneOf(SITE_HOVERS, raw.hover);
   if (hover) design.hover = hover;
+  const entrance = oneOf(SITE_ENTRANCES, raw.entrance);
+  if (entrance && entrance !== 'none') design.entrance = entrance;
   for (const key of ['font', 'displayFont', 'headingFont'] as const) {
     const value = raw[key];
     if (typeof value === 'string' && isSafeFont(value)) design[key] = value;
@@ -442,6 +448,8 @@ export function withLook(design: PageDesign, look: SiteLookName): PageDesign {
   // stay, as neither is part of a look (C11).
   if (design.fonts) next.fonts = design.fonts;
   if (design.textSize) next.textSize = design.textSize;
+  // How sections appear isn't part of a look, so it stays (C12).
+  if (design.entrance) next.entrance = design.entrance;
   return design.background
     ? fitBackground({ ...next, background: design.background })
     : next;
@@ -1163,6 +1171,75 @@ export function withGradientAngle(
     type: 'gradient';
   };
   return { ...design, background: { ...background, angle } };
+}
+
+const [ENTRANCE_SETTING, HOVER_SETTING] = PAGE_MOTION_SETTINGS;
+
+const ENTRANCE_HINTS: Record<SiteEntrance, string> = {
+  none: 'Sections are simply there when the page opens.',
+  fade: 'Every section fades in as the page opens.',
+  rise: 'Every section fades in and rises a little.',
+  stagger: 'Sections rise in one after another, top to bottom.',
+};
+
+/**
+ * How the page's sections appear as it opens (C12, SiteTheme.entrance).
+ * Under a second and a half, once, and never for visitors who ask for less
+ * motion; a section with its own entrance keeps it.
+ */
+export const DESIGN_ENTRANCES = SITE_ENTRANCES.map((id) => ({
+  id,
+  label: ENTRANCE_SETTING.optionLabels[id],
+  hint: ENTRANCE_HINTS[id],
+}));
+
+const HOVER_HINTS: Record<SiteHover, string> = {
+  lift: 'They rise a little, and press in on tap.',
+  tint: 'Their colour deepens a little.',
+  zoom: 'The picture inside grows a little.',
+  glow: 'A line and a soft glow in the button colour.',
+  none: 'They stay as they are.',
+};
+
+/**
+ * What links and linked cards do under the pointer, on tap and from a
+ * keyboard (SiteTheme.hover). Nothing moves for visitors who ask for less
+ * motion; colour changes stay.
+ */
+export const DESIGN_HOVERS = SITE_HOVERS.map((id) => ({
+  id,
+  label: HOVER_SETTING.optionLabels[id],
+  hint: HOVER_HINTS[id],
+}));
+
+/** How the page's sections appear as it opens; none if it never picked one. */
+export function designEntrance(design: PageDesign): SiteEntrance {
+  return design.entrance ?? 'none';
+}
+
+/** The design with its sections appearing another way; none leaves it out. */
+export function withEntrance(
+  design: PageDesign,
+  entrance: SiteEntrance
+): PageDesign {
+  const next: PageDesign = { ...design };
+  if (entrance === 'none') delete next.entrance;
+  else next.entrance = entrance;
+  return next;
+}
+
+/** What links do under the pointer: the design's own, else its look's. */
+export function designHover(design: PageDesign): SiteHover {
+  return design.hover ?? baseOf(design).hover ?? 'lift';
+}
+
+/**
+ * The design with links doing something else under the pointer. Kept as
+ * the design's own, so it shows even where the look picks another; a new
+ * look brings its own again.
+ */
+export function withHover(design: PageDesign, hover: SiteHover): PageDesign {
+  return { ...design, hover };
 }
 
 /**
