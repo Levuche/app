@@ -28,6 +28,7 @@ import {
   SaveContact,
   SectionHeading,
   SiteImage,
+  SiteOverlay,
   SocialCard,
   SocialIcons,
   SoundCloudEmbed,
@@ -43,14 +44,17 @@ import {
 } from '@levuche/ui';
 import type { ComponentProps, ComponentType, ReactNode } from 'react';
 import {
-  blockPanel,
   isSellingBlock,
-  readyProps,
   sectionHeading,
   type EditorBlockType,
 } from '@/lib/blocks';
 import type { Block } from '@/lib/db';
 import { linkRowHref } from '@/lib/link-rows';
+import {
+  overlaySheets,
+  readyBlocks,
+  type ReadyBlock,
+} from '@/lib/page-overlays';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
 /** An icon that fits a link's address, for social icons and link rows. */
@@ -127,6 +131,7 @@ const LOOK_KEYS = [
   'tag',
   'hideOn',
   'hover',
+  'overlay',
 ] as const;
 
 const linkRow = (href: string, props: Record<string, unknown>) => {
@@ -217,12 +222,49 @@ const notOnSale = (props: Record<string, unknown>) => (
   />
 );
 
+/** One ready block's section, as pageBlocks and the pop-ups draw it. */
+function drawReady(
+  block: ReadyBlock,
+  unfinished:
+    ((block: { id: string; missing: string[] }) => ReactNode) | undefined,
+  forVisitors: boolean
+) {
+  if (block.missing.length)
+    return unfinished?.({ id: block.id, missing: block.missing });
+  if (isSellingBlock(block.type)) return notOnSale(block.props);
+  return drawBlock(
+    block.type as EditorBlockType,
+    block.props,
+    Boolean(unfinished),
+    forVisitors
+  );
+}
+
+/**
+ * In the editor, a section that shows in a sheet or pop-up stays where it
+ * is on the page, under a line naming the pop-up, so the creator can find
+ * and change it.
+ */
+const inOverlayNote = (name: string, children: ReactNode) => (
+  <>
+    <p
+      data-in-overlay={name}
+      className="text-site-text-2 m-0 text-sm font-semibold"
+    >
+      Shows only in the pop-up a link to #{name} opens
+    </p>
+    {children}
+  </>
+);
+
 /**
  * A page's saved blocks as the grid draws them, in reading order. A block
  * that isn't filled in yet is left out, or, in the editor (`unfinished`),
  * drawn by that function instead, so the creator sees where it will go.
  * A selling section shows only in the editor for now: nothing is on sale
  * until the sale card (#189) and the buy route (#190) draw it for buyers.
+ * A section set to show in a sheet or pop-up (C6) is left off the page and
+ * drawn by pageOverlaySheets, except in the editor, where it stays in place.
  */
 export function pageBlocks(
   blocks: Pick<Block, 'id' | 'type' | 'props'>[],
@@ -237,27 +279,42 @@ export function pageBlocks(
     forVisitors?: boolean;
   } = {}
 ): SiteGridBlock[] {
-  return blocks.flatMap((block) => {
-    const panel = blockPanel(block.type);
-    if (!panel) return [];
-    if (isSellingBlock(block.type) && !unfinished) return [];
-    const { props, missing } = readyProps(block.type, block.props);
-    if (missing.length && !unfinished) return [];
+  return readyBlocks(blocks, Boolean(unfinished)).flatMap((block) => {
+    if (block.overlay && !unfinished) return [];
+    const drawn = drawReady(block, unfinished, forVisitors);
     return [
       {
         id: block.id,
-        kind: panel.kind,
-        children: missing.length
-          ? unfinished?.({ id: block.id, missing })
-          : isSellingBlock(block.type)
-            ? notOnSale(props)
-            : drawBlock(
-                block.type as EditorBlockType,
-                props,
-                Boolean(unfinished),
-                forVisitors
-              ),
+        kind: block.kind,
+        children: block.overlay ? inOverlayNote(block.overlay, drawn) : drawn,
       },
     ];
   });
+}
+
+/**
+ * The sheets and pop-ups a page's links open (C6), each holding the
+ * sections set to show in it, in page order, for CreatorPage's `overlays`.
+ * Nothing when no link opens one, so such a page draws as before. They're
+ * the browser's own dialogs, opened with no script (SiteOverlay).
+ */
+export function pageOverlaySheets(
+  blocks: Pick<Block, 'id' | 'type' | 'props'>[],
+  { forVisitors = false }: { forVisitors?: boolean } = {}
+): ReactNode[] {
+  return overlaySheets(readyBlocks(blocks, false)).map(
+    ({ overlay, blocks: inside }) => (
+      <SiteOverlay key={overlay.id} overlay={overlay}>
+        {inside.map((block) => (
+          <div
+            key={block.id}
+            data-page-block={block.id}
+            className="flex min-w-0 flex-col"
+          >
+            {drawReady(block, undefined, forVisitors)}
+          </div>
+        ))}
+      </SiteOverlay>
+    )
+  );
 }

@@ -76,7 +76,17 @@ section's look, `[data-link-row]`) instead of ui's tall empty box (#255):
 keeps the section, `null` leaves it out. A calendar links only
 `calendarEmbed(src).src`, never the pasted address (a secret
 `…/private-…/basic.ics` gives null, so no row). Covers come from the paste
-(`player-details.ts`, below the editor skill's link card notes). Foot: `SiteFooter` (CreatorPage's `footer`,
+(`player-details.ts`, below the editor skill's link card notes). Sheets
+and pop-ups (C6, `src/lib/page-overlays.ts`): a section whose look
+`overlay` names a pop-up is left off the page (`readyBlocks`), and
+`pageOverlaySheets` (CreatorPage's `overlays`, inside the theme) draws a
+ui `SiteOverlay` dialog for each that a link's `opens` asks for, holding
+those sections. It's HTML only (invoker commands and popover), so it works
+with no script. A link to a pop-up with nothing in it (or to a `/path`, as
+there's only the home page) loses `opens` and stays a plain link. The
+editor keeps such sections in place under "Shows only in the pop-up…" and
+draws no dialogs; the live page, the private preview link and the staff
+report view draw them. Foot: `SiteFooter` (CreatorPage's `footer`,
 inside the creator's theme): the creator's policy links from
 `snapshot.legal`, then small print "Made with Levuche", Levuche Terms,
 Levuche Privacy, Cookie policy (`levucheLegal(WEBSITE_URL)`: levuche.com,
