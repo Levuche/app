@@ -55,13 +55,16 @@ test('a new creator makes a site and lands on it', async ({ page }) => {
   ).toBeVisible();
   await expectNoA11yViolations(page);
 
-  // Teammates are in Settings, under More.
-  await page.goto(`/sites/${id}/settings?open=more`);
+  // Teammates have their own row in Settings, with the count (#434).
+  await page.goto(`/sites/${id}/settings?open=team`);
+  await expect(page.locator('[data-setting-row="team"] summary')).toContainText(
+    '1 person'
+  );
   await expect(
-    page.getByText(
-      'Only you work on this page. Invite someone to help edit it.'
-    )
+    page.getByText('Only you work on this page.', { exact: false })
   ).toBeVisible();
+  // The owner has no Leave: they delete the page instead.
+  await expect(page.locator('[data-leave-page]')).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Invite a teammate' })
   ).toBeEnabled();

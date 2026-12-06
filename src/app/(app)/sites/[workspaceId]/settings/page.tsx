@@ -12,6 +12,7 @@ import { requireUser } from '@/lib/buildbase';
 import { buttonClasses } from '@/lib/button';
 import { HOLD_DAYS, siteStore } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
+import { roleName } from '@/lib/permissions';
 import { LEGAL_HINTS, LEGAL_KINDS, LEGAL_LABELS, readLegal } from '@/lib/legal';
 import { packOutcome, PACKS, packsShown } from '@/lib/packs';
 import { MAX_POLICIES, policyState } from '@/lib/policies';
@@ -31,6 +32,7 @@ import {
 import { setSiteOffline } from '../actions';
 import { ChangeHandle } from '../change-handle';
 import { DeleteSite } from '../delete-site';
+import { LeavePage } from '../leave-page';
 import {
   type KindCard,
   type PageCard,
@@ -64,9 +66,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /** The rows a link can open, and the parts of More that open More. */
 type Row =
-  'name' | 'sharing' | 'links' | 'policies' | 'payment' | 'packs' | 'more';
+  | 'name'
+  | 'sharing'
+  | 'links'
+  | 'policies'
+  | 'payment'
+  | 'packs'
+  | 'team'
+  | 'more';
 const IN_MORE = [
-  'team',
   'versions',
   'private',
   'tags',
@@ -74,12 +82,6 @@ const IN_MORE = [
   'visibility',
   'delete',
 ];
-
-const ROLES: Record<string, string> = {
-  admin: 'an admin',
-  editor: 'an editor',
-  viewer: 'a viewer',
-};
 
 /** "Privacy policy, Terms and Refund policy". */
 const listed = (names: string[]) =>
@@ -222,7 +224,10 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     });
   const who = (id: string) =>
     id === user.id ? 'you' : (memberNames.get(id) ?? 'a teammate');
-  const team = memberNames.size > 1;
+  const people = memberNames.size;
+  const team = people > 1;
+  const named = roleName(role, isOwner);
+  const yourRole = /^[AEIOU]/.test(named) ? `an ${named}` : `a ${named}`;
 
   return (
     <>
@@ -364,22 +369,37 @@ export default async function SettingsPage({ params, searchParams }: Props) {
           </SettingRow>
 
           <SettingRow
+            id="team"
+            title="Team"
+            value={`${people} ${people === 1 ? 'person' : 'people'}`}
+            open={open('team')}
+          >
+            <p className="m-0">
+              {team
+                ? `You’re ${isOwner ? 'the owner' : yourRole.toLowerCase()} of this page. Admins look after everything but deleting the page, editors change and publish it, and viewers look without changing anything.`
+                : 'Only you work on this page. Invite someone to help: admins look after everything but deleting the page, editors change and publish it, and viewers look without changing anything.'}
+            </p>
+            <SiteSettingButton tab="users">
+              {team ? 'Teammates and invitations' : 'Invite a teammate'}
+            </SiteSettingButton>
+            {isOwner ? (
+              team ? (
+                <p className="text-lv-text-2 m-0">
+                  The owner stays with the page. To stop working on it, delete
+                  it instead, under More.
+                </p>
+              ) : null
+            ) : (
+              <LeavePage workspaceId={workspaceId} name={site.name} />
+            )}
+          </SettingRow>
+
+          <SettingRow
             id="more"
             title="More"
-            value="Team, earlier versions, private link, search, taking your page down and deleting it"
+            value="Earlier versions, private link, search, taking your page down and deleting it"
             open={open('more')}
           >
-            <Part id="team" title="Team">
-              <p className="m-0">
-                {team
-                  ? `You’re ${ROLES[role] ?? `a ${role}`} on this page.`
-                  : 'Only you work on this page. Invite someone to help edit it.'}
-              </p>
-              <SiteSettingButton tab="users">
-                {team ? 'Teammates' : 'Invite a teammate'}
-              </SiteSettingButton>
-            </Part>
-
             <Part id="versions" title="Earlier versions">
               <EarlierVersions
                 workspaceId={workspaceId}

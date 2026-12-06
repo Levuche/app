@@ -6,7 +6,10 @@ its billing. The app's database keeps the site itself: its handle, status,
 pages and versions ([DATABASE.md](DATABASE.md)), under the workspace's id.
 
 A creator can have several sites and switch between them; teammates invited
-to a workspace work on that site with the role they were given.
+to a workspace work on that site with the role they were given. The team
+is changed in Buildbase's own members screen (Settings → Team, #434), themed
+with the SDK's CSS rather than rebuilt; Levuche adds only the row's count and
+Leave, which Buildbase checks again.
 
 ## Addresses
 
@@ -15,7 +18,7 @@ to a workspace work on that site with the role they were given.
 | `/`                              | No sites: on to `/new`. One site: on to it. More: the list of sites.                      |
 | `/new`                           | Make a site: its name and its handle on levuche.page.                                     |
 | `/sites/<workspace id>`          | The site's Home: status, the next step, link and Share. "Page not found" for non-members. |
-| `/sites/<workspace id>/settings` | The site's Settings: name, sharing, policies, payment, and More.                          |
+| `/sites/<workspace id>/settings` | The site's Settings: name, sharing, policies, payment, team, and More.                    |
 
 ## Making a site
 
