@@ -199,6 +199,7 @@ const LOOK_NAMES = [
   'surface',
   'tag',
   'hideOn',
+  'overlay',
 ];
 
 /** Keeps the fields the panel can show, inside groups and lists too. */
