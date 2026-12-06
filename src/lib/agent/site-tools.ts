@@ -4,7 +4,7 @@
 // siteAccess like every tool. The reads change nothing; read_link_card only
 // keeps the pictures it finds, as the editor does, so it needs sites:edit.
 import { defineMcpTool, McpToolError } from '@buildbase/sdk/mcp';
-import { listFormAnswers } from '../forms.ts';
+import { ANSWERS_VIEW, listFormAnswers } from '../forms.ts';
 import { siteAddress } from '../handle.ts';
 import { linkCardDetails } from '../link-card-details.ts';
 import { canFetchLink } from '../link-details.ts';
@@ -123,7 +123,13 @@ export const listFormAnswersTool = defineMcpTool<never, AgentContext>({
       throw new McpToolError('before is a sent_at time.', {
         code: 'invalid_arguments',
       });
-    const { site } = await openSite(ctx, site_id);
+    const { site, can } = await openSite(ctx, site_id);
+    // Visitors' answers are the page's audience: owner and admins only.
+    if (!can(ANSWERS_VIEW))
+      throw new McpToolError(
+        'Only the owner and admins of this page can read its answers.',
+        { code: 'forbidden' }
+      );
     const answers = await listFormAnswers(ctx.custom.db, site.id, {
       limit: limit as number | undefined,
       before: before as string | undefined,

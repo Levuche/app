@@ -320,6 +320,10 @@ live page (`sites/src/forms.ts`):
   and posted to the webhook, but not emailed. The webhook is an https
   address on the open web only (`canFetchLink`). No redirect is followed,
   and it gets 5 seconds. How each went is noted on the row.
+- **Who sees them.** Answers are the page's audience (docs/ROLES.md): the
+  Answers tab and `list_form_answers` need `app:audience:view`, and only
+  `app:audience:manage` sets or changes a form's webhook, in the editor
+  (`saveBlock`) and through agents. Editors build the form itself.
 - **After.** With no `next` link, the visitor goes on (303) to
   `?sent=<block id>`. That page shows the form's thank-you, drawn for them
   alone: never cached or counted, and `noindex`. With `next`, the Worker
