@@ -127,3 +127,68 @@ test('a service that is slow or fails gives nothing', async () => {
     null
   );
 });
+
+test('a profile’s short Share link gives the profile, without its query (#12)', async () => {
+  const { fetch, asked } = web({
+    'https://pin.it/1AbCdEf': to(
+      'https://api.pinterest.com/url_shortener/1AbCdEf/redirect/',
+      301
+    ),
+    'https://api.pinterest.com/url_shortener/1AbCdEf/redirect/': to(
+      'https://www.pinterest.com/riyabakes/?invite_code=abc&sender=123'
+    ),
+    'https://www.facebook.com/share/1AbCdEfGh/': to(
+      'https://www.facebook.com/riya.bakes?mibextid=ZbWKwL&rdid=abc'
+    ),
+    'https://m.facebook.com/share/2AbCdEfGh/': page(
+      '<link rel="canonical" href="https://www.facebook.com/riya.bakes/">'
+    ),
+  });
+  assert.equal(
+    await openShareLink('https://pin.it/1AbCdEf', { fetch }),
+    'https://www.pinterest.com/riyabakes/'
+  );
+  assert.equal(
+    await openShareLink('https://www.facebook.com/share/1AbCdEfGh/', {
+      fetch,
+    }),
+    'https://www.facebook.com/riya.bakes'
+  );
+  assert.equal(
+    await openShareLink('https://m.facebook.com/share/2AbCdEfGh/', { fetch }),
+    'https://www.facebook.com/riya.bakes/'
+  );
+  // The profile itself isn't fetched: the address is enough.
+  assert.ok(!asked.some((url) => url.includes('riyabakes/?')));
+});
+
+test('a profile’s short link that leads to a pin, a post or a sign-in gives nothing', async () => {
+  const { fetch } = web({
+    'https://pin.it/2AbCdEf': to('https://www.pinterest.com/pin/123456789012/'),
+    'https://www.pinterest.com/pin/123456789012/': page('<title>A pin</title>'),
+    'https://www.facebook.com/share/3AbCdEfGh/': to(
+      'https://www.facebook.com/login/?next=https%3A%2F%2Fwww.facebook.com%2Fshare%2F3AbCdEfGh%2F'
+    ),
+    'https://www.facebook.com/login/?next=https%3A%2F%2Fwww.facebook.com%2Fshare%2F3AbCdEfGh%2F':
+      page('<title>Log in</title>'),
+    'https://www.facebook.com/share/4AbCdEfGh/': to(
+      'https://www.instagram.com/riya.bakes/'
+    ),
+  });
+  for (const link of [
+    'https://pin.it/2AbCdEf',
+    'https://www.facebook.com/share/3AbCdEfGh/',
+    // Another platform's profile isn't this one's.
+    'https://www.facebook.com/share/4AbCdEfGh/',
+  ])
+    assert.equal(await openShareLink(link, { fetch }), null, link);
+  // A post's Share link isn't opened at all: it never leads to a profile.
+  const none = web({});
+  assert.equal(
+    await openShareLink('https://www.facebook.com/share/p/1AbCdEfGh/', {
+      fetch: none.fetch,
+    }),
+    null
+  );
+  assert.deepEqual(none.asked, []);
+});
