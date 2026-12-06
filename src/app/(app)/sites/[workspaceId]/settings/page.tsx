@@ -21,6 +21,7 @@ import { shortLinkStore } from '@/lib/short-link-store';
 import { clicksText, shortLinkAddress } from '@/lib/short-links';
 import { appUrl } from '@/lib/site';
 import { database, getSite, listAddOns, SITE_EDIT } from '@/lib/sites';
+import { BIO_PLACES, bioAddress } from '@/lib/bio-links';
 import { qrDataAddress } from '@/lib/qr-codes';
 import { setSiteOffline } from '../actions';
 import { ChangeHandle } from '../change-handle';
@@ -39,6 +40,7 @@ import {
 } from '../sharing-settings';
 import { packsValue, SectionPacks } from '../section-packs';
 import { ShortLinks } from '../short-links';
+import { BioLinks } from '../bio-links';
 import { EarlierVersions, PrivateLink } from '../versions';
 
 type Props = {
@@ -58,7 +60,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /** The rows a link can open, and the parts of More that open More. */
 type Row =
-  'name' | 'sharing' | 'links' | 'policies' | 'payment' | 'packs' | 'more';
+  | 'name'
+  | 'sharing'
+  | 'links'
+  | 'bio-links'
+  | 'policies'
+  | 'payment'
+  | 'packs'
+  | 'more';
 const IN_MORE = [
   'team',
   'versions',
@@ -194,6 +203,11 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     // Copy keeps the plain address.
     return { ...link, address: at, qr: qrDataAddress(at) };
   });
+  // Links for your bios (#462): the address tagged for each place.
+  const bioLinks = BIO_PLACES.map((place) => {
+    const href = bioAddress(address, place);
+    return { id: place.id, name: place.name, href, qr: qrDataAddress(href) };
+  });
   const clicks = links.reduce((sum, link) => sum + link.clicks, 0);
 
   const asked = first(query.open) ?? '';
@@ -297,6 +311,15 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               live={live}
               links={links}
             />
+          </SettingRow>
+
+          <SettingRow
+            id="bio-links"
+            title="Links for your bios"
+            value={`${bioLinks.length} ready to copy`}
+            open={open('bio-links')}
+          >
+            <BioLinks address={address} links={bioLinks} />
           </SettingRow>
 
           <SettingRow

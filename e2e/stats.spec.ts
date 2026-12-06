@@ -292,6 +292,9 @@ test('a new page says how to get visits; 12 months come from the daily totals', 
   await expect(
     empty.getByRole('link', { name: 'Short links and QR codes' })
   ).toHaveAttribute('href', `/sites/${id}/settings?open=links#links`);
+  await expect(
+    empty.getByRole('link', { name: 'Links for your bios' })
+  ).toHaveAttribute('href', `/sites/${id}/settings?open=bio-links#bio-links`);
   await expect(page.locator('[data-stats-csv]')).toHaveCount(0);
   await expectNoA11yViolations(page);
 

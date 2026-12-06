@@ -30,6 +30,7 @@
 // kept on their device. Count with SUM(_sample_interval), never COUNT().
 
 import { isCountedVisit } from '../../src/lib/short-links.ts';
+import { cleanTag } from '../../src/lib/clean-tag.ts';
 import { VIA_PARAM } from '../../src/lib/visit-marks.ts';
 
 /** What the Worker needs of the binding (`AnalyticsEngineDataset`). */
@@ -158,22 +159,9 @@ export const UTM_KEYS = [
 ] as const;
 export type Utm = Record<(typeof UTM_KEYS)[number], string>;
 
-/**
- * One tracking tag's value as it may be kept: lowercased, trimmed, at most
- * 64 characters of letters, digits, space and . _ - + / :. A value that
- * looks like it names a person (an email address) or a device or a
- * subscriber (a long id) is replaced by '(id)', never kept.
- */
-export function cleanTag(value: string | null | undefined): string {
-  if (!value) return '';
-  const v = value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
-  if (!v) return '';
-  if (v.includes('@')) return '(id)';
-  // A run of 16+ hex digits or a uuid: a subscriber, click or device id.
-  if (/[0-9a-f]{16,}/.test(v.replace(/-/g, '')) && /\d/.test(v)) return '(id)';
-  if (/\d{9,}/.test(v)) return '(id)';
-  return v.replace(/[^\p{L}\p{N} ._\-+/:]/gu, '').slice(0, 64);
-}
+// cleanTag lives in src/lib/clean-tag.ts: the app's bio links (#462)
+// clean what creators type with the same rules.
+export { cleanTag };
 
 /** A query parameter by name in any case (UTM_Source shows up). */
 function param(url: URL, name: string): string | null {
