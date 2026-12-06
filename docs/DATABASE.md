@@ -53,8 +53,10 @@ copied in, by their request key ([AGENTS.md](AGENTS.md)), and
 `0017_selling.sql` for selling's records and switches (#186),
 `0018_terms_fee_versions.sql` for the fee kept with a Seller terms consent
 (#198), `0019_video_covers.sql` for the copies of YouTube's covers kept
-at publish (#262), and `0022_billing_events.sql` for Buildbase's billing
-events and a page's billing hold (#282, [SITES.md](SITES.md#billing-events)):
+at publish (#262), `0020_form_answers.sql` for the answers a form
+section takes on a live page (C7), and `0022_billing_events.sql` for
+Buildbase's billing events and a page's billing hold (#282,
+[SITES.md](SITES.md#billing-events)):
 
 | Table                | One row per                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -85,6 +87,7 @@ events and a page's billing hold (#282, [SITES.md](SITES.md#billing-events)):
 | `ops_flags`          | the team's switch for every page at once: today only `selling`, the kill switch (off until turned on)                                                    |
 | `selling_switches`   | flip of the kill switch or of a page's place in the selling pilot: which, to what, who and when; insert-only                                             |
 | `video_covers`       | site and YouTube video: the copy of YouTube's cover a live page shows when the creator gave none (#262)                                                  |
+| `form_answers`       | visitor's send through a form section: page, block, live version, the checked answers, how passing them on went; no IP or cookie (C7)                    |
 | `billing_events`     | Buildbase billing event, by its id: name, workspace, site, add-on feature, reason and what the app did; replays change nothing; insert-only (#282)       |
 
 A site's status is one of `unpublished`, `live`, `offline` (taken down by
@@ -99,7 +102,7 @@ Deleting a site (#26) sets it `deleted` at once and keeps everything for
 30 days (`RESTORE_DAYS`), its address included, so it can be brought back
 with the status it had. After that, `purgeDeletedSites`
 (`src/lib/delete-site.ts`) removes its pages, blocks, layouts, versions,
-pictures (rows and R2 bytes), upload addresses, kept video covers, reports, policies and short links, and deletes its
+pictures (rows and R2 bytes), upload addresses, kept video covers, reports, policies, short links and form answers, and deletes its
 handle, so the address is free. The `sites` row stays, emptied, with
 `purged_at` set, so the moderation log keeps its history. There's no
 scheduled job: a site's overview calls it after answering, a few sites at a

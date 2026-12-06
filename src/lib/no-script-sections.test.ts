@@ -12,6 +12,7 @@ const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { OFFERED_BLOCKS, blockPanel, readyProps } = await import('./blocks.ts');
 const { noScriptProblems } = await import('../test/no-script.ts');
+const { visitorFormProps } = await import('./forms.ts');
 
 type Field = import('@levuche/ui').SettingField;
 
@@ -158,7 +159,13 @@ function liveHtml(type: string, props: Record<string, unknown>) {
   const Component = (ui as unknown as Record<string, unknown>)[
     info.component
   ] as Parameters<typeof createElement>[0];
-  return renderToStaticMarkup(createElement(Component, ready.props));
+  // A form section posts to its own page on a live page (C7), as
+  // pageBlocks gives it there.
+  const live =
+    type === 'form-section'
+      ? { ...ready.props, ...visitorFormProps('b1') }
+      : ready.props;
+  return renderToStaticMarkup(createElement(Component, live));
 }
 
 /*
@@ -178,6 +185,8 @@ test('the no-script check finds presses without a link and controls that need a 
     '<a href="#faq">Questions</a>',
     '<a href="data:text/vcard;charset=utf-8,BEGIN" download="me.vcf">Save</a>',
     '<details><summary>Why?</summary>Because.</details>',
+    // A form that posts to its own page sends with no script (C7).
+    '<form method="post" action="?form=b1"><input name="q0" required=""/><textarea name="q1"></textarea><input type="radio" name="q2" value="A"/><button type="submit">Send</button></form>',
   ];
   for (const html of ok) assert.deepEqual(noScriptProblems(html), [], html);
   const bad: [string, string][] = [
@@ -200,6 +209,15 @@ test('the no-script check finds presses without a link and controls that need a 
     ],
     ['<dialog aria-labelledby="t"></dialog>', 'a <dialog>'],
     ['<form action="/x"></form>', 'a <form>'],
+    ['<form method="post" action="https://x.example"></form>', 'a <form>'],
+    [
+      '<form method="post" action="?form=b1"><button type="button">x</button></form>',
+      'a <button>',
+    ],
+    [
+      '<form method="post" action="?form=b1"></form><input name="q0"/>',
+      'a <input>',
+    ],
     ['<iframe src="https://x.example"></iframe>', 'a <iframe>'],
     ['<script>1</script>', 'a <script>'],
     ['<textarea name="message"></textarea>', 'a <textarea>'],
