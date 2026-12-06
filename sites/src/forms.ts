@@ -29,6 +29,7 @@ import {
   type FormMailConfig,
   type FormState,
 } from '../../src/lib/forms.ts';
+import { formState } from '../../src/lib/page-states.ts';
 import type { Located } from './locate.ts';
 
 /** Cloudflare's rate limiting binding, as the sites Worker uses it. */
@@ -70,10 +71,13 @@ export function formMailConfig(
 export type FormOutcome =
   /** Refused before it was read: a status and nothing drawn. */
   | { kind: 'refused'; status: number }
-  /** Taken (or quietly dropped): on to the page in its sent state. */
-  | { kind: 'sent'; location: string }
+  /**
+   * Taken (or quietly dropped): on to the page in its sent state, with the
+   * page state the form turns on once taken (C14).
+   */
+  | { kind: 'sent'; location: string; setsState?: string }
   /** Taken, with a link to open next: the sent page, which goes on there. */
-  | { kind: 'next'; state: FormState; next: string }
+  | { kind: 'next'; state: FormState; next: string; setsState?: string }
   /** Not taken: the page again, with what was wrong. */
   | { kind: 'again'; state: FormState; status: number };
 
@@ -202,8 +206,16 @@ export async function receiveForm(input: {
   );
 
   const next = formNextHref(props.next, answers, props.passAnswers === true);
-  if (next) return { kind: 'next', next, state: { blockId, status: 'sent' } };
-  return { kind: 'sent', location: sentPage };
+  const sets = formState(props);
+  const setsState = sets ? { setsState: sets } : {};
+  if (next)
+    return {
+      kind: 'next',
+      next,
+      state: { blockId, status: 'sent' },
+      ...setsState,
+    };
+  return { kind: 'sent', location: sentPage, ...setsState };
 }
 
 /** Emails the answer to the page's admins and posts it to the webhook. */

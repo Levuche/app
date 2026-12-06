@@ -100,6 +100,7 @@ import {
   sellingGates,
   type SellingContext,
 } from '@/lib/selling/gates';
+import { stateNote } from '@/lib/page-states';
 import { saleNote } from '@/lib/selling/sale-note';
 import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
@@ -1274,6 +1275,7 @@ export function PageEditor({
                     block,
                     addedByAgents.includes(block.id)
                   );
+                  const shows = stateNote(block);
                   const open = block.id === selected;
                   return (
                     <li
@@ -1317,6 +1319,14 @@ export function PageEditor({
                                 className="text-small text-lv-text-2 font-normal"
                               >
                                 {note}
+                              </span>
+                            ) : null}
+                            {shows ? (
+                              <span
+                                data-state-note
+                                className="text-small text-lv-text-2 font-normal"
+                              >
+                                {shows}
                               </span>
                             ) : null}
                           </span>

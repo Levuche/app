@@ -63,12 +63,22 @@ after(async () => {
 const renderer: Renderer & { drawn: number; pictures: number } = {
   drawn: 0,
   pictures: 0,
-  page({ site, page, inApp, noindex, sharePicture, policies, form, refresh }) {
+  page({
+    site,
+    page,
+    inApp,
+    noindex,
+    sharePicture,
+    policies,
+    form,
+    refresh,
+    states,
+  }) {
     renderer.drawn += 1;
     const sent = form
       ? ` form=${form.blockId}:${form.status}${form.problems ? ` problems=${JSON.stringify(form.problems)}` : ''}${form.values ? ` values=${JSON.stringify(form.values)}` : ''}`
       : '';
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}`;
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}`;
   },
   policy({ site, policy, noindex, policies }) {
     renderer.drawn += 1;
@@ -1305,6 +1315,113 @@ test('a form with a next link goes on there, with the answers it passes', async 
     html,
     /refresh=https:\/\/cal\.example\.com\/me\?name=Asha&email=asha%40example\.com/
   );
+});
+
+test('a form that turns on a page state keeps it for the visitor (C14)', async () => {
+  const { blockId } = await formSite('statesam', {
+    ...QUESTIONS,
+    setsState: 'Answered',
+  });
+  const response = await send(
+    `https://statesam.levuche.page/?form=${blockId}`,
+    { q0: 'Asha', q1: 'asha@example.com' }
+  );
+  assert.equal(response.status, 303);
+  assert.equal(
+    response.headers.get('Set-Cookie'),
+    'page_state=answered; Path=/; Max-Age=15552000; Secure; HttpOnly; SameSite=Lax'
+  );
+
+  // A form that turns on no state sets no cookie.
+  const plain = await formSite('stateplain', QUESTIONS);
+  const none = await send(
+    `https://stateplain.levuche.page/?form=${plain.blockId}`,
+    { q0: 'Asha', q1: 'asha@example.com' }
+  );
+  assert.equal(none.status, 303);
+  assert.equal(none.headers.get('Set-Cookie'), null);
+
+  // A send with problems turns nothing on.
+  const bad = await send(`https://statesam.levuche.page/?form=${blockId}`, {
+    q0: '',
+  });
+  assert.equal(bad.headers.get('Set-Cookie'), null);
+});
+
+test('a visitor’s page states draw their own copy, never shared (C14)', async () => {
+  await formSite('statepage', { ...QUESTIONS, setsState: 'answered' });
+  const cache = memoryCache();
+  const at = 'https://statepage.levuche.page/';
+  const fresh = await get(at, {}, cache);
+  const etag = fresh.headers.get('ETag')!;
+  assert.equal(
+    fresh.headers.get('Cache-Control'),
+    'public, max-age=0, must-revalidate'
+  );
+  assert.equal(fresh.headers.get('Vary'), 'User-Agent');
+  assert.doesNotMatch(etag, /-s/);
+  assert.doesNotMatch(await fresh.text(), /states=/);
+
+  const cookie = { Cookie: 'page_state=answered' };
+  const stated = await get(at, { headers: cookie }, cache);
+  assert.equal(stated.status, 200);
+  assert.match(await stated.text(), /states=answered/);
+  assert.equal(
+    stated.headers.get('Cache-Control'),
+    'private, max-age=0, must-revalidate'
+  );
+  assert.equal(stated.headers.get('Vary'), 'User-Agent, Cookie');
+  assert.equal(stated.headers.get('ETag'), etag.replace(/"$/, '-sanswered"'));
+  // Kept apart from everyone else's copy.
+  const again = await get(at, { headers: cookie }, cache);
+  assert.equal(again.headers.get('X-Levuche-Cache'), 'hit');
+  assert.match(await again.text(), /states=answered/);
+  const other = await get(at, {}, cache);
+  assert.doesNotMatch(await other.text(), /states=/);
+
+  // A name the site doesn't use draws the page as everyone sees it.
+  const unknown = await get(
+    at,
+    { headers: { Cookie: 'page_state=made-up' } },
+    cache
+  );
+  assert.doesNotMatch(await unknown.text(), /states=/);
+});
+
+test('a state link turns a state on or off, then goes on to the page (C14)', async () => {
+  await formSite('statelink', { ...QUESTIONS, setsState: 'answered' });
+  const on = await get('https://statelink.levuche.page/?state=answered&x=1');
+  assert.equal(on.status, 303);
+  assert.equal(
+    on.headers.get('Location'),
+    'https://statelink.levuche.page/?x=1'
+  );
+  assert.equal(on.headers.get('Cache-Control'), 'no-store');
+  assert.equal(on.headers.get('X-Robots-Tag'), 'noindex');
+  assert.equal(
+    on.headers.get('Set-Cookie'),
+    'page_state=answered; Path=/; Max-Age=15552000; Secure; HttpOnly; SameSite=Lax'
+  );
+
+  // The way back clears it.
+  const back = await get('https://statelink.levuche.page/?state=-answered', {
+    headers: { Cookie: 'page_state=answered' },
+  });
+  assert.equal(back.status, 303);
+  assert.equal(
+    back.headers.get('Set-Cookie'),
+    'page_state=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax'
+  );
+
+  // A state the site doesn't use, or a link preview's HEAD, keeps nothing.
+  const made = await get('https://statelink.levuche.page/?state=made-up');
+  assert.equal(made.status, 303);
+  assert.equal(made.headers.get('Set-Cookie'), null);
+  const peek = await get('https://statelink.levuche.page/?state=answered', {
+    method: 'HEAD',
+  });
+  assert.equal(peek.status, 303);
+  assert.equal(peek.headers.get('Set-Cookie'), null);
 });
 
 test('a site takes at most so many answers an hour', async () => {

@@ -592,6 +592,12 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `addedByAgents`, `data-sale-note`), and `pageBlocks` draws it only in
   the editor, with "Not on sale yet" for its price: live pages, the
   preview and preview links leave it out until #189 and #190.
+  Page states (C14): every section's "Show after a visitor action"
+  (`showWhen`, in `LOOK_NAMES`, on the More tab) and a form's "Then turn on
+  a state" (`setsState`). The editor draws every section; the section list
+  says when one shows (`stateNote` in `src/lib/page-states.ts`,
+  `data-state-note`: "Shows only once “answered” is on"). Only
+  `pageBlocks({ forVisitors })` leaves sections out, by its `states`.
   Left out for now: players and embeds (dead on live pages), forms,
   `client` blocks, feeds and products; paid-pack sections are listed
   locked (`LOCKED_LABELS` names each, `LOCKED_HINTS` rewords a registry

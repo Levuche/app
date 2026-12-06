@@ -208,6 +208,13 @@ and admins); an editor's or a viewer's agent is refused. Setting or
 changing a form's webhook through `add_section` or `update_section` needs
 `app:audience:manage` (docs/ROLES.md).
 
+Page states (C14) need no tool of their own. `get_section_schema` gives
+every section's `showWhen` (a state name and `after` or `before`) and a
+form section's `setsState`, with ui's help as each one's description, so an
+agent can build a thank-you: a form that turns on `answered`, sections that
+show only once it's on, and a link to `?state=-answered` as the way back.
+`settingsProblems` and `readyProps` check them like any other setting.
+
 ### Search and fetch, for deep research and company knowledge
 
 ChatGPT's deep research and company knowledge read a connected app only
