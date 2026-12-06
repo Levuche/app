@@ -14,7 +14,7 @@ account ids, emails or anyone's personal data.
    `gh api repos/Levuche/design/contents/.claude/skills/<name>/SKILL.md -H "Accept: application/vnd.github.raw"`.
    This repo's own skills are in `.claude/skills/`; if your Skill tool
    doesn't list them, read the files.
-2. Read README "Start here", then `docs/` (AGENTS, AUTH, BRANCHES, DATABASE, DEPLOY, ROLES, SITES).
+2. Read README "Start here", then `docs/` (AGENTS, ANALYTICS, AUTH, BRANCHES, DATABASE, DEPLOY, ROLES, SITES).
 3. Load the skills for the job (each one's description says when).
 4. Before building any feature, load `app-roles` and plan its roles
    first (see "Roles first" below).
