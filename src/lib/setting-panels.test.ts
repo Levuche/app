@@ -64,7 +64,7 @@ test("Profile's settings sit where the plan says", () => {
   assert.deepEqual(names('more'), []);
 });
 
-test('the shared look is on Style, and Hide on on More', () => {
+test('the shared look is on Style, and Show in a pop-up and Hide on on More', () => {
   const info = blockPanel('text-block')!;
   const tabs = splitByPanel(info.settings, info.look);
   assert.deepEqual(
@@ -75,7 +75,7 @@ test('the shared look is on Style, and Hide on on More', () => {
         'style',
         ['tone', 'size', 'radius', 'align', 'shadow', 'surface', 'tag'],
       ],
-      ['more', ['hideOn']],
+      ['more', ['overlay', 'hideOn']],
     ]
   );
 });

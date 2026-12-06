@@ -1,0 +1,264 @@
+// A form section's send on a live page (C7): the visitor's answers, posted
+// as plain HTML to the page itself (`?form=<block id>`). Checked here with
+// the same function the section's own rules come from (@levuche/ui's
+// checkFormAnswers), since the browser's checks can be skipped, then kept
+// in form_answers and passed on to the creator after the visitor has their
+// answer (`later`). No IP, user agent or cookie is kept: the rate limit
+// reads the IP in memory only.
+import type { D1Database } from '@cloudflare/workers-types';
+import {
+  checkFormAnswers,
+  cleanFormSendTo,
+  formNextHref,
+  type FormAnswer,
+} from '@levuche/ui';
+import type { SiteSnapshot } from '../../src/lib/db.ts';
+import { readyProps } from '../../src/lib/blocks.ts';
+import {
+  adminEmails,
+  ANSWERS_PER_HOUR,
+  formEmail,
+  formWebhookBody,
+  MAX_FORM_BYTES,
+  noteDelivery,
+  postFormWebhook,
+  recentAnswerCount,
+  SENT_QUERY,
+  sendFormEmail,
+  storeFormAnswer,
+  type FormMailConfig,
+  type FormState,
+} from '../../src/lib/forms.ts';
+import type { Located } from './locate.ts';
+
+/** Cloudflare's rate limiting binding, as the sites Worker uses it. */
+export interface RateLimit {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
+export interface FormEnv {
+  DB: D1Database;
+  /**
+   * An org API key (`<orgId>:<secret>`) that may read workspaces and send
+   * email, a Worker secret: left out, answers are kept and posted to their
+   * webhook, but not emailed (docs/SITES.md, "Forms").
+   */
+  BUILDBASE_API_TOKEN?: string;
+  /** Buildbase's API. */
+  BUILDBASE_SERVER_URL?: string;
+  /** Sends from one visitor to one site: missing in local dev and tests. */
+  FORM_LIMITER?: RateLimit;
+}
+
+const DEFAULT_SERVER = 'https://api.console.buildbase.app';
+
+/** The org key's settings for the answer emails, or null when they're off. */
+export function formMailConfig(
+  env: FormEnv,
+  appUrl: string
+): FormMailConfig | null {
+  const token = env.BUILDBASE_API_TOKEN?.trim();
+  if (!token || !token.includes(':')) return null;
+  return {
+    serverUrl: (env.BUILDBASE_SERVER_URL || DEFAULT_SERVER).replace(/\/+$/, ''),
+    token,
+    appUrl,
+  };
+}
+
+/** What became of a send, for serve.ts to answer with. */
+export type FormOutcome =
+  /** Refused before it was read: a status and nothing drawn. */
+  | { kind: 'refused'; status: number }
+  /** Taken (or quietly dropped): on to the page in its sent state. */
+  | { kind: 'sent'; location: string }
+  /** Taken, with a link to open next: the sent page, which goes on there. */
+  | { kind: 'next'; state: FormState; next: string }
+  /** Not taken: the page again, with what was wrong. */
+  | { kind: 'again'; state: FormState; status: number };
+
+const FORM_TYPES = ['application/x-www-form-urlencoded', 'multipart/form-data'];
+
+/**
+ * Whether the send came from a page on this site: a browser names where a
+ * form was sent from, and a form on another site has no business here.
+ */
+function fromThisSite(request: Request, url: URL) {
+  if (request.headers.get('Sec-Fetch-Site') === 'cross-site') return false;
+  const origin = request.headers.get('Origin');
+  return !origin || origin === url.origin;
+}
+
+/** The send's fields, or null when it isn't a form or is too big. */
+async function readSend(request: Request): Promise<FormData | null> {
+  const type = request.headers.get('Content-Type')?.split(';')[0].trim();
+  if (!type || !FORM_TYPES.includes(type.toLowerCase())) return null;
+  const length = Number(request.headers.get('Content-Length') ?? 0);
+  if (length > MAX_FORM_BYTES) return null;
+  const bytes = await request.arrayBuffer();
+  if (bytes.byteLength > MAX_FORM_BYTES) return null;
+  try {
+    return await new Response(bytes, {
+      headers: { 'Content-Type': request.headers.get('Content-Type')! },
+    }).formData();
+  } catch {
+    return null;
+  }
+}
+
+/** What was sent, by question name, to draw the form with again. */
+function sentValues(fields: unknown, data: FormData) {
+  const values: Record<string, string | string[]> = {};
+  if (!Array.isArray(fields)) return values;
+  fields.forEach((_, index) => {
+    const name = `q${index}`;
+    const given = data
+      .getAll(name)
+      .filter((value): value is string => typeof value === 'string')
+      .map((value) => value.slice(0, 5000));
+    if (given.length) values[name] = given.length === 1 ? given[0] : given;
+  });
+  return values;
+}
+
+/**
+ * Takes one send to the form section `blockId` on a live page's `pagePath`
+ * (`site.path`), and says what to answer with.
+ */
+export async function receiveForm(input: {
+  request: Request;
+  url: URL;
+  env: FormEnv;
+  site: Located;
+  siteId: string;
+  version: number;
+  snapshot: SiteSnapshot;
+  blockId: string;
+  appUrl: string;
+  /** Work to finish after the visitor has their answer (waitUntil). */
+  later: (work: Promise<unknown>) => void;
+  fetchFn?: typeof fetch;
+}): Promise<FormOutcome> {
+  const { request, url, env, site, blockId } = input;
+  if (!fromThisSite(request, url)) return { kind: 'refused', status: 403 };
+  const page = input.snapshot.pages.find((one) => one.path === site.path);
+  const block = page?.blocks.find(
+    (one) => one.id === blockId && one.type === 'form-section'
+  );
+  if (!block) return { kind: 'refused', status: 404 };
+  const data = await readSend(request);
+  if (!data) return { kind: 'refused', status: 400 };
+
+  const { props } = readyProps(block.type, block.props);
+  const sentPage = `${url.origin}${url.pathname}?${SENT_QUERY}=${encodeURIComponent(blockId)}`;
+  const { answers, problems, trapped } = checkFormAnswers(props.fields, data);
+  // A bot filled the box only bots see: it's told it worked, and nothing
+  // is kept or sent.
+  if (trapped) return { kind: 'sent', location: sentPage };
+  if (Object.keys(problems).length)
+    return {
+      kind: 'again',
+      status: 422,
+      state: {
+        blockId,
+        status: 'error',
+        values: sentValues(props.fields, data),
+        problems,
+      },
+    };
+
+  const ip = request.headers.get('CF-Connecting-IP') ?? '';
+  const limited =
+    (env.FORM_LIMITER &&
+      !(await env.FORM_LIMITER.limit({ key: `${input.siteId}:${ip}` }))
+        .success) ||
+    (await recentAnswerCount(env.DB, input.siteId)) >= ANSWERS_PER_HOUR;
+  if (limited)
+    return {
+      kind: 'again',
+      status: 429,
+      state: {
+        blockId,
+        status: 'error',
+        values: sentValues(props.fields, data),
+      },
+    };
+
+  const id = await storeFormAnswer(env.DB, {
+    siteId: input.siteId,
+    pagePath: site.path,
+    blockId,
+    version: input.version,
+    answers,
+  });
+  input.later(
+    passOn({
+      ...input,
+      id,
+      answers,
+      sendTo: cleanFormSendTo(props.sendTo),
+      title: typeof props.title === 'string' ? props.title : undefined,
+    }).catch((error) => console.error('form-pass-on', error))
+  );
+
+  const next = formNextHref(props.next, answers, props.passAnswers === true);
+  if (next) return { kind: 'next', next, state: { blockId, status: 'sent' } };
+  return { kind: 'sent', location: sentPage };
+}
+
+/** Emails the answer to the page's admins and posts it to the webhook. */
+async function passOn(input: {
+  env: FormEnv;
+  site: Located;
+  siteId: string;
+  blockId: string;
+  appUrl: string;
+  id: string;
+  answers: FormAnswer[];
+  sendTo: { email: boolean; webhook?: string };
+  title?: string;
+  fetchFn?: typeof fetch;
+}) {
+  const { env, site, sendTo, fetchFn } = input;
+  const address = site.base.replace(/^https?:\/\//, '');
+  let emailed = false;
+  const mail = sendTo.email ? formMailConfig(env, input.appUrl) : null;
+  if (mail) {
+    const row = await env.DB.prepare(
+      'SELECT workspace_id AS workspaceId FROM sites WHERE id = ?1'
+    )
+      .bind(input.siteId)
+      .first<{ workspaceId: string }>();
+    const to = row ? await adminEmails(mail, row.workspaceId, fetchFn) : [];
+    if (to.length)
+      emailed = await sendFormEmail(
+        mail,
+        to,
+        formEmail({
+          site: address,
+          pagePath: site.path,
+          formTitle: input.title,
+          answers: input.answers,
+          appUrl: input.appUrl,
+        }),
+        `form-${input.id}`,
+        fetchFn
+      );
+  }
+  const webhook = sendTo.webhook
+    ? await postFormWebhook(
+        sendTo.webhook,
+        formWebhookBody({
+          id: input.id,
+          site: address,
+          pagePath: site.path,
+          blockId: input.blockId,
+          createdAt: new Date().toISOString(),
+          answers: input.answers,
+        }),
+        fetchFn
+      )
+    : null;
+  if (emailed || webhook)
+    await noteDelivery(env.DB, input.id, { emailed, webhook });
+}
