@@ -15,37 +15,40 @@ import {
   sellingRefusal,
 } from '@/lib/selling/gates';
 import { chosenPolicies } from '../policies/policy-pins';
-import { WHO_CAN } from '@/lib/permissions';
-import { database, fileBucket, getSite, SITE_PUBLISH } from '@/lib/sites';
+import { fromForm, refusedByThrowing } from '@/lib/site-action';
+import { database, fileBucket, siteAction, type SiteAccess } from '@/lib/sites';
 import { videoCovers } from '@/lib/video-covers';
 
 /*
- * Publishing (#21): each action checks with Buildbase, on every call, that
- * the signed-in creator may publish this site (SITE_PUBLISH: the owner,
- * admins and editors), whatever the page showed, and nothing goes live on a site that
+ * Publishing (#21): each action goes through siteAction('publish'), which
+ * checks with Buildbase, on every call, that the signed-in creator may
+ * publish this site (SITE_PUBLISH: the owner, admins and editors),
+ * whatever the page showed, and nothing goes live on a site that
  * hasn't been bought (#19), checked with Buildbase the same way. Nothing
  * needs clearing after a publish or rollback: the levuche.page Worker caches
  * each page under its version number (sites/src/serve.ts), so the next
  * visit reads the new version.
  */
 
-async function publishable(form: FormData) {
-  const workspaceId = String(form.get('workspaceId') ?? '');
-  const [{ site, can, paid, packs, memberNames }, user] = await Promise.all([
-    getSite(workspaceId),
-    requireUser(),
-  ]);
-  if (!can(SITE_PUBLISH)) throw new Error(WHO_CAN.publish);
+/** What every publish action works with, once the guard has let it in. */
+async function publishing(
+  { site, paid, packs, memberNames }: SiteAccess,
+  form: FormData
+) {
+  const workspaceId = String(form.get('workspaceId'));
   return {
     workspaceId,
     site,
     paid,
     packs,
-    user,
+    user: await requireUser(),
     members: new Set(memberNames.keys()),
     store: siteStore(await database(), { workspaceId }),
   };
 }
+
+/** Each publish action goes through the one guard (#436). */
+const PUBLISH = { workspace: fromForm, refused: refusedByThrowing };
 
 /**
  * Back to where the action was taken, saying what it did: Publish, or the
@@ -70,93 +73,105 @@ function done(
  * has pack sections. A page of free sections publishes as before: the
  * selling checks read nothing and ask Buildbase nothing for it.
  */
-export async function publishSite(form: FormData) {
-  const { workspaceId, site, paid, packs, user, members, store } =
-    await publishable(form);
-  const db = await database();
-  const draft = await store.draft(site.id);
-  // The same list as the Publish sheet (sellingGates): any line, or no
-  // answer from Buildbase, and nothing goes out.
-  const selling =
-    draft && needsSellingCheck(draft)
-      ? await loadSellingContext({
-          db,
-          workspaceId,
-          site,
-          draft,
-          legal: draft.legal,
-          policies: await policyStore(db, { workspaceId }).list(site.id),
-          paid,
-          members,
-          env: process.env,
-          sources: sellingSources({
-            serverUrl: buildbase.serverUrl,
-            sessionId: await currentSessionId(),
-            packs,
-          }),
-        })
-      : null;
-  const refused = selling ? sellingRefusal(selling.check) : null;
-  if (refused) done(workspaceId, refused);
-  if (!paid) done(workspaceId, 'needs-buying');
-  // The creator approves what AI agents changed (docs/AGENTS.md): if one
-  // changed the draft after the list was shown, nothing goes out. The
-  // editor's own sheet sends no list, so any agent change stops it.
-  const newest = (await store.agentChanges(site.id, site.livePublishedAt)).at(
-    -1
-  );
-  if (String(form.get('agentSeen') ?? '') !== (newest?.changedAt ?? ''))
-    done(workspaceId, 'agent-changed');
-  const kept = draft ? await keptFiles(db, site.id, draftFiles(draft)) : null;
-  if (!draft || publishProblems(draft, kept ?? undefined).length > 0)
-    redirect(`/sites/${workspaceId}/publish`);
-  // What goes on sale is what the creator was shown: the Put on sale
-  // presses listed when the sheet opened, pinned to the new version.
-  const check = selling?.check ?? { state: 'free' as const };
-  if (
-    check.state !== 'free' &&
-    String(form.get('sellingSeen') ?? '') !== salesSeen(check)
-  )
-    done(workspaceId, 'selling-changed');
-  const note =
-    String(form.get('note') ?? '')
-      .trim()
-      .slice(0, 200) || null;
-  // YouTube's covers, copied so the live page loads nothing from Google.
-  const covers = await videoCovers(db, await fileBucket(), {
-    siteId: site.id,
-    by: user.id,
-    snapshot: draft,
-  });
-  const number = await store.publish(
-    site.id,
-    user.id,
-    note,
-    chosenPolicies(form),
-    check.state === 'checked'
-      ? check.sales.map((sale) => sale.confirmationId)
-      : [],
-    covers
-  );
-  // Pictures the new version and the draft no longer use can go (#24).
-  if (number) await sweepFiles(await database(), await fileBucket(), site.id);
-  done(workspaceId, number ? `published-${number}` : 'not-published');
-}
+export const publishSite = siteAction(
+  'publish',
+  PUBLISH,
+  async (access, form: FormData) => {
+    const { workspaceId, site, paid, packs, user, members, store } =
+      await publishing(access, form);
+    const db = await database();
+    const draft = await store.draft(site.id);
+    // The same list as the Publish sheet (sellingGates): any line, or no
+    // answer from Buildbase, and nothing goes out.
+    const selling =
+      draft && needsSellingCheck(draft)
+        ? await loadSellingContext({
+            db,
+            workspaceId,
+            site,
+            draft,
+            legal: draft.legal,
+            policies: await policyStore(db, { workspaceId }).list(site.id),
+            paid,
+            members,
+            env: process.env,
+            sources: sellingSources({
+              serverUrl: buildbase.serverUrl,
+              sessionId: await currentSessionId(),
+              packs,
+            }),
+          })
+        : null;
+    const refused = selling ? sellingRefusal(selling.check) : null;
+    if (refused) done(workspaceId, refused);
+    if (!paid) done(workspaceId, 'needs-buying');
+    // The creator approves what AI agents changed (docs/AGENTS.md): if one
+    // changed the draft after the list was shown, nothing goes out. The
+    // editor's own sheet sends no list, so any agent change stops it.
+    const newest = (await store.agentChanges(site.id, site.livePublishedAt)).at(
+      -1
+    );
+    if (String(form.get('agentSeen') ?? '') !== (newest?.changedAt ?? ''))
+      done(workspaceId, 'agent-changed');
+    const kept = draft ? await keptFiles(db, site.id, draftFiles(draft)) : null;
+    if (!draft || publishProblems(draft, kept ?? undefined).length > 0)
+      redirect(`/sites/${workspaceId}/publish`);
+    // What goes on sale is what the creator was shown: the Put on sale
+    // presses listed when the sheet opened, pinned to the new version.
+    const check = selling?.check ?? { state: 'free' as const };
+    if (
+      check.state !== 'free' &&
+      String(form.get('sellingSeen') ?? '') !== salesSeen(check)
+    )
+      done(workspaceId, 'selling-changed');
+    const note =
+      String(form.get('note') ?? '')
+        .trim()
+        .slice(0, 200) || null;
+    // YouTube's covers, copied so the live page loads nothing from Google.
+    const covers = await videoCovers(db, await fileBucket(), {
+      siteId: site.id,
+      by: user.id,
+      snapshot: draft,
+    });
+    const number = await store.publish(
+      site.id,
+      user.id,
+      note,
+      chosenPolicies(form),
+      check.state === 'checked'
+        ? check.sales.map((sale) => sale.confirmationId)
+        : [],
+      covers
+    );
+    // Pictures the new version and the draft no longer use can go (#24).
+    if (number) await sweepFiles(await database(), await fileBucket(), site.id);
+    done(workspaceId, number ? `published-${number}` : 'not-published');
+  }
+);
 
 /** Makes another version the live one; the draft stays as it is. */
-export async function rollbackSite(form: FormData) {
-  const { workspaceId, site, paid, store } = await publishable(form);
-  if (!paid) done(workspaceId, 'needs-buying');
-  const number = Number(form.get('number'));
-  const changed =
-    Number.isInteger(number) && (await store.rollback(site.id, number));
-  done(workspaceId, changed ? `live-${number}` : 'not-changed', 'versions');
-}
+export const rollbackSite = siteAction(
+  'publish',
+  PUBLISH,
+  async (access, form: FormData) => {
+    const { workspaceId, site, paid, store } = await publishing(access, form);
+    if (!paid) done(workspaceId, 'needs-buying');
+    const number = Number(form.get('number'));
+    const changed =
+      Number.isInteger(number) && (await store.rollback(site.id, number));
+    done(workspaceId, changed ? `live-${number}` : 'not-changed', 'versions');
+  }
+);
 
 /** Turns the private preview link on, with a new address, or off. */
-export async function setPreviewLink(form: FormData) {
-  const { workspaceId, site, store } = await publishable(form);
-  const on = form.get('on') === 'true';
-  await store.setPreview(site.id, on);
-  done(workspaceId, on ? 'preview-on' : 'preview-off', 'versions');
-}
+export const setPreviewLink = siteAction(
+  'publish',
+  PUBLISH,
+  async (access, form: FormData) => {
+    const { workspaceId, site, store } = await publishing(access, form);
+    const on = form.get('on') === 'true';
+    await store.setPreview(site.id, on);
+    done(workspaceId, on ? 'preview-on' : 'preview-off', 'versions');
+  }
+);

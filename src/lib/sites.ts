@@ -210,4 +210,7 @@ export async function addOnFor(workspaceId: string, feature: string) {
  * refused }, run)` is the action, run with getSite's answer only for someone
  * who may take it (site-action.ts).
  */
+/** One page's access, as getSite answers it and siteAction hands it on. */
+export type SiteAccess = Awaited<ReturnType<typeof getSite>>;
+
 export const siteAction = guardWith(getSite);

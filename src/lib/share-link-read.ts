@@ -2,7 +2,8 @@ import { getUser } from '@/lib/buildbase';
 import { linkReadsUsedUp } from '@/lib/rate-limit';
 import { shortShareService } from '@/lib/section-links';
 import { openShareLink } from '@/lib/share-links';
-import { getSite, SITE_EDIT } from '@/lib/sites';
+import { fromFirst } from '@/lib/site-action';
+import { siteAction } from '@/lib/sites';
 
 export type ShareLinkRead = { ok: string } | { error: string };
 
@@ -12,23 +13,25 @@ export type ShareLinkRead = { ok: string } | { error: string };
  * reads a link card's page (link-card.ts), so a slow service holds up no
  * save. It counts toward the same limit as reading a link card's page.
  */
-export async function readShareLink(
-  workspaceId: string,
-  link: unknown
-): Promise<ShareLinkRead> {
-  const { can } = await getSite(workspaceId);
-  if (!can(SITE_EDIT))
-    return { error: 'You can look at this page, but not change it.' };
-  if (typeof link !== 'string' || !shortShareService(link))
-    return { error: 'That isn’t a Share link that can be opened here.' };
-  const user = await getUser();
-  if (!user) return { error: 'Sign in again to open that link.' };
-  if (await linkReadsUsedUp(user.id))
-    return {
-      error: 'Too many links read at once. Wait a minute and try again.',
-    };
-  const full = await openShareLink(link);
-  return full
-    ? { ok: full }
-    : { error: 'That Share link couldn’t be opened here.' };
-}
+export const readShareLink = siteAction(
+  'edit',
+  { workspace: fromFirst, refused: (error) => ({ error }) },
+  async (
+    _access,
+    _workspaceId: string,
+    link: unknown
+  ): Promise<ShareLinkRead> => {
+    if (typeof link !== 'string' || !shortShareService(link))
+      return { error: 'That isn’t a Share link that can be opened here.' };
+    const user = await getUser();
+    if (!user) return { error: 'Sign in again to open that link.' };
+    if (await linkReadsUsedUp(user.id))
+      return {
+        error: 'Too many links read at once. Wait a minute and try again.',
+      };
+    const full = await openShareLink(link);
+    return full
+      ? { ok: full }
+      : { error: 'That Share link couldn’t be opened here.' };
+  }
+);

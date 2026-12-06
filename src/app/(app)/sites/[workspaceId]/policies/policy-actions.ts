@@ -26,28 +26,29 @@ import {
 } from '@/lib/policies';
 import { siteStore } from '@/lib/db';
 import { canRepublish, policyStore } from '@/lib/policy-store';
-import { database, getSite, SITE_EDIT, SITE_PUBLISH } from '@/lib/sites';
+import { fromForm } from '@/lib/site-action';
+import {
+  database,
+  SITE_PUBLISH,
+  siteAction,
+  type SiteAccess,
+} from '@/lib/sites';
 
 /*
- * A creator's own policies (#10). Each action checks with Buildbase, on
- * every call, that the signed-in creator may change this site (SITE_EDIT:
- * admins and editors), whatever the page showed. Nothing here reaches
+ * A creator's own policies (#10). Each action goes through
+ * siteAction('edit'), which checks with Buildbase, on every call, that the
+ * signed-in creator may change this site (SITE_EDIT: the owner, admins and
+ * editors), whatever the page showed. Nothing here reaches
  * visitors: a published version goes on the page with a page publish.
  */
 
-const READ_ONLY = 'You can look at this page, but not change it.';
-
-async function editable(form: FormData) {
-  const workspaceId = String(form.get('workspaceId') ?? '');
-  const [{ site, can, paid }, user] = await Promise.all([
-    getSite(workspaceId),
-    requireUser(),
-  ]);
+/** What every policy action works with, once the guard has let it in. */
+async function editing({ site, can, paid }: SiteAccess, form: FormData) {
+  const workspaceId = String(form.get('workspaceId'));
   return {
     workspaceId,
     site,
-    user,
-    allowed: can(SITE_EDIT),
+    user: await requireUser(),
     // "Put it on my live page now" makes a new page version, so the page
     // has to be live (or taken down, ready to go back) and bought.
     // It publishes, so it needs SITE_PUBLISH as well as SITE_EDIT.
@@ -55,6 +56,16 @@ async function editable(form: FormData) {
     store: policyStore(await database(), { workspaceId }),
   };
 }
+
+/** The policy a form names. */
+const policyOf = (form: FormData) => String(form.get('policyId') ?? '');
+
+/** A policy action that answers a refusal by going back to the policy. */
+const BACK_TO_POLICY = {
+  workspace: fromForm,
+  refused: (_whoCan: string, form: FormData): never =>
+    back(fromForm(form), policyOf(form), 'read-only'),
+};
 
 /**
  * "Put it on my live page now" (#10): a new page version that is the live
@@ -150,6 +161,17 @@ export interface PolicyChoiceState {
   failed?: string;
 }
 
+/** What was typed on a policy's card, kept when it's sent back. */
+function typedChoice(form: FormData) {
+  return {
+    // "yoursite.com/privacy" is read as https://yoursite.com/privacy.
+    href: fullLink(String(form.get('href') ?? '').trim()),
+    title: String(form.get('title') ?? '')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  };
+}
+
 /**
  * A policy's card in Settings (#10): for one of the four kinds (`slot` is
  * its name), a page of the creator's own linked elsewhere (`page:<id>`) or
@@ -158,53 +180,99 @@ export interface PolicyChoiceState {
  * `intent=remove` takes that link off. `intent=write` starts one written
  * in Levuche and opens it in the editor.
  */
-export async function policyChoice(
-  state: PolicyChoiceState,
-  form: FormData
-): Promise<PolicyChoiceState> {
-  const { workspaceId, site, allowed, store } = await editable(form);
-  const slot = String(form.get('slot') ?? '');
-  const intent = form.get('intent');
-  // "yoursite.com/privacy" is read as https://yoursite.com/privacy.
-  const href = fullLink(String(form.get('href') ?? '').trim());
-  const title = String(form.get('title') ?? '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const typed = { href, title };
-  if (!allowed) return { ...typed, failed: READ_ONLY };
-  const kind = isLegalKind(slot) ? slot : null;
-  const pageId = slot.startsWith('page:') ? slot.slice(5) : null;
-  const isNew = slot === 'new';
-  if (!kind && !pageId && !isNew)
-    return { ...typed, failed: 'That didn’t work. Reload the page.' };
-  if ((isNew || pageId) && intent !== 'remove') {
-    const error = !title
-      ? 'Give this page a title, such as Shipping and returns.'
-      : title.length > MAX_CUSTOM_TITLE
-        ? `Use a title of up to ${MAX_CUSTOM_TITLE} characters.`
-        : null;
-    if (error)
+export const policyChoice = siteAction(
+  'edit',
+  {
+    workspace: fromForm,
+    refused: (failed, _state: PolicyChoiceState, form: FormData) => ({
+      ...typedChoice(form),
+      failed,
+    }),
+  },
+  async (
+    access,
+    _state: PolicyChoiceState,
+    form: FormData
+  ): Promise<PolicyChoiceState> => {
+    const { workspaceId, site, store } = await editing(access, form);
+    const slot = String(form.get('slot') ?? '');
+    const intent = form.get('intent');
+    const typed = typedChoice(form);
+    const { href, title } = typed;
+    const kind = isLegalKind(slot) ? slot : null;
+    const pageId = slot.startsWith('page:') ? slot.slice(5) : null;
+    const isNew = slot === 'new';
+    if (!kind && !pageId && !isNew)
+      return { ...typed, failed: 'That didn’t work. Reload the page.' };
+    if ((isNew || pageId) && intent !== 'remove') {
+      const error = !title
+        ? 'Give this page a title, such as Shipping and returns.'
+        : title.length > MAX_CUSTOM_TITLE
+          ? `Use a title of up to ${MAX_CUSTOM_TITLE} characters.`
+          : null;
+      if (error)
+        return {
+          ...typed,
+          errors: { title: error },
+          failed: 'Nothing changed. Fix what’s marked.',
+        };
+    }
+
+    const sites = siteStore(await database(), { workspaceId });
+    if (intent === 'write') {
+      if (pageId)
+        return { ...typed, failed: 'That didn’t work. Reload the page.' };
+      const started = await startPolicy(store, site.id, kind ?? 'other', title);
+      if ('failed' in started) return { ...typed, failed: started.failed };
+      back(workspaceId, started.id, 'created');
+    }
+
+    if (intent === 'remove') {
+      if (isNew) return {};
+      const saved = await sites.changeLegal(site.id, (links) =>
+        withLegalLink(links, kind ?? { id: pageId ?? '' }, null)
+      );
+      if (saved === false)
+        return {
+          ...typed,
+          failed: 'That didn’t save. Reload the page and try again.',
+        };
+      revalidatePath(`/sites/${workspaceId}`, 'layout');
+      return {
+        said: 'Link removed. Your page stops showing it once you publish.',
+      };
+    }
+
+    const checked = checkLegalHref(href, isSafeHref);
+    if (checked.href === undefined)
       return {
         ...typed,
-        errors: { title: error },
+        errors: { href: checked.error },
         failed: 'Nothing changed. Fix what’s marked.',
       };
-  }
-
-  const sites = siteStore(await database(), { workspaceId });
-  if (intent === 'write') {
-    if (pageId)
-      return { ...typed, failed: 'That didn’t work. Reload the page.' };
-    const started = await startPolicy(store, site.id, kind ?? 'other', title);
-    if ('failed' in started) return { ...typed, failed: started.failed };
-    back(workspaceId, started.id, 'created');
-  }
-
-  if (intent === 'remove') {
-    if (isNew) return {};
+    if (isNew) {
+      const written = await store.list(site.id);
+      const linked = customLinks(await sites.legal(site.id), isSafeHref);
+      if (written.length + linked.length >= MAX_POLICIES)
+        return { ...typed, failed: FULL };
+    }
     const saved = await sites.changeLegal(site.id, (links) =>
-      withLegalLink(links, kind ?? { id: pageId ?? '' }, null)
+      withLegalLink(
+        links,
+        kind ?? {
+          id: pageId ?? crypto.randomUUID().replace(/-/g, '').slice(0, 12),
+          title,
+        },
+        checked.href
+      )
     );
+    if (saved === null)
+      return {
+        ...typed,
+        failed: isNew
+          ? `This page links to ${MAX_CUSTOM_LINKS} pages of yours, as many as it can. Remove one first.`
+          : 'That link isn’t there any more. Reload the page.',
+      };
     if (saved === false)
       return {
         ...typed,
@@ -212,52 +280,12 @@ export async function policyChoice(
       };
     revalidatePath(`/sites/${workspaceId}`, 'layout');
     return {
-      said: 'Link removed. Your page stops showing it once you publish.',
+      href: isNew ? '' : checked.href,
+      title: isNew ? '' : title,
+      said: 'Saved. Your page shows this link once you publish.',
     };
   }
-
-  const checked = checkLegalHref(href, isSafeHref);
-  if (checked.href === undefined)
-    return {
-      ...typed,
-      errors: { href: checked.error },
-      failed: 'Nothing changed. Fix what’s marked.',
-    };
-  if (isNew) {
-    const written = await store.list(site.id);
-    const linked = customLinks(await sites.legal(site.id), isSafeHref);
-    if (written.length + linked.length >= MAX_POLICIES)
-      return { ...typed, failed: FULL };
-  }
-  const saved = await sites.changeLegal(site.id, (links) =>
-    withLegalLink(
-      links,
-      kind ?? {
-        id: pageId ?? crypto.randomUUID().replace(/-/g, '').slice(0, 12),
-        title,
-      },
-      checked.href
-    )
-  );
-  if (saved === null)
-    return {
-      ...typed,
-      failed: isNew
-        ? `This page links to ${MAX_CUSTOM_LINKS} pages of yours, as many as it can. Remove one first.`
-        : 'That link isn’t there any more. Reload the page.',
-    };
-  if (saved === false)
-    return {
-      ...typed,
-      failed: 'That didn’t save. Reload the page and try again.',
-    };
-  revalidatePath(`/sites/${workspaceId}`, 'layout');
-  return {
-    href: isNew ? '' : checked.href,
-    title: isNew ? '' : title,
-    said: 'Saved. Your page shows this link once you publish.',
-  };
-}
+);
 
 export interface PolicyState {
   errors?: PolicyFieldErrors;
@@ -271,92 +299,108 @@ export interface PolicyState {
  * Saves the policy's draft as it's typed, and with intent=publish then
  * publishes it as its next version, with the note given.
  */
-export async function savePolicy(
-  _: PolicyState,
-  form: FormData
-): Promise<PolicyState> {
-  const { workspaceId, site, user, allowed, onLivePage, store } =
-    await editable(form);
-  const policyId = String(form.get('policyId') ?? '');
-  const intent = form.get('intent');
-  if (!allowed) return { failed: READ_ONLY };
-  const taken = await store.takenSlugs(site.id, policyId);
-  const checked = checkPolicyFields(Object.fromEntries(form), taken);
-  if (checked.errors)
-    return {
-      errors: checked.errors,
-      failed: 'Not saved yet. Fix what’s marked.',
-    };
-  if (!(await store.saveDraft(site.id, policyId, checked.fields)))
-    return { failed: 'That didn’t save. Reload the page and try again.' };
-  if (intent !== 'publish' && intent !== 'publish-now')
-    return { said: 'Saved' };
-  const number = await store.publish(site.id, policyId, {
-    note: policyNote(form.get('note')),
-    by: user.id,
-  });
-  if (!number)
-    return { failed: 'That didn’t publish. Reload the page and try again.' };
-  if (intent === 'publish-now' && onLivePage)
-    back(
-      workspaceId,
-      policyId,
-      await republish(workspaceId, site.id, user.id, policyId, true)
+export const savePolicy = siteAction(
+  'edit',
+  { workspace: fromForm, refused: (failed) => ({ failed }) },
+  async (access, _: PolicyState, form: FormData): Promise<PolicyState> => {
+    const { workspaceId, site, user, onLivePage, store } = await editing(
+      access,
+      form
     );
-  back(workspaceId, policyId, 'published');
-}
+    const policyId = String(form.get('policyId') ?? '');
+    const intent = form.get('intent');
+    const taken = await store.takenSlugs(site.id, policyId);
+    const checked = checkPolicyFields(Object.fromEntries(form), taken);
+    if (checked.errors)
+      return {
+        errors: checked.errors,
+        failed: 'Not saved yet. Fix what’s marked.',
+      };
+    if (!(await store.saveDraft(site.id, policyId, checked.fields)))
+      return { failed: 'That didn’t save. Reload the page and try again.' };
+    if (intent !== 'publish' && intent !== 'publish-now')
+      return { said: 'Saved' };
+    const number = await store.publish(site.id, policyId, {
+      note: policyNote(form.get('note')),
+      by: user.id,
+    });
+    if (!number)
+      return { failed: 'That didn’t publish. Reload the page and try again.' };
+    if (intent === 'publish-now' && onLivePage)
+      back(
+        workspaceId,
+        policyId,
+        await republish(workspaceId, site.id, user.id, policyId, true)
+      );
+    back(workspaceId, policyId, 'published');
+  }
+);
 
 /**
  * "Put it on my live page now" for a policy's newest published version,
  * or "Take it off my live page now" with keep=false: a new page version
  * with only this policy changed. Unfinished page edits never go out.
  */
-export async function putOnLivePage(form: FormData) {
-  const { workspaceId, site, user, allowed, onLivePage } = await editable(form);
-  const policyId = String(form.get('policyId') ?? '');
-  if (!allowed) back(workspaceId, policyId, 'read-only');
-  if (!onLivePage) back(workspaceId, policyId, 'not-on-page');
-  back(
-    workspaceId,
-    policyId,
-    await republish(
+export const putOnLivePage = siteAction(
+  'edit',
+  BACK_TO_POLICY,
+  async (access, form: FormData) => {
+    const { workspaceId, site, user, onLivePage } = await editing(access, form);
+    const policyId = String(form.get('policyId') ?? '');
+    if (!onLivePage) back(workspaceId, policyId, 'not-on-page');
+    back(
       workspaceId,
-      site.id,
-      user.id,
       policyId,
-      form.get('keep') !== 'false'
-    )
-  );
-}
+      await republish(
+        workspaceId,
+        site.id,
+        user.id,
+        policyId,
+        form.get('keep') !== 'false'
+      )
+    );
+  }
+);
 
 /** "Start a new version": a draft copied from the newest published one. */
-export async function startPolicyVersion(form: FormData) {
-  const { workspaceId, site, allowed, store } = await editable(form);
-  const policyId = String(form.get('policyId') ?? '');
-  if (allowed) await store.startDraft(site.id, policyId);
-  back(workspaceId, policyId, allowed ? 'started' : 'read-only');
-}
+export const startPolicyVersion = siteAction(
+  'edit',
+  BACK_TO_POLICY,
+  async (access, form: FormData) => {
+    const { workspaceId, site, store } = await editing(access, form);
+    const policyId = String(form.get('policyId') ?? '');
+    await store.startDraft(site.id, policyId);
+    back(workspaceId, policyId, 'started');
+  }
+);
 
 /** Throws the draft away, back to the newest published version. */
-export async function discardPolicyDraft(form: FormData) {
-  const { workspaceId, site, allowed, store } = await editable(form);
-  const policyId = String(form.get('policyId') ?? '');
-  const done = allowed && (await store.discardDraft(site.id, policyId));
-  back(workspaceId, policyId, done ? 'discarded' : 'read-only');
-}
+export const discardPolicyDraft = siteAction(
+  'edit',
+  BACK_TO_POLICY,
+  async (access, form: FormData) => {
+    const { workspaceId, site, store } = await editing(access, form);
+    const policyId = String(form.get('policyId') ?? '');
+    const done = await store.discardDraft(site.id, policyId);
+    back(workspaceId, policyId, done ? 'discarded' : 'not-discarded');
+  }
+);
 
 /**
  * Removes the policy, unless the live page shows it: then it stays until
  * a publish takes it off the page.
  */
-export async function removePolicy(form: FormData) {
-  const { workspaceId, site, allowed, store } = await editable(form);
-  const policyId = String(form.get('policyId') ?? '');
-  if (!allowed) back(workspaceId, policyId, 'read-only');
-  const removed = await store.remove(site.id, policyId);
-  if (removed === 'live') back(workspaceId, policyId, 'on-page');
-  revalidatePath(`/sites/${workspaceId}`, 'layout');
-  redirect(
-    `/sites/${workspaceId}/settings?open=policies${removed ? '&done=policy-removed' : ''}#policies`
-  );
-}
+export const removePolicy = siteAction(
+  'edit',
+  BACK_TO_POLICY,
+  async (access, form: FormData) => {
+    const { workspaceId, site, store } = await editing(access, form);
+    const policyId = String(form.get('policyId') ?? '');
+    const removed = await store.remove(site.id, policyId);
+    if (removed === 'live') back(workspaceId, policyId, 'on-page');
+    revalidatePath(`/sites/${workspaceId}`, 'layout');
+    redirect(
+      `/sites/${workspaceId}/settings?open=policies${removed ? '&done=policy-removed' : ''}#policies`
+    );
+  }
+);
