@@ -18,7 +18,7 @@ import { firstSteps } from '@/lib/first-steps';
 import { siteAddress } from '@/lib/handle';
 import { policyCount } from '@/lib/legal';
 import { pauseNotice } from '@/lib/moderation';
-import { roleName } from '@/lib/permissions';
+import { aRole, ROLE_LETS_YOU } from '@/lib/permissions';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
 import { loadTermsChange, sellingSources } from '@/lib/selling';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
@@ -32,6 +32,7 @@ import {
   purgeOldSites,
   SITE_EDIT,
   SITE_MANAGE,
+  SITE_PUBLISH,
 } from '@/lib/sites';
 import { setSiteOffline } from './actions';
 import { BillingHoldNotice } from './billing-hold-notice';
@@ -41,6 +42,7 @@ import { FirstSteps } from './first-steps';
 import { PagePreview } from './page-preview';
 import { PausedNotice } from './paused-notice';
 import { TermsChange } from './terms-change';
+import { askWho, ReadOnlyNotice } from '@/components/role-notice';
 
 type Props = {
   params: Promise<{ workspaceId: string }>;
@@ -51,16 +53,16 @@ type Props = {
  * Said once, on landing here from an accepted invitation (#435,
  * `?done=joined`): the role, and what it lets them do.
  */
-function joinedWords(name: string, role: string, isOwner: boolean) {
-  const named = roleName(role, isOwner);
-  const which = /^[AEIOU]/.test(named) ? 'an' : 'a';
-  const can: Record<string, string> = {
-    admin: 'You can change everything but deleting it, the team included.',
-    editor: 'You can change it and publish it.',
-    viewer:
-      'You can look at it and its traffic. Ask an admin if you need to change it.',
-  };
-  return `You’re ${which} ${named.toLowerCase()} on ${name}. ${can[role] ?? ''}`.trim();
+function joinedWords(
+  name: string,
+  role: string,
+  isOwner: boolean,
+  ownerName: string | null
+) {
+  const lets = ROLE_LETS_YOU[role] ?? '';
+  const ask =
+    role === 'viewer' ? ` ${askWho(ownerName)} if you need to change it.` : '';
+  return `You’re ${aRole(role, isOwner)} on ${name}. ${lets}${ask}`.trim();
 }
 
 /** What Agree on the Seller terms sheet did (#198), from `?done=`. */
@@ -102,7 +104,7 @@ const when = (iso: string) =>
  * editors, a few example pages to borrow sections from (#172).
  */
 export default async function SitePage({ params, searchParams }: Props) {
-  const { site, role, isOwner, can, paid } = await getSite(
+  const { site, role, isOwner, can, paid, ownerName } = await getSite(
     (await params).workspaceId,
     true
   );
@@ -188,7 +190,7 @@ export default async function SitePage({ params, searchParams }: Props) {
       ? null
       : offline && can(SITE_MANAGE)
         ? 'back-online'
-        : changes && (live || offline)
+        : changes && (live || offline) && can(SITE_PUBLISH)
           ? 'publish'
           : steps.some((step) => !step.done) && !paused
             ? 'setup'
@@ -235,10 +237,10 @@ export default async function SitePage({ params, searchParams }: Props) {
 
         {said === 'joined' ? (
           <p role="status" data-joined className="m-0 font-semibold">
-            {joinedWords(site.name, role, isOwner)}
+            {joinedWords(site.name, role, isOwner, ownerName)}
           </p>
         ) : !editor ? (
-          <p className="m-0">You can look at this page, but not change it.</p>
+          <ReadOnlyNotice ownerName={ownerName} />
         ) : null}
 
         <InvitationsWaiting />

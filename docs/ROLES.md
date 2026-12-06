@@ -76,7 +76,12 @@ to the page's admins.
   doesn't know (a custom role made in the console) gets exactly its
   permissions and shows its Buildbase name (`roleName`).
 - Every server function, route and agent tool checks before it reads or
-  writes, whatever the screen showed. Hiding a button is not a check.
+  writes, whatever the screen showed. Hiding a button is not a check. A
+  server action on a page is wrapped in `siteAction(action, …)`
+  (`site-action.ts`), so the check and its refusal are written once.
+- Screens show a control through `<Allowed access action>`, which shows
+  the "who can" line instead, and a read-only screen shows the one
+  `<ReadOnlyNotice>`, naming the owner to ask (#436).
 - A screen someone may open but not change shows it read-only, with one
   line saying who can ("Only admins can change the address"). A screen
   someone may not open at all, or data they may not see (money, buyers,

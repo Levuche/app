@@ -16,6 +16,7 @@ import {
   startPolicyVersion,
 } from '../policy-actions';
 import { PolicyEditor } from './policy-editor';
+import { ReadOnlyNotice } from '@/components/role-notice';
 
 type Props = {
   params: Promise<{ workspaceId: string; policyId: string }>;
@@ -29,11 +30,11 @@ const first = (value: string | string[] | undefined) =>
   Array.isArray(value) ? value[0] : value;
 
 const load = async (workspaceId: string, policyId: string) => {
-  const { site, can, paid } = await getSite(workspaceId);
+  const { site, can, paid, ownerName } = await getSite(workspaceId);
   const store = policyStore(await database(), { workspaceId });
   const policy = await store.get(site.id, policyId);
   if (!policy) notFound();
-  return { site, can, paid, store, policy };
+  return { site, can, paid, ownerName, store, policy };
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -57,7 +58,7 @@ const DONE: Record<string, string> = {
     'Your live page doesn’t show this policy any more. Nothing else on your page changed.',
   'not-on-page':
     'That didn’t reach your live page. Reload the page and try again.',
-  'read-only': 'You can look at this page, but not change it.',
+  'read-only': 'Only the owner, admins and editors can change policies.',
 };
 
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
@@ -70,10 +71,8 @@ const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 export default async function PolicyPage({ params, searchParams }: Props) {
   const { workspaceId, policyId } = await params;
   const query = await searchParams;
-  const [{ site, can, paid, store, policy }, user] = await Promise.all([
-    load(workspaceId, policyId),
-    requireUser(),
-  ]);
+  const [{ site, can, paid, ownerName, store, policy }, user] =
+    await Promise.all([load(workspaceId, policyId), requireUser()]);
   const editable = can(SITE_EDIT);
   // "Put it on my live page now" makes a new page version from the live one.
   const live = editable && paid && canRepublish(site);
@@ -120,6 +119,9 @@ export default async function PolicyPage({ params, searchParams }: Props) {
         <p role="status" className="m-0 max-w-3xl font-semibold empty:hidden">
           {said}
         </p>
+        {editable ? null : (
+          <ReadOnlyNotice ownerName={ownerName} thing="this policy" />
+        )}
         <p className="bg-lv-surface-2 rounded-tile m-0 max-w-3xl p-4">
           This is a starting point, not legal advice. You’re responsible for
           what your policy says, so check it fits what you do and where you and

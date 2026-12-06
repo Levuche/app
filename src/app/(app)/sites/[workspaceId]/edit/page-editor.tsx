@@ -112,6 +112,7 @@ import { fontUploader } from './font-uploader';
 import { pictureUploader } from './picture-uploader';
 import { ReadAgain, type Rereading } from './read-again';
 import { SetupStrip } from './setup-strip';
+import { readOnlyWords } from '@/components/role-notice';
 
 /** How long typing has to stop before a block is saved. */
 const SAVE_AFTER_MS = 700;
@@ -212,6 +213,8 @@ export function PageEditor({
   initialTab = 'sections',
   missingFiles,
   readOnly,
+  canPublish = !readOnly,
+  ownerName = null,
   heading,
   help,
   notice,
@@ -239,6 +242,10 @@ export function PageEditor({
    */
   missingFiles?: readonly string[];
   readOnly: boolean;
+  /** Whether they may publish too (SITE_PUBLISH), not only change it. */
+  canPublish?: boolean;
+  /** Who a viewer can ask to change the page (#436). */
+  ownerName?: string | null;
   /** The screen's h1, beside the save line and Publish. */
   heading: ReactNode;
   /** The Help link, beside them. */
@@ -1166,14 +1173,14 @@ export function PageEditor({
                 />
               ) : null}
               {readOnly
-                ? 'You can look at this page, but not change it.'
+                ? readOnlyWords(ownerName)
                 : save.kind === 'saving'
                   ? 'Saving…'
                   : save.kind === 'error'
                     ? save.message
                     : 'Saved'}
             </p>
-            {readOnly ? null : (
+            {readOnly || !canPublish ? null : (
               <button
                 type="button"
                 data-open-publish

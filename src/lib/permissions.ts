@@ -176,6 +176,24 @@ export function roleName(role: string, isOwner = false) {
   return known[role] ?? role;
 }
 
+/** A role as it reads in a sentence: "an admin", "a viewer", "the owner". */
+export function aRole(role: string, isOwner = false) {
+  if (isOwner) return 'the owner';
+  const named = roleName(role).toLowerCase();
+  return `${/^[aeiou]/.test(named) ? 'an' : 'a'} ${named}`;
+}
+
+/** What each role does, in one line, for Settings → Team and invitations. */
+export const ROLES_IN_A_LINE =
+  'admins look after everything but deleting the page, editors change and publish it, and viewers look without changing anything';
+
+/** What someone may do with their role, said to them once they've joined. */
+export const ROLE_LETS_YOU: Record<string, string> = {
+  admin: 'You can change everything but deleting it, the team included.',
+  editor: 'You can change it and publish it.',
+  viewer: 'You can look at it and its traffic.',
+};
+
 /** Who may, in a line, for a refusal or where a control would be. */
 export const WHO_CAN: Record<Action, string> = {
   view: 'Only people on this page’s team can open it.',

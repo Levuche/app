@@ -1,0 +1,74 @@
+// One guard for every server action on a page (#436): it reads which page
+// from the action's arguments, asks Buildbase once (getSite, cached per
+// request) and either runs the action with that answer or returns the
+// action's own refusal, worded from permissions.ts's WHO_CAN. Before, each
+// action repeated "getSite, check, refuse" with its own wording; now the
+// check and its words live here and in permissions.ts only.
+//
+// Plain TypeScript with only a relative import, so node's test runner loads
+// it; the dashboard binds it to getSite in sites.ts (`siteAction`).
+import { type Action, ACTIONS, type Need, WHO_CAN } from './permissions.ts';
+
+/** What the guard needs from getSite's answer. */
+export interface Access {
+  may: (need: Need) => boolean;
+}
+
+/** The arguments of an action, after the access the guard hands it. */
+type Rest<F> = F extends (access: never, ...args: infer A) => unknown
+  ? A
+  : never;
+
+/** How a guarded action finds its page and says no. */
+export interface Guard<Args extends unknown[], R> {
+  /** The page's workspace id, from the action's arguments. */
+  workspace: (...args: Args) => string;
+  /** What the action returns when the person may not take it. */
+  refused: (whoCan: string, ...args: Args) => R;
+}
+
+/**
+ * A guard bound to how a page's access is loaded. `guard(action, how, run)`
+ * is a higher-order function: it returns the server action itself, with
+ * the same arguments as `run` minus the access it's handed first. Types
+ * come from `run` alone, so `how` is checked against it.
+ */
+export function guardWith<S extends Access>(
+  load: (workspaceId: string) => Promise<S>
+) {
+  return function guard<
+    F extends (access: S, ...args: never[]) => Promise<unknown>,
+  >(
+    action: Action,
+    { workspace, refused }: Guard<Rest<F>, Awaited<ReturnType<F>>>,
+    run: F
+  ): (...args: Rest<F>) => ReturnType<F> {
+    const guarded = async (...args: Rest<F>) => {
+      const access = await load(workspace(...args));
+      return access.may(ACTIONS[action])
+        ? run(access, ...(args as never[]))
+        : refused(WHO_CAN[action], ...args);
+    };
+    return guarded as (...args: Rest<F>) => ReturnType<F>;
+  };
+}
+
+/** The workspace id of a form action: its form's `workspaceId` field. */
+export const fromForm = (...args: unknown[]) => {
+  const form = args.at(-1);
+  return form instanceof FormData ? String(form.get('workspaceId') ?? '') : '';
+};
+
+/** The workspace id of an action that takes it first. */
+export const fromFirst = (workspaceId: string) => workspaceId;
+
+/** A form-state action that refuses with `{ ok: false, message }`. */
+export const refusedAsMessage = (message: string) => ({
+  ok: false as const,
+  message,
+});
+
+/** A plain form action, which can only refuse by throwing. */
+export const refusedByThrowing = (message: string): never => {
+  throw new Error(message);
+};

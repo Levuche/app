@@ -41,8 +41,18 @@ request that leaves it empty.
   Buildbase grants each role (`ROLE_GRANTS`), and the "who can" line for
   each action (`WHO_CAN`). A new action gets its row there and in
   `docs/ROLES.md` together; `permissions.test.ts` fails if they differ.
-- Check on the server every time: server functions via `getSite()`
-  (`src/lib/sites.ts`: `can`, `may`, `isOwner`), agent tools via
+- Check on the server every time. A server action on a page is wrapped,
+  not hand-checked: `export const save = siteAction('edit', { workspace:
+fromForm, refused: refusedAsMessage }, async ({ site }, previous, form) =>
+…)` (`src/lib/sites.ts`, guard in `src/lib/site-action.ts`); the refusal
+  is worded from `WHO_CAN`. A deleted page's action binds its own guard
+  with `guardWith((id) => getSite(id, true))`. Screens read `getSite()`
+  (`can`, `may`, `isOwner`, `ownerName`, cached once per request) and show a
+  control through `<Allowed access action>` (`src/components/role-notice.tsx`),
+  which renders the WHO_CAN line instead; a screen someone can only look at
+  shows `<ReadOnlyNotice ownerName>`, naming the owner to ask. Reuse
+  Buildbase's SDK screens and hooks (members, invitations, `usePermissions`,
+  `WhenPermission`) before building one. Agent tools via
   `actorSite(actor, db, id, { allow: action })` or
   `openSite(ctx, id, action)`, both on `siteAccess()` (`src/lib/ops/access.ts`). A hidden
   button is not a check.

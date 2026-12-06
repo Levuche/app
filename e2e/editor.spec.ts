@@ -832,8 +832,8 @@ test('a viewer sees the page but cannot change it', async ({
   await page.goto(`/sites/${id}`);
   await expect(page.locator('[data-first-steps]')).toHaveCount(0);
   await page.goto(`/sites/${id}/edit`);
-  await expect(page.locator('[data-save]')).toHaveText(
-    'You can look at this page, but not change it.'
+  await expect(page.locator('[data-save]')).toContainText(
+    'You can look at this page, but not change it. Ask Sam Rivera, the owner'
   );
   await expect(
     page.getByRole('button', { name: 'Add a section', exact: true })

@@ -19,7 +19,14 @@ import { bb, currentSessionId, requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { type Site, siteStore } from '@/lib/db';
 import { purgeDeletedSites } from '@/lib/delete-site';
-import { holds, meets, type Need } from '@/lib/permissions';
+import {
+  holds,
+  type Membership,
+  meets,
+  type Need,
+  SITE_EDIT,
+} from '@/lib/permissions';
+import { guardWith } from '@/lib/site-action';
 import { ownedPacks } from '@/lib/owned-packs';
 import type { FileBucket } from '@/lib/files';
 
@@ -85,7 +92,20 @@ export const listSites = cache(async () => {
     workspaces.map(async (workspace) => {
       const store = siteStore(db, { workspaceId: workspace._id });
       const site = await store.current();
-      if (site) return withWorkspace(site, workspace);
+      if (site) {
+        // Their role on each page, for its card (#436). Without an answer
+        // the card says nothing about it rather than guess.
+        const me = await bb.workspace
+          .permissions(workspace._id)
+          .catch((): Membership => ({ role: '', isOwner: false }));
+        return {
+          ...withWorkspace(site, workspace),
+          role: me.role ?? '',
+          isOwner: me.isOwner === true,
+          /** Whether they can change it, so its card says Edit or View. */
+          canEdit: holds(me, SITE_EDIT),
+        };
+      }
       if (await store.purged())
         await bb.workspace.delete(workspace._id).catch(() => {
           // Not an admin, or Buildbase is busy: the next admin visit tries again.
@@ -117,6 +137,15 @@ export async function purgeOldSites() {
   }
 }
 
+/** The name of the person who made the workspace, from its member list. */
+function ownerNameOf({ createdBy, users }: IWorkspace) {
+  if (createdBy && typeof createdBy === 'object') return createdBy.name || null;
+  const owner = (users ?? []).find(
+    (user) => ((user as { id?: string }).id ?? user._id) === createdBy
+  );
+  return owner?.name || null;
+}
+
 /**
  * The site at /sites/<workspace id> and what the signed-in creator may do
  * there, asked of Buildbase once per request. To anyone who isn't a member
@@ -124,7 +153,15 @@ export async function purgeOldSites() {
  * site (#26) only comes back with `deleted: true`, for its overview, which
  * offers to bring it back; anywhere else it goes to that overview.
  */
-export const getSite = cache(async (workspaceId: string, deleted = false) => {
+export async function getSite(workspaceId: string, deleted = false) {
+  const found = await loadSite(workspaceId);
+  if (found.site.status === 'deleted' && !deleted)
+    redirect(`/sites/${workspaceId}`);
+  return found;
+}
+
+/** getSite's one ask of Buildbase per request, deleted or not. */
+const loadSite = cache(async (workspaceId: string) => {
   if (!/^[0-9a-f]{24}$/.test(workspaceId)) notFound();
   await requireUser();
   const [workspace, me, db] = await Promise.all([
@@ -138,7 +175,6 @@ export const getSite = cache(async (workspaceId: string, deleted = false) => {
   if (!me.role) notFound();
   const site = await siteStore(db, { workspaceId }).current();
   if (!site) notFound();
-  if (site.status === 'deleted' && !deleted) redirect(`/sites/${workspaceId}`);
 
   return {
     site: withWorkspace(site, workspace),
@@ -167,6 +203,11 @@ export const getSite = cache(async (workspaceId: string, deleted = false) => {
         user.name,
       ])
     ),
+    /**
+     * The owner's name, to say who to ask when something isn't theirs to
+     * change (#436); null when Buildbase doesn't list it.
+     */
+    ownerName: ownerNameOf(workspace),
     /** A permission as Buildbase resolves it; admins hold every one. */
     can: (permission: string) => holds(me, permission),
     /** A need from permissions.ts: a permission, the owner or the team. */
@@ -197,3 +238,13 @@ export async function addOnFor(workspaceId: string, feature: string) {
   const offers = await listAddOns(workspaceId);
   return offers ? addOnOffer(offers, feature) : null;
 }
+
+/**
+ * Guards a server action on one page (#436): `siteAction('edit', { workspace,
+ * refused }, run)` is the action, run with getSite's answer only for someone
+ * who may take it (site-action.ts).
+ */
+/** One page's access, as getSite answers it and siteAction hands it on. */
+export type SiteAccess = Awaited<ReturnType<typeof getSite>>;
+
+export const siteAction = guardWith(getSite);
