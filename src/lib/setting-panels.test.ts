@@ -73,7 +73,16 @@ test('the shared look is on Style, and Show in a pop-up, page states and Hide on
       ['content', []],
       [
         'style',
-        ['tone', 'size', 'radius', 'align', 'shadow', 'surface', 'tag'],
+        [
+          'tone',
+          'size',
+          'radius',
+          'align',
+          'shadow',
+          'surface',
+          'tag',
+          'presence',
+        ],
       ],
       ['more', ['overlay', 'showWhen', 'hideOn']],
     ]

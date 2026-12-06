@@ -653,9 +653,14 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   and a shadow in that colour; ui keeps the words readable. Badge (`tag`,
   ui after 0.15.0) is a group on Style too: words, colour, style, where
   (above, inside a corner, across the edge), corner, tilt and a hide-after
-  date; a new look key goes in both `LOOK_NAMES` (`src/lib/blocks.ts`) and
-  `LOOK_KEYS` (`src/components/page-blocks.tsx`). `settingsProblems` names
-  a group's part that doesn't fit (a tilt of 45), since reading a group
+  date. Live status (`presence`, ui after 0.15.0, C9) is a group on Style
+  too: by hand or from opening hours (a list inside the group, up to 14
+  stretches, with a time zone), what shows outside them, dot or dot with
+  words, on the picture or the card, corner and overlap. It's `presence`,
+  not `status`, because some sections have a `status` of their own. A new
+  look key goes in both `LOOK_NAMES` (`src/lib/blocks.ts`) and `LOOK_KEYS`
+  (`src/components/page-blocks.tsx`). `settingsProblems` names a group's
+  part that doesn't fit (a tilt of 45, a colour like `red; x`), since reading a group
   drops it without a word. Empty tabs aren't drawn and a
   one-tab section draws no tabs (Space has no Content). The editor keeps
   the open tab per section (`panels` state); `openSection(id, path)` sets
