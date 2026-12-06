@@ -1,7 +1,12 @@
 import type { Metadata } from 'next';
 import { after } from 'next/server';
 import { SiteTabs } from '@/components/site-tabs';
-import { answerText, listFormAnswers, markAnswersRead } from '@/lib/forms';
+import {
+  ANSWERS_VIEW,
+  answerText,
+  listFormAnswers,
+  markAnswersRead,
+} from '@/lib/forms';
 import { siteAddress } from '@/lib/handle';
 import { database, getSite } from '@/lib/sites';
 
@@ -27,7 +32,22 @@ const sentOn = (at: string) =>
  */
 export default async function AnswersPage({ params }: Props) {
   const { workspaceId } = await params;
-  const { site } = await getSite(workspaceId);
+  const { site, can } = await getSite(workspaceId);
+  // Visitors' answers are the page's audience (docs/ROLES.md): editors and
+  // viewers get one line saying who can, and nothing of the answers.
+  if (!can(ANSWERS_VIEW))
+    return (
+      <>
+        <SiteTabs workspaceId={workspaceId} current="answers" />
+        <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-2">
+          <h1 className="text-title m-0">Answers</h1>
+          <p className="text-lv-text-2 m-0 max-w-2xl">
+            Only the owner and admins can see what visitors send through this
+            page’s forms.
+          </p>
+        </main>
+      </>
+    );
   const db = await database();
   const answers = await listFormAnswers(db, site.id, { limit: 100 });
   const unread = new Set(

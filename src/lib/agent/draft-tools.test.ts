@@ -40,6 +40,8 @@ let db: D1Database;
 const MINE = 'a'.repeat(24);
 const OTHERS = 'b'.repeat(24);
 const VIEWING = 'd'.repeat(24);
+/** A site the creator runs as an admin (C7: a form's webhook). */
+const RUNS = 'e'.repeat(24);
 const KEPT = '0f8d6c1e-5b0a-4c55-9a3e-2b7f1d9c4e10';
 const NOT_KEPT = '1f8d6c1e-5b0a-4c55-9a3e-2b7f1d9c4e10';
 let othersSection = '';
@@ -73,6 +75,7 @@ before(async () => {
     .bind(KEPT, mine.id)
     .run();
   await siteStore(db, { workspaceId: VIEWING }).create('mayaviews');
+  await siteStore(db, { workspaceId: RUNS }).create('mayaruns');
   const others = siteStore(db, { workspaceId: OTHERS });
   const site = await others.create('notmaya');
   assert.ok(site);
@@ -96,7 +99,14 @@ const workspace = {
     return { _id: id, name: id } as IWorkspace;
   },
   permissions: async (id: string) => ({
-    role: id === OTHERS ? null : id === VIEWING ? 'viewer' : 'editor',
+    role:
+      id === OTHERS
+        ? null
+        : id === VIEWING
+          ? 'viewer'
+          : id === RUNS
+            ? 'admin'
+            : 'editor',
     isOwner: false,
     permissions: id === MINE ? ['app:site:edit'] : [],
   }),
@@ -446,6 +456,51 @@ test('pictures must be ones the site already has', async () => {
     settings: { src: fileUrl(appUrl, KEPT), alt: 'Maya on stage' },
   });
   assert.deepEqual(section.still_needs, []);
+});
+
+test('only the owner and admins send a form’s answers to a webhook', async () => {
+  const form = {
+    title: 'Book a call',
+    fields: [{ label: 'Your name', required: true }],
+  };
+  const webhook = { email: true, webhook: 'https://hooks.example.com/x' };
+  // An editor builds the form, but answers leaving Levuche aren't theirs.
+  await fails(
+    addSection,
+    {
+      site_id: MINE,
+      type: 'form-section',
+      settings: { ...form, sendTo: webhook },
+    },
+    'invalid_settings'
+  );
+  const { section } = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'form-section',
+    settings: form,
+  });
+  await fails(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: section.section_id,
+      settings: { sendTo: webhook },
+    },
+    'invalid_settings'
+  );
+  const renamed = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: section.section_id,
+    settings: { title: 'Ask me', sendTo: { email: false } },
+  });
+  assert.equal(renamed.section.settings.title, 'Ask me');
+  // An admin may.
+  const { section: run } = await call<{ section: Section }>(addSection, {
+    site_id: RUNS,
+    type: 'form-section',
+    settings: { ...form, sendTo: webhook },
+  });
+  assert.deepEqual(run.settings.sendTo, webhook);
 });
 
 test('update_section changes only what it sends, and null empties', async () => {
