@@ -146,6 +146,32 @@ test('a pasted video link adds a video under the selected block, and Undo takes 
   ]);
 });
 
+test('a video link typed without https:// keeps its start time (#12)', async ({
+  page,
+}) => {
+  await openEditor(page, 'Pasted start');
+  await focusNothing(page);
+  await paste(page, 'youtu.be/dQw4w9WgXcQ?t=1m35s');
+  await expect(notice(page)).toContainText('Added Video.');
+  await saved(page);
+  await expect(page.locator('[data-setting="video"] input')).toHaveValue(
+    'https://youtu.be/dQw4w9WgXcQ?t=1m35s'
+  );
+  await expect(page.locator('[data-setting="start"] input')).toHaveValue('95');
+});
+
+test('a site’s own page is offered as a link, not a profile (#12)', async ({
+  page,
+}) => {
+  await openEditor(page, 'Pasted home');
+  await focusNothing(page);
+  await paste(page, 'https://x.com/home');
+  const menu = page.getByRole('menu', { name: 'Add this link as' });
+  await expect(menu.getByRole('menuitem', { name: LINK })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'X card' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+});
+
 test('a pasted player fills in its title from its service (#255)', async ({
   page,
 }) => {
