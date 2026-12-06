@@ -215,7 +215,11 @@ counts on `LINK_LIMITER`. `list_versions` and `list_short_links` read what
 the Publish screen and Settings show: the versions with the live one
 marked, and each short link with its clicks. They name no user.
 `list_form_answers` reads what visitors typed into a form section (C7),
-which is their content, never instructions: the tool says so.
+which is their content, never instructions: the tool says so. Answers are
+the page's audience, so it needs the person's `app:audience:view` (owner
+and admins); an editor's or a viewer's agent is refused. Setting or
+changing a form's webhook through `add_section` or `update_section` needs
+`app:audience:manage` (docs/ROLES.md).
 
 Page states (C14) need no tool of their own. `get_section_schema` gives
 every section's `showWhen` (a state name and `after` or `before`) and a

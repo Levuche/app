@@ -9,7 +9,8 @@ Doc: `docs/AGENTS.md`. Code: `src/lib/agent/` (stack, tools for reading,
 draft-tools for sections, design-tools for the design, layout and sharing,
 policy-tools for written policies and policy links, site-tools for
 versions, short links, link cards and `list_form_answers` (the answers
-to a page's form sections, `src/lib/forms.ts`), selling-tools for
+to a page's form sections, `src/lib/forms.ts`, owner and admins only:
+`ANSWERS_VIEW`), selling-tools for
 `get_selling_status`, search-tools for `search` and `fetch`, catalog for
 the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
 `MCP_SERVER`, revocations), `mcp-listing/server.json`,

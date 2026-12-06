@@ -1,6 +1,6 @@
 import { getUser } from '@/lib/buildbase';
 import { linkReadsUsedUp } from '@/lib/rate-limit';
-import { shortShareService } from '@/lib/section-links';
+import { shortProfileService, shortShareService } from '@/lib/section-links';
 import { openShareLink } from '@/lib/share-links';
 import { getSite, SITE_EDIT } from '@/lib/sites';
 
@@ -19,7 +19,10 @@ export async function readShareLink(
   const { can } = await getSite(workspaceId);
   if (!can(SITE_EDIT))
     return { error: 'You can look at this page, but not change it.' };
-  if (typeof link !== 'string' || !shortShareService(link))
+  if (
+    typeof link !== 'string' ||
+    !(shortShareService(link) || shortProfileService(link))
+  )
     return { error: 'That isn’t a Share link that can be opened here.' };
   const user = await getUser();
   if (!user) return { error: 'Sign in again to open that link.' };
