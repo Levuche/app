@@ -1,10 +1,12 @@
 import {
   AppBadges,
   AppleMusicEmbed,
+  blockShows,
   BookingCard,
   BookingEmbed,
   CalendarEmbed,
   CameraIcon,
+  Collection,
   CreatorHeader,
   DeezerEmbed,
   EmailIcon,
@@ -41,8 +43,9 @@ import {
   TikTokVideo,
   VideoIcon,
   YouTubeVideo,
-  type SiteGridBlock,
+  customStyleSheet,
 } from '@levuche/ui';
+import type { PageBlock } from '@/components/creator-page';
 import type { ComponentProps, ComponentType, ReactNode } from 'react';
 import {
   isSellingBlock,
@@ -90,6 +93,7 @@ const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
   'app-badges': AppBadges,
   'booking-card': BookingCard,
   'membership-card': MembershipCard,
+  collection: Collection,
   'image-grid': ImageGrid,
   'section-heading': SectionHeading,
   'quote-block': QuoteBlock,
@@ -129,9 +133,11 @@ const LOOK_KEYS = [
   'effect',
   'colors',
   'font',
+  'headingFont',
   'background',
   'surface',
   'tag',
+  'presence',
   'hideOn',
   'hover',
   'overlay',
@@ -247,6 +253,17 @@ function drawReady(
 }
 
 /**
+ * A section's own custom style (C19), when it's drawn as written:
+ * CreatorPage puts its scoped rules in the page's stylesheet.
+ */
+function sectionStyle(block: ReadyBlock): { customCss?: string } {
+  const css = block.props.customCss;
+  return !block.missing.length && typeof css === 'string' && css.trim()
+    ? { customCss: css }
+    : {};
+}
+
+/**
  * In the editor, a section that shows in a sheet or pop-up stays where it
  * is on the page, under a line naming the pop-up, so the creator can find
  * and change it.
@@ -278,6 +295,7 @@ export function pageBlocks(
   {
     forVisitors = false,
     forms,
+    states,
   }: {
     /**
      * Drawn for visitors (a live page, the private preview link), not the
@@ -291,15 +309,23 @@ export function pageBlocks(
      * nowhere.
      */
     forms?: { state?: FormState | null };
+    /**
+     * The visitor's page states (C14). Drawn for visitors, a section set to
+     * show only after (or only until) a state is on shows only then. The
+     * editor shows every section, each marked by ui.
+     */
+    states?: readonly string[];
   } = {}
-): SiteGridBlock[] {
+): PageBlock[] {
   return readyBlocks(blocks, Boolean(unfinished)).flatMap((block) => {
     if (block.overlay && !unfinished) return [];
+    if (forVisitors && !blockShows(block.props.showWhen, states)) return [];
     const drawn = drawReady(block, unfinished, forVisitors, forms);
     return [
       {
         id: block.id,
         kind: block.kind,
+        ...sectionStyle(block),
         children: block.overlay ? inOverlayNote(block.overlay, drawn) : drawn,
       },
     ];
@@ -317,25 +343,46 @@ export function pageOverlaySheets(
   {
     forVisitors = false,
     forms,
+    states,
   }: {
     forVisitors?: boolean;
     /** As for pageBlocks: a form in a sheet or pop-up posts on a live page. */
     forms?: { state?: FormState | null };
+    /** As for pageBlocks: the visitor's page states (C14). */
+    states?: readonly string[];
   } = {}
 ): ReactNode[] {
-  return overlaySheets(readyBlocks(blocks, false)).map(
-    ({ overlay, blocks: inside }) => (
-      <SiteOverlay key={overlay.id} overlay={overlay}>
-        {inside.map((block) => (
-          <div
-            key={block.id}
-            data-page-block={block.id}
-            className="flex min-w-0 flex-col"
-          >
-            {drawReady(block, undefined, forVisitors, forms)}
-          </div>
-        ))}
-      </SiteOverlay>
-    )
+  const ready = readyBlocks(blocks, false).filter(
+    (block) => !forVisitors || blockShows(block.props.showWhen, states)
   );
+  return overlaySheets(ready).map(({ overlay, blocks: inside }) => (
+    <SiteOverlay key={overlay.id} overlay={overlay}>
+      <OverlayStyle blocks={inside} />
+      {inside.map((block) => (
+        <div
+          key={block.id}
+          data-page-block={block.id}
+          className="flex min-w-0 flex-col"
+        >
+          {drawReady(block, undefined, forVisitors, forms)}
+        </div>
+      ))}
+    </SiteOverlay>
+  ));
+}
+
+/**
+ * The custom style (C19) of the sections in a sheet or pop-up. They aren't
+ * among the page's blocks, so the page's stylesheet doesn't have their
+ * rules: the sheet carries its own, checked and scoped by ui as the page's.
+ */
+function OverlayStyle({ blocks }: { blocks: readonly ReadyBlock[] }) {
+  const css = customStyleSheet(
+    undefined,
+    blocks.map((block) => sectionStyle(block).customCss)
+  );
+  return css ? (
+    // Checked and re-written by ui's custom style: it can't hold a `<`.
+    <style data-site-custom="" dangerouslySetInnerHTML={{ __html: css }} />
+  ) : null;
 }
