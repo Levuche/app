@@ -5,6 +5,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import type { LegalLinks } from './legal';
 import type { PageFrame } from './page-layout';
+import type { SharingLook } from './sharing.ts';
 import { sellingRecords } from './selling/records.ts';
 import type { StarterBlock } from './starter';
 
@@ -206,8 +207,17 @@ export interface SiteSnapshot {
    * have none.
    */
   legal?: LegalLinks;
-  /** Site-wide settings that go live with a publish (#7). */
-  settings?: { tagLinks?: boolean };
+  /**
+   * Site-wide settings that go live with a publish (#7), and the creator's
+   * own sharing look (C17), each only when set: read that with
+   * readSharingLook (src/lib/sharing.ts).
+   */
+  settings?: {
+    tagLinks?: boolean;
+    sharePicture?: string;
+    barColor?: string;
+    siteIcon?: string;
+  };
 }
 
 /** A change an AI agent made to a draft (migration 0013). */
@@ -270,10 +280,19 @@ async function readDraft(
 ): Promise<SiteSnapshot | null> {
   const site = await db
     .prepare(
-      'SELECT theme, legal, tag_links AS tagLinks FROM sites WHERE id = ?1'
+      `SELECT theme, legal, tag_links AS tagLinks,
+       share_picture AS sharePicture, bar_color AS barColor,
+       site_icon AS siteIcon FROM sites WHERE id = ?1`
     )
     .bind(siteId)
-    .first<{ theme: string; legal: string; tagLinks: 0 | 1 }>();
+    .first<{
+      theme: string;
+      legal: string;
+      tagLinks: 0 | 1;
+      sharePicture: string | null;
+      barColor: string | null;
+      siteIcon: string | null;
+    }>();
   if (!site) return null;
   const [pages, blocks, layouts] = await db.batch<Record<string, unknown>>([
     db
@@ -301,7 +320,13 @@ async function readDraft(
   return {
     theme: JSON.parse(site.theme),
     legal: JSON.parse(site.legal),
-    settings: { tagLinks: site.tagLinks === 1 },
+    settings: {
+      tagLinks: site.tagLinks === 1,
+      // Only what's set, so a draft without them is as it was before C17.
+      ...(site.sharePicture ? { sharePicture: site.sharePicture } : {}),
+      ...(site.barColor ? { barColor: site.barColor } : {}),
+      ...(site.siteIcon ? { siteIcon: site.siteIcon } : {}),
+    },
     pages: (
       pages.results as unknown as (Omit<PageSnapshot, 'hidden'> & {
         hidden: 0 | 1;
@@ -1257,6 +1282,57 @@ export function siteStore(
         .bind(workspaceId, siteId, Number(on))
         .run();
       return (await get(siteId)) !== null;
+    },
+
+    /**
+     * The site's own sharing picture, browser bar colour and icon (C17), as
+     * the draft has them; null for each one not set. Null when the site
+     * isn't this workspace's.
+     */
+    async sharingLook(siteId: string): Promise<SharingLook | null> {
+      const row = await db
+        .prepare(
+          `SELECT share_picture AS picture, bar_color AS barColor,
+           site_icon AS icon FROM sites WHERE id = ?2 AND workspace_id = ?1`
+        )
+        .bind(workspaceId, siteId)
+        .first<SharingLook>();
+      return row
+        ? {
+            picture: row.picture ?? null,
+            barColor: row.barColor ?? null,
+            icon: row.icon ?? null,
+          }
+        : null;
+    },
+
+    /**
+     * Sets the site's own sharing picture, browser bar colour and icon
+     * (C17) in the draft, already checked (the picture addresses with
+     * isPictureAddress, the colour with barColorHex); null takes one away.
+     * Only a real change marks the draft as changed. False when the site
+     * isn't this workspace's or is deleted.
+     */
+    async setSharingLook(siteId: string, look: SharingLook) {
+      await db
+        .prepare(
+          `UPDATE sites SET share_picture = ?3, bar_color = ?4, site_icon = ?5,
+           draft_changed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'
+           AND (share_picture IS NOT ?3 OR bar_color IS NOT ?4
+             OR site_icon IS NOT ?5)`
+        )
+        .bind(workspaceId, siteId, look.picture, look.barColor, look.icon)
+        .run();
+      const row = await db
+        .prepare(
+          `SELECT 1 AS own FROM sites
+           WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'`
+        )
+        .bind(workspaceId, siteId)
+        .first<{ own: 1 }>();
+      return row !== null;
     },
 
     /**

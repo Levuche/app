@@ -31,7 +31,8 @@ what your page is for, and the agent works through it step by step.
 - Fill a link card from the page it links to: its title, description and
   picture, as the editor does.
 - Change your page's design, as on the **Design** tab: a look, light or
-  dark, your colours, the font and the page background.
+  dark, your colours, fonts for headings and words, the text size and the
+  page background. An agent can also upload a font file you give it.
 - Change your page's layout on bigger screens, and the title and
   description search engines and apps show.
 - Write drafts of your policies, such as a Privacy policy or Terms, and
