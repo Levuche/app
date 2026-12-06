@@ -86,7 +86,7 @@ These rules always hold:
   production.
 
 The notes: [sign-in](docs/AUTH.md), [the database](docs/DATABASE.md),
-[deploys](docs/DEPLOY.md) and [branches](docs/BRANCHES.md). Guides for
+[deploys](docs/DEPLOY.md), [branches](docs/BRANCHES.md) and the [page analytics plan](docs/ANALYTICS.md). Guides for
 creators are in [docs/help](docs/help).
 
 ## Stack

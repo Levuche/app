@@ -198,8 +198,12 @@ without keeping any of these.
 
 ## Page stats (#167)
 
-Doc: `docs/SITES.md` "Page stats". Recording only; the read side (overview
-views, SQL API with an Account Analytics read token) is #27.
+Doc: `docs/SITES.md` "Page stats". Recording only today. **What comes
+next is planned in `docs/ANALYTICS.md`** (parent #455): visit sources
+(schema v2, blobs 6 to 20), link clicks by `ping`, the SQL API reader and
+nightly D1 totals, the Stats tab and the staff view. Read it before
+changing `stats.ts`, the point shape or the CSP, and keep it true in the
+same pull request.
 
 - Binding `PAGE_STATS` in `sites/wrangler.jsonc`: dataset
   `levuche_page_stats`, and `levuche_page_stats_dev` under `env.dev`
@@ -218,6 +222,11 @@ views, SQL API with an Account Analytics read token) is #27.
   end (`blob6`, `double2`), never reorder.
 - Never write the IP, full user agent, query string, referrer path, or
   anything from cookies. No cookie or script on the page for stats, ever.
+- Planned privacy rules (`docs/ANALYTICS.md` section 10): a request with
+  `Sec-GPC: 1` or `DNT: 1` isn't counted; link pings can be turned off
+  per country with `STATS_PING_OFF`; owners, keys and agents get daily
+  totals only. The approved privacy wording (website#199) promises these,
+  so code must match it.
 - `record()` does nothing without the binding (tests, local dev) and
   catches a throwing `writeDataPoint` (logs once, page still served). Don't
   `await` it: `writeDataPoint` is non-blocking and returns void.
