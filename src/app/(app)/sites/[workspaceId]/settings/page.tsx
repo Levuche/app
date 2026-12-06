@@ -129,8 +129,18 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const query = await searchParams;
   const access = await getSite(workspaceId);
-  const { site, role, isOwner, can, allows, paid, packs, memberNames, ownerName, who } =
-    access;
+  const {
+    site,
+    role,
+    isOwner,
+    can,
+    allows,
+    paid,
+    packs,
+    memberNames,
+    ownerName,
+    who,
+  } = access;
   const store = siteStore(await database(), { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   // Prices only for packs the page can still buy; none when what it owns
