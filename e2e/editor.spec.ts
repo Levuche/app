@@ -1033,7 +1033,9 @@ test('a creator layers dots and a glow behind the page (C10)', async ({
   const layers = page.locator('[data-page-layers]');
   await expect(layers.locator('details')).toHaveCount(2);
   await expectNoA11yViolations(page);
-  await layers.getByRole('button', { name: 'Remove layer 1' }).first().click();
+  // A row opens to show its settings and its Remove.
+  await layers.locator('summary').first().click();
+  await layers.getByRole('button', { name: 'Remove layer 1' }).click();
   await expect(layers.locator('details')).toHaveCount(1);
   await saved(page);
 
@@ -1046,7 +1048,8 @@ test('a creator layers dots and a glow behind the page (C10)', async ({
   await expect(layers.locator('details')).toHaveCount(1);
 
   // With no layer left the page is plain again.
-  await layers.getByRole('button', { name: 'Remove layer 1' }).first().click();
+  await layers.locator('summary').first().click();
+  await layers.getByRole('button', { name: 'Remove layer 1' }).click();
   await expect(
     backgrounds.getByRole('radio', { name: /^Plain/ })
   ).toBeChecked();
