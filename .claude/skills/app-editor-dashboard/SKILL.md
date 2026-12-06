@@ -645,6 +645,12 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   part picked on the page lands on its field. `setting-panels.test.ts`
   checks every offered section; a new setting that lands on the wrong tab
   goes in one of the name lists there.
+- Words to set apart (`highlight`, ui's `HIGHLIGHT_SETTING`, C15) is a plain
+  text field on Content, beside the title, on every section ui gives it
+  (offered now: profile, section heading, text, link, featured link,
+  booking and membership cards). The page editor's `readValue` gives the
+  title as saved, so typing a title in place starts from its `*` marks even
+  where the page draws them as italics. Nothing else in the app reads it.
 - How a single choice is drawn: `choiceControl(field)` in
   `src/lib/choice-control.ts` (#176; tested over every section's
   choices). Swatches for `tone`, `nameColor`, `titleColor`; small drawings
