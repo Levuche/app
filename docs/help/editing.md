@@ -43,6 +43,13 @@ many of your first steps are done. **See your steps** opens the full list on
   section or a card's title, shows those words in italics in your page's
   display font, like "Get paid with _AI_". Type them as they are in the
   title; the `*` marks around them can be there or not.
+- **At the end**, on a list of links, a link card or a featured link,
+  picks what each link shows at its far end: a round arrow, ↗ for a link
+  to another site, ↗ only for links that leave your page, or nothing. Under
+  Style, **Icon tile colour** paints the small square behind each link's
+  icon, and a link's **Icon** can be an emoji in place of the usual one.
+- **Tick colour**, on your profile, paints the verified tick, like a blue
+  one. It shows once the verified tick is on.
 
 ## Change how your page looks
 

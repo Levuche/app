@@ -162,14 +162,16 @@ true)`** (`tools.ts`): `siteAccess`, then `SITE_EDIT`, else `forbidden`.
   keyword; keep the two in step through `textLimit`, never a number typed
   in the tool.
   Empty required settings come back as `still_needs`, not as errors.
-- **Empty can mean "show none"**: a text setting the section fills with its
-  own words when left out (a membership card's "/ month") is listed in
-  `EMPTY_HIDES` in `blocks.ts`. There `""` is accepted and saved, `null`
-  from an agent is saved as `""` (`withEmptied`), and the page shows none;
-  left out, the section keeps its own words, so older pages don't change.
-  The schema description says so, and the editor's box shows the word
-  (`unsetShows`) until it's typed in or cleared (B1). Add a setting to that
-  table rather than special-casing it in a tool.
+- **Empty can mean "show none"**: an optional text setting where empty is
+  kept as typed (a membership card's period, B1) is listed in `EMPTY_HIDES`
+  in `blocks.ts` (`keepsEmpty`). There `""` is accepted and saved, `null`
+  from an agent is saved as `""` (`withEmptied`), and the page shows none.
+  Where the section still fills in its own words when one is left out, the
+  entry gives that word as `unsetShows`: the schema description says so,
+  and the editor's box shows it until it's typed in or cleared. Since ui
+  #228 a membership card left without a period shows none too, so its
+  entry has no `unsetShows`. Add a setting to that table rather than
+  special-casing it in a tool.
 - **A card's price is a group, not `price` words** (C5): link, featured and
   text cards (and ui's action card) take a `price` group of `value`, `was`,
   `saveLabel`, `period`, `note` and `size`. The membership, booking and
