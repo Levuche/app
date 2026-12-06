@@ -6,7 +6,9 @@ import { requireUser } from '@/lib/buildbase';
 import { MAX_BLOCKS, siteStore } from '@/lib/db';
 import { exampleFrom, siteStart } from '@/lib/example-start';
 import { appeal } from '@/lib/moderation';
+import { isPictureAddress } from '@/lib/pictures';
 import {
+  barColorHex,
   cleanShareText,
   MAX_SHARE_DESCRIPTION,
   MAX_SHARE_TITLE,
@@ -111,8 +113,9 @@ export const askToLookAgain = siteAction(
 export type SharingResult = { ok: boolean; message: string } | null;
 
 /**
- * Saves the home page's title and description for search and sharing (#7).
- * Both are part of the draft, so visitors see them once the site is
+ * Saves the home page's title and description for search and sharing (#7),
+ * and the site's own sharing picture, browser bar colour and icon (C17).
+ * All are part of the draft, so visitors see them once the site is
  * published. Admins and editors can, checked with Buildbase on every call.
  */
 export const saveSharing = siteAction(
@@ -124,6 +127,27 @@ export const saveSharing = siteAction(
     form: FormData
   ): Promise<SharingResult> => {
     const workspaceId = site.workspaceId;
+    // Empty takes each away; anything else must be a picture on https or
+    // uploaded here, and a colour as #rrggbb.
+    const typed = (name: string) => String(form.get(name) ?? '').trim();
+    const picture = typed('sharePicture');
+    const icon = typed('siteIcon');
+    const barColor = typed('barColor');
+    if (
+      (picture && !isPictureAddress(picture)) ||
+      (icon && !isPictureAddress(icon))
+    )
+      return {
+        ok: false,
+        message:
+          'Use a picture you upload, or one at an address starting https://.',
+      };
+    if (barColor && !barColorHex(barColor))
+      return {
+        ok: false,
+        message:
+          'Write the bar colour as a code like #f6f0e6, or leave it empty.',
+      };
     const store = siteStore(await database(), { workspaceId });
     const home = (await store.pages(site.id)).find((page) => page.isHome);
     const saved =
@@ -134,6 +158,11 @@ export const saveSharing = siteAction(
           form.get('description'),
           MAX_SHARE_DESCRIPTION
         ),
+      })) &&
+      (await store.setSharingLook(site.id, {
+        picture: picture || null,
+        barColor: barColorHex(barColor),
+        icon: icon || null,
       }));
     revalidatePath(`/sites/${workspaceId}`, 'layout');
     return saved

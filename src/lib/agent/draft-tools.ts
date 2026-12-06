@@ -21,6 +21,7 @@ import {
   emptyHides,
   isEditorBlock,
   isSellingBlock,
+  keepsEmpty,
   LINK_BLOCKS,
   newBlockProps,
   OFFERED_BLOCKS,
@@ -346,6 +347,7 @@ function limitedSetting(
   if (limit === undefined || schema.type !== 'string') return schema;
   const kind = contactKind(field);
   const unset = unsetShows(field);
+  const empty = keepsEmpty(field);
   return {
     ...schema,
     maxLength: limit,
@@ -354,7 +356,9 @@ function limitedSetting(
       kind ? CONTACT_NOTES[kind] : undefined,
       unset
         ? `Left out, it shows “${unset}” in the page’s language. Send "" or null to show none.`
-        : undefined,
+        : empty
+          ? 'Leave it out, or send "" or null, to show none.'
+          : undefined,
       `At most ${countWords(limit)} characters.`,
     ]
       .filter(Boolean)

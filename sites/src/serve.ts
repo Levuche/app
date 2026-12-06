@@ -16,10 +16,16 @@ import {
   type ShownPolicy,
 } from '../../src/lib/policy-pins.ts';
 import {
+  iconHash,
+  readSharingLook,
+  SHARE_PICTURE,
   shareCard,
   shareHash,
   sharePictureHash,
   sharePicturePath,
+  SITE_ICON_SIDE,
+  siteIconHash,
+  siteIconPath,
   type ShareCard,
 } from '../../src/lib/sharing.ts';
 import { countClick, shortLinkFor } from '../../src/lib/short-link-store.ts';
@@ -38,7 +44,7 @@ import {
 import {
   inAppBrowser,
   robotsTxt,
-  SECURITY_HEADERS,
+  securityHeaders,
   sitemapXml,
 } from './visitor.ts';
 import { sitePrice, type PriceConfig } from './price.ts';
@@ -49,6 +55,7 @@ import {
   SENT_QUERY,
   type FormState,
 } from '../../src/lib/forms.ts';
+import { hasStateCookie, STATE_QUERY } from '../../src/lib/page-state-names.ts';
 
 export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv {
   DB: D1Database;
@@ -131,6 +138,10 @@ export interface Renderer {
     form?: FormState | null;
     /** Where the page sends the visitor on to at once: a form's next link. */
     refresh?: string;
+    /** The visitor's page states (C14): which sections they see. */
+    states?: readonly string[];
+    /** The creator's browser bar colour and site icon (C17), when set. */
+    look?: PageLook;
   }): string | Promise<string>;
   /** One of the site's policies on a page of its own, at `/{slug}` (#10). */
   policy(input: {
@@ -144,9 +155,21 @@ export interface Renderer {
     noindex: boolean;
     sharePicture: string;
     policies: ShownPolicy[];
+    look?: PageLook;
   }): string | Promise<string>;
   /** The sharing picture, as PNG bytes (#7). */
   share(input: { card: ShareCard }): Promise<ArrayBuffer>;
+  /**
+   * A creator's own picture (C17), fetched and cut to `width` × `height`
+   * as a JPEG or PNG: their sharing picture or site icon. Null when it
+   * can't be read or cut.
+   */
+  picture(input: {
+    src: string;
+    width: number;
+    height: number;
+    format: 'jpeg' | 'png';
+  }): Promise<{ bytes: ArrayBuffer; type: string } | null>;
   /** One of Levuche's icons (`ICONS`), as bytes or SVG text. */
   icon(name: IconName): ArrayBuffer | string;
   /** levuche.page itself: what Levuche is, and where to start. */
@@ -170,6 +193,14 @@ export interface Renderer {
     /** For a free address's intro, as `intro`'s; null for any other. */
     price: string | null;
   }): string | Promise<string>;
+}
+
+/** What the page's head shows of the creator's own look (C17). */
+export interface PageLook {
+  /** The colour phones paint their browser's bar, as #rrggbb. */
+  barColor: string | null;
+  /** The site icon's full address (icon-<hash>.png), in place of Levuche's. */
+  icon: string | null;
 }
 
 type SiteState =
@@ -251,8 +282,34 @@ export async function sitePicture(
   const home =
     snapshot.pages.find((one) => one.path === '') ?? page ?? snapshot.pages[0];
   if (!home) return null;
-  const card = shareCard(home, snapshot.theme, site);
+  const card = shareCard(
+    home,
+    snapshot.theme,
+    site,
+    readSharingLook(snapshot.settings).picture
+  );
   return { card, hash: await shareHash(card) };
+}
+
+/**
+ * The creator's site icon (C17), with the hash its address holds, or null
+ * when the site uses Levuche's.
+ */
+export async function siteIcon(snapshot: SiteSnapshot) {
+  const src = readSharingLook(snapshot.settings).icon;
+  return src ? { src, hash: await iconHash(src) } : null;
+}
+
+/** What the page's head shows of the creator's own look (C17). */
+async function pageLook(
+  snapshot: SiteSnapshot,
+  site: Located
+): Promise<PageLook> {
+  const icon = await siteIcon(snapshot);
+  return {
+    barColor: readSharingLook(snapshot.settings).barColor,
+    icon: icon ? `${site.base}/${siteIconPath(icon.hash)}` : null,
+  };
 }
 
 /** A published version's snapshot. */
@@ -285,7 +342,7 @@ function headers(
   extra: Record<string, string> = {}
 ) {
   const all = new Headers({
-    ...SECURITY_HEADERS,
+    ...securityHeaders(appUrl(env)),
     'Content-Type': type,
     ...extra,
   });
@@ -532,6 +589,44 @@ export async function serve(
       });
   };
 
+  // The visitor's page states (C14), kept in a cookie on the site's address:
+  // which sections they see. None for nearly everyone, and then the page is
+  // drawn and kept exactly as before, without loading @levuche/ui's state
+  // rules at all.
+  const cookie = request.headers.get('Cookie');
+  const stateLink = !post && url.searchParams.has(STATE_QUERY);
+  const stateTools =
+    post || stateLink || hasStateCookie(cookie)
+      ? await import('../../src/lib/page-states.ts')
+      : null;
+  const states = stateTools?.visitorStates(cookie) ?? [];
+
+  // A link to ?state=name (or ?state=-name, the way back) turns a page state
+  // on or off for this visitor, then goes on to the page without it. Only
+  // states the site uses are kept. Never kept, and not a view: the page it
+  // goes on to is.
+  if (stateLink && stateTools) {
+    const redirect = new Headers(
+      headers(env, 'text/plain', {
+        ...NO_CACHE,
+        Location: stateTools.withoutStateLink(url),
+        'X-Robots-Tag': 'noindex',
+      })
+    );
+    // A HEAD (a link preview reading the address) changes nothing.
+    if (!head) {
+      const snapshot = await versionSnapshot(env.DB, live.siteId, version);
+      const next = stateTools.followStateLink(
+        url,
+        states,
+        stateTools.siteStates(snapshot?.pages ?? [])
+      );
+      if (next)
+        redirect.append('Set-Cookie', stateTools.stateCookie(next, site.base));
+    }
+    return new Response(null, { status: 303, headers: redirect });
+  }
+
   // A form section's send (C7): checked, kept and passed on, then the page
   // again, drawn for this visitor alone and never kept.
   if (post) {
@@ -560,13 +655,27 @@ export async function serve(
         status: outcome.status,
         headers: headers(env, 'text/plain', NO_CACHE),
       });
+    // A form that turns on a page state (C14) keeps it for this visitor.
+    const sets =
+      outcome.kind === 'sent' || outcome.kind === 'next'
+        ? outcome.setsState
+        : undefined;
+    const nowStates =
+      sets && stateTools ? stateTools.withFormState(states, sets) : states;
+    const keep = (init: Headers) => {
+      if (sets && stateTools)
+        init.append('Set-Cookie', stateTools.stateCookie(nowStates, site.base));
+      return init;
+    };
     if (outcome.kind === 'sent')
       return new Response(null, {
         status: 303,
-        headers: headers(env, 'text/plain', {
-          ...NO_CACHE,
-          Location: outcome.location,
-        }),
+        headers: keep(
+          headers(env, 'text/plain', {
+            ...NO_CACHE,
+            Location: outcome.location,
+          })
+        ),
       });
     const page = snapshot.pages.find((one) => one.path === site.path)!;
     const picture = await sitePicture(snapshot, site, page);
@@ -584,12 +693,15 @@ export async function serve(
         policies,
         form: outcome.state,
         refresh: outcome.kind === 'next' ? outcome.next : undefined,
+        states: nowStates,
       }),
       outcome.kind === 'next' ? 200 : outcome.status,
-      headers(env, 'text/html; charset=utf-8', {
-        ...NO_CACHE,
-        'X-Robots-Tag': 'noindex',
-      })
+      keep(
+        headers(env, 'text/html; charset=utf-8', {
+          ...NO_CACHE,
+          'X-Robots-Tag': 'noindex',
+        })
+      )
     );
   }
 
@@ -614,6 +726,55 @@ export async function serve(
     });
   }
 
+  /**
+   * A picture of the site's (its sharing picture, its icon), kept for good
+   * once made, by `name`, which holds a hash of what it's made from. Null
+   * when `make` gives none; nothing is kept then.
+   */
+  const keptPicture = async (
+    name: string,
+    make: () => Promise<{ bytes: ArrayBuffer; type: string } | null>
+  ) => {
+    const imageHeaders = (type: string) =>
+      headers(env, type, {
+        'Cache-Control': 'public, max-age=31536000, immutable',
+        // Apps that show a link's picture fetch it from their own sites.
+        'Cross-Origin-Resource-Policy': 'cross-origin',
+        'X-Robots-Tag': 'noindex',
+      });
+    const key = new Request(
+      `https://cache.levuche.invalid/${site.handle}/${name}?build=${env.BUILD_ID ?? 'dev'}`
+    );
+    const kept = await cache?.match(key);
+    if (kept) {
+      const found = imageHeaders(
+        kept.headers.get('Content-Type') ?? 'image/png'
+      );
+      found.set('X-Levuche-Cache', 'hit');
+      return new Response(head ? null : await kept.arrayBuffer(), {
+        status: 200,
+        headers: found,
+      });
+    }
+    const made = await make();
+    if (!made) return null;
+    await cache?.put(
+      key,
+      new Response(made.bytes, {
+        headers: {
+          'Content-Type': made.type,
+          'Cache-Control': 'public, max-age=31536000, immutable',
+        },
+      })
+    );
+    const sent = imageHeaders(made.type);
+    sent.set('X-Levuche-Cache', 'miss');
+    return new Response(head ? null : made.bytes, {
+      status: 200,
+      headers: sent,
+    });
+  };
+
   // The sharing picture (#7): its address holds a hash of what it's drawn
   // from, so it's drawn once per data centre and kept for good. An old
   // address goes on to the current picture.
@@ -622,8 +783,9 @@ export async function serve(
     const snapshot = await versionSnapshot(env.DB, live.siteId, version);
     const picture = snapshot && (await sitePicture(snapshot, site));
     if (!picture) return missing('no-page');
-    const at = `${site.base}/${sharePicturePath(picture.hash)}`;
-    if (picture.hash !== pictureHash)
+    const path = sharePicturePath(picture.hash, picture.card);
+    const at = `${site.base}/${path}`;
+    if (path !== site.path)
       return new Response(null, {
         status: 302,
         headers: headers(env, 'text/plain', {
@@ -631,48 +793,79 @@ export async function serve(
           'Cache-Control': 'public, max-age=300',
         }),
       });
-    const imageHeaders = headers(env, 'image/png', {
-      'Cache-Control': 'public, max-age=31536000, immutable',
-      // Apps that show a link's picture fetch it from their own sites.
-      'Cross-Origin-Resource-Policy': 'cross-origin',
-      'X-Robots-Tag': 'noindex',
+    // The creator's own picture is sent as a photo, cut to the size apps
+    // show (C17); where it can't be read, the picture drawn from the
+    // profile stands in.
+    const sent = await keptPicture(`share/${picture.hash}`, async () => {
+      if (picture.card.picture) {
+        const own = await render.picture({
+          src: picture.card.picture,
+          ...SHARE_PICTURE,
+          format: 'jpeg',
+        });
+        if (own) return own;
+      }
+      const drawn = { ...picture.card };
+      delete drawn.picture;
+      return {
+        bytes: await render.share({ card: drawn }),
+        type: 'image/png',
+      };
     });
-    const key = new Request(
-      `https://cache.levuche.invalid/${site.handle}/share/${picture.hash}?build=${env.BUILD_ID ?? 'dev'}`
-    );
-    const kept = await cache?.match(key);
-    if (kept) {
-      imageHeaders.set('X-Levuche-Cache', 'hit');
-      return new Response(head ? null : await kept.arrayBuffer(), {
-        status: 200,
-        headers: imageHeaders,
+    return sent!;
+  }
+
+  // The creator's site icon (C17), cut to a square PNG, at an address that
+  // holds a hash of it, so a new icon is fetched again. Where it can't be
+  // cut, the picture itself is sent on.
+  const iconAt = siteIconHash(site.path);
+  if (iconAt !== null) {
+    const snapshot = await versionSnapshot(env.DB, live.siteId, version);
+    const icon = snapshot && (await siteIcon(snapshot));
+    if (!icon) return missing('no-page');
+    const path = siteIconPath(icon.hash);
+    if (path !== site.path)
+      return new Response(null, {
+        status: 302,
+        headers: headers(env, 'text/plain', {
+          Location: `${site.base}/${path}`,
+          'Cache-Control': 'public, max-age=300',
+        }),
       });
-    }
-    const png = await render.share({ card: picture.card });
-    await cache?.put(
-      key,
-      new Response(png, {
-        headers: {
-          'Content-Type': 'image/png',
-          'Cache-Control': 'public, max-age=31536000, immutable',
-        },
+    const cut = await keptPicture(`icon/${icon.hash}`, () =>
+      render.picture({
+        src: icon.src,
+        width: SITE_ICON_SIDE,
+        height: SITE_ICON_SIDE,
+        format: 'png',
       })
     );
-    imageHeaders.set('X-Levuche-Cache', 'miss');
-    return new Response(head ? null : png, {
-      status: 200,
-      headers: imageHeaders,
-    });
+    return (
+      cut ??
+      new Response(null, {
+        status: 302,
+        headers: headers(env, 'text/plain', {
+          Location: icon.src,
+          'Cache-Control': 'public, max-age=300',
+          'X-Robots-Tag': 'noindex',
+        }),
+      })
+    );
   }
 
   // Each version is drawn once per data centre and browser kind, then kept:
   // a publish or a rollback changes the version, so the old copy is never
   // asked for again. Hiding the site from search gets its own copy.
-  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}-${env.BUILD_ID ?? 'dev'}"`;
+  // A visitor with page states (C14) gets the copy drawn for those states,
+  // which is theirs alone: never kept by anyone between them and the site.
+  const stateTag = states.length ? `-s${[...states].sort().join('.')}` : '';
+  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
   const pageHeaders = headers(env, 'text/html; charset=utf-8', {
-    'Cache-Control': 'public, max-age=0, must-revalidate',
+    'Cache-Control': states.length
+      ? 'private, max-age=0, must-revalidate'
+      : 'public, max-age=0, must-revalidate',
     ETag: etag,
-    Vary: 'User-Agent',
+    Vary: states.length ? 'User-Agent, Cookie' : 'User-Agent',
   });
 
   if (site.path === 'sitemap.xml') {
@@ -709,8 +902,17 @@ export async function serve(
     return new Response(null, { status: 304, headers: pageHeaders });
   }
 
+  // The data centre keeps one copy for each set of states the site uses;
+  // a name it doesn't use draws nothing different, so it gets no copy.
+  const keptStates = states.length
+    ? await versionSnapshot(env.DB, live.siteId, version).then((snapshot) =>
+        stateTools!
+          .siteStates(snapshot?.pages ?? [])
+          .filter((name) => states.includes(name))
+      )
+    : [];
   const key = new Request(
-    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}`
+    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
   );
   const kept = fresh ? undefined : await cache?.match(key);
   if (kept) {
@@ -747,9 +949,12 @@ export async function serve(
     return missing('no-page');
   }
 
-  const picture = await sitePicture(snapshot, site, page);
+  const [picture, look] = await Promise.all([
+    sitePicture(snapshot, site, page),
+    pageLook(snapshot, site),
+  ]);
   const unlisted = (page?.hidden ?? false) || hidden;
-  const sharePicture = `${site.base}/${sharePicturePath(picture!.hash)}`;
+  const sharePicture = `${site.base}/${sharePicturePath(picture!.hash, picture!.card)}`;
   const html = page
     ? await render.page({
         site,
@@ -763,6 +968,8 @@ export async function serve(
         sharePicture,
         policies,
         form: sentForm ? { blockId: sentForm, status: 'sent' } : null,
+        states: keptStates,
+        look,
       })
     : await render.policy({
         site,
@@ -774,6 +981,7 @@ export async function serve(
         noindex: unlisted,
         sharePicture,
         policies,
+        look,
       });
   if (fresh && page)
     return answer(
