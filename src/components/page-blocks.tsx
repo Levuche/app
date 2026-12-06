@@ -11,6 +11,7 @@ import {
   FaqList,
   FeaturedLink,
   FeaturedPack,
+  FormSection,
   GlobeIcon,
   filled,
   ImageGrid,
@@ -49,6 +50,7 @@ import {
   type EditorBlockType,
 } from '@/lib/blocks';
 import type { Block } from '@/lib/db';
+import { visitorFormProps, type FormState } from '@/lib/forms';
 import { linkRowHref } from '@/lib/link-rows';
 import {
   overlaySheets,
@@ -95,6 +97,7 @@ const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
   testimonials: Testimonials,
   'faq-list': FaqList,
   'message-card': MessageCard,
+  'form-section': FormSection,
   'map-card': MapCard,
   'qr-code': QrCode,
   'youtube-video': YouTubeVideo,
@@ -227,14 +230,17 @@ function drawReady(
   block: ReadyBlock,
   unfinished:
     ((block: { id: string; missing: string[] }) => ReactNode) | undefined,
-  forVisitors: boolean
+  forVisitors: boolean,
+  forms?: { state?: FormState | null }
 ) {
   if (block.missing.length)
     return unfinished?.({ id: block.id, missing: block.missing });
   if (isSellingBlock(block.type)) return notOnSale(block.props);
   return drawBlock(
     block.type as EditorBlockType,
-    block.props,
+    forms && block.type === 'form-section'
+      ? { ...block.props, ...visitorFormProps(block.id, forms.state) }
+      : block.props,
     Boolean(unfinished),
     forVisitors
   );
@@ -271,17 +277,25 @@ export function pageBlocks(
   unfinished?: (block: { id: string; missing: string[] }) => ReactNode,
   {
     forVisitors = false,
+    forms,
   }: {
     /**
      * Drawn for visitors (a live page, the private preview link), not the
      * creator: nothing loads from another site before it's pressed (#262).
      */
     forVisitors?: boolean;
+    /**
+     * Drawn on a live page, where a form section posts to the sites Worker
+     * (C7): each one gets its address, and the one just sent its state.
+     * Left out (the editor, previews, the private link), a form sends
+     * nowhere.
+     */
+    forms?: { state?: FormState | null };
   } = {}
 ): SiteGridBlock[] {
   return readyBlocks(blocks, Boolean(unfinished)).flatMap((block) => {
     if (block.overlay && !unfinished) return [];
-    const drawn = drawReady(block, unfinished, forVisitors);
+    const drawn = drawReady(block, unfinished, forVisitors, forms);
     return [
       {
         id: block.id,
@@ -300,7 +314,14 @@ export function pageBlocks(
  */
 export function pageOverlaySheets(
   blocks: Pick<Block, 'id' | 'type' | 'props'>[],
-  { forVisitors = false }: { forVisitors?: boolean } = {}
+  {
+    forVisitors = false,
+    forms,
+  }: {
+    forVisitors?: boolean;
+    /** As for pageBlocks: a form in a sheet or pop-up posts on a live page. */
+    forms?: { state?: FormState | null };
+  } = {}
 ): ReactNode[] {
   return overlaySheets(readyBlocks(blocks, false)).map(
     ({ overlay, blocks: inside }) => (
@@ -311,7 +332,7 @@ export function pageOverlaySheets(
             data-page-block={block.id}
             className="flex min-w-0 flex-col"
           >
-            {drawReady(block, undefined, forVisitors)}
+            {drawReady(block, undefined, forVisitors, forms)}
           </div>
         ))}
       </SiteOverlay>

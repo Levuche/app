@@ -73,6 +73,7 @@ export const EDITOR_BLOCKS = [
   'testimonials',
   'faq-list',
   'message-card',
+  'form-section',
   'map-card',
   'qr-code',
 ] as const;
@@ -332,6 +333,7 @@ const LABELS: Record<EditorBlockType, string> = {
   testimonials: 'Testimonials',
   'faq-list': 'Questions and answers',
   'message-card': 'Message button',
+  'form-section': 'Form',
 };
 
 /**

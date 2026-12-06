@@ -123,17 +123,18 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
 Written for creators, not developers: few places, plain words, one main
 button per screen.
 
-- Four tabs, `SiteTabs` (`src/components/site-tabs.tsx`), drawn by each
+- Five tabs, `SiteTabs` (`src/components/site-tabs.tsx`), drawn by each
   screen above its `<main>` (not in a layout, so `getSite` redirects stay
   simple): **Home** `/sites/id`, **Page** `/sites/id/edit` (Publish counts
-  as Page), **Brand** `/sites/id/brand` (#3), **Settings**
+  as Page), **Brand** `/sites/id/brand` (#3), **Answers**
+  `/sites/id/answers` (form answers, C7), **Settings**
   `/sites/id/settings`. `<nav aria-label="Your
 page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
   one, full width on a phone with each icon over its name (`text-small`,
-  `flex-col` below `sm`). Four side-by-side labels overflowed 390 px, and a
+  `flex-col` below `sm`). Four side-by-side labels already overflowed 390 px, and a
   real phone (Playwright's `phone`/`tablet` projects, `isMobile`) then
   widens the page, so the editor's fixed bar was covered and its Preview
-  button couldn't be pressed. `e2e/brand.spec.ts` checks all four tabs fit
+  button couldn't be pressed. `e2e/brand.spec.ts` checks all five tabs fit
   at 360 px with nothing scrolling sideways; keep it passing when a tab is
   added. No side menu: the old `SiteFrame`/`site-nav`
   is gone. Add a tab only when a screen is used weekly (Design #3, Inbox,
