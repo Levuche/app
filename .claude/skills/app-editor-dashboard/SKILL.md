@@ -359,7 +359,15 @@ what's my link. Visits and clicks join as a fourth with #27.
   `/api/sites/<ws>/fonts`). `withBodyFont`, `withHeadingFont` (null:
   headings follow words), `withTextSize`, `withOwnFont`, `withoutOwnFont`;
   `withFont` still maps an old preset onto the pair (a pair sets
-  `headingFont`, a single font removes it)
+  `headingFont`, a single font removes it); and
+  "Movement" (`[data-design-motion]`, C12: "How
+  sections appear", `[data-design-entrance]`, `DESIGN_ENTRANCES` over ui's
+  `SITE_ENTRANCES`, labels from `PAGE_MOTION_SETTINGS`; `withEntrance`
+  leaves `none` out of the saved theme, `withLook` keeps the entrance; and
+  "Links and cards under the pointer", `[data-design-hover]`,
+  `DESIGN_HOVERS`; `designHover` is the design's own, else its look's,
+  and a new look brings its own back. ui animates `SitePage`'s children and
+  `SiteGrid`'s blocks, CSS only, so CreatorPage needs nothing more)
   and the frame. Design saves through `saveDesign` (debounced on the
   `'design'` timer key) into `sites.theme`; the frame through
   `savePageFrame` into `pages.frame`. Both go live with the next publish.

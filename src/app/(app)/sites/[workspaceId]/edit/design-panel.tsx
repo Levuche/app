@@ -25,8 +25,12 @@ import {
   ACCENT_PRESETS,
   accentMoved,
   BACKGROUND_PRESETS,
+  DESIGN_ENTRANCES,
+  DESIGN_HOVERS,
   DESIGN_SCHEMES,
   designColors,
+  designEntrance,
+  designHover,
   designLayers,
   designPageBackground,
   designPicture,
@@ -50,9 +54,11 @@ import {
   readableOn,
   withAccent,
   withBackground,
+  withEntrance,
   withGlowCorner,
   withGradientAngle,
   withGradientMove,
+  withHover,
   withStarsTwinkle,
   withLook,
   withLookColors,
@@ -95,7 +101,8 @@ const VERSIONS: { value: DesignVersion; label: string }[] = [
  * The editor's Design tab (#3): how the whole page looks, top to bottom in
  * the order people decide. A ready-made look first, then light, dark or the
  * visitor's device, two colours, fonts and text size (C11, with fonts the
- * creator uploads through `uploadFont`) and the layout on bigger screens.
+ * creator uploads through `uploadFont`), how the page moves and the layout
+ * on bigger screens.
  * Each change shows in the preview at once and saves as the draft; the
  * editor does the saving.
  *
@@ -139,6 +146,8 @@ export function DesignPanel({
   const darkPage =
     readableOn((colors.bg && colorHex(colors.bg)) || pageFallback) ===
     '#ffffff';
+  const entrance = designEntrance(design);
+  const hover = designHover(design);
   const corner = glowCorner(design);
   const angle = gradientAngle(design);
   const moves = gradientMoves(design);
@@ -612,6 +621,53 @@ export function DesignPanel({
         upload={uploadFont}
         onDesign={onDesign}
       />
+
+      <fieldset
+        disabled={readOnly}
+        className="m-0 border-0 p-0"
+        data-design-motion
+      >
+        <legend className={legend}>Movement</legend>
+        <p className={`${hint} mb-3`}>
+          Always still for visitors who ask their device for less motion.
+        </p>
+        <fieldset className="m-0 mb-4 border-0 p-0" data-design-entrance>
+          <legend className={`${legend} mb-2`}>How sections appear</legend>
+          <div className="flex flex-col gap-2">
+            {DESIGN_ENTRANCES.map((one) => (
+              <Choice
+                key={one.id}
+                name="design-entrance"
+                value={one.id}
+                checked={entrance === one.id}
+                onChange={() => onDesign(withEntrance(design, one.id))}
+              >
+                <span className="font-semibold">{one.label}</span>
+                <span className={hint}>{one.hint}</span>
+              </Choice>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset className="m-0 border-0 p-0" data-design-hover>
+          <legend className={`${legend} mb-2`}>
+            Links and cards under the pointer
+          </legend>
+          <div className="flex flex-col gap-2">
+            {DESIGN_HOVERS.map((one) => (
+              <Choice
+                key={one.id}
+                name="design-hover"
+                value={one.id}
+                checked={hover === one.id}
+                onChange={() => onDesign(withHover(design, one.id))}
+              >
+                <span className="font-semibold">{one.label}</span>
+                <span className={hint}>{one.hint}</span>
+              </Choice>
+            ))}
+          </div>
+        </fieldset>
+      </fieldset>
 
       <fieldset disabled={readOnly} className="m-0 border-0 p-0">
         <legend className={legend}>Layout on tablets and computers</legend>
