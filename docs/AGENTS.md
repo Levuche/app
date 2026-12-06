@@ -117,7 +117,7 @@ never reads the dashboard's cookie.
 | `upload_picture`          | `sites:edit`    | Keeps a picture with the site's own: its file, or an address                                                                         |
 | `read_link_card`          | `sites:edit`    | A link's title, description, picture and icon for a card                                                                             |
 | `get_design`              | `sites:read`    | The design, each page's layout, sharing words, every choice                                                                          |
-| `set_design`              | `sites:edit`    | Look, light or dark, two colours, font, page background                                                                              |
+| `set_design`              | `sites:edit`    | Look, light or dark, two colours, font, page background, page width, space between sections, exact corners                           |
 | `set_page_layout`         | `sites:edit`    | A page beside (profile column) or in one column                                                                                      |
 | `set_sharing`             | `sites:edit`    | Search and sharing title and description, link tagging                                                                               |
 | `list_policies`           | `sites:read`    | Written policies, links to the creator's own, the kinds                                                                              |

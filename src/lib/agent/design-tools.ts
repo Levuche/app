@@ -1,6 +1,7 @@
 // The tools an AI agent changes a site's design and page settings with
 // (docs/AGENTS.md): the Design tab's choices (a ready-made look, light or
-// dark, two colours, a font, a page background), a page's layout on bigger
+// dark, two colours, a font, a page background, sizes and spacing), a
+// page's layout on bigger
 // screens, and the search and sharing words. Each one does what the editor
 // does, through the same helpers in src/lib/design.ts, and checks strictly:
 // a value the editor doesn't offer is an error the agent can fix. All of it
@@ -11,7 +12,15 @@ import {
   McpToolError,
   type McpToolContext,
 } from '@buildbase/sdk/mcp';
-import { SITE_LOOK_NAMES, SITE_LOOKS, type SiteLookName } from '@levuche/ui';
+import {
+  MAX_CORNER_RADIUS,
+  MAX_PAGE_WIDTH,
+  MAX_SECTION_GAP,
+  MIN_PAGE_WIDTH,
+  SITE_LOOK_NAMES,
+  SITE_LOOKS,
+  type SiteLookName,
+} from '@levuche/ui';
 import type { AgentChange } from '../db.ts';
 import {
   DESIGN_FONTS,
@@ -21,6 +30,8 @@ import {
   designPageBackground,
   designPicture,
   designScheme,
+  designSizing,
+  type SizingKey,
   GLOW_CORNERS,
   glowCorner,
   GRADIENT_ANGLES,
@@ -46,6 +57,7 @@ import {
   withPictureCover,
   withPicturePosition,
   withScheme,
+  withSizing,
 } from '../design.ts';
 import { fileUrl, isFileId, keptFiles } from '../files.ts';
 import { PAGE_FRAMES, type PageFrame } from '../page-layout.ts';
@@ -104,6 +116,32 @@ const CHOICES = {
     name: label,
   })),
   glow_corners: ids(GLOW_CORNERS),
+  sizing: {
+    page_width: {
+      min: MIN_PAGE_WIDTH,
+      max: MAX_PAGE_WIDTH,
+      shows:
+        'How wide the page grows on a big screen, in px: about 480 for a narrow link column, 1152 or more for a wide portfolio. Phones use their whole width. null is the usual: 576 for one column, 1152 beside a profile.',
+    },
+    section_gap: {
+      min: 0,
+      max: MAX_SECTION_GAP,
+      shows:
+        'The space between sections, in px. null is the usual: 24 in one column, 16 beside a profile.',
+    },
+    card_corners: {
+      min: 0,
+      max: MAX_CORNER_RADIUS,
+      shows:
+        'Exactly how round cards and tiles are, in px, over the look’s corner shape. A section with its own corners keeps them. null follows the look.',
+    },
+    button_corners: {
+      min: 0,
+      max: MAX_CORNER_RADIUS,
+      shows:
+        'Exactly how round buttons are, in px, over the look’s button shape. null follows the look (often fully round).',
+    },
+  },
   layouts: [
     {
       layout: 'beside',
@@ -154,8 +192,22 @@ function designAnswer(design: PageDesign) {
       ? { gradient_angle: gradientAngle(design) }
       : {}),
     ...(glowCorner(design) ? { glow_corner: glowCorner(design) } : {}),
+    sizing: Object.fromEntries(
+      SIZING_FIELDS.map(([field, key]) => [
+        field,
+        designSizing(design)[key] ?? null,
+      ])
+    ),
   };
 }
+
+/** set_design's sizing fields and the design's keys they set (C18). */
+const SIZING_FIELDS = [
+  ['page_width', 'width', MIN_PAGE_WIDTH, MAX_PAGE_WIDTH],
+  ['section_gap', 'sectionGap', 0, MAX_SECTION_GAP],
+  ['card_corners', 'radius', 0, MAX_CORNER_RADIUS],
+  ['button_corners', 'buttonRadius', 0, MAX_CORNER_RADIUS],
+] as const satisfies readonly (readonly [string, SizingKey, number, number])[];
 
 /** Notes the change for the Publish screen, as made by this agent. */
 async function noteChange(
@@ -196,7 +248,7 @@ export const getDesign = defineMcpTool<never, AgentContext>({
   name: 'get_design',
   title: 'Read a site’s design',
   description:
-    'Reads the site’s design as the editor’s Design tab shows it (look, light or dark, font, colours, page background), each page’s layout, the home page’s search and sharing words, and every choice set_design, set_page_layout and set_sharing take.',
+    'Reads the site’s design as the editor’s Design tab shows it (look, light or dark, font, colours, page background, page width, space between sections and exact corners), each page’s layout, the home page’s search and sharing words, and every choice set_design, set_page_layout and set_sharing take.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -237,7 +289,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
   name: 'set_design',
   title: 'Change a site’s design',
   description:
-    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, font and shapes, so send look first and colours after if you want both. Colours stay readable: words are moved just enough to read on them. Saved in the draft; the creator publishes. Call get_design for the choices.',
+    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, font and shapes, so send look first and colours after if you want both. page_width and section_gap stay across looks; card_corners and button_corners are cleared by a new look, so send them with or after it. Colours stay readable: words are moved just enough to read on them. Saved in the draft; the creator publishes. Call get_design for the choices.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -284,6 +336,34 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         enum: GRADIENT_ANGLES.map((one) => one.angle),
       },
       glow_corner: { type: 'string', enum: ids(GLOW_CORNERS) },
+      page_width: {
+        type: ['integer', 'null'],
+        minimum: MIN_PAGE_WIDTH,
+        maximum: MAX_PAGE_WIDTH,
+        description:
+          'How wide the page’s content grows on a big screen, in px, for every page: about 480 for a narrow link column, 1152 or more for a wide portfolio. Phones use their whole width. null goes back to the usual width.',
+      },
+      section_gap: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        maximum: MAX_SECTION_GAP,
+        description:
+          'The space between sections, in px: small for a tight page, large for an airy one. null goes back to the usual gap.',
+      },
+      card_corners: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        maximum: MAX_CORNER_RADIUS,
+        description:
+          'Exactly how round cards and tiles are, in px (0 is square), over the look’s corner shape. null follows the look again.',
+      },
+      button_corners: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        maximum: MAX_CORNER_RADIUS,
+        description:
+          'Exactly how round buttons are, in px (0 is square). null follows the look’s button shape again.',
+      },
     },
     required: ['site_id'],
     additionalProperties: false,
@@ -311,6 +391,10 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'picture_position',
       'gradient_angle',
       'glow_corner',
+      'page_width',
+      'section_gap',
+      'card_corners',
+      'button_corners',
     ]);
     const site = await openSite(ctx, sent.site_id, true);
     const before = readDesign(await site.store.theme(site.site.id));
@@ -361,6 +445,17 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       (sent.background === 'picture') === has('picture'),
       'Send a picture with background picture, and only then.'
     );
+    for (const [field, , min, max] of SIZING_FIELDS) {
+      const px = sent[field];
+      check(
+        !has(field) ||
+          px === null ||
+          (Number.isInteger(px) &&
+            (px as number) >= min &&
+            (px as number) <= max),
+        `${field} is a whole number of px from ${min} to ${max}, or null for the usual.`
+      );
+    }
     if (problems.length) invalid(problems, 'The design');
 
     let design = before;
@@ -461,6 +556,15 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         design,
         sent.glow_corner as (typeof GLOW_CORNERS)[number]['id']
       );
+
+    // After the look, which clears exact corners, so these win.
+    for (const [field, key] of SIZING_FIELDS)
+      if (has(field))
+        design = withSizing(
+          design,
+          key,
+          sent[field] === null ? undefined : (sent[field] as number)
+        );
 
     const saved = readDesign(design);
     if (JSON.stringify(saved) !== JSON.stringify(before)) {

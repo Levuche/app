@@ -340,7 +340,13 @@ what's my link. Visits and clicks join as a fourth with #27.
   lays the design over its look and a look's own display font, like
   Bold's, would otherwise stay on headings; `designFont` matches font and
   display, so Bold reads as "Heavy and plain"; ids reach agents'
-  `set_design` too)
+  `set_design` too), "Size and spacing" (`[data-design-sizing]`, C18:
+  ui's `PAGE_SIZING_SETTINGS` through `SettingsFields`, with
+  `sizingFields(design, frame)` giving each slider the page's usual size
+  from `usualSizing` as its start, so nothing is saved until moved;
+  `withSizing` per key, `withoutSizing` behind "Back to the usual sizes"
+  (`[data-design-sizing-reset]`); `withLook` keeps width and gap, drops
+  exact corners)
   and the frame. Design saves through `saveDesign` (debounced on the
   `'design'` timer key) into `sites.theme`; the frame through
   `savePageFrame` into `pages.frame`. Both go live with the next publish.

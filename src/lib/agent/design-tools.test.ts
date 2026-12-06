@@ -115,6 +115,7 @@ type Design = {
   background: string | null;
   picture?: string;
   glow_corner?: string;
+  sizing: Record<string, number | null>;
 };
 
 const store = () => siteStore(db, { workspaceId: MINE });
@@ -215,9 +216,74 @@ test("set_design refuses what the Design tab doesn't offer, and saves nothing", 
     { site_id: MINE, own_colours: true },
     { site_id: MINE, background: 'picture' },
     { site_id: MINE, colour: '#000000' },
+    { site_id: MINE, page_width: 200 },
+    { site_id: MINE, page_width: 2000 },
+    { site_id: MINE, page_width: '488' },
+    { site_id: MINE, section_gap: 12.5 },
+    { site_id: MINE, card_corners: -1 },
+    { site_id: MINE, button_corners: 49 },
   ])
     await fails(setDesign, input, 'invalid_arguments');
   assert.deepEqual(await store().theme(site.id), before);
+});
+
+test('set_design sets the page width, gaps and exact corners, and null resets them', async () => {
+  const sized = await call<{ design: Design }>(setDesign, {
+    site_id: MINE,
+    page_width: 488,
+    section_gap: 12,
+    card_corners: 22,
+    button_corners: 10,
+  });
+  assert.deepEqual(sized.design.sizing, {
+    page_width: 488,
+    section_gap: 12,
+    card_corners: 22,
+    button_corners: 10,
+  });
+  const site = await store().current();
+  assert.ok(site);
+  const saved = readDesign(await store().theme(site.id));
+  assert.equal(saved.width, 488);
+  assert.equal(saved.radius, 22);
+
+  // A new look keeps width and gaps; exact corners sent with it win.
+  const looked = await call<{ design: Design }>(setDesign, {
+    site_id: MINE,
+    look: 'night',
+    card_corners: 8,
+  });
+  assert.deepEqual(looked.design.sizing, {
+    page_width: 488,
+    section_gap: 12,
+    card_corners: 8,
+    button_corners: null,
+  });
+
+  const read = await call<{
+    design: Design;
+    choices: { sizing: Record<string, { min: number; max: number }> };
+  }>(getDesign, { site_id: MINE });
+  assert.equal(read.design.sizing.page_width, 488);
+  assert.deepEqual(read.choices.sizing.page_width, {
+    ...read.choices.sizing.page_width,
+    min: 320,
+    max: 1440,
+  });
+
+  const back = await call<{ design: Design }>(setDesign, {
+    site_id: MINE,
+    page_width: null,
+    section_gap: null,
+    card_corners: null,
+  });
+  assert.deepEqual(back.design.sizing, {
+    page_width: null,
+    section_gap: null,
+    card_corners: null,
+    button_corners: null,
+  });
+  await call(setDesign, { site_id: MINE, look: 'soft' });
 });
 
 test('a background picture must be one the site has', async () => {

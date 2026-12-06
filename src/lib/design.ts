@@ -1,5 +1,6 @@
 import {
   cleanPageBackground,
+  cleanSizing,
   colorHex,
   contrastRatio,
   fixContrast,
@@ -8,6 +9,7 @@ import {
   isSafeFont,
   lookTheme,
   MIN_DIM,
+  PAGE_SIZING_SETTINGS,
   SITE_CARD_STYLES,
   SITE_HOVERS,
   SITE_LOOK_NAMES,
@@ -19,7 +21,9 @@ import {
   type SiteColors,
   type SiteLookName,
   type SiteScheme,
+  type SiteSizing,
   type SiteTheme,
+  type NumberSetting,
 } from '@levuche/ui';
 import { isPictureAddress } from './pictures.ts';
 
@@ -294,6 +298,8 @@ export function readDesign(raw: unknown): PageDesign {
   if (cards) design.cards = cards;
   const hover = oneOf(SITE_HOVERS, raw.hover);
   if (hover) design.hover = hover;
+  // Width, space between sections and exact corners (C18), in range.
+  Object.assign(design, cleanSizing(raw as SiteSizing));
   for (const key of ['font', 'displayFont'] as const) {
     const value = raw[key];
     if (typeof value === 'string' && isSafeFont(value)) design[key] = value;
@@ -381,7 +387,12 @@ export function lookDesign(
  * stays, made readable on the new look's colours.
  */
 export function withLook(design: PageDesign, look: SiteLookName): PageDesign {
-  const next = lookDesign(look, design.scheme === 'auto' ? 'auto' : undefined);
+  const next: PageDesign = {
+    ...lookDesign(look, design.scheme === 'auto' ? 'auto' : undefined),
+    // The page's width and the space between sections aren't part of a
+    // look, so they stay (C18). Exact corners go: the look brings its own.
+    ...keptSizing(design),
+  };
   return design.background
     ? fitBackground({ ...next, background: design.background })
     : next;
@@ -987,4 +998,101 @@ export function designTheme(design: PageDesign): SiteTheme {
     ...(Object.keys(colors).length ? { colors } : {}),
     ...(Object.keys(darkColors).length ? { darkColors } : {}),
   };
+}
+
+/*
+ * Sizing (C18): how wide the page grows, the space between its sections and
+ * exactly how round cards and buttons are, each in px (SiteSizing in
+ * @levuche/ui). Unset, a page keeps its usual sizes, which the Design tab
+ * shows as the starting value of each.
+ */
+
+/** The sizing keys, in the Design tab's order. */
+export const SIZING_KEYS = PAGE_SIZING_SETTINGS.map((field) => field.name);
+export type SizingKey = (typeof SIZING_KEYS)[number];
+
+const CORNER_PX = { square: 4, soft: 16, round: 28 } as const;
+const BUTTON_PX = { square: 4, rounded: 12, pill: 9999 } as const;
+
+/** What a design keeps when its look changes: width and gap. */
+function keptSizing(design: PageDesign): SiteSizing {
+  const kept: SiteSizing = {};
+  if (design.width !== undefined) kept.width = design.width;
+  if (design.sectionGap !== undefined) kept.sectionGap = design.sectionGap;
+  return kept;
+}
+
+/**
+ * The sizes a page has without its own (C18): the 576 px column or the
+ * 1152 px grid beside a profile, 24 or 16 px between sections, and the
+ * corners of the design's corner and button shapes. A pill button is
+ * 9999 px, more than any exact roundness, so it reads as fully round.
+ */
+export function usualSizing(
+  design: PageDesign,
+  frame: 'beside' | 'column'
+): Required<SiteSizing> {
+  const base = baseOf(design);
+  const corners = design.corners ?? base.corners ?? 'soft';
+  const buttons = design.buttonShape ?? base.buttonShape ?? 'pill';
+  return {
+    width: frame === 'column' ? 576 : 1152,
+    sectionGap: frame === 'column' ? 24 : 16,
+    radius: CORNER_PX[corners],
+    buttonRadius: BUTTON_PX[buttons],
+  };
+}
+
+/** The design's own sizing, only the parts it sets. */
+export function designSizing(design: PageDesign): SiteSizing {
+  return cleanSizing(design);
+}
+
+/**
+ * The design with one size set, brought into its range, or back to the
+ * usual with undefined (or anything that isn't a number).
+ *
+ * While a creator types a number (`typing`), one under the field's minimum
+ * is kept as typed, so typing 488 can pass through 4 and 48 on the way; the
+ * page shows it at the minimum until then, and reading it back brings it in.
+ */
+export function withSizing(
+  design: PageDesign,
+  key: SizingKey,
+  px: number | undefined,
+  { typing = false }: { typing?: boolean } = {}
+): PageDesign {
+  const next: PageDesign = { ...design };
+  delete next[key];
+  const clean = cleanSizing({ [key]: px });
+  if (clean[key] === undefined) return next;
+  const field = PAGE_SIZING_SETTINGS.find((one) => one.name === key);
+  next[key] =
+    typing && field && typeof px === 'number' && px < field.min
+      ? Math.max(0, Math.round(px))
+      : clean[key];
+  return next;
+}
+
+/** The design back to the usual width, gaps and corners. */
+export function withoutSizing(design: PageDesign): PageDesign {
+  const next: PageDesign = { ...design };
+  for (const key of SIZING_KEYS) delete next[key];
+  return next;
+}
+
+/**
+ * The sizing fields for the Design tab: @levuche/ui's, each starting at the
+ * page's usual size (capped to its range), so a slider shows where the page
+ * is before anything is saved.
+ */
+export function sizingFields(
+  design: PageDesign,
+  frame: 'beside' | 'column'
+): (NumberSetting & { name: SizingKey })[] {
+  const usual = usualSizing(design, frame);
+  return PAGE_SIZING_SETTINGS.map((field) => ({
+    ...field,
+    default: Math.min(field.max, Math.max(field.min, usual[field.name])),
+  }));
 }

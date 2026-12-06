@@ -4,6 +4,7 @@ import { colorHex, SITE_LOOK_NAMES, SITE_LOOKS } from '@levuche/ui';
 import { useState, type ReactNode } from 'react';
 import {
   PictureUpload,
+  SettingsFields,
   type UploadPicture,
 } from '@/components/settings-fields';
 import {
@@ -24,6 +25,7 @@ import {
   designPageBackground,
   designPicture,
   designScheme,
+  designSizing,
   type DesignVersion,
   GLOW_CORNERS,
   GRADIENT_ANGLES,
@@ -41,6 +43,8 @@ import {
   pictureCover,
   pickedAccent,
   readableOn,
+  SIZING_KEYS,
+  sizingFields,
   withAccent,
   withBackground,
   withFont,
@@ -55,6 +59,8 @@ import {
   withPictureCover,
   withPicturePosition,
   withScheme,
+  withSizing,
+  withoutSizing,
 } from '@/lib/design';
 import type { PageFrame } from '@/lib/page-layout';
 
@@ -86,9 +92,9 @@ const VERSIONS: { value: DesignVersion; label: string }[] = [
 /**
  * The editor's Design tab (#3): how the whole page looks, top to bottom in
  * the order people decide. A ready-made look first, then light, dark or the
- * visitor's device, two colours, the font and the layout on bigger screens.
- * Each change shows in the preview at once and saves as the draft; the
- * editor does the saving.
+ * visitor's device, two colours, the font, sizes and spacing, and the
+ * layout on bigger screens. Each change shows in the preview at once and
+ * saves as the draft; the editor does the saving.
  *
  * A page that follows the device has a light and a dark version of its
  * colours. `version` is the one the colour fields change and the preview
@@ -129,6 +135,7 @@ export function DesignPanel({
     readableOn((colors.bg && colorHex(colors.bg)) || pageFallback) ===
     '#ffffff';
   const font = designFont(design);
+  const sizing = designSizing(design);
   const corner = glowCorner(design);
   const angle = gradientAngle(design);
   const moves = gradientMoves(design);
@@ -580,6 +587,45 @@ export function DesignPanel({
             </label>
           ))}
         </div>
+      </fieldset>
+
+      <fieldset
+        disabled={readOnly}
+        className="m-0 border-0 p-0"
+        data-design-sizing
+      >
+        <legend className={legend}>Size and spacing</legend>
+        <p className={`${hint} mb-3`}>
+          In pixels, for every page. Phones always use their whole width.
+        </p>
+        <SettingsFields
+          fields={sizingFields(design, frame)}
+          values={sizing}
+          disabled={readOnly}
+          onChange={(values) => {
+            let next = design;
+            for (const key of SIZING_KEYS) {
+              const px = values[key];
+              next = withSizing(
+                next,
+                key,
+                typeof px === 'number' ? px : undefined,
+                { typing: true }
+              );
+            }
+            onDesign(next);
+          }}
+        />
+        {Object.keys(sizing).length ? (
+          <button
+            type="button"
+            className={buttonClasses('quiet', 'mt-3 self-start px-3')}
+            onClick={() => onDesign(withoutSizing(design))}
+            data-design-sizing-reset
+          >
+            Back to the usual sizes
+          </button>
+        ) : null}
       </fieldset>
 
       <fieldset disabled={readOnly} className="m-0 border-0 p-0">
