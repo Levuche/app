@@ -290,7 +290,7 @@ export const setOffline: HeldAction = {
   group: 'live',
   title: 'Take the page offline, or back online',
   description:
-    'Takes the live page offline (visitors see that it’s offline) or puts it back online with the version it had. Only an admin of the page can.',
+    'Takes the live page offline (visitors see that it’s offline) or puts it back online with the version it had. Only the owner or an admin of the page can.',
   properties: {
     site_id: siteIdInput,
     offline: {

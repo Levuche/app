@@ -85,6 +85,8 @@ export type SiteAccess =
       role: string;
       /** Whether the actor made the page (Buildbase's isOwner). */
       isOwner: boolean;
+      /** The owner's user id, to mark them on the team (#439). */
+      ownerId: string | null;
       /** Whether the site has been bought (#19): it can't go live until then. */
       paid: boolean;
       /** The section packs it owns (#196), read with strictAbsent. */
@@ -108,6 +110,12 @@ export type SiteAccess =
        */
       reason: 'not_found' | 'deleted';
     };
+
+/** The page owner's user id, as Buildbase gives it (an id or a user). */
+function ownerIdOf({ createdBy }: IWorkspace): string | null {
+  if (!createdBy) return null;
+  return typeof createdBy === 'string' ? createdBy : createdBy._id || null;
+}
 
 /**
  * A site and what the actor may do there, asked of Buildbase as the
@@ -145,6 +153,7 @@ export async function siteAccess(
     site: withWorkspace(site, workspace),
     role,
     isOwner: me.isOwner === true,
+    ownerId: ownerIdOf(workspace),
     paid: isPaid(workspace),
     packs: ownedPacks(workspace.entitlement),
     can: (permission) => holds(me, permission),

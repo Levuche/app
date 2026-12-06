@@ -136,27 +136,49 @@ never reads the dashboard's cookie.
 | `publish_site`            | `sites:edit`    | What still needs a fix, and where the creator publishes                                                                                                                               |
 | `publish_draft`           | `sites:live`    | Publishes the draft (Ask or Allow, below)                                                                                                                                             |
 | `rollback_version`        | `sites:live`    | Makes another version the live one (Ask or Allow)                                                                                                                                     |
-| `set_offline`             | `sites:live`    | Takes the page offline or back, admins only (Ask or Allow)                                                                                                                            |
+| `set_offline`             | `sites:live`    | Takes the page offline or back, owner and admins (Ask or Allow)                                                                                                                       |
 | `set_hidden_from_search`  | `sites:live`    | Hides the page from search or not (Ask or Allow)                                                                                                                                      |
 | `create_short_link`       | `sites:live`    | Makes a short link under the page's address (Ask or Allow)                                                                                                                            |
 | `change_short_link`       | `sites:live`    | Changes where a short link goes, or its tags (Ask or Allow)                                                                                                                           |
 | `publish_policy`          | `sites:live`    | Publishes a policy's draft, for the next publish or now (Ask/Allow)                                                                                                                   |
 | `set_policy_on_live_page` | `sites:live`    | Puts a policy on the live page now, or takes it off (Ask or Allow)                                                                                                                    |
 | `create_site`             | `sites:manage`  | Makes a new, unpublished page with a name and address (Ask or Allow)                                                                                                                  |
-| `change_address`          | `sites:manage`  | Gives a page a new address, admins only (Ask or Allow)                                                                                                                                |
+| `change_address`          | `sites:manage`  | Gives a page a new address, owner and admins (Ask or Allow)                                                                                                                           |
 | `set_preview_link`        | `sites:manage`  | Turns the private preview link on or off (Ask or Allow)                                                                                                                               |
 | `ask_to_look_again`       | `sites:manage`  | Asks the Levuche team to look again at a paused page                                                                                                                                  |
-| `delete_site`             | `sites:delete`  | Deletes a page, back for 30 days, admins only (Ask or Allow)                                                                                                                          |
-| `restore_site`            | `sites:delete`  | Brings a deleted page back, admins only (Ask or Allow)                                                                                                                                |
-| `list_team`               | `sites:team`    | Who works on a page, and invitations waiting, admins only                                                                                                                             |
+| `delete_site`             | `sites:delete`  | Deletes a page, back for 30 days, owner only (Ask or Allow)                                                                                                                           |
+| `restore_site`            | `sites:delete`  | Brings a deleted page back, owner only (Ask or Allow)                                                                                                                                 |
+| `list_team`               | `sites:team`    | Who works on a page, the owner marked, and invitations waiting                                                                                                                        |
 | `invite_to_team`          | `sites:team`    | Emails someone an invitation with a role (Ask or Allow)                                                                                                                               |
 | `change_team_role`        | `sites:team`    | Gives a teammate another role (Ask or Allow)                                                                                                                                          |
 | `remove_from_team`        | `sites:team`    | Takes a teammate off the page (Ask or Allow)                                                                                                                                          |
 | `withdraw_invitation`     | `sites:team`    | Withdraws an invitation not yet accepted (Ask or Allow)                                                                                                                               |
 | `buy_site`                | `sites:billing` | Asks the creator to buy a page; always waits, they pay themselves                                                                                                                     |
-| `buy_section_pack`        | `sites:billing` | Asks the creator to buy a section pack for a page, admins only; always waits, they pay themselves                                                                                     |
+| `buy_section_pack`        | `sites:billing` | Asks the creator to buy a section pack for a page, owner and admins; always waits, they pay themselves                                                                                |
 | `get_request`             | `sites:read`    | What came of a request that waited for the creator                                                                                                                                    |
 | `get_user_profile`        | (Buildbase)     | Who the agent is connected as                                                                                                                                                         |
+
+### Roles
+
+An agent has its creator's role on each page and nothing more (#439). Every
+tool asks `siteAccess` for the action it needs (`allowed` in
+`src/lib/permissions.ts`), on every call, so a role lowered or a teammate
+removed in Levuche counts from the agent's next call. A refusal is
+`forbidden` with the same words the dashboard shows (`WHO_CAN`); a page the
+creator is no longer on is `not_found`.
+
+| Role   | What its agent can do                                                 |
+| ------ | --------------------------------------------------------------------- |
+| Owner  | Everything, deleting and restoring the page included                  |
+| Admin  | Everything but deleting or restoring: publish, address, team, buying  |
+| Editor | Reads, changes the draft and publishes it; no address, team or buying |
+| Viewer | Reads only                                                            |
+
+The team tools are for the owner and admins. `list_team` marks the owner
+(`is_owner`), and nobody can change the owner's role or remove them. An
+invitation's summary says what the role allows (`ROLE_SCOPE`), so the
+creator approves "an editor (changes and publishes the page)", not a bare
+word.
 
 The section tools (`src/lib/agent/draft-tools.ts`) need `SITE_EDIT` on the
 site as well, like the editor, and check strictly: a setting the section
