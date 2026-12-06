@@ -40,8 +40,8 @@ One matrix for every page; no per-page changes.
 | Selling  | Connect the Stripe account that gets paid, accept Seller terms                                                                                              |   ✓   |       |        |        | owner (`isOwner`)          |
 | Selling  | Put on sale, prices, discounts, selling settings, refunds, cancel a membership, charge a balance, ship, deliver                                             |   ✓   |   ✓   |        |        | `workspace:selling:manage` |
 | Selling  | See sales, orders, buyers, members, students, bookings, payouts, revenue                                                                                    |   ✓   |   ✓   |        |        | `workspace:selling:view`   |
-| Audience | See the inbox and subscribers                                                                                                                               |   ✓   |   ✓   |        |        | `app:audience:view`        |
-| Audience | Export, email subscribers, send sign-ups on                                                                                                                 |   ✓   |   ✓   |        |        | `app:audience:manage`      |
+| Audience | See the inbox, subscribers and form answers                                                                                                                 |   ✓   |   ✓   |        |        | `app:audience:view`        |
+| Audience | Export, email subscribers, send sign-ups on, send form answers to a webhook                                                                                 |   ✓   |   ✓   |        |        | `app:audience:manage`      |
 | Team     | See names and roles                                                                                                                                         |   ✓   |   ✓   |   ✓    |   ✓    | `workspace:members:view`   |
 | Team     | See emails and pending invitations                                                                                                                          |   ✓   |   ✓   |        |        | `workspace:members:invite` |
 | Team     | Invite any role, resend, withdraw, change roles, remove anyone but the owner                                                                                |   ✓   |   ✓   |        |        | `workspace:members:*`      |
@@ -50,6 +50,12 @@ One matrix for every page; no per-page changes.
 
 Notices follow the same lines (#443): money and audience notices go to the
 owner and admins only.
+
+Form answers (C7) are audience: the Answers tab shows editors and viewers
+one line saying who can, `list_form_answers` refuses them, and a form's
+webhook is set or changed only with `app:audience:manage` (editors build
+the form and its questions with `app:site:edit`). Each answer's email goes
+to the page's admins.
 
 ## How the code checks
 
