@@ -65,7 +65,10 @@ items | null)` (#9): an upsert per page and screen, null deletes it (back
   changes show as "Draft has changes". Screens use `changeLegal`, which
   compares and sets the JSON (retrying) so two tabs can't wipe each other's
   links. `legal.custom` holds the creator's other linked pages
-  (`{id,title,href}`, up to 10, read with `customLinks`).
+  (`{id,title,href}`, up to 10, read with `customLinks`). `legal.footer`
+  holds the site's own footer (C13: small links, copyright, credits,
+  layout); read it with `readFooter` and write it with `withFooter`
+  (`src/lib/footer.ts`), which clean it with ui's `cleanFooter`.
   Old snapshots have no `legal`: read it with `readLegal`, never directly.
 - Policies (#10) go through `policyStore(db, { workspaceId })`
   (`src/lib/policy-store.ts`), scoped the same way; writes refuse a deleted

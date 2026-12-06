@@ -283,6 +283,64 @@ test('the page’s foot lists the creator’s policies first, then Levuche’s',
   await expectNoA11yViolations(visitor);
 });
 
+test('a creator’s own footer shows small links, a copyright line and credits on every page', async ({
+  page,
+  browser,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Own foot');
+  await linkPolicy(page, id, 'Privacy policy', 'https://foot.example/privacy');
+
+  await page.goto(`/sites/${id}/settings?open=footer#footer`);
+  const form = page.locator('[data-footer-settings]');
+  await form.getByRole('button', { name: 'Add link' }).click();
+  await form.getByLabel('Words').fill('All guides');
+  await form.getByLabel('Address').fill('/guides');
+  await form.getByLabel('Copyright line').fill('© {year} Own Foot');
+  await form.getByLabel('Credits').fill('Photos by Ana');
+  await form.getByRole('radio', { name: /^In the middle/ }).click();
+  await form.getByRole('button', { name: 'Save footer' }).click();
+  await expect(form.locator('[data-footer-status]')).toHaveText(
+    'Saved. Every page shows it once you publish.'
+  );
+
+  // A link the page can't open is named, not dropped.
+  await form.getByLabel('Address').fill('javascript:alert(1)');
+  await form.getByRole('button', { name: 'Save footer' }).click();
+  await expect(form).toContainText('Use a full address');
+  await form.getByLabel('Address').fill('/guides');
+
+  await page.goto(`/sites/${id}/settings?open=private`);
+  await page.getByRole('button', { name: 'Turn on a private link' }).click();
+  const url =
+    (await page
+      .getByRole('link', { name: /\/draft\// })
+      .getAttribute('href')) ?? '';
+
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(url);
+  const footer = visitor.locator('[data-block="creator-footer"]');
+  const menu = footer.getByRole('navigation', { name: 'Site links' });
+  // A page of the site's own starts where the private link's pages do.
+  await expect(menu.getByRole('link', { name: 'All guides' })).toHaveAttribute(
+    'href',
+    `${new URL(url).pathname.replace(/\/$/, '')}/guides`
+  );
+  await expect(
+    footer.getByText(`© ${new Date().getUTCFullYear()} Own Foot`)
+  ).toBeVisible();
+  await expect(footer.getByText('Photos by Ana')).toBeVisible();
+  await expect(menu).toHaveCSS('justify-content', 'center');
+  // The policies and Levuche's links are still there.
+  await expect(
+    footer.getByRole('navigation', { name: 'Site policies' }).getByRole('link')
+  ).toHaveText(['Privacy policy']);
+  await expect(
+    footer.getByRole('link', { name: 'Levuche Terms', exact: true })
+  ).toBeVisible();
+  await expectNoA11yViolations(visitor);
+});
+
 test('a page with no policies of its own still carries Levuche’s', async ({
   page,
   browser,

@@ -154,8 +154,9 @@ short link's clicks. Page views and clicks also go to Analytics Engine
   frame as the editor's preview, as static HTML with the stylesheet inlined
   (`sites/src/site.css`, built by `npm run sites:css`). No scripts run, so
   "Back to top" isn't on live sites. Its foot is `SiteFooter`, in the
-  creator's colours: the creator's own policy links, then Levuche's in
-  small print ([Policies](#policies)).
+  creator's colours: the creator's own small links, copyright line and
+  credits when they wrote some, the creator's own policy links, then
+  Levuche's in small print ([Policies](#policies)).
 - **States.** A handle nobody has says it's free, with the same intro as
   `levuche.page` and Make it yours, which opens the app with the name
   filled in. A name kept for Levuche, or an address no handle
@@ -472,6 +473,22 @@ nothing to change.
 The page's foot lists the four kinds in that order (written shown one, else
 link), then written other pages, then linked other pages
 (`footerPolicyLinks`).
+
+**The site's own footer (C13).** Settings' "Footer" row adds, above the
+policy links, a row of small links (other pages, a handle, an email; up to
+eight), a copyright line (`{year}` becomes this year) and credits ("Photos
+by Ana"), spread across or in the middle. Every part is optional, and a
+site with none draws its foot exactly as before. It is kept in
+`sites.legal.footer` (`src/lib/footer.ts`: `readFooter`, `withFooter`,
+`checkFooter`, `footerProps`), so it is saved with the draft, goes live
+with the next publish and reaches every page `SiteFooter` draws: home,
+other pages and policy pages, live and on a private link. The fields come
+from @levuche/ui (`FOOTER_SETTINGS`, `FOOTER_LAYOUT_SETTING`) and the page
+cleans what it draws with `cleanFooter`; `saveFooter`
+(`footer-actions.ts`) checks `SITE_EDIT` and saves with `changeLegal`. A
+small link to a page of the site's own ("/guides") starts at the page's
+base, as the policy links do. Agents read it in `list_policies` and set it
+with `set_footer`. It isn't drawn inside the editor's page canvas.
 
 - **Written policies on levuche.page.** Each policy a live page version
   pins (`version_policies`, read with `pinnedPolicies` in

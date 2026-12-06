@@ -77,8 +77,10 @@ keeps the section, `null` leaves it out. A calendar links only
 `calendarEmbed(src).src`, never the pasted address (a secret
 `…/private-…/basic.ics` gives null, so no row). Covers come from the paste
 (`player-details.ts`, below the editor skill's link card notes). Foot: `SiteFooter` (CreatorPage's `footer`,
-inside the creator's theme): the creator's policy links from
-`snapshot.legal`, then small print "Made with Levuche", Levuche Terms,
+inside the creator's theme): the creator's own footer from
+`snapshot.legal.footer` when they wrote one (small links, copyright line,
+credits; `footerProps` in `src/lib/footer.ts` starts a "/page" link at the
+base), the creator's policy links from `snapshot.legal`, then small print "Made with Levuche", Levuche Terms,
 Levuche Privacy, Cookie policy (`levucheLegal(WEBSITE_URL)`: levuche.com,
 or dev.levuche.com on dev; can't be removed) and "Report this page"
 (`${APP_URL}/report/<handle>`, `nofollow`).

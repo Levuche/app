@@ -184,7 +184,10 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   call `policyStore.publish` and `siteStore.republish` as the Policies
   screen does. Removing a published policy stays with the creator. Only
   link changes are noted (`policy`), because a written draft reaches
-  nobody until its version is published.
+  nobody until its version is published. `set_footer` sets the site's own
+  footer (`sites.legal.footer`, `src/lib/footer.ts`): a partial update,
+  null clears one part, `checkFooter` names each bad link by path; it is
+  noted as `policy` too, so Publish lists it under policy links.
 - **Short links go through `checkShortLink`** (with `fullLink` and
   `isSafeHref`, as the Settings form does). `create_short_link` and
   `change_short_link` are held `live` actions, found by name (agents never
