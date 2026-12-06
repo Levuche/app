@@ -14,8 +14,10 @@ account ids, emails or anyone's personal data.
    `gh api repos/Levuche/design/contents/.claude/skills/<name>/SKILL.md -H "Accept: application/vnd.github.raw"`.
    This repo's own skills are in `.claude/skills/`; if your Skill tool
    doesn't list them, read the files.
-2. Read README "Start here", then `docs/` (AGENTS, AUTH, BRANCHES, DATABASE, DEPLOY, SITES).
+2. Read README "Start here", then `docs/` (AGENTS, AUTH, BRANCHES, DATABASE, DEPLOY, ROLES, SITES).
 3. Load the skills for the job (each one's description says when).
+4. Before building any feature, load `app-roles` and plan its roles
+   first (see "Roles first" below).
 
 ## The rule
 
@@ -26,6 +28,17 @@ and say so in the PR under What changes. This repo's skills live in
 `Levuche/design`: change it there, in a PR into `main`, and link that PR
 from this one (see `levuche-skills`).
 
+## Roles first
+
+Every feature, screen, server function, API route, agent tool or notice
+must have its roles and permissions (RBAC) planned **before** any code:
+which roles may do each new action or see each new kind of data, which
+permission checks it, and what everyone else sees. Write the rows in the
+issue and in `docs/ROLES.md` in the same pull request, check them on the
+server, and fill "Roles and permissions" in the pull request; CI refuses
+it empty. If the right row isn't clear, ask the owner before building.
+Details: `app-roles`.
+
 ## This repo's own skills
 
 | Skill                  | Use it for                                                                        |
@@ -34,6 +47,7 @@ from this one (see `levuche-skills`).
 | `app-sites`            | levuche.page: request handling, visitor states, cache, CSP, creator page drawing  |
 | `app-data`             | D1 tables and migrations, `siteStore`, picture uploads in R2, reports and pauses  |
 | `app-agents`           | The MCP server for AI agents at /mcp: tokens, revoke, Actor and siteAccess, tools |
+| `app-roles`            | Roles and permissions: the matrix, how to check, the pre-check for every feature  |
 
 Shared skills (in `Levuche/design`, used by every repo): `levuche-skills`, `levuche-map`,
 `levuche-brand`, `levuche-design-system`, `levuche-release`,
