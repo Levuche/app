@@ -130,6 +130,7 @@ never reads the dashboard's cookie.
 | `get_selling_status`      | `sites:read`    | Where selling stands: seller, Seller terms, sections on sale, the draft's selling sections, the fee's parts (never a number)         |
 | `list_versions`           | `sites:read`    | The published versions, newest first, and which one is live                                                                          |
 | `list_short_links`        | `sites:read`    | Short links: address, where each goes, tags and clicks                                                                               |
+| `get_page_stats`          | `sites:read`    | The Stats tab's numbers for 7, 30, 90 days or 12 months: views, link clicks, sources, campaigns, pages, links, short links by source |
 | `publish_site`            | `sites:edit`    | What still needs a fix, and where the creator publishes                                                                              |
 | `publish_draft`           | `sites:live`    | Publishes the draft (Ask or Allow, below)                                                                                            |
 | `rollback_version`        | `sites:live`    | Makes another version the live one (Ask or Allow)                                                                                    |
@@ -200,6 +201,15 @@ so the agent can put them in a card's settings. It needs `SITE_EDIT` and
 counts on `LINK_LIMITER`. `list_versions` and `list_short_links` read what
 the Publish screen and Settings show: the versions with the live one
 marked, and each short link with its clicks. They name no user.
+`get_page_stats` (`src/lib/agent/stats-tools.ts`, #463) gives the Stats
+tab's report through the same reader (`readStats`, docs/SITES.md
+"Reading"), for anyone on the page's team (membership through
+`siteAccess`, the "traffic stats" row in ROLES.md): totals with the range
+before, views by day (not for 12 months), channels, referring sites,
+campaigns, pages, countries, devices, links and short links by source, the
+top 20 of each. Only daily totals; an email or phone link says only its
+kind. When Analytics Engine can't be read it answers from D1's daily
+totals with a `note`, and if even that fails, `not_now`.
 
 ### Search and fetch, for deep research and company knowledge
 

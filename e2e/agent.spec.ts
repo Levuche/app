@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash, createHmac } from 'node:crypto';
 import { mintAgentToken } from '@buildbase/sdk/mcp';
 import {
@@ -305,6 +306,7 @@ test("an agent lists its tools and the creator's pages", async ({
       'read_link_card',
       'list_versions',
       'list_short_links',
+      'get_page_stats',
       'get_design',
       'set_design',
       'set_page_layout',
@@ -518,6 +520,77 @@ async function boughtSite(
   expect(paid.ok()).toBe(true);
   return siteId;
 }
+
+test('an agent reads the page’s stats, the same numbers as the Stats tab (#463)', async ({
+  page,
+  request,
+}) => {
+  const session = `e2e-agent-stats-${Date.now()}`;
+  const siteId = await boughtSite(page, request, session);
+  // The page's own id, which its stats are kept under.
+  const id = JSON.parse(
+    execFileSync(
+      'npx',
+      [
+        'wrangler',
+        'd1',
+        'execute',
+        'DB',
+        '--local',
+        '--json',
+        '--command',
+        `SELECT id FROM sites WHERE workspace_id = '${siteId}'`,
+      ],
+      { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
+    ).toString()
+  )[0].results[0].id as string;
+  const blobs = (channel: string) => {
+    const all = Array.from({ length: 20 }, () => '');
+    Object.assign(all, { 0: 'view', 1: '/', 3: 'phone', 11: channel, 19: '2' });
+    return all;
+  };
+  const at = `${new Date().toISOString().slice(0, 10)}T08:00:00.000Z`;
+  const loaded = await request.post('http://localhost:3101/e2e/stats', {
+    data: {
+      points: ['instagram', 'instagram', 'search'].map((channel) => ({
+        timestamp: at,
+        index1: id,
+        dataset: 'levuche_page_stats_e2e',
+        blobs: blobs(channel),
+      })),
+    },
+  });
+  expect(loaded.ok()).toBe(true);
+
+  const token = await tokenFor(session, { scope: ['sites:read'] });
+  const stats = await tool(request, token, 'get_page_stats', {
+    site_id: siteId,
+    range: 7,
+  });
+  expect(stats.totals.views).toBe(3);
+  expect(stats.channels[0]).toEqual({
+    value: 'instagram',
+    name: 'Instagram',
+    count: 2,
+  });
+  // The creator's Stats tab says the same.
+  await page.goto(`/sites/${siteId}/stats?range=7`);
+  await expect(
+    page.locator('[data-stats-top] [data-stat="views"] [data-value]')
+  ).toHaveText('3');
+
+  // Someone else's agent gets nothing.
+  const stranger = await tokenFor(`e2e-agent-stats-other-${Date.now()}`, {
+    scope: ['sites:read'],
+  });
+  const refused = await call(
+    request,
+    'tools/call',
+    { name: 'get_page_stats', arguments: { site_id: siteId } },
+    stranger
+  );
+  expect((await refused.json()).result.isError).toBe(true);
+});
 
 test('the creator looks over what an agent changed before it goes live', async ({
   page,
