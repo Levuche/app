@@ -155,7 +155,9 @@ true)`** (`tools.ts`): `siteAccess`, then `SITE_EDIT`, else `forbidden`.
 - **Check what an agent sends strictly**: `settingsProblems` (unknown
   setting, value that doesn't fit, list items that would be dropped, a part
   of a kept item that doesn't fit such as 7 stars out of 5, a fraction
-  where the field takes whole numbers, too many items, words longer than
+  where the field takes whole numbers, too many items, a part of a group
+  that doesn't fit or a list in a group with too many items such as a
+  card's `media` with four pictures (C4), words longer than
   `textLimit` in `field-limits.ts` (ui's own `maxLength` since 0.13.0), an email or phone ui's
   `cleanEmail`/`cleanPhone` refuse, a link its section can't use:
   `sectionLinkProblems`, #249, checked against the section as it will be,
@@ -175,6 +177,16 @@ true)`** (`tools.ts`): `siteAccess`, then `SITE_EDIT`, else `forbidden`.
   The schema description says so, and the editor's box shows the word
   (`unsetShows`) until it's typed in or cleared (B1). Add a setting to that
   table rather than special-casing it in a tool.
+- **A card's price is a group, not `price` words** (C5): link, featured and
+  text cards (and ui's action card) take a `price` group of `value`, `was`,
+  `saveLabel`, `period`, `note` and `size`. The membership, booking and
+  course cards keep their own `price` text (and `PRODUCT_SETTINGS` still
+  names `price` only for selling sections), so never treat a `price` setting as words without
+  checking its type. The group has no `EMPTY_HIDES` entry: its `period`
+  has no word of its own, so left out or empty both mean paid once. An
+  empty `saveLabel` is dropped and the card shows "Save {amount}", as the
+  help says; a price with no `value` is dropped whole, so the card draws
+  as before (`card-price.test.ts`).
 - **Save over the version you read**: `updateBlockIf(id, props,
 block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   `updateBlock` is only for code that just wrote the block itself.

@@ -129,9 +129,25 @@ one endpoint for every Buildbase event the app handles (the buyer receipt,
 - **Any other event** answers 200 and is logged as `ignored`.
 - **Telling the creator.** Home shows "Your page was taken offline" with
   the reason (`BillingHoldNotice`), a Buy link for those who manage billing,
-  and Put back online for admins once it's bought again. There is no email
-  yet: the app has no way to email a creator (the only email goes to the
-  team, for reports).
+  and Put back online for admins once it's bought again. And when the
+  event took a **live** page offline (outcome `offline` only: never `held`,
+  kept, pack, ignored or a replay), the creator gets one email
+  (`tellCreatorOffline`, `src/lib/billing-email.ts`): "Your page
+  `<handle>.levuche.page` is offline", the reason in `holdWords`' words,
+  that nothing is lost, and to buy it again from Home and choose Put back
+  online, with a link to the app. No amounts or ids. It goes to the
+  workspace owner (`createdBy`), or the first admin when the owner has no
+  address, read with `BUILDBASE_API_TOKEN` from Buildbase's
+  `GET /api/workspaces/{id}` (its role needs `workspaces` read,
+  [DEPLOY.md](DEPLOY.md)); the app stores no emails. It's sent through
+  the transactional email API (`sendTransactionalEmail`, shared with the
+  report alert) with the idempotency key `billing-<event id>-creator`,
+  after the webhook's answer (`after()` in the route), so a failed or
+  switched-off email never changes the answer or the page. A page put
+  back online before it goes gets none. The outcome is logged
+  (`Billing email to the creator`, with the event id and `sent`, `off`,
+  `no-page`, `no-address` or `failed`), not in `billing_events`, which is
+  insert-only.
 - **Staff.** `/staff` lists the latest events under "Billing events", with
   the page, the add-on, Buildbase's reason and what the app did.
 
@@ -277,8 +293,9 @@ picture drawer first); its tests are in `sites/src/serve.test.ts`
 Creator pages run no scripts and set no cookies, so their visitors need no
 cookie banner: no Sentry, GA4, Clarity, Crisp or other tag goes on them.
 Views and clicks are counted by the sites Worker itself, which sees every
-request, in Workers Analytics Engine (#167). The reading side, views on the
-overview, comes with #27.
+request, in Workers Analytics Engine (#167). What comes next, visit
+sources, link clicks, the reader, the Stats tab and the staff view, is
+planned in [ANALYTICS.md](ANALYTICS.md) (parent #455).
 
 - **Where.** The `PAGE_STATS` binding in `sites/wrangler.jsonc`: dataset
   `levuche_page_stats` in production, `levuche_page_stats_dev` on the dev

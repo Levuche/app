@@ -185,8 +185,10 @@ const EDITABLE_TYPES: ReadonlySet<SettingField['type']> = new Set([
 
 /**
  * The shared look fields the panel offers on every block, with the card
- * style (surface: fill, own colour, words and a shadow in that colour). The
- * rest of the look (backgrounds, motion, own colours and fonts) comes later.
+ * style (surface: fill, own colour, words and a shadow in that colour) and
+ * the badge (tag: words, colour, where it sits, tilt and a hide-after
+ * date). The rest of the look (backgrounds, motion, own colours and fonts)
+ * comes later.
  */
 const LOOK_NAMES = [
   'tone',
@@ -195,6 +197,7 @@ const LOOK_NAMES = [
   'align',
   'shadow',
   'surface',
+  'tag',
   'hideOn',
 ];
 
@@ -517,6 +520,32 @@ export function lengthProblems(type: string, props: unknown): string[] {
         : [];
     }
   );
+}
+
+/**
+ * A list inside a group sent with more items than it takes, as a card's
+ * media with four pictures where a fan takes three (C4): the page shows
+ * the first ones only, so say so.
+ */
+function groupListProblems(
+  fields: readonly SettingField[],
+  props: Record<string, unknown>
+): string[] {
+  return fields.flatMap((field) => {
+    const value = props[field.name];
+    if (field.type !== 'group' || !isRecord(value)) return [];
+    return field.fields.flatMap((part) => {
+      const sent = value[part.name];
+      return part.type === 'list' &&
+        part.max !== undefined &&
+        Array.isArray(sent) &&
+        sent.length > part.max
+        ? [
+            `“${field.name}” (${field.label}): “${part.name}” (${part.label}) takes at most ${part.max} items.`,
+          ]
+        : [];
+    });
+  });
 }
 
 /**
@@ -1028,6 +1057,18 @@ export function settingsProblems(
         );
       continue;
     }
+    // A part of a group that doesn't fit is left out without a word, as a
+    // badge's tilt of 45° (C3), so say which.
+    if (field.type === 'group' && isRecord(value)) {
+      for (const part of field.fields) {
+        const sent = value[part.name];
+        if (sent === undefined || sent === null || sent === '') continue;
+        if (readField(part, sent, value) === undefined)
+          problems.push(
+            `“${name}” (${field.label}): “${part.name}” (${part.label}) doesn’t fit: ${hint(part)}`
+          );
+      }
+    }
     if (readField(field, value) === undefined)
       problems.push(`“${name}” (${field.label}) doesn’t fit: ${hint(field)}`);
   }
@@ -1037,6 +1078,7 @@ export function settingsProblems(
   );
   problems.push(
     ...contactProblems([...fields.values()], sent),
+    ...groupListProblems([...fields.values()], sent),
     ...lengthProblems(type, sent)
   );
   // The section's own rule for its link, when a setting it reads is sent
