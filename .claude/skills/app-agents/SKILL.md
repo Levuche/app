@@ -199,6 +199,12 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   `set_design` also takes `entrance` (none, fade, rise, stagger: how
   sections appear) and `hover` (lift, tint, zoom, glow, none) through
   `withEntrance` and `withHover`; a new look keeps the entrance.
+  `custom_css` (C19) is the site's own CSS: refused unless ui's
+  `customStyleIssues` finds nothing (`styleProblems` in
+  `src/lib/custom-style.ts` gives "custom_css, line 2: …"), null or ""
+  takes it off, and it stays across looks. A section's `customCss` (its
+  look) is checked the same way in `settingsProblems`. Never save a style
+  with problems: the page would draw none of it.
 - **Policies go through the Policies screens' checks** (`checkPolicyFields`,
   `checkLegalHref`, `withLegalLink`). Draft tools write drafts and links;
   publishing a policy's version and putting it on (or taking it off) the

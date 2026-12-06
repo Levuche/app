@@ -6,6 +6,7 @@ import {
   SITE_LOOK_NAMES,
   SITE_LOOKS,
   type BackgroundLayer,
+  PAGE_CUSTOM_STYLE_SETTING,
 } from '@levuche/ui';
 import { useState, type ReactNode } from 'react';
 import {
@@ -72,6 +73,7 @@ import {
   withPicturePosition,
   withScheme,
   withSizing,
+  withCustomCss,
   withoutSizing,
 } from '@/lib/design';
 import type { PageFrame } from '@/lib/page-layout';
@@ -738,6 +740,23 @@ export function DesignPanel({
             </Choice>
           ))}
         </div>
+      </fieldset>
+
+      <fieldset
+        disabled={readOnly}
+        className="m-0 border-0 p-0"
+        data-design-custom-style
+      >
+        <legend className={legend}>Custom style</legend>
+        <SettingsFields
+          // ui's own field and its help; the legend already says what it is.
+          fields={[{ ...PAGE_CUSTOM_STYLE_SETTING, label: 'CSS' }]}
+          values={design.customCss ? { customCss: design.customCss } : {}}
+          disabled={readOnly}
+          onChange={(values) =>
+            onDesign(withCustomCss(design, values.customCss))
+          }
+        />
       </fieldset>
     </div>
   );

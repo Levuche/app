@@ -123,6 +123,23 @@ Each slider starts at your page's usual size. **Back to the usual sizes**
 puts them all back. Width and spacing stay when you choose another look;
 exact corners go back to the new look's.
 
+## Custom style
+
+For what no setting covers, write your own CSS under **Custom style**,
+like `h2 { letter-spacing: -0.02em }`. It applies to every page; `body`
+or `&` means the page itself. A section has its own box too, under its
+**More** tab, for CSS on that section alone, which wins over the page's.
+
+Your CSS stays inside your page: it never changes the editor, the
+Buildbase bar or another page. To keep your visitors safe, a few things
+are refused: pictures or fonts from other sites (`url()`, `@import`,
+`@font-face`), escapes like `\75`, nested rules, `position: fixed`, and
+anything aimed outside your page or section. When you leave the box, it
+lists what to change, line by line, and nothing of it shows until it's
+right. **Publish** waits for it too.
+
+A page can hold 10,000 characters of custom style, a section 2,000.
+
 ## Layout on tablets and computers
 
 Choose **Profile beside the rest** or **One column**. On phones,

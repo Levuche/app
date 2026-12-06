@@ -1289,6 +1289,72 @@ test('a creator sets the page width, the space between sections and exact corner
   await expect(page.locator('[data-design-sizing-reset]')).toHaveCount(0);
 });
 
+test('a creator writes custom style for the page and one section, checked and kept inside the page (C19)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Own style');
+  await page.goto(`/sites/${id}/edit`);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  const custom = page.locator('[data-design-custom-style]');
+  const css = custom.getByLabel('CSS', { exact: true });
+
+  // One section's own style, on its More tab.
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  await profile.getByRole('tab', { name: 'More' }).click();
+  const own = profile.getByLabel('Custom style (advanced)', { exact: true });
+  await own.fill('& { outline: 3px solid rgb(1, 2, 3) }');
+  await own.blur();
+  await expect(profile.locator('[data-style-issues]')).toHaveCount(0);
+  await saved(page);
+  const styled = page.locator('[data-preview-screen] [data-section-style]');
+  await expect(styled).toHaveCount(1);
+  await expect
+    .poll(() => styled.evaluate((el) => getComputedStyle(el).outlineColor))
+    .toBe('rgb(1, 2, 3)');
+
+  // The page's own style, on the Design tab.
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await css.fill('body { outline: 2px solid rgb(4, 5, 6) }');
+  await css.blur();
+  await expect(custom.locator('[data-style-issues]')).toHaveCount(0);
+  await saved(page);
+  await seePreview(page);
+  await expect(preview).toHaveAttribute('data-site-style', /^k/);
+  await expect
+    .poll(() => preview.evaluate((el) => getComputedStyle(el).outlineColor))
+    .toBe('rgb(4, 5, 6)');
+  // Never the editor around it.
+  await expect
+    .poll(() =>
+      page.evaluate(() => getComputedStyle(document.body).outlineStyle)
+    )
+    .toBe('none');
+  const edit = page
+    .locator('[data-editor-bar]')
+    .getByRole('button', { name: 'Edit', exact: true });
+  if (await edit.isVisible()) await edit.click();
+
+  // A picture from another site is refused, line by line, and the page
+  // draws none of the style until it's fixed.
+  await css.fill(
+    'h2 { color: red }\nbody { background: url(https://example.com/a.png) }'
+  );
+  await css.blur();
+  await expect(custom.locator('[data-style-issues]')).toContainText('Line 2');
+  await expect(css).toHaveAttribute('aria-invalid', 'true');
+  await saved(page);
+  await expect(preview).not.toHaveAttribute('data-site-style', /.+/);
+  await expectNoA11yViolations(page);
+
+  // Kept as typed in the draft, so it can be fixed.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(css).toHaveValue(/url\(https:\/\/example\.com/);
+  await css.fill('');
+  await saved(page);
+});
+
 test('the Design tab opens even when clicked before the page’s script loads', async ({
   page,
 }) => {

@@ -24,8 +24,9 @@ many of your first steps are done. **See your steps** opens the full list on
   name again to close it.
 - An open section's settings are in three tabs: **Content** (what it
   shows), **Style** (its colours, size, corners, how it lines up and its
-  shadow) and **More** (words for screen readers, how links open, and
-  **Hide on** to hide it on some screens). The tabs stay at the top while
+  shadow) and **More** (words for screen readers, how links open,
+  **Hide on** to hide it on some screens, and **Custom style (advanced)**
+  for your own CSS on that section: see Brand and design). The tabs stay at the top while
   you scroll a long one.
 - Choices show every option at once: tap one, or **Auto** to leave it to
   the section. A colour has a swatch: tap it for your page's own colours,

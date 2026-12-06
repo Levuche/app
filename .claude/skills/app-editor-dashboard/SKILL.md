@@ -374,8 +374,14 @@ what's my link. Visits and clicks join as a fourth with #27.
   from `usualSizing` as its start, so nothing is saved until moved;
   `withSizing` per key, `withoutSizing` behind "Back to the usual sizes"
   (`[data-design-sizing-reset]`); `withLook` keeps width and gap, drops
-  exact corners)
-
+  exact corners), "Custom style" (`[data-design-custom-style]`, C19: ui's
+  `PAGE_CUSTOM_STYLE_SETTING` through `SettingsFields`, saved by
+  `withCustomCss`; kept as typed by `readDesign`, drawn only once ui finds
+  nothing to change, by `designTheme`; `designProblems` lists the rest for
+  Publish). A section's own custom style is the look's `customCss`
+  (`LOOK_NAMES`, on its More tab). `LongTextControl` shows a `cssScope`
+  field in a code font, with ui's issues by line under it once left
+  (`[data-style-issues]`)
   and the frame. Design saves through `saveDesign` (debounced on the
   `'design'` timer key) into `sites.theme`; the frame through
   `savePageFrame` into `pages.frame`. Both go live with the next publish.

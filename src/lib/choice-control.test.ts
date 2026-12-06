@@ -58,6 +58,7 @@ test('the shared look is drawn as buttons, pictures and swatches', () => {
     // The font list is long, so it keeps the browser's list (C11).
     headingFont: 'select',
     hideOn: 'many',
+    customCss: 'longText',
   });
 });
 

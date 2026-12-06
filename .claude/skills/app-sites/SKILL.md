@@ -209,6 +209,19 @@ form send; never for stats or anything else. The app's cookie never reaches
 levuche.page. A live page can't run scripts, so interactive blocks
 (Back to top, forms) don't work there yet.
 
+Custom style (C19) lives inside this CSP: `CreatorTheme` writes the site's
+and each section's CSS (`CreatorPage` passes `sectionCss` from
+`PageBlock.customCss`) into one inline `<style>`, which `style-src
+'unsafe-inline'` allows. ui's parser refuses `url()`, `image-set()`,
+`@import`, `@font-face`, escapes and anything that could close the
+`<style>`, so custom style never loads from another site. The page's
+`font-src` (C11) allows only the app's own address, for uploaded fonts,
+and custom style can't name one: `@font-face` is refused. The app draws only
+a style with no issues (`fitsValue`, `designTheme`), and Publish waits
+for one with any. Sections in a sheet or pop-up (C6) aren't among the
+page's blocks, so `pageOverlaySheets` gives each sheet its own scoped
+`<style>` (`OverlayStyle`, from ui's `customStyleSheet`).
+
 `worker.ts` passes every answer through `finish()` (`visitor.ts`): it adds
 `no-transform` to `Cache-Control`, so Cloudflare injects nothing (Web
 Analytics beacon, email obfuscation, Rocket Loader all add scripts the CSP
