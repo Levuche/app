@@ -115,12 +115,15 @@ test('a picture of each main screen, for the guides', async ({
   // Starting from an example: the picker on Make a page, then the example
   // chosen (sites.md, "Start from an example").
   await page.goto('/new');
-  await expect(page.locator('[data-example-list] a').first()).toBeVisible();
+  // Each card's link covers the card; the drawn page beside it has inert
+  // links of its own, so pick the card's link by its role (editor.spec.ts).
+  const examples = page.locator('[data-example-list]').getByRole('link');
+  await expect(examples.first()).toBeVisible();
   await toTop(page, '[data-example-picker]');
-  await mark(page, '[data-example-list] a', 1);
+  await mark(page, '[data-example-list] li', 1);
   await picture(page, 'new-example-picker');
   await unmark(page);
-  await page.locator('[data-example-list] a').first().click();
+  await examples.first().click();
   await expect(page.getByTestId('example-choice')).toBeVisible();
   await mark(page, '[data-testid="example-choice"]', 2);
   await picture(page, 'new-example-choice');
