@@ -45,6 +45,7 @@ import {
 import { fitsStyle } from './custom-style.ts';
 import { isFontAddress } from './fonts.ts';
 import { isPictureAddress } from './pictures.ts';
+import { sameJson } from './same-json.ts';
 
 /*
  * The page's design (#3): the theme a creator picks in the editor's Design
@@ -391,6 +392,15 @@ export function readDesign(raw: unknown): PageDesign {
   )
     design.customCss = raw.customCss;
   return design;
+}
+
+/**
+ * Whether two saved themes are the same design once readDesign has read
+ * them, whatever order their keys were stored in. A save names the design
+ * it last saw, so one saved meanwhile from elsewhere isn't overwritten (#437).
+ */
+export function sameDesign(a: unknown, b: unknown): boolean {
+  return sameJson(readDesign(a), readDesign(b));
 }
 
 /** The colours picked, as plain codes; a dark one only with two versions. */

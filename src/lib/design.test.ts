@@ -19,6 +19,7 @@ const {
   lookDesign,
   mix,
   readDesign,
+  sameDesign,
   readableOn,
   withAccent,
   withBackground,
@@ -100,6 +101,18 @@ test('a saved theme keeps only what the page may use', () => {
     }
   );
   assert.deepEqual(readDesign({ look: 'neon', language: 'en us' }), {});
+});
+
+test('the same design matches however it was stored (#437)', () => {
+  const saved = { look: 'night', colors: { bg: '#000', text: '#fff' } };
+  assert.equal(
+    sameDesign(saved, { colors: { text: '#fff', bg: '#000' }, look: 'night' }),
+    true
+  );
+  // Whatever readDesign drops doesn't count; a real difference does.
+  assert.equal(sameDesign(saved, { ...saved, extra: true }), true);
+  assert.equal(sameDesign(saved, { ...saved, look: 'clean' }), false);
+  assert.equal(sameDesign(null, {}), true);
 });
 
 test('a page that never picked a look draws as before', () => {

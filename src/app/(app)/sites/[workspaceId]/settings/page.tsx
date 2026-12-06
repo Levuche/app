@@ -14,7 +14,6 @@ import { SettingRow } from '@/components/setting-row';
 import { SiteSettingButton } from '@/components/site-switcher';
 import { SiteTabs } from '@/components/site-tabs';
 import { BILLING_MANAGE } from '@/lib/billing';
-import { requireUser } from '@/lib/buildbase';
 import { buttonClasses } from '@/lib/button';
 import { HOLD_DAYS, siteStore } from '@/lib/db';
 import { footerSummary, readFooter } from '@/lib/footer';
@@ -145,11 +144,8 @@ function Part({
 export default async function SettingsPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const query = await searchParams;
-  const [access, user] = await Promise.all([
-    getSite(workspaceId),
-    requireUser(),
-  ]);
-  const { site, role, isOwner, can, paid, packs, memberNames, ownerName } =
+  const access = await getSite(workspaceId);
+  const { site, role, isOwner, can, paid, packs, memberNames, ownerName, who } =
     access;
   const store = siteStore(await database(), { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
@@ -254,8 +250,6 @@ export default async function SettingsPage({ params, searchParams }: Props) {
       paid,
       why: undefined,
     });
-  const who = (id: string) =>
-    id === user.id ? 'you' : (memberNames.get(id) ?? 'a teammate');
   const people = memberNames.size;
   const team = people > 1;
 

@@ -56,6 +56,10 @@ fromForm, refused: refusedAsMessage }, async ({ site }, previous, form) =>
   `actorSite(actor, db, id, { allow: action })` or
   `openSite(ctx, id, action)`, both on `siteAccess()` (`src/lib/ops/access.ts`). A hidden
   button is not a check.
+- A refused page action also refreshes the screen (`guardWith(getSite, {
+onRefused: refresh })`), so someone whose role was lowered mid-edit sees
+  it read-only at once (#437). Saves that could overwrite a teammate's
+  change name what they saw (app-data, app-editor-dashboard skills).
 - Agent tools never give an agent more than its person's permissions.
 - Money, buyers, emails and subscribers are hidden from roles without the
   view permission, with no hint of the numbers.

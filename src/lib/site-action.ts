@@ -27,6 +27,17 @@ export interface Guard<Args extends unknown[], R> {
   refused: (whoCan: string, ...args: Args) => R;
 }
 
+/** What else happens when the guard says no, whatever the action. */
+export interface OnRefusal {
+  /**
+   * Called before the refusal is returned. The dashboard refreshes the
+   * screen here (#437): a person whose role was lowered while the page was
+   * open gets the action's own words, and the screen under them redraws
+   * read-only, with the rest of what they typed still in its fields.
+   */
+  onRefused?: () => void;
+}
+
 /**
  * A guard bound to how a page's access is loaded. `guard(action, how, run)`
  * is a higher-order function: it returns the server action itself, with
@@ -34,7 +45,8 @@ export interface Guard<Args extends unknown[], R> {
  * come from `run` alone, so `how` is checked against it.
  */
 export function guardWith<S extends Access>(
-  load: (workspaceId: string) => Promise<S>
+  load: (workspaceId: string) => Promise<S>,
+  { onRefused }: OnRefusal = {}
 ) {
   return function guard<
     F extends (access: S, ...args: never[]) => Promise<unknown>,
@@ -45,9 +57,9 @@ export function guardWith<S extends Access>(
   ): (...args: Rest<F>) => ReturnType<F> {
     const guarded = async (...args: Rest<F>) => {
       const access = await load(workspace(...args));
-      return access.may(ACTIONS[action])
-        ? run(access, ...(args as never[]))
-        : refused(WHO_CAN[action], ...args);
+      if (access.may(ACTIONS[action])) return run(access, ...(args as never[]));
+      onRefused?.();
+      return refused(WHO_CAN[action], ...args);
     };
     return guarded as (...args: Rest<F>) => ReturnType<F>;
   };

@@ -81,10 +81,11 @@ import {
   moveBlock,
   removeBlock,
   saveBlock,
-  saveDesign,
   saveLayout,
   savePageFrame,
 } from './actions';
+import { useDesignSave } from './use-design-save';
+import { useCheckedSaves } from '@/lib/use-checked-saves';
 import { publishSite } from '../publish/actions';
 import { PressOnce } from '@/components/press-once';
 import {
@@ -299,6 +300,7 @@ export function PageEditor({
   /** The left column: the page's sections, or its design (#3). */
   const [tab, setTab] = useState(initialTab);
   const [design, setDesign] = useState(initialDesign);
+  const storeDesign = useDesignSave(workspaceId, initialDesign);
   /**
    * For a page that follows the visitor's device: which version of its
    * colours the Design tab changes and the preview shows.
@@ -307,6 +309,12 @@ export function PageEditor({
   const [frame, setFrame] = useState(initialFrame);
   /** The creator's own arrangement on each screen (#9), and whether it's being changed. */
   const [layouts, setLayouts] = useState<PageLayouts>(initialLayouts);
+  // Each screen's arrangement saves naming the one it replaces (#437).
+  const storeLayout = useCheckedSaves<Place[] | null>(
+    initialLayouts as Record<string, Place[] | null>,
+    (on, places, seen) =>
+      saveLayout(workspaceId, pageId, on, places, seen ?? null)
+  );
   const [arranging, setArranging] = useState(false);
   /** Sections added below another one, still to be put under it on each arranged screen. */
   const added = useRef(new Map<string, AddedSection>());
@@ -459,7 +467,7 @@ export function PageEditor({
       key,
       setTimeout(() => {
         timers.current.delete(key);
-        void run(saveLayout(workspaceId, pageId, on, places));
+        void run(storeLayout<EditResult>(on, places));
       }, SAVE_AFTER_MS)
     );
   };
@@ -474,7 +482,7 @@ export function PageEditor({
       'design',
       setTimeout(() => {
         timers.current.delete('design');
-        void run(saveDesign(workspaceId, next));
+        void run(storeDesign(next));
       }, SAVE_AFTER_MS)
     );
   };

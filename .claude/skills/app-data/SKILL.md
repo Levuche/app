@@ -138,6 +138,15 @@ store.takenSlugs(siteId, policyId))` before `create` or `saveDraft`.
 props, savedAt)` saves only when it still equals `savedAt` and answers
   `{ ok, updatedAt }` or `{ ok: false, reason: 'changed' | 'gone' }`. The
   editor and agent tools use it, so neither overwrites the other unseen.
+- The same check for what has no version column (#437): `savedTheme(siteId)`
+  and `savedLayout(pageId, screen)` give the row as stored, and
+  `setTheme(siteId, theme, replacing)` / `saveLayout(pageId, screen, items,
+replacing)` write only over that same text, answering `'changed'`
+  otherwise. Policy drafts use `updated_at`: `saveDraft(siteId, policyId,
+fields, savedAt)` (`''` = saw no draft) answers `{ updatedAt }`,
+  `'changed'` or false. Without the last argument each saves as before
+  (AI agent tools). `sameJson` (`src/lib/same-json.ts`) and `sameDesign`
+  compare what a screen saw with what's stored, whatever the key order.
 - Limits: `MAX_BLOCKS = 60`, `MAX_SHORT_LINKS = 50`.
 
 ## Handles

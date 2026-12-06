@@ -128,3 +128,24 @@ test('a form without a page id asks for the empty id, which getSite refuses', as
   assert.equal(fromForm(null, new FormData()), '');
   assert.equal(fromForm('not a form'), '');
 });
+
+test('a refusal, and only a refusal, redraws the screen (#437)', async () => {
+  let redrawn = 0;
+  const load = async (workspaceId: string) => ({
+    workspaceId,
+    may: () => workspaceId === 'mine',
+  });
+  const guard = guardWith(load, { onRefused: () => (redrawn += 1) });
+  const rename = guard(
+    'edit',
+    { workspace: fromFirst, refused: refusedAsMessage },
+    async (access, workspaceId: string) => ({
+      ok: access.workspaceId === workspaceId,
+      message: '',
+    })
+  );
+  assert.equal((await rename('mine')).ok, true);
+  assert.equal(redrawn, 0);
+  assert.equal((await rename('lowered')).ok, false);
+  assert.equal(redrawn, 1);
+});

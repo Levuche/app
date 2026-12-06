@@ -60,6 +60,7 @@ export function PolicyEditor({
   workspaceId,
   policyId,
   draft,
+  savedAt,
   next,
   address,
   live = false,
@@ -67,6 +68,12 @@ export function PolicyEditor({
   workspaceId: string;
   policyId: string;
   draft: PolicyFields;
+  /**
+   * The draft's saved time when the page was drawn. Each save sends the
+   * newest it knows, so a draft someone else saved meanwhile is never
+   * quietly overwritten (#437).
+   */
+  savedAt: string;
   /** The number publishing gives it. */
   next: number;
   /** The page's address, before the policy's own. */
@@ -79,6 +86,10 @@ export function PolicyEditor({
 }) {
   const [state, action, pending] = useActionState(savePolicy, {});
   const [changed, setChanged] = useState(false);
+  // The newest saved time this editor knows: a save's answer moves it on,
+  // and an answer without one (a field to fix, a refusal) leaves it.
+  const [seen, setSeen] = useState(savedAt);
+  if (state.savedAt && state.savedAt !== seen) setSeen(state.savedAt);
   const form = useRef<HTMLFormElement>(null);
   const save = useRef<HTMLButtonElement>(null);
   const body = useRef<HTMLTextAreaElement>(null);
@@ -154,6 +165,7 @@ export function PolicyEditor({
     >
       <input type="hidden" name="workspaceId" value={workspaceId} />
       <input type="hidden" name="policyId" value={policyId} />
+      <input type="hidden" name="savedAt" value={seen} />
 
       <div className="flex flex-col gap-2">
         <label htmlFor={`${id}-title`} className="font-semibold">
