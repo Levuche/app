@@ -589,8 +589,9 @@ export function DesignPanel({
         </div>
       </fieldset>
 
-      {/* A group, not a fieldset: the settings rows lay out in a size
-          container, which a fieldset around them left with no height. */}
+      {/* A group, not a fieldset: inside a fieldset, the rows' size
+          container (SettingsFields) lost its height once a value changed,
+          so every slider vanished. */}
       <div
         role="group"
         aria-labelledby="design-sizing"
