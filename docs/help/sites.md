@@ -36,9 +36,15 @@ its words, links or pictures: you fill each section in with your own.
 1. On **Make a page**, scroll to **Or start from an example**. Pick a kind
    of page, like music or food, then choose an example. The button under
    the list, like **Show 6 more**, shows the rest.
+
+![The examples on Make a page, with Food and cooking picked and the first example, Tamarind Table, marked 1](pictures/new-example-picker.png)
+
 2. A card at the top says **Starting from** and the example's name, with
    its colours and the sections your page will open with. **See the
    example** opens it on levuche.com.
+
+![The Starting from Tamarind Table card, marked 2, above the page name and address](pictures/new-example-choice.png)
+
 3. Give your page a name and an address, then choose **Make the page**.
 
 To go back to a blank page, choose **Start blank instead** on the card.
