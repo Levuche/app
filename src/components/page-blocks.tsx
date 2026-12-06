@@ -1,6 +1,7 @@
 import {
   AppBadges,
   AppleMusicEmbed,
+  blockShows,
   BookingCard,
   BookingEmbed,
   CalendarEmbed,
@@ -232,6 +233,7 @@ export function pageBlocks(
   {
     forVisitors = false,
     forms,
+    states,
   }: {
     /**
      * Drawn for visitors (a live page, the private preview link), not the
@@ -245,6 +247,12 @@ export function pageBlocks(
      * nowhere.
      */
     forms?: { state?: FormState | null };
+    /**
+     * The visitor's page states (C14). Drawn for visitors, a section set to
+     * show only after (or only until) a state is on shows only then. The
+     * editor shows every section, each marked by ui.
+     */
+    states?: readonly string[];
   } = {}
 ): SiteGridBlock[] {
   return blocks.flatMap((block) => {
@@ -253,6 +261,7 @@ export function pageBlocks(
     if (isSellingBlock(block.type) && !unfinished) return [];
     const { props, missing } = readyProps(block.type, block.props);
     if (missing.length && !unfinished) return [];
+    if (forVisitors && !blockShows(props.showWhen, states)) return [];
     return [
       {
         id: block.id,

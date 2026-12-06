@@ -197,6 +197,9 @@ const LOOK_NAMES = [
   'shadow',
   'surface',
   'hideOn',
+  // Page states (C14): show a section only after, or only until, a visitor
+  // action. Only a live page leaves it out; the editor shows it, marked.
+  'showWhen',
 ];
 
 /** Keeps the fields the panel can show, inside groups and lists too. */

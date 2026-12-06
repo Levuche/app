@@ -435,6 +435,7 @@ export const render: Renderer = {
     policies,
     form,
     refresh,
+    states,
   }) {
     const { title, description } = shareText(page, site.handle);
     const home = snapshot.pages.find((one) => one.path === '') ?? page;
@@ -462,6 +463,7 @@ export const render: Renderer = {
           blocks={pageBlocks(blocks, undefined, {
             forVisitors: true,
             forms: { state: form },
+            states,
           })}
           frame={page.frame}
           theme={designTheme(design)}

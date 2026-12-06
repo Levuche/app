@@ -1,3 +1,4 @@
+import { stateChange, STATE_QUERY } from '@levuche/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CreatorPage } from '@/components/creator-page';
@@ -9,7 +10,25 @@ import { siteAddress } from '@/lib/handle';
 import { newestPolicies } from '@/lib/policy-pins';
 import { database } from '@/lib/sites';
 
-type Props = { params: Promise<{ token: string }> };
+type Props = {
+  params: Promise<{ token: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+/**
+ * The page states to show this preview in (C14), from its own address: a
+ * link to `?state=name` on the page opens the preview in that state. Kept
+ * nowhere, so a fresh look at the link shows the page as a new visitor
+ * sees it.
+ */
+function previewStates(
+  query: Record<string, string | string[] | undefined>
+): string[] {
+  const value = query[STATE_QUERY];
+  const params = new URLSearchParams();
+  for (const one of [value ?? []].flat()) params.append(STATE_QUERY, one);
+  return stateChange(params)?.on ?? [];
+}
 
 // A private link: never indexed, never cached, and the token isn't sent on
 // as a referrer when a visitor follows a link on the page.
@@ -26,8 +45,9 @@ export const metadata: Metadata = {
  * the creator's policies and Levuche's (#10). Each written policy shows at
  * its newest version, drafts included, under this link (`[slug]/page.tsx`).
  */
-export default async function DraftPreview({ params }: Props) {
+export default async function DraftPreview({ params, searchParams }: Props) {
   const { token } = await params;
+  const states = previewStates(await searchParams);
   const db = await database();
   const found = await draftByPreviewToken(db, token);
   const home = found?.draft.pages.find((page) => page.path === '');
@@ -43,7 +63,10 @@ export default async function DraftPreview({ params }: Props) {
         A preview of {siteAddress(found.handle)} before it&apos;s published.
       </p>
       <CreatorPage
-        blocks={pageBlocks(home.blocks, undefined, { forVisitors: true })}
+        blocks={pageBlocks(home.blocks, undefined, {
+          forVisitors: true,
+          states,
+        })}
         frame={home.frame}
         theme={designTheme(readDesign(found.draft.theme))}
         footer={
