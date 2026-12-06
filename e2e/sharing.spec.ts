@@ -99,7 +99,7 @@ test('a creator sets the title, description and link tags, and hides the page fr
   await expect(
     card
       .locator('[data-share-own-picture]')
-      .getByText('Your own sharing picture')
+      .getByText('Your own sharing picture', { exact: true })
   ).toBeVisible();
   await expect(
     card.locator('[data-site-icon]').getByText('Site icon', { exact: true })
