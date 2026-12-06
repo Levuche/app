@@ -193,7 +193,9 @@ const EDITABLE_TYPES: ReadonlySet<SettingField['type']> = new Set([
  * The shared look fields the panel offers on every block, with the card
  * style (surface: fill, own colour, words and a shadow in that colour) and
  * the badge (tag: words, colour, where it sits, tilt and a hide-after
- * date). The rest of the look (backgrounds, motion, own colours and fonts)
+ * date) and the live status (presence: Online, Open now and the rest, by
+ * hand or from opening hours in a time zone, on the section's picture or
+ * card). The rest of the look (backgrounds, motion, own colours and fonts)
  * comes later.
  */
 const LOOK_NAMES = [
@@ -204,6 +206,7 @@ const LOOK_NAMES = [
   'shadow',
   'surface',
   'tag',
+  'presence',
   'hideOn',
   'overlay',
   // Page states (C14): show a section only after, or only until, a visitor

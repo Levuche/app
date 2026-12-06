@@ -135,6 +135,7 @@ const LOOK_KEYS = [
   'background',
   'surface',
   'tag',
+  'presence',
   'hideOn',
   'hover',
   'overlay',
