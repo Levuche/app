@@ -1,0 +1,67 @@
+'use client';
+
+import { useActionState, useState } from 'react';
+import { SettingsFields } from '@/components/settings-fields';
+import { buttonClasses } from '@/lib/button';
+import { FOOTER_FIELDS, type FooterContent } from '@/lib/footer';
+import { saveFooter } from './footer-actions';
+
+type Values = Record<string, unknown>;
+
+/**
+ * The site's own footer (C13), in Settings: small links, a copyright line,
+ * credits and the layout, drawn from @levuche/ui's footer settings. Saved
+ * in the draft; every page shows it above the policies once published.
+ * Viewers see it with nothing to change.
+ */
+export function FooterSettings({
+  workspaceId,
+  editable,
+  footer,
+}: {
+  workspaceId: string;
+  editable: boolean;
+  /** The footer as saved, cleaned (readFooter). */
+  footer: FooterContent;
+}) {
+  const [values, setValues] = useState<Values>(footer as Values);
+  const [result, save, saving] = useActionState(saveFooter, null);
+  const errors = Object.entries(result?.errors ?? {});
+  return (
+    <form action={save} data-footer-settings className="flex flex-col gap-3">
+      <input type="hidden" name="workspaceId" value={workspaceId} />
+      <input type="hidden" name="footer" value={JSON.stringify(values)} />
+      <SettingsFields
+        fields={FOOTER_FIELDS}
+        values={values}
+        onChange={setValues}
+        disabled={!editable || saving}
+      />
+      {errors.length ? (
+        <ul className="text-lv-danger text-small m-0 ps-5">
+          {errors.map(([path, error]) => (
+            <li key={path}>{error}</li>
+          ))}
+        </ul>
+      ) : null}
+      {editable ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            disabled={saving}
+            className={buttonClasses('primary')}
+          >
+            {saving ? 'Saving…' : 'Save footer'}
+          </button>
+          <p
+            role="status"
+            data-footer-status=""
+            className={`text-small m-0 empty:hidden ${result?.ok === false ? 'text-lv-danger' : ''}`}
+          >
+            {result?.message ?? ''}
+          </p>
+        </div>
+      ) : null}
+    </form>
+  );
+}
