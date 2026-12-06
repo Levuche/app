@@ -1,0 +1,130 @@
+// The guard every server action on a page goes through (site-action.ts,
+// #436): it loads the page named by the action's arguments once, runs the
+// action only when the person may take it, and otherwise answers the
+// action's own refusal in WHO_CAN's words. Run with `npm test`.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { meets, type Membership, type Need, WHO_CAN } from './permissions.ts';
+import {
+  fromFirst,
+  fromForm,
+  guardWith,
+  refusedAsMessage,
+  refusedByThrowing,
+} from './site-action.ts';
+
+/** A stand-in getSite: one membership per workspace, and the ids asked for. */
+function pages(people: Record<string, Membership>) {
+  const asked: string[] = [];
+  const load = async (workspaceId: string) => {
+    asked.push(workspaceId);
+    const me = people[workspaceId] ?? {};
+    return { workspaceId, may: (need: Need) => meets(me, need) };
+  };
+  return { asked, guard: guardWith(load) };
+}
+
+/** A form-state action's answer, as the dashboard's are. */
+type Saved = { ok: boolean; message: string };
+
+const form = (workspaceId: string) => {
+  const data = new FormData();
+  data.set('workspaceId', workspaceId);
+  return data;
+};
+
+test('runs the action with the page it read, for someone who may', async () => {
+  const { asked, guard } = pages({
+    a: { role: 'editor', permissions: ['app:site:edit'] },
+  });
+  const save = guard(
+    'edit',
+    { workspace: fromForm, refused: refusedAsMessage },
+    async (access, _previous: null, data: FormData): Promise<Saved> => ({
+      ok: true,
+      message: `${access.workspaceId} ${data.get('workspaceId')}`,
+    })
+  );
+  assert.deepEqual(await save(null, form('a')), { ok: true, message: 'a a' });
+  assert.deepEqual(asked, ['a']);
+});
+
+test('refuses in WHO_CAN’s words and never runs the action', async () => {
+  const { guard } = pages({ a: { role: 'viewer', permissions: [] } });
+  let ran = false;
+  const save = guard(
+    'edit',
+    { workspace: fromForm, refused: refusedAsMessage },
+    async (access, previous: null, data: FormData): Promise<Saved> => {
+      ran = true;
+      return { ok: true, message: `${access.workspaceId}${previous}${data}` };
+    }
+  );
+  assert.deepEqual(await save(null, form('a')), {
+    ok: false,
+    message: WHO_CAN.edit,
+  });
+  assert.equal(ran, false);
+});
+
+test('admins pass whatever the list says, the owner-only actions need the owner', async () => {
+  const { guard } = pages({
+    admin: { role: 'admin', permissions: [] },
+    owner: { role: 'admin', isOwner: true, permissions: [] },
+  });
+  const remove = guard(
+    'delete',
+    { workspace: fromFirst, refused: (message) => message },
+    async (access, workspaceId: string) =>
+      `${access.workspaceId === workspaceId ? 'deleted' : 'wrong page'}`
+  );
+  assert.equal(await remove('admin'), WHO_CAN.delete);
+  assert.equal(await remove('owner'), 'deleted');
+  const rename = guard(
+    'manage',
+    { workspace: fromFirst, refused: (message) => message },
+    async (access, workspaceId: string) =>
+      `${access.workspaceId === workspaceId ? 'renamed' : 'wrong page'}`
+  );
+  assert.equal(await rename('admin'), 'renamed');
+});
+
+test('someone not on the team is refused, and a plain form action throws', async () => {
+  const { guard } = pages({});
+  const publish = guard(
+    'publish',
+    { workspace: fromForm, refused: refusedByThrowing },
+    async (access, data: FormData) =>
+      `${access.workspaceId} ${data.get('workspaceId')}`
+  );
+  await assert.rejects(publish(form('nobody')), { message: WHO_CAN.publish });
+});
+
+test('the refusal can answer with what the person typed', async () => {
+  const { guard } = pages({ a: { role: 'viewer', permissions: [] } });
+  const change = guard(
+    'manage',
+    {
+      workspace: fromForm,
+      refused: (failed, _previous: unknown, data: FormData) => ({
+        handle: String(data.get('handle')),
+        failed,
+      }),
+    },
+    async (access, previous: unknown, data: FormData) => ({
+      handle: `${access.workspaceId}${previous}${data.get('handle')}`,
+      failed: '',
+    })
+  );
+  const data = form('a');
+  data.set('handle', 'bakery');
+  assert.deepEqual(await change(null, data), {
+    handle: 'bakery',
+    failed: WHO_CAN.manage,
+  });
+});
+
+test('a form without a page id asks for the empty id, which getSite refuses', async () => {
+  assert.equal(fromForm(null, new FormData()), '');
+  assert.equal(fromForm('not a form'), '');
+});

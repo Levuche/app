@@ -32,6 +32,7 @@ import {
   purgeOldSites,
   SITE_EDIT,
   SITE_MANAGE,
+  SITE_PUBLISH,
 } from '@/lib/sites';
 import { setSiteOffline } from './actions';
 import { BillingHoldNotice } from './billing-hold-notice';
@@ -41,6 +42,7 @@ import { FirstSteps } from './first-steps';
 import { PagePreview } from './page-preview';
 import { PausedNotice } from './paused-notice';
 import { TermsChange } from './terms-change';
+import { ReadOnlyNotice } from '@/components/role-notice';
 
 type Props = {
   params: Promise<{ workspaceId: string }>;
@@ -102,7 +104,7 @@ const when = (iso: string) =>
  * editors, a few example pages to borrow sections from (#172).
  */
 export default async function SitePage({ params, searchParams }: Props) {
-  const { site, role, isOwner, can, paid } = await getSite(
+  const { site, role, isOwner, can, paid, ownerName } = await getSite(
     (await params).workspaceId,
     true
   );
@@ -188,7 +190,7 @@ export default async function SitePage({ params, searchParams }: Props) {
       ? null
       : offline && can(SITE_MANAGE)
         ? 'back-online'
-        : changes && (live || offline)
+        : changes && (live || offline) && can(SITE_PUBLISH)
           ? 'publish'
           : steps.some((step) => !step.done) && !paused
             ? 'setup'
@@ -238,7 +240,7 @@ export default async function SitePage({ params, searchParams }: Props) {
             {joinedWords(site.name, role, isOwner)}
           </p>
         ) : !editor ? (
-          <p className="m-0">You can look at this page, but not change it.</p>
+          <ReadOnlyNotice ownerName={ownerName} />
         ) : null}
 
         <InvitationsWaiting />

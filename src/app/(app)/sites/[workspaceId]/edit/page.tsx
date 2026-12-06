@@ -18,7 +18,13 @@ import { loadSellingContext, sellingSources } from '@/lib/selling';
 import { needsSellingCheck } from '@/lib/selling/gates';
 import { addedByAgents } from '@/lib/selling/sale-note';
 import { sellingVisible } from '@/lib/selling/switches';
-import { database, getSite, listAddOns, SITE_EDIT } from '@/lib/sites';
+import {
+  database,
+  getSite,
+  listAddOns,
+  SITE_EDIT,
+  SITE_PUBLISH,
+} from '@/lib/sites';
 import { FreshEditor } from './fresh-editor';
 import { PageEditor } from './page-editor';
 
@@ -44,7 +50,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function EditPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const { block, tab } = await searchParams;
-  const { site, can, paid, memberNames, packs } = await getSite(workspaceId);
+  const { site, can, paid, memberNames, packs, ownerName } =
+    await getSite(workspaceId);
   const db = await database();
   const store = siteStore(db, { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
@@ -117,6 +124,8 @@ export default async function EditPage({ params, searchParams }: Props) {
             initialTab={tab === 'design' ? 'design' : 'sections'}
             missingFiles={missingFiles}
             readOnly={!can(SITE_EDIT)}
+            canPublish={can(SITE_PUBLISH)}
+            ownerName={ownerName}
             selling={sellingVisible(site, process.env)}
             packs={packsShown(packs, offers)}
             addedByAgents={[...addedByAgents(agentChanges)]}

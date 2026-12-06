@@ -7,7 +7,7 @@ import { GuideLink } from '@/components/guide-link';
 import { SettingRow } from '@/components/setting-row';
 import { SiteSettingButton } from '@/components/site-switcher';
 import { SiteTabs } from '@/components/site-tabs';
-import { BILLING_MANAGE, BILLING_VIEW } from '@/lib/billing';
+import { BILLING_MANAGE } from '@/lib/billing';
 import { requireUser } from '@/lib/buildbase';
 import { buttonClasses } from '@/lib/button';
 import { HOLD_DAYS, siteStore } from '@/lib/db';
@@ -48,6 +48,7 @@ import {
 import { packsValue, SectionPacks } from '../section-packs';
 import { ShortLinks } from '../short-links';
 import { EarlierVersions, PrivateLink } from '../versions';
+import { Allowed, ReadOnlyNotice } from '@/components/role-notice';
 
 type Props = {
   params: Promise<{ workspaceId: string }>;
@@ -126,8 +127,12 @@ function Part({
 export default async function SettingsPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const query = await searchParams;
-  const [{ site, role, isOwner, can, paid, packs, memberNames }, user] =
-    await Promise.all([getSite(workspaceId), requireUser()]);
+  const [access, user] = await Promise.all([
+    getSite(workspaceId),
+    requireUser(),
+  ]);
+  const { site, role, isOwner, can, paid, packs, memberNames, ownerName } =
+    access;
   const store = siteStore(await database(), { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   // Prices only for packs the page can still buy; none when what it owns
@@ -241,9 +246,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
         <p role="status" className="m-0 font-semibold empty:hidden">
           {said}
         </p>
-        {!editable ? (
-          <p className="m-0">You can look at this page, but not change it.</p>
-        ) : null}
+        {!editable ? <ReadOnlyNotice ownerName={ownerName} /> : null}
 
         <div
           data-settings
@@ -263,9 +266,11 @@ export default async function SettingsPage({ params, searchParams }: Props) {
             <p className="text-lv-text-2 m-0">
               Your link: <span className="break-all">{address}</span>
             </p>
-            <SiteSettingButton tab="general">
-              Change name or picture
-            </SiteSettingButton>
+            <Allowed access={access} action="rename">
+              <SiteSettingButton tab="general">
+                Change name or picture
+              </SiteSettingButton>
+            </Allowed>
             <ChangeHandle
               workspaceId={workspaceId}
               handle={site.handle}
@@ -273,6 +278,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               holdDays={HOLD_DAYS}
               admin={can(SITE_MANAGE) && site.status !== 'paused'}
             />
+            <Allowed access={access} action="manage" />
           </SettingRow>
 
           <SettingRow
@@ -337,23 +343,23 @@ export default async function SettingsPage({ params, searchParams }: Props) {
             />
           </SettingRow>
 
-          {can(BILLING_VIEW) ? (
-            <SettingRow
-              id="payment"
-              title="Payment"
-              value={paid ? 'Bought' : 'Not bought yet'}
-              open={open('payment')}
-            >
-              <p className="m-0">
-                {paid
-                  ? 'Your page is bought. Your receipts are kept with your payment details.'
-                  : 'Building your page and the private link are free. You buy your page when you first publish it.'}
-              </p>
+          <SettingRow
+            id="payment"
+            title="Payment"
+            value={paid ? 'Bought' : 'Not bought yet'}
+            open={open('payment')}
+          >
+            <p className="m-0">
+              {paid
+                ? 'Your page is bought. Your receipts are kept with your payment details.'
+                : 'Building your page and the private link are free. You buy your page when you first publish it.'}
+            </p>
+            <Allowed access={access} action="receipts">
               <SiteSettingButton tab="subscription">
                 Payment and receipts
               </SiteSettingButton>
-            </SettingRow>
-          ) : null}
+            </Allowed>
+          </SettingRow>
 
           <SettingRow
             id="packs"
@@ -434,42 +440,48 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               />
             </Part>
 
-            {can(SITE_MANAGE) && (live || site.status === 'offline') ? (
+            {live || site.status === 'offline' ? (
               <Part
                 id="visibility"
                 title={live ? 'Take your page down' : 'Put your page back'}
               >
-                <form
-                  action={setSiteOffline}
-                  className="flex flex-col items-start gap-3"
-                >
-                  <input type="hidden" name="workspaceId" value={workspaceId} />
-                  <input type="hidden" name="offline" value={String(live)} />
-                  <p className="m-0">
-                    {live
-                      ? 'Visitors see that your page isn’t available until you put it back. Nothing is deleted.'
-                      : 'Your last published version goes live again at the same link.'}
-                  </p>
-                  <TrackedSubmit
-                    event={live ? 'went_offline' : undefined}
-                    className={buttonClasses(live ? 'danger' : 'outline')}
+                <Allowed access={access} action="manage">
+                  <form
+                    action={setSiteOffline}
+                    className="flex flex-col items-start gap-3"
                   >
-                    <PowerIcon />
-                    {live ? 'Take your page down' : 'Put back online'}
-                  </TrackedSubmit>
-                </form>
+                    <input
+                      type="hidden"
+                      name="workspaceId"
+                      value={workspaceId}
+                    />
+                    <input type="hidden" name="offline" value={String(live)} />
+                    <p className="m-0">
+                      {live
+                        ? 'Visitors see that your page isn’t available until you put it back. Nothing is deleted.'
+                        : 'Your last published version goes live again at the same link.'}
+                    </p>
+                    <TrackedSubmit
+                      event={live ? 'went_offline' : undefined}
+                      className={buttonClasses(live ? 'danger' : 'outline')}
+                    >
+                      <PowerIcon />
+                      {live ? 'Take your page down' : 'Put back online'}
+                    </TrackedSubmit>
+                  </form>
+                </Allowed>
               </Part>
             ) : null}
 
-            {isOwner ? (
-              <Part id="delete" title="Delete this page">
+            <Part id="delete" title="Delete this page">
+              <Allowed access={access} action="delete">
                 <DeleteSite
                   workspaceId={workspaceId}
                   handle={site.handle}
                   paid={paid}
                 />
-              </Part>
-            ) : null}
+              </Allowed>
+            </Part>
           </SettingRow>
         </div>
       </main>

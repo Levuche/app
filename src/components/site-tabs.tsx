@@ -6,6 +6,8 @@ import {
   PencilIcon,
 } from '@/components/app-icons';
 import { LinkPending } from '@/components/link-pending';
+import { RoleChip } from '@/components/role-notice';
+import { getSite } from '@/lib/sites';
 import { cn } from '@levuche/kit';
 
 export type SiteTab = 'home' | 'page' | 'brand' | 'settings';
@@ -31,22 +33,25 @@ const TABS: {
  * a side menu. On a phone each tab puts its icon over its name, so four
  * fit on a 360 px phone with no sideways scroll. Publishing is an action,
  * so it's a button on the Page tab and the next step on Home, not a tab.
- * Help is in the account menu and each screen's own guide link.
+ * Help is in the account menu and each screen's own guide link. Beside
+ * the tabs, a chip says the person's role on a page others work on too
+ * (#436).
  */
-export function SiteTabs({
+export async function SiteTabs({
   workspaceId,
   current,
 }: {
   workspaceId: string;
   current: SiteTab;
 }) {
+  const { role, isOwner, memberNames } = await getSite(workspaceId, true);
   return (
     <nav
       aria-label="Your page"
       data-site-tabs
-      className="px-gutter border-lv-border border-b"
+      className="px-gutter border-lv-border flex items-center gap-2 border-b"
     >
-      <ul className="m-0 flex list-none gap-1 p-0">
+      <ul className="m-0 flex min-w-0 flex-1 list-none gap-1 p-0">
         {TABS.map(({ tab, label, path, icon }) => {
           const here = tab === current;
           return (
@@ -74,6 +79,7 @@ export function SiteTabs({
           );
         })}
       </ul>
+      <RoleChip role={role} isOwner={isOwner} team={memberNames.size > 1} />
     </nav>
   );
 }

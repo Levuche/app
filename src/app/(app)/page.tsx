@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ExternalIcon, PencilIcon } from '@/components/app-icons';
+import { ExternalIcon, EyeIcon, PencilIcon } from '@/components/app-icons';
 import { GuideLink } from '@/components/guide-link';
 import {
   InvitationsWaiting,
@@ -10,6 +10,7 @@ import { buttonClasses } from '@/lib/button';
 import { hasDraftChanges } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
 import { SITE_STATUS } from '@/lib/site-status';
+import { roleName } from '@/lib/permissions';
 import { listSites } from '@/lib/sites';
 
 const badge =
@@ -102,7 +103,20 @@ export default async function Home({
                       Changes not live yet
                     </span>
                   ) : null}
+                  {site.isOwner || !site.role ? null : (
+                    <span
+                      data-card-role={site.role}
+                      className={`${badge} bg-lv-surface-2 text-lv-text`}
+                    >
+                      {roleName(site.role)}
+                    </span>
+                  )}
                 </p>
+                {site.isOwner ? null : (
+                  <p className="text-lv-text-2 text-small m-0">
+                    Shared with you
+                  </p>
+                )}
               </div>
               <p className="text-small m-0 break-all">
                 {live ? (
@@ -130,11 +144,11 @@ export default async function Home({
               {deleted ? null : (
                 <Link
                   href={`${home}/edit`}
-                  aria-label={`Edit ${site.name}`}
+                  aria-label={`${site.canEdit ? 'Edit' : 'View'} ${site.name}`}
                   className={buttonClasses('quiet', 'mt-auto self-start')}
                 >
-                  <PencilIcon />
-                  Edit
+                  {site.canEdit ? <PencilIcon /> : <EyeIcon />}
+                  {site.canEdit ? 'Edit' : 'View'}
                 </Link>
               )}
             </li>

@@ -491,6 +491,51 @@ test('someone with no pages and no invitations goes on to make one', async ({
   await expect(page).toHaveURL(/\/new$/);
 });
 
+test('a viewer sees their role and who to ask, and only the controls theirs (#436)', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Studio');
+
+  const viewer = newCreator();
+  const added = await request.post(`${MOCK}/e2e/members`, {
+    data: { workspaceId: id, session: viewer, role: 'viewer' },
+  });
+  expect(added.ok()).toBe(true);
+
+  // With a page of their own too, Your pages lists both.
+  await signInAs(page, viewer);
+  await makeSite(page, 'Mine');
+  await page.goto('/');
+  const shared = page.locator(`[data-site-card="${id}"]`);
+  await expect(shared.locator('[data-card-role="viewer"]')).toHaveText(
+    'Viewer'
+  );
+  await expect(shared).toContainText('Shared with you');
+  await expect(
+    shared.getByRole('link', { name: 'View Studio', exact: true })
+  ).toBeVisible();
+  const own = page.locator('[data-site-card]').filter({ hasText: 'Mine' });
+  await expect(own).not.toContainText('Shared with you');
+  await expect(own.getByRole('link', { name: 'Edit Mine' })).toBeVisible();
+
+  // The page's tabs say the role; Settings says who can do what's hidden.
+  await page.goto(`/sites/${id}/settings?open=more#more`);
+  await expect(page.locator('[data-role-chip="viewer"]')).toContainText(
+    'Viewer'
+  );
+  await expect(page.locator('[data-read-only-notice]')).toContainText(
+    'Ask Sam Rivera, the owner, or an admin'
+  );
+  await expect(page.locator('[data-who-can="delete"]')).toHaveText(
+    'Only the owner can delete this page or bring it back.'
+  );
+  await expect(page.locator('[data-who-can="rename"]')).toBeVisible();
+  await expect(page.locator('[data-site-setting="general"]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+});
+
 test('the site list and the switcher lead to each site', async ({ page }) => {
   await signInAs(page, newCreator());
   const first = await makeSite(page, 'Bakery');

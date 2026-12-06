@@ -153,7 +153,10 @@ Only with two or more sites (none → `NoPagesYet` in
 one → its Home, unless an invitation link's `?bb=` is on the address).
 `InvitationsWaiting` there and on Home is the SDK's `PendingInvitations`,
 not rebuilt (#435); the emailed link's screen is the SDK's own
-`InvitationLanding`, mounted by its provider. Each card
+`InvitationLanding`, mounted by its provider. A card for a page someone
+else owns says their role (`[data-card-role]`) and "Shared with you", and
+its button says View when they can't change it (`listSites` gives `role`,
+`isOwner`, `canEdit`, #436). Each card
 (`[data-site-card=<workspaceId>]`, #25): the name linking to Home, the
 status badge (`SITE_STATUS`, "Deleted" for a deleted one, `[data-status]`),
 "Changes not live yet" when `hasDraftChanges` and a version is live, the

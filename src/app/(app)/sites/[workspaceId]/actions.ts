@@ -11,8 +11,19 @@ import {
   MAX_SHARE_DESCRIPTION,
   MAX_SHARE_TITLE,
 } from '@/lib/sharing';
-import { WHO_CAN } from '@/lib/permissions';
-import { database, getSite, SITE_EDIT, SITE_MANAGE } from '@/lib/sites';
+import {
+  fromFirst,
+  fromForm,
+  guardWith,
+  refusedAsMessage,
+  refusedByThrowing,
+} from '@/lib/site-action';
+import { database, getSite, siteAction } from '@/lib/sites';
+
+/** A deleted page's guard: getSite answers for it only when asked to. */
+const deletedSiteAction = guardWith((workspaceId) =>
+  getSite(workspaceId, true)
+);
 
 /**
  * Takes the site at /sites/<workspace id> offline, or puts it back live.
@@ -21,20 +32,22 @@ import { database, getSite, SITE_EDIT, SITE_MANAGE } from '@/lib/sites';
  * whatever the page showed. Visitors see an "offline" page meanwhile
  * (served by the levuche.page Worker, #23).
  */
-export async function setSiteOffline(form: FormData) {
-  const workspaceId = String(form.get('workspaceId') ?? '');
-  const offline = form.get('offline') === 'true';
-  const { site, can, paid } = await getSite(workspaceId);
-  if (!can(SITE_MANAGE)) throw new Error(WHO_CAN.manage);
-  // Back online is going live again, which a site has to be bought for (#19).
-  if (!offline && !paid)
-    redirect(`/sites/${workspaceId}/publish?done=needs-buying`);
-  await siteStore(await database(), { workspaceId }).setOffline(
-    site.id,
-    offline
-  );
-  revalidatePath(`/sites/${workspaceId}`, 'layout');
-}
+export const setSiteOffline = siteAction(
+  'manage',
+  { workspace: fromForm, refused: refusedByThrowing },
+  async ({ site, paid }, form: FormData): Promise<void> => {
+    const workspaceId = site.workspaceId;
+    const offline = form.get('offline') === 'true';
+    // Back online is going live again, which a site has to be bought for (#19).
+    if (!offline && !paid)
+      redirect(`/sites/${workspaceId}/publish?done=needs-buying`);
+    await siteStore(await database(), { workspaceId }).setOffline(
+      site.id,
+      offline
+    );
+    revalidatePath(`/sites/${workspaceId}`, 'layout');
+  }
+);
 
 /**
  * Deletes the site at /sites/<workspace id> (#26) once its admin has typed
@@ -42,89 +55,92 @@ export async function setSiteOffline(form: FormData) {
  * be brought back as it was for RESTORE_DAYS, then it's removed for good.
  * Only the site's owner can, checked here with Buildbase on every call.
  */
-export async function deleteSite(form: FormData) {
-  const workspaceId = String(form.get('workspaceId') ?? '');
-  const { site, isOwner } = await getSite(workspaceId);
-  if (!isOwner) throw new Error(WHO_CAN.delete);
-  const typed = String(form.get('confirm') ?? '')
-    .trim()
-    .toLowerCase();
-  if (typed !== site.handle)
-    throw new Error('Type the page’s address to delete it.');
-  await siteStore(await database(), { workspaceId }).deleteSite(site.id);
-  revalidatePath('/', 'layout');
-  redirect(`/sites/${workspaceId}`);
-}
+export const deleteSite = siteAction(
+  'delete',
+  { workspace: fromForm, refused: refusedByThrowing },
+  async ({ site }, form: FormData): Promise<void> => {
+    const workspaceId = site.workspaceId;
+    const typed = String(form.get('confirm') ?? '')
+      .trim()
+      .toLowerCase();
+    if (typed !== site.handle)
+      throw new Error('Type the page’s address to delete it.');
+    await siteStore(await database(), { workspaceId }).deleteSite(site.id);
+    revalidatePath('/', 'layout');
+    redirect(`/sites/${workspaceId}`);
+  }
+);
 
 /**
  * Brings a deleted site back as it was (#26), within RESTORE_DAYS of
  * deleting it. Only the site's owner can, checked with Buildbase.
  */
-export async function restoreSite(form: FormData) {
-  const workspaceId = String(form.get('workspaceId') ?? '');
-  const { site, isOwner } = await getSite(workspaceId, true);
-  if (!isOwner) throw new Error(WHO_CAN.delete);
-  await siteStore(await database(), { workspaceId }).restoreSite(site.id);
-  revalidatePath('/', 'layout');
-  redirect(`/sites/${workspaceId}`);
-}
+export const restoreSite = deletedSiteAction(
+  'delete',
+  { workspace: fromForm, refused: refusedByThrowing },
+  // The form only names the page, which the guard reads from it.
+  async ({ site }): Promise<void> => {
+    const workspaceId = site.workspaceId;
+    await siteStore(await database(), { workspaceId }).restoreSite(site.id);
+    revalidatePath('/', 'layout');
+    redirect(`/sites/${workspaceId}`);
+  }
+);
 
 /**
  * Asks the Levuche team to look again at a paused site (#33), once per
  * pause. Admins and editors can, checked with Buildbase on every call.
  */
-export async function askToLookAgain(form: FormData) {
-  const workspaceId = String(form.get('workspaceId') ?? '');
-  const [{ site, can }, user] = await Promise.all([
-    getSite(workspaceId),
-    requireUser(),
-  ]);
-  if (!can(SITE_EDIT))
-    throw new Error(
-      'Only admins and editors of this page can ask us to look again.'
-    );
-  await appeal(await database(), {
-    workspaceId,
-    siteId: site.id,
-    note: String(form.get('note') ?? ''),
-    actor: user.id,
-  });
-  revalidatePath(`/sites/${workspaceId}`);
-}
+export const askToLookAgain = siteAction(
+  'edit',
+  { workspace: fromForm, refused: refusedByThrowing },
+  async ({ site }, form: FormData): Promise<void> => {
+    const workspaceId = site.workspaceId;
+    const user = await requireUser();
+    await appeal(await database(), {
+      workspaceId,
+      siteId: site.id,
+      note: String(form.get('note') ?? ''),
+      actor: user.id,
+    });
+    revalidatePath(`/sites/${workspaceId}`);
+  }
+);
 
 /** What a sharing setting's save did, for the line under its button. */
 export type SharingResult = { ok: boolean; message: string } | null;
-
-const NOT_ALLOWED = 'Only admins and editors of this page can change this.';
 
 /**
  * Saves the home page's title and description for search and sharing (#7).
  * Both are part of the draft, so visitors see them once the site is
  * published. Admins and editors can, checked with Buildbase on every call.
  */
-export async function saveSharing(
-  _previous: SharingResult,
-  form: FormData
-): Promise<SharingResult> {
-  const workspaceId = String(form.get('workspaceId') ?? '');
-  const { site, can } = await getSite(workspaceId);
-  if (!can(SITE_EDIT)) return { ok: false, message: NOT_ALLOWED };
-  const store = siteStore(await database(), { workspaceId });
-  const home = (await store.pages(site.id)).find((page) => page.isHome);
-  const saved =
-    home &&
-    (await store.setPageSharing(home.id, {
-      title: cleanShareText(form.get('title'), MAX_SHARE_TITLE),
-      description: cleanShareText(
-        form.get('description'),
-        MAX_SHARE_DESCRIPTION
-      ),
-    }));
-  revalidatePath(`/sites/${workspaceId}`, 'layout');
-  return saved
-    ? { ok: true, message: 'Saved. Visitors see it once you publish.' }
-    : { ok: false, message: 'That didn’t save. Reload and try again.' };
-}
+export const saveSharing = siteAction(
+  'edit',
+  { workspace: fromForm, refused: refusedAsMessage },
+  async (
+    { site },
+    _previous: SharingResult,
+    form: FormData
+  ): Promise<SharingResult> => {
+    const workspaceId = site.workspaceId;
+    const store = siteStore(await database(), { workspaceId });
+    const home = (await store.pages(site.id)).find((page) => page.isHome);
+    const saved =
+      home &&
+      (await store.setPageSharing(home.id, {
+        title: cleanShareText(form.get('title'), MAX_SHARE_TITLE),
+        description: cleanShareText(
+          form.get('description'),
+          MAX_SHARE_DESCRIPTION
+        ),
+      }));
+    revalidatePath(`/sites/${workspaceId}`, 'layout');
+    return saved
+      ? { ok: true, message: 'Saved. Visitors see it once you publish.' }
+      : { ok: false, message: 'That didn’t save. Reload and try again.' };
+  }
+);
 
 /**
  * Turns tagging links to other sites on or off (#7), so the sites a creator
@@ -132,48 +148,57 @@ export async function saveSharing(
  * so it reaches visitors with the next publish. Admins and editors can,
  * checked with Buildbase on every call.
  */
-export async function saveTagLinks(
-  _previous: SharingResult,
-  form: FormData
-): Promise<SharingResult> {
-  const workspaceId = String(form.get('workspaceId') ?? '');
-  const { site, can } = await getSite(workspaceId);
-  if (!can(SITE_EDIT)) return { ok: false, message: NOT_ALLOWED };
-  const saved = await siteStore(await database(), {
-    workspaceId,
-  }).setTagLinks(site.id, form.get('tagLinks') === 'on');
-  revalidatePath(`/sites/${workspaceId}`, 'layout');
-  return saved
-    ? { ok: true, message: 'Saved. Visitors see it once you publish.' }
-    : { ok: false, message: 'That didn’t save. Reload and try again.' };
-}
+export const saveTagLinks = siteAction(
+  'edit',
+  { workspace: fromForm, refused: refusedAsMessage },
+  async (
+    { site },
+    _previous: SharingResult,
+    form: FormData
+  ): Promise<SharingResult> => {
+    const workspaceId = site.workspaceId;
+    const saved = await siteStore(await database(), {
+      workspaceId,
+    }).setTagLinks(site.id, form.get('tagLinks') === 'on');
+    revalidatePath(`/sites/${workspaceId}`, 'layout');
+    return saved
+      ? { ok: true, message: 'Saved. Visitors see it once you publish.' }
+      : { ok: false, message: 'That didn’t save. Reload and try again.' };
+  }
+);
 
 /**
  * Hides the site from search engines, or lets them list it again (#7). It
  * applies to the live site at once, with no publish. Admins and editors
  * can, checked with Buildbase on every call.
  */
-export async function setHiddenFromSearch(
-  _previous: SharingResult,
-  form: FormData
-): Promise<SharingResult> {
-  const workspaceId = String(form.get('workspaceId') ?? '');
-  const hidden = form.get('hidden') === 'true';
-  const { site, can } = await getSite(workspaceId);
-  if (!can(SITE_EDIT)) return { ok: false, message: NOT_ALLOWED };
-  const done = await siteStore(await database(), {
-    workspaceId,
-  }).setHiddenFromSearch(site.id, hidden);
-  revalidatePath(`/sites/${workspaceId}`, 'layout');
-  if (!done)
-    return { ok: false, message: 'That didn’t change. Reload and try again.' };
-  return {
-    ok: true,
-    message: hidden
-      ? 'Your page now asks search engines not to list it.'
-      : 'Search engines can list your page again.',
-  };
-}
+export const setHiddenFromSearch = siteAction(
+  'edit',
+  { workspace: fromForm, refused: refusedAsMessage },
+  async (
+    { site },
+    _previous: SharingResult,
+    form: FormData
+  ): Promise<SharingResult> => {
+    const workspaceId = site.workspaceId;
+    const hidden = form.get('hidden') === 'true';
+    const done = await siteStore(await database(), {
+      workspaceId,
+    }).setHiddenFromSearch(site.id, hidden);
+    revalidatePath(`/sites/${workspaceId}`, 'layout');
+    if (!done)
+      return {
+        ok: false,
+        message: 'That didn’t change. Reload and try again.',
+      };
+    return {
+      ok: true,
+      message: hidden
+        ? 'Your page now asks search engines not to list it.'
+        : 'Search engines can list your page again.',
+    };
+  }
+);
 
 export type ExampleSectionsResult = { added: number } | { error: string };
 
@@ -184,32 +209,34 @@ export type ExampleSectionsResult = { added: number } | { error: string };
  * empty, nothing made up. The page's own header stays its only one, and
  * nothing is replaced or published. Only editors can, checked here.
  */
-export async function addExampleSections(
-  workspaceId: string,
-  ref: string
-): Promise<ExampleSectionsResult> {
-  const { site, can } = await getSite(workspaceId);
-  if (!can(SITE_EDIT))
-    return { error: 'You can look at this page, but not change it.' };
-  const example = exampleFrom(ref);
-  if (!example) return { error: 'That example isn’t there any more.' };
-  const store = siteStore(await database(), { workspaceId });
-  const home = (await store.pages(site.id)).find((page) => page.isHome);
-  if (!home) return { error: 'This page has no home page to add to.' };
-  const present = await store.blocks(home.id);
-  const hasHeader = present.some((block) => block.type === 'creator-header');
-  const blocks = siteStart(site.name, example).blocks.filter(
-    (block) => !(hasHeader && block.type === 'creator-header')
-  );
-  if (present.length + blocks.length > MAX_BLOCKS)
-    return {
-      error: `A page holds up to ${MAX_BLOCKS} sections, so these ${blocks.length} don’t fit.`,
-    };
-  let added = 0;
-  for (const block of blocks) {
-    if (!(await store.addBlock(home.id, block.type, block.props))) break;
-    added++;
+export const addExampleSections = siteAction(
+  'edit',
+  { workspace: fromFirst, refused: (error) => ({ error }) },
+  async (
+    { site },
+    workspaceId: string,
+    ref: string
+  ): Promise<ExampleSectionsResult> => {
+    const example = exampleFrom(ref);
+    if (!example) return { error: 'That example isn’t there any more.' };
+    const store = siteStore(await database(), { workspaceId });
+    const home = (await store.pages(site.id)).find((page) => page.isHome);
+    if (!home) return { error: 'This page has no home page to add to.' };
+    const present = await store.blocks(home.id);
+    const hasHeader = present.some((block) => block.type === 'creator-header');
+    const blocks = siteStart(site.name, example).blocks.filter(
+      (block) => !(hasHeader && block.type === 'creator-header')
+    );
+    if (present.length + blocks.length > MAX_BLOCKS)
+      return {
+        error: `A page holds up to ${MAX_BLOCKS} sections, so these ${blocks.length} don’t fit.`,
+      };
+    let added = 0;
+    for (const block of blocks) {
+      if (!(await store.addBlock(home.id, block.type, block.props))) break;
+      added++;
+    }
+    revalidatePath(`/sites/${workspaceId}`, 'layout');
+    return { added };
   }
-  revalidatePath(`/sites/${workspaceId}`, 'layout');
-  return { added };
-}
+);
