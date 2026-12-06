@@ -30,6 +30,7 @@ import {
   type Embed,
   type EmbedService,
   type MessageChannel,
+  type SocialPlatform,
 } from '@levuche/ui';
 
 /** The host of a link, lower case and without "www.", or null. */
@@ -67,6 +68,26 @@ export function shortShareService(link: string): EmbedService | null {
   if (host === 'tiktok.com' && /^\/t\/[^/]+/.test(safePath(link)))
     return 'tiktok';
   return SHORT_SHARE_HOSTS[host] ?? null;
+}
+
+/**
+ * The apps' short Share links for a profile, which only lead to it:
+ * Pinterest's pin.it/<code> and Facebook's facebook.com/share/<code> (a
+ * post's, a reel's or a video's Share link, /share/p/…, /share/r/…,
+ * /share/v/…, never leads to a profile). share-links.ts opens them on paste
+ * for the profile's own address, which a Social card needs.
+ */
+export function shortProfileService(link: string): SocialPlatform | null {
+  const host = hostOf(link);
+  const path = safePath(link);
+  if (host === 'pin.it' && /^\/[A-Za-z0-9]{4,20}\/?$/.test(path))
+    return 'pinterest';
+  if (
+    (host === 'facebook.com' || host === 'm.facebook.com') &&
+    /^\/share\/[A-Za-z0-9]{4,30}\/?$/.test(path)
+  )
+    return 'facebook';
+  return null;
 }
 
 function safePath(link: string) {
