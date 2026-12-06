@@ -62,7 +62,11 @@ onRefused: refresh })`), so someone whose role was lowered mid-edit sees
   change name what they saw (app-data, app-editor-dashboard skills).
 - Agent tools never give an agent more than its person's permissions.
 - Money, buyers, emails and subscribers are hidden from roles without the
-  view permission, with no hint of the numbers.
+  view permission, with no hint of the numbers. Money gates use the named
+  action (#438): `getSite().allows('buy' | 'receipts' | 'connectPayouts' |
+'sell' | 'seeSales')` on screens, `siteAction(action, …)` on server
+  actions, and the same `allows` check in API routes (the sale card answers
+  403 `not_allowed` with `WHO_CAN.sell`). Never `can(BILLING_MANAGE)` by hand.
 - Notices go only to roles that may see what they're about (#443).
 - Add a test that a role without the permission is refused.
 

@@ -17,7 +17,6 @@ import {
 } from '@/components/selling-publish';
 import { SiteTabs } from '@/components/site-tabs';
 import {
-  BILLING_MANAGE,
   buyStep,
   formatPrice,
   priceValue,
@@ -76,7 +75,7 @@ const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 export default async function PublishPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const { done, why } = await searchParams;
-  const { site, can, paid, paidKnown, packs, memberNames, ownerName } =
+  const { site, can, allows, paid, paidKnown, packs, memberNames, ownerName } =
     await getSite(workspaceId);
   const db = await database();
   const store = siteStore(db, { workspaceId });
@@ -190,7 +189,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
           </Link>{' '}
           in a moment.
         </p>
-      ) : !can(BILLING_MANAGE) ? (
+      ) : !allows('buy') ? (
         <p className="m-0">
           Ask an admin of this page to buy it. Then you can publish.
         </p>

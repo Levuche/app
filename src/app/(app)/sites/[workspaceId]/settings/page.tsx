@@ -13,7 +13,6 @@ import { GuideLink } from '@/components/guide-link';
 import { SettingRow } from '@/components/setting-row';
 import { SiteSettingButton } from '@/components/site-switcher';
 import { SiteTabs } from '@/components/site-tabs';
-import { BILLING_MANAGE } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { HOLD_DAYS, siteStore } from '@/lib/db';
 import { footerSummary, readFooter } from '@/lib/footer';
@@ -145,8 +144,18 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const query = await searchParams;
   const access = await getSite(workspaceId);
-  const { site, role, isOwner, can, paid, packs, memberNames, ownerName, who } =
-    access;
+  const {
+    site,
+    role,
+    isOwner,
+    can,
+    allows,
+    paid,
+    packs,
+    memberNames,
+    ownerName,
+    who,
+  } = access;
   const store = siteStore(await database(), { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   // Prices only for packs the page can still buy; none when what it owns
@@ -409,7 +418,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
             <SectionPacks
               workspaceId={workspaceId}
               shown={packList}
-              canBuy={can(BILLING_MANAGE)}
+              canBuy={allows('buy')}
             />
           </SettingRow>
 

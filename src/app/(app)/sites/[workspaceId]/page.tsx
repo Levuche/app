@@ -7,7 +7,6 @@ import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
 import { InvitationsWaiting } from '@/components/invitations-waiting';
 import { SiteTabs } from '@/components/site-tabs';
-import { BILLING_MANAGE } from '@/lib/billing';
 import { billingHold } from '@/lib/billing-events';
 import { buttonClasses } from '@/lib/button';
 import { currentSessionId } from '@/lib/buildbase';
@@ -104,7 +103,7 @@ const when = (iso: string) =>
  * editors, a few example pages to borrow sections from (#172).
  */
 export default async function SitePage({ params, searchParams }: Props) {
-  const { site, role, isOwner, can, paid, ownerName } = await getSite(
+  const { site, role, isOwner, can, allows, paid, ownerName } = await getSite(
     (await params).workspaceId,
     true
   );
@@ -259,7 +258,7 @@ export default async function SitePage({ params, searchParams }: Props) {
             hold={hold}
             paid={paid}
             canManage={can(SITE_MANAGE)}
-            canBuy={can(BILLING_MANAGE)}
+            canBuy={allows('buy')}
           />
         ) : null}
 
@@ -275,7 +274,7 @@ export default async function SitePage({ params, searchParams }: Props) {
               <TermsChange
                 workspaceId={workspaceId}
                 change={termsChange}
-                canAgree={can(BILLING_MANAGE)}
+                canAgree={allows('connectPayouts')}
                 termsHref={`${levuche.websiteUrl}/${CREATOR_AGREEMENTS['seller-terms'].docSlug}`}
               />
             ) : null}

@@ -221,8 +221,8 @@ what's my link. Visits and clicks join as a fourth with #27.
   $X, from [date] $Y"), or `[data-terms-cant-show]`, the link to
   `${site.websiteUrl}/seller-terms`, and Agree (a form for
   `terms-actions.ts` `agreeToSellerTerms`, which recomputes the card and
-  records one `consents` row with the fee shown; `BILLING_MANAGE` only,
-  others read "ask an admin"). Agree shows only when the card is `ready`
+  records one `consents` row with the fee shown; the owner only, through
+  `siteAction('connectPayouts')` (#438), others read `WHO_CAN.connectPayouts`). Agree shows only when the card is `ready`
   (the new fee is readable in Buildbase). The outcome is
   `?done=terms-agreed|terms-changed|terms-failed`, a
   `p[role=status][data-terms-outcome]`. The card comes from
@@ -1272,8 +1272,9 @@ a name, email or page address.
   (`isAddOnFeature`). The offer is found by the feature it grants
   (`addOnOffer`, `addOnFor`), never by slug, name or price; prices live in
   Buildbase (Billing > Add-ons).
-- Needs `workspace:billing:manage` (admins), checked on every call: anyone
-  else lands on `done=not-allowed` (Publish) or `done=pack-not-allowed`
+- `siteAction('buy', …)` (#438): `workspace:billing:manage` (owner and
+  admins), checked on every call; screens show Buy by `getSite().allows('buy')`.
+  Anyone else lands on `done=not-allowed` (Publish) or `done=pack-not-allowed`
   (Settings), and no checkout opens. e2e proves it by sending an admin's
   form with an editor's cookie.
 - The page itself is never offered twice (owner, 5 Dec 2026).
