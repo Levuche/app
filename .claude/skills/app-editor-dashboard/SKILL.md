@@ -638,7 +638,16 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `hideOn` are More). The shared look goes on Style (Hide on on More) with
   the unset choice "As the section has it". Card style (`surface`, ui
   0.15.0) is a group on Style: fill, own colour over the accent, words
-  and a shadow in that colour; ui keeps the words readable. Empty tabs aren't drawn and a
+  and a shadow in that colour; ui keeps the words readable. Live status
+  (`presence`, ui after 0.15.0, C9) is a group on Style too: by hand or
+  from opening hours (a list inside the group, up to 14 stretches, with a
+  time zone), what shows outside them, dot or dot with words, on the
+  picture or the card, corner and overlap. It's `presence`, not `status`,
+  because some sections have a `status` of their own. A new look key goes
+  in both `LOOK_NAMES` (`src/lib/blocks.ts`) and `LOOK_KEYS`
+  (`src/components/page-blocks.tsx`). `settingsProblems` names a group's
+  part that doesn't fit (a colour like `red; x`), since reading a group
+  drops it without a word. Empty tabs aren't drawn and a
   one-tab section draws no tabs (Space has no Content). The editor keeps
   the open tab per section (`panels` state); `openSection(id, path)` sets
   it from `panelOfPath(type, path)` before the focus effect runs, so a

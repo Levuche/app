@@ -71,7 +71,10 @@ test('the shared look is on Style, and Hide on on More', () => {
     tabs.map((t) => [t.panel, t.look.map((f) => f.name)]),
     [
       ['content', []],
-      ['style', ['tone', 'size', 'radius', 'align', 'shadow', 'surface']],
+      [
+        'style',
+        ['tone', 'size', 'radius', 'align', 'shadow', 'surface', 'presence'],
+      ],
       ['more', ['hideOn']],
     ]
   );

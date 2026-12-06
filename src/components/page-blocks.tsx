@@ -124,6 +124,7 @@ const LOOK_KEYS = [
   'font',
   'background',
   'surface',
+  'presence',
   'hideOn',
   'hover',
 ] as const;
