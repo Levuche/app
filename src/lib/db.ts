@@ -452,7 +452,11 @@ export function siteStore(
         await db.batch([
           db.prepare(FREE_HELD).bind(new Date().toISOString()),
           db
-            .prepare('INSERT INTO sites (id, workspace_id) VALUES (?1, ?2)')
+            // Tag links starts on for new pages (#459, D3); pages made
+            // before keep their choice.
+            .prepare(
+              'INSERT INTO sites (id, workspace_id, tag_links) VALUES (?1, ?2, 1)'
+            )
             .bind(id, workspaceId),
           db
             .prepare(

@@ -86,7 +86,7 @@ before(async () => {
     assert.ok(await store.addBlock(home.id, 'text-block', { text: 'Hi' }));
     assert.equal(await store.publish(site.id, 'u1', 'First'), 1);
     // A draft change, so there is something to publish.
-    assert.ok(await store.setTagLinks(site.id, true));
+    assert.ok(await store.setTagLinks(site.id, false));
   }
 });
 
@@ -297,7 +297,7 @@ test('the creator’s side prepares again, sees what changed, and runs it', asyn
   // The creator hides the page meanwhile: not part of a rollback's basis,
   // so nothing it rests on changed. A publish elsewhere would be.
   const site = await live(PAID);
-  await siteStore(db, { workspaceId: PAID }).setTagLinks(site.id, false);
+  await siteStore(db, { workspaceId: PAID }).setTagLinks(site.id, true);
   await siteStore(db, { workspaceId: PAID }).publish(site.id, 'u1', null);
   const second = await mod.confirm.freshRequest(request, actor, { db });
   assert.ok(second.ok);

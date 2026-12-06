@@ -533,7 +533,7 @@ export const setPageLayout = defineMcpTool<never, AgentContext>({
 export const setSharing = defineMcpTool<never, AgentContext>({
   name: 'set_sharing',
   title: 'Change search and sharing words',
-  description: `Sets the title and description search engines and apps show for the site (up to ${MAX_SHARE_TITLE} and ${MAX_SHARE_DESCRIPTION} characters; null goes back to the profile's name and tagline), and whether links to other sites are tagged so they can see visitors came from this page. Send only what to change. Saved in the draft; the creator publishes.`,
+  description: `Sets the title and description search engines and apps show for the site (up to ${MAX_SHARE_TITLE} and ${MAX_SHARE_DESCRIPTION} characters; null goes back to the profile's name and tagline), and whether links to other sites are tagged so they can see visitors came from this page (utm_source=levuche, utm_medium=referral, utm_campaign=<the page's handle>, utm_content=<the section's type>; on for new pages). Send only what to change. Saved in the draft; the creator publishes.`,
   inputSchema: {
     type: 'object',
     properties: {

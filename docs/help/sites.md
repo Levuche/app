@@ -117,10 +117,12 @@ and photo, and it changes when they do, once you publish.
 
 Under **More** in **Settings**:
 
-- **See which apps people came from**: tick it to add a short tag to the
-  links on your page, so the sites you link to can see that people came from
-  you. Paid or affiliate links, and links that already have a tag, stay as
-  they are.
+- **Tell the sites you link to that people came from your page**: on for
+  new pages. It adds a short tag to the links on your page, with your
+  page's name and the kind of section the link is in, so the sites you link
+  to (such as your shop) can see that people came from you, and from which
+  spot. Paid or affiliate links, and links that already have a tag, stay as
+  they are. Untick it and publish to stop.
 - **Search engines**: choose **Hide from search** to ask search engines like
   Google not to list your page. Anyone with your link can still open it, and
   a page already listed can take a while to drop out of search results.

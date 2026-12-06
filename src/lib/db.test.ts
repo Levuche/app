@@ -555,7 +555,8 @@ test('sharing and search: title, description and tags go out with a publish; hid
   const store = siteStore(db, { workspaceId: 'ws-sharing' });
   const site = await store.create('sharing');
   assert.ok(site);
-  assert.equal(site.tagLinks, false);
+  // Tag links starts on for a new page (#459).
+  assert.equal(site.tagLinks, true);
   assert.equal(site.hideFromSearch, false);
   const [home] = await store.pages(site.id);
   assert.equal(home.shareTitle, null);
@@ -575,12 +576,12 @@ test('sharing and search: title, description and tags go out with a publish; hid
       description: 'Packs and guides',
     })
   );
-  assert.ok(await store.setTagLinks(site.id, true));
+  assert.ok(await store.setTagLinks(site.id, false));
   const changed = (await store.get(site.id))!;
-  assert.equal(changed.tagLinks, true);
+  assert.equal(changed.tagLinks, false);
   assert.equal(hasDraftChanges(changed), true);
   const draft = (await store.draft(site.id))!;
-  assert.deepEqual(draft.settings, { tagLinks: true });
+  assert.deepEqual(draft.settings, { tagLinks: false });
   assert.equal(draft.pages[0].shareTitle, 'Sam’s shop');
   assert.equal(draft.pages[0].shareDescription, 'Packs and guides');
 
@@ -597,10 +598,10 @@ test('sharing and search: title, description and tags go out with a publish; hid
     await other.setPageSharing(home.id, { title: 'x', description: null }),
     false
   );
-  assert.equal(await other.setTagLinks(site.id, false), false);
+  assert.equal(await other.setTagLinks(site.id, true), false);
   assert.equal(await other.setHiddenFromSearch(site.id, false), false);
   const after = (await store.get(site.id))!;
-  assert.equal(after.tagLinks, true);
+  assert.equal(after.tagLinks, false);
   assert.equal(after.hideFromSearch, true);
   assert.equal((await store.pages(site.id))[0].shareTitle, 'Sam’s shop');
 });

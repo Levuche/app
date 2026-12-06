@@ -5,6 +5,7 @@ import { SharePicture } from '@/components/share-picture';
 import { buttonClasses } from '@/lib/button';
 import {
   LINK_TAG,
+  taggedHref,
   MAX_SHARE_DESCRIPTION,
   MAX_SHARE_TITLE,
   type ShareCard,
@@ -149,10 +150,12 @@ export function ShareLookSettings({
  */
 export function TagLinksSetting({
   workspaceId,
+  handle,
   editable,
   tagLinks,
 }: {
   workspaceId: string;
+  handle: string;
   editable: boolean;
   tagLinks: boolean;
 }) {
@@ -161,6 +164,10 @@ export function TagLinksSetting({
   const tag = Object.entries(LINK_TAG)
     .map(([key, value]) => `${key}=${value}`)
     .join('&');
+  const example = taggedHref('https://shop.example/hat', [], {
+    handle,
+    blockType: 'link-card',
+  });
 
   return (
     <form action={save} data-tag-links className="flex flex-col gap-3">
@@ -180,8 +187,13 @@ export function TagLinksSetting({
         </label>
       </div>
       <p id={`${id}-tag-help`} className="text-lv-text-2 text-small m-0">
-        Adds <code className="break-all">{tag}</code> to your links. Paid or
-        affiliate links, and links that already carry a tag, stay as they are.
+        Adds <code className="break-all">{tag}</code>, your page’s name and the
+        kind of section to your links. A shop link in a link card then opens as{' '}
+        <code className="break-all" data-tag-example>
+          {example}
+        </code>
+        . Paid or affiliate links, and links that already carry a tag, stay as
+        they are.
       </p>
       {editable ? (
         <div className="flex flex-wrap items-center gap-3">
