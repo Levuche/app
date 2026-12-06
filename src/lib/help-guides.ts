@@ -16,6 +16,7 @@ import publishing from '../../docs/help/publishing.md';
 import shortLinks from '../../docs/help/short-links.md';
 import signingIn from '../../docs/help/signing-in.md';
 import sites from '../../docs/help/sites.md';
+import stats from '../../docs/help/stats.md';
 import versions from '../../docs/help/versions.md';
 import { agentsOn } from './buildbase-config';
 import { readGuide, type Guide, type GuideEntry } from './help';
@@ -28,6 +29,7 @@ const SOURCES = {
   publishing,
   policies,
   'short-links': shortLinks,
+  stats,
   'preview-link': previewLink,
   versions,
   // Only where creators can connect agents (agentsOn).

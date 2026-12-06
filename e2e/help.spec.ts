@@ -17,6 +17,7 @@ const GUIDES = [
   'Publishing your page',
   'Your policies',
   'Short links and QR codes',
+  'Stats',
   'Sharing a preview link',
   'Versions of your page',
   // Built with NEXT_PUBLIC_AGENTS=on, as e2e.env and the previews are.

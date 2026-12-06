@@ -1,0 +1,461 @@
+import Link from 'next/link';
+import { buttonClasses } from '@/lib/button';
+import {
+  RANGES,
+  reportCsv,
+  type Count,
+  type Range,
+  type StatsReport,
+} from '@/lib/page-stats';
+import type { StatsAnswer } from '@/lib/page-stats-rollup';
+import {
+  change,
+  channelName,
+  clickRate,
+  DEVICE_NAMES,
+  pageName,
+  RANGE_BEFORE,
+  RANGE_NAMES,
+  sectionName,
+  STATS_WORDS,
+  targetName,
+} from '@/lib/stats-words';
+import { cn } from '@levuche/kit';
+import { ViewsChart } from './views-chart';
+
+const card =
+  'bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3 border-2 min-w-0';
+
+/** How much of the whole a count is, as a whole percentage. */
+const share = (count: number, total: number) =>
+  total ? `${Math.round((count / total) * 100)}%` : '0%';
+
+const n = (value: number) => value.toLocaleString('en');
+
+/** The range picker: plain links, so it works before any script loads. */
+function RangePicker({
+  workspaceId,
+  range,
+}: {
+  workspaceId: string;
+  range: Range;
+}) {
+  return (
+    <nav aria-label="Range" data-stats-range>
+      <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+        {RANGES.map((one) => (
+          <li key={one}>
+            <Link
+              href={`/sites/${workspaceId}/stats?range=${one}`}
+              aria-current={one === range ? 'page' : undefined}
+              data-range={one}
+              className={buttonClasses(one === range ? 'primary' : 'outline')}
+            >
+              {RANGE_NAMES[one]}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+function TopNumber({
+  id,
+  label,
+  value,
+  before,
+  shown,
+  range,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  before: number;
+  shown?: string;
+  range: Range;
+}) {
+  const moved = change(value, before);
+  return (
+    <div
+      data-stat={id}
+      className="bg-lv-card border-lv-border rounded-card p-card flex min-w-0 flex-col gap-1 border-2"
+    >
+      <dt className="text-lv-text-2 text-small font-semibold">{label}</dt>
+      <dd className="m-0 flex flex-wrap items-baseline gap-x-2">
+        <span className="text-title font-bold" data-value>
+          {shown ?? n(value)}
+        </span>
+        {moved ? (
+          <span className="text-lv-text-2 text-small" data-change>
+            {moved === 'new'
+              ? `new since the ${RANGE_BEFORE[range]}`
+              : moved === 'same'
+                ? `same as the ${RANGE_BEFORE[range]}`
+                : `${moved} on the ${RANGE_BEFORE[range]}`}
+          </span>
+        ) : null}
+      </dd>
+    </div>
+  );
+}
+
+/**
+ * A ranked list with each value's count and share, a bar under each name
+ * showing its share. The first ten show; the rest open under "Show all".
+ */
+function Ranked({
+  id,
+  title,
+  rows,
+  total,
+  name = (value) => value,
+  hint,
+}: {
+  id: string;
+  title: string;
+  rows: Count[];
+  total: number;
+  name?: (value: string) => string;
+  hint?: string;
+}) {
+  const item = (row: Count) => (
+    <li
+      key={row.value}
+      data-row={row.value}
+      className="flex min-w-0 flex-col gap-1"
+    >
+      <div className="flex min-w-0 items-baseline justify-between gap-3">
+        <span className="min-w-0 truncate">{name(row.value)}</span>
+        <span className="text-lv-text-2 shrink-0 tabular-nums">
+          {n(row.count)} · {share(row.count, total)}
+        </span>
+      </div>
+      <span aria-hidden className="bg-lv-border block h-1.5 rounded-full">
+        <span
+          className="bg-lv-primary block h-1.5 rounded-full"
+          style={{
+            width: share(row.count, Math.max(...rows.map((r) => r.count))),
+          }}
+        />
+      </span>
+    </li>
+  );
+  return (
+    <section
+      aria-labelledby={`stats-${id}`}
+      data-stats-list={id}
+      className={card}
+    >
+      <h2 id={`stats-${id}`} className="text-lead m-0 font-bold">
+        {title}
+      </h2>
+      {hint ? <p className="text-lv-text-2 text-small m-0">{hint}</p> : null}
+      {rows.length ? (
+        <>
+          <ol className="m-0 flex list-none flex-col gap-3 p-0">
+            {rows.slice(0, 10).map(item)}
+          </ol>
+          {rows.length > 10 ? (
+            <details>
+              <summary className="text-lv-link cursor-pointer">
+                Show all {rows.length}
+              </summary>
+              <ol
+                start={11}
+                className="m-0 mt-3 flex list-none flex-col gap-3 p-0"
+              >
+                {rows.slice(10).map(item)}
+              </ol>
+            </details>
+          ) : null}
+        </>
+      ) : (
+        <p className="text-lv-text-2 m-0">Nothing yet.</p>
+      )}
+    </section>
+  );
+}
+
+function Links({ report }: { report: StatsReport }) {
+  const total =
+    report.links.reduce((sum, one) => sum + one.count, 0) +
+    report.shortLinks.reduce((sum, one) => sum + one.count, 0);
+  const rows = [
+    ...report.links.map((one) => ({
+      id: one.key,
+      label: one.label || 'A link',
+      section: sectionName(one.blockType),
+      to: targetName(one.targetHost, one.targetPath),
+      count: one.count,
+      short: false,
+      sources: '',
+    })),
+    ...report.shortLinks.map((one) => ({
+      id: `go/${one.name}`,
+      label: `/go/${one.name}`,
+      section: 'Short link',
+      to: '',
+      count: one.count,
+      short: true,
+      sources: one.channels
+        .map((c) => `${channelName(c.value)} ${n(c.count)}`)
+        .join(', '),
+    })),
+  ].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  return (
+    <section
+      aria-labelledby="stats-links"
+      data-stats-list="links"
+      className={card}
+    >
+      <h2 id="stats-links" className="text-lead m-0 font-bold">
+        What visitors press
+      </h2>
+      <p className="text-lv-text-2 text-small m-0">
+        {STATS_WORDS.shortLinksExact}
+      </p>
+      {rows.length ? (
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left">
+            <thead className="text-lv-text-2 text-small">
+              <tr>
+                <th scope="col" className="py-2 pr-3 font-semibold">
+                  Link
+                </th>
+                <th scope="col" className="py-2 pr-3 font-semibold">
+                  Section
+                </th>
+                <th scope="col" className="py-2 pr-3 font-semibold">
+                  Goes to
+                </th>
+                <th scope="col" className="py-2 pr-3 text-right font-semibold">
+                  Clicks
+                </th>
+                <th scope="col" className="py-2 text-right font-semibold">
+                  Share
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr
+                  key={row.id}
+                  data-link-row={row.id}
+                  className="border-lv-border border-t"
+                >
+                  <th
+                    scope="row"
+                    className="max-w-56 py-2 pr-3 align-top font-semibold break-words"
+                  >
+                    {row.label}
+                    {row.short ? (
+                      <span className="bg-lv-accent-soft text-lv-on-accent-soft text-small ml-2 inline-flex rounded-full px-2 font-bold">
+                        Short link
+                      </span>
+                    ) : null}
+                    {row.sources ? (
+                      <span className="text-lv-text-2 text-small block font-normal">
+                        From {row.sources}
+                      </span>
+                    ) : null}
+                  </th>
+                  <td className="py-2 pr-3 align-top">{row.section}</td>
+                  <td className="max-w-56 py-2 pr-3 align-top break-all">
+                    {row.to}
+                  </td>
+                  <td className="py-2 pr-3 text-right align-top tabular-nums">
+                    {n(row.count)}
+                  </td>
+                  <td className="py-2 text-right align-top tabular-nums">
+                    {share(row.count, total)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="text-lv-text-2 m-0">No clicks yet.</p>
+      )}
+    </section>
+  );
+}
+
+export function StatsView({
+  workspaceId,
+  handle,
+  range,
+  answer,
+  published,
+}: {
+  workspaceId: string;
+  handle: string;
+  range: Range;
+  answer: StatsAnswer;
+  /** The days (YYYY-MM-DD) a version went live. */
+  published: string[];
+}) {
+  if (!answer.ok)
+    return (
+      <>
+        <RangePicker workspaceId={workspaceId} range={range} />
+        <p role="status" data-stats-unavailable className={card}>
+          {STATS_WORDS.unavailable} Try again in a few minutes.
+        </p>
+      </>
+    );
+  const { report } = answer;
+  const { totals, previous } = report;
+  const empty =
+    !totals.views && !totals.links && !totals.clicks && !report.self;
+  const csv = `data:text/csv;charset=utf-8,${encodeURIComponent(reportCsv(report))}`;
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <RangePicker workspaceId={workspaceId} range={range} />
+        {empty ? null : (
+          <a
+            href={csv}
+            download={`${handle}-stats-${report.from}-to-${report.days.at(-1)?.day ?? report.to}.csv`}
+            data-stats-csv
+            className={buttonClasses('outline')}
+          >
+            Download CSV
+          </a>
+        )}
+      </div>
+      {answer.history ? (
+        <p role="status" data-stats-history className="text-lv-text-2 m-0">
+          {STATS_WORDS.history}
+        </p>
+      ) : null}
+      {report.sampled ? (
+        <p data-stats-sampled className="text-lv-text-2 m-0">
+          {STATS_WORDS.sampled}
+        </p>
+      ) : null}
+      {empty ? (
+        <section
+          data-stats-empty
+          className={card}
+          aria-labelledby="stats-empty"
+        >
+          <h2 id="stats-empty" className="text-lead m-0 font-bold">
+            {STATS_WORDS.empty}
+          </h2>
+          <p className="m-0">
+            Put your link in your bios, or make a short link with a QR code, and
+            visits show here within a few minutes.
+          </p>
+          <Link
+            href={`/sites/${workspaceId}/settings?open=links#links`}
+            className={buttonClasses('primary', 'self-start')}
+          >
+            Short links and QR codes
+          </Link>
+        </section>
+      ) : (
+        <>
+          <dl className="m-0 grid gap-3 sm:grid-cols-3" data-stats-top>
+            <TopNumber
+              id="views"
+              range={range}
+              label="Views"
+              value={totals.views}
+              before={previous.views}
+            />
+            <TopNumber
+              id="clicks"
+              range={range}
+              label="Link clicks"
+              value={totals.links + totals.clicks}
+              before={previous.links + previous.clicks}
+            />
+            <TopNumber
+              id="rate"
+              range={range}
+              label="Click rate"
+              value={
+                totals.views ? (totals.links + totals.clicks) / totals.views : 0
+              }
+              before={
+                previous.views
+                  ? (previous.links + previous.clicks) / previous.views
+                  : 0
+              }
+              shown={clickRate(totals.links + totals.clicks, totals.views)}
+            />
+          </dl>
+          <ViewsChart days={report.days} range={range} published={published} />
+          <div className="grid gap-5 lg:grid-cols-2">
+            <Ranked
+              id="channels"
+              title="Where visitors come from"
+              rows={report.channels}
+              total={totals.views}
+              name={channelName}
+            />
+            <Ranked
+              id="referrers"
+              title="Referring sites"
+              rows={report.referrers}
+              total={totals.views}
+            />
+          </div>
+          <Ranked
+            id="campaigns"
+            title="Campaigns"
+            hint="From the tags on the links you share: source / medium / campaign."
+            rows={report.campaigns.map((c) => ({
+              value: [c.source || '–', c.medium || '–', c.campaign || '–'].join(
+                ' / '
+              ),
+              count: c.count,
+            }))}
+            total={totals.views}
+          />
+          <Links report={report} />
+          <div className="grid gap-5 lg:grid-cols-3">
+            <Ranked
+              id="pages"
+              title="Pages"
+              rows={report.pages}
+              total={totals.views}
+              name={pageName}
+            />
+            <Ranked
+              id="countries"
+              title="Countries"
+              rows={report.countries}
+              total={totals.views}
+            />
+            <Ranked
+              id="devices"
+              title="Devices"
+              rows={report.devices}
+              total={totals.views}
+              name={(value) => DEVICE_NAMES[value] ?? value}
+            />
+          </div>
+          <section
+            aria-labelledby="stats-self"
+            data-stats-self
+            className={cn(card, 'gap-1')}
+          >
+            <h2 id="stats-self" className="text-lead m-0 font-bold">
+              Your own visits
+            </h2>
+            <p className="m-0">
+              {n(report.self)} {report.self === 1 ? 'view' : 'views'} from
+              Levuche’s own links to your page, not in the numbers above.
+            </p>
+          </section>
+        </>
+      )}
+      <p data-stats-explainer className="text-lv-text-2 text-small m-0">
+        {STATS_WORDS.explainer}
+      </p>
+    </>
+  );
+}

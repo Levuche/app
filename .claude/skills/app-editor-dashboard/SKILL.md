@@ -1,6 +1,6 @@
 ---
 name: app-editor-dashboard
-description: The Levuche app's screens and how they are laid out - app shell and header, the sites list, a site's three tabs (Home, Page, Settings), the page editor (blocks list, settings panel, preview with phone/tablet/desktop, EditMode and BlockFrame), the Publish screen, Make a site, staff screens, the public Help screen and its guides in docs/help - with their files, layout classes, sizing presets, shared buttons and icons, saving, and the layout decisions the owner made. Use before changing or adding any screen, panel, card, button or layout in the app.
+description: The Levuche app's screens and how they are laid out - app shell and header, the sites list, a site's tabs (Home, Page, Brand, Stats, Settings), the page editor (blocks list, settings panel, preview with phone/tablet/desktop, EditMode and BlockFrame), the Publish screen, Make a site, staff screens, the public Help screen and its guides in docs/help - with their files, layout classes, sizing presets, shared buttons and icons, saving, and the layout decisions the owner made. Use before changing or adding any screen, panel, card, button or layout in the app.
 ---
 
 # App screens: dashboard and editor
@@ -20,6 +20,7 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                           |
 | `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)               |
 | `/sites/[workspaceId]/settings`           | `settings/page.tsx`                                         | **Settings tab**: every setting, one row each, More closed            |
+| `/sites/[workspaceId]/stats`              | `stats/{page,stats-view,views-chart}.tsx`                   | **Stats tab** (#461): views, sources, link clicks, CSV                |
 | `/sites/[workspaceId]/policies`           | `policies/{page,policy-cards,policy-actions}.tsx`           | redirects to Settings `?open=policies`; cards and action live here    |
 | `…/policies/new`, `…/policies/[policyId]` | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | `new` redirects to Settings; a written policy's editor and versions   |
 | `/agents`                                 | `(app)/agents/{page,agent-settings,actions}.tsx`            | AI agents: Ask or Allow per group, what agents asked for (`agentsOn`) |
@@ -123,17 +124,17 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
 Written for creators, not developers: few places, plain words, one main
 button per screen.
 
-- Four tabs, `SiteTabs` (`src/components/site-tabs.tsx`), drawn by each
+- Five tabs, `SiteTabs` (`src/components/site-tabs.tsx`), drawn by each
   screen above its `<main>` (not in a layout, so `getSite` redirects stay
   simple): **Home** `/sites/id`, **Page** `/sites/id/edit` (Publish counts
-  as Page), **Brand** `/sites/id/brand` (#3), **Settings**
-  `/sites/id/settings`. `<nav aria-label="Your
+  as Page), **Brand** `/sites/id/brand` (#3), **Stats** `/sites/id/stats`
+  (#461, `ChartIcon`), **Settings** `/sites/id/settings`. `<nav aria-label="Your
 page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
   one, full width on a phone with each icon over its name (`text-small`,
   `flex-col` below `sm`). Four side-by-side labels overflowed 390 px, and a
   real phone (Playwright's `phone`/`tablet` projects, `isMobile`) then
   widens the page, so the editor's fixed bar was covered and its Preview
-  button couldn't be pressed. `e2e/brand.spec.ts` checks all four tabs fit
+  button couldn't be pressed. `e2e/brand.spec.ts` checks all five tabs fit
   at 360 px with nothing scrolling sideways; keep it passing when a tab is
   added. No side menu: the old `SiteFrame`/`site-nav`
   is gone. Add a tab only when a screen is used weekly (Design #3, Inbox,
@@ -145,6 +146,41 @@ page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
   `agentsOn` (app-agents skill).
 - In e2e, scope locators: `getByRole('navigation', { name: 'Your page' })`
   for tabs, `getByRole('main')` for a screen's own buttons.
+
+## Stats (`/sites/[workspaceId]/stats`, #461)
+
+Everyone on the team (membership, the "traffic stats" row in ROLES.md),
+viewers included; the CSV too. Server-drawn, no client script.
+
+- `page.tsx` reads `?range` (7, 30, 90, 365; 30 when missing or wrong)
+  and calls `siteStats` (`src/lib/page-stats-env.ts`: settings from the
+  Worker env or `process.env`, the Cache API when there is one) and the
+  versions for publish-day dots. 365 reads D1's `page_stats_daily`; the
+  rest read Analytics Engine, falling back to D1 with `answer.history`.
+- `stats-view.tsx`: range links (`[data-stats-range]`, `data-range`,
+  `aria-current`), top numbers (`[data-stats-top] [data-stat=views|clicks|rate]`
+  with `[data-value]`, `[data-change]` "+25% on the 30 days before"),
+  `ViewsChart`, ranked lists (`[data-stats-list=<id>] [data-row=<value>]`,
+  ten then "Show all"), the links table (`[data-link-row=<key>]`, short
+  links as `go/<name>` with a badge and their channels), own visits
+  (`[data-stats-self]`), `[data-stats-explainer]`. States:
+  `[data-stats-empty]` (links to Settings `?open=links#links`),
+  `[data-stats-unavailable]`, `[data-stats-history]`, `[data-stats-sampled]`.
+- CSV is a `data:` link (`[data-stats-csv]`, `reportCsv`), so no extra
+  route or auth path. Hidden while empty.
+- `views-chart.tsx` (dataviz skill): one series of bars in `bg-lv-primary`,
+  4 px rounded tops, 2 px gaps, no legend (the heading names it), days up
+  to 90, months for 365 (`[data-stats-chart=day|month]`, `[data-bar=<key>]`
+  with `data-views`); CSS-only hover tooltip; a dot under a publish day
+  (`[data-published]`); the same numbers under "Show as a table"
+  (`[data-stats-table]`), which is what keyboards and screen readers use.
+- Words: `src/lib/stats-words.ts` (channel, device, range names,
+  `STATS_WORDS`), shared with Home and the agent tool. Help guide
+  `docs/help/stats.md`.
+- e2e: `e2e/stats.spec.ts` loads points made by the Worker's own
+  `pointBlobs` into the stand-in SQL API (`POST /e2e/stats` on the mock,
+  `down`/`up` to make a site's queries fail) and reads site ids and writes
+  daily totals with `wrangler d1 execute --local --json`.
 
 ## Your pages (`/`, `src/app/(app)/page.tsx`)
 
@@ -159,7 +195,12 @@ off a deleted site. No whole-card link: the card holds several links.
 ## Home (`/sites/[workspaceId]`)
 
 Answers three things and nothing else: is my page up, what do I do next,
-what's my link. Visits and clicks join as a fourth with #27.
+what's my link, and (once a version has been live) how is it doing: the
+**Last 7 days** card (`stats-summary.tsx`, `[data-stats-summary]`, #461)
+under "Your link" with views, link clicks, click rate, the top channel and
+the link pressed most, and "See all stats" to `/stats?range=7`. It reads
+`siteStats(site.id, 7)` in Home's `Promise.all` with `.catch(() => null)`,
+so Home still draws when stats can't be read.
 
 - Top: `h1` site name, status badge (`data-status`, label only: "Live",
   "Not live yet", "Taken down", "Paused by Levuche"; `src/lib/site-status.ts`),
