@@ -38,7 +38,7 @@ Each page has four tabs under the top bar:
   look at your page. It has the same choices as **Design** in the editor
   (see [Editing your page](editing.md)).
 - **Settings**: things you set once or rarely, like how your link looks when
-  it's shared, your policies and payment. Teammates, earlier versions, the
+  it's shared, your policies, payment and your team. Earlier versions, the
   private link, search engines and taking your page down are under
   **More**.
 
@@ -85,16 +85,23 @@ time.
 
 ## Work with teammates
 
-In **Settings**, open **More**. Under **Team**, choose **Invite a teammate**
-(or **Teammates** once you have some) to invite people and choose what they
-can do:
+In **Settings**, open **Team**. It says how many people work on the page.
+Choose **Invite a teammate** (or **Teammates and invitations** once you have
+some) to invite people, choose what they can do, change a role, remove
+someone, or resend or withdraw an invitation. A page's team has up to 10
+people, invitations still waiting counted.
 
-- **Admin**: everything, including teammates and billing.
-- **Editor**: change the page.
-- **Viewer**: look at the page without changing it. New teammates start as
-  viewers.
+- **Admin**: everything but deleting the page, including the team, buying
+  and selling.
+- **Editor**: change the page and publish it.
+- **Viewer**: look at the page and its traffic without changing anything.
 
-Your role on a page is shown under **Team** once it has teammates.
+Only the owner and admins can change the team. Everyone on it sees who else
+is on it and their role.
+
+To stop working on a page someone else owns, choose **Leave this page**
+under **Team**. The owner can't leave their own page; they can delete it
+instead.
 
 ## Share your link
 

@@ -267,12 +267,19 @@ what's my link. Visits and clicks join as a fourth with #27.
   **policies** (`PolicyCards`, `policies/policy-cards.tsx`; viewers
   see the cards with no forms), **payment** (`BILLING_VIEW` only, "Bought" / "Not bought
   yet", Buildbase's subscription tab), **packs** ("Section packs",
-  `section-packs.tsx`, #196: owned and available packs; see Buying below).
+  `section-packs.tsx`, #196: owned and available packs; see Buying below),
+  **team** (#434: "N people" from `memberNames`, the person's role and what
+  each role does, `SiteSettingButton tab="users"`: Buildbase's own members
+  screen does invite, roles, remove, seats and invitations, themed by the
+  SDK's CSS, so don't rebuild it; then `leave-page.tsx`, `[data-leave-page]`,
+  for everyone but the owner: a Sheet, then `useSaaSWorkspaces().leaveWorkspace`,
+  since Buildbase's own Leave sits in its hidden danger zone; the owner
+  gets "delete it instead").
   Then **More**, closed, holding
-  `Part`s (`data-more`, h2): team, versions (`EarlierVersions`), private
+  `Part`s (`data-more`, h2): versions (`EarlierVersions`), private
   (`PrivateLink`, both in `versions.tsx`), tags (`TagLinksSetting`), search
   (`SearchSetting`), visibility (admins, live or taken down: "Take your
-  page down" danger / "Put back online"), then delete last (admins,
+  page down" danger / "Put back online"), then delete last (the owner,
   "Delete this page", `delete-site.tsx`, #26: `[data-delete-site]` form,
   type the handle, checked by `pattern` and again in the `deleteSite`
   action; says the 30 days and, when bought, that deleting doesn't refund).
