@@ -307,6 +307,7 @@ test("an agent lists its tools and the creator's pages", async ({
       'list_short_links',
       'get_design',
       'set_design',
+      'upload_font',
       'set_page_layout',
       'set_sharing',
       'list_policies',

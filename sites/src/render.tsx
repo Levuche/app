@@ -13,6 +13,7 @@ import {
 import {
   colorScheme,
   designTheme,
+  pageFontPreloads,
   pageLanguage,
   pageRootStyle,
   readDesign,
@@ -77,15 +78,27 @@ function document({
   );
   // Pictures on the app (a background, a profile photo) start connecting
   // while the page is read, so they don't arrive after it's drawn (#3).
-  // Nothing here holds up the first paint: the styles are inline, the fonts
-  // are the device's own and there are no scripts.
+  // Nothing here holds up the first paint: the styles are inline, there are
+  // no scripts, and fonts are the device's own unless the creator uploaded
+  // one (C11). Those start loading at once and swap in when they arrive.
   const connect = pictureOrigins(body, URL.parse(url)?.origin ?? '');
+  const fonts = pageFontPreloads(design);
   const meta = renderToStaticMarkup(
     <>
       <meta charSet="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
       {connect.map((origin) => (
         <link key={origin} rel="preconnect" href={origin} />
+      ))}
+      {fonts.map((font) => (
+        <link
+          key={font.href}
+          rel="preload"
+          as="font"
+          type={font.type}
+          href={font.href}
+          crossOrigin="anonymous"
+        />
       ))}
       <title>{title}</title>
       {description ? <meta name="description" content={description} /> : null}

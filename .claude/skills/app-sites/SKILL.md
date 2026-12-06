@@ -118,15 +118,19 @@ nothing is ever purged by hand. 7. In-app browsers (Instagram, TikTok, …) get 
 ## First paint (#3)
 
 Nothing holds up drawing a page: one inline `<style>`, no scripts, and
-fonts are the device's own (`DESIGN_FONTS` are system stacks; neither
-`site.css` nor ui's `tokens.css` has `@font-face` or `@import url(`, which
-`sites/src/first-paint.test.ts` checks). A background picture is a CSS
+fonts are the device's own unless the creator uploads one (`DESIGN_FONTS`
+and ui's `SITE_FONTS` are system stacks; neither `site.css` nor ui's
+`tokens.css` has `@font-face` or `@import url(`, which
+`sites/src/first-paint.test.ts` checks). An uploaded font (C11) is an
+`@font-face` with `font-display: swap` that ui's `CreatorTheme` writes in
+`<style data-site-fonts="">`, and `document()` preloads only the faces the
+page's body and heading fonts lead with (`pageFontPreloads`,
+`<link rel="preload" as="font" crossorigin="anonymous">`). A background picture is a CSS
 background under a layer of the page colour, so the colour paints first
 and the picture fills in. Pictures live on the app, not the creator's
 host, so `document()` adds `<link rel="preconnect">` for at most two
 origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
-`url()` (never plain links). A webfont, if ever added, needs
-`font-display: swap` and a preload, and that test changed on purpose.
+`url()` (never plain links).
 
 ## Sharing and search (#7)
 
@@ -185,9 +189,12 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
 
 CSP `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:;
 media-src https:; base-uri 'none'; form-action 'none'; frame-ancestors
-'none'` plus HSTS, nosniff, COOP, CORP. One cookie only: `page_state`
-(C14), set by the visitor's own `?state=` link or form send; never for
-stats or anything else. The app's cookie never reaches levuche.page. A live page can't run scripts, so interactive blocks
+'none'` plus HSTS, nosniff, COOP, CORP. `securityHeaders(appUrl(env))`
+adds `font-src <the app's origin>` after `style-src`, so uploaded fonts
+load from the app's `/fonts/` and from nowhere else (`serve.test.ts`). One
+cookie only: `page_state` (C14), set by the visitor's own `?state=` link or
+form send; never for stats or anything else. The app's cookie never reaches
+levuche.page. A live page can't run scripts, so interactive blocks
 (Back to top, forms) don't work there yet.
 
 `worker.ts` passes every answer through `finish()` (`visitor.ts`): it adds
