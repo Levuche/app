@@ -549,7 +549,12 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     "Buy your page" link to `/publish`; nothing changed → says so; else a
     form posting `publishSite` with "What changed? (optional)", disabled
     while a save is pending. It lands on `/publish?done=published-N`.
-- Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (23, in panel
+- The collection (`collection`, C8 of the clone test): items are typed
+  by hand for now. Each item's and the closing row's `sell` (a product)
+  isn't on the panel, since the sale card picks it; a save keeps it, and
+  `sellsProduct` counts a collection with one as selling (B4, any depth,
+  `selling/product-link.ts`). `collection.test.ts` checks both.
+- Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (24, in panel
   order) are the "Add a section" sidebar. `src/lib/section-menu.ts` gives
   each its line (`HINTS`, creators' words) and group (ui's registry
   `group`, named in `SECTION_GROUPS`: Profile, Links, Offers, Pictures and

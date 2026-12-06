@@ -33,7 +33,7 @@
   "dependencies": {
     "@buildbase/sdk": "^1.9.0",
     "@levuche/kit": "github:Levuche/kit#v0.4.1",
-    "@levuche/ui": "github:Levuche/ui#c30201235f15a9d5dad669421ec3263b9856e665",
+    "@levuche/ui": "github:Levuche/ui#4fa3d3d",
     "clsx": "^2.1.1",
     "next": "16.4.6",
     "next-themes": "^0.4.6",
