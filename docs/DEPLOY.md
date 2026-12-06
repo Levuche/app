@@ -163,6 +163,15 @@ npx wrangler secret put BUILDBASE_API_TOKEN
 npx wrangler secret put REPORT_ALERT_TO
 ```
 
+The same key also emails a creator when the billing webhook takes their
+live page offline (#282, `src/lib/billing-email.ts`,
+[SITES.md](SITES.md#billing-events)). For that, its API role also needs
+**read** on `workspaces` (the address is the page owner's, read with
+`GET /api/workspaces/{id}`); without it the page still goes offline and
+Home still says why, and the log shows `billing-email-failed lookup 401`.
+With no `BUILDBASE_API_TOKEN` at all, no creator email goes either.
+`REPORT_ALERT_TO` isn't needed for it.
+
 Billing events (#282, [SITES.md](SITES.md#billing-events)): a page whose
 payment is refunded, disputed or ended goes offline only once Buildbase
 sends its events to the app. Development first, then production, by the
@@ -185,7 +194,10 @@ owner (the agent connector never changes webhooks):
 4. Check it: refund a dev page's payment in test mode (Stripe test card,
    no money moves). The dev page goes offline, Home says why, and `/staff`
    lists the event under "Billing events". The endpoint's delivery log in
-   the console shows 200.
+   the console shows 200. With `BUILDBASE_API_TOKEN` set and its role
+   reading `workspaces` (above), the page's owner gets "Your page … is
+   offline" (the console's email log shows it; the Worker log shows
+   `Billing email to the creator` with `result: "sent"`).
 5. Repeat 1 and 2 in **production** with
    `https://app.levuche.com/api/webhooks/buildbase` and
    `npx wrangler secret put BUILDBASE_WEBHOOK_SECRET`.

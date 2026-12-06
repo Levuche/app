@@ -7,7 +7,9 @@
 // whose `site` add-on went is taken offline here, the way Set offline does
 // it, with the reason kept for its creator (sites.billing_hold). Every event
 // is logged once for the Levuche team (table billing_events, /staff), and an
-// event id seen before changes nothing.
+// event id seen before changes nothing. A page taken offline here is handed
+// to `onTakenOffline` after the batch, which emails its creator
+// (./billing-email.ts).
 //
 // No Next.js and relative imports only, so it's tested in plain Node
 // (src/lib/billing-events.test.ts). The same endpoint is meant to take the
@@ -90,6 +92,23 @@ export interface WebhookInput {
    * then refused with 503, so Buildbase sends it again.
    */
   catalog: () => Promise<readonly CatalogAddOn[] | null>;
+  /**
+   * Called once when this event took a live page offline (outcome
+   * `offline`), after the batch is written: never for a replay, a page that
+   * wasn't live, or a kept or ignored event. The route emails the creator
+   * from here (./billing-email.ts), after the answer. Best-effort: a throw
+   * is logged and the answer stays 200.
+   */
+  onTakenOffline?: (takedown: Takedown) => Promise<unknown>;
+}
+
+/** A live page this event took offline, for the creator's email. */
+export interface Takedown {
+  eventId: string;
+  workspaceId: string;
+  siteId: string;
+  /** Buildbase's reason, as kept in sites.billing_hold. */
+  reason: string;
 }
 
 export interface WebhookAnswer {
@@ -394,6 +413,24 @@ export async function handleBuildbaseWebhook(
       duplicate: !fresh,
     })
   );
+  if (
+    fresh &&
+    decision.outcome === 'offline' &&
+    decision.site &&
+    event.workspaceId &&
+    input.onTakenOffline
+  ) {
+    try {
+      await input.onTakenOffline({
+        eventId: event.id,
+        workspaceId: event.workspaceId,
+        siteId: decision.site.id,
+        reason: event.reason ?? 'unknown',
+      });
+    } catch {
+      console.error('billing-email-failed', 'hook');
+    }
+  }
   return fresh
     ? answer(200, { received: true, outcome: decision.outcome })
     : answer(200, { received: true, duplicate: true });

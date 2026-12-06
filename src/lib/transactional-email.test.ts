@@ -1,0 +1,44 @@
+// The shared send behind the report alert and the creator's billing email.
+// Made-up key and server only. Run with `npm test`.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { emailConfig, sendTransactionalEmail } from './transactional-email.ts';
+
+test('sending is off without an org API key shaped <orgId>:<secret>', () => {
+  assert.equal(emailConfig({}, 'https://api.example'), null);
+  assert.equal(
+    emailConfig({ BUILDBASE_API_TOKEN: '  ' }, 'https://api.example'),
+    null
+  );
+  assert.equal(
+    emailConfig({ BUILDBASE_API_TOKEN: 'no-colon' }, 'https://api.example'),
+    null
+  );
+  assert.deepEqual(
+    emailConfig(
+      { BUILDBASE_API_TOKEN: ' org:secret ' },
+      'https://api.example/'
+    ),
+    { serverUrl: 'https://api.example', token: 'org:secret' }
+  );
+});
+
+test('a refusal logs only the label and the status, never the address', async () => {
+  const lines: unknown[][] = [];
+  const quiet = console.error;
+  console.error = (...args: unknown[]) => lines.push(args);
+  try {
+    const sent = await sendTransactionalEmail(
+      { serverUrl: 'https://api.example', token: 'org:secret' },
+      { to: 'someone@example.com', subject: 'S', text: 'T' },
+      'key-1',
+      'test-email-failed',
+      (async () =>
+        new Response('{}', { status: 422 })) as unknown as typeof fetch
+    );
+    assert.equal(sent, false);
+  } finally {
+    console.error = quiet;
+  }
+  assert.deepEqual(lines, [['test-email-failed', 422]]);
+});
