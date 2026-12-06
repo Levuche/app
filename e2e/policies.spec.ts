@@ -304,8 +304,11 @@ test('a creator’s own footer shows small links, a copyright line and credits o
     'Saved. Every page shows it once you publish.'
   );
 
-  // A link the page can't open is named, not dropped.
+  // A link the page can't open is named, not dropped: the box says so once
+  // it's left, and saving names it too.
   await form.getByLabel('Address').fill('javascript:alert(1)');
+  await form.getByLabel('Address').blur();
+  await expect(form).toContainText('That isn’t a full link');
   await form.getByRole('button', { name: 'Save footer' }).click();
   await expect(form).toContainText('Use a full address');
   await form.getByLabel('Address').fill('/guides');
