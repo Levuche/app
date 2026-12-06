@@ -1,20 +1,17 @@
-import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
+import { MOCK, newCreator, newHandle, signInAs } from './live-page';
 
 // Every role on one page (#441), against the stand-in Buildbase server
 // (e2e/mock-buildbase.mjs): what each sees on Settings, and what the server
 // refuses whatever the screen shows. The matrix is docs/ROLES.md's; the
 // lines are WHO_CAN's in src/lib/permissions.ts. Skipped on a deployed
-// preview, where the same run happens by hand on app-dev.
+// preview, where the same run happens by hand on app-dev. Each person signs
+// in through a blank page, since going to the address already open (with
+// its #more) would only scroll it, not load it again as the next person.
 test.skip(
   Boolean(process.env.E2E_BASE_URL),
   'needs the stand-in Buildbase server'
 );
-
-// The same values are in e2e/mock-buildbase.mjs and e2e/e2e.env.
-const COOKIE = 'bb-session-id-testtest';
-const APP = 'http://localhost:3100';
-const MOCK = 'http://localhost:3101';
 
 type Role = 'owner' | 'admin' | 'editor' | 'viewer';
 
@@ -64,29 +61,12 @@ const EXPECTED: Record<
 
 const ROLES = Object.keys(EXPECTED) as Role[];
 
-const newCreator = () => `e2e-${randomUUID()}`;
-
-/**
- * Switches the person signed in. Buildbase's browser client keeps the
- * session in storage as well as the cookie, and would put the last
- * person's back on its next refresh, so both are cleared.
- */
-async function signInAs(page: Page, session: string) {
-  if (page.url().startsWith(APP))
-    await page.evaluate(() => {
-      localStorage.clear();
-      sessionStorage.clear();
-    });
-  await page.context().clearCookies();
-  await page.context().addCookies([{ name: COOKIE, value: session, url: APP }]);
-}
-
 /** Makes a page as `owner` and answers its workspace id. */
 async function makeSite(page: Page, owner: string) {
   await signInAs(page, owner);
   await page.goto('/new');
   await page.getByLabel('Page name').fill('Team page');
-  await page.getByLabel('Address').fill(`t-${randomUUID().slice(0, 8)}`);
+  await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
   await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
   return page.url().split('/sites/')[1].split('/')[0];
