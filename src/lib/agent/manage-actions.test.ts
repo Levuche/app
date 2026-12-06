@@ -3,8 +3,9 @@
 // needs its own group's permission; by default a call only asks; with
 // "allow" a new page is made, an address changes, the preview link turns on
 // and off, a paused page is asked about once, and a page is deleted and
-// brought back; only admins change an address or delete; a deleted page
-// needs its address typed. Run with `npm test`.
+// brought back; only the owner and admins change an address, and only the
+// owner deletes; a deleted page needs its address typed. Run with
+// `npm test`.
 import '../../test/load-ui.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -26,6 +27,8 @@ let db: D1Database;
 const OWN = 'd'.repeat(24);
 /** The creator is an editor there. */
 const EDITING = 'e'.repeat(24);
+/** The creator is an admin there, but someone else owns it. */
+const SHARED = 'a'.repeat(24);
 /** Made by create_site. */
 const MADE = 'f'.repeat(24);
 
@@ -39,8 +42,8 @@ const workspace = {
     }) as unknown as IWorkspace,
   permissions: async (id: string) => ({
     role: id === EDITING ? 'editor' : 'admin',
-    isOwner: id !== EDITING,
-    permissions: ['app:site:edit'],
+    isOwner: id !== EDITING && id !== SHARED,
+    permissions: ['app:site:edit', 'app:site:publish'],
   }),
   create: async () => ({ _id: MADE }) as unknown as IWorkspace,
   delete: async (id: string) => {
@@ -79,6 +82,7 @@ before(async () => {
   for (const [id, handle] of [
     [OWN, 'ravi'],
     [EDITING, 'raviedits'],
+    [SHARED, 'ravishared'],
   ] as const)
     assert.ok(await siteStore(db, { workspaceId: id }).create(handle));
 });
@@ -180,6 +184,17 @@ test('bad or unsafe arguments are refused before anything is filed', async () =>
   await fails(
     'delete_site',
     { site_id: EDITING, confirm_address: 'raviedits', request_key: 'del-ed' },
+    'forbidden'
+  );
+  // Only the owner deletes or brings back (#433), not another admin.
+  await fails(
+    'delete_site',
+    { site_id: SHARED, confirm_address: 'ravishared', request_key: 'del-adm' },
+    'forbidden'
+  );
+  await fails(
+    'restore_site',
+    { site_id: SHARED, request_key: 'restore-adm' },
     'forbidden'
   );
   await fails(

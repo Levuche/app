@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiVersion } from '@buildbase/sdk';
+import { ApiVersion, type IWorkspace } from '@buildbase/sdk';
 import { CookieBanner, SaaSOSProvider } from '@buildbase/sdk/react';
 import { captureReferral } from '@buildbase/sdk/tracking';
 import { buildbaseEnvironmentId } from '@levuche/kit';
@@ -19,10 +19,18 @@ const json = { 'Content-Type': 'application/json' };
  * switcher's "Create workspace" and the settings' danger zone are hidden,
  * and no plan picker opens by itself (a page is bought on its own, #19).
  * Connected agents shows only where agents can connect (`agentsOn`).
+ * Permissions is hidden too: every page has the same roles (docs/ROLES.md),
+ * so a page never changes what a role may do on its own.
  */
 const ui = {
   workspaceSwitcher: { createButton: false },
-  settings: { sections: { danger: false, 'connected-agents': agentsOn } },
+  settings: {
+    sections: {
+      danger: false,
+      permissions: false,
+      'connected-agents': agentsOn,
+    },
+  },
   behavior: { autoOpenPlanDialog: false },
 };
 
@@ -109,11 +117,18 @@ export function BuildbaseProvider({ children }: { children: React.ReactNode }) {
           onSignOut: async () => {
             await post('signout', {});
           },
-          // A rename, a teammate or a role changed in Buildbase's screens:
-          // render the server's pages again with the new names and roles.
-          // Switching sites is the site switcher's (site-switcher.tsx).
-          handleEvent: (event) => {
-            if (event !== 'workspace:changed') router.refresh();
+          // An invitation accepted, from the list or the email's link, lands
+          // on the page's Home, which says once what the role allows (#435).
+          // Here rather than in each screen: a refresh of Your pages would
+          // otherwise send them to the page without that line. A rename, a
+          // teammate or a role changed in Buildbase's screens: render the
+          // server's pages again with the new names and roles. Switching
+          // sites is the site switcher's (site-switcher.tsx).
+          handleEvent: (event, data) => {
+            if (event === 'workspace:invitation-accepted') {
+              const { workspace } = data as { workspace: IWorkspace };
+              router.push(`/sites/${workspace._id}?done=joined`);
+            } else if (event !== 'workspace:changed') router.refresh();
           },
         },
       }}

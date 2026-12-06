@@ -81,10 +81,11 @@ import {
   moveBlock,
   removeBlock,
   saveBlock,
-  saveDesign,
   saveLayout,
   savePageFrame,
 } from './actions';
+import { useDesignSave } from './use-design-save';
+import { useCheckedSaves } from '@/lib/use-checked-saves';
 import { publishSite } from '../publish/actions';
 import { PressOnce } from '@/components/press-once';
 import {
@@ -100,6 +101,7 @@ import {
   sellingGates,
   type SellingContext,
 } from '@/lib/selling/gates';
+import { stateNote } from '@/lib/page-states';
 import { saleNote } from '@/lib/selling/sale-note';
 import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
@@ -107,9 +109,11 @@ import { SectionPicker } from './section-picker';
 import { type AddedSection, ArrangeBoard, placeAdded } from './arrange-board';
 import { SectionSettings } from './section-settings';
 import { DesignPanel } from './design-panel';
+import { fontUploader } from './font-uploader';
 import { pictureUploader } from './picture-uploader';
 import { ReadAgain, type Rereading } from './read-again';
 import { SetupStrip } from './setup-strip';
+import { readOnlyWords } from '@/components/role-notice';
 
 /** How long typing has to stop before a block is saved. */
 const SAVE_AFTER_MS = 700;
@@ -210,6 +214,8 @@ export function PageEditor({
   initialTab = 'sections',
   missingFiles,
   readOnly,
+  canPublish = !readOnly,
+  ownerName = null,
   heading,
   help,
   notice,
@@ -237,6 +243,10 @@ export function PageEditor({
    */
   missingFiles?: readonly string[];
   readOnly: boolean;
+  /** Whether they may publish too (SITE_PUBLISH), not only change it. */
+  canPublish?: boolean;
+  /** Who a viewer can ask to change the page (#436). */
+  ownerName?: string | null;
   /** The screen's h1, beside the save line and Publish. */
   heading: ReactNode;
   /** The Help link, beside them. */
@@ -271,6 +281,7 @@ export function PageEditor({
       send('picture_uploaded', { size: sizeBucket(bytes) })
     )
   );
+  const [uploadFont] = useState(() => fontUploader(workspaceId));
   const [blocks, setBlocks] = useState(initialBlocks);
   // The blocks as they are now, for work that finishes later (#5).
   const blocksNow = useRef(blocks);
@@ -289,6 +300,7 @@ export function PageEditor({
   /** The left column: the page's sections, or its design (#3). */
   const [tab, setTab] = useState(initialTab);
   const [design, setDesign] = useState(initialDesign);
+  const storeDesign = useDesignSave(workspaceId, initialDesign);
   /**
    * For a page that follows the visitor's device: which version of its
    * colours the Design tab changes and the preview shows.
@@ -297,6 +309,12 @@ export function PageEditor({
   const [frame, setFrame] = useState(initialFrame);
   /** The creator's own arrangement on each screen (#9), and whether it's being changed. */
   const [layouts, setLayouts] = useState<PageLayouts>(initialLayouts);
+  // Each screen's arrangement saves naming the one it replaces (#437).
+  const storeLayout = useCheckedSaves<Place[] | null>(
+    initialLayouts as Record<string, Place[] | null>,
+    (on, places, seen) =>
+      saveLayout(workspaceId, pageId, on, places, seen ?? null)
+  );
   const [arranging, setArranging] = useState(false);
   /** Sections added below another one, still to be put under it on each arranged screen. */
   const added = useRef(new Map<string, AddedSection>());
@@ -449,7 +467,7 @@ export function PageEditor({
       key,
       setTimeout(() => {
         timers.current.delete(key);
-        void run(saveLayout(workspaceId, pageId, on, places));
+        void run(storeLayout<EditResult>(on, places));
       }, SAVE_AFTER_MS)
     );
   };
@@ -464,7 +482,7 @@ export function PageEditor({
       'design',
       setTimeout(() => {
         timers.current.delete('design');
-        void run(saveDesign(workspaceId, next));
+        void run(storeDesign(next));
       }, SAVE_AFTER_MS)
     );
   };
@@ -1163,14 +1181,14 @@ export function PageEditor({
                 />
               ) : null}
               {readOnly
-                ? 'You can look at this page, but not change it.'
+                ? readOnlyWords(ownerName)
                 : save.kind === 'saving'
                   ? 'Saving…'
                   : save.kind === 'error'
                     ? save.message
                     : 'Saved'}
             </p>
-            {readOnly ? null : (
+            {readOnly || !canPublish ? null : (
               <button
                 type="button"
                 data-open-publish
@@ -1253,6 +1271,7 @@ export function PageEditor({
                 readOnly={readOnly}
                 version={version}
                 upload={uploadPicture}
+                uploadFont={uploadFont}
                 onDesign={changeDesign}
                 onFrame={changeFrame}
                 onVersion={setVersion}
@@ -1274,6 +1293,7 @@ export function PageEditor({
                     block,
                     addedByAgents.includes(block.id)
                   );
+                  const shows = stateNote(block);
                   const open = block.id === selected;
                   return (
                     <li
@@ -1317,6 +1337,14 @@ export function PageEditor({
                                 className="text-small text-lv-text-2 font-normal"
                               >
                                 {note}
+                              </span>
+                            ) : null}
+                            {shows ? (
+                              <span
+                                data-state-note
+                                className="text-small text-lv-text-2 font-normal"
+                              >
+                                {shows}
                               </span>
                             ) : null}
                           </span>

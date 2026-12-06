@@ -45,11 +45,12 @@ import {
   salesSeen,
   type SellingCheck,
 } from '@/lib/selling/gates';
-import { addOnFor, database, getSite, SITE_EDIT } from '@/lib/sites';
+import { addOnFor, database, getSite, SITE_PUBLISH } from '@/lib/sites';
 import { buyAddOn } from '../buy-actions';
 import { publishSite } from './actions';
 import { PolicyPins } from '../policies/policy-pins';
 import { outcome } from './outcome';
+import { readOnlyWords } from '@/components/role-notice';
 
 type Props = {
   params: Promise<{ workspaceId: string }>;
@@ -75,7 +76,7 @@ const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 export default async function PublishPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const { done, why } = await searchParams;
-  const { site, can, paid, paidKnown, packs, memberNames } =
+  const { site, can, paid, paidKnown, packs, memberNames, ownerName } =
     await getSite(workspaceId);
   const db = await database();
   const store = siteStore(db, { workspaceId });
@@ -90,7 +91,8 @@ export default async function PublishPage({ params, searchParams }: Props) {
     ? publishProblems(draft, await keptFiles(db, site.id, draftFiles(draft)))
     : [];
   const remind = draft ? draftPrivacyReminder(draft, policies) : null;
-  const editable = can(SITE_EDIT);
+  // Publishing needs SITE_PUBLISH (the owner, admins and editors).
+  const editable = can(SITE_PUBLISH);
   const canPublish = ['unpublished', 'live', 'offline'].includes(site.status);
   const doneNow = Array.isArray(done) ? done[0] : done;
   const said = outcome(doneNow, {
@@ -255,7 +257,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
         ) : null}
         {!editable ? (
           <p className="m-0">
-            You can look at this page, but not change it.{' '}
+            {readOnlyWords(ownerName)}{' '}
             <Link
               href={`/sites/${workspaceId}/settings?open=versions#versions`}
               className={link}

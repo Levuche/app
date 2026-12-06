@@ -153,7 +153,7 @@ export const listTeam = defineMcpTool<never, AgentContext>({
     const { site_id: siteId } = inputOf(input, ['site_id']);
     const actor = agentActor(ctx);
     const { site } = await actorSite(actor, ctx.custom.db, siteId, {
-      admin: true,
+      allow: 'seeInvitations',
     });
     try {
       const [members, invitations] = await Promise.all([
@@ -188,7 +188,7 @@ export const inviteToTeam: HeldAction = {
     const email = emailOf(input.email);
     const role = roleOf(input.role);
     const { site } = await actorSite(actor, env.db, input.site_id, {
-      admin: true,
+      allow: 'invite',
     });
     try {
       const [members, invitations] = await Promise.all([
@@ -217,7 +217,7 @@ export const inviteToTeam: HeldAction = {
     const email = emailOf(args.email);
     const role = roleOf(args.role);
     const { site } = await actorSite(actor, env.db, args.site_id, {
-      admin: true,
+      allow: 'invite',
     });
     try {
       const sent = await teamOf(actor).invitations.create(
@@ -273,7 +273,7 @@ export const changeTeamRole: HeldAction = {
     const id = userIdOf(input.user_id);
     const role = roleOf(input.role);
     const { site } = await actorSite(actor, env.db, input.site_id, {
-      admin: true,
+      allow: 'changeRole',
     });
     const one = await otherTeammate(actor, site.workspaceId, id);
     if (one.role === role)
@@ -291,7 +291,7 @@ export const changeTeamRole: HeldAction = {
     const id = userIdOf(args.user_id);
     const role = roleOf(args.role);
     const { site } = await actorSite(actor, env.db, args.site_id, {
-      admin: true,
+      allow: 'changeRole',
     });
     await otherTeammate(actor, site.workspaceId, id);
     try {
@@ -315,7 +315,7 @@ export const removeFromTeam: HeldAction = {
   async prepare(actor, env, input) {
     const id = userIdOf(input.user_id);
     const { site } = await actorSite(actor, env.db, input.site_id, {
-      admin: true,
+      allow: 'removeMember',
     });
     const one = await otherTeammate(actor, site.workspaceId, id);
     return {
@@ -328,7 +328,7 @@ export const removeFromTeam: HeldAction = {
   async run(actor, env, args) {
     const id = userIdOf(args.user_id);
     const { site } = await actorSite(actor, env.db, args.site_id, {
-      admin: true,
+      allow: 'removeMember',
     });
     await otherTeammate(actor, site.workspaceId, id);
     try {
@@ -388,7 +388,7 @@ export const withdrawInvitation: HeldAction = {
   async prepare(actor, env, input) {
     const id = invitationIdOf(input.invitation_id);
     const { site } = await actorSite(actor, env.db, input.site_id, {
-      admin: true,
+      allow: 'invite',
     });
     const one = await waitingInvitation(actor, site.workspaceId, id);
     return {
@@ -401,7 +401,7 @@ export const withdrawInvitation: HeldAction = {
   async run(actor, env, args) {
     const id = invitationIdOf(args.invitation_id);
     const { site } = await actorSite(actor, env.db, args.site_id, {
-      admin: true,
+      allow: 'invite',
     });
     await waitingInvitation(actor, site.workspaceId, id);
     try {

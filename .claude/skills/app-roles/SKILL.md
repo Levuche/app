@@ -35,9 +35,31 @@ request that leaves it empty.
 - Check permissions, never role names. Only the owner is checked by
   `isOwner` (admins hold every permission, so delete and Stripe connect
   can't be a permission).
-- Check on the server every time: server functions via `getSite()`
-  (`src/lib/sites.ts`), agent tools via `siteAccess()`
-  (`src/lib/ops/access.ts`). A hidden button is not a check.
+- The one list is `src/lib/permissions.ts`: each action (`ACTIONS`), the
+  permission constants (`SITE_EDIT`, `SITE_PUBLISH`, `SITE_MANAGE`,
+  `AUDIENCE_*`, Buildbase's `BILLING_*`, `SELLING_*`, `MEMBERS_*`), what
+  Buildbase grants each role (`ROLE_GRANTS`), and the "who can" line for
+  each action (`WHO_CAN`). A new action gets its row there and in
+  `docs/ROLES.md` together; `permissions.test.ts` fails if they differ.
+- Check on the server every time. A server action on a page is wrapped,
+  not hand-checked: `export const save = siteAction('edit', { workspace:
+fromForm, refused: refusedAsMessage }, async ({ site }, previous, form) =>
+…)` (`src/lib/sites.ts`, guard in `src/lib/site-action.ts`); the refusal
+  is worded from `WHO_CAN`. A deleted page's action binds its own guard
+  with `guardWith((id) => getSite(id, true))`. Screens read `getSite()`
+  (`can`, `may`, `isOwner`, `ownerName`, cached once per request) and show a
+  control through `<Allowed access action>` (`src/components/role-notice.tsx`),
+  which renders the WHO_CAN line instead; a screen someone can only look at
+  shows `<ReadOnlyNotice ownerName>`, naming the owner to ask. Reuse
+  Buildbase's SDK screens and hooks (members, invitations, `usePermissions`,
+  `WhenPermission`) before building one. Agent tools via
+  `actorSite(actor, db, id, { allow: action })` or
+  `openSite(ctx, id, action)`, both on `siteAccess()` (`src/lib/ops/access.ts`). A hidden
+  button is not a check.
+- A refused page action also refreshes the screen (`guardWith(getSite, {
+onRefused: refresh })`), so someone whose role was lowered mid-edit sees
+  it read-only at once (#437). Saves that could overwrite a teammate's
+  change name what they saw (app-data, app-editor-dashboard skills).
 - Agent tools never give an agent more than its person's permissions.
 - Money, buyers, emails and subscribers are hidden from roles without the
   view permission, with no hint of the numbers.

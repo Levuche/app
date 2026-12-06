@@ -1,21 +1,38 @@
 // A creator's sites. Each site is one Buildbase workspace (docs/SITES.md):
 // Buildbase keeps its name, picture, members and roles; the app's database
 // keeps the site itself (src/lib/db.ts). Server code only.
-import { entitlementIsKnown, type IWorkspace } from '@buildbase/sdk';
+import {
+  ApiVersion,
+  actionableInvitations,
+  environmentId,
+  entitlementIsKnown,
+  type IWorkspace,
+  WorkspaceApi,
+} from '@buildbase/sdk';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
+import { refresh } from 'next/cache';
 import { agentRequests } from '@/lib/agent/requests';
 import { addOnOffer, isPaid } from '@/lib/billing';
-import { bb, requireUser } from '@/lib/buildbase';
+import { bb, currentSessionId, requireUser } from '@/lib/buildbase';
+import { buildbase } from '@/lib/buildbase-config';
 import { type Site, siteStore } from '@/lib/db';
 import { purgeDeletedSites } from '@/lib/delete-site';
+import {
+  holds,
+  type Membership,
+  meets,
+  type Need,
+  SITE_EDIT,
+} from '@/lib/permissions';
+import { guardWith } from '@/lib/site-action';
 import { ownedPacks } from '@/lib/owned-packs';
 import type { FileBucket } from '@/lib/files';
 
-/** The app's own Buildbase permission to change a site: admins and editors. */
-export { SITE_EDIT } from '@/lib/ops/access';
+/** What each action needs (docs/ROLES.md): the one list is permissions.ts. */
+export { SITE_EDIT, SITE_MANAGE, SITE_PUBLISH } from '@/lib/permissions';
 
 export type CreatorSite = Site &
   Pick<IWorkspace, 'name' | 'image'> & { workspaceId: string };
@@ -43,6 +60,32 @@ const withWorkspace = (
  * whose deleted site is gone for good is deleted in Buildbase here, when
  * the creator is one of its admins, since only their session can.
  */
+/**
+ * Whether any invitation is waiting for the signed-in person (#435), asked
+ * of Buildbase on the server, so Your pages knows before it renders whether
+ * to show them or go on to make a page. False when Buildbase can't say:
+ * Your pages lists them again once there is a page.
+ */
+export async function hasInvitationsWaiting() {
+  const sessionId = await currentSessionId();
+  if (!sessionId) return false;
+  // The server client has no "my invitations", so this is the SDK's own
+  // workspace API (the one PendingInvitations reads), as this person.
+  const api = new WorkspaceApi({
+    serverUrl: buildbase.serverUrl,
+    version: ApiVersion.V1,
+    orgId: environmentId(buildbase.orgId, buildbase.environment),
+    environment: buildbase.environment,
+    sessionId,
+  });
+  try {
+    return actionableInvitations(await api.myInvitations()).length > 0;
+  } catch (error) {
+    console.error('Buildbase did not list the invitations', error);
+    return false;
+  }
+}
+
 export const listSites = cache(async () => {
   await requireUser();
   const [workspaces, db] = await Promise.all([bb.workspace.list(), database()]);
@@ -50,7 +93,20 @@ export const listSites = cache(async () => {
     workspaces.map(async (workspace) => {
       const store = siteStore(db, { workspaceId: workspace._id });
       const site = await store.current();
-      if (site) return withWorkspace(site, workspace);
+      if (site) {
+        // Their role on each page, for its card (#436). Without an answer
+        // the card says nothing about it rather than guess.
+        const me = await bb.workspace
+          .permissions(workspace._id)
+          .catch((): Membership => ({ role: '', isOwner: false }));
+        return {
+          ...withWorkspace(site, workspace),
+          role: me.role ?? '',
+          isOwner: me.isOwner === true,
+          /** Whether they can change it, so its card says Edit or View. */
+          canEdit: holds(me, SITE_EDIT),
+        };
+      }
       if (await store.purged())
         await bb.workspace.delete(workspace._id).catch(() => {
           // Not an admin, or Buildbase is busy: the next admin visit tries again.
@@ -82,6 +138,15 @@ export async function purgeOldSites() {
   }
 }
 
+/** The name of the person who made the workspace, from its member list. */
+function ownerNameOf({ createdBy, users }: IWorkspace) {
+  if (createdBy && typeof createdBy === 'object') return createdBy.name || null;
+  const owner = (users ?? []).find(
+    (user) => ((user as { id?: string }).id ?? user._id) === createdBy
+  );
+  return owner?.name || null;
+}
+
 /**
  * The site at /sites/<workspace id> and what the signed-in creator may do
  * there, asked of Buildbase once per request. To anyone who isn't a member
@@ -89,9 +154,17 @@ export async function purgeOldSites() {
  * site (#26) only comes back with `deleted: true`, for its overview, which
  * offers to bring it back; anywhere else it goes to that overview.
  */
-export const getSite = cache(async (workspaceId: string, deleted = false) => {
+export async function getSite(workspaceId: string, deleted = false) {
+  const found = await loadSite(workspaceId);
+  if (found.site.status === 'deleted' && !deleted)
+    redirect(`/sites/${workspaceId}`);
+  return found;
+}
+
+/** getSite's one ask of Buildbase per request, deleted or not. */
+const loadSite = cache(async (workspaceId: string) => {
   if (!/^[0-9a-f]{24}$/.test(workspaceId)) notFound();
-  await requireUser();
+  const user = await requireUser();
   const [workspace, me, db] = await Promise.all([
     bb.workspace.get(workspaceId),
     bb.workspace.permissions(workspaceId),
@@ -103,11 +176,18 @@ export const getSite = cache(async (workspaceId: string, deleted = false) => {
   if (!me.role) notFound();
   const site = await siteStore(db, { workspaceId }).current();
   if (!site) notFound();
-  if (site.status === 'deleted' && !deleted) redirect(`/sites/${workspaceId}`);
+  const memberNames = new Map(
+    (workspace.users ?? []).map((one) => [
+      (one as { id?: string }).id ?? one._id,
+      one.name,
+    ])
+  );
 
   return {
     site: withWorkspace(site, workspace),
     role: me.role,
+    /** Whether the signed-in person made the page (Buildbase's isOwner). */
+    isOwner: me.isOwner === true,
     /**
      * Whether the site has been bought (#19), from Buildbase's answer for
      * this request: it can't go live until it has.
@@ -124,15 +204,25 @@ export const getSite = cache(async (workspaceId: string, deleted = false) => {
      */
     packs: ownedPacks(workspace.entitlement),
     /** The workspace's members' names, by Buildbase user id. */
-    memberNames: new Map(
-      (workspace.users ?? []).map((user) => [
-        (user as { id?: string }).id ?? user._id,
-        user.name,
-      ])
-    ),
+    memberNames,
+    /**
+     * Who someone is, said to the signed-in person (#437): "you", a
+     * teammate's name, or "a former teammate" for someone no longer on the
+     * team (or no one known). For "Published by …" and "… changed this".
+     */
+    who: (userId: string | null | undefined) =>
+      userId === user.id
+        ? 'you'
+        : (userId && memberNames.get(userId)) || 'a former teammate',
+    /**
+     * The owner's name, to say who to ask when something isn't theirs to
+     * change (#436); null when Buildbase doesn't list it.
+     */
+    ownerName: ownerNameOf(workspace),
     /** A permission as Buildbase resolves it; admins hold every one. */
-    can: (permission: string) =>
-      me.role === 'admin' || me.permissions.includes(permission),
+    can: (permission: string) => holds(me, permission),
+    /** A need from permissions.ts: a permission, the owner or the team. */
+    may: (need: Need) => meets(me, need),
   };
 });
 
@@ -159,3 +249,14 @@ export async function addOnFor(workspaceId: string, feature: string) {
   const offers = await listAddOns(workspaceId);
   return offers ? addOnOffer(offers, feature) : null;
 }
+
+/** One page's access, as getSite answers it and siteAction hands it on. */
+export type SiteAccess = Awaited<ReturnType<typeof getSite>>;
+
+/**
+ * Guards a server action on one page (#436): `siteAction('edit', { workspace,
+ * refused }, run)` is the action, run with getSite's answer only for someone
+ * who may take it (site-action.ts). A refusal also refreshes the screen, so
+ * a role lowered while the page was open redraws it read-only (#437).
+ */
+export const siteAction = guardWith(getSite, { onRefused: refresh });

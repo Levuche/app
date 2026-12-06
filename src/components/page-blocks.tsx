@@ -1,16 +1,19 @@
 import {
   AppBadges,
   AppleMusicEmbed,
+  blockShows,
   BookingCard,
   BookingEmbed,
   CalendarEmbed,
   CameraIcon,
+  Collection,
   CreatorHeader,
   DeezerEmbed,
   EmailIcon,
   FaqList,
   FeaturedLink,
   FeaturedPack,
+  FormSection,
   GlobeIcon,
   filled,
   ImageGrid,
@@ -40,8 +43,9 @@ import {
   TikTokVideo,
   VideoIcon,
   YouTubeVideo,
-  type SiteGridBlock,
+  customStyleSheet,
 } from '@levuche/ui';
+import type { PageBlock } from '@/components/creator-page';
 import type { ComponentProps, ComponentType, ReactNode } from 'react';
 import {
   isSellingBlock,
@@ -49,6 +53,7 @@ import {
   type EditorBlockType,
 } from '@/lib/blocks';
 import type { Block } from '@/lib/db';
+import { visitorFormProps, type FormState } from '@/lib/forms';
 import { linkRowHref } from '@/lib/link-rows';
 import {
   overlaySheets,
@@ -88,6 +93,7 @@ const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
   'app-badges': AppBadges,
   'booking-card': BookingCard,
   'membership-card': MembershipCard,
+  collection: Collection,
   'image-grid': ImageGrid,
   'section-heading': SectionHeading,
   'quote-block': QuoteBlock,
@@ -95,6 +101,7 @@ const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
   testimonials: Testimonials,
   'faq-list': FaqList,
   'message-card': MessageCard,
+  'form-section': FormSection,
   'map-card': MapCard,
   'qr-code': QrCode,
   'youtube-video': YouTubeVideo,
@@ -126,9 +133,11 @@ const LOOK_KEYS = [
   'effect',
   'colors',
   'font',
+  'headingFont',
   'background',
   'surface',
   'tag',
+  'presence',
   'hideOn',
   'hover',
   'overlay',
@@ -227,17 +236,31 @@ function drawReady(
   block: ReadyBlock,
   unfinished:
     ((block: { id: string; missing: string[] }) => ReactNode) | undefined,
-  forVisitors: boolean
+  forVisitors: boolean,
+  forms?: { state?: FormState | null }
 ) {
   if (block.missing.length)
     return unfinished?.({ id: block.id, missing: block.missing });
   if (isSellingBlock(block.type)) return notOnSale(block.props);
   return drawBlock(
     block.type as EditorBlockType,
-    block.props,
+    forms && block.type === 'form-section'
+      ? { ...block.props, ...visitorFormProps(block.id, forms.state) }
+      : block.props,
     Boolean(unfinished),
     forVisitors
   );
+}
+
+/**
+ * A section's own custom style (C19), when it's drawn as written:
+ * CreatorPage puts its scoped rules in the page's stylesheet.
+ */
+function sectionStyle(block: ReadyBlock): { customCss?: string } {
+  const css = block.props.customCss;
+  return !block.missing.length && typeof css === 'string' && css.trim()
+    ? { customCss: css }
+    : {};
 }
 
 /**
@@ -271,21 +294,38 @@ export function pageBlocks(
   unfinished?: (block: { id: string; missing: string[] }) => ReactNode,
   {
     forVisitors = false,
+    forms,
+    states,
   }: {
     /**
      * Drawn for visitors (a live page, the private preview link), not the
      * creator: nothing loads from another site before it's pressed (#262).
      */
     forVisitors?: boolean;
+    /**
+     * Drawn on a live page, where a form section posts to the sites Worker
+     * (C7): each one gets its address, and the one just sent its state.
+     * Left out (the editor, previews, the private link), a form sends
+     * nowhere.
+     */
+    forms?: { state?: FormState | null };
+    /**
+     * The visitor's page states (C14). Drawn for visitors, a section set to
+     * show only after (or only until) a state is on shows only then. The
+     * editor shows every section, each marked by ui.
+     */
+    states?: readonly string[];
   } = {}
-): SiteGridBlock[] {
+): PageBlock[] {
   return readyBlocks(blocks, Boolean(unfinished)).flatMap((block) => {
     if (block.overlay && !unfinished) return [];
-    const drawn = drawReady(block, unfinished, forVisitors);
+    if (forVisitors && !blockShows(block.props.showWhen, states)) return [];
+    const drawn = drawReady(block, unfinished, forVisitors, forms);
     return [
       {
         id: block.id,
         kind: block.kind,
+        ...sectionStyle(block),
         children: block.overlay ? inOverlayNote(block.overlay, drawn) : drawn,
       },
     ];
@@ -300,21 +340,49 @@ export function pageBlocks(
  */
 export function pageOverlaySheets(
   blocks: Pick<Block, 'id' | 'type' | 'props'>[],
-  { forVisitors = false }: { forVisitors?: boolean } = {}
+  {
+    forVisitors = false,
+    forms,
+    states,
+  }: {
+    forVisitors?: boolean;
+    /** As for pageBlocks: a form in a sheet or pop-up posts on a live page. */
+    forms?: { state?: FormState | null };
+    /** As for pageBlocks: the visitor's page states (C14). */
+    states?: readonly string[];
+  } = {}
 ): ReactNode[] {
-  return overlaySheets(readyBlocks(blocks, false)).map(
-    ({ overlay, blocks: inside }) => (
-      <SiteOverlay key={overlay.id} overlay={overlay}>
-        {inside.map((block) => (
-          <div
-            key={block.id}
-            data-page-block={block.id}
-            className="flex min-w-0 flex-col"
-          >
-            {drawReady(block, undefined, forVisitors)}
-          </div>
-        ))}
-      </SiteOverlay>
-    )
+  const ready = readyBlocks(blocks, false).filter(
+    (block) => !forVisitors || blockShows(block.props.showWhen, states)
   );
+  return overlaySheets(ready).map(({ overlay, blocks: inside }) => (
+    <SiteOverlay key={overlay.id} overlay={overlay}>
+      <OverlayStyle blocks={inside} />
+      {inside.map((block) => (
+        <div
+          key={block.id}
+          data-page-block={block.id}
+          className="flex min-w-0 flex-col"
+        >
+          {drawReady(block, undefined, forVisitors, forms)}
+        </div>
+      ))}
+    </SiteOverlay>
+  ));
+}
+
+/**
+ * The custom style (C19) of the sections in a sheet or pop-up. They aren't
+ * among the page's blocks, so the page's stylesheet doesn't have their
+ * rules: the sheet carries its own, checked and scoped by ui as the page's.
+ */
+function OverlayStyle({ blocks }: { blocks: readonly ReadyBlock[] }) {
+  const css = customStyleSheet(
+    undefined,
+    blocks.map((block) => sectionStyle(block).customCss)
+  );
+  return css ? (
+    // Checked and re-written by ui's custom style: it can't hold a `<`.
+    <style data-site-custom="" dangerouslySetInnerHTML={{ __html: css }} />
+  ) : null;
 }
