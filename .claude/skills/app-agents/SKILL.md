@@ -168,6 +168,16 @@ true)`** (`tools.ts`): `siteAccess`, then `SITE_EDIT`, else `forbidden`.
   The schema description says so, and the editor's box shows the word
   (`unsetShows`) until it's typed in or cleared (B1). Add a setting to that
   table rather than special-casing it in a tool.
+- **A card's price is a group, not `price` words** (C5): link, featured and
+  text cards (and ui's action card) take a `price` group of `value`, `was`,
+  `saveLabel`, `period`, `note` and `size`. The membership, booking and
+  course cards keep their own `price` text (and `PRODUCT_SETTINGS` still
+  names `price` only for selling sections), so never treat a `price` setting as words without
+  checking its type. The group has no `EMPTY_HIDES` entry: its `period`
+  has no word of its own, so left out or empty both mean paid once. An
+  empty `saveLabel` is dropped and the card shows "Save {amount}", as the
+  help says; a price with no `value` is dropped whole, so the card draws
+  as before (`card-price.test.ts`).
 - **Save over the version you read**: `updateBlockIf(id, props,
 block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   `updateBlock` is only for code that just wrote the block itself.
