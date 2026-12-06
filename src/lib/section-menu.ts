@@ -53,6 +53,7 @@ const HINTS: Record<(typeof EDITOR_BLOCKS)[number], string> = {
   'app-badges': 'Get your app on the App Store and Google Play',
   'booking-card': 'A call or session, with a button to book it',
   'membership-card': 'A membership, its price and what members get',
+  collection: 'Many items as a list, grid or row, each with a price and link',
   'site-image': 'One picture, with a caption',
   'image-grid': 'Several pictures side by side',
   'text-block': 'Paragraphs and lists, with bold and links',
