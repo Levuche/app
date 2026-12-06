@@ -12,7 +12,7 @@ import { requireUser } from '@/lib/buildbase';
 import { buttonClasses } from '@/lib/button';
 import { HOLD_DAYS, siteStore } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
-import { roleName } from '@/lib/permissions';
+import { aRole, ROLES_IN_A_LINE } from '@/lib/permissions';
 import { LEGAL_HINTS, LEGAL_KINDS, LEGAL_LABELS, readLegal } from '@/lib/legal';
 import { packOutcome, PACKS, packsShown } from '@/lib/packs';
 import { MAX_POLICIES, policyState } from '@/lib/policies';
@@ -83,6 +83,9 @@ const IN_MORE = [
   'visibility',
   'delete',
 ];
+
+/** The line with its first letter a capital. */
+const capitalised = (line: string) => line[0].toUpperCase() + line.slice(1);
 
 /** "Privacy policy, Terms and Refund policy". */
 const listed = (names: string[]) =>
@@ -231,8 +234,6 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     id === user.id ? 'you' : (memberNames.get(id) ?? 'a teammate');
   const people = memberNames.size;
   const team = people > 1;
-  const named = roleName(role, isOwner);
-  const yourRole = /^[AEIOU]/.test(named) ? `an ${named}` : `a ${named}`;
 
   return (
     <>
@@ -382,8 +383,8 @@ export default async function SettingsPage({ params, searchParams }: Props) {
           >
             <p className="m-0">
               {team
-                ? `You’re ${isOwner ? 'the owner' : yourRole.toLowerCase()} of this page. Admins look after everything but deleting the page, editors change and publish it, and viewers look without changing anything.`
-                : 'Only you work on this page. Invite someone to help: admins look after everything but deleting the page, editors change and publish it, and viewers look without changing anything.'}
+                ? `You’re ${aRole(role, isOwner)} of this page. ${capitalised(ROLES_IN_A_LINE)}.`
+                : `Only you work on this page. Invite someone to help: ${ROLES_IN_A_LINE}.`}
             </p>
             <SiteSettingButton tab="users">
               {team ? 'Teammates and invitations' : 'Invite a teammate'}

@@ -16,6 +16,7 @@ import {
   NOT_OWNER,
   OWNER,
   ROLE_GRANTS,
+  aRole,
   roleName,
   WHO_CAN,
 } from './permissions.ts';
@@ -101,6 +102,14 @@ test('a role made in the console gets exactly its permissions and keeps its name
   assert.equal(roleName('shop-helper'), 'shop-helper');
   assert.equal(roleName('editor'), 'Editor');
   assert.equal(roleName('admin', true), 'Owner');
+});
+
+test('a role reads in a sentence with its article, the owner as the owner', () => {
+  assert.equal(aRole('admin'), 'an admin');
+  assert.equal(aRole('editor'), 'an editor');
+  assert.equal(aRole('viewer'), 'a viewer');
+  assert.equal(aRole('admin', true), 'the owner');
+  assert.equal(aRole('shop-helper'), 'a shop-helper');
 });
 
 test('every action has a line saying who can', () => {
