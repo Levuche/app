@@ -335,7 +335,18 @@ what's my link. Visits and clicks join as a fourth with #27.
   `none` and a test reads the `::before` mask instead; then "A picture", with
   `[data-page-picture]` holding "Pick one of ours" (`[data-ready-pictures]`,
   `BACKGROUND_PICTURES`), the upload, "Page colour over it" and "Which part
-  shows"), a font (`DESIGN_FONTS`: four single fonts, then four pairs whose
+  shows"; then "Your own layers" (C10, ui's `layers`), whose list is
+  `[data-page-layers]`: `SettingsFields` with ui's
+  `BACKGROUND_LAYERS_SETTING` and values `{ type: 'layers', layers }`,
+  inside `PictureUploads.Provider` from the panel's `upload`. Every change
+  goes through `withPageLayers` (read like a saved theme, then
+  `fitBackground`, which makes ui's layers gentler until words read); an
+  empty list is Plain. The ready-made "A glow with dots" (`dots-glow`) is
+  such a list: `designPageBackground` calls dots then one glow with no own
+  colours `dots-glow`, any other list `layers`, and `startingLayers` opens
+  "Your own layers" from the list it has, dots over its picture, or
+  `dots-glow`. Keep new preset labels from starting with an existing one's
+  name: e2e picks them by `/^Name/`), a font (`DESIGN_FONTS`: four single fonts, then four pairs whose
   `display` goes on names and headings over plain words; `withFont` always
   sets `displayFont`, to the pair's or the same font, since `designTheme`
   lays the design over its look and a look's own display font, like
@@ -377,8 +388,8 @@ what's my link. Visits and clicks join as a fourth with #27.
   `withLook` and `withLookColors` forget it. Keeping the exact colour on
   any page (a border doing the contrast work) needs ui's buttons first. The page background is
   `SiteTheme.background` (ui 0.8.0): `readDesign` keeps glow, gradient,
-  pattern and picture through ui's `cleanPageBackground`, a picture only
-  on https or uploaded here (`isPictureAddress` in `src/lib/pictures.ts`,
+  pattern, picture and layers through ui's `cleanPageBackground`, a picture
+  (a layer's too, through `keptLayers`) only on https or uploaded here (`isPictureAddress` in `src/lib/pictures.ts`,
   the same test a block's picture field passes). The panel uploads through
   the editor's `pictureUploader` (field name `background`, 2000px) and the
   shared `PictureUpload` button (`settings/picture.tsx`, re-exported from

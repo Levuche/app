@@ -346,7 +346,11 @@ with the shades the page uses (`buttons_shown_as`, `links_shown_as`), as
 the Design tab says under the field (#247). Only the tab's
 choices are taken: anything else is `invalid_arguments` and nothing is
 saved (`readDesign` alone would drop it quietly). A background picture must
-be one the site keeps, as for sections. A call that changes nothing isn't
+be one the site keeps, as for sections. `background: 'layers'` takes
+`background_layers`, the front layer first, in the schema of ui's
+`BACKGROUND_LAYERS_SETTING` (patterns, glows in any corner or the centre,
+a gradient and one picture, up to six); a picture among them must be one
+the site keeps too, and `get_design` answers with the list as drawn. A call that changes nothing isn't
 listed as a change.
 
 The policy tools (`src/lib/agent/policy-tools.ts`) do what the Policies
