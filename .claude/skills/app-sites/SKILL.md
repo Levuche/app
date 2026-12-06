@@ -179,13 +179,22 @@ without keeping any of these.
 
 ## Page stats (#167)
 
-Doc: `docs/SITES.md` "Page stats". Recording only today. **What comes
-next is planned in `docs/ANALYTICS.md`** (parent #455): visit sources
-(schema v2, blobs 6 to 20), link clicks by `ping`, the SQL API reader and
-nightly D1 totals, the Stats tab and the staff view. Read it before
-changing `stats.ts`, the point shape or the CSP, and keep it true in the
-same pull request.
+Doc: `docs/SITES.md` "Page stats". **The plan is `docs/ANALYTICS.md`**
+(parent #455). Read it before changing `stats.ts`, the point shape or the
+CSP, and keep it true in the same pull request.
 
+- Schema v2 is built (#456, #458): `record(dataset, kind, request, visit,
+{ by, source?, link? })` writes 20 blobs and `[version, 0]`. Build the
+  blobs only through `pointBlobs`, so every kind keeps the same order.
+- Who counts: `isPerson(request)` (robots, previews, prefetch headers,
+  script clients out) and `isCounted` (also not opted out by `Sec-GPC: 1`
+  or `DNT: 1`). A short link's D1 total uses `isPerson`; every point uses
+  `isCounted`.
+- Levuche's own `?lv=self` / `?lv=qr` markers come from
+  `src/lib/visit-marks.ts` (`ownVisitHref`, `markedAddress`); never put
+  them on an address a creator copies.
+- Webmail hosts (`mail.google.com`) are matched before search, or they'd
+  read as `search`.
 - Binding `PAGE_STATS` in `sites/wrangler.jsonc`: dataset
   `levuche_page_stats`, and `levuche_page_stats_dev` under `env.dev`
   (bindings aren't inheritable, so env.dev repeats it). Cloudflare makes

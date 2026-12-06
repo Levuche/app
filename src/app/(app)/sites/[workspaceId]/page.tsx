@@ -25,6 +25,7 @@ import { sellingRecords } from '@/lib/selling/records';
 import { site as levuche } from '@/lib/site';
 import { SITE_STATUS } from '@/lib/site-status';
 import { database, getSite, purgeOldSites, SITE_EDIT } from '@/lib/sites';
+import { ownVisitHref } from '@/lib/visit-marks';
 import { setSiteOffline } from './actions';
 import { BillingHoldNotice } from './billing-hold-notice';
 import { DeletedSite } from './deleted-site';
@@ -304,7 +305,7 @@ export default async function SitePage({ params, searchParams }: Props) {
               <p className="text-lead m-0 font-semibold break-all">
                 {live ? (
                   <a
-                    href={`https://${address}`}
+                    href={ownVisitHref(address)}
                     target="_blank"
                     rel="noopener"
                     className="text-lv-link underline-offset-4 hover:underline"

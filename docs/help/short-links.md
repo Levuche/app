@@ -35,7 +35,13 @@ found.
 ## Clicks
 
 Each link shows how many times it was opened. Visits from the robots that
-apps send to preview a link aren't counted.
+apps send to preview a link, and from scripts, aren't counted.
+
+Levuche also notes where each click came from, such as Instagram, TikTok
+or a scan of the QR code (the code you download carries a small marker,
+so scans are told apart; the link you copy doesn't). Those sources show
+in your page's Stats once it's out. Visitors whose browser asks not to be
+tracked are still sent on and still in the total, but with no source.
 
 ## If something goes wrong
 

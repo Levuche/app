@@ -46,6 +46,7 @@ import {
   type SellingCheck,
 } from '@/lib/selling/gates';
 import { addOnFor, database, getSite, SITE_EDIT } from '@/lib/sites';
+import { ownVisitHref } from '@/lib/visit-marks';
 import { buyAddOn } from '../buy-actions';
 import { publishSite } from './actions';
 import { PolicyPins } from '../policies/policy-pins';
@@ -242,7 +243,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
             </h2>
             <p className="text-lead m-0 font-semibold break-all">
               <a
-                href={`https://${address}`}
+                href={ownVisitHref(address)}
                 target="_blank"
                 rel="noopener"
                 className={link}

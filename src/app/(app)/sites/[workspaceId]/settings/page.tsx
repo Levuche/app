@@ -1,6 +1,6 @@
 import { TrackedSubmit } from '@/components/tracked-submit';
 import { TrackOutcome } from '@/components/track-outcome';
-import { isSafeHref, qrEncode, qrSvg } from '@levuche/ui';
+import { isSafeHref } from '@levuche/ui';
 import type { Metadata } from 'next';
 import { PowerIcon } from '@/components/app-icons';
 import { GuideLink } from '@/components/guide-link';
@@ -21,6 +21,7 @@ import { shortLinkStore } from '@/lib/short-link-store';
 import { clicksText, shortLinkAddress } from '@/lib/short-links';
 import { appUrl } from '@/lib/site';
 import { database, getSite, listAddOns, SITE_EDIT } from '@/lib/sites';
+import { qrDataAddress } from '@/lib/qr-codes';
 import { setSiteOffline } from '../actions';
 import { ChangeHandle } from '../change-handle';
 import { DeleteSite } from '../delete-site';
@@ -189,12 +190,9 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   // encoder to the browser.
   const links = shortLinks.map((link) => {
     const at = shortLinkAddress(address, link.name);
-    const svg = qrSvg(qrEncode(at), { title: at });
-    return {
-      ...link,
-      address: at,
-      qr: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
-    };
+    // The code carries ?lv=qr, so a scan is told from a typed visit (#458);
+    // Copy keeps the plain address.
+    return { ...link, address: at, qr: qrDataAddress(at) };
   });
   const clicks = links.reduce((sum, link) => sum + link.clicks, 0);
 
