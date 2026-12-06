@@ -77,12 +77,68 @@ your page colour so words stay readable.
 - It never gets so light that words are hard to read.
 - Pick another background and back, and your picture is still there.
 
-## Font
+## Fonts and text size
 
-Choose **Plain**, **Rounded**, **Book** or **Code** for everything, or a
-pair, like **Heavy and plain**: the first for your name and headings, over
-plain words that read well small. Each tile shows its letters in that font. Every font is one your
-visitors' phones and computers already have, so your page loads fast.
+- **Headings**: a font for your name and headings, or **Same as words**.
+- **Words**: a font for everything else.
+- **Text size**: **Compact**, **Normal** or **Large**. Sizes follow your
+  visitors' own text size, so zooming in still works.
+
+The fonts under **On every device** are ones your visitors' phones and
+computers already have, so your page loads fast. A section can have its own
+heading font too, under **Style**.
+
+To use your own font, choose a WOFF2, WOFF, TTF or OTF file under 2 MB
+under **Your own fonts**, give it a name, pick its weight and press **Add
+the font**. Add a file for each weight and style, or one variable font for
+every weight. Only upload a font you're allowed to use on the web.
+
+## Movement
+
+- **How sections appear**: **Already there** (the default), **Fade in**,
+  **Rise**, or **One after another**, where your sections rise in from the
+  top down. It plays once as your page opens, in under a second and a half.
+  A section with its own **When it appears** keeps that one.
+- **Links and cards under the pointer**: **Lift**, **Deepen the colour**,
+  **Zoom the picture**, **Glow** or **Stay still**. Each look comes with
+  one; pick another and it stays until you pick a new look. A section can
+  pick its own under **Under the pointer**.
+- Nothing moves for visitors who ask their phone or computer for less
+  motion.
+
+## Size and spacing
+
+Set, in pixels, for every page:
+
+- **Content width**: how wide your page grows on a big screen. About 480
+  makes a narrow column of links, 1152 or more a wide portfolio. Phones
+  always use their whole width.
+- **Space between sections**: small for a tight page, large for an airy
+  one.
+- **Card corners** and **Button corners**: exactly how round they are, 0
+  for square. These replace the look's corners, and a section with its own
+  corners keeps them.
+
+Each slider starts at your page's usual size. **Back to the usual sizes**
+puts them all back. Width and spacing stay when you choose another look;
+exact corners go back to the new look's.
+
+## Custom style
+
+For what no setting covers, write your own CSS under **Custom style**,
+like `h2 { letter-spacing: -0.02em }`. It applies to every page; `body`
+or `&` means the page itself. A section has its own box too, under its
+**More** tab, for CSS on that section alone, which wins over the page's.
+
+Your CSS stays inside your page: it never changes the editor, the
+Buildbase bar or another page. To keep your visitors safe, a few things
+are refused: pictures or fonts from other sites (`url()`, `@import`,
+`@font-face`), escapes like `\75`, nested rules, `position: fixed`, and
+anything aimed outside your page or section. When you leave the box, it
+lists what to change, line by line, and nothing of it shows until it's
+right. **Publish** waits for it too.
+
+A page can hold 10,000 characters of custom style, a section 2,000.
 
 ## Layout on tablets and computers
 
@@ -97,5 +153,7 @@ everything is one column.
   this page. Ask an admin to make you an editor.
 - **"This picture is too big"** or **"couldn't be opened"**: use a JPEG, PNG
   or WebP picture under 5 MB.
+- **"This file isn't a font that can be used"** or **"This font is too
+  big"**: use a WOFF2, WOFF, TTF or OTF font under 2 MB.
 - **Your live page still looks the same**: changes go live when you
   [publish](publishing.md).

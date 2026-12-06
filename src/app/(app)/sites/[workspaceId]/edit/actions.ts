@@ -17,6 +17,11 @@ import {
   MAX_PICTURE_BYTES,
   SITE_STORAGE_BYTES,
 } from '@/lib/pictures';
+import {
+  ANSWERS_MANAGE,
+  formWebhookChanged,
+  WEBHOOK_NOT_ALLOWED,
+} from '@/lib/forms';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
 
 /*
@@ -33,7 +38,7 @@ async function editableStore(workspaceId: string) {
   const { site, can } = await getSite(workspaceId);
   if (!can(SITE_EDIT)) return null;
   const store = siteStore(await database(), { workspaceId });
-  return { site, store };
+  return { site, store, can };
 }
 
 /** Adds a block of `type` at the end of the page. */
@@ -78,6 +83,12 @@ export async function saveBlock(
     : undefined;
   if (!current || current.type !== type || typeof savedAt !== 'string')
     return { error: 'This section is gone. Reload to see the latest.' };
+  // Answers sent on to a webhook leave Levuche: owner and admins only.
+  if (
+    formWebhookChanged(type, current.props, saved) &&
+    !edit.can(ANSWERS_MANAGE)
+  )
+    return { error: WEBHOOK_NOT_ALLOWED };
   const result = await edit.store.updateBlockIf(blockId, saved, savedAt);
   if (result.ok) return { ok: result.updatedAt };
   return {

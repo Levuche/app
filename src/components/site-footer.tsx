@@ -1,4 +1,5 @@
 import { CreatorFooter, isSafeHref } from '@levuche/ui';
+import { footerProps, readFooter } from '@/lib/footer';
 import { customLinks, legalLinks, levucheLegal } from '@/lib/legal';
 import { footerPolicyLinks, type ShownPolicy } from '@/lib/policy-pins';
 import { levucheLink, type LevucheLinkSlot } from '@/lib/sharing';
@@ -16,7 +17,8 @@ const legalSlot = (href: string): LevucheLinkSlot => {
 
 /**
  * The foot of a creator's page (#10), drawn with @levuche/ui's
- * CreatorFooter: the creator's own policies first, as footerPolicyLinks
+ * CreatorFooter: the creator's own footer first (C13, readFooter: small
+ * links, copyright and credits, kept in `legal`), then their own policies, as footerPolicyLinks
  * orders them (each kind written or linked, then other written pages, then
  * links to other pages of their own), then, in small print
  * beside "Made with Levuche", Levuche's own Terms, Privacy and Cookie
@@ -55,6 +57,7 @@ export function SiteFooter({
     handle ? levucheLink(href, slot, handle) : href;
   return (
     <CreatorFooter
+      {...footerProps(readFooter(legal), base)}
       links={footerPolicyLinks(
         policies,
         legalLinks(legal, isSafeHref),

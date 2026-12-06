@@ -36,6 +36,8 @@ One matrix for every page; no per-page changes.
 | Page     | Open the page, draft, preview, versions, traffic stats; copy short links, QR and an existing private preview link                                           |   ✓   |   ✓   |   ✓    |   ✓    | membership                 |
 | Page     | Edit sections, design, brand, policies, short links, sharing, search, tag links, more pages; add a selling section to the draft; ask the team to look again |   ✓   |   ✓   |   ✓    |        | `app:site:edit`            |
 | Page     | Publish, roll back, schedule a publish, private preview link on, renew, off                                                                                 |   ✓   |   ✓   |   ✓    |        | `app:site:publish`         |
+| Page     | Fonts for headings and words, a text size, a font file uploaded (Design tab, Style, agents' `set_design` and `upload_font`)                                 |   ✓   |   ✓   |   ✓    |        | `app:site:edit`            |
+| Page     | Open an uploaded font file at `/fonts/<id>`: public, with an unguessable address, as live pages load it                                                     |   ✓   |   ✓   |   ✓    |   ✓    | none (public, as pictures) |
 | Page     | Name and picture                                                                                                                                            |   ✓   |   ✓   |        |        | `workspace:settings:edit`  |
 | Page     | Address, own domain, take down and put back, read-only API keys                                                                                             |   ✓   |   ✓   |        |        | `app:site:manage`          |
 | Page     | Delete, bring back                                                                                                                                          |   ✓   |       |        |        | owner (`isOwner`)          |
@@ -45,8 +47,8 @@ One matrix for every page; no per-page changes.
 | Selling  | Connect the Stripe account that gets paid, accept Seller terms                                                                                              |   ✓   |       |        |        | owner (`isOwner`)          |
 | Selling  | Put on sale, prices, discounts, selling settings, refunds, cancel a membership, charge a balance, ship, deliver                                             |   ✓   |   ✓   |        |        | `workspace:selling:manage` |
 | Selling  | See sales, orders, buyers, members, students, bookings, payouts, revenue                                                                                    |   ✓   |   ✓   |        |        | `workspace:selling:view`   |
-| Audience | See the inbox and subscribers                                                                                                                               |   ✓   |   ✓   |        |        | `app:audience:view`        |
-| Audience | Export, email subscribers, send sign-ups on                                                                                                                 |   ✓   |   ✓   |        |        | `app:audience:manage`      |
+| Audience | See the inbox, subscribers and form answers                                                                                                                 |   ✓   |   ✓   |        |        | `app:audience:view`        |
+| Audience | Export, email subscribers, send sign-ups on, send form answers to a webhook                                                                                 |   ✓   |   ✓   |        |        | `app:audience:manage`      |
 | Team     | See names and roles                                                                                                                                         |   ✓   |   ✓   |   ✓    |   ✓    | `workspace:members:view`   |
 | Team     | See emails and pending invitations                                                                                                                          |   ✓   |   ✓   |        |        | `workspace:members:invite` |
 | Team     | Invite any role, resend, withdraw, change roles, remove anyone but the owner                                                                                |   ✓   |   ✓   |        |        | `workspace:members:*`      |
@@ -55,6 +57,12 @@ One matrix for every page; no per-page changes.
 
 Notices follow the same lines (#443): money and audience notices go to the
 owner and admins only.
+
+Form answers (C7) are audience: the Answers tab shows editors and viewers
+one line saying who can, `list_form_answers` refuses them, and a form's
+webhook is set or changed only with `app:audience:manage` (editors build
+the form and its questions with `app:site:edit`). Each answer's email goes
+to the page's admins.
 
 ## How the code checks
 

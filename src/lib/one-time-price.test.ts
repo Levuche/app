@@ -1,6 +1,6 @@
 // B1: a membership card with its period cleared shows no "/ month", so a
-// one-time price reads right, while a card that never set one, or set its
-// own, draws as it always has. Run with `npm test`.
+// one-time price reads right. Since ui #228 a card that never set a period
+// shows none either; one with its own period draws it. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../test/load-ui.ts';
@@ -8,7 +8,7 @@ import '../test/load-ui.ts';
 const { MembershipCard } = await import('@levuche/ui');
 const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
-const { blockPanel, readyProps, settingsProblems, unsetShows } =
+const { blockPanel, keepsEmpty, readyProps, settingsProblems, unsetShows } =
   await import('./blocks.ts');
 
 const CARD = {
@@ -34,10 +34,11 @@ const words = (html: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-test('a card that never set a period still shows "/ month", as before', () => {
+test('a card that never set a period shows none (ui #228)', () => {
   const html = drawn(CARD);
-  assert.match(words(html), /\$49 \/ month/);
-  // The same page as before this change, tag for tag.
+  assert.match(words(html), /\$49/);
+  assert.doesNotMatch(words(html), /month/);
+  // Drawn as the ui draws it, tag for tag.
   assert.equal(html, renderToStaticMarkup(createElement(MembershipCard, CARD)));
 });
 
@@ -76,13 +77,16 @@ test('an agent may send an empty period, and other text settings stay strict', (
   );
 });
 
-test('the editor box shows "month" until the period is typed in or cleared', () => {
+test('the editor box starts empty, and an empty period is kept', () => {
   const field = blockPanel('membership-card')!.settings.find(
     (one) => one.name === 'period'
   );
   assert.ok(field);
-  assert.equal(unsetShows(field), 'month');
+  // Left out, the card shows no period, so the box claims none (ui #228).
+  assert.equal(unsetShows(field), undefined);
+  assert.equal(keepsEmpty(field), true);
   assert.match(field.help ?? '', /one-time price/);
+  assert.match(field.help ?? '', /month/);
   // No other setting of the card fills itself this way.
   const others = blockPanel('membership-card')!.settings.filter(
     (one) => one.name !== 'period'

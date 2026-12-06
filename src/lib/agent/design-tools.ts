@@ -1,6 +1,8 @@
 // The tools an AI agent changes a site's design and page settings with
 // (docs/AGENTS.md): the Design tab's choices (a ready-made look, light or
-// dark, two colours, a font, a page background), a page's layout on bigger
+// dark, two colours, fonts for words and headings, a text size, a page
+// background, fonts the creator uploads, sizes and spacing, how the page
+// moves, the site's own custom style), a page's layout on bigger
 // screens, and the search and sharing words. Each one does what the editor
 // does, through the same helpers in src/lib/design.ts, and checks strictly:
 // a value the editor doesn't offer is an error the agent can fix. All of it
@@ -11,21 +13,50 @@ import {
   McpToolError,
   type McpToolContext,
 } from '@buildbase/sdk/mcp';
-import { SITE_LOOK_NAMES, SITE_LOOKS, type SiteLookName } from '@levuche/ui';
+import {
+  BACKGROUND_LAYERS_SETTING,
+  MAX_CORNER_RADIUS,
+  MAX_PAGE_WIDTH,
+  MAX_SECTION_GAP,
+  MAX_SITE_CSS,
+  MIN_PAGE_WIDTH,
+  settingsToJsonSchema,
+  SITE_FONTS,
+  SITE_LOOK_NAMES,
+  SITE_LOOKS,
+  SITE_TEXT_SIZES,
+  type BackgroundLayer,
+  type SiteLookName,
+  type SiteTextSize,
+} from '@levuche/ui';
+import { styleProblems } from '../custom-style.ts';
 import type { AgentChange } from '../db.ts';
 import {
+  DESIGN_ENTRANCES,
   DESIGN_FONTS,
+  DESIGN_HOVERS,
   DESIGN_SCHEMES,
+  designBodyFont,
   designColors,
+  designEntrance,
+  designHover,
   designFont,
+  designLayers,
+  designFontChoices,
+  designHeadingFont,
   designPageBackground,
   designPicture,
   designScheme,
+  designSizing,
+  type SizingKey,
+  designTextSize,
+  fontRoom,
   GLOW_CORNERS,
   glowCorner,
   GRADIENT_ANGLES,
   gradientAngle,
   hasOwnColors,
+  ownFontNames,
   PAGE_BACKGROUNDS,
   type PageDesign,
   PICTURE_COVERS,
@@ -36,23 +67,49 @@ import {
   pickedAccent,
   withAccent,
   withBackground,
+  withBodyFont,
+  withEntrance,
+  withCustomCss,
   withFont,
   withGlowCorner,
   withGradientAngle,
+  withHeadingFont,
+  withHover,
   withLook,
   withLookColors,
   withPageBackground,
+  withPageLayers,
   withPagePicture,
   withPictureCover,
   withPicturePosition,
   withScheme,
+  withSizing,
+  withOwnFont,
+  withTextSize,
 } from '../design.ts';
-import { fileUrl, isFileId, keptFiles } from '../files.ts';
+import {
+  fileUrl,
+  isFileId,
+  keepFont,
+  keptFiles,
+  sweepFiles,
+} from '../files.ts';
+import { cleanFontName, fontFace } from '../font-faces.ts';
+import {
+  FONT_WEIGHTS,
+  type FontWeightId,
+  MAX_FONT_BYTES,
+  MAX_SITE_FONTS,
+} from '../fonts.ts';
+import { megabytes, SITE_STORAGE_BYTES } from '../pictures.ts';
+import { pictureBytes } from './picture-tool.ts';
 import { PAGE_FRAMES, type PageFrame } from '../page-layout.ts';
 import {
+  barColorHex,
   cleanShareText,
   MAX_SHARE_DESCRIPTION,
   MAX_SHARE_TITLE,
+  type SharingLook,
 } from '../sharing.ts';
 import { appUrl } from '../site.ts';
 import {
@@ -83,6 +140,12 @@ const CHOICES = {
   })),
   schemes: DESIGN_SCHEMES.map(({ id, hint }) => ({ scheme: id, shows: hint })),
   fonts: DESIGN_FONTS.map(({ id, label }) => ({ font: id, name: label })),
+  font_list: SITE_FONTS.map(({ id, label, kind }) => ({
+    font: id,
+    name: label,
+    kind,
+  })),
+  text_sizes: [...SITE_TEXT_SIZES],
   backgrounds: [
     ...PAGE_BACKGROUNDS.map(({ id, hint }) => ({
       background: id,
@@ -92,6 +155,11 @@ const CHOICES = {
       background: 'picture',
       shows:
         'A picture behind every section, under a layer of the page colour. Send it as picture.',
+    },
+    {
+      background: 'layers',
+      shows:
+        'Your own list of layers, such as dots over a glow from one corner. Send them as background_layers, the front one first.',
     },
   ],
   picture_covers: PICTURE_COVERS.map(({ id, label }) => ({
@@ -104,6 +172,42 @@ const CHOICES = {
     name: label,
   })),
   glow_corners: ids(GLOW_CORNERS),
+  sizing: {
+    page_width: {
+      min: MIN_PAGE_WIDTH,
+      max: MAX_PAGE_WIDTH,
+      shows:
+        'How wide the page grows on a big screen, in px: about 480 for a narrow link column, 1152 or more for a wide portfolio. Phones use their whole width. null is the usual: 576 for one column, 1152 beside a profile.',
+    },
+    section_gap: {
+      min: 0,
+      max: MAX_SECTION_GAP,
+      shows:
+        'The space between sections, in px. null is the usual: 24 in one column, 16 beside a profile.',
+    },
+    card_corners: {
+      min: 0,
+      max: MAX_CORNER_RADIUS,
+      shows:
+        'Exactly how round cards and tiles are, in px, over the look’s corner shape. A section with its own corners keeps them. null follows the look.',
+    },
+    button_corners: {
+      min: 0,
+      max: MAX_CORNER_RADIUS,
+      shows:
+        'Exactly how round buttons are, in px, over the look’s button shape. null follows the look (often fully round).',
+    },
+  },
+  entrances: DESIGN_ENTRANCES.map(({ id, hint }) => ({
+    entrance: id,
+    shows: hint,
+  })),
+  hovers: DESIGN_HOVERS.map(({ id, hint }) => ({ hover: id, shows: hint })),
+  custom_css: {
+    max_length: MAX_SITE_CSS,
+    shows:
+      'The site’s own CSS (custom style), for what no setting covers, as h2 { letter-spacing: -0.02em }. It is scoped to the page: body, :root or & mean the page itself, and it never reaches the editor. Plain properties, @media, @supports, @container and @keyframes are allowed. url(), image-set(), attr(), @import, @font-face, nested rules, escapes, position: fixed and anything outside the page are refused, so no picture, font or script loads from another site. A section’s own customCss (in set_section) wins over this.',
+  },
   layouts: [
     {
       layout: 'beside',
@@ -137,6 +241,21 @@ function designAnswer(design: PageDesign) {
     look: design.look ?? null,
     scheme,
     font: designFont(design) ?? null,
+    body_font: designBodyFont(design) ?? null,
+    heading_font: designHeadingFont(design),
+    text_size: designTextSize(design),
+    own_fonts: ownFontNames(design).map((name) => ({
+      name,
+      files: (design.fonts ?? [])
+        .filter((face) => face.family === name)
+        .map((face) => ({
+          weight:
+            face.weight === face.weightTo
+              ? face.weight
+              : `${face.weight} to ${face.weightTo}`,
+          style: face.style ?? 'normal',
+        })),
+    })),
     colours:
       scheme === 'auto'
         ? { light: colours('light'), dark: colours('dark') }
@@ -154,8 +273,50 @@ function designAnswer(design: PageDesign) {
       ? { gradient_angle: gradientAngle(design) }
       : {}),
     ...(glowCorner(design) ? { glow_corner: glowCorner(design) } : {}),
+    sizing: Object.fromEntries(
+      SIZING_FIELDS.map(([field, key]) => [
+        field,
+        designSizing(design)[key] ?? null,
+      ])
+    ),
+    ...(designLayers(design)
+      ? { background_layers: designLayers(design) }
+      : {}),
+    entrance: designEntrance(design),
+    hover: designHover(design),
+    custom_css: design.customCss ?? null,
   };
 }
+
+/** set_design's sizing fields and the design's keys they set (C18). */
+const SIZING_FIELDS = [
+  ['page_width', 'width', MIN_PAGE_WIDTH, MAX_PAGE_WIDTH],
+  ['section_gap', 'sectionGap', 0, MAX_SECTION_GAP],
+  ['card_corners', 'radius', 0, MAX_CORNER_RADIUS],
+  ['button_corners', 'buttonRadius', 0, MAX_CORNER_RADIUS],
+] as const satisfies readonly (readonly [string, SizingKey, number, number])[];
+
+/** The pictures in a list of layers. */
+const layerPictures = (layers: unknown): string[] =>
+  Array.isArray(layers)
+    ? layers.flatMap((layer) =>
+        layer?.type === 'image' && typeof layer.src === 'string'
+          ? [layer.src]
+          : []
+      )
+    : [];
+
+/** set_design's background_layers, as the Design tab's layer list. */
+const LAYERS_SCHEMA = {
+  ...settingsToJsonSchema([BACKGROUND_LAYERS_SETTING], {
+    notes: {
+      picture:
+        'Only a picture this site already has: an address from upload_picture.',
+    },
+  }).properties?.layers,
+  description:
+    'With background layers: the layers, the front one first. Up to six, with one picture. Words are kept readable on them.',
+};
 
 /** Notes the change for the Publish screen, as made by this agent. */
 async function noteChange(
@@ -196,7 +357,7 @@ export const getDesign = defineMcpTool<never, AgentContext>({
   name: 'get_design',
   title: 'Read a site’s design',
   description:
-    'Reads the site’s design as the editor’s Design tab shows it (look, light or dark, font, colours, page background), each page’s layout, the home page’s search and sharing words, and every choice set_design, set_page_layout and set_sharing take.',
+    'Reads the site’s design as the editor’s Design tab shows it (look, light or dark, fonts, text size, colours, page background, how sections appear and what links do under the pointer, page width, space between sections and exact corners), each page’s layout, the site’s search and sharing words, sharing picture, browser bar colour and icon, and every choice set_design, set_page_layout and set_sharing take.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -208,9 +369,10 @@ export const getDesign = defineMcpTool<never, AgentContext>({
   async execute(input, ctx) {
     const { site_id } = inputOf(input, ['site_id']);
     const site = await openSite(ctx, site_id);
-    const [theme, pages] = await Promise.all([
+    const [theme, pages, look] = await Promise.all([
       site.store.theme(site.site.id),
       site.store.pages(site.site.id),
+      site.store.sharingLook(site.site.id),
     ]);
     const home = pages.find((page) => page.isHome);
     return {
@@ -227,6 +389,9 @@ export const getDesign = defineMcpTool<never, AgentContext>({
         title: home?.shareTitle ?? null,
         description: home?.shareDescription ?? null,
         tag_links: site.site.tagLinks,
+        picture: look?.picture ?? null,
+        bar_color: look?.barColor ?? null,
+        icon: look?.icon ?? null,
       },
       choices: CHOICES,
     };
@@ -237,7 +402,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
   name: 'set_design',
   title: 'Change a site’s design',
   description:
-    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, font and shapes, so send look first and colours after if you want both. Colours stay readable: words are moved just enough to read on them. Saved in the draft; the creator publishes. Call get_design for the choices.',
+    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, fonts, shapes and hover; colours and fonts sent with it go over it, so send hover after look if you want both. entrance (how sections appear as the page opens) stays across looks; it and hover are always still for visitors who ask for less motion. page_width and section_gap stay across looks; card_corners and button_corners are cleared by a new look, so send them with or after it. Colours stay readable: words are moved just enough to read on them. custom_css is the site’s own CSS, checked and scoped to the page: one with anything to change is refused with each line to change. Saved in the draft; the creator publishes. Call get_design for the choices.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -248,7 +413,28 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         enum: ids(DESIGN_SCHEMES),
         description: 'Light, dark, or as each visitor’s device is set (auto).',
       },
-      font: { type: 'string', enum: ids(DESIGN_FONTS) },
+      font: {
+        type: 'string',
+        enum: ids(DESIGN_FONTS),
+        description:
+          'A ready font or pair, as before. body_font and heading_font pick each on its own.',
+      },
+      body_font: {
+        type: 'string',
+        description:
+          'The font for words: a font from get_design’s font_list, or the name of one of own_fonts.',
+      },
+      heading_font: {
+        type: ['string', 'null'],
+        description:
+          'The font for headings, as body_font takes it. null puts headings back on the font for words.',
+      },
+      text_size: {
+        type: 'string',
+        enum: [...SITE_TEXT_SIZES],
+        description:
+          'The size of all words on the page. Normal is every page’s own; sizes follow the visitor’s own text size.',
+      },
       buttons_and_links: {
         type: 'string',
         description:
@@ -270,8 +456,9 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       },
       background: {
         type: 'string',
-        enum: [...ids(PAGE_BACKGROUNDS), 'picture'],
+        enum: [...ids(PAGE_BACKGROUNDS), 'picture', 'layers'],
       },
+      background_layers: LAYERS_SCHEMA,
       picture: {
         type: 'string',
         description:
@@ -284,6 +471,52 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         enum: GRADIENT_ANGLES.map((one) => one.angle),
       },
       glow_corner: { type: 'string', enum: ids(GLOW_CORNERS) },
+      page_width: {
+        type: ['integer', 'null'],
+        minimum: MIN_PAGE_WIDTH,
+        maximum: MAX_PAGE_WIDTH,
+        description:
+          'How wide the page’s content grows on a big screen, in px, for every page: about 480 for a narrow link column, 1152 or more for a wide portfolio. Phones use their whole width. null goes back to the usual width.',
+      },
+      section_gap: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        maximum: MAX_SECTION_GAP,
+        description:
+          'The space between sections, in px: small for a tight page, large for an airy one. null goes back to the usual gap.',
+      },
+      card_corners: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        maximum: MAX_CORNER_RADIUS,
+        description:
+          'Exactly how round cards and tiles are, in px (0 is square), over the look’s corner shape. null follows the look again.',
+      },
+      button_corners: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        maximum: MAX_CORNER_RADIUS,
+        description:
+          'Exactly how round buttons are, in px (0 is square). null follows the look’s button shape again.',
+      },
+      entrance: {
+        type: 'string',
+        enum: ids(DESIGN_ENTRANCES),
+        description:
+          'How the page’s sections appear as it opens: none, fade, rise, or stagger (one after another, top to bottom). Once, in under a second and a half. A section with its own look motion keeps it.',
+      },
+      hover: {
+        type: 'string',
+        enum: ids(DESIGN_HOVERS),
+        description:
+          'What links and linked cards do under the pointer and on tap: lift, tint, zoom (the picture grows), glow or none. A section’s look hover wins over it.',
+      },
+      custom_css: {
+        type: ['string', 'null'],
+        maxLength: MAX_SITE_CSS,
+        description:
+          'The site’s own CSS for every page (custom style), replacing any before, for what no setting covers: as h2 { letter-spacing: -0.02em }. Scoped to the page: body, :root or & mean the page itself. url(), image-set(), attr(), @import, @font-face, nested rules, escapes, position: fixed and selectors outside the page are refused. null or an empty string takes it off. Stays across looks.',
+      },
     },
     required: ['site_id'],
     additionalProperties: false,
@@ -301,16 +534,27 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'look',
       'scheme',
       'font',
+      'body_font',
+      'heading_font',
+      'text_size',
       'buttons_and_links',
       'page',
       'version',
       'own_colours',
       'background',
       'picture',
+      'background_layers',
       'picture_cover',
       'picture_position',
       'gradient_angle',
       'glow_corner',
+      'page_width',
+      'section_gap',
+      'card_corners',
+      'button_corners',
+      'entrance',
+      'hover',
+      'custom_css',
     ]);
     const site = await openSite(ctx, sent.site_id, true);
     const before = readDesign(await site.store.theme(site.site.id));
@@ -331,6 +575,14 @@ export const setDesign = defineMcpTool<never, AgentContext>({
     check(
       !has('font') || oneOf(ids(DESIGN_FONTS), sent.font),
       'font is one of get_design’s fonts.'
+    );
+    check(
+      !(has('font') && (has('body_font') || has('heading_font'))),
+      'Send font, or body_font and heading_font, not both.'
+    );
+    check(
+      !has('text_size') || oneOf(SITE_TEXT_SIZES, sent.text_size),
+      'text_size is compact, normal or large.'
     );
     for (const key of ['buttons_and_links', 'page'] as const)
       check(
@@ -354,13 +606,58 @@ export const setDesign = defineMcpTool<never, AgentContext>({
     );
     check(
       !has('background') ||
-        oneOf([...ids(PAGE_BACKGROUNDS), 'picture'], sent.background),
+        oneOf([...ids(PAGE_BACKGROUNDS), 'picture', 'layers'], sent.background),
       'background is one of get_design’s backgrounds.'
     );
     check(
       (sent.background === 'picture') === has('picture'),
       'Send a picture with background picture, and only then.'
     );
+    for (const [field, , min, max] of SIZING_FIELDS) {
+      const px = sent[field];
+      check(
+        !has(field) ||
+          px === null ||
+          (Number.isInteger(px) &&
+            (px as number) >= min &&
+            (px as number) <= max),
+        `${field} is a whole number of px from ${min} to ${max}, or null for the usual.`
+      );
+    }
+    check(
+      (sent.background === 'layers') === has('background_layers'),
+      'Send background_layers with background layers, and only then.'
+    );
+    check(
+      !has('background_layers') ||
+        (Array.isArray(sent.background_layers) &&
+          sent.background_layers.length > 0 &&
+          sent.background_layers.every(
+            (layer) =>
+              typeof layer === 'object' && layer !== null && 'type' in layer
+          )),
+      'background_layers is a list of layers, each with its type.'
+    );
+    check(
+      !has('entrance') || oneOf(ids(DESIGN_ENTRANCES), sent.entrance),
+      'entrance is none, fade, rise or stagger.'
+    );
+    check(
+      !has('hover') || oneOf(ids(DESIGN_HOVERS), sent.hover),
+      'hover is lift, tint, zoom, glow or none.'
+    );
+    // Custom style (C19): refused, line by line, unless ui draws it as
+    // written, so nothing half-kept reaches the page.
+    if (has('custom_css') && sent.custom_css !== null) {
+      if (typeof sent.custom_css !== 'string')
+        problems.push('custom_css is text (CSS), or null to take it off.');
+      else if (sent.custom_css.length > MAX_SITE_CSS)
+        problems.push(
+          `custom_css is ${sent.custom_css.length.toLocaleString('en-US')} characters long. Keep it to ${MAX_SITE_CSS.toLocaleString('en-US')}.`
+        );
+      else
+        problems.push(...styleProblems(sent.custom_css, 'site', 'custom_css'));
+    }
     if (problems.length) invalid(problems, 'The design');
 
     let design = before;
@@ -389,6 +686,29 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         design,
         sent.font as (typeof DESIGN_FONTS)[number]['id']
       );
+    // A look may bring its fonts, so these come after it.
+    const fontChoice = (value: unknown) =>
+      typeof value === 'string' &&
+      designFontChoices(design).some((one) => one.id === value);
+    check(
+      !has('body_font') || fontChoice(sent.body_font),
+      'body_font is a font from get_design’s font_list, or the name of one of own_fonts.'
+    );
+    check(
+      !has('heading_font') ||
+        sent.heading_font === null ||
+        fontChoice(sent.heading_font),
+      'heading_font is a font from get_design’s font_list, the name of one of own_fonts, or null.'
+    );
+    if (has('body_font') && fontChoice(sent.body_font))
+      design = withBodyFont(design, sent.body_font as string);
+    if (has('heading_font'))
+      design = withHeadingFont(
+        design,
+        sent.heading_font === null ? null : (sent.heading_font as string)
+      );
+    if (has('text_size') && oneOf(SITE_TEXT_SIZES, sent.text_size))
+      design = withTextSize(design, sent.text_size as SiteTextSize);
 
     if (sent.background === 'picture') {
       const src = sent.picture as string;
@@ -405,6 +725,31 @@ export const setDesign = defineMcpTool<never, AgentContext>({
           'picture must be one this site has: an address from upload_picture.'
         );
       else design = withPagePicture(design, src, designPicture(before));
+    } else if (sent.background === 'layers') {
+      const layers = sent.background_layers as BackgroundLayer[];
+      const had = new Set(layerPictures(designLayers(before)));
+      const prefix = fileUrl(appUrl, '');
+      const wanted = layerPictures(layers).filter((src) => !had.has(src));
+      const fileIds = wanted.map((src) =>
+        src.startsWith(prefix) ? src.slice(prefix.length) : ''
+      );
+      const kept = await keptFiles(
+        ctx.custom.db,
+        site.site.id,
+        fileIds.filter(isFileId)
+      );
+      if (wanted.some((_, i) => !kept.has(fileIds[i])))
+        problems.push(
+          'A picture in background_layers must be one this site has: an address from upload_picture.'
+        );
+      else {
+        const next = withPageLayers(design, layers);
+        if (next === design)
+          problems.push(
+            'background_layers has no layer the page can draw: check each one’s type and values.'
+          );
+        design = next;
+      }
     } else if (has('background')) {
       design = withPageBackground(
         design,
@@ -462,6 +807,27 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         sent.glow_corner as (typeof GLOW_CORNERS)[number]['id']
       );
 
+    // After the look, which clears exact corners, so these win.
+    for (const [field, key] of SIZING_FIELDS)
+      if (has(field))
+        design = withSizing(
+          design,
+          key,
+          sent[field] === null ? undefined : (sent[field] as number)
+        );
+    if (has('entrance'))
+      design = withEntrance(
+        design,
+        sent.entrance as (typeof DESIGN_ENTRANCES)[number]['id']
+      );
+    if (has('hover'))
+      design = withHover(
+        design,
+        sent.hover as (typeof DESIGN_HOVERS)[number]['id']
+      );
+
+    if (has('custom_css')) design = withCustomCss(design, sent.custom_css);
+
     const saved = readDesign(design);
     if (JSON.stringify(saved) !== JSON.stringify(before)) {
       if (!(await site.store.setTheme(site.site.id, saved)))
@@ -477,6 +843,141 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       site_id: sent.site_id,
       design: designAnswer(saved),
       next: 'Saved in the draft. Call publish_site when the page is ready, so the creator can publish it.',
+    };
+  },
+});
+
+/** The longest base64 a font of MAX_FONT_BYTES takes, with room. */
+const MAX_FONT_DATA = Math.ceil(MAX_FONT_BYTES / 3) * 4 + 100;
+
+const FONT_REFUSED = {
+  'wrong-type': 'That file isn’t a WOFF2, WOFF, TTF or OTF font.',
+  'too-big': `The font is bigger than ${megabytes(MAX_FONT_BYTES)}.`,
+  'too-many': `The site has ${MAX_SITE_FONTS} font files. The creator can remove fonts they don’t use in Levuche, then publish.`,
+  full: `The site’s pictures and fonts are using all of its ${megabytes(SITE_STORAGE_BYTES)}.`,
+} as const;
+
+export const uploadFont = defineMcpTool<never, AgentContext>({
+  name: 'upload_font',
+  title: 'Add a font to the design',
+  description: `Keeps a font file in the site’s own storage and adds it to the design’s own_fonts, for set_design’s body_font or heading_font. Send the file as data (base64): WOFF2, WOFF, TTF or OTF, at most ${megabytes(MAX_FONT_BYTES)}. Send one file for each weight and style, or one variable font for every weight. Use only a font the creator may use on the web. A file for the same name, weight and style replaces the old one.`,
+  inputSchema: {
+    type: 'object',
+    properties: {
+      site_id: siteIdInput,
+      data: {
+        type: 'string',
+        description: 'The font file as base64.',
+        maxLength: MAX_FONT_DATA,
+      },
+      name: {
+        type: 'string',
+        description:
+          'The font’s name, as "Inter Tight": up to 40 letters, numbers, spaces or hyphens.',
+        maxLength: 40,
+      },
+      weight: {
+        type: 'string',
+        enum: FONT_WEIGHTS.map((one) => one.id),
+        description:
+          'The weight the file is for, as 400 for regular or 700 for bold, or variable for every weight.',
+      },
+      italic: { type: 'boolean', description: 'Whether the file is italic.' },
+    },
+    required: ['site_id', 'data', 'name', 'weight'],
+    additionalProperties: false,
+  },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  requiredScopes: [SCOPES.edit],
+  async execute(input, ctx) {
+    const sent = inputOf(input, [
+      'site_id',
+      'data',
+      'name',
+      'weight',
+      'italic',
+    ]);
+    const problems: string[] = [];
+    const family = cleanFontName(sent.name);
+    if (!family)
+      problems.push(
+        'name is up to 40 letters, numbers, spaces or hyphens, starting with a letter or number.'
+      );
+    const weight = FONT_WEIGHTS.find((one) => one.id === sent.weight);
+    if (!weight) problems.push('weight is one of 100 to 900, or variable.');
+    if (sent.italic !== undefined && typeof sent.italic !== 'boolean')
+      problems.push('italic is true or false.');
+    const bytes =
+      typeof sent.data === 'string' && sent.data.length <= MAX_FONT_DATA
+        ? pictureBytes(sent.data)
+        : null;
+    if (!bytes)
+      problems.push(
+        `data is the font file as base64, at most ${megabytes(MAX_FONT_BYTES)}.`
+      );
+    if (problems.length) invalid(problems, 'The font');
+
+    const site = await openSite(ctx, sent.site_id, true);
+    const { db, files } = ctx.custom;
+    if (!files)
+      throw new McpToolError('Fonts can’t be kept here right now.', {
+        code: 'not_available',
+      });
+    const before = readDesign(await site.store.theme(site.site.id));
+    const replaces = (before.fonts ?? []).some(
+      (face) =>
+        face.family === family &&
+        face.weight === weight!.from &&
+        face.weightTo === weight!.to &&
+        face.style === (sent.italic ? 'italic' : 'normal')
+    );
+    if (!replaces && fontRoom(before) <= 0)
+      invalid(
+        [
+          'The design has as many font files as it can take. The creator can remove one in the Design tab.',
+        ],
+        'The font'
+      );
+    // A good moment to clear out files nothing uses any more.
+    await sweepFiles(db, files, site.site.id);
+    const kept = await keepFont(db, files, {
+      siteId: site.site.id,
+      by: agentActor(ctx).userId,
+      bytes: bytes!,
+    });
+    if ('error' in kept)
+      throw new McpToolError(FONT_REFUSED[kept.error], {
+        code: kept.error === 'full' ? 'storage_full' : 'invalid_font',
+      });
+    const design = readDesign(
+      withOwnFont(
+        before,
+        fontFace({
+          id: kept.font.id,
+          format: kept.font.format,
+          family: family!,
+          weight: weight!.id as FontWeightId,
+          italic: sent.italic === true,
+        })
+      )
+    );
+    if (!(await site.store.setTheme(site.site.id, design)))
+      throw new McpToolError('This site can’t be changed now.', {
+        code: 'conflict',
+      });
+    await noteChange(ctx, site, {
+      pageId: (await homePage(site)).id,
+      action: 'design',
+    });
+    return {
+      site_id: sent.site_id,
+      design: designAnswer(design),
+      next: `Send body_font or heading_font "${family}" with set_design to use it. Saved in the draft; the creator publishes.`,
     };
   },
 });
@@ -532,8 +1033,8 @@ export const setPageLayout = defineMcpTool<never, AgentContext>({
 
 export const setSharing = defineMcpTool<never, AgentContext>({
   name: 'set_sharing',
-  title: 'Change search and sharing words',
-  description: `Sets the title and description search engines and apps show for the site (up to ${MAX_SHARE_TITLE} and ${MAX_SHARE_DESCRIPTION} characters; null goes back to the profile's name and tagline), and whether links to other sites are tagged so they can see visitors came from this page. Send only what to change. Saved in the draft; the creator publishes.`,
+  title: 'Change how the site looks when shared',
+  description: `Sets the title and description search engines and apps show for the site (up to ${MAX_SHARE_TITLE} and ${MAX_SHARE_DESCRIPTION} characters; null goes back to the profile's name and tagline), the picture shown with its link, the colour of the browser bar on phones, the site's icon, and whether links to other sites are tagged so they can see visitors came from this page. Pictures are addresses from upload_picture. Send only what to change; null takes a picture or the colour away. Saved in the draft; the creator publishes.`,
   inputSchema: {
     type: 'object',
     properties: {
@@ -544,6 +1045,21 @@ export const setSharing = defineMcpTool<never, AgentContext>({
         maxLength: MAX_SHARE_DESCRIPTION,
       },
       tag_links: { type: 'boolean' },
+      picture: {
+        type: ['string', 'null'],
+        description:
+          'The picture shown when the site’s link is shared, in place of the one made from the profile: an address from upload_picture. It’s cut to 1200 × 630, so a wide picture works best. null goes back to the one made from the profile.',
+      },
+      bar_color: {
+        type: ['string', 'null'],
+        description:
+          'The colour phones paint their browser’s bar on the site, as #rrggbb (often the page colour). null leaves it to the browser.',
+      },
+      icon: {
+        type: ['string', 'null'],
+        description:
+          'The site’s icon in browser tabs, bookmarks and on home screens, in place of Levuche’s: an address from upload_picture. It’s cut to a square, so a square picture of at least 180 pixels works best. null goes back to Levuche’s.',
+      },
     },
     required: ['site_id'],
     additionalProperties: false,
@@ -556,12 +1072,16 @@ export const setSharing = defineMcpTool<never, AgentContext>({
   },
   requiredScopes: [SCOPES.edit],
   async execute(input, ctx) {
-    const { site_id, title, description, tag_links } = inputOf(input, [
-      'site_id',
-      'title',
-      'description',
-      'tag_links',
-    ]);
+    const { site_id, title, description, tag_links, picture, bar_color, icon } =
+      inputOf(input, [
+        'site_id',
+        'title',
+        'description',
+        'tag_links',
+        'picture',
+        'bar_color',
+        'icon',
+      ]);
     const problems: string[] = [];
     for (const [name, value, max] of [
       ['title', title, MAX_SHARE_TITLE],
@@ -576,15 +1096,68 @@ export const setSharing = defineMcpTool<never, AgentContext>({
     if (tag_links !== undefined && typeof tag_links !== 'boolean')
       problems.push('tag_links is true or false.');
     if (
+      bar_color !== undefined &&
+      bar_color !== null &&
+      !barColorHex(bar_color)
+    )
+      problems.push('bar_color is a colour as #rrggbb, or null.');
+    for (const [name, value] of [
+      ['picture', picture],
+      ['icon', icon],
+    ] as const)
+      if (value !== undefined && value !== null && typeof value !== 'string')
+        problems.push(`${name} is an address from upload_picture, or null.`);
+    if (
       title === undefined &&
       description === undefined &&
-      tag_links === undefined
+      tag_links === undefined &&
+      picture === undefined &&
+      bar_color === undefined &&
+      icon === undefined
     )
-      problems.push('Send title, description or tag_links.');
+      problems.push(
+        'Send title, description, tag_links, picture, bar_color or icon.'
+      );
     if (problems.length) invalid(problems, 'Search and sharing');
 
     const site = await openSite(ctx, site_id, true);
     const home = await homePage(site);
+    const lookBefore = await site.store.sharingLook(site.site.id);
+    if (!lookBefore)
+      throw new McpToolError('That site is gone. Call list_sites again.', {
+        code: 'not_found',
+      });
+    // A picture is one this site keeps (from upload_picture), or the one it
+    // already has, as set_design's background picture.
+    const ownPicture = async (src: string, now: string | null) => {
+      if (src === now) return true;
+      const prefix = fileUrl(appUrl, '');
+      const id = src.startsWith(prefix) ? src.slice(prefix.length) : '';
+      return (
+        isFileId(id) &&
+        (await keptFiles(ctx.custom.db, site.site.id, [id])).has(id)
+      );
+    };
+    for (const [name, value, now] of [
+      ['picture', picture, lookBefore.picture],
+      ['icon', icon, lookBefore.icon],
+    ] as const)
+      if (typeof value === 'string' && !(await ownPicture(value, now)))
+        problems.push(
+          `${name} must be one this site has: an address from upload_picture.`
+        );
+    if (problems.length) invalid(problems, 'Search and sharing');
+    const look: SharingLook = {
+      picture:
+        picture === undefined ? lookBefore.picture : (picture as string | null),
+      barColor:
+        bar_color === undefined ? lookBefore.barColor : barColorHex(bar_color),
+      icon: icon === undefined ? lookBefore.icon : (icon as string | null),
+    };
+    const newLook =
+      look.picture !== lookBefore.picture ||
+      look.barColor !== lookBefore.barColor ||
+      look.icon !== lookBefore.icon;
     const words = {
       title:
         title === undefined
@@ -603,7 +1176,8 @@ export const setSharing = defineMcpTool<never, AgentContext>({
     const saved =
       (!newWords || (await site.store.setPageSharing(home.id, words))) &&
       (!newTagging ||
-        (await site.store.setTagLinks(site.site.id, tag_links as boolean)));
+        (await site.store.setTagLinks(site.site.id, tag_links as boolean))) &&
+      (!newLook || (await site.store.setSharingLook(site.site.id, look)));
     if (!saved)
       throw new McpToolError(
         'That didn’t save. Call get_design and try again.',
@@ -611,7 +1185,7 @@ export const setSharing = defineMcpTool<never, AgentContext>({
           code: 'conflict',
         }
       );
-    if (newWords || newTagging)
+    if (newWords || newTagging || newLook)
       await noteChange(ctx, site, { pageId: home.id, action: 'sharing' });
     return {
       site_id,
@@ -619,6 +1193,9 @@ export const setSharing = defineMcpTool<never, AgentContext>({
         ...words,
         tag_links:
           tag_links === undefined ? site.site.tagLinks : (tag_links as boolean),
+        picture: look.picture,
+        bar_color: look.barColor,
+        icon: look.icon,
       },
       next: 'Saved in the draft. Call publish_site when the page is ready, so the creator can publish it.',
     };
@@ -626,4 +1203,10 @@ export const setSharing = defineMcpTool<never, AgentContext>({
 });
 
 /** The design and page-settings tools; stack.ts serves them. */
-export const designTools = [getDesign, setDesign, setPageLayout, setSharing];
+export const designTools = [
+  getDesign,
+  setDesign,
+  uploadFont,
+  setPageLayout,
+  setSharing,
+];
