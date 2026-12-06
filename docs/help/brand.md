@@ -84,6 +84,19 @@ pair, like **Heavy and plain**: the first for your name and headings, over
 plain words that read well small. Each tile shows its letters in that font. Every font is one your
 visitors' phones and computers already have, so your page loads fast.
 
+## Movement
+
+- **How sections appear**: **Already there** (the default), **Fade in**,
+  **Rise**, or **One after another**, where your sections rise in from the
+  top down. It plays once as your page opens, in under a second and a half.
+  A section with its own **When it appears** keeps that one.
+- **Links and cards under the pointer**: **Lift**, **Deepen the colour**,
+  **Zoom the picture**, **Glow** or **Stay still**. Each look comes with
+  one; pick another and it stays until you pick a new look. A section can
+  pick its own under **Under the pointer**.
+- Nothing moves for visitors who ask their phone or computer for less
+  motion.
+
 ## Layout on tablets and computers
 
 Choose **Profile beside the rest** or **One column**. On phones,

@@ -340,7 +340,14 @@ what's my link. Visits and clicks join as a fourth with #27.
   lays the design over its look and a look's own display font, like
   Bold's, would otherwise stay on headings; `designFont` matches font and
   display, so Bold reads as "Heavy and plain"; ids reach agents'
-  `set_design` too)
+  `set_design` too), "Movement" (`[data-design-motion]`, C12: "How
+  sections appear", `[data-design-entrance]`, `DESIGN_ENTRANCES` over ui's
+  `SITE_ENTRANCES`, labels from `PAGE_MOTION_SETTINGS`; `withEntrance`
+  leaves `none` out of the saved theme, `withLook` keeps the entrance; and
+  "Links and cards under the pointer", `[data-design-hover]`,
+  `DESIGN_HOVERS`; `designHover` is the design's own, else its look's,
+  and a new look brings its own back. ui animates `SitePage`'s children and
+  `SiteGrid`'s blocks, CSS only, so CreatorPage needs nothing more)
   and the frame. Design saves through `saveDesign` (debounced on the
   `'design'` timer key) into `sites.theme`; the frame through
   `savePageFrame` into `pages.frame`. Both go live with the next publish.

@@ -177,6 +177,9 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   theme: they keep colours readable. Check each value against the tab's
   lists first (`readDesign` drops bad values silently, which would tell
   the agent it worked). The answer is `designAnswer`, by the tab's names.
+  `set_design` also takes `entrance` (none, fade, rise, stagger: how
+  sections appear) and `hover` (lift, tint, zoom, glow, none) through
+  `withEntrance` and `withHover`; a new look keeps the entrance.
 - **Policies go through the Policies screens' checks** (`checkPolicyFields`,
   `checkLegalHref`, `withLegalLink`). Draft tools write drafts and links;
   publishing a policy's version and putting it on (or taking it off) the

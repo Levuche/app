@@ -1265,3 +1265,42 @@ test('a quote with no name asks for who said it, not for quotes (#294)', async (
     'Add who said it to quote 1 to show this section.'
   );
 });
+
+test('a creator picks how sections appear and what links do under the pointer (C12)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Moving page');
+  await page.goto(`/sites/${id}/edit?tab=design`);
+  const motion = page.locator('[data-design-motion]');
+  const entrance = motion.locator('[data-design-entrance]');
+  const hover = motion.locator('[data-design-hover]');
+  await expect(
+    entrance.getByRole('radio', { name: /^Already there/ })
+  ).toBeChecked();
+  await entrance.getByRole('radio', { name: /^One after another/ }).check();
+  await hover.getByRole('radio', { name: /^Glow/ }).check();
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  await seePreview(page);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  await expect(preview).toHaveAttribute('data-entrance', 'stagger');
+  await expect(preview).toHaveAttribute('data-hover', 'glow');
+  const edit = page
+    .locator('[data-editor-bar]')
+    .getByRole('button', { name: 'Edit', exact: true });
+  if (await edit.isVisible()) await edit.click();
+
+  // Kept through a reload; Already there takes the entrance off.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(
+    entrance.getByRole('radio', { name: /^One after another/ })
+  ).toBeChecked();
+  await expect(hover.getByRole('radio', { name: /^Glow/ })).toBeChecked();
+  await entrance.getByRole('radio', { name: /^Already there/ }).check();
+  await saved(page);
+  await seePreview(page);
+  await expect(preview).not.toHaveAttribute('data-entrance', /.*/);
+});
