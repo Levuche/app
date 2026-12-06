@@ -17,7 +17,13 @@ import { siteStore } from '../db.ts';
 import { type FileBucket, fileUrl } from '../files.ts';
 import { shortLinkStore } from '../short-link-store.ts';
 import { appUrl } from '../site.ts';
-import { listShortLinks, listVersions, readLinkCard } from './site-tools.ts';
+import { storeFormAnswer } from '../forms.ts';
+import {
+  listFormAnswersTool,
+  listShortLinks,
+  listVersions,
+  readLinkCard,
+} from './site-tools.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-site-tools-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -161,6 +167,58 @@ test('list_short_links gives each link, where it goes and its clicks', async () 
   });
   assert.deepEqual(viewing.short_links, [], 'a viewer may read');
   await fails(listShortLinks, { site_id: OTHERS }, 'not_found');
+});
+
+test('list_form_answers gives what visitors sent, newest first, only on their own sites', async () => {
+  const site = await db
+    .prepare(`SELECT id FROM sites WHERE workspace_id = ?1`)
+    .bind(MINE)
+    .first<{ id: string }>();
+  assert.ok(site);
+  for (const name of ['Asha', 'Ben'])
+    await storeFormAnswer(db, {
+      siteId: site.id,
+      pagePath: '',
+      blockId: 'b1',
+      version: 2,
+      answers: [{ label: 'Your name', type: 'text', key: 'name', value: name }],
+    });
+  await db
+    .prepare(
+      `UPDATE form_answers SET created_at = '2026-01-01T00:00:00.000Z'
+       WHERE answers LIKE '%Asha%'`
+    )
+    .run();
+  const { answers } = await call<{
+    answers: {
+      page: string;
+      section_id: string;
+      sent_at: string;
+      answers: { question: string; key?: string; value: string }[];
+    }[];
+  }>(listFormAnswersTool, { site_id: MINE });
+  assert.deepEqual(
+    answers.map((one) => one.answers[0].value),
+    ['Ben', 'Asha']
+  );
+  assert.deepEqual(answers[0].answers[0], {
+    question: 'Your name',
+    key: 'name',
+    value: 'Ben',
+  });
+  assert.equal(answers[0].section_id, 'b1');
+  const older = await call<{ answers: unknown[] }>(listFormAnswersTool, {
+    site_id: MINE,
+    before: answers[0].sent_at,
+  });
+  assert.equal(older.answers.length, 1);
+  await fails(listFormAnswersTool, { site_id: OTHERS }, 'not_found');
+  await fails(
+    listFormAnswersTool,
+    { site_id: MINE, limit: 0 },
+    'invalid_arguments'
+  );
+  assert.deepEqual(listFormAnswersTool.requiredScopes, ['sites:read']);
 });
 
 /** A small PNG. */

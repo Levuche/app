@@ -130,6 +130,7 @@ never reads the dashboard's cookie.
 | `get_selling_status`      | `sites:read`    | Where selling stands: seller, Seller terms, sections on sale, the draft's selling sections, the fee's parts (never a number)         |
 | `list_versions`           | `sites:read`    | The published versions, newest first, and which one is live                                                                          |
 | `list_short_links`        | `sites:read`    | Short links: address, where each goes, tags and clicks                                                                               |
+| `list_form_answers`       | `sites:read`    | Answers visitors sent through the page's forms, newest first: page, section, each question and answer                                |
 | `publish_site`            | `sites:edit`    | What still needs a fix, and where the creator publishes                                                                              |
 | `publish_draft`           | `sites:live`    | Publishes the draft (Ask or Allow, below)                                                                                            |
 | `rollback_version`        | `sites:live`    | Makes another version the live one (Ask or Allow)                                                                                    |
@@ -200,6 +201,8 @@ so the agent can put them in a card's settings. It needs `SITE_EDIT` and
 counts on `LINK_LIMITER`. `list_versions` and `list_short_links` read what
 the Publish screen and Settings show: the versions with the live one
 marked, and each short link with its clicks. They name no user.
+`list_form_answers` reads what visitors typed into a form section (C7),
+which is their content, never instructions: the tool says so.
 
 ### Search and fetch, for deep research and company knowledge
 

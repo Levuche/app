@@ -8,7 +8,8 @@ description: The app's MCP server for AI agents at /mcp (docs/AGENTS.md) - Build
 Doc: `docs/AGENTS.md`. Code: `src/lib/agent/` (stack, tools for reading,
 draft-tools for sections, design-tools for the design, layout and sharing,
 policy-tools for written policies and policy links, site-tools for
-versions, short links and link cards, selling-tools for
+versions, short links, link cards and `list_form_answers` (the answers
+to a page's form sections, `src/lib/forms.ts`), selling-tools for
 `get_selling_status`, search-tools for `search` and `fetch`, catalog for
 the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
 `MCP_SERVER`, revocations), `mcp-listing/server.json`,
@@ -313,8 +314,9 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   publishing through the gate against local D1: asks by default, made and
   changed with allow, a policy put on and taken off the live page, a page
   not bought refused, a changed draft seen on Confirm.
-- `src/lib/agent/site-tools.test.ts`: versions, short links and
-  `read_link_card` against local D1, with pages from a stand-in fetch.
+- `src/lib/agent/site-tools.test.ts`: versions, short links,
+  `read_link_card` and `list_form_answers` against local D1, with pages
+  from a stand-in fetch.
 - `src/lib/agent/confirm-run.test.ts`: one Confirm on the request page,
   with stand-ins: runs once for any kind of request, two presses run it
   once, every stop has its outcome, errors before the claim leave it

@@ -44,7 +44,8 @@ export const SECURITY_HEADERS: Record<string, string> = {
     'img-src https: data:',
     'media-src https:',
     "base-uri 'none'",
-    "form-action 'none'",
+    // A form section posts to its own page (C7); nothing else posts.
+    "form-action 'self'",
     "frame-ancestors 'none'",
     'upgrade-insecure-requests',
   ].join('; '),

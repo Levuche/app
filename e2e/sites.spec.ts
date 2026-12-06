@@ -479,7 +479,10 @@ test('the site list and the switcher lead to each site', async ({ page }) => {
   await switcher.getByRole('button', { name: 'Switch to' }).click();
   await expect(page).toHaveURL(new RegExp(`/sites/${first}$`));
   await expect(page.getByRole('heading', { name: 'Bakery' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Bakery' })).toBeVisible();
+  // Exact: the page's example ideas can name a bakery of their own.
+  await expect(
+    page.getByRole('button', { name: 'Bakery', exact: true })
+  ).toBeVisible();
 });
 
 test("a site's tabs and first steps lead to each screen", async ({
