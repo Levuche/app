@@ -1,0 +1,39 @@
+/*
+ * The name, weight and style of a font a creator uploads (C11), as the
+ * design keeps them: checked with @levuche/ui's own rules, so a name that
+ * could break the page's CSS is never kept. fonts.ts has the file checks.
+ */
+import {
+  isSafeFontFamily,
+  type FontFormat,
+  type SiteFontFace,
+} from '@levuche/ui';
+import { FONT_WEIGHTS, type FontWeightId, fontUrl } from './fonts.ts';
+import { appUrl } from './site.ts';
+
+/** The font's name as a creator typed it, tidied, or null if it can't be one. */
+export function cleanFontName(name: unknown): string | null {
+  if (typeof name !== 'string') return null;
+  const tidy = name.trim().replace(/\s+/g, ' ');
+  return isSafeFontFamily(tidy) ? tidy : null;
+}
+
+/** The face a design keeps for a kept font file. */
+export function fontFace(font: {
+  id: string;
+  format: FontFormat;
+  family: string;
+  weight: FontWeightId;
+  italic?: boolean;
+}): SiteFontFace {
+  const weight =
+    FONT_WEIGHTS.find((one) => one.id === font.weight) ?? FONT_WEIGHTS[4];
+  return {
+    family: font.family,
+    src: fontUrl(appUrl, font.id, font.format),
+    format: font.format,
+    weight: weight.from,
+    weightTo: weight.to,
+    style: font.italic ? 'italic' : 'normal',
+  };
+}

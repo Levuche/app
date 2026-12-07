@@ -34,14 +34,46 @@ function attributesOf(text: string): Map<string, string> {
   return attributes;
 }
 
+/**
+ * A form a browser sends with no script: posted to an address on the same
+ * site, as a form section posts to its own page (C7, `?form=<id>`).
+ */
+const POSTS_HERE = (attributes: Map<string, string>) =>
+  attributes.get('method')?.toLowerCase() === 'post' &&
+  /^(\?|\/(?!\/))\S*$/.test(attributes.get('action')?.trim() ?? '');
+
+/** What works inside such a form: its boxes, and a button that sends it. */
+const SENDS_WITH_FORM = (tag: string, attributes: Map<string, string>) =>
+  tag === 'textarea' ||
+  tag === 'select' ||
+  (tag === 'input' &&
+    !['button', 'file', 'image', 'reset'].includes(
+      attributes.get('type')?.toLowerCase() ?? 'text'
+    )) ||
+  (tag === 'button' && (attributes.get('type') ?? 'submit') === 'submit');
+
+/** Every closing </form> after `from`, to tell when a form ends. */
+const FORM_END = /<\/form\s*>/gi;
+
 /** One line for each element that wouldn't work, in page order. */
 export function noScriptProblems(html: string): string[] {
   const problems: string[] = [];
-  for (const [, rawTag, rawAttributes] of html.matchAll(TAG)) {
+  // Where the form that posts here ends, while inside one.
+  let formEnd = -1;
+  for (const match of html.matchAll(TAG)) {
+    const [, rawTag, rawAttributes] = match;
+    const at = match.index ?? 0;
     const tag = rawTag.toLowerCase();
     const attributes = attributesOf(rawAttributes);
     const action = attributes.get('data-action');
     const withAction = action ? ` data-action="${action}"` : '';
+    if (at > formEnd) formEnd = -1;
+    if (tag === 'form' && POSTS_HERE(attributes)) {
+      FORM_END.lastIndex = at;
+      formEnd = FORM_END.exec(html)?.index ?? html.length;
+      continue;
+    }
+    if (formEnd >= 0 && SENDS_WITH_FORM(tag, attributes)) continue;
     if (NEEDS_SCRIPT.includes(tag)) {
       problems.push(`a <${tag}${withAction}>`);
       continue;

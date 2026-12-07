@@ -14,7 +14,8 @@ import {
   type McpToolDefinition,
 } from '@buildbase/sdk/mcp';
 import type { FileBucket } from '../files.ts';
-import { type Actor, SITE_EDIT, siteAccess } from '../ops/access.ts';
+import { type Actor, siteAccess } from '../ops/access.ts';
+import { ACTIONS, type Action, WHO_CAN } from '../permissions.ts';
 import { appUrl } from '../site.ts';
 import {
   type AgentGroup,
@@ -75,13 +76,15 @@ export const GROUP_SCOPES: Record<AgentGroup, string> = {
 
 /**
  * A site the actor may reach, or the refusal: `not_found` for one that
- * isn't theirs, `forbidden` when the action needs a role they haven't.
+ * isn't theirs, `forbidden` when `allow` names an action (permissions.ts)
+ * their permissions don't cover. Never a role name: the same list as the
+ * dashboard.
  */
 export async function actorSite(
   actor: Actor,
   db: D1Database,
   siteId: unknown,
-  need: { edit?: boolean; admin?: boolean; allowDeleted?: boolean } = {}
+  need: { allow?: Action; allowDeleted?: boolean } = {}
 ) {
   if (typeof siteId !== 'string')
     throw new McpToolError('site_id is text, from list_sites.', {
@@ -97,16 +100,14 @@ export async function actorSite(
         : 'No site with that site_id. Call list_sites for the ones you can use.',
       { code: 'not_found' }
     );
-  if (need.admin && access.role !== 'admin')
-    throw new McpToolError('Only an admin of this page can do that.', {
-      code: 'forbidden',
-    });
-  if (need.edit && !access.can(SITE_EDIT))
-    throw new McpToolError(
-      'The creator can look at this site but not change it. Someone who runs it can give them the editor role.',
-      { code: 'forbidden' }
-    );
+  if (need.allow && !access.may(ACTIONS[need.allow]))
+    throw new McpToolError(refusal(need.allow), { code: 'forbidden' });
   return access;
+}
+
+/** The refusal an agent passes on, about the creator it acts for. */
+export function refusal(action: Action) {
+  return `The creator's role on this page doesn't allow that. ${WHO_CAN[action]}`;
 }
 
 /** A yes or no argument, or the refusal. */

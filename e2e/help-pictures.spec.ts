@@ -23,6 +23,8 @@ const COOKIE = 'bb-session-id-testtest';
 const APP = 'http://localhost:3100';
 const MOCK = 'http://localhost:3101';
 const OUT = join('test-results', 'help-pictures');
+const DEV_SITE = 'https://dev.levuche.com';
+const LIVE_SITE = 'https://levuche.com';
 
 async function picture(page: Page, name: string) {
   // Let late fonts and pictures settle, so the picture is the screen at rest.
@@ -45,6 +47,60 @@ async function toTop(page: Page, selector: string) {
     });
 }
 
+/**
+ * Rings a part of the screen in the brand colour, with a numbered badge when
+ * a guide's steps refer to it, so the picture shows where to look or press
+ * (docs style: website#216). One mark at a time; `unmark` takes it off.
+ */
+async function mark(page: Page, selector: string, badge?: number) {
+  const box = await page.locator(selector).first().boundingBox();
+  if (!box) throw new Error(`Nothing to mark at ${selector}`);
+  await page.evaluate(
+    ({ box, badge }) => {
+      document.querySelector('[data-guide-mark]')?.remove();
+      const style = getComputedStyle(document.documentElement);
+      const colour = style.getPropertyValue('--lv-primary').trim() || '#d9480f';
+      const ring = document.createElement('div');
+      ring.dataset.guideMark = '';
+      const gap = 6;
+      Object.assign(ring.style, {
+        position: 'fixed',
+        left: `${box.x - gap}px`,
+        top: `${box.y - gap}px`,
+        width: `${box.width + gap * 2}px`,
+        height: `${box.height + gap * 2}px`,
+        border: `3px solid ${colour}`,
+        borderRadius: '12px',
+        boxShadow: '0 0 0 4px rgb(255 255 255 / 0.7)',
+        pointerEvents: 'none',
+        zIndex: '2147483647',
+      });
+      if (badge) {
+        const dot = document.createElement('span');
+        dot.textContent = String(badge);
+        Object.assign(dot.style, {
+          position: 'absolute',
+          left: '-14px',
+          top: '-14px',
+          width: '28px',
+          height: '28px',
+          borderRadius: '50%',
+          background: colour,
+          color: '#fff',
+          font: '600 15px/28px system-ui, sans-serif',
+          textAlign: 'center',
+        });
+        ring.append(dot);
+      }
+      document.body.append(ring);
+    },
+    { box, badge }
+  );
+}
+
+const unmark = (page: Page) =>
+  page.evaluate(() => document.querySelector('[data-guide-mark]')?.remove());
+
 const saved = (page: Page) =>
   expect(page.locator('[data-save]')).toHaveText('Saved');
 
@@ -57,6 +113,34 @@ test('a picture of each main screen, for the guides', async ({
   await page
     .context()
     .addCookies([{ name: COOKIE, value: `e2e-${randomUUID()}`, url: APP }]);
+  // The example previews draw pictures from the dev website, which is
+  // behind team sign-in in CI; take the same files from levuche.com, so
+  // the guide shows them and not broken-picture icons.
+  await page.route('https://dev.levuche.com/examples/**', async (route) => {
+    const url = route.request().url().replace(DEV_SITE, LIVE_SITE);
+    try {
+      await route.fulfill({ response: await route.fetch({ url }) });
+    } catch {
+      await route.abort();
+    }
+  });
+
+  // Starting from an example: the picker on Make a page, then the example
+  // chosen (sites.md, "Start from an example").
+  await page.goto('/new');
+  // Each card's link covers the card; the drawn page beside it has inert
+  // links of its own, so pick the card's link by its role (editor.spec.ts).
+  const examples = page.locator('[data-example-list]').getByRole('link');
+  await expect(examples.first()).toBeVisible();
+  await toTop(page, '[data-example-picker]');
+  await mark(page, '[data-example-list] li', 1);
+  await picture(page, 'new-example-picker');
+  await unmark(page);
+  await examples.first().click();
+  await expect(page.getByTestId('example-choice')).toBeVisible();
+  await mark(page, '[data-testid="example-choice"]', 2);
+  await picture(page, 'new-example-choice');
+  await unmark(page);
 
   // Make two pages, as a new creator would: with one, the app opens it
   // straight away, and the list of pages has nothing to show.

@@ -20,14 +20,14 @@ export function BillingHoldNotice({
   workspaceId,
   hold,
   paid,
-  isAdmin,
+  canManage,
   canBuy,
 }: {
   workspaceId: string;
   hold: BillingHold;
   /** Bought again since: Buildbase grants the `site` feature. */
   paid: boolean;
-  isAdmin: boolean;
+  canManage: boolean;
   canBuy: boolean;
 }) {
   return (
@@ -45,7 +45,7 @@ export function BillingHoldNotice({
         it isn’t available. Your draft, versions and link are all kept.
       </p>
       {paid ? (
-        isAdmin ? (
+        canManage ? (
           <form action={setSiteOffline} className="flex flex-col gap-3">
             <input type="hidden" name="workspaceId" value={workspaceId} />
             <input type="hidden" name="offline" value="false" />
