@@ -181,7 +181,7 @@ test('someone who leaves is told they left, not that they were taken off', async
   });
 
   await signInAs(page, editor);
-  await page.goto(`/sites/${id}/settings`);
+  await page.goto(`/sites/${id}/settings?open=team#team`);
   await page.getByRole('button', { name: 'Leave this page' }).click();
   await page
     .getByRole('dialog')
