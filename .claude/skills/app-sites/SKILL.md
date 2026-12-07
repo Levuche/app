@@ -38,6 +38,11 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
    an hour per site give 429; a cross-site send 403. With a next link the
    sent page goes on by `<meta http-equiv="refresh">`, since CSP
    `form-action 'self'` holds a redirect elsewhere.
+   No email but no error either (`emailed_at` empty, nothing in the tail)
+   means the key is missing, isn't `<orgId>:<secret>`, or its API role
+   can't read `users`: the member list then has no emails. To check, send
+   an answer on a live page and watch `wrangler tail levuche-sites`; a
+   refused lookup or send logs `form-mail-members` or `form-mail-failed`.
    Page states (C14, `src/lib/page-states.ts`, docs/SITES.md "Page
    states"): a GET with `?state=name` or `?state=-name` sets or clears the
    `page_state` cookie (only states the site's pages use) and 303s to the
