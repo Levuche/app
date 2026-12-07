@@ -185,6 +185,13 @@ test('the no-script check finds presses without a link and controls that need a 
     '<a href="#faq">Questions</a>',
     '<a href="data:text/vcard;charset=utf-8,BEGIN" download="me.vcf">Save</a>',
     '<details><summary>Why?</summary>Because.</details>',
+    // A summary drawn as a button still opens its <details> (ui 0.17.0).
+    '<details><summary class="rounded-site-button">Join</summary><a href="https://example.com/join">Join</a></details>',
+    // A tick box CSS alone reads, as a moving strip's pause.
+    '<input type="checkbox" data-css-switch=""/>',
+    // The browser's own player.
+    '<video controls="" src="https://example.com/a.mp4"></video>',
+    '<audio controls="" preload="none" src="https://example.com/a.mp3"></audio>',
     // A form that posts to its own page sends with no script (C7).
     '<form method="post" action="?form=b1"><input name="q0" required=""/><textarea name="q1"></textarea><input type="radio" name="q2" value="A"/><button type="submit">Send</button></form>',
   ];
@@ -222,6 +229,15 @@ test('the no-script check finds presses without a link and controls that need a 
     ['<script>1</script>', 'a <script>'],
     ['<textarea name="message"></textarea>', 'a <textarea>'],
     ['<input type="text"/>', 'a <input>'],
+    ['<input type="checkbox"/>', 'a <input>'],
+    [
+      '<video src="https://example.com/a.mp4"></video>',
+      'a <video> with no controls',
+    ],
+    [
+      '<audio src="https://example.com/a.mp3"></audio>',
+      'a <audio> with no controls',
+    ],
     ['<select><option>1</option></select>', 'a <select>'],
     ['<div role="button">Go</div>', 'a <div role="button">'],
   ];

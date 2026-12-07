@@ -710,7 +710,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     scrolls. "Paste a link" form first, then `SectionPicker`
     (`edit/section-picker.tsx`, `[data-section-picker]`): "Find a section"
     search and the "Groups" buttons (`aria-pressed`, `[data-section-group]`)
-    in a sticky top, a `role="status"` count ("54 sections", "7 sections in
+    in a sticky top, a `role="status"` count ("55 sections", "8 sections in
     Trust", "No sections match …"), then rows (`[data-section=<type>]`):
     a picture slot (`[data-section-preview]`, a group icon until real
     previews come), the name and a line on what it's for. With All and no
@@ -770,7 +770,10 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `data:` with `download`) or anything needs a script (`<button>`,
   `<dialog>`, `<form>`, `<iframe>`, `<script>`, `<textarea>`, `<input>`,
   `<select>`, `role="button"`, `data-action` off a link, ui's button look
-  on a `<span>`). The checker is `src/test/no-script.ts`. Its `KNOWN` list
+  on a `<span>`). Three things pass or fail as in ui's own check since ui
+  0.17.0 (ui#149): a `<summary>` passes however it is drawn, a tick box
+  marked `data-css-switch` passes, and a `<video>` or `<audio>` needs
+  `controls`. The checker is `src/test/no-script.ts`. Its `KNOWN` list
   holds the sections ui still draws with a script, each with its ui issue
   and the problems it may show: Profile's pause button (ui#158), the
   Message button's hidden link and editable message (ui#148), and Booking
