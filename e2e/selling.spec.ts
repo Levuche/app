@@ -50,8 +50,11 @@ const saved = (page: Page) =>
 
 /** Opens the Featured product section's settings, if they're closed. */
 async function openFeatured(page: Page) {
-  // Its name also carries the sale note, as "Not on sale yet".
-  const panel = page.getByRole('button', { name: /^Featured product/ });
+  // The section list's button opens its settings (its name also carries
+  // the sale note); the preview has a Featured product button of its own.
+  const panel = page.locator('button[aria-controls^="section-"]', {
+    hasText: 'Featured product',
+  });
   if ((await panel.getAttribute('aria-expanded')) !== 'true')
     await panel.click();
   await expect(panel).toHaveAttribute('aria-expanded', 'true');
