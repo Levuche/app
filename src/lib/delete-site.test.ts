@@ -12,7 +12,7 @@ import { RESTORE_DAYS, siteStore, takenHandles } from './db.ts';
 import { PURGE_BATCH, purgeDeletedSites } from './delete-site.ts';
 import { policyStore } from './policy-store.ts';
 import { shortLinkStore } from './short-link-store.ts';
-import { type FileBucket, fileKey } from './files.ts';
+import { type FileBucket, fileKey, fontKey } from './files.ts';
 import { starterBlocks } from './starter.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-delete-'));
@@ -116,12 +116,21 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
     )
     .bind(site.id)
     .run();
+  // An uploaded font (C11).
+  const fontId = crypto.randomUUID();
+  await db
+    .prepare(
+      `INSERT INTO site_fonts (id, site_id, format, bytes, uploaded_by)
+       VALUES (?1, ?2, 'woff2', 10, 'u')`
+    )
+    .bind(fontId, site.id)
+    .run();
   await store.deleteSite(site.id);
   await db
     .prepare('UPDATE sites SET deleted_at = ?2 WHERE id = ?1')
     .bind(site.id, daysAgo(days))
     .run();
-  return { store, site, fileId };
+  return { store, site, fileId, fontId };
 }
 
 const count = async (table: string, siteId: string) =>
@@ -138,16 +147,20 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
   const { bucket, objects } = memoryBucket([
     fileKey(old.fileId),
     fileKey(recent.fileId),
+    fontKey(old.fontId),
+    fontKey(recent.fontId),
   ]);
 
   assert.equal(await purgeDeletedSites(db, bucket), 1);
 
   // The old one: content, picture and address gone; the row stays, emptied.
   assert.equal(objects.has(fileKey(old.fileId)), false);
+  assert.equal(objects.has(fontKey(old.fontId)), false);
   for (const table of [
     'pages',
     'versions',
     'files',
+    'site_fonts',
     'handles',
     'policies',
     'version_policies',
@@ -162,6 +175,7 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
 
   // The recent one is untouched and can still come back.
   assert.equal(objects.has(fileKey(recent.fileId)), true);
+  assert.equal(objects.has(fontKey(recent.fontId)), true);
   assert.equal(await count('pages', recent.site.id), 1);
   assert.equal(await count('policies', recent.site.id), 1);
   assert.equal(await count('short_links', recent.site.id), 1);

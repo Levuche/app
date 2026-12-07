@@ -1,5 +1,6 @@
 'use client';
 
+import { WhoCan } from '@/components/role-notice';
 import { useRef } from 'react';
 import { Sheet } from '@/components/sheet';
 import { buttonClasses } from '@/lib/button';
@@ -95,7 +96,7 @@ export function TermsChange({
           {words.readTerms}
         </a>
         {!canAgree ? (
-          <p className="m-0">{words.askAdmin}</p>
+          <WhoCan action="connectPayouts" className="m-0" />
         ) : change.ready ? (
           <form action={agreeToSellerTerms} className="flex flex-col gap-3">
             <input type="hidden" name="workspaceId" value={workspaceId} />

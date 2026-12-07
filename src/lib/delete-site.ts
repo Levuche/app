@@ -2,7 +2,8 @@
  * Removing deleted sites for good (#26). A site the creator deleted stays,
  * whole, for RESTORE_DAYS so it can be brought back (siteStore.deleteSite
  * and restoreSite in src/lib/db.ts). After that, purgeDeletedSites removes
- * its pages, blocks, layouts, versions, pictures (rows and R2 bytes),
+ * its pages, blocks, layouts, versions, pictures and fonts (rows and R2
+ * bytes),
  * upload addresses and reports, and frees its address. The site row stays,
  * emptied, so the moderation log keeps its history; the Buildbase workspace
  * is deleted the next time one of its admins signs in (listSites), since
@@ -14,7 +15,7 @@
  */
 import type { D1Database } from '@cloudflare/workers-types';
 import { RESTORE_DAYS } from './db.ts';
-import { type FileBucket, fileKey } from './files.ts';
+import { type FileBucket, fileKey, fontKey } from './files.ts';
 
 /** How many sites one call removes, so a page load never waits long. */
 export const PURGE_BATCH = 5;
@@ -44,10 +45,17 @@ export async function purgeDeletedSites(
       .prepare('SELECT id FROM files WHERE site_id = ?1')
       .bind(id)
       .all<{ id: string }>();
+    const { results: fonts } = await db
+      .prepare('SELECT id FROM site_fonts WHERE site_id = ?1')
+      .bind(id)
+      .all<{ id: string }>();
     // The bytes first: if this stops halfway, the rows are still there to
     // find them by next time.
-    if (files.length)
-      await bucket.delete(files.map((file) => fileKey(file.id)));
+    if (files.length || fonts.length)
+      await bucket.delete([
+        ...files.map((file) => fileKey(file.id)),
+        ...fonts.map((font) => fontKey(font.id)),
+      ]);
     const pages = 'SELECT id FROM pages WHERE site_id = ?1';
     await db.batch([
       db.prepare(`DELETE FROM layouts WHERE page_id IN (${pages})`).bind(id),
@@ -62,8 +70,10 @@ export async function purgeDeletedSites(
       db.prepare('DELETE FROM version_sales WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM policies WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM short_links WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM form_answers WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM versions WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM files WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM site_fonts WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM uploads WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM reports WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM agent_changes WHERE site_id = ?1').bind(id),

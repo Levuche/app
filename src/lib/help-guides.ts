@@ -17,6 +17,7 @@ import shortLinks from '../../docs/help/short-links.md';
 import signingIn from '../../docs/help/signing-in.md';
 import sites from '../../docs/help/sites.md';
 import stats from '../../docs/help/stats.md';
+import team from '../../docs/help/team.md';
 import versions from '../../docs/help/versions.md';
 import { agentsOn } from './buildbase-config';
 import { readGuide, type Guide, type GuideEntry } from './help';
@@ -24,6 +25,7 @@ import { readGuide, type Guide, type GuideEntry } from './help';
 const SOURCES = {
   'signing-in': signingIn,
   sites,
+  team,
   editing,
   brand,
   publishing,

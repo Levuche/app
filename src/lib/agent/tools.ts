@@ -15,12 +15,8 @@ import { hasDraftChanges, type Page } from '../db.ts';
 import type { FileBucket } from '../files.ts';
 import { siteAddress } from '../handle.ts';
 import type { SellingSources } from '../selling.ts';
-import {
-  type Actor,
-  actorSites,
-  SITE_EDIT,
-  siteAccess,
-} from '../ops/access.ts';
+import { type Actor, actorSites, siteAccess } from '../ops/access.ts';
+import { ACTIONS, type Action, WHO_CAN } from '../permissions.ts';
 
 /** What every tool gets besides Buildbase: the database, the pictures. */
 export interface AgentContext {
@@ -88,12 +84,13 @@ export const pathInput = {
 /**
  * The site an agent named, as the creator may reach it, or the tool's
  * error: `not_found` for a site that isn't theirs, `forbidden` when the
- * change needs SITE_EDIT (admins and editors) and the creator hasn't it.
+ * creator may not take the action (`true` is a change to the draft,
+ * SITE_EDIT; permissions.ts has the rest).
  */
 export async function openSite(
   ctx: McpToolContext<AgentContext>,
   siteId: unknown,
-  change = false
+  change: boolean | Action = false
 ) {
   if (typeof siteId !== 'string')
     throw new McpToolError('site_id is text, from list_sites.', {
@@ -107,9 +104,10 @@ export async function openSite(
         : 'No site with that site_id. Call list_sites for the ones you can use.',
       { code: 'not_found' }
     );
-  if (change && !access.can(SITE_EDIT))
+  const action: Action | null = change === true ? 'edit' : change || null;
+  if (action && !access.may(ACTIONS[action]))
     throw new McpToolError(
-      'The creator can look at this site but not change it. Someone who runs it can give them the editor role.',
+      `The creator's role on this page doesn't allow that. ${WHO_CAN[action]}`,
       { code: 'forbidden' }
     );
   return access;

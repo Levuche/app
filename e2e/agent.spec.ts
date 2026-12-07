@@ -309,6 +309,7 @@ test("an agent lists its tools and the creator's pages", async ({
       'get_page_stats',
       'get_design',
       'set_design',
+      'upload_font',
       'set_page_layout',
       'set_sharing',
       'list_policies',
@@ -318,6 +319,7 @@ test("an agent lists its tools and the creator's pages", async ({
       'discard_policy_draft',
       'remove_policy',
       'set_policy_link',
+      'set_footer',
       'publish_site',
       'get_user_profile',
     ])

@@ -5,13 +5,11 @@
 // on their own; src/lib/sites.ts and the publish actions call Buildbase.
 import type { IAddOnOffer, IWorkspace } from '@buildbase/sdk';
 
+/** Buy (owner and admins) and receipts (owner and admins): permissions.ts. */
+export { BILLING_MANAGE, BILLING_VIEW } from './permissions.ts';
+
 /** The Buildbase feature a site's add-on switches on. */
 export const SITE_FEATURE = 'site';
-
-/** Buildbase's permission to buy for a workspace: its admins. */
-export const BILLING_MANAGE = 'workspace:billing:manage';
-/** Buildbase's permission to see a workspace's billing and receipts. */
-export const BILLING_VIEW = 'workspace:billing:view';
 
 /**
  * Whether the workspace holds the `site` feature, as Buildbase composed its
