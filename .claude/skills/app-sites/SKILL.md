@@ -176,9 +176,12 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
   says it's a business yet. Write it only through `jsonLdScript`, which
   escapes `<`, `>` and `&`. A data block runs nothing, so the CSP stays.
   The dev Worker draws it too (its pages send `X-Robots-Tag: noindex`).
-- Tagging: `snapshot.settings.tagLinks` → `tagOutboundLinks()` on the
-  blocks before drawing: any `href` to another host gets
-  `utm_source=levuche&utm_medium=referral`; skipped for `sponsored: true`
+- Tagging: `snapshot.settings.tagLinks` → `tagOutboundLinks(blocks, ownHosts, handle)`
+  on the blocks before drawing: any `href` to another host gets
+  `utm_source=levuche&utm_medium=referral&utm_campaign=<handle>&utm_content=<block type>`
+  (#459; the type is the block the link sits in, nested links included).
+  New pages start with it on (`store.create` writes `tag_links = 1`);
+  pages made before keep theirs. Skipped for `sponsored: true`
   (link or block), existing `utm_*`/`ref`, mailto/tel, Levuche's hosts.
 - Share-tracking parts (#290): `cleanLink()` (src/lib/clean-link.ts, no
   imports) drops ad click ids (fbclid, gclid…) from any link, and a known
@@ -489,6 +492,12 @@ page starts using classes from a new app component, add that file to the
   falls back to initials. Local `wrangler dev` ignores `cf.image`.
 - Satori only does flex: every element with more than one child in
   `SharePicture` needs `display: 'flex'`; inline styles only.
+- The app draws the same `SharePicture` in a browser as Settings' preview,
+  and a browser paints positioned boxes (`position: absolute`) over plain
+  ones whatever their order, while satori paints in order. So a box that
+  must show over the colour strips is `position: 'relative'` too (the photo,
+  `[data-share-photo]`, and the words); without it the preview hid the
+  photo under the side strip. `e2e/sharing.spec.ts` checks the photo shows.
 - Smoke test locally: apply migrations with `--env dev --persist-to <dir>`,
   seed a live site with `wrangler d1 execute`, then
   `cd sites && npx wrangler dev --env dev --persist-to <dir>` and curl with

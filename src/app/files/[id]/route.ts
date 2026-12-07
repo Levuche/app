@@ -57,7 +57,13 @@ export async function GET(
       ),
     });
 
-  const file = await storedFile(await database(), id);
+  const db = await database();
+  // The nearest read replica first (D1 read replication, when it's on).
+  // A picture uploaded a moment ago may not have reached the replica yet,
+  // so a miss there asks the primary before answering 404.
+  const file =
+    (await storedFile(db.withSession('first-unconstrained'), id)) ??
+    (await storedFile(db, id));
   const object = file ? await (await fileBucket()).get(fileKey(file.id)) : null;
   if (!file || !object)
     return new Response('Not found', {
