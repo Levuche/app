@@ -60,6 +60,7 @@ import {
   readyBlocks,
   type ReadyBlock,
 } from '@/lib/page-overlays';
+import { PRODUCT_PRICE_SHOWN } from '@/lib/selling/products';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
 /** An icon that fits a link's address, for social icons and link rows. */
@@ -220,13 +221,20 @@ function drawBlock(
 
 /**
  * A selling section in the editor, before the sale card (#189): its words
- * and picture, with "Not on sale yet" where the product's price goes and a
- * button that does nothing.
+ * and picture, with the picked product's price (PRODUCT_PRICE_SHOWN), or
+ * "Not on sale yet" before one is picked, and a button that does nothing.
  */
-const notOnSale = (props: Record<string, unknown>) => (
+const notOnSale = ({
+  [PRODUCT_PRICE_SHOWN]: shown,
+  ...props
+}: Record<string, unknown>) => (
   <FeaturedPack
     {...(props as ComponentProps<typeof FeaturedPack>)}
-    price={CREATOR_SELLING_WORDS.saleCard.notOnSaleYet}
+    price={
+      typeof shown === 'string'
+        ? shown
+        : CREATOR_SELLING_WORDS.saleCard.notOnSaleYet
+    }
     headingAs="p"
   />
 );

@@ -501,6 +501,27 @@ export function savedProps(
   return JSON.parse(json);
 }
 
+/**
+ * A creator's save of a block that can sell, with the settings the app owns
+ * (APP_OWNED_SETTINGS) as `stored` has them, whatever the save sent: the
+ * panel never types them, a save that drops them would take a product off
+ * sale (rule 12), and one that sends its own would put a product on the
+ * page without a pick (#188). Other blocks come back as they are.
+ */
+export function keepAppOwned(
+  type: string,
+  saved: Record<string, unknown>,
+  stored: Record<string, unknown>
+): Record<string, unknown> {
+  if (!sellsProducts(type)) return saved;
+  const kept = { ...saved };
+  for (const name of APP_OWNED_SETTINGS) {
+    if (stored[name] === undefined) delete kept[name];
+    else kept[name] = stored[name];
+  }
+  return kept;
+}
+
 /** Why savedProps refused a block's settings, for the editor to say. */
 export const saveProblem = (type: string, props: unknown) =>
   lengthProblems(type, props)[0] ?? 'This section holds too much to save.';

@@ -1,0 +1,148 @@
+// The product picker (#188): which products a selling section can sell and
+// what a pick writes. Run with `npm test`. Every id and amount is made up.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { LiveItem } from './gates.ts';
+import {
+  pageProduct,
+  pageProducts,
+  pickedItem,
+  pickedPrice,
+  productItem,
+  productSell,
+  SECTION_ITEM_TYPES,
+} from './products.ts';
+
+const WORKSPACE = 'ws-1';
+const TYPES = SECTION_ITEM_TYPES['featured-pack'];
+
+const item = (over: Partial<LiveItem> = {}): LiveItem => ({
+  id: 'item-1',
+  title: 'Wallpapers',
+  typeKey: 'download',
+  seller: { type: 'workspace', id: WORKSPACE },
+  variants: [
+    {
+      id: 'default',
+      prices: [{ id: 'usd-1200', currency: 'usd', amount: 1200 }],
+    },
+  ],
+  ...over,
+});
+
+test('Featured product sells downloads first', () => {
+  assert.deepEqual(TYPES, ['download']);
+});
+
+test('a section sells only its own workspace’s products, of its types, with a fixed price', () => {
+  assert.deepEqual(pageProduct(item(), WORKSPACE, TYPES), {
+    id: 'item-1',
+    title: 'Wallpapers',
+    typeKey: 'download',
+    variantId: 'default',
+    priceId: 'usd-1200',
+    amount: 1200,
+    currency: 'usd',
+  });
+  assert.equal(pageProduct(null, WORKSPACE, TYPES), null);
+  // Another workspace's, or a user's.
+  assert.equal(
+    pageProduct(
+      item({ seller: { type: 'workspace', id: 'ws-2' } }),
+      WORKSPACE,
+      TYPES
+    ),
+    null
+  );
+  assert.equal(
+    pageProduct(
+      item({ seller: { type: 'user', id: WORKSPACE } }),
+      WORKSPACE,
+      TYPES
+    ),
+    null
+  );
+  // A type the section doesn't take yet.
+  assert.equal(
+    pageProduct(item({ typeKey: 'course' }), WORKSPACE, TYPES),
+    null
+  );
+  // Free or pay what you want: no fixed price to show.
+  const free = item({
+    variants: [
+      {
+        id: 'default',
+        prices: [{ id: 'usd-free', currency: 'usd', amount: null }],
+      },
+    ],
+  });
+  assert.equal(pageProduct(free, WORKSPACE, TYPES), null);
+  // Ids ui wouldn't take.
+  const odd = item({
+    variants: [
+      {
+        id: 'a b',
+        prices: [{ id: 'usd-1200', currency: 'usd', amount: 1200 }],
+      },
+    ],
+  });
+  assert.equal(pageProduct(odd, WORKSPACE, TYPES), null);
+  // The first variant with a fixed price.
+  const second = item({
+    variants: [
+      {
+        id: 'free',
+        prices: [{ id: 'usd-free', currency: 'usd', amount: null }],
+      },
+      { id: 'paid', prices: [{ id: 'eur-900', currency: 'eur', amount: 900 }] },
+    ],
+  });
+  assert.equal(pageProduct(second, WORKSPACE, TYPES)?.priceId, 'eur-900');
+  assert.deepEqual(
+    pageProducts(
+      [item(), null, item({ id: 'item-2', typeKey: 'course' })],
+      WORKSPACE,
+      TYPES
+    ).map((one) => one.id),
+    ['item-1']
+  );
+});
+
+test('a pick writes the item, its variant and its price, and the editor reads them back', () => {
+  const product = pageProduct(item(), WORKSPACE, TYPES);
+  assert.ok(product);
+  const sell = productSell(product);
+  assert.deepEqual(sell, {
+    itemId: 'item-1',
+    variantId: 'default',
+    priceId: 'usd-1200',
+  });
+  assert.equal(pickedItem({ sell }), 'item-1');
+  assert.equal(pickedItem({}), null);
+  assert.equal(pickedItem({ sell: { planVersionId: 'plan-1' } }), null);
+  assert.deepEqual(pickedPrice({ sell }, item()), {
+    amount: 1200,
+    currency: 'usd',
+  });
+  assert.deepEqual(pickedPrice({ sell }, productItem(product, WORKSPACE)), {
+    amount: 1200,
+    currency: 'usd',
+  });
+  // Gone, another item, or a price no longer on it.
+  assert.equal(pickedPrice({ sell }, null), null);
+  assert.equal(pickedPrice({ sell }, item({ id: 'item-2' })), null);
+  assert.equal(
+    pickedPrice(
+      { sell },
+      item({
+        variants: [
+          {
+            id: 'default',
+            prices: [{ id: 'usd-1500', currency: 'usd', amount: 1500 }],
+          },
+        ],
+      })
+    ),
+    null
+  );
+});

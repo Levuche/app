@@ -319,6 +319,18 @@ export const CREATOR_SELLING_WORDS = {
     priceChanged: (newPrice: Money) =>
       `Its price changed to ${newPrice}. Confirm the new price to put it back on sale.`,
     confirmNewPrice: 'Confirm new price',
+    /**
+     * The product picker in a selling section's settings (#188). Not on a
+     * board yet; says only what's true today.
+     */
+    picker: {
+      choose: 'Pick a product',
+      loading: 'Getting your products…',
+      cantCheck: 'Can’t check your products right now.',
+      tryAgain: 'Try again',
+      ownersPick:
+        'The page’s owner or an admin picks the product and puts it on sale.',
+    },
     noProducts: {
       title: 'No products yet',
       body: 'Set up selling for this page, then pick the product to sell here.',

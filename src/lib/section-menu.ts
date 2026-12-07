@@ -18,7 +18,9 @@ import {
   blockPanel,
   EDITOR_BLOCKS,
   isEditorBlock,
+  isSellingBlock,
   type EditorBlockType,
+  type SellingBlockType,
 } from './blocks.ts';
 import { searchWords } from './help.ts';
 import { CREATOR_SELLING_WORDS } from './selling-copy.ts';
@@ -144,15 +146,26 @@ export interface SectionChoice {
   soon?: true;
 }
 
-/** A section the panel adds, as opposed to a locked one. */
+/**
+ * A section the panel adds, as opposed to a locked one. A selling section
+ * is listed only on a page whose selling is visible, so listed means it can
+ * be added (#188).
+ */
 export const canAdd = (
   choice: SectionChoice
-): choice is SectionChoice & { type: EditorBlockType; pack: undefined } =>
-  !choice.pack && !choice.soon && isEditorBlock(choice.type);
+): choice is SectionChoice & {
+  type: EditorBlockType | SellingBlockType;
+  pack: undefined;
+} =>
+  !choice.pack &&
+  !choice.soon &&
+  (isEditorBlock(choice.type) || isSellingBlock(choice.type));
 
 /**
  * The selling sections (#186): free (ui's core pack), listed only for a
- * page in the selling pilot, and not added yet.
+ * page in the selling pilot. Added as "Not on sale yet" (#188): the
+ * creator picks the product in its settings, and Put on sale (#189) and
+ * Publish put it on sale.
  */
 export const SELLING_CHOICES: readonly SectionChoice[] = [
   {
@@ -160,7 +173,6 @@ export const SELLING_CHOICES: readonly SectionChoice[] = [
     label: CREATOR_SELLING_WORDS.section.name,
     hint: CREATOR_SELLING_WORDS.section.hint,
     group: 'selling',
-    soon: true,
   },
 ];
 

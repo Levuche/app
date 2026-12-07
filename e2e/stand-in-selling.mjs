@@ -16,6 +16,8 @@
 //   back by its token, with its holdings and subscription.
 // - GET /api/v1/public/workspaces/:id/selling (workspaces.selling.list):
 //   { seller, selling }, seller null before the workspace starts selling.
+// - GET /api/v1/public/workspaces/:id/items (workspaces.items.list): the
+//   workspace's own items, newest first, by `status` (#188's picker).
 // - POST /api/marketplace/sellers/:id/pause (marketplace.sellers.pause.create,
 //   the org API key only): pauses the seller; 409 SELLER_STATE_CONFLICT when
 //   it is already paused.
@@ -645,6 +647,48 @@ export function createSelling({
             shape,
             feeRule: MADE_UP_FEE_RULES[feeRules.get(sellingWorkspace) ?? 'now'],
           },
+        },
+      };
+    }
+
+    const [, itemsWorkspace] =
+      path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/items$/) ?? [];
+    if (itemsWorkspace && method === 'GET') {
+      reads.push({ at: iso(), kind: 'items', workspaceId: itemsWorkspace });
+      const refused = member?.(itemsWorkspace);
+      if (refused) return refused;
+      const status = params.get('status');
+      const docs = [...items.values()]
+        .filter(
+          (entry) =>
+            entry.workspaceId === itemsWorkspace &&
+            entry.state !== 'removed' &&
+            (!status || entry.item.status === status)
+        )
+        .map((entry) => entry.item)
+        .reverse();
+      const count = (one) => docs.filter((item) => item.status === one).length;
+      return {
+        status: 200,
+        body: {
+          docs,
+          counts: {
+            archived: 0,
+            draft: count('draft'),
+            pending_review: 0,
+            published: count('published'),
+            rejected: 0,
+            unlisted: count('unlisted'),
+          },
+          hasNextPage: false,
+          hasPrevPage: false,
+          limit: Number(params.get('limit') ?? 20),
+          nextPage: null,
+          page: 1,
+          pagingCounter: 1,
+          prevPage: null,
+          totalDocs: docs.length,
+          totalPages: 1,
         },
       };
     }

@@ -1,0 +1,159 @@
+/*
+ * The product picker (#188): which of the page's own products a selling
+ * section can sell, and the `sell` ref a pick writes.
+ *
+ * A page sells only its own workspace's items (D3, rule 3), and a section
+ * only the item types it takes: Featured product sells downloads first
+ * (the 5 Dec scope in #188); free and pay-what-you-want items wait for
+ * their types. The price shown is the item's, never typed (rule 2), so a
+ * product without a fixed price on sale can't be picked yet.
+ *
+ * Plain data and functions with only type imports (node's test runner
+ * can't load ui's own code), so the editor's actions and the tests share
+ * them; the Buildbase reads are in src/lib/selling.ts.
+ */
+import type { ItemSell } from '@levuche/ui';
+import type { SellingBlockType } from '../blocks.ts';
+import type { LiveItem } from './gates.ts';
+
+/** An id ui's cleanItemSell takes (system/sell.ts in @levuche/ui). */
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** The item a saved `sell` names, as ui reads an ItemSell, or null. */
+function itemSellOf(value: unknown): ItemSell | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const sell = value as Record<string, unknown>;
+  const { itemId, variantId, priceId } = sell;
+  return typeof itemId === 'string' &&
+    typeof variantId === 'string' &&
+    typeof priceId === 'string' &&
+    [itemId, variantId, priceId].every((id) => ID.test(id))
+    ? { itemId, variantId, priceId }
+    : null;
+}
+
+/**
+ * The key the editor draws a picked product's price under (#188): never a
+ * saved setting (the panel has no such field, so savedProps drops it).
+ */
+export const PRODUCT_PRICE_SHOWN = 'productPriceShown';
+
+/** The item types each selling section takes, by its type. */
+export const SECTION_ITEM_TYPES: Readonly<
+  Record<SellingBlockType, readonly string[]>
+> = {
+  'featured-pack': ['download'],
+};
+
+/** A product as the picker lists it: what's shown and what a pick writes. */
+export interface PageProduct {
+  id: string;
+  title: string;
+  typeKey: string;
+  variantId: string;
+  priceId: string;
+  /** In minor units, such as cents. */
+  amount: number;
+  /** As Buildbase gives it, such as "usd". */
+  currency: string;
+}
+
+/**
+ * The product a section can sell from `item`, or null: an item of this
+ * workspace's own, of a type the section takes, with a fixed price on
+ * sale (its first variant's first one, as Buildbase lists them).
+ */
+export function pageProduct(
+  item: LiveItem | null,
+  workspaceId: string,
+  types: readonly string[]
+): PageProduct | null {
+  if (!item) return null;
+  if (item.seller.type !== 'workspace' || item.seller.id !== workspaceId)
+    return null;
+  if (!types.includes(item.typeKey)) return null;
+  for (const variant of item.variants) {
+    const price = variant.prices.find(
+      (one) => one.amount !== null && one.amount > 0 && one.id && one.currency
+    );
+    if (!variant.id || !price || price.amount === null) continue;
+    const product: PageProduct = {
+      id: item.id,
+      title: item.title,
+      typeKey: item.typeKey,
+      variantId: variant.id,
+      priceId: price.id,
+      amount: price.amount,
+      currency: price.currency,
+    };
+    // Ids ui wouldn't take never reach a page.
+    if (itemSellOf(productSell(product))) return product;
+  }
+  return null;
+}
+
+/** The products a section can sell, from the workspace's items. */
+export function pageProducts(
+  items: readonly (LiveItem | null)[],
+  workspaceId: string,
+  types: readonly string[]
+): PageProduct[] {
+  return items
+    .map((item) => pageProduct(item, workspaceId, types))
+    .filter((one): one is PageProduct => one !== null);
+}
+
+/** The `sell` ref a pick writes: the item, its variant and its price. */
+export const productSell = (product: PageProduct): ItemSell => ({
+  itemId: product.id,
+  variantId: product.variantId,
+  priceId: product.priceId,
+});
+
+/** The item id a section's `sell` names, or null. */
+export function pickedItem(props: Record<string, unknown>): string | null {
+  const sell = itemSellOf(props.sell);
+  return sell ? sell.itemId : null;
+}
+
+/**
+ * The picked product's price as the section draws it in the editor: the
+ * price its `sell` names, from the item as Buildbase has it now, or null
+ * when it isn't known or is gone.
+ */
+export function pickedPrice(
+  props: Record<string, unknown>,
+  item: LiveItem | null | undefined
+): { amount: number; currency: string } | null {
+  const sell = itemSellOf(props.sell);
+  if (!sell || !item || item.id !== sell.itemId) return null;
+  const price = item.variants
+    .find((one) => one.id === sell.variantId)
+    ?.prices.find((one) => one.id === sell.priceId);
+  return price && price.amount !== null
+    ? { amount: price.amount, currency: price.currency }
+    : null;
+}
+
+/** A picked product as the item it came from, for pickedPrice. */
+export const productItem = (
+  product: PageProduct,
+  workspaceId: string
+): LiveItem => ({
+  id: product.id,
+  title: product.title,
+  typeKey: product.typeKey,
+  seller: { type: 'workspace', id: workspaceId },
+  variants: [
+    {
+      id: product.variantId,
+      prices: [
+        {
+          id: product.priceId,
+          currency: product.currency,
+          amount: product.amount,
+        },
+      ],
+    },
+  ],
+});

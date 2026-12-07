@@ -313,6 +313,32 @@ test('a workspace reads its seller in each state', async () => {
   }
 });
 
+test('a workspace lists only its own published items, newest first (#188)', async () => {
+  const { workspaceId, id: first } = await shop({ title: 'First pack' });
+  const second = (
+    await call('POST', '/e2e/item', {
+      body: { workspaceId, title: 'Second pack' },
+    })
+  ).body as { id: string };
+  const gone = (
+    await call('POST', '/e2e/item', { body: { workspaceId, title: 'Gone' } })
+  ).body as { id: string };
+  await call('POST', '/e2e/item', { body: { id: gone.id, state: 'removed' } });
+  const other = await shop({ title: 'Someone else’s' });
+  const answer = await call(
+    'GET',
+    `/api/v1/public/workspaces/${workspaceId}/items`,
+    { query: 'status=published&limit=100' }
+  );
+  fits('workspaces.items.list', answer, 200);
+  const { docs } = answer.body as { docs: Item[] };
+  assert.deepEqual(
+    docs.map((doc) => doc._id),
+    [second.id, first]
+  );
+  assert.ok(!docs.some((doc) => doc._id === other.id));
+});
+
 test('Pause seller takes only the org key, pauses once and is logged', async () => {
   const { workspaceId } = await shop();
   const path = `/api/marketplace/sellers/${selling.sellerId(workspaceId)}/pause`;

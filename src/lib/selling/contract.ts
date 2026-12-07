@@ -368,6 +368,22 @@ export const workspaceSelling: Schema = {
 };
 
 /**
+ * workspaces.items.list, 200: a page of the workspace's own items, each as
+ * items.get answers it, with the page's counts (#188's product picker).
+ */
+export const workspaceItems: Schema = {
+  type: 'object',
+  required: ['docs', 'counts', 'hasNextPage', 'page', 'totalDocs'],
+  properties: {
+    docs: { type: 'array', items: item },
+    counts: { type: 'object' },
+    hasNextPage: { type: 'boolean' },
+    page: { type: 'number' },
+    totalDocs: { type: 'number' },
+  },
+};
+
+/**
  * marketplace.sellers.pause.create, 200. Not described yet; the
  * description promises the seller with its history.
  */
@@ -415,6 +431,10 @@ export const OPERATIONS = {
   'workspaces.selling.list': {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/selling',
     answers: { 200: workspaceSelling },
+  },
+  'workspaces.items.list': {
+    path: 'GET /api/v1/public/workspaces/{workspaceId}/items',
+    answers: { 200: workspaceItems },
   },
   'marketplace.sellers.pause.create': {
     path: 'POST /api/marketplace/sellers/{id}/pause',
