@@ -44,6 +44,7 @@ import {
   TikTokVideo,
   VideoIcon,
   YouTubeVideo,
+  blockGridSize,
   customStyleSheet,
 } from '@levuche/ui';
 import type { PageBlock } from '@/components/creator-page';
@@ -330,6 +331,9 @@ export function pageBlocks(
       {
         id: block.id,
         kind: block.kind,
+        // Its own sizes on the grid, in the form its settings pick (a map
+        // tile, a small social card): ui's blockGridSize.
+        size: blockGridSize(block.type, block.props),
         ...sectionStyle(block),
         children: block.overlay ? inOverlayNote(block.overlay, drawn) : drawn,
       },

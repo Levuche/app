@@ -2,6 +2,7 @@
 
 import {
   type BlockKind,
+  type BlockSize,
   fitLayout,
   limitsFor,
   type PageLayouts,
@@ -31,6 +32,8 @@ export interface ArrangeSection {
   id: string;
   kind: BlockKind;
   side?: boolean;
+  /** Its own sizes over its kind's, in the form its settings pick (blockGridSize). */
+  size?: Partial<BlockSize>;
   /** The kind of section, as "Social card". */
   name: string;
   /** What this one holds, as "YouTube · @handle", to tell it from the next (#531). */
@@ -68,7 +71,12 @@ export function placesOn(
   layouts: PageLayouts,
   screen: ArrangeScreen
 ): Place[] {
-  const specs = sections.map(({ id, kind, side }) => ({ i: id, kind, side }));
+  const specs = sections.map(({ id, kind, side, size }) => ({
+    i: id,
+    kind,
+    side,
+    size,
+  }));
   const saved = layouts[screen];
   return saved
     ? fitLayout(saved, specs, screen)
@@ -108,7 +116,11 @@ export function placeAdded(
     const usual = places.find((item) => item.i === section.id);
     if (!usual) continue;
     const original = copy && places.find((item) => item.i === after);
-    const { minW, maxW, minH, maxH } = limitsFor(section.kind, screen);
+    const { minW, maxW, minH, maxH } = limitsFor(
+      section.kind,
+      screen,
+      section.size
+    );
     const size = original
       ? {
           w: Math.min(Math.max(original.w, minW), maxW),
@@ -172,8 +184,8 @@ export function ArrangeBoard({
   const places = dragged ?? placesOn(sections, layouts, screen);
   const named = new Map(sections.map((section) => [section.id, section]));
   const limits = (sectionId: string) => {
-    const kind = named.get(sectionId)?.kind ?? 'card';
-    return limitsFor(kind, screen);
+    const section = named.get(sectionId);
+    return limitsFor(section?.kind ?? 'card', screen, section?.size);
   };
   const steps = history[screen];
 
