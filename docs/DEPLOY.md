@@ -197,15 +197,16 @@ owner (the agent connector never changes webhooks):
    lists the event under "Billing events". The endpoint's delivery log in
    the console shows 200. With `BUILDBASE_API_TOKEN` set and its role
    reading `workspaces` (above), the page's owner gets "Your page … is
-   offline" (the console's email log shows it; the Worker log shows
-   `Billing email to the creator` with `result: "sent"`).
+   offline", and so does each admin once the role also reads `users`
+   (#443; without it only the owner, whose address comes with `createdBy`). The console's email log shows it; the Worker log shows
+   `Billing email to the creator` with `result: "sent"`.
 5. Repeat 1 and 2 in **production** with
    `https://app.levuche.com/api/webhooks/buildbase` and
    `npx wrangler secret put BUILDBASE_WEBHOOK_SECRET`.
 
 Until the secret is set, the endpoint answers 503 and reads nothing.
 
-Form answers (C7) are emailed to a page's admins by the sites Worker, so
+Form answers (C7) are emailed to a page's owner and admins by the sites Worker, so
 it needs the same key as its own secret, with a role that may also read
 `users` (without it the members come back with no emails, and no answer is
 emailed, with no error in the log). Production's key uses the API role

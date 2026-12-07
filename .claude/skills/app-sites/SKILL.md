@@ -35,7 +35,7 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
    `action` and `status` (`visitorSendProps`): passing a form section's
    `values`/`problems` to them would land on their root as attributes.
    It's checked with ui's `checkFormAnswers`, kept in `form_answers`, then
-   emailed to the page's admins (Buildbase, the optional secret
+   emailed to the page's owner and admins (`noticeRecipients`, #443; Buildbase, the optional secret
    `BUILDBASE_API_TOKEN`) and posted to its webhook through `waitUntil`.
    A good send gets 303 to `?sent=<block id>` (drawn fresh, `no-store`);
    problems redraw the page with 422; the `FORM_LIMITER` binding and 100

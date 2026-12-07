@@ -14,7 +14,6 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import type { FormAnswer, FormAnswerProblem } from '@levuche/ui';
 import { canFetchLink } from './link-details.ts';
-import { ROLE } from './permissions.ts';
 
 /**
  * Who may see answers and where they go (docs/ROLES.md): answers are the
@@ -351,54 +350,6 @@ export interface FormMailConfig {
   /** `<orgId>:<secret>`, allowed to read workspaces and send email. */
   token: string;
   appUrl: string;
-}
-
-/** The most admins one answer is emailed to. */
-const MAX_RECIPIENTS = 5;
-
-/**
- * The page's admins' email addresses, read from Buildbase with the org API
- * key (the workspace's members whose role is admin), or none when Buildbase
- * can't be read.
- */
-export async function adminEmails(
-  config: FormMailConfig,
-  workspaceId: string,
-  fetchFn: typeof fetch = fetch
-): Promise<string[]> {
-  try {
-    const response = await fetchFn(
-      `${config.serverUrl}/api/workspaces/${encodeURIComponent(workspaceId)}/users?limit=50`,
-      { headers: { authorization: `Bearer ${config.token}` } }
-    );
-    if (!response.ok) {
-      console.error('form-mail-members', response.status);
-      return [];
-    }
-    const body = (await response.json()) as unknown;
-    const rows = Array.isArray(body)
-      ? body
-      : ((body as { docs?: unknown[] })?.docs ?? []);
-    const emails = new Set<string>();
-    for (const row of rows as {
-      role?: string;
-      deleted?: boolean;
-      user?: { email?: string };
-    }[]) {
-      const email = row?.user?.email?.trim();
-      if (
-        row?.role === ROLE.admin &&
-        !row.deleted &&
-        email &&
-        email.includes('@')
-      )
-        emails.add(email);
-    }
-    return [...emails].slice(0, MAX_RECIPIENTS);
-  } catch {
-    console.error('form-mail-members', 'network');
-    return [];
-  }
 }
 
 /**
