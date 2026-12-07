@@ -95,6 +95,7 @@ import {
   saveLayout,
 } from './actions';
 import { ProductPicker } from './product-picker';
+import { SaleCard } from './sale-card';
 import { useDesignSave, useFrameSave } from './use-page-saves';
 import { useCheckedSaves } from '@/lib/use-checked-saves';
 import { publishSite } from '../publish/actions';
@@ -1462,6 +1463,15 @@ export function PageEditor({
                               picked={pickedItem(block.props)}
                               canSell={canSell && !readOnly}
                               onPick={(product) => pick(block, product)}
+                            />
+                          ) : null}
+                          {isSellingBlock(block.type) ? (
+                            <SaleCard
+                              key={pickedItem(block.props) ?? 'none'}
+                              workspaceId={workspaceId}
+                              blockId={block.id}
+                              picked={pickedItem(block.props)}
+                              canSell={canSell && !readOnly}
                             />
                           ) : null}
                           <PictureUploads.Provider value={uploadPicture}>

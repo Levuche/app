@@ -38,8 +38,8 @@
  * - Not on a board, added for a new Seller terms or fee version (#198):
  *   every line of CREATOR_SELLING_WORDS.termsChange. Its feeRise sentence
  *   and the 30 days' notice are a PROPOSAL for counsel too.
- * Also open with the owner: sale card version A or B (the "I confirm the
- * above" box, saleCard.confirmBox, is drawn only in version B).
+ * The owner picked sale card version B: the "I confirm the above" box,
+ * saleCard.confirmBox, must be ticked before Put on sale works.
  */
 
 import type { SellState } from '@levuche/ui';
@@ -310,7 +310,7 @@ export const CREATOR_SELLING_WORDS = {
       link: 'Creator rules',
       after: `, and Levuche’s fee is ${feePercent}%.`,
     }),
-    /** Version B only (the owner picks A or B). */
+    /** Version B, the owner's pick: ticked before Put on sale works. */
     confirmBox: 'I confirm the above',
     putOnSale: 'Put on sale',
     seeWhatBuyersSee: 'See what buyers see',
@@ -319,6 +319,25 @@ export const CREATOR_SELLING_WORDS = {
     priceChanged: (newPrice: Money) =>
       `Its price changed to ${newPrice}. Confirm the new price to put it back on sale.`,
     confirmNewPrice: 'Confirm new price',
+    onSale: 'On sale',
+    /** What Put on sale answers when it can't record the press (#189). */
+    press: {
+      notOffered: 'That section isn’t offered yet.',
+      tickTheBox: 'Tick “I confirm the above” to put it on sale.',
+      reload: 'This section changed. Reload to see the latest.',
+      cantCheck: 'Can’t check your product right now. Try again.',
+      changed: 'Something on this card changed. Check it and confirm again.',
+      failed: 'Couldn’t put it on sale. Try again.',
+    },
+    /** Why a selling section has no card to confirm yet. */
+    missing: {
+      noProduct: 'Pick a product to put this section on sale.',
+      productGone:
+        'That product isn’t published any more, or has no price. Pick another.',
+      cantCheck: 'Can’t check your product right now.',
+      noFees: 'Selling isn’t ready on this page yet.',
+      noTerms: 'Selling isn’t ready on this page yet.',
+    },
     /**
      * The product picker in a selling section's settings (#188). Not on a
      * board yet; says only what's true today.

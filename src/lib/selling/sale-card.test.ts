@@ -1,0 +1,120 @@
+// The sale card's pure parts (#189): what a section's product makes, its
+// state, and whether a press matches the card as the server works it out.
+// Run with `node --test src/lib/selling/sale-card.test.ts`.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { LiveItem } from './gates.ts';
+import {
+  cardOf,
+  feePercentWords,
+  pressHolds,
+  readShown,
+  saleCardState,
+  type SaleCardShown,
+} from './sale-card.ts';
+
+const ITEM: LiveItem = {
+  id: '000000000000000000000001',
+  title: 'Test pack',
+  typeKey: 'download',
+  seller: { type: 'workspace', id: 'ws1' },
+  variants: [
+    {
+      id: 'default',
+      prices: [
+        { id: 'usd-1200', currency: 'USD', amount: 1200 },
+        { id: 'free', currency: 'usd', amount: null },
+      ],
+    },
+  ],
+};
+const SELL = {
+  itemId: ITEM.id,
+  variantId: 'default',
+  priceId: 'usd-1200',
+};
+const HASH = 'a'.repeat(64);
+
+test('a section’s product makes its card, in lower-case currency', () => {
+  assert.deepEqual(cardOf(SELL, ITEM), {
+    ...SELL,
+    amount: 1200,
+    currency: 'usd',
+    typeKey: 'download',
+  });
+});
+
+test('after a price change the card shows the variant’s price now', () => {
+  assert.deepEqual(cardOf({ ...SELL, priceId: 'usd-900' }, ITEM), {
+    ...SELL,
+    amount: 1200,
+    currency: 'usd',
+    typeKey: 'download',
+  });
+});
+
+test('another variant, no paid price or a gone item make none', () => {
+  assert.equal(cardOf({ ...SELL, variantId: 'big' }, ITEM), null);
+  const freeOnly: LiveItem = {
+    ...ITEM,
+    variants: ITEM.variants.map((variant) => ({
+      ...variant,
+      prices: variant.prices.filter((one) => !one.amount),
+    })),
+  };
+  assert.equal(cardOf(SELL, freeOnly), null);
+  assert.equal(cardOf(SELL, null), null);
+  assert.equal(cardOf({ ...SELL, itemId: 'other' }, ITEM), null);
+});
+
+test('the fee percent reads as the rule’s basis points', () => {
+  assert.equal(feePercentWords({ percentBps: 500 }), '5');
+  assert.equal(feePercentWords({ percentBps: 450 }), '4.5');
+  assert.equal(feePercentWords(null), '0');
+});
+
+test('a card is ready, confirmed or stale by its latest press', () => {
+  const now = cardOf(SELL, ITEM)!;
+  assert.equal(saleCardState(null, now), 'ready');
+  assert.equal(saleCardState(now, now), 'confirmed');
+  assert.equal(saleCardState({ ...now, amount: 900 }, now), 'stale');
+  assert.equal(saleCardState({ ...now, typeKey: 'course' }, now), 'stale');
+});
+
+test('a press holds only for the card, fee and terms it showed', () => {
+  const shown: SaleCardShown = {
+    card: cardOf(SELL, ITEM)!,
+    feeRuleHash: HASH,
+    termsVersion: 'v1',
+  };
+  assert.equal(pressHolds(shown, shown), true);
+  assert.equal(
+    pressHolds(shown, { ...shown, card: { ...shown.card, amount: 1300 } }),
+    false
+  );
+  assert.equal(
+    pressHolds(shown, { ...shown, feeRuleHash: 'b'.repeat(64) }),
+    false
+  );
+  assert.equal(pressHolds(shown, { ...shown, termsVersion: 'v2' }), false);
+});
+
+test('a press’s body is read strictly', () => {
+  const body = {
+    card: { ...SELL, amount: 1200, currency: 'USD', typeKey: 'download' },
+    feeRuleHash: HASH,
+    termsVersion: 'v1',
+  };
+  assert.equal(readShown(body)?.card.currency, 'usd');
+  assert.equal(readShown({ ...body, feeRuleHash: 'nope' }), null);
+  assert.equal(
+    readShown({ ...body, card: { ...body.card, amount: 12.5 } }),
+    null
+  );
+  assert.equal(
+    readShown({ ...body, card: { ...body.card, itemId: '../x' } }),
+    null
+  );
+  assert.equal(readShown({ ...body, termsVersion: '' }), null);
+  assert.equal(readShown(null), null);
+});
