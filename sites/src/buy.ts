@@ -1,0 +1,444 @@
+// /buy/<section id> on a creator's page (#190): the checkout summary, and
+// the press that starts Buildbase's guest checkout and sends the buyer on
+// to pay. Decided each time it opens and never kept, because the live page
+// is cached and never repaints (levuche-selling rule 11). Only a section
+// published with a Put on sale press sells, at the price that press
+// confirmed: anything that differs reads as not on sale, and no checkout
+// starts. The buyer's name and email go to Buildbase and nowhere else:
+// never kept here, never logged.
+import type { D1Database } from '@cloudflare/workers-types';
+import type { SiteSnapshot } from '../../src/lib/db.ts';
+import type { SaleCard } from '../../src/lib/selling/current.ts';
+import type { LiveItem } from '../../src/lib/selling/gates.ts';
+import {
+  allowedCheckout,
+  type BuyItem,
+  type BuyNote,
+  buyerOf,
+  buyPath,
+  buyState,
+  checkoutHosts,
+  type CheckoutProblem,
+  checkoutRefusal,
+  publishedSellingBlock,
+  readBuyItem,
+  soldHere,
+} from '../../src/lib/selling/buy.ts';
+import { readKillSwitch, sellingOpen } from '../../src/lib/selling/switches.ts';
+import type { BuyStateCode } from '../../src/lib/selling-copy.ts';
+import type { RateLimit } from './forms.ts';
+import type { Located } from './locate.ts';
+
+export interface BuyEnv {
+  DB: D1Database;
+  /** "on" where selling is built in (the first of its three switches). */
+  SELLING?: string;
+  /** The org key (`<orgId>:<secret>`), a Worker secret: it reads items. */
+  BUILDBASE_API_TOKEN?: string;
+  BUILDBASE_SERVER_URL?: string;
+  /**
+   * The hosts a buyer may be sent to pay on, comma-separated, such as
+   * Stripe's checkout host. A checkout address on any other host is never
+   * followed: the buyer sees "not taking orders" instead.
+   */
+  CHECKOUT_HOSTS?: string;
+  /** How long an item read is kept, in seconds: 60 unless set; 0 in tests. */
+  BUY_ITEM_CACHE_SECONDS?: string;
+  /** Checkout starts from one visitor: missing in local dev and tests. */
+  BUY_LIMITER?: RateLimit;
+}
+
+const DEFAULT_SERVER = 'https://api.console.buildbase.app';
+const TIMEOUT_MS = 8000;
+
+/** The buyer's view of /buy, for render.buy. */
+export interface BuyView {
+  /** 'open', a state every buy page has, or why this buyer can't buy. */
+  state: 'open' | BuyStateCode | BuyNote;
+  title: string;
+  image: string | null;
+  detail: string | null;
+  /** The confirmed price, as it will be charged; null when not open. */
+  price: { amount: number; currency: string } | null;
+  seller: string;
+  refundText: string;
+  /** The form's address, a path on this site. */
+  action: string;
+  values?: { name?: string; email?: string };
+  invalid?: { name?: boolean; email?: boolean };
+}
+
+/** What serve.ts answers with. */
+export type BuyAnswer =
+  /** No such section was published: the site's own "no page". */
+  | { kind: 'missing' }
+  /** Refused before anything was read: a status and nothing drawn. */
+  | { kind: 'refused'; status: number }
+  /** The buy page, drawn for this buyer alone. */
+  | { kind: 'page'; status: number; view: BuyView }
+  /** On to pay. */
+  | { kind: 'pay'; location: string };
+
+/** The sale cards a version was published with, by section id. */
+export async function versionSales(
+  db: D1Database,
+  siteId: string,
+  version: number
+): Promise<Map<string, SaleCard>> {
+  const { results } = await db
+    .prepare(
+      `SELECT c.block_id AS blockId, c.item_id AS itemId,
+       c.variant_id AS variantId, c.price_id AS priceId, c.amount,
+       c.currency, c.type_key AS typeKey
+       FROM version_sales p
+       JOIN sale_confirmations c ON c.id = p.confirmation_id
+       WHERE p.site_id = ?1 AND p.version = ?2`
+    )
+    .bind(siteId, version)
+    .all<SaleCard & { blockId: string }>();
+  return new Map(results.map(({ blockId, ...card }) => [blockId, card]));
+}
+
+/** The page's own switch (sites.selling_allowed): in the pilot. */
+async function sellingAllowed(db: D1Database, siteId: string) {
+  const row = await db
+    .prepare('SELECT selling_allowed AS allowed FROM sites WHERE id = ?1')
+    .bind(siteId)
+    .first<{ allowed: 0 | 1 }>();
+  return row?.allowed === 1;
+}
+
+/** The org key's parts, or null when it isn't set. */
+function orgKey(env: BuyEnv) {
+  const token = env.BUILDBASE_API_TOKEN?.trim();
+  const at = token?.indexOf(':') ?? -1;
+  if (!token || at < 1) return null;
+  return {
+    orgId: token.slice(0, at),
+    token,
+    server: (env.BUILDBASE_SERVER_URL || DEFAULT_SERVER).replace(/\/+$/, ''),
+  };
+}
+
+/** A session for the org key, kept until shortly before it ends. */
+let session: { id: string; until: number; token: string } | null = null;
+
+async function sessionFor(key: NonNullable<ReturnType<typeof orgKey>>) {
+  if (session && session.token === key.token && session.until > Date.now())
+    return session.id;
+  const answer = await fetch(`${key.server}/api/v1/public/token/exchange`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({ token: key.token }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!answer.ok)
+    throw new Error(`Buildbase token exchange (${answer.status})`);
+  const body = (await answer.json()) as {
+    sessionId?: unknown;
+    expiresIn?: unknown;
+  };
+  if (typeof body.sessionId !== 'string' || !body.sessionId)
+    throw new Error('Buildbase token exchange (shape)');
+  const seconds = typeof body.expiresIn === 'number' ? body.expiresIn : 300;
+  session = {
+    id: body.sessionId,
+    token: key.token,
+    until: Date.now() + Math.max(0, seconds - 60) * 1000,
+  };
+  return session.id;
+}
+
+/** Item reads, kept a short while per isolate, so a busy page asks less. */
+const items = new Map<
+  string,
+  { until: number; read: { live: LiveItem; buy: BuyItem } | null }
+>();
+
+/** Forgets what this isolate keeps: for tests. */
+export function forgetBuyReads() {
+  session = null;
+  items.clear();
+}
+
+/** The item as Buildbase has it now; null when gone or not buyable. */
+async function readItem(
+  env: BuyEnv,
+  key: NonNullable<ReturnType<typeof orgKey>>,
+  sale: SaleCard
+) {
+  const seconds = Number(env.BUY_ITEM_CACHE_SECONDS ?? 60);
+  const keep = Number.isFinite(seconds) ? Math.max(0, seconds) * 1000 : 60000;
+  const kept = items.get(sale.itemId);
+  if (keep && kept && kept.until > Date.now()) return kept.read;
+  const get = async (retry: boolean): Promise<Response> => {
+    const answer = await fetch(
+      `${key.server}/api/v1/public/items/${encodeURIComponent(sale.itemId)}`,
+      {
+        headers: {
+          'x-session-id': await sessionFor(key),
+          accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      }
+    );
+    // A session that ended early: exchange the key again, once.
+    if (answer.status === 401 && retry) {
+      session = null;
+      return get(false);
+    }
+    return answer;
+  };
+  const answer = await get(true);
+  let read: { live: LiveItem; buy: BuyItem } | null = null;
+  if (answer.ok) read = readBuyItem(await answer.json(), sale.variantId);
+  else if (answer.status !== 404)
+    throw new Error(`Buildbase item (${answer.status})`);
+  if (keep) items.set(sale.itemId, { until: Date.now() + keep, read });
+  return read;
+}
+
+/** The section's own words and picture, for the summary. */
+function sectionShows(props: unknown) {
+  const own =
+    typeof props === 'object' && props !== null
+      ? (props as Record<string, unknown>)
+      : {};
+  const text = (value: unknown) =>
+    typeof value === 'string' && value.trim() ? value.trim() : null;
+  const image =
+    typeof own.image === 'string'
+      ? own.image
+      : typeof (own.image as { src?: unknown } | null)?.src === 'string'
+        ? (own.image as { src: string }).src
+        : null;
+  return {
+    title: text(own.title),
+    detail: text(own.detail),
+    image: image && /^https:\/\//.test(image) ? image : null,
+  };
+}
+
+/** Where a form or answer came from: only this page may start a checkout. */
+function fromThisSite(request: Request, url: URL) {
+  if (request.headers.get('Sec-Fetch-Site') === 'cross-site') return false;
+  const origin = request.headers.get('Origin');
+  return origin === url.origin;
+}
+
+const FORM_TYPES = ['application/x-www-form-urlencoded', 'multipart/form-data'];
+
+/** The buyer's form, or null when it isn't one or is too big. */
+async function readForm(request: Request): Promise<FormData | null> {
+  const type = request.headers.get('Content-Type')?.split(';')[0].trim();
+  if (!type || !FORM_TYPES.includes(type.toLowerCase())) return null;
+  const length = Number(request.headers.get('Content-Length') ?? 0);
+  if (length > 4096) return null;
+  try {
+    return await request.formData();
+  } catch {
+    return null;
+  }
+}
+
+/** The answer to GET or POST /buy/<section id> on a live site. */
+export async function serveBuy({
+  request,
+  url,
+  env,
+  site,
+  siteId,
+  version,
+  snapshot,
+  blockId,
+}: {
+  request: Request;
+  url: URL;
+  env: BuyEnv;
+  site: Located;
+  siteId: string;
+  version: number;
+  snapshot: SiteSnapshot;
+  blockId: string;
+}): Promise<BuyAnswer> {
+  const post = request.method === 'POST';
+  if (post && !fromThisSite(request, url))
+    return { kind: 'refused', status: 403 };
+
+  // Only a section in the live version: one in the draft is never for sale.
+  const section = publishedSellingBlock(snapshot.pages, blockId);
+  if (!section) return { kind: 'missing' };
+  const [sales, allowed, killSwitchOn] = await Promise.all([
+    versionSales(env.DB, siteId, version),
+    sellingAllowed(env.DB, siteId),
+    readKillSwitch(env.DB),
+  ]);
+  const sale = sales.get(blockId) ?? null;
+  const shows = sectionShows(section.props);
+  const action = buyPath(site.base, blockId);
+  const home =
+    snapshot.pages.find((one) => one.path === '') ?? snapshot.pages[0];
+  const view = (
+    state: BuyView['state'],
+    read: { live: LiveItem; buy: BuyItem } | null,
+    extra: Partial<BuyView> = {}
+  ): BuyView => ({
+    state,
+    title: read?.buy.title || shows.title || home?.title || site.handle,
+    image: shows.image,
+    detail: shows.detail,
+    price:
+      state === 'open' && sale
+        ? { amount: sale.amount, currency: sale.currency }
+        : null,
+    seller: read?.buy.sellerName || home?.title || site.handle,
+    refundText: read?.buy.refundPolicy ?? '',
+    action,
+    ...extra,
+  });
+  const page = (
+    state: BuyView['state'],
+    read: { live: LiveItem; buy: BuyItem } | null,
+    status = 200,
+    extra: Partial<BuyView> = {}
+  ): BuyAnswer => ({
+    kind: 'page',
+    status,
+    view: view(state, read, extra),
+  });
+
+  const open = sellingOpen(
+    { sellingAllowed: allowed },
+    { env: { SELLING: env.SELLING }, killSwitchOn }
+  );
+  const key = orgKey(env);
+  if (!open || !key || !sale)
+    return page(open && key ? 'not-on-sale' : 'not-taking-orders', null);
+
+  let read: { live: LiveItem; buy: BuyItem } | null;
+  try {
+    read = await readItem(env, key, sale);
+  } catch (error) {
+    console.error('The buy page could not read its item', String(error));
+    return page('busy', null, 503);
+  }
+  const state = buyState({ open, sale, section, item: read?.live ?? null });
+  if (state !== 'open') return page(state, read);
+  if (read!.buy.soldOut) return page('sold-out', read);
+  const country = (request as { cf?: { country?: unknown } }).cf?.country;
+  const buyerCountry =
+    typeof country === 'string' && /^[A-Z]{2}$/.test(country) ? country : null;
+  if (!soldHere(read!.buy.buyerCountries, buyerCountry))
+    return page('not-sold-here', read);
+  if (!post) return page('open', read);
+
+  // The press: the buyer's name and email, and nothing else from the form.
+  const form = await readForm(request);
+  if (!form) return { kind: 'refused', status: 400 };
+  const buyer = buyerOf(form);
+  if (buyer.invalid.name || buyer.invalid.email)
+    return page('open', read, 422, buyer);
+
+  const ip = request.headers.get('CF-Connecting-IP') ?? '';
+  if (
+    env.BUY_LIMITER &&
+    !(await env.BUY_LIMITER.limit({ key: `${siteId}:${ip}` })).success
+  )
+    return page('busy', read, 429);
+
+  let answer: Response;
+  try {
+    answer = await fetch(
+      `${key.server}/api/v1/guest/${encodeURIComponent(key.orgId)}/items/${encodeURIComponent(sale.itemId)}/checkout`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          accept: 'application/json',
+          // Buildbase limits guest checkouts by the buyer's address.
+          ...(ip ? { 'X-Forwarded-For': ip } : {}),
+        },
+        body: JSON.stringify({
+          variantId: sale.variantId,
+          priceId: sale.priceId,
+          quantity: 1,
+          amount: sale.amount,
+          successUrl: `${site.base}/order`,
+          cancelUrl: `${url.origin}${action}`,
+          name: buyer.values.name,
+          email: buyer.values.email,
+          ...(buyerCountry ? { buyerCountry } : {}),
+        }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      }
+    );
+  } catch (error) {
+    console.error('A checkout did not start', String(error));
+    return page('busy', read, 503);
+  }
+  const body = (await answer.json().catch(() => null)) as {
+    url?: unknown;
+    code?: unknown;
+    path?: unknown;
+    problems?: unknown;
+  } | null;
+  if (!answer.ok) {
+    const problems: CheckoutProblem[] = Array.isArray(body?.problems)
+      ? (body.problems as CheckoutProblem[])
+      : typeof body?.path === 'string'
+        ? [{ path: body.path }]
+        : [];
+    const refusal = checkoutRefusal(
+      answer.status,
+      typeof body?.code === 'string' ? body.code : null,
+      problems
+    );
+    // Never the buyer's details: the status and Buildbase's code only.
+    console.error(
+      `A checkout was refused (${answer.status} ${String(body?.code ?? '')})`
+    );
+    if (refusal === 'email')
+      return page('open', read, 422, {
+        values: buyer.values,
+        invalid: { email: true },
+      });
+    if (refusal === 'failed') return page('busy', read, 502);
+    return page(refusal, read, answer.status === 429 ? 429 : 409);
+  }
+  // A free claim completes at once, with no payment page: on to the order.
+  const done = body as {
+    url?: unknown;
+    order?: { _id?: unknown };
+    token?: unknown;
+  };
+  if (
+    done.url === null &&
+    typeof done.order?._id === 'string' &&
+    typeof done.token === 'string'
+  ) {
+    const order = new URL(`${site.base}/order`);
+    order.searchParams.set('order', done.order._id);
+    order.searchParams.set('token', done.token);
+    return { kind: 'pay', location: order.href };
+  }
+  const location = allowedCheckout(
+    body?.url,
+    checkoutHosts(env.CHECKOUT_HOSTS)
+  );
+  if (!location) {
+    console.error('A checkout answered an address it may not send buyers to');
+    return page('not-taking-orders', read, 502);
+  }
+  return { kind: 'pay', location };
+}
+
+/**
+ * The /buy page's form-action: its own address and the checkout hosts it
+ * sends buyers on to (a form's redirect is held to it too).
+ */
+export function buyFormAction(setting: string | undefined) {
+  const hosts = checkoutHosts(setting).map((host) =>
+    host === 'localhost' ? 'http://localhost:*' : `https://${host}`
+  );
+  return ["'self'", ...hosts].join(' ');
+}

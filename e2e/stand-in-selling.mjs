@@ -18,6 +18,9 @@
 //   { seller, selling }, seller null before the workspace starts selling.
 // - GET /api/v1/public/workspaces/:id/items (workspaces.items.list): the
 //   workspace's own items, newest first, by `status` (#188's picker).
+// - POST /api/v1/public/token/exchange (token.exchange.create): the org API
+//   key exchanged for a session, as the sites Worker does to read items for
+//   /buy (#190). Refused (401) for any other token.
 // - POST /api/marketplace/sellers/:id/pause (marketplace.sellers.pause.create,
 //   the org API key only): pauses the seller; 409 SELLER_STATE_CONFLICT when
 //   it is already paused.
@@ -689,6 +692,29 @@ export function createSelling({
           prevPage: null,
           totalDocs: docs.length,
           totalPages: 1,
+        },
+      };
+    }
+
+    // An org API key exchanged for a session (token.exchange.create), as
+    // the sites Worker does to read items for /buy (#190). Only the org's
+    // own key: anything else is refused, as Buildbase does.
+    if (path === '/api/v1/public/token/exchange' && method === 'POST') {
+      const given = await read();
+      const token =
+        typeof given?.token === 'string'
+          ? given.token.replace(/^Bearer /, '')
+          : '';
+      if (!token || token.length < 3)
+        return invalid('token', 'token is required');
+      if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
+      return {
+        status: 200,
+        body: {
+          expiresIn: 3600,
+          orgId,
+          sessionId: `bb-exchanged-${randomBytes(8).toString('hex')}`,
+          userId: '0000000000000000000a0e2e',
         },
       };
     }

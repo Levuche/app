@@ -76,12 +76,17 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     form,
     refresh,
     states,
+    sales,
   }) {
     renderer.drawn += 1;
     const sent = form
       ? ` form=${form.blockId}:${form.status}${form.problems ? ` problems=${JSON.stringify(form.problems)}` : ''}${form.values ? ` values=${JSON.stringify(form.values)}` : ''}`
       : '';
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}`;
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}`;
+  },
+  buy({ site, view }) {
+    renderer.drawn += 1;
+    return `buy ${site.handle} ${JSON.stringify(view)}`;
   },
   policy({ site, policy, noindex, policies }) {
     renderer.drawn += 1;
@@ -480,6 +485,7 @@ test('when answering fails, the visitor gets the error page', async () => {
   const broken: Renderer = {
     page: () => '',
     policy: () => '',
+    buy: () => '',
     share: async () => new ArrayBuffer(0),
     picture: async () => null,
     intro: () => '',
@@ -2069,4 +2075,332 @@ test('the page takes fonts from the app only, and nothing else changes', () => {
     if (name !== 'Content-Security-Policy')
       assert.equal(fonts[name], SECURITY_HEADERS[name], name);
   assert.equal(Object.keys(fonts).length, Object.keys(SECURITY_HEADERS).length);
+});
+
+// The buy page (#190): a published selling section with a Put on sale
+// press, read against a stand-in Buildbase (fetch is swapped while each
+// test runs).
+const ITEM_ID = '0000000000000000000000b1';
+
+async function sellingSite(handle: string) {
+  const store = siteStore(env.DB, { workspaceId: `ws-${handle}` });
+  const site = await store.create(handle, [
+    ...starterBlocks(handle),
+    {
+      type: 'featured-pack',
+      props: {
+        title: 'Wallpapers',
+        sell: { itemId: ITEM_ID, variantId: 'default', priceId: 'p1' },
+      },
+    },
+  ]);
+  assert.ok(site);
+  const row = await env.DB.prepare(
+    `SELECT b.id FROM blocks b JOIN pages p ON p.id = b.page_id
+     WHERE p.site_id = ?1 AND b.type = 'featured-pack'`
+  )
+    .bind(site.id)
+    .first<{ id: string }>();
+  assert.ok(row);
+  const confirmation = crypto.randomUUID();
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO sale_confirmations (id, site_id, block_id, item_id,
+       variant_id, price_id, amount, currency, type_key, fee_rule_hash,
+       terms_version, user_id)
+       VALUES (?1, ?2, ?3, ?4, 'default', 'p1', 1200, 'usd', 'download',
+       ?5, 't1', 'user-1')`
+    ).bind(confirmation, site.id, row.id, ITEM_ID, 'a'.repeat(64)),
+    env.DB.prepare('UPDATE sites SET selling_allowed = 1 WHERE id = ?1').bind(
+      site.id
+    ),
+  ]);
+  assert.equal(
+    await store.publish(site.id, 'user-1', null, undefined, [confirmation]),
+    1
+  );
+  return { store, site, blockId: row.id };
+}
+
+/** Buildbase as the buy page asks it: what it answers, and every call. */
+function standInBuildbase() {
+  const calls: { path: string; body: unknown }[] = [];
+  const now = {
+    amount: 1200,
+    stock: 5 as number | null,
+    checkout: (): { status: number; body: unknown } => ({
+      status: 200,
+      body: {
+        order: { _id: 'o1' },
+        url: 'https://checkout.stripe.com/c/pay/cs_test_1',
+        token: 'tok',
+      },
+    }),
+  };
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const body = init?.body ? JSON.parse(String(init.body)) : null;
+    calls.push({ path: url.pathname, body });
+    const json = (status: number, value: unknown) =>
+      new Response(JSON.stringify(value), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    if (url.pathname === '/api/v1/public/token/exchange')
+      return json(200, { sessionId: 's1', expiresIn: 3600 });
+    if (url.pathname === `/api/v1/public/items/${ITEM_ID}`)
+      return json(200, {
+        _id: ITEM_ID,
+        title: 'Wallpapers',
+        typeKey: 'download',
+        status: 'published',
+        seller: {
+          subject: { type: 'workspace', id: 'ws' },
+          displayName: 'Sam',
+        },
+        refundPolicy: 'Within 14 days.',
+        variants: [
+          {
+            id: 'default',
+            prices: [
+              { id: 'p1', currency: 'usd', mode: 'fixed', amount: now.amount },
+            ],
+            stock:
+              now.stock === null
+                ? { mode: 'unlimited' }
+                : { mode: 'counted', available: now.stock },
+          },
+        ],
+      });
+    if (url.pathname === `/api/v1/guest/org1/items/${ITEM_ID}/checkout`) {
+      const answer = now.checkout();
+      return json(answer.status, answer.body);
+    }
+    return json(404, { code: 'NOT_FOUND' });
+  }) as typeof fetch;
+  return {
+    calls,
+    now,
+    checkouts: () => calls.filter((one) => one.path.endsWith('/checkout')),
+    restore: () => {
+      globalThis.fetch = real;
+    },
+  };
+}
+
+const buyEnv = (): SitesEnv => ({
+  ...env,
+  SELLING: 'on',
+  BUILDBASE_API_TOKEN: 'org1:secret',
+  BUILDBASE_SERVER_URL: 'https://bb.test',
+  CHECKOUT_HOSTS: 'checkout.stripe.com',
+  BUY_ITEM_CACHE_SECONDS: '0',
+});
+
+const killSwitch = (on: boolean) =>
+  env.DB.prepare(`UPDATE ops_flags SET value = ?1 WHERE name = 'selling'`)
+    .bind(on ? 1 : 0)
+    .run();
+
+const buyView = async (response: Response) => {
+  const text = await response.text();
+  assert.match(text, /^buy /);
+  return JSON.parse(text.replace(/^buy \S+ /, '')) as {
+    state: string;
+    price: { amount: number } | null;
+    seller: string;
+    action: string;
+    invalid?: { email?: boolean };
+  };
+};
+
+const press = (
+  address: string,
+  fields: Record<string, string>,
+  origin = new URL(address).origin
+) =>
+  serve(
+    new Request(address, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Origin: origin,
+      },
+      body: new URLSearchParams(fields).toString(),
+    }),
+    buyEnv(),
+    renderer
+  );
+
+test('a published section on sale has a buy page, never kept (#190)', async () => {
+  const { blockId } = await sellingSite('buysam');
+  const bb = standInBuildbase();
+  await killSwitch(true);
+  try {
+    const at = `https://buysam.levuche.page/buy/${blockId}`;
+    const response = await serve(new Request(at), buyEnv(), renderer);
+    assert.equal(response.status, 200);
+    const view = await buyView(response);
+    assert.equal(view.state, 'open');
+    assert.equal(view.price?.amount, 1200);
+    assert.equal(view.seller, 'Sam');
+    assert.equal(view.action, `/buy/${blockId}`);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.equal(response.headers.get('Referrer-Policy'), 'no-referrer');
+    assert.match(response.headers.get('X-Robots-Tag') ?? '', /noindex/);
+    assert.match(
+      response.headers.get('Content-Security-Policy') ?? '',
+      /form-action 'self' https:\/\/checkout\.stripe\.com;/
+    );
+
+    // The live page draws the section on sale, linking to its buy page.
+    const live = await serve(
+      new Request('https://buysam.levuche.page/'),
+      buyEnv(),
+      renderer
+    );
+    const page = await live.text();
+    assert.match(page, new RegExp(`"buyHref":"/buy/${blockId}"`));
+    assert.match(page, /"amount":1200/);
+    // Every other page keeps posting only to itself.
+    assert.match(
+      live.headers.get('Content-Security-Policy') ?? '',
+      /form-action 'self';/
+    );
+
+    // A section only in the draft, or not selling, has no buy page.
+    assert.equal(
+      (
+        await serve(
+          new Request('https://buysam.levuche.page/buy/nope'),
+          buyEnv(),
+          renderer
+        )
+      ).status,
+      404
+    );
+    assert.equal(bb.checkouts().length, 0);
+  } finally {
+    bb.restore();
+    await killSwitch(false);
+  }
+});
+
+test('the press starts a checkout at the confirmed price only (#190)', async () => {
+  const { blockId } = await sellingSite('buypress');
+  const bb = standInBuildbase();
+  await killSwitch(true);
+  try {
+    const at = `https://buypress.levuche.page/buy/${blockId}`;
+    // A price or item in the form is never read.
+    const sent = await press(at, {
+      name: ' Asha ',
+      email: 'asha@example.com',
+      amount: '1',
+      priceId: 'cheap',
+      itemId: 'other',
+    });
+    assert.equal(sent.status, 303);
+    assert.equal(
+      sent.headers.get('Location'),
+      'https://checkout.stripe.com/c/pay/cs_test_1'
+    );
+    assert.equal(sent.headers.get('Referrer-Policy'), 'no-referrer');
+    assert.deepEqual(bb.checkouts()[0].body, {
+      variantId: 'default',
+      priceId: 'p1',
+      quantity: 1,
+      amount: 1200,
+      successUrl: 'https://buypress.levuche.page/order',
+      cancelUrl: at,
+      name: 'Asha',
+      email: 'asha@example.com',
+    });
+
+    // A press from another site starts nothing.
+    const other = await press(
+      at,
+      { name: 'A', email: 'a@example.com' },
+      'https://evil.example'
+    );
+    assert.equal(other.status, 403);
+
+    // A bad email is drawn again, with nothing sent.
+    const bad = await press(at, { name: 'Asha', email: 'nope' });
+    assert.equal(bad.status, 422);
+    assert.equal((await buyView(bad)).invalid?.email, true);
+    assert.equal(bb.checkouts().length, 1);
+
+    // The price changed at Buildbase: not on sale, and no checkout starts.
+    bb.now.amount = 1500;
+    const moved = await serve(new Request(at), buyEnv(), renderer);
+    assert.equal((await buyView(moved)).state, 'not-on-sale');
+    const pressed = await press(at, { name: 'A', email: 'a@example.com' });
+    assert.equal((await buyView(pressed)).state, 'not-on-sale');
+    assert.equal(bb.checkouts().length, 1);
+    bb.now.amount = 1200;
+
+    // Sold out.
+    bb.now.stock = 0;
+    assert.equal(
+      (await buyView(await serve(new Request(at), buyEnv(), renderer))).state,
+      'sold-out'
+    );
+    bb.now.stock = null;
+
+    // Buildbase's refusals, as the buyer's state.
+    const refusedAs = async (status: number, body: unknown) => {
+      bb.now.checkout = () => ({ status, body });
+      return (
+        await buyView(await press(at, { name: 'A', email: 'a@example.com' }))
+      ).state;
+    };
+    assert.equal(
+      await refusedAs(409, { code: 'SELLER_CANNOT_SELL' }),
+      'not-taking-orders'
+    );
+    assert.equal(await refusedAs(409, { code: 'BUY_OWN_ITEM' }), 'own-product');
+    assert.equal(
+      await refusedAs(429, { code: 'GUEST_CHECKOUT_LIMITED' }),
+      'busy'
+    );
+    assert.equal(
+      await refusedAs(422, {
+        code: 'CHECKOUT_REFUSED',
+        problems: [{ code: 'buyer_country_outside', path: 'buyerCountry' }],
+      }),
+      'not-sold-here'
+    );
+    // A checkout address on a host it may not send buyers to.
+    assert.equal(
+      await refusedAs(200, {
+        order: { _id: 'o' },
+        url: 'https://evil.example/pay',
+        token: 't',
+      }),
+      'not-taking-orders'
+    );
+  } finally {
+    bb.restore();
+    await killSwitch(false);
+  }
+});
+
+test('with selling switched off, the buy page asks Buildbase nothing (#190)', async () => {
+  const { blockId } = await sellingSite('buyoff');
+  const bb = standInBuildbase();
+  try {
+    const at = `https://buyoff.levuche.page/buy/${blockId}`;
+    // The kill switch is off.
+    assert.equal(
+      (await buyView(await serve(new Request(at), buyEnv(), renderer))).state,
+      'not-taking-orders'
+    );
+    const pressed = await press(at, { name: 'A', email: 'a@example.com' });
+    assert.equal((await buyView(pressed)).state, 'not-taking-orders');
+    assert.equal(bb.calls.length, 0);
+  } finally {
+    bb.restore();
+  }
 });

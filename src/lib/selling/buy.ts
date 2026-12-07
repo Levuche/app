@@ -1,0 +1,297 @@
+/*
+ * /buy/<section id> on a creator's page (#190): what the buy page decides
+ * each time it opens, because a live page is cached and never repaints
+ * (levuche-selling rule 11). Plain data and functions with no ui code, so
+ * the sites Worker and node's test runner share them; the Worker's reads
+ * and Buildbase calls are in sites/src/buy.ts.
+ *
+ * Only the published section and its pinned Put on sale press count: the
+ * price a buyer pays is the one the creator confirmed, and anything that
+ * differs (a new price, a removed item) reads as not on sale, never as a
+ * checkout at another price.
+ */
+import type { BuyStateCode } from '../selling-copy.ts';
+import type { SaleCard } from './current.ts';
+import type { LiveItem } from './gates.ts';
+import { itemSellOf, SECTION_ITEM_TYPES } from './products.ts';
+
+/** A section id as the address holds it (ui's ids, and the editor's). */
+const BLOCK_ID = /^[A-Za-z0-9_-]{1,100}$/;
+
+/** The section id in a site path such as "buy/b1", or null. */
+export function buyBlockId(path: string): string | null {
+  const match = /^buy\/([^/]+)$/.exec(path);
+  return match && BLOCK_ID.test(match[1]) ? match[1] : null;
+}
+
+/** The buy page's address on a site, from its base (no slash at the end). */
+export const buyPath = (base: string, blockId: string) =>
+  `${new URL(base).pathname.replace(/\/+$/, '')}/buy/${blockId}`;
+
+/** A section of a published page, as the version's snapshot keeps it. */
+export interface PublishedBlock {
+  id: string;
+  type: string;
+  props?: unknown;
+}
+
+/** A selling section's type: one with item types it takes. */
+export const isSellingType = (type: string) =>
+  Object.hasOwn(SECTION_ITEM_TYPES, type);
+
+/**
+ * The published selling section with this id, on any page of the
+ * version, or null: a section only in the draft is never for sale.
+ */
+export function publishedSellingBlock(
+  pages: readonly { blocks: readonly PublishedBlock[] }[],
+  blockId: string
+): PublishedBlock | null {
+  for (const page of pages)
+    for (const block of page.blocks)
+      if (block.id === blockId && isSellingType(block.type)) return block;
+  return null;
+}
+
+/** What one buy press needs from Buildbase's item, at the pinned price. */
+export interface BuyItem {
+  title: string;
+  /** The seller's name in Buildbase; empty when none is stored. */
+  sellerName: string;
+  /** The item's refund text, as the seller wrote it. */
+  refundPolicy: string;
+  /** Countries buyers must be in, when the item names any. */
+  buyerCountries: readonly string[];
+  /** Units left of the pinned variant; null when stock isn't counted. */
+  available: number | null;
+  /** Whether the item is sold out as a whole. */
+  soldOut: boolean;
+}
+
+/**
+ * The buy page's state from what it read. `open` only when every switch
+ * is on, the section was published with a press and the item sells that
+ * press's variant at that price now.
+ */
+export function buyState({
+  open,
+  sale,
+  section,
+  item,
+}: {
+  /** sellingOpen, and the site not paused. */
+  open: boolean;
+  /** The pinned press for the section, or null. */
+  sale: SaleCard | null;
+  /** The section's `sell` as published. */
+  section: PublishedBlock | null;
+  /** The item as Buildbase has it now; null when gone or unpublished. */
+  item: LiveItem | null;
+}): 'open' | BuyStateCode {
+  if (!open) return 'not-taking-orders';
+  if (!sale || !section) return 'not-on-sale';
+  const sell = itemSellOf((section.props as Record<string, unknown>)?.sell);
+  if (
+    !sell ||
+    sell.itemId !== sale.itemId ||
+    sell.variantId !== sale.variantId ||
+    sell.priceId !== sale.priceId ||
+    !item ||
+    item.id !== sale.itemId
+  )
+    return 'not-on-sale';
+  const price = item.variants
+    .find((one) => one.id === sale.variantId)
+    ?.prices.find((one) => one.id === sale.priceId);
+  if (
+    !price ||
+    price.amount !== sale.amount ||
+    price.currency.toLowerCase() !== sale.currency.toLowerCase() ||
+    item.typeKey !== sale.typeKey
+  )
+    return 'not-on-sale';
+  return 'open';
+}
+
+/**
+ * Whether the buyer's country may buy, when the item names countries: a
+ * buyer outside them, or one whose country isn't known, may not.
+ */
+export function soldHere(
+  countries: readonly string[],
+  buyerCountry: string | null
+): boolean {
+  if (!countries.length) return true;
+  if (!buyerCountry) return false;
+  const here = buyerCountry.toUpperCase();
+  return countries.some((one) => one.toUpperCase() === here);
+}
+
+/**
+ * Why a buyer can't buy, beyond the states every buy page has: the item
+ * isn't sold in their country, or they are its seller.
+ */
+export type BuyNote = 'not-sold-here' | 'own-product';
+
+/** What a checkout refusal from Buildbase means for the buyer. */
+export type CheckoutRefusal =
+  | BuyStateCode
+  | BuyNote
+  /** The email didn't pass Buildbase's check: draw the form again. */
+  | 'email'
+  /** Anything else: a busy-style answer with a way to try again. */
+  | 'failed';
+
+/** One field Buildbase's refusal names. */
+export interface CheckoutProblem {
+  code?: string;
+  path?: string;
+}
+
+/** The codes that say the seller can't take this sale now. */
+const NOT_TAKING = new Set([
+  'SELLER_CANNOT_SELL',
+  'SELLING_UNAVAILABLE',
+  'GUESTS_NOT_ALLOWED',
+  'LIVE_SELLING_NOT_ALLOWED',
+  'OWN_STORE_NOT_READY',
+]);
+
+/**
+ * Buildbase's guest checkout refusals ({ code, problems }), as the buyer's
+ * state. Never names Stripe, a review or a reason (#190).
+ */
+export function checkoutRefusal(
+  status: number,
+  code: string | null,
+  problems: readonly CheckoutProblem[] = []
+): CheckoutRefusal {
+  if (code === 'OUT_OF_STOCK') return 'sold-out';
+  if (code === 'BUY_OWN_ITEM') return 'own-product';
+  if (code === 'ITEM_NOT_FOUND') return 'not-on-sale';
+  if (code && NOT_TAKING.has(code)) return 'not-taking-orders';
+  if (status === 429) return 'busy';
+  if (code === 'CHECKOUT_REFUSED' || status === 400) {
+    const named = (want: string) => problems.some((one) => one.code === want);
+    if (named('buyer_country_outside') || named('buyer_country_unknown'))
+      return 'not-sold-here';
+    if (named('tax_not_ready')) return 'not-taking-orders';
+    if (problems.some((one) => one.path === 'email')) return 'email';
+    return 'not-on-sale';
+  }
+  return 'failed';
+}
+
+/**
+ * The checkout hosts a 303 may send a buyer to, from the Worker's setting
+ * (CHECKOUT_HOSTS, comma-separated). Hosts only: no scheme, path or port.
+ */
+export function checkoutHosts(setting: string | undefined): string[] {
+  return (setting ?? '')
+    .split(',')
+    .map((one) => one.trim().toLowerCase())
+    .filter((one) => /^[a-z0-9.-]{1,253}$/.test(one));
+}
+
+/**
+ * The checkout address Buildbase answered, when its host is allowed: https
+ * on an allowed host, or http on localhost for the tests. Else null, and
+ * the buyer is never sent there.
+ */
+export function allowedCheckout(
+  url: unknown,
+  hosts: readonly string[]
+): string | null {
+  if (typeof url !== 'string') return null;
+  const parsed = URL.parse(url);
+  if (!parsed || parsed.username || parsed.password) return null;
+  const host = parsed.hostname.toLowerCase();
+  if (!hosts.includes(host)) return null;
+  const local = host === 'localhost' && parsed.protocol === 'http:';
+  if (parsed.protocol !== 'https:' && !local) return null;
+  return parsed.href;
+}
+
+/** A buyer's name and email from the form, trimmed, or what's wrong. */
+export function buyerOf(form: FormData): {
+  values: { name: string; email: string };
+  invalid: { name?: boolean; email?: boolean };
+} {
+  const text = (key: string) => {
+    const value = form.get(key);
+    return typeof value === 'string' ? value.trim() : '';
+  };
+  const name = text('name').slice(0, 200);
+  const email = text('email').slice(0, 254);
+  const invalid: { name?: boolean; email?: boolean } = {};
+  if (!name || name.length > 100) invalid.name = true;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) invalid.email = true;
+  return { values: { name, email }, invalid };
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Buildbase's item (items.get) as the buy page needs it: the item the
+ * state compares, and what the page shows. Null when it can't be bought
+ * (not published or unlisted) or the answer isn't an item.
+ */
+export function readBuyItem(
+  body: unknown,
+  variantId: string
+): { live: LiveItem; buy: BuyItem } | null {
+  if (!isRecord(body) || typeof body._id !== 'string') return null;
+  if (body.status !== 'published' && body.status !== 'unlisted') return null;
+  const seller = isRecord(body.seller) ? body.seller : {};
+  const subject = isRecord(seller.subject) ? seller.subject : {};
+  const variants = (Array.isArray(body.variants) ? body.variants : []).filter(
+    isRecord
+  );
+  const live: LiveItem = {
+    id: body._id,
+    title: typeof body.title === 'string' ? body.title : '',
+    typeKey: typeof body.typeKey === 'string' ? body.typeKey : '',
+    seller: { type: String(subject.type ?? ''), id: String(subject.id ?? '') },
+    variants: variants.map((variant) => ({
+      id: String(variant.id ?? ''),
+      prices: (Array.isArray(variant.prices) ? variant.prices : [])
+        .filter(isRecord)
+        .filter((price) => price.retired !== true)
+        .map((price) => ({
+          id: String(price.id ?? ''),
+          currency: String(price.currency ?? ''),
+          amount:
+            price.mode === 'fixed' && typeof price.amount === 'number'
+              ? price.amount
+              : null,
+        })),
+    })),
+  };
+  const stock = variants.find((one) => one.id === variantId)?.stock;
+  const available =
+    isRecord(stock) &&
+    stock.mode !== 'unlimited' &&
+    typeof stock.available === 'number'
+      ? stock.available
+      : null;
+  const countries = Array.isArray(body.buyerCountries)
+    ? body.buyerCountries.filter(
+        (one): one is string =>
+          typeof one === 'string' && /^[A-Za-z]{2}$/.test(one)
+      )
+    : [];
+  return {
+    live,
+    buy: {
+      title: live.title,
+      sellerName:
+        typeof seller.displayName === 'string' ? seller.displayName.trim() : '',
+      refundPolicy:
+        typeof body.refundPolicy === 'string' ? body.refundPolicy.trim() : '',
+      buyerCountries: countries,
+      available,
+      soldOut: available !== null && available < 1,
+    },
+  };
+}

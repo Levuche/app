@@ -63,8 +63,15 @@ import {
   type FormState,
 } from '../../src/lib/forms.ts';
 import { hasStateCookie, STATE_QUERY } from '../../src/lib/page-state-names.ts';
+import { buyBlockId, buyPath } from '../../src/lib/selling/buy.ts';
+import {
+  type BuyEnv,
+  buyFormAction,
+  type BuyView,
+  versionSales,
+} from './buy.ts';
 
-export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv {
+export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv, BuyEnv {
   DB: D1Database;
   /** "true" on the dev Worker: nothing it serves is ever indexed. */
   SITES_NOINDEX?: string;
@@ -162,6 +169,12 @@ export interface Renderer {
     states?: readonly string[];
     /** The creator's browser bar colour and site icon (C17), when set. */
     look?: PageLook;
+    /**
+     * The selling sections this version was published on sale with (#190),
+     * by section id: each draws its confirmed price and a link to its buy
+     * page. Any other selling section isn't drawn.
+     */
+    sales?: Readonly<Record<string, ForSale>>;
   }): string | Promise<string>;
   /** One of the site's policies on a page of its own, at `/{slug}` (#10). */
   policy(input: {
@@ -176,6 +189,20 @@ export interface Renderer {
     sharePicture: string;
     policies: ShownPolicy[];
     look?: PageLook;
+  }): string | Promise<string>;
+  /**
+   * The checkout summary at `/buy/<section id>` (#190): drawn for one
+   * buyer, never kept.
+   */
+  buy(input: {
+    site: Located;
+    snapshot: SiteSnapshot;
+    inApp: InApp;
+    app: string;
+    website: string;
+    policies: ShownPolicy[];
+    look?: PageLook;
+    view: BuyView;
   }): string | Promise<string>;
   /** The sharing picture, as PNG bytes (#7). */
   share(input: { card: ShareCard }): Promise<ArrayBuffer>;
@@ -213,6 +240,15 @@ export interface Renderer {
     /** For a free address's intro, as `intro`'s; null for any other. */
     price: string | null;
   }): string | Promise<string>;
+}
+
+/** A selling section on sale, as the live page draws it (#190). */
+export interface ForSale {
+  /** The confirmed price, as it will be charged. */
+  amount: number;
+  currency: string;
+  /** Its buy page, a path on the creator's address. */
+  buyHref: string;
 }
 
 /** What the page's head shows of the creator's own look (C17). */
@@ -453,7 +489,12 @@ export async function serve(
     return countPing(request, env, render, cache);
   const post =
     request.method === 'POST' && formBlockId(new URL(request.url)) !== null;
-  if (request.method !== 'GET' && !head && !post)
+  // The buy page's press (#190), at /buy/<section id>.
+  const buyPost =
+    request.method === 'POST' &&
+    !post &&
+    /\/buy\/[^/]+$/.test(new URL(request.url).pathname);
+  if (request.method !== 'GET' && !head && !post && !buyPost)
     return new Response(null, {
       status: 405,
       headers: headers(env, 'text/plain', { Allow: 'GET, HEAD' }),
@@ -541,18 +582,19 @@ export async function serve(
   } catch (error) {
     // The database is out of reach: the page's last copy in this data
     // centre answers, if there is one, rather than an error page.
-    const last = post
-      ? undefined
-      : await cache
-          ?.match(
-            lastKey(
-              site,
-              inApp ?? 'web',
-              pingOff(env.STATS_PING_OFF, countryOf(request)),
-              env.BUILD_ID ?? 'dev'
+    const last =
+      post || buyPost
+        ? undefined
+        : await cache
+            ?.match(
+              lastKey(
+                site,
+                inApp ?? 'web',
+                pingOff(env.STATS_PING_OFF, countryOf(request)),
+                env.BUILD_ID ?? 'dev'
+              )
             )
-          )
-          .catch(() => undefined);
+            .catch(() => undefined);
     if (!last) throw error;
     const robots = last.headers.get('X-Robots-Tag');
     return answer(
@@ -674,12 +716,76 @@ export async function serve(
     return new Response(null, { status: 303, headers: redirect });
   }
 
-  // A form section's send (C7): checked, kept and passed on, then the page
-  // again, drawn for this visitor alone and never kept.
-  if (post) {
+  // The buy page (#190): decided each time, for this buyer alone.
+  const buyId = buyBlockId(site.path);
+  if (buyId !== null) {
     const [snapshot, policies] = await Promise.all([
       versionSnapshot(env.DB, live.siteId, version),
       pinnedPolicies(env.DB, live.siteId, version),
+    ]);
+    if (!snapshot) return missing('no-page');
+    const { serveBuy } = await import('./buy.ts');
+    const outcome = await serveBuy({
+      request,
+      url,
+      env,
+      site,
+      siteId: live.siteId,
+      version,
+      snapshot,
+      blockId: buyId,
+    });
+    const buyHeaders = (type: string, extra: Record<string, string> = {}) => {
+      const init = headers(env, type, {
+        ...NO_CACHE,
+        'X-Robots-Tag': 'noindex, nofollow',
+        // The checkout's address names the buyer's session: never sent on.
+        'Referrer-Policy': 'no-referrer',
+        ...extra,
+      });
+      init.set(
+        'Content-Security-Policy',
+        (init.get('Content-Security-Policy') ?? '').replace(
+          "form-action 'self'",
+          `form-action ${buyFormAction(env.CHECKOUT_HOSTS)}`
+        )
+      );
+      return init;
+    };
+    if (outcome.kind === 'missing') return missing('no-page');
+    if (outcome.kind === 'refused')
+      return new Response(null, {
+        status: outcome.status,
+        headers: buyHeaders('text/plain'),
+      });
+    if (outcome.kind === 'pay')
+      return new Response(null, {
+        status: 303,
+        headers: buyHeaders('text/plain', { Location: outcome.location }),
+      });
+    return answer(
+      await render.buy({
+        site,
+        snapshot,
+        inApp,
+        app,
+        website,
+        policies,
+        look: await pageLook(snapshot, site),
+        view: outcome.view,
+      }),
+      outcome.status,
+      buyHeaders('text/html; charset=utf-8')
+    );
+  }
+
+  // A form section's send (C7): checked, kept and passed on, then the page
+  // again, drawn for this visitor alone and never kept.
+  if (post) {
+    const [snapshot, policies, pinnedSales] = await Promise.all([
+      versionSnapshot(env.DB, live.siteId, version),
+      pinnedPolicies(env.DB, live.siteId, version),
+      versionSales(env.DB, live.siteId, version),
     ]);
     if (!snapshot) return missing('no-page');
     // Loaded only for a send: it reads @levuche/ui's checks, which a page
@@ -741,6 +847,7 @@ export async function serve(
         form: outcome.state,
         refresh: outcome.kind === 'next' ? outcome.next : undefined,
         states: nowStates,
+        sales: forSale(pinnedSales, site),
       }),
       outcome.kind === 'next' ? 200 : outcome.status,
       keep(
@@ -1087,12 +1194,14 @@ async function draw(
   | { moved: string }
   | null
 > {
-  const [snapshot, policies] = await Promise.all([
+  const [snapshot, policies, pinnedSales] = await Promise.all([
     versionSnapshot(env.DB, siteId, version),
     pinnedPolicies(env.DB, siteId, version),
+    versionSales(env.DB, siteId, version),
   ]);
   if (!snapshot) return null;
   const page = snapshot.pages.find((one) => one.path === site.path);
+  const sales = forSale(pinnedSales, site);
   // A page's address comes first; a policy can't take one (#10).
   const policy = page
     ? undefined
@@ -1131,6 +1240,7 @@ async function draw(
         noindex: unlisted || sentForm !== null,
         form: sentForm ? { blockId: sentForm, status: 'sent' } : null,
         states: how.states ?? [],
+        sales,
       })
     : await render.policy({ ...common, policy: policy! });
   const blockTypes: Record<string, string> = page
@@ -1144,6 +1254,25 @@ async function draw(
   });
   return { html, unlisted, page: Boolean(page), links };
 }
+
+/**
+ * A version's selling sections on sale (#190): the price each one's Put on
+ * sale press confirmed, and a link to its buy page.
+ */
+const forSale = (
+  pinned: Awaited<ReturnType<typeof versionSales>>,
+  site: Located
+): Record<string, ForSale> =>
+  Object.fromEntries(
+    [...pinned].map(([blockId, sale]): [string, ForSale] => [
+      blockId,
+      {
+        amount: sale.amount,
+        currency: sale.currency,
+        buyHref: buyPath(site.base, blockId),
+      },
+    ])
+  );
 
 /**
  * Where a page's last copy is kept, whatever its version: what answers
