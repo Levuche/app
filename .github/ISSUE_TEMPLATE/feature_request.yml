@@ -32,6 +32,16 @@ body:
     validations:
       required: true
   - type: textarea
+    id: test
+    attributes:
+      label: How to test
+      description: What you'd try, and what you'd expect to see.
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: Anything this shouldn't change or include.
+  - type: textarea
     id: alternatives
     attributes:
       label: Anything you've tried instead?
