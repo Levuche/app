@@ -223,6 +223,12 @@ export const setPreviewLink: HeldAction = {
     const { site, store } = await actorSite(actor, env.db, input.site_id, {
       allow: 'publish',
     });
+    // A showcase (#565) is seen only at its share links, with its banner.
+    if (on && site.showcaseFor)
+      throw new McpToolError(
+        'This page is a showcase the Levuche team made for a creator: it stays unpublished, with no private link, until the creator claims it.',
+        { code: 'not_now' }
+      );
     const now = Boolean(await store.previewToken(site.id));
     if (!on && !now)
       throw new McpToolError('The preview link is already off.', {

@@ -86,9 +86,14 @@ export default async function StaffPage({ searchParams }: Props) {
     <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-title m-0">Reports and pauses</h1>
-        <Link href="/staff/stats" className={link}>
-          Growth
-        </Link>
+        <div className="flex flex-wrap gap-4">
+          <Link href="/staff/showcases" className={link}>
+            Showcase pages
+          </Link>
+          <Link href="/staff/stats" className={link}>
+            Growth
+          </Link>
+        </div>
       </div>
       <p role="status" className="m-0 font-semibold empty:hidden">
         {done ? (DONE[done] ?? null) : null}

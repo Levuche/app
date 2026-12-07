@@ -486,6 +486,17 @@ page starts using classes from a new app component, add that file to the
 
 ## Pitfalls
 
+- The app's root layout loads Buildbase (tags, cookie banner, referral),
+  New Relic and the WebMCP tools on every page. A page of the app that
+  shows a creator's page to visitors (`/draft/<token>`, a showcase's
+  `/showcase/<token>`, #565) must start with a path in
+  `src/lib/private-paths.ts`, which turns all three off, and get its
+  `noindex`, `no-store` and `no-referrer` headers in `next.config.ts`.
+  `e2e/showcase.spec.ts` checks no request reaches Buildbase from one.
+- A showcase page (docs/SITES.md "Showcase pages") is never public before
+  it's claimed: `siteStore.publish` and `setPreview` refuse it in SQL, so
+  any new way to make a page live must check `showcase_for IS NULL` too.
+
 - Cloudflare Web Analytics on the `levuche.page` zone injects
   `static.cloudflareinsights.com/beacon.min.js` into every page, which the
   CSP blocks (console error, seen 2026-12-01). `no-transform` stops it;

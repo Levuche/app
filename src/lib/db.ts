@@ -46,6 +46,12 @@ export interface Site {
    * did Stripe's form. Null before selling starts.
    */
   sellingHolder: string | null;
+  /**
+   * The account a showcase page was made for (#565), as
+   * '<platform>:<handle>', or null for an ordinary page. A showcase can't
+   * be published or have a private preview link (src/lib/showcase.ts).
+   */
+  showcaseFor: string | null;
 }
 
 /** How long a deleted site can be brought back as it was (#26). */
@@ -133,6 +139,7 @@ const SITES = `SELECT s.id, h.handle, s.status, s.live_version AS liveVersion,
   s.tag_links AS tagLinks, s.hide_from_search AS hideFromSearch,
   s.deleted_at AS deletedAt, s.selling_allowed AS sellingAllowed,
   s.seller_ref AS sellerRef, s.selling_holder AS sellingHolder,
+  s.showcase_for AS showcaseFor,
   (SELECT v.published_at FROM versions v WHERE v.site_id = s.id
    AND v.number = s.live_version) AS livePublishedAt
   FROM sites s JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
@@ -297,7 +304,7 @@ const newToken = () => {
 };
 
 /** Reads a site's draft: every page not removed, its blocks and layouts. */
-async function readDraft(
+export async function readDraft(
   db: D1Database,
   siteId: string
 ): Promise<SiteSnapshot | null> {
@@ -890,6 +897,8 @@ export function siteStore(
         const site = await get(siteId);
         if (!site || !['unpublished', 'live', 'offline'].includes(site.status))
           return null;
+        // A showcase (#565) is never public before it's claimed.
+        if (site.showcaseFor) return null;
         const draft = await readDraft(db, siteId);
         if (!draft) return null;
         const snapshot = withCovers(draft, covers);
@@ -906,7 +915,8 @@ export function siteStore(
               .prepare(
                 `INSERT INTO versions (site_id, number, snapshot, note, published_by)
                  SELECT id, ?3, ?4, ?5, ?6 FROM sites
-                 WHERE id = ?2 AND workspace_id = ?1 AND status IN ${PUBLISHABLE}`
+                 WHERE id = ?2 AND workspace_id = ?1 AND status IN ${PUBLISHABLE}
+                 AND showcase_for IS NULL`
               )
               .bind(
                 workspaceId,
@@ -1138,13 +1148,16 @@ export function siteStore(
      */
     async setPreview(siteId: string, on: boolean) {
       const token = on ? newToken() : null;
-      await db
+      // A showcase (#565) shows only at its share links, with its banner:
+      // its preview link stays off.
+      const { meta } = await db
         .prepare(
-          'UPDATE sites SET preview_token = ?3 WHERE id = ?2 AND workspace_id = ?1'
+          `UPDATE sites SET preview_token = ?3 WHERE id = ?2 AND workspace_id = ?1
+           AND (?3 IS NULL OR showcase_for IS NULL)`
         )
         .bind(workspaceId, siteId, token)
         .run();
-      return token;
+      return meta.changes > 0 ? token : null;
     },
 
     /**
@@ -1633,7 +1646,8 @@ export async function draftByPreviewToken(
     .prepare(
       `SELECT s.id, h.handle FROM sites s
        JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
-       WHERE s.preview_token = ?1 AND s.status NOT IN ('paused', 'deleted')`
+       WHERE s.preview_token = ?1 AND s.status NOT IN ('paused', 'deleted')
+       AND s.showcase_for IS NULL`
     )
     .bind(token)
     .first<{ id: string; handle: string }>();

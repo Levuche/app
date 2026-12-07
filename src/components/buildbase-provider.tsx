@@ -4,11 +4,12 @@ import { ApiVersion, type IWorkspace } from '@buildbase/sdk';
 import { CookieBanner, SaaSOSProvider } from '@buildbase/sdk/react';
 import { captureReferral } from '@buildbase/sdk/tracking';
 import { buildbaseEnvironmentId } from '@levuche/kit';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { NewRelicUser } from '@/components/new-relic-user';
 import { useConsentCategories } from '@/hooks/use-consent-categories';
 import { agentsOn, buildbase, isAuthConfigured } from '@/lib/buildbase-config';
+import { isPrivatePath } from '@/lib/private-paths';
 import { appUrl, site } from '@/lib/site';
 
 const json = { 'Content-Type': 'application/json' };
@@ -72,16 +73,20 @@ async function post(path: string, body: unknown) {
  * in the httpOnly cookie levuche.com shares (the /api/auth routes keep it).
  * It also keeps an affiliate's ?ref= that levuche.com passed on, so a sale is
  * credited to the same affiliate. Renders without Buildbase until sign-in is
- * set up in the environment.
+ * set up in the environment, and on the private pages of private-paths.ts.
  */
 export function BuildbaseProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  // The private preview link and a showcase's share link (#565) load no
+  // tags, cookie banner or referral: src/lib/private-paths.ts.
+  const quiet = isPrivatePath(usePathname());
   useEffect(() => {
+    if (quiet) return;
     const orgId = buildbaseEnvironmentId(buildbase);
     if (orgId) void captureReferral({ serverUrl: buildbase.serverUrl, orgId });
-  }, []);
+  }, [quiet]);
 
-  if (!isAuthConfigured) return children;
+  if (!isAuthConfigured || quiet) return children;
 
   return (
     <SaaSOSProvider

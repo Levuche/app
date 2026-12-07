@@ -39,6 +39,7 @@ One matrix for every page; no per-page changes.
 | Page     | Fonts for headings and words, a text size, a font file uploaded (Design tab, Style, agents' `set_design` and `upload_font`)                                 |   ✓   |   ✓   |   ✓    |        | `app:site:edit`            |
 | Page     | Arrange a page's sections on a screen (the editor's Arrange, agents' `arrange_sections`); read the arrangement (`get_page`: anyone who may see the draft)   |   ✓   |   ✓   |   ✓    |        | `app:site:edit`            |
 | Page     | Open an uploaded font file at `/fonts/<id>`: public, with an unguessable address, as live pages load it                                                     |   ✓   |   ✓   |   ✓    |   ✓    | none (public, as pictures) |
+| Page     | Open a showcase page at one of its share links (`/showcase/<token>`, #565): anyone with a link under 24 hours old, signed in or not                         |   ✓   |   ✓   |   ✓    |   ✓    | none (public, the token)   |
 | Page     | Name and picture                                                                                                                                            |   ✓   |   ✓   |        |        | `workspace:settings:edit`  |
 | Page     | Address, own domain, take down and put back, read-only API keys                                                                                             |   ✓   |   ✓   |        |        | `app:site:manage`          |
 | Page     | Delete, bring back                                                                                                                                          |   ✓   |       |        |        | owner (`isOwner`)          |
@@ -55,6 +56,16 @@ One matrix for every page; no per-page changes.
 | Team     | Invite any role, resend, withdraw, change roles, remove anyone but the owner                                                                                |   ✓   |   ✓   |        |        | `workspace:members:*`      |
 | Team     | Leave the page                                                                                                                                              |       |   ✓   |   ✓    |   ✓    | membership, not the owner  |
 | Agents   | Connect an AI agent: it works with its person's role, never more; buying always asks                                                                        |   ✓   |   ✓   |   ✓    |   ✓    | the person's permissions   |
+
+A **showcase page** (#565, [SITES.md](SITES.md#showcase-pages)) is one the
+Levuche team made for a creator who hasn't claimed it. While it is one,
+nobody publishes it or turns on its private preview link, whatever their
+role: the server and agents refuse. Making a page a showcase, sharing it
+and making it ordinary again aren't page actions: only the Levuche team
+does them, on `/staff/showcases`, checked by `requireStaff` on every
+action (the `STAFF_USER_IDS` list; the plan is that the team is the
+Buildbase console's owners and admins, #577). Everyone else gets "not
+found" there.
 
 Notices follow the same lines (#443): money and audience notices go to the
 owner and admins only.
