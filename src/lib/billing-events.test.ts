@@ -588,6 +588,30 @@ test('taking a live page offline emails its owner once, with the event’s key',
   assert.equal(bb.sends.length, 1);
 });
 
+test('the takedown email goes to the owner and each admin, never an editor (#443)', async () => {
+  await liveSite('ws-mail-team', 'mail-team');
+  const bb = fakeBuildbase(() =>
+    Response.json({
+      createdBy: { _id: 'u-owner', email: 'owner@example.com' },
+      users: [
+        { _id: 'u-owner', email: 'owner@example.com', role: 'admin' },
+        { _id: 'u-ad', email: 'admin@example.com', role: 'admin' },
+        { _id: 'u-ed', email: 'editor@example.com', role: 'editor' },
+        { _id: 'u-vi', email: 'viewer@example.com', role: 'viewer' },
+      ],
+    })
+  );
+  const d = refunded('ws-mail-team');
+  await quietly(() => send(d, { onTakenOffline: emailing(bb.fetchFn) }));
+  assert.deepEqual(
+    bb.sends.map((one) => [one.key, (one.body.to as { email: string }).email]),
+    [
+      [offlineEmailKey(d.id), 'owner@example.com'],
+      [`${offlineEmailKey(d.id)}-1`, 'admin@example.com'],
+    ]
+  );
+});
+
 test('no email for a page that wasn’t live, a kept or ignored event, or a pack', async () => {
   const bb = fakeBuildbase();
   const hook = emailing(bb.fetchFn);

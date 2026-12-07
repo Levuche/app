@@ -21,7 +21,6 @@ import {
 import type { SiteSnapshot } from '../../src/lib/db.ts';
 import { readyProps } from '../../src/lib/blocks.ts';
 import {
-  adminEmails,
   ANSWERS_PER_HOUR,
   formEmail,
   formWebhookBody,
@@ -36,6 +35,7 @@ import {
   type FormMailConfig,
   type FormState,
 } from '../../src/lib/forms.ts';
+import { noticeRecipients } from '../../src/lib/notice-recipients.ts';
 import { formState } from '../../src/lib/page-states.ts';
 import type { Located } from './locate.ts';
 
@@ -309,7 +309,7 @@ export async function receiveForm(input: {
   return { kind: 'sent', location: sentPage, ...setsState };
 }
 
-/** Emails the answer to the page's admins and posts it to the webhook. */
+/** Emails the answer to the page's owner and admins and posts it to the webhook. */
 async function passOn(input: {
   env: FormEnv;
   site: Located;
@@ -332,7 +332,15 @@ async function passOn(input: {
     )
       .bind(input.siteId)
       .first<{ workspaceId: string }>();
-    const to = row ? await adminEmails(mail, row.workspaceId, fetchFn) : [];
+    // The owner and admins, read now (#443): a removed admin gets nothing.
+    const to = row
+      ? await noticeRecipients(
+          mail,
+          row.workspaceId,
+          fetchFn,
+          'form-mail-members'
+        )
+      : [];
     if (to.length)
       emailed = await sendFormEmail(
         mail,

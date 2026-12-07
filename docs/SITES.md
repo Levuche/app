@@ -136,8 +136,9 @@ one endpoint for every Buildbase event the app handles (the buyer receipt,
   `<handle>.levuche.page` is offline", the reason in `holdWords`' words,
   that nothing is lost, and to buy it again from Home and choose Put back
   online, with a link to the app. No amounts or ids. It goes to the
-  workspace owner (`createdBy`), or the first admin when the owner has no
-  address, read with `BUILDBASE_API_TOKEN` from Buildbase's
+  page's owner and admins (#443, `noticeRecipients` in
+  `src/lib/notice-recipients.ts`, the owner's with the old key and each
+  admin's with `-<n>` after it), read with `BUILDBASE_API_TOKEN` from Buildbase's
   `GET /api/workspaces/{id}` (its role needs `workspaces` read,
   [DEPLOY.md](DEPLOY.md)); the app stores no emails. It's sent through
   the transactional email API (`sendTransactionalEmail`, shared with the
@@ -307,7 +308,7 @@ sign-up (`newsletter-band`: an email) post the same way (#513,
 `POSTING_BLOCKS` and `visitorSendProps` in `src/lib/forms.ts`). Their
 boxes are fixed, so the Worker checks them with `checkSectionSend`
 (`sites/src/forms.ts`), keeps them as answers labelled Name, Email and
-Message (or "Newsletter sign-up") and emails the admins; they have no
+Message (or "Newsletter sign-up") and emails the owner and admins; they have no
 webhook, next link or page state, and a problem redraws them with only
 `status: 'error'`.
 
@@ -329,9 +330,10 @@ live page (`sites/src/forms.ts`):
   the live version and the checked answers. No IP, user agent or cookie.
   Rows go with the site when it's purged.
 - **Passed on.** After the visitor has their answer (`waitUntil`), the
-  answer is emailed to the page's admins and posted to the form's webhook,
-  as the form's "Where answers go" asks. The email reads the workspace's
-  admins from Buildbase and sends through its transactional email API, with
+  answer is emailed to the page's owner and admins and posted to the form's
+  webhook, as the form's "Where answers go" asks. The email reads them from
+  Buildbase's `GET /api/workspaces/{id}` when it's sent (`noticeRecipients`,
+  #443) and sends through its transactional email API, with
   the Worker secret `BUILDBASE_API_TOKEN` (an org API key, `<orgId>:<secret>`,
   whose role may read `workspaces` and `users` and create
   `emails_api_sends`). Unset, answers are kept and posted to the webhook,
