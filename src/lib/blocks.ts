@@ -795,11 +795,42 @@ export interface ReadyBlock {
 export function readyProps(type: string, props: unknown): ReadyBlock {
   const panel = blockPanel(type);
   if (!panel) return { props: {}, missing: ['A section Levuche knows'] };
-  const value = withOpenQuestion(type, isRecord(props) ? props : {});
+  const value = withStoresFromLinks(
+    type,
+    withOpenQuestion(type, isRecord(props) ? props : {})
+  );
   const shown = readFields(panel.settings, value);
   const look = readFields(panel.look, value);
   return { props: { ...look.props, ...shown.props }, missing: shown.missing };
 }
+
+/**
+ * An App badges store left on Auto (#518) takes its store from its link:
+ * an apps.apple.com address is the App Store, play.google.com is Google
+ * Play. A store picked by hand stays as it is.
+ */
+export function withStoresFromLinks(
+  type: string,
+  value: Record<string, unknown>
+): Record<string, unknown> {
+  const apps = value.apps;
+  if (type !== 'app-badges' || !Array.isArray(apps)) return value;
+  return {
+    ...value,
+    apps: apps.map((app) => {
+      if (
+        !isRecord(app) ||
+        (app.store !== undefined && app.store !== null && app.store !== '')
+      )
+        return app;
+      const href = typeof app.href === 'string' ? app.href : '';
+      const store = APP_STORE_NAMES.find((name) => isAppStoreLink(name, href));
+      return store ? { ...app, store } : app;
+    }),
+  };
+}
+
+const APP_STORE_NAMES: readonly AppStoreName[] = ['app-store', 'google-play'];
 
 /**
  * An FAQ saved with "Open at first" (`defaultOpen`, counted from 0), which
@@ -892,7 +923,7 @@ function addresses(
 export function blockProblems(type: string, props: unknown): string[] {
   const panel = blockPanel(type);
   if (!panel) return ['Levuche doesn’t know this section. Remove it.'];
-  const value = isRecord(props) ? props : {};
+  const value = withStoresFromLinks(type, isRecord(props) ? props : {});
   const problems: string[] = [];
   const started = new Set<string>();
   const lists = panel.settings.filter((field) => field.type === 'list').length;

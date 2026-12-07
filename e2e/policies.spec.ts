@@ -454,6 +454,23 @@ test('a creator writes a policy, publishes a version and starts the next', async
   );
   await form.getByLabel('Address').fill('my-privacy');
 
+  // The starting hints never go out as the policy (#517): publishing
+  // saves, and names each heading still to write.
+  await form.getByRole('button', { name: 'Publish this version' }).click();
+  await page
+    .getByRole('dialog', { name: 'Publish version 1?' })
+    .getByRole('button', { name: 'Publish version 1' })
+    .click();
+  await expect(form.getByRole('alert')).toHaveText(
+    'Saved, not published yet. Fix what’s marked.'
+  );
+  await expect(form.locator('[data-policy-error="body"]')).toContainText(
+    'Still to write: “Who runs this page”, “What I collect”'
+  );
+  await text.fill(
+    '## **Who** runs this page\nSam Lee. Write to sam@example.com.\n\n## What I collect\nYour email address, when you sign up.'
+  );
+
   // Publishing asks for a note, then freezes it as version 1.
   await form.getByRole('button', { name: 'Publish this version' }).click();
   const dialog = page.getByRole('dialog', { name: 'Publish version 1?' });
@@ -603,6 +620,10 @@ async function newPolicy(page: Page, id: string, kind: string, publish = true) {
   await expect(page).toHaveURL(/\?done=created$/);
   const address = page.url().split('?')[0];
   if (publish) {
+    // The creator's own words in place of the starting hints (#517).
+    await page
+      .getByLabel('Text', { exact: true })
+      .fill(`## About this ${kind.toLowerCase()}\nWritten for the test.`);
     await page.getByRole('button', { name: 'Publish this version' }).click();
     await page
       .getByRole('dialog', { name: 'Publish version 1?' })

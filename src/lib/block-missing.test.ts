@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../test/load-ui.ts';
 
-const { missingParts, newBlockProps } = await import('./blocks.ts');
+const { blockProblems, missingParts, newBlockProps, readyProps } =
+  await import('./blocks.ts');
 
 const words = (type: string, props: unknown) =>
   missingParts(type, props).join(' and ').toLowerCase();
@@ -54,4 +55,25 @@ test('a new section of each kind names its parts the same as before', async () =
       type
     );
   }
+});
+
+test('an App badges store left on Auto is read from its link (#518)', () => {
+  const props = {
+    apps: [
+      { href: 'https://apps.apple.com/app/id284882215' },
+      { href: 'https://play.google.com/store/apps/details?id=a.b' },
+    ],
+  };
+  assert.deepEqual(blockProblems('app-badges', props), []);
+  const { props: ready, missing } = readyProps('app-badges', props);
+  assert.deepEqual(missing, []);
+  assert.deepEqual(
+    (ready.apps as { store: string }[]).map((app) => app.store),
+    ['app-store', 'google-play']
+  );
+  // Another address still asks for the store.
+  assert.ok(
+    blockProblems('app-badges', { apps: [{ href: 'https://example.com/a' }] })
+      .length > 0
+  );
 });

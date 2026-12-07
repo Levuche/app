@@ -37,7 +37,7 @@ export default async function AppLayout({
             </Link>
             <SiteSwitcher />
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex shrink-0 items-center gap-4">
             {openReports === null ? null : (
               <Link
                 href="/staff"

@@ -347,6 +347,10 @@ layouts, preview })` inside `CreatorTheme`.
 - `src/components/page-blocks.tsx` `pageBlocks(blocks)` → `readyProps`
   (safe links, https or uploaded pictures, unfinished items dropped; a
   block missing required fields is left off the live page).
+  `readyProps` and `blockProblems` first fill what a saved setting implies:
+  `withOpenQuestion` (FAQ) and `withStoresFromLinks` (an App badges store
+  left on Auto takes App Store or Google Play from its apps.apple.com or
+  play.google.com link, #518).
 - Outline: the profile's name is the live page's one h1; every section
   whose registry `appOnly` lists `headingAs` gets `h2` there through
   `sectionHeading` in `src/lib/blocks.ts` (#287). In the editor sections

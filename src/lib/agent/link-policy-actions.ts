@@ -11,7 +11,7 @@ import { McpToolError } from '@buildbase/sdk/mcp';
 import { draftSaveStore, PART } from '../draft-saves.ts';
 import { fullLink } from '../full-link.ts';
 import { siteAddress } from '../handle.ts';
-import { policyNote } from '../policies.ts';
+import { hintsLeft, policyNote } from '../policies.ts';
 import { canRepublish, policyStore } from '../policy-store.ts';
 import { shortLinkStore } from '../short-link-store.ts';
 import {
@@ -362,6 +362,13 @@ async function publishable(
     throw new McpToolError(
       'This policy has no draft to publish. Change it with update_policy first.',
       { code: 'nothing_to_publish' }
+    );
+  // The starting hints are for the creator, never for visitors (#517).
+  const left = hintsLeft(policy.draft.body);
+  if (left.length)
+    throw new McpToolError(
+      `The draft still has the starting hints under ${left.map((one) => `“${one}”`).join(', ')}. Ask the creator what to write there and change it with update_policy first.`,
+      { code: 'invalid_arguments' }
     );
   if (now) onLivePageNow(access);
   const number = (policy.history[0]?.number ?? 0) + 1;
