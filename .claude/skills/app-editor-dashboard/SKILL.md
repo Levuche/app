@@ -407,13 +407,28 @@ so Home still draws when stats can't be read.
 - **Design and arrangements are compare-and-set too** (#437):
   `useCheckedSaves(initial, send)` (`src/lib/use-checked-saves.ts`) keeps,
   per key, the value last known saved, queues saves one after another and
-  hands `send(key, next, seen)`. `useDesignSave` (`edit/use-design-save.ts`)
-  is the one way the editor's Design panel and the Brand screen save the
-  design; the arrange board saves each screen through it in
-  `page-editor.tsx`. `saveDesign(workspaceId, design, seen)` and
-  `saveLayout(..., items, seen)` refuse with "…changed/rearranged somewhere
-  else… Reload to see the latest." The policy editor sends `savedAt` (the
-  draft's `updatedAt`, moved on by each save's answer) the same way.
+  hands `send(key, next, seen)`. `useDesignSave` and `useFrameSave`
+  (`edit/use-page-saves.ts`) are the one way the editor and the Brand
+  screen save the design and the page layout; the arrange board saves each
+  screen through `useCheckedSaves` in `page-editor.tsx`. The policy editor
+  sends `savedAt` (the draft's `updatedAt`, moved on by each save's answer)
+  the same way.
+- **Settings forms send `seen` too** (#437): `useSeen(initial,
+answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
+  what the form last knew was saved in a hidden `seen` field, moved on only
+  by the form's own successful answer (never by a refresh). The action
+  reads it with `seenIn(form, reader)` (`src/lib/seen.ts`) and answers the
+  new `seen` when it saves. Sharing, link tagging, the footer and each
+  short link work this way.
+- **A refused save names who** (#437): every dashboard save of a shared
+  part goes through `savePart` (`src/lib/saved-part.ts`, app-data skill),
+  so the refusal reads "Sam changed this section a minute ago, so your last
+  change wasn’t saved. Copy anything you want to keep, then reload to see
+  the latest." ("Sam’s AI agent", "You, in another tab or window,", "A
+  former teammate", or "Someone else" when unknown). `<TeammatesNote>`
+  (`src/components/teammates-note.tsx`, `teammatesAtWork(access)`) shows on
+  /publish and in the editor's publish sheet who else changed the draft in
+  the last 10 minutes; it never blocks publishing.
 - **Access changes while a screen is open** (#437): a refusal from
   `siteAction` also calls Next's `refresh()`, so a lowered role redraws the
   screen read-only while the refusal's words show. Someone taken off the

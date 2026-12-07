@@ -12,6 +12,8 @@ export interface ShortLink extends ShortLinkFields {
   id: string;
   clicks: number;
   createdAt: string;
+  /** When it was last changed: the time a save names as what it replaces. */
+  updatedAt: string;
 }
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
@@ -20,7 +22,7 @@ const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 const OWN_SITE = `SELECT id FROM sites WHERE workspace_id = ?1 AND status != 'deleted'`;
 
 const COLUMNS = `id, name, target, source, medium, campaign, clicks,
-  created_at AS createdAt`;
+  created_at AS createdAt, updated_at AS updatedAt`;
 
 export function shortLinkStore(
   db: D1Database,
@@ -90,17 +92,37 @@ export function shortLinkStore(
       return made ?? 'taken';
     },
 
-    /** Changes where a link goes and its tags. Its name stays. */
+    /** One link's last change time; null when it's gone. */
+    async changedAt(siteId: string, linkId: string): Promise<string | null> {
+      const row = await db
+        .prepare(
+          `SELECT updated_at AS at FROM short_links
+           WHERE id = ?3 AND site_id = ?2 AND site_id IN (${OWN_SITE})`
+        )
+        .bind(workspaceId, siteId, linkId)
+        .first<{ at: string }>();
+      return row?.at ?? null;
+    },
+
+    /**
+     * Changes where a link goes and its tags. Its name stays. With `seen`,
+     * the link's updatedAt the screen showed, it changes only that same
+     * link and says 'changed' when someone else saved it meanwhile (#437).
+     * Gives back the link's new updatedAt; false when it's gone.
+     */
     async update(
       siteId: string,
       linkId: string,
-      fields: Omit<ShortLinkFields, 'name'>
-    ): Promise<boolean> {
-      const result = await db
+      fields: Omit<ShortLinkFields, 'name'>,
+      seen?: string
+    ): Promise<string | false | 'changed'> {
+      const row = await db
         .prepare(
           `UPDATE short_links SET target = ?4, source = ?5, medium = ?6,
              campaign = ?7, updated_at = ${NOW}
-           WHERE id = ?3 AND site_id = ?2 AND site_id IN (${OWN_SITE})`
+           WHERE id = ?3 AND site_id = ?2 AND site_id IN (${OWN_SITE})
+           AND (?8 IS NULL OR updated_at = ?8)
+           RETURNING updated_at AS at`
         )
         .bind(
           workspaceId,
@@ -109,22 +131,34 @@ export function shortLinkStore(
           fields.target,
           fields.source,
           fields.medium,
-          fields.campaign
+          fields.campaign,
+          seen ?? null
         )
-        .run();
-      return result.meta.changes > 0;
+        .first<{ at: string }>();
+      if (row) return row.at;
+      return (await this.changedAt(siteId, linkId)) ? 'changed' : false;
     },
 
-    /** Removes a link. Its address then shows the page's "no page" note. */
-    async remove(siteId: string, linkId: string): Promise<boolean> {
+    /**
+     * Removes a link. Its address then shows the page's "no page" note.
+     * With `seen`, as for update, it says 'changed' rather than remove a
+     * link someone else changed meanwhile.
+     */
+    async remove(
+      siteId: string,
+      linkId: string,
+      seen?: string
+    ): Promise<boolean | 'changed'> {
       const result = await db
         .prepare(
           `DELETE FROM short_links
-           WHERE id = ?3 AND site_id = ?2 AND site_id IN (${OWN_SITE})`
+           WHERE id = ?3 AND site_id = ?2 AND site_id IN (${OWN_SITE})
+           AND (?4 IS NULL OR updated_at = ?4)`
         )
-        .bind(workspaceId, siteId, linkId)
+        .bind(workspaceId, siteId, linkId, seen ?? null)
         .run();
-      return result.meta.changes > 0;
+      if (result.meta.changes > 0) return true;
+      return (await this.changedAt(siteId, linkId)) ? 'changed' : false;
     },
   };
 }

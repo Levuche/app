@@ -82,12 +82,12 @@ import {
   removeBlock,
   saveBlock,
   saveLayout,
-  savePageFrame,
 } from './actions';
-import { useDesignSave } from './use-design-save';
+import { useDesignSave, useFrameSave } from './use-page-saves';
 import { useCheckedSaves } from '@/lib/use-checked-saves';
 import { publishSite } from '../publish/actions';
 import { PressOnce } from '@/components/press-once';
+import { TeammatesNote } from '@/components/teammates-note';
 import {
   PayoutsPaused,
   publishLabel,
@@ -171,6 +171,11 @@ export type Publishing = {
    * creator publishes from the publish screen, which lists those changes.
    */
   byAgents: boolean;
+  /**
+   * Who else changed the draft in the last few minutes, as a note, or null
+   * (#437). Publishing isn't blocked by it.
+   */
+  teammates: string | null;
   /**
    * What the selling checks compare the page with (#192), read on the
    * server when the page sells or has pack sections; null otherwise, or
@@ -307,6 +312,7 @@ export function PageEditor({
    */
   const [version, setVersion] = useState<DesignVersion>('light');
   const [frame, setFrame] = useState(initialFrame);
+  const storeFrame = useFrameSave(workspaceId, pageId, initialFrame);
   /** The creator's own arrangement on each screen (#9), and whether it's being changed. */
   const [layouts, setLayouts] = useState<PageLayouts>(initialLayouts);
   // Each screen's arrangement saves naming the one it replaces (#437).
@@ -489,7 +495,7 @@ export function PageEditor({
 
   const changeFrame = (next: PageFrame) => {
     setFrame(next);
-    void run(savePageFrame(workspaceId, pageId, next));
+    void run(storeFrame(next));
   };
 
   const theme = schemeTheme(designTheme(design), version);
@@ -1781,6 +1787,7 @@ export function PageEditor({
               </div>
             ) : (
               <form action={publishSite} className="flex flex-col gap-3">
+                <TeammatesNote note={publishing.teammates} />
                 <input type="hidden" name="workspaceId" value={workspaceId} />
                 {sellingCheck.state === 'free' ? null : (
                   <input

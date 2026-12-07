@@ -69,13 +69,14 @@ test('a short link is made, changed, counted and removed', async () => {
   assert.equal(made.clicks, 0);
   assert.deepEqual([...(await store.names(site.id))], ['spring']);
 
+  // It answers the link's new saved time (#437).
   assert.equal(
-    await store.update(site.id, made.id, {
+    typeof (await store.update(site.id, made.id, {
       ...spring,
       target: 'https://shop.example.com/summer',
       campaign: 'summer',
-    }),
-    true
+    })),
+    'string'
   );
   const found = await shortLinkFor(db, site.id, 'spring');
   assert.equal(found?.target, 'https://shop.example.com/summer');

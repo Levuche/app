@@ -2,6 +2,7 @@
 
 import type { PictureSetting } from '@levuche/ui';
 import { useActionState, useId, useState } from 'react';
+import { SeenField, useSeen } from '@/components/seen-field';
 import { SharePicture } from '@/components/share-picture';
 import { PictureControl, PictureUploads } from '@/components/settings/picture';
 import { buttonClasses } from '@/lib/button';
@@ -21,6 +22,7 @@ import {
   saveTagLinks,
   setHiddenFromSearch,
   type SharingResult,
+  type SharingSeen,
 } from './actions';
 
 const control =
@@ -68,6 +70,7 @@ export function ShareLookSettings({
   title,
   description,
   look,
+  seen: drawn,
   pageColor,
 }: {
   workspaceId: string;
@@ -80,11 +83,14 @@ export function ShareLookSettings({
   description: string | null;
   /** The site's own sharing picture, bar colour and icon (C17). */
   look: SharingLook;
+  /** The words and look exactly as stored, as the save's `seen` (#437). */
+  seen: SharingSeen;
   /** The page colour, offered as the bar colour; null when not known. */
   pageColor: string | null;
 }) {
   const id = useId();
   const [saved, save, saving] = useActionState(saveSharing, null);
+  const seen = useSeen(drawn, saved?.seen);
   const [upload] = useState(() => pictureUploader(workspaceId));
   const [picture, setPicture] = useState(look.picture ?? '');
   const [icon, setIcon] = useState(look.icon ?? '');
@@ -117,6 +123,7 @@ export function ShareLookSettings({
 
       <form action={save} className="flex flex-col gap-4">
         <input type="hidden" name="workspaceId" value={workspaceId} />
+        <SeenField value={seen} />
         <input type="hidden" name="sharePicture" value={picture} />
         <input type="hidden" name="siteIcon" value={icon} />
         <PictureUploads.Provider value={editable ? upload : null}>
@@ -141,7 +148,7 @@ export function ShareLookSettings({
             name="title"
             type="text"
             autoComplete="off"
-            defaultValue={title ?? ''}
+            defaultValue={saved?.typed?.title ?? title ?? ''}
             placeholder={defaults.title}
             maxLength={MAX_SHARE_TITLE}
             disabled={!editable}
@@ -161,7 +168,7 @@ export function ShareLookSettings({
             id={`${id}-description`}
             name="description"
             rows={3}
-            defaultValue={description ?? ''}
+            defaultValue={saved?.typed?.description ?? description ?? ''}
             placeholder={defaults.description ?? undefined}
             maxLength={MAX_SHARE_DESCRIPTION}
             disabled={!editable}
@@ -275,6 +282,7 @@ export function TagLinksSetting({
 }) {
   const id = useId();
   const [saved, save, saving] = useActionState(saveTagLinks, null);
+  const seen = useSeen(tagLinks, saved?.seen);
   const tag = Object.entries(LINK_TAG)
     .map(([key, value]) => `${key}=${value}`)
     .join('&');
@@ -286,6 +294,7 @@ export function TagLinksSetting({
   return (
     <form action={save} data-tag-links className="flex flex-col gap-3">
       <input type="hidden" name="workspaceId" value={workspaceId} />
+      <SeenField value={seen} />
       <div className="flex min-h-11 items-center gap-3">
         <input
           id={`${id}-tag`}

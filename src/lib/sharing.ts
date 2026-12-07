@@ -177,6 +177,19 @@ export interface SharingLook {
   icon: string | null;
 }
 
+/** Whether two sharing looks are the same; null is never the same. */
+export const sameLook = (a: SharingLook | null, b: SharingLook) =>
+  a !== null &&
+  a.picture === b.picture &&
+  a.barColor === b.barColor &&
+  a.icon === b.icon;
+
+/** A page's own title and description for search and sharing (#7). */
+export interface ShareWords {
+  title: string | null;
+  description: string | null;
+}
+
 export const NO_SHARING_LOOK: SharingLook = {
   picture: null,
   barColor: null,

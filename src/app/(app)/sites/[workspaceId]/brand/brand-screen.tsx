@@ -9,8 +9,8 @@ import { designTheme, type DesignVersion, type PageDesign } from '@/lib/design';
 import { sizeBucket } from '@/lib/editor-events';
 import type { PageFrame } from '@/lib/page-layout';
 import { PagePreview } from '../page-preview';
-import { savePageFrame, type EditResult } from '../edit/actions';
-import { useDesignSave } from '../edit/use-design-save';
+import type { EditResult } from '../edit/actions';
+import { useDesignSave, useFrameSave } from '../edit/use-page-saves';
 import { DesignPanel } from '../edit/design-panel';
 import { pictureUploader } from '../edit/picture-uploader';
 import { ReadOnlyNotice } from '@/components/role-notice';
@@ -60,6 +60,7 @@ export function BrandScreen({
   const [design, setDesign] = useState(initialDesign);
   const storeDesign = useDesignSave(workspaceId, initialDesign);
   const [frame, setFrame] = useState(initialFrame);
+  const storeFrame = useFrameSave(workspaceId, pageId, initialFrame);
   const [version, setVersion] = useState<DesignVersion>('light');
   const [save, setSave] = useState<Saving>({ kind: 'idle' });
   const send = useTrackEvent();
@@ -123,7 +124,7 @@ export function BrandScreen({
 
   const changeFrame = (next: PageFrame) => {
     setFrame(next);
-    void run(savePageFrame(workspaceId, pageId, next));
+    void run(storeFrame(next));
   };
 
   return (

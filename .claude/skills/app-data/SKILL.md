@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0024, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0025, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -37,6 +37,7 @@ payment details.
 | `0022_billing_events`       | #282. `billing_events` (Buildbase `evt_` id as key, event name, `event_at`, workspace, site, add-on `feature`, `offer_slug`, `reason`, `outcome` CHECKed to `OUTCOMES` in `src/lib/billing-events.ts`; insert-only by trigger) and `sites.billing_hold`/`billing_hold_at` (Buildbase's reason a page was taken offline for its payment; cleared by `setOffline`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `0023_sharing_look`         | C17. `sites.share_picture`, `bar_color`, `site_icon` (draft; NULL = as before). `readDraft` puts them in `settings` only when set; `sharingLook`/`setSharingLook` (bumps `draft_changed_at` only on change); the sweep keeps their files.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `0024_page_stats_daily`     | #460. `page_stats_daily` (site, UTC day, kind, dim, value, count; PK on all but count; index on day, kind, dim): the nightly rollup of Analytics Engine (`src/lib/page-stats-rollup.ts`), top 50 values plus `(other)`, kept 25 months; `purgeDeletedSites` deletes a site's rows (sites aren't deleted, so the FK cascade never fires).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `0025_draft_saves`          | #437. `draft_saves` (site, `what`, user, `person`/`agent`, saved_at; PK site+what): who last saved each part of the draft, for named refusals and the Publish note (`src/lib/draft-saves.ts`). `purgeDeletedSites` deletes a site's rows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -148,6 +149,23 @@ fields, savedAt)` (`''` = saw no draft) answers `{ updatedAt }`,
   `'changed'` or false. Without the last argument each saves as before
   (AI agent tools). `sameJson` (`src/lib/same-json.ts`) and `sameDesign`
   compare what a screen saw with what's stored, whatever the key order.
+- The rest of the draft's shared parts take a `seen` last argument too
+  (#437), answering `'changed'` when someone saved another value
+  meanwhile: `setPageSharing(pageId, words, seen)`, `setSharingLook(siteId,
+look, seen)`, `setTagLinks(siteId, on, seen)`, `setFrame(pageId, frame,
+seen)`, and on `shortLinkStore` `update(…, seen)` / `remove(…, seen)` with
+  the link's `updatedAt` (`update` answers the new one). The footer checks
+  `readFooter` against `seen` inside `changeLegal`'s change.
+- Who saved each part (`draft_saves`, migration 0025, `src/lib/draft-saves.ts`):
+  one row per site and part, keyed by `PART.*` (`block:<id>`, `order:<page>`,
+  `layout:<page>:<screen>`, `frame:<page>`, `design`, `sharing`,
+  `tag-links`, `footer`, `policy:<id>`, `policy-links`, `short-link:<id>`).
+  Dashboard actions write through `savePart(access, PART.x(), write)`
+  (`src/lib/saved-part.ts`), which stamps a save and words a `'changed'`
+  from the row ("Sam changed the footer a minute ago…"). AI agents stamp
+  through `recordAgentChange` (`agentPart` maps the change). A new shared
+  part gets its `PART` entry, a `seen` argument on its store write, and goes
+  through `savePart`; `purgeDeletedSites` clears its rows.
 - Limits: `MAX_BLOCKS = 60`, `MAX_SHORT_LINKS = 50`.
 
 ## Handles
