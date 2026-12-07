@@ -39,6 +39,15 @@ import { CreatorPage } from '@/components/creator-page';
 import { useTrackEvent } from '@/hooks/use-track-event';
 import { IconButton } from '@/components/icon-button';
 import { pageBlocks } from '@/components/page-blocks';
+import { formatPrice } from '@/lib/billing';
+import {
+  type PageProduct,
+  pickedItem,
+  pickedPrice,
+  PRODUCT_PRICE_SHOWN,
+  productItem,
+} from '@/lib/selling/products';
+import type { LiveItem } from '@/lib/selling/gates';
 import { PictureUploads } from '@/components/settings-fields';
 import { SwatchThemeProvider } from '@/components/settings/swatch-theme';
 import { Sheet } from '@/components/sheet';
@@ -46,6 +55,7 @@ import {
   blockPanel,
   blockProblems,
   isPlayerBlock,
+  isSellingBlock,
   missingParts,
   readyProps,
 } from '@/lib/blocks';
@@ -79,10 +89,12 @@ import {
   addBlock,
   type EditResult,
   moveBlock,
+  pickProduct,
   removeBlock,
   saveBlock,
   saveLayout,
 } from './actions';
+import { ProductPicker } from './product-picker';
 import { useDesignSave, useFrameSave } from './use-page-saves';
 import { useCheckedSaves } from '@/lib/use-checked-saves';
 import { publishSite } from '../publish/actions';
@@ -227,6 +239,7 @@ export function PageEditor({
   setup,
   publishing,
   selling = false,
+  canSell = false,
   packs,
   addedByAgents = [],
 }: {
@@ -279,6 +292,11 @@ export function PageEditor({
    * reads "Not on sale yet · added by your assistant" (#193).
    */
   addedByAgents?: readonly string[];
+  /**
+   * Whether the person may put things on sale (`sell`: owner and admins):
+   * they pick a selling section's product (#188); others read who does.
+   */
+  canSell?: boolean;
 }) {
   const send = useTrackEvent();
   const [uploadPicture] = useState(() =>
@@ -418,6 +436,52 @@ export function PageEditor({
     },
     [run, workspaceId]
   );
+  /** The products picked here (#188), by item id, for their prices. */
+  const [productsPicked, setProductsPicked] = useState<
+    Record<string, LiveItem>
+  >({});
+
+  /**
+   * Picks a selling section's product, or takes it off (#188), in line
+   * with the section's other saves so each names the saved time the last
+   * one gave back. Its `sell` (and a title it filled) come from the server.
+   */
+  const pick = (block: Block, product: PageProduct | null) => {
+    if (removed.current.has(block.id)) return;
+    const next = (saving.current.get(block.id) ?? Promise.resolve()).then(
+      async () => {
+        const done = await run(
+          pickProduct(
+            workspaceId,
+            block.id,
+            product?.id ?? null,
+            savedAt.current.get(block.id) ?? ''
+          )
+        );
+        if (!done) return null;
+        savedAt.current.set(block.id, done.updatedAt);
+        if (product)
+          setProductsPicked((was) => ({
+            ...was,
+            [product.id]: productItem(product, workspaceId),
+          }));
+        setBlocks((all) =>
+          all.map((b) => {
+            if (b.id !== block.id) return b;
+            const props = { ...b.props };
+            delete props.sell;
+            if (done.sell) props.sell = done.sell;
+            if (done.title && !String(props.title ?? '').trim())
+              props.title = done.title;
+            return { ...b, props };
+          })
+        );
+        return done.updatedAt;
+      }
+    );
+    saving.current.set(block.id, next);
+  };
+
   /** A section the server just made, with its first saved time. */
   const seen = (block: Block) => savedAt.current.set(block.id, block.updatedAt);
 
@@ -1035,7 +1099,24 @@ export function PageEditor({
     target?.focus({ preventScroll: true });
   }, [asked]);
 
-  const drawn = pageBlocks(blocks, ({ id }) => {
+  // A selling section draws its picked product's price (#188): the one
+  // just picked here, or the item as the selling checks last read it.
+  const shownBlocks = blocks.map((block) => {
+    const itemId = isSellingBlock(block.type) ? pickedItem(block.props) : null;
+    if (!itemId) return block;
+    const price = pickedPrice(
+      block.props,
+      productsPicked[itemId] ?? publishing.selling?.items[itemId]
+    );
+    return price
+      ? {
+          ...block,
+          props: { ...block.props, [PRODUCT_PRICE_SHOWN]: formatPrice(price) },
+        }
+      : block;
+  });
+
+  const drawn = pageBlocks(shownBlocks, ({ id }) => {
     const block = blocks.find((b) => b.id === id);
     // Names the part still empty, "who said it to quote 1" (#294).
     const missing = missingParts(block?.type ?? '', block?.props);
@@ -1372,6 +1453,15 @@ export function PageEditor({
                                 rereading?.id === block.id ? rereading : null
                               }
                               onRead={() => void readAgain(block)}
+                            />
+                          ) : null}
+                          {isSellingBlock(block.type) ? (
+                            <ProductPicker
+                              workspaceId={workspaceId}
+                              type={block.type}
+                              picked={pickedItem(block.props)}
+                              canSell={canSell && !readOnly}
+                              onPick={(product) => pick(block, product)}
                             />
                           ) : null}
                           <PictureUploads.Provider value={uploadPicture}>

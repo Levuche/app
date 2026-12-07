@@ -65,6 +65,11 @@ export interface SellingSources {
   /** An item as a buyer sees it (items.get); null when it's gone. */
   item(itemId: string): Promise<LiveItem | null>;
   /**
+   * The workspace's own published items (workspaces.items.list), for the
+   * product picker (#188): the first 100, newest first.
+   */
+  items(workspaceId: string): Promise<LiveItem[]>;
+  /**
    * Levuche's fee rule now (`selling.feeRule` on the same answer as the
    * seller), null when it takes no fee (#198).
    */
@@ -161,7 +166,7 @@ export function buildbaseSelling({
   serverUrl: string;
   sessionId: string | null | undefined;
   fetchFn?: typeof fetch;
-}): Pick<SellingSources, 'seller' | 'item' | 'feeRule'> {
+}): Pick<SellingSources, 'seller' | 'item' | 'items' | 'feeRule'> {
   const base = serverUrl.replace(/\/+$/, '');
   const get = (path: string) => {
     if (!sessionId) throw new SellingUnreadable(path, 'no session');
@@ -204,6 +209,18 @@ export function buildbaseSelling({
       }
       if (!answer.ok) throw new SellingUnreadable('an item', answer.status);
       return readItem(await answer.json());
+    },
+    async items(workspaceId) {
+      const answer = await get(
+        `/api/v1/public/workspaces/${encodeURIComponent(workspaceId)}/items?status=published&limit=100`
+      );
+      if (!answer.ok) throw new SellingUnreadable('the items', answer.status);
+      const body: unknown = await answer.json();
+      if (!isRecord(body) || !Array.isArray(body.docs))
+        throw new SellingUnreadable('the items', 'shape');
+      return body.docs
+        .map(readItem)
+        .filter((item): item is LiveItem => item !== null);
     },
   };
 }

@@ -116,6 +116,10 @@ const sources: SellingSources = {
     if (!Object.hasOwn(world.items, itemId)) throw new Error('no answer');
     return world.items[itemId];
   },
+  items: async (workspaceId) => {
+    world.calls.push(`items:${workspaceId}`);
+    return [];
+  },
   packs: () => {
     world.calls.push('packs');
     return world.packs;

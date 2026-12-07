@@ -5,7 +5,8 @@ import { expectNoA11yViolations } from './a11y';
 // Selling's switches (#186) against the stand-in Buildbase server and a
 // local D1: a page shows selling sections in Add a section only once staff
 // put it in the selling pilot (sites.selling_allowed, with SELLING=on in
-// e2e/e2e.env), and the kill switch flips on the staff screen. Skipped on
+// e2e/e2e.env), its Featured product picks one of the page's products
+// (#188), and the kill switch flips on the staff screen. Skipped on
 // a deployed preview.
 test.skip(
   Boolean(process.env.E2E_BASE_URL),
@@ -14,6 +15,7 @@ test.skip(
 
 const COOKIE = 'bb-session-id-testtest';
 const APP = 'http://localhost:3100';
+const MOCK = 'http://localhost:3101';
 // In STAFF_USER_IDS in e2e/e2e.env.
 const STAFF = 'e2e-staff';
 
@@ -43,6 +45,18 @@ async function makeSite(page: Page, name: string, handle: string) {
   return page.url().split('/sites/')[1].split('/')[0];
 }
 
+const saved = (page: Page) =>
+  expect(page.locator('[data-save]')).toHaveText('Saved');
+
+/** Opens the Featured product section's settings, if they're closed. */
+async function openFeatured(page: Page) {
+  // Its name also carries the sale note, as "Not on sale yet".
+  const panel = page.getByRole('button', { name: /^Featured product/ });
+  if ((await panel.getAttribute('aria-expanded')) !== 'true')
+    await panel.click();
+  await expect(panel).toHaveAttribute('aria-expanded', 'true');
+}
+
 async function openAddSection(page: Page, id: string) {
   await page.goto(`/sites/${id}/edit`);
   await page
@@ -53,6 +67,7 @@ async function openAddSection(page: Page, id: string) {
 
 test('selling sections show only for a page in the selling pilot', async ({
   page,
+  request,
 }) => {
   const creator = newCreator();
   const handle = newHandle();
@@ -75,19 +90,42 @@ test('selling sections show only for a page in the selling pilot', async ({
   await expect(page.locator(`[data-pilot="${handle}"]`)).toBeVisible();
   await expectNoA11yViolations(page);
 
-  // Now Add a section lists Featured product, which says it's coming soon.
+  // Now Add a section lists Featured product, and adds it (#188).
   await signInAs(page, creator);
   sheet = await openAddSection(page, id);
   const featured = sheet.locator('[data-section="featured-pack"]');
   await expect(featured).toContainText('Featured product');
-  await expect(featured).toHaveAttribute('data-section-soon', '');
+  await expect(featured).not.toHaveAttribute('data-section-soon', '');
   await featured.click();
-  await expect(
-    sheet.getByText('Putting things on sale is coming soon')
-  ).toBeVisible();
+  await expect(sheet).toBeHidden();
+  await saved(page);
+
+  // With no product yet, the section leads to Start selling.
+  const none = page.locator('[data-product-picker="none"]');
+  await expect(none).toContainText('No products yet');
+  await expect(none.getByRole('link', { name: 'Start selling' })).toBeVisible();
   await expectNoA11yViolations(page);
-  await sheet.getByRole('button', { name: 'Back to sections' }).click();
-  await expect(featured).toBeFocused();
+
+  // With one, the owner picks it, and its price comes with it, locked.
+  const made = await request.post(`${MOCK}/e2e/item`, {
+    data: { workspaceId: id, title: 'Pilot wallpapers', amount: 1200 },
+  });
+  const { id: itemId } = (await made.json()) as { id: string };
+  await page.reload();
+  await openFeatured(page);
+  const product = page.getByLabel('Product', { exact: true });
+  await product.selectOption({ label: 'Pilot wallpapers · $12.00' });
+  await expect(page.locator('[data-product-picker="list"]')).toContainText(
+    '$12.00, locked to the product'
+  );
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  // It stays picked, and the preview shows the product's price.
+  await page.reload();
+  await openFeatured(page);
+  await expect(product).toHaveValue(itemId);
+  await expect(page.locator('[data-preview-screen]')).toContainText('$12.00');
 
   // Taken out again, the page shows none.
   await signInAs(page, STAFF);

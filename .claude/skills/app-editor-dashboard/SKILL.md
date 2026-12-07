@@ -767,19 +767,31 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   true (`SELLING=on` and the page in the selling pilot); the page passes
   `selling` to `PageEditor` and on to `SectionPicker`, which uses
   `sectionChoices`/`shownGroups`/`findSections` with `{ selling }`. They
-  carry `soon: true`, so `canAdd` is false: picking one opens a note
-  ("Putting things on sale is coming soon…", `data-section-soon`) with Back
-  to sections. Their name, line ("One product with a Buy button",
-  PackLockFlow), group label and that note come from
-  `src/lib/selling-copy.ts` (below). The kill switch never hides them; it only stops orders.
-  Once on a page (today only an AI agent's `add_section` puts one there,
-  #193), a selling section (`SELLING_BLOCKS`, `isSellingBlock`) has a panel
-  without what comes with its product (`PRODUCT_SETTINGS`: price, old
-  price, saving line, checkout elsewhere), every save keeps its `sell`
-  (`APP_OWNED_SETTINGS` in `savedProps`), the section list shows its
-  `saleNote` ("Not on sale yet", "· added by your assistant" for ids in
-  `addedByAgents`, `data-sale-note`), and `pageBlocks` draws it only in
-  the editor, with "Not on sale yet" for its price: live pages, the
+  can be added (#188: `canAdd` takes `isSellingBlock`, and `addBlock`
+  allows one where `sellingVisible`); none carries `soon` any more. Their
+  name, line ("One product with a Buy button", PackLockFlow) and group
+  label come from `src/lib/selling-copy.ts` (below). The kill switch never
+  hides them; it only stops orders.
+  On a page, a selling section (`SELLING_BLOCKS`, `isSellingBlock`) has a
+  panel without what comes with its product (`PRODUCT_SETTINGS`: price,
+  old price, saving line, checkout elsewhere). At its top, `ProductPicker`
+  (`product-picker.tsx`, `data-product-picker`: owners-pick, loading,
+  cant-check with Try again, none with Start selling, list) lists the
+  page's own products from Buildbase (`listProducts`, reading
+  `workspaces.items.list` through `SellingSources.items`, filtered by
+  `pageProducts` in `src/lib/selling/products.ts`: this workspace's,
+  of a type in `SECTION_ITEM_TYPES`, with a fixed price above 0). Picking
+  one runs `pickProduct` in the block's save queue: owner and admins only
+  (`siteAction('sell')` plus `SITE_EDIT`; the page passes `canSell`, an
+  editor reads who picks), the item read again from Buildbase, `sell`
+  written with `updateBlockIf`, the product's title filled in only when
+  the section has none. Every creator save keeps the stored `sell` and
+  `sellLabels`, whatever the browser sent (`keepAppOwned` after
+  `savedProps`). The section list shows its `saleNote` ("Not on sale
+  yet", "· added by your assistant" for ids in `addedByAgents`,
+  `data-sale-note`) until a product is picked, and `pageBlocks` draws it
+  only in the editor, with the picked product's price
+  (`PRODUCT_PRICE_SHOWN`, locked) or "Not on sale yet": live pages, the
   preview and preview links leave it out until #189 and #190.
   Page states (C14): every section's "Show after a visitor action"
   (`showWhen`, in `LOOK_NAMES`, on the More tab) and a form's "Then turn on
