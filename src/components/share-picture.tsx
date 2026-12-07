@@ -42,6 +42,10 @@ const cut = (words: string, max: number) =>
  *
  * `photo` is the picture to show: a data: address in the Worker, which
  * fetches it first, or the card's own address in the app.
+ *
+ * A card with the creator's own picture (C17) shows just that picture, cut
+ * to fill, as apps will: the app's preview. The Worker sends that picture
+ * as a photo and draws only cards without one.
  */
 export function SharePicture({
   card,
@@ -50,6 +54,21 @@ export function SharePicture({
   card: ShareCard;
   photo?: string | null;
 }) {
+  if (card.picture)
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- a fixed-size preview of an address the creator set, drawn scaled down
+      <img
+        src={card.picture}
+        alt=""
+        data-own-share-picture
+        style={{
+          width: SHARE_PICTURE.width,
+          height: SHARE_PICTURE.height,
+          objectFit: 'cover',
+          display: 'block',
+        }}
+      />
+    );
   const colors = cardColors(card.theme);
   const name = cut(card.name, 60);
   const nameSize = name.length <= 14 ? 92 : name.length <= 26 ? 72 : 56;

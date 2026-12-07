@@ -25,12 +25,14 @@ import {
   type ShortLinkFields,
 } from '../short-links.ts';
 import type { Actor } from '../ops/access.ts';
+import { SITE_PUBLISH } from '../permissions.ts';
 import {
   type ActionEnv,
   actorSite,
   flag,
   type HeldAction,
   heldTool,
+  refusal,
 } from './held.ts';
 import { siteIdInput } from './tools.ts';
 
@@ -100,7 +102,9 @@ async function newLink(
   env: ActionEnv,
   input: Record<string, unknown>
 ) {
-  const access = await actorSite(actor, env.db, input.site_id, { edit: true });
+  const access = await actorSite(actor, env.db, input.site_id, {
+    allow: 'edit',
+  });
   const { site } = access;
   const target = textOf(input.sends_to, 'sends_to') ?? '';
   const form: Record<string, string> = {
@@ -182,7 +186,9 @@ async function changedLink(
   env: ActionEnv,
   input: Record<string, unknown>
 ) {
-  const access = await actorSite(actor, env.db, input.site_id, { edit: true });
+  const access = await actorSite(actor, env.db, input.site_id, {
+    allow: 'edit',
+  });
   const { site } = access;
   const name = textOf(input.name, 'name');
   if (!name)
@@ -291,7 +297,9 @@ async function openPolicy(
   env: ActionEnv,
   input: Record<string, unknown>
 ) {
-  const access = await actorSite(actor, env.db, input.site_id, { edit: true });
+  const access = await actorSite(actor, env.db, input.site_id, {
+    allow: 'edit',
+  });
   const { site } = access;
   if (typeof input.policy_id !== 'string')
     throw invalid('policy_id is text, from list_policies.');
@@ -307,6 +315,9 @@ async function openPolicy(
 
 /** Whether the live page can take a policy now, or the refusal. */
 function onLivePageNow(access: Awaited<ReturnType<typeof actorSite>>) {
+  // A new page version is publishing, so it needs SITE_PUBLISH too.
+  if (!access.can(SITE_PUBLISH))
+    throw new McpToolError(refusal('publish'), { code: 'forbidden' });
   if (!access.paid)
     throw new McpToolError(
       'This page hasn’t been bought yet, so nothing goes on the live page. The creator can buy it on the Publish screen in Levuche.',

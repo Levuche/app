@@ -94,6 +94,7 @@ const GROUP_OF: Record<string, Group> = {
   fetch: 'pages',
   list_versions: 'pages',
   list_short_links: 'pages',
+  list_form_answers: 'pages',
   publish_site: 'pages',
   list_sections: 'sections',
   get_section_schema: 'sections',
@@ -104,6 +105,7 @@ const GROUP_OF: Record<string, Group> = {
   reorder_sections: 'sections',
   get_design: 'design',
   set_design: 'design',
+  upload_font: 'design',
   set_page_layout: 'design',
   set_sharing: 'design',
   upload_picture: 'media',
@@ -115,6 +117,7 @@ const GROUP_OF: Record<string, Group> = {
   set_hidden_from_search: 'live',
   create_short_link: 'live',
   change_short_link: 'live',
+  set_footer: 'policies',
   publish_policy: 'live',
   set_policy_on_live_page: 'live',
   create_site: 'manage',
@@ -187,7 +190,7 @@ export function agentToolCatalog(mcpUrl: string) {
       [GROUP_SCOPES.delete]:
         'Delete a page, which can be brought back for 30 days, and bring a deleted page back. Ask or Allow, as above.',
       [GROUP_SCOPES.team]:
-        'See who works on a page, invite someone, change a teammate’s role, remove a teammate or withdraw an invitation. Admins only, never the creator themselves. Ask or Allow, as above.',
+        'See who works on a page, invite someone, change a teammate’s role, remove a teammate or withdraw an invitation. The owner and admins only, never the page’s owner or the creator themselves. Ask or Allow, as above.',
       [GROUP_SCOPES.billing]:
         'Ask the creator to buy a page so it can go live, or a section pack for a page. It always waits for them: they confirm and pay on the checkout page themselves.',
     },
