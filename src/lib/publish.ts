@@ -7,6 +7,7 @@ import {
   anchorId,
   contrastIssues,
   isSafeHref,
+  PAGE_CUSTOM_STYLE_SETTING,
   pageBackgroundIssues,
 } from '@levuche/ui';
 import {
@@ -15,8 +16,14 @@ import {
   detailsKind,
   linkAddresses,
 } from './blocks.ts';
+import { styleProblems } from './custom-style.ts';
 import type { AgentChange, SiteSnapshot } from './db.ts';
-import { designTheme, readDesign, type PageDesign } from './design.ts';
+import {
+  designTheme,
+  highlightColorProblem,
+  readDesign,
+  type PageDesign,
+} from './design.ts';
 import { privacyReminder, type WrittenPolicy } from './legal.ts';
 import { saleNote } from './selling/sale-note.ts';
 import { appUrl } from './site.ts';
@@ -54,11 +61,13 @@ export const MISSING_BACKGROUND =
   'Your background picture has gone. Upload it again or pick another background.';
 
 /**
- * Every uploaded picture the draft shows, its background picture
- * included, to look up with keptFiles.
+ * Every uploaded picture the draft shows, its background picture, sharing
+ * picture and site icon included, to look up with keptFiles.
  */
 export const draftFiles = (draft: SiteSnapshot) => [
   ...ownFiles(readDesign(draft.theme).background),
+  // The sharing picture and site icon (C17).
+  ...ownFiles([draft.settings?.sharePicture, draft.settings?.siteIcon]),
   ...draft.pages.flatMap((page) =>
     page.blocks.flatMap((block) => ownFiles(block.props))
   ),
@@ -71,11 +80,15 @@ export const draftFiles = (draft: SiteSnapshot) => [
  */
 export function designProblems(design: PageDesign): string[] {
   const theme = designTheme(design);
-  return [...contrastIssues(theme), ...pageBackgroundIssues(theme)].map(
-    (issue) =>
-      // "Links on cards are…", "Text on cards is…": the first word decides.
-      `${issue.label} ${/^\S+s /.test(issue.label) ? 'are' : 'is'} too faint to read.`
-  );
+  return [
+    ...[...contrastIssues(theme), ...pageBackgroundIssues(theme)].map(
+      (issue) =>
+        // "Links on cards are…", "Text on cards is…": the first word decides.
+        `${issue.label} ${/^\S+s /.test(issue.label) ? 'are' : 'is'} too faint to read.`
+    ),
+    // The site's custom style, line by line, until ui draws it (C19).
+    ...styleProblems(design.customCss, 'site', PAGE_CUSTOM_STYLE_SETTING.label),
+  ];
 }
 
 /**
@@ -100,6 +113,7 @@ export function publishProblems(
   kept?: ReadonlySet<string>
 ): NeedsFix[] {
   const fixes: NeedsFix[] = [];
+  const theme = readDesign(draft.theme);
   for (const page of draft.pages) {
     // A jump link reaches only the first section with its name (#246).
     const anchors = new Set<string>();
@@ -111,6 +125,17 @@ export function publishProblems(
           `“#${anchor}” already takes visitors to another section on this page. Give this one another name for links.`
         );
       if (anchor) anchors.add(anchor);
+      // A section's own colour for words set apart has to read on it.
+      const props = block.props as Record<string, unknown> | null;
+      const highlight = props?.highlightColor;
+      const unread =
+        typeof highlight === 'string'
+          ? highlightColorProblem(theme, highlight, props ?? undefined)
+          : null;
+      if (unread)
+        problems.push(
+          `Words set apart in its colour read at ${unread.ratio} to 1 on this section${theme.scheme === 'auto' ? ` (${unread.version})` : ''}. Pick a colour that reads at ${unread.needed} to 1, or take it off.`
+        );
       if (kept && ownFiles(block.props).some((id) => !kept.has(id)))
         problems.push(MISSING_PICTURE);
       if (problems.length)
@@ -127,7 +152,6 @@ export function publishProblems(
         problems: ['Add at least one section to your page.'],
       });
   }
-  const theme = readDesign(draft.theme);
   const design = designProblems(theme);
   if (kept && ownFiles(theme.background).some((id) => !kept.has(id)))
     design.unshift(MISSING_BACKGROUND);

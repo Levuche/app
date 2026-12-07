@@ -3,34 +3,37 @@
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { BILLING_MANAGE } from '@/lib/billing';
 import { currentSessionId, requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { siteStore } from '@/lib/db';
 import { loadTermsChange, sellingSources } from '@/lib/selling';
 import { agreeToTerms } from '@/lib/selling/agree';
 import { sellingRecords } from '@/lib/selling/records';
-import { database, getSite } from '@/lib/sites';
+import { fromForm, refusedByThrowing } from '@/lib/site-action';
+import { database, type SiteAccess, siteAction } from '@/lib/sites';
 
 /**
- * Agree on the Home card's sheet (#198): the signed-in person agrees to a
- * new Seller terms or fee version for the whole page, once. A server
- * action, so only a person's cookie session reaches it (an AI agent's
- * token works only at /mcp, which has no tool for this); the recorded
- * actor is always the dashboard, and agreeToTerms refuses any other.
- * Only someone who can pay for the page agrees, as on Start selling.
+ * Agree on the Home card's sheet (#198): the page's owner agrees to a new
+ * Seller terms or fee version for the whole page, once. A server action,
+ * so only a person's cookie session reaches it (an AI agent's token works
+ * only at /mcp, which has no tool for this); the recorded actor is always
+ * the dashboard, and agreeToTerms refuses any other. Only the owner agrees,
+ * as the seller of record whose account gets paid (#438, decided in #431).
  */
-export async function agreeToSellerTerms(form: FormData) {
-  const workspaceId = String(form.get('workspaceId') ?? '');
-  const [{ site, can }, user] = await Promise.all([
-    getSite(workspaceId),
-    requireUser(),
-  ]);
-  if (!can(BILLING_MANAGE))
-    throw new Error('Only someone who can pay for this page can agree.');
+export const agreeToSellerTerms = siteAction(
+  'connectPayouts',
+  { workspace: fromForm, refused: refusedByThrowing },
+  async ({ site }: SiteAccess, form: FormData) => {
+    const user = await requireUser();
+    await agree(site, user.id, form);
+  }
+);
+
+async function agree(site: SiteAccess['site'], userId: string, form: FormData) {
+  const { workspaceId } = site;
   const db = await database();
   const country = (await headers()).get('cf-ipcountry');
-  const actor = { userId: user.id, via: 'dashboard' } as const;
+  const actor = { userId, via: 'dashboard' } as const;
   const outcome = await agreeToTerms({
     actor,
     card: async () =>

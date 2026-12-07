@@ -40,6 +40,8 @@ let db: D1Database;
 const MINE = 'a'.repeat(24);
 const OTHERS = 'b'.repeat(24);
 const VIEWING = 'd'.repeat(24);
+/** A site the creator runs as an admin (C7: a form's webhook). */
+const RUNS = 'e'.repeat(24);
 const KEPT = '0f8d6c1e-5b0a-4c55-9a3e-2b7f1d9c4e10';
 const NOT_KEPT = '1f8d6c1e-5b0a-4c55-9a3e-2b7f1d9c4e10';
 let othersSection = '';
@@ -73,6 +75,7 @@ before(async () => {
     .bind(KEPT, mine.id)
     .run();
   await siteStore(db, { workspaceId: VIEWING }).create('mayaviews');
+  await siteStore(db, { workspaceId: RUNS }).create('mayaruns');
   const others = siteStore(db, { workspaceId: OTHERS });
   const site = await others.create('notmaya');
   assert.ok(site);
@@ -96,9 +99,16 @@ const workspace = {
     return { _id: id, name: id } as IWorkspace;
   },
   permissions: async (id: string) => ({
-    role: id === OTHERS ? null : id === VIEWING ? 'viewer' : 'editor',
+    role:
+      id === OTHERS
+        ? null
+        : id === VIEWING
+          ? 'viewer'
+          : id === RUNS
+            ? 'admin'
+            : 'editor',
     isOwner: false,
-    permissions: id === MINE ? ['app:site:edit'] : [],
+    permissions: id === MINE ? ['app:site:edit', 'app:site:publish'] : [],
   }),
 } as unknown as ScopedActions['workspace'];
 
@@ -448,6 +458,51 @@ test('pictures must be ones the site already has', async () => {
   assert.deepEqual(section.still_needs, []);
 });
 
+test('only the owner and admins send a form’s answers to a webhook', async () => {
+  const form = {
+    title: 'Book a call',
+    fields: [{ label: 'Your name', required: true }],
+  };
+  const webhook = { email: true, webhook: 'https://hooks.example.com/x' };
+  // An editor builds the form, but answers leaving Levuche aren't theirs.
+  await fails(
+    addSection,
+    {
+      site_id: MINE,
+      type: 'form-section',
+      settings: { ...form, sendTo: webhook },
+    },
+    'invalid_settings'
+  );
+  const { section } = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'form-section',
+    settings: form,
+  });
+  await fails(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: section.section_id,
+      settings: { sendTo: webhook },
+    },
+    'invalid_settings'
+  );
+  const renamed = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: section.section_id,
+    settings: { title: 'Ask me', sendTo: { email: false } },
+  });
+  assert.equal(renamed.section.settings.title, 'Ask me');
+  // An admin may.
+  const { section: run } = await call<{ section: Section }>(addSection, {
+    site_id: RUNS,
+    type: 'form-section',
+    settings: { ...form, sendTo: webhook },
+  });
+  assert.deepEqual(run.settings.sendTo, webhook);
+});
+
 test('update_section changes only what it sends, and null empties', async () => {
   const { section } = await call<{ section: Section }>(addSection, {
     site_id: MINE,
@@ -493,8 +548,7 @@ test('a membership card’s period sent as "" or null shows no period (B1)', asy
   assert.equal(added.section.settings.period, '');
   assert.deepEqual(added.section.still_needs, []);
 
-  // Set, then emptied with null: saved empty, not removed, so the card
-  // doesn't go back to "/ month".
+  // Set, then emptied with null: saved empty, not removed.
   const set = await call<{ section: Section }>(updateSection, {
     site_id: MINE,
     section_id: added.section.section_id,
@@ -508,7 +562,7 @@ test('a membership card’s period sent as "" or null shows no period (B1)', asy
   });
   assert.equal(emptied.section.settings.period, '');
 
-  // Left out, the card keeps its own "/ month", as before.
+  // Left out, it stays left out (and shows no period either, ui #228).
   const plain = await call<{ section: Section }>(addSection, {
     site_id: MINE,
     type: 'membership-card',
@@ -521,7 +575,7 @@ test('a membership card’s period sent as "" or null shows no period (B1)', asy
   }>(getSectionSchema, { type: 'membership-card' });
   assert.match(
     settings.properties.period.description ?? '',
-    /Send "" or null to show none/
+    /send "" or null, to show none/
   );
 });
 
