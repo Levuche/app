@@ -246,6 +246,12 @@ included, for 7 days. Keep it off; never log a request's headers, IP or
 query string from the code either. Page stats (below) count on the server
 without keeping any of these.
 
+Errors still reach Cloudflare Issues with invocation logs off: Issues finds
+uncaught exceptions, failed invocations, 5xx responses and `console.error`
+with an error without Workers Logs (Cloudflare docs, "Investigate issues").
+The email alerts on Issues are in `docs/DEPLOY.md` "Error alerts" (#163);
+don't turn invocation logs on to get alerts.
+
 ## Page stats (#167)
 
 Doc: `docs/SITES.md` "Page stats". **The plan is `docs/ANALYTICS.md`**
