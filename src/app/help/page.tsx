@@ -30,7 +30,10 @@ export default async function HelpPage({ searchParams }: Props) {
         </p>
         <p className="text-lv-text-2 m-0">
           Something not loading? See if Levuche is up on{' '}
-          <a href={STATUS_URL} className="text-lv-link underline underline-offset-4">
+          <a
+            href={STATUS_URL}
+            className="text-lv-link underline underline-offset-4"
+          >
             the status page
           </a>
           .
