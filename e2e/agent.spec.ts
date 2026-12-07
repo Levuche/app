@@ -311,6 +311,7 @@ test("an agent lists its tools and the creator's pages", async ({
       'set_design',
       'upload_font',
       'set_page_layout',
+      'arrange_sections',
       'set_sharing',
       'list_policies',
       'get_policy',
@@ -782,6 +783,20 @@ test('an agent builds a whole page, and the creator publishes it', async ({
     font: 'rounded',
     background: 'glow',
   });
+  // Where a section sits on a computer (#533), as Arrange saves it.
+  const arranged = await tool(request, token, 'arrange_sections', {
+    ...site,
+    screen: 'desktop',
+    places: [{ section_id: links.section.section_id, x: 4, y: 0, w: 6, h: 3 }],
+  });
+  expect(
+    arranged.arrangement.find(
+      (place: { section_id: string }) =>
+        place.section_id === links.section.section_id
+    )
+  ).toMatchObject({ x: 4, w: 6 });
+  const arrangedPage = await tool(request, token, 'get_page', site);
+  expect(Object.keys(arrangedPage.arrangements)).toEqual(['desktop']);
   await tool(request, token, 'set_page_layout', { ...site, layout: 'column' });
   await tool(request, token, 'set_sharing', {
     ...site,
