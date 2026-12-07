@@ -327,6 +327,24 @@ nobody who never chats gets its cookies. It is told the Buildbase user id,
 never an email or a name, and signing out resets its session. Its hosts are in the CSP
 (`client.crisp.chat`, `*.crisp.chat` over https and wss).
 
+## Uptime and the status page (Better Stack)
+
+Better Stack Uptime (free plan, #164) checks every 3 minutes and emails
+when one is down:
+
+- **App:** `https://app.levuche.com/api/health`, down unless the answer
+  holds `"status":"ok"` (`src/app/api/health/route.ts`).
+- **Website:** `https://levuche.com/`.
+- **Creator pages:** one live page on `levuche.page`.
+
+The same three show on the public status page, https://status.levuche.com,
+a CNAME in levuche.com's DNS to Better Stack's status page host, DNS only
+(not proxied, so Better Stack can issue its certificate). The app links to
+it from the account menu ("Service status") and the Help page
+(`STATUS_URL` in `src/lib/site.ts`); levuche.com links to it from its
+footer. Adding a check means adding it to the status page too. Pick
+another live creator page for the third check if that one goes offline.
+
 ## Caching build files and pictures
 
 `public/_headers` tells Cloudflare's static assets to send

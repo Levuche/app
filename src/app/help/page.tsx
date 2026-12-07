@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { HelpSearch } from '@/components/help-search';
 import { MAX_QUERY } from '@/lib/help';
 import { GUIDE_ENTRIES } from '@/lib/help-guides';
+import { STATUS_URL } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Help',
@@ -26,6 +27,13 @@ export default async function HelpPage({ searchParams }: Props) {
         <p className="text-lv-text-2 m-0">
           Short guides to everything you can do in Levuche: the steps, and what
           to do if something goes wrong.
+        </p>
+        <p className="text-lv-text-2 m-0">
+          Something not loading? See if Levuche is up on{' '}
+          <a href={STATUS_URL} className="text-lv-link">
+            the status page
+          </a>
+          .
         </p>
       </div>
       {/* A new address (the header's Help link) starts the search afresh. */}

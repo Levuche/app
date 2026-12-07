@@ -143,7 +143,10 @@ page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
 - "Make another site" is in the account menu (`AccountMenu`), not on a
   site's screens. So is **AI agents** (the app's `/agents` screen, which
   opens Buildbase's Connected agents screen for disconnecting), only when
-  `agentsOn` (app-agents skill).
+  `agentsOn` (app-agents skill). **Service status** opens the public
+  status page (`STATUS_URL`, https://status.levuche.com, Better Stack) in
+  a new tab; the Help page links to it too. Its checks are in
+  docs/DEPLOY.md "Uptime and the status page".
 - In e2e, scope locators: `getByRole('navigation', { name: 'Your page' })`
   for tabs, `getByRole('main')` for a screen's own buttons.
 
