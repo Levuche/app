@@ -39,7 +39,9 @@ request that leaves it empty.
   permission constants (`SITE_EDIT`, `SITE_PUBLISH`, `SITE_MANAGE`,
   `AUDIENCE_*`, Buildbase's `BILLING_*`, `SELLING_*`, `MEMBERS_*`), what
   Buildbase grants each role (`ROLE_GRANTS`), and the "who can" line for
-  each action (`WHO_CAN`). A new action gets its row there and in
+  each action (`WHO_CAN`), and which roles someone may give
+  (`rolesToGive`: admin only from the owner and admins, refused with
+  `WHO_GIVES_ADMIN`). A new action gets its row there and in
   `docs/ROLES.md` together; `permissions.test.ts` fails if they differ.
 - Check on the server every time. A server action on a page is wrapped,
   not hand-checked: `export const save = siteAction('edit', { workspace:

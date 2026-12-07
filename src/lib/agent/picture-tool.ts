@@ -157,7 +157,7 @@ export const uploadPicture = defineMcpTool<never, AgentContext>({
         'Levuche can only copy a picture from a public http or https address.',
         { code: 'invalid_arguments' }
       );
-    const site = await openSite(ctx, site_id, true);
+    const site = await openSite(ctx, site_id, 'edit');
     const { db, files } = ctx.custom;
     if (!files)
       throw new McpToolError('Pictures can’t be kept here right now.', {

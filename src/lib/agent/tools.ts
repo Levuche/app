@@ -78,13 +78,13 @@ export const pathInput = {
 /**
  * The site an agent named, as the creator may reach it, or the tool's
  * error: `not_found` for a site that isn't theirs, `forbidden` when the
- * creator may not take the action (`true` is a change to the draft,
- * SITE_EDIT; permissions.ts has the rest).
+ * creator may not take the action named from ACTIONS in permissions.ts
+ * ('edit' for a change to the draft), with its WHO_CAN line.
  */
 export async function openSite(
   ctx: McpToolContext<AgentContext>,
   siteId: unknown,
-  change: boolean | Action = false
+  action?: Action
 ) {
   if (typeof siteId !== 'string')
     throw new McpToolError('site_id is text, from list_sites.', {
@@ -98,7 +98,6 @@ export async function openSite(
         : 'No site with that site_id. Call list_sites for the ones you can use.',
       { code: 'not_found' }
     );
-  const action: Action | null = change === true ? 'edit' : change || null;
   if (action && !access.may(ACTIONS[action]))
     throw new McpToolError(
       `The creator's role on this page doesn't allow that. ${WHO_CAN[action]}`,

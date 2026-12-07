@@ -4,13 +4,21 @@
 // Buildbase (the page's workspace), as on Settings → Team (#434), and only
 // the owner or an admin changes it, as there. An agent never removes the
 // creator themselves, so it can't lock them out of their own page. Roles
-// are worded from permissions.ts, as on the Team screen (#439).
+// are worded from permissions.ts, as on the Team screen (#439), and only
+// the owner and admins make someone an admin (`rolesToGive`).
 import type { ScopedActions } from '@buildbase/sdk';
 import { defineMcpTool, McpToolError } from '@buildbase/sdk/mcp';
 import { buildbase } from '../buildbase-config.ts';
 import { siteAddress } from '../handle.ts';
 import type { Actor } from '../ops/access.ts';
-import { aRole, ROLE_SCOPE } from '../permissions.ts';
+import {
+  aRole,
+  ROLE_SCOPE,
+  rolesToGive,
+  TEAM_ROLES,
+  type TeamRole,
+  WHO_GIVES_ADMIN,
+} from '../permissions.ts';
 import { actorSite, type HeldAction, heldTool } from './held.ts';
 import {
   type AgentContext,
@@ -18,10 +26,6 @@ import {
   inputOf,
   siteIdInput,
 } from './tools.ts';
-
-/** The roles a page's team has (docs/SITES.md, "Roles and checks"). */
-export const TEAM_ROLES = ['admin', 'editor', 'viewer'] as const;
-type TeamRole = (typeof TEAM_ROLES)[number];
 
 /** A role and what it may do: "an editor (changes and publishes the page)". */
 const roleWords = (role: TeamRole) => `${aRole(role)} (${ROLE_SCOPE[role]})`;
@@ -31,7 +35,7 @@ const address = (handle: string) => `https://${siteAddress(handle)}`;
 const ROLE_INPUT = {
   type: 'string',
   enum: [...TEAM_ROLES],
-  description: `${TEAM_ROLES.map((role) => `${role} (${ROLE_SCOPE[role]})`).join(', ')}. The owner and admins can give any of them.`,
+  description: `${TEAM_ROLES.map((role) => `${role} (${ROLE_SCOPE[role]})`).join(', ')}. ${WHO_GIVES_ADMIN}`,
 } as const;
 
 const USER_INPUT = {
@@ -66,6 +70,22 @@ function userIdOf(value: unknown) {
       code: 'invalid_arguments',
     });
   return value;
+}
+
+/**
+ * The role, when the creator may give it on this page, or the refusal: only
+ * the owner and admins make someone an admin (#434, #439).
+ */
+function givable(
+  access: Parameters<typeof rolesToGive>[0],
+  role: TeamRole
+): TeamRole {
+  if (!rolesToGive(access).includes(role))
+    throw new McpToolError(
+      `The creator's role on this page doesn't allow that. ${WHO_GIVES_ADMIN}`,
+      { code: 'forbidden' }
+    );
+  return role;
 }
 
 /** Buildbase's team calls for this actor, or the refusal. */
@@ -191,10 +211,11 @@ export const inviteToTeam: HeldAction = {
   destructive: false,
   async prepare(actor, env, input) {
     const email = emailOf(input.email);
-    const role = roleOf(input.role);
-    const { site, ownerId } = await actorSite(actor, env.db, input.site_id, {
+    const access = await actorSite(actor, env.db, input.site_id, {
       allow: 'invite',
     });
+    const { site, ownerId } = access;
+    const role = givable(access, roleOf(input.role));
     try {
       const [members, invitations] = await Promise.all([
         teammates(actor, site.workspaceId, ownerId),
@@ -220,10 +241,11 @@ export const inviteToTeam: HeldAction = {
   },
   async run(actor, env, args) {
     const email = emailOf(args.email);
-    const role = roleOf(args.role);
-    const { site } = await actorSite(actor, env.db, args.site_id, {
+    const access = await actorSite(actor, env.db, args.site_id, {
       allow: 'invite',
     });
+    const { site } = access;
+    const role = givable(access, roleOf(args.role));
     try {
       const sent = await teamOf(actor).invitations.create(
         site.workspaceId,
@@ -289,10 +311,11 @@ export const changeTeamRole: HeldAction = {
   destructive: false,
   async prepare(actor, env, input) {
     const id = userIdOf(input.user_id);
-    const role = roleOf(input.role);
-    const { site, ownerId } = await actorSite(actor, env.db, input.site_id, {
+    const access = await actorSite(actor, env.db, input.site_id, {
       allow: 'changeRole',
     });
+    const { site, ownerId } = access;
+    const role = givable(access, roleOf(input.role));
     const one = await otherTeammate(actor, site.workspaceId, id, ownerId);
     if (one.role === role)
       throw new McpToolError(`They are already ${role}.`, {
@@ -307,10 +330,11 @@ export const changeTeamRole: HeldAction = {
   },
   async run(actor, env, args) {
     const id = userIdOf(args.user_id);
-    const role = roleOf(args.role);
-    const { site, ownerId } = await actorSite(actor, env.db, args.site_id, {
+    const access = await actorSite(actor, env.db, args.site_id, {
       allow: 'changeRole',
     });
+    const { site, ownerId } = access;
+    const role = givable(access, roleOf(args.role));
     await otherTeammate(actor, site.workspaceId, id, ownerId);
     try {
       await teamOf(actor).users.updateRole(site.workspaceId, id, role);

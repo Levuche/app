@@ -575,7 +575,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'hover',
       'custom_css',
     ]);
-    const site = await openSite(ctx, sent.site_id, true);
+    const site = await openSite(ctx, sent.site_id, 'edit');
     const before = readDesign(await site.store.theme(site.site.id));
     const problems: string[] = [];
     const check = (ok: boolean, problem: string) => {
@@ -982,7 +982,7 @@ export const uploadFont = defineMcpTool<never, AgentContext>({
       );
     if (problems.length) invalid(problems, 'The font');
 
-    const site = await openSite(ctx, sent.site_id, true);
+    const site = await openSite(ctx, sent.site_id, 'edit');
     const { db, files } = ctx.custom;
     if (!files)
       throw new McpToolError('Fonts can’t be kept here right now.', {
@@ -1072,7 +1072,7 @@ export const setPageLayout = defineMcpTool<never, AgentContext>({
     ]);
     if (!oneOf(PAGE_FRAMES, layout))
       invalid(['layout is beside or column.'], 'The layout');
-    const site = await openSite(ctx, site_id, true);
+    const site = await openSite(ctx, site_id, 'edit');
     const page = await findPage(site, path);
     if (page.frame !== layout) {
       if (
@@ -1180,7 +1180,7 @@ export const setSharing = defineMcpTool<never, AgentContext>({
       );
     if (problems.length) invalid(problems, 'Search and sharing');
 
-    const site = await openSite(ctx, site_id, true);
+    const site = await openSite(ctx, site_id, 'edit');
     const home = await homePage(site);
     const lookBefore = await site.store.sharingLook(site.site.id);
     if (!lookBefore)

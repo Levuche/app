@@ -3,7 +3,8 @@
 // changes the team; by default an invitation only asks; with "allow" it is
 // sent, a role changes, a teammate is removed and an invitation withdrawn;
 // the creator themselves is never changed or removed; someone already on
-// the team or invited isn't invited again. Run with `npm test`.
+// the team or invited isn't invited again; only the owner and admins make
+// someone an admin. Run with `npm test`.
 import '../../test/load-ui.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -27,6 +28,11 @@ const OWN = '1'.repeat(24);
 const EDITING = '2'.repeat(24);
 /** The creator is an admin there, and Bo (u2) owns it. */
 const ADMINED = '3'.repeat(24);
+/**
+ * The creator has a role made in the console there that can change the team
+ * but not everything, so it can't give admin.
+ */
+const TEAM_LEAD = '4'.repeat(24);
 /** Changed by a test: the creator's role on OWN now, or null once removed. */
 const roleNow: { own: string | null } = { own: 'admin' };
 
@@ -53,11 +59,23 @@ const workspace = {
       createdBy: id === ADMINED ? 'u2' : 'u1',
       entitlement: { features: { site: true } },
     }) as unknown as IWorkspace,
-  permissions: async (id: string) => ({
-    role: id === EDITING ? 'editor' : id === OWN ? roleNow.own : 'admin',
-    isOwner: id === OWN,
-    permissions: ['app:site:edit', 'app:site:publish'],
-  }),
+  permissions: async (id: string) =>
+    id === TEAM_LEAD
+      ? {
+          role: 'team-lead',
+          isOwner: false,
+          permissions: [
+            'workspace:members:view',
+            'workspace:members:invite',
+            'workspace:members:role-change',
+            'app:site:edit',
+          ],
+        }
+      : {
+          role: id === EDITING ? 'editor' : id === OWN ? roleNow.own : 'admin',
+          isOwner: id === OWN,
+          permissions: ['app:site:edit', 'app:site:publish'],
+        },
 } as unknown as ScopedActions['workspace'];
 
 const users = {
@@ -124,6 +142,7 @@ before(async () => {
     [OWN, 'asha'],
     [EDITING, 'ashaedits'],
     [ADMINED, 'boowns'],
+    [TEAM_LEAD, 'ashaleads'],
   ] as const)
     assert.ok(await siteStore(db, { workspaceId: id }).create(handle));
 });
@@ -226,6 +245,62 @@ test('a role lowered or taken away holds from the agent’s next call (#439)', a
     roleNow.own = 'admin';
   }
   assert.ok(await call('list_team', { site_id: OWN }));
+});
+
+test('only the owner and admins make someone an admin (#434, #439)', async () => {
+  const lead = await import('../permissions.ts');
+  // The description says who can give admin, in the Team screen's words.
+  for (const tool of mod.team.teamTools.filter((one) =>
+    ['invite_to_team', 'change_team_role'].includes(one.name)
+  ))
+    assert.match(
+      JSON.stringify(tool.inputSchema),
+      /Only the owner and admins can make someone an admin\./,
+      tool.name
+    );
+  // The owner, and an admin of a page someone else owns, can.
+  for (const [site, key] of [
+    [OWN, 'adm-own'],
+    [ADMINED, 'adm-admined'],
+  ])
+    assert.equal(
+      (
+        await call('invite_to_team', {
+          site_id: site,
+          email: 'admin-to-be@example.com',
+          role: 'admin',
+          request_key: key,
+        })
+      ).status,
+      'waiting_for_creator'
+    );
+  // A role that can change the team but doesn't hold everything can't,
+  // and its refusal says who can.
+  for (const [name, input] of [
+    ['invite_to_team', { email: 'lead@example.com', request_key: 'lead-inv' }],
+    ['change_team_role', { user_id: 'u2', request_key: 'lead-role' }],
+  ] as const)
+    await assert.rejects(
+      async () =>
+        toolOf(name).execute(
+          { site_id: TEAM_LEAD, role: 'admin', ...input } as never,
+          ctx()
+        ),
+      (error: unknown) =>
+        error instanceof McpToolError &&
+        error.code === 'forbidden' &&
+        error.message.endsWith(lead.WHO_GIVES_ADMIN),
+      name
+    );
+  // It still gives editor and viewer.
+  const editor = await call('invite_to_team', {
+    site_id: TEAM_LEAD,
+    email: 'lead@example.com',
+    role: 'editor',
+    request_key: 'lead-editor',
+  });
+  assert.equal(editor.status, 'waiting_for_creator');
+  assert.equal(invitations.length, 0);
 });
 
 test('by default an invitation only asks', async () => {

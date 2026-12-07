@@ -295,7 +295,7 @@ export const createPolicy = defineMcpTool<never, AgentContext>({
     const given = fieldsGiven(values);
     if (kind === 'other' && !given.title?.trim())
       invalid('A policy of kind other needs a title, such as Shipping.');
-    const site = await openSite(ctx, site_id, true);
+    const site = await openSite(ctx, site_id, 'edit');
     const store = policies(ctx, site_id as string);
     const suggestion = kind === 'other' ? null : POLICY_SUGGESTIONS[kind];
     const title = given.title ?? suggestion?.title ?? '';
@@ -363,7 +363,7 @@ export const updatePolicy = defineMcpTool<never, AgentContext>({
     const given = fieldsGiven(values);
     if (!Object.keys(given).length)
       invalid('Send title, description, slug or body.');
-    const site = await openSite(ctx, site_id, true);
+    const site = await openSite(ctx, site_id, 'edit');
     if (typeof policy_id !== 'string') notFound();
     const store = policies(ctx, site_id as string);
     const policy = await store.get(site.site.id, policy_id);
@@ -417,7 +417,7 @@ export const discardPolicyDraft = defineMcpTool<never, AgentContext>({
   requiredScopes: [SCOPES.edit],
   async execute(input, ctx) {
     const { site_id, policy_id } = inputOf(input, ['site_id', 'policy_id']);
-    const site = await openSite(ctx, site_id, true);
+    const site = await openSite(ctx, site_id, 'edit');
     if (typeof policy_id !== 'string') notFound();
     const store = policies(ctx, site_id as string);
     const policy = await store.get(site.site.id, policy_id);
@@ -455,7 +455,7 @@ export const removePolicy = defineMcpTool<never, AgentContext>({
   requiredScopes: [SCOPES.edit],
   async execute(input, ctx) {
     const { site_id, policy_id } = inputOf(input, ['site_id', 'policy_id']);
-    const site = await openSite(ctx, site_id, true);
+    const site = await openSite(ctx, site_id, 'edit');
     if (typeof policy_id !== 'string') notFound();
     const store = policies(ctx, site_id as string);
     const policy = await store.get(site.site.id, policy_id);
@@ -529,7 +529,7 @@ export const setPolicyLink = defineMcpTool<never, AgentContext>({
     if (link === null && kind === undefined && link_id === undefined)
       invalid('Send link_id to take a link to another page off.');
 
-    const site = await openSite(ctx, site_id, true);
+    const site = await openSite(ctx, site_id, 'edit');
     if (link_id === undefined && kind === undefined) {
       // A new other page counts toward the page's policies.
       const [written, legal] = await Promise.all([
@@ -617,7 +617,7 @@ export const setFooter = defineMcpTool<never, AgentContext>({
     const { site_id } = given;
     if (FOOTER_NAMES.every((name) => given[name] === undefined))
       invalid(`Send at least one of ${FOOTER_NAMES.join(', ')}.`);
-    const site = await openSite(ctx, site_id, true);
+    const site = await openSite(ctx, site_id, 'edit');
     let changed = false;
     let problems: Record<string, string> | undefined;
     const saved = await site.store.changeLegal(site.site.id, (links) => {

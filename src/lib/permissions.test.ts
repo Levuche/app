@@ -18,6 +18,7 @@ import {
   ROLE_GRANTS,
   aRole,
   roleName,
+  rolesToGive,
   WHO_CAN,
 } from './permissions.ts';
 
@@ -110,6 +111,33 @@ test('a role reads in a sentence with its article, the owner as the owner', () =
   assert.equal(aRole('viewer'), 'a viewer');
   assert.equal(aRole('admin', true), 'the owner');
   assert.equal(aRole('shop-helper'), 'a shop-helper');
+});
+
+test('only the owner and admins may make someone an admin (#434, #439)', () => {
+  const asked = (me: Membership) =>
+    rolesToGive({
+      isOwner: me.isOwner === true,
+      can: (permission) => holds(me, permission),
+    });
+  assert.deepEqual(asked(PEOPLE.owner), ['admin', 'editor', 'viewer']);
+  assert.deepEqual(asked(PEOPLE.admin), ['admin', 'editor', 'viewer']);
+  // A role made in the console that changes the team but doesn't hold
+  // everything gives editor and viewer, never more than it has.
+  const lead: Membership = {
+    role: 'team-lead',
+    permissions: [
+      'workspace:members:invite',
+      'workspace:members:role-change',
+      'app:site:edit',
+    ],
+  };
+  assert.deepEqual(asked(lead), ['editor', 'viewer']);
+  // An owner whose own role isn't admin still gives it.
+  assert.deepEqual(asked({ ...lead, isOwner: true }), [
+    'admin',
+    'editor',
+    'viewer',
+  ]);
 });
 
 test('every action has a line saying who can', () => {
