@@ -3,14 +3,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  barColorHex,
   cleanShareText,
+  iconHash,
   levucheLink,
   MAX_SHARE_TITLE,
+  readSharingLook,
   shareCard,
   shareHash,
   sharePictureHash,
   sharePicturePath,
   shareText,
+  siteIconHash,
+  siteIconPath,
   taggedHref,
   tagOutboundLinks,
   withoutMarks,
@@ -83,6 +88,57 @@ test('the picture’s address changes when its name, photo or theme does', async
   assert.equal(sharePictureHash(`share-${hash}.png`), hash);
   assert.equal(sharePictureHash('share-xyz.png'), null);
   assert.equal(sharePictureHash('shop'), null);
+});
+
+test('a creator’s own sharing picture, bar colour and icon (C17)', async () => {
+  const site = { handle: 'sam', base: 'https://sam.levuche.page' };
+  const page = header({ name: 'Sam' });
+  const drawn = shareCard(page, {}, site);
+  // Without one, the card is as before C17, so its address stays.
+  assert.equal('picture' in drawn, false);
+  assert.equal(shareCard(page, {}, site, null).picture, undefined);
+  const own = shareCard(page, {}, site, 'https://pictures.test/wide.jpg');
+  assert.equal(own.picture, 'https://pictures.test/wide.jpg');
+  const hash = await shareHash(own);
+  assert.notEqual(hash, await shareHash(drawn));
+  assert.equal(sharePicturePath(hash, own), `share-${hash}.jpg`);
+  assert.equal(sharePicturePath(hash, drawn), `share-${hash}.png`);
+  assert.equal(sharePictureHash(`share-${hash}.jpg`), hash);
+  assert.equal(sharePictureHash(`share-${hash}.gif`), null);
+  // Only a web address is shown.
+  assert.equal(shareCard(page, {}, site, 'javascript:x').picture, undefined);
+
+  assert.equal(barColorHex('#F6F0E6'), '#f6f0e6');
+  assert.equal(barColorHex(' #abc '), '#aabbcc');
+  for (const bad of ['orange', '#12345', 'f6f0e6', '#f6f0e6;x', 3, null])
+    assert.equal(barColorHex(bad), null);
+
+  assert.deepEqual(readSharingLook(undefined), {
+    picture: null,
+    barColor: null,
+    icon: null,
+  });
+  assert.deepEqual(
+    readSharingLook({
+      tagLinks: true,
+      sharePicture: 'https://pictures.test/wide.jpg',
+      barColor: '#F6F0E6',
+      siteIcon: 'data:image/png;base64,AAAA',
+    }),
+    {
+      picture: 'https://pictures.test/wide.jpg',
+      barColor: '#f6f0e6',
+      icon: null,
+    }
+  );
+
+  const icon = await iconHash('https://pictures.test/square.png');
+  assert.match(icon, /^[0-9a-f]{16}$/);
+  assert.notEqual(icon, await iconHash('https://pictures.test/other.png'));
+  assert.equal(siteIconPath(icon), `icon-${icon}.png`);
+  assert.equal(siteIconHash(`icon-${icon}.png`), icon);
+  assert.equal(siteIconHash('icon-xyz.png'), null);
+  assert.equal(siteIconHash(`share-${icon}.png`), null);
 });
 
 test('links to other sites get the tag; the rest stay as they are', () => {

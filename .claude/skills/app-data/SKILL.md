@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0022, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0023, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -33,7 +33,9 @@ payment details.
 | `0017_selling`              | #186. Insert-only (triggers abort UPDATE and DELETE): `consents` (site, user, kind `seller-terms`, doc slug, version, sha256 `text_hash`, `accepted_at`, 2-letter country or NULL, `via` CHECK `dashboard`), `sale_confirmations` (a Put on sale press: block, item, variant, price, amount in minor units, lower-case currency, type, `fee_rule_hash`, `terms_version`, user), `buyer_consents` (order, site, block, item, kind, wording version; UNIQUE(order, kind); no email, name, address or IP), `selling_switches` (log: `ops_flags.selling` or `sites.selling_allowed`, value, actor, at). Pins: `version_sales` (site, version, confirmation; cascades with versions). Switches: `sites.selling_allowed` (0/1, the pilot), `sites.seller_ref`, `sites.selling_holder`, `ops_flags` (only `selling`, the kill switch, seeded 0). Store: `siteStore(...).selling` (`src/lib/selling/records.ts`, reads and inserts only) and `src/lib/selling/switches.ts`. |
 | `0018_terms_fee_versions`   | #198. `consents` gains `fee_rule_hash` (sha256 hex or NULL) and `fee_rule` (Buildbase's fee rule as `feeRuleText` writes it, JSON ≤ 2000 chars, or NULL): the fee shown when the creator agreed, kept so the Home card can show "before" nets. Still insert-only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `0019_video_covers`         | #262. `video_covers` (site → `sites` ON DELETE CASCADE, YouTube `video_id` 1–64 chars, `file_id`, `created_at`; key site and video): the copy of YouTube's cover that `videoCovers` (`src/lib/video-covers.ts`) kept with `keepPicture` at publish, reused by the next publish. Read JOINed with `files`, so a swept copy drops out and is made again. `purgeDeletedSites` deletes its rows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `0022_billing_events`       | #282. `billing_events` (Buildbase `evt_` id as key, event name, `event_at`, workspace, site, add-on `feature`, `offer_slug`, `reason`, `outcome` CHECKed to `OUTCOMES` in `src/lib/billing-events.ts`; insert-only by trigger) and `sites.billing_hold`/`billing_hold_at` (Buildbase's reason a page was taken offline for its payment; cleared by `setOffline`). 0020 and 0021 are taken by open PRs #420 and #424.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `0021_site_fonts`           | C11. `site_fonts` (site → `sites` ON DELETE CASCADE, `format` woff2/woff/truetype/opentype, `bytes` 1–2 MB, `uploaded_by`, `created_at`): a font a creator uploaded, kept in R2 at `fonts/<id>` by `keepFont` and served at `/fonts/<id>.<ending>`. Counts toward the site's storage; `sweepFiles` removes ones no theme or version names after an hour; `purgeDeletedSites` deletes rows and keys.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `0022_billing_events`       | #282. `billing_events` (Buildbase `evt_` id as key, event name, `event_at`, workspace, site, add-on `feature`, `offer_slug`, `reason`, `outcome` CHECKed to `OUTCOMES` in `src/lib/billing-events.ts`; insert-only by trigger) and `sites.billing_hold`/`billing_hold_at` (Buildbase's reason a page was taken offline for its payment; cleared by `setOffline`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `0023_sharing_look`         | C17. `sites.share_picture`, `bar_color`, `site_icon` (draft; NULL = as before). `readDraft` puts them in `settings` only when set; `sharingLook`/`setSharingLook` (bumps `draft_changed_at` only on change); the sweep keeps their files.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -69,7 +71,10 @@ items | null)` (#9): an upsert per page and screen, null deletes it (back
   changes show as "Draft has changes". Screens use `changeLegal`, which
   compares and sets the JSON (retrying) so two tabs can't wipe each other's
   links. `legal.custom` holds the creator's other linked pages
-  (`{id,title,href}`, up to 10, read with `customLinks`).
+  (`{id,title,href}`, up to 10, read with `customLinks`). `legal.footer`
+  holds the site's own footer (C13: small links, copyright, credits,
+  layout); read it with `readFooter` and write it with `withFooter`
+  (`src/lib/footer.ts`), which clean it with ui's `cleanFooter`.
   Old snapshots have no `legal`: read it with `readLegal`, never directly.
 - Policies (#10) go through `policyStore(db, { workspaceId })`
   (`src/lib/policy-store.ts`), scoped the same way; writes refuse a deleted
@@ -120,12 +125,28 @@ store.takenSlugs(siteId, policyId))` before `create` or `saveDraft`.
   this workspace's). The rules (`src/lib/short-links.ts`) have no imports,
   so the sites Worker uses them too; `shortLinkTarget` adds the tags as
   `utm_*` and refuses anything not https. Purging a site deletes them.
+- Form answers (C7, migration 0020) live in `form_answers`, written only
+  by the sites Worker and read through `src/lib/forms.ts`
+  (`listFormAnswers`, `markAnswersRead`, `deleteFormAnswer`). One row per
+  checked send: the answers as JSON, no IP, user agent or cookie.
+  `delete-site.ts` deletes them with the site's other rows, and the
+  foreign key cascades too. They're audience data: read them only after
+  `can(ANSWERS_VIEW)` (`app:audience:view`, docs/ROLES.md).
 - `blocks.updated_at` is a block's version: `updateBlock` and
   `updateBlockIf` set it with `NEXT_UPDATED_AT`, which always moves forward
   (a millisecond past the last value if the clock hasn't). `updateBlockIf(id,
 props, savedAt)` saves only when it still equals `savedAt` and answers
   `{ ok, updatedAt }` or `{ ok: false, reason: 'changed' | 'gone' }`. The
   editor and agent tools use it, so neither overwrites the other unseen.
+- The same check for what has no version column (#437): `savedTheme(siteId)`
+  and `savedLayout(pageId, screen)` give the row as stored, and
+  `setTheme(siteId, theme, replacing)` / `saveLayout(pageId, screen, items,
+replacing)` write only over that same text, answering `'changed'`
+  otherwise. Policy drafts use `updated_at`: `saveDraft(siteId, policyId,
+fields, savedAt)` (`''` = saw no draft) answers `{ updatedAt }`,
+  `'changed'` or false. Without the last argument each saves as before
+  (AI agent tools). `sameJson` (`src/lib/same-json.ts`) and `sameDesign`
+  compare what a screen saw with what's stored, whatever the key order.
 - Limits: `MAX_BLOCKS = 60`, `MAX_SHORT_LINKS = 50`.
 
 ## Handles
@@ -161,7 +182,10 @@ Browser shrinks to WebP (640 px avatar, 2000 otherwise) →
 `startPictureUpload` (JPEG/PNG/WebP, ≤5 MB, ≤100 MB a site) → one-time
 `/api/uploads/<token>` (10 min, only a hash stored) → server re-reads,
 ≤4096 px a side, strips Exif/XMP/IPTC → `files/<id>` + `files` row →
-served at `/files/<id>` (immutable, `CSP: sandbox`). A picture copied from a
+served at `/files/<id>` (immutable, `CSP: sandbox`; each data centre keeps a
+copy in the Cache API for a day, keyed by the address without its query, and
+`X-Edge-Cache: HIT|MISS` says which answered, since Worker responses have no
+`cf-cache-status`). A picture copied from a
 linked page for a link card (#5), or YouTube's cover for a video section
 with none, copied at publish (#262, `videoCovers`), skips the upload
 address and goes straight to `keepPicture(db, bucket, { siteId, by, bytes })`, the same
@@ -172,6 +196,16 @@ version or theme names, and anything under an hour old). `keptFiles(db,
 siteId, ids)` says which pictures are this site's (publish checks: one
 uploaded for another page, or gone, needs a fix). Buckets must exist
 before a deploy; turning R2 on needs the owner's card.
+
+Fonts (C11) don't use the `files` table (its CHECK allows pictures only):
+`POST /api/sites/<ws>/fonts?name&weight&italic` (raw bytes,
+`application/octet-stream`, same-origin, `SITE_EDIT`) → `keepFont(db,
+bucket, { siteId, by, bytes })` reads the kind from the header
+(`readFontFormat`: WOFF2, WOFF, TrueType, OpenType), ≤2 MB, ≤16 a site,
+room left → `fonts/<id>` + `site_fonts` row → served at
+`/fonts/<id>.<ending>` (immutable, `Access-Control-Allow-Origin: *`,
+CORP cross-origin, `CSP: sandbox`, nosniff). The name is checked by ui's
+`isSafeFontFamily`; the face goes into `sites.theme.fonts`.
 
 ## Reports and pauses
 

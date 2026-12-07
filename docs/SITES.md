@@ -6,16 +6,22 @@ its billing. The app's database keeps the site itself: its handle, status,
 pages and versions ([DATABASE.md](DATABASE.md)), under the workspace's id.
 
 A creator can have several sites and switch between them; teammates invited
-to a workspace work on that site with the role they were given.
+to a workspace work on that site with the role they were given. The team
+is changed in Buildbase's own members screen (Settings → Team, #434), themed
+with the SDK's CSS rather than rebuilt; Levuche adds only the row's count and
+Leave, which Buildbase checks again. Joining (#435) is Buildbase's too: its
+invitation screen opens from the emailed link on any page, and its list of
+invitations waiting shows on Your pages and on Home; accepting lands on the
+page's Home (`?done=joined`), which says once what the role allows.
 
 ## Addresses
 
 | Address                          | Page                                                                                      |
 | -------------------------------- | ----------------------------------------------------------------------------------------- |
-| `/`                              | No sites: on to `/new`. One site: on to it. More: the list of sites.                      |
+| `/`                              | No sites: invitations waiting, else on to `/new`. One site: on to it. More: the list.     |
 | `/new`                           | Make a site: its name and its handle on levuche.page.                                     |
 | `/sites/<workspace id>`          | The site's Home: status, the next step, link and Share. "Page not found" for non-members. |
-| `/sites/<workspace id>/settings` | The site's Settings: name, sharing, policies, payment, and More.                          |
+| `/sites/<workspace id>/settings` | The site's Settings: name, sharing, policies, payment, team, and More.                    |
 
 ## Making a site
 
@@ -193,7 +199,8 @@ Access bypass for this one path on app-dev.
 
 Live sites are served by their own Worker, `levuche-sites` (`sites/`), not
 by the app. It reads the app's database and writes to it only to count a
-short link's clicks. Page views and clicks also go to Analytics Engine
+short link's clicks and to keep a form section's answers ([Forms](#forms)).
+Page views and clicks also go to Analytics Engine
 ([Page stats](#page-stats)).
 
 - **Addresses.** `<handle>.levuche.page` in production. The dev Worker
@@ -225,8 +232,9 @@ short link's clicks. Page views and clicks also go to Analytics Engine
   frame as the editor's preview, as static HTML with the stylesheet inlined
   (`sites/src/site.css`, built by `npm run sites:css`). No scripts run, so
   "Back to top" isn't on live sites. Its foot is `SiteFooter`, in the
-  creator's colours: the creator's own policy links, then Levuche's in
-  small print ([Policies](#policies)).
+  creator's colours: the creator's own small links, copyright line and
+  credits when they wrote some, the creator's own policy links, then
+  Levuche's in small print ([Policies](#policies)).
 - **States.** A handle nobody has says it's free, with the same intro as
   `levuche.page` and Make it yours, which opens the app with the name
   filled in. A name kept for Levuche, or an address no handle
@@ -248,7 +256,8 @@ short link's clicks. Page views and clicks also go to Analytics Engine
   hidden from search sends `noindex` on every page and has no sitemap (see
   [Sharing and search](#sharing-and-search)).
 - **Safety.** A strict Content Security Policy (no scripts, no forms,
-  pictures and videos from https only), HSTS and no cookies. Nothing loads
+  pictures and videos from https only), HSTS and no cookies but one a
+  visitor's own press sets for [page states](#page-states). Nothing loads
   from another site before the visitor presses it: a YouTube section's
   cover is the creator's own or a copy of YouTube's kept with the site's
   pictures when it was published (#262), never YouTube's from Google. The app's
@@ -282,10 +291,105 @@ Run it locally with `npm run sites:dev` (it builds the stylesheet and the
 picture drawer first); its tests are in `sites/src/serve.test.ts`
 (`npm test`).
 
+## Forms
+
+A form section (`form-section`, C7) asks the creator's own questions: short
+and long answers, an email, a phone number, pick one and pick any (with
+options in named groups), some required. A live page runs no script, so it
+is plain HTML. On a live page `pageBlocks` gives each form section
+`action="?form=<block id>"` (`visitorFormProps`, `src/lib/forms.ts`). The
+browser checks required questions, emails and lengths, and outlines what's
+missing, before it sends. The CSP allows `form-action 'self'` and nothing
+else.
+
+The sites Worker takes the one POST a site has, `?form=<block id>` on a
+live page (`sites/src/forms.ts`):
+
+- **Checks.** It refuses a send from another site (`Origin`,
+  `Sec-Fetch-Site`), to a block that isn't a form section on that page of
+  the live version, that isn't a form, or that's over `MAX_FORM_BYTES`. It
+  then checks the answers with ui's `checkFormAnswers`, as the browser can
+  be skipped. A problem draws the page again (422, never kept) with what
+  the visitor typed and a line beside each question.
+- **Spam.** A send with the hidden `website` box filled is thanked and
+  dropped. `FORM_LIMITER` takes 5 sends a minute from one visitor to one
+  site, counted in memory by Cloudflare. A site takes at most
+  `ANSWERS_PER_HOUR` answers an hour, whoever sends them. Either limit
+  draws the form again with "That didn't go through" (429).
+- **Kept.** A good send is one `form_answers` row: the page, the block,
+  the live version and the checked answers. No IP, user agent or cookie.
+  Rows go with the site when it's purged.
+- **Passed on.** After the visitor has their answer (`waitUntil`), the
+  answer is emailed to the page's admins and posted to the form's webhook,
+  as the form's "Where answers go" asks. The email reads the workspace's
+  admins from Buildbase and sends through its transactional email API, with
+  the Worker secret `BUILDBASE_API_TOKEN` (an org API key whose role may
+  read `workspaces` and create `emails_api_sends`). Unset, answers are kept
+  and posted to the webhook, but not emailed. The webhook is an https
+  address on the open web only (`canFetchLink`). No redirect is followed,
+  and it gets 5 seconds. How each went is noted on the row.
+- **Who sees them.** Answers are the page's audience (docs/ROLES.md): the
+  Answers tab and `list_form_answers` need `app:audience:view`, and only
+  `app:audience:manage` sets or changes a form's webhook, in the editor
+  (`saveBlock`) and through agents. Editors build the form itself.
+- **After.** With no `next` link, the visitor goes on (303) to
+  `?sent=<block id>`. That page shows the form's thank-you, drawn for them
+  alone: never cached or counted, and `noindex`. With `next`, the Worker
+  answers the thank-you page at once with a `<meta http-equiv="refresh">`
+  to it. With `passAnswers`, the answers whose question has a key are added
+  to that link (`formNextHref`). A refresh, not a redirect, because a
+  browser holds a form's redirect to `form-action`.
+
+The creator reads the answers in the app (Answers, on the page's
+overview), and agents read them with `list_form_answers`. A page with a
+form section asks for a Privacy policy, as any section that collects
+details (`detailsKindOf` in `src/lib/legal.ts`).
+
+## Page states
+
+A section can show or hide once a visitor has done something (C14): a
+thank-you after a form, free resources unlocked by an email, next steps
+after a booking, with a way back. ui says what a state is and which
+sections it shows (`src/system/page-state.ts` in `@levuche/ui`); the app's
+part is `src/lib/page-states.ts`.
+
+- **Setting.** Any section's "Show after a visitor action" (`showWhen`, a
+  shared look setting): a state name, as `answered`, and "Only once it’s
+  on" (`after`, the default) or "Only until it’s on" (`before`). A form
+  section's "Then turn on a state" (`setsState`) turns one on once its
+  answers are in. A link to `?state=answered` turns one on, and
+  `?state=-answered` turns it off ("Change my answers"). Names are cleaned
+  to letters, digits and dashes, at most 32 characters.
+- **Live page.** A live page runs no script, so the Worker does it. A link
+  with `?state=` comes to the Worker, which keeps the visitor's states in
+  one cookie (`page_state`, names joined by dots) and answers 303 to the
+  same address without `state`: never kept, `noindex`, nothing set for a
+  HEAD. Only states the site's pages use are kept (`siteStates`), at most
+  8, so a made-up address can't fill the cookie. A form with `setsState`
+  sets the same cookie on its 303 or its next page, only when the answers
+  were taken. `pageBlocks` leaves out, for visitors, every section whose
+  `showWhen` says it doesn't show (`blockShows`).
+- **The cookie.** Set only by the visitor's own press or send, and only to
+  draw the page they asked for: functional, so it needs no consent. It
+  holds names of states, never answers or who the visitor is. `HttpOnly`,
+  `SameSite=Lax`, `Secure` on https, kept 180 days, and only on the site's
+  own address (its path on the dev host). Stats never read it.
+- **Caching.** A request with no `page_state` cookie and no `?state=` is
+  answered exactly as before, without loading ui's state rules. A visitor
+  with states gets `Cache-Control: private`, `Vary: User-Agent, Cookie` and
+  an ETag ending `-s<states>`. The data centre keeps one copy per set of
+  states the site uses (`&s=` on the cache key), never shared with a
+  visitor without them.
+- **Editor.** The editor shows every section, with a line under its name:
+  "Shows only once “answered” is on", or a form's "Turns on “answered” once
+  sent". The private preview link shows the page as a new visitor sees it,
+  or in the states its own `?state=` names, kept nowhere.
+
 ## Page stats
 
-Creator pages run no scripts and set no cookies, so their visitors need no
-cookie banner: no Sentry, GA4, Clarity, Crisp or other tag goes on them.
+Creator pages run no scripts and set no cookies but the page-state cookie a
+visitor's own press sets (see [Page states](#page-states)), so their
+visitors need no cookie banner: no Sentry, GA4, Clarity, Crisp or other tag goes on them.
 Views and clicks are counted by the sites Worker itself, which sees every
 request, in Workers Analytics Engine (#167). What comes next, visit
 sources, link clicks, the reader, the Stats tab and the staff view, is
@@ -373,6 +477,23 @@ editors (viewers see it with nothing to change). The rules are in
   WebP, which it can't read, so the Worker asks Cloudflare Images for a
   JPEG; where that's off, the picture shows initials
   ([DEPLOY.md](DEPLOY.md)). The default font covers Latin scripts.
+- **Your own sharing picture** (optional). A creator can upload a picture
+  (or give an https address) to show in place of the drawn one. The
+  Worker serves it at `<site>/share-<hash>.jpg`, cut to 1200 × 630 as a
+  JPEG by Cloudflare Images, because uploads are WebP, which some apps
+  don't show. If it can't be read, the drawn card is sent instead. The
+  hash covers the picture's address, so a new picture gives a new address.
+- **Browser bar colour** (optional). A colour code like `#f6f0e6` becomes
+  the page's `theme-color`, which some phone browsers paint behind the
+  address bar. Settings offers "Use my page colour" from the design.
+- **Site icon** (optional). A picture the creator uploads replaces
+  Levuche's icon in browser tabs and on home screens. The Worker serves
+  it at `<site>/icon-<hash>.png`, cut square to 180 × 180; where it can't
+  be cut, the address redirects to the picture itself.
+- These three are site-wide and part of the draft (`sites.share_picture`,
+  `sites.bar_color`, `sites.site_icon`, migration 0023), so they go live
+  with the next publish. Left empty, the page looks exactly as before.
+  Agents set them with `set_sharing` ([AGENTS.md](AGENTS.md)).
 - **Tag links to other sites** (off by default). Links to other sites get
   `utm_source=levuche&utm_medium=referral`, so the sites they point to can
   see the visit came from the creator's page (visitors' browsers send no
@@ -443,30 +564,38 @@ offline or not live yet).
 
 ## Roles and checks
 
-Set up in the Buildbase development environment (Settings > Workspaces);
-production needs the same before launch:
+Four roles: the owner (who made the page, fixed), admin, editor and
+viewer. Who may do what is `docs/ROLES.md`; the code's list of every
+action and what it needs is `src/lib/permissions.ts` (#433), and nothing
+checks a role by name. Buildbase grants each role its permissions in
+Workspace configuration (#432), development first, then production:
 
-| Role   | May                                                        |
-| ------ | ---------------------------------------------------------- |
-| admin  | everything, including teammates, billing and the site      |
-| editor | change the site (`app:site:edit`)                          |
-| viewer | look at the site (the role a new teammate gets by default) |
+| Role   | Buildbase grants                                                                                               |
+| ------ | -------------------------------------------------------------------------------------------------------------- |
+| admin  | everything (Buildbase locks it on), including `app:site:manage`, `app:audience:view` and `app:audience:manage` |
+| editor | `app:site:edit`, `app:site:publish`, settings, members, features and usage views                               |
+| viewer | settings, members and features views                                                                           |
 
-`app:site:edit` is the app's own permission ("Edit the site"). A creator
-can have up to 5 sites, and new accounts start with none (no workspace is
-made for them).
+The owner is an admin with `isOwner`: only they delete the page, bring it
+back and connect the account that gets paid. A creator can own up to 5
+pages and be on 20, up to 10 people per page, and new accounts start with
+none (no workspace is made for them). The default role is viewer.
 
 Every page and server function goes through `src/lib/sites.ts`:
 
 - `listSites()`: the signed-in creator's sites.
-- `getSite(workspaceId)`: the site, the creator's role and `can(permission)`,
-  asked of Buildbase once per request. Anyone who isn't a member gets
-  `notFound()`, the same as for a site that doesn't exist, so site ids can't
-  be probed.
+- `getSite(workspaceId)`: the site, the creator's role, `isOwner`,
+  `can(permission)` and `may(need)`, asked of Buildbase once per request.
+  Anyone who isn't a member gets `notFound()`, the same as for a site that
+  doesn't exist, so site ids can't be probed.
 
-A server function that changes a site must check
-`can(SITE_EDIT)` itself before it writes, whatever the page showed, as the
-editor's do (`src/app/(app)/sites/[workspaceId]/edit/actions.ts`).
+AI agents go through `siteAccess()` in `src/lib/ops/access.ts`, which
+answers the same way. A server function that changes a site must check
+itself before it writes, whatever the page showed: `can(SITE_EDIT)` for the
+draft (`src/app/(app)/sites/[workspaceId]/edit/actions.ts`),
+`can(SITE_PUBLISH)` to publish, roll back or set the preview link,
+`can(SITE_MANAGE)` for the address and taking the page down, and `isOwner`
+to delete or bring back.
 
 ## The page editor
 
@@ -566,6 +695,22 @@ nothing to change.
 The page's foot lists the four kinds in that order (written shown one, else
 link), then written other pages, then linked other pages
 (`footerPolicyLinks`).
+
+**The site's own footer (C13).** Settings' "Footer" row adds, above the
+policy links, a row of small links (other pages, a handle, an email; up to
+eight), a copyright line (`{year}` becomes this year) and credits ("Photos
+by Ana"), spread across or in the middle. Every part is optional, and a
+site with none draws its foot exactly as before. It is kept in
+`sites.legal.footer` (`src/lib/footer.ts`: `readFooter`, `withFooter`,
+`checkFooter`, `footerProps`), so it is saved with the draft, goes live
+with the next publish and reaches every page `SiteFooter` draws: home,
+other pages and policy pages, live and on a private link. The fields come
+from @levuche/ui (`FOOTER_SETTINGS`, `FOOTER_LAYOUT_SETTING`) and the page
+cleans what it draws with `cleanFooter`; `saveFooter`
+(`footer-actions.ts`) checks `SITE_EDIT` and saves with `changeLegal`. A
+small link to a page of the site's own ("/guides") starts at the page's
+base, as the policy links do. Agents read it in `list_policies` and set it
+with `set_footer`. It isn't drawn inside the editor's page canvas.
 
 - **Written policies on levuche.page.** Each policy a live page version
   pins (`version_policies`, read with `pinnedPolicies` in

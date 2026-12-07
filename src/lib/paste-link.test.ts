@@ -8,6 +8,8 @@ const {
   componentChoice,
   linkChoices,
   linkFromPaste,
+  mapPlace,
+  messageLink,
   NOT_A_PROFILE,
   socialProfile,
   youtubeStart,
@@ -386,6 +388,13 @@ test('every choice is a block the editor saves, with the link kept', () => {
     'https://x.com/home',
     'https://www.facebook.com/profile.php?id=100012345678901',
     'https://www.example.com/cakes',
+    'https://riyabakes.medium.com/',
+    'https://www.youtube.com/@riyabakes/videos',
+    'https://music.youtube.com/@riyabakes',
+    'https://www.youtube.com/playlist?list=PLabcdefghijklmnop',
+    'https://lu.ma/chai-walk',
+    'https://www.google.com/maps/place/Riya%27s+Bakery/@19.07609,72.877426,17z',
+    'https://maps.app.goo.gl/AbCdEf123',
   ]) {
     for (const choice of linkChoices(link)) {
       const what = `${choice.type} for ${link}`;
@@ -399,6 +408,276 @@ test('every choice is a block the editor saves, with the link kept', () => {
       assert.ok(shown.includes(JSON.stringify(link)), what);
     }
   }
+});
+
+test('a Medium writer’s own address is their profile (#12)', () => {
+  for (const link of [
+    'https://riyabakes.medium.com',
+    'https://riyabakes.medium.com/',
+    'riyabakes.medium.com',
+  ]) {
+    const pasted = linkFromPaste(link)!;
+    assert.deepEqual(
+      socialProfile(pasted),
+      { platform: 'medium', handle: 'riyabakes' },
+      link
+    );
+    const choices = linkChoices(link);
+    assert.equal(choices[0].label, 'Medium card');
+    assert.deepEqual(choices[0].props, {
+      platform: 'medium',
+      handle: 'riyabakes',
+      href: pasted,
+    });
+  }
+  // A story on it, and Medium's own sites, aren't a profile.
+  for (const link of [
+    'https://riyabakes.medium.com/my-sourdough-story-1a2b3c4d5e6f',
+    'https://blog.medium.com/',
+    'https://policy.medium.com/',
+    'https://help.medium.com/',
+    'https://www.medium.com/',
+    'https://medium.com/',
+  ])
+    assert.equal(socialProfile(link), null, link);
+});
+
+test('a YouTube channel’s tab, or the channel on YouTube Music, is the channel (#12)', () => {
+  for (const tab of [
+    'videos',
+    'shorts',
+    'streams',
+    'featured',
+    'about',
+    'playlists',
+  ]) {
+    for (const link of [
+      `https://www.youtube.com/@riyabakes/${tab}`,
+      `https://m.youtube.com/@riyabakes/${tab}/`,
+    ]) {
+      assert.deepEqual(
+        socialProfile(link),
+        { platform: 'youtube', handle: 'riyabakes' },
+        link
+      );
+      const choices = linkChoices(link);
+      assert.equal(choices[0].type, 'social-card', link);
+      // The card keeps the tab the creator pasted.
+      assert.equal(choices[0].props.href, link);
+    }
+  }
+  assert.deepEqual(
+    socialProfile(
+      'https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv/videos'
+    ),
+    { platform: 'youtube', handle: 'UCabcdefghijklmnopqrstuv' }
+  );
+  assert.deepEqual(socialProfile('https://music.youtube.com/@riyabakes'), {
+    platform: 'youtube',
+    handle: 'riyabakes',
+  });
+  assert.deepEqual(
+    socialProfile('https://music.youtube.com/channel/UCabcdefghijklmnopqrstuv'),
+    { platform: 'youtube', handle: 'UCabcdefghijklmnopqrstuv' }
+  );
+  // A tab's own page deeper down, or a word that isn't a tab, isn't.
+  for (const link of [
+    'https://www.youtube.com/@riyabakes/videos/extra',
+    'https://www.youtube.com/@riyabakes/merch',
+  ])
+    assert.equal(socialProfile(link), null, link);
+  // A Short's own link still plays.
+  assert.deepEqual(types('https://www.youtube.com/shorts/dQw4w9WgXcQ'), [
+    'youtube-video',
+  ]);
+});
+
+test('a YouTube playlist or a Luma event’s page is a Link card first (#12)', () => {
+  for (const link of [
+    'https://www.youtube.com/playlist?list=PLabcdefghijklmnop',
+    'https://www.youtube.com/watch?list=PLabcdefghijklmnop',
+    'https://music.youtube.com/playlist?list=PLabcdefghijklmnop',
+    'https://lu.ma/chai-walk',
+    'https://luma.com/chai-walk',
+    'https://www.luma.com/chai-walk/',
+  ]) {
+    assert.deepEqual(types(link), ['link-card', 'link-list', 'qr-code'], link);
+    assert.equal(linkChoices(link)[0].props.href, link);
+  }
+  // A video in a playlist plays that video; a Luma link with its event id
+  // is still Tickets.
+  assert.deepEqual(
+    types(
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabcdefghijklmnop'
+    ),
+    ['youtube-video']
+  );
+  assert.deepEqual(types('https://luma.com/event/evt-AbCdEf123456'), [
+    'ticket-embed',
+  ]);
+  // Luma's home page is any page.
+  assert.deepEqual(types('https://luma.com/'), [
+    'link-list',
+    'link-card',
+    'map-card',
+    'qr-code',
+  ]);
+});
+
+test('a chat link is a Message button first, filled in (#12)', () => {
+  assert.deepEqual(messageLink('https://wa.me/919876543210'), {
+    channel: 'whatsapp',
+    to: '+919876543210',
+  });
+  assert.deepEqual(
+    messageLink('https://wa.me/919876543210?text=Hi%2C%20a%20cake%20please'),
+    { channel: 'whatsapp', to: '+919876543210', message: 'Hi, a cake please' }
+  );
+  assert.deepEqual(messageLink('https://t.me/riyabakes'), {
+    channel: 'telegram',
+    to: 'riyabakes',
+  });
+  assert.deepEqual(messageLink('https://telegram.me/riyabakes'), {
+    channel: 'telegram',
+    to: 'riyabakes',
+  });
+  assert.deepEqual(messageLink('https://m.me/riya.bakes'), {
+    channel: 'messenger',
+    to: 'riya.bakes',
+  });
+
+  const whatsapp = linkChoices('wa.me/919876543210');
+  assert.deepEqual(
+    whatsapp.map((c) => c.type),
+    ['message-card', 'link-list', 'qr-code']
+  );
+  assert.equal(whatsapp[0].label, 'Message on WhatsApp');
+  assert.deepEqual(whatsapp[0].props, {
+    channel: 'whatsapp',
+    to: '+919876543210',
+  });
+  // A Telegram name is a profile too: its card first, then the button.
+  assert.deepEqual(types('https://t.me/riyabakes'), [
+    'social-card',
+    'message-card',
+    'link-list',
+  ]);
+  assert.deepEqual(types('https://m.me/riya.bakes'), [
+    'message-card',
+    'link-list',
+    'qr-code',
+  ]);
+  // Each is a block the editor saves, waiting only for the name.
+  for (const link of [
+    'https://wa.me/919876543210?text=Hello',
+    'https://t.me/riyabakes',
+    'https://m.me/riya.bakes',
+  ]) {
+    const choice = linkChoices(link).find((c) => c.type === 'message-card')!;
+    assert.deepEqual(savedProps(choice.type, choice.props), choice.props);
+    assert.deepEqual(blockProblems(choice.type, choice.props), [
+      'Fill in name.',
+    ]);
+  }
+});
+
+test('a link that only looks like a chat isn’t a Message button', () => {
+  for (const link of [
+    'https://wa.me/',
+    'https://wa.me/12',
+    'https://wa.me/message/ABCDEF123',
+    'https://wa.me/919876543210/extra',
+    'https://t.me/joinchat/AbCdEf',
+    'https://t.me/+AbCdEfGhIj',
+    'https://t.me/proxy?server=example.com',
+    'https://t.me/s/riyabakes',
+    'https://t.me/riyabakes/123',
+    'https://m.me/ab',
+    'https://example.com/riyabakes',
+    'https://example.com/919876543210',
+    'https://www.whatsapp.com/riyabakes',
+  ]) {
+    assert.equal(messageLink(link), null, link);
+    assert.ok(!types(link).includes('message-card'), link);
+  }
+});
+
+test('a Google Maps place or Share link is a Map first, filled in (#12)', () => {
+  const place =
+    'https://www.google.com/maps/place/Riya%27s+Bakery/@19.0760,72.8777,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d19.076091!4d72.877426';
+  assert.deepEqual(mapPlace(place), {
+    place: "Riya's Bakery",
+    lat: 19.076091,
+    lng: 72.877426,
+  });
+  const choices = linkChoices(place);
+  assert.deepEqual(
+    choices.map((c) => c.type),
+    ['map-card', 'link-list', 'qr-code']
+  );
+  assert.deepEqual(choices[0].props, {
+    place: "Riya's Bakery",
+    lat: 19.076091,
+    lng: 72.877426,
+    directionsHref: place,
+  });
+  // Without the pin, the map's middle; a search names the place.
+  assert.deepEqual(
+    mapPlace(
+      'https://www.google.com/maps/place/Chai+Corner/@12.9716,77.5946,15z'
+    ),
+    { place: 'Chai Corner', lat: 12.9716, lng: 77.5946 }
+  );
+  assert.deepEqual(
+    mapPlace('https://www.google.com/maps/search/?api=1&query=Caf%C3%A9+Riya'),
+    { place: 'Café Riya' }
+  );
+  assert.deepEqual(mapPlace('https://maps.google.com/?q=Chai+Corner'), {
+    place: 'Chai Corner',
+  });
+  assert.deepEqual(
+    mapPlace('https://www.google.co.uk/maps/@51.5072,-0.1276,12z'),
+    {
+      lat: 51.5072,
+      lng: -0.1276,
+    }
+  );
+  // A pin's coordinates as its name aren't a name.
+  assert.deepEqual(
+    mapPlace(
+      'https://www.google.com/maps/place/19.0760,72.8777/@19.0760,72.8777,17z'
+    ),
+    { lat: 19.076, lng: 72.8777 }
+  );
+  // Short Share links carry nothing to fill in, and are still a Map first.
+  for (const link of [
+    'https://maps.app.goo.gl/AbCdEf123',
+    'https://goo.gl/maps/AbCdEf123',
+  ]) {
+    assert.deepEqual(mapPlace(link), {}, link);
+    assert.deepEqual(linkChoices(link)[0].props, { directionsHref: link });
+    assert.deepEqual(blockProblems('map-card', { directionsHref: link }), [
+      'Fill in place.',
+    ]);
+  }
+  // Out of range, other Google pages and other sites aren't a place.
+  assert.deepEqual(mapPlace('https://www.google.com/maps/@123.4,72.8,17z'), {});
+  for (const link of [
+    'https://www.google.com/search?q=bakery',
+    'https://goo.gl/AbCdEf',
+    'https://maps.app.goo.gl/',
+    'http://maps.app.goo.gl/AbCdEf123',
+    'https://www.google.evil.example/maps/place/X',
+    'https://example.com/maps/place/Riya',
+  ])
+    assert.equal(mapPlace(link), null, link);
+  // Any other page still offers a Map last but one.
+  assert.deepEqual(types('https://www.example.com/visit-us'), [
+    'link-list',
+    'link-card',
+    'map-card',
+    'qr-code',
+  ]);
 });
 
 test('a component link from the gallery adds that section, as shown', () => {

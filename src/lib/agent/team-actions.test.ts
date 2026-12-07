@@ -25,6 +25,10 @@ let db: D1Database;
 const OWN = '1'.repeat(24);
 /** The creator is an editor there. */
 const EDITING = '2'.repeat(24);
+/** The creator is an admin there, and Bo (u2) owns it. */
+const ADMINED = '3'.repeat(24);
+/** Changed by a test: the creator's role on OWN now, or null once removed. */
+const roleNow: { own: string | null } = { own: 'admin' };
 
 const members = [
   {
@@ -46,12 +50,13 @@ const workspace = {
     ({
       _id: id,
       name: id,
+      createdBy: id === ADMINED ? 'u2' : 'u1',
       entitlement: { features: { site: true } },
     }) as unknown as IWorkspace,
   permissions: async (id: string) => ({
-    role: id === EDITING ? 'editor' : 'admin',
-    isOwner: id !== EDITING,
-    permissions: ['app:site:edit'],
+    role: id === EDITING ? 'editor' : id === OWN ? roleNow.own : 'admin',
+    isOwner: id === OWN,
+    permissions: ['app:site:edit', 'app:site:publish'],
   }),
 } as unknown as ScopedActions['workspace'];
 
@@ -118,6 +123,7 @@ before(async () => {
   for (const [id, handle] of [
     [OWN, 'asha'],
     [EDITING, 'ashaedits'],
+    [ADMINED, 'boowns'],
   ] as const)
     assert.ok(await siteStore(db, { workspaceId: id }).create(handle));
 });
@@ -172,6 +178,54 @@ test('every team tool needs the team permission, and only admins reach it', asyn
   const team = await call('list_team', { site_id: OWN });
   assert.equal((team.members as unknown[]).length, 2);
   await fails('list_team', { site_id: EDITING }, 'forbidden');
+});
+
+test('the team marks the owner, and roles read as on the Team screen (#439)', async () => {
+  const team = await call('list_team', { site_id: ADMINED });
+  const owner = (team.members as { user_id: string; is_owner: boolean }[])
+    .filter((one) => one.is_owner)
+    .map((one) => one.user_id);
+  assert.deepEqual(owner, ['u2']);
+  // An admin's agent can't change or remove the owner.
+  await fails(
+    'change_team_role',
+    { site_id: ADMINED, user_id: 'u2', role: 'viewer', request_key: 'own-r' },
+    'forbidden'
+  );
+  await fails(
+    'remove_from_team',
+    { site_id: ADMINED, user_id: 'u2', request_key: 'own-rm' },
+    'forbidden'
+  );
+  const asked = await call('invite_to_team', {
+    site_id: OWN,
+    email: 'words@example.com',
+    role: 'editor',
+    request_key: 'inv-words',
+  });
+  assert.match(
+    String(asked.summary),
+    /as an editor \(changes and publishes the page\)/
+  );
+});
+
+test('a role lowered or taken away holds from the agent’s next call (#439)', async () => {
+  assert.ok(await call('list_team', { site_id: OWN }));
+  roleNow.own = 'viewer';
+  try {
+    await assert.rejects(
+      async () => toolOf('list_team').execute({ site_id: OWN } as never, ctx()),
+      (error: unknown) =>
+        error instanceof McpToolError &&
+        error.code === 'forbidden' &&
+        /Only the owner and admins/.test(error.message)
+    );
+    roleNow.own = null;
+    await fails('list_team', { site_id: OWN }, 'not_found');
+  } finally {
+    roleNow.own = 'admin';
+  }
+  assert.ok(await call('list_team', { site_id: OWN }));
 });
 
 test('by default an invitation only asks', async () => {

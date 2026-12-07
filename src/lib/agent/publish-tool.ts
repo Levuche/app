@@ -49,7 +49,7 @@ export const publishSite = defineMcpTool<never, AgentContext>({
   requiredScopes: [SCOPES.edit],
   async execute(input, ctx) {
     const { site_id } = inputOf(input, ['site_id']);
-    const access = await openSite(ctx, site_id, true);
+    const access = await openSite(ctx, site_id, 'publish');
     const { site, store } = access;
     const draft = await store.draft(site.id);
     const fixes = draft
