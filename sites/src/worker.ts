@@ -1,18 +1,25 @@
 // The sites Worker (#23): serves every published creator site at
 // <handle>.levuche.page, apart from the app (docs/SITES.md, "Serving
-// sites"). It reads the app's database and changes nothing in it.
+// sites"). It reads the app's database, and writes only a short link's
+// click count, the answers a form section takes (C7) and the nightly
+// page stats totals.
 import { runRollup } from '../../src/lib/page-stats-rollup';
 import { render } from './render';
 import { failed, serve, type SitesEnv } from './serve';
 import { finish } from './visitor';
 
-async function answer(request: Request, env: SitesEnv): Promise<Response> {
+async function answer(
+  request: Request,
+  env: SitesEnv,
+  ctx?: { waitUntil(work: Promise<unknown>): void }
+): Promise<Response> {
   try {
     return await serve(
       request,
       env,
       render,
-      (caches as unknown as { default: Cache }).default
+      (caches as unknown as { default: Cache }).default,
+      (work) => ctx?.waitUntil(work)
     );
   } catch (error) {
     console.error('A site failed to load', error);
@@ -40,8 +47,12 @@ async function nightly(env: SitesEnv) {
 }
 
 const worker = {
-  async fetch(request: Request, env: SitesEnv): Promise<Response> {
-    return finish(await answer(request, env), {
+  async fetch(
+    request: Request,
+    env: SitesEnv,
+    ctx?: { waitUntil(work: Promise<unknown>): void }
+  ): Promise<Response> {
+    return finish(await answer(request, env, ctx), {
       method: request.method,
       acceptEncoding: request.headers.get('Accept-Encoding'),
     });

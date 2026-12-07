@@ -19,6 +19,7 @@ const {
   lookDesign,
   mix,
   readDesign,
+  sameDesign,
   readableOn,
   withAccent,
   withBackground,
@@ -39,6 +40,22 @@ const {
   starsTwinkle,
   withGradientMove,
   withStarsTwinkle,
+  designBodyFont,
+  designFontChoices,
+  designHeadingFont,
+  designTextSize,
+  fontRoom,
+  pageFontPreloads,
+  withBodyFont,
+  withHeadingFont,
+  withOwnFont,
+  withoutOwnFont,
+  withTextSize,
+  designHighlightColor,
+  designHighlightFont,
+  highlightColorProblem,
+  withHighlightColor,
+  withHighlightFont,
   ACCENT_PRESETS,
   BACKGROUND_PRESETS,
   DESIGN_FONTS,
@@ -48,15 +65,18 @@ const {
   PICTURE_COVERS,
 } = await import('./design.ts');
 const { appUrl } = await import('./site.ts');
-const { designProblems } = await import('./publish.ts');
+const { designProblems, publishProblems } = await import('./publish.ts');
 const {
   contrastIssues,
   contrastRatio,
   pageBackgroundIssues,
   pageBackgroundProps,
   schemeTheme,
+  SITE_FONTS,
   SITE_LOOK_NAMES,
   SITE_LOOKS,
+  siteThemeAttributes,
+  siteThemeStyle,
 } = await import('@levuche/ui');
 
 test('a saved theme keeps only what the page may use', () => {
@@ -86,6 +106,18 @@ test('a saved theme keeps only what the page may use', () => {
     }
   );
   assert.deepEqual(readDesign({ look: 'neon', language: 'en us' }), {});
+});
+
+test('the same design matches however it was stored (#437)', () => {
+  const saved = { look: 'night', colors: { bg: '#000', text: '#fff' } };
+  assert.equal(
+    sameDesign(saved, { colors: { text: '#fff', bg: '#000' }, look: 'night' }),
+    true
+  );
+  // Whatever readDesign drops doesn't count; a real difference does.
+  assert.equal(sameDesign(saved, { ...saved, extra: true }), true);
+  assert.equal(sameDesign(saved, { ...saved, look: 'clean' }), false);
+  assert.equal(sameDesign(null, {}), true);
 });
 
 test('a page that never picked a look draws as before', () => {
@@ -648,4 +680,242 @@ test('a typed colour code is read with or without #, short or long (#247)', () =
   assert.equal(hexCode('abc'), '#aabbcc');
   for (const bad of ['', '#', '#fde04', 'yellow', '#fde0477', 'rgb(1,2,3)'])
     assert.equal(hexCode(bad), null, bad);
+});
+
+/* Type on the page (C11): heading and body fonts, text size, own fonts. */
+
+const fontAt = (id: string, ending = 'woff2') =>
+  `${appUrl}/fonts/${id}.${ending}`;
+const INTER = {
+  family: 'Inter',
+  src: fontAt('11111111-1111-4111-8111-111111111111'),
+  format: 'woff2' as const,
+  weight: 100,
+  weightTo: 900,
+  style: 'normal' as const,
+};
+const INTER_ITALIC = {
+  ...INTER,
+  src: fontAt('22222222-2222-4222-8222-222222222222'),
+  style: 'italic' as const,
+};
+const listed = (id: string) => SITE_FONTS.find((one) => one.id === id)!.stack;
+
+test('a design saved before C11 reads and draws exactly as before', () => {
+  for (const look of SITE_LOOK_NAMES) {
+    for (const font of DESIGN_FONTS) {
+      // As the Design tab saved a font before C11: no heading font, no size.
+      const saved = JSON.parse(
+        JSON.stringify({
+          ...withAccent(lookDesign(look), '#ff0000'),
+          font: font.font,
+          displayFont: font.display ?? font.font,
+        })
+      );
+      const read = readDesign(saved);
+      for (const key of ['headingFont', 'textSize', 'fonts'])
+        assert.equal(key in read, false, `${look} ${font.id} ${key}`);
+      const theme = designTheme(read);
+      assert.equal(
+        (siteThemeStyle(theme) as Record<string, string>)[
+          '--site-heading-font'
+        ],
+        undefined
+      );
+      assert.equal('data-text-size' in siteThemeAttributes(theme), false);
+      assert.deepEqual(pageFontPreloads(read), []);
+    }
+  }
+  assert.deepEqual(readDesign({ font: listed('book') }), {
+    font: listed('book'),
+  });
+});
+
+test('headings and words take fonts of their own', () => {
+  let design = lookDesign('clean');
+  assert.equal(designBodyFont(design), 'plain');
+  assert.equal(designHeadingFont(design), null);
+  design = withHeadingFont(withBodyFont(design, 'humanist'), 'slab');
+  assert.equal(designBodyFont(design), 'humanist');
+  assert.equal(designHeadingFont(design), 'slab');
+  const theme = designTheme(readDesign(design));
+  assert.equal(theme.font, listed('humanist'));
+  assert.equal(theme.headingFont, listed('slab'));
+  // Words set apart go with the headings.
+  assert.equal(theme.displayFont, listed('slab'));
+  // Another font for words keeps the headings' own.
+  assert.equal(designHeadingFont(withBodyFont(design, 'book')), 'slab');
+  // Back to one font for everything.
+  const same = withHeadingFont(design, null);
+  assert.equal(designHeadingFont(same), null);
+  assert.equal(same.displayFont, listed('humanist'));
+  // An unknown font changes nothing.
+  assert.equal(withBodyFont(design, 'comic'), design);
+  assert.equal(withHeadingFont(design, 'comic'), design);
+  assert.equal(designFontChoices({}).length, SITE_FONTS.length);
+});
+
+test('words set apart take a font and a colour of their own', () => {
+  let design = withHeadingFont(lookDesign('clean'), 'slab');
+  assert.equal(designHighlightFont(design), null);
+  assert.equal(designHighlightColor(design), null);
+  design = withHighlightFont(design, 'book');
+  design = withHighlightColor(design, '#9A3E16');
+  assert.equal(designHighlightFont(design), 'book');
+  assert.equal(designHighlightColor(design), '#9a3e16');
+  const theme = designTheme(readDesign(design));
+  assert.equal(theme.highlightFont, listed('book'));
+  assert.equal(theme.highlightColor, '#9a3e16');
+  // Headings keep their own font.
+  assert.equal(theme.headingFont, listed('slab'));
+  assert.equal(theme.displayFont, listed('slab'));
+  const style = siteThemeStyle(theme) as Record<string, string>;
+  assert.equal(style['--site-highlight-font'], listed('book'));
+  assert.equal(style['--site-highlight-color'], '#9a3e16');
+  // A colour too light to read on a light page isn't kept.
+  assert.ok(highlightColorProblem(design, '#f6e0d0'));
+  assert.equal(withHighlightColor(design, '#f6e0d0'), design);
+  assert.equal(withHighlightColor(design, 'url(x)'), design);
+  // Back to the heading font and the words' own colour.
+  const back = withHighlightColor(withHighlightFont(design, null), null);
+  assert.equal(back.highlightFont, undefined);
+  assert.equal(back.highlightColor, undefined);
+  // An unknown font changes nothing; a new look clears both.
+  assert.equal(withHighlightFont(design, 'comic'), design);
+  const moved = withLook(design, 'bold');
+  assert.equal(moved.highlightFont, undefined);
+  assert.equal(moved.highlightColor, undefined);
+  // Nothing unsafe is read from a save.
+  const read = readDesign({
+    highlightFont: 'x; } h1 { display: none',
+    highlightColor: 'url(x)',
+  });
+  assert.equal(read.highlightFont, undefined);
+  assert.equal(read.highlightColor, undefined);
+});
+
+test('a colour for words set apart that stops reading isn’t drawn', () => {
+  const light = withHighlightColor(lookDesign('clean'), '#9A3E16');
+  assert.equal(designTheme(light).highlightColor, '#9a3e16');
+  // The page turned dark around it: the words go back to their own colour.
+  const dark = withBackground(light, '#111111', 'light');
+  assert.equal(designTheme(dark).highlightColor, undefined);
+});
+
+test('a section’s own colour for words set apart has to read on it', () => {
+  const draft = (highlightColor: string) =>
+    ({
+      theme: lookDesign('clean'),
+      legal: {},
+      pages: [
+        {
+          title: 'Home',
+          blocks: [
+            {
+              id: 'b1',
+              type: 'section-heading',
+              props: { title: 'Hello', highlightColor },
+            },
+          ],
+        },
+      ],
+    }) as unknown as Parameters<typeof publishProblems>[0];
+  const fix = (color: string) =>
+    publishProblems(draft(color)).find((one) => one.blockId === 'b1');
+  assert.equal(fix('#9A3E16'), undefined);
+  assert.match(
+    fix('#f6e0d0')?.problems.join(' ') ?? '',
+    /Words set apart in its colour read at/
+  );
+});
+
+test('the old ready pairs map onto the heading font', () => {
+  const pair = withFont(lookDesign('clean'), 'book-plain');
+  assert.equal(designHeadingFont(pair), 'book');
+  assert.equal(designBodyFont(pair), 'plain');
+  assert.equal(designHeadingFont(withFont(pair, 'code')), null);
+  // A look's second font alone isn't a heading font: headings stay as they were.
+  assert.equal(designHeadingFont(lookDesign('bold')), null);
+});
+
+test('the text size is compact, normal or large', () => {
+  assert.equal(designTextSize({}), 'normal');
+  const large = withTextSize(lookDesign('soft'), 'large');
+  assert.equal(readDesign(large).textSize, 'large');
+  assert.equal(
+    siteThemeAttributes(designTheme(large))['data-text-size'],
+    'large'
+  );
+  // Normal is every page's own, so it isn't saved.
+  assert.equal('textSize' in withTextSize(large, 'normal'), false);
+  assert.equal(readDesign({ textSize: 'normal' }).textSize, undefined);
+  assert.equal(readDesign({ textSize: 'huge' }).textSize, undefined);
+  // A new look keeps the size and the creator's own fonts.
+  const moved = withLook(withOwnFont(large, INTER), 'paper');
+  assert.equal(moved.textSize, 'large');
+  assert.deepEqual(moved.fonts, [INTER]);
+});
+
+test('uploaded fonts are kept only from this app, and picked by name', () => {
+  let design = withOwnFont(withOwnFont({}, INTER), INTER_ITALIC);
+  assert.deepEqual(readDesign(design).fonts, [INTER, INTER_ITALIC]);
+  assert.ok(
+    designFontChoices(design).some((one) => one.own && one.id === 'Inter')
+  );
+  design = withHeadingFont(withBodyFont(design, 'Inter'), 'Inter');
+  assert.equal(designBodyFont(design), 'Inter');
+  assert.equal(designHeadingFont(design), 'Inter');
+  assert.deepEqual(pageFontPreloads(readDesign(design)), [
+    { href: INTER.src, type: 'font/woff2' },
+  ]);
+  // A file from anywhere else, or a name that could break CSS, is dropped.
+  assert.equal(
+    readDesign({
+      fonts: [
+        { ...INTER, src: 'https://example.com/fonts/a.woff2' },
+        { ...INTER, family: 'Inter"}body{x' },
+        {
+          ...INTER,
+          src: `${appUrl}/files/11111111-1111-4111-8111-111111111111`,
+        },
+      ],
+    }).fonts,
+    undefined
+  );
+  assert.deepEqual(
+    withOwnFont({}, { ...INTER, src: 'https://example.com/a.woff2' }),
+    {}
+  );
+  // The same name, weight and style replaces the old file.
+  const newer = {
+    ...INTER,
+    src: fontAt('33333333-3333-4333-8333-333333333333'),
+  };
+  assert.deepEqual(withOwnFont(design, newer).fonts, [INTER_ITALIC, newer]);
+  // At most eight files.
+  let full = {};
+  for (let n = 0; n < 10; n++)
+    full = withOwnFont(full, {
+      ...INTER,
+      weight: 100 + n * 10,
+      weightTo: 100 + n * 10,
+      src: fontAt(`4444444${n}-4444-4444-8444-444444444444`),
+    });
+  assert.equal(fontRoom(full), 0);
+});
+
+test('removing an uploaded font puts what used it back', () => {
+  const design = withHeadingFont(
+    withBodyFont(withOwnFont(lookDesign('clean'), INTER), 'Inter'),
+    'Inter'
+  );
+  const gone = withoutOwnFont(design, INTER.src);
+  assert.equal(gone.fonts, undefined);
+  assert.equal(designHeadingFont(gone), null);
+  assert.equal(designBodyFont(gone), 'plain');
+  // With another file of the same name left, nothing changes but the list.
+  const two = withOwnFont(design, INTER_ITALIC);
+  const one = withoutOwnFont(two, INTER_ITALIC.src);
+  assert.equal(designBodyFont(one), 'Inter');
+  assert.equal(designHeadingFont(one), 'Inter');
 });

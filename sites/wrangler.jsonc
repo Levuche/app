@@ -2,7 +2,8 @@
   "$schema": "../node_modules/wrangler/config-schema.json",
   // The sites Worker (#23): every published creator site, apart from the
   // app (docs/SITES.md, "Serving sites"). It reads the app's database and
-  // writes only a short link's click count; it keeps no request logs.
+  // writes only a short link's click count and a form section's answers
+  // (C7); it keeps no request logs.
   // Page views and clicks go to Analytics Engine (PAGE_STATS, #167).
   // Deployed by .github/workflows/deploy.yml; no secrets belong in this
   // file.
@@ -64,6 +65,17 @@
   "analytics_engine_datasets": [
     { "binding": "PAGE_STATS", "dataset": "levuche_page_stats" },
   ],
+  // A form section's sends (C7, sites/src/forms.ts): 5 a minute from one
+  // visitor to one site, counted in memory by Cloudflare and never kept.
+  // The answer emails need the BUILDBASE_API_TOKEN secret (docs/SITES.md,
+  // "Forms"); without it answers are kept and posted to their webhook only.
+  "ratelimits": [
+    {
+      "name": "FORM_LIMITER",
+      "namespace_id": "47106",
+      "simple": { "limit": 5, "period": 60 },
+    },
+  ],
   "env": {
     // The dev Worker: one levuche.com address, with the handle as the first
     // part of the path (sites-dev.levuche.com/<handle>), reading the dev
@@ -92,6 +104,13 @@
       ],
       "analytics_engine_datasets": [
         { "binding": "PAGE_STATS", "dataset": "levuche_page_stats_dev" },
+      ],
+      "ratelimits": [
+        {
+          "name": "FORM_LIMITER",
+          "namespace_id": "47206",
+          "simple": { "limit": 5, "period": 60 },
+        },
       ],
     },
   },

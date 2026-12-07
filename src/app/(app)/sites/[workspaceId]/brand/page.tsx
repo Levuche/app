@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function BrandPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const start = (await searchParams).start === '1';
-  const { site, can } = await getSite(workspaceId);
+  const { site, can, ownerName } = await getSite(workspaceId);
   const store = siteStore(await database(), { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   if (!home) notFound();
@@ -84,6 +84,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
           initialDesign={readDesign(theme)}
           blocks={blocks}
           readOnly={!can(SITE_EDIT)}
+          ownerName={ownerName}
         />
       </main>
     </>

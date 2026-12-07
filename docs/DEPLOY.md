@@ -204,6 +204,17 @@ owner (the agent connector never changes webhooks):
 
 Until the secret is set, the endpoint answers 503 and reads nothing.
 
+Form answers (C7) are emailed to a page's admins by the sites Worker, so
+it needs the same key as its own secret, with a role that may also read a
+workspace's members. Left unset, answers are still kept, shown under
+**Answers** and posted to each form's webhook, but not emailed. Run these in
+`sites/`; the Worker's `FORM_LIMITER` binding is in `sites/wrangler.jsonc`:
+
+```sh
+npx wrangler secret put BUILDBASE_API_TOKEN --env dev
+npx wrangler secret put BUILDBASE_API_TOKEN
+```
+
 Selling (#186) is off on a deploy unless its `SELLING` variable is `on`
 (a plain variable, not a secret). Even then a page sells only once staff put
 it in the selling pilot on `/staff` and turn the kill switch on there. For
@@ -218,6 +229,32 @@ about": JSON `{"percentBps":…,"fixedMinor":…,"currency":"usd"}`, set by the
 owner. Levuche's own fee is never set here: it comes from Buildbase's fee
 rule at runtime. Unset, the nets aren't shown. `SELLER_TERMS_VERSIONS` is
 read only by test builds (`e2e/e2e.env`); leave it unset on a deploy.
+
+## Help guides on levuche.com
+
+After each deploy, the deploy workflow copies `docs/help/*.md` into
+Buildbase Docs, folder `guides`, so levuche.com/docs/guides shows the same
+words as the app's Help screen (#469, `scripts/sync-help-docs.mjs`). Dev
+writes the Buildbase dev environment, `main` writes production. It only
+changes docs tagged `synced`, never deletes, and leaves out the AI agents
+guide where agents are off.
+
+To turn it on (the owner):
+
+1. In the Buildbase console (each environment: dev, then production), make
+   a role with only `docs`, `docs_folders`, `docs_tags` and `assets`, and an
+   API key with that role. Never reuse the Worker's `BUILDBASE_API_TOKEN`,
+   which has admin rights.
+2. Add the keys as repository secrets: `BUILDBASE_DOCS_TOKEN` (dev) and
+   `BUILDBASE_PRODUCTION_DOCS_TOKEN`.
+3. Read the job's dry run after the next deploy (**Copy the help guides to
+   the dev docs**): it lists each doc it would create or update.
+4. Set the repository variable `HELP_DOCS_SYNC` to `write` (dev) or
+   `PRODUCTION_HELP_DOCS_SYNC` to `write` (production) and deploy again.
+
+Without a secret the job only lists the docs; without `write` it runs
+`--dry-run`. To see it locally: `node scripts/sync-help-docs.mjs --dry-run`
+(add `BUILDBASE_DOCS_TOKEN` to compare with what's there).
 
 ## Deploying again
 
@@ -289,3 +326,18 @@ Levuche/website#126 is published. Crisp loads on the first press, so
 nobody who never chats gets its cookies. It is told the Buildbase user id,
 never an email or a name, and signing out resets its session. Its hosts are in the CSP
 (`client.crisp.chat`, `*.crisp.chat` over https and wss).
+
+## Caching build files and pictures
+
+`public/_headers` tells Cloudflare's static assets to send
+`Cache-Control: public,max-age=31536000,immutable` for `/_next/static/*`.
+Those names carry a content hash, so a new build gets new names. Without
+the rule Cloudflare sends `max-age=0, must-revalidate` and every repeat
+visit re-checks each JS and CSS file. `headers()` in `next.config.ts` can't
+reach these files, since the Worker never runs for them.
+
+Pictures at `/files/<id>` are kept for a day in each data centre's Cache
+API ([app-data](../.claude/skills/app-data/SKILL.md)). The
+`X-Edge-Cache` header says whether the copy answered (`HIT`) or D1 and R2
+did (`MISS`). The Cache API only works on a custom domain, so preview links
+on workers.dev always say `MISS`.

@@ -1,15 +1,21 @@
 import Link from 'next/link';
 import {
   ChartIcon,
+  ChatIcon,
   GearIcon,
   HomeIcon,
   PaletteIcon,
   PencilIcon,
 } from '@/components/app-icons';
 import { LinkPending } from '@/components/link-pending';
+import { RememberPageOn } from '@/components/pages-on';
+import { RoleChip } from '@/components/role-notice';
+import { requireUser } from '@/lib/buildbase';
+import { getSite } from '@/lib/sites';
 import { cn } from '@levuche/kit';
 
-export type SiteTab = 'home' | 'page' | 'brand' | 'stats' | 'settings';
+export type SiteTab =
+  'home' | 'page' | 'brand' | 'stats' | 'answers' | 'settings';
 
 const TABS: {
   tab: SiteTab;
@@ -21,6 +27,7 @@ const TABS: {
   { tab: 'page', label: 'Page', path: '/edit', icon: <PencilIcon /> },
   { tab: 'brand', label: 'Brand', path: '/brand', icon: <PaletteIcon /> },
   { tab: 'stats', label: 'Stats', path: '/stats', icon: <ChartIcon /> },
+  { tab: 'answers', label: 'Answers', path: '/answers', icon: <ChatIcon /> },
   { tab: 'settings', label: 'Settings', path: '/settings', icon: <GearIcon /> },
 ];
 
@@ -28,28 +35,36 @@ const TABS: {
  * A site's places (#25), as tabs under the header: Home (is the page up,
  * its link, the next step), Page (the editor), Brand (the logo, colours,
  * font and background, #3), Stats (visits and clicks, #461, D6) and
- * Settings (everything set once or rarely). Five places don't earn a side
- * menu; when later releases add more (inbox,
- * products, sales), they join as tabs, and past about seven a desktop gets
- * a side menu. On a phone each tab puts its icon over its name, so four
- * fit on a 360 px phone with no sideways scroll (e2e/brand.spec.ts). Publishing is an action,
+ * Settings (everything set once or rarely). Answers (C7) holds what
+ * visitors send through a form section. Six places don't earn a side
+ * menu; when later releases add more (products, sales), they join as tabs,
+ * and past about seven a desktop gets a side menu. On a phone each tab puts
+ * its icon over its name, so all six fit on a 360 px phone with no
+ * sideways scroll (e2e/brand.spec.ts). Publishing is an action,
  * so it's a button on the Page tab and the next step on Home, not a tab.
- * Help is in the account menu and each screen's own guide link.
+ * Help is in the account menu and each screen's own guide link. Beside
+ * the tabs, a chip says the person's role on a page others work on too
+ * (#436). Every screen with these tabs notes that the page was open here,
+ * so a removed teammate is told so (#437).
  */
-export function SiteTabs({
+export async function SiteTabs({
   workspaceId,
   current,
 }: {
   workspaceId: string;
   current: SiteTab;
 }) {
+  const [{ role, isOwner, memberNames }, user] = await Promise.all([
+    getSite(workspaceId, true),
+    requireUser(),
+  ]);
   return (
     <nav
       aria-label="Your page"
       data-site-tabs
-      className="px-gutter border-lv-border border-b"
+      className="px-gutter border-lv-border flex items-center gap-2 border-b"
     >
-      <ul className="m-0 flex list-none gap-1 p-0">
+      <ul className="m-0 flex min-w-0 flex-1 list-none gap-1 p-0">
         {TABS.map(({ tab, label, path, icon }) => {
           const here = tab === current;
           return (
@@ -77,6 +92,8 @@ export function SiteTabs({
           );
         })}
       </ul>
+      <RememberPageOn userId={user.id} workspaceId={workspaceId} />
+      <RoleChip role={role} isOwner={isOwner} team={memberNames.size > 1} />
     </nav>
   );
 }

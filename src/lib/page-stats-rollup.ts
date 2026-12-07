@@ -1,5 +1,5 @@
 /*
- * Daily totals of page stats in D1 (#460, migrations/0023): the nightly
+ * Daily totals of page stats in D1 (#460, migrations/0024): the nightly
  * job that writes them from Analytics Engine, and the reads that use them
  * (12 months on the Stats tab, the staff view). Runs in the sites Worker's
  * scheduled handler and in the app.

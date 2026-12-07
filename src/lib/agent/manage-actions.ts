@@ -144,14 +144,14 @@ export const changeAddress: HeldAction = {
   tool: 'change_address',
   group: 'manage',
   title: 'Change a page’s address',
-  description: `Gives the page a new address on levuche.page. The old one sends visitors on to the new one for ${HOLD_DAYS} days, then anyone can take it. Only an admin of the page can.`,
+  description: `Gives the page a new address on levuche.page. The old one sends visitors on to the new one for ${HOLD_DAYS} days, then anyone can take it. Only the owner or an admin of the page can.`,
   properties: { site_id: siteIdInput, handle: HANDLE_INPUT },
   required: ['site_id', 'handle'],
   destructive: true,
   async prepare(actor, env, input) {
     const handle = handleOf(input.handle);
     const { site, store } = await actorSite(actor, env.db, input.site_id, {
-      admin: true,
+      allow: 'manage',
     });
     if (site.status === 'paused')
       throw new McpToolError(
@@ -181,7 +181,7 @@ export const changeAddress: HeldAction = {
   async run(actor, env, args) {
     const handle = handleOf(args.handle);
     const { site, store } = await actorSite(actor, env.db, args.site_id, {
-      admin: true,
+      allow: 'manage',
     });
     const changed = await store.changeHandle(site.id, handle);
     if (changed === true)
@@ -221,7 +221,7 @@ export const setPreviewLink: HeldAction = {
   async prepare(actor, env, input) {
     const on = flag(input.on, 'on');
     const { site, store } = await actorSite(actor, env.db, input.site_id, {
-      edit: true,
+      allow: 'publish',
     });
     const now = Boolean(await store.previewToken(site.id));
     if (!on && !now)
@@ -242,7 +242,7 @@ export const setPreviewLink: HeldAction = {
   async run(actor, env, args) {
     const on = flag(args.on, 'on');
     const { site, store } = await actorSite(actor, env.db, args.site_id, {
-      edit: true,
+      allow: 'publish',
     });
     await store.setPreview(site.id, on);
     return {
@@ -283,7 +283,7 @@ export const askToLookAgain: HeldAction = {
   async prepare(actor, env, input) {
     const note = noteOf(input.note);
     const { site } = await actorSite(actor, env.db, input.site_id, {
-      edit: true,
+      allow: 'edit',
     });
     const notice = await pauseNotice(env.db, site.workspaceId, site.id);
     if (!notice)
@@ -305,7 +305,7 @@ export const askToLookAgain: HeldAction = {
   async run(actor, env, args) {
     const note = noteOf(args.note);
     const { site } = await actorSite(actor, env.db, args.site_id, {
-      edit: true,
+      allow: 'edit',
     });
     const sent = await appeal(env.db, {
       workspaceId: site.workspaceId,
@@ -325,7 +325,7 @@ export const deleteSite: HeldAction = {
   tool: 'delete_site',
   group: 'delete',
   title: 'Delete a page',
-  description: `Deletes the page: visitors see that it was removed. It can be brought back as it was for ${RESTORE_DAYS} days with restore_site, then it’s removed for good. Only an admin of the page can. confirm_address must be the page’s address, as a check that it’s the right page.`,
+  description: `Deletes the page: visitors see that it was removed. It can be brought back as it was for ${RESTORE_DAYS} days with restore_site, then it’s removed for good. Only the page’s owner can. confirm_address must be the page’s address, as a check that it’s the right page.`,
   properties: {
     site_id: siteIdInput,
     confirm_address: {
@@ -338,7 +338,7 @@ export const deleteSite: HeldAction = {
   destructive: true,
   async prepare(actor, env, input) {
     const { site } = await actorSite(actor, env.db, input.site_id, {
-      admin: true,
+      allow: 'delete',
     });
     const typed =
       typeof input.confirm_address === 'string'
@@ -358,7 +358,7 @@ export const deleteSite: HeldAction = {
   },
   async run(actor, env, args) {
     const { site, store } = await actorSite(actor, env.db, args.site_id, {
-      admin: true,
+      allow: 'delete',
     });
     if (args.confirm_address !== site.handle)
       throw new McpToolError('The page’s address changed.', {
@@ -376,13 +376,13 @@ export const restoreSite: HeldAction = {
   tool: 'restore_site',
   group: 'delete',
   title: 'Bring a deleted page back',
-  description: `Brings a deleted page back as it was, live again if it was live, within ${RESTORE_DAYS} days of deleting it. Only an admin of the page can.`,
+  description: `Brings a deleted page back as it was, live again if it was live, within ${RESTORE_DAYS} days of deleting it. Only the page’s owner can.`,
   properties: { site_id: siteIdInput },
   required: ['site_id'],
   destructive: false,
   async prepare(actor, env, input) {
     const { site } = await actorSite(actor, env.db, input.site_id, {
-      admin: true,
+      allow: 'delete',
       allowDeleted: true,
     });
     if (site.status !== 'deleted')
@@ -404,7 +404,7 @@ export const restoreSite: HeldAction = {
   },
   async run(actor, env, args) {
     const { site, store } = await actorSite(actor, env.db, args.site_id, {
-      admin: true,
+      allow: 'delete',
       allowDeleted: true,
     });
     if (!(await store.restoreSite(site.id)))
