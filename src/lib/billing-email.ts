@@ -18,6 +18,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import { holdWords, type Takedown } from './billing-events.ts';
 import { siteAddress } from './handle.ts';
+import { ROLE } from './permissions.ts';
 import {
   type EmailConfig,
   sendTransactionalEmail,
@@ -93,7 +94,7 @@ export async function creatorAddress(
     typeof ownerRow === 'object' && ownerRow ? addressOf(ownerRow.email) : null;
   if (fromOwner) return fromOwner;
   for (const one of users)
-    if (typeof one === 'object' && one.role === 'admin') {
+    if (typeof one === 'object' && one.role === ROLE.admin) {
       const address = addressOf(one.email);
       if (address) return address;
     }

@@ -12,7 +12,7 @@ database holds only Buildbase ids.
 | Checkout opened | Buildbase web analytics, the `checkout_opened` event (Buy button on the publish screen)         |
 | Paid            | Buildbase, the page add-on's purchases (also `purchase` in web analytics when the return lands) |
 | Published       | D1, the first `versions.published_at` (publishing needs the page bought)                        |
-| Used            | Page stats, once they exist: see Activation below                                               |
+| Used            | Page stats: Activation below, on `/staff/stats` (app#464)                                       |
 
 Run the D1 part, read only, with:
 
@@ -68,9 +68,11 @@ which link and which page, and how many go on to sign up.
   within 7 days, and, separately, checkouts opened that were paid.
 - **Publish rate:** pages published within 7 days of being created.
 - **Activation:** a published page with at least 10 views and 1 link
-  click within 7 days of its first publish. Needs page stats (Phase 1),
-  planned in [ANALYTICS.md](ANALYTICS.md): link clicks come from app#457,
-  the daily totals from app#460, and the staff view that shows it is
-  app#464.
+  click (a link press or a short-link click) within 7 days of its first
+  publish. Measured on `/staff/stats` (app#464, `readStaffStats` in
+  `src/lib/staff-stats.ts`) from D1's daily page stats
+  ([ANALYTICS.md](ANALYTICS.md)), for pages first published in the chosen
+  range; deleted pages aren't counted. A page published in the last 7
+  days may still become activated.
 - **Churn:** a page published, then taken offline or deleted within 30
   days of its first publish.

@@ -19,6 +19,7 @@ import { policyStore } from '@/lib/policy-store';
 import { designColors, designScheme, readDesign } from '@/lib/design';
 import {
   barColorHex,
+  NO_SHARING_LOOK,
   readSharingLook,
   shareCard,
   shareText,
@@ -34,6 +35,7 @@ import {
   SITE_MANAGE,
   SITE_PUBLISH,
 } from '@/lib/sites';
+import { BIO_PLACES, bioAddress } from '@/lib/bio-links';
 import { qrDataAddress } from '@/lib/qr-codes';
 import { setSiteOffline } from '../actions';
 import { ChangeHandle } from '../change-handle';
@@ -54,6 +56,7 @@ import {
 } from '../sharing-settings';
 import { packsValue, SectionPacks } from '../section-packs';
 import { ShortLinks } from '../short-links';
+import { BioLinks } from '../bio-links';
 import { EarlierVersions, PrivateLink } from '../versions';
 import { Allowed, ReadOnlyNotice } from '@/components/role-notice';
 
@@ -77,6 +80,7 @@ type Row =
   | 'name'
   | 'sharing'
   | 'links'
+  | 'bio-links'
   | 'policies'
   | 'footer'
   | 'payment'
@@ -167,6 +171,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     shortLinks,
     held,
     offers,
+    storedLook,
   ] = await Promise.all([
     home ? store.blocks(home.id) : [],
     store.legal(site.id),
@@ -177,6 +182,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     shortLinkStore(await database(), { workspaceId }).list(site.id),
     store.heldHandles(site.id),
     pricesWanted ? listAddOns(workspaceId) : null,
+    store.sharingLook(site.id),
   ]);
   const packList = packsShown(packs, offers);
   const editable = can(SITE_EDIT);
@@ -233,6 +239,11 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     // The code carries ?lv=qr, so a scan is told from a typed visit (#458);
     // Copy keeps the plain address.
     return { ...link, address: at, qr: qrDataAddress(at) };
+  });
+  // Links for your bios (#462): the address tagged for each place.
+  const bioLinks = BIO_PLACES.map((place) => {
+    const href = bioAddress(address, place);
+    return { id: place.id, name: place.name, href, qr: qrDataAddress(href) };
   });
   const clicks = links.reduce((sum, link) => sum + link.clicks, 0);
 
@@ -318,6 +329,11 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               title={home?.shareTitle ?? null}
               description={home?.shareDescription ?? null}
               look={look}
+              seen={{
+                title: home?.shareTitle ?? null,
+                description: home?.shareDescription ?? null,
+                ...(storedLook ?? NO_SHARING_LOOK),
+              }}
               pageColor={pageColor}
             />
           </SettingRow>
@@ -339,6 +355,15 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               live={live}
               links={links}
             />
+          </SettingRow>
+
+          <SettingRow
+            id="bio-links"
+            title="Links for your bios"
+            value={`${bioLinks.length} ready to copy`}
+            open={open('bio-links')}
+          >
+            <BioLinks address={address} links={bioLinks} />
           </SettingRow>
 
           <SettingRow

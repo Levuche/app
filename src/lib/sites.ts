@@ -188,6 +188,8 @@ const loadSite = cache(async (workspaceId: string) => {
   return {
     site: withWorkspace(site, workspace),
     role: me.role,
+    /** The signed-in person's Buildbase user id, for who saved what. */
+    userId: user.id,
     /** Whether the signed-in person made the page (Buildbase's isOwner). */
     isOwner: me.isOwner === true,
     /**

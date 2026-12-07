@@ -25,6 +25,7 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | `…/policies/new`, `…/policies/[policyId]` | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | `new` redirects to Settings; a written policy's editor and versions   |
 | `/agents`                                 | `(app)/agents/{page,agent-settings,actions}.tsx`            | AI agents: Ask or Allow per group, what agents asked for (`agentsOn`) |
 | `/staff`, `/staff/reports/[id]`           | `(app)/staff/…`                                             | moderation (staff only)                                               |
+| `/staff/stats`                            | `(app)/staff/stats/{page,actions}.ts(x)`                    | growth view across pages, re-sum a day (staff only, #464)             |
 | `/report/[handle]`                        | `report/[handle]/…`                                         | public report form, no sign-in                                        |
 | `/draft/[token]`, `/preview`              |                                                             | private draft, sample page                                            |
 | `/help`, `/help/[guide]`                  | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                     |
@@ -185,6 +186,36 @@ viewers included; the CSV too. Server-drawn, no client script.
   `pointBlobs` into the stand-in SQL API (`POST /e2e/stats` on the mock,
   `down`/`up` to make a site's queries fail) and reads site ids and writes
   daily totals with `wrangler d1 execute --local --json`.
+
+## Links for your bios (Settings, `bio-links.tsx`, #462)
+
+The row after Short links (`?open=bio-links#bio-links`,
+`[data-setting-row="bio-links"]`). `BIO_PLACES` in `src/lib/bio-links.ts`
+lists the places (Instagram … printed QR) with their `utm_source` and
+`utm_medium`; `bioAddress` builds each address, cleaning tags with
+`cleanTag` (`src/lib/clean-tag.ts`, shared with the Worker so what is
+copied is what Stats reads; spaces become `_`, ids are dropped). The page
+draws each row's QR on the server (`qrDataAddress`, so `?lv=qr` on scans);
+the "Somewhere else" row is client-side and has Copy only, so no QR
+encoder reaches the browser. Nothing is saved: every team member sees and
+copies them. Hooks: `[data-bio-link=<id>]`, `[data-bio-address]`,
+`[data-bio-qr]`, `[data-bio-custom]`, `[data-bio-hint=<tag>]`. The Stats
+empty state links here first. e2e: `e2e/bio-links.spec.ts`.
+
+## Growth (`/staff/stats`, #464)
+
+Staff only (`requireStaff()` in the page and again in `rerunRollup`); linked
+from `/staff` ("Growth"). `readStaffStats` (`src/lib/staff-stats.ts`) reads
+D1's `page_stats_daily` up to yesterday plus today's totals from Analytics
+Engine (`dailySql(…, 'all', …, { bySite: true })`), never deleted pages.
+Lists across pages go through `foldSmall` (D10: under 5 is "(other)",
+shown as "Others"). Activation is FUNNEL.md's (10 views and 1 link click
+within 7 days of the first publish), counted for pages first published in
+the range. Growing pages link to the live address only. "Sum a day again"
+runs `runRollup` for a day in the last 90 (Analytics Engine's keep).
+Hooks: `[data-growth-top] [data-stat]`, `[data-growth-days] [data-day]`,
+`[data-growing=<handle>]`, `[data-growth-list=<id>] [data-row]`,
+`[data-growth-through]`. e2e: `e2e/staff-stats.spec.ts`.
 
 ## Your pages (`/`, `src/app/(app)/page.tsx`)
 
@@ -376,13 +407,28 @@ so Home still draws when stats can't be read.
 - **Design and arrangements are compare-and-set too** (#437):
   `useCheckedSaves(initial, send)` (`src/lib/use-checked-saves.ts`) keeps,
   per key, the value last known saved, queues saves one after another and
-  hands `send(key, next, seen)`. `useDesignSave` (`edit/use-design-save.ts`)
-  is the one way the editor's Design panel and the Brand screen save the
-  design; the arrange board saves each screen through it in
-  `page-editor.tsx`. `saveDesign(workspaceId, design, seen)` and
-  `saveLayout(..., items, seen)` refuse with "…changed/rearranged somewhere
-  else… Reload to see the latest." The policy editor sends `savedAt` (the
-  draft's `updatedAt`, moved on by each save's answer) the same way.
+  hands `send(key, next, seen)`. `useDesignSave` and `useFrameSave`
+  (`edit/use-page-saves.ts`) are the one way the editor and the Brand
+  screen save the design and the page layout; the arrange board saves each
+  screen through `useCheckedSaves` in `page-editor.tsx`. The policy editor
+  sends `savedAt` (the draft's `updatedAt`, moved on by each save's answer)
+  the same way.
+- **Settings forms send `seen` too** (#437): `useSeen(initial,
+answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
+  what the form last knew was saved in a hidden `seen` field, moved on only
+  by the form's own successful answer (never by a refresh). The action
+  reads it with `seenIn(form, reader)` (`src/lib/seen.ts`) and answers the
+  new `seen` when it saves. Sharing, link tagging, the footer and each
+  short link work this way.
+- **A refused save names who** (#437): every dashboard save of a shared
+  part goes through `savePart` (`src/lib/saved-part.ts`, app-data skill),
+  so the refusal reads "Sam changed this section a minute ago, so your last
+  change wasn’t saved. Copy anything you want to keep, then reload to see
+  the latest." ("Sam’s AI agent", "You, in another tab or window,", "A
+  former teammate", or "Someone else" when unknown). `<TeammatesNote>`
+  (`src/components/teammates-note.tsx`, `teammatesAtWork(access)`) shows on
+  /publish and in the editor's publish sheet who else changed the draft in
+  the last 10 minutes; it never blocks publishing.
 - **Access changes while a screen is open** (#437): a refusal from
   `siteAction` also calls Next's `refresh()`, so a lowered role redraws the
   screen read-only while the refusal's words show. Someone taken off the

@@ -21,6 +21,9 @@ import {
   refusedByThrowing,
 } from '@/lib/site-action';
 import { database, getSite, siteAction } from '@/lib/sites';
+import { PART } from '@/lib/draft-saves';
+import { savePart } from '@/lib/saved-part';
+import { aBoolean, seenIn, textFields } from '@/lib/seen';
 
 /** A deleted page's guard: getSite answers for it only when asked to. */
 const deletedSiteAction = guardWith((workspaceId) =>
@@ -109,8 +112,30 @@ export const askToLookAgain = siteAction(
   }
 );
 
-/** What a sharing setting's save did, for the line under its button. */
-export type SharingResult = { ok: boolean; message: string } | null;
+/**
+ * What a sharing setting's save did, for the line under its button, and
+ * once saved what it saved, as the form's next `seen` (#437).
+ */
+export type SharingResult<Seen = unknown> = {
+  ok: boolean;
+  message: string;
+  seen?: Seen;
+  /** What was typed, kept in the boxes when it wasn't saved. */
+  typed?: Record<string, string>;
+} | null;
+
+/** When a save can't tell what the screen showed, or the page is gone. */
+const SAVE_AGAIN = 'That didn’t save. Reload and try again.';
+
+/** The sharing words and look, as the Sharing form sends what it saw. */
+const readSharingSeen = textFields([
+  'title',
+  'description',
+  'picture',
+  'barColor',
+  'icon',
+] as const);
+export type SharingSeen = NonNullable<ReturnType<typeof readSharingSeen>>;
 
 /**
  * Saves the home page's title and description for search and sharing (#7),
@@ -122,10 +147,11 @@ export const saveSharing = siteAction(
   'edit',
   { workspace: fromForm, refused: refusedAsMessage },
   async (
-    { site },
-    _previous: SharingResult,
+    access,
+    _previous: SharingResult<SharingSeen>,
     form: FormData
-  ): Promise<SharingResult> => {
+  ): Promise<SharingResult<SharingSeen>> => {
+    const { site } = access;
     const workspaceId = site.workspaceId;
     // Empty takes each away; anything else must be a picture on https or
     // uploaded here, and a colour as #rrggbb.
@@ -148,26 +174,42 @@ export const saveSharing = siteAction(
         message:
           'Write the bar colour as a code like #f6f0e6, or leave it empty.',
       };
+    const seen = seenIn(form, readSharingSeen);
     const store = siteStore(await database(), { workspaceId });
     const home = (await store.pages(site.id)).find((page) => page.isHome);
-    const saved =
-      home &&
-      (await store.setPageSharing(home.id, {
-        title: cleanShareText(form.get('title'), MAX_SHARE_TITLE),
-        description: cleanShareText(
-          form.get('description'),
-          MAX_SHARE_DESCRIPTION
-        ),
-      })) &&
-      (await store.setSharingLook(site.id, {
-        picture: picture || null,
-        barColor: barColorHex(barColor),
-        icon: icon || null,
-      }));
+    if (!seen || !home) return { ok: false, message: SAVE_AGAIN };
+    const words = {
+      title: cleanShareText(form.get('title'), MAX_SHARE_TITLE),
+      description: cleanShareText(
+        form.get('description'),
+        MAX_SHARE_DESCRIPTION
+      ),
+    };
+    const look = {
+      picture: picture || null,
+      barColor: barColorHex(barColor),
+      icon: icon || null,
+    };
+    // Each half saves only over what the screen showed, so a teammate's
+    // newer words or look are never overwritten (#437).
+    for (const write of [
+      () => store.setPageSharing(home.id, words, seen),
+      () => store.setSharingLook(site.id, look, seen),
+    ]) {
+      const saved = await savePart(access, PART.sharing(), write);
+      if (!saved.ok)
+        return {
+          ok: false,
+          message: saved.changed ?? SAVE_AGAIN,
+          typed: { title: typed('title'), description: typed('description') },
+        };
+    }
     revalidatePath(`/sites/${workspaceId}`, 'layout');
-    return saved
-      ? { ok: true, message: 'Saved. Visitors see it once you publish.' }
-      : { ok: false, message: 'That didn’t save. Reload and try again.' };
+    return {
+      ok: true,
+      message: 'Saved. Visitors see it once you publish.',
+      seen: { ...words, ...look },
+    };
   }
 );
 
@@ -181,18 +223,29 @@ export const saveTagLinks = siteAction(
   'edit',
   { workspace: fromForm, refused: refusedAsMessage },
   async (
-    { site },
-    _previous: SharingResult,
+    access,
+    _previous: SharingResult<boolean>,
     form: FormData
-  ): Promise<SharingResult> => {
+  ): Promise<SharingResult<boolean>> => {
+    const { site } = access;
     const workspaceId = site.workspaceId;
-    const saved = await siteStore(await database(), {
-      workspaceId,
-    }).setTagLinks(site.id, form.get('tagLinks') === 'on');
+    const on = form.get('tagLinks') === 'on';
+    const seen = seenIn(form, aBoolean);
+    if (seen === undefined) return { ok: false, message: SAVE_AGAIN };
+    const saved = await savePart(access, PART.tagLinks(), async () =>
+      siteStore(await database(), { workspaceId }).setTagLinks(
+        site.id,
+        on,
+        seen
+      )
+    );
+    if (!saved.ok) return { ok: false, message: saved.changed ?? SAVE_AGAIN };
     revalidatePath(`/sites/${workspaceId}`, 'layout');
-    return saved
-      ? { ok: true, message: 'Saved. Visitors see it once you publish.' }
-      : { ok: false, message: 'That didn’t save. Reload and try again.' };
+    return {
+      ok: true,
+      message: 'Saved. Visitors see it once you publish.',
+      seen: on,
+    };
   }
 );
 

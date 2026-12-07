@@ -22,6 +22,7 @@ import { publishSite } from './publish-tool.ts';
 import { searchFetchTools } from './search-tools.ts';
 import { sellingTools } from './selling-tools.ts';
 import { siteTools } from './site-tools.ts';
+import { statsTools } from './stats-tools.ts';
 import { readTools, SCOPES } from './tools.ts';
 
 /** Where the MCP server answers. */
@@ -49,6 +50,7 @@ export const agentTools = [
   ...policyTools,
   ...sellingTools,
   ...siteTools,
+  ...statsTools,
   uploadPicture,
   publishSite,
   ...liveTools,
@@ -95,6 +97,7 @@ const GROUP_OF: Record<string, Group> = {
   list_versions: 'pages',
   list_short_links: 'pages',
   list_form_answers: 'pages',
+  get_page_stats: 'pages',
   publish_site: 'pages',
   list_sections: 'sections',
   get_section_schema: 'sections',

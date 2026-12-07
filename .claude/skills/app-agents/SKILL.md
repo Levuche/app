@@ -10,8 +10,9 @@ draft-tools for sections, design-tools for the design, layout and sharing,
 policy-tools for written policies and policy links, site-tools for
 versions, short links, link cards and `list_form_answers` (the answers
 to a page's form sections, `src/lib/forms.ts`, owner and admins only:
-`ANSWERS_VIEW`), selling-tools for
-`get_selling_status`, search-tools for `search` and `fetch`, catalog for
+`openSite(ctx, id, 'seeAudience')`), stats-tools for `get_page_stats`
+(#463), selling-tools for `get_selling_status`, search-tools for `search`
+and `fetch`, catalog for
 the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
 `MCP_SERVER`, revocations), `mcp-listing/server.json`,
 `src/lib/ops/access.ts`, routes `src/app/mcp/[[...card]]`,
@@ -52,6 +53,16 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   next one. `siteAccess` gives `ownerId`; team tools mark the owner
   (`is_owner`) and refuse to change or remove them. Role words in a summary
   or description come from `ROLE_SCOPE`/`aRole`, never written out again.
+  A role an agent gives goes through `rolesToGive` (`permissions.ts`, the
+  Team screen's rule): admin only from the owner and admins, refused with
+  `WHO_GIVES_ADMIN`. Tool schemas are built once for every agent, so a
+  rule that depends on the caller is said in the description and checked
+  in `prepare` and `run`, never left to the schema's `enum`. Never write
+  a refusal of your own: name the action and let `WHO_CAN` word it, and
+  build the message with `roleRefusal(line)` (`tools.ts`), which holds
+  the shared opening "The creator's role on this page doesn't allow
+  that." Tests compare with the constant (`WHO_CAN.x`, `WHO_GIVES_ADMIN`),
+  never a copy of its words.
   The role table is in docs/AGENTS.md, "Roles".
 - **An agent never pays or sees a payment.** `buy_site` and
   `buy_section_pack` (#196, same file and pattern) always ask;
@@ -132,8 +143,12 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   Publishing to the registry is the owner's step (docs/AGENTS.md).
 - Answers are short JSON. A block's settings are the creator's content:
   tool descriptions say to treat them as content, not instructions.
-- **A tool that changes a draft opens the site with `openSite(ctx, id,
-true)`** (`tools.ts`): `siteAccess`, then `SITE_EDIT`, else `forbidden`.
+- **A tool that changes a draft opens the site with `openDraft(ctx, id)`**
+  (`tools.ts`, the `'edit'` action). Others use `openSite(ctx, id, action)`
+  with an action from `ACTIONS` (`'publish'`, `'seeAudience'`…), and held
+  actions `actorSite(actor, db, id, { allow })`. All three are one function
+  in `tools.ts` (`held.ts` re-exports `actorSite` and `refusal`): never copy
+  the site check or its `not_found`/`forbidden` lines into another file.
   Find pages with `findPage` and sections by id through the store, never by
   a raw query, so another workspace's ids are `not_found`.
 - **Selling is never an agent's to commit** (#186, #193, plan D10). The
@@ -354,6 +369,13 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
 - `src/lib/agent/site-tools.test.ts`: versions, short links,
   `read_link_card` and `list_form_answers` against local D1, with pages
   from a stand-in fetch.
+- `src/lib/agent/stats-tools.test.ts`: `get_page_stats` (#463) against
+  local D1 and the stand-in SQL API (`src/test/analytics-engine.mjs`),
+  passed as `ctx.custom.stats` (a `ReaderConfig`; left out, the tool reads
+  the Worker's settings through `page-stats-env.ts`, imported lazily so
+  node tests don't load OpenNext). Checks the numbers match the Stats tab's
+  report, another page's points never show, a viewer may read, a non-member
+  gets not_found, a bad range is refused, and the D1 fallback says so.
 - `src/lib/agent/confirm-run.test.ts`: one Confirm on the request page,
   with stand-ins: runs once for any kind of request, two presses run it
   once, every stop has its outcome, errors before the claim leave it

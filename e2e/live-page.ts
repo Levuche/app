@@ -54,3 +54,46 @@ export async function livePage(
   );
   return { id, handle };
 }
+
+/** A teammate's role, as the stand-in Buildbase server takes it. */
+export type TeamRole = 'admin' | 'editor' | 'viewer';
+
+/**
+ * A new page made by `owner`, with each of `team` (session: role) added as
+ * an accepted invitation would (#441). Leaves `page` signed in as the
+ * owner, on the page's first step. Answers its workspace id.
+ */
+export async function teamPage(
+  page: Page,
+  request: APIRequestContext,
+  owner: string,
+  team: Record<string, TeamRole> = {}
+) {
+  await signInAs(page, owner);
+  await page.goto(`${APP}/new`);
+  await page.getByLabel('Page name').fill('Team page');
+  await page.getByLabel('Address').fill(newHandle());
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  const id = page.url().split('/sites/')[1].split('/')[0];
+  for (const [session, role] of Object.entries(team))
+    await setRole(request, id, session, role);
+  return id;
+}
+
+/** Gives a teammate `role` on the page, or with null takes them off it. */
+export async function setRole(
+  request: APIRequestContext,
+  workspaceId: string,
+  session: string,
+  role: TeamRole | null
+) {
+  const answer = role
+    ? await request.post(`${MOCK}/e2e/members`, {
+        data: { workspaceId, session, role },
+      })
+    : await request.delete(`${MOCK}/e2e/members`, {
+        data: { workspaceId, session },
+      });
+  expect(answer.ok(), `${session}: ${role}`).toBe(true);
+}

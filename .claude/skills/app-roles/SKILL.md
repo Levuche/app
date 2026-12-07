@@ -35,11 +35,16 @@ request that leaves it empty.
 - Check permissions, never role names. Only the owner is checked by
   `isOwner` (admins hold every permission, so delete and Stripe connect
   can't be a permission).
+  Where a role name must be compared (Buildbase's own admin rule, a
+  viewer's note, admin's email), use `ROLE.admin`/`ROLE.editor`/`ROLE.viewer`
+  from `permissions.ts`, never the word in quotes.
 - The one list is `src/lib/permissions.ts`: each action (`ACTIONS`), the
   permission constants (`SITE_EDIT`, `SITE_PUBLISH`, `SITE_MANAGE`,
   `AUDIENCE_*`, Buildbase's `BILLING_*`, `SELLING_*`, `MEMBERS_*`), what
   Buildbase grants each role (`ROLE_GRANTS`), and the "who can" line for
-  each action (`WHO_CAN`). A new action gets its row there and in
+  each action (`WHO_CAN`), and which roles someone may give
+  (`rolesToGive`: admin only from the owner and admins, refused with
+  `WHO_GIVES_ADMIN`). A new action gets its row there and in
   `docs/ROLES.md` together; `permissions.test.ts` fails if they differ.
 - Check on the server every time. A server action on a page is wrapped,
   not hand-checked: `export const save = siteAction('edit', { workspace:
@@ -52,18 +57,27 @@ fromForm, refused: refusedAsMessage }, async ({ site }, previous, form) =>
   which renders the WHO_CAN line instead; a screen someone can only look at
   shows `<ReadOnlyNotice ownerName>`, naming the owner to ask, with
   `GuideLink team` beside it. `e2e/roles.spec.ts` runs every role on one
-  page against the matrix: a change to what a role sees on Settings, or to
-  a refusal, changes its `EXPECTED` too. A change to what a role can do is written up
+  page against the matrix (Settings, the editor's Publish button, Brand's
+  read-only notice, the sale card's server refusal) and a role lowered
+  just before a save: a change to what a role sees, or to a refusal,
+  changes its `EXPECTED` too. Make a team page with `teamPage(page,
+request, owner, { [session]: role })` and change a role with `setRole`
+  (`e2e/live-page.ts`). Visit Brand before the other screens in a step:
+  leaving it straight for another sign-in can leave the browser on it.
+  `e2e/team-saves.spec.ts` covers two people saving the same part, and
+  `live-actions.test.ts` an editor's agent publishing. A change to what a role can do is written up
   in `docs/help/team.md` (its table) as well as `docs/ROLES.md`. Reuse
   Buildbase's SDK screens and hooks (members, invitations, `usePermissions`,
   `WhenPermission`) before building one. Agent tools via
   `actorSite(actor, db, id, { allow: action })` or
-  `openSite(ctx, id, action)`, both on `siteAccess()` (`src/lib/ops/access.ts`). A hidden
+  `openSite(ctx, id, action)` (`openDraft(ctx, id)` for `'edit'`), all one function in `src/lib/agent/tools.ts` on `siteAccess()` (`src/lib/ops/access.ts`). A hidden
   button is not a check.
 - A refused page action also refreshes the screen (`guardWith(getSite, {
 onRefused: refresh })`), so someone whose role was lowered mid-edit sees
   it read-only at once (#437). Saves that could overwrite a teammate's
-  change name what they saw (app-data, app-editor-dashboard skills).
+  change name what they saw, go through `savePart(access, PART.x(), write)`
+  and are refused naming who saved first (app-data, app-editor-dashboard
+  skills). `getSite()` gives `userId` and `who(userId)` for that.
 - Agent tools never give an agent more than its person's permissions.
 - Money, buyers, emails and subscribers are hidden from roles without the
   view permission, with no hint of the numbers. Money gates use the named

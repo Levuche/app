@@ -88,6 +88,16 @@ An AI agent you connect works with your role on each page and never more.
 If your role changes, the agent's next request follows the new role. See
 [AI agents](ai-agents.md).
 
+## Working at the same time
+
+Two people can change a page at once. Nothing is locked, and nobody's
+change is lost without a word: if a teammate saved the same thing after
+you opened it, your save stops and says who, such as "Sam changed the
+footer a minute ago". Copy anything you want to keep, then reload to see
+theirs. **Publish** also says when someone else changed the draft in the
+last few minutes, so you can check with them first. It doesn't stop you
+publishing.
+
 ## If something goes wrong
 
 - **"You can look at this page, but not change it."**: you're a viewer.

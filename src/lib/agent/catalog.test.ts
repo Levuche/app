@@ -43,6 +43,7 @@ test('every tool is listed once, in a group, with its schema and scopes', () => 
     'get_section_catalog',
     'list_versions',
     'list_short_links',
+    'get_page_stats',
     'read_link_card',
   ])
     assert.ok(names.includes(name), name);

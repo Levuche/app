@@ -4,7 +4,7 @@
 // siteAccess like every tool. The reads change nothing; read_link_card only
 // keeps the pictures it finds, as the editor does, so it needs sites:edit.
 import { defineMcpTool, McpToolError } from '@buildbase/sdk/mcp';
-import { ANSWERS_VIEW, listFormAnswers } from '../forms.ts';
+import { listFormAnswers } from '../forms.ts';
 import { siteAddress } from '../handle.ts';
 import { linkCardDetails } from '../link-card-details.ts';
 import { canFetchLink } from '../link-details.ts';
@@ -12,9 +12,10 @@ import { linkReadsUsedUp } from '../limiters.ts';
 import { shortLinkStore } from '../short-link-store.ts';
 import { shortLinkAddress } from '../short-links.ts';
 import {
-  type AgentContext,
   agentActor,
+  type AgentContext,
   inputOf,
+  openDraft,
   openSite,
   SCOPES,
   siteIdInput,
@@ -55,7 +56,7 @@ export const listShortLinks = defineMcpTool<never, AgentContext>({
   name: 'list_short_links',
   title: 'List short links and clicks',
   description:
-    'Lists a site’s short links, newest first: each one’s address under the page, where it sends visitors, its source, medium and campaign tags, and how many times it was clicked. Make one with create_short_link and change one with change_short_link; only the creator removes one, in Levuche.',
+    'Lists a site’s short links, newest first: each one’s address under the page, where it sends visitors, its source, medium and campaign tags, and how many times it was clicked. Where its clicks came from (Instagram, a QR scan…) is in get_page_stats. Make one with create_short_link and change one with change_short_link; only the creator removes one, in Levuche.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -123,13 +124,8 @@ export const listFormAnswersTool = defineMcpTool<never, AgentContext>({
       throw new McpToolError('before is a sent_at time.', {
         code: 'invalid_arguments',
       });
-    const { site, can } = await openSite(ctx, site_id);
     // Visitors' answers are the page's audience: owner and admins only.
-    if (!can(ANSWERS_VIEW))
-      throw new McpToolError(
-        'Only the owner and admins of this page can read its answers.',
-        { code: 'forbidden' }
-      );
+    const { site } = await openSite(ctx, site_id, 'seeAudience');
     const answers = await listFormAnswers(ctx.custom.db, site.id, {
       limit: limit as number | undefined,
       before: before as string | undefined,
@@ -184,7 +180,7 @@ export const readLinkCard = defineMcpTool<never, AgentContext>({
         'Levuche can only read a public http or https address.',
         { code: 'invalid_arguments' }
       );
-    const { site } = await openSite(ctx, site_id, true);
+    const { site } = await openDraft(ctx, site_id);
     const { db, files } = ctx.custom;
     if (!files)
       throw new McpToolError('Links can’t be read here right now.', {

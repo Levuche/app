@@ -92,15 +92,23 @@ to the page's admins.
   removed role counts from the next call. A refusal is `forbidden` with the
   same "who can" line. The team tools mark the owner and refuse to change
   or remove them, and an invitation's summary says what the role allows.
+  Only the owner and admins make someone an admin: a role given by an
+  invitation or a role change goes through `rolesToGive`, so a role made in
+  the console that can change the team gives editor and viewer only.
 - Access can change while a screen is open (#437). A refused action
   redraws the screen, so a lowered role sees it read-only straight away.
   Someone taken off the page sees "You’re no longer on this page" in a
   browser that had it open, someone who left it sees "You left this
   page" there, and a plain "not found" anywhere else, so
   nobody learns which pages exist. Two people (or a person and an AI
-  agent) changing the same section, design, arrangement or policy draft
-  never overwrite each other unseen: the later save is refused with
-  "changed somewhere else… Reload to see the latest".
+  agent) changing the same section, design, arrangement, page layout,
+  policy draft, sharing words and look, link tagging, footer or short
+  link never overwrite each other unseen: the later save is refused and
+  names who saved first, when it's known ("Sam changed the footer a minute
+  ago… reload to see the latest"; "Sam’s AI agent…"; "a former teammate"
+  for someone no longer on the page). The Publish screen and the editor's
+  publish sheet note teammates who changed the draft in the last 10
+  minutes; publishing isn't blocked by it.
 - A screen someone may open but not change shows it read-only, with one
   line saying who can ("Only admins can change the address"). A screen
   someone may not open at all, or data they may not see (money, buyers,

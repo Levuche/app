@@ -5,6 +5,7 @@
 // draft (draft-tools.ts) sites:edit. Nothing here publishes: a page goes
 // live only when the creator presses Publish in the app.
 import type { D1Database } from '@cloudflare/workers-types';
+import type { ReaderConfig } from '../page-stats.ts';
 import {
   defineMcpTool,
   McpToolError,
@@ -27,6 +28,11 @@ export interface AgentContext {
    * tests only: left out, publish_site asks Buildbase.
    */
   selling?: Partial<SellingSources>;
+  /**
+   * A stand-in page stats reader (#463), for tests only: left out,
+   * get_page_stats reads the Worker's settings (page-stats-env.ts).
+   */
+  stats?: ReaderConfig;
 }
 
 /** The permissions agents ask for, as set in the Buildbase console. */
@@ -76,21 +82,38 @@ export const pathInput = {
 } as const;
 
 /**
- * The site an agent named, as the creator may reach it, or the tool's
- * error: `not_found` for a site that isn't theirs, `forbidden` when the
- * creator may not take the action (`true` is a change to the draft,
- * SITE_EDIT; permissions.ts has the rest).
+ * The refusal an agent passes on when the creator's role on the page doesn't
+ * allow the action, followed by who can (a WHO_CAN line, or WHO_GIVES_ADMIN).
+ * Every agent tool words it this way, so change it only here.
  */
-export async function openSite(
-  ctx: McpToolContext<AgentContext>,
+export function roleRefusal(whoCan: string) {
+  return `The creator's role on this page doesn't allow that. ${whoCan}`;
+}
+
+/** The refusal for an action from ACTIONS, in WHO_CAN's words. */
+export function refusal(action: Action) {
+  return roleRefusal(WHO_CAN[action]);
+}
+
+/**
+ * A site the actor may reach, or the refusal: `not_found` for one that
+ * isn't theirs, `forbidden` when `allow` names an action (permissions.ts)
+ * their permissions don't cover. Never a role name: the same list as the
+ * dashboard. Every tool and held action opens its site here.
+ */
+export async function actorSite(
+  actor: Actor,
+  db: D1Database,
   siteId: unknown,
-  change: boolean | Action = false
+  need: { allow?: Action; allowDeleted?: boolean } = {}
 ) {
   if (typeof siteId !== 'string')
     throw new McpToolError('site_id is text, from list_sites.', {
       code: 'invalid_arguments',
     });
-  const access = await siteAccess(agentActor(ctx), ctx.custom.db, siteId);
+  const access = await siteAccess(actor, db, siteId, {
+    allowDeleted: need.allowDeleted,
+  });
   if (!access.ok)
     throw new McpToolError(
       access.reason === 'deleted'
@@ -98,13 +121,26 @@ export async function openSite(
         : 'No site with that site_id. Call list_sites for the ones you can use.',
       { code: 'not_found' }
     );
-  const action: Action | null = change === true ? 'edit' : change || null;
-  if (action && !access.may(ACTIONS[action]))
-    throw new McpToolError(
-      `The creator's role on this page doesn't allow that. ${WHO_CAN[action]}`,
-      { code: 'forbidden' }
-    );
+  if (need.allow && !access.may(ACTIONS[need.allow]))
+    throw new McpToolError(refusal(need.allow), { code: 'forbidden' });
   return access;
+}
+
+/**
+ * The site an agent named, as the creator may reach it, or the tool's
+ * error (`actorSite`), refused unless the creator may take `action`.
+ */
+export function openSite(
+  ctx: McpToolContext<AgentContext>,
+  siteId: unknown,
+  action?: Action
+) {
+  return actorSite(agentActor(ctx), ctx.custom.db, siteId, { allow: action });
+}
+
+/** The site, when the creator may change its draft (the `edit` action). */
+export function openDraft(ctx: McpToolContext<AgentContext>, siteId: unknown) {
+  return openSite(ctx, siteId, 'edit');
 }
 
 type OpenSite = Awaited<ReturnType<typeof openSite>>;

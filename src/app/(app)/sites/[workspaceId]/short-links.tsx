@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState, useEffect, useId } from 'react';
+import { SeenField, useSeen } from '@/components/seen-field';
 import { CopyAddress } from '@/components/copy-address';
 import { useTrackEvent } from '@/hooks/use-track-event';
 import { buttonClasses } from '@/lib/button';
@@ -29,6 +30,8 @@ export interface ShownShortLink extends ShortLinkFields {
   address: string;
   /** Its QR code, as an SVG data address to show and save. */
   qr: string;
+  /** When it was last changed, as its save's `seen` (#437). */
+  updatedAt: string;
 }
 
 /** One box of a short link's form, with its hint and what to fix. */
@@ -170,6 +173,7 @@ function LinkRow({
   const [state, action, pending] = useActionState(changeShortLink, {
     values: link,
   });
+  const seen = useSeen(link.updatedAt, state.seen);
   const bare = link.address.replace(/^https:\/\//, '');
   return (
     <li
@@ -218,6 +222,7 @@ function LinkRow({
           >
             <input type="hidden" name="workspaceId" value={workspaceId} />
             <input type="hidden" name="linkId" value={link.id} />
+            <SeenField value={seen} />
             <TargetFields id={id} state={state} />
             <Outcome state={state} pending={pending} />
             <div className="flex flex-wrap gap-3">

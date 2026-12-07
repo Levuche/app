@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState, useState } from 'react';
+import { SeenField, useSeen } from '@/components/seen-field';
 import { SettingsFields } from '@/components/settings-fields';
 import { buttonClasses } from '@/lib/button';
 import { FOOTER_FIELDS, type FooterContent } from '@/lib/footer';
@@ -26,11 +27,13 @@ export function FooterSettings({
 }) {
   const [values, setValues] = useState<Values>(footer as Values);
   const [result, save, saving] = useActionState(saveFooter, null);
+  const seen = useSeen(footer, result?.seen);
   const errors = Object.entries(result?.errors ?? {});
   return (
     <form action={save} data-footer-settings className="flex flex-col gap-3">
       <input type="hidden" name="workspaceId" value={workspaceId} />
       <input type="hidden" name="footer" value={JSON.stringify(values)} />
+      <SeenField value={seen} />
       <SettingsFields
         fields={FOOTER_FIELDS}
         values={values}
@@ -44,8 +47,8 @@ export function FooterSettings({
           ))}
         </ul>
       ) : null}
-      {editable ? (
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 empty:hidden">
+        {editable ? (
           <button
             type="submit"
             disabled={saving}
@@ -53,15 +56,16 @@ export function FooterSettings({
           >
             {saving ? 'Saving…' : 'Save footer'}
           </button>
-          <p
-            role="status"
-            data-footer-status=""
-            className={`text-small m-0 empty:hidden ${result?.ok === false ? 'text-lv-danger' : ''}`}
-          >
-            {result?.message ?? ''}
-          </p>
-        </div>
-      ) : null}
+        ) : null}
+        {/* Kept when the screen turns read-only, so a refusal still shows. */}
+        <p
+          role="status"
+          data-footer-status=""
+          className={`text-small m-0 empty:hidden ${result?.ok === false ? 'text-lv-danger' : ''}`}
+        >
+          {result?.message ?? ''}
+        </p>
+      </div>
     </form>
   );
 }

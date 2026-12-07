@@ -17,7 +17,7 @@ import { firstSteps } from '@/lib/first-steps';
 import { siteAddress } from '@/lib/handle';
 import { policyCount } from '@/lib/legal';
 import { pauseNotice } from '@/lib/moderation';
-import { aRole, ROLE_LETS_YOU } from '@/lib/permissions';
+import { aRole, ROLE, ROLE_LETS_YOU } from '@/lib/permissions';
 import { siteStats } from '@/lib/page-stats-env';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
 import { loadTermsChange, sellingSources } from '@/lib/selling';
@@ -63,7 +63,9 @@ function joinedWords(
 ) {
   const lets = ROLE_LETS_YOU[role] ?? '';
   const ask =
-    role === 'viewer' ? ` ${askWho(ownerName)} if you need to change it.` : '';
+    role === ROLE.viewer
+      ? ` ${askWho(ownerName)} if you need to change it.`
+      : '';
   return `You’re ${aRole(role, isOwner)} on ${name}. ${lets}${ask}`.trim();
 }
 

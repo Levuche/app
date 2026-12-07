@@ -14,7 +14,7 @@ export const SITE_EDIT = 'app:site:edit';
 export const SITE_PUBLISH = 'app:site:publish';
 /** The address, own domain, taking the page down, read-only API keys (#432). */
 export const SITE_MANAGE = 'app:site:manage';
-/** See the inbox and subscribers (#432). */
+/** See the inbox, subscribers and form answers (#432). */
 export const AUDIENCE_VIEW = 'app:audience:view';
 /** Export, email and send on subscribers (#432). */
 export const AUDIENCE_MANAGE = 'app:audience:manage';
@@ -48,6 +48,16 @@ export const NOT_OWNER = 'member, not the owner';
 export type Need = typeof OWNER | typeof MEMBER | typeof NOT_OWNER | string;
 
 /**
+ * The role names Buildbase gives a page's team. Compare with these, never
+ * a copy of the word, so a rename happens in one place.
+ */
+export const ROLE = {
+  admin: 'admin',
+  editor: 'editor',
+  viewer: 'viewer',
+} as const;
+
+/**
  * Every action on a page and what it needs, one row of docs/ROLES.md's
  * matrix each. permissions.test.ts checks the matrix against this list.
  */
@@ -76,7 +86,7 @@ export const ACTIONS = {
   sell: SELLING_MANAGE,
   /** Sales, orders, buyers, payouts, revenue. */
   seeSales: SELLING_VIEW,
-  /** The inbox and subscribers. */
+  /** The inbox, subscribers and form answers. */
   seeAudience: AUDIENCE_VIEW,
   /** Export, email and send on subscribers. */
   manageAudience: AUDIENCE_MANAGE,
@@ -111,7 +121,7 @@ export interface Membership {
  */
 export function holds(me: Membership, permission: string) {
   if (!me.role) return false;
-  return me.role === 'admin' || (me.permissions ?? []).includes(permission);
+  return me.role === ROLE.admin || (me.permissions ?? []).includes(permission);
 }
 
 /** Whether the person meets a need: a permission, the owner or the team. */
@@ -183,12 +193,45 @@ export function aRole(role: string, isOwner = false) {
   return `${/^[aeiou]/.test(named) ? 'an' : 'a'} ${named}`;
 }
 
+/** The roles someone can be given on a page; the owner is fixed. */
+export const TEAM_ROLES = [ROLE.admin, ROLE.editor, ROLE.viewer] as const;
+export type TeamRole = (typeof TEAM_ROLES)[number];
+
+/** Every permission an action in ACTIONS needs: what an admin holds. */
+const EVERY_PERMISSION = [
+  ...new Set(
+    Object.values(ACTIONS).filter(
+      (need: Need) => need !== OWNER && need !== MEMBER && need !== NOT_OWNER
+    )
+  ),
+];
+
+/**
+ * The roles this person may give when they invite someone or change a
+ * role (#434, #439): admin only from the owner and admins, so nobody gives
+ * more than they hold. Someone with a role made in the console that can
+ * change the team, but not everything, gives editor and viewer. Takes
+ * `getSite()` on a screen or `siteAccess()` for an agent.
+ */
+export function rolesToGive(who: {
+  isOwner: boolean;
+  can: (permission: string) => boolean;
+}): readonly TeamRole[] {
+  return who.isOwner || EVERY_PERMISSION.every((need) => who.can(need))
+    ? TEAM_ROLES
+    : TEAM_ROLES.filter((role) => role !== ROLE.admin);
+}
+
+/** Who can make someone an admin, in a line, for a refusal (WHO_CAN's way). */
+export const WHO_GIVES_ADMIN =
+  'Only the owner and admins can make someone an admin.';
+
 /**
  * What each role may do, as a phrase after its name ("an editor (changes
  * and publishes the page)"), for AI agents' team tools (#439). Says the
  * same as ROLES_IN_A_LINE and ROLE_LETS_YOU, which the screens use.
  */
-export const ROLE_SCOPE: Record<'admin' | 'editor' | 'viewer', string> = {
+export const ROLE_SCOPE: Record<TeamRole, string> = {
   admin: 'everything but deleting the page, the team and buying included',
   editor: 'changes and publishes the page',
   viewer: 'looks at the page and its traffic, changes nothing',
@@ -222,7 +265,8 @@ export const WHO_CAN: Record<Action, string> = {
     'Only the owner can connect the account that gets paid and accept the Seller terms.',
   sell: 'Only the owner and admins can change what’s on sale.',
   seeSales: 'Only the owner and admins can see sales and buyers.',
-  seeAudience: 'Only the owner and admins can see the inbox and subscribers.',
+  seeAudience:
+    'Only the owner and admins can see the inbox, subscribers and form answers.',
   manageAudience: 'Only the owner and admins can export or email subscribers.',
   seeTeam: 'Only people on this page’s team can see it.',
   seeInvitations:
