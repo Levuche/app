@@ -29,11 +29,7 @@ import {
   type ShareCard,
 } from '../../src/lib/sharing.ts';
 import { countClick, shortLinkFor } from '../../src/lib/short-link-store.ts';
-import {
-  isCountedVisit,
-  shortLinkName,
-  shortLinkTarget,
-} from '../../src/lib/short-links.ts';
+import { shortLinkName, shortLinkTarget } from '../../src/lib/short-links.ts';
 import {
   isApex,
   locate,
@@ -48,7 +44,13 @@ import {
   sitemapXml,
 } from './visitor.ts';
 import { sitePrice, type PriceConfig } from './price.ts';
-import { record, type StatsDataset } from './stats.ts';
+import {
+  isPerson,
+  optedOut,
+  record,
+  targetParts,
+  type StatsDataset,
+} from './stats.ts';
 import type { FormEnv } from './forms.ts';
 import {
   formBlockId,
@@ -577,17 +579,12 @@ export async function serve(
 
   const version = live.liveVersion!;
   const hidden = live.hideFromSearch;
-  // A person's GET is counted (#167); HEAD and the robots that read a link
-  // before anyone opens it aren't.
-  const person = !head && isCountedVisit(request.headers.get('User-Agent'));
-  const count = (kind: 'view' | 'click') => {
-    if (person)
-      record(env.PAGE_STATS, kind, request, {
-        siteId: live.siteId,
-        path: site.path,
-        version,
-      });
-  };
+  // A person's GET is counted (#167): not HEAD, the robots that read a link
+  // before anyone opens it, prefetches or scripts (#456). A visitor who
+  // sent Global Privacy Control or Do Not Track writes no point at all (D5).
+  const person = !head && isPerson(request);
+  const counted = person && !optedOut(request.headers);
+  const visit = { siteId: live.siteId, path: site.path, version };
 
   // The visitor's page states (C14), kept in a cookie on the site's address:
   // which sections they see. None for nearly everyone, and then the page is
@@ -713,9 +710,19 @@ export async function serve(
     const target = link && shortLinkTarget(link);
     if (!link || !target) return missing('no-page');
     if (person)
-      // A count that fails mustn't stop the visitor.
+      // A count that fails mustn't stop the visitor. The total in D1 counts
+      // every person, as it always has; only the point needs consent (#458).
       await countClick(env.DB, link.id).catch(() => undefined);
-    count('click');
+    if (counted)
+      record(env.PAGE_STATS, 'click', request, visit, {
+        by: 'redirect',
+        link: {
+          key: linkName,
+          blockType: '',
+          label: linkName,
+          ...targetParts(target),
+        },
+      });
     return new Response(null, {
       status: 302,
       headers: headers(env, 'text/plain', {
@@ -898,7 +905,7 @@ export async function serve(
 
   // The browser's copy of this version is still good: a view all the same.
   if (!fresh && request.headers.get('If-None-Match') === etag) {
-    count('view');
+    if (counted) record(env.PAGE_STATS, 'view', request, visit);
     return new Response(null, { status: 304, headers: pageHeaders });
   }
 
@@ -919,7 +926,7 @@ export async function serve(
     const robots = kept.headers.get('X-Robots-Tag');
     if (robots && !noindex) pageHeaders.set('X-Robots-Tag', robots);
     pageHeaders.set('X-Levuche-Cache', 'hit');
-    count('view');
+    if (counted) record(env.PAGE_STATS, 'view', request, visit);
     return answer(await kept.text(), kept.status, pageHeaders);
   }
 
@@ -1004,6 +1011,6 @@ export async function serve(
     })
   );
   pageHeaders.set('X-Levuche-Cache', 'miss');
-  count('view');
+  if (counted) record(env.PAGE_STATS, 'view', request, visit);
   return answer(html, 200, pageHeaders);
 }

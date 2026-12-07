@@ -1,6 +1,8 @@
 # Two-way analytics on creator pages
 
-**Status:** planned, not built (6 Dec 2026). Parent issue
+**Status:** being built (6 Dec 2026): app#456 and app#458 (schema v2,
+visit sources, short-link sources and QR scans) are in code; see each
+issue's pull request for the rest. Parent issue
 [app#455](https://github.com/Levuche/app/issues/455), 13 child issues.
 This file is the whole plan, so an agent or a person with no other context
 can pick up any child issue from here. If the code and this file disagree,
@@ -30,8 +32,8 @@ Levuche team (a staff growth view).
    then the section your issue points to (table below).
 3. Read the child issue on GitHub. Its "Done when", "How to test" and
    "Corner cases" are the acceptance list; this file is the background.
-4. Check the owner decisions your issue needs (section 14). An open
-   decision means ask the owner on app#455 before building that part.
+4. Check the owner decisions your issue needs (section 14). All were
+   answered on 6 Dec 2026.
 5. Load the skill for the code you touch: `app-sites` (sites Worker),
    `app-data` (D1, migrations), `app-editor-dashboard` (Stats tab, Home),
    `app-agents` (agent tools), `cloudflare` (Analytics Engine, tokens).
@@ -495,6 +497,87 @@ Sources (read 6 Dec 2026):
   and the Baden-Württemberg authority's FAQ: https://www.Baden-wuerttemberg.datenschutz.de/wp-content/uploads/2022/03/FAQ-Tracking-online.pdf
 - India DPDP Rules 2025 timeline: https://www.hlc.com/en/publications/indias-digital-personal-data-protection-act-2023-brought-into-force-
 - Levuche's own pages: levuche.com/privacy, /cookies, /terms, /subprocessors and the creator rules.
+
+## 11. Config and owner steps
+
+| What                                      | Where                                                                                          | Who                       | Needed by     |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------- | ------------- |
+| `PAGE_STATS` binding                      | `sites/wrangler.jsonc` (exists, #167)                                                          | code                      | all           |
+| `STATS_PING_OFF`                          | Worker var on `levuche-sites`, empty in the repo (D9)                                          | code; owner sets if asked | app#457       |
+| `connect-src 'self'` in the page CSP      | `SECURITY_HEADERS` in `sites/src/visitor.ts`                                                   | code                      | app#457       |
+| Cron Trigger 03:00 UTC                    | `sites/wrangler.jsonc` `triggers.crons`, dev and production                                    | code                      | app#460       |
+| `CF_ANALYTICS_TOKEN`                      | Worker secret on `levuche-app` and `levuche-sites`, dev and production: Account Analytics Read | **owner**                 | app#460       |
+| Account id for the SQL API                | from the existing `CLOUDFLARE_ACCOUNT_ID` GitHub variable at deploy, never written in the repo | code reads; owner has it  | app#460       |
+| Rate limiting rule on `/_c/*` and `/go/*` | Cloudflare dashboard, levuche.page zone                                                        | **owner**                 | app#457       |
+| Policy wording (Appendix A)               | Buildbase Docs (Legal), with website#126                                                       | **owner**                 | app#456       |
+| Legitimate-interest assessment and record | private, not in a repo                                                                         | **owner**                 | before launch |
+
+## 12. Corner cases
+
+- **Visits.** Partial tags are kept as given; tags in any case are read;
+  an organic `fbclid` means "came through a Meta link", not paid; an
+  `android-app://` referrer gives an empty host; moving between the site's
+  own pages is `internal`; another Levuche page is `levuche`; a cached
+  page and a 304 still count; the cache key ignores the query, so tags
+  never split the cache; webmail (`mail.google.com`) is `email`, not
+  `search`.
+- **Short links.** `lv` is never passed on to the target; old QR codes with
+  no `lv` keep working (as `direct`); an opted-out click still redirects
+  and adds to the D1 total, with no point; a prefetch is neither.
+- **Link pings.** The same address twice in a block is two keys, grouped by
+  label and target in the top list; `target="_blank"` still pings; a
+  visitor with an older version open counts against that version's table;
+  `SiteGrid` draws each block once, so a section hidden on a phone has its
+  links once; `<details>` toggles and `#` jumps aren't requests.
+- **Reading.** Sampled data reads as estimates above about 100 a day; a
+  reader failure is "unavailable", never an error page; days are UTC.
+- **Staff and cross-page views.** A value seen fewer than 5 times in the
+  range folds into `(other)` (D10); deleted sites never show.
+
+## 13. Testing
+
+Every child adds tests in the same pull request:
+
+- Unit (`npm test`, node --test): `sites/src/stats.test.ts` (filters,
+  tags, channel, point shape), `sites/src/serve.test.ts` (the Worker's
+  answers and points against a local D1 and a stand-in dataset),
+  `src/lib/*.test.ts` for the app's helpers, the reader's SQL and the
+  rollup.
+- End-to-end (`npm run e2e:build && npm run e2e`): Playwright on desktop,
+  phone and tablet with axe, against the stand-in Buildbase; the reader is
+  stood in by fixtures, never the real SQL API.
+- Live (after merge, `levuche-live-check`): a tagged visit and two presses
+  on a dev page show in Analytics Engine and then in Stats.
+
+## 14. Owner decisions
+
+All answered on 6 Dec 2026: the owner took every recommendation below
+(D9 was decided first, section 17).
+
+| #   | Question                                                             | Decision                                                                 |
+| --- | -------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| D1  | Link clicks by `ping` or by a redirect through the page              | `ping`; short links for exact counts                                     |
+| D2  | Unique visitors                                                      | none for now: the dashboard says "views"                                 |
+| D3  | Outbound tags on by default for new pages, with campaign and content | yes; existing pages keep their choice                                    |
+| D4  | How long daily totals are kept                                       | 25 months                                                                |
+| D5  | Global Privacy Control and Do Not Track                              | not counted at all                                                       |
+| D6  | Where owners see stats                                               | a Stats tab plus a Home summary                                          |
+| D7  | Staff see each page's totals                                         | yes, and the creator terms say so                                        |
+| D8  | SQL API with a token now, or wait for the Workers binding            | token now                                                                |
+| D9  | Link pings per country                                               | on everywhere, `STATS_PING_OFF` ships empty (section 17)                 |
+| D10 | Rare tag values in staff and cross-page views                        | under 5 in the range fold into `(other)`; owners see all as daily totals |
+
+## 15. Order of work
+
+1. ui#233 (block ids contract), app#456 and app#458 (sources, schema v2).
+2. app#457 (link pings), needs ui#233.
+3. app#460 (reader and nightly totals), needs app#456.
+4. app#461 (Stats tab and Home summary), needs app#460; design#51 is
+   skipped by the owner's choice: the tab is built from the design system
+   and checked with screenshots.
+5. app#459 (outbound tags), app#462 (links for your bios), app#463 (agent
+   tool), app#464 (staff view).
+6. website#200 once app#458 and app#461 are live.
 
 ## 16. Existing issues and how this plan fits
 

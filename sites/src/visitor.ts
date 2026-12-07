@@ -12,7 +12,7 @@ export function inAppBrowser(
 ): 'android' | 'ios' | null {
   const ua = userAgent ?? '';
   const inApp =
-    /\b(Instagram|FBAN|FBAV|FB_IAB|FBIOS|musical_ly|BytedanceWebview|TikTok|Snapchat|LinkedInApp|Pinterest|Line\/|Threads)\b/i.test(
+    /\b(Instagram|FBAN|FBAV|FB_IAB|FBIOS|musical_ly|BytedanceWebview|TikTok|Snapchat|LinkedInApp|Pinterest|Line\/|Threads|Barcelona)\b/i.test(
       ua
     );
   if (!inApp) return null;

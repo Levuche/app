@@ -398,23 +398,45 @@ planned in [ANALYTICS.md](ANALYTICS.md) (parent #455).
 - **Where.** The `PAGE_STATS` binding in `sites/wrangler.jsonc`: dataset
   `levuche_page_stats` in production, `levuche_page_stats_dev` on the dev
   Worker. Cloudflare makes a dataset on its first write.
-- **What counts.** A GET by a person (`isCountedVisit`: a user agent that
-  isn't a search engine's, a link preview's or a headless browser's) of a
-  live site's page or written policy is one `view`, whether the page is
-  drawn, comes from the cache, or the browser's copy is still good (304).
-  A short link (`/go/<name>`) is one `click`, beside the click count in D1.
-- **What doesn't.** HEAD, robots and link previews, requests with no user
-  agent, `robots.txt`, `sitemap.xml`, the sharing picture, icons, redirects
-  (old handles, moved policies) and every page that says a site isn't
-  there, isn't live or has no such page.
-- **What a point holds** (`sites/src/stats.ts`): `index1` the site id;
-  `blob1` `view` or `click`; `blob2` the path (`/`, `/shop`, `/go/spring`);
-  `blob3` the country Cloudflare gives (`request.cf.country`, two letters,
-  or empty); `blob4` `phone`, `tablet` or `desktop` from the user agent;
-  `blob5` the referrer's host only (empty when there's none); `double1` the
-  live version number.
-- **What's never kept.** The visitor's IP, their full user agent, the query
-  string, the referrer's path or query, and nothing is set or read on the
+- **What counts.** A GET by a person (`isPerson` in `sites/src/stats.ts`:
+  `isCountedVisit` says the user agent isn't a search engine's, a link
+  preview's, a headless browser's or a script client's like `curl` or
+  `python-requests`, and no `Sec-Purpose`, `Purpose`, `X-Purpose` or
+  `X-Moz` header says prefetch, prerender or preview) of a live site's page
+  or written policy is one `view`, whether the page is drawn, comes from
+  the cache, or the browser's copy is still good (304). A short link
+  (`/go/<name>`) is one `click`, beside the click count in D1.
+- **Opted out (D5).** A request with `Sec-GPC: 1` or `DNT: 1` writes no
+  point at all. A short link still sends them on and its D1 total still
+  counts them, as before.
+- **What doesn't.** HEAD, robots and link previews, prefetches, scripts,
+  requests with no user agent, `robots.txt`, `sitemap.xml`, the sharing
+  picture, icons, redirects (old handles, moved policies) and every page
+  that says a site isn't there, isn't live or has no such page.
+- **What a point holds** (`sites/src/stats.ts`, schema v2, #456; the full
+  table is in [ANALYTICS.md](ANALYTICS.md) section 4): `index1` the site
+  id; `blob1` `view`, `click` or `link`; `blob2` the path; `blob3` the
+  country Cloudflare gives; `blob4` `phone`, `tablet` or `desktop`; `blob5`
+  the referrer's host only; `blob6` to `blob10` the five `utm_*` tags, read
+  in any case and cleaned by `cleanTag` (an email or a long id becomes
+  `(id)`); `blob11` the social app whose browser opened the page (`appOf`);
+  `blob12` the channel (`channelOf`: Levuche's `?lv=self` or `?lv=qr`
+  marker, then a tagged source, the app, the referrer, `direct`); `blob13`
+  which ad network's click id was there (`meta`, `google`, `tiktok`,
+  `microsoft`), never its value; `blob14` to `blob18` the link (key, block
+  type, target host, target path, label) for `link` and `click`; `blob19`
+  `get`, `ping` or `redirect`; `blob20` `2`; `double1` the live version;
+  `double2` reserved, `0`. Blobs 1 to 5 keep their v1 meaning, so older
+  rows still read.
+- **Levuche's markers** (`src/lib/visit-marks.ts`): the app's own links to a
+  creator's page (the sites list, Home, Publish) add `?lv=self`, so their
+  own visits are shown apart; Settings' short-link QR codes encode
+  `?lv=qr`, so a scan is told from a typed visit. Copy buttons keep the
+  plain address, and the cache key ignores the query, so tags never split
+  the cache.
+- **What's never kept.** The visitor's IP, their full user agent, query
+  parameters other than the five `utm_*` tags, an ad click id's value, the
+  referrer's path or query, and nothing is set or read on the
   visitor's device. The Worker's invocation logs stay off for the same
   reason.
 - **Safety.** No binding (local dev, tests) records nothing; a failed write

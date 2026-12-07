@@ -125,9 +125,15 @@ test('Publish is a sheet in the editor, and says "Update" after the first time',
   await sheet.getByLabel('What changed? (optional)').fill('First go');
   await sheet.getByRole('button', { name: 'Publish', exact: true }).click();
   await page.waitForURL(/[?&]done=published-1/);
-  await expect(
-    page.getByRole('region', { name: 'Your page is live' })
-  ).toBeVisible();
+  const liveNow = page.getByRole('region', { name: 'Your page is live' });
+  await expect(liveNow).toBeVisible();
+  // Opening it from here is the creator's own visit, kept out of their
+  // stats (#456); the address they copy stays plain.
+  const own = new URL(
+    (await liveNow.getByRole('link').first().getAttribute('href')) ?? ''
+  );
+  expect(own.searchParams.get('lv')).toBe('self');
+  await expect(liveNow).not.toContainText('lv=');
 
   // After that it's "Update your page", and it says when nothing changed.
   await page.goto(`/sites/${id}/edit`);
