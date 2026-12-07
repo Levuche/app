@@ -279,7 +279,9 @@ in the page's look, from its live version).
   `/order` of the page that put its item on sale (`sale_confirmations` in
   the seller's workspace); with none found, the order on a neutral page.
   The org's "Order page" setting in Buildbase's console must name
-  `https://levuche.page/order` for receipts to be sent.
+  `https://levuche.page/order` (production) or
+  `https://sites-dev.levuche.com/order` (development) for receipts to be
+  sent; the owner sets it in each environment (docs/SITES.md).
 - Every answer is `no-store`, `noindex` and `Referrer-Policy: no-referrer`:
   the query holds the token. Logs carry status codes only.
 

@@ -330,8 +330,14 @@ finished is said in words. It is served even while the page is paused, and
 never kept, listed or sent on as a referrer.
 
 For receipts to be sent, the org's **Order page** setting in Buildbase's
-console (Billing, Selling, Settings) must be `https://levuche.page/order`;
-the owner sets it there.
+console (Billing, Selling, Settings, "Your terms and policies") must name
+the receipt's address; the owner sets it there, in each environment:
+`https://levuche.page/order` in production, and
+`https://sites-dev.levuche.com/order` in development, where pages are at
+`sites-dev.levuche.com/<handle>` and the same route sends the buyer on.
+Until it is set, Buildbase sends no receipt; the return from checkout
+still lands on the order page. An agent can't set it: changing selling
+settings is the owner's.
 
 ## Forms
 
