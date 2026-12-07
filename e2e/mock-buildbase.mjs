@@ -17,6 +17,7 @@
 // - .../workspaces: list, create (409 for a name the creator already has),
 //   get, permissions/me and delete, for members only (403 otherwise), with
 //   the roles and permission set up in the Buildbase development environment.
+//   DELETE .../workspaces/<id>/users/<own id> leaves, except for the owner.
 // - POST /e2e/members { workspaceId, session, role } adds a teammate, as an
 //   accepted invitation would, or changes their role. DELETE /e2e/members
 //   { workspaceId, session } takes them off the team (#437). Test only.
@@ -549,6 +550,24 @@ createServer(async (req, res) => {
     const joined = workspaces.get(invitation.workspace._id);
     joined.roles.set(user.id, invitation.role);
     return send(res, 200, { workspace: joined.workspace });
+  }
+
+  // Leaving: a member removes themselves (#434, #441). The owner can't.
+  const [, leftId, leaverId] =
+    path.match(/\/workspaces\/([0-9a-f]{24})\/users\/([^/]+)$/) ?? [];
+  if (req.method === 'DELETE' && leftId) {
+    if (!user) return send(res, 401, { message: 'Session expired' });
+    const site = workspaces.get(leftId);
+    if (!site || !role(leftId, user))
+      return send(res, 403, { message: 'Not a member' });
+    if (leaverId !== user.id) return send(res, 403, { message: 'Not allowed' });
+    if (site.workspace.createdBy === user.id)
+      return send(res, 409, {
+        code: 'WORKSPACE_OWNER_CANNOT_LEAVE',
+        message: 'The owner cannot leave',
+      });
+    site.roles.delete(user.id);
+    return send(res, 200, { userId: user.id, workspace: site.workspace });
   }
 
   const [, id, rest = ''] =

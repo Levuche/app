@@ -281,10 +281,13 @@ what's my link. Visits and clicks join as a fourth with #27.
   **team** (#434: "N people" from `memberNames`, the person's role and what
   each role does, `SiteSettingButton tab="users"`: Buildbase's own members
   screen does invite, roles, remove, seats and invitations, themed by the
-  SDK's CSS, so don't rebuild it; then `leave-page.tsx`, `[data-leave-page]`,
-  for everyone but the owner: a Sheet, then `useSaaSWorkspaces().leaveWorkspace`,
-  since Buildbase's own Leave sits in its hidden danger zone; the owner
-  gets "delete it instead").
+  SDK's CSS, so don't rebuild it (its invitation list keeps answered ones,
+  so `ui.messages` in `buildbase-provider.tsx` heads it "Invitations"); then `leave-page.tsx`, `[data-leave-page]`,
+  for everyone but the owner: a Sheet, then the server action `leavePage`
+  (`leave-actions.ts`: `bb.users.remove` with their own id, then emails the
+  owner after the answer, `src/lib/team-email.ts`, #441), then
+  `rememberLeft` and `refreshWorkspaces()`, since Buildbase's own Leave sits
+  in its hidden danger zone; the owner gets "delete it instead").
   Then **More**, closed, holding
   `Part`s (`data-more`, h2): versions (`EarlierVersions`), private
   (`PrivateLink`, both in `versions.tsx`), tags (`TagLinksSetting`), search
@@ -338,8 +341,9 @@ what's my link. Visits and clicks join as a fourth with #27.
   page gets `sites/[workspaceId]/not-found.tsx`: `PageGone`
   (`src/components/pages-on.tsx`) says "You’re no longer on this page" only
   to a browser that had opened it (`RememberPageOn` in `site-tabs.tsx`,
-  kept in this browser alone), and a plain not-found to anyone else, so it
-  never tells who's on which page.
+  kept in this browser alone), "You left this page" where they left it
+  (`rememberLeft`, cleared when they're back on it), and a plain not-found
+  to anyone else, so it never tells who's on which page.
 - Making a page (`new/actions.ts`) redirects to the editor, not Home (#18).
   e2e `makeSite` helpers wait for `/edit` and then `goto` Home, so tests
   that start on Home keep working; new tests can stay in the editor.
