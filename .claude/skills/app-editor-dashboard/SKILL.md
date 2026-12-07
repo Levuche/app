@@ -25,6 +25,7 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | `…/policies/new`, `…/policies/[policyId]` | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | `new` redirects to Settings; a written policy's editor and versions   |
 | `/agents`                                 | `(app)/agents/{page,agent-settings,actions}.tsx`            | AI agents: Ask or Allow per group, what agents asked for (`agentsOn`) |
 | `/staff`, `/staff/reports/[id]`           | `(app)/staff/…`                                             | moderation (staff only)                                               |
+| `/staff/stats`                            | `(app)/staff/stats/{page,actions}.ts(x)`                    | growth view across pages, re-sum a day (staff only, #464)             |
 | `/report/[handle]`                        | `report/[handle]/…`                                         | public report form, no sign-in                                        |
 | `/draft/[token]`, `/preview`              |                                                             | private draft, sample page                                            |
 | `/help`, `/help/[guide]`                  | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                     |
@@ -200,6 +201,21 @@ encoder reaches the browser. Nothing is saved: every team member sees and
 copies them. Hooks: `[data-bio-link=<id>]`, `[data-bio-address]`,
 `[data-bio-qr]`, `[data-bio-custom]`, `[data-bio-hint=<tag>]`. The Stats
 empty state links here first. e2e: `e2e/bio-links.spec.ts`.
+
+## Growth (`/staff/stats`, #464)
+
+Staff only (`requireStaff()` in the page and again in `rerunRollup`); linked
+from `/staff` ("Growth"). `readStaffStats` (`src/lib/staff-stats.ts`) reads
+D1's `page_stats_daily` up to yesterday plus today's totals from Analytics
+Engine (`dailySql(…, 'all', …, { bySite: true })`), never deleted pages.
+Lists across pages go through `foldSmall` (D10: under 5 is "(other)",
+shown as "Others"). Activation is FUNNEL.md's (10 views and 1 link click
+within 7 days of the first publish), counted for pages first published in
+the range. Growing pages link to the live address only. "Sum a day again"
+runs `runRollup` for a day in the last 90 (Analytics Engine's keep).
+Hooks: `[data-growth-top] [data-stat]`, `[data-growth-days] [data-day]`,
+`[data-growing=<handle>]`, `[data-growth-list=<id>] [data-row]`,
+`[data-growth-through]`. e2e: `e2e/staff-stats.spec.ts`.
 
 ## Your pages (`/`, `src/app/(app)/page.tsx`)
 
