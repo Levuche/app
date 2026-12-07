@@ -183,15 +183,49 @@ test('a guest checkout answers an order, a page on the stand-in and a token', as
     400
   );
 
+  // Paid, the buyer goes back with the order and its token, as Buildbase
+  // sends them.
   assert.equal(
     selling.finishCheckout(order._id, true),
-    'http://localhost:3102/buy/done'
+    `http://localhost:3102/buy/done?order=${order._id}&token=${token}`
   );
   const paid = await read(token);
   fits('storefront.orders.get', paid, 200);
-  const body = paid.body as { paymentStatus: string; holdings: unknown[] };
+  const body = paid.body as {
+    paymentStatus: string;
+    holdings: {
+      _id: string;
+      content: { releases: { files: { _id: string }[] }[] };
+    }[];
+  };
   assert.equal(body.paymentStatus, 'paid');
   assert.equal(body.holdings.length, 1);
+
+  // A file it gives has a five-minute link; anything else is not found.
+  const grantId = body.holdings[0]._id;
+  const fileId = body.holdings[0].content.releases[0].files[0]._id;
+  const download = (with_: string, file = fileId) =>
+    call(
+      'POST',
+      `/api/v1/guest/${STAND_IN_ORG}/orders/${order._id}/downloads`,
+      {
+        headers: { 'x-order-token': with_ },
+        body: { grantId, fileId: file },
+      }
+    );
+  const link = await download(token);
+  fits('storefront.orders.downloads.create', link, 200);
+  assert.ok(
+    (link.body as { url: string }).url.startsWith(
+      `${HOST}/api/v1/downloads/${STAND_IN_ORG}`
+    )
+  );
+  fits('storefront.orders.downloads.create', await download('wrong'), 404);
+  fits(
+    'storefront.orders.downloads.create',
+    await download(token, '0'.repeat(24)),
+    404
+  );
 
   // The log says what was asked and how it was answered, never who asked.
   const calls = (

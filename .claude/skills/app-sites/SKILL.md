@@ -11,21 +11,22 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 
 ## Files
 
-| File                                  | Role                                                                                                              |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `sites/src/worker.ts`                 | `fetch` → `serve(...)`; on throw logs and returns `failed()`                                                      |
-| `serve.ts`                            | routing, state lookup, cache, headers; no React (`serve.test.ts`)                                                 |
-| `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                                                    |
-| `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS                                    |
-| `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`) |
-| `structured-data.ts`                  | JSON-LD in a live page's head (#321): `creatorJsonLd`, `socialAccounts` (`structured-data.test.ts`)               |
-| `stats.ts`                            | page view and click points for Analytics Engine (`PAGE_STATS`); `deviceClass`, `referrerHost`, `record`           |
-| `buy.ts`                              | `/buy/<section id>` (#190): `serveBuy`, `versionSales`; the pure checks are in `src/lib/selling/buy.ts`           |
-| `site.css`                            | Tailwind entry with explicit `@source` lines                                                                      |
-| `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                    |
-| `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                      |
-| `../src/lib/sharing.ts`               | titles, picture hash and path, link tagging; plain TS (`sharing.test.ts`)                                         |
-| `../src/components/share-picture.tsx` | the 1200×630 picture, inline styles only (satori)                                                                 |
+| File                                  | Role                                                                                                                            |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `sites/src/worker.ts`                 | `fetch` → `serve(...)`; on throw logs and returns `failed()`                                                                    |
+| `serve.ts`                            | routing, state lookup, cache, headers; no React (`serve.test.ts`)                                                               |
+| `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                                                                  |
+| `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS                                                  |
+| `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`)               |
+| `structured-data.ts`                  | JSON-LD in a live page's head (#321): `creatorJsonLd`, `socialAccounts` (`structured-data.test.ts`)                             |
+| `stats.ts`                            | page view and click points for Analytics Engine (`PAGE_STATS`); `deviceClass`, `referrerHost`, `record`                         |
+| `buy.ts`                              | `/buy/<section id>` (#190): `serveBuy`, `versionSales`; the pure checks are in `src/lib/selling/buy.ts`                         |
+| `order.ts`                            | `/order`, `/order/file` and levuche.page/order (#191): `serveOrder`, `serveApexOrder`; pure reads in `src/lib/selling/order.ts` |
+| `site.css`                            | Tailwind entry with explicit `@source` lines                                                                                    |
+| `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                                  |
+| `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                                    |
+| `../src/lib/sharing.ts`               | titles, picture hash and path, link tagging; plain TS (`sharing.test.ts`)                                                       |
+| `../src/components/share-picture.tsx` | the 1200×630 picture, inline styles only (satori)                                                                               |
 
 ## Request → page
 
@@ -249,6 +250,38 @@ held by `form-action`.
   (`allowedCheckout`, https, or http on localhost) is never followed.
 - Logs never carry the buyer's name or email. Buildbase limits guest
   checkouts per IP, so the Worker sends `X-Forwarded-For`.
+
+## The order page (#191)
+
+`<base>/order?order=&token=` is where Buildbase sends a buyer after paying
+(it adds both to `successUrl`) and where its receipt links. `serveOrder`
+(`sites/src/order.ts`) reads the guest order fresh each time with the token
+in the `x-order-token` header (never in Buildbase's address), and
+`render.order` draws `src/components/order-view.tsx` (ui's `OrderSummary`
+in the page's look, from its live version).
+
+- Served for any site status but deleted, before the live check: a paused
+  page still gives its buyers what they paid for.
+- The order's `seller.subject` must be this site's workspace, else it is
+  no order here (404). A wrong token or a link that can't be one is 404
+  too; Buildbase down is 503 with `Retry-After`.
+- `readOrderView` decides the standing (an open dispute first, then the
+  money, as Buildbase's `orderDisplayStatus`) and offers files only from
+  grants `available` now, from each grant's newest release. Refunded,
+  disputed and never-paid orders are said in words; while the checkout is
+  open, a `Refresh: 3` header reloads the page, with no script.
+- `/order/file?order=&token=&grant=&file=` asks Buildbase for a five-minute
+  link (storefront.orders.downloads.create) for a file the order offers now
+  and 303s to it, only when it is on Buildbase's own origin under
+  `/api/v1/downloads/`.
+- `levuche.page/order` (and the dev host's `/order`, which is why `order`
+  and `orders` are reserved handles) reads the order and 303s to the
+  `/order` of the page that put its item on sale (`sale_confirmations` in
+  the seller's workspace); with none found, the order on a neutral page.
+  The org's "Order page" setting in Buildbase's console must name
+  `https://levuche.page/order` for receipts to be sent.
+- Every answer is `no-store`, `noindex` and `Referrer-Policy: no-referrer`:
+  the query holds the token. Logs carry status codes only.
 
 ## Security
 
@@ -519,8 +552,9 @@ page starts using classes from a new app component, add that file to the
   `e2e/buy.spec.ts` runs in the buy-chromium, buy-firefox and buy-webkit
   projects (local runs only): it puts a section on sale straight in D1
   (version 2, `sale_confirmations`, `version_sales`, the pilot and the kill
-  switch on), then buys through `/buy` and the stand-in's checkout. On a
-  deployed preview both are skipped.
+  switch on), then buys through `/buy` and the stand-in's checkout, lands
+  on `/order` with the stand-in's order and token, and follows the
+  download to the stand-in's link. On a deployed preview both are skipped.
 - `e2e/every-section-live.spec.ts` adds every section in
   `get_section_catalog` through `/mcp`, publishes on the Publish screen and
   checks the live page and the editor preview draw the same sections, each

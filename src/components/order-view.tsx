@@ -1,0 +1,188 @@
+import {
+  isSafeHref,
+  OrderSummary,
+  SiteHeading,
+  SiteText,
+  type SiteTheme,
+} from '@levuche/ui';
+import type { ReactNode } from 'react';
+import { CreatorPage } from '@/components/creator-page';
+import { formatPrice } from '@/lib/billing';
+import {
+  type OrderLink,
+  type OrderView as Order,
+  orderFilePath,
+} from '@/lib/selling/order';
+import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
+
+const WORDS = BUYER_SELLING_WORDS.order;
+
+/** The words a standing puts in place of thanks and the receipt line. */
+function standingWords(order: Order): { title?: string; line?: string } {
+  const refunded = formatPrice(order.refunded);
+  switch (order.standing) {
+    case 'refunded':
+      return {
+        title: WORDS.refunded.title,
+        line: WORDS.refunded.body(refunded),
+      };
+    case 'partly-refunded':
+      return {
+        title: WORDS.partlyRefunded.title,
+        line: WORDS.partlyRefunded.body(refunded),
+      };
+    case 'disputed':
+      return { title: WORDS.disputed.title, line: WORDS.disputed.body };
+    default:
+      return {
+        line: order.email
+          ? WORDS.paid.line(shortNumber(order.id), order.email)
+          : undefined,
+      };
+  }
+}
+
+/** The order's number as the buyer reads it: the end of its id. */
+const shortNumber = (id: string) => id.slice(-8).toUpperCase();
+
+/** A plain page that says why there's no order to show. */
+function Said({
+  title,
+  body,
+  home,
+}: {
+  title: string;
+  body: string;
+  home?: string;
+}) {
+  return (
+    <section data-checkout="order" className="flex flex-col gap-3">
+      <SiteHeading as="h1" size="lg">
+        {title}
+      </SiteHeading>
+      <SiteText muted>{body}</SiteText>
+      {home ? (
+        <a
+          href={home}
+          className="text-site-link self-start text-sm font-semibold"
+        >
+          <span aria-hidden="true">← </span>
+          {BUYER_SELLING_WORDS.backToPage}
+        </a>
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * The order page (#191), at /order on a creator's page, in the page's
+ * look: @levuche/ui's OrderSummary for one guest order read by its token,
+ * with a download for each file the order gives now. No script: while
+ * the payment is confirming, the Worker's Refresh header reloads it.
+ * Refunds and disputes are said in place of thanks. With no order (a
+ * wrong link), or one never paid, it says so plainly.
+ */
+export function OrderView({
+  order,
+  link,
+  orderPath,
+  consent = false,
+  home,
+  theme,
+  footer,
+}: {
+  /** The order, or null when the link opens none. */
+  order: Order | null;
+  link: OrderLink | null;
+  /** The order page's own path on this address, such as "/order". */
+  orderPath: string;
+  /** The buyer ticked the EU box at /buy for this order. */
+  consent?: boolean;
+  /** The creator's page, for Back to the page; none on the neutral page. */
+  home?: string;
+  theme?: SiteTheme;
+  footer?: ReactNode;
+}) {
+  let body: ReactNode;
+  if (!order || !link)
+    body = (
+      <Said
+        title={WORDS.notFound.title}
+        body={WORDS.notFound.body}
+        home={home}
+      />
+    );
+  else if (order.standing === 'not-completed')
+    body = (
+      <Said
+        title={WORDS.notCompleted.title}
+        body={WORDS.notCompleted.body}
+        home={home}
+      />
+    );
+  else {
+    const said = standingWords(order);
+    const paid = order.standing !== 'confirming';
+    body = (
+      <div className="flex flex-col gap-5">
+        <OrderSummary
+          title={order.title || order.seller}
+          price={formatPrice(order.total)}
+          seller={order.seller}
+          state={order.standing === 'confirming' ? 'confirming' : 'paid'}
+          downloads={order.files.map((file) => ({
+            name: file.name,
+            href: orderFilePath(orderPath, link, file),
+          }))}
+          consentLine={consent ? WORDS.paid.waiverGiven : undefined}
+          backHref={home}
+          labels={{
+            confirming: WORDS.confirming.title,
+            confirmingHint: WORDS.confirming.body,
+            thanks: said.title ?? WORDS.paid.title,
+            download: `${WORDS.paid.download} {name}`,
+            receipt: said.line ?? '',
+            back: BUYER_SELLING_WORDS.backToPage,
+          }}
+        />
+        {paid && order.notes.length ? (
+          // Links and messages the order gives (ui#160 will draw every kind).
+          <ul
+            className="m-0 flex list-none flex-col gap-3 p-0"
+            data-order-notes
+          >
+            {order.notes.map((note, i) => (
+              <li key={i} className="flex flex-col gap-1">
+                {note.title ? (
+                  <p className="m-0 font-semibold">{note.title}</p>
+                ) : null}
+                {note.kind === 'link' ? (
+                  isSafeHref(note.text) ? (
+                    <a
+                      href={note.text}
+                      className="text-site-link font-semibold break-all underline underline-offset-2"
+                    >
+                      {note.text}
+                    </a>
+                  ) : null
+                ) : (
+                  <SiteText className="whitespace-pre-line">
+                    {note.text}
+                  </SiteText>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    );
+  }
+  return (
+    <CreatorPage
+      frame="column"
+      theme={theme}
+      footer={footer}
+      blocks={[{ id: 'order', kind: 'band', children: body }]}
+    />
+  );
+}

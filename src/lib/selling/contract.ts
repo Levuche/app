@@ -319,6 +319,66 @@ export const guestCheckout: Schema = {
 };
 
 /**
+ * One thing an order gives (HoldingView), as the order page reads it. Not
+ * described yet; Buildbase's docs and SDK name `_id`, `kind`, `state`
+ * (available, not_yet, expired or revoked) and `content`, there only while
+ * it is available. A file's content holds its releases and their files.
+ */
+export const holding: Schema = {
+  type: 'object',
+  required: ['_id', 'kind', 'state'],
+  properties: {
+    _id: id24,
+    kind: string,
+    state: {
+      type: 'string',
+      enum: ['available', 'not_yet', 'expired', 'revoked'],
+    },
+    title: stringOrNull,
+    itemTitle: stringOrNull,
+    content: {
+      type: ['object', 'null'],
+      properties: {
+        releases: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['_id', 'files'],
+            properties: {
+              _id: id24,
+              version: string,
+              publishedAt: stringOrNull,
+              files: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  required: ['_id', 'name'],
+                  properties: { _id: id24, name: string, size: integer },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+/**
+ * storefront.orders.downloads.create, 200. Not described yet; the
+ * description promises a `url` to GET /api/v1/downloads/{orgId} and its
+ * `expiresAt`.
+ */
+export const orderDownload: Schema = {
+  type: 'object',
+  required: ['url', 'expiresAt'],
+  properties: {
+    url: { type: 'string', pattern: '/api/v1/downloads/' },
+    expiresAt: string,
+  },
+};
+
+/**
  * The guest order read back by its token, 200. Not described yet; the
  * description promises the order with its `holdings` and `subscription`.
  */
@@ -327,7 +387,7 @@ export const guestOrder: Schema = {
   required: [...(order.required ?? []), 'holdings', 'subscription'],
   properties: {
     ...order.properties,
-    holdings: { type: 'array' },
+    holdings: { type: 'array', items: holding },
     subscription: { type: ['object', 'null'] },
   },
 };
@@ -441,6 +501,15 @@ export const OPERATIONS = {
       400: validationRefusal,
       404: commerceRefusal('ORDER_NOT_FOUND'),
       503: commerceRefusal('SELLING_UNAVAILABLE'),
+    },
+  },
+  'storefront.orders.downloads.create': {
+    path: 'POST /api/v1/guest/{orgId}/orders/{id}/downloads',
+    answers: {
+      200: orderDownload,
+      400: validationRefusal,
+      403: commerceRefusal('DOWNLOAD_LIMIT_REACHED'),
+      404: commerceRefusal('ORDER_NOT_FOUND', 'FILE_NOT_FOUND'),
     },
   },
   'workspaces.selling.list': {

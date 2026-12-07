@@ -571,6 +571,27 @@ export const BUYER_SELLING_WORDS = {
       waiverGiven:
         'You asked to download now, so the 14-day right to cancel no longer applies.',
     },
+    /** Not on a board yet (#191, 5 Dec): said plainly, in place of thanks. */
+    refunded: {
+      title: 'This order was refunded',
+      body: (amount: string) => `${amount} went back to how you paid.`,
+    },
+    partlyRefunded: {
+      title: 'Part of this order was refunded',
+      body: (amount: string) => `${amount} went back to how you paid.`,
+    },
+    disputed: {
+      title: 'This payment is disputed',
+      body: 'Your bank is looking into it. Your download stays here until it’s settled.',
+    },
+    notCompleted: {
+      title: 'This order wasn’t paid',
+      body: 'Nothing was charged. You can buy it again from the page.',
+    },
+    notFound: {
+      title: 'We can’t find that order',
+      body: 'Open the link in your receipt again, or ask the seller.',
+    },
   },
 } as const;
 

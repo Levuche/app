@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  orderFileOf,
+  orderFilePath,
+  orderLinkOf,
+  readOrderView,
+  standingOf,
+} from './order.ts';
+
+const ORDER = 'a'.repeat(24);
+const GRANT = 'b'.repeat(24);
+const FILE = 'c'.repeat(24);
+const TOKEN = 'd'.repeat(32);
+
+/** A guest order as Buildbase answers it, MADE UP. */
+const order = (extra: Record<string, unknown> = {}) => ({
+  _id: ORDER,
+  checkout: 'complete',
+  paymentStatus: 'paid',
+  buyer: { type: 'guest', id: null, email: 'buyer@example.com', name: 'B' },
+  seller: {
+    id: 'e'.repeat(24),
+    subject: { type: 'workspace', id: 'w1' },
+    displayName: 'Made-up seller',
+  },
+  currency: 'USD',
+  total: 1200,
+  refunded: 0,
+  dispute: null,
+  lines: [{ itemId: 'item-1', itemTitle: 'Made-up wallpapers' }],
+  holdings: [
+    {
+      _id: GRANT,
+      kind: 'file',
+      state: 'available',
+      title: 'Files',
+      content: {
+        releases: [
+          {
+            version: '1',
+            publishedAt: '2026-01-01T00:00:00Z',
+            files: [{ _id: 'f'.repeat(24), name: 'old.zip' }],
+          },
+          {
+            version: '2',
+            publishedAt: '2026-02-01T00:00:00Z',
+            files: [{ _id: FILE, name: 'wallpapers.zip' }],
+          },
+        ],
+      },
+    },
+  ],
+  ...extra,
+});
+
+test('a return or receipt link names one order and its token', () => {
+  const at = (query: string) =>
+    orderLinkOf(new URL(`https://mia.levuche.page/order${query}`));
+  assert.deepEqual(at(`?order=${ORDER}&token=${TOKEN}`), {
+    orderId: ORDER,
+    token: TOKEN,
+  });
+  assert.equal(at(`?order=${ORDER}`), null);
+  assert.equal(at(`?order=nope&token=${TOKEN}`), null);
+  assert.equal(at(`?order=${ORDER}&token=a b`), null);
+});
+
+test('where an order stands: an open dispute first, then the money', () => {
+  assert.equal(
+    standingOf({ checkout: 'open', paymentStatus: 'unpaid' }),
+    'confirming'
+  );
+  assert.equal(
+    standingOf({ checkout: 'expired', paymentStatus: 'unpaid' }),
+    'not-completed'
+  );
+  assert.equal(standingOf({ paymentStatus: 'paid' }), 'paid');
+  assert.equal(
+    standingOf({ paymentStatus: 'partially_refunded' }),
+    'partly-refunded'
+  );
+  assert.equal(standingOf({ paymentStatus: 'refunded' }), 'refunded');
+  assert.equal(
+    standingOf({ paymentStatus: 'paid', dispute: { closedAt: null } }),
+    'disputed'
+  );
+  assert.equal(
+    standingOf({
+      paymentStatus: 'paid',
+      dispute: { closedAt: '2026-01-01', outcome: 'won' },
+    }),
+    'paid'
+  );
+  assert.equal(
+    standingOf({
+      paymentStatus: 'paid',
+      dispute: { closedAt: '2026-01-01', outcome: 'lost' },
+    }),
+    'refunded'
+  );
+});
+
+test('a paid order offers the newest release’s files, in its own currency', () => {
+  const view = readOrderView(order());
+  assert.ok(view);
+  assert.equal(view.standing, 'paid');
+  assert.equal(view.title, 'Made-up wallpapers');
+  assert.equal(view.itemId, 'item-1');
+  assert.equal(view.seller, 'Made-up seller');
+  assert.equal(view.workspaceId, 'w1');
+  assert.deepEqual(view.total, { amount: 1200, currency: 'usd' });
+  assert.deepEqual(view.files, [
+    { grantId: GRANT, fileId: FILE, name: 'wallpapers.zip' },
+  ]);
+});
+
+test('nothing is offered before payment, or from a grant no longer available', () => {
+  assert.deepEqual(
+    readOrderView(order({ checkout: 'open', paymentStatus: 'unpaid' }))?.files,
+    []
+  );
+  const refunded = order({ paymentStatus: 'refunded', refunded: 1200 });
+  refunded.holdings[0].state = 'revoked';
+  assert.deepEqual(readOrderView(refunded)?.files, []);
+  // A disputed download stays until the dispute is lost.
+  assert.equal(
+    readOrderView(order({ dispute: { closedAt: null } }))?.files.length,
+    1
+  );
+});
+
+test('links and messages are passed on; anything else is not an order', () => {
+  const view = readOrderView(
+    order({
+      holdings: [
+        {
+          _id: 'x',
+          kind: 'link',
+          state: 'available',
+          title: 'Join',
+          content: { url: 'https://example.com/a' },
+        },
+        {
+          _id: 'y',
+          kind: 'message',
+          state: 'not_yet',
+          title: 'Later',
+          content: null,
+        },
+      ],
+    })
+  );
+  assert.deepEqual(view?.notes, [
+    { kind: 'link', title: 'Join', text: 'https://example.com/a' },
+  ]);
+  assert.equal(readOrderView(null), null);
+  assert.equal(readOrderView({ _id: 'nope', currency: 'usd' }), null);
+});
+
+test('a download address carries the order, its token, the grant and the file', () => {
+  const path = orderFilePath(
+    '/order',
+    { orderId: ORDER, token: TOKEN },
+    { grantId: GRANT, fileId: FILE }
+  );
+  const url = new URL(`https://mia.levuche.page${path}`);
+  assert.equal(url.pathname, '/order/file');
+  assert.deepEqual(orderLinkOf(url), { orderId: ORDER, token: TOKEN });
+  assert.deepEqual(orderFileOf(url), { grantId: GRANT, fileId: FILE });
+  assert.equal(orderFileOf(new URL('https://x/order/file?grant=1')), null);
+});

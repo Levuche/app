@@ -122,10 +122,37 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page).toHaveURL(buyUrl);
 
-  // Paying goes on to the page's order address (#191 draws it).
+  // Paying goes on to the page's order page (#191), read by the token
+  // Buildbase adds: what was bought, from whom, and its download.
   await press(page);
   await page.getByRole('button', { name: 'Pay' }).click();
-  await expect(page).toHaveURL(`${pageUrl}/order`);
+  await expect(page).toHaveURL(
+    new RegExp(`^${pageUrl}/order\\?order=[a-f0-9]{24}&token=\\w+$`)
+  );
+  await expect(main).toContainText('Thanks, it’s yours');
+  await expect(main).toContainText('Test seller');
+  await expect(main).toContainText('$12.00');
+  const download = page.getByRole('link', {
+    name: 'Download test-wallpapers.zip',
+  });
+  await expect(download).toBeVisible();
+  await expectNoA11yViolations(page);
+  // The download goes on to Buildbase's five-minute link.
+  const href = await download.getAttribute('href');
+  const file = await request.get(new URL(href!, page.url()).href, {
+    maxRedirects: 0,
+  });
+  expect(file.status()).toBe(303);
+  expect(file.headers()['location']).toMatch(
+    /^http:\/\/localhost:3101\/api\/v1\/downloads\//
+  );
+  // The same page, with a wrong token, finds no order.
+  const wrong = new URL(page.url());
+  wrong.searchParams.set('token', 'not-the-token');
+  await page.goto(wrong.href);
+  await expect(
+    page.getByRole('heading', { name: 'We can’t find that order' })
+  ).toBeVisible();
 
   // The price changes in Buildbase: the page sells at neither price until
   // the creator confirms the new one.
