@@ -259,6 +259,16 @@ CSP, and keep it true in the same pull request.
   them on an address a creator copies.
 - Webmail hosts (`mail.google.com`) are matched before search, or they'd
   read as `search`.
+- Link pings (#457): `addPings` in `sites/src/pings.ts` scans our own
+  React markup (HTMLRewriter doesn't run under `node --test`). Every draw
+  goes through `draw()` in `serve.ts`, which returns the page and its link
+  table; never call `render.page` elsewhere or the table and page drift.
+  Block ids are cased (uuids, `b_7Kq2`) but `locate` lowercases the path,
+  so `countPing` reads the key from `url.pathname`, not `site.path`.
+- Playwright sees a ping's request (`resourceType() === 'ping'`) but not
+  its response; e2e checks the request, then posts it again for the 204.
+- The footer wrapper's `data-page-footer` (`creator-page.tsx`) and ui's
+  `data-grid-block` are contracts with `pings.ts` (ui#233): don't rename.
 - Binding `PAGE_STATS` in `sites/wrangler.jsonc`: dataset
   `levuche_page_stats`, and `levuche_page_stats_dev` under `env.dev`
   (bindings aren't inheritable, so env.dev repeats it). Cloudflare makes

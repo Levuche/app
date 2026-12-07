@@ -1,7 +1,8 @@
 # Two-way analytics on creator pages
 
 **Status:** being built (6 Dec 2026): app#456 and app#458 (schema v2,
-visit sources, short-link sources and QR scans) are in code; see each
+visit sources, short-link sources and QR scans) and app#457 (link pings)
+are in code; see each
 issue's pull request for the rest. Parent issue
 [app#455](https://github.com/Levuche/app/issues/455), 13 child issues.
 This file is the whole plan, so an agent or a person with no other context

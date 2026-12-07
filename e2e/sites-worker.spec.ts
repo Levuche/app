@@ -122,6 +122,64 @@ test('a live page’s section titles are h2 under the profile’s h1 (#287)', as
   expect(html).toMatch(/<h2[^>]*>(?:(?!<\/h2>).)*Riverside studio/s);
 });
 
+test('a live page’s links carry a ping, and pressing one sends it home (#457)', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const { handle } = await livePage(page, request, 'Pinged links');
+
+  const live = await request.get(`${SITES}/${handle}`);
+  const csp = live.headers()['content-security-policy'] ?? '';
+  expect(csp).toContain("connect-src 'self'");
+  expect(csp).not.toContain('script-src');
+  const html = await live.text();
+  // The footer's own links, keyed by their slot, under the page's path.
+  expect(html).toContain(`ping="/${handle}/_c/1/footer.made_with"`);
+  expect(html).toContain(`ping="/${handle}/_c/1/footer.report"`);
+
+  // A visitor presses "Made with Levuche": the browser posts the ping to
+  // the page's own address, and the Worker answers 204.
+  await page.context().clearCookies();
+  await page.route(/levuche\.com/, (route) =>
+    route.fulfill({ status: 200, body: 'website' })
+  );
+  await page.goto(`${SITES}/${handle}`);
+  const pinged = page.waitForRequest(
+    (sent) =>
+      sent.url().includes(`/${handle}/_c/1/footer.made_with`) &&
+      sent.method() === 'POST'
+  );
+  await page.getByRole('link', { name: 'Made with Levuche' }).click();
+  const ping = await pinged;
+  expect(ping.resourceType()).toBe('ping');
+  expect(ping.postData()).toBe('PING');
+  // The page still went where the link said, with no hop through Levuche.
+  await expect(page).toHaveURL(
+    /^https:\/\/levuche\.com\/\?utm_source=levuche_page/
+  );
+
+  // The Worker answers such a ping 204, never kept. (Playwright doesn't
+  // report a ping's answer, so it's sent again here as the browser did.)
+  const answer = await request.post(ping.url(), {
+    data: 'PING',
+    headers: {
+      'Content-Type': 'text/ping',
+      'Ping-From': `${SITES}/${handle}`,
+      'Ping-To': 'https://levuche.com/',
+    },
+  });
+  expect(answer.status()).toBe(204);
+  expect(answer.headers()['cache-control']).toContain('no-store');
+
+  // A ping that isn't one is answered the same, and nothing else happens.
+  const fake = await request.post(`${SITES}/${handle}/_c/1/nothing.0`, {
+    data: 'PING',
+    headers: { 'Ping-From': 'https://evil.example/' },
+  });
+  expect(fake.status()).toBe(204);
+});
+
 test('links to other sites carry the page’s tags, with its handle and section (#459)', async ({
   page,
   request,

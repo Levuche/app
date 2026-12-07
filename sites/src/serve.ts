@@ -44,9 +44,14 @@ import {
   sitemapXml,
 } from './visitor.ts';
 import { sitePrice, type PriceConfig } from './price.ts';
+import { addPings, pingTarget, type LinkTable } from './pings.ts';
 import {
+  countryOf,
+  isCounted,
   isPerson,
+  NO_SOURCE,
   optedOut,
+  pingOff,
   record,
   targetParts,
   type StatsDataset,
@@ -78,6 +83,11 @@ export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv {
    * Missing in local dev and tests, where nothing is recorded.
    */
   PAGE_STATS?: StatsDataset;
+  /**
+   * Countries where link pings are off (D9, #457): comma-separated codes,
+   * such as "DE,AT". Empty by default; set as a Worker var, no code change.
+   */
+  STATS_PING_OFF?: string;
 }
 
 const DEFAULT_APP = 'https://app.levuche.com';
@@ -429,7 +439,10 @@ export async function serve(
   later: (work: Promise<unknown>) => void = () => undefined
 ): Promise<Response> {
   const head = request.method === 'HEAD';
-  // A form section's send (C7) is the one POST a site takes.
+  // A link's ping (#457) always gets 204; a form section's send (C7) is
+  // the only other POST a site takes.
+  if (request.method === 'POST' && isPingAddress(request.url))
+    return countPing(request, env, render, cache);
   const post =
     request.method === 'POST' && formBlockId(new URL(request.url)) !== null;
   if (request.method !== 'GET' && !head && !post)
@@ -862,11 +875,13 @@ export async function serve(
 
   // Each version is drawn once per data centre and browser kind, then kept:
   // a publish or a rollback changes the version, so the old copy is never
-  // asked for again. Hiding the site from search gets its own copy.
+  // asked for again. Hiding the site from search gets its own copy, and so
+  // does a visitor from a country where link pings are off (D9).
   // A visitor with page states (C14) gets the copy drawn for those states,
   // which is theirs alone: never kept by anyone between them and the site.
+  const noPings = pingOff(env.STATS_PING_OFF, countryOf(request));
   const stateTag = states.length ? `-s${[...states].sort().join('.')}` : '';
-  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
+  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${noPings ? '-np' : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
   const pageHeaders = headers(env, 'text/html; charset=utf-8', {
     'Cache-Control': states.length
       ? 'private, max-age=0, must-revalidate'
@@ -919,7 +934,7 @@ export async function serve(
       )
     : [];
   const key = new Request(
-    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
+    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${noPings ? '&np=1' : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
   );
   const kept = fresh ? undefined : await cache?.match(key);
   if (kept) {
@@ -930,67 +945,27 @@ export async function serve(
     return answer(await kept.text(), kept.status, pageHeaders);
   }
 
-  const [snapshot, policies] = await Promise.all([
-    versionSnapshot(env.DB, live.siteId, version),
-    pinnedPolicies(env.DB, live.siteId, version),
-  ]);
-  if (!snapshot) return missing('no-page');
-  const page = snapshot.pages.find((one) => one.path === site.path);
-  // A page's address comes first; a policy can't take one (#10).
-  const policy = page
-    ? undefined
-    : policies.find((one) => site.path && one.slug === site.path);
-  if (!page && !policy) {
-    // A policy whose address changed keeps its old one, sending visitors on.
-    const moved = site.path
-      ? await movedPolicy(env.DB, live.siteId, version, site.path)
-      : null;
-    if (moved)
-      return new Response(null, {
-        status: 301,
-        headers: headers(env, 'text/plain', {
-          Location: `${site.base}/${moved}`,
-          'Cache-Control': 'public, max-age=300',
-        }),
-      });
-    return missing('no-page');
-  }
-
-  const [picture, look] = await Promise.all([
-    sitePicture(snapshot, site, page),
-    pageLook(snapshot, site),
-  ]);
-  const unlisted = (page?.hidden ?? false) || hidden;
-  const sharePicture = `${site.base}/${sharePicturePath(picture!.hash, picture!.card)}`;
-  const html = page
-    ? await render.page({
-        site,
-        page,
-        snapshot,
-        inApp,
-        url: url.href,
-        app,
-        website,
-        noindex: unlisted || fresh,
-        sharePicture,
-        policies,
-        form: sentForm ? { blockId: sentForm, status: 'sent' } : null,
-        states: keptStates,
-        look,
-      })
-    : await render.policy({
-        site,
-        policy: policy!,
-        snapshot,
-        inApp,
-        app,
-        website,
-        noindex: unlisted,
-        sharePicture,
-        policies,
-        look,
-      });
-  if (fresh && page)
+  const drawn = await draw(env, render, site, live.siteId, version, {
+    inApp,
+    url: url.href,
+    app,
+    website,
+    hidden,
+    pings: !noPings,
+    sentForm,
+    states: keptStates,
+  });
+  if (!drawn) return missing('no-page');
+  if ('moved' in drawn)
+    return new Response(null, {
+      status: 301,
+      headers: headers(env, 'text/plain', {
+        Location: `${site.base}/${drawn.moved}`,
+        'Cache-Control': 'public, max-age=300',
+      }),
+    });
+  const { html, unlisted } = drawn;
+  if (fresh && drawn.page)
     return answer(
       html,
       200,
@@ -999,6 +974,14 @@ export async function serve(
         'X-Robots-Tag': 'noindex',
       })
     );
+  await keepLinks(
+    cache,
+    site,
+    version,
+    drawn.links,
+    env.BUILD_ID ?? 'dev',
+    keptStates.length > 0
+  );
   if (unlisted && !noindex) pageHeaders.set('X-Robots-Tag', 'noindex');
   await cache?.put(
     key,
@@ -1013,4 +996,232 @@ export async function serve(
   pageHeaders.set('X-Levuche-Cache', 'miss');
   if (counted) record(env.PAGE_STATS, 'view', request, visit);
   return answer(html, 200, pageHeaders);
+}
+
+/**
+ * A version's page or written policy, drawn, with a ping on each link in a
+ * section or the footer (#457) unless `pings` is false, and the table of
+ * what each link's key is. `moved` names a policy's new address; null is
+ * no such page.
+ */
+async function draw(
+  env: SitesEnv,
+  render: Renderer,
+  site: Located,
+  siteId: string,
+  version: number,
+  how: {
+    inApp: InApp;
+    url: string;
+    app: string;
+    website: string;
+    hidden: boolean;
+    pings: boolean;
+    /** The form section just sent (C7): its thank-you is drawn. */
+    sentForm?: string | null;
+    /** The visitor's page states (C14). */
+    states?: readonly string[];
+  }
+): Promise<
+  | { html: string; unlisted: boolean; page: boolean; links: LinkTable }
+  | { moved: string }
+  | null
+> {
+  const [snapshot, policies] = await Promise.all([
+    versionSnapshot(env.DB, siteId, version),
+    pinnedPolicies(env.DB, siteId, version),
+  ]);
+  if (!snapshot) return null;
+  const page = snapshot.pages.find((one) => one.path === site.path);
+  // A page's address comes first; a policy can't take one (#10).
+  const policy = page
+    ? undefined
+    : policies.find((one) => site.path && one.slug === site.path);
+  if (!page && !policy) {
+    // A policy whose address changed keeps its old one, sending visitors on.
+    const moved = site.path
+      ? await movedPolicy(env.DB, siteId, version, site.path)
+      : null;
+    return moved ? { moved } : null;
+  }
+
+  const [picture, look] = await Promise.all([
+    sitePicture(snapshot, site, page),
+    pageLook(snapshot, site),
+  ]);
+  const unlisted = (page?.hidden ?? false) || how.hidden;
+  const sharePicture = `${site.base}/${sharePicturePath(picture!.hash, picture!.card)}`;
+  const common = {
+    site,
+    snapshot,
+    inApp: how.inApp,
+    app: how.app,
+    website: how.website,
+    noindex: unlisted,
+    sharePicture,
+    policies,
+    look,
+  };
+  const sentForm = how.sentForm ?? null;
+  const drawn = page
+    ? await render.page({
+        ...common,
+        page,
+        url: how.url,
+        noindex: unlisted || sentForm !== null,
+        form: sentForm ? { blockId: sentForm, status: 'sent' } : null,
+        states: how.states ?? [],
+      })
+    : await render.policy({ ...common, policy: policy! });
+  const blockTypes: Record<string, string> = page
+    ? Object.fromEntries(page.blocks.map((block) => [block.id, block.type]))
+    : { policy: 'policy' };
+  const { html, links } = addPings(drawn, {
+    version,
+    base: site.base,
+    blockTypes,
+    pings: how.pings,
+  });
+  return { html, unlisted, page: Boolean(page), links };
+}
+
+/** Where a version's link table for one page is kept, beside the page. */
+const linksKey = (site: Located, version: number, path: string, build = '') =>
+  new Request(
+    `https://cache.levuche.invalid/${site.handle}/v${version}/${path}?links=1&build=${build}`
+  );
+
+async function keepLinks(
+  cache: Cache | undefined,
+  site: Located,
+  version: number,
+  links: LinkTable,
+  build?: string,
+  merge = false
+) {
+  const key = linksKey(site, version, site.path, build);
+  // A copy drawn for page states (C14) can show sections the plain copy
+  // hides: its keys join the table rather than replace it.
+  const before =
+    merge && cache
+      ? ((await cache
+          .match(key)
+          .then((kept) => kept?.json())
+          .catch(() => null)) as LinkTable | null)
+      : null;
+  await cache
+    ?.put(
+      key,
+      new Response(JSON.stringify({ ...before, ...links }), {
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'public, max-age=86400',
+        },
+      })
+    )
+    .catch(() => undefined);
+}
+
+/** A ping's address: `…/_c/<version>/<key>` at the end of the path. */
+const PING_ADDRESS = /\/_c\/(\d{1,9})\/([^/?#]+)$/;
+const isPingAddress = (address: string) =>
+  PING_ADDRESS.test(new URL(address).pathname);
+
+/** Nothing to say, never kept: every ping gets this, counted or not. */
+const pinged = (env: SitesEnv) =>
+  new Response(null, {
+    status: 204,
+    headers: headers(env, 'text/plain', {
+      ...NO_CACHE,
+      'X-Robots-Tag': 'noindex',
+    }),
+  });
+
+/**
+ * `POST /_c/<version>/<key>`, a link's ping (#457). Counted only when the
+ * body is PING, Ping-From is a page on the same host, the site is live,
+ * the key is in that version's link table, and the visitor counts (a
+ * person, not opted out, not from a country where pings are off). The
+ * answer is always 204 with no-store: never an error page or a redirect.
+ */
+async function countPing(
+  request: Request,
+  env: SitesEnv,
+  render: Renderer,
+  cache?: Cache
+): Promise<Response> {
+  try {
+    const url = new URL(request.url);
+    const match = PING_ADDRESS.exec(url.pathname);
+    const target = match && pingTarget(`_c/${match[1]}/${match[2]}`);
+    if (!target) return pinged(env);
+    if (!isCounted(request)) return pinged(env);
+    if (pingOff(env.STATS_PING_OFF, countryOf(request))) return pinged(env);
+    const length = Number(request.headers.get('Content-Length') ?? '0');
+    if (length > 64) return pinged(env);
+    if ((await request.text()).trim() !== 'PING') return pinged(env);
+    let from: URL;
+    try {
+      from = new URL(request.headers.get('Ping-From') ?? '');
+    } catch {
+      return pinged(env);
+    }
+    if (from.host !== url.host) return pinged(env);
+    const site = locate(from, env);
+    const here = locate(url, env);
+    if (!site || !here || site.handle !== here.handle) return pinged(env);
+    const state = await findSite(env.DB, site.handle);
+    if (
+      state.kind !== 'site' ||
+      state.status !== 'live' ||
+      state.liveVersion === null ||
+      target.version > state.liveVersion
+    )
+      return pinged(env);
+
+    const build = env.BUILD_ID ?? 'dev';
+    const kept = await cache?.match(
+      linksKey(site, target.version, site.path, build)
+    );
+    let links: LinkTable | null = kept
+      ? ((await kept.json().catch(() => null)) as LinkTable | null)
+      : null;
+    if (!links) {
+      // An older version, or a data centre that hasn't drawn it: draw it.
+      const drawn = await draw(
+        env,
+        render,
+        site,
+        state.siteId,
+        target.version,
+        {
+          inApp: null,
+          url: from.href,
+          app: appUrl(env),
+          website: websiteUrl(env),
+          hidden: state.hideFromSearch,
+          pings: true,
+        }
+      );
+      if (!drawn || 'moved' in drawn) return pinged(env);
+      links = drawn.links;
+      await keepLinks(cache, site, target.version, links, build);
+    }
+    const entry = Object.hasOwn(links, target.key) ? links[target.key] : null;
+    if (!entry) return pinged(env);
+    record(
+      env.PAGE_STATS,
+      'link',
+      request,
+      { siteId: state.siteId, path: site.path, version: target.version },
+      {
+        by: 'ping',
+        source: NO_SOURCE,
+        link: { key: target.key, ...entry },
+      }
+    );
+  } catch (error) {
+    console.error('A link press was not counted', error);
+  }
+  return pinged(env);
 }

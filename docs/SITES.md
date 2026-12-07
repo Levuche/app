@@ -434,6 +434,29 @@ planned in [ANALYTICS.md](ANALYTICS.md) (parent #455).
   `?lv=qr`, so a scan is told from a typed visit. Copy buttons keep the
   plain address, and the cache key ignores the query, so tags never split
   the cache.
+- **Link presses** (#457, `sites/src/pings.ts`). When the Worker draws a
+  version it adds `ping="/_c/<version>/<key>"` to every link inside a
+  section (`data-grid-block` from ui's `SiteGrid`, `data-page-block` from
+  the column frame) or the footer (`data-page-footer` in `CreatorPage`).
+  A section's key is `<block id>.<n>`, `n` counting its links from 0; a
+  footer link's is `footer.<slot>` (`made_with`, `logo`, `terms`,
+  `privacy`, `cookies`, `report` from `levucheLink`'s `utm_campaign`,
+  `policy.<path>` for the creator's policies, `link.<n>` for their other
+  links). `#` jumps and the open-in-browser bar get none. A table of keys
+  (block type, target host and path, label up to 100 characters) is kept
+  in the Cache API beside the page, and drawn again on a miss. The browser
+  posts `PING` to that address when the link is followed; the Worker writes
+  one `link` point only when `Ping-From` is a page of the same site on the
+  same host, the site is live, the version is published and the key is in
+  its table, and the visitor counts (`isCounted`, and their country isn't
+  in `STATS_PING_OFF`). Every answer is `204` with `no-store`. The CSP
+  gains `connect-src 'self'` for it; there is still no `script-src`.
+  Firefox (off by default), Brave and uBlock Origin's default don't send
+  pings, so presses undercount by a few percent; short links stay exact.
+- **`STATS_PING_OFF`** (D9): a Worker var in `sites/wrangler.jsonc`, empty
+  (on everywhere). Set it to country codes, such as `DE,AT`, and visitors
+  there get a copy of the page with no pings (cache key `&np=1`, its own
+  ETag) and their pings count nothing; views still count.
 - **What's never kept.** The visitor's IP, their full user agent, query
   parameters other than the five `utm_*` tags, an ad click id's value, the
   referrer's path or query, and nothing is set or read on the

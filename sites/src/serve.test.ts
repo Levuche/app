@@ -1474,6 +1474,222 @@ test('a short link says where its click came from, and a QR scan is told apart (
   assert.equal((await links.list(site.id))[0]?.clicks, 4);
 });
 
+/** A renderer that draws each block as a section with one link, and a footer. */
+const linking: Renderer & { drawn: number } = {
+  ...renderer,
+  drawn: 0,
+  page({ page, site }) {
+    linking.drawn += 1;
+    return `<main>${page.blocks
+      .map(
+        (block) =>
+          `<div data-page-block="${block.id}"><a href="https://shop.example/${block.id}?q=1">Go ${block.type}</a></div>`
+      )
+      .join(
+        ''
+      )}</main><div data-page-footer=""><a href="${site.base}/privacy">Privacy</a></div>`;
+  },
+};
+
+test('a drawn page has a ping on each section’s links, and the CSP lets it go home (#457)', async () => {
+  const { store, site } = await liveSite('ws-pings', 'pings-here');
+  const blocks = (await store.get(site.id))!;
+  const cache = memoryCache();
+  const response = await serve(
+    visitor('https://pings-here.levuche.page/', {
+      headers: { 'User-Agent': IPHONE },
+    }),
+    env,
+    linking,
+    cache
+  );
+  const html = await response.text();
+  const pings = [...html.matchAll(/ping="([^"]*)"/g)].map((m) => m[1]);
+  assert.ok(pings.length >= 2);
+  assert.ok(
+    pings.every((one) => /^\/_c\/1\/[\w-]+\.\d+$|^\/_c\/1\/footer\./.test(one))
+  );
+  assert.ok(pings.includes('/_c/1/footer.policy.privacy'));
+  assert.ok(blocks);
+
+  const csp = response.headers.get('Content-Security-Policy') ?? '';
+  assert.match(csp, /connect-src 'self'/);
+  assert.match(csp, /default-src 'none'/);
+  assert.doesNotMatch(csp, /script-src/);
+  assert.equal(response.headers.get('Set-Cookie'), null);
+});
+
+test('a ping is counted once, with the link’s fields, and always answered 204', async () => {
+  const { site } = await liveSite('ws-ping-count', 'press-here');
+  const stats = statsDataset();
+  const withStats = { ...env, PAGE_STATS: stats };
+  const cache = memoryCache();
+  const home = 'https://press-here.levuche.page/';
+  // Draw the page once, so the link table is kept beside it.
+  const html = await (
+    await serve(
+      visitor(home, { headers: { 'User-Agent': IPHONE } }),
+      withStats,
+      linking,
+      cache
+    )
+  ).text();
+  const first = /ping="([^"]*)"/.exec(html)![1];
+  const key = first.split('/').at(-1)!;
+  stats.points.length = 0;
+
+  const ping = (
+    path: string,
+    init: {
+      method?: string;
+      body?: string;
+      headers?: Record<string, string>;
+    } = {},
+    country = 'GB',
+    over: Partial<SitesEnv> = {}
+  ) =>
+    serve(
+      visitor(
+        `https://press-here.levuche.page${path}`,
+        {
+          method: init.method ?? 'POST',
+          body: init.method === 'GET' ? undefined : (init.body ?? 'PING'),
+          headers: {
+            'User-Agent': IPHONE,
+            'Ping-From': home,
+            'Ping-To': 'https://shop.example/x',
+            ...init.headers,
+          },
+        },
+        country
+      ),
+      { ...withStats, ...over },
+      linking,
+      cache
+    );
+
+  const good = await ping(first);
+  assert.equal(good.status, 204);
+  assert.equal(good.headers.get('Cache-Control'), 'no-store');
+  assert.equal(stats.points.length, 1);
+  const blobs = stats.points[0].blobs!;
+  assert.deepEqual(stats.points[0].indexes, [site.id]);
+  assert.equal(blobs[0], 'link');
+  assert.equal(blobs[1], '/');
+  assert.equal(blobs[2], 'GB');
+  assert.equal(blobs[3], 'phone');
+  assert.equal(blobs[13], key);
+  assert.equal(blobs[15], 'shop.example');
+  assert.equal(blobs[16], `/${key.split('.')[0]}`);
+  assert.match(blobs[17], /^Go /);
+  assert.equal(blobs[18], 'ping');
+  assert.equal(blobs[19], '2');
+  assert.deepEqual(stats.points[0].doubles, [1, 0]);
+  assert.ok(!JSON.stringify(stats.points).includes('q=1'));
+
+  // Nothing counted, and still 204, for each of these.
+  const nothing: [string, Parameters<typeof ping>][] = [
+    ['wrong body', [first, { body: 'HELLO' }]],
+    ['no Ping-From', [first, { headers: { 'Ping-From': '' } }]],
+    [
+      'another host',
+      [first, { headers: { 'Ping-From': 'https://evil.example/' } }],
+    ],
+    [
+      'another Levuche page',
+      [first, { headers: { 'Ping-From': 'https://other.levuche.page/' } }],
+    ],
+    ['unknown key', ['/_c/1/nothing.9']],
+    ['a key that isn’t one', ['/_c/1/bad']],
+    ['a version not published', ['/_c/9/' + key]],
+    [
+      'a robot',
+      [
+        first,
+        {
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1)' },
+        },
+      ],
+    ],
+    ['a prefetch', [first, { headers: { 'Sec-Purpose': 'prefetch' } }]],
+    ['a script', [first, { headers: { 'User-Agent': 'curl/8.7.1' } }]],
+    ['GPC', [first, { headers: { 'Sec-GPC': '1' } }]],
+    ['DNT', [first, { headers: { DNT: '1' } }]],
+    ['pings off for DE', [first, {}, 'DE', { STATS_PING_OFF: 'DE, AT' }]],
+  ];
+  for (const [why, args] of nothing) {
+    const answer = await ping(...args);
+    assert.equal(answer.status, 204, why);
+    assert.equal(stats.points.length, 1, why);
+  }
+  // A GET of a ping address is no ping: it's a page the site doesn't have.
+  const get = await ping(first, { method: 'GET', body: undefined });
+  assert.notEqual(get.status, 200);
+  assert.equal(stats.points.length, 1);
+
+  // A data centre with no table draws it, then counts.
+  const drawnBefore = linking.drawn;
+  const fresh = await serve(
+    visitor(`https://press-here.levuche.page${first}`, {
+      method: 'POST',
+      body: 'PING',
+      headers: { 'User-Agent': IPHONE, 'Ping-From': home },
+    }),
+    withStats,
+    linking,
+    memoryCache()
+  );
+  assert.equal(fresh.status, 204);
+  assert.equal(linking.drawn, drawnBefore + 1);
+  assert.equal(stats.points.length, 2);
+});
+
+test('a page taken offline counts no ping', async () => {
+  const { store, site } = await liveSite('ws-ping-off', 'press-off');
+  const stats = statsDataset();
+  await store.setOffline(site.id, true);
+  const answer = await serve(
+    visitor('https://press-off.levuche.page/_c/1/links.0', {
+      method: 'POST',
+      body: 'PING',
+      headers: {
+        'User-Agent': IPHONE,
+        'Ping-From': 'https://press-off.levuche.page/',
+      },
+    }),
+    { ...env, PAGE_STATS: stats },
+    linking
+  );
+  assert.equal(answer.status, 204);
+  assert.equal(stats.points.length, 0);
+});
+
+test('a visitor from a country with pings off gets a page with none, kept apart (D9)', async () => {
+  await liveSite('ws-ping-country', 'no-pings-de');
+  const cache = memoryCache();
+  const withVar = { ...env, STATS_PING_OFF: 'DE' };
+  const at = (country: string) =>
+    serve(
+      visitor(
+        'https://no-pings-de.levuche.page/',
+        { headers: { 'User-Agent': IPHONE } },
+        country
+      ),
+      withVar,
+      linking,
+      cache
+    );
+  const de = await at('DE');
+  assert.doesNotMatch(await de.text(), /ping=/);
+  const gb = await at('GB');
+  assert.match(await gb.text(), /ping=/);
+  // Each from its own copy, both kept.
+  assert.equal((await at('DE')).headers.get('X-Levuche-Cache'), 'hit');
+  const again = await at('DE');
+  assert.doesNotMatch(await again.text(), /ping=/);
+  assert.notEqual(de.headers.get('ETag'), gb.headers.get('ETag'));
+});
+
 /** A live site whose home page has a form section, and that section's id. */
 async function formSite(handle: string, props: Record<string, unknown>) {
   const store = siteStore(env.DB, { workspaceId: `ws-${handle}` });

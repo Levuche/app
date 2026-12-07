@@ -41,6 +41,8 @@ export function androidOpenUrl(pageUrl: string) {
 export const SECURITY_HEADERS: Record<string, string> = {
   'Content-Security-Policy': [
     "default-src 'none'",
+    // A link's ping (#457) goes to the page's own address; scripts stay off.
+    "connect-src 'self'",
     "style-src 'unsafe-inline'",
     'img-src https: data:',
     'media-src https:',
