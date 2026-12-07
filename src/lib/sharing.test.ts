@@ -232,7 +232,7 @@ test('a tagged link says which page and section it was on (#459)', () => {
   );
 
   // Each block's links carry its own type; sponsored ones stay as they are.
-  const [list, card, paid] = tagOutboundLinks(
+  const [list, card, paid, others] = tagOutboundLinks(
     [
       {
         type: 'link-list',
@@ -242,6 +242,17 @@ test('a tagged link says which page and section it was on (#459)', () => {
       {
         type: 'featured-link',
         props: { href: 'https://partner.example/', sponsored: true },
+      },
+      // Paid another way (ui 0.17.0): labelled Affiliate, or with no label.
+      {
+        type: 'link-list',
+        props: {
+          links: [
+            { href: 'https://aff.example/', sponsored: 'affiliate' },
+            { href: 'https://quiet.example/', sponsored: 'hidden' },
+            { href: 'https://free.example/', sponsored: false },
+          ],
+        },
       },
     ],
     own,
@@ -256,6 +267,14 @@ test('a tagged link says which page and section it was on (#459)', () => {
     'https://news.example/a?utm_source=levuche&utm_medium=referral&utm_campaign=maya&utm_content=link-card'
   );
   assert.equal(paid.props.href, 'https://partner.example/');
+  assert.deepEqual(
+    (others.props.links as { href: string }[]).map((link) => link.href),
+    [
+      'https://aff.example/',
+      'https://quiet.example/',
+      'https://free.example/?utm_source=levuche&utm_medium=referral&utm_campaign=maya&utm_content=link-list',
+    ]
+  );
 });
 
 test('links to Levuche’s own sites say they came from a creator page', () => {

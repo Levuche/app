@@ -257,7 +257,7 @@ one, so a call sent twice keeps one face. `set_design` then picks it by name
 as `body_font`, `heading_font` or `highlight_font`, as it picks a font
 from `font_list`. A font nothing uses is swept as a picture is.
 
-Words set apart (a section's highlight, or words marked in a title) take a
+Words set apart (a section's highlight; `*words*` in a title aren't read, #519) take a
 font (`highlight_font`) and a colour (`highlight_colour`) of their own in
 `set_design`, apart from the headings. The colour must read on the page as
 text does (4.5 to 1, in light and dark for a page that follows the device),

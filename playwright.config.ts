@@ -103,6 +103,9 @@ export default defineConfig({
             `--local-upstream localhost:${sitesPort}`,
             '--var SITES_PATH_HOST:localhost --var SITES_NOINDEX:true',
             `--var APP_URL:http://localhost:${port}`,
+            // Pictures uploaded to the app are kept on its own address
+            // (src/lib/pictures.ts), so the Worker has to know it too.
+            `--var NEXT_PUBLIC_APP_URL:http://localhost:${port}`,
             // Buying on /buy (#190), against the stand-in Buildbase server
             // with e2e/e2e.env's made-up org key; items read fresh each time.
             '--var SELLING:on --var BUILDBASE_SERVER_URL:http://localhost:3101',

@@ -33,8 +33,10 @@ are.
 
 ## Publish a version
 
-When the text is ready, choose **Publish this version**. You can add a note
-about what changed, like "Added EU visitors". A published version can't be
+When the text is ready, choose **Publish this version**. Replace every hint
+with your own words first: a policy that still has a hint isn't published,
+and Levuche names the headings still to write. You can add a note about
+what changed, like "Added EU visitors". A published version can't be
 changed. To change it later, choose **Start a new version**.
 
 Then choose how it reaches your page:

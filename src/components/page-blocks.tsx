@@ -6,7 +6,6 @@ import {
   BookingCard,
   BookingEmbed,
   CalendarEmbed,
-  CameraIcon,
   Collection,
   CreatorHeader,
   DeezerEmbed,
@@ -36,6 +35,8 @@ import {
   SiteOverlay,
   SocialCard,
   SocialIcons,
+  SocialPlatformIcon,
+  socialPlatformFromHref,
   SoundCloudEmbed,
   Spacer,
   SpotifyEmbed,
@@ -66,14 +67,18 @@ import { PRODUCT_PRICE_SHOWN } from '@/lib/selling/products';
 import { formatPrice } from '@/lib/billing';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
-/** An icon that fits a link's address, for social icons and link rows. */
+/**
+ * An icon that fits a link's address, for social icons and link rows: the
+ * platform's own mark from @levuche/ui for a social account (so TikTok,
+ * YouTube, X and LinkedIn each look like themselves), an envelope for
+ * email, a play button for other video sites, and a globe for the rest.
+ */
 export function linkIcon(href: string, size = 20): ReactNode {
   const address = href.toLowerCase();
   if (address.startsWith('mailto:')) return <EmailIcon size={size} />;
-  if (/instagram\.com|threads\.(net|com)|pinterest\./.test(address))
-    return <CameraIcon size={size} />;
-  if (/youtube\.com|youtu\.be|tiktok\.com|twitch\.tv|vimeo\.com/.test(address))
-    return <VideoIcon size={size} />;
+  const platform = socialPlatformFromHref(href);
+  if (platform) return <SocialPlatformIcon platform={platform} size={size} />;
+  if (/vimeo\.com/.test(address)) return <VideoIcon size={size} />;
   return <GlobeIcon size={size} />;
 }
 
