@@ -494,8 +494,10 @@ editors (viewers see it with nothing to change). The rules are in
   `sites.bar_color`, `sites.site_icon`, migration 0023), so they go live
   with the next publish. Left empty, the page looks exactly as before.
   Agents set them with `set_sharing` ([AGENTS.md](AGENTS.md)).
-- **Tag links to other sites** (off by default). Links to other sites get
-  `utm_source=levuche&utm_medium=referral`, so the sites they point to can
+- **Tag links to other sites** (on for pages made since #459; older pages
+  keep their choice, with no data change). Links to other sites get
+  `utm_source=levuche&utm_medium=referral&utm_campaign=<handle>&utm_content=<block type>`,
+  so the sites they point to can
   see the visit came from the creator's page (visitors' browsers send no
   referrer: links open with `noreferrer`). Links marked paid or affiliate,
   links that already carry a `utm_` part or `ref=`, mail and phone links,

@@ -89,8 +89,9 @@ test('a creator sets the title, description and link tags, and hides the page fr
 
   const tags = more(page).locator('[data-more="tags"]');
   await more(page).locator('summary').click();
-  await expect(tags.getByLabel(TAG)).not.toBeChecked();
-  await tags.getByLabel(TAG).check();
+  // On for a new page (#459); the creator turns it off.
+  await expect(tags.getByLabel(TAG)).toBeChecked();
+  await tags.getByLabel(TAG).uncheck();
   await tags.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(tags.locator('[data-tag-links-status]')).toHaveText(
     'Saved. Visitors see it once you publish.'
@@ -134,7 +135,7 @@ test('a creator sets the title, description and link tags, and hides the page fr
 
   // Hiding from search applies at once, and can be undone.
   await page.goto(`/sites/${id}/settings?open=search`);
-  await expect(tags.getByLabel(TAG)).toBeChecked();
+  await expect(tags.getByLabel(TAG)).not.toBeChecked();
   const search = more(page).locator('[data-more="search"]');
   await expect(search.locator('[data-search-state]')).toContainText(
     'Search engines like Google can list your page.'

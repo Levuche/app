@@ -1094,7 +1094,7 @@ export const setPageLayout = defineMcpTool<never, AgentContext>({
 export const setSharing = defineMcpTool<never, AgentContext>({
   name: 'set_sharing',
   title: 'Change how the site looks when shared',
-  description: `Sets the title and description search engines and apps show for the site (up to ${MAX_SHARE_TITLE} and ${MAX_SHARE_DESCRIPTION} characters; null goes back to the profile's name and tagline), the picture shown with its link, the colour of the browser bar on phones, the site's icon, and whether links to other sites are tagged so they can see visitors came from this page. Pictures are addresses from upload_picture. Send only what to change; null takes a picture or the colour away. Saved in the draft; the creator publishes.`,
+  description: `Sets the title and description search engines and apps show for the site (up to ${MAX_SHARE_TITLE} and ${MAX_SHARE_DESCRIPTION} characters; null goes back to the profile's name and tagline), the picture shown with its link, the colour of the browser bar on phones, the site's icon, and whether links to other sites are tagged so they can see visitors came from this page (utm_source=levuche, utm_medium=referral, utm_campaign=<the page's handle>, utm_content=<the section's type>; on for new pages). Pictures are addresses from upload_picture. Send only what to change; null takes a picture or the colour away. Saved in the draft; the creator publishes.`,
   inputSchema: {
     type: 'object',
     properties: {
