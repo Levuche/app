@@ -1,0 +1,515 @@
+/*
+ * Reading page stats (#460, docs/ANALYTICS.md section 7). The sites Worker
+ * writes one Analytics Engine point per view, short-link click and link
+ * press (sites/src/stats.ts, schema v2); this reads them back through
+ * Cloudflare's SQL API, for the Stats tab (#461), agents (#463), the staff
+ * view (#464) and the nightly totals (page-stats-rollup.ts).
+ *
+ * Rules: a site id is checked before it goes near SQL, never free text;
+ * every count is SUM(_sample_interval); every query has a lower time bound;
+ * days are UTC; a failure is a typed "unavailable", never thrown into a
+ * page. Runs in the app and in the sites Worker (fetch and the Cache API).
+ */
+
+/** The SQL API answers: rows as JSON objects, numbers sometimes as strings. */
+type Row = Record<string, string | number | null>;
+
+export interface ReaderConfig {
+  /** Worker secret CF_ANALYTICS_TOKEN: Account Analytics Read. */
+  token?: string;
+  /** The Cloudflare account id. Found from the token when it isn't set. */
+  accountId?: string;
+  /** `levuche_page_stats`, or `levuche_page_stats_dev` on dev. */
+  dataset: string;
+  fetch?: typeof fetch;
+  /**
+   * Cloudflare's API, https://api.cloudflare.com by default. The e2e run
+   * points it at the stand-in (e2e/mock-buildbase.mjs, CF_API_BASE).
+   */
+  apiBase?: string;
+  /** Where answers are kept 5 minutes (the Cache API's default cache). */
+  cache?: Cache;
+}
+
+export type Unavailable = {
+  ok: false;
+  reason: 'no-token' | 'rate-limited' | 'failed';
+};
+
+export const UNAVAILABLE_TEXT = 'Stats can’t be read right now.';
+
+/** A site id as the app makes them (crypto.randomUUID). */
+export const isSiteId = (id: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id);
+
+const DATASET = /^[a-z_][a-z0-9_]{0,63}$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A day in UTC as YYYY-MM-DD, `back` days before `from`. */
+export function utcDay(from: Date, back = 0): string {
+  const d = new Date(
+    Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate())
+  );
+  d.setUTCDate(d.getUTCDate() - back);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The ranges the Stats tab offers, in days; 365 is "12 months". */
+export const RANGES = [7, 30, 90, 365] as const;
+export type Range = (typeof RANGES)[number];
+export const isRange = (value: unknown): value is Range =>
+  RANGES.includes(Number(value) as Range);
+
+/** What each dimension reads, in schema v2's blobs. */
+export const DIMENSIONS = {
+  channel: { kind: 'view', columns: ['blob12'] },
+  referrer: { kind: 'view', columns: ['blob5'] },
+  utm_source: { kind: 'view', columns: ['blob6'] },
+  campaign: { kind: 'view', columns: ['blob6', 'blob7', 'blob8'] },
+  country: { kind: 'view', columns: ['blob3'] },
+  device: { kind: 'view', columns: ['blob4'] },
+  path: { kind: 'view', columns: ['blob2'] },
+  link: {
+    kind: 'link',
+    columns: ['blob14', 'blob15', 'blob16', 'blob17', 'blob18'],
+  },
+  short_link: { kind: 'click', columns: ['blob14', 'blob12'] },
+} as const;
+export type Dimension = keyof typeof DIMENSIONS;
+export const DIMENSION_NAMES = Object.keys(DIMENSIONS) as Dimension[];
+
+/** Values of a many-part dimension are kept as one text, tab-separated. */
+export const SEP = '\t';
+
+const quote = (text: string) => `'${text.replace(/[\\']/g, '')}'`;
+
+/**
+ * Who a query is about: one site, or every site (staff, the nightly job).
+ * Ids are checked; a bad one throws, as it's a bug, not a visitor's input.
+ */
+function sitesWhere(sites: string[] | 'all') {
+  if (sites === 'all') return '';
+  if (!sites.length || !sites.every(isSiteId))
+    throw new Error('A site id is not an id');
+  return ` AND index1 IN (${sites.map(quote).join(', ')})`;
+}
+
+/** From the start of `from` (UTC) to the start of `to`, both YYYY-MM-DD. */
+function timeWhere(from: string, to: string) {
+  if (!DAY.test(from) || !DAY.test(to)) throw new Error('A day is not a day');
+  return `timestamp >= toDateTime('${from} 00:00:00') AND timestamp < toDateTime('${to} 00:00:00')`;
+}
+
+/** Leaves out the creator's own visits (channel self). */
+const NOT_SELF = ` AND blob12 != 'self'`;
+
+/**
+ * Totals by day and kind, with the largest sample interval seen; or, with
+ * `bySite`, by site and kind over the whole span (the nightly job).
+ */
+export function dailySql(
+  dataset: string,
+  sites: string[] | 'all',
+  from: string,
+  to: string,
+  { bySite = false } = {}
+): string {
+  if (!DATASET.test(dataset)) throw new Error('Not a dataset');
+  const first = bySite
+    ? 'index1 AS site'
+    : "formatDateTime(timestamp, '%Y-%m-%d') AS day";
+  const group = bySite ? 'site, kind' : 'day, kind ORDER BY day';
+  return `SELECT ${first}, blob1 AS kind, SUM(_sample_interval) AS n, MAX(_sample_interval) AS si FROM ${dataset} WHERE ${timeWhere(from, to)}${sitesWhere(sites)}${NOT_SELF} GROUP BY ${group}`;
+}
+
+/** The creator's own visits, apart. */
+export function selfSql(
+  dataset: string,
+  sites: string[] | 'all',
+  from: string,
+  to: string
+): string {
+  if (!DATASET.test(dataset)) throw new Error('Not a dataset');
+  return `SELECT SUM(_sample_interval) AS n FROM ${dataset} WHERE ${timeWhere(from, to)}${sitesWhere(sites)} AND blob1 = 'view' AND blob12 = 'self'`;
+}
+
+/**
+ * One dimension's values, most first. `bySite` and `byDay` group by site
+ * and day too (the nightly job), with no limit.
+ */
+export function dimensionSql(
+  dataset: string,
+  dimension: Dimension,
+  sites: string[] | 'all',
+  from: string,
+  to: string,
+  { bySite = false, byDay = false, limit = 50 } = {}
+): string {
+  if (!DATASET.test(dataset)) throw new Error('Not a dataset');
+  const { kind, columns } = DIMENSIONS[dimension];
+  const value = columns.map((c, i) => `${c} AS v${i}`);
+  const group = [
+    ...(bySite ? ['index1 AS site'] : []),
+    ...(byDay ? [`formatDateTime(timestamp, '%Y-%m-%d') AS day`] : []),
+    ...value,
+  ];
+  const keys = [
+    ...(bySite ? ['site'] : []),
+    ...(byDay ? ['day'] : []),
+    ...columns.map((_, i) => `v${i}`),
+  ];
+  // Short-link sources include self and qr: a short link isn't a page view.
+  const self =
+    dimension === 'channel' || dimension === 'short_link' ? '' : NOT_SELF;
+  return `SELECT ${group.join(', ')}, SUM(_sample_interval) AS n FROM ${dataset} WHERE ${timeWhere(from, to)}${sitesWhere(sites)} AND blob1 = '${kind}'${self} GROUP BY ${keys.join(', ')} ORDER BY n DESC${bySite || byDay ? '' : ` LIMIT ${Math.max(1, Math.min(500, Math.floor(limit)))}`}`;
+}
+
+const apiBase = (config: ReaderConfig) =>
+  (config.apiBase || 'https://api.cloudflare.com').replace(/\/+$/, '');
+
+const accounts = new Map<string, string>();
+
+/** The account the token belongs to, asked once per token. */
+async function accountOf(config: ReaderConfig): Promise<string | null> {
+  if (config.accountId) return config.accountId;
+  const token = config.token!;
+  const known = accounts.get(token);
+  if (known) return known;
+  const response = await (config.fetch ?? fetch)(
+    `${apiBase(config)}/client/v4/accounts?per_page=5`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  if (!response.ok) return null;
+  const body = (await response.json()) as { result?: { id?: string }[] };
+  const id = body.result?.length === 1 ? body.result[0].id : undefined;
+  if (!id || !/^[0-9a-f]{32}$/.test(id)) return null;
+  accounts.set(token, id);
+  return id;
+}
+
+/** Runs one query, kept 5 minutes; a failure is unavailable, logged. */
+export async function query(
+  config: ReaderConfig,
+  sql: string
+): Promise<{ ok: true; rows: Row[] } | Unavailable> {
+  if (!config.token) return { ok: false, reason: 'no-token' };
+  const key = config.cache
+    ? new Request(
+        `https://stats.levuche.invalid/sql?q=${encodeURIComponent(sql)}`
+      )
+    : null;
+  try {
+    const kept = key && (await config.cache!.match(key));
+    if (kept) return { ok: true, rows: (await kept.json()) as Row[] };
+    const account = await accountOf(config);
+    if (!account) {
+      console.error('Page stats: no account for the token');
+      return { ok: false, reason: 'failed' };
+    }
+    const response = await (config.fetch ?? fetch)(
+      `${apiBase(config)}/client/v4/accounts/${account}/analytics_engine/sql`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${config.token}` },
+        body: `${sql} FORMAT JSON`,
+      }
+    );
+    if (response.status === 429) {
+      console.error('Page stats: rate limited');
+      return { ok: false, reason: 'rate-limited' };
+    }
+    if (!response.ok) {
+      console.error(`Page stats: the SQL API answered ${response.status}`);
+      return { ok: false, reason: 'failed' };
+    }
+    const body = (await response.json()) as { data?: Row[] };
+    const rows = body.data ?? [];
+    if (key)
+      await config
+        .cache!.put(
+          key,
+          new Response(JSON.stringify(rows), {
+            headers: { 'Cache-Control': 'public, max-age=300' },
+          })
+        )
+        .catch(() => undefined);
+    return { ok: true, rows };
+  } catch (error) {
+    console.error(
+      'Page stats: reading failed',
+      error instanceof Error ? error.message : 'unknown'
+    );
+    return { ok: false, reason: 'failed' };
+  }
+}
+
+const num = (value: unknown) => {
+  const n = Number(value ?? 0);
+  return Number.isFinite(n) ? Math.round(n) : 0;
+};
+
+/** A dimension's row values as one text (tab-separated parts). */
+export const valueOf = (row: Row, parts: number) =>
+  Array.from({ length: parts }, (_, i) => String(row[`v${i}`] ?? '')).join(SEP);
+
+// ---- The report the Stats tab, agents and CSV show ----
+
+export interface Count {
+  value: string;
+  count: number;
+}
+export interface DayTotals {
+  day: string;
+  views: number;
+  links: number;
+  clicks: number;
+}
+export interface LinkRow {
+  key: string;
+  blockType: string;
+  targetHost: string;
+  targetPath: string;
+  label: string;
+  count: number;
+}
+export interface ShortLinkRow {
+  name: string;
+  count: number;
+  channels: Count[];
+}
+export interface Campaign {
+  source: string;
+  medium: string;
+  campaign: string;
+  count: number;
+}
+
+export interface StatsReport {
+  range: Range;
+  /** First day in the range and the day after the last, UTC. */
+  from: string;
+  to: string;
+  days: DayTotals[];
+  totals: { views: number; links: number; clicks: number };
+  previous: { views: number; links: number; clicks: number };
+  self: number;
+  channels: Count[];
+  referrers: Count[];
+  campaigns: Campaign[];
+  countries: Count[];
+  devices: Count[];
+  pages: Count[];
+  links: LinkRow[];
+  shortLinks: ShortLinkRow[];
+  /** Some of the counts are estimates (Analytics Engine sampled them). */
+  sampled: boolean;
+}
+
+/** Every day from `from` up to (not including) `to`. */
+export function daysBetween(from: string, to: string): string[] {
+  const out: string[] = [];
+  const d = new Date(`${from}T00:00:00Z`);
+  const end = new Date(`${to}T00:00:00Z`);
+  while (d < end && out.length < 400) {
+    out.push(d.toISOString().slice(0, 10));
+    d.setUTCDate(d.getUTCDate() + 1);
+  }
+  return out;
+}
+
+const KIND_FIELD = { view: 'views', link: 'links', click: 'clicks' } as const;
+
+/** Day rows (day, kind, n) into one row per day, every day there. */
+export function dayTotals(
+  rows: { day: string; kind: string; n: number }[],
+  from: string,
+  to: string
+): DayTotals[] {
+  const byDay = new Map(
+    daysBetween(from, to).map((day) => [
+      day,
+      { day, views: 0, links: 0, clicks: 0 },
+    ])
+  );
+  for (const row of rows) {
+    const field = KIND_FIELD[row.kind as keyof typeof KIND_FIELD];
+    const day = byDay.get(row.day);
+    if (field && day) day[field] += row.n;
+  }
+  return [...byDay.values()];
+}
+
+const sum = (days: DayTotals[]) =>
+  days.reduce(
+    (t, d) => ({
+      views: t.views + d.views,
+      links: t.links + d.links,
+      clicks: t.clicks + d.clicks,
+    }),
+    { views: 0, links: 0, clicks: 0 }
+  );
+
+/** Dimension values (tab-joined) and counts into the report's lists. */
+export function shapeReport(input: {
+  range: Range;
+  from: string;
+  to: string;
+  days: DayTotals[];
+  previousDays: DayTotals[];
+  self: number;
+  values: Partial<Record<Dimension, Count[]>>;
+  sampled: boolean;
+}): StatsReport {
+  const list = (d: Dimension) =>
+    [...(input.values[d] ?? [])]
+      .filter((one) => one.count > 0)
+      .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+  const parts = (value: string) => value.split(SEP);
+  const shortLinks = new Map<string, ShortLinkRow>();
+  for (const { value, count } of list('short_link')) {
+    const [name = '', channel = ''] = parts(value);
+    const one = shortLinks.get(name) ?? { name, count: 0, channels: [] };
+    one.count += count;
+    one.channels.push({ value: channel || 'direct', count });
+    shortLinks.set(name, one);
+  }
+  return {
+    range: input.range,
+    from: input.from,
+    to: input.to,
+    days: input.days,
+    totals: sum(input.days),
+    previous: sum(input.previousDays),
+    self: input.self,
+    channels: list('channel').filter((one) => one.value !== 'self'),
+    referrers: list('referrer').filter((one) => one.value),
+    campaigns: list('campaign')
+      .map(({ value, count }) => {
+        const [source = '', medium = '', campaign = ''] = parts(value);
+        return { source, medium, campaign, count };
+      })
+      .filter((one) => one.source || one.medium || one.campaign),
+    countries: list('country').map((one) => ({
+      ...one,
+      value: one.value || '(unknown)',
+    })),
+    devices: list('device'),
+    pages: list('path'),
+    links: list('link').map(({ value, count }) => {
+      const [
+        key = '',
+        blockType = '',
+        targetHost = '',
+        targetPath = '',
+        label = '',
+      ] = parts(value);
+      return { key, blockType, targetHost, targetPath, label, count };
+    }),
+    shortLinks: [...shortLinks.values()].sort((a, b) => b.count - a.count),
+    sampled: input.sampled,
+  };
+}
+
+/**
+ * One site's report for the last 7, 30 or 90 days, from Analytics Engine
+ * (fresh to the minute), today included. 12 months come from the daily
+ * totals in D1 (page-stats-rollup.ts `readRollups`).
+ */
+export async function readRecent(
+  config: ReaderConfig,
+  siteId: string,
+  range: 7 | 30 | 90,
+  now = new Date()
+): Promise<{ ok: true; report: StatsReport } | Unavailable> {
+  if (!isSiteId(siteId)) throw new Error('A site id is not an id');
+  const to = utcDay(now, -1);
+  const from = utcDay(now, range - 1);
+  const before = utcDay(now, 2 * range - 1);
+  const sites = [siteId];
+  const ds = config.dataset;
+  const [daily, previous, self, ...dims] = await Promise.all([
+    query(config, dailySql(ds, sites, from, to)),
+    query(config, dailySql(ds, sites, before, from)),
+    query(config, selfSql(ds, sites, from, to)),
+    ...DIMENSION_NAMES.map((d) =>
+      query(config, dimensionSql(ds, d, sites, from, to))
+    ),
+  ]);
+  for (const one of [daily, previous, self, ...dims]) if (!one.ok) return one;
+  const rows = (r: typeof daily) => (r.ok ? r.rows : []);
+  const asDays = (r: typeof daily) =>
+    rows(r).map((row) => ({
+      day: String(row.day),
+      kind: String(row.kind),
+      n: num(row.n),
+    }));
+  const values: Partial<Record<Dimension, Count[]>> = {};
+  DIMENSION_NAMES.forEach((d, i) => {
+    const parts = DIMENSIONS[d].columns.length;
+    values[d] = rows(dims[i]).map((row) => ({
+      value: valueOf(row, parts),
+      count: num(row.n),
+    }));
+  });
+  return {
+    ok: true,
+    report: shapeReport({
+      range,
+      from,
+      to,
+      days: dayTotals(asDays(daily), from, to),
+      previousDays: dayTotals(asDays(previous), before, from),
+      self: num(rows(self)[0]?.n),
+      values,
+      sampled: rows(daily).some((row) => num(row.si) > 1),
+    }),
+  };
+}
+
+const csvCell = (value: string | number) => {
+  const text = String(value);
+  // A cell that a spreadsheet would run as a formula is kept as text.
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
+
+/**
+ * The report as CSV, the rows the Stats tab shows: totals by day, then each
+ * list for the range. Only totals: never a time of day or a single visit.
+ */
+export function reportCsv(report: StatsReport): string {
+  const rows: (string | number)[][] = [
+    ['section', 'day or value', 'views', 'link clicks', 'short link clicks'],
+    ...report.days.map((d) => ['day', d.day, d.views, d.links, d.clicks]),
+  ];
+  const add = (section: string, list: Count[]) =>
+    list.forEach((one) => rows.push([section, one.value, one.count, '', '']));
+  add('channel', report.channels);
+  add('referring site', report.referrers);
+  report.campaigns.forEach((c) =>
+    rows.push([
+      'campaign',
+      [c.source, c.medium, c.campaign].join(' / '),
+      c.count,
+      '',
+      '',
+    ])
+  );
+  add('page', report.pages);
+  add('country', report.countries);
+  add('device', report.devices);
+  report.links.forEach((l) =>
+    rows.push([
+      'link',
+      `${l.label || l.key} (${l.targetHost}${l.targetPath})`,
+      '',
+      l.count,
+      '',
+    ])
+  );
+  report.shortLinks.forEach((l) =>
+    rows.push(['short link', l.name, '', '', l.count])
+  );
+  if (report.self) rows.push(['your own visits', '', report.self, '', '']);
+  return `${rows.map((row) => row.map(csvCell).join(',')).join('\n')}\n`;
+}

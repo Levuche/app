@@ -45,7 +45,12 @@
     // Empty: on everywhere. Change it here (config only, no code), as a
     // deploy replaces vars set in the dashboard.
     "STATS_PING_OFF": "",
+    // The PAGE_STATS dataset's name, for the nightly job to read it (#460).
+    "PAGE_STATS_DATASET": "levuche_page_stats",
   },
+  // The nightly page stats job (#460): yesterday's points into D1's daily
+  // totals. Needs the secret CF_ANALYTICS_TOKEN (docs/SITES.md "Reading").
+  "triggers": { "crons": ["0 3 * * *"] },
   "d1_databases": [
     {
       "binding": "DB",
@@ -87,7 +92,9 @@
         // Dev pages link to the dev website's policies, not production's.
         "WEBSITE_URL": "https://dev.levuche.com",
         "STATS_PING_OFF": "",
+        "PAGE_STATS_DATASET": "levuche_page_stats_dev",
       },
+      "triggers": { "crons": ["0 3 * * *"] },
       "d1_databases": [
         {
           "binding": "DB",

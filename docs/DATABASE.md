@@ -57,9 +57,11 @@ at publish (#262), `0020_form_answers.sql` for the answers a form
 section takes on a live page (C7), `0021_site_fonts.sql` for fonts
 creators upload (C11), `0022_billing_events.sql` for Buildbase's billing
 events and a page's billing hold (#282, [SITES.md](SITES.md#billing-events)),
-and `0023_sharing_look.sql` for a site's own sharing picture, browser bar
+`0023_sharing_look.sql` for a site's own sharing picture, browser bar
 colour and icon (`sites.share_picture`, `bar_color`, `site_icon`, part of
-the draft, [SITES.md](SITES.md#sharing-and-search)):
+the draft, [SITES.md](SITES.md#sharing-and-search)), and
+`0024_page_stats_daily.sql` for page stats' daily totals (#460,
+[ANALYTICS.md](ANALYTICS.md) section 7):
 
 | Table                | One row per                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -153,6 +155,15 @@ off when its row is missing). Selling sections show in the editor with the
 first two; orders are taken only with all three. `sites.seller_ref` is the
 page's seller in Buildbase and `sites.selling_holder` its pinned holder
 (plan D3); pausing a page also pauses that seller when there is one.
+
+`page_stats_daily` holds one row per site, UTC day, kind (`view`,
+`click`, `link`), dimension (`total`, or one of `DIMENSIONS` in
+`src/lib/page-stats.ts`) and value, with its count: the top 50 values a
+day and the rest as `(other)`, written by the sites Worker's nightly job
+(`runRollup` in `src/lib/page-stats-rollup.ts`, 03:00 UTC) with
+`INSERT … ON CONFLICT DO UPDATE`, so a re-run is safe. Only totals: no
+time of day, nothing about one visit. Rows older than 25 months are
+deleted by the same job (D4), and a purged site's go with it.
 
 Form entries get their own table in a later migration.
 

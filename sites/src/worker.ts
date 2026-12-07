@@ -1,7 +1,9 @@
 // The sites Worker (#23): serves every published creator site at
 // <handle>.levuche.page, apart from the app (docs/SITES.md, "Serving
 // sites"). It reads the app's database, and writes only a short link's
-// click count and the answers a form section takes (C7).
+// click count, the answers a form section takes (C7) and the nightly
+// page stats totals.
+import { runRollup } from '../../src/lib/page-stats-rollup';
 import { render } from './render';
 import { failed, serve, type SitesEnv } from './serve';
 import { finish } from './visitor';
@@ -25,6 +27,25 @@ async function answer(
   }
 }
 
+/**
+ * The nightly job (#460, Cron Trigger at 03:00 UTC): yesterday's page stats
+ * from Analytics Engine into D1's daily totals, then the 25-month
+ * clean-up. Logs one line; a failed night can be run again for its day
+ * while Analytics Engine still has it (docs/SITES.md "Reading").
+ */
+async function nightly(env: SitesEnv) {
+  const result = await runRollup(
+    {
+      token: env.CF_ANALYTICS_TOKEN,
+      accountId: env.CF_ACCOUNT_ID || undefined,
+      dataset: env.PAGE_STATS_DATASET || 'levuche_page_stats',
+      apiBase: env.CF_API_BASE || undefined,
+    },
+    env.DB
+  );
+  console.log(JSON.stringify({ message: 'Page stats rollup', ...result }));
+}
+
 const worker = {
   async fetch(
     request: Request,
@@ -35,6 +56,13 @@ const worker = {
       method: request.method,
       acceptEncoding: request.headers.get('Accept-Encoding'),
     });
+  },
+  async scheduled(
+    _controller: unknown,
+    env: SitesEnv,
+    context: { waitUntil(promise: Promise<unknown>): void }
+  ) {
+    context.waitUntil(nightly(env));
   },
 };
 
