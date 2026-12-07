@@ -1,31 +1,46 @@
 import { TrackedSubmit } from '@/components/tracked-submit';
 import { TrackOutcome } from '@/components/track-outcome';
-import { isSafeHref } from '@levuche/ui';
+import { colorHex, isSafeHref, SCHEME_COLORS } from '@levuche/ui';
 import type { Metadata } from 'next';
 import { PowerIcon } from '@/components/app-icons';
 import { GuideLink } from '@/components/guide-link';
 import { SettingRow } from '@/components/setting-row';
 import { SiteSettingButton } from '@/components/site-switcher';
 import { SiteTabs } from '@/components/site-tabs';
-import { BILLING_MANAGE, BILLING_VIEW } from '@/lib/billing';
-import { requireUser } from '@/lib/buildbase';
 import { buttonClasses } from '@/lib/button';
 import { HOLD_DAYS, siteStore } from '@/lib/db';
+import { footerSummary, readFooter } from '@/lib/footer';
 import { siteAddress } from '@/lib/handle';
+import { aRole, ROLES_IN_A_LINE } from '@/lib/permissions';
 import { LEGAL_HINTS, LEGAL_KINDS, LEGAL_LABELS, readLegal } from '@/lib/legal';
 import { packOutcome, PACKS, packsShown } from '@/lib/packs';
 import { MAX_POLICIES, policyState } from '@/lib/policies';
 import { policyStore } from '@/lib/policy-store';
-import { shareCard, shareText } from '@/lib/sharing';
+import { designColors, designScheme, readDesign } from '@/lib/design';
+import {
+  barColorHex,
+  readSharingLook,
+  shareCard,
+  shareText,
+} from '@/lib/sharing';
 import { shortLinkStore } from '@/lib/short-link-store';
 import { clicksText, shortLinkAddress } from '@/lib/short-links';
 import { appUrl } from '@/lib/site';
-import { database, getSite, listAddOns, SITE_EDIT } from '@/lib/sites';
+import {
+  database,
+  getSite,
+  listAddOns,
+  SITE_EDIT,
+  SITE_MANAGE,
+  SITE_PUBLISH,
+} from '@/lib/sites';
 import { BIO_PLACES, bioAddress } from '@/lib/bio-links';
 import { qrDataAddress } from '@/lib/qr-codes';
 import { setSiteOffline } from '../actions';
 import { ChangeHandle } from '../change-handle';
 import { DeleteSite } from '../delete-site';
+import { FooterSettings } from '../footer-settings';
+import { LeavePage } from '../leave-page';
 import {
   type KindCard,
   type PageCard,
@@ -42,6 +57,7 @@ import { packsValue, SectionPacks } from '../section-packs';
 import { ShortLinks } from '../short-links';
 import { BioLinks } from '../bio-links';
 import { EarlierVersions, PrivateLink } from '../versions';
+import { Allowed, ReadOnlyNotice } from '@/components/role-notice';
 
 type Props = {
   params: Promise<{ workspaceId: string }>;
@@ -65,11 +81,12 @@ type Row =
   | 'links'
   | 'bio-links'
   | 'policies'
+  | 'footer'
   | 'payment'
   | 'packs'
+  | 'team'
   | 'more';
 const IN_MORE = [
-  'team',
   'versions',
   'private',
   'tags',
@@ -78,11 +95,8 @@ const IN_MORE = [
   'delete',
 ];
 
-const ROLES: Record<string, string> = {
-  admin: 'an admin',
-  editor: 'an editor',
-  viewer: 'a viewer',
-};
+/** The line with its first letter a capital. */
+const capitalised = (line: string) => line[0].toUpperCase() + line.slice(1);
 
 /** "Privacy policy, Terms and Refund policy". */
 const listed = (names: string[]) =>
@@ -127,8 +141,19 @@ function Part({
 export default async function SettingsPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const query = await searchParams;
-  const [{ site, role, can, paid, packs, memberNames }, user] =
-    await Promise.all([getSite(workspaceId), requireUser()]);
+  const access = await getSite(workspaceId);
+  const {
+    site,
+    role,
+    isOwner,
+    can,
+    allows,
+    paid,
+    packs,
+    memberNames,
+    ownerName,
+    who,
+  } = access;
   const store = siteStore(await database(), { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   // Prices only for packs the page can still buy; none when what it owns
@@ -160,6 +185,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   const editable = can(SITE_EDIT);
   const address = siteAddress(site.handle);
   const saved = readLegal(legal, isSafeHref);
+  const footer = readFooter(legal);
   // Your policies: each of the four kinds, written here or linked, then
   // other pages, the same order as the page's footer.
   const writtenCard = (
@@ -194,6 +220,14 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     ...pages.map((one) => one.written?.title ?? one.link?.title ?? ''),
   ];
   const defaults = shareText({ blocks }, site.handle);
+  // The site's own sharing picture, bar colour and icon (C17), and the page
+  // colour, offered as the bar colour.
+  const look = readSharingLook(draft?.settings);
+  const design = readDesign(draft?.theme ?? {});
+  const pageBg =
+    designColors(design).bg ??
+    SCHEME_COLORS[designScheme(design) === 'dark' ? 'dark' : 'light'].bg;
+  const pageColor = barColorHex((pageBg && colorHex(pageBg)) || null);
   const live = site.status === 'live';
   // Each short link with its QR code, drawn here so the page sends no
   // encoder to the browser.
@@ -225,9 +259,8 @@ export default async function SettingsPage({ params, searchParams }: Props) {
       paid,
       why: undefined,
     });
-  const who = (id: string) =>
-    id === user.id ? 'you' : (memberNames.get(id) ?? 'a teammate');
-  const team = memberNames.size > 1;
+  const people = memberNames.size;
+  const team = people > 1;
 
   return (
     <>
@@ -241,9 +274,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
         <p role="status" className="m-0 font-semibold empty:hidden">
           {said}
         </p>
-        {!editable ? (
-          <p className="m-0">You can look at this page, but not change it.</p>
-        ) : null}
+        {!editable ? <ReadOnlyNotice ownerName={ownerName} /> : null}
 
         <div
           data-settings
@@ -263,16 +294,19 @@ export default async function SettingsPage({ params, searchParams }: Props) {
             <p className="text-lv-text-2 m-0">
               Your link: <span className="break-all">{address}</span>
             </p>
-            <SiteSettingButton tab="general">
-              Change name or picture
-            </SiteSettingButton>
+            <Allowed access={access} action="rename">
+              <SiteSettingButton tab="general">
+                Change name or picture
+              </SiteSettingButton>
+            </Allowed>
             <ChangeHandle
               workspaceId={workspaceId}
               handle={site.handle}
               held={held}
               holdDays={HOLD_DAYS}
-              admin={role === 'admin' && site.status !== 'paused'}
+              admin={can(SITE_MANAGE) && site.status !== 'paused'}
             />
+            <Allowed access={access} action="manage" />
           </SettingRow>
 
           <SettingRow
@@ -291,6 +325,8 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               defaults={defaults}
               title={home?.shareTitle ?? null}
               description={home?.shareDescription ?? null}
+              look={look}
+              pageColor={pageColor}
             />
           </SettingRow>
 
@@ -346,23 +382,41 @@ export default async function SettingsPage({ params, searchParams }: Props) {
             />
           </SettingRow>
 
-          {can(BILLING_VIEW) ? (
-            <SettingRow
-              id="payment"
-              title="Payment"
-              value={paid ? 'Bought' : 'Not bought yet'}
-              open={open('payment')}
-            >
-              <p className="m-0">
-                {paid
-                  ? 'Your page is bought. Your receipts are kept with your payment details.'
-                  : 'Building your page and the private link are free. You buy your page when you first publish it.'}
-              </p>
+          <SettingRow
+            id="footer"
+            title="Footer"
+            value={footerSummary(footer)}
+            open={open('footer')}
+          >
+            <p className="m-0">
+              Small links, a copyright line and credits of your own, at the
+              bottom of every page, above your policies. Changes show on your
+              page once you publish.
+            </p>
+            <FooterSettings
+              workspaceId={workspaceId}
+              editable={editable}
+              footer={footer}
+            />
+          </SettingRow>
+
+          <SettingRow
+            id="payment"
+            title="Payment"
+            value={paid ? 'Bought' : 'Not bought yet'}
+            open={open('payment')}
+          >
+            <p className="m-0">
+              {paid
+                ? 'Your page is bought. Your receipts are kept with your payment details.'
+                : 'Building your page and the private link are free. You buy your page when you first publish it.'}
+            </p>
+            <Allowed access={access} action="receipts">
               <SiteSettingButton tab="subscription">
                 Payment and receipts
               </SiteSettingButton>
-            </SettingRow>
-          ) : null}
+            </Allowed>
+          </SettingRow>
 
           <SettingRow
             id="packs"
@@ -373,33 +427,49 @@ export default async function SettingsPage({ params, searchParams }: Props) {
             <SectionPacks
               workspaceId={workspaceId}
               shown={packList}
-              canBuy={can(BILLING_MANAGE)}
+              canBuy={allows('buy')}
             />
+          </SettingRow>
+
+          <SettingRow
+            id="team"
+            title="Team"
+            value={`${people} ${people === 1 ? 'person' : 'people'}`}
+            open={open('team')}
+          >
+            <p className="m-0">
+              {team
+                ? `You’re ${aRole(role, isOwner)} of this page. ${capitalised(ROLES_IN_A_LINE)}.`
+                : `Only you work on this page. Invite someone to help: ${ROLES_IN_A_LINE}.`}
+            </p>
+            <SiteSettingButton tab="users">
+              {team ? 'Teammates and invitations' : 'Invite a teammate'}
+            </SiteSettingButton>
+            <GuideLink guide="team" className="-ml-3 self-start" />
+            {isOwner ? (
+              team ? (
+                <p className="text-lv-text-2 m-0">
+                  The owner stays with the page. To stop working on it, delete
+                  it instead, under More.
+                </p>
+              ) : null
+            ) : (
+              <LeavePage workspaceId={workspaceId} name={site.name} />
+            )}
           </SettingRow>
 
           <SettingRow
             id="more"
             title="More"
-            value="Team, earlier versions, private link, search, taking your page down and deleting it"
+            value="Earlier versions, private link, search, taking your page down and deleting it"
             open={open('more')}
           >
-            <Part id="team" title="Team">
-              <p className="m-0">
-                {team
-                  ? `You’re ${ROLES[role] ?? `a ${role}`} on this page.`
-                  : 'Only you work on this page. Invite someone to help edit it.'}
-              </p>
-              <SiteSettingButton tab="users">
-                {team ? 'Teammates' : 'Invite a teammate'}
-              </SiteSettingButton>
-            </Part>
-
             <Part id="versions" title="Earlier versions">
               <EarlierVersions
                 workspaceId={workspaceId}
                 site={site}
                 versions={versions}
-                editable={editable}
+                editable={can(SITE_PUBLISH)}
                 who={who}
               />
             </Part>
@@ -408,7 +478,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               <PrivateLink
                 workspaceId={workspaceId}
                 previewUrl={token ? `${appUrl}/draft/${token}` : null}
-                editable={editable}
+                editable={can(SITE_PUBLISH)}
               />
             </Part>
 
@@ -428,42 +498,48 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               />
             </Part>
 
-            {role === 'admin' && (live || site.status === 'offline') ? (
+            {live || site.status === 'offline' ? (
               <Part
                 id="visibility"
                 title={live ? 'Take your page down' : 'Put your page back'}
               >
-                <form
-                  action={setSiteOffline}
-                  className="flex flex-col items-start gap-3"
-                >
-                  <input type="hidden" name="workspaceId" value={workspaceId} />
-                  <input type="hidden" name="offline" value={String(live)} />
-                  <p className="m-0">
-                    {live
-                      ? 'Visitors see that your page isn’t available until you put it back. Nothing is deleted.'
-                      : 'Your last published version goes live again at the same link.'}
-                  </p>
-                  <TrackedSubmit
-                    event={live ? 'went_offline' : undefined}
-                    className={buttonClasses(live ? 'danger' : 'outline')}
+                <Allowed access={access} action="manage">
+                  <form
+                    action={setSiteOffline}
+                    className="flex flex-col items-start gap-3"
                   >
-                    <PowerIcon />
-                    {live ? 'Take your page down' : 'Put back online'}
-                  </TrackedSubmit>
-                </form>
+                    <input
+                      type="hidden"
+                      name="workspaceId"
+                      value={workspaceId}
+                    />
+                    <input type="hidden" name="offline" value={String(live)} />
+                    <p className="m-0">
+                      {live
+                        ? 'Visitors see that your page isn’t available until you put it back. Nothing is deleted.'
+                        : 'Your last published version goes live again at the same link.'}
+                    </p>
+                    <TrackedSubmit
+                      event={live ? 'went_offline' : undefined}
+                      className={buttonClasses(live ? 'danger' : 'outline')}
+                    >
+                      <PowerIcon />
+                      {live ? 'Take your page down' : 'Put back online'}
+                    </TrackedSubmit>
+                  </form>
+                </Allowed>
               </Part>
             ) : null}
 
-            {role === 'admin' ? (
-              <Part id="delete" title="Delete this page">
+            <Part id="delete" title="Delete this page">
+              <Allowed access={access} action="delete">
                 <DeleteSite
                   workspaceId={workspaceId}
                   handle={site.handle}
                   paid={paid}
                 />
-              </Part>
-            ) : null}
+              </Allowed>
+            </Part>
           </SettingRow>
         </div>
       </main>

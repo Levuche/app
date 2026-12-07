@@ -3,6 +3,7 @@ import { PlusIcon } from '@/components/app-icons';
 import { buttonClasses } from '@/lib/button';
 import { canRestore, restoreUntil } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
+import { WHO_CAN } from '@/lib/permissions';
 import type { CreatorSite } from '@/lib/sites';
 import { restoreSite } from './actions';
 
@@ -14,14 +15,14 @@ const day = (iso: string) =>
 
 /**
  * Home for a deleted page (#26): when it goes for good, and a way
- * for its admins to bring it back as it was until then.
+ * for its owner to bring it back as it was until then.
  */
 export function DeletedSite({
   site,
-  isAdmin,
+  isOwner,
 }: {
   site: CreatorSite;
-  isAdmin: boolean;
+  isOwner: boolean;
 }) {
   const address = siteAddress(site.handle);
   const restorable = canRestore(site);
@@ -39,7 +40,7 @@ export function DeletedSite({
             it back as it was until <time dateTime={until}>{day(until)}</time>.
             After that, it&apos;s removed for good and the address is freed.
           </p>
-          {isAdmin ? (
+          {isOwner ? (
             <form action={restoreSite}>
               <input
                 type="hidden"
@@ -51,9 +52,7 @@ export function DeletedSite({
               </button>
             </form>
           ) : (
-            <p className="text-lv-text-2 m-0">
-              Only admins of this page can bring it back.
-            </p>
+            <p className="text-lv-text-2 m-0">{WHO_CAN.delete}</p>
           )}
         </>
       ) : (

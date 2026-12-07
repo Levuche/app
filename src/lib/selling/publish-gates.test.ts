@@ -141,7 +141,7 @@ const workspace = {
   permissions: async () => ({
     role: 'admin',
     isOwner: true,
-    permissions: ['app:site:edit'],
+    permissions: ['app:site:edit', 'app:site:publish'],
   }),
 } as unknown as ScopedActions['workspace'];
 
