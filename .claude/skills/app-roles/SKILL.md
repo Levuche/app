@@ -35,6 +35,9 @@ request that leaves it empty.
 - Check permissions, never role names. Only the owner is checked by
   `isOwner` (admins hold every permission, so delete and Stripe connect
   can't be a permission).
+  Where a role name must be compared (Buildbase's own admin rule, a
+  viewer's note, admin's email), use `ROLE.admin`/`ROLE.editor`/`ROLE.viewer`
+  from `permissions.ts`, never the word in quotes.
 - The one list is `src/lib/permissions.ts`: each action (`ACTIONS`), the
   permission constants (`SITE_EDIT`, `SITE_PUBLISH`, `SITE_MANAGE`,
   `AUDIENCE_*`, Buildbase's `BILLING_*`, `SELLING_*`, `MEMBERS_*`), what
@@ -60,7 +63,7 @@ fromForm, refused: refusedAsMessage }, async ({ site }, previous, form) =>
   Buildbase's SDK screens and hooks (members, invitations, `usePermissions`,
   `WhenPermission`) before building one. Agent tools via
   `actorSite(actor, db, id, { allow: action })` or
-  `openSite(ctx, id, action)`, both on `siteAccess()` (`src/lib/ops/access.ts`). A hidden
+  `openSite(ctx, id, action)` (`openDraft(ctx, id)` for `'edit'`), all one function in `src/lib/agent/tools.ts` on `siteAccess()` (`src/lib/ops/access.ts`). A hidden
   button is not a check.
 - A refused page action also refreshes the screen (`guardWith(getSite, {
 onRefused: refresh })`), so someone whose role was lowered mid-edit sees

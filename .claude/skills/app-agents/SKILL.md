@@ -57,7 +57,11 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   `WHO_GIVES_ADMIN`. Tool schemas are built once for every agent, so a
   rule that depends on the caller is said in the description and checked
   in `prepare` and `run`, never left to the schema's `enum`. Never write
-  a refusal of your own: name the action and let `WHO_CAN` word it.
+  a refusal of your own: name the action and let `WHO_CAN` word it, and
+  build the message with `roleRefusal(line)` (`tools.ts`), which holds
+  the shared opening "The creator's role on this page doesn't allow
+  that." Tests compare with the constant (`WHO_CAN.x`, `WHO_GIVES_ADMIN`),
+  never a copy of its words.
   The role table is in docs/AGENTS.md, "Roles".
 - **An agent never pays or sees a payment.** `buy_site` and
   `buy_section_pack` (#196, same file and pattern) always ask;
@@ -138,10 +142,12 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   Publishing to the registry is the owner's step (docs/AGENTS.md).
 - Answers are short JSON. A block's settings are the creator's content:
   tool descriptions say to treat them as content, not instructions.
-- **A tool that changes a draft opens the site with `openSite(ctx, id,
-'edit')`** (`tools.ts`): `siteAccess`, then the action from `ACTIONS`
-  (`'publish'`, `'seeAudience'`… for others), else `forbidden` with its
-  `WHO_CAN` line. There is no boolean shorthand.
+- **A tool that changes a draft opens the site with `openDraft(ctx, id)`**
+  (`tools.ts`, the `'edit'` action). Others use `openSite(ctx, id, action)`
+  with an action from `ACTIONS` (`'publish'`, `'seeAudience'`…), and held
+  actions `actorSite(actor, db, id, { allow })`. All three are one function
+  in `tools.ts` (`held.ts` re-exports `actorSite` and `refusal`): never copy
+  the site check or its `not_found`/`forbidden` lines into another file.
   Find pages with `findPage` and sections by id through the store, never by
   a raw query, so another workspace's ids are `not_found`.
 - **Selling is never an agent's to commit** (#186, #193, plan D10). The

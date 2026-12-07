@@ -253,9 +253,8 @@ test('only the owner and admins make someone an admin (#434, #439)', async () =>
   for (const tool of mod.team.teamTools.filter((one) =>
     ['invite_to_team', 'change_team_role'].includes(one.name)
   ))
-    assert.match(
-      JSON.stringify(tool.inputSchema),
-      /Only the owner and admins can make someone an admin\./,
+    assert.ok(
+      JSON.stringify(tool.inputSchema).includes(lead.WHO_GIVES_ADMIN),
       tool.name
     );
   // The owner, and an admin of a page someone else owns, can.
