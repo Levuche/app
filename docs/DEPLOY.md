@@ -329,21 +329,29 @@ never an email or a name, and signing out resets its session. Its hosts are in t
 
 ## Uptime and the status page (Better Stack)
 
-Better Stack Uptime (free plan, #164) checks every 3 minutes and emails
-when one is down:
+Better Stack Uptime (free plan, #164: 10 checks, 1 status page, Slack and
+email alerts) checks every 3 minutes. Down and back-up alerts go by email
+and to the private Slack channel `levuche-status-page`:
 
 - **App:** `https://app.levuche.com/api/health`, down unless the answer
   holds `"status":"ok"` (`src/app/api/health/route.ts`).
 - **Website:** `https://levuche.com/`.
 - **Creator pages:** one live page on `levuche.page`.
+- **AI agent connections:**
+  `https://app.levuche.com/.well-known/oauth-protected-resource`, what
+  agents read before they connect to `/mcp`.
+- **App pages:** `https://app.levuche.com/help`, a public page the app
+  renders. Alerts only; it is not on the status page.
 
-The same three show on the public status page, https://status.levuche.com,
+All but App pages show on the public status page, https://status.levuche.com,
 a CNAME in levuche.com's DNS to Better Stack's status page host, DNS only
 (not proxied, so Better Stack can issue its certificate). The app links to
 it from the account menu ("Service status") and the Help page
 (`STATUS_URL` in `src/lib/site.ts`); levuche.com links to it from its
-footer. Adding a check means adding it to the status page too. Pick
-another live creator page for the third check if that one goes offline.
+footer. Add a new check to the status page too, unless it only overlaps
+one already there. Some kinds of check, such as certificate expiry, cost
+extra: Better Stack marks them "Billable". Pick another live creator page
+for the third check if that one goes offline.
 
 ## Caching build files and pictures
 
