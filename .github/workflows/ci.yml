@@ -7,7 +7,8 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: ['**']
+    # guide-pictures/ branches hold only pictures (see the last job).
+    branches: ['**', '!guide-pictures/**']
   pull_request:
     branches: [dev, main]
 
@@ -127,3 +128,39 @@ jobs:
           path: test-results/help-pictures/
           if-no-files-found: ignore
           retention-days: 14
+
+  # On a push to a docs/ branch, the pictures above also go to the branch
+  # guide-pictures/<branch> (pictures only, one commit), so a session that
+  # can't run a browser can fetch them and copy them into
+  # public/guide-pictures/. Only this job may write, and only that branch.
+  guide-pictures:
+    name: Guide pictures branch
+    needs: e2e
+    if: ${{ !cancelled() && github.event_name == 'push' && startsWith(github.ref_name, 'docs/') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch the pictures
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: help-pictures
+          path: pictures
+
+      - name: Push them to guide-pictures/<branch>
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          cd pictures
+          git init -q -b pictures
+          git add -A
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Guide pictures for $SOURCE at $SHA"
+          git push -q --force \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            "HEAD:refs/heads/guide-pictures/${SOURCE}"
+          echo "Pictures on guide-pictures/${SOURCE}" >> "$GITHUB_STEP_SUMMARY"

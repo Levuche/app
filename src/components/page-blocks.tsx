@@ -6,6 +6,7 @@ import {
   BookingEmbed,
   CalendarEmbed,
   CameraIcon,
+  Collection,
   CreatorHeader,
   DeezerEmbed,
   EmailIcon,
@@ -42,8 +43,9 @@ import {
   TikTokVideo,
   VideoIcon,
   YouTubeVideo,
-  type SiteGridBlock,
+  customStyleSheet,
 } from '@levuche/ui';
+import type { PageBlock } from '@/components/creator-page';
 import type { ComponentProps, ComponentType, ReactNode } from 'react';
 import {
   isSellingBlock,
@@ -91,6 +93,7 @@ const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
   'app-badges': AppBadges,
   'booking-card': BookingCard,
   'membership-card': MembershipCard,
+  collection: Collection,
   'image-grid': ImageGrid,
   'section-heading': SectionHeading,
   'quote-block': QuoteBlock,
@@ -130,9 +133,11 @@ const LOOK_KEYS = [
   'effect',
   'colors',
   'font',
+  'headingFont',
   'background',
   'surface',
   'tag',
+  'presence',
   'hideOn',
   'hover',
   'overlay',
@@ -248,6 +253,17 @@ function drawReady(
 }
 
 /**
+ * A section's own custom style (C19), when it's drawn as written:
+ * CreatorPage puts its scoped rules in the page's stylesheet.
+ */
+function sectionStyle(block: ReadyBlock): { customCss?: string } {
+  const css = block.props.customCss;
+  return !block.missing.length && typeof css === 'string' && css.trim()
+    ? { customCss: css }
+    : {};
+}
+
+/**
  * In the editor, a section that shows in a sheet or pop-up stays where it
  * is on the page, under a line naming the pop-up, so the creator can find
  * and change it.
@@ -300,7 +316,7 @@ export function pageBlocks(
      */
     states?: readonly string[];
   } = {}
-): SiteGridBlock[] {
+): PageBlock[] {
   return readyBlocks(blocks, Boolean(unfinished)).flatMap((block) => {
     if (block.overlay && !unfinished) return [];
     if (forVisitors && !blockShows(block.props.showWhen, states)) return [];
@@ -309,6 +325,7 @@ export function pageBlocks(
       {
         id: block.id,
         kind: block.kind,
+        ...sectionStyle(block),
         children: block.overlay ? inOverlayNote(block.overlay, drawn) : drawn,
       },
     ];
@@ -340,6 +357,7 @@ export function pageOverlaySheets(
   );
   return overlaySheets(ready).map(({ overlay, blocks: inside }) => (
     <SiteOverlay key={overlay.id} overlay={overlay}>
+      <OverlayStyle blocks={inside} />
       {inside.map((block) => (
         <div
           key={block.id}
@@ -351,4 +369,20 @@ export function pageOverlaySheets(
       ))}
     </SiteOverlay>
   ));
+}
+
+/**
+ * The custom style (C19) of the sections in a sheet or pop-up. They aren't
+ * among the page's blocks, so the page's stylesheet doesn't have their
+ * rules: the sheet carries its own, checked and scoped by ui as the page's.
+ */
+function OverlayStyle({ blocks }: { blocks: readonly ReadyBlock[] }) {
+  const css = customStyleSheet(
+    undefined,
+    blocks.map((block) => sectionStyle(block).customCss)
+  );
+  return css ? (
+    // Checked and re-written by ui's custom style: it can't hold a `<`.
+    <style data-site-custom="" dangerouslySetInnerHTML={{ __html: css }} />
+  ) : null;
 }

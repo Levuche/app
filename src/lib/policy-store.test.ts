@@ -132,9 +132,8 @@ test('publishing freezes the draft as the next number', async () => {
   );
 
   // Editing starts a new draft; publishing it makes version 2.
-  assert.equal(
-    await store.saveDraft(site.id, made.id, { ...privacy, body: 'New text' }),
-    true
+  assert.ok(
+    await store.saveDraft(site.id, made.id, { ...privacy, body: 'New text' })
   );
   policy = await store.get(site.id, made.id);
   assert.equal(policy?.draft?.body, 'New text');
@@ -170,6 +169,62 @@ test('a new version starts from the newest, and can be thrown away', async () =>
   assert.equal((await store.get(site.id, made.id))?.draft?.body, 'Edited');
   assert.equal(await store.discardDraft(site.id, made.id), true);
   assert.equal((await store.get(site.id, made.id))?.draft, null);
+});
+
+test('a draft saved elsewhere is never quietly overwritten (#437)', async () => {
+  const { site, store } = await newSite('ws-pol-stale', 'polstale');
+  const made = await store.create(site.id, 'privacy', privacy);
+  assert.ok(made && typeof made === 'object');
+  const opened = (await store.get(site.id, made.id))?.draft?.updatedAt;
+  assert.ok(opened);
+
+  // Two tabs open the same draft; the first saves, then saves again.
+  const first = await store.saveDraft(
+    site.id,
+    made.id,
+    { ...privacy, body: 'Mine' },
+    opened
+  );
+  assert.ok(first && typeof first === 'object');
+  assert.notEqual(first.updatedAt, opened);
+  const again = await store.saveDraft(
+    site.id,
+    made.id,
+    { ...privacy, body: 'Mine, longer' },
+    first.updatedAt
+  );
+  assert.ok(again && typeof again === 'object');
+
+  // The second tab still names the time it opened: nothing changes.
+  assert.equal(
+    await store.saveDraft(
+      site.id,
+      made.id,
+      { ...privacy, body: 'Theirs' },
+      opened
+    ),
+    'changed'
+  );
+  // Nor does a tab that saw no draft, now that there is one.
+  assert.equal(
+    await store.saveDraft(site.id, made.id, { ...privacy, body: 'New' }, ''),
+    'changed'
+  );
+  assert.equal(
+    (await store.get(site.id, made.id))?.draft?.body,
+    'Mine, longer'
+  );
+
+  // Published meanwhile, the draft is gone, so the words start a new one.
+  await store.publish(site.id, made.id, { note: null, by: 'user-1' });
+  const after = await store.saveDraft(
+    site.id,
+    made.id,
+    { ...privacy, body: 'Next' },
+    again.updatedAt
+  );
+  assert.ok(after && typeof after === 'object');
+  assert.equal((await store.get(site.id, made.id))?.draft?.body, 'Next');
 });
 
 test('addresses other policies and pages have are taken', async () => {

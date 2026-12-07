@@ -743,6 +743,53 @@ test('a handle change can’t take a taken name, nor hold too many (#31)', async
   assert.equal(await store.changeHandle(site.id, 'limits-b'), 'not-now');
 });
 
+test('a theme or an arrangement saved elsewhere is never quietly overwritten (#437)', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-stale' });
+  const site = await store.create('stale-me', starterBlocks('Stale'));
+  assert.ok(site);
+
+  // The theme: two tabs read the same one; the first saves over it.
+  const opened = await store.savedTheme(site.id);
+  assert.ok(opened !== null);
+  assert.equal(await store.setTheme(site.id, { look: 'night' }, opened), true);
+  // The second still names what it read: nothing changes.
+  assert.equal(
+    await store.setTheme(site.id, { look: 'paper' }, opened),
+    'changed'
+  );
+  assert.deepEqual(await store.theme(site.id), { look: 'night' });
+  // Saving what's already there is no clash.
+  assert.equal(await store.setTheme(site.id, { look: 'night' }, opened), true);
+
+  // An arrangement: from none, then over the one saved.
+  const [home] = await store.pages(site.id);
+  const [header] = await store.blocks(home.id);
+  const here = [{ i: header.id, x: 0, y: 0, w: 6, h: 3 }];
+  const there = [{ i: header.id, x: 2, y: 0, w: 6, h: 3 }];
+  assert.equal(await store.saveLayout(home.id, 'desktop', here, null), true);
+  const saved = await store.savedLayout(home.id, 'desktop');
+  assert.ok(saved);
+  // A tab that saw none, or the one before, can't replace it.
+  assert.equal(
+    await store.saveLayout(home.id, 'desktop', there, null),
+    'changed'
+  );
+  assert.equal(
+    await store.saveLayout(home.id, 'desktop', null, null),
+    'changed'
+  );
+  assert.deepEqual(await store.layouts(home.id), { desktop: here });
+  // One that saw it can move it, then put back the grid's own.
+  assert.equal(await store.saveLayout(home.id, 'desktop', there, saved), true);
+  const moved = await store.savedLayout(home.id, 'desktop');
+  assert.equal(
+    await store.saveLayout(home.id, 'desktop', null, saved),
+    'changed'
+  );
+  assert.equal(await store.saveLayout(home.id, 'desktop', null, moved), true);
+  assert.deepEqual(await store.layouts(home.id), {});
+});
+
 test('a page’s arrangement saves per screen, goes out with a publish, and stays its own (#9)', async () => {
   const store = siteStore(db, { workspaceId: 'ws-arrange' });
   const site = await store.create('arrange-me', starterBlocks('Arr'));

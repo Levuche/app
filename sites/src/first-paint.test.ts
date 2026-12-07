@@ -1,6 +1,8 @@
 // A creator page draws at once (#3): its fonts are the device's own, its
 // styles are inline, and the browser connects early to where its pictures
-// are. Run with `npm test`.
+// are. A font the creator uploads (C11) is declared on the page itself with
+// font-display swap and preloaded, so it never holds up the first paint
+// either. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';

@@ -1,15 +1,21 @@
 'use client';
 
-import { useActionState, useId } from 'react';
+import type { PictureSetting } from '@levuche/ui';
+import { useActionState, useId, useState } from 'react';
 import { SharePicture } from '@/components/share-picture';
+import { PictureControl, PictureUploads } from '@/components/settings/picture';
 import { buttonClasses } from '@/lib/button';
 import {
+  barColorHex,
   LINK_TAG,
   taggedHref,
   MAX_SHARE_DESCRIPTION,
   MAX_SHARE_TITLE,
+  SITE_ICON_SIDE,
   type ShareCard,
+  type SharingLook,
 } from '@/lib/sharing';
+import { pictureUploader } from './edit/picture-uploader';
 import {
   saveSharing,
   saveTagLinks,
@@ -33,10 +39,25 @@ function Outcome({ result, name }: { result: SharingResult; name: string }) {
   );
 }
 
+const SHARE_PICTURE_FIELD: PictureSetting = {
+  type: 'picture',
+  name: 'sharePicture',
+  label: 'Your own sharing picture',
+  help: 'Shown with your link in place of the one made for you. It’s cut to 1200 × 630, so a wide picture works best.',
+};
+
+const SITE_ICON_FIELD: PictureSetting = {
+  type: 'picture',
+  name: 'siteIcon',
+  label: 'Site icon',
+  help: `Shown in browser tabs, bookmarks and on phones’ home screens, in place of Levuche’s. It’s cut to a square, so use a square picture of at least ${SITE_ICON_SIDE} pixels.`,
+};
+
 /**
  * How the page's link looks when it's shared and in search results (#7), in
- * Settings: the sharing picture as it's drawn now, and the home page's
- * title and description. They go out with the next publish. Viewers see
+ * Settings: the sharing picture as it's drawn now (or the creator's own),
+ * the home page's title and description, and the site's own browser bar
+ * colour and icon (C17). They go out with the next publish. Viewers see
  * them with nothing to change.
  */
 export function ShareLookSettings({
@@ -46,6 +67,8 @@ export function ShareLookSettings({
   defaults,
   title,
   description,
+  look,
+  pageColor,
 }: {
   workspaceId: string;
   editable: boolean;
@@ -55,9 +78,22 @@ export function ShareLookSettings({
   defaults: { title: string; description: string | null };
   title: string | null;
   description: string | null;
+  /** The site's own sharing picture, bar colour and icon (C17). */
+  look: SharingLook;
+  /** The page colour, offered as the bar colour; null when not known. */
+  pageColor: string | null;
 }) {
   const id = useId();
   const [saved, save, saving] = useActionState(saveSharing, null);
+  const [upload] = useState(() => pictureUploader(workspaceId));
+  const [picture, setPicture] = useState(look.picture ?? '');
+  const [icon, setIcon] = useState(look.icon ?? '');
+  const [barColor, setBarColor] = useState(look.barColor ?? '');
+  const barHex = barColorHex(barColor);
+  const shown: ShareCard = picture ? { ...card, picture } : card;
+  // Viewers get no buttons at all, Help included.
+  const field = (one: PictureSetting) =>
+    editable ? one : { ...one, help: undefined };
 
   return (
     <div data-sharing className="flex flex-col gap-5">
@@ -69,17 +105,33 @@ export function ShareLookSettings({
           className="border-lv-border rounded-tile relative h-[158px] w-[300px] max-w-full overflow-hidden border-2"
         >
           <div className="absolute top-0 left-0 origin-top-left scale-25">
-            <SharePicture card={card} />
+            <SharePicture card={shown} />
           </div>
         </div>
         <figcaption className="text-lv-text-2 text-small">
-          The picture people see with your link, made from your page’s colours,
-          name, tagline and photo. It changes when they do, once you publish.
+          {picture
+            ? 'The picture people see with your link: your own, cut to fit. Visitors see it once you publish.'
+            : 'The picture people see with your link, made from your page’s colours, name, tagline and photo. It changes when they do, once you publish.'}
         </figcaption>
       </figure>
 
       <form action={save} className="flex flex-col gap-4">
         <input type="hidden" name="workspaceId" value={workspaceId} />
+        <input type="hidden" name="sharePicture" value={picture} />
+        <input type="hidden" name="siteIcon" value={icon} />
+        <PictureUploads.Provider value={editable ? upload : null}>
+          <div data-share-own-picture className="@container">
+            <PictureControl
+              field={field(SHARE_PICTURE_FIELD)}
+              path="sharePicture"
+              value={picture || undefined}
+              onChange={(next) =>
+                setPicture(typeof next === 'string' ? next.trim() : '')
+              }
+              disabled={!editable}
+            />
+          </div>
+        </PictureUploads.Provider>
         <div className="flex flex-col gap-1.5">
           <label htmlFor={`${id}-title`} className="font-semibold">
             Title
@@ -125,6 +177,68 @@ export function ShareLookSettings({
               : 'A line or two under the title. Left empty, none is shown.'}
           </p>
         </div>
+        <div data-bar-color className="flex flex-col gap-1.5">
+          <label htmlFor={`${id}-bar`} className="font-semibold">
+            Browser bar colour
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="border-lv-field-border rounded-tile size-10 shrink-0 border-2"
+              style={barHex ? { background: barHex } : undefined}
+            />
+            <input
+              id={`${id}-bar`}
+              name="barColor"
+              type="text"
+              autoComplete="off"
+              spellCheck={false}
+              value={barColor}
+              onChange={(event) => setBarColor(event.target.value)}
+              placeholder="#rrggbb"
+              maxLength={7}
+              disabled={!editable}
+              aria-invalid={barColor.trim() !== '' && !barHex}
+              aria-describedby={`${id}-bar-help`}
+              className={`${control} max-w-40 font-mono`}
+            />
+            {editable && pageColor && barHex !== pageColor ? (
+              <button
+                type="button"
+                onClick={() => setBarColor(pageColor)}
+                className={buttonClasses('outline')}
+              >
+                Use my page colour
+              </button>
+            ) : null}
+            {editable && barColor ? (
+              <button
+                type="button"
+                onClick={() => setBarColor('')}
+                className={buttonClasses('outline')}
+              >
+                Remove
+              </button>
+            ) : null}
+          </div>
+          <p id={`${id}-bar-help`} className="text-lv-text-2 text-small m-0">
+            Phones paint their browser’s bar this colour on your page, as a code
+            like #f6f0e6. Left empty, the browser picks.
+          </p>
+        </div>
+        <PictureUploads.Provider value={editable ? upload : null}>
+          <div data-site-icon className="@container">
+            <PictureControl
+              field={field(SITE_ICON_FIELD)}
+              path="siteIcon"
+              value={icon || undefined}
+              onChange={(next) =>
+                setIcon(typeof next === 'string' ? next.trim() : '')
+              }
+              disabled={!editable}
+            />
+          </div>
+        </PictureUploads.Provider>
         {editable ? (
           <div className="flex flex-wrap items-center gap-3">
             <button

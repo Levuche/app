@@ -55,13 +55,16 @@ test('a new creator makes a site and lands on it', async ({ page }) => {
   ).toBeVisible();
   await expectNoA11yViolations(page);
 
-  // Teammates are in Settings, under More.
-  await page.goto(`/sites/${id}/settings?open=more`);
+  // Teammates have their own row in Settings, with the count (#434).
+  await page.goto(`/sites/${id}/settings?open=team`);
+  await expect(page.locator('[data-setting-row="team"] summary')).toContainText(
+    '1 person'
+  );
   await expect(
-    page.getByText(
-      'Only you work on this page. Invite someone to help edit it.'
-    )
+    page.getByText('Only you work on this page.', { exact: false })
   ).toBeVisible();
+  // The owner has no Leave: they delete the page instead.
+  await expect(page.locator('[data-leave-page]')).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Invite a teammate' })
   ).toBeEnabled();
@@ -449,6 +452,131 @@ test('a viewer can look at a site but not change it', async ({
   ).toBeVisible();
 });
 
+test('someone invited with no pages of their own accepts and lands on the page (#435)', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Bakery');
+
+  const invited = newCreator();
+  const sent = await request.post(`${MOCK}/e2e/invitation`, {
+    data: { workspaceId: id, session: invited, role: 'editor' },
+  });
+  expect(sent.ok()).toBe(true);
+
+  // Your pages shows the invitation rather than sending them to make one.
+  await signInAs(page, invited);
+  await page.goto('/');
+  await expect(
+    page.getByRole('heading', { name: 'You’re invited', level: 1 })
+  ).toBeVisible();
+  await expect(page.locator('[data-no-pages-yet]')).toContainText('Bakery');
+  await expect(
+    page.getByRole('link', { name: 'Or make your own page' })
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Accept' }).click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}\\?done=joined$`));
+  await expect(page.locator('[data-joined]')).toHaveText(
+    'You’re an editor on Bakery. You can change it and publish it.'
+  );
+});
+
+test('someone with no pages and no invitations goes on to make one', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/new$/);
+});
+
+test('a viewer sees their role and who to ask, and only the controls theirs (#436)', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Studio');
+
+  const viewer = newCreator();
+  const added = await request.post(`${MOCK}/e2e/members`, {
+    data: { workspaceId: id, session: viewer, role: 'viewer' },
+  });
+  expect(added.ok()).toBe(true);
+
+  // With a page of their own too, Your pages lists both.
+  await signInAs(page, viewer);
+  await makeSite(page, 'Mine');
+  await page.goto('/');
+  const shared = page.locator(`[data-site-card="${id}"]`);
+  await expect(shared.locator('[data-card-role="viewer"]')).toHaveText(
+    'Viewer'
+  );
+  await expect(shared).toContainText('Shared with you');
+  await expect(
+    shared.getByRole('link', { name: 'View Studio', exact: true })
+  ).toBeVisible();
+  const own = page.locator('[data-site-card]').filter({ hasText: 'Mine' });
+  await expect(own).not.toContainText('Shared with you');
+  await expect(own.getByRole('link', { name: 'Edit Mine' })).toBeVisible();
+
+  // The page's tabs say the role; Settings says who can do what's hidden.
+  await page.goto(`/sites/${id}/settings?open=more#more`);
+  await expect(page.locator('[data-role-chip="viewer"]')).toContainText(
+    'Viewer'
+  );
+  await expect(page.locator('[data-read-only-notice]')).toContainText(
+    'Ask Sam Rivera, the owner, or an admin'
+  );
+  await expect(
+    page.locator('[data-read-only-notice] [data-guide-link="team"]')
+  ).toHaveAccessibleName('Help: Working as a team');
+  await expect(page.locator('[data-who-can="delete"]')).toHaveText(
+    'Only the owner can delete this page or bring it back.'
+  );
+  // In the closed Name row, so read, not seen.
+  await expect(page.locator('[data-who-can="rename"]')).toHaveText(
+    'Only the owner and admins can change the page’s name and picture.'
+  );
+  await expect(page.locator('[data-site-setting="general"]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+});
+
+test('someone taken off a page is told so; anyone else gets not found (#437)', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Studio');
+  const teammate = newCreator();
+  const added = await request.post(`${MOCK}/e2e/members`, {
+    data: { workspaceId: id, session: teammate, role: 'editor' },
+  });
+  expect(added.ok()).toBe(true);
+
+  await signInAs(page, teammate);
+  await page.goto(`/sites/${id}`);
+  await expect(page.locator('[data-site-tabs]')).toBeVisible();
+
+  const removed = await request.delete(`${MOCK}/e2e/members`, {
+    data: { workspaceId: id, session: teammate },
+  });
+  expect(removed.ok()).toBe(true);
+  await page.goto(`/sites/${id}/settings`);
+  await expect(
+    page.getByRole('heading', { name: 'You’re no longer on this page' })
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Your pages' }).click();
+  await expect(page).not.toHaveURL(new RegExp(id));
+
+  // Someone who never had it open can't tell it's there.
+  await signInAs(page, newCreator());
+  await page.goto(`/sites/${id}`);
+  await expect(
+    page.getByRole('heading', { name: 'Page not found' })
+  ).toBeVisible();
+});
+
 test('the site list and the switcher lead to each site', async ({ page }) => {
   await signInAs(page, newCreator());
   const first = await makeSite(page, 'Bakery');
@@ -472,7 +600,9 @@ test('the site list and the switcher lead to each site', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/sites/${first}/edit$`));
 
   await page.goto(`/sites/${second}`);
-  await page.getByRole('button', { name: 'Bookshop' }).click();
+  // Exact names: the overview's example ideas (picked by the site's id) can
+  // include "Little Ink Bookshop" or "Corner Crumb Bakery".
+  await page.getByRole('button', { name: 'Bookshop', exact: true }).click();
   // Buildbase's switcher: the open site, then "Switch to" on each other one.
   const switcher = page.getByRole('dialog');
   await expect(switcher.getByText('Bakery', { exact: true })).toBeVisible();

@@ -1,7 +1,9 @@
 # Publishing your page
 
 Publishing puts your page at your link for anyone to see. Until you publish,
-your changes are a draft that only you and your teammates see.
+your changes are a draft that only you and your teammates see. Owners,
+admins and editors can publish; a viewer sees the draft but can't publish
+it (see [Working as a team](team.md)).
 
 ## Publish
 
@@ -22,6 +24,7 @@ draft, and a new version is kept.
 ## Buy your page
 
 Building your page and sharing a [preview link](preview-link.md) are free.
+The owner or an admin buys it; an editor sees who to ask.
 Putting it at your link for everyone takes buying it once.
 
 1. Choose **Buy your page** when Publish asks, then **Buy for** and the

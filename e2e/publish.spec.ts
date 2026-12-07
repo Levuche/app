@@ -222,6 +222,24 @@ test('an editor asks an admin to buy the page', async ({ page, request }) => {
   );
   await expect(page.getByRole('button', { name: /^Buy for/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Publish' })).toHaveCount(0);
+
+  // Nor can an editor put a selling section on sale (#438), whatever the
+  // screen shows: the server says who can.
+  const putOnSale = await page.evaluate(async (workspaceId) => {
+    const answer = await fetch(`/api/sites/${workspaceId}/sale-card`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    });
+    return { status: answer.status, body: await answer.json() };
+  }, id);
+  expect(putOnSale).toEqual({
+    status: 403,
+    body: {
+      error: 'not_allowed',
+      message: 'Only the owner and admins can change what’s on sale.',
+    },
+  });
 });
 
 test('publishing makes a version live, and an older one can go live again', async ({

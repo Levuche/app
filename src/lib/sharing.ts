@@ -8,7 +8,9 @@
  *   photo, at an address that holds a hash of those, so a new picture gets a
  *   new address and apps fetch it again;
  * - an optional tag on links to other sites (utm_source), so those sites
- *   can tell the visit came from the creator's page.
+ *   can tell the visit came from the creator's page;
+ * - the creator's own sharing picture, browser bar colour and site icon
+ *   (C17), each optional: without them the page looks as it always has.
  *
  * Plain data and functions, with no React and no @levuche/ui, so the app,
  * the levuche.page Worker and the tests all run them.
@@ -155,6 +157,65 @@ export function shareText(page: SharedPage, handle: string) {
   };
 }
 
+/**
+ * The creator's own sharing look (C17), site-wide and part of the draft:
+ *
+ * - picture: shown when the site's link is shared, in place of the one
+ *   drawn from the profile, cut to 1200 × 630;
+ * - barColor: the colour phones paint their browser's bar on the site
+ *   (theme-color), as #rrggbb;
+ * - icon: the site's icon in browser tabs, bookmarks and on home screens,
+ *   in place of Levuche's, cut to a square.
+ *
+ * Null leaves each as it was before C17. The pictures are addresses the
+ * app checked (isPictureAddress in src/lib/pictures.ts): on https, or
+ * uploaded here.
+ */
+export interface SharingLook {
+  picture: string | null;
+  barColor: string | null;
+  icon: string | null;
+}
+
+export const NO_SHARING_LOOK: SharingLook = {
+  picture: null,
+  barColor: null,
+  icon: null,
+};
+
+/**
+ * A colour as #rrggbb in small letters (a #rgb one is written out), or
+ * null when it isn't one.
+ */
+export function barColorHex(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const typed = value.trim().toLowerCase();
+  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/.exec(typed);
+  if (short)
+    return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`;
+  return /^#[0-9a-f]{6}$/.test(typed) ? typed : null;
+}
+
+/** An address the page may point to: on http(s), with no spaces. */
+const webAddress = (value: unknown) =>
+  typeof value === 'string' && /^https?:\/\/\S+$/i.test(value.trim())
+    ? value.trim()
+    : null;
+
+/**
+ * A saved sharing look as the page may use it: web addresses and a plain
+ * colour only, anything else dropped. Versions published before C17 have
+ * none, which leaves the page as it was.
+ */
+export function readSharingLook(raw: unknown): SharingLook {
+  const look = isRecord(raw) ? raw : {};
+  return {
+    picture: webAddress(look.sharePicture),
+    barColor: barColorHex(look.barColor),
+    icon: webAddress(look.siteIcon),
+  };
+}
+
 /** Everything the sharing picture is drawn from. */
 export interface ShareCard {
   name: string;
@@ -165,20 +226,29 @@ export interface ShareCard {
   address: string;
   /** The creator's theme, as saved (SiteTheme in @levuche/ui). */
   theme: Record<string, unknown>;
+  /**
+   * The creator's own sharing picture (C17), shown whole in place of the
+   * drawn card. Missing (not null) when there's none, so the hash of a card
+   * saved before C17 stays the same.
+   */
+  picture?: string;
 }
 
 export function shareCard(
   page: SharedPage,
   theme: Record<string, unknown>,
-  { handle, base }: { handle: string; base: string }
+  { handle, base }: { handle: string; base: string },
+  picture: string | null = null
 ): ShareCard {
   const { name, tagline, photo } = profile(page);
+  const own = webAddress(picture);
   return {
     name: name ?? handle,
     tagline,
     photo,
     address: base.replace(/^https?:\/\//, ''),
     theme: isRecord(theme) ? theme : {},
+    ...(own ? { picture: own } : {}),
   };
 }
 
@@ -196,12 +266,44 @@ export async function shareHash(card: ShareCard): Promise<string> {
   ).join('');
 }
 
-/** The sharing picture's path inside a site: share-<hash>.png. */
-export const sharePicturePath = (hash: string) => `share-${hash}.png`;
+/**
+ * The sharing picture's path inside a site: share-<hash>.png for the card
+ * drawn from the profile, share-<hash>.jpg for the creator's own picture
+ * (C17), which is sent as a photo.
+ */
+export const sharePicturePath = (
+  hash: string,
+  card?: Pick<ShareCard, 'picture'>
+) => `share-${hash}.${card?.picture ? 'jpg' : 'png'}`;
 
 /** The hash in a sharing picture's path, or null for any other path. */
 export function sharePictureHash(path: string): string | null {
-  return /^share-([0-9a-f]{16})\.png$/.exec(path)?.[1] ?? null;
+  return /^share-([0-9a-f]{16})\.(?:png|jpg)$/.exec(path)?.[1] ?? null;
+}
+
+/** The site icon's size (C17): what phones ask for on a home screen. */
+export const SITE_ICON_SIDE = 180;
+
+/**
+ * A short hash of the creator's site icon (C17), so a new icon gets a new
+ * address and browsers fetch it again.
+ */
+export async function iconHash(icon: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(JSON.stringify(['icon', 1, icon]))
+  );
+  return Array.from(new Uint8Array(digest).slice(0, 8), (b) =>
+    b.toString(16).padStart(2, '0')
+  ).join('');
+}
+
+/** The creator's site icon's path inside a site: icon-<hash>.png. */
+export const siteIconPath = (hash: string) => `icon-${hash}.png`;
+
+/** The hash in a site icon's path, or null for any other path. */
+export function siteIconHash(path: string): string | null {
+  return /^icon-([0-9a-f]{16})\.png$/.exec(path)?.[1] ?? null;
 }
 
 /**
