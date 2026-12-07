@@ -797,7 +797,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `data-sale-card`: loading, missing, ready, confirmed, stale) is the sale
   card (#189, SaleCardFlow version B, the owner's pick): `readSaleCard`
   (`siteAction('sell')`) runs `loadSaleCard` (`src/lib/selling/
-  sale-card-load.ts`: the item, fee rule and terms version in effect read
+sale-card-load.ts`: the item, fee rule and terms version in effect read
   together, the card from `cardOf`, which follows the variant's price now
   after a price change, the split from `feeSplitForNow` with
   `STRIPE_FEE_ESTIMATE`, the state from `latestConfirmation`). It draws
@@ -805,7 +805,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   the Creator rules link (the Seller terms page), an unticked "I confirm
   the above" box and Put on sale (Confirm new price when stale), disabled
   until the box is ticked. The press posts `{ blockId, confirmed: true,
-  shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
+shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   403 first (`refuseAgentRequest`), then `allows('sell')`, `sellingVisible`,
   `readShown`; the card is worked out again and a press that doesn't
   `pressHolds` gets 409 with the card as it is now; otherwise one
