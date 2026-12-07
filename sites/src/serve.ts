@@ -739,8 +739,10 @@ export async function serve(
       const init = headers(env, type, {
         ...NO_CACHE,
         'X-Robots-Tag': 'noindex, nofollow',
-        // The checkout's address names the buyer's session: never sent on.
-        'Referrer-Policy': 'no-referrer',
+        // No address of this page goes to another site, the checkout
+        // included. Not no-referrer: then a browser posts the form with
+        // Origin: null, and the same-origin check refuses the buyer.
+        'Referrer-Policy': 'same-origin',
         ...extra,
       });
       init.set(

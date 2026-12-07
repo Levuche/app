@@ -2247,7 +2247,7 @@ test('a published section on sale has a buy page, never kept (#190)', async () =
     assert.equal(view.seller, 'Sam');
     assert.equal(view.action, `/buy/${blockId}`);
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
-    assert.equal(response.headers.get('Referrer-Policy'), 'no-referrer');
+    assert.equal(response.headers.get('Referrer-Policy'), 'same-origin');
     assert.match(response.headers.get('X-Robots-Tag') ?? '', /noindex/);
     assert.match(
       response.headers.get('Content-Security-Policy') ?? '',
@@ -2306,7 +2306,7 @@ test('the press starts a checkout at the confirmed price only (#190)', async () 
       sent.headers.get('Location'),
       'https://checkout.stripe.com/c/pay/cs_test_1'
     );
-    assert.equal(sent.headers.get('Referrer-Policy'), 'no-referrer');
+    assert.equal(sent.headers.get('Referrer-Policy'), 'same-origin');
     assert.deepEqual(bb.checkouts()[0].body, {
       variantId: 'default',
       priceId: 'p1',
@@ -2399,8 +2399,16 @@ test('with selling switched off, the buy page asks Buildbase nothing (#190)', as
     );
     const pressed = await press(at, { name: 'A', email: 'a@example.com' });
     assert.equal((await buyView(pressed)).state, 'not-taking-orders');
+    // On, but with no checkout host to send a buyer to.
+    await killSwitch(true);
+    const noHosts = { ...buyEnv(), CHECKOUT_HOSTS: '' };
+    assert.equal(
+      (await buyView(await serve(new Request(at), noHosts, renderer))).state,
+      'not-taking-orders'
+    );
     assert.equal(bb.calls.length, 0);
   } finally {
+    await killSwitch(false);
     bb.restore();
   }
 });

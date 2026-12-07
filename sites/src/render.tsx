@@ -625,10 +625,6 @@ export const render: Renderer = {
       if (written) return `${site.base}/${written.slug}`;
       return linked.find((one) => one.kind === kind)?.href;
     };
-    const note =
-      view.state === 'not-sold-here' || view.state === 'own-product'
-        ? view.state
-        : null;
     const origin = new URL(site.base).origin;
     return document({
       title: `${view.title} | ${siteName}`,
@@ -639,12 +635,7 @@ export const render: Renderer = {
       look,
       children: (
         <BuyView
-          state={
-            view.state === 'not-sold-here' || view.state === 'own-product'
-              ? 'not-on-sale'
-              : view.state
-          }
-          note={note}
+          state={view.state}
           title={view.title}
           detail={view.detail}
           image={view.image}

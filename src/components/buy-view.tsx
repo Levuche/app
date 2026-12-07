@@ -6,6 +6,12 @@ import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
 /** What a buyer can't do, beyond the states every buy page has (#190). */
 export type BuyViewNote = keyof typeof BUYER_SELLING_WORDS.buyNote;
 
+type BuyViewState =
+  'open' | 'sold-out' | 'not-on-sale' | 'not-taking-orders' | 'busy';
+
+const isNote = (state: string): state is BuyViewNote =>
+  Object.hasOwn(BUYER_SELLING_WORDS.buyNote, state);
+
 /**
  * The checkout summary at `/buy/<section id>` on a creator's page (#190),
  * in the page's look: @levuche/ui's BuySummary in one column, with the
@@ -14,8 +20,7 @@ export type BuyViewNote = keyof typeof BUYER_SELLING_WORDS.buyNote;
  * can't be bought, the form isn't drawn and the page says why.
  */
 export function BuyView({
-  state,
-  note,
+  state: given,
   title,
   detail,
   image,
@@ -32,9 +37,8 @@ export function BuyView({
   theme,
   footer,
 }: {
-  state: 'open' | 'sold-out' | 'not-on-sale' | 'not-taking-orders' | 'busy';
-  /** Said in place of "Not on sale right now". */
-  note?: BuyViewNote | null;
+  /** A note (not sold here, your own product) reads as not on sale, in its own words. */
+  state: BuyViewState | BuyViewNote;
   title: string;
   detail?: string | null;
   image?: string | null;
@@ -54,6 +58,8 @@ export function BuyView({
   theme?: SiteTheme;
   footer?: ReactNode;
 }) {
+  const note = isNote(given) ? given : null;
+  const state: BuyViewState = note ? 'not-on-sale' : (given as BuyViewState);
   return (
     <CreatorPage
       frame="column"

@@ -26,6 +26,7 @@ import {
 } from '../../src/lib/selling/buy.ts';
 import { readKillSwitch, sellingOpen } from '../../src/lib/selling/switches.ts';
 import type { BuyStateCode } from '../../src/lib/selling-copy.ts';
+import { shareText } from '../../src/lib/sharing.ts';
 import type { RateLimit } from './forms.ts';
 import type { Located } from './locate.ts';
 
@@ -108,11 +109,15 @@ async function sellingAllowed(db: D1Database, siteId: string) {
   return row?.allowed === 1;
 }
 
-/** The org key's parts, or null when it isn't set. */
+/**
+ * The org key's parts, or null when it isn't set, or when no checkout host
+ * is: then a press could start an order the buyer is never sent to pay.
+ */
 function orgKey(env: BuyEnv) {
   const token = env.BUILDBASE_API_TOKEN?.trim();
   const at = token?.indexOf(':') ?? -1;
-  if (!token || at < 1) return null;
+  if (!token || at < 1 || !checkoutHosts(env.CHECKOUT_HOSTS).length)
+    return null;
   return {
     orgId: token.slice(0, at),
     token,
@@ -276,22 +281,28 @@ export async function serveBuy({
   const sale = sales.get(blockId) ?? null;
   const shows = sectionShows(section.props);
   const action = buyPath(site.base, blockId);
-  const home =
-    snapshot.pages.find((one) => one.path === '') ?? snapshot.pages[0];
+  // The order page (#191), on the address the buyer is on: the same as the
+  // site's base, but for the local and test servers' plain http.
+  const orderPath = `${action.slice(0, -`/buy/${blockId}`.length)}/order`;
+  const home = snapshot.pages.find((one) => one.path === '');
+  // The page's name, as its tab and share card have it: the seller's name
+  // when Buildbase's item has none, and the product's when the section
+  // has no title.
+  const pageName = home ? shareText(home, site.handle).title : site.handle;
   const view = (
     state: BuyView['state'],
     read: { live: LiveItem; buy: BuyItem } | null,
     extra: Partial<BuyView> = {}
   ): BuyView => ({
     state,
-    title: read?.buy.title || shows.title || home?.title || site.handle,
+    title: read?.buy.title || shows.title || pageName,
     image: shows.image,
     detail: shows.detail,
     price:
       state === 'open' && sale
         ? { amount: sale.amount, currency: sale.currency }
         : null,
-    seller: read?.buy.sellerName || home?.title || site.handle,
+    seller: read?.buy.sellerName || pageName,
     refundText: read?.buy.refundPolicy ?? '',
     action,
     ...extra,
@@ -363,7 +374,7 @@ export async function serveBuy({
           priceId: sale.priceId,
           quantity: 1,
           amount: sale.amount,
-          successUrl: `${site.base}/order`,
+          successUrl: `${url.origin}${orderPath}`,
           cancelUrl: `${url.origin}${action}`,
           name: buyer.values.name,
           email: buyer.values.email,
@@ -416,7 +427,7 @@ export async function serveBuy({
     typeof done.order?._id === 'string' &&
     typeof done.token === 'string'
   ) {
-    const order = new URL(`${site.base}/order`);
+    const order = new URL(`${url.origin}${orderPath}`);
     order.searchParams.set('order', done.order._id);
     order.searchParams.set('token', done.token);
     return { kind: 'pay', location: order.href };

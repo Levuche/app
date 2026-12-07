@@ -103,6 +103,11 @@ export default defineConfig({
             `--local-upstream localhost:${sitesPort}`,
             '--var SITES_PATH_HOST:localhost --var SITES_NOINDEX:true',
             `--var APP_URL:http://localhost:${port}`,
+            // Buying on /buy (#190), against the stand-in Buildbase server
+            // with e2e/e2e.env's made-up org key; items read fresh each time.
+            '--var SELLING:on --var BUILDBASE_SERVER_URL:http://localhost:3101',
+            '--var BUILDBASE_API_TOKEN:000000000000000000000e2e:e2e-not-a-key',
+            '--var CHECKOUT_HOSTS:localhost --var BUY_ITEM_CACHE_SECONDS:0',
           ].join(' '),
           // The icons answer at the root of every host, whatever its state.
           url: `http://localhost:${sitesPort}/favicon.ico`,

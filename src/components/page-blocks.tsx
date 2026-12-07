@@ -1,4 +1,5 @@
 import {
+  BuyLink,
   AppBadges,
   AppleMusicEmbed,
   blockShows,
@@ -13,6 +14,7 @@ import {
   FaqList,
   FeaturedLink,
   FeaturedPack,
+  usePageWords,
   FormSection,
   GlobeIcon,
   filled,
@@ -248,6 +250,19 @@ const notOnSale = ({
 );
 
 /**
+ * The press of a section on sale: a plain link to its buy page, in the
+ * section's own words or ui's. Never carries the item's ids into the page.
+ */
+function OnSaleLink({ href, label }: { href: string; label: unknown }) {
+  const words = usePageWords('props');
+  return (
+    <BuyLink href={href} size="sm" fullWidth={false}>
+      {typeof label === 'string' && label.trim() ? label : words.takeIt}
+    </BuyLink>
+  );
+}
+
+/**
  * A selling section on sale on a live page (#190): the price its Put on
  * sale press confirmed, and a plain link to its buy page.
  */
@@ -258,7 +273,7 @@ const onSale = (
   <FeaturedPack
     {...(props as ComponentProps<typeof FeaturedPack>)}
     price={formatPrice(sale)}
-    buyHref={sale.buyHref}
+    action={<OnSaleLink href={sale.buyHref} label={props.buttonLabel} />}
     headingAs="p"
   />
 );

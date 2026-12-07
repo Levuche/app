@@ -20,6 +20,7 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 | `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`) |
 | `structured-data.ts`                  | JSON-LD in a live page's head (#321): `creatorJsonLd`, `socialAccounts` (`structured-data.test.ts`)               |
 | `stats.ts`                            | page view and click points for Analytics Engine (`PAGE_STATS`); `deviceClass`, `referrerHost`, `record`           |
+| `buy.ts`                              | `/buy/<section id>` (#190): `serveBuy`, `versionSales`; the pure checks are in `src/lib/selling/buy.ts`           |
 | `site.css`                            | Tailwind entry with explicit `@source` lines                                                                      |
 | `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                    |
 | `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                      |
@@ -210,10 +211,49 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
   Tags live in the address only: never write analytics ids to the
   visitor's storage or cookies on levuche.page (that would need consent).
 
+## Buying on /buy (#190)
+
+`<base>/buy/<section id>` (`buyBlockId`, `buyPath`) is the buyer's checkout
+summary for a published selling section, drawn by `render.buy` with
+`src/components/buy-view.tsx` (ui's `BuySummary` in the page's look). It is
+routed before the `?form=` POST and is never cached: `no-store`,
+`X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: same-origin` (not `no-referrer`: browsers then post
+the form with `Origin: null` and the same-origin check refuses it), and the
+CSP's `form-action 'self'` widened to `'self' https://<each CHECKOUT_HOSTS
+host>` (`http://localhost:*` for localhost), since a form's redirect is
+held by `form-action`.
+
+- Only the live version counts: the section must be in its snapshot
+  (`publishedSellingBlock`) and pinned to a Put on sale press
+  (`version_sales` JOIN `sale_confirmations`, `versionSales`). The live page
+  draws a section on sale (with its price and a Buy link to `/buy`) only
+  when it's pinned; otherwise ui's not-on-sale state.
+- Every open reads: `sellingOpen` (`SELLING=on`, `ops_flags.selling`,
+  `sites.selling_allowed`), then Buildbase's item (`items.get` with a
+  session from `token.exchange` of the org key, kept until a minute before
+  it ends; item reads kept `BUY_ITEM_CACHE_SECONDS`, 60 unless set).
+  `buyState` is `open` only when the item still sells the pressed variant
+  at the pressed price id, amount, currency and type; anything else is
+  not on sale, never a checkout at another price. Then sold out, then the
+  item's buyer countries against `request.cf.country`.
+- Missing `BUILDBASE_API_TOKEN` or `CHECKOUT_HOSTS`, or selling closed:
+  not taking orders, and Buildbase is never asked.
+- The press: a same-origin POST (else 403), a form of at most 4 KB, name
+  and email only (`buyerOf`, 422 redrawn with the fields marked), then
+  `BUY_LIMITER` (10 a minute per site and IP, 429 busy), then Buildbase's
+  guest checkout with the pinned variant, price and amount, quantity 1,
+  `successUrl` `<base>/order` (#191) and `cancelUrl` back to `/buy`.
+  `checkoutRefusal` maps its codes to the buyer's state (never naming
+  Stripe or a reason); a free claim with no url goes to
+  `<base>/order?order=&token=`; a url whose host isn't in `CHECKOUT_HOSTS`
+  (`allowedCheckout`, https, or http on localhost) is never followed.
+- Logs never carry the buyer's name or email. Buildbase limits guest
+  checkouts per IP, so the Worker sends `X-Forwarded-For`.
+
 ## Security
 
 CSP `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:;
-media-src https:; base-uri 'none'; form-action 'none'; frame-ancestors
+media-src https:; base-uri 'none'; form-action 'self'; frame-ancestors
 'none'` plus HSTS, nosniff, COOP, CORP. `securityHeaders(appUrl(env))`
 adds `font-src <the app's origin>` after `style-src`, so uploaded fonts
 load from the app's `/fonts/` and from nowhere else (`serve.test.ts`). One
@@ -441,7 +481,9 @@ page starts using classes from a new app component, add that file to the
   `wrangler dev --port 3102 --persist-to ../.wrangler/state
 --local-upstream localhost:3102` with
   `--var SITES_PATH_HOST:localhost --var SITES_NOINDEX:true
---var APP_URL:http://localhost:3100`. It uses the top-level config, whose
+--var APP_URL:http://localhost:3100`, and for /buy `SELLING:on`,
+  `BUILDBASE_SERVER_URL` (the stand-in), e2e/e2e.env's made-up org key,
+  `CHECKOUT_HOSTS:localhost` and `BUY_ITEM_CACHE_SECONDS:0`. It uses the top-level config, whose
   D1 id is the app's, so it reads the same local database `next start`
   and `wrangler d1 migrations apply DB --local` use. Never `--env dev`
   there: that's the dev D1's id, a different local file, and pages
@@ -456,7 +498,9 @@ page starts using classes from a new app component, add that file to the
 - `e2e/live-page.ts` signs in and publishes a page (`livePage`);
   `e2e/sites-worker.spec.ts` reads it back from port 3102 (desktop only);
   `e2e/buy.spec.ts` runs in the buy-chromium, buy-firefox and buy-webkit
-  projects (local runs only). On a deployed preview both are skipped.
+  projects (local runs only): it puts a section on sale straight in D1
+  (version 2, `sale_confirmations`, `version_sales`, the pilot and the kill
+  switch on), then buys through `/buy` and the stand-in's checkout. On a deployed preview both are skipped.
 - The Worker keeps pages in `caches.default`, in wrangler dev too: a test
   that changes a live page and reads it again needs a new handle or a
   new version, not the same address read twice.
