@@ -144,7 +144,10 @@ page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
 - "Make another site" is in the account menu (`AccountMenu`), not on a
   site's screens. So is **AI agents** (the app's `/agents` screen, which
   opens Buildbase's Connected agents screen for disconnecting), only when
-  `agentsOn` (app-agents skill).
+  `agentsOn` (app-agents skill). **Service status** opens the public
+  status page (`STATUS_URL`, https://status.levuche.com, Better Stack) in
+  a new tab; the Help page links to it too. Its checks are in
+  docs/DEPLOY.md "Uptime and the status page".
 - In e2e, scope locators: `getByRole('navigation', { name: 'Your page' })`
   for tabs, `getByRole('main')` for a screen's own buttons.
 
@@ -182,6 +185,21 @@ viewers included; the CSV too. Server-drawn, no client script.
   `pointBlobs` into the stand-in SQL API (`POST /e2e/stats` on the mock,
   `down`/`up` to make a site's queries fail) and reads site ids and writes
   daily totals with `wrangler d1 execute --local --json`.
+
+## Links for your bios (Settings, `bio-links.tsx`, #462)
+
+The row after Short links (`?open=bio-links#bio-links`,
+`[data-setting-row="bio-links"]`). `BIO_PLACES` in `src/lib/bio-links.ts`
+lists the places (Instagram … printed QR) with their `utm_source` and
+`utm_medium`; `bioAddress` builds each address, cleaning tags with
+`cleanTag` (`src/lib/clean-tag.ts`, shared with the Worker so what is
+copied is what Stats reads; spaces become `_`, ids are dropped). The page
+draws each row's QR on the server (`qrDataAddress`, so `?lv=qr` on scans);
+the "Somewhere else" row is client-side and has Copy only, so no QR
+encoder reaches the browser. Nothing is saved: every team member sees and
+copies them. Hooks: `[data-bio-link=<id>]`, `[data-bio-address]`,
+`[data-bio-qr]`, `[data-bio-custom]`, `[data-bio-hint=<tag>]`. The Stats
+empty state links here first. e2e: `e2e/bio-links.spec.ts`.
 
 ## Your pages (`/`, `src/app/(app)/page.tsx`)
 

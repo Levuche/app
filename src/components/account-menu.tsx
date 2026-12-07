@@ -9,6 +9,7 @@ import { agentsOn } from '@/lib/buildbase-config';
 import { useConsentCategories } from '@/hooks/use-consent-categories';
 import { buttonClasses } from '@/lib/button';
 import { crispWebsiteId, endChat, openChat } from '@/lib/crisp';
+import { STATUS_URL } from '@/lib/site';
 
 const item = buttonClasses('quiet', 'w-full justify-start');
 
@@ -19,7 +20,8 @@ const chatId = crispWebsiteId(process.env.NEXT_PUBLIC_CRISP_WEBSITE_ID);
  * Who is signed in, Buildbase's own account and security screens, the AI
  * agents screen (/agents), the help
  * guides (in the help panel, or /help in a new tab), live chat with us
- * (Crisp, when it is set up), and signing out (of the app and levuche.com together). A native popover: it closes on
+ * (Crisp, when it is set up), the service status page (STATUS_URL, in a new
+ * tab), and signing out (of the app and levuche.com together). A native popover: it closes on
  * Escape or a tap outside, with no script of its own.
  */
 export function AccountMenu({ name, email }: { name: string; email: string }) {
@@ -117,6 +119,15 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
             Chat with us
           </button>
         )}
+        <a
+          href={STATUS_URL}
+          target="_blank"
+          rel="noopener"
+          className={item}
+          onClick={() => document.getElementById(id)?.hidePopover()}
+        >
+          Service status
+        </a>
         {hasCookieChoices && (
           <button
             type="button"

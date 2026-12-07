@@ -345,15 +345,23 @@ export function StatsView({
             {STATS_WORDS.empty}
           </h2>
           <p className="m-0">
-            Put your link in your bios, or make a short link with a QR code, and
-            visits show here within a few minutes.
+            Put a tagged link in each of your bios, or make a short link with a
+            QR code, and visits show here within a few minutes.
           </p>
-          <Link
-            href={`/sites/${workspaceId}/settings?open=links#links`}
-            className={buttonClasses('primary', 'self-start')}
-          >
-            Short links and QR codes
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href={`/sites/${workspaceId}/settings?open=bio-links#bio-links`}
+              className={buttonClasses('primary')}
+            >
+              Links for your bios
+            </Link>
+            <Link
+              href={`/sites/${workspaceId}/settings?open=links#links`}
+              className={buttonClasses('outline')}
+            >
+              Short links and QR codes
+            </Link>
+          </div>
         </section>
       ) : (
         <>
