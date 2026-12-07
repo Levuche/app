@@ -314,6 +314,32 @@ failed upload never stops a deploy.
 Server errors from the Workers stay in Cloudflare's Workers observability.
 Sending them to New Relic too is a Cloudflare setting, not code: see #204.
 
+## Error alerts (Cloudflare Issues)
+
+Both Workers, `levuche-app` and `levuche-sites`, have Workers observability
+on in their `wrangler.jsonc`, so their errors and 5xx responses are recorded.
+Alerts are set in the Cloudflare dashboard, once for each Worker (#163):
+
+1. **Workers & Pages** → the Worker → **Observability** → turn on **Issues**.
+   Issues groups uncaught exceptions, failed invocations, 5xx responses and
+   `console.error` calls with an error.
+2. Add an email alert that fires on the first new issue. Both production
+   Workers have one ("levuche-app errors", "levuche-sites errors"): a
+   threshold alert on Real-Time Issues, a count of 1 or more a minute, sent
+   to the same address as the website's alert.
+
+The dev Workers (`levuche-app-dev`, `levuche-sites-dev`) have no alert, so
+testing on dev doesn't send mail. Turn Issues on there too if you want to
+look at dev errors in the dashboard.
+
+`levuche-sites` keeps invocation logs off (`invocation_logs: false`), so
+visitors' IPs and user agents aren't stored. That doesn't hide errors: Issues finds
+failures without Workers Logs or tracing. Leave it off.
+
+Source: Cloudflare, Workers Issues, "Investigate issues" ("Issues detection
+does not require Workers Logs or tracing") and Workers Logs, "Alert on
+application events".
+
 ## Live chat (Crisp)
 
 "Chat with us" in the account menu opens Crisp (`src/lib/crisp.ts`), the
