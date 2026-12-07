@@ -363,6 +363,10 @@ so Home still draws when stats can't be read.
   `settings?open=versions&done=…`; `outcome()` (`publish/outcome.ts`) words
   the status line for both screens; a pack's `done=pack-…` is worded first
   by `packOutcome` (`src/lib/packs.ts`).
+- Rows start closed, so their buttons aren't in the page until opened. An
+  e2e test that presses something in a row goes to
+  `settings?open=<row>#<row>` first (roles.spec's leave test waited 30 s
+  for "Leave this page" in the closed Team row and broke `dev` after #493).
 - `SiteSettingButton` (`site-switcher.tsx`) is an outline button that opens
   a Buildbase settings tab ('general', 'users', 'subscription'), disabled
   until Buildbase's current workspace is this site. Don't redesign those

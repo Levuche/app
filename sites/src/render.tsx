@@ -505,9 +505,14 @@ export const render: Renderer = {
     const home = snapshot.pages.find((one) => one.path === '') ?? page;
     const { title: siteName } = shareText(home, site.handle);
     // Tagging links to other sites (#7) is the creator's choice, published
-    // with the page; links to this site itself are never tagged.
+    // with the page (on for new pages, #459); links to this site itself are
+    // never tagged. Each carries the handle and its section's type.
     const blocks = snapshot.settings?.tagLinks
-      ? tagOutboundLinks(page.blocks, [new URL(site.base).hostname])
+      ? tagOutboundLinks(
+          page.blocks,
+          [new URL(site.base).hostname],
+          site.handle
+        )
       : page.blocks;
     const design = readDesign(snapshot.theme);
     return document({
