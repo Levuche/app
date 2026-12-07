@@ -187,12 +187,75 @@ test('links to other sites get the tag; the rest stay as they are', () => {
   const links = blocks[0].props.links as { href: string }[];
   assert.equal(
     links[0].href,
-    'https://shop.example.com/?utm_source=levuche&utm_medium=referral'
+    'https://shop.example.com/?utm_source=levuche&utm_medium=referral&utm_content=link-list'
   );
   assert.equal(links[1].href, 'https://partner.example.com');
   assert.equal(blocks[1].props.href, 'https://partner.example.com');
   assert.equal(blocks[2].props.text, 'https://example.com');
   assert.equal(blocks[0].id, 'a');
+});
+
+test('a tagged link says which page and section it was on (#459)', () => {
+  const own = ['maya.levuche.page'];
+  assert.equal(
+    taggedHref('https://shop.example/hat?discount=MAYA', own, {
+      handle: 'maya',
+      blockType: 'link-card',
+    }),
+    'https://shop.example/hat?discount=MAYA&utm_source=levuche&utm_medium=referral&utm_campaign=maya&utm_content=link-card'
+  );
+  // The rules still hold with a place: own hosts, Levuche, other kinds of
+  // link, and links that already carry a utm_ part or a ref.
+  for (const href of [
+    'https://maya.levuche.page/shop',
+    'https://other.levuche.page/',
+    'https://levuche.com/',
+    'mailto:maya@example.com',
+    'tel:+15550100',
+    'data:text/plain,hi',
+    'blob:https://shop.example/1',
+    'https://example.com/?utm_campaign=mine',
+    'https://example.com/?ref=maya',
+  ])
+    assert.equal(
+      taggedHref(href, own, { handle: 'maya', blockType: 'link-list' }),
+      null,
+      href
+    );
+  // Ad click ids are cleaned first (#290), then the link is tagged.
+  assert.equal(
+    taggedHref('https://shop.example/hat?fbclid=abc', own, {
+      handle: 'maya',
+      blockType: 'link-list',
+    }),
+    'https://shop.example/hat?utm_source=levuche&utm_medium=referral&utm_campaign=maya&utm_content=link-list'
+  );
+
+  // Each block's links carry its own type; sponsored ones stay as they are.
+  const [list, card, paid] = tagOutboundLinks(
+    [
+      {
+        type: 'link-list',
+        props: { links: [{ label: 'Shop', href: 'https://shop.example/' }] },
+      },
+      { type: 'link-card', props: { href: 'https://news.example/a' } },
+      {
+        type: 'featured-link',
+        props: { href: 'https://partner.example/', sponsored: true },
+      },
+    ],
+    own,
+    'maya'
+  );
+  assert.equal(
+    (list.props.links as { href: string }[])[0].href,
+    'https://shop.example/?utm_source=levuche&utm_medium=referral&utm_campaign=maya&utm_content=link-list'
+  );
+  assert.equal(
+    card.props.href,
+    'https://news.example/a?utm_source=levuche&utm_medium=referral&utm_campaign=maya&utm_content=link-card'
+  );
+  assert.equal(paid.props.href, 'https://partner.example/');
 });
 
 test('links to Levuche’s own sites say they came from a creator page', () => {
