@@ -220,6 +220,15 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   Sizing (`page_width`, `section_gap`, `card_corners`, `button_corners`,
   `SIZING_FIELDS`) is a whole px in ui's range or null for the usual, and
   is applied after the look, which clears exact corners.
+  `arrange_sections` (#533) saves one screen's arrangement, the one the
+  editor's Arrange board saves: places are `{section_id, x, y, w, h}`,
+  checked whole by `readArrangement` (refused, never half-kept), then
+  `fitLayout` (each kind's limits, overlaps moved down, sections left out
+  added) and `settle` (gaps closed), and the answer lists `changed`
+  section ids so the agent sees what was fitted. `places: null` goes back
+  to the starting arrangement. It notes a `layout` change for the Publish
+  screen and tells a one-column page to switch to `beside`. `get_page`
+  gives `page.layout` and `arrangements` per arranged screen.
   `set_design` also takes `entrance` (none, fade, rise, stagger: how
   sections appear) and `hover` (lift, tint, zoom, glow, none) through
   `withEntrance` and `withHover`; a new look keeps the entrance.
