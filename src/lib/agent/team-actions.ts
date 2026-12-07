@@ -24,6 +24,7 @@ import {
   type AgentContext,
   agentActor,
   inputOf,
+  roleRefusal,
   siteIdInput,
 } from './tools.ts';
 
@@ -81,10 +82,9 @@ function givable(
   role: TeamRole
 ): TeamRole {
   if (!rolesToGive(access).includes(role))
-    throw new McpToolError(
-      `The creator's role on this page doesn't allow that. ${WHO_GIVES_ADMIN}`,
-      { code: 'forbidden' }
-    );
+    throw new McpToolError(roleRefusal(WHO_GIVES_ADMIN), {
+      code: 'forbidden',
+    });
   return role;
 }
 

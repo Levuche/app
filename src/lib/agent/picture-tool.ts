@@ -24,10 +24,10 @@ import {
 import { linkReadsUsedUp } from '../limiters.ts';
 import { appUrl } from '../site.ts';
 import {
-  type AgentContext,
   agentActor,
+  type AgentContext,
   inputOf,
-  openSite,
+  openDraft,
   SCOPES,
   siteIdInput,
 } from './tools.ts';
@@ -157,7 +157,7 @@ export const uploadPicture = defineMcpTool<never, AgentContext>({
         'Levuche can only copy a picture from a public http or https address.',
         { code: 'invalid_arguments' }
       );
-    const site = await openSite(ctx, site_id, 'edit');
+    const site = await openDraft(ctx, site_id);
     const { db, files } = ctx.custom;
     if (!files)
       throw new McpToolError('Pictures can’t be kept here right now.', {

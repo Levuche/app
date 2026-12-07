@@ -13,6 +13,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import type { FormAnswer, FormAnswerProblem } from '@levuche/ui';
 import { canFetchLink } from './link-details.ts';
+import { ROLE } from './permissions.ts';
 
 /**
  * Who may see answers and where they go (docs/ROLES.md): answers are the
@@ -350,7 +351,12 @@ export async function adminEmails(
       user?: { email?: string };
     }[]) {
       const email = row?.user?.email?.trim();
-      if (row?.role === 'admin' && !row.deleted && email && email.includes('@'))
+      if (
+        row?.role === ROLE.admin &&
+        !row.deleted &&
+        email &&
+        email.includes('@')
+      )
         emails.add(email);
     }
     return [...emails].slice(0, MAX_RECIPIENTS);

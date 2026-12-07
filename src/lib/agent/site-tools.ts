@@ -12,9 +12,10 @@ import { linkReadsUsedUp } from '../limiters.ts';
 import { shortLinkStore } from '../short-link-store.ts';
 import { shortLinkAddress } from '../short-links.ts';
 import {
-  type AgentContext,
   agentActor,
+  type AgentContext,
   inputOf,
+  openDraft,
   openSite,
   SCOPES,
   siteIdInput,
@@ -179,7 +180,7 @@ export const readLinkCard = defineMcpTool<never, AgentContext>({
         'Levuche can only read a public http or https address.',
         { code: 'invalid_arguments' }
       );
-    const { site } = await openSite(ctx, site_id, 'edit');
+    const { site } = await openDraft(ctx, site_id);
     const { db, files } = ctx.custom;
     if (!files)
       throw new McpToolError('Links can’t be read here right now.', {

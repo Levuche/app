@@ -118,10 +118,11 @@ import {
 } from '../sharing.ts';
 import { appUrl } from '../site.ts';
 import {
-  type AgentContext,
   agentActor,
+  type AgentContext,
   findPage,
   inputOf,
+  openDraft,
   openSite,
   pathInput,
   SCOPES,
@@ -575,7 +576,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'hover',
       'custom_css',
     ]);
-    const site = await openSite(ctx, sent.site_id, 'edit');
+    const site = await openDraft(ctx, sent.site_id);
     const before = readDesign(await site.store.theme(site.site.id));
     const problems: string[] = [];
     const check = (ok: boolean, problem: string) => {
@@ -982,7 +983,7 @@ export const uploadFont = defineMcpTool<never, AgentContext>({
       );
     if (problems.length) invalid(problems, 'The font');
 
-    const site = await openSite(ctx, sent.site_id, 'edit');
+    const site = await openDraft(ctx, sent.site_id);
     const { db, files } = ctx.custom;
     if (!files)
       throw new McpToolError('Fonts can’t be kept here right now.', {
@@ -1072,7 +1073,7 @@ export const setPageLayout = defineMcpTool<never, AgentContext>({
     ]);
     if (!oneOf(PAGE_FRAMES, layout))
       invalid(['layout is beside or column.'], 'The layout');
-    const site = await openSite(ctx, site_id, 'edit');
+    const site = await openDraft(ctx, site_id);
     const page = await findPage(site, path);
     if (page.frame !== layout) {
       if (
@@ -1180,7 +1181,7 @@ export const setSharing = defineMcpTool<never, AgentContext>({
       );
     if (problems.length) invalid(problems, 'Search and sharing');
 
-    const site = await openSite(ctx, site_id, 'edit');
+    const site = await openDraft(ctx, site_id);
     const home = await homePage(site);
     const lookBefore = await site.store.sharingLook(site.site.id);
     if (!lookBefore)

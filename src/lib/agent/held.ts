@@ -14,8 +14,7 @@ import {
   type McpToolDefinition,
 } from '@buildbase/sdk/mcp';
 import type { FileBucket } from '../files.ts';
-import { type Actor, siteAccess } from '../ops/access.ts';
-import { ACTIONS, type Action, WHO_CAN } from '../permissions.ts';
+import type { Actor } from '../ops/access.ts';
 import { appUrl } from '../site.ts';
 import {
   type AgentGroup,
@@ -74,41 +73,8 @@ export const GROUP_SCOPES: Record<AgentGroup, string> = {
   billing: 'sites:billing',
 };
 
-/**
- * A site the actor may reach, or the refusal: `not_found` for one that
- * isn't theirs, `forbidden` when `allow` names an action (permissions.ts)
- * their permissions don't cover. Never a role name: the same list as the
- * dashboard.
- */
-export async function actorSite(
-  actor: Actor,
-  db: D1Database,
-  siteId: unknown,
-  need: { allow?: Action; allowDeleted?: boolean } = {}
-) {
-  if (typeof siteId !== 'string')
-    throw new McpToolError('site_id is text, from list_sites.', {
-      code: 'invalid_arguments',
-    });
-  const access = await siteAccess(actor, db, siteId, {
-    allowDeleted: need.allowDeleted,
-  });
-  if (!access.ok)
-    throw new McpToolError(
-      access.reason === 'deleted'
-        ? 'That site was deleted. The creator can bring it back in Levuche.'
-        : 'No site with that site_id. Call list_sites for the ones you can use.',
-      { code: 'not_found' }
-    );
-  if (need.allow && !access.may(ACTIONS[need.allow]))
-    throw new McpToolError(refusal(need.allow), { code: 'forbidden' });
-  return access;
-}
-
-/** The refusal an agent passes on, about the creator it acts for. */
-export function refusal(action: Action) {
-  return `The creator's role on this page doesn't allow that. ${WHO_CAN[action]}`;
-}
+// Held actions open their site the same way as every tool (tools.ts).
+export { actorSite, refusal } from './tools.ts';
 
 /** A yes or no argument, or the refusal. */
 export function flag(value: unknown, name: string) {

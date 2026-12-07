@@ -48,6 +48,16 @@ export const NOT_OWNER = 'member, not the owner';
 export type Need = typeof OWNER | typeof MEMBER | typeof NOT_OWNER | string;
 
 /**
+ * The role names Buildbase gives a page's team. Compare with these, never
+ * a copy of the word, so a rename happens in one place.
+ */
+export const ROLE = {
+  admin: 'admin',
+  editor: 'editor',
+  viewer: 'viewer',
+} as const;
+
+/**
  * Every action on a page and what it needs, one row of docs/ROLES.md's
  * matrix each. permissions.test.ts checks the matrix against this list.
  */
@@ -111,7 +121,7 @@ export interface Membership {
  */
 export function holds(me: Membership, permission: string) {
   if (!me.role) return false;
-  return me.role === 'admin' || (me.permissions ?? []).includes(permission);
+  return me.role === ROLE.admin || (me.permissions ?? []).includes(permission);
 }
 
 /** Whether the person meets a need: a permission, the owner or the team. */
@@ -184,7 +194,7 @@ export function aRole(role: string, isOwner = false) {
 }
 
 /** The roles someone can be given on a page; the owner is fixed. */
-export const TEAM_ROLES = ['admin', 'editor', 'viewer'] as const;
+export const TEAM_ROLES = [ROLE.admin, ROLE.editor, ROLE.viewer] as const;
 export type TeamRole = (typeof TEAM_ROLES)[number];
 
 /** Every permission an action in ACTIONS needs: what an admin holds. */
@@ -209,7 +219,7 @@ export function rolesToGive(who: {
 }): readonly TeamRole[] {
   return who.isOwner || EVERY_PERMISSION.every((need) => who.can(need))
     ? TEAM_ROLES
-    : TEAM_ROLES.filter((role) => role !== 'admin');
+    : TEAM_ROLES.filter((role) => role !== ROLE.admin);
 }
 
 /** Who can make someone an admin, in a line, for a refusal (WHO_CAN's way). */
