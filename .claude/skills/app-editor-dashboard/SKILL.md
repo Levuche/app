@@ -409,6 +409,20 @@ so Home still draws when stats can't be read.
   row's `<details>` stays open across the re-render because `open` doesn't
   change.
 
+## Own domain (`/sites/[workspaceId]/domain`, #591)
+
+A screen of its own under the Settings tab (owner's ask, 8 Dec 2026),
+opened from Settings' "Your own domain" row and Home's lapsed notice.
+States (`data-domain-state`): `not-bought`, `no-domain`, `checking`,
+`pointing`, `live`, `lapsed`. Buy and Renew use `buyAddOn('domain')`
+(`buy`), which returns to `?done=paid|not-paid|...`; Add, Check again and
+Remove use `siteAction('manage')` in `domain/actions.ts`. A form that
+disappears with its state (Remove) redirects with `?done=removed` so the
+page itself says what happened; Check again needs no line once live, as
+the page then reads "Live". Home's link is the domain once it's live.
+Reminder emails before the year ends aren't built yet (#590): don't
+promise them on screen.
+
 ## Editor (`/sites/[workspaceId]/edit`)
 
 - **Section saves are compare-and-set** (2 Dec 2026, for AI agents): each

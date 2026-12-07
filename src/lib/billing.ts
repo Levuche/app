@@ -112,6 +112,8 @@ export function priceWords(
   if (!offer.price) return null;
   const price = formatPrice(offer.price);
   if (offer.shape === 'lifetime') return `${price}, paid once`;
+  if (offer.shape === 'one_time' && offer.validityDays === 365)
+    return `${price} a year`;
   if (offer.shape === 'one_time' && offer.validityDays)
     return `${price} for ${offer.validityDays} days`;
   if (offer.shape === 'recurring' && offer.price.interval)

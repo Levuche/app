@@ -132,6 +132,24 @@ page's last copy (`lastKey`, no version): when `findSite` throws because
 D1 is out of reach, that copy answers with `X-Levuche-Cache: fallback`
 and `no-store`, instead of the error page. 7. In-app browsers (Instagram, TikTok, …) get an "open in your browser" bar.
 
+## Own domains (#593)
+
+- Every host that isn't Levuche's reaches the Worker through the `*/*`
+  route on levuche.page (Cloudflare for SaaS custom hostnames). `serve`
+  looks it up with `byHostname` (`src/lib/domain-store.ts`). Ready
+  (`hostname_status` and `ssl_status` active) and paid (`paid_until` in
+  the future): drawn with `atOwnDomain` (base `https://<domain>`), so
+  canonical, sitemap and robots name the domain. Anything else: 302 to the
+  same path at `handleBase(handle)`, five minutes, never a 301, so renewing
+  brings it back. An unknown host is "No page here".
+- `findSite` also returns `domain` (ready and paid only); the handle
+  address then answers 301 to it with `max-age=3600`.
+- Cloudflare serves HTTP validation itself; the Worker never answers
+  `/.well-known/acme-challenge`.
+- The dashboard side (Domain page, TXT check through DNS over HTTPS,
+  hostname create/read/delete) is `src/lib/site-domain.ts` and
+  `src/lib/cloudflare-saas.ts`; `DOMAINS_STANDIN=1` answers it in e2e.
+
 ## First paint (#3)
 
 Nothing holds up drawing a page: one inline `<style>`, no scripts, and

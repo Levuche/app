@@ -86,3 +86,35 @@ function safeDecode(part: string) {
     return part;
   }
 }
+
+/**
+ * A page at a creator's own domain (#593): the handle comes from the
+ * domain's row, the path from the URL, and the base is the domain itself.
+ */
+export function atOwnDomain(url: URL, handle: string): Located {
+  const parts = url.pathname.split('/').filter(Boolean);
+  return {
+    handle,
+    path: pagePath(parts),
+    base: `https://${url.hostname.toLowerCase()}`,
+  };
+}
+
+/** A handle's levuche.page address (or the dev host's), no trailing slash. */
+export function handleBase(handle: string, config: SitesConfig) {
+  if (config.SITES_PATH_HOST)
+    return `https://${config.SITES_PATH_HOST}/${handle}`;
+  return `https://${handle}.${config.SITES_DOMAIN || DEFAULT_DOMAIN}`;
+}
+
+/** Whether the host belongs to Levuche's own sites domain or dev host. */
+export function isOurHost(url: URL, config: SitesConfig) {
+  const host = url.hostname.toLowerCase();
+  const domain = (config.SITES_DOMAIN || DEFAULT_DOMAIN).toLowerCase();
+  return (
+    host === domain ||
+    host.endsWith(`.${domain}`) ||
+    (config.SITES_PATH_HOST !== undefined &&
+      host === config.SITES_PATH_HOST.toLowerCase())
+  );
+}

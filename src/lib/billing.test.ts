@@ -104,8 +104,13 @@ test('the price says how long it lasts', () => {
   const base = { price: { amount: 900, currency: 'usd' } };
   assert.equal(priceWords({ ...base, shape: 'lifetime' }), '$9.00, paid once');
   assert.equal(
+    priceWords({ ...base, shape: 'one_time', validityDays: 30 }),
+    '$9.00 for 30 days'
+  );
+  // A year, as the own-domain extra is sold (#590).
+  assert.equal(
     priceWords({ ...base, shape: 'one_time', validityDays: 365 }),
-    '$9.00 for 365 days'
+    '$9.00 a year'
   );
   assert.equal(
     priceWords({

@@ -14,6 +14,8 @@ import {
 import { hasDraftChanges, type Page } from '../db.ts';
 import type { FileBucket } from '../files.ts';
 import { siteAddress } from '../handle.ts';
+import { domainStore } from '../domain-store.ts';
+import { domainState } from '../domains.ts';
 import type { SellingSources } from '../selling.ts';
 import { type Actor, actorSites, siteAccess } from '../ops/access.ts';
 import { ACTIONS, type Action, WHO_CAN } from '../permissions.ts';
@@ -169,18 +171,30 @@ export const listSites = defineMcpTool<never, AgentContext>({
   name: 'list_sites',
   title: 'List my pages',
   description:
-    "Lists the creator's Levuche pages: each one's site_id, name, address on levuche.page, whether it is live, and whether its draft has changes that aren't live yet. Start here to find the site_id other tools take.",
+    "Lists the creator's Levuche pages: each one's site_id, name, address on levuche.page, its own domain and where that stands (read only: only the creator changes it, in Levuche), whether it is live, and whether its draft has changes that aren't live yet. Start here to find the site_id other tools take.",
   inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   annotations: { readOnlyHint: true, openWorldHint: false },
   requiredScopes: [SCOPES.read],
   async execute(input, ctx) {
     inputOf(input, []);
     const sites = await actorSites(agentActor(ctx), ctx.custom.db);
+    // Each page's own domain (#591), read only.
+    const domains = await Promise.all(
+      sites.map((site) => domainStore(ctx.custom.db, site.id).get())
+    );
     return {
-      sites: sites.map((site) => ({
+      sites: sites.map((site, i) => ({
         site_id: site.workspaceId,
         name: site.name,
         address: `https://${siteAddress(site.handle)}`,
+        own_domain: domains[i]
+          ? {
+              domain: domains[i].hostname,
+              // checking, pointing (setting up), live, or lapsed (the year
+              // ended: it sends visitors to the levuche.page address).
+              state: domainState(domains[i]),
+            }
+          : null,
         status: site.status,
         has_unpublished_changes: hasDraftChanges(site),
       })),

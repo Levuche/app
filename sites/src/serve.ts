@@ -10,6 +10,12 @@ import type {
   SiteStatus,
 } from '../../src/lib/db.ts';
 import { handleProblem } from '../../src/lib/handle.ts';
+import { byHostname } from '../../src/lib/domain-store.ts';
+import {
+  domainPaid,
+  domainReady,
+  lapsedTarget,
+} from '../../src/lib/domains.ts';
 import {
   movedPolicy,
   pinnedPolicies,
@@ -36,6 +42,9 @@ import {
   movedTo,
   type Located,
   type SitesConfig,
+  atOwnDomain,
+  handleBase,
+  isOurHost,
 } from './locate.ts';
 import {
   inAppBrowser,
@@ -235,6 +244,8 @@ type SiteState =
       publishedAt: string | null;
       /** The creator hid the site from search engines (#7). */
       hideFromSearch: boolean;
+      /** Its own domain, when it's ready and its year is paid (#593). */
+      domain: string | null;
     };
 
 /** A handle's site and its state, in one read. */
@@ -250,7 +261,10 @@ export async function findSite(
          (SELECT c.handle FROM handles c WHERE c.site_id = h.site_id
           AND c.kind = 'site') AS current,
          (SELECT v.published_at FROM versions v
-          WHERE v.site_id = s.id AND v.number = s.live_version) AS publishedAt
+          WHERE v.site_id = s.id AND v.number = s.live_version) AS publishedAt,
+         (SELECT d.hostname FROM site_domains d WHERE d.site_id = s.id
+          AND d.hostname_status = 'active' AND d.ssl_status = 'active'
+          AND d.paid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) AS domain
        FROM handles h LEFT JOIN sites s ON s.id = h.site_id
        WHERE h.handle = ?1`
     )
@@ -264,6 +278,7 @@ export async function findSite(
       liveVersion: number | null;
       publishedAt: string | null;
       hideFromSearch: 0 | 1 | null;
+      domain: string | null;
     }>();
   // A name the app won't let anyone claim (kept for Levuche in code, or
   // read as "levuche") isn't free, so it never offers "Make it yours".
@@ -287,6 +302,7 @@ export async function findSite(
     liveVersion: row.liveVersion,
     publishedAt: row.publishedAt,
     hideFromSearch: row.hideFromSearch === 1,
+    domain: row.domain ?? null,
   };
 }
 
@@ -507,7 +523,28 @@ export async function serve(
       })
     );
   }
-  const site = locate(url, env);
+  let site = locate(url, env);
+  // A creator's own domain (#593): any host that isn't Levuche's reaches
+  // here through Cloudflare for SaaS. Ready and paid, it shows the page
+  // with the domain as its address; set up but unpaid (the year ended or
+  // was refunded), it sends visitors to the same path at the levuche.page
+  // address, never with a lasting redirect, so renewing brings it back.
+  let ownDomain = false;
+  if (!site && !isOurHost(url, env)) {
+    const found = await byHostname(env.DB, url.hostname.toLowerCase());
+    if (found?.handle) {
+      if (!domainReady(found) || !domainPaid(found))
+        return new Response(null, {
+          status: 302,
+          headers: headers(env, 'text/plain', {
+            Location: lapsedTarget(handleBase(found.handle, env), url),
+            'Cache-Control': 'public, max-age=300',
+          }),
+        });
+      site = atOwnDomain(url, found.handle);
+      ownDomain = true;
+    }
+  }
   if (!site) {
     if (url.pathname === '/robots.txt')
       return answer(
@@ -577,6 +614,26 @@ export async function serve(
         'Cache-Control': 'public, max-age=3600',
       }),
     });
+  // A page with its own domain ready and paid: its levuche.page address
+  // sends visitors there, same path and query. Kept an hour, as the year
+  // can end, and then this address shows the page again.
+  if (state.kind === 'site' && state.domain && !ownDomain && !post) {
+    const target = new URL(
+      `https://${state.domain}/${site.path
+        .split('/')
+        .filter(Boolean)
+        .map(encodeURIComponent)
+        .join('/')}`
+    );
+    target.search = url.search;
+    return new Response(null, {
+      status: 301,
+      headers: headers(env, 'text/plain', {
+        Location: target.href,
+        'Cache-Control': 'public, max-age=3600',
+      }),
+    });
+  }
   const live =
     state.kind === 'site' &&
     state.status === 'live' &&
