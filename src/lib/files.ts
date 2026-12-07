@@ -300,8 +300,14 @@ export async function storedFont(db: D1Database, id: string) {
     .first<{ id: string; format: FontFormat; bytes: number }>();
 }
 
-/** A kept picture, to show it: only one that still has its row. */
-export async function storedFile(db: D1Database, id: string) {
+/**
+ * A kept picture, to show it: only one that still has its row. `db` can be
+ * a D1 session, so the read can come from the nearest read replica.
+ */
+export async function storedFile(
+  db: Pick<D1Database, 'prepare'>,
+  id: string
+) {
   if (!isFileId(id)) return null;
   return db
     .prepare('SELECT id, type, bytes FROM files WHERE id = ?1')
