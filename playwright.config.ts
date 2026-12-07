@@ -103,6 +103,9 @@ export default defineConfig({
             `--local-upstream localhost:${sitesPort}`,
             '--var SITES_PATH_HOST:localhost --var SITES_NOINDEX:true',
             `--var APP_URL:http://localhost:${port}`,
+            // Pictures uploaded to the app are kept on its own address
+            // (src/lib/pictures.ts), so the Worker has to know it too.
+            `--var NEXT_PUBLIC_APP_URL:http://localhost:${port}`,
           ].join(' '),
           // The icons answer at the root of every host, whatever its state.
           url: `http://localhost:${sitesPort}/favicon.ico`,

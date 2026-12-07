@@ -352,6 +352,12 @@ layouts, preview })` inside `CreatorTheme`.
   `sectionHeading` in `src/lib/blocks.ts` (#287). In the editor sections
   keep ui's own level and the profile is a `p`.
 - `preview` renders a `div`, not `main`.
+- Link icons (`linkIcon` in `page-blocks.tsx`, for social icons and link
+  rows): a social address gets ui's `SocialPlatformIcon` (found with
+  `socialPlatformFromHref`), email an envelope, Vimeo a play button, the
+  rest a globe. Before this, the app drew a shared camera, play button or
+  globe, so TikTok looked like YouTube and X or LinkedIn showed a globe;
+  `e2e/every-section-live.spec.ts` checks each mark by `data-platform`.
 
 ## Policies (#10)
 
@@ -441,7 +447,12 @@ page starts using classes from a new app component, add that file to the
   `wrangler dev --port 3102 --persist-to ../.wrangler/state
 --local-upstream localhost:3102` with
   `--var SITES_PATH_HOST:localhost --var SITES_NOINDEX:true
---var APP_URL:http://localhost:3100`. It uses the top-level config, whose
+--var APP_URL:http://localhost:3100
+--var NEXT_PUBLIC_APP_URL:http://localhost:3100`. The last one matters:
+  `isPictureAddress` (`src/lib/pictures.ts`) keeps uploaded pictures only
+  on `appUrl`, read from `NEXT_PUBLIC_APP_URL`; without it the Worker took
+  the production address, dropped every uploaded picture and every
+  Picture section from live pages in the tests, and nothing failed. It uses the top-level config, whose
   D1 id is the app's, so it reads the same local database `next start`
   and `wrangler d1 migrations apply DB --local` use. Never `--env dev`
   there: that's the dev D1's id, a different local file, and pages
@@ -457,6 +468,14 @@ page starts using classes from a new app component, add that file to the
   `e2e/sites-worker.spec.ts` reads it back from port 3102 (desktop only);
   `e2e/buy.spec.ts` runs in the buy-chromium, buy-firefox and buy-webkit
   projects (local runs only). On a deployed preview both are skipped.
+- `e2e/every-section-live.spec.ts` adds every section in
+  `get_section_catalog` through `/mcp`, publishes on the Publish screen and
+  checks the live page and the editor preview draw the same sections, each
+  picture answers, and nothing scrolls sideways (desktop and phone). A new
+  section fails it until it gets settings in `SETTINGS`. Players with no
+  readable poster are drawn as link cards (this run reaches no other
+  site), which the spec allows. The live page's CSP allows only https
+  pictures, so it asks for each picture instead of reading the page.
 - The Worker keeps pages in `caches.default`, in wrangler dev too: a test
   that changes a live page and reads it again needs a new handle or a
   new version, not the same address read twice.
