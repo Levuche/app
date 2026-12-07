@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   checkPolicyFields,
+  freeSlug,
   isPolicyKind,
   MAX_POLICY_TEXT,
   MAX_POLICY_TITLE,
@@ -38,6 +39,12 @@ test('an address has to be free and well formed', () => {
   assert.match(slugError('a--b') ?? '', /small letters/);
   assert.match(slugError('a'.repeat(41)) ?? '', /40/);
   assert.match(slugError('report') ?? '', /kept for Levuche/);
+  // Selling's addresses on every creator page (#259).
+  for (const slug of ['buy', 'order', 'checkout', 'download'])
+    assert.match(slugError(slug) ?? '', /kept for Levuche/, slug);
+  // A policy titled "Order" or "Buy" gets the next free address instead.
+  assert.equal(freeSlug('order', new Set()), 'order-2');
+  assert.equal(freeSlug('buy', new Set(['buy-2'])), 'buy-3');
   assert.match(slugError('shop', new Set(['shop'])) ?? '', /Another/);
   for (const slug of RESERVED_POLICY_SLUGS)
     assert.notEqual(slugError(slug), null);
