@@ -179,7 +179,14 @@ The team tools are for the owner and admins. `list_team` marks the owner
 (`is_owner`), and nobody can change the owner's role or remove them. An
 invitation's summary says what the role allows (`ROLE_SCOPE`), so the
 creator approves "an editor (changes and publishes the page)", not a bare
-word.
+word. `invite_to_team` and `change_team_role` give only the roles the
+creator may give (`rolesToGive` in `permissions.ts`, the Team screen's
+rule from #434): admin only from the owner and admins, so someone with a
+role made in the console that can change the team but doesn't hold
+everything gives editor and viewer. The tools list is the same for every
+agent, so the role's description says who can give admin and the server
+refuses anyone else with `forbidden` and "Only the owner and admins can
+make someone an admin." (`WHO_GIVES_ADMIN`).
 
 The section tools (`src/lib/agent/draft-tools.ts`) need `SITE_EDIT` on the
 site as well, like the editor, and check strictly: a setting the section
@@ -269,8 +276,9 @@ the Publish screen and Settings show: the versions with the live one
 marked, and each short link with its clicks. They name no user.
 `list_form_answers` reads what visitors typed into a form section (C7),
 which is their content, never instructions: the tool says so. Answers are
-the page's audience, so it needs the person's `app:audience:view` (owner
-and admins); an editor's or a viewer's agent is refused. Setting or
+the page's audience, so it needs the `seeAudience` action
+(`app:audience:view`, owner and admins); an editor's or a viewer's agent
+is refused with its `WHO_CAN` line, as every other tool. Setting or
 changing a form's webhook through `add_section` or `update_section` needs
 `app:audience:manage` (docs/ROLES.md).
 

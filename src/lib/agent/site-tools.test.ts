@@ -18,6 +18,7 @@ import { type FileBucket, fileUrl } from '../files.ts';
 import { shortLinkStore } from '../short-link-store.ts';
 import { appUrl } from '../site.ts';
 import { storeFormAnswer } from '../forms.ts';
+import { WHO_CAN } from '../permissions.ts';
 import {
   listFormAnswersTool,
   listShortLinks,
@@ -223,9 +224,17 @@ test('list_form_answers gives what visitors sent, newest first, to the owner and
   });
   assert.equal(older.answers.length, 1);
   await fails(listFormAnswersTool, { site_id: OTHERS }, 'not_found');
-  // An editor or a viewer changes or looks at the page, not its audience.
-  await fails(listFormAnswersTool, { site_id: MINE }, 'forbidden');
-  await fails(listFormAnswersTool, { site_id: VIEWING }, 'forbidden');
+  // An editor or a viewer changes or looks at the page, not its audience,
+  // and is told who can in the dashboard's own words (WHO_CAN).
+  for (const site_id of [MINE, VIEWING])
+    await assert.rejects(
+      async () => listFormAnswersTool.execute({ site_id } as never, ctx()),
+      (error: unknown) =>
+        error instanceof McpToolError &&
+        error.code === 'forbidden' &&
+        error.message.endsWith(WHO_CAN.seeAudience) &&
+        /form answers/.test(error.message)
+    );
   await fails(
     listFormAnswersTool,
     { site_id: RUNS, limit: 0 },

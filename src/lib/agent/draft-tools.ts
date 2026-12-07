@@ -51,10 +51,11 @@ import { sellOf } from '../selling/gates.ts';
 import { sellingVisible } from '../selling/switches.ts';
 import { appUrl } from '../site.ts';
 import {
-  type AgentContext,
   agentActor,
+  type AgentContext,
   findPage,
   inputOf,
+  openDraft,
   openSite,
   pathInput,
   SCOPES,
@@ -518,7 +519,7 @@ export const addSection = defineMcpTool<never, AgentContext>({
       'settings',
       'position',
     ]);
-    const site = await openSite(ctx, site_id, true);
+    const site = await openDraft(ctx, site_id);
     const page = await findPage(site, path);
     const kind = addableType(site, type);
     if (
@@ -594,7 +595,7 @@ export const updateSection = defineMcpTool<never, AgentContext>({
       'section_id',
       'settings',
     ]);
-    const site = await openSite(ctx, site_id, true);
+    const site = await openDraft(ctx, site_id);
     const { pageId, block } = await findSection(site, section_id);
     if (settings === undefined)
       throw new McpToolError('Send the settings to change.', {
@@ -657,7 +658,7 @@ export const removeSection = defineMcpTool<never, AgentContext>({
   requiredScopes: [SCOPES.edit],
   async execute(input, ctx) {
     const { site_id, section_id } = inputOf(input, ['site_id', 'section_id']);
-    const site = await openSite(ctx, site_id, true);
+    const site = await openDraft(ctx, site_id);
     const { pageId, block } = await findSection(site, section_id);
     await site.store.removeBlock(block.id);
     await noteChange(ctx, site, {
@@ -702,7 +703,7 @@ export const reorderSections = defineMcpTool<never, AgentContext>({
       'path',
       'section_ids',
     ]);
-    const site = await openSite(ctx, site_id, true);
+    const site = await openDraft(ctx, site_id);
     const page = await findPage(site, path);
     const blocks = await site.store.blocks(page.id);
     const ids = Array.isArray(section_ids) ? section_ids : [];

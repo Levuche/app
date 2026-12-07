@@ -92,6 +92,9 @@ to the page's admins.
   removed role counts from the next call. A refusal is `forbidden` with the
   same "who can" line. The team tools mark the owner and refuse to change
   or remove them, and an invitation's summary says what the role allows.
+  Only the owner and admins make someone an admin: a role given by an
+  invitation or a role change goes through `rolesToGive`, so a role made in
+  the console that can change the team gives editor and viewer only.
 - Access can change while a screen is open (#437). A refused action
   redraws the screen, so a lowered role sees it read-only straight away.
   Someone taken off the page sees "You’re no longer on this page" in a
