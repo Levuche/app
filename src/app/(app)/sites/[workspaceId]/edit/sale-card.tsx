@@ -155,6 +155,14 @@ export function SaleCard({
         }}
       />
       <p className={hint}>{SPLIT.payout}</p>
+      <a
+        // sellingPaths(…).buyers, written out to keep gates.ts off the client.
+        href={`/sites/${workspaceId}/buyers/${blockId}`}
+        className={`${link} self-start`}
+        data-sale-card-buyers
+      >
+        {WORDS.seeWhatBuyersSee}
+      </a>
       {confirmed ? (
         <p className={hint}>{WORDS.confirmAgain}</p>
       ) : (

@@ -130,9 +130,15 @@ export function PayoutsPaused({
 export function SellingSummary({
   check,
   workspaceId,
+  canSell = false,
 }: {
   check: SellingCheck;
   workspaceId: string;
+  /**
+   * May open See what buyers see (`sell`: owner and admins). Anyone else's
+   * link opens the section in the editor.
+   */
+  canSell?: boolean;
 }) {
   if (check.state !== 'checked' || check.gates.length || !check.sales.length)
     return null;
@@ -163,7 +169,14 @@ export function SellingSummary({
                 </dd>
               </div>
             </dl>
-            <Link className={link} href={paths.section(sale.blockId)}>
+            <Link
+              className={link}
+              href={
+                canSell
+                  ? paths.buyers(sale.blockId)
+                  : paths.section(sale.blockId)
+              }
+            >
               {WORDS.summary.seeWhatBuyersSee}
             </Link>
           </li>

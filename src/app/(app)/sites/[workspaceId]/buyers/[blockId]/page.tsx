@@ -1,0 +1,133 @@
+import { isSafeHref } from '@levuche/ui';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { BuyerPreview } from '@/components/buyer-preview';
+import { SiteTabs } from '@/components/site-tabs';
+import { formatPrice } from '@/lib/billing';
+import { currentSessionId } from '@/lib/buildbase';
+import { buildbase } from '@/lib/buildbase-config';
+import { siteStore } from '@/lib/db';
+import { designTheme, readDesign } from '@/lib/design';
+import { siteAddress } from '@/lib/handle';
+import { policyStore } from '@/lib/policy-store';
+import { readItemForBuyers, sellingSources } from '@/lib/selling';
+import { previewPolicyHrefs, previewSeller } from '@/lib/selling/buyer-preview';
+import { itemSellOf, SECTION_ITEM_TYPES } from '@/lib/selling/products';
+import {
+  loadSaleCard,
+  type SaleCardMissing,
+} from '@/lib/selling/sale-card-load';
+import { sellingPaths } from '@/lib/selling/gates';
+import { sellingVisible } from '@/lib/selling/switches';
+import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+import { shareText } from '@/lib/sharing';
+import { database, getSite } from '@/lib/sites';
+
+const WORDS = CREATOR_SELLING_WORDS.buyerPreview;
+const CARD = CREATOR_SELLING_WORDS.saleCard.missing;
+const MISSING: Record<SaleCardMissing, string> = {
+  'no-product': CARD.noProduct,
+  'product-gone': CARD.productGone,
+  'cant-check': CARD.cantCheck,
+  'no-fees': CARD.noFees,
+  'no-terms': CARD.noTerms,
+};
+const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
+
+type Props = { params: Promise<{ workspaceId: string; blockId: string }> };
+
+export const metadata: Metadata = { title: WORDS.title };
+
+/**
+ * See what buyers see (#189): a selling section's buyer journey, from the
+ * draft, with the product and price as Buildbase has them now and the
+ * page's own look and policies. Owner and admins only (`sell`), as the
+ * sale card it opens from is theirs, and only where selling shows.
+ */
+export default async function BuyersPage({ params }: Props) {
+  const { workspaceId, blockId } = await params;
+  const { site, allows } = await getSite(workspaceId);
+  if (!allows('sell') || !sellingVisible(site, process.env)) notFound();
+
+  const db = await database();
+  const store = siteStore(db, { workspaceId });
+  const [draft, written] = await Promise.all([
+    store.draft(site.id),
+    policyStore(db, { workspaceId }).list(site.id),
+  ]);
+  if (!draft) notFound();
+  const page = draft.pages.find((one) =>
+    one.blocks.some((block) => block.id === blockId)
+  );
+  const block = page?.blocks.find((one) => one.id === blockId);
+  if (!page || !block || !Object.hasOwn(SECTION_ITEM_TYPES, block.type))
+    notFound();
+  const props = (block.props ?? {}) as Record<string, unknown>;
+
+  const sessionId = await currentSessionId();
+  const card = await loadSaleCard({
+    db,
+    workspaceId,
+    siteId: site.id,
+    block: { id: block.id, type: block.type, props },
+    sources: sellingSources({ serverUrl: buildbase.serverUrl, sessionId }),
+    env: process.env,
+  });
+  const sell = itemSellOf(props.sell);
+  const item =
+    'ok' in card && sell
+      ? await readItemForBuyers({
+          serverUrl: buildbase.serverUrl,
+          sessionId,
+          itemId: sell.itemId,
+          variantId: sell.variantId,
+        }).catch(() => null)
+      : null;
+
+  const base = `https://${siteAddress(site.handle)}`;
+  const home = draft.pages.find((one) => one.path === '');
+  const pageName = home ? shareText(home, site.handle).title : site.handle;
+  const back = sellingPaths(workspaceId).section(blockId);
+
+  return (
+    <>
+      <SiteTabs workspaceId={workspaceId} current="page" />
+      <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
+        <Link href={back} className={`${link} self-start`}>
+          {WORDS.back}
+        </Link>
+        <h1 className="text-title m-0">{WORDS.title}</h1>
+        {'ok' in card ? (
+          <div className="max-w-2xl">
+            <BuyerPreview
+              block={{ id: block.id, type: block.type, props }}
+              theme={designTheme(readDesign(draft.theme))}
+              product={card.ok.title}
+              price={formatPrice(card.ok.shown.card)}
+              amount={{
+                amount: card.ok.shown.card.amount,
+                currency: card.ok.shown.card.currency,
+              }}
+              seller={previewSeller(item?.sellerName ?? null, pageName)}
+              refundText={item?.refundPolicy ?? ''}
+              policies={previewPolicyHrefs(
+                draft.legal,
+                written,
+                base,
+                isSafeHref
+              )}
+              liveHref={`${base}/`}
+              split={card.ok.split}
+              feePercent={card.ok.feePercent}
+            />
+          </div>
+        ) : (
+          <p className="m-0" data-buyer-preview="missing">
+            {MISSING[card.missing]}
+          </p>
+        )}
+      </main>
+    </>
+  );
+}

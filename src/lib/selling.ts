@@ -17,6 +17,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import { cleanSellRef, isSafeHref, type ItemSell, sellKind } from '@levuche/ui';
 import { legalLinks, type WrittenPolicy } from './legal.ts';
+import { type BuyItem, readBuyItem } from './selling/buy.ts';
 import { pageTermsCurrent } from './selling/current.ts';
 import {
   type BuildbaseFeeRule,
@@ -223,6 +224,37 @@ export function buildbaseSelling({
         .filter((item): item is LiveItem => item !== null);
     },
   };
+}
+
+/**
+ * An item with what its buy page shows: the seller's name and refund text
+ * (#189, See what buyers see), read as the creator's session, the same
+ * items.get the buy page reads. Null when it's gone or can't be bought.
+ */
+export async function readItemForBuyers({
+  serverUrl,
+  sessionId,
+  itemId,
+  variantId,
+  fetchFn = fetch,
+}: {
+  serverUrl: string;
+  sessionId: string | null | undefined;
+  itemId: string;
+  variantId: string;
+  fetchFn?: typeof fetch;
+}): Promise<BuyItem | null> {
+  if (!sessionId) throw new SellingUnreadable('an item', 'no session');
+  const answer = await fetchFn(
+    `${serverUrl.replace(/\/+$/, '')}/api/v1/public/items/${encodeURIComponent(itemId)}`,
+    {
+      headers: { 'x-session-id': sessionId, accept: 'application/json' },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }
+  );
+  if (answer.status === 404) return null;
+  if (!answer.ok) throw new SellingUnreadable('an item', answer.status);
+  return readBuyItem(await answer.json(), variantId)?.buy ?? null;
 }
 
 /** The packs seam's answer when the caller didn't say: none owned. */
