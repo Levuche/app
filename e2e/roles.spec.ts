@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { MOCK, newCreator, newHandle, signInAs } from './live-page';
+import { newCreator, setRole, signInAs, teamPage } from './live-page';
 
 // Every role on one page (#441), against the stand-in Buildbase server
 // (e2e/mock-buildbase.mjs): what each sees on Settings, and what the server
@@ -61,17 +61,6 @@ const EXPECTED: Record<
 
 const ROLES = Object.keys(EXPECTED) as Role[];
 
-/** Makes a page as `owner` and answers its workspace id. */
-async function makeSite(page: Page, owner: string) {
-  await signInAs(page, owner);
-  await page.goto('/new');
-  await page.getByLabel('Page name').fill('Team page');
-  await page.getByLabel('Address').fill(newHandle());
-  await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
-  return page.url().split('/sites/')[1].split('/')[0];
-}
-
 /** Putting a section on sale, asked of the server directly. */
 const putOnSale = (page: Page, id: string) =>
   page.evaluate(async (workspaceId) => {
@@ -96,13 +85,11 @@ test('each role sees and may do what the matrix says, on one page', async ({
     editor: newCreator(),
     viewer: newCreator(),
   };
-  const id = await makeSite(page, people.owner);
-  for (const role of ['admin', 'editor', 'viewer'] as const) {
-    const added = await request.post(`${MOCK}/e2e/members`, {
-      data: { workspaceId: id, session: people[role], role },
-    });
-    expect(added.ok(), role).toBe(true);
-  }
+  const id = await teamPage(page, request, people.owner, {
+    [people.admin]: 'admin',
+    [people.editor]: 'editor',
+    [people.viewer]: 'viewer',
+  });
 
   for (const role of ROLES) {
     const want = EXPECTED[role];
@@ -142,27 +129,20 @@ test('a role lowered while the page is open counts on the next visit', async ({
 }) => {
   const owner = newCreator();
   const editor = newCreator();
-  const id = await makeSite(page, owner);
-  await request.post(`${MOCK}/e2e/members`, {
-    data: { workspaceId: id, session: editor, role: 'editor' },
-  });
+  const id = await teamPage(page, request, owner, { [editor]: 'editor' });
 
   await signInAs(page, editor);
   await page.goto(`/sites/${id}/settings`);
   await expect(page.locator('[data-read-only-notice]')).toHaveCount(0);
 
-  await request.post(`${MOCK}/e2e/members`, {
-    data: { workspaceId: id, session: editor, role: 'viewer' },
-  });
+  await setRole(request, id, editor, 'viewer');
   await page.reload();
   await expect(page.locator('[data-read-only-notice]')).toHaveCount(1);
   await expect(
     page.locator('[data-read-only-notice] [data-guide-link="team"]')
   ).toBeVisible();
 
-  await request.delete(`${MOCK}/e2e/members`, {
-    data: { workspaceId: id, session: editor },
-  });
+  await setRole(request, id, editor, null);
   await page.reload();
   await expect(
     page.getByRole('heading', { name: 'You’re no longer on this page' })
@@ -175,10 +155,7 @@ test('someone who leaves is told they left, not that they were taken off', async
 }) => {
   const owner = newCreator();
   const editor = newCreator();
-  const id = await makeSite(page, owner);
-  await request.post(`${MOCK}/e2e/members`, {
-    data: { workspaceId: id, session: editor, role: 'editor' },
-  });
+  const id = await teamPage(page, request, owner, { [editor]: 'editor' });
 
   await signInAs(page, editor);
   await page.goto(`/sites/${id}/settings?open=team#team`);

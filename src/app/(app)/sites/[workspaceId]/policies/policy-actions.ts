@@ -26,6 +26,8 @@ import {
 } from '@/lib/policies';
 import { siteStore } from '@/lib/db';
 import { canRepublish, policyStore } from '@/lib/policy-store';
+import { PART } from '@/lib/draft-saves';
+import { savePart } from '@/lib/saved-part';
 import { fromForm } from '@/lib/site-action';
 import {
   database,
@@ -297,10 +299,6 @@ export interface PolicyState {
   savedAt?: string;
 }
 
-/** What the editor says when the draft was saved somewhere else (#437). */
-const DRAFT_CHANGED_ELSEWHERE =
-  'Someone else changed this draft since you opened it, so your last change wasn’t saved. Copy anything you want to keep, then reload to see theirs.';
-
 /**
  * Saves the policy's draft as it's typed, and with intent=publish then
  * publishes it as its next version, with the note given.
@@ -323,15 +321,21 @@ export const savePolicy = siteAction(
         failed: 'Not saved yet. Fix what’s marked.',
       };
     const savedAt = form.get('savedAt');
-    const saved = await store.saveDraft(
-      site.id,
-      policyId,
-      checked.fields,
-      typeof savedAt === 'string' ? savedAt : undefined
+    // Named when a teammate or an agent saved it meanwhile (#437).
+    const result = await savePart(access, PART.policy(policyId), () =>
+      store.saveDraft(
+        site.id,
+        policyId,
+        checked.fields,
+        typeof savedAt === 'string' ? savedAt : undefined
+      )
     );
-    if (saved === 'changed') return { failed: DRAFT_CHANGED_ELSEWHERE };
-    if (!saved)
-      return { failed: 'That didn’t save. Reload the page and try again.' };
+    if (!result.ok)
+      return {
+        failed:
+          result.changed ?? 'That didn’t save. Reload the page and try again.',
+      };
+    const saved = result.value;
     if (intent !== 'publish' && intent !== 'publish-now')
       return { said: 'Saved', savedAt: saved.updatedAt };
     const number = await store.publish(site.id, policyId, {

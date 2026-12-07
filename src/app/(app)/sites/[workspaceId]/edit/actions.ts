@@ -23,6 +23,8 @@ import {
   formWebhookChanged,
   WEBHOOK_NOT_ALLOWED,
 } from '@/lib/forms';
+import { PART } from '@/lib/draft-saves';
+import { type PartSaved, savePart } from '@/lib/saved-part';
 import { fromFirst } from '@/lib/site-action';
 import { database, siteAction } from '@/lib/sites';
 
@@ -37,6 +39,13 @@ export type EditResult<T = true> = { ok: T } | { error: string };
 /** Every editor action takes the page first and refuses with `{ error }`. */
 const EDIT = { workspace: fromFirst, refused: (error: string) => ({ error }) };
 
+/**
+ * savePart's answer as the editor takes it: the saved value, or why not,
+ * naming who changed the part meanwhile (#437), or `gone` when it's gone.
+ */
+const answer = <T>(saved: PartSaved<T>, gone: string): EditResult<T> =>
+  saved.ok ? { ok: saved.value } : { error: saved.changed ?? gone };
+
 /** The page's store, for an action the guard let through. */
 const editing = async (site: { id: string; workspaceId: string }) => ({
   site,
@@ -48,24 +57,22 @@ export const addBlock = siteAction(
   'edit',
   EDIT,
   async (
-    { site },
+    access,
     workspaceId: string,
     pageId: string,
     type: string
   ): Promise<EditResult<Block>> => {
-    const edit = await editing(site);
+    const edit = await editing(access.site);
     if (!isEditorBlock(type))
       return { error: 'That section isn’t offered yet.' };
-    const block = await edit.store.addBlock(pageId, type, newBlockProps(type));
-    return block
-      ? { ok: block }
-      : { error: `A page holds up to ${MAX_BLOCKS} sections.` };
+    return answer(
+      await savePart(access, PART.order(pageId), () =>
+        edit.store.addBlock(pageId, type, newBlockProps(type))
+      ),
+      `A page holds up to ${MAX_BLOCKS} sections.`
+    );
   }
 );
-
-/** What the editor says when a section changed somewhere else. */
-const CHANGED_ELSEWHERE =
-  'This section was changed somewhere else, so your last change wasn’t saved. Reload to see the latest.';
 
 /**
  * Saves a block's settings, as the creator types them. `savedAt` is the
@@ -77,13 +84,14 @@ export const saveBlock = siteAction(
   'edit',
   EDIT,
   async (
-    { site, can },
+    access,
     workspaceId: string,
     blockId: string,
     type: string,
     props: unknown,
     savedAt: string
   ): Promise<EditResult<string>> => {
+    const { site, can } = access;
     const edit = await editing(site);
     const saved = savedProps(type, props);
     if (!saved) return { error: saveProblem(type, props) };
@@ -96,14 +104,11 @@ export const saveBlock = siteAction(
     // Answers sent on to a webhook leave Levuche: owner and admins only.
     if (formWebhookChanged(type, current.props, saved) && !can(ANSWERS_MANAGE))
       return { error: WEBHOOK_NOT_ALLOWED };
-    const result = await edit.store.updateBlockIf(blockId, saved, savedAt);
-    if (result.ok) return { ok: result.updatedAt };
-    return {
-      error:
-        result.reason === 'changed'
-          ? CHANGED_ELSEWHERE
-          : 'This section is gone. Reload to see the latest.',
-    };
+    const result = await savePart(access, PART.block(blockId), async () => {
+      const done = await edit.store.updateBlockIf(blockId, saved, savedAt);
+      return done.ok ? done.updatedAt : done.reason === 'changed' && 'changed';
+    });
+    return answer(result, 'This section is gone. Reload to see the latest.');
   }
 );
 
@@ -111,15 +116,14 @@ export const saveBlock = siteAction(
 export const removeBlock = siteAction(
   'edit',
   EDIT,
-  async (
-    { site },
-    workspaceId: string,
-    blockId: string
-  ): Promise<EditResult> => {
-    const edit = await editing(site);
-    return (await edit.store.removeBlock(blockId))
-      ? { ok: true }
-      : { error: 'This section is gone. Reload to see the latest.' };
+  async (access, workspaceId: string, blockId: string): Promise<EditResult> => {
+    const edit = await editing(access.site);
+    return answer(
+      await savePart(access, PART.block(blockId), () =>
+        edit.store.removeBlock(blockId)
+      ),
+      'This section is gone. Reload to see the latest.'
+    );
   }
 );
 
@@ -128,22 +132,24 @@ export const moveBlock = siteAction(
   'edit',
   EDIT,
   async (
-    { site },
+    access,
     workspaceId: string,
     blockId: string,
     to: number
   ): Promise<EditResult> => {
-    const edit = await editing(site);
+    const edit = await editing(access.site);
     if (!Number.isInteger(to)) return { error: 'Pick a place on the page.' };
-    return (await edit.store.moveBlock(blockId, to))
-      ? { ok: true }
-      : { error: 'This section is gone. Reload to see the latest.' };
+    const page = await edit.store.blockPage(blockId);
+    if (!page)
+      return { error: 'This section is gone. Reload to see the latest.' };
+    return answer(
+      await savePart(access, PART.order(page), () =>
+        edit.store.moveBlock(blockId, to)
+      ),
+      'This section is gone. Reload to see the latest.'
+    );
   }
 );
-
-/** What the arrange board says when it was rearranged elsewhere (#437). */
-const ARRANGEMENT_CHANGED_ELSEWHERE =
-  'This screen was rearranged somewhere else, so your last move wasn’t saved. Reload to see the latest.';
 
 /** Just where each section sits, to compare two arrangements by. */
 const placesOf = (value: unknown) =>
@@ -163,14 +169,14 @@ export const saveLayout = siteAction(
   'edit',
   EDIT,
   async (
-    { site },
+    access,
     workspaceId: string,
     pageId: string,
     screen: string,
     items: unknown,
     seen: unknown
   ): Promise<EditResult> => {
-    const edit = await editing(site);
+    const edit = await editing(access.site);
     if (!isArrangeScreen(screen)) return { error: 'Pick a screen to arrange.' };
     let places = null;
     if (items !== null) {
@@ -182,14 +188,17 @@ export const saveLayout = siteAction(
             'That arrangement has a section that’s gone. Reload to see the latest.',
         };
     }
-    const stored = await edit.store.savedLayout(pageId, screen);
-    if (!sameJson(placesOf(stored && JSON.parse(stored)), placesOf(seen)))
-      return { error: ARRANGEMENT_CHANGED_ELSEWHERE };
-    const saved = await edit.store.saveLayout(pageId, screen, places, stored);
-    if (saved === 'changed') return { error: ARRANGEMENT_CHANGED_ELSEWHERE };
-    return saved
-      ? { ok: true }
-      : { error: 'This page is gone. Reload to see the latest.' };
+    const saved = await savePart(
+      access,
+      PART.arrangement(pageId, screen),
+      async () => {
+        const stored = await edit.store.savedLayout(pageId, screen);
+        return sameJson(placesOf(stored && JSON.parse(stored)), placesOf(seen))
+          ? edit.store.saveLayout(pageId, screen, places, stored)
+          : 'changed';
+      }
+    );
+    return answer(saved, 'This page is gone. Reload to see the latest.');
   }
 );
 
@@ -226,10 +235,6 @@ export const startPictureUpload = siteAction(
   }
 );
 
-/** What the design screens say when the design was saved elsewhere (#437). */
-const DESIGN_CHANGED_ELSEWHERE =
-  'The design was changed somewhere else, so your last change wasn’t saved. Reload to see the latest.';
-
 /**
  * Saves the page's design from the Design tab (#3): a look, its colours and
  * font. Only what readDesign keeps is saved, so nothing else reaches CSS.
@@ -240,41 +245,45 @@ export const saveDesign = siteAction(
   'edit',
   EDIT,
   async (
-    { site },
+    access,
     workspaceId: string,
     design: unknown,
     seen: unknown
   ): Promise<EditResult> => {
-    const edit = await editing(site);
-    const stored = await edit.store.savedTheme(edit.site.id);
-    if (stored === null) return { error: 'This page can’t be changed now.' };
-    if (!sameDesign(JSON.parse(stored), seen))
-      return { error: DESIGN_CHANGED_ELSEWHERE };
-    const saved = await edit.store.setTheme(
-      edit.site.id,
-      readDesign(design),
-      stored
-    );
-    if (saved === 'changed') return { error: DESIGN_CHANGED_ELSEWHERE };
-    return saved ? { ok: true } : { error: 'This page can’t be changed now.' };
+    const edit = await editing(access.site);
+    const saved = await savePart(access, PART.design(), async () => {
+      const stored = await edit.store.savedTheme(edit.site.id);
+      if (stored === null) return false;
+      return sameDesign(JSON.parse(stored), seen)
+        ? edit.store.setTheme(edit.site.id, readDesign(design), stored)
+        : 'changed';
+    });
+    return answer(saved, 'This page can’t be changed now.');
   }
 );
 
-/** Saves how the page is laid out on bigger screens: beside or one column. */
+/**
+ * Saves how the page is laid out on bigger screens: beside or one column,
+ * only over the layout the editor showed (`seen`, #437).
+ */
 export const savePageFrame = siteAction(
   'edit',
   EDIT,
   async (
-    { site },
+    access,
     workspaceId: string,
     pageId: string,
-    frame: string
+    frame: string,
+    seen: string
   ): Promise<EditResult> => {
-    const edit = await editing(site);
-    if (!isPageFrame(frame)) return { error: 'That layout isn’t offered.' };
-    const saved = await edit.store.updatePage(pageId, { frame });
-    return saved
-      ? { ok: true }
-      : { error: 'This page is gone. Reload to see the latest.' };
+    const edit = await editing(access.site);
+    if (!isPageFrame(frame) || !isPageFrame(seen))
+      return { error: 'That layout isn’t offered.' };
+    return answer(
+      await savePart(access, PART.frame(pageId), () =>
+        edit.store.setFrame(pageId, frame, seen)
+      ),
+      'This page is gone. Reload to see the latest.'
+    );
   }
 );

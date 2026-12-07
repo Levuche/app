@@ -79,6 +79,14 @@ const selling = createSelling({ apiToken: API_TOKEN });
 /** Transactional emails sent, by Idempotency-Key. */
 const emails = new Map();
 
+/** Takes someone off a held workspace: their role and their place in users. */
+function unlist(held, userId) {
+  held.roles.delete(userId);
+  held.workspace.users = held.workspace.users.filter(
+    (one) => one.id !== userId
+  );
+}
+
 /** Sessions signed out through .../logout, which Buildbase no longer knows. */
 const ended = new Set();
 
@@ -457,14 +465,19 @@ createServer(async (req, res) => {
     const { workspaceId, session, role: given } = await readJson(req);
     const user = creator(session);
     if (!user || !workspaces.has(workspaceId)) return send(res, 404, {});
-    workspaces.get(workspaceId).roles.set(user.id, given);
+    const held = workspaces.get(workspaceId);
+    held.roles.set(user.id, given);
+    // Listed among the workspace's users too, as Buildbase lists members,
+    // so the app can name them (#437).
+    if (!held.workspace.users.some((one) => one.id === user.id))
+      held.workspace.users.push(user);
     return send(res, 200, { success: true });
   }
   if (req.method === 'DELETE' && path === '/e2e/members') {
     const { workspaceId, session } = await readJson(req);
     const user = creator(session);
     if (!user || !workspaces.has(workspaceId)) return send(res, 404, {});
-    workspaces.get(workspaceId).roles.delete(user.id);
+    unlist(workspaces.get(workspaceId), user.id);
     return send(res, 200, { success: true });
   }
   if (req.method === 'POST' && path === '/e2e/invitation') {
@@ -588,6 +601,8 @@ createServer(async (req, res) => {
     invitation.status = 'accepted';
     const joined = workspaces.get(invitation.workspace._id);
     joined.roles.set(user.id, invitation.role);
+    if (!joined.workspace.users.some((one) => one.id === user.id))
+      joined.workspace.users.push(user);
     return send(res, 200, { workspace: joined.workspace });
   }
 
@@ -605,7 +620,7 @@ createServer(async (req, res) => {
         code: 'WORKSPACE_OWNER_CANNOT_LEAVE',
         message: 'The owner cannot leave',
       });
-    site.roles.delete(user.id);
+    unlist(site, user.id);
     return send(res, 200, { userId: user.id, workspace: site.workspace });
   }
 

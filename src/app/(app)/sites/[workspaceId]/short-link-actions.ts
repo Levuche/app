@@ -12,6 +12,9 @@ import {
   type ShortLinkErrors,
   type ShortLinkFields,
 } from '@/lib/short-links';
+import { PART } from '@/lib/draft-saves';
+import { savePart } from '@/lib/saved-part';
+import { aString, seenIn } from '@/lib/seen';
 import { fromForm } from '@/lib/site-action';
 import { database, siteAction } from '@/lib/sites';
 
@@ -24,6 +27,8 @@ export interface ShortLinkState {
   said?: string;
   /** Why nothing was saved. */
   failed?: string;
+  /** Once a link is changed, its new saved time, as the form's `seen`. */
+  seen?: string;
 }
 
 const EMPTY: ShortLinkFields = {
@@ -110,21 +115,30 @@ export const changeShortLink = siteAction(
   'edit',
   LINKS,
   async (
-    { site },
+    access,
     _: ShortLinkState,
     form: FormData
   ): Promise<ShortLinkState> => {
+    const { site } = access;
     const workspaceId = site.workspaceId;
     const linkId = String(form.get('linkId') ?? '');
     const values = valuesFrom(form);
     const store = shortLinkStore(await database(), { workspaceId });
+    // Changed or removed only as the screen showed it, so a teammate's
+    // newer change isn't lost without a word (#437).
+    const seen = seenIn(form, aString);
+    const part = PART.shortLink(linkId);
+    const notSaved = (changed: string | null) => ({
+      values,
+      failed: changed ?? 'This link is gone. Reload to see the latest.',
+    });
+    if (!seen) return notSaved(null);
 
     if (form.get('intent') === 'remove') {
-      if (!(await store.remove(site.id, linkId)))
-        return {
-          values,
-          failed: 'This link is gone. Reload to see the latest.',
-        };
+      const removed = await savePart(access, part, () =>
+        store.remove(site.id, linkId, seen)
+      );
+      if (!removed.ok) return notSaved(removed.changed);
       revalidatePath(`/sites/${workspaceId}`, 'layout');
       return { values, said: 'Removed.' };
     }
@@ -136,12 +150,15 @@ export const changeShortLink = siteAction(
         errors: checked.errors,
         failed: 'Nothing was saved. Fix what’s marked.',
       };
-    if (!(await store.update(site.id, linkId, checked.fields)))
-      return { values, failed: 'This link is gone. Reload to see the latest.' };
+    const saved = await savePart(access, part, () =>
+      store.update(site.id, linkId, checked.fields, seen)
+    );
+    if (!saved.ok) return notSaved(saved.changed);
     revalidatePath(`/sites/${workspaceId}`, 'layout');
     return {
       values: checked.fields,
       said: 'Saved. The link goes there now.',
+      seen: saved.value,
     };
   }
 );

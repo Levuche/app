@@ -8,6 +8,7 @@
 // neither can be undone.
 import { isSafeHref } from '@levuche/ui';
 import { McpToolError } from '@buildbase/sdk/mcp';
+import { draftSaveStore, PART } from '../draft-saves.ts';
 import { fullLink } from '../full-link.ts';
 import { siteAddress } from '../handle.ts';
 import { policyNote } from '../policies.ts';
@@ -277,6 +278,13 @@ export const changeShortLink: HeldAction = {
       throw new McpToolError('The short link didn’t change. Try again.', {
         code: 'not_now',
       });
+    // So a teammate's save over it names this person's agent (#437).
+    await draftSaveStore(env.db, { workspaceId: site.workspaceId }).stamp(
+      site.id,
+      PART.shortLink(link.id),
+      actor.userId,
+      'agent'
+    );
     return {
       name: link.name,
       address: shortLinkAddress(siteAddress(site.handle), link.name),

@@ -1,3 +1,4 @@
+import { teammatesAtWork } from '@/lib/saved-part';
 import type { Metadata } from 'next';
 import { isSafeHref, type PageLayouts } from '@levuche/ui';
 import { notFound } from 'next/navigation';
@@ -50,8 +51,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function EditPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const { block, tab } = await searchParams;
-  const { site, can, paid, memberNames, packs, ownerName } =
-    await getSite(workspaceId);
+  const access = await getSite(workspaceId);
+  const { site, can, paid, memberNames, packs, ownerName } = access;
   const db = await database();
   const store = siteStore(db, { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
@@ -60,16 +61,25 @@ export default async function EditPage({ params, searchParams }: Props) {
   // can still buy; none when what it owns can't be read (fail closed).
   const pricesWanted =
     packs.known && PACKS.some((pack) => !packs.owned.has(pack));
-  const [blocks, layouts, legal, theme, policies, agentChanges, offers] =
-    await Promise.all([
-      store.blocks(home.id),
-      store.layouts(home.id),
-      store.legal(site.id),
-      store.theme(site.id),
-      policyStore(db, { workspaceId }).list(site.id),
-      store.agentChanges(site.id, site.livePublishedAt),
-      pricesWanted ? listAddOns(workspaceId) : null,
-    ]);
+  const [
+    blocks,
+    layouts,
+    legal,
+    theme,
+    policies,
+    agentChanges,
+    offers,
+    teammates,
+  ] = await Promise.all([
+    store.blocks(home.id),
+    store.layouts(home.id),
+    store.legal(site.id),
+    store.theme(site.id),
+    policyStore(db, { workspaceId }).list(site.id),
+    store.agentChanges(site.id, site.livePublishedAt),
+    pricesWanted ? listAddOns(workspaceId) : null,
+    teammatesAtWork(access),
+  ]);
   // Uploaded pictures no longer kept for this page, for Publish's checks.
   const shown = [
     ...ownFiles(readDesign(theme).background),
@@ -146,6 +156,7 @@ export default async function EditPage({ params, searchParams }: Props) {
               status: site.status,
               policies,
               byAgents: agentChanges.length > 0,
+              teammates,
               selling,
             }}
           />

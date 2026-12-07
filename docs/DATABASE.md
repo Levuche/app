@@ -61,7 +61,8 @@ events and a page's billing hold (#282, [SITES.md](SITES.md#billing-events)),
 colour and icon (`sites.share_picture`, `bar_color`, `site_icon`, part of
 the draft, [SITES.md](SITES.md#sharing-and-search)), and
 `0024_page_stats_daily.sql` for page stats' daily totals (#460,
-[ANALYTICS.md](ANALYTICS.md) section 7):
+[ANALYTICS.md](ANALYTICS.md) section 7), and `0025_draft_saves.sql` for
+who last saved each part of a draft (#437, [ROLES.md](ROLES.md)):
 
 | Table                | One row per                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -83,6 +84,7 @@ the draft, [SITES.md](SITES.md#sharing-and-search)), and
 | `report_alerts`      | reported site and UTC day the team was emailed about; cleared after a week                                                                               |
 | `agent_revocations`  | creator and AI agent: when the agent was disconnected; older tokens are refused                                                                          |
 | `agent_changes`      | a section an AI agent added, changed or removed, a page it reordered or laid out, the design, sharing or policy links (0015)                             |
+| `draft_saves`        | site and part of its draft (a section, the design, the footer, a short link…): who last saved it, by hand or through an AI agent, and when               |
 | `agent_uploads`      | site and request key: the picture an agent's upload_picture kept                                                                                         |
 | `agent_requests`     | creator, agent and request key: something an agent asked to do beyond the draft, its summary, status and outcome (30 days)                               |
 | `agent_settings`     | creator and group (live, manage, delete, team): "ask" or "allow"; no row means ask, buying always asks                                                   |

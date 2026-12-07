@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState, useState } from 'react';
+import { SeenField, useSeen } from '@/components/seen-field';
 import { SettingsFields } from '@/components/settings-fields';
 import { buttonClasses } from '@/lib/button';
 import { FOOTER_FIELDS, type FooterContent } from '@/lib/footer';
@@ -26,11 +27,13 @@ export function FooterSettings({
 }) {
   const [values, setValues] = useState<Values>(footer as Values);
   const [result, save, saving] = useActionState(saveFooter, null);
+  const seen = useSeen(footer, result?.seen);
   const errors = Object.entries(result?.errors ?? {});
   return (
     <form action={save} data-footer-settings className="flex flex-col gap-3">
       <input type="hidden" name="workspaceId" value={workspaceId} />
       <input type="hidden" name="footer" value={JSON.stringify(values)} />
+      <SeenField value={seen} />
       <SettingsFields
         fields={FOOTER_FIELDS}
         values={values}

@@ -5,7 +5,8 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import type { LegalLinks } from './legal';
 import type { PageFrame } from './page-layout';
-import type { SharingLook } from './sharing.ts';
+import { sameLook, type ShareWords, type SharingLook } from './sharing.ts';
+import { draftSaveStore, PART, type Part } from './draft-saves.ts';
 import { sellingRecords } from './selling/records.ts';
 import type { StarterBlock } from './starter';
 
@@ -243,6 +244,28 @@ export interface AgentChange {
     | 'policy';
   clientId: string;
   changedAt: string;
+}
+
+/** The draft part an AI agent's change saved, for draft_saves (#437). */
+export function agentPart(
+  change: Pick<AgentChange, 'action' | 'pageId' | 'blockId'>
+): Part {
+  switch (change.action) {
+    case 'reordered':
+      return PART.order(change.pageId);
+    case 'design':
+      return PART.design();
+    case 'layout':
+      return PART.frame(change.pageId);
+    case 'sharing':
+      return PART.sharing();
+    case 'policy':
+      return PART.policyLinks();
+    default:
+      return change.blockId
+        ? PART.block(change.blockId)
+        : PART.order(change.pageId);
+  }
 }
 
 export interface VersionInfo {
@@ -774,7 +797,8 @@ export function siteStore(
 
     /**
      * Notes a change an AI agent made to this workspace's site, for the
-     * Publish sheet. Never the settings themselves.
+     * Publish sheet, and as the last save of that part (draft_saves).
+     * Never the settings themselves.
      */
     async recordAgentChange(
       siteId: string,
@@ -798,6 +822,14 @@ export function siteStore(
           change.userId
         )
         .run();
+      // And who saved that part last, so a teammate's refused save can say
+      // it was this person's AI agent (#437).
+      await draftSaveStore(db, { workspaceId }).stamp(
+        siteId,
+        agentPart(change),
+        change.userId,
+        'agent'
+      );
     },
 
     /**
@@ -1183,23 +1215,31 @@ export function siteStore(
       return false;
     },
 
+    /** A page's own title and description for search and sharing (#7). */
+    async pageSharing(pageId: string): Promise<ShareWords | null> {
+      return db
+        .prepare(
+          `SELECT share_title AS title, share_description AS description
+           FROM pages WHERE id = ?2 AND ${OWN_SITE}`
+        )
+        .bind(workspaceId, pageId)
+        .first<ShareWords>();
+    },
+
     /**
      * Sets a page's own title and description for search and sharing (#7),
      * as the draft; null goes back to the profile's. False when it isn't
      * this workspace's page.
+     *
+     * With `seen`, the words the screen last knew were saved, it saves only
+     * over those same words, and says 'changed' when someone else saved
+     * others meanwhile (#437).
      */
     async setPageSharing(
       pageId: string,
-      {
-        title,
-        description,
-      }: { title: string | null; description: string | null }
-    ) {
-      const own = await db
-        .prepare(`SELECT 1 AS own FROM pages WHERE id = ?2 AND ${OWN_SITE}`)
-        .bind(workspaceId, pageId)
-        .first<{ own: 1 }>();
-      if (!own) return false;
+      { title, description }: ShareWords,
+      seen?: ShareWords
+    ): Promise<boolean | 'changed'> {
       // Only a real change touches the page, so saving the same words
       // doesn't mark the draft as changed.
       await db
@@ -1207,11 +1247,26 @@ export function siteStore(
           `UPDATE pages SET share_title = ?3, share_description = ?4,
            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
            WHERE id = ?2 AND ${OWN_SITE}
-           AND (share_title IS NOT ?3 OR share_description IS NOT ?4)`
+           AND (share_title IS NOT ?3 OR share_description IS NOT ?4)
+           AND (?5 = 0 OR (share_title IS ?6 AND share_description IS ?7))`
         )
-        .bind(workspaceId, pageId, title, description)
+        .bind(
+          workspaceId,
+          pageId,
+          title,
+          description,
+          Number(seen !== undefined),
+          seen?.title ?? null,
+          seen?.description ?? null
+        )
         .run();
-      return true;
+      const now = await this.pageSharing(pageId);
+      if (!now) return false;
+      return (
+        seen === undefined ||
+        (now.title === title && now.description === description) ||
+        'changed'
+      );
     },
 
     /** The site's theme as saved in the draft (#3); read it with readDesign. */
@@ -1273,19 +1328,33 @@ export function siteStore(
     /**
      * Turns tagging links to other sites on or off (#7), as the draft: it
      * goes live with the next publish, so the draft shows as changed. False
-     * when the site isn't this workspace's.
+     * when the site isn't this workspace's. With `seen`, the setting the
+     * screen showed, it says 'changed' when someone else switched it
+     * meanwhile (#437).
      */
-    async setTagLinks(siteId: string, on: boolean) {
+    async setTagLinks(
+      siteId: string,
+      on: boolean,
+      seen?: boolean
+    ): Promise<boolean | 'changed'> {
       await db
         .prepare(
           `UPDATE sites SET tag_links = ?3,
            draft_changed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-           WHERE id = ?2 AND workspace_id = ?1 AND tag_links != ?3`
+           WHERE id = ?2 AND workspace_id = ?1 AND tag_links != ?3
+           AND (?4 IS NULL OR tag_links = ?4)`
         )
-        .bind(workspaceId, siteId, Number(on))
+        .bind(
+          workspaceId,
+          siteId,
+          Number(on),
+          seen === undefined ? null : Number(seen)
+        )
         .run();
-      return (await get(siteId)) !== null;
+      const site = await get(siteId);
+      if (!site) return false;
+      return seen === undefined || site.tagLinks === on || 'changed';
     },
 
     /**
@@ -1315,9 +1384,15 @@ export function siteStore(
      * (C17) in the draft, already checked (the picture addresses with
      * isPictureAddress, the colour with barColorHex); null takes one away.
      * Only a real change marks the draft as changed. False when the site
-     * isn't this workspace's or is deleted.
+     * isn't this workspace's or is deleted. With `seen`, the look the
+     * screen last knew was saved, it says 'changed' when someone else saved
+     * another meanwhile (#437).
      */
-    async setSharingLook(siteId: string, look: SharingLook) {
+    async setSharingLook(
+      siteId: string,
+      look: SharingLook,
+      seen?: SharingLook
+    ): Promise<boolean | 'changed'> {
       await db
         .prepare(
           `UPDATE sites SET share_picture = ?3, bar_color = ?4, site_icon = ?5,
@@ -1325,18 +1400,27 @@ export function siteStore(
            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
            WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'
            AND (share_picture IS NOT ?3 OR bar_color IS NOT ?4
-             OR site_icon IS NOT ?5)`
+             OR site_icon IS NOT ?5)
+           AND (?6 = 0 OR (share_picture IS ?7 AND bar_color IS ?8
+             AND site_icon IS ?9))`
         )
-        .bind(workspaceId, siteId, look.picture, look.barColor, look.icon)
+        .bind(
+          workspaceId,
+          siteId,
+          look.picture,
+          look.barColor,
+          look.icon,
+          Number(seen !== undefined),
+          seen?.picture ?? null,
+          seen?.barColor ?? null,
+          seen?.icon ?? null
+        )
         .run();
-      const row = await db
-        .prepare(
-          `SELECT 1 AS own FROM sites
-           WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'`
-        )
-        .bind(workspaceId, siteId)
-        .first<{ own: 1 }>();
-      return row !== null;
+      const site = await get(siteId);
+      if (!site || site.status === 'deleted') return false;
+      if (seen === undefined) return true;
+      const now = await this.sharingLook(siteId);
+      return sameLook(now, look) || 'changed';
     },
 
     /**
@@ -1457,6 +1541,33 @@ export function siteStore(
         .bind(pageId, screen, JSON.stringify(items))
         .run();
       return true;
+    },
+
+    /**
+     * Sets how a page is laid out on bigger screens (beside or one column)
+     * from the editor, only over the layout the screen showed (`seen`): it
+     * says 'changed' when someone else picked another meanwhile (#437).
+     * False when it isn't this workspace's page.
+     */
+    async setFrame(
+      pageId: string,
+      frame: PageFrame,
+      seen: PageFrame
+    ): Promise<boolean | 'changed'> {
+      await db
+        .prepare(
+          `UPDATE pages SET frame = ?3,
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?2 AND ${OWN_SITE} AND frame = ?4 AND frame != ?3`
+        )
+        .bind(workspaceId, pageId, frame, seen)
+        .run();
+      const row = await db
+        .prepare(`SELECT frame FROM pages WHERE id = ?2 AND ${OWN_SITE}`)
+        .bind(workspaceId, pageId)
+        .first<{ frame: PageFrame }>();
+      if (!row) return false;
+      return row.frame === frame || 'changed';
     },
 
     /** Changes a page's draft. False when it isn't this workspace's page. */

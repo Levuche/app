@@ -19,6 +19,7 @@ import { policyStore } from '@/lib/policy-store';
 import { designColors, designScheme, readDesign } from '@/lib/design';
 import {
   barColorHex,
+  NO_SHARING_LOOK,
   readSharingLook,
   shareCard,
   shareText,
@@ -170,6 +171,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     shortLinks,
     held,
     offers,
+    storedLook,
   ] = await Promise.all([
     home ? store.blocks(home.id) : [],
     store.legal(site.id),
@@ -180,6 +182,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     shortLinkStore(await database(), { workspaceId }).list(site.id),
     store.heldHandles(site.id),
     pricesWanted ? listAddOns(workspaceId) : null,
+    store.sharingLook(site.id),
   ]);
   const packList = packsShown(packs, offers);
   const editable = can(SITE_EDIT);
@@ -326,6 +329,11 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               title={home?.shareTitle ?? null}
               description={home?.shareDescription ?? null}
               look={look}
+              seen={{
+                title: home?.shareTitle ?? null,
+                description: home?.shareDescription ?? null,
+                ...(storedLook ?? NO_SHARING_LOOK),
+              }}
               pageColor={pageColor}
             />
           </SettingRow>

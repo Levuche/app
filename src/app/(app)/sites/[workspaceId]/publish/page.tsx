@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AgentChangeList } from '@/components/agent-change-list';
+import { TeammatesNote } from '@/components/teammates-note';
+import { teammatesAtWork } from '@/lib/saved-part';
 import { BuyButton } from '@/components/buy-button';
 import { TrackOutcome } from '@/components/track-outcome';
 import { CopyAddress } from '@/components/copy-address';
@@ -76,14 +78,16 @@ const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 export default async function PublishPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const { done, why } = await searchParams;
+  const access = await getSite(workspaceId);
   const { site, can, allows, paid, paidKnown, packs, memberNames, ownerName } =
-    await getSite(workspaceId);
+    access;
   const db = await database();
   const store = siteStore(db, { workspaceId });
-  const [draft, policies, agentChanges] = await Promise.all([
+  const [draft, policies, agentChanges, teammates] = await Promise.all([
     store.draft(site.id),
     policyStore(db, { workspaceId }).list(site.id),
     store.agentChanges(site.id, site.livePublishedAt),
+    teammatesAtWork(access),
   ]);
   const byAgents = draft ? agentChangeLines(agentChanges, draft) : [];
   const changed = hasDraftChanges(site) || policiesChanged(policies);
@@ -266,6 +270,8 @@ export default async function PublishPage({ params, searchParams }: Props) {
             </Link>
           </p>
         ) : null}
+
+        <TeammatesNote note={teammates} />
 
         {byAgents.length ? (
           <section
