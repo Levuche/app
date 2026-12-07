@@ -786,15 +786,21 @@ export async function serve(
     }
     const made = await make();
     if (!made) return null;
-    await cache?.put(
-      key,
-      new Response(made.bytes, {
-        headers: {
-          'Content-Type': made.type,
-          'Cache-Control': 'public, max-age=31536000, immutable',
-        },
-      })
-    );
+    // Kept after the answer is sent, so the visitor doesn't wait on it.
+    if (cache)
+      later(
+        cache
+          .put(
+            key,
+            new Response(made.bytes.slice(0), {
+              headers: {
+                'Content-Type': made.type,
+                'Cache-Control': 'public, max-age=31536000, immutable',
+              },
+            })
+          )
+          .catch(() => undefined)
+      );
     const sent = imageHeaders(made.type);
     sent.set('X-Levuche-Cache', 'miss');
     return new Response(head ? null : made.bytes, {
@@ -982,25 +988,35 @@ export async function serve(
         'X-Robots-Tag': 'noindex',
       })
     );
-  await keepLinks(
-    cache,
-    site,
-    version,
-    drawn.links,
-    env.BUILD_ID ?? 'dev',
-    keptStates.length > 0
-  );
+  // The page's copy and its link table are kept after the answer is sent,
+  // so the visitor doesn't wait on them. A link's ping only comes once the
+  // page is showing, by which time the table is there.
+  if (cache)
+    later(
+      Promise.all([
+        keepLinks(
+          cache,
+          site,
+          version,
+          drawn.links,
+          env.BUILD_ID ?? 'dev',
+          keptStates.length > 0
+        ),
+        cache
+          .put(
+            key,
+            new Response(html, {
+              headers: {
+                'Content-Type': 'text/html; charset=utf-8',
+                'Cache-Control': 'public, max-age=86400',
+                ...(unlisted ? { 'X-Robots-Tag': 'noindex' } : {}),
+              },
+            })
+          )
+          .catch(() => undefined),
+      ])
+    );
   if (unlisted && !noindex) pageHeaders.set('X-Robots-Tag', 'noindex');
-  await cache?.put(
-    key,
-    new Response(html, {
-      headers: {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'public, max-age=86400',
-        ...(unlisted ? { 'X-Robots-Tag': 'noindex' } : {}),
-      },
-    })
-  );
   pageHeaders.set('X-Levuche-Cache', 'miss');
   if (counted) record(env.PAGE_STATS, 'view', request, visit);
   return answer(html, 200, pageHeaders);
