@@ -54,8 +54,14 @@ test('every section in the panel can be filled in there and needs nothing fetche
     assert.equal(info.client, false, `${type} needs the browser`);
     // Nothing the app would have to fetch or send for it. (Selling cards
     // take a buy button from the app, and without one link to `href`.)
+    // A form section is the exception: the live page gives it where to
+    // post, the sites Worker (C7, src/lib/forms.ts).
     for (const prop of ['data', 'onSubmit', 'action'])
-      assert.ok(!info.appOnly.includes(prop), `${type} needs ${prop}`);
+      assert.ok(
+        !info.appOnly.includes(prop) ||
+          (type === 'form-section' && prop !== 'data'),
+        `${type} needs ${prop}`
+      );
     // Every needed setting can be filled in on the panel.
     const panel = blockPanel(type);
     assert.ok(panel, type);
@@ -115,7 +121,8 @@ test('search finds sections by name, what they are for and group', () => {
   assert.equal(types('picture')[0], 'site-image');
   assert.ok(types('picture').includes('image-grid'));
   // Starts of words, any case, accents and apostrophes left out.
-  assert.deepEqual(types('QUEST'), ['faq-list']);
+  // A name match comes before a match in what a section is for.
+  assert.deepEqual(types('QUEST'), ['faq-list', 'form-section']);
   assert.deepEqual(types('whats'), ['message-card']);
   assert.ok(types('fans').includes('testimonials'));
   // Every word has to match.

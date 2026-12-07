@@ -1,0 +1,131 @@
+# Roles and permissions
+
+Who may do what on a Levuche page. This file is the one list: every
+feature that adds an action, a screen or a kind of data adds its row here
+in the same pull request (see "Before you build a feature" below).
+
+Decided on 6 December 2026 in #431. The code's list is
+`src/lib/permissions.ts` (#433): every action below and what it needs.
+`permissions.test.ts` checks this matrix against it and against what
+Buildbase grants each role, so a change to one without the other fails.
+
+## Roles
+
+| Role                      | Who it's for                                           | In one line                                                    |
+| ------------------------- | ------------------------------------------------------ | -------------------------------------------------------------- |
+| Owner                     | The creator who made the page. Fixed.                  | Everything, and the only one who can delete the page.          |
+| Admin                     | A partner or manager trusted with everything.          | Everything except deleting the page and connecting payouts.    |
+| Editor                    | An assistant, designer or VA.                          | Changes and publishes the page. No money, buyers or team.      |
+| Viewer                    | A client, a brand, anyone who looks but doesn't touch. | Looks at the page, its draft and its traffic. Changes nothing. |
+| Shop helper (later, #442) | Someone who ships orders.                              | Sees and ships orders. No refunds, payouts or page changes.    |
+
+The owner can't leave, be removed or have their role changed, and
+ownership can't be handed over (Buildbase has no transfer). The invite
+form picks Editor; anyone who joins without a role gets viewer.
+
+Only the person an invitation was sent to sees it and can accept or decline
+it, signed in with that email; Buildbase checks it and gives them the role it
+names (#435). It isn't a page action, so it isn't in the matrix.
+
+## The matrix
+
+One matrix for every page; no per-page changes.
+
+| Area     | Action                                                                                                                                                      | Owner | Admin | Editor | Viewer | Checked by                 |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | :---: | :---: | :----: | :----: | -------------------------- |
+| Page     | Open the page, draft, preview, versions, traffic stats; copy short links, QR and an existing private preview link                                           |   ✓   |   ✓   |   ✓    |   ✓    | membership                 |
+| Page     | Edit sections, design, brand, policies, short links, sharing, search, tag links, more pages; add a selling section to the draft; ask the team to look again |   ✓   |   ✓   |   ✓    |        | `app:site:edit`            |
+| Page     | Publish, roll back, schedule a publish, private preview link on, renew, off                                                                                 |   ✓   |   ✓   |   ✓    |        | `app:site:publish`         |
+| Page     | Fonts for headings and words, a text size, a font file uploaded (Design tab, Style, agents' `set_design` and `upload_font`)                                 |   ✓   |   ✓   |   ✓    |        | `app:site:edit`            |
+| Page     | Open an uploaded font file at `/fonts/<id>`: public, with an unguessable address, as live pages load it                                                     |   ✓   |   ✓   |   ✓    |   ✓    | none (public, as pictures) |
+| Page     | Name and picture                                                                                                                                            |   ✓   |   ✓   |        |        | `workspace:settings:edit`  |
+| Page     | Address, own domain, take down and put back, read-only API keys                                                                                             |   ✓   |   ✓   |        |        | `app:site:manage`          |
+| Page     | Delete, bring back                                                                                                                                          |   ✓   |       |        |        | owner (`isOwner`)          |
+| Money    | See whether the page and packs are bought                                                                                                                   |   ✓   |   ✓   |   ✓    |   ✓    | membership                 |
+| Money    | Buy the page or packs, agree to Levuche's terms                                                                                                             |   ✓   |   ✓   |        |        | `workspace:billing:manage` |
+| Money    | Receipts                                                                                                                                                    |   ✓   |   ✓   |        |        | `workspace:billing:view`   |
+| Selling  | Connect the Stripe account that gets paid, accept Seller terms                                                                                              |   ✓   |       |        |        | owner (`isOwner`)          |
+| Selling  | Put on sale, prices, discounts, selling settings, refunds, cancel a membership, charge a balance, ship, deliver                                             |   ✓   |   ✓   |        |        | `workspace:selling:manage` |
+| Selling  | See sales, orders, buyers, members, students, bookings, payouts, revenue                                                                                    |   ✓   |   ✓   |        |        | `workspace:selling:view`   |
+| Audience | See the inbox, subscribers and form answers                                                                                                                 |   ✓   |   ✓   |        |        | `app:audience:view`        |
+| Audience | Export, email subscribers, send sign-ups on, send form answers to a webhook                                                                                 |   ✓   |   ✓   |        |        | `app:audience:manage`      |
+| Team     | See names and roles                                                                                                                                         |   ✓   |   ✓   |   ✓    |   ✓    | `workspace:members:view`   |
+| Team     | See emails and pending invitations                                                                                                                          |   ✓   |   ✓   |        |        | `workspace:members:invite` |
+| Team     | Invite any role, resend, withdraw, change roles, remove anyone but the owner                                                                                |   ✓   |   ✓   |        |        | `workspace:members:*`      |
+| Team     | Leave the page                                                                                                                                              |       |   ✓   |   ✓    |   ✓    | membership, not the owner  |
+| Agents   | Connect an AI agent: it works with its person's role, never more; buying always asks                                                                        |   ✓   |   ✓   |   ✓    |   ✓    | the person's permissions   |
+
+Notices follow the same lines (#443): money and audience notices go to the
+owner and admins only.
+
+Form answers (C7) are audience: the Answers tab shows editors and viewers
+one line saying who can, `list_form_answers` refuses them, and a form's
+webhook is set or changed only with `app:audience:manage` (editors build
+the form and its questions with `app:site:edit`). Each answer's email goes
+to the page's admins.
+
+## How the code checks
+
+- Check a **permission**, never a role name. The one exception is the owner
+  (`isOwner`), because Buildbase locks every permission on for admins.
+- `getSite(workspaceId)` (screens and server functions) and
+  `siteAccess()` (AI agents) give `can(permission)`, `may(need)` and
+  `isOwner`, asked of Buildbase once per request. Agent tools name the
+  action: `actorSite(actor, db, id, { allow: 'publish' })`. Refusals and
+  "who can" lines come from `WHO_CAN` in `permissions.ts`. A role Levuche
+  doesn't know (a custom role made in the console) gets exactly its
+  permissions and shows its Buildbase name (`roleName`).
+- Every server function, route and agent tool checks before it reads or
+  writes, whatever the screen showed. Hiding a button is not a check. A
+  server action on a page is wrapped in `siteAction(action, …)`
+  (`site-action.ts`), so the check and its refusal are written once.
+- Screens show a control through `<Allowed access action>`, which shows
+  the "who can" line instead, and a read-only screen shows the one
+  `<ReadOnlyNotice>`, naming the owner to ask (#436).
+- Money (#438): buying and Levuche's terms go through `siteAction('buy')`,
+  Seller terms through `siteAction('connectPayouts')` (the owner, as seller
+  of record), and Put on sale refuses anyone without `sell`, an editor
+  included: editors lay out a selling section but don't put it on sale.
+  Screens decide with `getSite().allows(action)`, the same check.
+- AI agents (#439) have their person's role on each page, checked on every
+  call by the action's name (`actorSite(..., { allow })`), so a lowered or
+  removed role counts from the next call. A refusal is `forbidden` with the
+  same "who can" line. The team tools mark the owner and refuse to change
+  or remove them, and an invitation's summary says what the role allows.
+- Access can change while a screen is open (#437). A refused action
+  redraws the screen, so a lowered role sees it read-only straight away.
+  Someone taken off the page sees "You’re no longer on this page" in a
+  browser that had it open, and a plain "not found" anywhere else, so
+  nobody learns which pages exist. Two people (or a person and an AI
+  agent) changing the same section, design, arrangement or policy draft
+  never overwrite each other unseen: the later save is refused with
+  "changed somewhere else… Reload to see the latest".
+- A screen someone may open but not change shows it read-only, with one
+  line saying who can ("Only admins can change the address"). A screen
+  someone may not open at all, or data they may not see (money, buyers,
+  emails), is left out with no hint of its numbers.
+- A new permission is added in Buildbase (development, then production)
+  by the owner, listed in the setup issue, and granted to the roles in the
+  matrix. Admin gets it automatically.
+
+## Before you build a feature
+
+Every feature, fix that adds an action, new screen, new data, agent tool,
+notice or API route needs its roles planned **before** the code. People
+and AI agents alike:
+
+1. Name each new action and each kind of data the feature reads or shows.
+2. For each one, decide the row: which roles may, and which permission
+   (or `isOwner`) checks it. Reuse a permission from the matrix when one
+   fits; add a new `app:*` permission only when none does.
+3. Write those rows in the issue's "Who can do this" part, and add them
+   to the matrix above in the same pull request.
+4. Decide what each role that may not sees instead: read-only, a line
+   saying who can, or nothing.
+5. Check it in the server code, the agent tool and the screen, and add a
+   test that a role without the permission is refused.
+6. Fill "Roles and permissions" in the pull request. CI refuses a pull
+   request where it's empty.
+
+If nothing changes for roles (a pure refactor, styles, docs), say so in
+that part of the pull request.

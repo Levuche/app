@@ -9,6 +9,19 @@ body:
     validations:
       required: true
   - type: textarea
+    id: roles
+    attributes:
+      label: Who can do this
+      description: >-
+        Plan roles before building (docs/ROLES.md). For each new action or kind
+        of data: which roles may, which permission checks it, and what everyone
+        else sees. Write "Nothing changes for roles" if so.
+      placeholder: |
+        | Action or data | Owner | Admin | Editor | Viewer | Checked by | Others see |
+        | --- | :-: | :-: | :-: | :-: | --- | --- |
+    validations:
+      required: true
+  - type: textarea
     id: done
     attributes:
       label: Done when

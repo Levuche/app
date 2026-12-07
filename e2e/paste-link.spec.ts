@@ -146,6 +146,85 @@ test('a pasted video link adds a video under the selected block, and Undo takes 
   ]);
 });
 
+test('a video link typed without https:// keeps its start time (#12)', async ({
+  page,
+}) => {
+  await openEditor(page, 'Pasted start');
+  await focusNothing(page);
+  await paste(page, 'youtu.be/dQw4w9WgXcQ?t=1m35s');
+  await expect(notice(page)).toContainText('Added Video.');
+  await saved(page);
+  await expect(page.locator('[data-setting="video"] input')).toHaveValue(
+    'https://youtu.be/dQw4w9WgXcQ?t=1m35s'
+  );
+  await expect(page.locator('[data-setting="start"] input')).toHaveValue('95');
+});
+
+test('a site’s own page is offered as a link, not a profile (#12)', async ({
+  page,
+}) => {
+  await openEditor(page, 'Pasted home');
+  await focusNothing(page);
+  await paste(page, 'https://x.com/home');
+  const menu = page.getByRole('menu', { name: 'Add this link as' });
+  await expect(menu.getByRole('menuitem', { name: LINK })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'X card' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+});
+
+test('a chat link offers a Message button first, filled in (#12)', async ({
+  page,
+}) => {
+  await openEditor(page, 'Pasted chat');
+  await focusNothing(page);
+  await paste(page, 'https://wa.me/919876543210');
+  const menu = page.getByRole('menu', { name: 'Add this link as' });
+  const message = menu.getByRole('menuitem', { name: /^Message on WhatsApp/ });
+  await expect(message).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(notice(page)).toContainText('Added Message button.');
+  await saved(page);
+  await expect(page.locator('[data-setting="to"] input')).toHaveValue(
+    '+919876543210'
+  );
+});
+
+test('a Google Maps place offers a Map first, with its name (#12)', async ({
+  page,
+}) => {
+  await openEditor(page, 'Pasted place');
+  await focusNothing(page);
+  await paste(
+    page,
+    'https://www.google.com/maps/place/Chai+Corner/@12.9716,77.5946,15z'
+  );
+  const menu = page.getByRole('menu', { name: 'Add this link as' });
+  await expect(menu.getByRole('menuitem', { name: /^Map\b/ })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(notice(page)).toContainText('Added Map.');
+  await saved(page);
+  await expect(page.locator('[data-setting="place"] input')).toHaveValue(
+    'Chai Corner'
+  );
+});
+
+test('a profile’s short Share link is opened for the profile (#12)', async ({
+  page,
+}) => {
+  await openEditor(page, 'Pasted short profile');
+  // The server would follow the link; here it answers as the service would.
+  await page.route('**/api/sites/*/share-link', (route) =>
+    route.fulfill({ json: { ok: 'https://www.facebook.com/riya.bakes' } })
+  );
+  await focusNothing(page);
+  await paste(page, 'https://www.facebook.com/share/1AbCdEfGh/');
+  const menu = page.getByRole('menu', { name: 'Add this link as' });
+  await expect(
+    menu.getByRole('menuitem', { name: /^Facebook card/ })
+  ).toBeFocused();
+  await page.keyboard.press('Escape');
+});
+
 test('a pasted player fills in its title from its service (#255)', async ({
   page,
 }) => {

@@ -1,0 +1,80 @@
+---
+name: app-roles
+description: Roles and permissions (RBAC) for Levuche pages - owner, admin, editor, viewer, later shop helper - the permission matrix in docs/ROLES.md, how code checks can(permission) and isOwner, and the pre-check every feature must pass. Load before planning, building or reviewing ANY feature, screen, server function, API route, agent tool or notice, and before filling a pull request.
+---
+
+# Roles and permissions (RBAC)
+
+Doc: `docs/ROLES.md` (the matrix, the one source of truth). Tracker: #431.
+
+## The pre-check (do this before writing code)
+
+A feature is not ready to build until its roles are planned. Before any
+code, for every new action, screen, kind of data, agent tool, notice or
+API route:
+
+1. List what the feature lets someone do and what data it shows.
+2. Give each one a row: which roles may, checked by which permission
+   (`app:site:edit`, `app:site:publish`, `app:site:manage`,
+   `workspace:billing:*`, `workspace:selling:*`, `app:audience:*`,
+   `workspace:members:*`) or `isOwner`. Reuse before adding a new one.
+3. Say what a role that may not sees: read-only with "Only admins can…",
+   or nothing at all for money, buyers, emails and subscribers.
+4. Put the rows in the issue ("Who can do this") and in `docs/ROLES.md`
+   in the same pull request. If the issue has none, add them to the issue
+   first and tell the person.
+5. If a row isn't obvious from the matrix (new kind of data, money,
+   other people's personal data), stop and ask the owner before building.
+
+Then build it with the checks below, and fill "Roles and permissions" in
+the pull request. CI (`.github/workflows/pr-roles.yml`) fails a pull
+request that leaves it empty.
+
+## Rules for the code
+
+- Check permissions, never role names. Only the owner is checked by
+  `isOwner` (admins hold every permission, so delete and Stripe connect
+  can't be a permission).
+- The one list is `src/lib/permissions.ts`: each action (`ACTIONS`), the
+  permission constants (`SITE_EDIT`, `SITE_PUBLISH`, `SITE_MANAGE`,
+  `AUDIENCE_*`, Buildbase's `BILLING_*`, `SELLING_*`, `MEMBERS_*`), what
+  Buildbase grants each role (`ROLE_GRANTS`), and the "who can" line for
+  each action (`WHO_CAN`). A new action gets its row there and in
+  `docs/ROLES.md` together; `permissions.test.ts` fails if they differ.
+- Check on the server every time. A server action on a page is wrapped,
+  not hand-checked: `export const save = siteAction('edit', { workspace:
+fromForm, refused: refusedAsMessage }, async ({ site }, previous, form) =>
+…)` (`src/lib/sites.ts`, guard in `src/lib/site-action.ts`); the refusal
+  is worded from `WHO_CAN`. A deleted page's action binds its own guard
+  with `guardWith((id) => getSite(id, true))`. Screens read `getSite()`
+  (`can`, `may`, `isOwner`, `ownerName`, cached once per request) and show a
+  control through `<Allowed access action>` (`src/components/role-notice.tsx`),
+  which renders the WHO_CAN line instead; a screen someone can only look at
+  shows `<ReadOnlyNotice ownerName>`, naming the owner to ask, with
+  `GuideLink team` beside it. `e2e/roles.spec.ts` runs every role on one
+  page against the matrix: a change to what a role sees on Settings, or to
+  a refusal, changes its `EXPECTED` too. A change to what a role can do is written up
+  in `docs/help/team.md` (its table) as well as `docs/ROLES.md`. Reuse
+  Buildbase's SDK screens and hooks (members, invitations, `usePermissions`,
+  `WhenPermission`) before building one. Agent tools via
+  `actorSite(actor, db, id, { allow: action })` or
+  `openSite(ctx, id, action)`, both on `siteAccess()` (`src/lib/ops/access.ts`). A hidden
+  button is not a check.
+- A refused page action also refreshes the screen (`guardWith(getSite, {
+onRefused: refresh })`), so someone whose role was lowered mid-edit sees
+  it read-only at once (#437). Saves that could overwrite a teammate's
+  change name what they saw (app-data, app-editor-dashboard skills).
+- Agent tools never give an agent more than its person's permissions.
+- Money, buyers, emails and subscribers are hidden from roles without the
+  view permission, with no hint of the numbers. Money gates use the named
+  action (#438): `getSite().allows('buy' | 'receipts' | 'connectPayouts' |
+'sell' | 'seeSales')` on screens, `siteAction(action, …)` on server
+  actions, and the same `allows` check in API routes (the sale card answers
+  403 `not_allowed` with `WHO_CAN.sell`). Never `can(BILLING_MANAGE)` by hand.
+- Notices go only to roles that may see what they're about (#443).
+- Add a test that a role without the permission is refused.
+
+## Defaults
+
+Owner fixed; invite form picks Editor; Buildbase default role viewer;
+teams free, up to 10 people per page; no ownership handover.

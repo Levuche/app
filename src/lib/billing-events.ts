@@ -1,0 +1,510 @@
+// Buildbase's billing events (#282): the signed webhook at
+// /api/webhooks/buildbase (src/app/api/webhooks/buildbase/route.ts) hands
+// each delivery to handleBuildbaseWebhook. A page's $9 payment and its
+// section packs are Buildbase add-ons on the page's workspace (#19, #196);
+// when Buildbase takes one back (a refund, a dispute, an admin) or a
+// time-boxed one ends, it sends addon.revoked or addon.expired, and a page
+// whose `site` add-on went is taken offline here, the way Set offline does
+// it, with the reason kept for its creator (sites.billing_hold). Every event
+// is logged once for the Levuche team (table billing_events, /staff), and an
+// event id seen before changes nothing. A page taken offline here is handed
+// to `onTakenOffline` after the batch, which emails its creator
+// (./billing-email.ts).
+//
+// No Next.js and relative imports only, so it's tested in plain Node
+// (src/lib/billing-events.test.ts). The same endpoint is meant to take the
+// buyer receipt's order.paid later (#199): add a case to `decide`.
+import {
+  type IAddOn,
+  verifyStandardWebhook,
+  verifyWebhookSignature,
+} from '@buildbase/sdk';
+import type { D1Database } from '@cloudflare/workers-types';
+import { SITE_FEATURE } from './billing.ts';
+import { isAddOnFeature, packOfFeature } from './packs.ts';
+
+/** The events that do something here; any other is logged as `ignored`. */
+export const BILLING_EVENTS = [
+  'addon.revoked',
+  'addon.expired',
+  'payment.refunded',
+] as const;
+export type BillingEventName = (typeof BILLING_EVENTS)[number];
+
+/**
+ * What the app did with an event (billing_events.outcome):
+ * - `offline`: a live page was taken offline;
+ * - `held`: the page wasn't live (offline, paused or deleted), so it stays
+ *   down and can't come back until it's bought again; unpublished pages
+ *   can't publish unpaid anyway, so they get no hold;
+ * - `pack-locked`: a section pack went; its sections need a fix before the
+ *   next publish (the publish checks' `pack-missing`), so they never go
+ *   out again;
+ * - `kept`: Buildbase ended the rows but the workspace keeps the feature (a
+ *   duplicate purchase past its cap, an upgrade or version move, the plan
+ *   now includes it, or a refunded upgrade gave the older one back);
+ * - `no-site`: no workspace named, or no Levuche page for it;
+ * - `unmatched`: the add-on couldn't be told apart (not in the catalog);
+ * - `logged`: payment.refunded, kept for the team only (see `decide`);
+ * - `ignored`: an event this endpoint doesn't handle.
+ */
+export const OUTCOMES = [
+  'offline',
+  'held',
+  'pack-locked',
+  'kept',
+  'no-site',
+  'unmatched',
+  'logged',
+  'ignored',
+] as const;
+export type BillingOutcome = (typeof OUTCOMES)[number];
+
+/** The largest body taken; Buildbase's events are a few kilobytes. */
+export const WEBHOOK_MAX_BYTES = 64 * 1024;
+
+/**
+ * Revoke reasons that leave the workspace holding the feature: these never
+ * take a page down. Any other reason, a new one included, does (failing
+ * closed is safe: "Put back online" asks Buildbase again, so a page that is
+ * still bought comes straight back).
+ */
+const KEEPS = new Set([
+  'max_per_subject',
+  'upgraded',
+  'version_moved',
+  'included_in_plan',
+]);
+
+/** An add-on in Buildbase's public catalog, as far as matching needs. */
+export type CatalogAddOn = Pick<IAddOn, 'id' | 'slug' | 'items'>;
+
+export interface WebhookInput {
+  /** The raw body, exactly as received: the signature covers its bytes. */
+  body: string;
+  headers: Headers;
+  /** The endpoint's signing secret (BUILDBASE_WEBHOOK_SECRET). */
+  secret: string | undefined;
+  db: D1Database;
+  /**
+   * Buildbase's public add-on catalog, read only when an event names an
+   * add-on by its slug alone. Null when it couldn't be read: the event is
+   * then refused with 503, so Buildbase sends it again.
+   */
+  catalog: () => Promise<readonly CatalogAddOn[] | null>;
+  /**
+   * Called once when this event took a live page offline (outcome
+   * `offline`), after the batch is written: never for a replay, a page that
+   * wasn't live, or a kept or ignored event. The route emails the creator
+   * from here (./billing-email.ts), after the answer. Best-effort: a throw
+   * is logged and the answer stays 200.
+   */
+  onTakenOffline?: (takedown: Takedown) => Promise<unknown>;
+}
+
+/** A live page this event took offline, for the creator's email. */
+export interface Takedown {
+  eventId: string;
+  workspaceId: string;
+  siteId: string;
+  /** Buildbase's reason, as kept in sites.billing_hold. */
+  reason: string;
+}
+
+export interface WebhookAnswer {
+  status: number;
+  body: Record<string, unknown>;
+}
+
+const EVENT_ID = /^evt_[A-Za-z0-9_-]{1,96}$/;
+const SLUG = /^[a-z0-9][a-z0-9_.-]{0,99}$/i;
+const REASON = /^[a-z][a-z0-9_]{0,63}$/;
+const ID = /^[A-Za-z0-9_-]{1,100}$/;
+
+const text = (value: unknown, pattern: RegExp) =>
+  typeof value === 'string' && pattern.test(value) ? value : null;
+
+/** Checks the signature: Buildbase's own headers, or Standard Webhooks'. */
+export function signedByBuildbase(
+  body: string,
+  headers: Headers,
+  secret: string
+) {
+  const signature = headers.get('x-buildbase-signature');
+  if (signature)
+    return verifyWebhookSignature({
+      body,
+      signature,
+      timestamp: headers.get('x-buildbase-timestamp'),
+      secret,
+    });
+  const standard = headers.get('webhook-signature');
+  if (standard)
+    return verifyStandardWebhook({
+      body,
+      id: headers.get('webhook-id'),
+      timestamp: headers.get('webhook-timestamp'),
+      signature: standard,
+      secret,
+    });
+  return false;
+}
+
+/** The event's parts the app keeps, read defensively from `data`. */
+export interface BillingEvent {
+  id: string;
+  name: string;
+  at: string | null;
+  workspaceId: string | null;
+  offerSlug: string | null;
+  offerId: string | null;
+  itemSlug: string | null;
+  reason: string | null;
+  /** addon.revoked: a refunded upgrade gave the older rows back. */
+  restored: boolean;
+}
+
+/** The event in a parsed body, or null when it isn't one. */
+export function readEvent(parsed: unknown): BillingEvent | null {
+  if (!parsed || typeof parsed !== 'object') return null;
+  const { id, event, timestamp, data } = parsed as Record<string, unknown>;
+  const eventId = text(id, EVENT_ID);
+  const name = text(event, /^[a-z][a-z0-9_.]{0,99}$/);
+  if (!eventId || !name) return null;
+  const d = (data && typeof data === 'object' ? data : {}) as Record<
+    string,
+    unknown
+  >;
+  const subject = (
+    d.subject && typeof d.subject === 'object' ? d.subject : {}
+  ) as Record<string, unknown>;
+  const workspaceId =
+    text(d.workspaceId, ID) ??
+    (subject.type === 'workspace' ? text(subject.id, ID) : null);
+  let reason: string | null = null;
+  if (name === 'addon.expired') reason = 'expired';
+  else if (name === 'addon.revoked')
+    reason = text(d.reason, REASON) ?? 'unknown';
+  else if (name === 'payment.refunded')
+    reason = d.fullyRefunded === true ? 'full' : 'partial';
+  return {
+    id: eventId,
+    name,
+    at:
+      typeof timestamp === 'number' && Number.isFinite(timestamp)
+        ? new Date(timestamp * 1000).toISOString()
+        : null,
+    workspaceId,
+    offerSlug: text(d.offerSlug, SLUG),
+    offerId: text(d.offerId, ID),
+    itemSlug: text(d.itemSlug, SLUG),
+    reason,
+    restored:
+      Array.isArray(d.restoredGrantIds) && d.restoredGrantIds.length > 0,
+  };
+}
+
+/** The Levuche feature an add-on grants (site or pack-<name>), or null. */
+export function featureOf(
+  offer: Pick<CatalogAddOn, 'items'> | undefined
+): string | null {
+  const item = offer?.items.find(
+    (one) => one.itemKind === 'feature' && isAddOnFeature(one.itemSlug)
+  );
+  return item?.itemSlug ?? null;
+}
+
+/**
+ * The feature an add-on event is about: addon.expired names its item;
+ * addon.revoked names the offer only, so its feature is looked up in the
+ * catalog by slug or id (an add-on is found by what it grants, never by a
+ * slug in the code). `undefined` when the catalog couldn't be read.
+ */
+async function featureFor(
+  event: BillingEvent,
+  catalog: WebhookInput['catalog']
+): Promise<string | null | undefined> {
+  if (event.itemSlug && isAddOnFeature(event.itemSlug)) return event.itemSlug;
+  if (!event.offerSlug && !event.offerId) return null;
+  const offers = await catalog();
+  if (!offers) return undefined;
+  return featureOf(
+    offers.find(
+      (offer) =>
+        (event.offerSlug !== null && offer.slug === event.offerSlug) ||
+        (event.offerId !== null && offer.id === event.offerId)
+    )
+  );
+}
+
+interface SiteRow {
+  id: string;
+  status: string;
+}
+
+const siteOf = (db: D1Database, workspaceId: string | null) =>
+  workspaceId
+    ? db
+        .prepare('SELECT id, status FROM sites WHERE workspace_id = ?1')
+        .bind(workspaceId)
+        .first<SiteRow>()
+    : Promise.resolve(null);
+
+interface Decision {
+  outcome: BillingOutcome;
+  feature: string | null;
+  site: SiteRow | null;
+  /** Take the page down and keep the reason for its creator. */
+  takeDown: boolean;
+}
+
+/**
+ * What an event does. `undefined` when it can't be decided now (the
+ * catalog couldn't be read): nothing is written and Buildbase retries.
+ */
+async function decide(
+  event: BillingEvent,
+  db: D1Database,
+  catalog: WebhookInput['catalog']
+): Promise<Decision | undefined> {
+  const site = await siteOf(db, event.workspaceId);
+  const none = { feature: null, site, takeDown: false };
+  if (!(BILLING_EVENTS as readonly string[]).includes(event.name))
+    return { ...none, outcome: 'ignored' };
+  // A refund names a charge, not an add-on, and a charge can be a pack's.
+  // When Buildbase takes an add-on back for a refund or a dispute it also
+  // sends addon.revoked (reason refunded) naming the offer, and that is what
+  // takes a page down; this one is kept for the team to see.
+  if (event.name === 'payment.refunded') return { ...none, outcome: 'logged' };
+
+  const feature = await featureFor(event, catalog);
+  if (feature === undefined) return undefined;
+  if (!feature) return { ...none, outcome: 'unmatched' };
+  if (!site) return { ...none, feature, outcome: 'no-site' };
+  const keeps =
+    event.restored || (event.reason !== null && KEEPS.has(event.reason));
+  if (keeps) return { feature, site, takeDown: false, outcome: 'kept' };
+  if (packOfFeature(feature))
+    return { feature, site, takeDown: false, outcome: 'pack-locked' };
+  if (feature !== SITE_FEATURE)
+    return { feature, site, takeDown: false, outcome: 'unmatched' };
+  if (site.status === 'live')
+    return { feature, site, takeDown: true, outcome: 'offline' };
+  if (['offline', 'paused', 'deleted'].includes(site.status))
+    return { feature, site, takeDown: true, outcome: 'held' };
+  return { feature, site, takeDown: false, outcome: 'held' };
+}
+
+const isDuplicate = (error: unknown) =>
+  /UNIQUE constraint failed|PRIMARY KEY/i.test(
+    error instanceof Error ? error.message : String(error)
+  );
+
+/**
+ * Logs the event and does what was decided, in one batch: the log row
+ * first, so a second delivery of the same id fails on its primary key and
+ * changes nothing. A live page goes offline as Set offline does it (only
+ * live ↔ offline, the live version kept); a deleted one is brought back
+ * offline, not live; a paused one stays paused and unpausing gives back
+ * offline (src/lib/moderation.ts). False when the id was already logged.
+ */
+async function record(
+  db: D1Database,
+  event: BillingEvent,
+  decision: Decision
+): Promise<boolean> {
+  const log = db
+    .prepare(
+      `INSERT INTO billing_events
+       (event_id, event, event_at, workspace_id, site_id, feature, offer_slug, reason, outcome)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`
+    )
+    .bind(
+      event.id,
+      event.name,
+      event.at,
+      event.workspaceId,
+      decision.site?.id ?? null,
+      decision.feature,
+      event.offerSlug,
+      event.reason,
+      decision.outcome
+    );
+  const statements = [log];
+  if (decision.takeDown && decision.site)
+    statements.push(
+      db
+        .prepare(
+          `UPDATE sites SET
+             status = CASE WHEN status = 'live' THEN 'offline' ELSE status END,
+             status_before_delete = CASE
+               WHEN status = 'deleted' AND status_before_delete = 'live' THEN 'offline'
+               ELSE status_before_delete END,
+             billing_hold = ?3,
+             billing_hold_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?1 AND workspace_id = ?2
+           AND status IN ('live', 'offline', 'paused', 'deleted')`
+        )
+        .bind(decision.site.id, event.workspaceId, event.reason ?? 'unknown')
+    );
+  try {
+    await db.batch(statements);
+    return true;
+  } catch (error) {
+    if (isDuplicate(error)) return false;
+    throw error;
+  }
+}
+
+const answer = (status: number, body: Record<string, unknown>) => ({
+  status,
+  body,
+});
+
+/**
+ * One delivery, start to end. The secret is checked first (none set: 503
+ * and nothing read), then the signature over the raw body (401), then the
+ * body. An id seen before answers 200 and changes nothing; an event this
+ * endpoint doesn't handle is logged and answers 200, so Buildbase doesn't
+ * retry it.
+ */
+export async function handleBuildbaseWebhook(
+  input: WebhookInput
+): Promise<WebhookAnswer> {
+  const secret = input.secret?.trim();
+  if (!secret) return answer(503, { error: 'not-configured' });
+  if (input.body.length > WEBHOOK_MAX_BYTES)
+    return answer(413, { error: 'too-large' });
+  if (!signedByBuildbase(input.body, input.headers, secret))
+    return answer(401, { error: 'invalid-signature' });
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(input.body);
+  } catch {
+    return answer(400, { error: 'not-json' });
+  }
+  const event = readEvent(parsed);
+  if (!event) return answer(400, { error: 'not-an-event' });
+  const headerId = input.headers.get('x-buildbase-event-id');
+  if (headerId && headerId !== event.id)
+    return answer(400, { error: 'id-mismatch' });
+
+  const seen = await input.db
+    .prepare('SELECT 1 AS seen FROM billing_events WHERE event_id = ?1')
+    .bind(event.id)
+    .first();
+  if (seen) return answer(200, { received: true, duplicate: true });
+
+  const decision = await decide(event, input.db, input.catalog);
+  if (!decision) return answer(503, { error: 'catalog-unavailable' });
+  const fresh = await record(input.db, event, decision);
+  // Ids and slugs only: the event's actor, workspace name and amounts stay
+  // out of the logs.
+  console.log(
+    JSON.stringify({
+      message: 'Buildbase billing event',
+      event: event.name,
+      id: event.id,
+      outcome: decision.outcome,
+      feature: decision.feature,
+      reason: event.reason,
+      duplicate: !fresh,
+    })
+  );
+  if (
+    fresh &&
+    decision.outcome === 'offline' &&
+    decision.site &&
+    event.workspaceId &&
+    input.onTakenOffline
+  ) {
+    try {
+      await input.onTakenOffline({
+        eventId: event.id,
+        workspaceId: event.workspaceId,
+        siteId: decision.site.id,
+        reason: event.reason ?? 'unknown',
+      });
+    } catch {
+      console.error('billing-email-failed', 'hook');
+    }
+  }
+  return fresh
+    ? answer(200, { received: true, outcome: decision.outcome })
+    : answer(200, { received: true, duplicate: true });
+}
+
+export interface BillingLogEntry {
+  eventId: string;
+  event: string;
+  handle: string | null;
+  feature: string | null;
+  reason: string | null;
+  outcome: BillingOutcome;
+  receivedAt: string;
+}
+
+/** The latest billing events across every page, newest first, for /staff. */
+export async function billingEventLog(db: D1Database, limit = 50) {
+  const { results } = await db
+    .prepare(
+      `SELECT b.event_id AS eventId, b.event, h.handle, b.feature, b.reason,
+       b.outcome, b.received_at AS receivedAt FROM billing_events b
+       LEFT JOIN handles h ON h.site_id = b.site_id AND h.kind = 'site'
+       ORDER BY b.received_at DESC, b.rowid DESC LIMIT ?1`
+    )
+    .bind(limit)
+    .all<BillingLogEntry>();
+  return results;
+}
+
+export interface BillingHold {
+  reason: string;
+  at: string | null;
+}
+
+/**
+ * Why Levuche took this workspace's page offline, for its creator: the
+ * reason Buildbase gave and when. Null unless the page is offline with a
+ * hold, or when it isn't this workspace's.
+ */
+export async function billingHold(
+  db: D1Database,
+  workspaceId: string,
+  siteId: string
+): Promise<BillingHold | null> {
+  const row = await db
+    .prepare(
+      `SELECT billing_hold AS reason, billing_hold_at AS at FROM sites
+       WHERE id = ?1 AND workspace_id = ?2 AND status = 'offline'
+       AND billing_hold IS NOT NULL`
+    )
+    .bind(siteId, workspaceId)
+    .first<BillingHold>();
+  return row ?? null;
+}
+
+/** Why the page was taken down, in the creator's words. */
+export function holdWords(reason: string) {
+  if (reason === 'refunded')
+    return 'Its payment was refunded or disputed, so it’s no longer bought.';
+  if (reason === 'expired')
+    return 'The time it was bought for has ended, so it’s no longer bought.';
+  if (reason === 'payment_not_completed')
+    return 'Its payment didn’t go through, so it isn’t bought.';
+  return 'Its purchase was taken back, so it’s no longer bought.';
+}
+
+/** What each outcome means on the staff screen. */
+export const OUTCOME_WORDS: Record<BillingOutcome, string> = {
+  offline: 'Page taken offline',
+  held: 'Page wasn’t live; kept down until bought again',
+  'pack-locked': 'Pack sections need a fix before the next publish',
+  kept: 'Nothing to do: the page still holds it',
+  'no-site': 'No Levuche page for this workspace',
+  unmatched: 'Add-on not recognised: check it in Buildbase',
+  logged: 'Logged only (the add-on event does the rest)',
+  ignored: 'Not an event Levuche handles',
+};

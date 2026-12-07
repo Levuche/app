@@ -1,0 +1,76 @@
+// One email through Buildbase's transactional email API
+// (POST /api/v1/server/emails/send), with the org API key in the Worker
+// secret BUILDBASE_API_TOKEN, whose API role may create `emails_api_sends`
+// (docs/DEPLOY.md). Used by the team's report alert (./report-alert.ts) and
+// the creator's billing email (./billing-email.ts). Never throws: whatever
+// the email is about is already saved before it runs, and a failed send
+// only logs a label and Buildbase's status, never the address or the text.
+import { buildbase } from './buildbase-config.ts';
+
+export interface EmailConfig {
+  /** Buildbase's API, as the app's sign-in uses. */
+  serverUrl: string;
+  /** `<orgId>:<secret>`. */
+  token: string;
+}
+
+/**
+ * The key and server, or null when sending is off (no key, or not shaped
+ * like `<orgId>:<secret>`). The key comes from the Worker's environment at
+ * run time; the server address is the one built into the app.
+ */
+export function emailConfig(
+  env: Record<string, string | undefined> = process.env,
+  serverUrl = buildbase.serverUrl
+): EmailConfig | null {
+  const token = env.BUILDBASE_API_TOKEN?.trim();
+  if (!token || !token.includes(':')) return null;
+  return { serverUrl: serverUrl.replace(/\/+$/, ''), token };
+}
+
+export interface Email {
+  to: string;
+  subject: string;
+  text: string;
+}
+
+/**
+ * Sends one plain-text email. `key` (Buildbase's idempotency key) makes a
+ * retry of the same email within 24 hours send nothing twice. `label` names
+ * the failure in the logs. False when Buildbase refused it (such as
+ * RECIPIENT_SUPPRESSED 422 or SEND_LIMIT_REACHED 429) or couldn't be
+ * reached.
+ */
+export async function sendTransactionalEmail(
+  config: EmailConfig,
+  email: Email,
+  key: string,
+  label: string,
+  fetchFn: typeof fetch = fetch
+): Promise<boolean> {
+  try {
+    const response = await fetchFn(
+      `${config.serverUrl}/api/v1/server/emails/send`,
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${config.token}`,
+          'content-type': 'application/json',
+          'idempotency-key': key,
+        },
+        body: JSON.stringify({
+          to: { email: email.to },
+          subject: email.subject,
+          text: email.text,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      }
+    );
+    if (response.ok) return true;
+    console.error(label, response.status);
+    return false;
+  } catch {
+    console.error(label, 'network');
+    return false;
+  }
+}

@@ -32,7 +32,8 @@ export function androidOpenUrl(pageUrl: string) {
 
 /**
  * Headers for every answer from a creator site. The page runs no scripts
- * and loads nothing but its pictures and videos from https addresses, so a
+ * and loads nothing but its pictures and videos from https addresses, and
+ * fonts the creator uploaded from the app (securityHeaders), so a
  * creator's words can never become code. Nothing from the Levuche app
  * reaches it: levuche.page is a site of its own, so the app's session
  * cookie (levuche.com) is never sent here, and nothing here sets one.
@@ -44,7 +45,8 @@ export const SECURITY_HEADERS: Record<string, string> = {
     'img-src https: data:',
     'media-src https:',
     "base-uri 'none'",
-    "form-action 'none'",
+    // A form section posts to its own page (C7); nothing else posts.
+    "form-action 'self'",
     "frame-ancestors 'none'",
     'upgrade-insecure-requests',
   ].join('; '),
@@ -57,6 +59,25 @@ export const SECURITY_HEADERS: Record<string, string> = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Resource-Policy': 'same-site',
 };
+
+/**
+ * The page's Content-Security-Policy with fonts allowed from the app (C11),
+ * where a creator's uploaded fonts are served, and from nowhere else.
+ */
+export function securityHeaders(app: string): Record<string, string> {
+  const origin = URL.parse(app)?.origin;
+  if (!origin?.startsWith('https://') && !origin?.startsWith('http://'))
+    return SECURITY_HEADERS;
+  return {
+    ...SECURITY_HEADERS,
+    'Content-Security-Policy': SECURITY_HEADERS[
+      'Content-Security-Policy'
+    ].replace(
+      "style-src 'unsafe-inline'",
+      `style-src 'unsafe-inline'; font-src ${origin}`
+    ),
+  };
+}
 
 export interface SitemapPage {
   path: string;

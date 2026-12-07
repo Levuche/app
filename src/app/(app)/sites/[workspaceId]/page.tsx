@@ -5,8 +5,9 @@ import { after } from 'next/server';
 import { PowerIcon, PublishIcon } from '@/components/app-icons';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
+import { InvitationsWaiting } from '@/components/invitations-waiting';
 import { SiteTabs } from '@/components/site-tabs';
-import { BILLING_MANAGE } from '@/lib/billing';
+import { billingHold } from '@/lib/billing-events';
 import { buttonClasses } from '@/lib/button';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
@@ -16,6 +17,7 @@ import { firstSteps } from '@/lib/first-steps';
 import { siteAddress } from '@/lib/handle';
 import { policyCount } from '@/lib/legal';
 import { pauseNotice } from '@/lib/moderation';
+import { aRole, ROLE_LETS_YOU } from '@/lib/permissions';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
 import { loadTermsChange, sellingSources } from '@/lib/selling';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
@@ -23,19 +25,44 @@ import { CREATOR_AGREEMENTS } from '@/lib/selling/decisions';
 import { sellingRecords } from '@/lib/selling/records';
 import { site as levuche } from '@/lib/site';
 import { SITE_STATUS } from '@/lib/site-status';
-import { database, getSite, purgeOldSites, SITE_EDIT } from '@/lib/sites';
+import {
+  database,
+  getSite,
+  purgeOldSites,
+  SITE_EDIT,
+  SITE_MANAGE,
+  SITE_PUBLISH,
+} from '@/lib/sites';
 import { setSiteOffline } from './actions';
+import { BillingHoldNotice } from './billing-hold-notice';
 import { DeletedSite } from './deleted-site';
 import { ExampleIdeas } from './example-ideas';
 import { FirstSteps } from './first-steps';
 import { PagePreview } from './page-preview';
 import { PausedNotice } from './paused-notice';
 import { TermsChange } from './terms-change';
+import { askWho, ReadOnlyNotice } from '@/components/role-notice';
 
 type Props = {
   params: Promise<{ workspaceId: string }>;
   searchParams?: Promise<{ done?: string | string[] }>;
 };
+
+/**
+ * Said once, on landing here from an accepted invitation (#435,
+ * `?done=joined`): the role, and what it lets them do.
+ */
+function joinedWords(
+  name: string,
+  role: string,
+  isOwner: boolean,
+  ownerName: string | null
+) {
+  const lets = ROLE_LETS_YOU[role] ?? '';
+  const ask =
+    role === 'viewer' ? ` ${askWho(ownerName)} if you need to change it.` : '';
+  return `You’re ${aRole(role, isOwner)} on ${name}. ${lets}${ask}`.trim();
+}
 
 /** What Agree on the Seller terms sheet did (#198), from `?done=`. */
 function termsOutcome(done: string | undefined, version: string | null) {
@@ -76,12 +103,15 @@ const when = (iso: string) =>
  * editors, a few example pages to borrow sections from (#172).
  */
 export default async function SitePage({ params, searchParams }: Props) {
-  const { site, role, can } = await getSite((await params).workspaceId, true);
+  const { site, role, isOwner, can, allows, paid, ownerName } = await getSite(
+    (await params).workspaceId,
+    true
+  );
   const done = (await searchParams)?.done;
   // Now and then, pages deleted long enough ago go for good (#26).
   after(purgeOldSites);
   if (site.status === 'deleted')
-    return <DeletedSite site={site} isAdmin={role === 'admin'} />;
+    return <DeletedSite site={site} isOwner={isOwner} />;
   const workspaceId = site.workspaceId;
   const address = siteAddress(site.handle);
   const status = SITE_STATUS[site.status];
@@ -91,6 +121,11 @@ export default async function SitePage({ params, searchParams }: Props) {
       : null;
 
   const db = await database();
+  // Taken offline because Buildbase took its payment back (#282).
+  const hold =
+    site.status === 'offline'
+      ? await billingHold(db, workspaceId, site.id)
+      : null;
   const store = siteStore(db, { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   const [blocks, legal, theme, written] = await Promise.all([
@@ -146,16 +181,19 @@ export default async function SitePage({ params, searchParams }: Props) {
   });
 
   // The one next step, in order of what matters most: a page taken down,
-  // then changes visitors don't see yet, then setting up the rest.
+  // then changes visitors don't see yet, then setting up the rest. A page
+  // taken down for its payment says so in its own notice instead.
   const next: 'setup' | 'back-online' | 'publish' | null = !editor
     ? null
-    : offline && role === 'admin'
-      ? 'back-online'
-      : changes && (live || offline)
-        ? 'publish'
-        : steps.some((step) => !step.done) && !paused
-          ? 'setup'
-          : null;
+    : hold
+      ? null
+      : offline && can(SITE_MANAGE)
+        ? 'back-online'
+        : changes && (live || offline) && can(SITE_PUBLISH)
+          ? 'publish'
+          : steps.some((step) => !step.done) && !paused
+            ? 'setup'
+            : null;
 
   return (
     <>
@@ -196,15 +234,31 @@ export default async function SitePage({ params, searchParams }: Props) {
           <GuideLink guide="sites" />
         </div>
 
-        {!editor ? (
-          <p className="m-0">You can look at this page, but not change it.</p>
+        {said === 'joined' ? (
+          <p role="status" data-joined className="m-0 font-semibold">
+            {joinedWords(site.name, role, isOwner, ownerName)}
+          </p>
+        ) : !editor ? (
+          <ReadOnlyNotice ownerName={ownerName} />
         ) : null}
+
+        <InvitationsWaiting />
 
         {paused ? (
           <PausedNotice
             workspaceId={workspaceId}
             notice={paused}
             canAppeal={editor}
+          />
+        ) : null}
+
+        {hold ? (
+          <BillingHoldNotice
+            workspaceId={workspaceId}
+            hold={hold}
+            paid={paid}
+            canManage={can(SITE_MANAGE)}
+            canBuy={allows('buy')}
           />
         ) : null}
 
@@ -220,7 +274,7 @@ export default async function SitePage({ params, searchParams }: Props) {
               <TermsChange
                 workspaceId={workspaceId}
                 change={termsChange}
-                canAgree={can(BILLING_MANAGE)}
+                canAgree={allows('connectPayouts')}
                 termsHref={`${levuche.websiteUrl}/${CREATOR_AGREEMENTS['seller-terms'].docSlug}`}
               />
             ) : null}

@@ -8,7 +8,7 @@ const field =
   'min-h-control border-lv-field-border bg-lv-card text-lv-text w-full rounded-tile border-2 px-3 text-base focus-visible:border-lv-primary sm:text-body';
 
 /**
- * Deleting the page (#26), for its admins, last under Settings → More: the
+ * Deleting the page (#26), for its owner, last under Settings → More: the
  * page's address has to be typed to confirm. Says what happens to visitors,
  * to the address and to a page that was bought before anything changes.
  */

@@ -18,17 +18,30 @@
 //   get, permissions/me and delete, for members only (403 otherwise), with
 //   the roles and permission set up in the Buildbase development environment.
 // - POST /e2e/members { workspaceId, session, role } adds a teammate, as an
-//   accepted invitation would. Test only.
+//   accepted invitation would, or changes their role. DELETE /e2e/members
+//   { workspaceId, session } takes them off the team (#437). Test only.
+// - POST /e2e/invitation { workspaceId, session, role } invites the person
+//   behind a session (#435). Test only. GET .../invitations lists theirs,
+//   and PATCH .../invitations/<id>/accept or /reject answers one.
 // - .../workspaces/<id>/billing/offers lists the one add-on that sells a
 //   site (#19): $9.00, paid once, switching the `site` feature on. Its
 //   checkout (POST .../billing/checkout, admins only) answers this server's
 //   /checkout page, whose Pay and Cancel buttons send the browser back as
 //   Stripe's page does; paying switches the feature on.
 // - POST /e2e/paid { workspaceId } switches it on without paying. Test only.
+// - POST /e2e/unpaid { workspaceId, feature } switches it off again, as a
+//   refund does (#282). Test only.
+// - GET /api/v1/public/<org>/add-ons is the public add-on catalog (no
+//   session): every offer with what it grants, which the billing webhook
+//   reads to tell which feature a revoked offer was for (#282).
 // - POST /api/v1/server/emails/send queues a transactional email (the
-//   report alert, src/lib/report-alert.ts) for the org API key in e2e.env,
+//   report alert, src/lib/report-alert.ts, and the creator's billing email,
+//   src/lib/billing-email.ts) for the org API key in e2e.env,
 //   keeping each Idempotency-Key once as Buildbase does. GET /e2e/emails
 //   lists what was sent. Test only.
+// - GET /api/workspaces/<id> is the organization API's workspace read for
+//   the same key: its owner (createdBy) and users with their emails, which
+//   the billing webhook's creator email reads (#282).
 // - Selling (#185): sellers, items, guest item checkout, orders by token,
 //   Pause seller and their test helpers (/e2e/seller, /e2e/item,
 //   /e2e/selling-off, /e2e/rate-limit, /e2e/calls) are in
@@ -77,7 +90,8 @@ function creator(session) {
 }
 
 // The development environment's settings (Settings > Workspaces), with what
-// each role may do (app:site:edit is the app's own permission).
+// each role may do as set up for team roles (#432, src/lib/permissions.ts
+// ROLE_GRANTS; the app:* permissions are the app's own).
 const SETTINGS = {
   billing: { onboarding: { mode: 'none' } },
   workspace: {
@@ -93,6 +107,22 @@ const SETTINGS = {
     maxWorkspaceUsers: 10,
     customPermissions: [
       { key: 'app:site:edit', label: 'Edit the site', group: 'Site' },
+      { key: 'app:site:publish', label: 'Publish the site', group: 'Site' },
+      {
+        key: 'app:site:manage',
+        label: 'Manage the address and taking the page down',
+        group: 'Site',
+      },
+      {
+        key: 'app:audience:view',
+        label: 'See the inbox and subscribers',
+        group: 'Audience',
+      },
+      {
+        key: 'app:audience:manage',
+        label: 'Export, email and send on subscribers',
+        group: 'Audience',
+      },
     ],
     permissions: {
       admin: [
@@ -102,21 +132,33 @@ const SETTINGS = {
         'workspace:members:invite',
         'workspace:members:remove',
         'workspace:members:role-change',
+        'workspace:features:view',
+        'workspace:features:edit',
         'workspace:billing:view',
         'workspace:billing:manage',
-        // Selling (#185): to be confirmed against the development
-        // environment once selling is set up there (phase 0).
+        'workspace:usage:view',
+        'workspace:usage:record',
         'workspace:selling:view',
+        'workspace:selling:manage',
         'app:site:edit',
+        'app:site:publish',
+        'app:site:manage',
+        'app:audience:view',
+        'app:audience:manage',
       ],
       editor: [
         'workspace:settings:view',
         'workspace:members:view',
-        'workspace:billing:view',
-        'workspace:selling:view',
+        'workspace:features:view',
+        'workspace:usage:view',
         'app:site:edit',
+        'app:site:publish',
       ],
-      viewer: ['workspace:settings:view', 'workspace:members:view'],
+      viewer: [
+        'workspace:settings:view',
+        'workspace:members:view',
+        'workspace:features:view',
+      ],
     },
   },
 };
@@ -124,6 +166,8 @@ const PERMISSIONS = SETTINGS.workspace.permissions;
 
 /** Workspace id -> { workspace, roles: Map of user id -> role }. */
 const workspaces = new Map();
+/** Invitation id -> a pending invitation, as the invitee's list shows it. */
+const invitations = new Map();
 const role = (id, user) => workspaces.get(id)?.roles.get(user.id);
 const mine = (user) =>
   [...workspaces.values()]
@@ -259,12 +303,51 @@ createServer(async (req, res) => {
   }
   if (req.method === 'GET' && path === '/e2e/emails')
     return send(res, 200, [...emails.values()]);
+  // The organization API's workspace read, with the org API key: the
+  // billing webhook's creator email reads the owner's address here (#282).
+  const orgWorkspace = path.match(/^\/api\/workspaces\/([0-9a-f]{24})$/);
+  if (req.method === 'GET' && orgWorkspace) {
+    if (req.headers.authorization !== `Bearer ${API_TOKEN}`)
+      return send(res, 401, 'Unauthorized');
+    const held = workspaces.get(orgWorkspace[1]);
+    if (!held) return send(res, 404, {});
+    const person = (one) => ({ _id: one.id, email: one.email, name: one.name });
+    const { workspace, roles } = held;
+    const owner = workspace.users.find((one) => one.id === workspace.createdBy);
+    return send(res, 200, {
+      ...workspace,
+      createdBy: owner ? person(owner) : workspace.createdBy,
+      users: workspace.users.map((one) => ({
+        ...person(one),
+        role: roles.get(one.id),
+      })),
+    });
+  }
   if (req.method === 'POST' && path === '/e2e/paid') {
     const { workspaceId, feature = 'site' } = await readJson(req);
     if (!workspaces.has(workspaceId)) return send(res, 404, {});
     pay(workspaceId, feature);
     return send(res, 200, { success: true });
   }
+  if (req.method === 'POST' && path === '/e2e/unpaid') {
+    const { workspaceId, feature = 'site' } = await readJson(req);
+    const entitlement = workspaces.get(workspaceId)?.workspace.entitlement;
+    if (!entitlement) return send(res, 404, {});
+    delete entitlement.features[feature];
+    return send(res, 200, { success: true });
+  }
+  if (req.method === 'GET' && /^\/api\/v1\/public\/[^/]+\/add-ons$/.test(path))
+    return send(res, 200, {
+      addOns: ALL_OFFERS.map(({ id, slug, name, shape, items }) => ({
+        id,
+        slug,
+        name,
+        shape,
+        payerType: 'workspace',
+        items: items.map((item) => ({ ...item, mode: 'add' })),
+        pricingVariants: [],
+      })),
+    });
   if (req.method === 'POST' && path === '/e2e/entitlement') {
     const { workspaceId, known = true } = await readJson(req);
     const entitlement = workspaces.get(workspaceId)?.workspace.entitlement;
@@ -337,6 +420,35 @@ createServer(async (req, res) => {
     workspaces.get(workspaceId).roles.set(user.id, given);
     return send(res, 200, { success: true });
   }
+  if (req.method === 'DELETE' && path === '/e2e/members') {
+    const { workspaceId, session } = await readJson(req);
+    const user = creator(session);
+    if (!user || !workspaces.has(workspaceId)) return send(res, 404, {});
+    workspaces.get(workspaceId).roles.delete(user.id);
+    return send(res, 200, { success: true });
+  }
+  if (req.method === 'POST' && path === '/e2e/invitation') {
+    const { workspaceId, session, role: given } = await readJson(req);
+    const user = creator(session);
+    const site = workspaces.get(workspaceId);
+    if (!user || !site) return send(res, 404, {});
+    const id = `inv-${invitations.size + 1}`;
+    invitations.set(id, {
+      _id: id,
+      workspace: {
+        _id: site.workspace._id,
+        name: site.workspace.name,
+        image: site.workspace.image,
+      },
+      email: user.email,
+      role: given,
+      status: 'invited',
+      invitedAt: new Date().toISOString(),
+      invitedBy: { _id: CREATOR.id, name: CREATOR.name, email: CREATOR.email },
+      validTill: new Date(Date.now() + 7 * 864e5).toISOString(),
+    });
+    return send(res, 200, { success: true, id });
+  }
 
   const user = creator(req.headers['x-session-id']);
   const sold = await selling.route(req.method, path, {
@@ -400,6 +512,43 @@ createServer(async (req, res) => {
       });
     }
     return send(res, 404, { message: 'Not in the test server' });
+  }
+
+  // The invitations waiting for the signed-in person (#435), and accepting
+  // or declining one. Accepting adds them with the role they were given.
+  if (
+    req.method === 'GET' &&
+    path.endsWith('/invitations') &&
+    !path.includes('/workspaces/')
+  ) {
+    if (!user) return send(res, 401, { message: 'Session expired' });
+    return send(
+      res,
+      200,
+      [...invitations.values()].filter(
+        (one) => one.email === user.email && one.status === 'invited'
+      )
+    );
+  }
+  const [, invitationId, answer] =
+    path.match(/\/invitations\/([\w-]+)\/(accept|reject)$/) ?? [];
+  if (req.method === 'PATCH' && invitationId) {
+    if (!user) return send(res, 401, { message: 'Session expired' });
+    const invitation = invitations.get(invitationId);
+    if (
+      !invitation ||
+      invitation.email !== user.email ||
+      invitation.status !== 'invited'
+    )
+      return send(res, 404, { message: 'No such invitation' });
+    if (answer === 'reject') {
+      invitation.status = 'rejected';
+      return send(res, 200, { success: true });
+    }
+    invitation.status = 'accepted';
+    const joined = workspaces.get(invitation.workspace._id);
+    joined.roles.set(user.id, invitation.role);
+    return send(res, 200, { workspace: joined.workspace });
   }
 
   const [, id, rest = ''] =

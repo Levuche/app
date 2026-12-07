@@ -27,6 +27,31 @@ teammates. You can have up to 5 pages.
 
 If the address is taken, pick another; your page name stays filled in.
 
+## Start from an example
+
+You can start from one of the example pages on levuche.com instead of a
+blank one. Your page gets the example's sections and its theme, but none of
+its words, links or pictures: you fill each section in with your own.
+
+1. On **Make a page**, scroll to **Or start from an example**. Pick a kind
+   of page, like music or food, then choose an example. The button under
+   the list, like **Show 6 more**, shows the rest.
+
+![The examples on Make a page, with Food and cooking picked and the first example, Tamarind Table, marked 1](pictures/new-example-picker.png)
+
+2. A card at the top says **Starting from** and the example's name, with
+   its colours and the sections your page will open with. **See the
+   example** opens it on levuche.com.
+
+![The Starting from Tamarind Table card, marked 2, above the page name and address](pictures/new-example-choice.png)
+
+3. Give your page a name and an address, then choose **Make the page**.
+
+To go back to a blank page, choose **Start blank instead** on the card.
+
+On levuche.com, each example page has **Make a page like this**. It opens
+**Make a page** in the app with that example already chosen.
+
 ## Find your way around
 
 Each page has four tabs under the top bar:
@@ -38,7 +63,7 @@ Each page has four tabs under the top bar:
   look at your page. It has the same choices as **Design** in the editor
   (see [Editing your page](editing.md)).
 - **Settings**: things you set once or rarely, like how your link looks when
-  it's shared, your policies and payment. Teammates, earlier versions, the
+  it's shared, your policies, payment and your team. Earlier versions, the
   private link, search engines and taking your page down are under
   **More**.
 
@@ -85,16 +110,21 @@ time.
 
 ## Work with teammates
 
-In **Settings**, open **More**. Under **Team**, choose **Invite a teammate**
-(or **Teammates** once you have some) to invite people and choose what they
-can do:
+In **Settings**, open **Team**. It says how many people work on the page
+and your role. Choose **Invite a teammate** (or **Teammates and
+invitations** once you have some) to invite people, change a role, remove
+someone, or resend or withdraw an invitation. A page's team is free, up to
+10 people.
 
-- **Admin**: everything, including teammates and billing.
-- **Editor**: change the page.
-- **Viewer**: look at the page without changing it. New teammates start as
-  viewers.
+- **Admin**: everything but deleting the page, including the team, buying
+  and selling.
+- **Editor**: change the page and publish it.
+- **Viewer**: look at the page and its traffic without changing anything.
 
-Your role on a page is shown under **Team** once it has teammates.
+Invitations waiting for you show on **Your pages** and on a page's
+**Home**. To stop working on a page someone else owns, choose **Leave this
+page** under **Team**. See [Working as a team](team.md) for what each role
+can do, and what only the owner can.
 
 ## Share your link
 
@@ -132,6 +162,12 @@ choose **Take your page down**. Visitors see that your page isn't
 available, and nothing is deleted. To bring your last published version back
 at the same link, choose **Put back online** on **Home**.
 
+If the payment for your page is refunded or disputed, Levuche takes the page
+down the same way, and **Home** says why. The page's owner also gets an
+email saying the page is offline and why. Nothing is deleted: once an admin
+buys the page again (**Buy your page** on Home), they can put it back online
+at the same link.
+
 ## Delete your page
 
 Admins can delete the page: in **Settings**, open **More**, then under
@@ -150,5 +186,8 @@ back within 30 days, it's still bought.
   different one.
 - **"You already have a page with that name"**: give this one another name.
 - **"You've made as many pages as your account allows"**: you have 5 pages.
+- **"Your page was taken offline"** on Home: its payment was refunded,
+  disputed or ended, so it's no longer bought. An admin can buy it again,
+  then choose **Put back online**.
 - **"Page not found"** in the app: you aren't a teammate on that page, or it
   was removed. Ask its admin to invite you.

@@ -9,9 +9,11 @@ import { designTheme, type DesignVersion, type PageDesign } from '@/lib/design';
 import { sizeBucket } from '@/lib/editor-events';
 import type { PageFrame } from '@/lib/page-layout';
 import { PagePreview } from '../page-preview';
-import { saveDesign, savePageFrame, type EditResult } from '../edit/actions';
+import { savePageFrame, type EditResult } from '../edit/actions';
+import { useDesignSave } from '../edit/use-design-save';
 import { DesignPanel } from '../edit/design-panel';
 import { pictureUploader } from '../edit/picture-uploader';
+import { ReadOnlyNotice } from '@/components/role-notice';
 
 /** How long after the last pick a design saves, as in the editor. */
 const SAVE_AFTER_MS = 700;
@@ -42,6 +44,7 @@ export function BrandScreen({
   initialDesign,
   blocks,
   readOnly,
+  ownerName = null,
 }: {
   workspaceId: string;
   pageId: string;
@@ -51,8 +54,11 @@ export function BrandScreen({
   initialDesign: PageDesign;
   blocks: Pick<Block, 'id' | 'type' | 'props'>[];
   readOnly: boolean;
+  /** Who a viewer can ask to change the brand (#436). */
+  ownerName?: string | null;
 }) {
   const [design, setDesign] = useState(initialDesign);
+  const storeDesign = useDesignSave(workspaceId, initialDesign);
   const [frame, setFrame] = useState(initialFrame);
   const [version, setVersion] = useState<DesignVersion>('light');
   const [save, setSave] = useState<Saving>({ kind: 'idle' });
@@ -99,9 +105,9 @@ export function BrandScreen({
       if (!timer.current) return;
       clearTimeout(timer.current);
       timer.current = undefined;
-      void saveDesign(workspaceId, waiting.current);
+      void storeDesign(waiting.current);
     },
-    [workspaceId]
+    [storeDesign]
   );
 
   const changeDesign = (next: PageDesign) => {
@@ -111,7 +117,7 @@ export function BrandScreen({
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timer.current = undefined;
-      void run(saveDesign(workspaceId, next));
+      void run(storeDesign(next));
     }, SAVE_AFTER_MS);
   };
 
@@ -135,7 +141,7 @@ export function BrandScreen({
           {save.kind === 'error' ? save.message : SAID[save.kind]}
         </p>
         {readOnly ? (
-          <p className="m-0">You can look at your brand, but not change it.</p>
+          <ReadOnlyNotice ownerName={ownerName} thing="the brand" />
         ) : null}
 
         <section aria-labelledby="brand-logo" className="flex flex-col gap-3">

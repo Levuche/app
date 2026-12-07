@@ -28,7 +28,25 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 
 ## Request → page
 
-1. GET/HEAD only (else 405).
+1. GET/HEAD only (else 405), except a POST with `?form=<block id>`: a
+   form section's send (C7, `sites/src/forms.ts`, docs/SITES.md "Forms").
+   It's checked with ui's `checkFormAnswers`, kept in `form_answers`, then
+   emailed to the page's admins (Buildbase, the optional secret
+   `BUILDBASE_API_TOKEN`) and posted to its webhook through `waitUntil`.
+   A good send gets 303 to `?sent=<block id>` (drawn fresh, `no-store`);
+   problems redraw the page with 422; the `FORM_LIMITER` binding and 100
+   an hour per site give 429; a cross-site send 403. With a next link the
+   sent page goes on by `<meta http-equiv="refresh">`, since CSP
+   `form-action 'self'` holds a redirect elsewhere.
+   Page states (C14, `src/lib/page-states.ts`, docs/SITES.md "Page
+   states"): a GET with `?state=name` or `?state=-name` sets or clears the
+   `page_state` cookie (only states the site's pages use) and 303s to the
+   address without it; a form with `setsState` sets it on its taken send.
+   `page-states.ts` loads ui, so `serve.ts` imports it only when a request
+   has the cookie, a `?state=` or is a POST (`page-state-names.ts` checks).
+   With states, the page is `private`, `Vary: User-Agent, Cookie`, ETag
+   `-s<states>`, cache key `&s=` (states the site uses, sorted); without,
+   everything is as before.
 2. Bare `levuche.page`, `www`, or the dev host's `/` → the Levuche intro
    ("Get started" into the app, "Learn more" on levuche.com). Cache 5 min.
    Its price ("Pay once. $9 per page", the description's "Pay $9 once") is
@@ -76,9 +94,22 @@ section's look, `[data-link-row]`) instead of ui's tall empty box (#255):
 keeps the section, `null` leaves it out. A calendar links only
 `calendarEmbed(src).src`, never the pasted address (a secret
 `…/private-…/basic.ics` gives null, so no row). Covers come from the paste
-(`player-details.ts`, below the editor skill's link card notes). Foot: `SiteFooter` (CreatorPage's `footer`,
-inside the creator's theme): the creator's policy links from
-`snapshot.legal`, then small print "Made with Levuche", Levuche Terms,
+(`player-details.ts`, below the editor skill's link card notes). Sheets
+and pop-ups (C6, `src/lib/page-overlays.ts`): a section whose look
+`overlay` names a pop-up is left off the page (`readyBlocks`), and
+`pageOverlaySheets` (CreatorPage's `overlays`, inside the theme) draws a
+ui `SiteOverlay` dialog for each that a link's `opens` asks for, holding
+those sections. It's HTML only (invoker commands and popover), so it works
+with no script. A link to a pop-up with nothing in it (or to a `/path`, as
+there's only the home page) loses `opens` and stays a plain link. The
+editor keeps such sections in place under "Shows only in the pop-up…" and
+draws no dialogs; the live page, the private preview link and the staff
+report view draw them. Foot: `SiteFooter` (CreatorPage's `footer`,
+inside the creator's theme): the creator's own footer from
+`snapshot.legal.footer` when they wrote one (small links, copyright line,
+credits; `footerProps` in `src/lib/footer.ts` starts a "/page" link at the
+base), the creator's policy links from `snapshot.legal`, then small print
+"Made with Levuche", Levuche Terms,
 Levuche Privacy, Cookie policy (`levucheLegal(WEBSITE_URL)`: levuche.com,
 or dev.levuche.com on dev; can't be removed) and "Report this page"
 (`${APP_URL}/report/<handle>`, `nofollow`).
@@ -90,15 +121,19 @@ nothing is ever purged by hand. 7. In-app browsers (Instagram, TikTok, …) get 
 ## First paint (#3)
 
 Nothing holds up drawing a page: one inline `<style>`, no scripts, and
-fonts are the device's own (`DESIGN_FONTS` are system stacks; neither
-`site.css` nor ui's `tokens.css` has `@font-face` or `@import url(`, which
-`sites/src/first-paint.test.ts` checks). A background picture is a CSS
+fonts are the device's own unless the creator uploads one (`DESIGN_FONTS`
+and ui's `SITE_FONTS` are system stacks; neither `site.css` nor ui's
+`tokens.css` has `@font-face` or `@import url(`, which
+`sites/src/first-paint.test.ts` checks). An uploaded font (C11) is an
+`@font-face` with `font-display: swap` that ui's `CreatorTheme` writes in
+`<style data-site-fonts="">`, and `document()` preloads only the faces the
+page's body and heading fonts lead with (`pageFontPreloads`,
+`<link rel="preload" as="font" crossorigin="anonymous">`). A background picture is a CSS
 background under a layer of the page colour, so the colour paints first
 and the picture fills in. Pictures live on the app, not the creator's
 host, so `document()` adds `<link rel="preconnect">` for at most two
 origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
-`url()` (never plain links). A webfont, if ever added, needs
-`font-display: swap` and a preload, and that test changed on purpose.
+`url()` (never plain links).
 
 ## Sharing and search (#7)
 
@@ -108,6 +143,15 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
   302 to the current one. Cached in the Cache API by hash + `BUILD_ID`,
   `max-age=31536000, immutable`, CORP `cross-origin`, `noindex`. Every
   page's `og:image` points at it (`summary_large_image`).
+- C17 sharing look (site-wide, draft, migration 0023, read by
+  `readSharingLook(snapshot.settings)`): an own picture puts
+  `picture` in the card (absent when unset, so old hashes hold) and the
+  path becomes `share-<hash>.jpg`, cut 1200x630 JPEG by `render.picture`
+  (`cutPicture`, cf image, cover, q85, jpeg/png only, 5MB cap); unreadable
+  → the drawn card as PNG. `icon-<hash>.png` (`iconHash`, `SITE_ICON_SIDE` 180) is cut square; uncuttable → 302 to the source, no icon → 404. Both
+  go through `keptPicture` (Cache API by name + `BUILD_ID`). `pageLook()`
+  gives render `look`: `<meta name="theme-color">` and the creator's icon
+  links in place of Levuche's. Nothing set → head as before.
 - Title/description: `shareText()` = page's own `shareTitle` /
   `shareDescription`, else profile name (or handle) / tagline.
   `profile()` gives the tagline without its `**bold**`/`*italic*` marks
@@ -157,9 +201,26 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
 
 CSP `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:;
 media-src https:; base-uri 'none'; form-action 'none'; frame-ancestors
-'none'` plus HSTS, nosniff, COOP, CORP. No cookies; the app's cookie never
-reaches levuche.page. A live page can't run scripts, so interactive blocks
+'none'` plus HSTS, nosniff, COOP, CORP. `securityHeaders(appUrl(env))`
+adds `font-src <the app's origin>` after `style-src`, so uploaded fonts
+load from the app's `/fonts/` and from nowhere else (`serve.test.ts`). One
+cookie only: `page_state` (C14), set by the visitor's own `?state=` link or
+form send; never for stats or anything else. The app's cookie never reaches
+levuche.page. A live page can't run scripts, so interactive blocks
 (Back to top, forms) don't work there yet.
+
+Custom style (C19) lives inside this CSP: `CreatorTheme` writes the site's
+and each section's CSS (`CreatorPage` passes `sectionCss` from
+`PageBlock.customCss`) into one inline `<style>`, which `style-src
+'unsafe-inline'` allows. ui's parser refuses `url()`, `image-set()`,
+`@import`, `@font-face`, escapes and anything that could close the
+`<style>`, so custom style never loads from another site. The page's
+`font-src` (C11) allows only the app's own address, for uploaded fonts,
+and custom style can't name one: `@font-face` is refused. The app draws only
+a style with no issues (`fitsValue`, `designTheme`), and Publish waits
+for one with any. Sections in a sheet or pop-up (C6) aren't among the
+page's blocks, so `pageOverlaySheets` gives each sheet its own scoped
+`<style>` (`OverlayStyle`, from ui's `customStyleSheet`).
 
 `worker.ts` passes every answer through `finish()` (`visitor.ts`): it adds
 `no-transform` to `Cache-Control`, so Cloudflare injects nothing (Web
@@ -179,8 +240,12 @@ without keeping any of these.
 
 ## Page stats (#167)
 
-Doc: `docs/SITES.md` "Page stats". Recording only; the read side (overview
-views, SQL API with an Account Analytics read token) is #27.
+Doc: `docs/SITES.md` "Page stats". Recording only today. **What comes
+next is planned in `docs/ANALYTICS.md`** (parent #455): visit sources
+(schema v2, blobs 6 to 20), link clicks by `ping`, the SQL API reader and
+nightly D1 totals, the Stats tab and the staff view. Read it before
+changing `stats.ts`, the point shape or the CSP, and keep it true in the
+same pull request.
 
 - Binding `PAGE_STATS` in `sites/wrangler.jsonc`: dataset
   `levuche_page_stats`, and `levuche_page_stats_dev` under `env.dev`
@@ -199,6 +264,11 @@ views, SQL API with an Account Analytics read token) is #27.
   end (`blob6`, `double2`), never reorder.
 - Never write the IP, full user agent, query string, referrer path, or
   anything from cookies. No cookie or script on the page for stats, ever.
+- Planned privacy rules (`docs/ANALYTICS.md` section 10): a request with
+  `Sec-GPC: 1` or `DNT: 1` isn't counted; link pings can be turned off
+  per country with `STATS_PING_OFF`; owners, keys and agents get daily
+  totals only. The approved privacy wording (website#199) promises these,
+  so code must match it.
 - `record()` does nothing without the binding (tests, local dev) and
   catches a throwing `writeDataPoint` (logs once, page still served). Don't
   `await` it: `writeDataPoint` is non-blocking and returns void.
@@ -376,7 +446,11 @@ page starts using classes from a new app component, add that file to the
   `RESERVED_POLICY_SLUGS`. Policy addresses have no slash, so they never
   meet a `go/<name>` path.
 - The sites Worker can't ask Buildbase about payment; it trusts `live`,
-  which only a paid publish sets. Refunds don't take a page down yet.
+  which only a paid publish sets. A refund or dispute reaches it as
+  `offline`, set by the app's billing webhook (#282, docs/SITES.md
+  "Billing events"), which also emails the page's owner after it answers
+  (`src/lib/billing-email.ts`); the Worker itself still never asks
+  Buildbase.
 - Live pages run no JavaScript; don't ship a block feature that needs it
   without a plan for live pages.
 - ui's `CreatorFooter` draws its policy `<nav>` even with no links, so a

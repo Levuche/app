@@ -5,7 +5,7 @@
  * deleted site's policies can't be changed until it's brought back.
  */
 import type { D1Database } from '@cloudflare/workers-types';
-import type { Site } from './db.ts';
+import { NEXT_UPDATED_AT, type Site } from './db.ts';
 import {
   MAX_POLICIES,
   type PolicyFields,
@@ -304,9 +304,21 @@ export function policyStore(
 
     /**
      * Saves `fields` (checked first) as the policy's draft, starting one
-     * when it has none. False when the policy isn't this workspace's.
+     * when it has none, and gives back the draft's new saved time. False
+     * when the policy isn't this workspace's.
+     *
+     * With `savedAt`, the draft's saved time the editor last saw ('' when
+     * it saw none), it saves only over that same draft (#437): when someone
+     * else saved it meanwhile, or started one, it changes nothing and says
+     * 'changed', so neither person's words are lost without a word. A draft
+     * published meanwhile is no longer a draft, so the words start a new one.
      */
-    async saveDraft(siteId: string, policyId: string, fields: PolicyFields) {
+    async saveDraft(
+      siteId: string,
+      policyId: string,
+      fields: PolicyFields,
+      savedAt?: string
+    ): Promise<{ updatedAt: string } | 'changed' | false> {
       if (!(await owns(siteId, policyId))) return false;
       const values = [
         fields.title,
@@ -314,25 +326,33 @@ export function policyStore(
         fields.slug,
         fields.body,
       ] as const;
-      const { meta } = await db
-        .prepare(
-          `UPDATE policy_versions SET title = ?2, description = ?3, slug = ?4,
-           body = ?5, updated_at = ${NOW}
-           WHERE policy_id = ?1 AND status = 'draft'`
-        )
-        .bind(policyId, ...values)
-        .run();
-      if (meta.changes > 0) return true;
-      await db
+      const update = () =>
+        db
+          .prepare(
+            `UPDATE policy_versions SET title = ?2, description = ?3, slug = ?4,
+             body = ?5, updated_at = ${NEXT_UPDATED_AT}
+             WHERE policy_id = ?1 AND status = 'draft'
+               AND (?6 IS NULL OR updated_at = ?6)
+             RETURNING updated_at AS updatedAt`
+          )
+          .bind(policyId, ...values, savedAt ?? null)
+          .first<{ updatedAt: string }>();
+      const saved = await update();
+      if (saved) return saved;
+      const started = await db
         .prepare(
           `INSERT INTO policy_versions
            (id, policy_id, status, title, description, slug, body)
            VALUES (?1, ?2, 'draft', ?3, ?4, ?5, ?6)
-           ON CONFLICT DO NOTHING`
+           ON CONFLICT DO NOTHING
+           RETURNING updated_at AS updatedAt`
         )
         .bind(crypto.randomUUID(), policyId, ...values)
-        .run();
-      return true;
+        .first<{ updatedAt: string }>();
+      if (started) return started;
+      // A draft is there that this save didn't see.
+      if (savedAt !== undefined) return 'changed';
+      return (await update()) ?? false;
     },
 
     /**
