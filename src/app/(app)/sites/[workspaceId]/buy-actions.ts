@@ -2,7 +2,13 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { checkoutRefusal, refusalTag, SITE_FEATURE } from '@/lib/billing';
+import {
+  checkoutRefusal,
+  NO_BADGE_FEATURE,
+  refusalTag,
+  SITE_FEATURE,
+} from '@/lib/billing';
+import { badgePath } from '@/lib/badge';
 import { bb } from '@/lib/buildbase';
 import { fromForm } from '@/lib/site-action';
 import {
@@ -15,8 +21,9 @@ import { appUrl } from '@/lib/site';
 import { addOnFor, type SiteAccess, siteAction } from '@/lib/sites';
 
 /*
- * Buying for a page (#19, #196): the page itself (`site`, which lets it go
- * live) or a section pack (`pack-<name>`). Each is a Buildbase add-on on the
+ * Buying for a page (#19, #196, #8): the page itself (`site`, which lets it
+ * go live), a section pack (`pack-<name>`) or hiding the badge (`no-badge`,
+ * billed yearly). Each is a Buildbase add-on on the
  * page's workspace, found by the feature it grants, at the price Buildbase
  * has for it. Only those who manage the page's billing (its owner and
  * admins, `workspace:billing:manage`) can buy: the action goes through
@@ -28,9 +35,10 @@ import { addOnFor, type SiteAccess, siteAction } from '@/lib/sites';
 
 /**
  * Where a buy comes back to: Publish for the page, Settings > Section
- * packs for a pack, saying what happened.
+ * packs for a pack, Settings > Footer for the badge, saying what happened.
  */
 function backTo(workspaceId: string, feature: string, outcome: string) {
+  if (feature === NO_BADGE_FEATURE) return badgePath(workspaceId, outcome);
   const pack = packOfFeature(feature);
   return pack
     ? packsPath(workspaceId, outcome, pack)
@@ -60,7 +68,7 @@ export const buyAddOn = siteAction(
       done(fromForm(form), slug, 'not-allowed'),
   },
   async (
-    { paid, paidKnown, packs }: SiteAccess,
+    { paid, paidKnown, packs, noBadge }: SiteAccess,
     slug: string,
     form: FormData
   ): Promise<never> => {
@@ -76,6 +84,9 @@ export const buyAddOn = siteAction(
       // Never sold twice: bought already, or not known (fail closed, as packs).
       if (paid) done(workspaceId, slug, 'already-paid');
       if (!paidKnown) done(workspaceId, slug, 'unknown');
+    } else if (slug === NO_BADGE_FEATURE) {
+      if (noBadge === null) done(workspaceId, slug, 'unknown');
+      if (noBadge) done(workspaceId, slug, 'owned');
     }
 
     const offer = await addOnFor(workspaceId, slug);

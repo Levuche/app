@@ -10,6 +10,7 @@ import type { IAddOnOffer } from '@buildbase/sdk';
 import {
   addOnOffer,
   formatPrice,
+  NO_BADGE_FEATURE,
   priceWords,
   SITE_FEATURE,
 } from './billing.ts';
@@ -39,12 +40,15 @@ export function packOfFeature(feature: string): Pack | null {
 }
 
 /**
- * The features the app sells as add-ons: the page itself (`site`) and each
- * section pack. buyAddOn refuses anything else, whatever a form sends.
+ * The features the app sells as add-ons: the page itself (`site`), each
+ * section pack and hiding the badge (`no-badge`). buyAddOn refuses anything
+ * else, whatever a form sends.
  */
 export const isAddOnFeature = (feature: unknown): feature is string =>
   typeof feature === 'string' &&
-  (feature === SITE_FEATURE || packOfFeature(feature) !== null);
+  (feature === SITE_FEATURE ||
+    feature === NO_BADGE_FEATURE ||
+    packOfFeature(feature) !== null);
 
 /**
  * The packs a page owns, read from its workspace's entitlement with

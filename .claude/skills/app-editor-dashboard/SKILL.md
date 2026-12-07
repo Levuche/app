@@ -378,6 +378,11 @@ so Home still draws when stats can't be read.
   owner after the answer, `src/lib/team-email.ts`, #441), then
   `rememberLeft` and `refreshWorkspaces()`, since Buildbase's own Leave sits
   in its hidden danger zone; the owner gets "delete it instead").
+  The Footer row also holds `BadgeSetting` (`badge-setting.tsx`, #8):
+  with the `no-badge` add-on a checkbox (`saveShowBadge`, edit, applies at
+  once, refused without the add-on); without it "Hide the badge for $X a
+  year" (buyAddOn, `allows('buy')`) or "Ask an admin"; can't read: says so.
+  The row's value adds ", no badge" when hidden.
   Then **More**, closed, holding
   `Part`s (`data-more`, h2): versions (`EarlierVersions`), private
   (`PrivateLink`, both in `versions.tsx`), tags (`TagLinksSetting`), search

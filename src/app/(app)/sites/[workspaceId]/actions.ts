@@ -21,6 +21,7 @@ import {
   refusedByThrowing,
 } from '@/lib/site-action';
 import { database, getSite, siteAction } from '@/lib/sites';
+import { mayHideBadge } from '@/lib/badge';
 import { PART } from '@/lib/draft-saves';
 import { savePart } from '@/lib/saved-part';
 import { aBoolean, seenIn, textFields } from '@/lib/seen';
@@ -209,6 +210,53 @@ export const saveSharing = siteAction(
       ok: true,
       message: 'Saved. Visitors see it once you publish.',
       seen: { ...words, ...look },
+    };
+  }
+);
+
+/**
+ * Shows or hides the floating "Get your own page" badge (#8) on the live
+ * page, at once (no publish). Admins and editors can, checked with
+ * Buildbase on every call; hiding it also needs the page to hold the
+ * yearly no-badge add-on, read from Buildbase's answer for this request
+ * (fail closed). Only over the setting the screen showed (#437).
+ */
+export const saveShowBadge = siteAction(
+  'edit',
+  { workspace: fromForm, refused: refusedAsMessage },
+  async (
+    access,
+    _previous: SharingResult<boolean>,
+    form: FormData
+  ): Promise<SharingResult<boolean>> => {
+    const { site, noBadge } = access;
+    const workspaceId = site.workspaceId;
+    const on = form.get('showBadge') === 'on';
+    const seen = seenIn(form, aBoolean);
+    if (seen === undefined) return { ok: false, message: SAVE_AGAIN };
+    if (!mayHideBadge(on, noBadge))
+      return {
+        ok: false,
+        message:
+          noBadge === null
+            ? 'That can’t be checked right now. Reload the page and try again.'
+            : 'Hiding the badge needs the extra for this page. Buy it under Footer first.',
+      };
+    const saved = await savePart(access, PART.badge(), async () =>
+      siteStore(await database(), { workspaceId }).setShowBadge(
+        site.id,
+        on,
+        seen
+      )
+    );
+    if (!saved.ok) return { ok: false, message: saved.changed ?? SAVE_AGAIN };
+    revalidatePath(`/sites/${workspaceId}`, 'layout');
+    return {
+      ok: true,
+      message: on
+        ? 'Saved. Your page shows the badge again.'
+        : 'Saved. Your page no longer shows the badge.',
+      seen: on,
     };
   }
 );

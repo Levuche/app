@@ -162,6 +162,8 @@ export interface Renderer {
     states?: readonly string[];
     /** The creator's browser bar colour and site icon (C17), when set. */
     look?: PageLook;
+    /** Draw the floating "Get your own page" badge (#8). Off when left out. */
+    badge?: boolean;
   }): string | Promise<string>;
   /** One of the site's policies on a page of its own, at `/{slug}` (#10). */
   policy(input: {
@@ -176,6 +178,8 @@ export interface Renderer {
     sharePicture: string;
     policies: ShownPolicy[];
     look?: PageLook;
+    /** Draw the floating "Get your own page" badge (#8). Off when left out. */
+    badge?: boolean;
   }): string | Promise<string>;
   /** The sharing picture, as PNG bytes (#7). */
   share(input: { card: ShareCard }): Promise<ArrayBuffer>;
@@ -235,6 +239,8 @@ type SiteState =
       publishedAt: string | null;
       /** The creator hid the site from search engines (#7). */
       hideFromSearch: boolean;
+      /** The live page shows the "Get your own page" badge (#8). */
+      showBadge: boolean;
     };
 
 /** A handle's site and its state, in one read. */
@@ -246,7 +252,7 @@ export async function findSite(
     .prepare(
       `SELECT h.kind, h.site_id AS siteId, h.free_at AS freeAt,
          s.status, s.live_version AS liveVersion,
-         s.hide_from_search AS hideFromSearch,
+         s.hide_from_search AS hideFromSearch, s.show_badge AS showBadge,
          (SELECT c.handle FROM handles c WHERE c.site_id = h.site_id
           AND c.kind = 'site') AS current,
          (SELECT v.published_at FROM versions v
@@ -264,6 +270,7 @@ export async function findSite(
       liveVersion: number | null;
       publishedAt: string | null;
       hideFromSearch: 0 | 1 | null;
+      showBadge: 0 | 1 | null;
     }>();
   // A name the app won't let anyone claim (kept for Levuche in code, or
   // read as "levuche") isn't free, so it never offers "Make it yours".
@@ -287,6 +294,8 @@ export async function findSite(
     liveVersion: row.liveVersion,
     publishedAt: row.publishedAt,
     hideFromSearch: row.hideFromSearch === 1,
+    // Shown unless switched off: a row from before the column shows it.
+    showBadge: row.showBadge !== 0,
   };
 }
 
@@ -629,6 +638,7 @@ export async function serve(
 
   const version = live.liveVersion!;
   const hidden = live.hideFromSearch;
+  const badge = live.showBadge;
   // A person's GET is counted (#167): not HEAD, the robots that read a link
   // before anyone opens it, prefetches or scripts (#456). A visitor who
   // sent Global Privacy Control or Do Not Track writes no point at all (D5).
@@ -918,13 +928,13 @@ export async function serve(
 
   // Each version is drawn once per data centre and browser kind, then kept:
   // a publish or a rollback changes the version, so the old copy is never
-  // asked for again. Hiding the site from search gets its own copy, and so
-  // does a visitor from a country where link pings are off (D9).
+  // asked for again. Hiding the site from search gets its own copy, so does
+  // hiding the badge (#8), which also applies at once, and so does a visitor from a country where link pings are off (D9).
   // A visitor with page states (C14) gets the copy drawn for those states,
   // which is theirs alone: never kept by anyone between them and the site.
   const noPings = pingOff(env.STATS_PING_OFF, countryOf(request));
   const stateTag = states.length ? `-s${[...states].sort().join('.')}` : '';
-  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${noPings ? '-np' : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
+  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${badge ? '' : '-nb'}${noPings ? '-np' : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
   const pageHeaders = headers(env, 'text/html; charset=utf-8', {
     'Cache-Control': states.length
       ? 'private, max-age=0, must-revalidate'
@@ -977,7 +987,7 @@ export async function serve(
       )
     : [];
   const key = new Request(
-    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${noPings ? '&np=1' : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
+    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${badge ? '' : '&nb=1'}${noPings ? '&np=1' : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
   );
   const kept = fresh ? undefined : await cache?.match(key);
   if (kept) {
@@ -994,6 +1004,7 @@ export async function serve(
     app,
     website,
     hidden,
+    badge,
     pings: !noPings,
     sentForm,
     states: keptStates,
@@ -1076,6 +1087,8 @@ async function draw(
     app: string;
     website: string;
     hidden: boolean;
+    /** Draw the "Get your own page" badge (#8). */
+    badge: boolean;
     pings: boolean;
     /** The form section just sent (C7): its thank-you is drawn. */
     sentForm?: string | null;
@@ -1121,6 +1134,7 @@ async function draw(
     sharePicture,
     policies,
     look,
+    badge: how.badge,
   };
   const sentForm = how.sentForm ?? null;
   const drawn = page
@@ -1274,6 +1288,8 @@ async function countPing(
           app: appUrl(env),
           website: websiteUrl(env),
           hidden: state.hideFromSearch,
+          // With the badge, so its press has a key in the table (#8).
+          badge: true,
           pings: true,
         }
       );

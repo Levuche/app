@@ -177,6 +177,18 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
   `X-Robots-Tag: noindex`, sitemap 404s, robots.txt still `Allow: /` with
   no Sitemap line (crawlers must read the noindex). The page cache key and
   ETag carry `h=0|1`, so flipping it needs no purge or publish.
+- Badge (#8): every live page and policy page draws `PageBadge`
+  (`src/components/page-badge.tsx`, plain `<a>`, no script), a navy pill
+  fixed bottom-left (Back to top is bottom-right) linking to
+  `${app}/new?like=<handle>` tagged `utm_campaign=badge`. CreatorPage puts
+  it in a `data-page-footer` spacer, so pings count it as `footer.badge` and
+  it never covers the footer's last line. `showBadge` comes from `findSite`
+  (the row, not the version) like `hideFromSearch`: the cache key carries
+  `&nb=1` and the ETag `-nb` when hidden, so switching needs no publish. The
+  ping path draws with the badge so its key is in the link table. Hiding it
+  needs the yearly `no-badge` add-on (app-data, Settings > Footer); the
+  billing webhook's `badge-back` sets it shown again when that ends. Never
+  drawn in app previews, the draft link or showcase pages.
 - JSON-LD (#321): `render.page` puts `creatorJsonLd(...)`
   (`structured-data.ts`) in the head: `ProfilePage` with the creator as
   `Person` (`profile()` of the page, else of the home page, else

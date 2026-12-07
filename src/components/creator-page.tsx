@@ -41,6 +41,7 @@ export function CreatorPage({
   layouts,
   preview = false,
   footer,
+  badge,
   overlays,
 }: {
   blocks: PageBlock[];
@@ -54,6 +55,13 @@ export function CreatorPage({
   preview?: boolean;
   /** The foot of the page, in the creator's theme: SiteFooter. */
   footer?: ReactNode;
+  /**
+   * The floating "Get your own page" badge (PageBadge), on live pages only.
+   * It goes in the footer's counted part, so its presses are counted with
+   * the footer's links, and leaves room under the footer so it never covers
+   * the last line.
+   */
+  badge?: ReactNode;
   /**
    * The sheets and pop-ups the page's links open (pageOverlaySheets), in the
    * creator's theme so they take its colours.
@@ -80,6 +88,11 @@ export function CreatorPage({
           className={`mx-auto mt-10 w-full ${frame === 'column' ? 'max-w-site' : 'max-w-[var(--site-page-width,72rem)]'}`}
         >
           {footer}
+        </div>
+      ) : null}
+      {badge ? (
+        <div data-page-footer="" className="h-14 sm:h-12">
+          {badge}
         </div>
       ) : null}
       {overlays}
