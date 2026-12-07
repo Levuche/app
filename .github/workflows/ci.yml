@@ -2,21 +2,29 @@ name: CI
 
 # Lint, Prettier, the type check, the database tests (the migrations applied
 # to a throwaway local D1), the OpenNext build, a Wrangler dry run and the
-# end-to-end tests on every push and pull request. No secrets.
+# end-to-end tests on every pull request and every push to dev and main. No
+# secrets.
 
 on:
   workflow_dispatch:
+  # Work branches are checked once, by their pull request. A push runs only
+  # on dev and main (after a merge), and on docs/ branches, whose push makes
+  # the help guides' pictures (see the last job).
   push:
-    # guide-pictures/ branches hold only pictures (see the last job).
-    branches: ['**', '!guide-pictures/**']
+    branches: [dev, main, 'docs/**']
   pull_request:
     branches: [dev, main]
 
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older run. On dev and main each
+# commit gets its own group, so every merged commit is tested to the end and
+# the deploy can wait for its result.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: >-
+    ci-${{ (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -51,6 +59,9 @@ jobs:
 
   check:
     name: Check and build
+    # A docs/ branch's push runs only the end-to-end tests, for the pictures;
+    # its pull request runs this.
+    if: ${{ github.event_name != 'push' || !startsWith(github.ref_name, 'docs/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

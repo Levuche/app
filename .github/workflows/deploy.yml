@@ -24,8 +24,47 @@ permissions:
   contents: read
 
 jobs:
+  # Deploys only a commit whose CI passed. The push that starts this also
+  # starts CI (ci.yml) on the same commit, with the end-to-end tests; this
+  # job waits for that run and stops the deploy if it failed or was
+  # cancelled. If a rerun of CI passes, rerun this workflow's failed jobs.
+  ci:
+    name: Wait for CI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      actions: read
+    steps:
+      - name: Wait for CI on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          for i in $(seq 1 170); do
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=50" \
+              --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] | sort_by(.created_at) | last // empty | "\(.status) \(.conclusion) \(.html_url)"')
+            if [ -z "$run" ]; then
+              if [ "$i" -gt 12 ]; then
+                echo "::error::No CI run for $SHA. Start one (Actions > CI > Run workflow on this branch), then rerun this deploy."
+                exit 1
+              fi
+            else
+              read -r status conclusion url <<<"$run"
+              echo "CI: $status $conclusion $url"
+              if [ "$status" = "completed" ]; then
+                if [ "$conclusion" = "success" ]; then exit 0; fi
+                echo "::error::CI did not pass on $SHA ($conclusion): $url. Nothing was deployed."
+                exit 1
+              fi
+            fi
+            sleep 15
+          done
+          echo "::error::CI on $SHA took too long. Rerun this deploy once it passes."
+          exit 1
+
   deploy-dev:
     name: Deploy the dev app
+    needs: ci
     if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -128,6 +167,7 @@ jobs:
 
   deploy:
     name: Deploy app.levuche.com
+    needs: ci
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20

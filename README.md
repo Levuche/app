@@ -163,8 +163,8 @@ Branches go `type/short-name` > `dev` > `main` ([docs/BRANCHES.md](docs/BRANCHES
 Merging into `dev` deploys app-dev.levuche.com; merging `dev` into `main`
 deploys app.levuche.com ([docs/DEPLOY.md](docs/DEPLOY.md)).
 
-The workflows: `ci.yml` checks, builds and tests every push and pull
-request; `preview.yml` uploads each pull request into `dev` as a preview and
+The workflows: `ci.yml` checks, builds and tests every pull request and
+every push to `dev` and `main`; `preview.yml` uploads each pull request into `dev` as a preview and
 tests it; `deploy.yml` applies database migrations and deploys after each
 merge into `dev` or `main`. A merge into `dev` needs an approval from someone
 other than the author, so a pull request an agent opens is approved by a

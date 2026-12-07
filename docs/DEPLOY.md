@@ -9,8 +9,9 @@ GitHub Actions, the same way as the website (Levuche/website, docs/DEPLOY.md).
 | `app-dev.levuche.com`                            | The dev app (Worker `levuche-app-dev`) | `dev`                        |
 | `pr-<n>-levuche-app-dev.<subdomain>.workers.dev` | One pull request's preview             | each pull request into `dev` |
 
-- `.github/workflows/ci.yml` checks, builds and tests every push and pull
-  request. It needs no secrets.
+- `.github/workflows/ci.yml` checks, builds and tests every pull request and
+  every push to `dev`, `main` and `docs/` branches (once per change, not
+  twice). It needs no secrets.
 - `.github/workflows/deploy.yml` deploys `dev` and `main` after each merge,
   then checks `/api/health`.
 - `.github/workflows/preview.yml` uploads each pull request into `dev` as a
