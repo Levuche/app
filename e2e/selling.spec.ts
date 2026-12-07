@@ -73,6 +73,10 @@ test('selling sections show only for a page in the selling pilot', async ({
   page,
   request,
 }) => {
+  // The whole path, pilot to Put on sale and back out, signs in four
+  // times and reloads the editor four: more than the 30 seconds one step
+  // needs.
+  test.setTimeout(90_000);
   const creator = newCreator();
   const handle = newHandle();
   await signInAs(page, creator);

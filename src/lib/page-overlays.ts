@@ -6,6 +6,7 @@ import {
   type LinkOverlay,
 } from '@levuche/ui';
 import { blockPanel, isSellingBlock, readyProps } from './blocks.ts';
+import { PRODUCT_PRICE_SHOWN } from './selling/products.ts';
 
 /*
  * Sheets and pop-ups over a page (C6 of the Gui Paulino clone test): any
@@ -42,8 +43,19 @@ export function readyBlocks(
     const panel = blockPanel(block.type);
     if (!panel) return [];
     if (isSellingBlock(block.type) && !inEditor) return [];
-    const { props, missing } = readyProps(block.type, block.props);
+    const ready = readyProps(block.type, block.props);
+    const { missing } = ready;
     if (missing.length && !inEditor) return [];
+    // The picked product's price the editor drew in (#188) isn't a panel
+    // field, so readyProps leaves it out: a selling section keeps it.
+    const shownPrice =
+      block.props && typeof block.props === 'object'
+        ? (block.props as Record<string, unknown>)[PRODUCT_PRICE_SHOWN]
+        : undefined;
+    const props =
+      isSellingBlock(block.type) && typeof shownPrice === 'string'
+        ? { ...ready.props, [PRODUCT_PRICE_SHOWN]: shownPrice }
+        : ready.props;
     return [
       {
         id: block.id,
