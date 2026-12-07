@@ -22,6 +22,8 @@ what your page is for, and the agent works through it step by step.
 - See your pages and their sections, and every kind of section a page can
   hold with all its settings.
 - See your published versions, and your short links with their clicks.
+- Read your Stats: views, link clicks and where visitors came from, for
+  the last 7, 30 or 90 days or 12 months.
 - Add, change, remove and reorder sections in your draft, as you can in the
   editor. It works with your role on each page and never more, so it can't
   change anything in a page where you're a viewer (see
