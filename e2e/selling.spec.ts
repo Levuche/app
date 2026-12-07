@@ -6,7 +6,8 @@ import { expectNoA11yViolations } from './a11y';
 // local D1: a page shows selling sections in Add a section only once staff
 // put it in the selling pilot (sites.selling_allowed, with SELLING=on in
 // e2e/e2e.env), its Featured product picks one of the page's products
-// (#188), and the kill switch flips on the staff screen. Skipped on
+// (#188) and goes on sale with the sale card (#189), and the kill switch
+// flips on the staff screen. Skipped on
 // a deployed preview.
 test.skip(
   Boolean(process.env.E2E_BASE_URL),
@@ -129,6 +130,48 @@ test('selling sections show only for a page in the selling pilot', async ({
   await openFeatured(page);
   await expect(product).toHaveValue(itemId);
   await expect(page.locator('[data-preview-screen]')).toContainText('$12.00');
+
+  // Put on sale (#189, version B): the card shows the split and the small
+  // print, and the press works only once "I confirm the above" is ticked.
+  const card = page.locator('[data-sale-card]');
+  await expect(card).toHaveAttribute('data-sale-card', 'ready');
+  await expect(card).toContainText('Not on sale yet');
+  await expect(card).toContainText('$12.00');
+  await expect(card.getByRole('link', { name: 'Creator rules' })).toBeVisible();
+  const putOnSale = card.getByRole('button', { name: 'Put on sale' });
+  await expect(putOnSale).toBeDisabled();
+  await card.getByLabel('I confirm the above').check();
+  await putOnSale.click();
+  await expect(card).toHaveAttribute('data-sale-card', 'confirmed');
+  await expect(card).toContainText('Goes on sale when you publish');
+  await expectNoA11yViolations(page);
+
+  // The press was recorded: it is still confirmed after a reload.
+  await page.reload();
+  await openFeatured(page);
+  await expect(card).toHaveAttribute('data-sale-card', 'confirmed');
+
+  // An AI agent can't press it (#193).
+  const agent = await request.post(`${APP}/api/sites/${id}/sale-card`, {
+    headers: { authorization: 'Bearer e2e-agent' },
+    data: { blockId: 'any', confirmed: true },
+  });
+  expect(agent.status()).toBe(403);
+
+  // The price changes in Buildbase: the card asks to confirm the new price,
+  // with the box unticked again.
+  await request.post(`${MOCK}/e2e/item`, {
+    data: { workspaceId: id, id: itemId, amount: 1500 },
+  });
+  await page.reload();
+  await openFeatured(page);
+  await expect(card).toHaveAttribute('data-sale-card', 'stale');
+  await expect(card).toContainText('Its price changed to $15.00');
+  const confirmNew = card.getByRole('button', { name: 'Confirm new price' });
+  await expect(confirmNew).toBeDisabled();
+  await card.getByLabel('I confirm the above').check();
+  await confirmNew.click();
+  await expect(card).toHaveAttribute('data-sale-card', 'confirmed');
 
   // Taken out again, the page shows none.
   await signInAs(page, STAFF);

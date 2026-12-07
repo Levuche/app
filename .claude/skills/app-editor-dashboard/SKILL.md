@@ -793,6 +793,24 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   only in the editor, with the picked product's price
   (`PRODUCT_PRICE_SHOWN`, locked) or "Not on sale yet": live pages, the
   preview and preview links leave it out until #189 and #190.
+  Under the picker, `SaleCard` (`sale-card.tsx`, keyed by the picked item,
+  `data-sale-card`: loading, missing, ready, confirmed, stale) is the sale
+  card (#189, SaleCardFlow version B, the owner's pick): `readSaleCard`
+  (`siteAction('sell')`) runs `loadSaleCard` (`src/lib/selling/
+  sale-card-load.ts`: the item, fee rule and terms version in effect read
+  together, the card from `cardOf`, which follows the variant's price now
+  after a price change, the split from `feeSplitForNow` with
+  `STRIPE_FEE_ESTIMATE`, the state from `latestConfirmation`). It draws
+  `SaleSplit` from `@levuche/ui`, the download facts, the small print with
+  the Creator rules link (the Seller terms page), an unticked "I confirm
+  the above" box and Put on sale (Confirm new price when stale), disabled
+  until the box is ticked. The press posts `{ blockId, confirmed: true,
+  shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
+  403 first (`refuseAgentRequest`), then `allows('sell')`, `sellingVisible`,
+  `readShown`; the card is worked out again and a press that doesn't
+  `pressHolds` gets 409 with the card as it is now; otherwise one
+  `sale_confirmations` row (`recordSaleConfirmation`, the dashboard's
+  Actor). Its words are `saleCard.press` and `saleCard.missing`.
   Page states (C14): every section's "Show after a visitor action"
   (`showWhen`, in `LOOK_NAMES`, on the More tab) and a form's "Then turn on
   a state" (`setsState`). The editor draws every section; the section list

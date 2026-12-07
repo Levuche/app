@@ -1,0 +1,93 @@
+/**
+ * Works a selling section's sale card out (#189), for showing it and again
+ * when Put on sale is pressed: the section's product as Buildbase has it
+ * now, the fee lines from Levuche's fee rule and the Stripe estimate, the
+ * Seller terms version in effect, and the section's latest press. Fails
+ * closed: anything it can't read means no card and no Put on sale.
+ */
+import type { D1Database } from '@cloudflare/workers-types';
+import type { SellingSources } from '../selling.ts';
+import { versionInEffect } from './current.ts';
+import { feeRuleHash, feeSplitForNow, readStripeEstimate } from './fees.ts';
+import { itemSellOf, pageProduct, SECTION_ITEM_TYPES } from './products.ts';
+import { sellingRecords } from './records.ts';
+import {
+  cardOf,
+  feePercentWords,
+  saleCardState,
+  type SaleCardView,
+} from './sale-card.ts';
+
+export interface SaleCardLoad {
+  db: D1Database;
+  workspaceId: string;
+  siteId: string;
+  block: { id: string; type: string; props: Record<string, unknown> };
+  sources: Pick<SellingSources, 'item' | 'feeRule' | 'termsVersions'>;
+  /** The deploy's settings: STRIPE_FEE_ESTIMATE. */
+  env: Readonly<Record<string, string | undefined>>;
+  now?: Date;
+}
+
+/**
+ * Why there's no card:
+ * - `no-product`: no product picked yet.
+ * - `product-gone`: the product, its price or its type no longer fits.
+ * - `cant-check`: Buildbase didn't answer.
+ * - `no-fees`: the fee lines can't be worked out honestly.
+ * - `no-terms`: no Seller terms version is in effect.
+ */
+export type SaleCardMissing =
+  'no-product' | 'product-gone' | 'cant-check' | 'no-fees' | 'no-terms';
+
+export type SaleCardLoaded =
+  { ok: SaleCardView } | { missing: SaleCardMissing };
+
+export async function loadSaleCard(
+  load: SaleCardLoad
+): Promise<SaleCardLoaded> {
+  const { block, workspaceId } = load;
+  const sell = itemSellOf(block.props.sell);
+  const types =
+    SECTION_ITEM_TYPES[block.type as keyof typeof SECTION_ITEM_TYPES];
+  if (!sell || !types) return { missing: 'no-product' };
+  let item, rule, versions;
+  try {
+    [item, rule, versions] = await Promise.all([
+      load.sources.item(sell.itemId),
+      load.sources.feeRule(workspaceId),
+      load.sources.termsVersions(),
+    ]);
+  } catch {
+    return { missing: 'cant-check' };
+  }
+  const card =
+    pageProduct(item, workspaceId, types) && item ? cardOf(sell, item) : null;
+  if (!item || !card) return { missing: 'product-gone' };
+  const split = feeSplitForNow(
+    card.amount,
+    card.currency,
+    rule,
+    readStripeEstimate(load.env.STRIPE_FEE_ESTIMATE)
+  );
+  if (!split) return { missing: 'no-fees' };
+  const terms = versionInEffect(versions, load.now ?? new Date());
+  if (!terms) return { missing: 'no-terms' };
+  const latest = await sellingRecords(load.db, workspaceId).latestConfirmation(
+    load.siteId,
+    block.id
+  );
+  return {
+    ok: {
+      state: saleCardState(latest, card),
+      title: item.title,
+      split,
+      feePercent: feePercentWords(rule),
+      shown: {
+        card,
+        feeRuleHash: await feeRuleHash(rule),
+        termsVersion: terms.version,
+      },
+    },
+  };
+}

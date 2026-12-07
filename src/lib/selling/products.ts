@@ -20,7 +20,7 @@ import type { LiveItem } from './gates.ts';
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** The item a saved `sell` names, as ui reads an ItemSell, or null. */
-function itemSellOf(value: unknown): ItemSell | null {
+export function itemSellOf(value: unknown): ItemSell | null {
   if (typeof value !== 'object' || value === null) return null;
   const sell = value as Record<string, unknown>;
   const { itemId, variantId, priceId } = sell;

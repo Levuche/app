@@ -21,6 +21,10 @@ import {
   SECTION_ITEM_TYPES,
 } from '@/lib/selling/products';
 import { sellingVisible } from '@/lib/selling/switches';
+import {
+  loadSaleCard,
+  type SaleCardLoaded,
+} from '@/lib/selling/sale-card-load';
 import { type Block, MAX_BLOCKS, siteStore } from '@/lib/db';
 import { readDesign, sameDesign } from '@/lib/design';
 import { sameJson } from '@/lib/same-json';
@@ -427,5 +431,39 @@ export const pickProduct = siteAction(
     return 'ok' in saved
       ? { ok: { updatedAt: saved.ok, sell, ...(title ? { title } : {}) } }
       : saved;
+  }
+);
+
+/**
+ * A selling section's sale card (#189): its product and price now, the fee
+ * lines, the Seller terms version in effect and whether its Put on sale
+ * press still holds. Read when the section opens; the press itself goes
+ * to POST /api/sites/[workspaceId]/sale-card, which works all of this out
+ * again. Owner and admins only (`sell`), as Put on sale is theirs.
+ */
+export const readSaleCard = siteAction(
+  'sell',
+  EDIT,
+  async (
+    access,
+    workspaceId: string,
+    blockId: string
+  ): Promise<SaleCardLoaded | { error: string }> => {
+    if (!sellingVisible(access.site, process.env))
+      return { error: 'That section isn’t offered yet.' };
+    const edit = await editing(access.site);
+    const page = await edit.store.blockPage(blockId);
+    const block = page
+      ? (await edit.store.blocks(page)).find((b) => b.id === blockId)
+      : undefined;
+    if (!block || !isSellingBlock(block.type)) return { error: GONE };
+    return loadSaleCard({
+      db: await database(),
+      workspaceId: access.site.workspaceId,
+      siteId: access.site.id,
+      block,
+      sources: await productSources(),
+      env: process.env,
+    });
   }
 );

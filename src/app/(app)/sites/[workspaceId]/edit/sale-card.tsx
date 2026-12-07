@@ -1,0 +1,199 @@
+'use client';
+
+import { SALE_SPLIT_LABELS, SaleSplit } from '@levuche/ui';
+import { useEffect, useId, useState } from 'react';
+import { formatPrice } from '@/lib/billing';
+import { buttonClasses } from '@/lib/button';
+import { CREATOR_AGREEMENTS } from '@/lib/selling/decisions';
+import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+import type { SaleCardView } from '@/lib/selling/sale-card';
+import type { SaleCardMissing } from '@/lib/selling/sale-card-load';
+import { site } from '@/lib/site';
+import { readSaleCard } from './actions';
+
+const WORDS = CREATOR_SELLING_WORDS.saleCard;
+const SPLIT = CREATOR_SELLING_WORDS.saleSplit;
+const hint = 'text-lv-text-2 text-small m-0';
+const link = 'text-lv-link font-semibold';
+
+/** The Creator rules are part of the Seller terms (plan section 7). */
+const termsHref = `${site.websiteUrl}/${CREATOR_AGREEMENTS['seller-terms'].docSlug}`;
+
+const MISSING: Record<SaleCardMissing, string> = {
+  'no-product': WORDS.missing.noProduct,
+  'product-gone': WORDS.missing.productGone,
+  'cant-check': WORDS.missing.cantCheck,
+  'no-fees': WORDS.missing.noFees,
+  'no-terms': WORDS.missing.noTerms,
+};
+
+type Read =
+  | { state: 'loading' }
+  | { state: 'missing'; message: string }
+  | { state: 'card'; card: SaleCardView };
+
+/**
+ * A selling section's sale card (#189, SaleCardFlow version B), under its
+ * product: the price, what a sale splits into, the download facts and the
+ * small print, an unticked "I confirm the above" box and Put on sale.
+ * Put on sale works only once the box is ticked, and records one press
+ * for the card as shown. A card whose price, fee or terms changed after
+ * the press reads as stale and asks for the box and a press again.
+ * Only for the page's owner and admins (`canSell`) and a picked product.
+ */
+export function SaleCard({
+  workspaceId,
+  blockId,
+  picked,
+  canSell,
+}: {
+  workspaceId: string;
+  blockId: string;
+  /**
+   * The item the section sells. The editor keys the card by it, so a new
+   * pick starts a fresh card: read again, box unticked.
+   */
+  picked: string | null;
+  canSell: boolean;
+}) {
+  const id = useId();
+  const [read, setRead] = useState<Read>({ state: 'loading' });
+  const [ticked, setTicked] = useState(false);
+  const [pressing, setPressing] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!canSell || !picked) return;
+    let open = true;
+    readSaleCard(workspaceId, blockId)
+      .then((answer): Read => {
+        if ('ok' in answer) return { state: 'card', card: answer.ok };
+        if ('missing' in answer)
+          return { state: 'missing', message: MISSING[answer.missing] };
+        return { state: 'missing', message: answer.error };
+      })
+      .catch((): Read => ({
+        state: 'missing',
+        message: WORDS.missing.cantCheck,
+      }))
+      .then((next) => {
+        if (open) setRead(next);
+      });
+    return () => {
+      open = false;
+    };
+  }, [canSell, picked, workspaceId, blockId]);
+
+  if (!canSell || !picked) return null;
+
+  if (read.state === 'loading')
+    return (
+      <p className={hint} role="status" data-sale-card="loading">
+        {WORDS.picker.loading}
+      </p>
+    );
+
+  if (read.state === 'missing')
+    return (
+      <p className={hint} data-sale-card="missing">
+        {read.message}
+      </p>
+    );
+
+  const { card } = read;
+  const price = formatPrice(card.shown.card);
+  const stale = card.state === 'stale';
+  const confirmed = card.state === 'confirmed';
+  const small = WORDS.smallPrint(card.feePercent);
+
+  const press = async () => {
+    if (!ticked || pressing) return;
+    setPressing(true);
+    setMessage(null);
+    try {
+      const res = await fetch(`/api/sites/${workspaceId}/sale-card`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ blockId, confirmed: true, shown: card.shown }),
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        card?: SaleCardView;
+        message?: string;
+      };
+      if (body.card) setRead({ state: 'card', card: body.card });
+      if (!res.ok) setMessage(body.message ?? WORDS.press.failed);
+      setTicked(false);
+    } catch {
+      setMessage(WORDS.press.failed);
+    } finally {
+      setPressing(false);
+    }
+  };
+
+  return (
+    <section
+      aria-labelledby={`${id}-status`}
+      className="flex flex-col gap-2"
+      data-sale-card={card.state}
+    >
+      <p id={`${id}-status`} className="m-0 font-semibold">
+        {confirmed ? WORDS.goesOnSale : WORDS.notOnSaleYet}
+      </p>
+      {stale ? (
+        <p className="m-0" role="alert" data-sale-card-stale>
+          {WORDS.priceChanged(price)}
+        </p>
+      ) : null}
+      <SaleSplit
+        split={{ ...card.split, free: false }}
+        labels={{
+          buyerPays: SPLIT.buyerPays,
+          fee: SPLIT.levucheFee(card.feePercent),
+          stripeFee: SPLIT.cardFee,
+          creatorGets: SPLIT.youGet,
+          free: SALE_SPLIT_LABELS.free,
+        }}
+      />
+      <p className={hint}>{SPLIT.payout}</p>
+      {confirmed ? (
+        <p className={hint}>{WORDS.confirmAgain}</p>
+      ) : (
+        <>
+          <p className="m-0 font-semibold">{WORDS.termsHeading}</p>
+          <p className={hint}>{WORDS.downloadFacts}</p>
+          <p className={hint}>
+            {small.before}{' '}
+            <a href={termsHref} target="_blank" rel="noopener" className={link}>
+              {small.link}
+            </a>
+            {small.after}
+          </p>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={ticked}
+              disabled={pressing}
+              onChange={(event) => setTicked(event.target.checked)}
+              data-sale-card-confirm
+            />
+            {WORDS.confirmBox}
+          </label>
+          <button
+            type="button"
+            className={buttonClasses('primary', 'self-start')}
+            disabled={!ticked || pressing}
+            onClick={press}
+            data-sale-card-press
+          >
+            {stale ? WORDS.confirmNewPrice : WORDS.putOnSale}
+          </button>
+        </>
+      )}
+      {message ? (
+        <p className="m-0" role="alert">
+          {message}
+        </p>
+      ) : null}
+    </section>
+  );
+}
