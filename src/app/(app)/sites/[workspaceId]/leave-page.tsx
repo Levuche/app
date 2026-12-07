@@ -1,18 +1,20 @@
 'use client';
 
 import {
+  useSaaSAuth,
   useSaaSWorkspaces,
   WORKSPACE_MEMBERSHIP_CODE,
 } from '@buildbase/sdk/react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { PowerIcon } from '@/components/app-icons';
+import { rememberLeft } from '@/components/pages-on';
 import { Sheet } from '@/components/sheet';
 import { buttonClasses } from '@/lib/button';
+import { leavePage } from './leave-actions';
 
 /** Buildbase's refusal of a leave, in Levuche's words. */
-function refusal(error: unknown) {
-  const { code } = (error ?? {}) as { code?: string };
+function refusal(code: string | null) {
   if (code === WORKSPACE_MEMBERSHIP_CODE.OWNER_CANNOT_LEAVE)
     return 'The owner stays with the page. To stop working on it, delete it instead.';
   if (code === WORKSPACE_MEMBERSHIP_CODE.PAYER_STILL_PAYS)
@@ -24,8 +26,10 @@ function refusal(error: unknown) {
  * Leaving the page (#434), under Settings → Team, for everyone on the team
  * but its owner. Buildbase's own Leave sits in its settings' danger zone,
  * which stays hidden so a page is only deleted through Levuche (#26); this
- * calls the same leave (`useSaaSWorkspaces().leaveWorkspace`), and
- * Buildbase checks it again. A sheet says what changes first.
+ * makes the same leave on the server (./leave-actions.ts), which Buildbase
+ * checks again and which then tells the page's owner (#441). A sheet says
+ * what changes first. Once it's done, the page reads "You left this page"
+ * in this browser, and Buildbase's list of pages is read again.
  */
 export function LeavePage({
   workspaceId,
@@ -36,22 +40,30 @@ export function LeavePage({
 }) {
   const sheet = useRef<HTMLDialogElement>(null);
   const router = useRouter();
-  const { leaveWorkspace } = useSaaSWorkspaces();
+  const { refreshWorkspaces } = useSaaSWorkspaces();
+  const userId = useSaaSAuth().user?.id;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState('');
 
   async function leave() {
     setBusy(true);
     setFailed('');
+    let answer: Awaited<ReturnType<typeof leavePage>>;
     try {
-      await leaveWorkspace(workspaceId);
-      sheet.current?.close();
-      router.push('/');
-      router.refresh();
-    } catch (error) {
-      setFailed(refusal(error));
-      setBusy(false);
+      answer = await leavePage(workspaceId);
+    } catch {
+      answer = { left: false, code: null };
     }
+    if (!answer.left) {
+      setFailed(refusal(answer.code));
+      setBusy(false);
+      return;
+    }
+    if (userId) rememberLeft(userId, workspaceId);
+    void refreshWorkspaces().catch(() => {});
+    sheet.current?.close();
+    router.push('/');
+    router.refresh();
   }
 
   return (

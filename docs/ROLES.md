@@ -95,7 +95,8 @@ to the page's admins.
 - Access can change while a screen is open (#437). A refused action
   redraws the screen, so a lowered role sees it read-only straight away.
   Someone taken off the page sees "You’re no longer on this page" in a
-  browser that had it open, and a plain "not found" anywhere else, so
+  browser that had it open, someone who left it sees "You left this
+  page" there, and a plain "not found" anywhere else, so
   nobody learns which pages exist. Two people (or a person and an AI
   agent) changing the same section, design, arrangement or policy draft
   never overwrite each other unseen: the later save is refused with
