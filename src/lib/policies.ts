@@ -336,3 +336,38 @@ export function policyState(
     line += '. Until it is, your page shows your link instead';
   return `${line}.`;
 }
+
+/** Each starting hint line, with the heading it sits under. */
+const STARTING_HINTS: ReadonlyMap<string, string> = new Map(
+  Object.values(STARTING_TEXT).flatMap((text) => {
+    let heading = '';
+    return text.split('\n').flatMap((line): [string, string][] => {
+      if (line.startsWith('## ')) heading = line.slice(3);
+      else if (line.trim()) return [[line.trim(), heading]];
+      return [];
+    });
+  })
+);
+
+/**
+ * The headings whose starting hint is still in a policy's text (#517), in
+ * order: a policy published with them would show visitors instructions
+ * meant for the creator. Empty once every hint is replaced.
+ */
+export function hintsLeft(body: string): string[] {
+  const headings = body.split('\n').flatMap((line) => {
+    const heading = STARTING_HINTS.get(line.trim());
+    return heading === undefined ? [] : [heading];
+  });
+  return [...new Set(headings)];
+}
+
+/** Why a policy with hints left can't be published, in the creator's words. */
+export function hintsLeftWords(headings: readonly string[]): string {
+  const named = headings.map((heading) => `“${heading}”`);
+  const list =
+    named.length > 1
+      ? `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`
+      : named[0];
+  return `Write your own words in place of the starting hints first. Still to write: ${list}.`;
+}

@@ -282,6 +282,10 @@ test('publishing makes a version live, and an older one can go live again', asyn
   await expect(page.locator('[data-live-version]')).toContainText(
     'Version 1, published'
   );
+  // In the browser's own time zone, not UTC (#520).
+  await expect(
+    page.locator('[data-live-version] time[data-local-time]')
+  ).not.toContainText('UTC');
   // Nothing new to publish: setting up the rest is the next step, not
   // publishing.
   await expect(page.locator('[data-next="publish"]')).toHaveCount(0);

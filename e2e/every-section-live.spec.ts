@@ -274,12 +274,12 @@ test('a page with every section publishes, and each shows on the live page and i
 
   // The page's own first sections go, so each type shows once, in order.
   const draft = await tool(request, token, 'get_page', { site_id: id });
-  // get_page names each section's id `id`; remove_section takes it as
-  // section_id.
+  // get_page answers each section's section_id, as remove_section takes it
+  // (#519).
   for (const section of draft.sections)
     await tool(request, token, 'remove_section', {
       site_id: id,
-      section_id: section.id,
+      section_id: section.section_id,
     });
   for (const type of types)
     await tool(request, token, 'add_section', {

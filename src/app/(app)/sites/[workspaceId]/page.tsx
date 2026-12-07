@@ -1,4 +1,5 @@
 import { isSafeHref } from '@levuche/ui';
+import { LocalTime } from '@/components/local-time';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { after } from 'next/server';
@@ -88,14 +89,6 @@ const card =
   'bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3 border-2';
 const badge =
   'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-small font-bold';
-
-/** When a version went live, as a day and time in UTC. */
-const when = (iso: string) =>
-  `${new Date(iso).toLocaleString('en-GB', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  })} UTC`;
 
 /**
  * A site's Home (#25), for creators rather than developers: it answers
@@ -235,9 +228,7 @@ export default async function SitePage({ params, searchParams }: Props) {
             {site.liveVersion !== null && site.livePublishedAt ? (
               <p data-live-version className="text-lv-text-2 m-0">
                 Version {site.liveVersion}, published{' '}
-                <time dateTime={site.livePublishedAt}>
-                  {when(site.livePublishedAt)}
-                </time>
+                <LocalTime iso={site.livePublishedAt} />
               </p>
             ) : null}
           </div>

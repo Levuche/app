@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { LocalTime } from '@/components/local-time';
 import { after } from 'next/server';
 import { SiteTabs } from '@/components/site-tabs';
 import {
@@ -16,14 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { site } = await getSite((await params).workspaceId);
   return { title: `Answers for ${site.name}` };
 }
-
-/** When an answer came in, in the creator's words. */
-const sentOn = (at: string) =>
-  new Date(at).toLocaleString('en-GB', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  });
 
 /**
  * What visitors sent through the page's forms (C7), newest first: every
@@ -78,7 +71,7 @@ export default async function AnswersPage({ params }: Props) {
                   {unread.has(one.id) ? (
                     <span className="text-lv-text me-2 font-bold">New</span>
                   ) : null}
-                  {sentOn(one.createdAt)} UTC, from {address}
+                  <LocalTime iso={one.createdAt} />, from {address}
                   {one.pagePath ? `/${one.pagePath}` : ''}
                 </p>
                 <dl className="m-0 flex flex-col gap-2">

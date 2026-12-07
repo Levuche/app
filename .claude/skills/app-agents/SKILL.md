@@ -291,6 +291,15 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   levuche.com zone, with DNSSEC on, are a Cloudflare DNS change, not code
   (docs/AGENTS.md).
 
+- `get_page` answers each section's `section_id`, the name
+  `update_section`, `remove_section` and `reorder_sections` take (#519);
+  `id` stays beside it for agents that read it. A title's `*words*` aren't
+  read by ui: set-apart words are the `highlight` setting only, and tool
+  descriptions must say so.
+- `publish_policy` refuses (`invalid_arguments`) a draft with starting
+  hints left (`hintsLeft`, #517), naming the headings to ask the creator
+  about.
+
 ## Tokens
 
 - `/api/agent/token`: `handleAppTokenRequest` checks Buildbase's call with
