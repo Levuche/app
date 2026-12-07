@@ -33,7 +33,7 @@ One matrix for every page; no per-page changes.
 
 | Area     | Action                                                                                                                                                      | Owner | Admin | Editor | Viewer | Checked by                 |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | :---: | :---: | :----: | :----: | -------------------------- |
-| Page     | Open the page, draft, preview, versions, traffic stats; copy short links, QR and an existing private preview link                                           |   ✓   |   ✓   |   ✓    |   ✓    | membership                 |
+| Page     | Open the page, draft, preview, versions, traffic stats and their CSV; copy short links, QR and an existing private preview link                             |   ✓   |   ✓   |   ✓    |   ✓    | membership                 |
 | Page     | Edit sections, design, brand, policies, short links, sharing, search, tag links, more pages; add a selling section to the draft; ask the team to look again |   ✓   |   ✓   |   ✓    |        | `app:site:edit`            |
 | Page     | Publish, roll back, schedule a publish, private preview link on, renew, off                                                                                 |   ✓   |   ✓   |   ✓    |        | `app:site:publish`         |
 | Page     | Fonts for headings and words, a text size, a font file uploaded (Design tab, Style, agents' `set_design` and `upload_font`)                                 |   ✓   |   ✓   |   ✓    |        | `app:site:edit`            |
