@@ -182,7 +182,10 @@ Browser shrinks to WebP (640 px avatar, 2000 otherwise) →
 `startPictureUpload` (JPEG/PNG/WebP, ≤5 MB, ≤100 MB a site) → one-time
 `/api/uploads/<token>` (10 min, only a hash stored) → server re-reads,
 ≤4096 px a side, strips Exif/XMP/IPTC → `files/<id>` + `files` row →
-served at `/files/<id>` (immutable, `CSP: sandbox`). A picture copied from a
+served at `/files/<id>` (immutable, `CSP: sandbox`; each data centre keeps a
+copy in the Cache API for a day, keyed by the address without its query, and
+`X-Edge-Cache: HIT|MISS` says which answered, since Worker responses have no
+`cf-cache-status`). A picture copied from a
 linked page for a link card (#5), or YouTube's cover for a video section
 with none, copied at publish (#262, `videoCovers`), skips the upload
 address and goes straight to `keepPicture(db, bucket, { siteId, by, bytes })`, the same

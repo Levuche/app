@@ -326,3 +326,18 @@ Levuche/website#126 is published. Crisp loads on the first press, so
 nobody who never chats gets its cookies. It is told the Buildbase user id,
 never an email or a name, and signing out resets its session. Its hosts are in the CSP
 (`client.crisp.chat`, `*.crisp.chat` over https and wss).
+
+## Caching build files and pictures
+
+`public/_headers` tells Cloudflare's static assets to send
+`Cache-Control: public,max-age=31536000,immutable` for `/_next/static/*`.
+Those names carry a content hash, so a new build gets new names. Without
+the rule Cloudflare sends `max-age=0, must-revalidate` and every repeat
+visit re-checks each JS and CSS file. `headers()` in `next.config.ts` can't
+reach these files, since the Worker never runs for them.
+
+Pictures at `/files/<id>` are kept for a day in each data centre's Cache
+API ([app-data](../.claude/skills/app-data/SKILL.md)). The
+`X-Edge-Cache` header says whether the copy answered (`HIT`) or D1 and R2
+did (`MISS`). The Cache API only works on a custom domain, so preview links
+on workers.dev always say `MISS`.
