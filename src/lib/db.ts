@@ -689,6 +689,42 @@ export function siteStore(
       return (await this.blocks(pageId)).find((b) => b.id === id) ?? null;
     },
 
+    /**
+     * Replaces every block on a page with `blocks`, in that order, and takes
+     * off the page's own arrangements (#9), which named the old blocks, all
+     * in one batch: applying an example in place of the page (#581). Null
+     * when the page isn't this workspace's or `blocks` is over MAX_BLOCKS.
+     */
+    async replaceBlocks(
+      pageId: string,
+      blocks: StarterBlock[]
+    ): Promise<Block[] | null> {
+      if (blocks.length > MAX_BLOCKS) return null;
+      const page = await db
+        .prepare(`SELECT id FROM pages WHERE id = ?2 AND ${OWN_SITE}`)
+        .bind(workspaceId, pageId)
+        .first<{ id: string }>();
+      if (!page) return null;
+      await db.batch([
+        db.prepare('DELETE FROM blocks WHERE page_id = ?1').bind(pageId),
+        db.prepare('DELETE FROM layouts WHERE page_id = ?1').bind(pageId),
+        ...blocks.map((block, position) =>
+          db
+            .prepare(
+              'INSERT INTO blocks (id, page_id, type, props, position) VALUES (?1, ?2, ?3, ?4, ?5)'
+            )
+            .bind(
+              crypto.randomUUID(),
+              pageId,
+              block.type,
+              JSON.stringify(block.props),
+              position
+            )
+        ),
+      ]);
+      return this.blocks(pageId);
+    },
+
     /** Replaces a block's settings. False when it isn't this workspace's. */
     async updateBlock(blockId: string, props: Record<string, unknown>) {
       const { meta } = await db
