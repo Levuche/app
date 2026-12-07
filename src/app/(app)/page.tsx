@@ -12,6 +12,7 @@ import { siteAddress } from '@/lib/handle';
 import { SITE_STATUS } from '@/lib/site-status';
 import { roleName } from '@/lib/permissions';
 import { hasInvitationsWaiting, listSites } from '@/lib/sites';
+import { ownVisitHref } from '@/lib/visit-marks';
 
 const badge =
   'inline-flex items-center rounded-full px-3 py-1 text-small font-bold';
@@ -126,7 +127,7 @@ export default async function Home({
               <p className="text-small m-0 break-all">
                 {live ? (
                   <a
-                    href={`https://${address}`}
+                    href={ownVisitHref(address)}
                     target="_blank"
                     rel="noopener"
                     className="text-lv-link inline-flex items-center gap-1 font-semibold underline-offset-4 hover:underline"

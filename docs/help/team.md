@@ -64,8 +64,8 @@ Nobody can change the owner's role or remove the owner.
 
 To stop working on a page someone else owns, open **Settings**, then
 **Team**, and choose **Leave this page**. Nothing on the page changes, and
-any AI agent you connected loses the page too. An admin can invite you
-again.
+any AI agent you connected loses the page too. The page's owner gets an
+email saying you left. An admin can invite you again.
 
 If you pay for the page's subscription, you stay on it until the
 subscription is moved to someone else or cancelled.
@@ -93,8 +93,10 @@ If your role changes, the agent's next request follows the new role. See
 - **"You can look at this page, but not change it."**: you're a viewer.
   Ask the owner or an admin, who the line names, if something needs
   changing.
-- **"You’re no longer on this page"**: you were removed, or you left. The
-  page is gone from **Your pages**.
+- **"You’re no longer on this page"**: you were removed. The page is gone
+  from **Your pages**.
+- **"You left this page"**: you left it yourself. An admin can invite you
+  again.
 - **An invitation won't send because the team is full**: a page has up to
   10 people, invitations waiting counted. Remove someone or withdraw an
   invitation first.

@@ -326,3 +326,48 @@ Levuche/website#126 is published. Crisp loads on the first press, so
 nobody who never chats gets its cookies. It is told the Buildbase user id,
 never an email or a name, and signing out resets its session. Its hosts are in the CSP
 (`client.crisp.chat`, `*.crisp.chat` over https and wss).
+
+## Uptime and the status page (Better Stack)
+
+Better Stack Uptime (free plan, #164: 10 checks, 1 status page, Slack and
+email alerts) checks every 3 minutes. Down and back-up alerts go by email
+and to the private Slack channel `levuche-status-page`:
+
+- **App:** `https://app.levuche.com/api/health`, down unless the answer
+  holds `"status":"ok"` (`src/app/api/health/route.ts`).
+- **Website:** `https://levuche.com/`.
+- **Creator pages:** one live page on `levuche.page`.
+- **AI agent connections:**
+  `https://app.levuche.com/.well-known/oauth-protected-resource`, what
+  agents read before they connect to `/mcp`.
+- **App pages:** `https://app.levuche.com/help`, a public page the app
+  renders. Alerts only; it is not on the status page.
+
+All but App pages show on the public status page, https://status.levuche.com,
+a CNAME in levuche.com's DNS to Better Stack's status page host, DNS only
+(not proxied, so Better Stack can issue its certificate). The app links to
+it from the account menu ("Service status") and the Help page
+(`STATUS_URL` in `src/lib/site.ts`); levuche.com links to it from its
+footer. Add a new check to the status page too, unless it only overlaps
+one already there. Some kinds of check, such as certificate expiry, cost
+extra: Better Stack marks them "Billable". Pick another live creator page
+for the third check if that one goes offline.
+
+## Caching build files and pictures
+
+`public/_headers` tells Cloudflare's static assets to send
+`Cache-Control: public,max-age=31536000,immutable` for `/_next/static/*`.
+Those names carry a content hash, so a new build gets new names. Without
+the rule Cloudflare sends `max-age=0, must-revalidate` and every repeat
+visit re-checks each JS and CSS file. `headers()` in `next.config.ts` can't
+reach these files, since the Worker never runs for them.
+
+The ready-made backgrounds under `/backgrounds/*` (small copies included)
+get the same year-long rule. A changed background must get a new id, as
+`src/lib/background-pictures.ts` says, or visitors keep the old picture.
+
+Pictures at `/files/<id>` are kept for a day in each data centre's Cache
+API ([app-data](../.claude/skills/app-data/SKILL.md)). The
+`X-Edge-Cache` header says whether the copy answered (`HIT`) or D1 and R2
+did (`MISS`). The Cache API only works on a custom domain, so preview links
+on workers.dev always say `MISS`.

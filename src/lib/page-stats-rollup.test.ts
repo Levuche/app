@@ -1,0 +1,380 @@
+// Daily page stats in D1 (#460): the nightly job, the 25-month clean-up,
+// and reading 12 months back, against a local D1 with the real migrations
+// and a stand-in SQL API. Run with `npm test`.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import type { D1Database } from '@cloudflare/workers-types';
+import { getPlatformProxy } from 'wrangler';
+import { standInFetch } from '../test/analytics-engine.mjs';
+import { siteStore } from './db.ts';
+import {
+  OTHER,
+  purgeOldRollups,
+  readRollups,
+  readStats,
+  rollupRows,
+  runRollup,
+  topWithOther,
+  writeRollup,
+} from './page-stats-rollup.ts';
+import { starterBlocks } from './starter.ts';
+
+const dir = mkdtempSync(join(tmpdir(), 'levuche-stats-'));
+let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
+let db: D1Database;
+
+before(async () => {
+  execFileSync(
+    'npx',
+    [
+      'wrangler',
+      'd1',
+      'migrations',
+      'apply',
+      'DB',
+      '--local',
+      '--persist-to',
+      dir,
+    ],
+    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
+  );
+  proxy = await getPlatformProxy<{ DB: D1Database }>({
+    persist: { path: join(dir, 'v3') },
+  });
+  db = proxy.env.DB;
+});
+
+after(async () => {
+  await proxy?.dispose();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+async function newSite(handle: string) {
+  const site = await siteStore(db, { workspaceId: `ws-${handle}` }).create(
+    handle,
+    starterBlocks(handle)
+  );
+  assert.ok(site);
+  return site.id;
+}
+
+const view = (
+  site: string,
+  day: string,
+  channel: string,
+  si = 1,
+  extra: string[] = []
+) => ({
+  timestamp: `${day}T08:30:00Z`,
+  index1: site,
+  sampleInterval: si,
+  dataset: 'levuche_page_stats',
+  blobs: [
+    'view',
+    '/',
+    'GB',
+    'phone',
+    '',
+    extra[0] ?? '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    channel,
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    'get',
+    '2',
+  ],
+});
+
+const rows = async (site: string) =>
+  (
+    await db
+      .prepare(
+        'SELECT day, kind, dim, value, count FROM page_stats_daily WHERE site_id = ?1 ORDER BY kind, dim, value'
+      )
+      .bind(site)
+      .all()
+  ).results;
+
+test('the top values are kept, and the rest summed as (other)', () => {
+  const values = Array.from({ length: 55 }, (_, i) => ({
+    value: `v${i}`,
+    count: 100 - i,
+  }));
+  const kept = topWithOther(values);
+  assert.equal(kept.length, 51);
+  assert.deepEqual(kept.at(-1), {
+    value: OTHER,
+    count: 50 + 49 + 48 + 47 + 46,
+  });
+  // An (other) already among the top gets the rest added.
+  assert.deepEqual(
+    topWithOther(
+      [
+        { value: OTHER, count: 9 },
+        { value: 'a', count: 5 },
+        { value: 'b', count: 1 },
+      ],
+      2
+    ),
+    [
+      { value: OTHER, count: 10 },
+      { value: 'a', count: 5 },
+    ]
+  );
+  assert.deepEqual(topWithOther([{ value: 'a', count: 0 }]), []);
+});
+
+test('the nightly job writes yesterday’s totals per site, and running it again changes nothing', async () => {
+  const a = await newSite('rollup-a');
+  const b = await newSite('rollup-b');
+  const points = [
+    view(a, '2026-12-05', 'instagram', 1, ['ig']),
+    view(a, '2026-12-05', 'instagram', 3),
+    view(a, '2026-12-05', 'direct'),
+    view(a, '2026-12-05', 'self'),
+    view(b, '2026-12-05', 'tiktok'),
+    // Today and the day before: not yesterday's.
+    view(a, '2026-12-06', 'direct'),
+    view(a, '2026-12-04', 'direct'),
+    // A site that's not in D1 (purged): left out.
+    view('00000000-0000-4000-8000-000000000000', '2026-12-05', 'direct'),
+  ];
+  const config = {
+    token: 't',
+    accountId: 'c'.repeat(32),
+    dataset: 'levuche_page_stats',
+    fetch: standInFetch(points, {
+      account: 'c'.repeat(32),
+    }) as unknown as typeof fetch,
+  };
+  const now = new Date('2026-12-06T03:00:00Z');
+  const first = await runRollup(config, db, { now });
+  assert.equal(first.ok, true);
+  assert.equal(first.day, '2026-12-05');
+  const once = await rows(a);
+  const total = once.find((r) => r.dim === 'total');
+  // 1 + 3 + 1, the creator's own visit left out.
+  assert.deepEqual(total, {
+    day: '2026-12-05',
+    kind: 'view',
+    dim: 'total',
+    value: '',
+    count: 5,
+  });
+  assert.deepEqual(
+    once.filter((r) => r.dim === 'channel').map((r) => [r.value, r.count]),
+    [
+      ['direct', 1],
+      ['instagram', 4],
+      ['self', 1],
+    ]
+  );
+  assert.deepEqual(
+    once.filter((r) => r.dim === 'utm_source').map((r) => [r.value, r.count]),
+    [
+      ['', 4],
+      ['ig', 1],
+    ]
+  );
+  assert.equal((await rows(b)).find((r) => r.dim === 'total')?.count, 1);
+
+  // Again, as a re-run for the same day: the same rows.
+  await runRollup(config, db, { now });
+  assert.deepEqual(await rows(a), once);
+
+  // A missed day, by hand, while Analytics Engine still has it.
+  const missed = await runRollup(config, db, { day: '2026-12-04', now });
+  assert.equal(missed.ok, true);
+  assert.ok(
+    (await rows(a)).some((r) => r.day === '2026-12-04' && r.dim === 'total')
+  );
+});
+
+test('a day Analytics Engine can’t be read writes nothing and says why', async () => {
+  const error = console.error;
+  console.error = () => undefined;
+  try {
+    const result = await runRollup(
+      {
+        token: 't',
+        accountId: 'c'.repeat(32),
+        dataset: 'levuche_page_stats',
+        fetch: standInFetch([], { status: 503 }) as unknown as typeof fetch,
+      },
+      db,
+      { day: '2026-12-01' }
+    );
+    assert.deepEqual(result, {
+      day: '2026-12-01',
+      ok: false,
+      reason: 'failed',
+    });
+    assert.deepEqual(
+      await rollupRows({ dataset: 'levuche_page_stats' }, '2026-12-01'),
+      { ok: false, reason: 'no-token' }
+    );
+  } finally {
+    console.error = error;
+  }
+});
+
+test('totals older than 25 months are deleted', async () => {
+  const site = await newSite('rollup-old');
+  await writeRollup(db, [
+    {
+      siteId: site,
+      day: '2024-11-05',
+      kind: 'view',
+      dim: 'total',
+      value: '',
+      count: 1,
+    },
+    {
+      siteId: site,
+      day: '2024-11-06',
+      kind: 'view',
+      dim: 'total',
+      value: '',
+      count: 2,
+    },
+  ]);
+  const purged = await purgeOldRollups(db, new Date('2026-12-06T03:00:00Z'));
+  assert.equal(purged.before, '2024-11-06');
+  assert.deepEqual(
+    (await rows(site)).map((r) => r.day),
+    ['2024-11-06']
+  );
+});
+
+test('12 months are read from D1, with the year before for the change', async () => {
+  const site = await newSite('rollup-year');
+  await writeRollup(db, [
+    {
+      siteId: site,
+      day: '2026-12-05',
+      kind: 'view',
+      dim: 'total',
+      value: '',
+      count: 10,
+    },
+    {
+      siteId: site,
+      day: '2026-06-01',
+      kind: 'link',
+      dim: 'total',
+      value: '',
+      count: 3,
+    },
+    {
+      siteId: site,
+      day: '2026-06-01',
+      kind: 'view',
+      dim: 'channel',
+      value: 'tiktok',
+      count: 6,
+    },
+    {
+      siteId: site,
+      day: '2026-12-05',
+      kind: 'view',
+      dim: 'channel',
+      value: 'tiktok',
+      count: 4,
+    },
+    {
+      siteId: site,
+      day: '2026-12-05',
+      kind: 'view',
+      dim: 'channel',
+      value: 'self',
+      count: 2,
+    },
+    {
+      siteId: site,
+      day: '2026-12-05',
+      kind: 'link',
+      dim: 'link',
+      value: 'b.0\tlink\tshop.example\t/hat\tHat',
+      count: 3,
+    },
+    {
+      siteId: site,
+      day: '2025-07-01',
+      kind: 'view',
+      dim: 'total',
+      value: '',
+      count: 7,
+    },
+  ]);
+  const answer = await readStats(
+    { dataset: 'levuche_page_stats' },
+    db,
+    site,
+    365,
+    new Date('2026-12-06T10:00:00Z')
+  );
+  assert.ok(answer.ok);
+  const r = answer.report;
+  assert.equal(r.range, 365);
+  assert.equal(r.days.length, 365);
+  assert.equal(r.days.at(-1)?.day, '2026-12-05');
+  assert.deepEqual(r.totals, { views: 10, links: 3, clicks: 0 });
+  assert.deepEqual(r.previous, { views: 7, links: 0, clicks: 0 });
+  assert.deepEqual(r.channels, [{ value: 'tiktok', count: 10 }]);
+  assert.equal(r.self, 2);
+  assert.deepEqual(r.links, [
+    {
+      key: 'b.0',
+      blockType: 'link',
+      targetHost: 'shop.example',
+      targetPath: '/hat',
+      label: 'Hat',
+      count: 3,
+    },
+  ]);
+});
+
+test('when Analytics Engine can’t be read, the same days come from D1, marked', async () => {
+  const site = await newSite('rollup-fallback');
+  await writeRollup(db, [
+    {
+      siteId: site,
+      day: '2026-12-03',
+      kind: 'view',
+      dim: 'total',
+      value: '',
+      count: 8,
+    },
+  ]);
+  const answer = await readStats(
+    { dataset: 'levuche_page_stats' },
+    db,
+    site,
+    7,
+    new Date('2026-12-06T10:00:00Z')
+  );
+  assert.ok(answer.ok && answer.history);
+  assert.equal(answer.reason, 'no-token');
+  assert.equal(answer.report.totals.views, 8);
+  assert.equal(answer.report.days.length, 7);
+  const direct = await readRollups(
+    db,
+    site,
+    '2026-12-03',
+    '2026-12-04',
+    '2026-12-02'
+  );
+  assert.equal(direct.totals.views, 8);
+});

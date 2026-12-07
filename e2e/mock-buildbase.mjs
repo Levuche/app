@@ -17,6 +17,7 @@
 // - .../workspaces: list, create (409 for a name the creator already has),
 //   get, permissions/me and delete, for members only (403 otherwise), with
 //   the roles and permission set up in the Buildbase development environment.
+//   DELETE .../workspaces/<id>/users/<own id> leaves, except for the owner.
 // - POST /e2e/members { workspaceId, session, role } adds a teammate, as an
 //   accepted invitation would, or changes their role. DELETE /e2e/members
 //   { workspaceId, session } takes them off the team (#437). Test only.
@@ -59,6 +60,7 @@
 // test output shows what the app asked for.
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
+import { runSql } from '../src/test/analytics-engine.mjs';
 import { createSelling } from './stand-in-selling.mjs';
 
 // The same values are in e2e/auth.spec.ts.
@@ -247,6 +249,21 @@ async function readJson(req) {
   }
 }
 
+// Cloudflare's Analytics Engine SQL API (#461), which the app's page stats
+// reader calls at CF_API_BASE (e2e/e2e.env): points the tests load through
+// /e2e/stats, answered by the same stand-in the node tests use. A site in
+// `statsDown` gets a 500, as when Cloudflare can't answer.
+const ANALYTICS_TOKEN = 'e2e-analytics-token-not-a-real-one';
+const ANALYTICS_ACCOUNT = 'e2e0'.repeat(8);
+const statsPoints = [];
+const statsDown = new Set();
+
+async function readText(req) {
+  let raw = '';
+  for await (const chunk of req) raw += chunk;
+  return raw;
+}
+
 createServer(async (req, res) => {
   const path = new URL(req.url ?? '/', 'http://localhost').pathname;
   res.on('finish', () =>
@@ -300,6 +317,29 @@ createServer(async (req, res) => {
       status: 'queued',
       replayed: !first,
     });
+  }
+  if (
+    req.method === 'POST' &&
+    path === `/client/v4/accounts/${ANALYTICS_ACCOUNT}/analytics_engine/sql`
+  ) {
+    if (req.headers.authorization !== `Bearer ${ANALYTICS_TOKEN}`)
+      return send(res, 401, { success: false });
+    const sql = await readText(req);
+    if ([...statsDown].some((site) => sql.includes(`'${site}'`)))
+      return send(res, 500, { success: false });
+    try {
+      return send(res, 200, runSql(statsPoints, sql));
+    } catch (error) {
+      console.error('[mock-buildbase] SQL', error);
+      return send(res, 422, { success: false });
+    }
+  }
+  if (req.method === 'POST' && path === '/e2e/stats') {
+    const { points = [], down = [], up = [] } = await readJson(req);
+    statsPoints.push(...points);
+    for (const site of down) statsDown.add(site);
+    for (const site of up) statsDown.delete(site);
+    return send(res, 200, { success: true });
   }
   if (req.method === 'GET' && path === '/e2e/emails')
     return send(res, 200, [...emails.values()]);
@@ -549,6 +589,24 @@ createServer(async (req, res) => {
     const joined = workspaces.get(invitation.workspace._id);
     joined.roles.set(user.id, invitation.role);
     return send(res, 200, { workspace: joined.workspace });
+  }
+
+  // Leaving: a member removes themselves (#434, #441). The owner can't.
+  const [, leftId, leaverId] =
+    path.match(/\/workspaces\/([0-9a-f]{24})\/users\/([^/]+)$/) ?? [];
+  if (req.method === 'DELETE' && leftId) {
+    if (!user) return send(res, 401, { message: 'Session expired' });
+    const site = workspaces.get(leftId);
+    if (!site || !role(leftId, user))
+      return send(res, 403, { message: 'Not a member' });
+    if (leaverId !== user.id) return send(res, 403, { message: 'Not allowed' });
+    if (site.workspace.createdBy === user.id)
+      return send(res, 409, {
+        code: 'WORKSPACE_OWNER_CANNOT_LEAVE',
+        message: 'The owner cannot leave',
+      });
+    site.roles.delete(user.id);
+    return send(res, 200, { userId: user.id, workspace: site.workspace });
   }
 
   const [, id, rest = ''] =

@@ -203,11 +203,21 @@ export function shortLinkTarget(
 }
 
 /**
+ * Script clients, not browsers: they pass the robot check but no person is
+ * behind them (#456). okhttp only when no browser name comes with it, as
+ * some Android apps' web views send it alongside one.
+ */
+const SCRIPT_CLIENT =
+  /^(curl|wget|python-requests|python-urllib3?|python-httpx|aiohttp|node-fetch|undici|axios|go-http-client|java\/|libwww-perl|httpie|okhttp|apache-httpclient|ruby|php)\b/i;
+
+/**
  * Whether a visit counts as a click: not one of the robots that apps and
- * search engines send to read a link before anyone opens it.
+ * search engines send to read a link before anyone opens it, and not a
+ * script client like curl.
  */
 export function isCountedVisit(userAgent: string | null): boolean {
   if (!userAgent) return false;
+  if (SCRIPT_CLIENT.test(userAgent.trim())) return false;
   return !/bot\b|bot\/|crawler|spider|preview|facebookexternalhit|embedly|slurp|whatsapp|telegrambot|discordbot|slackbot|linkedinbot|headless/i.test(
     userAgent
   );

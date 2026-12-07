@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 
 // Sharing and search in Settings (#7), against the stand-in Buildbase
@@ -39,6 +39,25 @@ const sharing = (page: Page) => page.locator('[data-setting-row="sharing"]');
 const more = (page: Page) => page.locator('[data-setting-row="more"]');
 const TAG = 'Tell the sites you link to that people came from your page';
 
+/** Whether the preview's photo is what shows at its left edge and middle. */
+async function photoShows(preview: Locator) {
+  return preview.evaluate((frame) => {
+    const photo = frame.querySelector('[data-share-photo]');
+    if (!photo) return false;
+    const box = photo.getBoundingClientRect();
+    // The frame is inert, which hides it from hit testing, so lift that
+    // for the check.
+    frame.removeAttribute('inert');
+    const at = (x: number) =>
+      document.elementFromPoint(x, box.top + box.height / 2);
+    const shown = [box.left + box.width * 0.2, box.left + box.width / 2].every(
+      (x) => photo.contains(at(x))
+    );
+    frame.setAttribute('inert', '');
+    return shown;
+  });
+}
+
 test('a creator sets the title, description and link tags, and hides the page from search', async ({
   page,
 }) => {
@@ -53,6 +72,8 @@ test('a creator sets the title, description and link tags, and hides the page fr
 
   // The picture is drawn from the profile, and the title falls back to it.
   await expect(card.locator('[data-share-preview]')).toContainText('Share me');
+  // The photo (here the initials) shows whole, not under the side strip.
+  expect(await photoShows(card.locator('[data-share-preview]'))).toBe(true);
   await expect(card.getByLabel('Title')).toHaveAttribute(
     'placeholder',
     'Share me'
@@ -68,8 +89,9 @@ test('a creator sets the title, description and link tags, and hides the page fr
 
   const tags = more(page).locator('[data-more="tags"]');
   await more(page).locator('summary').click();
-  await expect(tags.getByLabel(TAG)).not.toBeChecked();
-  await tags.getByLabel(TAG).check();
+  // On for a new page (#459); the creator turns it off.
+  await expect(tags.getByLabel(TAG)).toBeChecked();
+  await tags.getByLabel(TAG).uncheck();
   await tags.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(tags.locator('[data-tag-links-status]')).toHaveText(
     'Saved. Visitors see it once you publish.'
@@ -113,7 +135,7 @@ test('a creator sets the title, description and link tags, and hides the page fr
 
   // Hiding from search applies at once, and can be undone.
   await page.goto(`/sites/${id}/settings?open=search`);
-  await expect(tags.getByLabel(TAG)).toBeChecked();
+  await expect(tags.getByLabel(TAG)).not.toBeChecked();
   const search = more(page).locator('[data-more="search"]');
   await expect(search.locator('[data-search-state]')).toContainText(
     'Search engines like Google can list your page.'

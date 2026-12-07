@@ -168,3 +168,31 @@ test('a role lowered while the page is open counts on the next visit', async ({
     page.getByRole('heading', { name: 'You’re no longer on this page' })
   ).toBeVisible();
 });
+
+test('someone who leaves is told they left, not that they were taken off', async ({
+  page,
+  request,
+}) => {
+  const owner = newCreator();
+  const editor = newCreator();
+  const id = await makeSite(page, owner);
+  await request.post(`${MOCK}/e2e/members`, {
+    data: { workspaceId: id, session: editor, role: 'editor' },
+  });
+
+  await signInAs(page, editor);
+  await page.goto(`/sites/${id}/settings?open=team#team`);
+  await page.getByRole('button', { name: 'Leave this page' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Leave', exact: true })
+    .click();
+  // Leaving sends them Home, and Home sends someone with no pages on to
+  // /new. Which URL the check catches depends on timing, so allow both.
+  await expect(page).toHaveURL(/\/(new)?$/);
+
+  await page.goto(`/sites/${id}`);
+  await expect(
+    page.getByRole('heading', { name: 'You left this page' })
+  ).toBeVisible();
+});

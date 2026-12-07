@@ -398,23 +398,68 @@ planned in [ANALYTICS.md](ANALYTICS.md) (parent #455).
 - **Where.** The `PAGE_STATS` binding in `sites/wrangler.jsonc`: dataset
   `levuche_page_stats` in production, `levuche_page_stats_dev` on the dev
   Worker. Cloudflare makes a dataset on its first write.
-- **What counts.** A GET by a person (`isCountedVisit`: a user agent that
-  isn't a search engine's, a link preview's or a headless browser's) of a
-  live site's page or written policy is one `view`, whether the page is
-  drawn, comes from the cache, or the browser's copy is still good (304).
-  A short link (`/go/<name>`) is one `click`, beside the click count in D1.
-- **What doesn't.** HEAD, robots and link previews, requests with no user
-  agent, `robots.txt`, `sitemap.xml`, the sharing picture, icons, redirects
-  (old handles, moved policies) and every page that says a site isn't
-  there, isn't live or has no such page.
-- **What a point holds** (`sites/src/stats.ts`): `index1` the site id;
-  `blob1` `view` or `click`; `blob2` the path (`/`, `/shop`, `/go/spring`);
-  `blob3` the country Cloudflare gives (`request.cf.country`, two letters,
-  or empty); `blob4` `phone`, `tablet` or `desktop` from the user agent;
-  `blob5` the referrer's host only (empty when there's none); `double1` the
-  live version number.
-- **What's never kept.** The visitor's IP, their full user agent, the query
-  string, the referrer's path or query, and nothing is set or read on the
+- **What counts.** A GET by a person (`isPerson` in `sites/src/stats.ts`:
+  `isCountedVisit` says the user agent isn't a search engine's, a link
+  preview's, a headless browser's or a script client's like `curl` or
+  `python-requests`, and no `Sec-Purpose`, `Purpose`, `X-Purpose` or
+  `X-Moz` header says prefetch, prerender or preview) of a live site's page
+  or written policy is one `view`, whether the page is drawn, comes from
+  the cache, or the browser's copy is still good (304). A short link
+  (`/go/<name>`) is one `click`, beside the click count in D1.
+- **Opted out (D5).** A request with `Sec-GPC: 1` or `DNT: 1` writes no
+  point at all. A short link still sends them on and its D1 total still
+  counts them, as before.
+- **What doesn't.** HEAD, robots and link previews, prefetches, scripts,
+  requests with no user agent, `robots.txt`, `sitemap.xml`, the sharing
+  picture, icons, redirects (old handles, moved policies) and every page
+  that says a site isn't there, isn't live or has no such page.
+- **What a point holds** (`sites/src/stats.ts`, schema v2, #456; the full
+  table is in [ANALYTICS.md](ANALYTICS.md) section 4): `index1` the site
+  id; `blob1` `view`, `click` or `link`; `blob2` the path; `blob3` the
+  country Cloudflare gives; `blob4` `phone`, `tablet` or `desktop`; `blob5`
+  the referrer's host only; `blob6` to `blob10` the five `utm_*` tags, read
+  in any case and cleaned by `cleanTag` (an email or a long id becomes
+  `(id)`); `blob11` the social app whose browser opened the page (`appOf`);
+  `blob12` the channel (`channelOf`: Levuche's `?lv=self` or `?lv=qr`
+  marker, then a tagged source, the app, the referrer, `direct`); `blob13`
+  which ad network's click id was there (`meta`, `google`, `tiktok`,
+  `microsoft`), never its value; `blob14` to `blob18` the link (key, block
+  type, target host, target path, label) for `link` and `click`; `blob19`
+  `get`, `ping` or `redirect`; `blob20` `2`; `double1` the live version;
+  `double2` reserved, `0`. Blobs 1 to 5 keep their v1 meaning, so older
+  rows still read.
+- **Levuche's markers** (`src/lib/visit-marks.ts`): the app's own links to a
+  creator's page (the sites list, Home, Publish) add `?lv=self`, so their
+  own visits are shown apart; Settings' short-link QR codes encode
+  `?lv=qr`, so a scan is told from a typed visit. Copy buttons keep the
+  plain address, and the cache key ignores the query, so tags never split
+  the cache.
+- **Link presses** (#457, `sites/src/pings.ts`). When the Worker draws a
+  version it adds `ping="/_c/<version>/<key>"` to every link inside a
+  section (`data-grid-block` from ui's `SiteGrid`, `data-page-block` from
+  the column frame) or the footer (`data-page-footer` in `CreatorPage`).
+  A section's key is `<block id>.<n>`, `n` counting its links from 0; a
+  footer link's is `footer.<slot>` (`made_with`, `logo`, `terms`,
+  `privacy`, `cookies`, `report` from `levucheLink`'s `utm_campaign`,
+  `policy.<path>` for the creator's policies, `link.<n>` for their other
+  links). `#` jumps and the open-in-browser bar get none. A table of keys
+  (block type, target host and path, label up to 100 characters) is kept
+  in the Cache API beside the page, and drawn again on a miss. The browser
+  posts `PING` to that address when the link is followed; the Worker writes
+  one `link` point only when `Ping-From` is a page of the same site on the
+  same host, the site is live, the version is published and the key is in
+  its table, and the visitor counts (`isCounted`, and their country isn't
+  in `STATS_PING_OFF`). Every answer is `204` with `no-store`. The CSP
+  gains `connect-src 'self'` for it; there is still no `script-src`.
+  Firefox (off by default), Brave and uBlock Origin's default don't send
+  pings, so presses undercount by a few percent; short links stay exact.
+- **`STATS_PING_OFF`** (D9): a Worker var in `sites/wrangler.jsonc`, empty
+  (on everywhere). Set it to country codes, such as `DE,AT`, and visitors
+  there get a copy of the page with no pings (cache key `&np=1`, its own
+  ETag) and their pings count nothing; views still count.
+- **What's never kept.** The visitor's IP, their full user agent, query
+  parameters other than the five `utm_*` tags, an ad click id's value, the
+  referrer's path or query, and nothing is set or read on the
   visitor's device. The Worker's invocation logs stay off for the same
   reason.
 - **Safety.** No binding (local dev, tests) records nothing; a failed write
@@ -426,9 +471,30 @@ planned in [ANALYTICS.md](ANALYTICS.md) (parent #455).
   10 million points written and 1 million read queries a month (Free:
   100,000 written and 10,000 read a day); Cloudflare says it doesn't bill
   for them yet.
-- **Reading** (later, #27): the SQL API, with a Cloudflare API token that
-  has Account Analytics read, for example
-  `SELECT blob2 AS path, SUM(_sample_interval) AS views FROM levuche_page_stats WHERE index1 = '<site id>' AND blob1 = 'view' AND timestamp > NOW() - INTERVAL '7' DAY GROUP BY path`.
+- **Reading** (#460): `src/lib/page-stats.ts` reads Analytics Engine
+  through the SQL API (`POST /client/v4/accounts/<account>/analytics_engine/sql`,
+  `Authorization: Bearer CF_ANALYTICS_TOKEN`), for one site's last 7, 30 or
+  90 days (`readRecent`), today included. Site ids are checked to be ids,
+  days to be days, and the dataset name, before any SQL is written; every
+  count is `SUM(_sample_interval)` and every query has a lower time bound.
+  Answers are kept 5 minutes in the Cache API. No token, a 429 or a 5xx is
+  a typed "unavailable", logged, never thrown into a page.
+- **Daily totals** (#460): the sites Worker's Cron Trigger (`0 3 * * *`,
+  dev and production) runs `runRollup` (`src/lib/page-stats-rollup.ts`):
+  yesterday's points by site, kind and dimension into `page_stats_daily`
+  in D1 ([DATABASE.md](DATABASE.md)), then deletes rows older than 25
+  months. 12 months on the Stats tab come from there (`readStats`), and so
+  do the days of a short range when Analytics Engine can't be read. To run
+  a missed day again: `runRollup(config, db, { day: 'YYYY-MM-DD' })`, from
+  the staff view (#464) while Analytics Engine still has it (3 months).
+- **Config.** The secret `CF_ANALYTICS_TOKEN` (Account Analytics Read) on
+  `levuche-sites` and `levuche-app`, dev and production, is the owner's to
+  add. The account id comes from the `CLOUDFLARE_ACCOUNT_ID` GitHub
+  variable at deploy (`--var CF_ACCOUNT_ID`, never written in the repo); if
+  it's missing, the reader asks Cloudflare which account the token is for.
+  `PAGE_STATS_DATASET` names the dataset (`levuche_page_stats`, or
+  `_dev`). Tests stand in for the SQL API with
+  `src/test/analytics-engine.mjs`.
 
 ## Sharing and search
 
@@ -472,8 +538,10 @@ editors (viewers see it with nothing to change). The rules are in
   `sites.bar_color`, `sites.site_icon`, migration 0023), so they go live
   with the next publish. Left empty, the page looks exactly as before.
   Agents set them with `set_sharing` ([AGENTS.md](AGENTS.md)).
-- **Tag links to other sites** (off by default). Links to other sites get
-  `utm_source=levuche&utm_medium=referral`, so the sites they point to can
+- **Tag links to other sites** (on for pages made since #459; older pages
+  keep their choice, with no data change). Links to other sites get
+  `utm_source=levuche&utm_medium=referral&utm_campaign=<handle>&utm_content=<block type>`,
+  so the sites they point to can
   see the visit came from the creator's page (visitors' browsers send no
   referrer: links open with `noreferrer`). Links marked paid or affiliate,
   links that already carry a `utm_` part or `ref=`, mail and phone links,

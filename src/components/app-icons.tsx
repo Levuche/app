@@ -179,6 +179,11 @@ export const ShareIcon = (p: IconProps) => (
     <path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7" />
   </Svg>
 );
+export const ChartIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 20h16M7 16v-5M12 16V6M17 16v-8" />
+  </Svg>
+);
 export const GearIcon = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="3" />

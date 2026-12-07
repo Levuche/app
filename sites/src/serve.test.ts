@@ -1040,6 +1040,8 @@ function visitor(url: string, init: RequestInit = {}, country = 'NL') {
 
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148';
+const INSTAGRAM =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 357.0.0.25.101 (iPhone15,3; iOS 18_1; en_US; en; scale=3.00; 1290x2796; 653462011)';
 
 test('a person’s view writes one point with only the counted fields', async () => {
   const { site } = await liveSite('ws-stats', 'counted-one');
@@ -1062,8 +1064,30 @@ test('a person’s view writes one point with only the counted fields', async ()
   assert.deepEqual(stats.points, [
     {
       indexes: [site.id],
-      blobs: ['view', '/', 'NL', 'phone', 'www.instagram.com'],
-      doubles: [1],
+      blobs: [
+        'view',
+        '/',
+        'NL',
+        'phone',
+        'www.instagram.com',
+        'x',
+        '',
+        '',
+        '',
+        '',
+        '',
+        // utm_source=x is X (Twitter), whatever the referrer.
+        'x',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        'get',
+        '2',
+      ],
+      doubles: [1, 0],
     },
   ]);
   // Nothing of the visitor's address, query, cookie or full user agent.
@@ -1103,12 +1127,15 @@ test('a person’s view writes one point with only the counted fields', async ()
   );
   assert.equal(unchanged.status, 304);
   assert.deepEqual(
-    stats.points.slice(1).map((point) => point.blobs),
+    stats.points.slice(1).map((point) => point.blobs?.slice(0, 5)),
     [
       ['view', '/', 'XX', 'desktop', ''],
       ['view', '/', 'DE', 'desktop', ''],
       ['view', '/', 'NL', 'desktop', ''],
     ]
+  );
+  assert.ok(
+    stats.points.slice(1).every((point) => point.blobs?.[11] === 'direct')
   );
 });
 
@@ -1220,8 +1247,23 @@ test('a short link writes a click point, beside its count', async () => {
         'US',
         'tablet',
         'clicks-here.levuche.page',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        'internal',
+        '',
+        'spring',
+        '',
+        'shop.example.com',
+        '/sale',
+        'spring',
+        'redirect',
+        '2',
       ],
-      doubles: [1],
+      doubles: [1, 0],
     },
   ]);
   assert.equal((await links.list(site.id))[0]?.clicks, 1);
@@ -1254,6 +1296,398 @@ test('stats keep only a rough device and the referrer’s host', () => {
   assert.equal(referrerHost('android-app://com.google.android.gm/'), '');
   assert.equal(referrerHost('not an address'), '');
   assert.equal(referrerHost(null), '');
+});
+
+test('a view says where it came from: tags, app, click id, channel (#456)', async () => {
+  const { site } = await liveSite('ws-stats-v2', 'sources-v2');
+  const stats = statsDataset();
+  const withStats = { ...env, PAGE_STATS: stats };
+  const cache = memoryCache();
+  const response = await serve(
+    visitor(
+      'https://sources-v2.levuche.page/?UTM_Source=IG&utm_medium=bio&fbclid=IwAR0xyz',
+      {
+        headers: {
+          'User-Agent': INSTAGRAM,
+          Referer: 'https://l.instagram.com/',
+        },
+      },
+      'GB'
+    ),
+    withStats,
+    renderer,
+    cache
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(stats.points, [
+    {
+      indexes: [site.id],
+      blobs: [
+        'view',
+        '/',
+        'GB',
+        'phone',
+        'l.instagram.com',
+        'ig',
+        'bio',
+        '',
+        '',
+        '',
+        'instagram',
+        'instagram',
+        'meta',
+        '',
+        '',
+        '',
+        '',
+        '',
+        'get',
+        '2',
+      ],
+      doubles: [1, 0],
+    },
+  ]);
+  assert.ok(!JSON.stringify(stats.points).includes('IwAR0xyz'));
+
+  // Tags don't split the cache: the same copy serves an untagged visit.
+  const again = await serve(
+    visitor('https://sources-v2.levuche.page/', {
+      headers: { 'User-Agent': INSTAGRAM },
+    }),
+    withStats,
+    renderer,
+    cache
+  );
+  assert.equal(again.headers.get('X-Levuche-Cache'), 'hit');
+
+  // An email or an id in a tag is never kept.
+  await serve(
+    visitor('https://sources-v2.levuche.page/?utm_content=maya@example.com', {
+      headers: { 'User-Agent': IPHONE },
+    }),
+    withStats,
+    renderer,
+    cache
+  );
+  assert.equal(stats.points.at(-1)?.blobs?.[8], '(id)');
+  assert.ok(!JSON.stringify(stats.points).includes('maya@example.com'));
+
+  // The creator's own visit from the app is marked self.
+  await serve(
+    visitor('https://sources-v2.levuche.page/?lv=self', {
+      headers: { 'User-Agent': IPHONE, Referer: 'https://app.levuche.com/' },
+    }),
+    withStats,
+    renderer,
+    cache
+  );
+  assert.equal(stats.points.at(-1)?.blobs?.[11], 'self');
+});
+
+test('prefetches, scripts and opted-out visitors write no point, and get the same page', async () => {
+  await liveSite('ws-stats-filter', 'filtered-v2');
+  const stats = statsDataset();
+  const withStats = { ...env, PAGE_STATS: stats };
+  const page = (headers: Record<string, string>) =>
+    serve(
+      visitor('https://filtered-v2.levuche.page/?utm_source=ig', { headers }),
+      withStats,
+      renderer
+    );
+  assert.equal((await page({ 'User-Agent': INSTAGRAM })).status, 200);
+  assert.equal(stats.points.length, 1);
+  const filtered: Record<string, string>[] = [
+    { 'User-Agent': INSTAGRAM, 'Sec-Purpose': 'prefetch' },
+    { 'User-Agent': INSTAGRAM, 'Sec-Purpose': 'prefetch;prerender' },
+    { 'User-Agent': IPHONE, Purpose: 'prefetch' },
+    { 'User-Agent': IPHONE, 'X-Purpose': 'preview' },
+    { 'User-Agent': 'curl/8.7.1' },
+    { 'User-Agent': 'python-requests/2.32.3' },
+    { 'User-Agent': INSTAGRAM, 'Sec-GPC': '1' },
+    { 'User-Agent': INSTAGRAM, DNT: '1' },
+  ];
+  for (const headers of filtered) {
+    const response = await page(headers);
+    assert.equal(response.status, 200, JSON.stringify(headers));
+    assert.match(await response.text(), /^page filtered-v2\//);
+  }
+  assert.equal(stats.points.length, 1);
+  // DNT: 0 is no opt-out.
+  await page({ 'User-Agent': IPHONE, DNT: '0' });
+  assert.equal(stats.points.length, 2);
+});
+
+test('a short link says where its click came from, and a QR scan is told apart (#458)', async () => {
+  const { site } = await liveSite('ws-stats-qr', 'qr-here');
+  const links = shortLinkStore(env.DB, { workspaceId: 'ws-stats-qr' });
+  assert.ok(
+    await links.create(
+      site.id,
+      {
+        name: 'spring',
+        target: 'https://shop.example.com/sale?id=9',
+        source: 'levuche',
+        medium: 'bio',
+        campaign: 'spring',
+      },
+      'user-1'
+    )
+  );
+  const stats = statsDataset();
+  const withStats = { ...env, PAGE_STATS: stats };
+  const go = (query: string, headers: Record<string, string>) =>
+    serve(
+      visitor(`https://qr-here.levuche.page/go/spring${query}`, { headers }),
+      withStats,
+      renderer
+    );
+
+  // A scan: on to the target with the link's tags, and no lv.
+  const scan = await go('?lv=qr', { 'User-Agent': IPHONE });
+  assert.equal(scan.status, 302);
+  const target = new URL(scan.headers.get('Location')!);
+  assert.equal(target.searchParams.get('lv'), null);
+  assert.equal(target.searchParams.get('utm_source'), 'levuche');
+  assert.equal(target.searchParams.get('utm_campaign'), 'spring');
+  assert.equal(stats.points.at(-1)?.blobs?.[11], 'qr');
+  assert.equal(stats.points.at(-1)?.blobs?.[16], '/sale');
+  assert.ok(!JSON.stringify(stats.points).includes('id=9'));
+
+  // From TikTok.
+  await go('', { 'User-Agent': IPHONE, Referer: 'https://www.tiktok.com/' });
+  assert.equal(stats.points.at(-1)?.blobs?.[11], 'tiktok');
+
+  // An old QR code (no lv) still works, as a direct visit.
+  assert.equal((await go('', { 'User-Agent': IPHONE })).status, 302);
+  assert.equal(stats.points.at(-1)?.blobs?.[11], 'direct');
+  assert.equal(stats.points.length, 3);
+
+  // Opted out: still sent on and in the total, but no point (D5).
+  const optOut = await go('', { 'User-Agent': IPHONE, 'Sec-GPC': '1' });
+  assert.equal(optOut.status, 302);
+  assert.equal(stats.points.length, 3);
+  assert.equal((await links.list(site.id))[0]?.clicks, 4);
+
+  // A prefetch of the short link is neither.
+  await go('', { 'User-Agent': IPHONE, 'Sec-Purpose': 'prefetch' });
+  assert.equal(stats.points.length, 3);
+  assert.equal((await links.list(site.id))[0]?.clicks, 4);
+});
+
+/** A renderer that draws each block as a section with one link, and a footer. */
+const linking: Renderer & { drawn: number } = {
+  ...renderer,
+  drawn: 0,
+  page({ page, site }) {
+    linking.drawn += 1;
+    return `<main>${page.blocks
+      .map(
+        (block) =>
+          `<div data-page-block="${block.id}"><a href="https://shop.example/${block.id}?q=1">Go ${block.type}</a></div>`
+      )
+      .join(
+        ''
+      )}</main><div data-page-footer=""><a href="${site.base}/privacy">Privacy</a></div>`;
+  },
+};
+
+test('a drawn page has a ping on each section’s links, and the CSP lets it go home (#457)', async () => {
+  const { store, site } = await liveSite('ws-pings', 'pings-here');
+  const blocks = (await store.get(site.id))!;
+  const cache = memoryCache();
+  const response = await serve(
+    visitor('https://pings-here.levuche.page/', {
+      headers: { 'User-Agent': IPHONE },
+    }),
+    env,
+    linking,
+    cache
+  );
+  const html = await response.text();
+  const pings = [...html.matchAll(/ping="([^"]*)"/g)].map((m) => m[1]);
+  assert.ok(pings.length >= 2);
+  assert.ok(
+    pings.every((one) => /^\/_c\/1\/[\w-]+\.\d+$|^\/_c\/1\/footer\./.test(one))
+  );
+  assert.ok(pings.includes('/_c/1/footer.policy.privacy'));
+  assert.ok(blocks);
+
+  const csp = response.headers.get('Content-Security-Policy') ?? '';
+  assert.match(csp, /connect-src 'self'/);
+  assert.match(csp, /default-src 'none'/);
+  assert.doesNotMatch(csp, /script-src/);
+  assert.equal(response.headers.get('Set-Cookie'), null);
+});
+
+test('a ping is counted once, with the link’s fields, and always answered 204', async () => {
+  const { site } = await liveSite('ws-ping-count', 'press-here');
+  const stats = statsDataset();
+  const withStats = { ...env, PAGE_STATS: stats };
+  const cache = memoryCache();
+  const home = 'https://press-here.levuche.page/';
+  // Draw the page once, so the link table is kept beside it.
+  const html = await (
+    await serve(
+      visitor(home, { headers: { 'User-Agent': IPHONE } }),
+      withStats,
+      linking,
+      cache
+    )
+  ).text();
+  const first = /ping="([^"]*)"/.exec(html)![1];
+  const key = first.split('/').at(-1)!;
+  stats.points.length = 0;
+
+  const ping = (
+    path: string,
+    init: {
+      method?: string;
+      body?: string;
+      headers?: Record<string, string>;
+    } = {},
+    country = 'GB',
+    over: Partial<SitesEnv> = {}
+  ) =>
+    serve(
+      visitor(
+        `https://press-here.levuche.page${path}`,
+        {
+          method: init.method ?? 'POST',
+          body: init.method === 'GET' ? undefined : (init.body ?? 'PING'),
+          headers: {
+            'User-Agent': IPHONE,
+            'Ping-From': home,
+            'Ping-To': 'https://shop.example/x',
+            ...init.headers,
+          },
+        },
+        country
+      ),
+      { ...withStats, ...over },
+      linking,
+      cache
+    );
+
+  const good = await ping(first);
+  assert.equal(good.status, 204);
+  assert.equal(good.headers.get('Cache-Control'), 'no-store');
+  assert.equal(stats.points.length, 1);
+  const blobs = stats.points[0].blobs!;
+  assert.deepEqual(stats.points[0].indexes, [site.id]);
+  assert.equal(blobs[0], 'link');
+  assert.equal(blobs[1], '/');
+  assert.equal(blobs[2], 'GB');
+  assert.equal(blobs[3], 'phone');
+  assert.equal(blobs[13], key);
+  assert.equal(blobs[15], 'shop.example');
+  assert.equal(blobs[16], `/${key.split('.')[0]}`);
+  assert.match(blobs[17], /^Go /);
+  assert.equal(blobs[18], 'ping');
+  assert.equal(blobs[19], '2');
+  assert.deepEqual(stats.points[0].doubles, [1, 0]);
+  assert.ok(!JSON.stringify(stats.points).includes('q=1'));
+
+  // Nothing counted, and still 204, for each of these.
+  const nothing: [string, Parameters<typeof ping>][] = [
+    ['wrong body', [first, { body: 'HELLO' }]],
+    ['no Ping-From', [first, { headers: { 'Ping-From': '' } }]],
+    [
+      'another host',
+      [first, { headers: { 'Ping-From': 'https://evil.example/' } }],
+    ],
+    [
+      'another Levuche page',
+      [first, { headers: { 'Ping-From': 'https://other.levuche.page/' } }],
+    ],
+    ['unknown key', ['/_c/1/nothing.9']],
+    ['a key that isn’t one', ['/_c/1/bad']],
+    ['a version not published', ['/_c/9/' + key]],
+    [
+      'a robot',
+      [
+        first,
+        {
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1)' },
+        },
+      ],
+    ],
+    ['a prefetch', [first, { headers: { 'Sec-Purpose': 'prefetch' } }]],
+    ['a script', [first, { headers: { 'User-Agent': 'curl/8.7.1' } }]],
+    ['GPC', [first, { headers: { 'Sec-GPC': '1' } }]],
+    ['DNT', [first, { headers: { DNT: '1' } }]],
+    ['pings off for DE', [first, {}, 'DE', { STATS_PING_OFF: 'DE, AT' }]],
+  ];
+  for (const [why, args] of nothing) {
+    const answer = await ping(...args);
+    assert.equal(answer.status, 204, why);
+    assert.equal(stats.points.length, 1, why);
+  }
+  // A GET of a ping address is no ping: it's a page the site doesn't have.
+  const get = await ping(first, { method: 'GET', body: undefined });
+  assert.notEqual(get.status, 200);
+  assert.equal(stats.points.length, 1);
+
+  // A data centre with no table draws it, then counts.
+  const drawnBefore = linking.drawn;
+  const fresh = await serve(
+    visitor(`https://press-here.levuche.page${first}`, {
+      method: 'POST',
+      body: 'PING',
+      headers: { 'User-Agent': IPHONE, 'Ping-From': home },
+    }),
+    withStats,
+    linking,
+    memoryCache()
+  );
+  assert.equal(fresh.status, 204);
+  assert.equal(linking.drawn, drawnBefore + 1);
+  assert.equal(stats.points.length, 2);
+});
+
+test('a page taken offline counts no ping', async () => {
+  const { store, site } = await liveSite('ws-ping-off', 'press-off');
+  const stats = statsDataset();
+  await store.setOffline(site.id, true);
+  const answer = await serve(
+    visitor('https://press-off.levuche.page/_c/1/links.0', {
+      method: 'POST',
+      body: 'PING',
+      headers: {
+        'User-Agent': IPHONE,
+        'Ping-From': 'https://press-off.levuche.page/',
+      },
+    }),
+    { ...env, PAGE_STATS: stats },
+    linking
+  );
+  assert.equal(answer.status, 204);
+  assert.equal(stats.points.length, 0);
+});
+
+test('a visitor from a country with pings off gets a page with none, kept apart (D9)', async () => {
+  await liveSite('ws-ping-country', 'no-pings-de');
+  const cache = memoryCache();
+  const withVar = { ...env, STATS_PING_OFF: 'DE' };
+  const at = (country: string) =>
+    serve(
+      visitor(
+        'https://no-pings-de.levuche.page/',
+        { headers: { 'User-Agent': IPHONE } },
+        country
+      ),
+      withVar,
+      linking,
+      cache
+    );
+  const de = await at('DE');
+  assert.doesNotMatch(await de.text(), /ping=/);
+  const gb = await at('GB');
+  assert.match(await gb.text(), /ping=/);
+  // Each from its own copy, both kept.
+  assert.equal((await at('DE')).headers.get('X-Levuche-Cache'), 'hit');
+  const again = await at('DE');
+  assert.doesNotMatch(await again.text(), /ping=/);
+  assert.notEqual(de.headers.get('ETag'), gb.headers.get('ETag'));
 });
 
 /** A live site whose home page has a form section, and that section's id. */

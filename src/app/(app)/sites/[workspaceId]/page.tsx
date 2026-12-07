@@ -18,6 +18,7 @@ import { siteAddress } from '@/lib/handle';
 import { policyCount } from '@/lib/legal';
 import { pauseNotice } from '@/lib/moderation';
 import { aRole, ROLE_LETS_YOU } from '@/lib/permissions';
+import { siteStats } from '@/lib/page-stats-env';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
 import { loadTermsChange, sellingSources } from '@/lib/selling';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
@@ -33,6 +34,7 @@ import {
   SITE_MANAGE,
   SITE_PUBLISH,
 } from '@/lib/sites';
+import { ownVisitHref } from '@/lib/visit-marks';
 import { setSiteOffline } from './actions';
 import { BillingHoldNotice } from './billing-hold-notice';
 import { DeletedSite } from './deleted-site';
@@ -40,6 +42,7 @@ import { ExampleIdeas } from './example-ideas';
 import { FirstSteps } from './first-steps';
 import { PagePreview } from './page-preview';
 import { PausedNotice } from './paused-notice';
+import { StatsSummary } from './stats-summary';
 import { TermsChange } from './terms-change';
 import { askWho, ReadOnlyNotice } from '@/components/role-notice';
 
@@ -128,11 +131,16 @@ export default async function SitePage({ params, searchParams }: Props) {
       : null;
   const store = siteStore(db, { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
-  const [blocks, legal, theme, written] = await Promise.all([
+  const [blocks, legal, theme, written, stats] = await Promise.all([
     home ? store.blocks(home.id) : [],
     store.legal(site.id),
     store.theme(site.id),
     policyStore(db, { workspaceId }).list(site.id),
+    // The last 7 days, once the page has been live (#461). Home still
+    // draws if they can't be read.
+    site.liveVersion !== null
+      ? siteStats(site.id, 7).catch(() => null)
+      : undefined,
   ]);
   const editor = can(SITE_EDIT);
   // A new Seller terms or fee version to agree to (#198), for a page that
@@ -335,7 +343,7 @@ export default async function SitePage({ params, searchParams }: Props) {
               <p className="text-lead m-0 font-semibold break-all">
                 {live ? (
                   <a
-                    href={`https://${address}`}
+                    href={ownVisitHref(address)}
                     target="_blank"
                     rel="noopener"
                     className="text-lv-link underline-offset-4 hover:underline"
@@ -352,6 +360,14 @@ export default async function SitePage({ params, searchParams }: Props) {
                 share={live ? (next ? 'outline' : 'primary') : undefined}
               />
             </section>
+
+            {stats !== undefined ? (
+              <StatsSummary
+                workspaceId={workspaceId}
+                answer={stats}
+                className={card}
+              />
+            ) : null}
 
             {editor && !paused ? (
               <ExampleIdeas workspaceId={workspaceId} />

@@ -12,7 +12,7 @@ export function inAppBrowser(
 ): 'android' | 'ios' | null {
   const ua = userAgent ?? '';
   const inApp =
-    /\b(Instagram|FBAN|FBAV|FB_IAB|FBIOS|musical_ly|BytedanceWebview|TikTok|Snapchat|LinkedInApp|Pinterest|Line\/|Threads)\b/i.test(
+    /\b(Instagram|FBAN|FBAV|FB_IAB|FBIOS|musical_ly|BytedanceWebview|TikTok|Snapchat|LinkedInApp|Pinterest|Line\/|Threads|Barcelona)\b/i.test(
       ua
     );
   if (!inApp) return null;
@@ -41,6 +41,8 @@ export function androidOpenUrl(pageUrl: string) {
 export const SECURITY_HEADERS: Record<string, string> = {
   'Content-Security-Policy': [
     "default-src 'none'",
+    // A link's ping (#457) goes to the page's own address; scripts stay off.
+    "connect-src 'self'",
     "style-src 'unsafe-inline'",
     'img-src https: data:',
     'media-src https:',

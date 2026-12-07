@@ -33,7 +33,7 @@ One matrix for every page; no per-page changes.
 
 | Area     | Action                                                                                                                                                      | Owner | Admin | Editor | Viewer | Checked by                 |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | :---: | :---: | :----: | :----: | -------------------------- |
-| Page     | Open the page, draft, preview, versions, traffic stats; copy short links, QR and an existing private preview link                                           |   ✓   |   ✓   |   ✓    |   ✓    | membership                 |
+| Page     | Open the page, draft, preview, versions, traffic stats and their CSV; copy short links, QR and an existing private preview link                             |   ✓   |   ✓   |   ✓    |   ✓    | membership                 |
 | Page     | Edit sections, design, brand, policies, short links, sharing, search, tag links, more pages; add a selling section to the draft; ask the team to look again |   ✓   |   ✓   |   ✓    |        | `app:site:edit`            |
 | Page     | Publish, roll back, schedule a publish, private preview link on, renew, off                                                                                 |   ✓   |   ✓   |   ✓    |        | `app:site:publish`         |
 | Page     | Fonts for headings and words, a text size, a font file uploaded (Design tab, Style, agents' `set_design` and `upload_font`)                                 |   ✓   |   ✓   |   ✓    |        | `app:site:edit`            |
@@ -95,7 +95,8 @@ to the page's admins.
 - Access can change while a screen is open (#437). A refused action
   redraws the screen, so a lowered role sees it read-only straight away.
   Someone taken off the page sees "You’re no longer on this page" in a
-  browser that had it open, and a plain "not found" anywhere else, so
+  browser that had it open, someone who left it sees "You left this
+  page" there, and a plain "not found" anywhere else, so
   nobody learns which pages exist. Two people (or a person and an AI
   agent) changing the same section, design, arrangement or policy draft
   never overwrite each other unseen: the later save is refused with

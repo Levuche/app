@@ -73,6 +73,9 @@ export function CreatorPage({
       )}
       {footer ? (
         <div
+          // The sites Worker counts each footer link's press under this
+          // (#457, sites/src/pings.ts).
+          data-page-footer=""
           // As wide as the page above it, its own width (C18) included.
           className={`mx-auto mt-10 w-full ${frame === 'column' ? 'max-w-site' : 'max-w-[var(--site-page-width,72rem)]'}`}
         >
