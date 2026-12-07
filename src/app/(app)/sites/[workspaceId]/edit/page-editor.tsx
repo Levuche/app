@@ -1533,6 +1533,7 @@ export function PageEditor({
                       id: shown.id,
                       kind: shown.kind,
                       side: shown.side,
+                      size: shown.size,
                       name: blockPanel(block?.type ?? '')?.label ?? 'Section',
                       ...sectionHint(block?.props),
                     };

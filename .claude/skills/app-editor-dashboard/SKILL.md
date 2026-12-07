@@ -1174,7 +1174,14 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   (no imports, unit tested): `settle` lets every section rise as far as it
   can in its order from the top (a `y` between rows picks its place),
   `nudge` moves past the next section up or down, sizes keep to ui's
-  `limitsFor`. `changeLayout` in the editor updates `layouts` (also passed
+  `limitsFor`. A section's own sizes go with it everywhere (ui 0.18.0):
+  `pageBlocks` sets each block's `size` from
+  `blockGridSize(block.type, block.props)`, and `CreatorPage`, the board
+  (`ArrangeSection.size`) and the agents' `arrange_sections` pass it to
+  `fitLayout`, `defaultLayout` and `limitsFor`. That is what lets a map set
+  to "tile", a logo tile or a small social card be a 2-column square on a
+  computer; leave `size` out anywhere and that place widens the tile again,
+  so the page and the board disagree. `changeLayout` in the editor updates `layouts` (also passed
   to both previews) and saves after `SAVE_AFTER_MS` under the timer key
   `layout:<screen>` through `saveLayout` (checks with `readArrangement`
   against the page's blocks, then `siteStore.saveLayout`). The board's

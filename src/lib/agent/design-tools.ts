@@ -20,6 +20,7 @@ import {
   MAX_SECTION_GAP,
   MAX_SITE_CSS,
   MIN_PAGE_WIDTH,
+  blockGridSize,
   blockInfo,
   fitLayout,
   settingsToJsonSchema,
@@ -1208,7 +1209,11 @@ export const arrangeSections = defineMcpTool<never, AgentContext>({
     // editor's board does.
     const specs = blocks.map((block) => {
       const info = blockInfo(block.type);
-      return { i: block.id, kind: info?.kind ?? ('card' as const) };
+      return {
+        i: block.id,
+        kind: info?.kind ?? ('card' as const),
+        size: blockGridSize(block.type, block.props),
+      };
     });
     const fitted = settle(fitLayout(read as Place[], specs, screen));
     const was = new Map((read as Place[]).map((place) => [place.i, place]));
