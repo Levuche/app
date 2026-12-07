@@ -27,6 +27,8 @@ const EXPECTED: Record<
     deleteButton: boolean;
     whoCan: string[];
     sell: boolean;
+    /** Changes and publishes the page: the editor and Brand screens. */
+    edits: boolean;
   }
 > = {
   owner: {
@@ -35,6 +37,7 @@ const EXPECTED: Record<
     deleteButton: true,
     whoCan: [],
     sell: true,
+    edits: true,
   },
   admin: {
     readOnly: false,
@@ -42,6 +45,7 @@ const EXPECTED: Record<
     deleteButton: false,
     whoCan: ['delete'],
     sell: true,
+    edits: true,
   },
   editor: {
     readOnly: false,
@@ -49,6 +53,7 @@ const EXPECTED: Record<
     deleteButton: false,
     whoCan: ['rename', 'manage', 'receipts', 'delete'],
     sell: false,
+    edits: true,
   },
   viewer: {
     readOnly: true,
@@ -56,6 +61,7 @@ const EXPECTED: Record<
     deleteButton: false,
     whoCan: ['rename', 'manage', 'receipts', 'delete'],
     sell: false,
+    edits: false,
   },
 };
 
@@ -95,6 +101,23 @@ test('each role sees and may do what the matrix says, on one page', async ({
     const want = EXPECTED[role];
     await test.step(role, async () => {
       await signInAs(page, people[role]);
+      // Brand: the same notice as Settings for a viewer.
+      await page.goto(`/sites/${id}/brand`);
+      await expect(page.locator('[data-read-only-notice]'), role).toHaveCount(
+        want.edits ? 0 : 1
+      );
+      // The editor: Publish for those who change the page, the read-only
+      // words for everyone else (#436).
+      await page.goto(`/sites/${id}/edit`);
+      await expect(page.locator('[data-open-publish]'), role).toHaveCount(
+        want.edits ? 1 : 0
+      );
+      await expect(
+        page.getByText('You can look at this page, but not change it.', {
+          exact: false,
+        }),
+        role
+      ).toHaveCount(want.edits ? 0 : 1);
       await page.goto(`/sites/${id}/settings?open=more#more`);
       await expect(
         page.getByRole('heading', { name: 'Settings', level: 1 })
@@ -147,6 +170,36 @@ test('a role lowered while the page is open counts on the next visit', async ({
   await expect(
     page.getByRole('heading', { name: 'You’re no longer on this page' })
   ).toBeVisible();
+});
+
+test('a role lowered before a save is refused, and the screen turns read-only with what was typed', async ({
+  page,
+  request,
+}) => {
+  const owner = newCreator();
+  const editor = newCreator();
+  const id = await teamPage(page, request, owner, { [editor]: 'editor' });
+
+  await signInAs(page, editor);
+  await page.goto(`/sites/${id}/settings?open=footer#footer`);
+  const footer = page.locator('[data-footer-settings]');
+  await footer.getByLabel('Credits').fill('Photos by Ana');
+
+  // An admin makes them a viewer while the footer is open and typed in.
+  await setRole(request, id, editor, 'viewer');
+  await footer.getByRole('button', { name: 'Save footer' }).click();
+
+  // The server refuses in WHO_CAN's words, and the screen redraws
+  // read-only (#437), with what they typed still there to copy.
+  await expect(footer.locator('[data-footer-status]')).toHaveText(
+    'You can look at this page, but not change it. An admin can make you an editor.'
+  );
+  await expect(page.locator('[data-read-only-notice]')).toHaveCount(1);
+  await expect(footer.getByLabel('Credits')).toHaveValue('Photos by Ana');
+  await expect(footer.getByLabel('Credits')).toBeDisabled();
+  await expect(footer.getByRole('button', { name: 'Save footer' })).toHaveCount(
+    0
+  );
 });
 
 test('someone who leaves is told they left, not that they were taken off', async ({

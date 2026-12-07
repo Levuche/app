@@ -209,6 +209,30 @@ test('a page not bought can’t go live, and bad arguments are refused', async (
   );
 });
 
+test('an editor’s agent publishes the page, but can’t take it offline (#441)', async () => {
+  const store = mod.requests.agentRequests(db);
+  await store.setMode('u1', 'live', 'allow');
+  try {
+    const answer = await call('publish_draft', {
+      site_id: EDITING,
+      note: 'From the editor’s agent',
+      request_key: 'pub-editor',
+    });
+    assert.equal(answer.status, 'done');
+    assert.equal((await live(EDITING)).liveVersion, 2);
+    // Publishing is the editor's; taking the page offline isn't, even
+    // with "allow".
+    await fails(
+      'set_offline',
+      { site_id: EDITING, offline: true, request_key: 'off-editor-allow' },
+      'forbidden'
+    );
+    assert.equal((await live(EDITING)).status, 'live');
+  } finally {
+    await store.setMode('u1', 'live', 'ask');
+  }
+});
+
 test('with "allow" it happens at once, once, and is kept as the record', async () => {
   const store = mod.requests.agentRequests(db);
   await store.setMode('u1', 'live', 'allow');

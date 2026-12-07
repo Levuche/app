@@ -47,8 +47,8 @@ export function FooterSettings({
           ))}
         </ul>
       ) : null}
-      {editable ? (
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 empty:hidden">
+        {editable ? (
           <button
             type="submit"
             disabled={saving}
@@ -56,15 +56,16 @@ export function FooterSettings({
           >
             {saving ? 'Saving…' : 'Save footer'}
           </button>
-          <p
-            role="status"
-            data-footer-status=""
-            className={`text-small m-0 empty:hidden ${result?.ok === false ? 'text-lv-danger' : ''}`}
-          >
-            {result?.message ?? ''}
-          </p>
-        </div>
-      ) : null}
+        ) : null}
+        {/* Kept when the screen turns read-only, so a refusal still shows. */}
+        <p
+          role="status"
+          data-footer-status=""
+          className={`text-small m-0 empty:hidden ${result?.ok === false ? 'text-lv-danger' : ''}`}
+        >
+          {result?.message ?? ''}
+        </p>
+      </div>
     </form>
   );
 }

@@ -52,8 +52,15 @@ fromForm, refused: refusedAsMessage }, async ({ site }, previous, form) =>
   which renders the WHO_CAN line instead; a screen someone can only look at
   shows `<ReadOnlyNotice ownerName>`, naming the owner to ask, with
   `GuideLink team` beside it. `e2e/roles.spec.ts` runs every role on one
-  page against the matrix: a change to what a role sees on Settings, or to
-  a refusal, changes its `EXPECTED` too. A change to what a role can do is written up
+  page against the matrix (Settings, the editor's Publish button, Brand's
+  read-only notice, the sale card's server refusal) and a role lowered
+  just before a save: a change to what a role sees, or to a refusal,
+  changes its `EXPECTED` too. Make a team page with `teamPage(page,
+request, owner, { [session]: role })` and change a role with `setRole`
+  (`e2e/live-page.ts`). Visit Brand before the other screens in a step:
+  leaving it straight for another sign-in can leave the browser on it.
+  `e2e/team-saves.spec.ts` covers two people saving the same part, and
+  `live-actions.test.ts` an editor's agent publishing. A change to what a role can do is written up
   in `docs/help/team.md` (its table) as well as `docs/ROLES.md`. Reuse
   Buildbase's SDK screens and hooks (members, invitations, `usePermissions`,
   `WhenPermission`) before building one. Agent tools via
