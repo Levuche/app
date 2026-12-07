@@ -98,7 +98,7 @@ name or picture**.
 
 ## Change your page's address
 
-Admins can give a page a new address: in **Settings**, open **Name, picture
+The owner and admins can give a page a new address: in **Settings**, open **Name, picture
 and address**, type the new one under **New address** and choose **Change
 address**. Your page moves there at once.
 
@@ -159,25 +159,25 @@ Under **More** in **Settings**:
 
 ## Take your page down
 
-Admins can take a live page down: in **Settings**, open **More**, then
+The owner and admins can take a live page down: in **Settings**, open **More**, then
 choose **Take your page down**. Visitors see that your page isn't
 available, and nothing is deleted. To bring your last published version back
 at the same link, choose **Put back online** on **Home**.
 
 If the payment for your page is refunded or disputed, Levuche takes the page
-down the same way, and **Home** says why. The page's owner also gets an
-email saying the page is offline and why. Nothing is deleted: once an admin
-buys the page again (**Buy your page** on Home), they can put it back online
+down the same way, and **Home** says why. The page's owner and admins also
+get an email saying the page is offline and why; editors and viewers don't.
+Nothing is deleted: once the owner or an admin buys the page again (**Buy your page** on Home), they can put it back online
 at the same link.
 
 ## Delete your page
 
-Admins can delete the page: in **Settings**, open **More**, then under
+Only the page's owner can delete it: in **Settings**, open **More**, then under
 **Delete this page** type the page's address to confirm and choose **Delete
 page**. Visitors see straight away that your page was removed.
 
-You can change your mind for 30 days: open the page and choose **Bring it
-back**. It comes back as it was, live if it was live. After 30 days, its
+The owner can change their mind for 30 days: open the page and choose
+**Bring it back**. It comes back as it was, live if it was live. After 30 days, its
 sections, versions and pictures are removed for good and the address is
 free for anyone to take. Deleting doesn't refund a page you bought; brought
 back within 30 days, it's still bought.
@@ -189,7 +189,9 @@ back within 30 days, it's still bought.
 - **"You already have a page with that name"**: give this one another name.
 - **"You've made as many pages as your account allows"**: you have 5 pages.
 - **"Your page was taken offline"** on Home: its payment was refunded,
-  disputed or ended, so it's no longer bought. An admin can buy it again,
-  then choose **Put back online**.
+  disputed or ended, so it's no longer bought. The owner or an admin can buy
+  it again, then choose **Put back online**.
 - **"Page not found"** in the app: you aren't a teammate on that page, or it
-  was removed. Ask its admin to invite you.
+  was removed. Ask its owner or an admin to invite you.
+- **A line saying who can** instead of a button: your role on this page
+  doesn't include it. See [Working as a team](team.md).
