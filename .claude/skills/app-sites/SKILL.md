@@ -191,7 +191,7 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
   `utm_source=levuche&utm_medium=referral&utm_campaign=<handle>&utm_content=<block type>`
   (#459; the type is the block the link sits in, nested links included).
   New pages start with it on (`store.create` writes `tag_links = 1`);
-  pages made before keep theirs. Skipped for `sponsored: true`
+  pages made before keep theirs. Skipped for a paid link (`isPaidLink`: `sponsored` is `true`, `'affiliate'` or `'hidden'` since ui 0.17.0)
   (link or block), existing `utm_*`/`ref`, mailto/tel, Levuche's hosts.
 - Share-tracking parts (#290): `cleanLink()` (src/lib/clean-link.ts, no
   imports) drops ad click ids (fbclid, gclid…) from any link, and a known
