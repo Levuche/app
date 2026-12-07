@@ -256,7 +256,10 @@ CSP `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:;
 media-src https:; base-uri 'none'; form-action 'self'; frame-ancestors
 'none'` plus HSTS, nosniff, COOP, CORP. `securityHeaders(appUrl(env))`
 adds `font-src <the app's origin>` after `style-src`, so uploaded fonts
-load from the app's `/fonts/` and from nowhere else (`serve.test.ts`). One
+load from the app's `/fonts/` and from nowhere else (`serve.test.ts`). The
+policy ends with `upgrade-insecure-requests`, dropped only when the app is
+on this computer over http (localhost): Safari otherwise moves the page's
+own links and forms to https, which wrangler dev doesn't answer. One
 cookie only: `page_state` (C14), set by the visitor's own `?state=` link or
 form send; never for stats or anything else. The app's cookie never reaches
 levuche.page. A live page can't run scripts, so interactive blocks

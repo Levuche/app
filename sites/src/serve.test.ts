@@ -2070,6 +2070,15 @@ test('the page takes fonts from the app only, and nothing else changes', () => {
   // An address that isn't one leaves fonts blocked, as before.
   for (const app of ['', 'not an address', 'javascript:alert(1)'])
     assert.equal(policy(app), SECURITY_HEADERS['Content-Security-Policy']);
+  // Only an app on this computer over http drops the https upgrade, which
+  // Safari would apply to the page's own links and forms.
+  assert.doesNotMatch(policy('http://localhost:3100'), /upgrade-insecure/);
+  assert.match(
+    policy('http://localhost:3100'),
+    /font-src http:\/\/localhost:3100/
+  );
+  for (const app of ['https://localhost:3100', 'http://app.levuche.com'])
+    assert.match(policy(app), /; upgrade-insecure-requests$/);
   const fonts = securityHeaders('https://app.levuche.com');
   for (const name of Object.keys(SECURITY_HEADERS))
     if (name !== 'Content-Security-Policy')
