@@ -1,5 +1,14 @@
+import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
-import { APP, livePage, newCreator, signInAs, SITES } from './live-page';
+import {
+  APP,
+  livePage,
+  MOCK,
+  newCreator,
+  newHandle,
+  signInAs,
+  SITES,
+} from './live-page';
 
 // The levuche.page Worker (sites/) in the end-to-end run (#185):
 // playwright.config.ts starts it with wrangler dev on port 3102, sharing
@@ -169,4 +178,73 @@ test('a live page’s links carry a ping, and pressing one sends it home (#457)'
     headers: { 'Ping-From': 'https://evil.example/' },
   });
   expect(fake.status()).toBe(204);
+});
+
+test('links to other sites carry the page’s tags, with its handle and section (#459)', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const handle = newHandle();
+  await page.goto(`${APP}/new`);
+  await page.getByLabel('Page name').fill('Tagged links');
+  await page.getByLabel('Address').fill(handle);
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  const id = page.url().split('/sites/')[1].split('/')[0];
+  // A new page starts with Tag links on, and Settings shows an example.
+  await page.goto(`${APP}/sites/${id}/settings?open=tags`);
+  const tags = page.locator('[data-tag-links]');
+  await expect(
+    tags.getByLabel(
+      'Tell the sites you link to that people came from your page'
+    )
+  ).toBeChecked();
+  await expect(tags.locator('[data-tag-example]')).toHaveText(
+    `https://shop.example/hat?utm_source=levuche&utm_medium=referral&utm_campaign=${handle}&utm_content=link-card`
+  );
+
+  await page.goto(`${APP}/sites/${id}/edit`);
+  await page.getByRole('button', { name: 'Social icons', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove Social icons' }).click();
+  await expect(page.locator('[data-save]')).toHaveText('Saved');
+  // The links, written straight into the draft: one plain, one already
+  // tagged, one paid and an email.
+  const links = [
+    { label: 'Shop', href: 'https://shop.example/hat?discount=MAYA' },
+    { label: 'Tagged', href: 'https://news.example/?utm_source=mine' },
+    { label: 'Paid', href: 'https://partner.example/', sponsored: true },
+    { label: 'Mail', href: 'mailto:someone@example.com' },
+  ];
+  execFileSync(
+    'npx',
+    [
+      'wrangler',
+      'd1',
+      'execute',
+      'DB',
+      '--local',
+      '--command',
+      `UPDATE blocks SET props = '${JSON.stringify({ links })}' WHERE type = 'link-list' AND page_id IN (SELECT p.id FROM pages p JOIN sites s ON s.id = p.site_id WHERE s.workspace_id = '${id}')`,
+    ],
+    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
+  );
+  expect(
+    (await request.post(`${MOCK}/e2e/paid`, { data: { workspaceId: id } })).ok()
+  ).toBe(true);
+  await page.goto(`${APP}/sites/${id}/publish`);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Version 1 is live.'
+  );
+
+  const html = (
+    await (await request.get(`${SITES}/${handle}`)).text()
+  ).replaceAll('&amp;', '&');
+  expect(html).toContain(
+    `href="https://shop.example/hat?discount=MAYA&utm_source=levuche&utm_medium=referral&utm_campaign=${handle}&utm_content=link-list"`
+  );
+  expect(html).toContain('href="https://news.example/?utm_source=mine"');
+  expect(html).toContain('href="https://partner.example/"');
+  expect(html).toContain('href="mailto:someone@example.com"');
 });

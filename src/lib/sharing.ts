@@ -307,11 +307,24 @@ export function siteIconHash(path: string): string | null {
 }
 
 /**
+ * Which page and section a tagged link is on (#459): the page's handle as
+ * `utm_campaign` and the section's block type as `utm_content`, so the site
+ * it opens can tell one creator, and one spot on the page, from another.
+ * Both are public: the page's own address and the kind of section.
+ */
+export type LinkPlace = { handle?: string; blockType?: string };
+
+/**
  * Whether a link may carry the tag: a page on another site, not one of
  * Levuche's own, and not one the creator already tagged (any utm_ part or a
- * ref=). Null when it may not; otherwise the tagged address.
+ * ref=). Null when it may not; otherwise the tagged address, with the
+ * page's handle and the section's type when given (`LinkPlace`).
  */
-export function taggedHref(href: string, ownHosts: readonly string[]) {
+export function taggedHref(
+  href: string,
+  ownHosts: readonly string[],
+  place: LinkPlace = {}
+) {
   let url: URL;
   try {
     // An app's share parts (utm_ among them) go first, so the link is
@@ -334,33 +347,38 @@ export function taggedHref(href: string, ownHosts: readonly string[]) {
     if (/^utm_/i.test(key) || key.toLowerCase() === 'ref') return null;
   for (const [key, value] of Object.entries(LINK_TAG))
     url.searchParams.set(key, value);
+  if (place.handle) url.searchParams.set('utm_campaign', place.handle);
+  if (place.blockType) url.searchParams.set('utm_content', place.blockType);
   return url.href;
 }
 
 /**
- * A page's blocks with the tag on every link to another site (taggedHref).
+ * A page's blocks with the tag on every link to another site (taggedHref),
+ * each with the page's `handle` and its own block's type (#459).
  * A link marked paid or affiliate (`sponsored`, on the link or its whole
  * block) is left as it is: those links usually carry their own code, which
  * extra parts can break. Nothing else in the blocks changes.
  */
-export function tagOutboundLinks<T extends { props: Record<string, unknown> }>(
-  blocks: T[],
-  ownHosts: readonly string[]
-): T[] {
-  const walk = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map(walk);
+export function tagOutboundLinks<
+  T extends { type?: string; props: Record<string, unknown> },
+>(blocks: T[], ownHosts: readonly string[], handle?: string): T[] {
+  const walk = (value: unknown, place: LinkPlace): unknown => {
+    if (Array.isArray(value)) return value.map((one) => walk(one, place));
     if (!isRecord(value) || value.sponsored === true) return value;
     return Object.fromEntries(
       Object.entries(value).map(([key, inner]) => [
         key,
         key === 'href' && typeof inner === 'string'
-          ? (taggedHref(inner, ownHosts) ?? inner)
-          : walk(inner),
+          ? (taggedHref(inner, ownHosts, place) ?? inner)
+          : walk(inner, place),
       ])
     );
   };
   return blocks.map((block) => ({
     ...block,
-    props: walk(block.props) as Record<string, unknown>,
+    props: walk(block.props, { handle, blockType: block.type }) as Record<
+      string,
+      unknown
+    >,
   }));
 }

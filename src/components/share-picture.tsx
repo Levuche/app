@@ -40,6 +40,12 @@ const cut = (words: string, max: number) =>
  * every box here with more than one child is a flex box. The app draws the
  * same element, scaled down, as a preview.
  *
+ * The two colour strips are positioned boxes. A browser paints positioned
+ * boxes over plain ones, whatever their order, so the photo and the words
+ * are positioned too (`position: relative`): then the browser paints them
+ * in order, over the strips, as @vercel/og does. Without it the app's
+ * preview hid most of the photo under the side strip.
+ *
  * `photo` is the picture to show: a data: address in the Worker, which
  * fetches it first, or the card's own address in the app.
  *
@@ -113,12 +119,14 @@ export function SharePicture({
         <img
           src={photo}
           alt=""
+          data-share-photo
           width={320}
           height={320}
           style={{
             width: 320,
             height: 320,
             flexShrink: 0,
+            position: 'relative',
             borderRadius: 9999,
             objectFit: 'cover',
             border: `10px solid ${colors.accent}`,
@@ -126,10 +134,12 @@ export function SharePicture({
         />
       ) : (
         <div
+          data-share-photo
           style={{
             width: 320,
             height: 320,
             flexShrink: 0,
+            position: 'relative',
             borderRadius: 9999,
             display: 'flex',
             alignItems: 'center',
@@ -150,6 +160,7 @@ export function SharePicture({
           gap: 24,
           flex: 1,
           minWidth: 0,
+          position: 'relative',
         }}
       >
         <div
