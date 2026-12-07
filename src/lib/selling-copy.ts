@@ -515,6 +515,11 @@ export const BUYER_SELLING_WORDS = {
     BuyStateCode,
     { title: string; body?: (creator: string) => string; button?: string }
   >,
+  /** /buy, when the item can't go to this buyer (said in place of not on sale). */
+  buyNote: {
+    'not-sold-here': 'Not sold where you are.',
+    'own-product': 'You can’t buy your own product.',
+  },
   backToPage: 'Back to the page',
 
   /** /buy: the checkout summary. */

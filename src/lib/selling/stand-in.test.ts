@@ -383,6 +383,14 @@ test('Pause seller takes only the org key, pauses once and is logged', async () 
   assert.equal(calls[1].reason, 'Paused by staff');
 });
 
+test('the org key exchanges for a session, and nothing else does (#190)', async () => {
+  const exchange = (body: unknown) =>
+    call('POST', '/api/v1/public/token/exchange', { body });
+  fits('token.exchange.create', await exchange({ token: API_TOKEN }), 200);
+  fits('token.exchange.create', await exchange({}), 400);
+  assert.equal((await exchange({ token: 'someone:else' })).status, 401);
+});
+
 test('the check catches a renamed key or a changed shape', () => {
   const answer = { ...(seen.get('items.get.200') as Record<string, unknown>) };
   answer.id = answer._id;

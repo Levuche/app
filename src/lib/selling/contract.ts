@@ -396,6 +396,21 @@ export const pausedSeller: Schema = {
   },
 };
 
+/**
+ * token.exchange.create, 200: an org API key's session, for the sites
+ * Worker's item reads on /buy (#190). Buildbase's observed answer.
+ */
+export const tokenExchange: Schema = {
+  type: 'object',
+  required: ['sessionId', 'expiresIn'],
+  properties: {
+    sessionId: { type: 'string' },
+    expiresIn: { type: 'integer' },
+    orgId: { type: 'string' },
+    userId: { type: 'string' },
+  },
+};
+
 /** Each operation the stand-in answers, by Buildbase's operationId. */
 export const OPERATIONS = {
   'items.get': {
@@ -435,6 +450,10 @@ export const OPERATIONS = {
   'workspaces.items.list': {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/items',
     answers: { 200: workspaceItems },
+  },
+  'token.exchange.create': {
+    path: 'POST /api/v1/public/token/exchange',
+    answers: { 200: tokenExchange, 400: validationRefusal },
   },
   'marketplace.sellers.pause.create': {
     path: 'POST /api/marketplace/sellers/{id}/pause',

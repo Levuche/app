@@ -67,19 +67,23 @@ export const SECURITY_HEADERS: Record<string, string> = {
  * where a creator's uploaded fonts are served, and from nowhere else.
  */
 export function securityHeaders(app: string): Record<string, string> {
-  const origin = URL.parse(app)?.origin;
+  const parsed = URL.parse(app);
+  const origin = parsed?.origin;
   if (!origin?.startsWith('https://') && !origin?.startsWith('http://'))
     return SECURITY_HEADERS;
-  return {
-    ...SECURITY_HEADERS,
-    'Content-Security-Policy': SECURITY_HEADERS[
-      'Content-Security-Policy'
-    ].replace(
-      "style-src 'unsafe-inline'",
-      `style-src 'unsafe-inline'; font-src ${origin}`
-    ),
-  };
+  let policy = SECURITY_HEADERS['Content-Security-Policy'].replace(
+    "style-src 'unsafe-inline'",
+    `style-src 'unsafe-inline'; font-src ${origin}`
+  );
+  // Running on this computer over plain http (wrangler dev and the browser
+  // tests): Safari would move every link and form on the page to https,
+  // which nothing here answers. Live pages are always https.
+  if (parsed?.protocol === 'http:' && LOOPBACK.has(parsed.hostname))
+    policy = policy.replace('; upgrade-insecure-requests', '');
+  return { ...SECURITY_HEADERS, 'Content-Security-Policy': policy };
 }
+
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 export interface SitemapPage {
   path: string;

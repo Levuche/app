@@ -291,6 +291,33 @@ Run it locally with `npm run sites:dev` (it builds the stylesheet and the
 picture drawer first); its tests are in `sites/src/serve.test.ts`
 (`npm test`).
 
+## Buying
+
+A section on sale (#190) links to `<page>/buy/<section id>`, a checkout
+summary the Worker draws fresh every time and never keeps. It sells only
+what the live version pins: the section as published and its Put on sale
+press, at that press's price. When Buildbase's item no longer matches the
+press (a new price, a removed item), the page says it isn't on sale and
+starts no checkout. Pressing Continue to payment sends the buyer's name and
+email to Buildbase's guest checkout and on to its payment page; the
+buyer's details are never kept or logged by levuche.page.
+
+The Worker needs, per deploy:
+
+- `SELLING` set to `on`, and the kill switch and the page's pilot flag on
+  (the same switches as the app).
+- The secret `BUILDBASE_API_TOKEN` (the org key, `<orgId>:<secret>`).
+- `BUILDBASE_SERVER_URL`, when it isn't Buildbase's production API.
+- `CHECKOUT_HOSTS`: the hosts Buildbase's checkout links use, comma
+  separated. A link to any other host is never followed. Set it from a
+  checkout answer recorded in that environment, not from memory.
+- Optional `BUY_ITEM_CACHE_SECONDS` (default 60): how long an item read is
+  reused.
+- The `BUY_LIMITER` rate limit binding (in `sites/wrangler.jsonc`).
+
+Until `SELLING`, the token and `CHECKOUT_HOSTS` are set, every buy page says
+it isn't taking orders and Buildbase is never asked.
+
 ## Forms
 
 A form section (`form-section`, C7) asks the creator's own questions: short

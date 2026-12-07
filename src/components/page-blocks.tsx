@@ -1,4 +1,5 @@
 import {
+  BuyLink,
   AppBadges,
   AppleMusicEmbed,
   blockShows,
@@ -12,6 +13,7 @@ import {
   FaqList,
   FeaturedLink,
   FeaturedPack,
+  usePageWords,
   FormSection,
   GlobeIcon,
   filled,
@@ -62,6 +64,7 @@ import {
   type ReadyBlock,
 } from '@/lib/page-overlays';
 import { PRODUCT_PRICE_SHOWN } from '@/lib/selling/products';
+import { formatPrice } from '@/lib/billing';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
 /**
@@ -224,6 +227,13 @@ function drawBlock(
   }
 }
 
+/** The ids of the selling sections on sale, for visitors only. */
+const saleIds = (
+  forVisitors: boolean,
+  sales: Readonly<Record<string, SectionSale>> | undefined
+): ReadonlySet<string> =>
+  new Set(forVisitors && sales ? Object.keys(sales) : []);
+
 /**
  * A selling section in the editor, before the sale card (#189): its words
  * and picture, with the picked product's price (PRODUCT_PRICE_SHOWN), or
@@ -244,17 +254,60 @@ const notOnSale = ({
   />
 );
 
+/**
+ * The press of a section on sale: a plain link to its buy page, in the
+ * section's own words or ui's. Never carries the item's ids into the page.
+ */
+function OnSaleLink({ href, label }: { href: string; label: unknown }) {
+  const words = usePageWords('props');
+  return (
+    <BuyLink href={href} size="sm" fullWidth={false}>
+      {typeof label === 'string' && label.trim() ? label : words.takeIt}
+    </BuyLink>
+  );
+}
+
+/**
+ * A selling section on sale on a live page (#190): the price its Put on
+ * sale press confirmed, and a plain link to its buy page.
+ */
+const onSale = (
+  { [PRODUCT_PRICE_SHOWN]: _shown, ...props }: Record<string, unknown>,
+  sale: SectionSale
+) => (
+  <FeaturedPack
+    {...(props as ComponentProps<typeof FeaturedPack>)}
+    price={formatPrice(sale)}
+    action={<OnSaleLink href={sale.buyHref} label={props.buttonLabel} />}
+    headingAs="p"
+  />
+);
+
+/** A selling section's sale on a live page: its price and buy page. */
+export interface SectionSale {
+  amount: number;
+  currency: string;
+  buyHref: string;
+}
+
 /** One ready block's section, as pageBlocks and the pop-ups draw it. */
 function drawReady(
   block: ReadyBlock,
   unfinished:
     ((block: { id: string; missing: string[] }) => ReactNode) | undefined,
   forVisitors: boolean,
-  forms?: { state?: FormState | null }
+  forms?: { state?: FormState | null },
+  sales?: Readonly<Record<string, SectionSale>>
 ) {
   if (block.missing.length)
     return unfinished?.({ id: block.id, missing: block.missing });
-  if (isSellingBlock(block.type)) return notOnSale(block.props);
+  if (isSellingBlock(block.type)) {
+    const sale =
+      forVisitors && sales && Object.hasOwn(sales, block.id)
+        ? sales[block.id]
+        : null;
+    return sale ? onSale(block.props, sale) : notOnSale(block.props);
+  }
   return drawBlock(
     block.type as EditorBlockType,
     forms && block.type === 'form-section'
@@ -297,8 +350,8 @@ const inOverlayNote = (name: string, children: ReactNode) => (
  * A page's saved blocks as the grid draws them, in reading order. A block
  * that isn't filled in yet is left out, or, in the editor (`unfinished`),
  * drawn by that function instead, so the creator sees where it will go.
- * A selling section shows only in the editor for now: nothing is on sale
- * until the sale card (#189) and the buy route (#190) draw it for buyers.
+ * A selling section shows to visitors only while it's on sale (`sales`,
+ * #190), with a link to its buy page; the editor draws every one.
  * A section set to show in a sheet or pop-up (C6) is left off the page and
  * drawn by pageOverlaySheets, except in the editor, where it stays in place.
  */
@@ -309,6 +362,7 @@ export function pageBlocks(
     forVisitors = false,
     forms,
     states,
+    sales,
   }: {
     /**
      * Drawn for visitors (a live page, the private preview link), not the
@@ -328,12 +382,21 @@ export function pageBlocks(
      * editor shows every section, each marked by ui.
      */
     states?: readonly string[];
+    /**
+     * Drawn on a live page (#190): the selling sections this version was
+     * published on sale with. Any other selling section isn't drawn.
+     */
+    sales?: Readonly<Record<string, SectionSale>>;
   } = {}
 ): PageBlock[] {
-  return readyBlocks(blocks, Boolean(unfinished)).flatMap((block) => {
+  return readyBlocks(
+    blocks,
+    Boolean(unfinished),
+    saleIds(forVisitors, sales)
+  ).flatMap((block) => {
     if (block.overlay && !unfinished) return [];
     if (forVisitors && !blockShows(block.props.showWhen, states)) return [];
-    const drawn = drawReady(block, unfinished, forVisitors, forms);
+    const drawn = drawReady(block, unfinished, forVisitors, forms, sales);
     return [
       {
         id: block.id,
@@ -357,15 +420,18 @@ export function pageOverlaySheets(
     forVisitors = false,
     forms,
     states,
+    sales,
   }: {
     forVisitors?: boolean;
     /** As for pageBlocks: a form in a sheet or pop-up posts on a live page. */
     forms?: { state?: FormState | null };
     /** As for pageBlocks: the visitor's page states (C14). */
     states?: readonly string[];
+    /** As for pageBlocks: the selling sections on sale (#190). */
+    sales?: Readonly<Record<string, SectionSale>>;
   } = {}
 ): ReactNode[] {
-  const ready = readyBlocks(blocks, false).filter(
+  const ready = readyBlocks(blocks, false, saleIds(forVisitors, sales)).filter(
     (block) => !forVisitors || blockShows(block.props.showWhen, states)
   );
   return overlaySheets(ready).map(({ overlay, blocks: inside }) => (
@@ -377,7 +443,7 @@ export function pageOverlaySheets(
           data-page-block={block.id}
           className="flex min-w-0 flex-col"
         >
-          {drawReady(block, undefined, forVisitors, forms)}
+          {drawReady(block, undefined, forVisitors, forms, sales)}
         </div>
       ))}
     </SiteOverlay>
