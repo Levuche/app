@@ -72,6 +72,10 @@ place each section yourself, on a phone, a tablet and a computer
 separately. Above the preview, choose **Arrange**, then pick the screen
 under **Arrange for**.
 
+Each section is a tile that says what it holds, such as "YouTube ·
+@yourname" over "Social card", with its picture small beside the words
+when it has one, so you can tell two sections of the same kind apart.
+
 - **Move a section**: drag it. The others make room, and nothing leaves a
   gap: sections rise as far as they can.
 - **Resize it**: drag the small square in its corner. Each kind of section

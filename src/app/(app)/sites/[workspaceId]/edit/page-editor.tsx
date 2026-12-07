@@ -106,6 +106,7 @@ import { saleNote } from '@/lib/selling/sale-note';
 import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
 import { SectionPicker } from './section-picker';
+import { sectionHint } from '@/lib/arrange-hint';
 import { type AddedSection, ArrangeBoard, placeAdded } from './arrange-board';
 import { SectionSettings } from './section-settings';
 import { DesignPanel } from './design-panel';
@@ -1526,15 +1527,16 @@ export function PageEditor({
             >
               {arranging && !readOnly && frame === 'beside' ? (
                 <ArrangeBoard
-                  sections={drawn.map((shown) => ({
-                    id: shown.id,
-                    kind: shown.kind,
-                    side: shown.side,
-                    name:
-                      blockPanel(
-                        blocks.find((b) => b.id === shown.id)?.type ?? ''
-                      )?.label ?? 'Section',
-                  }))}
+                  sections={drawn.map((shown) => {
+                    const block = blocks.find((b) => b.id === shown.id);
+                    return {
+                      id: shown.id,
+                      kind: shown.kind,
+                      side: shown.side,
+                      name: blockPanel(block?.type ?? '')?.label ?? 'Section',
+                      ...sectionHint(block?.props),
+                    };
+                  })}
                   layouts={layouts}
                   screen={screen}
                   onScreen={setScreen}
