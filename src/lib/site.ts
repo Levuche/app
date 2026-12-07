@@ -22,6 +22,12 @@ export const DEV_WEBSITE_URL = 'https://dev.levuche.com';
 export const websiteUrl =
   appUrl === PRODUCTION_APP_URL ? PRODUCTION_WEBSITE_URL : DEV_WEBSITE_URL;
 
+/**
+ * The public status page (Better Stack): is the app, levuche.com or the
+ * creator pages up right now. One page for every environment.
+ */
+export const STATUS_URL = 'https://status.levuche.com';
+
 export const site = {
   name: 'Levuche',
   description: 'Build your page in your own brand and share it with one link.',

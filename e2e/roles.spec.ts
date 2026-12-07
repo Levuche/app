@@ -187,7 +187,9 @@ test('someone who leaves is told they left, not that they were taken off', async
     .getByRole('dialog')
     .getByRole('button', { name: 'Leave', exact: true })
     .click();
-  await expect(page).toHaveURL(/\/$/);
+  // Leaving sends them Home, and Home sends someone with no pages on to
+  // /new. Which URL the check catches depends on timing, so allow both.
+  await expect(page).toHaveURL(/\/(new)?$/);
 
   await page.goto(`/sites/${id}`);
   await expect(

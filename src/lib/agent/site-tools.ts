@@ -55,7 +55,7 @@ export const listShortLinks = defineMcpTool<never, AgentContext>({
   name: 'list_short_links',
   title: 'List short links and clicks',
   description:
-    'Lists a site’s short links, newest first: each one’s address under the page, where it sends visitors, its source, medium and campaign tags, and how many times it was clicked. Make one with create_short_link and change one with change_short_link; only the creator removes one, in Levuche.',
+    'Lists a site’s short links, newest first: each one’s address under the page, where it sends visitors, its source, medium and campaign tags, and how many times it was clicked. Where its clicks came from (Instagram, a QR scan…) is in get_page_stats. Make one with create_short_link and change one with change_short_link; only the creator removes one, in Levuche.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
