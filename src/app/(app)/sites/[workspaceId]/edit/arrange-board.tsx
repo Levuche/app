@@ -2,6 +2,7 @@
 
 import {
   type BlockKind,
+  type BlockSize,
   fitLayout,
   limitsFor,
   type PageLayouts,
@@ -31,7 +32,14 @@ export interface ArrangeSection {
   id: string;
   kind: BlockKind;
   side?: boolean;
+  /** Its own sizes over its kind's, in the form its settings pick (blockGridSize). */
+  size?: Partial<BlockSize>;
+  /** The kind of section, as "Social card". */
   name: string;
+  /** What this one holds, as "YouTube · @handle", to tell it from the next (#531). */
+  holds?: string;
+  /** A picture it already shows, drawn small. */
+  picture?: string;
 }
 
 const SCREEN_NAMES: Record<ArrangeScreen, string> = {
@@ -63,7 +71,12 @@ export function placesOn(
   layouts: PageLayouts,
   screen: ArrangeScreen
 ): Place[] {
-  const specs = sections.map(({ id, kind, side }) => ({ i: id, kind, side }));
+  const specs = sections.map(({ id, kind, side, size }) => ({
+    i: id,
+    kind,
+    side,
+    size,
+  }));
   const saved = layouts[screen];
   return saved
     ? fitLayout(saved, specs, screen)
@@ -103,7 +116,11 @@ export function placeAdded(
     const usual = places.find((item) => item.i === section.id);
     if (!usual) continue;
     const original = copy && places.find((item) => item.i === after);
-    const { minW, maxW, minH, maxH } = limitsFor(section.kind, screen);
+    const { minW, maxW, minH, maxH } = limitsFor(
+      section.kind,
+      screen,
+      section.size
+    );
     const size = original
       ? {
           w: Math.min(Math.max(original.w, minW), maxW),
@@ -167,8 +184,8 @@ export function ArrangeBoard({
   const places = dragged ?? placesOn(sections, layouts, screen);
   const named = new Map(sections.map((section) => [section.id, section]));
   const limits = (sectionId: string) => {
-    const kind = named.get(sectionId)?.kind ?? 'card';
-    return limitsFor(kind, screen);
+    const section = named.get(sectionId);
+    return limitsFor(section?.kind ?? 'card', screen, section?.size);
   };
   const steps = history[screen];
 
@@ -385,12 +402,43 @@ export function ArrangeBoard({
                 onPointerUp={end}
                 onPointerCancel={end}
               >
-                {/* Named by what it shows: the name, then where it is
-                    in words for screen readers, which the size stands for. */}
-                <span className="text-small max-w-full truncate font-semibold">
-                  {section.name}
-                  <span className="sr-only">
-                    {placeWords(section.name, place).slice(section.name.length)}
+                {/* What it holds, so one tile is told from the next (#531),
+                    then its kind and, for screen readers, where it is,
+                    which the size stands for. */}
+                <span className="flex w-full min-w-0 items-center gap-2">
+                  {section.picture ? (
+                    // Decoration: the words beside it say what this is.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={section.picture}
+                      alt=""
+                      data-arrange-picture
+                      draggable={false}
+                      className="rounded-tile size-7 flex-none object-cover"
+                    />
+                  ) : null}
+                  <span className="flex min-w-0 flex-col">
+                    {section.holds ? (
+                      <span
+                        data-arrange-holds
+                        className="text-small max-w-full truncate font-semibold"
+                      >
+                        {section.holds}
+                        <span className="sr-only">, </span>
+                      </span>
+                    ) : null}
+                    <span
+                      className={`text-small max-w-full truncate ${
+                        section.holds ? 'text-lv-text-2' : 'font-semibold'
+                      }`}
+                    >
+                      {section.name}
+                      <span className="sr-only">
+                        {placeWords(section.name, place).slice(
+                          section.name.length
+                        )}
+                      </span>
+                    </span>
                   </span>
                 </span>
                 <span aria-hidden className="text-lv-text-2 text-small">

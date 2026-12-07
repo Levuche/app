@@ -6,10 +6,10 @@
 // however the email goes. Only the `offline` outcome sends one: never a
 // page that wasn't live, a kept or ignored event, or a replay.
 //
-// The address is the workspace owner's (the person who made the page), or,
-// when the owner has none, the first admin's, read with the org API key
-// from Buildbase's organization API: GET /api/workspaces/{id}, which needs
-// `workspaces` read on the key's API role (docs/DEPLOY.md). The app keeps no
+// It goes to the page's owner and admins (#443, ./notice-recipients.ts),
+// read with the org API key from Buildbase's organization API when it's
+// sent: GET /api/workspaces/{id}, which needs `workspaces` and `users`
+// read on the key's API role (docs/DEPLOY.md). The app keeps no
 // emails itself. Off when BUILDBASE_API_TOKEN isn't set. Never throws, and
 // logs only the step and Buildbase's status, never an address.
 //
@@ -18,7 +18,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import { holdWords, type Takedown } from './billing-events.ts';
 import { siteAddress } from './handle.ts';
-import { ROLE } from './permissions.ts';
+import { noticeRecipients } from './notice-recipients.ts';
 import {
   type EmailConfig,
   sendTransactionalEmail,
@@ -45,60 +45,23 @@ export interface BillingEmailSettings {
   fetchFn?: typeof fetch;
 }
 
-const EMAIL = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
-
-const addressOf = (value: unknown) =>
-  typeof value === 'string' && value.length <= 254 && EMAIL.test(value.trim())
-    ? value.trim()
-    : null;
-
-/** The person a workspace row names, as an object or a bare id. */
-type Person = { _id?: unknown; email?: unknown; role?: unknown } | string;
-
 /**
- * Who to tell, from Buildbase's workspace (GET /api/workspaces/{id}): the
- * owner (`createdBy`), else the first admin with an address. Null when the
- * workspace can't be read or names no address.
+ * The first person to tell, as the team email to the owner needs: the
+ * owner, else the first admin with an address (noticeRecipients). Null
+ * when the workspace can't be read or names no address.
  */
 export async function creatorAddress(
   config: EmailConfig,
   workspaceId: string,
   fetchFn: typeof fetch = fetch
 ): Promise<string | null> {
-  let body: { createdBy?: Person | null; users?: Person[] };
-  try {
-    const response = await fetchFn(
-      `${config.serverUrl}/api/workspaces/${encodeURIComponent(workspaceId)}`,
-      {
-        headers: { authorization: `Bearer ${config.token}` },
-        signal: AbortSignal.timeout(10_000),
-      }
-    );
-    if (!response.ok) {
-      console.error('billing-email-failed', 'lookup', response.status);
-      return null;
-    }
-    body = (await response.json()) as typeof body;
-  } catch {
-    console.error('billing-email-failed', 'lookup', 'network');
-    return null;
-  }
-  const users = Array.isArray(body?.users) ? body.users : [];
-  const owner = body?.createdBy;
-  const ownerId = typeof owner === 'string' ? owner : owner?._id;
-  const ownerRow =
-    typeof owner === 'object' && owner
-      ? owner
-      : users.find((one) => typeof one === 'object' && one._id === ownerId);
-  const fromOwner =
-    typeof ownerRow === 'object' && ownerRow ? addressOf(ownerRow.email) : null;
-  if (fromOwner) return fromOwner;
-  for (const one of users)
-    if (typeof one === 'object' && one.role === ROLE.admin) {
-      const address = addressOf(one.email);
-      if (address) return address;
-    }
-  return null;
+  const [first] = await noticeRecipients(
+    config,
+    workspaceId,
+    fetchFn,
+    'billing-email-failed'
+  );
+  return first ?? null;
 }
 
 /** The email: the page's address, why it's offline, and what to do. */
@@ -163,22 +126,34 @@ export async function tellCreatorOffline(
       .bind(takedown.siteId, takedown.workspaceId)
       .first<{ handle: string }>();
     if (!page) return 'no-page';
-    const to = await creatorAddress(config, takedown.workspaceId, fetchFn);
-    if (!to) return 'no-address';
-    const sent = await sendTransactionalEmail(
+    const to = await noticeRecipients(
       config,
-      {
-        to,
-        ...offlineMessage({
-          handle: page.handle,
-          reason: takedown.reason,
-          appUrl,
-        }),
-      },
-      offlineEmailKey(takedown.eventId),
-      'billing-email-failed',
-      fetchFn
+      takedown.workspaceId,
+      fetchFn,
+      'billing-email-failed'
     );
+    if (!to.length) return 'no-address';
+    const message = offlineMessage({
+      handle: page.handle,
+      reason: takedown.reason,
+      appUrl,
+    });
+    let sent = false;
+    // The owner's key stays as it was, so a retry after this change still
+    // sends the owner nothing twice.
+    for (const [n, address] of to.entries())
+      if (
+        await sendTransactionalEmail(
+          config,
+          { to: address, ...message },
+          n
+            ? `${offlineEmailKey(takedown.eventId)}-${n}`
+            : offlineEmailKey(takedown.eventId),
+          'billing-email-failed',
+          fetchFn
+        )
+      )
+        sent = true;
     return sent ? 'sent' : 'failed';
   }
 }

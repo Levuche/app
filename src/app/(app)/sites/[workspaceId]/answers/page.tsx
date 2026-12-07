@@ -55,8 +55,8 @@ export default async function AnswersPage({ params }: Props) {
         <div className="flex max-w-2xl flex-col gap-2">
           <h1 className="text-title m-0">Answers</h1>
           <p className="text-lv-text-2 m-0">
-            What visitors send through a form on your page. Add a Form section
-            on the Page tab to ask your own questions.
+            What visitors send through a Form, Contact form or Newsletter
+            sign-up on your page. Add one on the Page tab.
           </p>
         </div>
         {answers.length ? (

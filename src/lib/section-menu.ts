@@ -66,6 +66,9 @@ const HINTS: Record<(typeof EDITOR_BLOCKS)[number], string> = {
   'faq-list': 'Questions that open to show the answer',
   'message-card': 'Message you on WhatsApp, Telegram, text or email',
   'form-section': 'Your own questions, with answers sent to you',
+  'contact-form': 'Name, email and a message, sent to you',
+  'newsletter-band': 'An email box for people who want your newsletter',
+  'local-time': 'Where you are, with the time there',
   'map-card': 'A place with its address, hours and directions',
   'qr-code': 'A code to scan, with a download button',
 };

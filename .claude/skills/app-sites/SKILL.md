@@ -31,9 +31,13 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 ## Request → page
 
 1. GET/HEAD only (else 405), except a POST with `?form=<block id>`: a
-   form section's send (C7, `sites/src/forms.ts`, docs/SITES.md "Forms").
+   form section's, contact form's or newsletter sign-up's send (C7, #513,
+   `POSTING_BLOCKS`, `sites/src/forms.ts`, docs/SITES.md "Forms"). The
+   last two have fixed boxes, checked by `checkSectionSend`, and get only
+   `action` and `status` (`visitorSendProps`): passing a form section's
+   `values`/`problems` to them would land on their root as attributes.
    It's checked with ui's `checkFormAnswers`, kept in `form_answers`, then
-   emailed to the page's admins (Buildbase, the optional secret
+   emailed to the page's owner and admins (`noticeRecipients`, #443; Buildbase, the optional secret
    `BUILDBASE_API_TOKEN`) and posted to its webhook through `waitUntil`.
    A good send gets 303 to `?sent=<block id>` (drawn fresh, `no-store`);
    problems redraw the page with 422; the `FORM_LIMITER` binding and 100
@@ -472,9 +476,12 @@ layouts, preview })` inside `CreatorTheme`.
   credit line, never removable.
 - `legal-note.tsx`: `FormPrivacyNote` goes right under any form or
   newsletter sign-up, `CheckoutTermsNote` just above a buy button
-  (PackCheckout's `consent` slot sits there). Not drawn anywhere yet: no
-  form or shop block is offered and live pages run no forms. Wire them in
-  when such a block is added.
+  (PackCheckout's `consent` slot sits there). Not drawn anywhere yet, though
+  the form section, contact form and newsletter sign-up are offered and
+  post on live pages. Wire them in together, for all three.
+- A newsletter sign-up shown as a tile keeps its form in a `<details>`
+  with no script; on the `?sent=` page that box is closed again, so the
+  visitor's "Thanks" sits inside it (ui has no prop to open it yet).
 - The privacy reminder (editor, Publish, `publish_site`'s
   `privacy_reminder`) uses `detailsKind(block)` (ui registry: `onSubmit` =
   collects details, `sellState`/`renderBuy` or a selling form = can sell).
@@ -570,6 +577,17 @@ page starts using classes from a new app component, add that file to the
   new version, not the same address read twice.
 
 ## Pitfalls
+
+- The app's root layout loads Buildbase (tags, cookie banner, referral),
+  New Relic and the WebMCP tools on every page. A page of the app that
+  shows a creator's page to visitors (`/draft/<token>`, a showcase's
+  `/showcase/<token>`, #565) must start with a path in
+  `src/lib/private-paths.ts`, which turns all three off, and get its
+  `noindex`, `no-store` and `no-referrer` headers in `next.config.ts`.
+  `e2e/showcase.spec.ts` checks no request reaches Buildbase from one.
+- A showcase page (docs/SITES.md "Showcase pages") is never public before
+  it's claimed: `siteStore.publish` and `setPreview` refuse it in SQL, so
+  any new way to make a page live must check `showcase_for IS NULL` too.
 
 - Cloudflare Web Analytics on the `levuche.page` zone injects
   `static.cloudflareinsights.com/beacon.min.js` into every page, which the

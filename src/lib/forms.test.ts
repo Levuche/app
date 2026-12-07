@@ -6,7 +6,6 @@ import '../test/load-ui.ts';
 
 const ui = await import('@levuche/ui');
 const {
-  adminEmails,
   formAction,
   formBlockId,
   formEmail,
@@ -161,7 +160,7 @@ test('a webhook is only an https address on the open web, and no redirect is fol
   );
 });
 
-test('the email goes to the page’s admins only, read with the org key', async () => {
+test('an answer is emailed to each address, once per retry', async () => {
   const config = {
     serverUrl: 'https://api.example.com',
     token: 'org:secret',
@@ -170,48 +169,29 @@ test('the email goes to the page’s admins only, read with the org key', async 
   const asked: { url: string; init?: RequestInit }[] = [];
   const fetchFn = (async (url: string, init?: RequestInit) => {
     asked.push({ url, init });
-    if (url.includes('/users'))
-      return Response.json({
-        docs: [
-          { role: 'admin', user: { email: 'owner@example.com' } },
-          { role: 'viewer', user: { email: 'viewer@example.com' } },
-          { role: 'admin', deleted: true, user: { email: 'gone@example.com' } },
-          { role: 'admin', user: { email: 'owner@example.com' } },
-        ],
-      });
     return new Response(null, { status: 202 });
   }) as unknown as typeof fetch;
-  const to = await adminEmails(config, 'ws1', fetchFn);
-  assert.deepEqual(to, ['owner@example.com']);
-  assert.equal(
-    asked[0].url,
-    'https://api.example.com/api/workspaces/ws1/users?limit=50'
-  );
-  assert.equal(
-    (asked[0].init?.headers as Record<string, string>).authorization,
-    'Bearer org:secret'
-  );
   assert.equal(
     await sendFormEmail(
       config,
-      to,
+      ['owner@example.com', 'admin@example.com'],
       { subject: 's', text: 't' },
       'form-a1',
       fetchFn
     ),
     true
   );
-  const send = asked[1];
-  assert.equal(send.url, 'https://api.example.com/api/v1/server/emails/send');
   assert.equal(
-    (send.init?.headers as Record<string, string>)['idempotency-key'],
-    'form-a1-0'
+    asked[0].url,
+    'https://api.example.com/api/v1/server/emails/send'
   );
-  assert.deepEqual(JSON.parse(String(send.init?.body)).to, {
-    email: 'owner@example.com',
+  assert.deepEqual(
+    asked.map(
+      (one) => (one.init?.headers as Record<string, string>)['idempotency-key']
+    ),
+    ['form-a1-0', 'form-a1-1']
+  );
+  assert.deepEqual(JSON.parse(String(asked[1].init?.body)).to, {
+    email: 'admin@example.com',
   });
-  // Buildbase out of reach: no one to email, and nothing thrown.
-  const down = (async () =>
-    new Response(null, { status: 503 })) as unknown as typeof fetch;
-  assert.deepEqual(await adminEmails(config, 'ws1', down), []);
 });

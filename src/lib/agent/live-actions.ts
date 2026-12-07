@@ -67,6 +67,12 @@ async function publishable(actor: Actor, env: ActionEnv, siteId: unknown) {
       'The Levuche team paused this page after a report, so it can’t be published. The creator can ask them to look again in Levuche.',
       { code: 'not_now' }
     );
+  // A showcase (#565) is never public before it's claimed.
+  if (site.showcaseFor)
+    throw new McpToolError(
+      'This page is a showcase the Levuche team made for a creator: it stays unpublished, with no private link, until the creator claims it.',
+      { code: 'not_now' }
+    );
   if (!access.paid) throw needsBuying();
   const draft = await store.draft(site.id);
   if (!draft)

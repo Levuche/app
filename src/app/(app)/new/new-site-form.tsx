@@ -19,6 +19,20 @@ const around = addressAround();
 const tile =
   'border-lv-border bg-lv-card rounded-tile peer-checked:border-lv-primary peer-focus-visible:outline-lv-primary flex h-full cursor-pointer flex-col gap-2 border-2 p-3 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2';
 
+/** How a page can start from an example (#582). */
+const EXAMPLE_START_CHOICES = [
+  {
+    id: 'copy',
+    label: 'A copy of the example',
+    hint: 'Its sections with their sample words and pictures, in its look, to change to your own.',
+  },
+  {
+    id: 'look',
+    label: 'Its look only',
+    hint: 'Its colours, fonts and background, with the usual first sections, empty for you to fill in.',
+  },
+] as const;
+
 /** A small drawing of each kind of block a starting layout opens with. */
 function Sketch({ blocks }: { blocks: readonly string[] }) {
   const bar = 'bg-lv-border block rounded-full';
@@ -181,7 +195,37 @@ export function NewSiteForm({
           </div>
         )}
       </div>
-      {/* An example decides the sections, so it has no layout to pick. */}
+      {/* From an example, they pick a copy of it or its look only (#582);
+          the example decides the sections, so there's no layout to pick. */}
+      {example && (
+        <fieldset
+          className="m-0 flex flex-col gap-2 border-0 p-0"
+          data-example-start
+        >
+          <legend className="mb-2 p-0 font-semibold">Start with</legend>
+          {EXAMPLE_START_CHOICES.map((choice) => (
+            <label key={choice.id} className="relative">
+              <input
+                type="radio"
+                name="start"
+                value={choice.id}
+                defaultChecked={(state.start ?? 'copy') === choice.id}
+                aria-describedby={`${id}-start-${choice.id}`}
+                className="peer sr-only"
+              />
+              <span className={tile}>
+                <span className="font-semibold">{choice.label}</span>
+                <span
+                  id={`${id}-start-${choice.id}`}
+                  className="text-lv-text-2 text-small"
+                >
+                  {choice.hint}
+                </span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       {!example && (
         <fieldset
           className="m-0 flex flex-col gap-2 border-0 p-0"

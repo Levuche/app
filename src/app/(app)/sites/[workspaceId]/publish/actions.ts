@@ -102,6 +102,8 @@ export const publishSite = siteAction(
             }),
           })
         : null;
+    // A showcase (#565) is never public before it's claimed.
+    if (site.showcaseFor) done(workspaceId, 'showcase');
     const refused = selling ? sellingRefusal(selling.check) : null;
     if (refused) done(workspaceId, refused);
     if (!paid) done(workspaceId, 'needs-buying');
@@ -171,6 +173,8 @@ export const setPreviewLink = siteAction(
   async (access, form: FormData) => {
     const { workspaceId, site, store } = await publishing(access, form);
     const on = form.get('on') === 'true';
+    // A showcase (#565) is seen only at its share links, with its banner.
+    if (on && site.showcaseFor) done(workspaceId, 'showcase', 'versions');
     await store.setPreview(site.id, on);
     done(workspaceId, on ? 'preview-on' : 'preview-off', 'versions');
   }

@@ -30,6 +30,9 @@ const COMPONENTS: Record<string, unknown> = {
   // With the collection (C8) and form (C7) sections in the app.
   collection: ui.Collection,
   'form-section': ui.FormSection,
+  // With the contact form and newsletter sign-up (#513).
+  'contact-form': ui.ContactForm,
+  'newsletter-band': ui.NewsletterBand,
 };
 
 const SAMPLE: Record<string, Record<string, unknown>> = {
@@ -41,6 +44,8 @@ const SAMPLE: Record<string, Record<string, unknown>> = {
   'membership-card': { price: '$49', perks: ['All guides'] },
   collection: { items: [{ title: 'Notion starter guide' }] },
   'form-section': { fields: [{ label: 'Your name' }] },
+  'contact-form': {},
+  'newsletter-band': {},
 };
 
 /** A section as the page draws it, from what's saved, as HTML. */

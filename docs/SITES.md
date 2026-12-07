@@ -136,8 +136,9 @@ one endpoint for every Buildbase event the app handles (the buyer receipt,
   `<handle>.levuche.page` is offline", the reason in `holdWords`' words,
   that nothing is lost, and to buy it again from Home and choose Put back
   online, with a link to the app. No amounts or ids. It goes to the
-  workspace owner (`createdBy`), or the first admin when the owner has no
-  address, read with `BUILDBASE_API_TOKEN` from Buildbase's
+  page's owner and admins (#443, `noticeRecipients` in
+  `src/lib/notice-recipients.ts`, the owner's with the old key and each
+  admin's with `-<n>` after it), read with `BUILDBASE_API_TOKEN` from Buildbase's
   `GET /api/workspaces/{id}` (its role needs `workspaces` read,
   [DEPLOY.md](DEPLOY.md)); the app stores no emails. It's sent through
   the transactional email API (`sendTransactionalEmail`, shared with the
@@ -350,6 +351,15 @@ browser checks required questions, emails and lengths, and outlines what's
 missing, before it sends. The CSP allows `form-action 'self'` and nothing
 else.
 
+A contact form (`contact-form`: name, email, message) and a newsletter
+sign-up (`newsletter-band`: an email) post the same way (#513,
+`POSTING_BLOCKS` and `visitorSendProps` in `src/lib/forms.ts`). Their
+boxes are fixed, so the Worker checks them with `checkSectionSend`
+(`sites/src/forms.ts`), keeps them as answers labelled Name, Email and
+Message (or "Newsletter sign-up") and emails the owner and admins; they have no
+webhook, next link or page state, and a problem redraws them with only
+`status: 'error'`.
+
 The sites Worker takes the one POST a site has, `?form=<block id>` on a
 live page (`sites/src/forms.ts`):
 
@@ -368,9 +378,10 @@ live page (`sites/src/forms.ts`):
   the live version and the checked answers. No IP, user agent or cookie.
   Rows go with the site when it's purged.
 - **Passed on.** After the visitor has their answer (`waitUntil`), the
-  answer is emailed to the page's admins and posted to the form's webhook,
-  as the form's "Where answers go" asks. The email reads the workspace's
-  admins from Buildbase and sends through its transactional email API, with
+  answer is emailed to the page's owner and admins and posted to the form's
+  webhook, as the form's "Where answers go" asks. The email reads them from
+  Buildbase's `GET /api/workspaces/{id}` when it's sent (`noticeRecipients`,
+  #443) and sends through its transactional email API, with
   the Worker secret `BUILDBASE_API_TOKEN` (an org API key, `<orgId>:<secret>`,
   whose role may read `workspaces` and `users` and create
   `emails_api_sends`). Unset, answers are kept and posted to the webhook,
@@ -626,6 +637,49 @@ editors (viewers see it with nothing to change). The rules are in
   any page that isn't live. Every `<`, `>` and `&` in it is written as a
   `\u` escape, so a creator's words can't end the element. Products and
   offers come with selling (#183).
+
+## Showcase pages
+
+A showcase (#565, plan #564) is a page the Levuche team makes for a creator
+who hasn't signed up, from what they show in public, to show them before
+they claim it (claiming is #566). Rules in `src/lib/showcase.ts`, data in
+`src/lib/showcase-store.ts` (migration `0026_showcases.sql`), the team's
+screen at `/staff/showcases`.
+
+- **Made by the team only.** A team member makes the page from their own
+  account as usual, with the creator's handle as its address, and doesn't
+  publish it. On `/staff/showcases` they give the page's address and the
+  creator's Instagram account (`@name` or the profile link) and press
+  **Make it a showcase**. Only a page that has never been published can be
+  one. It ends 30 days later (#569 takes it down then).
+- **Never public before the claim.** It can't be published (the Publish
+  action, `siteStore.publish` in SQL and agents' `publish_site` all
+  refuse), its private preview link is turned off and can't come back
+  (`setPreview`, agents' `set_preview_link`), so its address on
+  levuche.page shows nothing while the handle stays held.
+- **Share links.** **Share: make a new link** on its row makes
+  `/showcase/<token>` on the app, working for 24 hours, shown once on the
+  screen and never put in an address. Each press makes another; older
+  links end on their own time. Only the token's SHA-256 is kept
+  (`showcase_links`). Every link stops at once when the page is made
+  ordinary again, ends, is paused or is deleted.
+- **What a visitor sees.** The draft's home page, with a sticky banner:
+  "Preview only", "Made by Levuche as a preview for @name on Instagram.",
+  "Not run by them, and not live…", and how to claim it. Forms, Save
+  contact, message buttons and selling sections are left out
+  (`leftOutOfShowcase`, plus `isSellingBlock`); the staff row names any the
+  draft holds. No policy pages.
+- **Nothing tracks or leaks.** The share link (like `/draft/<token>`) is a
+  private path (`src/lib/private-paths.ts`): no Buildbase provider, so no
+  tags, cookie banner, referral or sign-in calls; no New Relic; no WebMCP
+  tools. Headers (`next.config.ts`): `X-Robots-Tag: noindex, nofollow,
+noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
+  `Referrer-Policy: no-referrer`; the same in meta tags. The title is
+  "Page preview", naming nobody, so a link preview in a chat says nothing.
+  It isn't in the app's sitemap and the app's robots.txt lets crawlers in
+  nowhere but the agent files. Views aren't counted.
+- **Made ordinary again** (after a claim, or by mistake): the page publishes
+  like any other.
 
 ## Reports and pauses
 

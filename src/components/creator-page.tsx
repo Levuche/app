@@ -129,7 +129,12 @@ function BesideGrid({
     ...block,
     sticky: block.sticky ?? isSideBlock(block),
   }));
-  const specs = blocks.map(({ id, kind, side }) => ({ i: id, kind, side }));
+  const specs = blocks.map(({ id, kind, side, size }) => ({
+    i: id,
+    kind,
+    side,
+    size,
+  }));
   return (
     <SiteGrid
       {...(preview

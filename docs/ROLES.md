@@ -37,7 +37,10 @@ One matrix for every page; no per-page changes.
 | Page     | Edit sections, design, brand, policies, short links, sharing, search, tag links, more pages; add a selling section to the draft; ask the team to look again           |   ✓   |   ✓   |   ✓    |        | `app:site:edit`                 |
 | Page     | Publish, roll back, schedule a publish, private preview link on, renew, off                                                                                           |   ✓   |   ✓   |   ✓    |        | `app:site:publish`              |
 | Page     | Fonts for headings and words, a text size, a font file uploaded (Design tab, Style, agents' `set_design` and `upload_font`)                                           |   ✓   |   ✓   |   ✓    |        | `app:site:edit`                 |
+| Page     | Use an example page: replace the home page with it, take its look only, or add its sections (overview's Ideas for your page, #581)                                    |   ✓   |   ✓   |   ✓    |        | `app:site:edit`                 |
+| Page     | Arrange a page's sections on a screen (the editor's Arrange, agents' `arrange_sections`); read the arrangement (`get_page`: anyone who may see the draft)             |   ✓   |   ✓   |   ✓    |        | `app:site:edit`                 |
 | Page     | Open an uploaded font file at `/fonts/<id>`: public, with an unguessable address, as live pages load it                                                               |   ✓   |   ✓   |   ✓    |   ✓    | none (public, as pictures)      |
+| Page     | Open a showcase page at one of its share links (`/showcase/<token>`, #565): anyone with a link under 24 hours old, signed in or not                                   |   ✓   |   ✓   |   ✓    |   ✓    | none (public, the token)        |
 | Page     | Name and picture                                                                                                                                                      |   ✓   |   ✓   |        |        | `workspace:settings:edit`       |
 | Page     | Address, own domain, take down and put back, read-only API keys                                                                                                       |   ✓   |   ✓   |        |        | `app:site:manage`               |
 | Page     | Delete, bring back                                                                                                                                                    |   ✓   |       |        |        | owner (`isOwner`)               |
@@ -58,10 +61,27 @@ One matrix for every page; no per-page changes.
 | Team     | Leave the page                                                                                                                                                        |       |   ✓   |   ✓    |   ✓    | membership, not the owner       |
 | Agents   | Connect an AI agent: it works with its person's role, never more; buying always asks                                                                                  |   ✓   |   ✓   |   ✓    |   ✓    | the person's permissions        |
 
-Notices follow the same lines (#443): money and audience notices go to the
-owner and admins only.
+A **showcase page** (#565, [SITES.md](SITES.md#showcase-pages)) is one the
+Levuche team made for a creator who hasn't claimed it. While it is one,
+nobody publishes it or turns on its private preview link, whatever their
+role: the server and agents refuse. Making a page a showcase, sharing it
+and making it ordinary again aren't page actions: only the Levuche team
+does them, on `/staff/showcases`, checked by `requireStaff` on every
+action (the `STAFF_USER_IDS` list; the plan is that the team is the
+Buildbase console's owners and admins, #577). Everyone else gets "not
+found" there.
 
-Form answers (C7) are audience: the Answers tab shows editors and viewers
+Notices follow the same lines (#443): money and audience notices go to the
+owner and admins only. Every such email reads its people with one helper,
+`noticeRecipients` (`src/lib/notice-recipients.ts`): the owner, then each
+admin, from Buildbase's members and roles when it's sent and never stored,
+so a removed admin gets the next one no more, and an editor or viewer never
+does. Today that's a form's, contact form's or sign-up's answer and a page
+taken offline over its payment. The email that someone left the team goes
+to the owner alone (#441).
+
+Form answers (C7) are audience, and so is what a Contact form or a
+Newsletter sign-up takes (#513), which is kept and shown as answers: the Answers tab shows editors and viewers
 one line saying who can, `list_form_answers` refuses them, and a form's
 webhook is set or changed only with `app:audience:manage` (editors build
 the form and its questions with `app:site:edit`). Each answer's email goes

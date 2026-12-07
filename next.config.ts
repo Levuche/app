@@ -221,6 +221,19 @@ const nextConfig: NextConfig = {
         source: '/',
         headers: [{ key: 'Link', value: DISCOVERY_LINK_HEADER }],
       },
+      // Showcase share links (#565): as the draft preview, and no archive
+      // or snippet anywhere a crawler sees one anyway.
+      {
+        source: '/showcase/:token',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow, noarchive, nosnippet, noimageindex',
+          },
+          { key: 'Cache-Control', value: 'private, no-store' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
+      },
       // Private draft previews (#21): never indexed or kept by a cache.
       {
         source: '/draft/:token',
