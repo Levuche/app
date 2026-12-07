@@ -59,7 +59,8 @@ One matrix for every page; no per-page changes.
 Notices follow the same lines (#443): money and audience notices go to the
 owner and admins only.
 
-Form answers (C7) are audience: the Answers tab shows editors and viewers
+Form answers (C7) are audience, and so is what a Contact form or a
+Newsletter sign-up takes (#513), which is kept and shown as answers: the Answers tab shows editors and viewers
 one line saying who can, `list_form_answers` refuses them, and a form's
 webhook is set or changed only with `app:audience:manage` (editors build
 the form and its questions with `app:site:edit`). Each answer's email goes

@@ -302,6 +302,15 @@ browser checks required questions, emails and lengths, and outlines what's
 missing, before it sends. The CSP allows `form-action 'self'` and nothing
 else.
 
+A contact form (`contact-form`: name, email, message) and a newsletter
+sign-up (`newsletter-band`: an email) post the same way (#513,
+`POSTING_BLOCKS` and `visitorSendProps` in `src/lib/forms.ts`). Their
+boxes are fixed, so the Worker checks them with `checkSectionSend`
+(`sites/src/forms.ts`), keeps them as answers labelled Name, Email and
+Message (or "Newsletter sign-up") and emails the admins; they have no
+webhook, next link or page state, and a problem redraws them with only
+`status: 'error'`.
+
 The sites Worker takes the one POST a site has, `?form=<block id>` on a
 live page (`sites/src/forms.ts`):
 

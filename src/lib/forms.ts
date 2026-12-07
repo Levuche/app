@@ -1,7 +1,8 @@
 /*
- * Forms on a live page (C7): a form section (@levuche/ui's FormSection)
- * posts the visitor's answers to its own page, `?form=<block id>`, as plain
- * HTML, since a live page runs no script. The sites Worker checks them with
+ * Forms on a live page (C7): a form section (@levuche/ui's FormSection), a
+ * contact form and a newsletter sign-up (#513) post what the visitor typed
+ * to their own page, `?form=<block id>`, as plain HTML, since a live page
+ * runs no script. The sites Worker checks them with
  * ui's checkFormAnswers, keeps them here (form_answers, migration 0020),
  * emails them to the page's admins and posts them to the form's webhook
  * (sites/src/forms.ts). The creator reads them in the app and through the
@@ -65,6 +66,21 @@ export function formBlockId(url: URL, name = FORM_QUERY): string | null {
   return id && BLOCK_ID.test(id) ? id : null;
 }
 
+/**
+ * The sections that post to their own page on a live page: a form section
+ * asks the creator's own questions; a contact form (name, email and a
+ * message) and a newsletter sign-up (an email) ask fixed ones (#513). All
+ * three are kept as answers and passed on the same way.
+ */
+export const POSTING_BLOCKS = [
+  'form-section',
+  'contact-form',
+  'newsletter-band',
+] as const;
+
+export const isPostingBlock = (type: string) =>
+  (POSTING_BLOCKS as readonly string[]).includes(type);
+
 /** How a form section is drawn on the page a visitor sees after sending. */
 export interface FormState {
   blockId: string;
@@ -88,6 +104,25 @@ export function visitorFormProps(blockId: string, state?: FormState | null) {
           ...(mine.problems ? { problems: mine.problems } : {}),
         }
       : {}),
+  };
+}
+
+/**
+ * The props a live page adds to any section that posts (POSTING_BLOCKS):
+ * a form section's as visitorFormProps; a contact form and a newsletter
+ * sign-up take only where to post and how it went, since they draw no
+ * line beside each box.
+ */
+export function visitorSendProps(
+  type: string,
+  blockId: string,
+  state?: FormState | null
+) {
+  const props = visitorFormProps(blockId, state);
+  if (type === 'form-section') return props;
+  return {
+    action: props.action,
+    ...('status' in props ? { status: props.status } : {}),
   };
 }
 

@@ -370,9 +370,9 @@ test('the Add sidebar finds sections by group and by search', async ({
   const sections = sheet.locator('[data-section]');
 
   // Every section, under its group's heading, each with room for a picture:
-  // 25 to add and 30 locked in paid packs.
-  await expect(count).toHaveText('55 sections');
-  await expect(sections).toHaveCount(55);
+  // 28 to add and 30 locked in paid packs.
+  await expect(count).toHaveText('58 sections');
+  await expect(sections).toHaveCount(58);
   await expect(sheet.locator('[data-section-locked]')).toHaveCount(30);
   await expect(sheet.getByRole('heading', { name: 'Trust' })).toBeVisible();
   await expect(
@@ -410,7 +410,7 @@ test('the Add sidebar finds sections by group and by search', async ({
     .getByRole('button', { name: 'Add a section', exact: true })
     .click();
   await expect(sheet.getByLabel('Find a section')).toHaveValue('');
-  await expect(count).toHaveText('55 sections');
+  await expect(count).toHaveText('58 sections');
 
   // A locked section says which pack holds it and where to buy it (the
   // stand-in offers every pack, #196), and adds nothing yet.

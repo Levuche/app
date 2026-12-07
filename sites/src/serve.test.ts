@@ -1739,19 +1739,23 @@ test('a visitor from a country with pings off gets a page with none, kept apart 
 });
 
 /** A live site whose home page has a form section, and that section's id. */
-async function formSite(handle: string, props: Record<string, unknown>) {
+async function formSite(
+  handle: string,
+  props: Record<string, unknown>,
+  type = 'form-section'
+) {
   const store = siteStore(env.DB, { workspaceId: `ws-${handle}` });
   const site = await store.create(handle, [
     ...starterBlocks(handle),
-    { type: 'form-section', props },
+    { type, props },
   ]);
   assert.ok(site);
   assert.equal(await store.publish(site.id, 'user-1', null), 1);
   const row = await env.DB.prepare(
     `SELECT b.id FROM blocks b JOIN pages p ON p.id = b.page_id
-     WHERE p.site_id = ?1 AND b.type = 'form-section'`
+     WHERE p.site_id = ?1 AND b.type = ?2`
   )
-    .bind(site.id)
+    .bind(site.id, type)
     .first<{ id: string }>();
   assert.ok(row);
   return { siteId: site.id, blockId: row.id };
@@ -1839,6 +1843,55 @@ test('a form send is checked, kept and sent on to the thank-you', async () => {
   assert.match(await thanks.text(), new RegExp(`form=${blockId}:sent`));
   const plain = await get('https://formsam.levuche.page/', {}, cache);
   assert.doesNotMatch(await plain.text(), /form=/);
+});
+
+test('a contact form and a newsletter sign-up post like a form (#513)', async () => {
+  const contact = await formSite('contactsam', {}, 'contact-form');
+  const sent = await send(
+    `https://contactsam.levuche.page/?form=${contact.blockId}`,
+    {
+      name: ' Asha ',
+      email: 'asha@example.com',
+      message: 'Can we talk?',
+      website: '',
+    }
+  );
+  assert.equal(sent.status, 303);
+  assert.equal(
+    sent.headers.get('Location'),
+    `https://contactsam.levuche.page/?sent=${contact.blockId}`
+  );
+  assert.deepEqual(JSON.parse((await answersOf(contact.siteId))[0].answers), [
+    { label: 'Name', type: 'text', value: 'Asha' },
+    { label: 'Email', type: 'email', value: 'asha@example.com' },
+    { label: 'Message', type: 'longText', value: 'Can we talk?' },
+  ]);
+
+  // A wrong email or a message over its length is drawn again, with only
+  // how it went: these sections draw no line beside each box.
+  const bad = await send(
+    `https://contactsam.levuche.page/?form=${contact.blockId}`,
+    { name: 'Asha', email: 'asha@', message: 'x'.repeat(2001) }
+  );
+  assert.equal(bad.status, 422);
+  const again = await bad.text();
+  assert.match(again, new RegExp(`form=${contact.blockId}:error`));
+  assert.doesNotMatch(again, /values=|problems=/);
+  assert.equal((await answersOf(contact.siteId)).length, 1);
+
+  const band = await formSite(
+    'newssam',
+    { title: 'My letter' },
+    'newsletter-band'
+  );
+  const joined = await send(
+    `https://newssam.levuche.page/?form=${band.blockId}`,
+    { email: 'Asha@Example.com' }
+  );
+  assert.equal(joined.status, 303);
+  const [kept] = await answersOf(band.siteId);
+  assert.equal(JSON.parse(kept.answers)[0].label, 'Newsletter sign-up');
+  assert.equal(JSON.parse(kept.answers)[0].type, 'email');
 });
 
 test('a send with problems draws the form again, and keeps nothing', async () => {

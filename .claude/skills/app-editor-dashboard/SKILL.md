@@ -753,15 +753,17 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   isn't on the panel, since the sale card picks it; a save keeps it, and
   `sellsProduct` counts a collection with one as selling (B4, any depth,
   `selling/product-link.ts`). `collection.test.ts` checks both.
-- Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (25, in panel
-  order) are the "Add a section" sidebar. `src/lib/section-menu.ts` gives
+- Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (28, in panel
+  order; Contact form, Newsletter sign-up and Local time joined in #513) are the "Add a section" sidebar. `src/lib/section-menu.ts` gives
   each its line (`HINTS`, creators' words) and group (ui's registry
   `group`, named in `SECTION_GROUPS`: Profile, Links, Offers, Pictures and
   video, Text, Trust, Contact, Places and codes), and `findSections` (word
   starts, names first, `searchWords` from help). Only blocks that draw the
   same on a live page, which runs no script: `section-menu.test.ts` fails
   for one that is `client`, needs fetched data or a form, or has a needed
-  setting the panel can't show. `no-script-sections.test.ts` (#254) draws
+  setting the panel can't show. A `client` block passes only when listed
+  in its `CLIENT_WITHOUT_SCRIPT` and without ui's `needsScript` (Local
+  time: its place with no script, the clock once hydrated). `no-script-sections.test.ts` (#254) draws
   every block the editor can add (`OFFERED_BLOCKS`: Add, Paste and
   agents) with `renderToStaticMarkup`, with its least settings, every
   setting, and each choice and toggle in turn (samples after ui's

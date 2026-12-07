@@ -20,6 +20,7 @@ const {
   shownGroups,
 } = await import('./section-menu.ts');
 const { isEditorBlock } = await import('./blocks.ts');
+const { isPostingBlock } = await import('./forms.ts');
 
 test('the panel offers every section once, named, explained and grouped', () => {
   assert.deepEqual(
@@ -45,21 +46,31 @@ test('the panel offers every section once, named, explained and grouped', () => 
   assert.equal(SECTION_CHOICES[0].type, 'creator-header');
 });
 
+/** Client sections that work on a live page with no script (ui#149). */
+const CLIENT_WITHOUT_SCRIPT: readonly string[] = ['local-time'];
+
 test('every section in the panel can be filled in there and needs nothing fetched', () => {
   // How each one draws on a live page, which runs no script, is
   // no-script-sections.test.ts (#254).
   for (const type of EDITOR_BLOCKS) {
     const info = ui.blockInfo(type);
     assert.ok(info, type);
-    assert.equal(info.client, false, `${type} needs the browser`);
+    // A client section only when it draws a whole no-script form of
+    // itself first (ui#149): Local time shows its place until the page
+    // runs a script, then the clock.
+    assert.ok(
+      !info.client ||
+        (CLIENT_WITHOUT_SCRIPT.includes(type) && !info.needsScript),
+      `${type} needs the browser`
+    );
     // Nothing the app would have to fetch or send for it. (Selling cards
     // take a buy button from the app, and without one link to `href`.)
-    // A form section is the exception: the live page gives it where to
-    // post, the sites Worker (C7, src/lib/forms.ts).
+    // A section that posts is the exception: the live page gives it where
+    // to post, the sites Worker (C7, #513, src/lib/forms.ts).
     for (const prop of ['data', 'onSubmit', 'action'])
       assert.ok(
         !info.appOnly.includes(prop) ||
-          (type === 'form-section' && prop !== 'data'),
+          (isPostingBlock(type) && prop !== 'data'),
         `${type} needs ${prop}`
       );
     // Every needed setting can be filled in on the panel.

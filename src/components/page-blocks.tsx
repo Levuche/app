@@ -6,6 +6,7 @@ import {
   BookingEmbed,
   CalendarEmbed,
   Collection,
+  ContactForm,
   CreatorHeader,
   DeezerEmbed,
   EmailIcon,
@@ -21,10 +22,12 @@ import {
   LinkChip,
   LinkEmbed,
   LinkList,
+  LocalTime,
   LogoTile,
   MapCard,
   MembershipCard,
   MessageCard,
+  NewsletterBand,
   QrCode,
   QuoteBlock,
   SaveContact,
@@ -54,7 +57,7 @@ import {
   type EditorBlockType,
 } from '@/lib/blocks';
 import type { Block } from '@/lib/db';
-import { visitorFormProps, type FormState } from '@/lib/forms';
+import { isPostingBlock, visitorSendProps, type FormState } from '@/lib/forms';
 import { linkRowHref } from '@/lib/link-rows';
 import {
   overlaySheets,
@@ -107,6 +110,9 @@ const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
   'faq-list': FaqList,
   'message-card': MessageCard,
   'form-section': FormSection,
+  'contact-form': ContactForm,
+  'newsletter-band': NewsletterBand,
+  'local-time': LocalTime,
   'map-card': MapCard,
   'qr-code': QrCode,
   'youtube-video': YouTubeVideo,
@@ -249,8 +255,11 @@ function drawReady(
   if (isSellingBlock(block.type)) return notOnSale(block.props);
   return drawBlock(
     block.type as EditorBlockType,
-    forms && block.type === 'form-section'
-      ? { ...block.props, ...visitorFormProps(block.id, forms.state) }
+    forms && isPostingBlock(block.type)
+      ? {
+          ...block.props,
+          ...visitorSendProps(block.type, block.id, forms.state),
+        }
       : block.props,
     Boolean(unfinished),
     forVisitors
@@ -308,8 +317,9 @@ export function pageBlocks(
      */
     forVisitors?: boolean;
     /**
-     * Drawn on a live page, where a form section posts to the sites Worker
-     * (C7): each one gets its address, and the one just sent its state.
+     * Drawn on a live page, where a form section, contact form or
+     * newsletter sign-up posts to the sites Worker (C7, #513): each one
+     * gets its address, and the one just sent its state.
      * Left out (the editor, previews, the private link), a form sends
      * nowhere.
      */

@@ -1,5 +1,6 @@
-// A form section's send on a live page (C7): the visitor's answers, posted
-// as plain HTML to the page itself (`?form=<block id>`). Checked here with
+// A form section's send on a live page (C7), or a contact form's or
+// newsletter sign-up's (#513): what the visitor typed, posted as plain HTML
+// to the page itself (`?form=<block id>`). Checked here with
 // the same function the section's own rules come from (@levuche/ui's
 // checkFormAnswers), since the browser's checks can be skipped, then kept
 // in form_answers and passed on to the creator after the visitor has their
@@ -8,9 +9,14 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import {
   checkFormAnswers,
+  cleanEmail,
   cleanFormSendTo,
+  filled,
+  FORM_SHORT_MAX,
+  FORM_TRAP,
   formNextHref,
   type FormAnswer,
+  type FormAnswerProblem,
 } from '@levuche/ui';
 import type { SiteSnapshot } from '../../src/lib/db.ts';
 import { readyProps } from '../../src/lib/blocks.ts';
@@ -19,6 +25,7 @@ import {
   ANSWERS_PER_HOUR,
   formEmail,
   formWebhookBody,
+  isPostingBlock,
   MAX_FORM_BYTES,
   noteDelivery,
   postFormWebhook,
@@ -125,6 +132,77 @@ function sentValues(fields: unknown, data: FormData) {
   return values;
 }
 
+/** A contact form's longest message unless the creator set one. */
+const CONTACT_MESSAGE_MAX = 2000;
+/** The longest a creator may let a contact form's message be (ui). */
+const CONTACT_MESSAGE_CAP = 10000;
+
+/** One sent box, trimmed, or '' when it wasn't sent. */
+const sentText = (data: FormData, name: string) => {
+  const value = data.get(name);
+  return typeof value === 'string' ? value.trim() : '';
+};
+
+/**
+ * What a contact form or newsletter sign-up sent (#513), checked as ui's
+ * checkFormAnswers checks a form section's: their boxes are fixed (`name`
+ * when the form asks for it, `email`, `message`; a sign-up's `email`), so
+ * the answers carry fixed labels in the creator's words. The browser's own
+ * checks can be skipped, so every rule is checked again here.
+ */
+export function checkSectionSend(
+  type: 'contact-form' | 'newsletter-band',
+  props: Record<string, unknown>,
+  data: FormData
+): {
+  answers: FormAnswer[];
+  problems: Record<string, FormAnswerProblem>;
+  trapped: boolean;
+} {
+  const answers: FormAnswer[] = [];
+  const problems: Record<string, FormAnswerProblem> = {};
+  const trapped = filled(sentText(data, FORM_TRAP));
+  const email = sentText(data, 'email');
+  const cleanAddress = email ? cleanEmail(email) : undefined;
+  if (type === 'newsletter-band') {
+    if (!email) problems.email = 'missing';
+    else if (!cleanAddress || email.length > FORM_SHORT_MAX)
+      problems.email = 'email';
+    else
+      answers.push({
+        label: 'Newsletter sign-up',
+        type: 'email',
+        value: cleanAddress,
+      });
+    return { answers, problems, trapped };
+  }
+  if (props.askName !== false) {
+    const name = sentText(data, 'name');
+    if (!name) problems.name = 'missing';
+    else if ([...name].length > FORM_SHORT_MAX) problems.name = 'too-long';
+    else answers.push({ label: 'Name', type: 'text', value: name });
+  }
+  if (!email) problems.email = 'missing';
+  else if (!cleanAddress || email.length > FORM_SHORT_MAX)
+    problems.email = 'email';
+  else answers.push({ label: 'Email', type: 'email', value: cleanAddress });
+  const message = sentText(data, 'message');
+  const longest =
+    typeof props.maxLength === 'number' && props.maxLength > 0
+      ? Math.min(props.maxLength, CONTACT_MESSAGE_CAP)
+      : CONTACT_MESSAGE_MAX;
+  if (!message) problems.message = 'missing';
+  else if ([...message].length > longest) problems.message = 'too-long';
+  else answers.push({ label: 'Message', type: 'longText', value: message });
+  return { answers, problems, trapped };
+}
+
+/** The words a section is named by in the email, when it has no title. */
+const SECTION_NAMES: Record<string, string> = {
+  'contact-form': 'your contact form',
+  'newsletter-band': 'your newsletter sign-up',
+};
+
 /**
  * Takes one send to the form section `blockId` on a live page's `pagePath`
  * (`site.path`), and says what to answer with.
@@ -147,7 +225,7 @@ export async function receiveForm(input: {
   if (!fromThisSite(request, url)) return { kind: 'refused', status: 403 };
   const page = input.snapshot.pages.find((one) => one.path === site.path);
   const block = page?.blocks.find(
-    (one) => one.id === blockId && one.type === 'form-section'
+    (one) => one.id === blockId && isPostingBlock(one.type)
   );
   if (!block) return { kind: 'refused', status: 404 };
   const data = await readSend(request);
@@ -155,7 +233,14 @@ export async function receiveForm(input: {
 
   const { props } = readyProps(block.type, block.props);
   const sentPage = `${url.origin}${url.pathname}?${SENT_QUERY}=${encodeURIComponent(blockId)}`;
-  const { answers, problems, trapped } = checkFormAnswers(props.fields, data);
+  const isForm = block.type === 'form-section';
+  const { answers, problems, trapped } = isForm
+    ? checkFormAnswers(props.fields, data)
+    : checkSectionSend(
+        block.type as 'contact-form' | 'newsletter-band',
+        props,
+        data
+      );
   // A bot filled the box only bots see: it's told it worked, and nothing
   // is kept or sent.
   if (trapped) return { kind: 'sent', location: sentPage };
@@ -166,8 +251,7 @@ export async function receiveForm(input: {
       state: {
         blockId,
         status: 'error',
-        values: sentValues(props.fields, data),
-        problems,
+        ...(isForm ? { values: sentValues(props.fields, data), problems } : {}),
       },
     };
 
@@ -184,7 +268,7 @@ export async function receiveForm(input: {
       state: {
         blockId,
         status: 'error',
-        values: sentValues(props.fields, data),
+        ...(isForm ? { values: sentValues(props.fields, data) } : {}),
       },
     };
 
@@ -200,13 +284,20 @@ export async function receiveForm(input: {
       ...input,
       id,
       answers,
-      sendTo: cleanFormSendTo(props.sendTo),
-      title: typeof props.title === 'string' ? props.title : undefined,
+      // A contact form and a sign-up are emailed to the admins, with no
+      // webhook (they have no "Where answers go").
+      sendTo: isForm ? cleanFormSendTo(props.sendTo) : { email: true },
+      title:
+        typeof props.title === 'string' && props.title.trim()
+          ? props.title
+          : SECTION_NAMES[block.type],
     }).catch((error) => console.error('form-pass-on', error))
   );
 
-  const next = formNextHref(props.next, answers, props.passAnswers === true);
-  const sets = formState(props);
+  const next = isForm
+    ? formNextHref(props.next, answers, props.passAnswers === true)
+    : null;
+  const sets = isForm ? formState(props) : undefined;
   const setsState = sets ? { setsState: sets } : {};
   if (next)
     return {
