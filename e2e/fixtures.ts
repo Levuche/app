@@ -17,6 +17,16 @@ const accessHeaders =
 // React hooks lint rule doesn't mistake it for a hook.
 export const test = base.extend({
   page: async ({ page, baseURL }, provide) => {
+    if (baseURL) {
+      // A tracking tag attached in the Buildbase console brings up the cookie
+      // banner, which covers the bottom of the page until it's answered. The
+      // tests aren't about the banner, so they start with it answered (no to
+      // analytics and marketing), as a returning visitor would.
+      const url = new URL(baseURL).origin;
+      await page
+        .context()
+        .addCookies([{ name: 'bb_consent', value: 'v1.a0.m0', url }]);
+    }
     if (accessHeaders && baseURL) {
       const origin = new URL(baseURL).origin;
       await page.route(
