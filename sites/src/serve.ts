@@ -535,7 +535,36 @@ export async function serve(
     );
   }
 
-  const state = await findSite(env.DB, site.handle);
+  let state: SiteState;
+  try {
+    state = await findSite(env.DB, site.handle);
+  } catch (error) {
+    // The database is out of reach: the page's last copy in this data
+    // centre answers, if there is one, rather than an error page.
+    const last = post
+      ? undefined
+      : await cache
+          ?.match(
+            lastKey(
+              site,
+              inApp ?? 'web',
+              pingOff(env.STATS_PING_OFF, countryOf(request)),
+              env.BUILD_ID ?? 'dev'
+            )
+          )
+          .catch(() => undefined);
+    if (!last) throw error;
+    const robots = last.headers.get('X-Robots-Tag');
+    return answer(
+      await last.text(),
+      200,
+      headers(env, 'text/html; charset=utf-8', {
+        ...NO_CACHE,
+        ...(robots && !noindex ? { 'X-Robots-Tag': robots } : {}),
+        'X-Levuche-Cache': 'fallback',
+      })
+    );
+  }
 
   // The site's old handle (#31): the same page at its new address, for as
   // long as the old one is held. Kept an hour, as the old name is freed in
@@ -786,15 +815,21 @@ export async function serve(
     }
     const made = await make();
     if (!made) return null;
-    await cache?.put(
-      key,
-      new Response(made.bytes, {
-        headers: {
-          'Content-Type': made.type,
-          'Cache-Control': 'public, max-age=31536000, immutable',
-        },
-      })
-    );
+    // Kept after the answer is sent, so the visitor doesn't wait on it.
+    if (cache)
+      later(
+        cache
+          .put(
+            key,
+            new Response(made.bytes.slice(0), {
+              headers: {
+                'Content-Type': made.type,
+                'Cache-Control': 'public, max-age=31536000, immutable',
+              },
+            })
+          )
+          .catch(() => undefined)
+      );
     const sent = imageHeaders(made.type);
     sent.set('X-Levuche-Cache', 'miss');
     return new Response(head ? null : made.bytes, {
@@ -982,25 +1017,42 @@ export async function serve(
         'X-Robots-Tag': 'noindex',
       })
     );
-  await keepLinks(
-    cache,
-    site,
-    version,
-    drawn.links,
-    env.BUILD_ID ?? 'dev',
-    keptStates.length > 0
-  );
-  if (unlisted && !noindex) pageHeaders.set('X-Robots-Tag', 'noindex');
-  await cache?.put(
-    key,
+  // The page's copy and its link table are kept after the answer is sent,
+  // so the visitor doesn't wait on them. A link's ping only comes once the
+  // page is showing, by which time the table is there. A plain copy is
+  // also kept as the page's last copy, for when the database is out of
+  // reach.
+  const copy = () =>
     new Response(html, {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'public, max-age=86400',
         ...(unlisted ? { 'X-Robots-Tag': 'noindex' } : {}),
       },
-    })
-  );
+    });
+  if (cache)
+    later(
+      Promise.all([
+        keepLinks(
+          cache,
+          site,
+          version,
+          drawn.links,
+          env.BUILD_ID ?? 'dev',
+          keptStates.length > 0
+        ),
+        cache.put(key, copy()).catch(() => undefined),
+        keptStates.length
+          ? undefined
+          : cache
+              .put(
+                lastKey(site, inApp ?? 'web', noPings, env.BUILD_ID ?? 'dev'),
+                copy()
+              )
+              .catch(() => undefined),
+      ])
+    );
+  if (unlisted && !noindex) pageHeaders.set('X-Robots-Tag', 'noindex');
   pageHeaders.set('X-Levuche-Cache', 'miss');
   if (counted) record(env.PAGE_STATS, 'view', request, visit);
   return answer(html, 200, pageHeaders);
@@ -1092,6 +1144,20 @@ async function draw(
   });
   return { html, unlisted, page: Boolean(page), links };
 }
+
+/**
+ * Where a page's last copy is kept, whatever its version: what answers
+ * while the database is out of reach.
+ */
+const lastKey = (
+  site: Located,
+  browser: string,
+  noPings: boolean,
+  build: string
+) =>
+  new Request(
+    `https://cache.levuche.invalid/${site.handle}/last/${site.path}?b=${browser}${noPings ? '&np=1' : ''}&build=${build}&base=${encodeURIComponent(site.base)}`
+  );
 
 /** Where a version's link table for one page is kept, beside the page. */
 const linksKey = (site: Located, version: number, path: string, build = '') =>

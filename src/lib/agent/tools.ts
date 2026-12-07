@@ -5,6 +5,7 @@
 // draft (draft-tools.ts) sites:edit. Nothing here publishes: a page goes
 // live only when the creator presses Publish in the app.
 import type { D1Database } from '@cloudflare/workers-types';
+import type { ReaderConfig } from '../page-stats.ts';
 import {
   defineMcpTool,
   McpToolError,
@@ -27,6 +28,11 @@ export interface AgentContext {
    * tests only: left out, publish_site asks Buildbase.
    */
   selling?: Partial<SellingSources>;
+  /**
+   * A stand-in page stats reader (#463), for tests only: left out,
+   * get_page_stats reads the Worker's settings (page-stats-env.ts).
+   */
+  stats?: ReaderConfig;
 }
 
 /** The permissions agents ask for, as set in the Buildbase console. */

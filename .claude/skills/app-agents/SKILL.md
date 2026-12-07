@@ -10,8 +10,9 @@ draft-tools for sections, design-tools for the design, layout and sharing,
 policy-tools for written policies and policy links, site-tools for
 versions, short links, link cards and `list_form_answers` (the answers
 to a page's form sections, `src/lib/forms.ts`, owner and admins only:
-`openSite(ctx, id, 'seeAudience')`), selling-tools for
-`get_selling_status`, search-tools for `search` and `fetch`, catalog for
+`openSite(ctx, id, 'seeAudience')`), stats-tools for `get_page_stats`
+(#463), selling-tools for `get_selling_status`, search-tools for `search`
+and `fetch`, catalog for
 the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
 `MCP_SERVER`, revocations), `mcp-listing/server.json`,
 `src/lib/ops/access.ts`, routes `src/app/mcp/[[...card]]`,
@@ -368,6 +369,13 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
 - `src/lib/agent/site-tools.test.ts`: versions, short links,
   `read_link_card` and `list_form_answers` against local D1, with pages
   from a stand-in fetch.
+- `src/lib/agent/stats-tools.test.ts`: `get_page_stats` (#463) against
+  local D1 and the stand-in SQL API (`src/test/analytics-engine.mjs`),
+  passed as `ctx.custom.stats` (a `ReaderConfig`; left out, the tool reads
+  the Worker's settings through `page-stats-env.ts`, imported lazily so
+  node tests don't load OpenNext). Checks the numbers match the Stats tab's
+  report, another page's points never show, a viewer may read, a non-member
+  gets not_found, a bad range is refused, and the D1 fallback says so.
 - `src/lib/agent/confirm-run.test.ts`: one Confirm on the request page,
   with stand-ins: runs once for any kind of request, two presses run it
   once, every stop has its outcome, errors before the claim leave it

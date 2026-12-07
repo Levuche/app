@@ -178,6 +178,54 @@ test('addresses: a handle per subdomain, or per path on the dev host', () => {
   );
 });
 
+test('the last copy answers while the database is out of reach', async () => {
+  await liveSite('ws-down', 'still-up');
+  const cache = memoryCache();
+  const work: Promise<unknown>[] = [];
+  const first = await serve(
+    new Request('https://still-up.levuche.page/'),
+    env,
+    renderer,
+    cache,
+    (one) => work.push(one)
+  );
+  assert.equal(first.status, 200);
+  const page = await first.text();
+  // The copies are kept after the answer, not before it.
+  assert.ok(work.length > 0);
+  await Promise.all(work);
+
+  const down = {
+    ...env,
+    DB: {
+      prepare() {
+        throw new Error('D1 is down');
+      },
+    } as unknown as D1Database,
+  };
+  const fallback = await serve(
+    new Request('https://still-up.levuche.page/'),
+    down,
+    renderer,
+    cache
+  );
+  assert.equal(fallback.status, 200);
+  assert.equal(fallback.headers.get('X-Levuche-Cache'), 'fallback');
+  assert.equal(fallback.headers.get('Cache-Control'), 'no-store');
+  assert.equal(await fallback.text(), page);
+
+  // With no copy in this data centre, the error still reaches the Worker.
+  await assert.rejects(
+    serve(
+      new Request('https://still-up.levuche.page/'),
+      down,
+      renderer,
+      memoryCache()
+    ),
+    /D1 is down/
+  );
+});
+
 test('a live site serves its published home page, cached by version', async () => {
   const { store, site } = await liveSite('ws-live', 'live-one');
   const cache = memoryCache();
