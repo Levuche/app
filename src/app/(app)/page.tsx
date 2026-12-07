@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { LocalTime } from '@/components/local-time';
 import { redirect } from 'next/navigation';
 import { ExternalIcon, EyeIcon, PencilIcon } from '@/components/app-icons';
 import { GuideLink } from '@/components/guide-link';
@@ -16,13 +17,6 @@ import { ownVisitHref } from '@/lib/visit-marks';
 
 const badge =
   'inline-flex items-center rounded-full px-3 py-1 text-small font-bold';
-
-/** When a version went live, as a day in UTC. */
-const day = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-GB', {
-    dateStyle: 'medium',
-    timeZone: 'UTC',
-  });
 
 /**
  * Where signing in lands: a new creator goes on to make a site, and someone
@@ -141,11 +135,16 @@ export default async function Home({
                 )}
               </p>
               <p className="text-lv-text-2 text-small m-0">
-                {deleted
-                  ? 'Bring it back from its page before it goes for good.'
-                  : site.liveVersion !== null && site.livePublishedAt
-                    ? `Version ${site.liveVersion}, published ${day(site.livePublishedAt)}`
-                    : 'Not published yet'}
+                {deleted ? (
+                  'Bring it back from its page before it goes for good.'
+                ) : site.liveVersion !== null && site.livePublishedAt ? (
+                  <>
+                    Version {site.liveVersion}, published{' '}
+                    <LocalTime iso={site.livePublishedAt} style="date" />
+                  </>
+                ) : (
+                  'Not published yet'
+                )}
               </p>
               {deleted ? null : (
                 <Link

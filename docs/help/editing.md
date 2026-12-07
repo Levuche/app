@@ -51,6 +51,12 @@ many of your first steps are done. **See your steps** opens the full list on
   icon, and a link's **Icon** can be an emoji in place of the usual one.
 - **Tick colour**, on your profile, paints the verified tick, like a blue
   one. It shows once the verified tick is on.
+- **Paid or affiliate link**, under More on a link, tells visitors and
+  search engines that you're paid for it. Choose **Yes, labelled "Ad"** or
+  **Yes, labelled "Affiliate"** to show a small label beside the link.
+  Advertising rules ask for that label, so choose **Yes, with no label**
+  only when you already say so right beside the link. A link you marked
+  paid before now shows "Ad".
 
 ## Change how your page looks
 

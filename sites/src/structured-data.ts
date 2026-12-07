@@ -6,7 +6,7 @@
 import { isSocialPlatform, socialProfileHref } from '@levuche/ui';
 import { readyProps } from '../../src/lib/blocks.ts';
 import type { PageSnapshot } from '../../src/lib/db.ts';
-import { profile, shareText } from '../../src/lib/sharing.ts';
+import { isPaidLink, profile, shareText } from '../../src/lib/sharing.ts';
 import type { Located } from './locate.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -51,7 +51,7 @@ export function socialAccounts(
     if (block.type === 'social-icons') {
       const links = Array.isArray(props.links) ? props.links : [];
       for (const link of links)
-        if (isRecord(link) && link.sponsored !== true) add(link.href);
+        if (isRecord(link) && !isPaidLink(link.sponsored)) add(link.href);
     } else {
       // As the card links: its own address, else the one its handle makes.
       const { platform, href, handle } = props;

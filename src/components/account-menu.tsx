@@ -4,6 +4,7 @@ import { openCookieBanner, useSaaSAuth } from '@buildbase/sdk/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId } from 'react';
+import { UserIcon } from '@/components/app-icons';
 import { useHelpPanel } from '@/components/help-panel';
 import { agentsOn } from '@/lib/buildbase-config';
 import { useConsentCategories } from '@/hooks/use-consent-categories';
@@ -39,9 +40,12 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
       <button
         type="button"
         popoverTarget={id}
-        className={buttonClasses('outline', 'max-w-[60vw]')}
+        className={buttonClasses('outline', 'max-w-[60vw] max-sm:px-3')}
       >
-        <span className="truncate">{name || email}</span>
+        {/* On a phone the bar has no room for a name beside the page
+            switcher (#516): a person mark, with the name for screen readers. */}
+        <UserIcon className="sm:hidden" />
+        <span className="truncate max-sm:sr-only">{name || email}</span>
       </button>
       <div
         id={id}

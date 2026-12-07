@@ -74,6 +74,21 @@ export function noScriptProblems(html: string): string[] {
       continue;
     }
     if (formEnd >= 0 && SENDS_WITH_FORM(tag, attributes)) continue;
+    // The next three rules are @levuche/ui's own (0.17.0, ui#149).
+    // The summary of a <details> opens it with no script, however drawn.
+    if (tag === 'summary') continue;
+    // A tick box that CSS alone reads, such as a moving strip's pause.
+    if (
+      tag === 'input' &&
+      attributes.get('type')?.toLowerCase() === 'checkbox' &&
+      attributes.has('data-css-switch')
+    )
+      continue;
+    // Sound or video plays with no script only on the browser's own player.
+    if ((tag === 'video' || tag === 'audio') && !attributes.has('controls')) {
+      problems.push(`a <${tag}> with no controls`);
+      continue;
+    }
     if (NEEDS_SCRIPT.includes(tag)) {
       problems.push(`a <${tag}${withAction}>`);
       continue;

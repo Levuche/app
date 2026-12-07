@@ -53,6 +53,17 @@ const home = page('', [
         { label: 'Short link', href: 'https://asha.levuche.page/go/shop' },
         // A paid link isn't one of the creator's accounts.
         { label: 'Pans', href: 'https://pans.example/r/asha', sponsored: true },
+        // Nor one paid another way (ui 0.17.0: a choice, not a toggle).
+        {
+          label: 'Knives',
+          href: 'https://knives.example/r/asha',
+          sponsored: 'affiliate',
+        },
+        {
+          label: 'Boards',
+          href: 'https://boards.example/r/asha',
+          sponsored: 'hidden',
+        },
         // Unfinished, so the page doesn't draw it.
         { label: '', href: 'https://www.pinterest.com/ashacooks/' },
       ],
