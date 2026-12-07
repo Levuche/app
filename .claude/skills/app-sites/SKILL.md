@@ -116,7 +116,12 @@ or dev.levuche.com on dev; can't be removed) and "Report this page"
 See "Policies" below. 6. Cache: Cache API key includes handle, live version, path, in-app flag
 and `BUILD_ID`; weak ETag; `max-age=0, must-revalidate`; header
 `X-Levuche-Cache: hit`. A publish or rollback changes the version, so
-nothing is ever purged by hand. 7. In-app browsers (Instagram, TikTok, …) get an "open in your browser" bar.
+nothing is ever purged by hand. Copies (page, link table, pictures) are
+put through `later` (the Worker's `waitUntil`), never awaited, so a miss
+answers without waiting on the write. A plain copy is also kept as the
+page's last copy (`lastKey`, no version): when `findSite` throws because
+D1 is out of reach, that copy answers with `X-Levuche-Cache: fallback`
+and `no-store`, instead of the error page. 7. In-app browsers (Instagram, TikTok, …) get an "open in your browser" bar.
 
 ## First paint (#3)
 
