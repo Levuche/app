@@ -186,6 +186,21 @@ viewers included; the CSV too. Server-drawn, no client script.
   `down`/`up` to make a site's queries fail) and reads site ids and writes
   daily totals with `wrangler d1 execute --local --json`.
 
+## Links for your bios (Settings, `bio-links.tsx`, #462)
+
+The row after Short links (`?open=bio-links#bio-links`,
+`[data-setting-row="bio-links"]`). `BIO_PLACES` in `src/lib/bio-links.ts`
+lists the places (Instagram … printed QR) with their `utm_source` and
+`utm_medium`; `bioAddress` builds each address, cleaning tags with
+`cleanTag` (`src/lib/clean-tag.ts`, shared with the Worker so what is
+copied is what Stats reads; spaces become `_`, ids are dropped). The page
+draws each row's QR on the server (`qrDataAddress`, so `?lv=qr` on scans);
+the "Somewhere else" row is client-side and has Copy only, so no QR
+encoder reaches the browser. Nothing is saved: every team member sees and
+copies them. Hooks: `[data-bio-link=<id>]`, `[data-bio-address]`,
+`[data-bio-qr]`, `[data-bio-custom]`, `[data-bio-hint=<tag>]`. The Stats
+empty state links here first. e2e: `e2e/bio-links.spec.ts`.
+
 ## Your pages (`/`, `src/app/(app)/page.tsx`)
 
 Only with two or more sites (none → `NoPagesYet` in
