@@ -90,6 +90,28 @@ test('a creator resizes a section on the computer screen, and it stays (#9)', as
   await expect(page.getByRole('button', { name: 'Start over' })).toBeDisabled();
 });
 
+test('each tile says what it holds, so one is told from the next (#531)', async ({
+  page,
+}) => {
+  await openEditor(page, 'Told apart');
+  await arrangeOnComputer(page);
+  // The profile's tile says the page's own name over its kind.
+  const tiles = page.locator('[data-arrange-section]');
+  const profile = tiles.filter({
+    has: page.locator('[data-arrange-holds]', { hasText: 'Told apart' }),
+  });
+  await expect(profile).toHaveCount(1);
+  // Screen readers still hear the kind, the place and the size.
+  await expect(profile).toHaveAttribute(
+    'data-place',
+    /: column \d+, row \d+, \d+ columns? wide, \d+ rows? tall\.$/
+  );
+  await expect(profile).toHaveAccessibleName(
+    /Told apart\s*,\s*Profile\s*: column \d+/
+  );
+  await expectNoA11yViolations(page);
+});
+
 test('undo and Start over take an arrangement back (#9)', async ({ page }) => {
   await openEditor(page, 'Undone');
   await arrangeOnComputer(page);

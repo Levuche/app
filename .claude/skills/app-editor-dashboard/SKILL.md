@@ -1158,7 +1158,14 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   grid's own arrangement) and Done. Tiles (`[data-arrange-section]`) are
   buttons named by their content: the name, then the rest of `placeWords`
   in an sr-only span (also in `data-place`, which e2e reads), with the
-  visible "w × h" aria-hidden; an aria-label would fail axe's
+  visible "w × h" aria-hidden. Over the kind's name a tile says what it
+  holds (#531): `sectionHint(props)` in `src/lib/arrange-hint.ts` reads the
+  section's own settings (a social card's platform and handle, a title, a
+  picture's alt, a text's first line, a list's first item) and one picture
+  address it already shows (https, same-site or blob only), drawn 28 px
+  with empty alt; `[data-arrange-holds]`, `[data-arrange-picture]`. The
+  kind's name stays first in `data-place`, so `data-place^="Links:"` in
+  e2e still finds a tile. An aria-label would fail axe's
   label-content-name-mismatch. In reading order; arrows move, Shift+arrows
   resize, pointer drag moves and the corner square (`[data-arrange-corner]`)
   resizes, `touch-none` for tablets. The rules are in `src/lib/arrange.ts`

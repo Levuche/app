@@ -31,7 +31,12 @@ export interface ArrangeSection {
   id: string;
   kind: BlockKind;
   side?: boolean;
+  /** The kind of section, as "Social card". */
   name: string;
+  /** What this one holds, as "YouTube · @handle", to tell it from the next (#531). */
+  holds?: string;
+  /** A picture it already shows, drawn small. */
+  picture?: string;
 }
 
 const SCREEN_NAMES: Record<ArrangeScreen, string> = {
@@ -385,12 +390,43 @@ export function ArrangeBoard({
                 onPointerUp={end}
                 onPointerCancel={end}
               >
-                {/* Named by what it shows: the name, then where it is
-                    in words for screen readers, which the size stands for. */}
-                <span className="text-small max-w-full truncate font-semibold">
-                  {section.name}
-                  <span className="sr-only">
-                    {placeWords(section.name, place).slice(section.name.length)}
+                {/* What it holds, so one tile is told from the next (#531),
+                    then its kind and, for screen readers, where it is,
+                    which the size stands for. */}
+                <span className="flex w-full min-w-0 items-center gap-2">
+                  {section.picture ? (
+                    // Decoration: the words beside it say what this is.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={section.picture}
+                      alt=""
+                      data-arrange-picture
+                      draggable={false}
+                      className="rounded-tile size-7 flex-none object-cover"
+                    />
+                  ) : null}
+                  <span className="flex min-w-0 flex-col">
+                    {section.holds ? (
+                      <span
+                        data-arrange-holds
+                        className="text-small max-w-full truncate font-semibold"
+                      >
+                        {section.holds}
+                        <span className="sr-only">, </span>
+                      </span>
+                    ) : null}
+                    <span
+                      className={`text-small max-w-full truncate ${
+                        section.holds ? 'text-lv-text-2' : 'font-semibold'
+                      }`}
+                    >
+                      {section.name}
+                      <span className="sr-only">
+                        {placeWords(section.name, place).slice(
+                          section.name.length
+                        )}
+                      </span>
+                    </span>
                   </span>
                 </span>
                 <span aria-hidden className="text-lv-text-2 text-small">
