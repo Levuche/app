@@ -22,6 +22,7 @@ import {
 import { SiteFooter } from '../../src/components/site-footer';
 import { PolicyView } from '../../src/components/policy-view';
 import { BuyView } from '../../src/components/buy-view';
+import { OrderView } from '../../src/components/order-view';
 import { formatPrice } from '../../src/lib/billing';
 import { legalLinks } from '../../src/lib/legal';
 import { isSafeHref } from '@levuche/ui';
@@ -663,6 +664,59 @@ export const render: Renderer = {
               handle={site.handle}
               website={website}
             />
+          }
+        />
+      ),
+    });
+  },
+  order({
+    site,
+    snapshot,
+    inApp,
+    app,
+    website,
+    policies,
+    look,
+    url,
+    order,
+    link,
+    consent,
+  }) {
+    const home = snapshot?.pages.find((one) => one.path === '');
+    const siteName = site
+      ? home
+        ? shareText(home, site.handle).title
+        : site.handle
+      : 'Levuche';
+    const design = snapshot ? readDesign(snapshot.theme) : {};
+    const title = order?.title || order?.seller || 'Your order';
+    return document({
+      // The address without its query: the token stays out of the head.
+      title: `${title} | ${siteName}`,
+      url,
+      noindex: true,
+      inApp,
+      design,
+      look,
+      children: (
+        <OrderView
+          order={order}
+          link={link}
+          orderPath={new URL(url).pathname}
+          consent={consent}
+          home={site ? `${site.base}/` : undefined}
+          theme={snapshot ? designTheme(design) : undefined}
+          footer={
+            site && snapshot ? (
+              <SiteFooter
+                legal={snapshot.legal}
+                policies={policies}
+                base={site.base}
+                report={reportUrl(app, site.handle, 'order')}
+                handle={site.handle}
+                website={website}
+              />
+            ) : undefined
           }
         />
       ),

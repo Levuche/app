@@ -318,6 +318,21 @@ The Worker needs, per deploy:
 Until `SELLING`, the token and `CHECKOUT_HOSTS` are set, every buy page says
 it isn't taking orders and Buildbase is never asked.
 
+## The order page
+
+After paying, Buildbase sends the buyer to `<page>/order` with the order and
+a token that opens it (#191), and its receipt links to
+`levuche.page/order`, which sends the buyer on to the page that sold it.
+The page reads the order fresh from Buildbase each time: what was bought,
+from whom, and a Download for each file the order gives now, through a
+five-minute link from Buildbase. A refund, a dispute or a payment that never
+finished is said in words. It is served even while the page is paused, and
+never kept, listed or sent on as a referrer.
+
+For receipts to be sent, the org's **Order page** setting in Buildbase's
+console (Billing, Selling, Settings) must be `https://levuche.page/order`;
+the owner sets it there.
+
 ## Forms
 
 A form section (`form-section`, C7) asks the creator's own questions: short

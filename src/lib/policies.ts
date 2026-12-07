@@ -148,7 +148,7 @@ export const RESERVED_POLICY_SLUGS: ReadonlySet<string> = new Set([
   'api',
   'app',
   // Selling (#259): the checkout at /buy/<section> (#190) and the order page
-  // at /order/<order> (#191) on every creator page, and the words a later
+  // at /order (#191) on every creator page, and the words a later
   // checkout or download link may need. Reserved before any creator takes
   // them; no page had one when they were added.
   'buy',

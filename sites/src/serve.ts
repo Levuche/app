@@ -57,6 +57,8 @@ import {
   type StatsDataset,
 } from './stats.ts';
 import type { FormEnv } from './forms.ts';
+import type { OrderLink, OrderView } from '../../src/lib/selling/order.ts';
+import type { OrderAnswer } from './order.ts';
 import {
   formBlockId,
   SENT_QUERY,
@@ -203,6 +205,25 @@ export interface Renderer {
     policies: ShownPolicy[];
     look?: PageLook;
     view: BuyView;
+  }): string | Promise<string>;
+  /**
+   * The order page at `/order` (#191): one guest order, read by its token,
+   * in the page's look when the page that sold it is known; drawn for one
+   * buyer, never kept. With no site, Levuche's neutral page.
+   */
+  order(input: {
+    site: Located | null;
+    snapshot: SiteSnapshot | null;
+    inApp: InApp;
+    app: string;
+    website: string;
+    policies: ShownPolicy[];
+    look?: PageLook;
+    /** The order page's own address, with no query. */
+    url: string;
+    order: OrderView | null;
+    link: OrderLink | null;
+    consent: boolean;
   }): string | Promise<string>;
   /** The sharing picture, as PNG bytes (#7). */
   share(input: { card: ShareCard }): Promise<ArrayBuffer>;
@@ -473,6 +494,90 @@ export async function failed(
   }
 }
 
+/**
+ * How an order page's outcome is sent (#191). Never kept, never listed,
+ * and no address of it goes to another site, the download's included: the
+ * query holds the order's token. While the payment is confirming, the page
+ * reloads itself every few seconds, with no script.
+ */
+async function orderAnswer(
+  outcome: OrderAnswer,
+  {
+    env,
+    head,
+    render,
+    inApp,
+    app,
+    website,
+    site,
+    siteId,
+    liveVersion,
+    url,
+  }: {
+    env: SitesEnv;
+    head: boolean;
+    render: Renderer;
+    inApp: InApp;
+    app: string;
+    website: string;
+    site: Located | null;
+    siteId: string | null;
+    liveVersion: number | null;
+    url: string;
+  }
+): Promise<Response> {
+  const init = (type: string, extra: Record<string, string> = {}) =>
+    headers(env, type, {
+      ...NO_CACHE,
+      'X-Robots-Tag': 'noindex, nofollow',
+      'Referrer-Policy': 'no-referrer',
+      ...extra,
+    });
+  if (outcome.kind === 'go')
+    return new Response(null, {
+      status: 303,
+      headers: init('text/plain', { Location: outcome.location }),
+    });
+  if (outcome.kind === 'busy')
+    return new Response(
+      head
+        ? null
+        : 'We can’t read this order right now. Try again in a moment.',
+      {
+        status: 503,
+        headers: init('text/plain; charset=utf-8', { 'Retry-After': '5' }),
+      }
+    );
+  // The page's look, from its live version: a paused page has one too.
+  const [snapshot, policies] =
+    siteId && liveVersion !== null
+      ? await Promise.all([
+          versionSnapshot(env.DB, siteId, liveVersion),
+          pinnedPolicies(env.DB, siteId, liveVersion),
+        ])
+      : [null, []];
+  const html = await render.order({
+    site,
+    snapshot,
+    inApp,
+    app,
+    website,
+    policies,
+    look: snapshot && site ? await pageLook(snapshot, site) : undefined,
+    url,
+    order: outcome.order,
+    link: outcome.link,
+    consent: outcome.consent,
+  });
+  return new Response(head ? null : html, {
+    status: outcome.status,
+    headers: init(
+      'text/html; charset=utf-8',
+      outcome.order?.standing === 'confirming' ? { Refresh: '3' } : {}
+    ),
+  });
+}
+
 /** The answer to one request to the sites Worker. */
 export async function serve(
   request: Request,
@@ -519,6 +624,36 @@ export async function serve(
         'X-Robots-Tag': 'noindex',
       })
     );
+
+  // levuche.page/order (#191), the receipt's link for every page: on to
+  // the /order of the page that sold the order.
+  const pathHost = env.SITES_PATH_HOST?.toLowerCase();
+  const onPathHost = !!pathHost && url.hostname.toLowerCase() === pathHost;
+  if (url.pathname === '/order' && (onPathHost || isApex(url, env))) {
+    const { serveApexOrder } = await import('./order.ts');
+    const domain = (env.SITES_DOMAIN || 'levuche.page').toLowerCase();
+    const outcome = await serveApexOrder({
+      request,
+      url,
+      env,
+      base: (handle) =>
+        onPathHost
+          ? `https://${pathHost}/${handle}`
+          : `https://${handle}.${domain}`,
+    });
+    return orderAnswer(outcome, {
+      env,
+      head,
+      render,
+      inApp,
+      app,
+      website,
+      site: null,
+      siteId: null,
+      liveVersion: null,
+      url: `${url.origin}/order`,
+    });
+  }
 
   // levuche.page itself (and the dev host's root) introduces Levuche, with
   // a way to start and a way to read more. www and any other path go to it.
@@ -655,6 +790,33 @@ export async function serve(
         'X-Robots-Tag': 'noindex, nofollow',
       })
     );
+
+  // The order page (#191), on any page that sold something, whatever
+  // state the page is in now: a buyer keeps what they paid for.
+  if (site.path === 'order' || site.path === 'order/file') {
+    if (state.kind !== 'site' || state.status === 'deleted')
+      return missing(state.kind === 'site' ? 'removed' : state.kind);
+    const { serveOrder } = await import('./order.ts');
+    const outcome = await serveOrder({
+      request,
+      url,
+      env,
+      siteId: state.siteId,
+      file: site.path === 'order/file',
+    });
+    return orderAnswer(outcome, {
+      env,
+      head,
+      render,
+      inApp,
+      app,
+      website,
+      site,
+      siteId: state.siteId,
+      liveVersion: state.liveVersion,
+      url: `${site.base}/order`,
+    });
+  }
 
   if (!live) {
     if (state.kind !== 'site') return missing(state.kind);

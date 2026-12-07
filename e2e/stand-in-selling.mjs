@@ -13,7 +13,13 @@
 //   page, whose Pay and Cancel buttons send the browser back as Stripe's page
 //   does. Refusals are Buildbase's commerce refusals, { error, message, code }.
 // - GET /api/v1/guest/:orgId/orders/:id with x-order-token: the order read
-//   back by its token, with its holdings and subscription.
+//   back by its token, with its holdings and subscription. A paid order
+//   holds one file grant, its release holding one made-up file.
+// - POST /api/v1/guest/:orgId/orders/:id/downloads with x-order-token and
+//   { grantId, fileId } (storefront.orders.downloads.create): a five-minute
+//   link to this server's /api/v1/downloads/:orgId, which answers the
+//   made-up file. Paying sends the browser to the successUrl with `order`
+//   and `token` added, as Buildbase does.
 // - GET /api/v1/public/workspaces/:id/selling (workspaces.selling.list):
 //   { seller, selling }, seller null before the workspace starts selling.
 // - GET /api/v1/public/workspaces/:id/items (workspaces.items.list): the
@@ -84,6 +90,13 @@ export const SELLER_STATES = {
 };
 
 export const ITEM_STATES = ['on_sale', 'sold_out', 'removed'];
+
+/** The one file a paid order delivers. MADE UP. */
+const MADE_UP_FILE = {
+  name: 'test-wallpapers.zip',
+  size: 1024,
+  mimeType: 'application/zip',
+};
 
 const hex24 = (seed) =>
   createHash('sha256').update(seed).digest('hex').slice(0, 24);
@@ -190,6 +203,34 @@ export function createSelling({
     id: sellerId(workspaceId),
     subject: { type: 'workspace', id: workspaceId },
     displayName: 'Test seller',
+  });
+
+  /**
+   * A paid order's file grant, as Buildbase's HoldingView has it: one
+   * published release holding one made-up file.
+   */
+  const fileHolding = (kept) => ({
+    _id: hex24(`grant:${kept.order._id}`),
+    kind: 'file',
+    state: 'available',
+    title: 'Files',
+    itemTitle: kept.order.lines[0].itemTitle,
+    content: {
+      releases: [
+        {
+          _id: hex24(`release:${kept.order.lines[0].itemId}`),
+          version: '1',
+          publishedAt: kept.order.paidAt ?? kept.order.createdAt,
+          files: [
+            {
+              _id: hex24(`file:${kept.order.lines[0].itemId}`),
+              ...MADE_UP_FILE,
+            },
+          ],
+        },
+      ],
+      downloadsLeft: null,
+    },
   });
 
   /** The workspace's seller account, null before it starts selling. */
@@ -457,7 +498,12 @@ export function createSelling({
       if (variant) variant.stock.available += kept.quantity;
     }
     kept.order.updatedAt = at;
-    return paid ? kept.successUrl : kept.cancelUrl;
+    if (!paid) return kept.cancelUrl;
+    // Buildbase adds the order and its token to the return address.
+    const back = new URL(kept.successUrl);
+    back.searchParams.set('order', orderId);
+    back.searchParams.set('token', kept.token);
+    return back.href;
   }
 
   /**
@@ -621,19 +667,46 @@ export function createSelling({
         status: 200,
         body: {
           ...kept.order,
-          holdings: paid
-            ? [
-                {
-                  itemId: kept.order.lines[0].itemId,
-                  variantId: kept.order.lines[0].variantId,
-                  status: 'active',
-                },
-              ]
-            : [],
+          holdings: paid ? [fileHolding(kept)] : [],
           subscription: null,
         },
       };
     }
+
+    const [, downloadOrg, downloadOrder] =
+      path.match(/^\/api\/v1\/guest\/([^/]+)\/orders\/([^/]+)\/downloads$/) ??
+      [];
+    if (downloadOrder && method === 'POST') {
+      if (!isHex24(downloadOrder)) return invalid('id', 'Not a valid id');
+      const kept = orders.get(downloadOrder);
+      if (
+        downloadOrg !== orgId ||
+        !kept ||
+        headers['x-order-token'] !== kept.token
+      )
+        return refusal(404, 'ORDER_NOT_FOUND', 'No such order');
+      const asked = await read();
+      const holding =
+        kept.order.paymentStatus === 'paid' ? fileHolding(kept) : null;
+      const file = holding?.content.releases[0].files[0];
+      if (
+        !holding ||
+        asked?.grantId !== holding._id ||
+        asked?.fileId !== file?._id
+      )
+        return refusal(404, 'FILE_NOT_FOUND', 'No such file');
+      const link = new URL(`/api/v1/downloads/${orgId}`, host);
+      link.searchParams.set('file', file._id);
+      return {
+        status: 200,
+        body: {
+          url: link.href,
+          expiresAt: new Date(now().getTime() + 5 * 60 * 1000).toISOString(),
+        },
+      };
+    }
+    if (method === 'GET' && path === `/api/v1/downloads/${orgId}`)
+      return { status: 200, body: { file: MADE_UP_FILE.name } };
 
     const [, sellingWorkspace] =
       path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/selling$/) ?? [];

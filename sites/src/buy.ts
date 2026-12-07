@@ -114,10 +114,20 @@ async function sellingAllowed(db: D1Database, siteId: string) {
  * is: then a press could start an order the buyer is never sent to pay.
  */
 function orgKey(env: BuyEnv) {
+  return checkoutHosts(env.CHECKOUT_HOSTS).length ? orgOf(env) : null;
+}
+
+/**
+ * The org's id and Buildbase's address, from the org key; null when it
+ * isn't set. The order page (#191) needs no checkout host: it reads an
+ * order a buyer already has.
+ */
+export function orgOf(
+  env: Pick<BuyEnv, 'BUILDBASE_API_TOKEN' | 'BUILDBASE_SERVER_URL'>
+) {
   const token = env.BUILDBASE_API_TOKEN?.trim();
   const at = token?.indexOf(':') ?? -1;
-  if (!token || at < 1 || !checkoutHosts(env.CHECKOUT_HOSTS).length)
-    return null;
+  if (!token || at < 1) return null;
   return {
     orgId: token.slice(0, at),
     token,
