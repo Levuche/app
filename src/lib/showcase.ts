@@ -1,0 +1,159 @@
+/*
+ * Showcase pages (#565): a page the Levuche team makes for a creator from
+ * their public profile, to show them before they've signed up. Until the
+ * creator claims it (#566), it is never public:
+ *
+ * - it opens only at a share link, /showcase/<token> on the app, made by
+ *   pressing Share; each link works for SHARE_HOURS and each press makes a
+ *   new one, leaving the others to end on their own time;
+ * - it can't be published, and its private preview link stays off, so its
+ *   address on levuche.page shows nothing while its handle stays held;
+ * - the share link's page carries no analytics, tags, cookie banner or
+ *   error tracking (private-paths.ts), says `noindex` in a header and a
+ *   meta tag, isn't in any sitemap, isn't cached and sends no referrer;
+ * - every view carries the "Preview only" banner, and the sections that
+ *   would speak or collect for the creator are left out (LEFT_OUT).
+ *
+ * Plain functions with no Next.js or database, so they're tested alone;
+ * the database side is showcase-store.ts.
+ */
+/** How long one share link works. */
+export const SHARE_HOURS = 24;
+
+/** How long a showcase waits to be claimed before it ends (decision C3). */
+export const SHOWCASE_DAYS = 30;
+
+/** The platforms a showcase can be made for. Instagram first. */
+export const SHOWCASE_PLATFORMS = ['instagram'] as const;
+export type ShowcasePlatform = (typeof SHOWCASE_PLATFORMS)[number];
+
+/** The account a showcase was made for: a platform and a public handle. */
+export interface ShowcaseFor {
+  platform: ShowcasePlatform;
+  handle: string;
+}
+
+const PLATFORM_NAMES: Record<ShowcasePlatform, string> = {
+  instagram: 'Instagram',
+};
+
+/**
+ * An Instagram username: 1 to 30 letters, digits, dots and underscores,
+ * not starting or ending with a dot, and no two dots together.
+ */
+const INSTAGRAM_HANDLE = /^(?!\.)(?!.*\.\.)(?!.*\.$)[a-z0-9._]{1,30}$/;
+
+/**
+ * The handle typed on the staff screen, as `@name`, `name` or a profile
+ * link (instagram.com/name), in lower case; null when it isn't one.
+ */
+export function readShowcaseFor(
+  typed: unknown,
+  platform: ShowcasePlatform = 'instagram'
+): ShowcaseFor | null {
+  if (typeof typed !== 'string') return null;
+  let value = typed.trim().toLowerCase();
+  const link =
+    /^(?:https?:\/\/)?(?:www\.)?instagram\.com\/([^/?#]+)\/?(?:[?#].*)?$/.exec(
+      value
+    );
+  if (link) value = link[1];
+  value = value.replace(/^@/, '');
+  return INSTAGRAM_HANDLE.test(value) ? { platform, handle: value } : null;
+}
+
+/** As stored in sites.showcase_for: '<platform>:<handle>'. */
+export const showcaseKey = ({ platform, handle }: ShowcaseFor) =>
+  `${platform}:${handle}`;
+
+/** sites.showcase_for read back; null for an ordinary page. */
+export function parseShowcaseKey(key: string | null): ShowcaseFor | null {
+  if (!key) return null;
+  const at = key.indexOf(':');
+  const platform = key.slice(0, at);
+  if (!(SHOWCASE_PLATFORMS as readonly string[]).includes(platform))
+    return null;
+  return readShowcaseFor(key.slice(at + 1), platform as ShowcasePlatform);
+}
+
+/** "@maya on Instagram", for the banner and the staff screen. */
+export const showcaseName = ({ platform, handle }: ShowcaseFor) =>
+  `@${handle} on ${PLATFORM_NAMES[platform]}`;
+
+/** The account's public profile, linked from the staff screen. */
+export const showcaseProfile = ({ handle }: ShowcaseFor) =>
+  `https://www.instagram.com/${handle}/`;
+
+/**
+ * Sections a showcase never shows, because each would speak or collect for
+ * a creator who hasn't said yes: a form takes visitors' answers, Save
+ * contact hands out contact details as theirs, a message button starts a
+ * conversation in their name, and selling takes money. The editor keeps
+ * them in the draft; the share link leaves them out, and the staff screen
+ * names them.
+ */
+const SELLING = new Set(['featured-pack']);
+const LEFT_OUT = new Set(['form-section', 'save-contact', 'message-card']);
+
+/**
+ * Whether a section is left out. The selling sections are named here as
+ * well as in blocks.ts's SELLING_BLOCKS, because blocks.ts can't load in
+ * plain tests; the share link's page also checks isSellingBlock, so a new
+ * selling section is left out even before it's added here.
+ */
+export const leftOutOfShowcase = (type: string) =>
+  LEFT_OUT.has(type) || SELLING.has(type);
+
+const LEFT_OUT_NAMES: Record<string, string> = {
+  'form-section': 'Form',
+  'save-contact': 'Save contact',
+  'message-card': 'Message button',
+};
+
+/** The names of the sections a showcase leaves out, once each, in order. */
+export function leftOutNames(blocks: readonly { type: string }[]): string[] {
+  const names = blocks
+    .filter((block) => leftOutOfShowcase(block.type))
+    .map((block) => LEFT_OUT_NAMES[block.type] ?? 'Selling');
+  return [...new Set(names)];
+}
+
+/** A share link's token: 32 random bytes as 64 letters and digits. */
+export function newShareToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, (b) => b.toString(36).padStart(2, '0')).join('');
+}
+
+/** Whether a string could be a share token, before any database read. */
+export const isShareToken = (token: string) => /^[0-9a-z]{64}$/.test(token);
+
+/** The token's SHA-256 in hex: all that's kept of it. */
+export async function hashShareToken(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(token)
+  );
+  return Array.from(new Uint8Array(digest), (b) =>
+    b.toString(16).padStart(2, '0')
+  ).join('');
+}
+
+/** `hours` after `from`, as an ISO time. */
+export const hoursAfter = (from: Date, hours: number) =>
+  new Date(from.getTime() + hours * 3600_000).toISOString();
+
+/** The words on every view of a showcase. */
+export const SHOWCASE_WORDS = {
+  badge: 'Preview only',
+  /** "Made by Levuche as a preview for @maya on Instagram." */
+  madeFor: (name: string) => `Made by Levuche as a preview for ${name}.`,
+  notRunBy:
+    'Not run by them, and not live: only people with this link can see it.',
+  /**
+   * Until claiming is built (#566), the creator answers the message the
+   * link came in.
+   */
+  claim:
+    'Is this you? Reply to the message this link came in to make it yours.',
+  title: 'Page preview',
+} as const;

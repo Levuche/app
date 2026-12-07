@@ -32,6 +32,8 @@ export function outcome(
       ? `Version ${number} is ready. Your page is taken down, so visitors see it once you put it back.`
       : `Version ${number} is live.`;
   if (kind === 'live') return `Version ${number} is live again.`;
+  if (done === 'showcase')
+    return 'This page is a showcase: it stays unpublished, with no private link, until the creator claims it. The Levuche team shares it from Showcase pages.';
   if (done === 'preview-on') return 'Your private link is on.';
   if (done === 'preview-off') return 'Your private link is off.';
   if (done === 'agent-changed')
