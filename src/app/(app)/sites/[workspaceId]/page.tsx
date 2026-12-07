@@ -363,7 +363,10 @@ export default async function SitePage({ params, searchParams }: Props) {
             ) : null}
 
             {editor && !paused ? (
-              <ExampleIdeas workspaceId={workspaceId} />
+              <ExampleIdeas
+                workspaceId={workspaceId}
+                sections={blocks.length}
+              />
             ) : null}
           </div>
 

@@ -283,6 +283,48 @@ test("one workspace can't change another's blocks", async () => {
   assert.deepEqual(blocks[0].props, { name: 'Mine' });
 });
 
+test("replacing a page's blocks swaps them all and drops its arrangements (#581)", async () => {
+  const mine = siteStore(db, { workspaceId: 'ws-replace-mine' });
+  const theirs = siteStore(db, { workspaceId: 'ws-replace-theirs' });
+  const site = await mine.create('replace-me', starterBlocks('Mine'));
+  assert.ok(site);
+  const [home] = await mine.pages(site.id);
+  const [header] = await mine.blocks(home.id);
+  const item = { i: header.id, x: 0, y: 0, w: 10, h: 2 };
+  assert.equal(await mine.saveLayout(home.id, 'desktop', [item]), true);
+
+  assert.equal(
+    await theirs.replaceBlocks(home.id, [{ type: 'text-block', props: {} }]),
+    null
+  );
+  assert.equal((await mine.blocks(home.id)).length, 3);
+
+  const blocks = await mine.replaceBlocks(home.id, [
+    { type: 'creator-header', props: { name: 'Mine' } },
+    { type: 'text-block', props: { text: 'One' } },
+  ]);
+  assert.deepEqual(
+    blocks?.map((block) => [block.type, block.position]),
+    [
+      ['creator-header', 0],
+      ['text-block', 1],
+    ]
+  );
+  assert.ok(!blocks?.some((block) => block.id === header.id));
+  assert.deepEqual(await mine.layouts(home.id), {});
+  assert.equal(
+    await mine.replaceBlocks(
+      home.id,
+      Array.from({ length: MAX_BLOCKS + 1 }, () => ({
+        type: 'text-block',
+        props: {},
+      }))
+    ),
+    null
+  );
+  assert.equal((await mine.blocks(home.id)).length, 2);
+});
+
 test('a page holds at most MAX_BLOCKS blocks', async () => {
   const store = siteStore(db, { workspaceId: 'ws-full' });
   const site = await store.create('full-page');

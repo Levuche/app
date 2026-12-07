@@ -30,8 +30,14 @@ If the address is taken, pick another; your page name stays filled in.
 ## Start from an example
 
 You can start from one of the example pages on levuche.com instead of a
-blank one. Your page gets the example's sections and its theme, but none of
-its words, links or pictures: you fill each section in with your own.
+blank one. Pick how under **Start with**:
+
+- **A copy of the example**: your page opens looking just like it, with
+  its sections, its theme and its sample words, links and pictures. Your
+  page's name goes in the header. The rest is made up, so change it to your
+  own before you publish.
+- **Its look only**: the example's colours, fonts and background, with the
+  usual first sections, empty for you to fill in.
 
 1. On **Make a page**, scroll to **Or start from an example**. Pick a kind
    of page, like music or food, then choose an example. The button under
@@ -40,17 +46,37 @@ its words, links or pictures: you fill each section in with your own.
 ![The examples on Make a page, with Food and cooking picked and the first example, Tamarind Table, marked 1](pictures/new-example-picker.png)
 
 2. A card at the top says **Starting from** and the example's name, with
-   its colours and the sections your page will open with. **See the
-   example** opens it on levuche.com.
+   its colours and its sections. **See the example** opens it on
+   levuche.com.
 
 ![The Starting from Tamarind Table card, marked 2, above the page name and address](pictures/new-example-choice.png)
 
-3. Give your page a name and an address, then choose **Make the page**.
+3. Give your page a name and an address, pick a copy or its look only
+   under **Start with**, then choose **Make the page**.
 
 To go back to a blank page, choose **Start blank instead** on the card.
 
 On levuche.com, each example page has **Make a page like this**. It opens
 **Make a page** in the app with that example already chosen.
+
+## Use an example on a page you have
+
+The **Home** tab shows **Ideas for your page**: three example pages, drawn
+small. Choose one to see it bigger, then **Use this example**. It asks how
+you want to use it:
+
+- **Replace my page with this example**: your home page's sections give way
+  to the example's, with its sample words, links and pictures, in its look
+  and one column. Your page's name stays in the header.
+- **Use its look only**: its colours, fonts, cards, corners and background.
+  Your sections and words stay as they are.
+- **Add its sections to my page**: its sections, with their sample words
+  and pictures, after yours. Your look and your header stay.
+
+Pick one, then choose the button under it. Everything changes in your
+draft only: visitors see nothing new until you publish, and the sample
+words, links and pictures are made up, so change them to your own first.
+Only owners, admins and editors can use an example.
 
 ## Find your way around
 

@@ -5,9 +5,8 @@ import { examplesOrigin } from '@/lib/site';
 
 /**
  * The example a new page starts from (#171): its name, its theme's colours
- * and the sections the page will open with, with a way back to a blank
- * start. The made-up words stay on levuche.com: the page gets the sections
- * and the look, and the creator fills each one in.
+ * and its sections, with a way back to a blank start. The form under it
+ * asks whether the page starts as a copy of it or with its look only (#582).
  */
 export function ExampleChoice({ example }: { example: Example }) {
   const colors = exampleTheme(example).colors ?? {};
@@ -35,8 +34,9 @@ export function ExampleChoice({ example }: { example: Example }) {
       </div>
       <p className="text-lv-text-2 text-small m-0">
         Its {sections.length} sections, in the{' '}
-        {exampleThemeById(example.theme).name} theme: {sections.join(', ')}. You
-        fill each one in with your own words and pictures.
+        {exampleThemeById(example.theme).name} theme: {sections.join(', ')}.
+        Your page can start as a copy of it, sample words and pictures included,
+        or with its look only.
       </p>
       <p className="text-small m-0 flex flex-wrap gap-x-4 gap-y-1">
         <a

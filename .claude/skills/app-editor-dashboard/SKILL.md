@@ -30,31 +30,48 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | `/draft/[token]`, `/preview`              |                                                             | private draft, sample page                                            |
 | `/help`, `/help/[guide]`                  | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                     |
 
-## Starting from an example (#171)
+## Starting from an example (#171) and applying one (#580)
+
+**Owner's decision (#580): an example is applied whole, and the creator is
+asked how.** Empty sections draw almost nothing, so the old "sections and
+design, nothing made up" start (`exampleStarter`) looked as if nothing
+happened. Now `src/lib/example-start.ts` gives `exampleCopy(example, name?)`:
+the example's own props, sample words, links and lists included, pictures
+from `SAMPLE_PICTURES_ORIGIN` (always `https://levuche.com`: dev.levuche.com
+is behind team sign-in, so creator page visitors couldn't load them), the
+header named after the page, and only `verified` dropped (a claim). A copy
+also takes `exampleTheme` and the `column` frame, as levuche.com draws
+examples (`SitePage`, one column). `exampleLook(example, current)` is the
+look only: the example's theme through `readDesign`, keeping the page's
+`language`, uploaded `fonts` and `customCss`.
 
 `/new?example=<category>/<slug>` (levuche.com's "Make a page like this")
 shows `ExampleChoice` (name, theme colours, its sections, "Start blank
-instead") and sends `example` in a hidden field. `src/lib/example-start.ts`
-reads it (`exampleFrom`, anything unknown is the usual start) and
-`siteStart(name, example, layout)` gives `exampleStarter` (sections and design,
-lists empty, words, links, pictures and the verified tick gone) and
-`exampleTheme`, which `createSite` saves through `readDesign` and
-`setTheme`. Keep @levuche/ui out of `starter.ts`: `db.test.ts` imports it
-without the ui loader. The form sends the Buildbase event
-`start_from_example` with only the category. With an example the form
-leaves out the "Start with" layouts (the example decides the sections);
-without one, `siteStart` falls back to `starterBlocks(name, layout)`.
-Tests: `example-start.test.ts` and two in `e2e/editor.spec.ts`.
+instead") and sends `example` in a hidden field, plus a **Start with**
+radio `start` (`copy`, the default, or `look`; `exampleStartFrom`), which
+works with no script. `siteStart(name, example, layout, how)` gives the
+copy (blocks, theme, `frame: 'column'`, which `createSite` sets with
+`setFrame`) or, for `look`, `starterBlocks(name, layout)` and the theme.
+Keep @levuche/ui out of `starter.ts`: `db.test.ts` imports it without the
+ui loader. The form sends the Buildbase event `start_from_example` with
+only the category. With an example the form leaves out the layouts.
+Tests: `example-start.test.ts` and three in `e2e/editor.spec.ts`.
 
 Picking one (#172): with no `?example=`, `/new` shows `ExamplePicker`
 under the form (a blank start stays first and needs no tap): category pills
 (`aria-pressed`), six examples at a time, each a link to `?example=`
 keeping `?handle=`. The overview's `ExampleIdeas` card (editors, not while
 paused) shows three examples, the same for a site every time; each opens a
-`Sheet` with "Use this layout", which asks again, then
-`addExampleSections` adds the starter's sections to the end of the home
-page's draft (never a second header, never past `MAX_BLOCKS`, never
-published). `ExampleThumb` (`src/components/example-thumb.tsx`) draws an
+`Sheet` with "Use this example", which asks **How do you want to use it?**
+(radios, `replace` picked first) and calls `applyExample(workspaceId, ref,
+how)` (`app:site:edit`): `replace` swaps the home page's blocks for the copy
+in one batch (`siteStore.replaceBlocks`, which also drops the page's saved
+arrangements, since they name the old block ids), sets the look and the
+column frame; `look` sets `exampleLook` only; `add` appends the copy's
+sections (never a second header, never past `MAX_BLOCKS`). All draft only.
+The confirm step and the done message say the sample content is made up;
+#583 is the later Publish warning for it. `ExampleThumb`
+(`src/components/example-thumb.tsx`) draws an
 example at 390 px and scales it, inert and hidden from screen readers,
 only once it nears the screen; pictures come from `examplesOrigin`
 (`src/lib/site.ts`: levuche.com for production, dev.levuche.com otherwise).
