@@ -3,3 +3,9 @@
 # build gets new names and browsers can keep these for a year.
 /_next/static/*
   Cache-Control: public,max-age=31536000,immutable
+
+# Ready-made page backgrounds (and their small copies). Each picture keeps its
+# id for life: a changed picture gets a new id (see src/lib/background-pictures.ts),
+# so browsers can keep these for a year too.
+/backgrounds/*
+  Cache-Control: public,max-age=31536000,immutable

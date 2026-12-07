@@ -336,6 +336,10 @@ the rule Cloudflare sends `max-age=0, must-revalidate` and every repeat
 visit re-checks each JS and CSS file. `headers()` in `next.config.ts` can't
 reach these files, since the Worker never runs for them.
 
+The ready-made backgrounds under `/backgrounds/*` (small copies included)
+get the same year-long rule. A changed background must get a new id, as
+`src/lib/background-pictures.ts` says, or visitors keep the old picture.
+
 Pictures at `/files/<id>` are kept for a day in each data centre's Cache
 API ([app-data](../.claude/skills/app-data/SKILL.md)). The
 `X-Edge-Cache` header says whether the copy answered (`HIT`) or D1 and R2
