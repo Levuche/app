@@ -829,6 +829,20 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   `pressHolds` gets 409 with the card as it is now; otherwise one
   `sale_confirmations` row (`recordSaleConfirmation`, the dashboard's
   Actor). Its words are `saleCard.press` and `saleCard.missing`.
+  Under the payout line, See what buyers see (`data-sale-card-buyers`)
+  opens `/sites/[workspaceId]/buyers/[blockId]` (`sellingPaths().buyers`;
+  the Publish screen's selling list links there too for `sell`): owner
+  and admins only (`allows('sell')` and `sellingVisible`, else 404). It
+  reads the draft's section, `loadSaleCard` again and the item for buyers
+  (`readItemForBuyers` in `src/lib/selling.ts`: seller name and refund
+  words, from public items.get), and `BuyerPreview`
+  (`src/components/buyer-preview.tsx`) draws four steps with the live
+  page's own pieces: the section through `pageBlocks` with its sale
+  (inert), `BuyView` in a disabled fieldset, a grey frame standing for
+  Stripe's page, and ui's `OrderSummary`; then What you get, the card's
+  split. Policy links and the seller's name are worked out as the buy page
+  does (`src/lib/selling/buyer-preview.ts`). Nothing in it sells. Words:
+  `buyerPreview`.
   Page states (C14): every section's "Show after a visitor action"
   (`showWhen`, in `LOOK_NAMES`, on the More tab) and a form's "Then turn on
   a state" (`setsState`). The editor draws every section; the section list
