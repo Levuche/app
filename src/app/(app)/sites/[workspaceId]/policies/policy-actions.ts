@@ -23,6 +23,8 @@ import {
   freeSlug,
   slugFrom,
   STARTING_TEXT,
+  hintsLeft,
+  hintsLeftWords,
 } from '@/lib/policies';
 import { siteStore } from '@/lib/db';
 import { canRepublish, policyStore } from '@/lib/policy-store';
@@ -338,6 +340,14 @@ export const savePolicy = siteAction(
     const saved = result.value;
     if (intent !== 'publish' && intent !== 'publish-now')
       return { said: 'Saved', savedAt: saved.updatedAt };
+    // The starting hints are for the creator, never for visitors (#517).
+    const left = hintsLeft(checked.fields.body);
+    if (left.length)
+      return {
+        errors: { body: hintsLeftWords(left) },
+        failed: 'Saved, not published yet. Fix what’s marked.',
+        savedAt: saved.updatedAt,
+      };
     const number = await store.publish(site.id, policyId, {
       note: policyNote(form.get('note')),
       by: user.id,

@@ -30,6 +30,25 @@ body:
     validations:
       required: true
   - type: textarea
+    id: test
+    attributes:
+      label: How to test
+      description: >-
+        Automated tests to add or run, then the steps a person follows on dev
+        and what they should see (phone and desktop, light and dark).
+      placeholder: |
+        1. Automated: ...
+        2. Manual: ...
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: What this doesn't do, so it isn't built by mistake.
+      placeholder: |
+        - ...
+  - type: textarea
     id: links
     attributes:
       label: Related issues, boards or docs

@@ -370,10 +370,10 @@ test('the Add sidebar finds sections by group and by search', async ({
   const sections = sheet.locator('[data-section]');
 
   // Every section, under its group's heading, each with room for a picture:
-  // 25 to add and 29 locked in paid packs.
-  await expect(count).toHaveText('54 sections');
-  await expect(sections).toHaveCount(54);
-  await expect(sheet.locator('[data-section-locked]')).toHaveCount(29);
+  // 25 to add and 30 locked in paid packs.
+  await expect(count).toHaveText('55 sections');
+  await expect(sections).toHaveCount(55);
+  await expect(sheet.locator('[data-section-locked]')).toHaveCount(30);
   await expect(sheet.getByRole('heading', { name: 'Trust' })).toBeVisible();
   await expect(
     sheet.locator('[data-section="faq-list"] [data-section-preview]')
@@ -386,8 +386,8 @@ test('the Add sidebar finds sections by group and by search', async ({
     'aria-pressed',
     'true'
   );
-  await expect(count).toHaveText('7 sections in Trust');
-  await expect(sections).toHaveCount(7);
+  await expect(count).toHaveText('8 sections in Trust');
+  await expect(sections).toHaveCount(8);
   await expect(
     sheet.locator('[data-section="timeline"][data-section-locked="growth"]')
   ).toContainText('Growth pack');
@@ -410,7 +410,7 @@ test('the Add sidebar finds sections by group and by search', async ({
     .getByRole('button', { name: 'Add a section', exact: true })
     .click();
   await expect(sheet.getByLabel('Find a section')).toHaveValue('');
-  await expect(count).toHaveText('54 sections');
+  await expect(count).toHaveText('55 sections');
 
   // A locked section says which pack holds it and where to buy it (the
   // stand-in offers every pack, #196), and adds nothing yet.
@@ -419,7 +419,7 @@ test('the Add sidebar finds sections by group and by search', async ({
   const note = sheet.locator('[data-section-note="countdown"]');
   await expect(note.getByRole('heading', { name: 'Countdown' })).toBeFocused();
   await expect(note).toContainText('It’s in the Growth pack.');
-  await expect(note).toContainText('Growth pack: 11 sections');
+  await expect(note).toContainText('Growth pack: 12 sections');
   await expect(note).toContainText('Settings, under Section packs');
   await expect(note).toContainText(
     'Adding pack sections to a page is coming soon'

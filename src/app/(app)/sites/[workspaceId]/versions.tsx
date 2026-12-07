@@ -1,14 +1,8 @@
 import { CopyAddress } from '@/components/copy-address';
+import { LocalTime } from '@/components/local-time';
 import { buttonClasses } from '@/lib/button';
 import type { Site, VersionInfo } from '@/lib/db';
 import { rollbackSite, setPreviewLink } from './publish/actions';
-
-const when = (iso: string) =>
-  `${new Date(iso).toLocaleString('en-GB', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  })} UTC`;
 
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 
@@ -65,9 +59,7 @@ export function EarlierVersions({
               ) : null}
               <p className="text-lv-text-2 text-small m-0">
                 Published by {who(version.publishedBy)},{' '}
-                <time dateTime={version.publishedAt}>
-                  {when(version.publishedAt)}
-                </time>
+                <LocalTime iso={version.publishedAt} />
               </p>
             </div>
             {editable && !isLive && site.liveVersion !== null && canPublish ? (

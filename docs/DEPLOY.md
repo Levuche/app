@@ -9,8 +9,9 @@ GitHub Actions, the same way as the website (Levuche/website, docs/DEPLOY.md).
 | `app-dev.levuche.com`                            | The dev app (Worker `levuche-app-dev`) | `dev`                        |
 | `pr-<n>-levuche-app-dev.<subdomain>.workers.dev` | One pull request's preview             | each pull request into `dev` |
 
-- `.github/workflows/ci.yml` checks, builds and tests every push and pull
-  request. It needs no secrets.
+- `.github/workflows/ci.yml` checks, builds and tests every pull request and
+  every push to `dev`, `main` and `docs/` branches (once per change, not
+  twice). It needs no secrets.
 - `.github/workflows/deploy.yml` deploys `dev` and `main` after each merge,
   then checks `/api/health`.
 - `.github/workflows/preview.yml` uploads each pull request into `dev` as a
@@ -205,8 +206,10 @@ owner (the agent connector never changes webhooks):
 Until the secret is set, the endpoint answers 503 and reads nothing.
 
 Form answers (C7) are emailed to a page's admins by the sites Worker, so
-it needs the same key as its own secret, with a role that may also read a
-workspace's members. Left unset, answers are still kept, shown under
+it needs the same key as its own secret, with a role that may also read
+`users` (without it the members come back with no emails, and no answer is
+emailed, with no error in the log). Production's key uses the API role
+`sites-mailer`: read `workspaces`, read `users`, create `emails_api_sends`. Left unset, answers are still kept, shown under
 **Answers** and posted to each form's webhook, but not emailed. Run these in
 `sites/`; the Worker's `FORM_LIMITER` binding is in `sites/wrangler.jsonc`:
 

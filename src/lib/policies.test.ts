@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   checkPolicyFields,
+  hintsLeft,
+  hintsLeftWords,
   isPolicyKind,
   MAX_POLICY_TEXT,
   MAX_POLICY_TITLE,
@@ -147,4 +149,27 @@ test('a written policy’s card says where it stands in one line', () => {
     policyState({ draft: true, newest: v(3), live: v(2) }, true),
     'On your page: version 2. Version 3 is published, not on your page yet. You’re writing a new draft.'
   );
+});
+
+test('a policy with the starting hints left names their headings (#517)', () => {
+  assert.deepEqual(hintsLeft(STARTING_TEXT.refund), [
+    'When I give refunds',
+    'How to ask',
+    'How long it takes',
+  ]);
+  const half = STARTING_TEXT.refund.replace(
+    'Say how buyers ask for a refund and what to include.',
+    'Email me with your order number.'
+  );
+  assert.deepEqual(hintsLeft(half), [
+    'When I give refunds',
+    'How long it takes',
+  ]);
+  assert.match(
+    hintsLeftWords(hintsLeft(half)),
+    /“When I give refunds” and “How long it takes”\.$/
+  );
+  for (const text of Object.values(STARTING_TEXT))
+    assert.ok(hintsLeft(text).length > 0);
+  assert.deepEqual(hintsLeft('## Refunds\nWithin 30 days.'), []);
 });

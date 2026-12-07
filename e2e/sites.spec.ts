@@ -196,6 +196,40 @@ test('signed out, the address check answers nothing', async ({ request }) => {
   expect(response.status()).toBe(401);
 });
 
+test('the top bar fits, with nothing over anything else (#516)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  await makeSite(page, 'A page with a rather long name for the bar');
+  const boxes = await page
+    .locator('header')
+    .locator('a, button')
+    .evaluateAll((all) =>
+      all
+        .filter((one) => (one as HTMLElement).offsetParent !== null)
+        .map((one) => {
+          const box = one.getBoundingClientRect();
+          return {
+            name: one.textContent?.trim() ?? '',
+            left: box.left,
+            right: box.right,
+          };
+        })
+    );
+  expect(boxes.length).toBeGreaterThanOrEqual(3);
+  const width = page.viewportSize()?.width ?? 0;
+  for (const [i, one] of boxes.entries()) {
+    expect(one.right, `${one.name} stays on the screen`).toBeLessThanOrEqual(
+      width
+    );
+    for (const other of boxes.slice(i + 1))
+      expect(
+        one.right <= other.left || other.right <= one.left,
+        `${one.name} and ${other.name} don't overlap`
+      ).toBe(true);
+  }
+});
+
 test("the overview shows the site's status and copies its link", async ({
   page,
   context,

@@ -80,6 +80,21 @@ justify-between gap-4 border-b border-lv-border` with the `levuche`
   data holds its final size meanwhile (`levuche-design-system`, Components).
   The header is a fixed `h-14`, so the switcher's label settling never
   moves the rest.
+- On a phone (below `sm`) the account button is a person mark (`UserIcon`)
+  with the name kept for screen readers (`max-sm:sr-only`), and the
+  header's right side is `shrink-0`: a name beside the switcher overlapped
+  it (#516). `e2e/sites.spec.ts` "the top bar fits" checks no two header
+  controls overlap, on every project.
+- Times creators read (Home's live version, Versions, Answers, the sites
+  list) go through `<LocalTime iso>` (`src/components/local-time.tsx`,
+  #520): the server draws UTC marked "UTC", the browser swaps in its own
+  zone (useSyncExternalStore, so no hydration warning). Staff screens and
+  stats days stay UTC on purpose. Test with `time[data-local-time]`.
+- A written policy can't be published while a starting hint line
+  (`STARTING_TEXT`) is still in its text (#517): `hintsLeft(body)` in
+  `src/lib/policies.ts` names the headings, `savePolicy` saves and answers
+  the body error "Still to write: …", and `publish_policy` refuses the
+  agent too. Tests that publish a policy fill the text first.
 
 ## Layout rules
 
@@ -251,7 +266,7 @@ so Home still draws when stats can't be read.
   "Not live yet", "Taken down", "Paused by Levuche"; `src/lib/site-status.ts`),
   "Changes not live yet" badge for viewers only, `GuideLink sites`.
 - Under the badge, once a version is live (also taken down or paused):
-  `[data-live-version]` "Version N, published 30 Nov 2026, 08:40 UTC"
+  `[data-live-version]` "Version N, published 30 Nov 2026, 14:10" (the browser's time zone, `LocalTime`)
   from `site.liveVersion` and `site.livePublishedAt` (#21, #25). The badge
   keeps its label alone: tests check `toHaveText('Live')`.
 - One next-step card, editors only, first that applies: `back-online` when
@@ -695,7 +710,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     scrolls. "Paste a link" form first, then `SectionPicker`
     (`edit/section-picker.tsx`, `[data-section-picker]`): "Find a section"
     search and the "Groups" buttons (`aria-pressed`, `[data-section-group]`)
-    in a sticky top, a `role="status"` count ("54 sections", "7 sections in
+    in a sticky top, a `role="status"` count ("55 sections", "8 sections in
     Trust", "No sections match …"), then rows (`[data-section=<type>]`):
     a picture slot (`[data-section-preview]`, a group icon until real
     previews come), the name and a line on what it's for. With All and no
@@ -755,7 +770,10 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `data:` with `download`) or anything needs a script (`<button>`,
   `<dialog>`, `<form>`, `<iframe>`, `<script>`, `<textarea>`, `<input>`,
   `<select>`, `role="button"`, `data-action` off a link, ui's button look
-  on a `<span>`). The checker is `src/test/no-script.ts`. Its `KNOWN` list
+  on a `<span>`). Three things pass or fail as in ui's own check since ui
+  0.17.0 (ui#149): a `<summary>` passes however it is drawn, a tick box
+  marked `data-css-switch` passes, and a `<video>` or `<audio>` needs
+  `controls`. The checker is `src/test/no-script.ts`. Its `KNOWN` list
   holds the sections ui still draws with a script, each with its ui issue
   and the problems it may show: Profile's pause button (ui#158), the
   Message button's hidden link and editable message (ui#148), and Booking

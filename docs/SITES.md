@@ -323,9 +323,13 @@ live page (`sites/src/forms.ts`):
   answer is emailed to the page's admins and posted to the form's webhook,
   as the form's "Where answers go" asks. The email reads the workspace's
   admins from Buildbase and sends through its transactional email API, with
-  the Worker secret `BUILDBASE_API_TOKEN` (an org API key whose role may
-  read `workspaces` and create `emails_api_sends`). Unset, answers are kept
-  and posted to the webhook, but not emailed. The webhook is an https
+  the Worker secret `BUILDBASE_API_TOKEN` (an org API key, `<orgId>:<secret>`,
+  whose role may read `workspaces` and `users` and create
+  `emails_api_sends`). Unset, answers are kept and posted to the webhook,
+  but not emailed. Without read on `users`, Buildbase lists the members
+  without their emails, so nobody is emailed and nothing is logged: the
+  row's `emailed_at` stays empty. Production's key had this gap until
+  7 Dec 2026. The webhook is an https
   address on the open web only (`canFetchLink`). No redirect is followed,
   and it gets 5 seconds. How each went is noted on the row.
 - **Who sees them.** Answers are the page's audience (docs/ROLES.md): the

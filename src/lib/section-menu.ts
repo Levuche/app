@@ -87,6 +87,7 @@ const LOCKED_LABELS: Record<string, string> = {
   countdown: 'Countdown',
   'logo-strip': 'Logo strip',
   'text-strip': 'Scrolling words',
+  'media-kit': 'Media kit',
   'stats-row': 'Big numbers',
   timeline: 'Timeline',
   'locked-link': 'Locked link',

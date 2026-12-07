@@ -79,6 +79,14 @@ export function levucheLink(
   return url.href;
 }
 
+/**
+ * Whether a link's `sponsored` setting says it is paid for. It is a choice
+ * since @levuche/ui 0.17.0: `false`, `true` ("Ad"), `'affiliate'` or
+ * `'hidden'` (paid, with no label). Anything set counts, as ui's own
+ * `paidLinkLabel` reads it, so a paid link is never taken for a plain one.
+ */
+export const isPaidLink = (sponsored: unknown): boolean => Boolean(sponsored);
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -370,14 +378,16 @@ export function taggedHref(
  * each with the page's `handle` and its own block's type (#459).
  * A link marked paid or affiliate (`sponsored`, on the link or its whole
  * block) is left as it is: those links usually carry their own code, which
- * extra parts can break. Nothing else in the blocks changes.
+ * extra parts can break. Any of the setting's "Yes" choices counts (`true`,
+ * `'affiliate'`, `'hidden'`: @levuche/ui 0.17.0). Nothing else in the
+ * blocks changes.
  */
 export function tagOutboundLinks<
   T extends { type?: string; props: Record<string, unknown> },
 >(blocks: T[], ownHosts: readonly string[], handle?: string): T[] {
   const walk = (value: unknown, place: LinkPlace): unknown => {
     if (Array.isArray(value)) return value.map((one) => walk(one, place));
-    if (!isRecord(value) || value.sponsored === true) return value;
+    if (!isRecord(value) || isPaidLink(value.sponsored)) return value;
     return Object.fromEntries(
       Object.entries(value).map(([key, inner]) => [
         key,
