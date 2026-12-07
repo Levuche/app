@@ -363,7 +363,11 @@ export default async function PublishPage({ params, searchParams }: Props) {
                       value={salesSeen(check)}
                     />
                   ) : null}
-                  <SellingSummary check={check} workspaceId={workspaceId} />
+                  <SellingSummary
+                    check={check}
+                    workspaceId={workspaceId}
+                    canSell={allows('sell')}
+                  />
                   <PolicyPins workspaceId={workspaceId} policies={policies} />
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="publish-note" className="font-semibold">

@@ -387,6 +387,8 @@ export function sellingPaths(workspaceId: string) {
     packs: `${at}/settings?open=packs#packs`,
     /** The section in the editor: its sale card (#189) is in its settings. */
     section: (blockId: string) => `${at}/edit?block=${blockId}`,
+    /** See what buyers see (#189): the section's buyer journey. */
+    buyers: (blockId: string) => `${at}/buyers/${blockId}`,
   };
 }
 

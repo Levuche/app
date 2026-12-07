@@ -177,6 +177,37 @@ test('selling sections show only for a page in the selling pilot', async ({
   await confirmNew.click();
   await expect(card).toHaveAttribute('data-sale-card', 'confirmed');
 
+  // See what buyers see (#189): the four steps a buyer goes through, at
+  // the new price and in the page's look, then what each sale leaves the
+  // creator, the same split as the card. Nothing in it sells.
+  await card.getByRole('link', { name: 'See what buyers see' }).click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/buyers/[^/]+$`));
+  await expect(
+    page.getByRole('heading', { name: 'See what buyers see', level: 1 })
+  ).toBeVisible();
+  const preview = page.locator('[data-buyer-preview]');
+  await expect(preview.locator('[data-preview-step]')).toHaveCount(4);
+  await expect(preview.locator('[data-preview-step="checkout"]')).toContainText(
+    '$15.00'
+  );
+  await expect(preview.locator('[data-preview-step="checkout"]')).toContainText(
+    'Pilot wallpapers'
+  );
+  await expect(
+    preview
+      .locator('[data-preview-step="checkout"]')
+      .getByRole('button', { name: 'Continue to payment' })
+  ).toBeDisabled();
+  await expect(preview.locator('[data-preview-payment]')).toContainText(
+    '$15.00'
+  );
+  const get = preview.locator('[data-what-you-get]');
+  await expect(get).toContainText('For each sale of Pilot wallpapers:');
+  await expect(get).toContainText('$15.00');
+  await expectNoA11yViolations(page);
+  await page.getByRole('link', { name: 'Back to the section' }).click();
+  await expect(card).toHaveAttribute('data-sale-card', 'confirmed');
+
   // Taken out again, the page shows none.
   await signInAs(page, STAFF);
   await page.goto('/staff');
