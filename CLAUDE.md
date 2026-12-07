@@ -39,6 +39,18 @@ server, and fill "Roles and permissions" in the pull request; CI refuses
 it empty. If the right row isn't clear, ask the owner before building.
 Details: `app-roles`.
 
+## A new section isn't done at the component
+
+Before offering a new or changed section, component or setting from
+`@levuche/ui`, read the shared skill `levuche-new-section` and do every
+step it lists for this repo: the ui bump, `EDITOR_BLOCKS` or `LINK_BLOCKS`,
+its name and line in creators' words, its drawing in `page-blocks.tsx`,
+the section-menu and no-script tests, what AI agents are told, the help
+guide in `docs/help/` and the check on a real page. Say in the pull
+request which steps on levuche.com are left, with an issue for each.
+Nobody should have to ask. Work for a module that isn't built yet
+(selling, until #340 has the owner's go) stays pending.
+
 ## This repo's own skills
 
 | Skill                  | Use it for                                                                        |
@@ -51,6 +63,7 @@ Details: `app-roles`.
 
 Shared skills (in `Levuche/design`, used by every repo): `levuche-skills`, `levuche-map`,
 `levuche-brand`, `levuche-design-system`, `levuche-release`,
+`levuche-new-section`,
 `levuche-live-check`, `levuche-sign-in-billing`, `buildbase`, `cloudflare`,
 `github`, `stripe-checkout`, `google-analytics`, `nextjs`, `testing`.
 
