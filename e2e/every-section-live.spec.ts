@@ -171,6 +171,9 @@ const SETTINGS = (
   'faq-list': { items: [{ question: 'Do you ship?', answer: 'Yes.' }] },
   'message-card': { channel: 'email', to: 'hello@example.com', name: 'Maya' },
   'form-section': { fields: [{ label: 'Your name' }] },
+  'contact-form': { title: 'Write to me' },
+  'newsletter-band': { title: 'My letter' },
+  'local-time': { city: 'mumbai' },
   'map-card': { place: 'Riverside studio' },
   'qr-code': { value: 'https://example.com' },
   'youtube-video': {

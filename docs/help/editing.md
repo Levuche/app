@@ -151,6 +151,29 @@ always go through your sections in the order of your Sections list.
 
 A page holds up to 60 sections.
 
+## Let visitors write to you
+
+Three sections in **Contact** take what visitors type on your live page:
+
+- **Contact form**: a name, an email and a message. Turn off **Ask for a
+  name** if you only want an email and a message, and set **Longest
+  message**.
+- **Newsletter sign-up**: one email box, for people who want your
+  newsletter. Choose **A small tile with a button** to show a small tile
+  whose button opens the box.
+- **Form**: your own questions.
+
+What visitors send shows on your page's **Answers** tab, and the page's
+owner and admins get each one by email. A newsletter sign-up shows as
+**Newsletter sign-up** with the visitor's email: copy it into your
+newsletter tool. Nothing is sent on for you yet. In the editor the forms
+don't send; try them on your live page. Write a Privacy policy that says
+what you do with what visitors send ([Policies](policies.md)).
+
+**Local time** in **Profile** shows where you are. On your live page it
+names the place, and the time there shows once a visitor's browser runs
+the page's script.
+
 ## Add a picture
 
 Choose **Upload** beside the picture's thumbnail and pick a JPEG, PNG or

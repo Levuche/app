@@ -81,8 +81,11 @@ export const EDITOR_BLOCKS = [
   'faq-list',
   'message-card',
   'form-section',
+  'contact-form',
+  'newsletter-band',
   'map-card',
   'qr-code',
+  'local-time',
 ] as const;
 
 /**
@@ -381,6 +384,9 @@ const LABELS: Record<EditorBlockType, string> = {
   'faq-list': 'Questions and answers',
   'message-card': 'Message button',
   'form-section': 'Form',
+  'contact-form': 'Contact form',
+  'newsletter-band': 'Newsletter sign-up',
+  'local-time': 'Local time',
 };
 
 /**
