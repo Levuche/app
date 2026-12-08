@@ -59,7 +59,8 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 2. Bare `levuche.page`, `www`, or the dev host's `/` → the Levuche intro
    ("Get started" into the app, "Learn more" on levuche.com). Cache 5 min.
    Its price ("Pay once. $9 per page", the description's "Pay $9 once") is
-   read, never typed (#284): `sitePrice(env)` (`price.ts`) fetches
+   read, never typed (#284): `sitePrice(env)` (`src/lib/site-price.ts`,
+   re-exported by `price.ts`, so `/claim` names the fee the same way) fetches
    Buildbase's public add-on list (`publicAddOnsUrl`, org id plus the dev
    environment key) with a 2 s timeout and a 5 min edge cache, and
    `sitePriceFrom` (`src/lib/site-price.ts`) takes the `site` add-on's

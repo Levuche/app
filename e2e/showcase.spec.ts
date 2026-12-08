@@ -235,6 +235,11 @@ test('a creator claims a showcase by paying, and it moves into their account', a
   // The token travels in a cookie, never in an address.
   expect(creator.url()).not.toMatch(/[0-9a-z]{64}/);
   await expect(creator.locator(`[data-claim="${handle}"]`)).toBeVisible();
+  // The fee is named: the amount from Buildbase's public list when it has
+  // one (the stand-in's has none), else "the one-time page fee".
+  await expect(creator.locator('[data-claim-fee]')).toContainText(
+    /pay .+ at the checkout\. There’s no monthly fee\./
+  );
   await expectNoA11yViolations(creator);
   await creator.getByRole('button', { name: 'Pay and claim' }).click();
   await expect(creator).toHaveURL(/localhost:3101\/checkout/);
