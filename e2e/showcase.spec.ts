@@ -180,8 +180,18 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   );
   await expect(page.getByRole('button', { name: /^(Buy|Pay)/ })).toHaveCount(0);
   await expectNoA11yViolations(page);
+  // The editor's Publish sheet says the same, with no Buy your page.
+  await page.goto(`${APP}/sites/${id}/edit`);
+  await page.locator('[data-open-publish]').click();
+  const sheet = page.locator('#publish-page');
+  await expect(sheet.locator('[data-showcase-publish]')).toContainText(
+    'nothing to publish or pay for'
+  );
+  await expect(sheet.getByRole('link', { name: 'Buy your page' })).toHaveCount(
+    0
+  );
   await request.post(`${MOCK}/e2e/paid`, { data: { workspaceId: id } });
-  await page.reload();
+  await page.goto(`${APP}/sites/${id}/publish`);
   await expect(
     page.getByRole('button', { name: 'Publish', exact: true })
   ).toHaveCount(0);

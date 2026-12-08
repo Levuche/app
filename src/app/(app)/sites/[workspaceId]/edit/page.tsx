@@ -156,6 +156,7 @@ export default async function EditPage({ params, searchParams }: Props) {
                 site.liveVersion !== null &&
                 (hasDraftChanges(site) || policiesChanged(policies)),
               paid,
+              showcase: Boolean(site.showcaseFor),
               status: site.status,
               policies,
               byAgents: agentChanges.length > 0,

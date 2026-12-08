@@ -221,6 +221,11 @@ export type Publishing = {
   /** Whether the draft differed from the live version on load. */
   changes: boolean;
   paid: boolean;
+  /**
+   * Whether it's a showcase (#565): the team never publishes or buys one,
+   * and its share link shows the draft as saved.
+   */
+  showcase?: boolean;
   status: 'unpublished' | 'live' | 'offline' | 'paused' | 'deleted';
   /** The page's policies (#10), to choose which go out. */
   policies: PinChoice[];
@@ -1972,6 +1977,21 @@ export function PageEditor({
                   See why, and ask us to look again
                 </Link>
               </p>
+            ) : publishing.showcase ? (
+              <div className="flex flex-col gap-3" data-showcase-publish>
+                <p className="m-0">
+                  This page is a showcase, so there&apos;s nothing to publish or
+                  pay for. Every change you save shows on its share link
+                  straight away. The page goes live only after the creator
+                  claims it and pays for it themselves.
+                </p>
+                <Link
+                  href="/staff/showcases"
+                  className={buttonClasses('outline', 'self-start')}
+                >
+                  Open Showcases
+                </Link>
+              </div>
             ) : sellingCheck.state === 'cant-check' ? (
               <SellingCantCheck retry={`/sites/${workspaceId}/edit`} />
             ) : blocks.length === 0 ||
