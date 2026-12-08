@@ -183,6 +183,23 @@ Under **More** in **Settings**:
   Google not to list your page. Anyone with your link can still open it, and
   a page already listed can take a while to drop out of search results.
 
+## The "Get your own page" badge
+
+Your live page shows a small **Get your own page** button in its
+bottom-left corner, so visitors who like your page can make one of their
+own. **Made with Levuche** stays in your footer either way.
+
+To hide the badge, buy the yearly extra for your page:
+
+1. Choose **Settings**, then **Footer**.
+2. Under **"Get your own page" badge**, choose **Hide the badge for** and
+   pay on the checkout page. Only the owner and admins can buy it.
+3. Back in **Footer**, untick **Show the badge on my page** and choose
+   **Save**. The badge goes at once, with no publish. Editors can switch it
+   too, once the page has the extra.
+
+If the extra ends and isn't renewed, the badge comes back.
+
 ## Take your page down
 
 The owner and admins can take a live page down: in **Settings**, open **More**, then
