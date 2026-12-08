@@ -97,6 +97,13 @@ export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv {
    * such as "DE,AT". Empty by default; set as a Worker var, no code change.
    */
   STATS_PING_OFF?: string;
+  /**
+   * Production only: the dev sites Worker (a service binding). Own domains
+   * all reach production through the zone's one catch-all route, so a domain
+   * production doesn't know is handed to dev, which looks it up in the dev
+   * database. That lets a domain connected on app-dev show the dev page.
+   */
+  DEV_SITES?: { fetch(request: Request): Promise<Response> };
   /** Secret: a Cloudflare token with Account Analytics Read (#460). */
   CF_ANALYTICS_TOKEN?: string;
   /** The account id, passed at deploy from the CLOUDFLARE_ACCOUNT_ID variable. */
@@ -472,6 +479,16 @@ export async function serve(
   later: (work: Promise<unknown>) => void = () => undefined
 ): Promise<Response> {
   const head = request.method === 'HEAD';
+  // A domain this database doesn't know, on production, may be one
+  // connected on app-dev: dev answers it, pings and forms included.
+  if (env.DEV_SITES) {
+    const own = new URL(request.url);
+    if (
+      !isOurHost(own, env) &&
+      !(await byHostname(env.DB, own.hostname.toLowerCase()))
+    )
+      return env.DEV_SITES.fetch(request);
+  }
   // A link's ping (#457) always gets 204; a form section's send (C7) is
   // the only other POST a site takes.
   if (request.method === 'POST' && isPingAddress(request.url))

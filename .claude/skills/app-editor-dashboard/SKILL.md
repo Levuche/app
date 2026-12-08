@@ -529,6 +529,13 @@ page itself says what happened; Check again needs no line once live, as
 the page then reads "Live". Home's link is the domain once it's live.
 Reminder emails before the year ends aren't built yet (#590): don't
 promise them on screen.
+Words (owner, 8 Dec 2026): never "buy" for the domain. The offer state
+shows `DomainPreview` (address now and with a domain, and "What stays the
+same": the levuche.page link stays, page, stats and short links don't
+change). Buttons: "Add your own domain, $X a year", "Keep your domain
+another year" (paid), "Turn your domain back on" (ended). The records
+step says to type only the first part of the name when the DNS host adds
+the domain itself.
 
 ## Editor (`/sites/[workspaceId]/edit`)
 

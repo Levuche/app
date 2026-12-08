@@ -31,27 +31,34 @@ test('the owner buys a domain year, adds a domain, and it goes live', async ({
     page.getByRole('heading', { name: 'Your own domain' })
   ).toBeVisible();
   await expect(
-    page.getByRole('link', { name: 'Buy your page first' })
+    page.getByRole('link', { name: 'Make your page live first' })
   ).toBeVisible();
 
   // Bought: a domain year is offered at the stand-in's price.
   await request.post(`${MOCK}/e2e/paid`, { data: { workspaceId: id } });
   await page.reload();
-  await expect(
-    page.getByText(/costs \S+ a year, paid once a year/)
-  ).toBeVisible();
+  await expect(page.getByText(/^It’s \S+ a year for this page/)).toBeVisible();
+  // The preview shows the address now and with a domain, and what stays.
+  await expect(page.locator('[data-domain-preview]')).toContainText(
+    'With your own domain'
+  );
+  await expect(page.locator('[data-domain-preview]')).toContainText(
+    'link stays'
+  );
   await expectNoA11yViolations(page);
   if (info.project.name === 'desktop' || info.project.name === 'phone')
     await page.screenshot({
       path: info.outputPath(`domain-buy-${info.project.name}.png`),
       fullPage: true,
     });
-  await page.getByRole('button', { name: /^Buy a domain year for / }).click();
+  await page
+    .getByRole('button', { name: /^Add your own domain, \S+ a year$/ })
+    .click();
   await expect(page.getByRole('heading', { name: /^Pay / })).toBeVisible();
   await page.getByRole('button', { name: 'Pay', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/sites/${id}/domain\\?done=paid`));
   await expect(page.getByRole('status').first()).toContainText(
-    'Your domain year is paid'
+    'Your own domain is on for a year'
   );
 
   // A domain that isn't one is refused; Levuche's own too.
@@ -108,9 +115,9 @@ test('the owner buys a domain year, adds a domain, and it goes live', async ({
   await request.post(`${MOCK}/e2e/domain-ended`, { data: { workspaceId: id } });
   await page.goto(`/sites/${id}/domain`);
   await expect(page.locator('[data-domain-state="lapsed"]')).toBeVisible();
-  await expect(page.getByText(/The domain year ended, so/)).toBeVisible();
+  await expect(page.getByText(/^Its year ended, so/)).toBeVisible();
   await expect(
-    page.getByRole('button', { name: /^Buy a domain year/ })
+    page.getByRole('button', { name: 'Turn your domain back on' })
   ).toBeVisible();
   await page.goto(`/sites/${id}`);
   await expect(page.locator('[data-domain-lapsed]')).toBeVisible();
@@ -155,5 +162,7 @@ test('a domain without its TXT record waits, and teammates only look', async ({
     0
   );
   await expect(page.getByText('Remove domain', { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Renew/ })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: /another year|back on|^Add your own/ })
+  ).toHaveCount(0);
 });

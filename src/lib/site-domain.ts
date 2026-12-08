@@ -72,7 +72,7 @@ export async function checkDomain(
     let state = row.cloudflareId
       ? await readHostname(config, row.cloudflareId, row.hostname)
       : null;
-    state ??= await addHostname(config, row.hostname, row.siteId);
+    state ??= await addHostname(config, row.hostname);
     await store.cloudflare({
       id: state.id,
       status: state.status,

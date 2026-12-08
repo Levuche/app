@@ -356,13 +356,13 @@ export default async function SitePage({ params, searchParams }: Props) {
               <p className="text-lv-text-2 m-0">{status.detail}</p>
               {domain && domainNow === 'lapsed' ? (
                 <p className="m-0" data-domain-lapsed>
-                  Your domain year ended, so {domain.hostname} sends visitors to
-                  this link.{' '}
+                  Your domain’s year ended, so {domain.hostname} sends visitors
+                  to this link.{' '}
                   <Link
                     href={`/sites/${workspaceId}/domain`}
                     className="font-semibold underline"
                   >
-                    Renew your domain
+                    Turn your domain back on
                   </Link>
                 </p>
               ) : null}
