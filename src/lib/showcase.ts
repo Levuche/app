@@ -204,3 +204,6 @@ export function showcaseState(
   if (row.paying > 0) return 'paying';
   return row.openLinks > 0 ? 'shared' : 'waiting';
 }
+
+/** How long starting to pay holds a showcase for one claimer (#566). */
+export const CLAIM_HOLD_MINUTES = 30;

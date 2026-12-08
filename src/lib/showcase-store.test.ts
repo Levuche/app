@@ -21,6 +21,8 @@ import {
   removeShowcase,
   shareShowcase,
   showcaseByToken,
+  heldByOther,
+  renewHold,
   showcaseList,
   showcases,
   startClaim,
@@ -207,18 +209,39 @@ test('a paid claim moves the page into the claimer’s workspace; a second one l
   await makeShowcase(db, { siteId: site.id, account: maya, by: 'staff1' });
   const link = await shareShowcase(db, site.id, 'staff1');
   assert.ok(link);
-  const first = await startClaim(db, {
-    siteId: site.id,
-    userId: 'creator1',
-    workspaceId: 'ws-creator1',
-    fromWorkspaceId: 'ws-team',
-  });
-  const second = await startClaim(db, {
+  const start = new Date();
+  const first = await startClaim(
+    db,
+    {
+      siteId: site.id,
+      userId: 'creator1',
+      workspaceId: 'ws-creator1',
+      fromWorkspaceId: 'ws-team',
+    },
+    start
+  );
+  assert.ok(first);
+  const asSecond = {
     siteId: site.id,
     userId: 'creator2',
     workspaceId: 'ws-creator2',
     fromWorkspaceId: 'ws-team',
-  });
+  };
+  // One claimer at a time: the first holds it for CLAIM_HOLD_MINUTES.
+  const in10 = new Date(start.getTime() + 10 * 60_000);
+  assert.equal(await startClaim(db, asSecond, in10), null);
+  assert.ok(await heldByOther(db, site.id, 'creator2', in10));
+  assert.equal(await heldByOther(db, site.id, 'creator1', in10), null);
+  assert.equal(await renewHold(db, first, in10), true);
+  // Renewed at 10 minutes, so still held at 35; open again after 40.
+  const in35 = new Date(start.getTime() + 35 * 60_000);
+  assert.equal(await startClaim(db, asSecond, in35), null);
+  const in41 = new Date(start.getTime() + 41 * 60_000);
+  assert.equal(await heldByOther(db, site.id, 'creator2', in41), null);
+  const second = await startClaim(db, asSecond, in41);
+  assert.ok(second);
+  // Now the second holds it, and the first can't renew until it ends.
+  assert.equal(await renewHold(db, first, in41), false);
   assert.deepEqual(await openClaim(db, site.id, 'creator1'), first);
   assert.deepEqual(await claimsPaying(db, 'creator1'), [first]);
   assert.equal(await claimOf(db, first.id, 'creator2'), null);

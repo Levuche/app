@@ -6,7 +6,13 @@ import { checkoutRefusal, refusalTag, SITE_FEATURE } from '@/lib/billing';
 import { bb, requireUser } from '@/lib/buildbase';
 import { CLAIM_COOKIE } from '@/lib/claim-cookie';
 import { claimPaid } from '@/lib/claims';
-import { openClaim, showcaseByToken, startClaim } from '@/lib/showcase-store';
+import {
+  heldByOther,
+  openClaim,
+  renewHold,
+  showcaseByToken,
+  startClaim,
+} from '@/lib/showcase-store';
 import { appUrl } from '@/lib/site';
 import { addOnFor, database } from '@/lib/sites';
 
@@ -51,14 +57,20 @@ export async function claimShowcase() {
   const found = await showcaseByToken(db, token);
   if (!found) back('ended');
 
+  // One claimer at a time: someone else at the checkout holds the page.
+  if (await heldByOther(db, found.siteId, user.id)) back('held');
+  const open = await openClaim(db, found.siteId, user.id);
+  if (open && !(await renewHold(db, open))) back('held');
   const claim =
-    (await openClaim(db, found.siteId, user.id)) ??
+    open ??
     (await startClaim(db, {
       siteId: found.siteId,
       userId: user.id,
       workspaceId: await ownWorkspace(found.handle),
       fromWorkspaceId: found.workspaceId,
     }));
+  // Someone else started in the same moment.
+  if (!claim) back('held');
   const done = `${appUrl}/claim/done?claim=${claim.id}`;
 
   // Bought already (a claim paid before, then left): finish it.

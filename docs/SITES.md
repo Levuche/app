@@ -703,8 +703,15 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
   a page's data hangs off its site id, so it all comes along. A paid claim
   is finished on `/claim/done`, on `/claim` and on Your pages, so a creator
   who closes the tab after paying still gets it. They land on Publish with
-  "This page is yours now." A second paid claim, or one paid after the
-  page came down, is 'lost': the done page says the payment will be
+  "This page is yours now." **One claimer at a time** (owner, 8 Dec 2026:
+  no copies for other buyers, since the address is unique and only one
+  person runs the account): pressing Pay and claim holds the page for that
+  person for `CLAIM_HOLD_MINUTES` (30), renewed each time they press it
+  (`showcase_claims.held_until`, migration `0034_showcase_claim_hold.sql`).
+  Anyone else sees "Someone else is paying for this page right now" with
+  the time it opens up again, and no Pay button; `startClaim` refuses in
+  SQL too. A paid claim that still loses (paid after its hold ran out and
+  someone else's went through), or one paid after the page came down, is 'lost': the done page says the payment will be
   refunded, and the team refunds it in Buildbase by hand. The team's old,
   empty workspace can be deleted from the Claims list on
   `/staff/showcases`.

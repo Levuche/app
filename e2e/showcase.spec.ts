@@ -238,7 +238,19 @@ test('a creator claims a showcase by paying, and it moves into their account', a
   await expectNoA11yViolations(creator);
   await creator.getByRole('button', { name: 'Pay and claim' }).click();
   await expect(creator).toHaveURL(/localhost:3101\/checkout/);
-  await creator.getByRole('button', { name: 'Pay' }).click();
+
+  // While they're at the checkout, someone else with the link can't pay.
+  const other = await (await browser.newContext(device())).newPage();
+  await signInAs(other, newCreator());
+  await other.goto(url);
+  await other.locator('[data-showcase-banner] summary').click();
+  await other.getByRole('button', { name: 'Claim this page' }).click();
+  await expect(other.locator('[data-claim-held]')).toBeVisible();
+  await expect(
+    other.getByRole('button', { name: 'Pay and claim' })
+  ).toHaveCount(0);
+
+  await creator.getByRole('button', { name: 'Pay', exact: true }).click();
   await expect(creator).toHaveURL(/\/sites\/[^/]+\/publish\?done=claimed$/);
   await expect(creator.getByRole('status').first()).toContainText(
     'This page is yours now.'
