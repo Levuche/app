@@ -122,9 +122,9 @@ test('selling sections show only for a page in the selling pilot', async ({
   await page.reload();
   await openFeatured(page);
   const product = page.getByLabel('Product', { exact: true });
-  await product.selectOption({ label: 'Pilot wallpapers · $12.00' });
+  await product.selectOption({ label: 'Pilot wallpapers · $12' });
   await expect(page.locator('[data-product-picker="list"]')).toContainText(
-    '$12.00, locked to the product'
+    '$12, locked to the product'
   );
   await saved(page);
   await expectNoA11yViolations(page);
@@ -133,14 +133,14 @@ test('selling sections show only for a page in the selling pilot', async ({
   await page.reload();
   await openFeatured(page);
   await expect(product).toHaveValue(itemId);
-  await expect(page.locator('[data-preview-screen]')).toContainText('$12.00');
+  await expect(page.locator('[data-preview-screen]')).toContainText('$12');
 
   // Put on sale (#189, version B): the card shows the split and the small
   // print, and the press works only once "I confirm the above" is ticked.
   const card = page.locator('[data-sale-card]');
   await expect(card).toHaveAttribute('data-sale-card', 'ready');
   await expect(card).toContainText('Not on sale yet');
-  await expect(card).toContainText('$12.00');
+  await expect(card).toContainText('$12');
   await expect(card.getByRole('link', { name: 'Creator rules' })).toBeVisible();
   const putOnSale = card.getByRole('button', { name: 'Put on sale' });
   await expect(putOnSale).toBeDisabled();
@@ -170,7 +170,7 @@ test('selling sections show only for a page in the selling pilot', async ({
   await page.reload();
   await openFeatured(page);
   await expect(card).toHaveAttribute('data-sale-card', 'stale');
-  await expect(card).toContainText('Its price changed to $15.00');
+  await expect(card).toContainText('Its price changed to $15');
   const confirmNew = card.getByRole('button', { name: 'Confirm new price' });
   await expect(confirmNew).toBeDisabled();
   await card.getByLabel('I confirm the above').check();
@@ -188,7 +188,7 @@ test('selling sections show only for a page in the selling pilot', async ({
   const preview = page.locator('[data-buyer-preview]');
   await expect(preview.locator('[data-preview-step]')).toHaveCount(4);
   await expect(preview.locator('[data-preview-step="checkout"]')).toContainText(
-    '$15.00'
+    '$15'
   );
   await expect(preview.locator('[data-preview-step="checkout"]')).toContainText(
     'Pilot wallpapers'
@@ -198,12 +198,10 @@ test('selling sections show only for a page in the selling pilot', async ({
       .locator('[data-preview-step="checkout"]')
       .getByRole('button', { name: 'Continue to payment' })
   ).toBeDisabled();
-  await expect(preview.locator('[data-preview-payment]')).toContainText(
-    '$15.00'
-  );
+  await expect(preview.locator('[data-preview-payment]')).toContainText('$15');
   const get = preview.locator('[data-what-you-get]');
   await expect(get).toContainText('For each sale of Pilot wallpapers:');
-  await expect(get).toContainText('$15.00');
+  await expect(get).toContainText('$15');
   await expectNoA11yViolations(page);
   await page.getByRole('link', { name: 'Back to the section' }).click();
   await expect(card).toHaveAttribute('data-sale-card', 'confirmed');
@@ -227,10 +225,10 @@ test('selling sections show only for a page in the selling pilot', async ({
   );
   await rowSettings
     .getByLabel('Product', { exact: true })
-    .selectOption({ label: 'Pilot wallpapers · $15.00' });
+    .selectOption({ label: 'Pilot wallpapers · $15' });
   await expect(
     rowSettings.locator('[data-product-picker="list"]')
-  ).toContainText('$15.00, locked to the product');
+  ).toContainText('$15, locked to the product');
   await saved(page);
   await expect(rowSettings.locator('[data-sale-card]')).toHaveAttribute(
     'data-sale-card',

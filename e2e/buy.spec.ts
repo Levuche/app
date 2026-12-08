@@ -116,7 +116,7 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   await expect(page).toHaveURL(buyUrl);
   await expect(page).toHaveTitle(/^Test wallpapers \| /);
   const main = page.locator('main');
-  await expect(main).toContainText('$12.00');
+  await expect(main).toContainText('$12');
   await expect(main).toContainText('Test seller');
   await expectNoA11yViolations(page);
 
@@ -138,7 +138,7 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   );
   await expect(main).toContainText('Thanks, it’s yours');
   await expect(main).toContainText('Test seller');
-  await expect(main).toContainText('$12.00');
+  await expect(main).toContainText('$12');
   const download = page.getByRole('link', {
     name: 'Download test-wallpapers.zip',
   });
@@ -191,7 +191,7 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   const sales = page.locator('[data-sale]');
   await expect(sales).toHaveCount(1);
   await expect(sales).toContainText('Test wallpapers');
-  await expect(sales).toContainText('$12.00');
+  await expect(sales).toContainText('$12');
   await expect(sales).toContainText('Test Buyer');
   await expect(sales).toContainText('Paid');
   await expect(
@@ -250,7 +250,7 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   });
   await page.goto(buyUrl);
   await expect(main).toContainText('Not on sale right now.');
-  await expect(main).not.toContainText('15.00');
+  await expect(main).not.toContainText('$15');
   await expect(page.getByLabel('Your email')).toHaveCount(0);
 
   // Back at the confirmed price, with a seller who can't sell now: the
@@ -300,7 +300,7 @@ test('a visitor pays what they want, between the least and the most', async ({
   await page.goto(buyUrl);
   const box = page.getByRole('spinbutton', { name: 'Your price (USD)' });
   await expect(box).toHaveValue('9.00');
-  await expect(box).toHaveAccessibleDescription('At least $5.00 Up to $50.00');
+  await expect(box).toHaveAccessibleDescription('At least $5 Up to $50');
   await expectNoA11yViolations(page);
 
   // Too little, or too much: drawn again with what to pay, and no checkout.
@@ -310,11 +310,11 @@ test('a visitor pays what they want, between the least and the most', async ({
   };
   await tryAmount('2');
   await expect(page).toHaveURL(buyUrl);
-  await expect(page.locator('main')).toContainText('Pay at least $5.00.');
+  await expect(page.locator('main')).toContainText('Pay at least $5.');
   await expect(box).toHaveValue('2');
   await expect(box).toHaveAttribute('aria-invalid', 'true');
   await tryAmount('60');
-  await expect(page.locator('main')).toContainText('Pay at most $50.00.');
+  await expect(page.locator('main')).toContainText('Pay at most $50.');
 
   // Within the range, it goes on to pay that amount, and the order page
   // shows it.

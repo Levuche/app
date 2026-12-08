@@ -104,7 +104,7 @@ test('the owner works through Start selling, one step at a time', async ({
   // The made-up sale ($20.00 in e2e.env), split by the stand-in's made-up
   // fee rule (4%) and Stripe estimate (3%).
   const example = terms.locator('[data-fee-example]');
-  await expect(example).toContainText('For a sale at $20.00');
+  await expect(example).toContainText('For a sale at $20');
   await expect(example).toContainText('Levuche fee (4%)');
   await expect(terms.locator('[data-terms-text="e2e-1"]')).toBeAttached();
   await terms.getByText('Read the Seller terms').click();
