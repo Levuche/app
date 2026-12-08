@@ -80,8 +80,10 @@ owner and admins only. Every such email reads its people with one helper,
 `noticeRecipients` (`src/lib/notice-recipients.ts`): the owner, then each
 admin, from Buildbase's members and roles when it's sent and never stored,
 so a removed admin gets the next one no more, and an editor or viewer never
-does. Today that's a form's, contact form's or sign-up's answer and a page
-taken offline over its payment. The email that someone left the team goes
+does. Today that's a form's, contact form's or sign-up's answer, a page
+taken offline over its payment, and the own-domain reminders: 30 and 7
+days before a domain's paid year ends and on the day it ends (#590,
+`src/lib/domain-reminders.ts`). The email that someone left the team goes
 to the owner alone (#441).
 
 Form answers (C7) are audience, and so is what a Contact form or a

@@ -122,6 +122,27 @@ SaaS custom hostnames on the levuche.page zone. Once, in production:
    add-on, 365 days, bought by a workspace, granting the feature `domain`,
    at most 2 held, with its yearly price. Publish it.
 
+6. **Reminder emails** (#590): Buildbase, Emails > Templates, dev then
+   production, has "Own domain: year ends soon" and "Own domain: year
+   ended". Set their ids, and an org API key whose API role may create
+   `emails_api_sends` and read `workspaces` and `users`, as the sites
+   Worker's secrets (the ids differ between dev and production):
+
+   ```sh
+   cd sites
+   npx wrangler secret put BUILDBASE_API_TOKEN --env dev
+   npx wrangler secret put DOMAIN_SOON_TEMPLATE_ID --env dev
+   npx wrangler secret put DOMAIN_ENDED_TEMPLATE_ID --env dev
+   npx wrangler secret put BUILDBASE_API_TOKEN
+   npx wrangler secret put DOMAIN_SOON_TEMPLATE_ID
+   npx wrangler secret put DOMAIN_ENDED_TEMPLATE_ID
+   ```
+
+   The nightly log line "Own-domain reminders" says `off: no-key` or
+   `no-template` while one is missing. The sites Worker also needs
+   `BUILDBASE_ORG_ID` (and `BUILDBASE_ENVIRONMENT` on dev) to name the
+   price; without them the email says "the price shown in Levuche".
+
 Check: add a test domain on a paid page, set its two records, and see the
 three checks turn Done, then the domain show the page.
 

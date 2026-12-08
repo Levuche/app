@@ -158,6 +158,16 @@ and `no-store`, instead of the error page. 7. In-app browsers (Instagram, TikTok
   answers 1413 (Enterprise only) and the connect fails.
 - Don't write `*/*` inside a `/** */` comment in a `.ts` file: it ends
   the comment and node's type stripping fails on the next line.
+- Renewal reminders (#590) run in the nightly `scheduled` job, not in a
+  Buildbase workflow: workflows have no add-on trigger and a wait is
+  cleared after 30 days. `sendDomainReminders`
+  (`src/lib/domain-reminders.ts`) sends the Buildbase templates by id
+  (sites Worker secrets `DOMAIN_SOON_TEMPLATE_ID`,
+  `DOMAIN_ENDED_TEMPLATE_ID`, never in code) and marks
+  `site_domains.reminded`/`reminded_for` only after someone got it. The
+  template's merge tags show Buildbase's "not available for this
+  template" warning in the console; transactional `data` still fills
+  them.
 
 ## First paint (#3)
 

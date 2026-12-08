@@ -112,6 +112,13 @@ export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv {
   PAGE_STATS_DATASET?: string;
   /** Cloudflare's API; set only by tests to a stand-in. */
   CF_API_BASE?: string;
+  /**
+   * Secrets: the Buildbase template ids of the own-domain reminder emails
+   * (#590), "year ends soon" and "year ended". They differ between dev and
+   * production; without them no reminder is sent (docs/DEPLOY.md).
+   */
+  DOMAIN_SOON_TEMPLATE_ID?: string;
+  DOMAIN_ENDED_TEMPLATE_ID?: string;
 }
 
 const DEFAULT_APP = 'https://app.levuche.com';
