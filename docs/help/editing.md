@@ -143,6 +143,8 @@ always go through your sections in the order of your Sections list.
   put a section in a certain place, choose **Add a section below** on the
   section above it in the preview: the same panel opens, and what you pick
   goes below that section.
+- **Help**: open the section and choose **Help with this section**. Its page
+  on levuche.com opens in a new tab, with every way it can look.
 - **Move**: open the section and choose **Up** or **Down**, or drag a section
   on the preview.
 - **Copy**: open the section and choose **Duplicate**.

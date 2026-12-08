@@ -116,6 +116,11 @@ test('a creator fills in their links and sees them in the preview', async ({
 
   // Fill in a link: it shows in the preview and saves by itself.
   await page.getByRole('button', { name: 'Links', exact: true }).click();
+  // The section's own help is its page in the gallery, in a new tab (#470).
+  const help = page.locator('[data-section-help="link-list"]');
+  await expect(help).toHaveText('Help with this section');
+  await expect(help).toHaveAttribute('href', /\/components\/link-list$/);
+  await expect(help).toHaveAttribute('target', '_blank');
   await page.getByRole('button', { name: 'Add link', exact: true }).click();
   await page.getByLabel(/^Title/).fill('Order a cake');
   await page.getByLabel(/^Address/).fill('https://example.com/cakes');
