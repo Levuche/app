@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../test/load-ui.ts';
 
-const { besideLayouts } = await import('./page-layout.ts');
+const { besideLayouts, profileOnTop, staysInView, DESKTOP_PAGE_WIDTH } =
+  await import('./page-layout.ts');
 const { GRID_COLUMNS, GRID_SCREENS, fitLayout } = await import('@levuche/ui');
 
 type Item = { i: string; x: number; y: number; w: number; h: number };
@@ -49,4 +50,30 @@ test('a creator’s own arrangement keeps its blocks and takes the new one', () 
         `${screen}: ${item.i} stays where it was`
       );
   }
+});
+
+test('profile on top: centred above the rest, which keeps the grid (#534)', () => {
+  const blocks = [
+    { i: 'me', kind: 'profile' as const },
+    { i: 'links', kind: 'link' as const },
+    { i: 'card', kind: 'card' as const },
+    { i: 'tile', kind: 'tile' as const },
+  ];
+  const ids = blocks.map((block) => block.i);
+  for (const screen of ['tablet', 'desktop'] as const) {
+    const layout = profileOnTop(blocks, screen);
+    assertFits(layout, ids, screen);
+    const me = layout.find((item) => item.i === 'me')!;
+    // In the middle, at the top, with everything else under it.
+    assert.equal(me.y, 0, screen);
+    assert.equal(me.x, (GRID_COLUMNS - me.w) / 2, screen);
+    for (const item of layout)
+      if (item.i !== 'me') assert.ok(item.y >= me.h, `${screen} ${item.i}`);
+    // The grid would keep it as it is.
+    assert.deepEqual(fitLayout(layout, blocks, screen), layout, screen);
+    // It scrolls with the page there, and stays in view in a side column.
+    assert.equal(staysInView('me', { [screen]: layout }), false, screen);
+  }
+  assert.equal(staysInView('me', besideLayouts(blocks)), true);
+  assert.equal(DESKTOP_PAGE_WIDTH, 896);
 });

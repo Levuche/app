@@ -187,6 +187,45 @@ test('a chosen section takes a size with one press, and the pointer moves and re
   );
 });
 
+test('Profile on top puts the profile above the rest on a tablet and a computer (#534)', async ({
+  page,
+}) => {
+  await openEditor(page, 'On top');
+  await arrangeOnComputer(page);
+  const profile = page.locator(
+    '[data-arrange-section][data-arrange-place^="Profile:"]'
+  );
+  const before = await profile.getAttribute('data-arrange-place');
+  await page.getByRole('button', { name: 'Profile on top' }).click();
+  // In the middle of the 10 columns, on the first row, with Links under it.
+  await expect(profile).toHaveAttribute(
+    'data-arrange-place',
+    /^Profile: column 4, row 1, 4 columns wide/
+  );
+  await expect(links(page)).not.toHaveAttribute('data-arrange-place', /row 1,/);
+  await expect(page.locator('[data-arrange-said]')).toHaveText(
+    'Your profile is on top, on a tablet and a computer.'
+  );
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  // The tablet got it too, and each screen undoes its own.
+  await page
+    .getByRole('group', { name: 'Arrange for' })
+    .getByRole('button', { name: 'Tablet' })
+    .click();
+  await expect(profile).toHaveAttribute(
+    'data-arrange-place',
+    /^Profile: column 2, row 1, 8 columns wide/
+  );
+  await page
+    .getByRole('group', { name: 'Arrange for' })
+    .getByRole('button', { name: 'Computer' })
+    .click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(profile).toHaveAttribute('data-arrange-place', before!);
+});
+
 test('undo and Start over take an arrangement back (#9)', async ({ page }) => {
   await openEditor(page, 'Undone');
   await arrangeOnComputer(page);

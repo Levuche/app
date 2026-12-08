@@ -1212,7 +1212,17 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   label-content-name-mismatch. In reading order; arrows move, Shift+arrows
   resize, pointer drag moves and the corner square (`[data-arrange-corner]`)
   resizes, `touch-none` for tablets. The rules are in `src/lib/arrange.ts`
-  (no imports, unit tested): `tileSizes(screen, limits)` gives the
+  (no imports, unit tested); **Profile on top** (`[data-arrange-on-top]`,
+  #534) saves `profileOnTop(specs, screen)` from `page-layout.ts` for the
+  tablet and the computer at once, each with its own undo step. It is an
+  arrangement, not a third frame: a frame would have meant rebuilding the
+  `pages` table for its CHECK, with blocks and layouts cascading from it.
+  `staysInView` keeps a side block sticky only in a column at an edge, so
+  a profile across the top scrolls with the page. With Design's page
+  width under `DESKTOP_PAGE_WIDTH` (896 px, ui's `GRID_BREAKPOINTS`) the
+  Computer screen shows `[data-arrange-narrow]` and `set_design` answers
+  `width_note`: the grid picks its screen from the page's own width, so a
+  computer then draws the tablet arrangement. `tileSizes(screen, limits)` gives the
   one-press sizes (#532: small 2x3 on a computer and 5x3 on a phone or
   tablet, wide, tall, large; only those inside the section's limits),
   shown as pressed buttons in `[data-arrange-sizes]` for the tile last

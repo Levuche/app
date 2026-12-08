@@ -1545,6 +1545,7 @@ export function PageEditor({
                   screen={screen}
                   onScreen={setScreen}
                   onChange={changeLayout}
+                  pageWidth={design.width}
                   onDone={() => setArranging(false)}
                 />
               ) : readOnly ? (
