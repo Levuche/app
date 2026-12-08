@@ -770,6 +770,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   isn't on the panel, since the sale card picks it; a save keeps it, and
   `sellsProduct` counts a collection with one as selling (B4, any depth,
   `selling/product-link.ts`). `collection.test.ts` checks both.
+- Section help (#470): an open section's panel ends with "Help with this
+  section" (`SectionHelp` in `page-editor.tsx`, `data-section-help`), its
+  page in levuche.com's gallery in a new tab (`sectionHelpHref`,
+  `src/lib/section-help.ts`). `GALLERY_PAGES` there mirrors the website's
+  `GALLERY`; `section-help.test.ts` fails for an offered section with no
+  page, so add the website page first. Its `aria-label` starts with the
+  visible words, or axe's label-content-name-mismatch fails the editor e2e.
 - Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (28, in panel
   order; Contact form, Newsletter sign-up and Local time joined in #513) are the "Add a section" sidebar. `src/lib/section-menu.ts` gives
   each its line (`HINTS`, creators' words) and group (ui's registry

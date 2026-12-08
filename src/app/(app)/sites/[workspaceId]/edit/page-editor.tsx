@@ -27,6 +27,7 @@ import {
   ComputerIcon,
   CopyIcon,
   EyeIcon,
+  HelpIcon,
   LinkIcon,
   PencilIcon,
   PhoneIcon,
@@ -74,6 +75,7 @@ import {
 } from '@/lib/publish';
 import { panelOfPath, type Panel } from '@/lib/setting-panels';
 import { galleryUrl } from '@/lib/site';
+import { sectionHelpHref } from '@/lib/section-help';
 import type { PackShown } from '@/lib/packs';
 import {
   addBlock,
@@ -1402,6 +1404,7 @@ export function PageEditor({
                               />
                             </SwatchThemeProvider>
                           </PictureUploads.Provider>
+                          <SectionHelp type={block.type} name={name} />
                           {readOnly ? null : (
                             <div className="border-lv-border -mx-1 flex flex-wrap gap-1 border-t-2 pt-3">
                               <button
@@ -1922,5 +1925,28 @@ export function PageEditor({
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * A section's own help (#470): its page in levuche.com's component
+ * gallery, in a new tab, so the panel stays as it was. Nothing for a
+ * section with no page there (src/lib/section-help.ts).
+ */
+function SectionHelp({ type, name }: { type: string; name: string }) {
+  const href = sectionHelpHref(galleryUrl, type);
+  if (!href) return null;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener"
+      data-section-help={type}
+      aria-label={`Help with this section: ${name}, on levuche.com (opens in a new tab)`}
+      className="text-lv-link text-small inline-flex items-center gap-1.5 self-start font-semibold underline-offset-4 hover:underline"
+    >
+      <HelpIcon aria-hidden />
+      Help with this section
+    </a>
   );
 }
