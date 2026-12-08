@@ -29,7 +29,11 @@ import {
 } from './fees.ts';
 import { sellingRecords } from './records.ts';
 import { type ShownTerms, shownTerms } from './seller-terms-text.ts';
-import { type SellingEnv, sellingVisible } from './switches.ts';
+import {
+  agreementsSkipped,
+  type SellingEnv,
+  sellingVisible,
+} from './switches.ts';
 import type { D1Database } from '@cloudflare/workers-types';
 
 /** The five steps, in the order they're done. */
@@ -229,14 +233,20 @@ export async function loadStartSelling(
     const holder = Boolean(
       site.sellingHolder && load.members.has(site.sellingHolder)
     );
+    // Dev only: SELLING_SKIP_AGREEMENTS ticks the terms and the policies
+    // (switches.ts). Production never skips.
+    const skipped = agreementsSkipped(load.env);
     const termsAgreed =
-      holder && pageTermsCurrent(accepted, versions, load.now).current;
+      skipped ||
+      (holder && pageTermsCurrent(accepted, versions, load.now).current);
     const canSell = Boolean(seller?.canSell);
     const facts: StartFacts = {
       paid: load.paid,
       termsAgreed,
       canSell,
-      policies: sellingPolicies(load.legal, load.written),
+      policies: skipped
+        ? { terms: true, refund: true, privacy: true }
+        : sellingPolicies(load.legal, load.written),
       // Products are made in the seller's own screen, once it can sell.
       products: open && canSell ? await sources.products(workspaceId) : 0,
     };

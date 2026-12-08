@@ -375,6 +375,43 @@ test('Start selling reads the page, fails closed and tells staff of changed text
   const left = await load({ members: new Set(['u2']) });
   assert.equal(left?.current, 'sellerTerms');
 
+  // Dev only: the skip ticks the terms and the policies, never in a
+  // production build (switches.ts).
+  const saved = {
+    environment: process.env.NEXT_PUBLIC_BUILDBASE_ENVIRONMENT,
+    appUrl: process.env.NEXT_PUBLIC_APP_URL,
+  };
+  try {
+    process.env.NEXT_PUBLIC_BUILDBASE_ENVIRONMENT = 'devenvir';
+    process.env.NEXT_PUBLIC_APP_URL = 'https://app-dev.example.com';
+    const skip = { SELLING: 'on', SELLING_SKIP_AGREEMENTS: 'on' };
+    const skipped = await load({
+      members: new Set(['u2']),
+      env: skip,
+      sources: sources({
+        seller: async () => ({ canSell: true, payoutsPaused: false }),
+        products: async () => 1,
+      }),
+    });
+    assert.equal(skipped?.facts.termsAgreed, true);
+    assert.deepEqual(skipped?.facts.policies, {
+      terms: true,
+      refund: true,
+      privacy: true,
+    });
+    assert.equal(skipped?.current, null);
+    process.env.NEXT_PUBLIC_BUILDBASE_ENVIRONMENT = '';
+    const production = await load({ members: new Set(['u2']), env: skip });
+    assert.equal(production?.current, 'sellerTerms');
+  } finally {
+    for (const [name, value] of [
+      ['NEXT_PUBLIC_BUILDBASE_ENVIRONMENT', saved.environment],
+      ['NEXT_PUBLIC_APP_URL', saved.appUrl],
+    ] as const)
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+  }
+
   // Out of the pilot: nothing is asked of Buildbase.
   let asked = false;
   const closed = await load({

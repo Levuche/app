@@ -49,6 +49,7 @@ import {
   termsChangeCard,
 } from './selling/terms-change.ts';
 import {
+  agreementsSkipped,
   readKillSwitch,
   type SellingEnv,
   sellingOpen,
@@ -584,7 +585,14 @@ async function readContext(
     };
   });
   const accepted = consents.filter((one) => one.kind === 'seller-terms');
-  const terms = pageTermsCurrent(accepted, versions, load.now);
+  // Dev only: SELLING_SKIP_AGREEMENTS counts the terms, the holder and the
+  // policies as done (switches.ts). Production never skips.
+  const skipped = agreementsSkipped(load.env);
+  const agreed = pageTermsCurrent(accepted, versions, load.now);
+  const terms: typeof agreed =
+    skipped && !agreed.current
+      ? { current: true, version: agreed.version ?? 'dev-skipped' }
+      : agreed;
   // The acceptance that holds: the newest of the version in effect.
   const holding = terms.current
     ? accepted.filter((one) => one.version === terms.version).at(-1)
@@ -593,7 +601,9 @@ async function readContext(
     ...base,
     open: sellingOpen(site, { env: load.env, killSwitchOn }),
     seller,
-    holder: Boolean(site.sellingHolder && load.members.has(site.sellingHolder)),
+    holder:
+      skipped ||
+      Boolean(site.sellingHolder && load.members.has(site.sellingHolder)),
     terms,
     termsAgreed: holding
       ? { version: holding.version, at: holding.acceptedAt }
@@ -620,7 +630,9 @@ async function readContext(
       )
     ),
     items: Object.fromEntries(itemIds.map((id, at) => [id, withContents[at]])),
-    policies: sellingPolicies(load.legal, load.policies),
+    policies: skipped
+      ? { terms: true, refund: true, privacy: true }
+      : sellingPolicies(load.legal, load.policies),
   };
 }
 

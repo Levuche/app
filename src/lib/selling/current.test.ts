@@ -11,7 +11,7 @@ import {
   pageTermsCurrent,
   type SaleCard,
 } from './current.ts';
-import { sellingOpen, sellingVisible } from './switches.ts';
+import { agreementsSkipped, sellingOpen, sellingVisible } from './switches.ts';
 
 const card: SaleCard = {
   itemId: '64b000000000000000000001',
@@ -287,4 +287,40 @@ test('the next version to agree to: none before it is announced, then it, then n
     )?.version.version,
     v2.version
   );
+});
+
+test('the dev-only agreements skip never applies to a production build', () => {
+  const saved = {
+    environment: process.env.NEXT_PUBLIC_BUILDBASE_ENVIRONMENT,
+    appUrl: process.env.NEXT_PUBLIC_APP_URL,
+  };
+  const build = (environment: string, appUrl: string) => {
+    process.env.NEXT_PUBLIC_BUILDBASE_ENVIRONMENT = environment;
+    process.env.NEXT_PUBLIC_APP_URL = appUrl;
+  };
+  try {
+    const on = { SELLING: 'on', SELLING_SKIP_AGREEMENTS: 'on' };
+    build('devenvir', 'https://app-dev.example.com');
+    assert.equal(agreementsSkipped(on), true);
+    // Off unless the secret says exactly "on".
+    assert.equal(agreementsSkipped({ SELLING: 'on' }), false);
+    assert.equal(
+      agreementsSkipped({ ...on, SELLING_SKIP_AGREEMENTS: 'yes' }),
+      false
+    );
+    // Production's Buildbase environment, or production's address: never.
+    build('', 'https://app-dev.example.com');
+    assert.equal(agreementsSkipped(on), false);
+    build('devenvir', 'https://app.levuche.com/');
+    assert.equal(agreementsSkipped(on), false);
+    build('devenvir', '');
+    assert.equal(agreementsSkipped(on), false);
+  } finally {
+    for (const [name, value] of [
+      ['NEXT_PUBLIC_BUILDBASE_ENVIRONMENT', saved.environment],
+      ['NEXT_PUBLIC_APP_URL', saved.appUrl],
+    ] as const)
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+  }
 });

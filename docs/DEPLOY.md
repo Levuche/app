@@ -303,6 +303,16 @@ version's text changed, the team is told at `REPORT_ALERT_TO`.
 Start selling shows beside the terms: JSON `{"amountMinor":…,"currency":"usd"}`,
 set by the owner. Unset, no worked example is shown.
 
+`SELLING_SKIP_AGREEMENTS` (a Worker secret, like `SELLING`) is for the dev
+app only: set to `on`, a page there counts as agreed to the Seller terms and
+as having its terms, refund and privacy policies, so a test page can sell
+without them. It is ignored in any build for production's Buildbase
+environment (`NEXT_PUBLIC_BUILDBASE_ENVIRONMENT` empty) or at production's
+address (`NEXT_PUBLIC_APP_URL`), both inlined at build
+(`agreementsSkipped`, `src/lib/selling/switches.ts`). Never set it on
+production; Stripe onboarding, the section's product and Put on sale are
+still needed.
+
 ## Help guides on levuche.com
 
 After each deploy, the deploy workflow copies `docs/help/*.md` into
