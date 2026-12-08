@@ -87,8 +87,20 @@ to now by a refund's `addon.revoked`).
    break and renewing brings it straight back. Unknown hosts: "No page
    here".
 
-Dev has no Cloudflare for SaaS, so `DOMAINS_STANDIN=1` answers the
-Cloudflare and DNS calls in e2e and local dev.
+Dev and production share the one levuche.page zone, its custom hostnames
+and its one `*/*` route, which belongs to the production Worker. So
+production hands any host it doesn't know to the dev Worker through the
+`DEV_SITES` service binding, and dev looks it up in the dev database: a
+domain connected on app-dev shows the dev page. Production's own domains
+and levuche.page addresses never go to dev. Testing the same real domain on
+both app-dev and the app shares one Cloudflare hostname, so removing it on
+one removes the certificate for both; test with a domain production
+doesn't use. `DOMAINS_STANDIN=1` answers the Cloudflare and DNS calls in
+e2e and local dev.
+
+The zone's plan refuses `custom_metadata` on a hostname (code 1413,
+Enterprise only), so hostnames carry no site id; the app finds them by id
+or by name.
 
 ### The starting layout
 

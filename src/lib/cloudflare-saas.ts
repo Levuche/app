@@ -127,12 +127,12 @@ async function call<T>(
 /**
  * Asks Cloudflare for the hostname, with a certificate it validates over
  * HTTP once the CNAME points at us. When the zone already has it (a retry
- * after a lost answer), that one is read instead.
+ * after a lost answer), that one is read instead. No custom_metadata: the
+ * zone's plan refuses it (code 1413, Enterprise only).
  */
 export async function addHostname(
   config: SaasConfig,
-  hostname: string,
-  siteId: string
+  hostname: string
 ): Promise<Hostname> {
   if (config.standIn) return standIn(hostname);
   try {
@@ -144,7 +144,6 @@ export async function addHostname(
           type: 'dv',
           settings: { min_tls_version: '1.2' },
         },
-        custom_metadata: { site: siteId },
       })
     );
   } catch (error) {

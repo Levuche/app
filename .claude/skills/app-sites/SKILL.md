@@ -149,6 +149,15 @@ and `no-store`, instead of the error page. 7. In-app browsers (Instagram, TikTok
 - The dashboard side (Domain page, TXT check through DNS over HTTPS,
   hostname create/read/delete) is `src/lib/site-domain.ts` and
   `src/lib/cloudflare-saas.ts`; `DOMAINS_STANDIN=1` answers it in e2e.
+- Dev domains: the zone's `*/*` route is production's, so production's
+  `serve` hands a host its database doesn't know to the dev Worker
+  (`DEV_SITES` service binding, top level of `sites/wrangler.jsonc` only;
+  `services` isn't inherited by `env.dev`, so dev never loops). Never let
+  a production domain or levuche.page reach that branch.
+- Never send `custom_metadata` when creating a hostname: the zone's plan
+  answers 1413 (Enterprise only) and the connect fails.
+- Don't write `*/*` inside a `/** */` comment in a `.ts` file: it ends
+  the comment and node's type stripping fails on the next line.
 
 ## First paint (#3)
 

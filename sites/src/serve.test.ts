@@ -1070,6 +1070,35 @@ test('an own domain shows the page while paid and ready, else sends visitors on'
   assert.equal((await get('https://nobody-example.org/')).status, 404);
 });
 
+test('production hands a domain it does not know to the dev Worker', async () => {
+  const { site } = await liveSite('ws-domain-dev', 'own-domain-prod');
+  const year = new Date(Date.now() + 86_400_000 * 300).toISOString();
+  await domainStore(env.DB, site.id).connect(
+    'www.prod-example.com',
+    'e'.repeat(24),
+    year
+  );
+  const handed: string[] = [];
+  const prod = {
+    ...env,
+    DEV_SITES: {
+      async fetch(request: Request) {
+        handed.push(request.url);
+        return new Response('from dev', { status: 200 });
+      },
+    },
+  };
+  const at = (url: string) => serve(new Request(url), prod, renderer);
+  // Unknown here: dev answers, with the same address and path.
+  const dev = await at('https://www.dev-only.example/about?x=1');
+  assert.equal(await dev.text(), 'from dev');
+  assert.deepEqual(handed, ['https://www.dev-only.example/about?x=1']);
+  // Production's own domains and levuche.page never go to dev.
+  assert.equal((await at('https://www.prod-example.com/')).status, 302);
+  assert.equal((await at('https://own-domain-prod.levuche.page/')).status, 200);
+  assert.equal(handed.length, 1);
+});
+
 test('a short link sends the visitor straight on, tagged, and counts it', async () => {
   const { store, site } = await liveSite('ws-go', 'goes-places');
   const links = shortLinkStore(env.DB, { workspaceId: 'ws-go' });

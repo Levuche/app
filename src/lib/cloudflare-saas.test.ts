@@ -55,7 +55,7 @@ test('a hostname is asked for with HTTP validation and read back', async () => {
       },
     },
   ]);
-  const got = await addHostname(config, 'www.example.com', 'site-1');
+  const got = await addHostname(config, 'www.example.com');
   assert.deepEqual(got, {
     id: 'cf1',
     status: 'pending',
@@ -67,6 +67,8 @@ test('a hostname is asked for with HTTP validation and read back', async () => {
   const sent = JSON.parse(calls[0].body ?? '{}');
   assert.equal(sent.hostname, 'www.example.com');
   assert.equal(sent.ssl.method, 'http');
+  // The zone's plan refuses custom_metadata (1413), so none is sent.
+  assert.equal(sent.custom_metadata, undefined);
 });
 
 test('a hostname the zone already has is found instead', async () => {
@@ -92,7 +94,7 @@ test('a hostname the zone already has is found instead', async () => {
       },
     },
   ]);
-  assert.equal((await addHostname(config, 'www.example.com', 's'))?.id, 'cf9');
+  assert.equal((await addHostname(config, 'www.example.com'))?.id, 'cf9');
 });
 
 test('Cloudflare’s problem is kept, and a removed hostname reads as gone', async () => {
@@ -154,12 +156,9 @@ test('the stand-in answers without Cloudflare', async () => {
   const config = { standIn: true };
   assert.equal(await ownsDomain(config, 'www.example.com', 'x'), true);
   assert.equal(await ownsDomain(config, 'unverified.example.com', 'x'), false);
+  assert.equal((await addHostname(config, 'www.example.com')).status, 'active');
   assert.equal(
-    (await addHostname(config, 'www.example.com', 's')).status,
-    'active'
-  );
-  assert.equal(
-    (await addHostname(config, 'waiting.example.com', 's')).status,
+    (await addHostname(config, 'waiting.example.com')).status,
     'pending'
   );
 });
