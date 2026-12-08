@@ -792,6 +792,9 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
   be same-origin, or, without it, Origin must be ours. A showcase sends no
   referrer, so its posts carry `Origin: null`.
 - **Made ordinary again** (by mistake): the page publishes like any other.
+  **Make ordinary** asks first in a sheet (`make-ordinary.tsx`) that says
+  the links stop and nobody can claim it; to undo, make it a showcase
+  again and send a new link (the 30 days start over).
 
 ## Reports and pauses
 
