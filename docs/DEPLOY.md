@@ -101,6 +101,30 @@ The sites Worker (`sites/`, [SITES.md](SITES.md)) deploys with the app:
    Worker's deploy with error 10089 and the Worker keeps its last version.
    It is on in the Levuche account.
 
+## Own domains (Cloudflare for SaaS)
+
+Creators' own domains (#31, #592) reach the sites Worker as Cloudflare for
+SaaS custom hostnames on the levuche.page zone. Once, in production:
+
+1. Cloudflare dashboard, zone levuche.page: **SSL/TLS > Custom Hostnames >
+   Enable Cloudflare for SaaS** (100 hostnames are included; more cost a
+   little each a month).
+2. **DNS**: add `domains` AAAA `100::`, proxied. Back in Custom Hostnames,
+   set `domains.levuche.page` as the **Fallback Origin**.
+3. The `*/*` route in `sites/wrangler.jsonc` sends the hostnames to the
+   Worker on its next deploy.
+4. **API token** (My Profile > API Tokens > Create): Zone > SSL and
+   Certificates > Edit, for levuche.page only. Save it, and the zone's id,
+   as the app Worker's secrets `CLOUDFLARE_SAAS_TOKEN` and
+   `CLOUDFLARE_SAAS_ZONE_ID` (`npx wrangler secret put ...`). Without them
+   the Domain page says own domains aren't open.
+5. **Buildbase**, Billing > Add-ons, dev then production: a Time-boxed
+   add-on, 365 days, bought by a workspace, granting the feature `domain`,
+   at most 2 held, with its yearly price. Publish it.
+
+Check: add a test domain on a paid page, set its two records, and see the
+three checks turn Done, then the domain show the page.
+
 ## Security headers
 
 `next.config.ts` sends a Content-Security-Policy with every response,

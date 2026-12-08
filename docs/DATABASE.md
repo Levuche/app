@@ -43,6 +43,8 @@ for a site's own policy links (`sites.legal`, #10), and
 `status_before_delete` and `purged_at`, #26), `0009_policies.sql`
 for the policies a creator writes in Levuche, with versions (#10),
 `0010_short_links.sql` for short links under a site's address (#30),
+`0027_site_domains.sql` for a page's own domain (`site_domains`, #591;
+it also rebuilds `billing_events` to allow the outcome `domain-lapsed`),
 `0011_report_alerts.sql` for the team's one email per reported site a day,
 `0012_agent_revocations.sql` for AI agents a creator disconnected and
 `0013_agent_changes.sql` for what AI agents changed in a draft, for the
