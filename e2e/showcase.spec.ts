@@ -172,17 +172,19 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   const live = await request.get(`${SITES}/${handle}`);
   expect(await live.text()).not.toContain('Maya makes');
 
-  // It can't be published or get a private preview link.
-  await request.post(`${MOCK}/e2e/paid`, { data: { workspaceId: id } });
+  // It can't be published or get a private preview link, and the team is
+  // never asked to pay for it: the Publish screen says why instead.
   await page.goto(`${APP}/sites/${id}/publish`);
-  const publish = page.getByRole('button', { name: 'Publish', exact: true });
-  if (await publish.isVisible()) {
-    await publish.click();
-    await page.waitForURL(/[?&]done=/);
-    await expect(page.getByRole('status').first()).toContainText(
-      'This page is a showcase'
-    );
-  }
+  await expect(page.locator('[data-showcase-publish]')).toContainText(
+    'nothing to publish or pay for'
+  );
+  await expect(page.getByRole('button', { name: /^(Buy|Pay)/ })).toHaveCount(0);
+  await expectNoA11yViolations(page);
+  await request.post(`${MOCK}/e2e/paid`, { data: { workspaceId: id } });
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: 'Publish', exact: true })
+  ).toHaveCount(0);
   expect(
     d1<{ v: number | null }>(
       `SELECT live_version AS v FROM sites WHERE workspace_id = '${id}'`
