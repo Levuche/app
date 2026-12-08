@@ -1,11 +1,15 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { GRID_SCREENS } from '@levuche/ui';
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/buildbase';
 import { MAX_BLOCKS, siteStore } from '@/lib/db';
 import {
+  exampleArrangement,
   exampleCopy,
+  exampleCopyTheme,
+  exampleFrame,
   exampleFrom,
   exampleLook,
   isExampleApply,
@@ -347,7 +351,8 @@ export type ApplyExampleResult =
  * - `replace`: the home page's sections give way to the example's, with
  *   its sample words, links and pictures (exampleCopy), and the page takes
  *   its look and its one column, with no arrangement of its own, so it
- *   looks as levuche.com draws it. The page's own name stays in the header.
+ *   looks as levuche.com draws it. A page of tiles takes the usual frame,
+ *   even rows and the example's arrangement on each screen instead. The page's own name stays in the header.
  * - `look`: only its look (exampleLook), over the page's own sections.
  * - `add`: its sections, filled in, at the end; the page's header stays its
  *   only one, and never past MAX_BLOCKS.
@@ -381,7 +386,12 @@ export const applyExample = siteAction(
       const done = await store.replaceBlocks(home.id, blocks);
       if (!done) return { error: 'That didn’t change. Reload and try again.' };
       added = done.length;
-      await store.setFrame(home.id, 'column', home.frame);
+      await store.setFrame(home.id, exampleFrame(example), home.frame);
+      // A page of tiles keeps where each tile sits, on every screen.
+      const arranged = exampleArrangement(example, done);
+      if (arranged)
+        for (const screen of GRID_SCREENS)
+          await store.saveLayout(home.id, screen, arranged[screen]);
     }
     if (how === 'add') {
       const blocks = exampleCopy(example, name).filter(
@@ -396,11 +406,15 @@ export const applyExample = siteAction(
         added++;
       }
     }
-    if (how !== 'add')
+    if (how !== 'add') {
+      const current = await store.theme(site.id);
       await store.setTheme(
         site.id,
-        exampleLook(example, await store.theme(site.id))
+        how === 'replace'
+          ? exampleCopyTheme(example, current)
+          : exampleLook(example, current)
       );
+    }
     revalidatePath(`/sites/${workspaceId}`, 'layout');
     return { how, added };
   }
