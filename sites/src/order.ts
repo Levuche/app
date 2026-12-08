@@ -22,6 +22,7 @@ import {
   readOrderView,
 } from '../../src/lib/selling/order.ts';
 import { type BuyEnv, orgOf } from './buy.ts';
+import { withoutQueries } from './log.ts';
 
 const TIMEOUT_MS = 8000;
 
@@ -76,7 +77,7 @@ async function readOrder(
       }
     );
   } catch (error) {
-    console.error('An order could not be read', String(error));
+    console.error('An order could not be read', withoutQueries(String(error)));
     return 'busy';
   }
   // A wrong token reads as no such order, as Buildbase answers it.
@@ -193,7 +194,10 @@ async function downloadLink(
       }
     );
   } catch (error) {
-    console.error('A download link could not be made', String(error));
+    console.error(
+      'A download link could not be made',
+      withoutQueries(String(error))
+    );
     return 'busy';
   }
   if (answer.status === 404 || answer.status === 403) return null;

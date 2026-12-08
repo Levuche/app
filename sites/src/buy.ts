@@ -29,6 +29,7 @@ import type { BuyStateCode } from '../../src/lib/selling-copy.ts';
 import { shareText } from '../../src/lib/sharing.ts';
 import type { RateLimit } from './forms.ts';
 import type { Located } from './locate.ts';
+import { withoutQueries } from './log.ts';
 
 export interface BuyEnv {
   DB: D1Database;
@@ -340,7 +341,10 @@ export async function serveBuy({
   try {
     read = await readItem(env, key, sale);
   } catch (error) {
-    console.error('The buy page could not read its item', String(error));
+    console.error(
+      'The buy page could not read its item',
+      withoutQueries(String(error))
+    );
     return page('busy', null, 503);
   }
   const state = buyState({ open, sale, section, item: read?.live ?? null });
@@ -394,7 +398,7 @@ export async function serveBuy({
       }
     );
   } catch (error) {
-    console.error('A checkout did not start', String(error));
+    console.error('A checkout did not start', withoutQueries(String(error)));
     return page('busy', read, 503);
   }
   const body = (await answer.json().catch(() => null)) as {
