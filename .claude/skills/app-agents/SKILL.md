@@ -38,7 +38,11 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   page's address as `confirm_address`; leave out any tool that removes for
   good (like removing a published policy or a short link) or make it
   always ask.
-  `set_preview_link` answers with the Publish screen, never the link. A
+  `set_preview_link` answers with the Publish screen, never the link.
+  The only tool that hands back a link is `share_showcase_link`
+  (showcase-tools.ts), and only to the Levuche team: it checks `isStaff`
+  on `ctx.bb.users.getProfile()` on every call (the agent's token has no
+  email of its own), so the domain rule applies to agents too. A
   new basis key needs words in `BASIS_WORDS` (`confirm.ts`) and an outcome
   needs words in `outcomeWords` on the confirm page.
 - **The team is Buildbase's, reached as the creator.** Team tools use

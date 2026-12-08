@@ -63,6 +63,7 @@ One matrix for every page; no per-page changes.
 | Team     | See emails and pending invitations                                                                                                                          |   ✓   |   ✓   |        |        | `workspace:members:invite`     |
 | Team     | Invite any role, resend, withdraw, change roles, remove anyone but the owner                                                                                |   ✓   |   ✓   |        |        | `workspace:members:*`          |
 | Team     | Leave the page                                                                                                                                              |       |   ✓   |   ✓    |   ✓    | membership, not the owner      |
+| Agents   | Make a showcase and get its share link through an agent (`make_showcase`, `share_showcase_link`): the Levuche team only, on a page on their own team        |       |       |        |        | none (Levuche team: isStaff)   |
 | Agents   | Connect an AI agent: it works with its person's role, never more; buying always asks                                                                        |   ✓   |   ✓   |   ✓    |   ✓    | the person's permissions       |
 
 A **showcase page** (#565, [SITES.md](SITES.md#showcase-pages)) is one the

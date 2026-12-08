@@ -159,6 +159,8 @@ never reads the dashboard's cookie.
 | `buy_section_pack`        | `sites:billing` | Asks the creator to buy a section pack for a page, owner and admins; always waits, they pay themselves                                                                                           |
 | `get_request`             | `sites:read`    | What came of a request that waited for the creator                                                                                                                                               |
 | `get_user_profile`        | (Buildbase)     | Who the agent is connected as                                                                                                                                                                    |
+| `make_showcase`           | `sites:edit`    | Levuche team only: makes a page they made a showcase for an Instagram account                                                                                                                    |
+| `share_showcase_link`     | `sites:edit`    | Levuche team only: a 24-hour share link to a showcase, to send by direct message                                                                                                                 |
 
 ### Roles
 
@@ -497,7 +499,13 @@ group (`src/lib/agent/live-actions.ts`), then the pages and deleting groups
 good: `delete_site` is the dashboard's delete, which can be undone for
 `RESTORE_DAYS`, and needs the page's address as `confirm_address`.
 `set_preview_link` never gives the agent the link: anyone with it can open
-the draft, so the creator shares it from the Publish screen. `create_site`
+the draft, so the creator shares it from the Publish screen. The one
+exception is `share_showcase_link` (`src/lib/agent/showcase-tools.ts`,
+owner's choice, 8 Dec 2026): it answers a showcase's share link, but only
+to someone on the Levuche team (`isStaff` on their Buildbase profile, read
+again on every call), for a page on their own team, so the team can ask
+its agent to make and share showcases. Everyone else is refused with
+`forbidden`. `create_site`
 makes the Buildbase workspace as the creator (`actor.workspace.create`) and
 removes it again if the page can't be made, as the New page screen does. The team group
 (`src/lib/agent/team-actions.ts`) uses Buildbase's own team calls as the
