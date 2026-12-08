@@ -1,11 +1,14 @@
 import {
   blockInfo,
   exampleBySlug,
-  exampleStarter,
+  examplePicturesFrom,
   exampleTheme,
   type Example,
   type SiteTheme,
 } from '@levuche/ui';
+import { readDesign, type PageDesign } from './design.ts';
+import type { PageFrame } from './page-layout.ts';
+import { PRODUCTION_WEBSITE_URL } from './site.ts';
 import {
   starterBlocks,
   type StarterBlock,
@@ -13,9 +16,10 @@ import {
 } from './starter.ts';
 
 /*
- * Starting a new page from one of levuche.com's example pages (#171). Kept
- * apart from starter.ts, which reads nothing from @levuche/ui, so the
- * database's tests can use the usual start without loading the blocks.
+ * Starting a page from, or applying, one of levuche.com's example pages
+ * (#171, #580). Kept apart from starter.ts, which reads nothing from
+ * @levuche/ui, so the database's tests can use the usual start without
+ * loading the blocks.
  */
 
 /**
@@ -29,26 +33,112 @@ export function exampleFrom(value: unknown): Example | undefined {
   return match ? exampleBySlug(match[1], match[2]) : undefined;
 }
 
-/** How a new page starts: its home page's blocks and, from an example, its theme. */
-export interface SiteStart {
-  blocks: StarterBlock[];
-  theme?: SiteTheme;
+/**
+ * How a creator takes an example (#580): `copy`, the whole example (its
+ * sections with their sample words, links and pictures, its look and its
+ * one-column frame); `look`, its look only, over their own sections.
+ */
+export const EXAMPLE_STARTS = ['copy', 'look'] as const;
+export type ExampleStart = (typeof EXAMPLE_STARTS)[number];
+
+/** How to start from an example, from a form; anything else copies it. */
+export function exampleStartFrom(value: unknown): ExampleStart {
+  return value === 'look' ? 'look' : 'copy';
 }
 
 /**
- * A new page's start: the example's sections and theme with its made-up
- * words, links and pictures taken out (exampleStarter), or the starting
- * layout they picked (the default one when none).
+ * How applying an example changes a page that's already there (#581):
+ * `replace` its home page with the whole example, take its `look` only, or
+ * `add` the example's sections, filled in, to the end.
+ */
+export const EXAMPLE_APPLIES = ['replace', 'look', 'add'] as const;
+export type ExampleApply = (typeof EXAMPLE_APPLIES)[number];
+
+export function isExampleApply(value: unknown): value is ExampleApply {
+  return (EXAMPLE_APPLIES as readonly unknown[]).includes(value);
+}
+
+/**
+ * Where a copied example's pictures come from: levuche.com in every
+ * environment, because dev.levuche.com is behind team sign-in and a creator
+ * page's visitors couldn't load them from there.
+ */
+export const SAMPLE_PICTURES_ORIGIN = PRODUCTION_WEBSITE_URL;
+
+/** Settings never copied from an example: a verified tick is a claim. */
+const CLAIMS = new Set(['verified']);
+
+/**
+ * An example's sections exactly as levuche.com draws them, for a creator's
+ * page: sample words, links, lists and settings as they are, pictures from
+ * levuche.com (SAMPLE_PICTURES_ORIGIN), and the header named `name` when
+ * given. Only the verified tick stays off.
+ */
+export function exampleCopy(
+  example: Pick<Example, 'blocks'>,
+  name?: string
+): StarterBlock[] {
+  return examplePicturesFrom(example.blocks, SAMPLE_PICTURES_ORIGIN).map(
+    (block) => {
+      const props = Object.fromEntries(
+        Object.entries(block.props).filter(([key]) => !CLAIMS.has(key))
+      );
+      if (block.type === 'creator-header' && name) props.name = name;
+      return { type: block.type, props };
+    }
+  );
+}
+
+/** Parts of a saved design that are the creator's own, not a look. */
+const OWN_DESIGN = ['language', 'fonts', 'customCss'] as const;
+
+/**
+ * The design a page gets from an example's look: the example's colours,
+ * fonts, cards, corners, buttons, hover and background in place of the
+ * page's, keeping what is the creator's own (the page's language, fonts
+ * they uploaded and their CSS). Read as the Brand tab saves one.
+ */
+export function exampleLook(
+  example: Pick<Example, 'theme'>,
+  current: unknown = {}
+): PageDesign {
+  const saved = readDesign(current);
+  const own = Object.fromEntries(
+    OWN_DESIGN.filter((key) => saved[key] !== undefined).map((key) => [
+      key,
+      saved[key],
+    ])
+  );
+  return readDesign({ ...exampleTheme(example), ...own });
+}
+
+/** How a new page starts: its home page's blocks and, from an example, its look. */
+export interface SiteStart {
+  blocks: StarterBlock[];
+  theme?: SiteTheme;
+  /** The home page's frame, when it isn't the usual one. */
+  frame?: PageFrame;
+}
+
+/**
+ * A new page's start: from an example, a copy of it (its sections with
+ * their sample content, its theme and one column, as levuche.com draws it)
+ * or, with `how` 'look', the starting layout they picked in its theme;
+ * without one, the starting layout they picked (the default one when none).
  */
 export function siteStart(
   siteName: string,
   example?: Example,
-  layout?: StartingLayoutId
+  layout?: StartingLayoutId,
+  how: ExampleStart = 'copy'
 ): SiteStart {
   if (!example) return { blocks: starterBlocks(siteName, layout) };
+  const theme = exampleTheme(example);
+  if (how === 'look') return { blocks: starterBlocks(siteName, layout), theme };
   return {
-    blocks: exampleStarter(example, { name: siteName }),
-    theme: exampleTheme(example),
+    blocks: exampleCopy(example, siteName),
+    theme,
+    frame: 'column',
   };
 }
 

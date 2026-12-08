@@ -4,7 +4,13 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/buildbase';
 import { MAX_BLOCKS, siteStore } from '@/lib/db';
-import { exampleFrom, siteStart } from '@/lib/example-start';
+import {
+  exampleCopy,
+  exampleFrom,
+  exampleLook,
+  isExampleApply,
+  type ExampleApply,
+} from '@/lib/example-start';
 import { appeal } from '@/lib/moderation';
 import { isPictureAddress } from '@/lib/pictures';
 import {
@@ -330,43 +336,72 @@ export const setHiddenFromSearch = siteAction(
   }
 );
 
-export type ExampleSectionsResult = { added: number } | { error: string };
+export type ApplyExampleResult =
+  { how: ExampleApply; added: number } | { error: string };
 
 /**
- * Adds an example's sections (#172) to the end of the site's home page, in
- * the draft, after the creator confirmed it on the overview's "Ideas for
- * your page". They come as a new page's would (exampleStarter): lists
- * empty, nothing made up. The page's own header stays its only one, and
- * nothing is replaced or published. Only editors can, checked here.
+ * Applies one of levuche.com's examples (#580, #581) to the site's home page
+ * in the draft, the way the creator picked on the overview's "Ideas for
+ * your page":
+ *
+ * - `replace`: the home page's sections give way to the example's, with
+ *   its sample words, links and pictures (exampleCopy), and the page takes
+ *   its look and its one column, with no arrangement of its own, so it
+ *   looks as levuche.com draws it. The page's own name stays in the header.
+ * - `look`: only its look (exampleLook), over the page's own sections.
+ * - `add`: its sections, filled in, at the end; the page's header stays its
+ *   only one, and never past MAX_BLOCKS.
+ *
+ * Nothing is published. Only editors can (app:site:edit), checked here.
  */
-export const addExampleSections = siteAction(
+export const applyExample = siteAction(
   'edit',
   { workspace: fromFirst, refused: (error) => ({ error }) },
   async (
     { site },
     workspaceId: string,
-    ref: string
-  ): Promise<ExampleSectionsResult> => {
+    ref: string,
+    how: unknown
+  ): Promise<ApplyExampleResult> => {
     const example = exampleFrom(ref);
     if (!example) return { error: 'That example isn’t there any more.' };
+    if (!isExampleApply(how)) return { error: 'Pick how to use it.' };
     const store = siteStore(await database(), { workspaceId });
     const home = (await store.pages(site.id)).find((page) => page.isHome);
-    if (!home) return { error: 'This page has no home page to add to.' };
+    if (!home) return { error: 'This page has no home page to change.' };
     const present = await store.blocks(home.id);
-    const hasHeader = present.some((block) => block.type === 'creator-header');
-    const blocks = siteStart(site.name, example).blocks.filter(
-      (block) => !(hasHeader && block.type === 'creator-header')
-    );
-    if (present.length + blocks.length > MAX_BLOCKS)
-      return {
-        error: `A page holds up to ${MAX_BLOCKS} sections, so these ${blocks.length} don’t fit.`,
-      };
+    const header = present.find((block) => block.type === 'creator-header');
+    const name =
+      typeof header?.props.name === 'string' && header.props.name.trim()
+        ? header.props.name
+        : site.name;
     let added = 0;
-    for (const block of blocks) {
-      if (!(await store.addBlock(home.id, block.type, block.props))) break;
-      added++;
+    if (how === 'replace') {
+      const blocks = exampleCopy(example, name);
+      const done = await store.replaceBlocks(home.id, blocks);
+      if (!done) return { error: 'That didn’t change. Reload and try again.' };
+      added = done.length;
+      await store.setFrame(home.id, 'column', home.frame);
     }
+    if (how === 'add') {
+      const blocks = exampleCopy(example, name).filter(
+        (block) => !(header && block.type === 'creator-header')
+      );
+      if (present.length + blocks.length > MAX_BLOCKS)
+        return {
+          error: `A page holds up to ${MAX_BLOCKS} sections, so these ${blocks.length} don’t fit.`,
+        };
+      for (const block of blocks) {
+        if (!(await store.addBlock(home.id, block.type, block.props))) break;
+        added++;
+      }
+    }
+    if (how !== 'add')
+      await store.setTheme(
+        site.id,
+        exampleLook(example, await store.theme(site.id))
+      );
     revalidatePath(`/sites/${workspaceId}`, 'layout');
-    return { added };
+    return { how, added };
   }
 );
