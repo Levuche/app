@@ -519,7 +519,11 @@ missing pages are Levuche's own: English and light.
 ## Drawing creator pages (shared by editor, overview, draft, live)
 
 - `src/components/creator-page.tsx` `CreatorPage({ blocks, frame, theme,
-layouts, preview })` inside `CreatorTheme`.
+layouts, preview })` inside `CreatorTheme`. Every place that draws a
+  page passes the page's saved `layouts` (live, private preview, staff
+  report, showcase share link): left out, a beside page falls back to the
+  starting layout. The showcase link once did, and the team's arrangement
+  was lost (Dec 2026, e2e "a showcase keeps the team’s arrangement").
 - Frames (`src/lib/page-layout.ts`): `beside` (default; ui `SiteGrid`,
   profile column sticky on tablet/desktop, stacked on phone) and `column`
   (ui `SitePage`). Sticky only when `staysInView(id, layouts, sideIds)`

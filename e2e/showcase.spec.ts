@@ -329,3 +329,40 @@ test('an unknown or ended share link is not found', async ({ page }) => {
   const response = await page.goto(`${APP}/showcase/${'a'.repeat(64)}`);
   expect(response?.status()).toBe(404);
 });
+
+test('a showcase keeps the team’s arrangement on each screen', async ({
+  page,
+  browser,
+}) => {
+  test.skip(test.info().project.name !== 'desktop', 'arranged on a computer');
+  const { id, url } = await shareShowcase(page);
+  await page.goto(`${APP}/sites/${id}/edit`);
+  await page.getByRole('button', { name: 'Arrange', exact: true }).click();
+  await page
+    .getByRole('group', { name: 'Arrange for' })
+    .getByRole('button', { name: 'Computer' })
+    .click();
+  // The profile, narrower by a column. (A new page's empty links aren't drawn.)
+  const profile = page.locator(
+    '[data-arrange-section][data-arrange-place^="Profile:"]'
+  );
+  const wide = Number(
+    /(\d+) columns wide/.exec(
+      (await profile.getAttribute('data-arrange-place'))!
+    )![1]
+  );
+  await profile.focus();
+  await page.keyboard.press('Shift+ArrowLeft');
+  await expect(profile).toHaveAttribute(
+    'data-arrange-place',
+    new RegExp(`${wide - 1} columns wide`)
+  );
+  await expect(page.locator('[data-save]')).toHaveText('Saved');
+
+  // The share link draws the page as arranged, not the starting layout.
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(url);
+  await expect(
+    visitor.locator(`[style*="--grid-d-col:1 / span ${wide - 1};"]`)
+  ).toHaveCount(1);
+});

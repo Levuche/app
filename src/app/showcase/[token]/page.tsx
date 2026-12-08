@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import type { PageLayouts } from '@levuche/ui';
 import { CreatorPage } from '@/components/creator-page';
 import { pageBlocks, pageOverlaySheets } from '@/components/page-blocks';
 import { SiteFooter } from '@/components/site-footer';
@@ -81,6 +82,8 @@ export default async function ShowcasePage({ params }: Props) {
         blocks={pageBlocks(blocks, undefined, { forVisitors: true })}
         overlays={pageOverlaySheets(blocks, { forVisitors: true })}
         frame={home.frame}
+        // Where each section sits on each screen, as on the live page.
+        layouts={home.layouts as PageLayouts}
         theme={designTheme(readDesign(found.draft.theme))}
         footer={
           <>
