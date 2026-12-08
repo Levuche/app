@@ -70,7 +70,8 @@ preview changes as you pick. [Your brand](brand.md) goes through each one.
 Under **Design**, **Rows of the page** has two choices. **Fit what is in
 them** makes each row as tall as its tallest section. **Even, for a page of
 tiles** makes every row the same height, so a small section is a square
-and wide and tall ones line up beside it. Then use **Arrange** to set how
+and wide and tall ones line up beside it. Then press **Arrange sections**,
+right under it (or **Arrange** above the preview), to set how
 many columns and rows each section takes: on a computer a section 2
 columns wide and 3 rows tall is a small square.
 

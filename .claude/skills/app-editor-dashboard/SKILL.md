@@ -1317,6 +1317,19 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   through `changeLayout`. Screens the grid arranges need nothing. Don't
   save an arrangement just because the editor opened: that would mark the
   draft changed.
+- **Layout is one place (owner's pick on #551: combined, not a tab of its
+  own).** In the Design tab, the parts that decide where things sit are
+  kept together and in this order: the frame (`[data-design-frame]`),
+  Rows of the page (`[data-design-rows]`), **Arrange sections**
+  (`[data-design-arrange]`, button `[data-design-arrange-toggle]`) and Size
+  and spacing (`[data-design-sizing]`). The button is the same switch as
+  the preview header's Arrange (`arranging` in `page-editor.tsx`; on a
+  phone it also moves to the preview view), is off with a reason under One
+  column, and only shows where `onArrange` is given, so the Brand tab's
+  `DesignPanel` has none. A new layout setting goes in this run, not
+  elsewhere in the panel: the owner's complaint was setting the layout in
+  one place and arranging in another, with nothing saying so. An e2e test
+  checks the order.
 - Arrange (#9): the preview header's **Arrange** (`[data-arrange-toggle]`,
   `beside` frame and editors only) swaps the preview for `ArrangeBoard`
   (`edit/arrange-board.tsx`, `[data-arrange=<screen>]`): its own "Arrange

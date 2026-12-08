@@ -76,7 +76,16 @@ export function formatPrice(price: { amount: number; currency: string }) {
   try {
     const format = new Intl.NumberFormat('en', { style: 'currency', currency });
     const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-    return format.format(price.amount / 10 ** digits);
+    const amount = price.amount / 10 ** digits;
+    // "$9", not "$9.00", when the price is whole; "$12.50" stays as it is.
+    return Number.isInteger(amount)
+      ? new Intl.NumberFormat('en', {
+          style: 'currency',
+          currency,
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 0,
+        }).format(amount)
+      : format.format(amount);
   } catch {
     return `${(price.amount / 100).toFixed(2)} ${currency}`;
   }

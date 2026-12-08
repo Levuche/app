@@ -155,12 +155,12 @@ test('a page is bought before it first goes live', async ({ page }) => {
   await page.goto(`/sites/${id}/publish`);
   const buy = page.locator('[data-buy]');
   await expect(buy).toContainText('Buy your page to publish it');
-  await expect(buy).toContainText('$9.00, paid once');
+  await expect(buy).toContainText('$9, paid once');
   await expect(page.getByRole('button', { name: 'Publish' })).toHaveCount(0);
   await expectNoA11yViolations(page);
 
   // Leaving the checkout comes back with nothing bought.
-  await page.getByRole('button', { name: 'Buy for $9.00' }).click();
+  await page.getByRole('button', { name: 'Buy for $9' }).click();
   await expect(page.getByRole('heading', { name: 'Pay $9.00' })).toBeVisible();
   await page.getByRole('link', { name: 'Cancel' }).click();
   await expect(page.getByRole('status').first()).toHaveText(
@@ -176,7 +176,7 @@ test('a page is bought before it first goes live', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Buy for/ })).toHaveCount(0);
   await page.goto(`/sites/${id}/publish`);
 
-  await page.getByRole('button', { name: 'Buy for $9.00' }).click();
+  await page.getByRole('button', { name: 'Buy for $9' }).click();
   // Wait for the checkout page, so Pay is pressed there and not mid-way.
   await expect(page.getByRole('heading', { name: 'Pay $9.00' })).toBeVisible();
   await page.getByRole('button', { name: 'Pay', exact: true }).click();
