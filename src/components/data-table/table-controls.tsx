@@ -42,7 +42,7 @@ export function TableSearch({
 }) {
   return (
     <form role="search" method="get" className="flex flex-wrap items-end gap-2">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
         <label htmlFor="table-search" className="text-small font-semibold">
           {label}
         </label>
@@ -53,7 +53,7 @@ export function TableSearch({
           defaultValue={query.q}
           placeholder={placeholder}
           autoComplete="off"
-          className={cn(field, 'w-full min-w-48')}
+          className={cn(field, 'w-full min-w-0')}
         />
       </div>
       {query.state ? (

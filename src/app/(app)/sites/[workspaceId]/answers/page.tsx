@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
-import { ArrowLeftIcon } from '@/components/app-icons';
+import { TablePagination } from '@/components/data-table';
 import { GuideLink } from '@/components/guide-link';
 import { SiteTabs } from '@/components/site-tabs';
 import {
@@ -10,6 +10,7 @@ import {
   isFiltered,
   readAnswerQuery,
   sectionNames,
+  tableQueryOf,
 } from '@/lib/answers-view';
 import { buttonClasses } from '@/lib/button';
 import {
@@ -93,6 +94,9 @@ export default async function AnswersPage({ params, searchParams }: Props) {
   const address = siteAddress(site.handle);
   const canManage = can(ANSWERS_MANAGE);
   const here = `/sites/${workspaceId}/answers`;
+  // The shared table's pager, fed the page the database already cut.
+  const query = tableQueryOf(filter, page);
+  const shown = { rows: answers, page, pages, total, from: first, to: last };
   return (
     <>
       <SiteTabs workspaceId={workspaceId} current="answers" />
@@ -151,18 +155,17 @@ export default async function AnswersPage({ params, searchParams }: Props) {
                   // Drawn afresh for each filter, so Clear and Back empty
                   // the boxes too.
                   key={answerQuery(filter)}
-                  workspaceId={workspaceId}
-                  sections={sections.map((one) => ({
-                    blockId: one.blockId,
-                    name: nameOf(one.blockId),
-                    count: one.count,
-                  }))}
-                  total={all}
-                  section={filter.blockId ?? ''}
-                  search={filter.search ?? ''}
-                  from={filter.from ?? ''}
-                  to={filter.to ?? ''}
+                  base={here}
+                  query={query}
                   filtered={filtered}
+                  sections={[
+                    { key: '', label: 'All sections', count: all },
+                    ...sections.map((one) => ({
+                      key: one.blockId,
+                      label: nameOf(one.blockId),
+                      count: one.count,
+                    })),
+                  ]}
                 />
               </div>
               <section
@@ -172,17 +175,19 @@ export default async function AnswersPage({ params, searchParams }: Props) {
                 <h2 id="answers-list" className="sr-only">
                   The answers
                 </h2>
-                <p
-                  role="status"
-                  className="text-lv-text-2 m-0"
-                  data-answers-showing
-                >
-                  {total
-                    ? `Showing ${first}–${last} of ${total}${filtered ? ' that match' : ''}`
-                    : filtered
-                      ? 'No answers match. Try other words, another section or more days.'
-                      : 'No answers on this page.'}
-                </p>
+                <div data-answers-showing>
+                  <TablePagination
+                    base={here}
+                    query={query}
+                    shown={shown}
+                    noun={filtered ? 'answers that match' : 'answers'}
+                  />
+                </div>
+                {!total && filtered ? (
+                  <p className="text-lv-text-2 m-0" data-answers-no-match>
+                    Try other words, another section or more days.
+                  </p>
+                ) : null}
                 {answers.length ? (
                   <AnswerList
                     workspaceId={workspaceId}
@@ -201,41 +206,12 @@ export default async function AnswersPage({ params, searchParams }: Props) {
                   />
                 ) : null}
                 {pages > 1 ? (
-                  <nav
-                    aria-label="Pages of answers"
-                    className="flex flex-wrap items-center justify-between gap-3"
-                    data-answers-pages
-                  >
-                    {page > 1 ? (
-                      <Link
-                        href={`${here}${answerQuery(filter, page - 1)}`}
-                        className={buttonClasses('outline')}
-                        rel="prev"
-                        data-page-prev
-                      >
-                        <ArrowLeftIcon />
-                        Newer
-                      </Link>
-                    ) : (
-                      <span />
-                    )}
-                    <span className="text-lv-text-2" aria-current="page">
-                      Page {Math.min(page, pages)} of {pages}
-                    </span>
-                    {page < pages ? (
-                      <Link
-                        href={`${here}${answerQuery(filter, page + 1)}`}
-                        className={buttonClasses('outline')}
-                        rel="next"
-                        data-page-next
-                      >
-                        Older
-                        <ArrowLeftIcon className="rotate-180" />
-                      </Link>
-                    ) : (
-                      <span />
-                    )}
-                  </nav>
+                  <TablePagination
+                    base={here}
+                    query={query}
+                    shown={shown}
+                    noun={filtered ? 'answers that match' : 'answers'}
+                  />
                 ) : null}
               </section>
             </div>
