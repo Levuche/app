@@ -35,6 +35,8 @@
  *   refusals after a publish that didn't go out (publish.refused,
  *   publish.changed) and the agent's lines (publish.agentRefused,
  *   publish.agentFixFirst).
+ * - Not on a board, added with the product-empty gate (#357): its Needs a
+ *   fix line and button (CREATOR_SELLING_WORDS.publish.needsAFix).
  * - Not on a board, added for a new Seller terms or fee version (#198):
  *   every line of CREATOR_SELLING_WORDS.termsChange. Its feeRise sentence
  *   and the 30 days' notice are a PROPOSAL for counsel too.
@@ -87,6 +89,7 @@ export const SELLING_GATES = [
   'section-unconfirmed',
   'price-changed',
   'product-gone',
+  'product-empty',
   'policies-missing',
   'sell-kind',
   'pack-missing',
@@ -166,6 +169,11 @@ const NEEDS_A_FIX: Readonly<
   'product-gone': {
     line: (section) => `${section}: its product isn’t on sale any more.`,
     fix: () => 'Pick a product',
+  },
+  'product-empty': {
+    line: (section) =>
+      `${section}: its product has nothing for buyers to get yet. Add a file, link or message to it.`,
+    fix: () => 'Open your products',
   },
   'policies-missing': {
     line: () =>

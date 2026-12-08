@@ -81,6 +81,8 @@ const world = {
     payoutsPaused: boolean;
   } | null,
   items: {} as Record<string, LiveItem | null>,
+  /** Each item's variants that give buyers something, by item id. */
+  contents: {} as Record<string, Record<string, boolean>>,
   packs: NO_PACKS_SOLD as Awaited<ReturnType<SellingSources['packs']>>,
   terms: [TERMS] as (typeof TERMS)[],
   /** Every source call, to prove a free page makes none. */
@@ -100,6 +102,7 @@ function reset() {
   world.members = [HOLDER];
   world.seller = { canSell: true, payoutsPaused: false };
   world.items = { item1: liveItem('item1'), item2: liveItem('item2') };
+  world.contents = { item1: { v1: true }, item2: { v1: true } };
   world.packs = NO_PACKS_SOLD;
   world.terms = [TERMS];
   world.calls = [];
@@ -119,6 +122,12 @@ const sources: SellingSources = {
   items: async (workspaceId) => {
     world.calls.push(`items:${workspaceId}`);
     return [];
+  },
+  contents: async (workspaceId, itemId) => {
+    world.calls.push(`contents:${itemId}`);
+    const given = world.contents[itemId];
+    if (!given) throw new Error('no answer');
+    return given;
   },
   packs: () => {
     world.calls.push('packs');
@@ -356,6 +365,10 @@ const TURN_ON: Record<
   'product-gone': async () => {
     world.items.item1 = null;
   },
+  'product-empty': async () => {
+    // A download whose file is still a draft: nothing for buyers yet.
+    world.contents.item1 = { v1: false };
+  },
   'policies-missing': async () => {
     await store().setLegal(siteId, {
       terms: 'https://example.com/terms',
@@ -443,6 +456,7 @@ test('every code: the sheet’s line, the server’s refusal and the agent’s o
         [
           paths.buy,
           paths.startSelling,
+          paths.sellingSettings,
           paths.policies,
           paths.packs,
           gate.blockId ? paths.section(gate.blockId) : '',

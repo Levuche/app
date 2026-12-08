@@ -375,6 +375,51 @@ test('a workspace lists only its own published items, newest first (#188)', asyn
   assert.ok(!docs.some((doc) => doc._id === other.id));
 });
 
+test('a workspace reads its own item’s benefits and its files’ releases (#357)', async () => {
+  const { workspaceId, id } = await shop({ title: 'Made-up guide' });
+  const own = (path: string, query = '') =>
+    call('GET', `/api/v1/public/workspaces/${workspaceId}${path}`, { query });
+  const read = await own(`/items/${id}`);
+  fits('workspaces.items.get', read, 200);
+  const { benefits } = read.body as {
+    benefits: { kind: string; seriesId?: string }[];
+  };
+  assert.equal(benefits[0].kind, 'file');
+  const seriesId = benefits[0].seriesId;
+  assert.ok(seriesId);
+  const published = await own(
+    '/releases',
+    `seriesId=${seriesId}&status=published&limit=1`
+  );
+  fits('workspaces.releases.list', published, 200);
+  assert.equal((published.body as { docs: unknown[] }).docs.length, 1);
+  // A release still a draft isn't published; content none has no file.
+  await call('POST', '/e2e/item', { body: { id, content: 'draft-file' } });
+  const draft = await own(
+    '/releases',
+    `seriesId=${seriesId}&status=published&limit=1`
+  );
+  fits('workspaces.releases.list', draft, 200);
+  assert.equal((draft.body as { docs: unknown[] }).docs.length, 0);
+  await call('POST', '/e2e/item', { body: { id, content: 'none' } });
+  const empty = await own(`/items/${id}`);
+  fits('workspaces.items.get', empty, 200);
+  assert.deepEqual((empty.body as { benefits: unknown[] }).benefits, []);
+  // Buyers see only each benefit's kind; another workspace's item is 404.
+  await call('POST', '/e2e/item', { body: { id, content: 'link' } });
+  fits('items.get', await getItem(id), 200);
+  const other = await shop();
+  fits(
+    'workspaces.items.get',
+    await call(
+      'GET',
+      `/api/v1/public/workspaces/${workspaceId}/items/${other.id}`
+    ),
+    404
+  );
+  fits('workspaces.items.get', await own('/items/not-an-id'), 400);
+});
+
 test('Pause seller takes only the org key, pauses once and is logged', async () => {
   const { workspaceId } = await shop();
   const path = `/api/marketplace/sellers/${selling.sellerId(workspaceId)}/pause`;

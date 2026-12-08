@@ -24,6 +24,14 @@
 //   { seller, selling }, seller null before the workspace starts selling.
 // - GET /api/v1/public/workspaces/:id/items (workspaces.items.list): the
 //   workspace's own items, newest first, by `status` (#188's picker).
+// - GET /api/v1/public/workspaces/:id/items/:itemId (workspaces.items.get):
+//   one of the workspace's own items as its seller reads it, its benefits in
+//   full (a file's seriesId, a link's url, a message's text), for the
+//   publish checks' product-empty (#357). Another workspace's is 404.
+// - GET /api/v1/public/workspaces/:id/releases (workspaces.releases.list):
+//   the releases of the workspace's file series, by `seriesId` and
+//   `status`. A file item has one release, published unless its content is
+//   draft-file.
 // - GET /api/v1/public/workspaces/:id/sales (workspaces.sales.list): the
 //   workspace's orders as its seller reads them (SaleView: the order with
 //   appFee and sellerAmount), newest first, `limit` and `page` as Buildbase
@@ -45,9 +53,12 @@
 //   paused. GET /e2e/seller?workspaceId=
 //   reads it back.
 // - POST /e2e/item { workspaceId, id?, title?, state?, amount?, currency?,
-//   stock?, typeKey? }: makes an item on sale (or changes one by id). state is
-//   on_sale, sold_out or removed; a new amount retires the old price and adds
-//   a new one, as a price change in Buildbase does. Answers { id, item }.
+//   stock?, typeKey?, content? }: makes an item on sale (or changes one by
+//   id). state is on_sale, sold_out or removed; a new amount retires the old
+//   price and adds a new one, as a price change in Buildbase does. content
+//   is what it gives buyers: file (a published release, the default),
+//   draft-file (a release not yet published), link, message or none.
+//   Answers { id, item }.
 // - POST /e2e/selling-off { off, workspaceId? }: selling switched off
 //   (503 SELLING_UNAVAILABLE), for that workspace's items only when one is
 //   given, so tests running side by side don't see it.
@@ -117,6 +128,8 @@ export const SELLER_STATES = {
 };
 
 export const ITEM_STATES = ['on_sale', 'sold_out', 'removed'];
+/** What an item gives buyers (POST /e2e/item's content). */
+export const ITEM_CONTENTS = ['file', 'draft-file', 'link', 'message', 'none'];
 
 /** The one file a paid order delivers. MADE UP. */
 const MADE_UP_FILE = {
@@ -206,7 +219,7 @@ export function createSelling({
 } = {}) {
   /** Workspace id -> seller state name. */
   const sellers = new Map();
-  /** Item id -> { workspaceId, state, item }. */
+  /** Item id -> { workspaceId, state, content, item }. */
   const items = new Map();
   /** Order id -> { workspaceId, token, order, successUrl, cancelUrl }. */
   const orders = new Map();
@@ -297,6 +310,55 @@ export function createSelling({
     };
   }
 
+  /** An item's file series, named after the item. */
+  const seriesOf = (itemId) => `series-${itemId.slice(-6)}`;
+
+  /**
+   * An item's benefits as its seller reads them (Benefit): what POST
+   * /e2e/item's content says it gives.
+   */
+  function sellerBenefits(itemId, content) {
+    if (content === 'file' || content === 'draft-file')
+      return [
+        {
+          id: 'file',
+          kind: 'file',
+          title: 'Files',
+          seriesId: seriesOf(itemId),
+          updatePolicy: 'latest',
+        },
+      ];
+    if (content === 'link')
+      return [{ id: 'link', kind: 'link', url: 'https://example.com/made-up' }];
+    if (content === 'message')
+      return [{ id: 'message', kind: 'message', text: 'Made-up thanks.' }];
+    return [];
+  }
+
+  /** The release a file item's series holds (ReleaseView). */
+  function releaseOf(entry) {
+    const id = entry.item._id;
+    const published = entry.content === 'file';
+    return {
+      _id: hex24(`release:${id}`),
+      seriesId: seriesOf(id),
+      sellerId: sellerId(entry.workspaceId),
+      version: '1',
+      notes: null,
+      status: published ? 'published' : 'draft',
+      files: [
+        {
+          _id: hex24(`file:${id}`),
+          ...MADE_UP_FILE,
+          scan: 'clean',
+        },
+      ],
+      publishedAt: published ? entry.item.publishedAt : null,
+      createdAt: entry.item.publishedAt,
+      updatedAt: entry.item.updatedAt,
+    };
+  }
+
   function price(amount, currency) {
     return amount === 0
       ? { id: `${currency}-free`, currency, mode: 'free' }
@@ -328,10 +390,10 @@ export function createSelling({
       status: 'published',
       publishedAt: at,
       updatedAt: at,
-      benefits: [{ id: 'file', kind: 'file' }],
+      benefits: [{ id: 'file', kind: 'file', title: 'Files' }],
       restricted: false,
     };
-    items.set(id, { workspaceId, state: 'on_sale', item });
+    items.set(id, { workspaceId, state: 'on_sale', content: 'file', item });
     return id;
   }
 
@@ -348,6 +410,13 @@ export function createSelling({
       variant.prices = [
         price(given.amount ?? was.amount ?? 0, given.currency ?? was.currency),
       ];
+    }
+    if (given.content !== undefined) {
+      entry.content = given.content;
+      // Buyers see each benefit's kind and title only.
+      item.benefits = sellerBenefits(item._id, given.content).map(
+        ({ id, kind, title }) => (title ? { id, kind, title } : { id, kind })
+      );
     }
     if (given.stock !== undefined) variant.stock.available = given.stock;
     if (given.state !== undefined) {
@@ -602,6 +671,8 @@ export function createSelling({
       const given = await read();
       if (given.state !== undefined && !ITEM_STATES.includes(given.state))
         return { status: 400, body: { message: 'Unknown item state' } };
+      if (given.content !== undefined && !ITEM_CONTENTS.includes(given.content))
+        return { status: 400, body: { message: 'Unknown item content' } };
       let entry = isHex24(given.id) ? items.get(given.id) : undefined;
       if (!entry) {
         if (!given.workspaceId)
@@ -767,6 +838,71 @@ export function createSelling({
             shape,
             feeRule: MADE_UP_FEE_RULES[feeRules.get(sellingWorkspace) ?? 'now'],
           },
+        },
+      };
+    }
+
+    const [, ownWorkspace, ownItem] =
+      path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/items\/([^/]+)$/) ??
+      [];
+    if (ownWorkspace && method === 'GET') {
+      reads.push({ at: iso(), kind: 'contents', workspaceId: ownWorkspace });
+      const refused = member?.(ownWorkspace);
+      if (refused) return refused;
+      if (!isHex24(ownItem)) return invalid('id', 'Not a valid id');
+      const entry = items.get(ownItem);
+      if (!entry || entry.workspaceId !== ownWorkspace)
+        return refusal(404, 'ITEM_NOT_FOUND', 'No such item');
+      // A seller reads its own item without the buyer-only `restricted`.
+      const item = { ...entry.item };
+      delete item.restricted;
+      return {
+        status: 200,
+        body: {
+          ...item,
+          status: entry.state === 'removed' ? 'archived' : item.status,
+          benefits: sellerBenefits(item._id, entry.content),
+          problems: [],
+          createdAt: item.publishedAt,
+        },
+      };
+    }
+
+    const [, releasesWorkspace] =
+      path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/releases$/) ?? [];
+    if (releasesWorkspace && method === 'GET') {
+      reads.push({
+        at: iso(),
+        kind: 'releases',
+        workspaceId: releasesWorkspace,
+      });
+      const refused = member?.(releasesWorkspace);
+      if (refused) return refused;
+      const seriesId = params.get('seriesId');
+      const status = params.get('status');
+      const limit = Number(params.get('limit') ?? 20);
+      const all = [...items.values()]
+        .filter(
+          (entry) =>
+            entry.workspaceId === releasesWorkspace &&
+            (entry.content === 'file' || entry.content === 'draft-file')
+        )
+        .map(releaseOf)
+        .filter(
+          (release) =>
+            (!seriesId || release.seriesId === seriesId) &&
+            (!status || release.status === status)
+        )
+        .reverse();
+      const docs = all.slice(0, limit);
+      return {
+        status: 200,
+        body: {
+          docs,
+          totalDocs: all.length,
+          page: 1,
+          limit,
+          hasNextPage: all.length > docs.length,
         },
       };
     }

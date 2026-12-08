@@ -72,6 +72,12 @@ export interface SellingSources {
    */
   items(workspaceId: string): Promise<LiveItem[]>;
   /**
+   * Which of an item's variants give buyers something now (#357), by
+   * variant id, read as its seller (workspaces.items.get, and
+   * workspaces.releases.list for a file's series).
+   */
+  contents(workspaceId: string, itemId: string): Promise<ItemContents>;
+  /**
    * Levuche's fee rule now (`selling.feeRule` on the same answer as the
    * seller), null when it takes no fee (#198).
    */
@@ -156,6 +162,82 @@ export function readItem(body: unknown): LiveItem | null {
   };
 }
 
+/** Each variant of an item: true when it gives buyers something now. */
+export type ItemContents = Readonly<Record<string, boolean>>;
+
+/** A benefit as its seller reads it, trimmed to what readContents needs. */
+interface SellerBenefit {
+  id: string;
+  kind: string;
+  seriesId?: string;
+  url?: string;
+  text?: string;
+}
+
+/** The file series an item's file benefits name, to read their releases. */
+export function fileSeries(body: unknown): string[] {
+  if (!isRecord(body) || !Array.isArray(body.benefits)) return [];
+  return [
+    ...new Set(
+      body.benefits.flatMap((one) =>
+        isRecord(one) &&
+        one.kind === 'file' &&
+        typeof one.seriesId === 'string' &&
+        one.seriesId !== ''
+          ? [one.seriesId]
+          : []
+      )
+    ),
+  ];
+}
+
+/**
+ * Which variants of an item, as its seller reads it, give buyers something
+ * now (#357): a file whose series has a published release, a link with an
+ * address, a message with words, a key, or any other benefit Buildbase
+ * delivers. A variant takes the benefits its `benefitIds` name, or all of
+ * them when it names none. A draft release gives nothing, so a download
+ * with only that can't go on sale.
+ */
+export function readContents(
+  body: unknown,
+  published: ReadonlySet<string>
+): ItemContents {
+  if (!isRecord(body) || !Array.isArray(body.variants))
+    throw new SellingUnreadable('an item’s contents', 'shape');
+  const benefits: SellerBenefit[] = (
+    Array.isArray(body.benefits) ? body.benefits : []
+  )
+    .filter(isRecord)
+    .map((one) => ({
+      id: String(one.id ?? ''),
+      kind: String(one.kind ?? ''),
+      seriesId: typeof one.seriesId === 'string' ? one.seriesId : undefined,
+      url: typeof one.url === 'string' ? one.url : undefined,
+      text: typeof one.text === 'string' ? one.text : undefined,
+    }));
+  const gives = (one: SellerBenefit) => {
+    if (one.kind === 'file')
+      return one.seriesId !== undefined && published.has(one.seriesId);
+    if (one.kind === 'link') return Boolean(one.url?.trim());
+    if (one.kind === 'message') return Boolean(one.text?.trim());
+    return one.kind !== '';
+  };
+  return Object.fromEntries(
+    body.variants.filter(isRecord).map((variant) => {
+      const named = Array.isArray(variant.benefitIds)
+        ? variant.benefitIds.filter(
+            (id): id is string => typeof id === 'string'
+          )
+        : [];
+      const its = named.length
+        ? benefits.filter((one) => named.includes(one.id))
+        : benefits;
+      return [String(variant.id ?? ''), its.some(gives)];
+    })
+  );
+}
+
 /**
  * Buildbase's selling routes, as the creator's session. `sessionId` is the
  * dashboard's cookie or an agent's token session.
@@ -168,7 +250,7 @@ export function buildbaseSelling({
   serverUrl: string;
   sessionId: string | null | undefined;
   fetchFn?: typeof fetch;
-}): Pick<SellingSources, 'seller' | 'item' | 'items' | 'feeRule'> {
+}): Pick<SellingSources, 'seller' | 'item' | 'items' | 'feeRule' | 'contents'> {
   const base = serverUrl.replace(/\/+$/, '');
   const get = (path: string) => {
     if (!sessionId) throw new SellingUnreadable(path, 'no session');
@@ -211,6 +293,31 @@ export function buildbaseSelling({
       }
       if (!answer.ok) throw new SellingUnreadable('an item', answer.status);
       return readItem(await answer.json());
+    },
+    async contents(workspaceId, itemId) {
+      const at = `/api/v1/public/workspaces/${encodeURIComponent(workspaceId)}`;
+      const answer = await get(`${at}/items/${encodeURIComponent(itemId)}`);
+      if (!answer.ok)
+        throw new SellingUnreadable('an item’s contents', answer.status);
+      const body: unknown = await answer.json();
+      const series = fileSeries(body);
+      const released = await Promise.all(
+        series.map(async (seriesId) => {
+          const page = await get(
+            `${at}/releases?seriesId=${encodeURIComponent(seriesId)}&status=published&limit=1`
+          );
+          if (!page.ok)
+            throw new SellingUnreadable('a file’s releases', page.status);
+          const list: unknown = await page.json();
+          if (!isRecord(list) || !Array.isArray(list.docs))
+            throw new SellingUnreadable('a file’s releases', 'shape');
+          return list.docs.length > 0;
+        })
+      );
+      return readContents(
+        body,
+        new Set(series.filter((_, at) => released[at]))
+      );
     },
     async items(workspaceId) {
       const answer = await get(
@@ -462,6 +569,26 @@ async function readContext(
       Promise.all(itemIds.map((id) => sources.item(id))),
       sources.termsVersions(),
     ]);
+  // What each product gives buyers (#357), read as its seller: only for
+  // the page's own items, since another seller's is sell-kind anyway.
+  const contents = await Promise.all(
+    items.map((item) =>
+      item && item.seller.type === 'workspace' && item.seller.id === workspaceId
+        ? sources.contents(workspaceId, item.id)
+        : null
+    )
+  );
+  const withContents = items.map((item, at) => {
+    const given = contents[at];
+    if (!item || !given) return item;
+    return {
+      ...item,
+      variants: item.variants.map((variant) => ({
+        ...variant,
+        ready: given[variant.id] === true,
+      })),
+    };
+  });
   const accepted = consents.filter((one) => one.kind === 'seller-terms');
   const terms = pageTermsCurrent(accepted, versions, load.now);
   // The acceptance that holds: the newest of the version in effect.
@@ -498,7 +625,7 @@ async function readContext(
           : []
       )
     ),
-    items: Object.fromEntries(itemIds.map((id, at) => [id, items[at]])),
+    items: Object.fromEntries(itemIds.map((id, at) => [id, withContents[at]])),
     policies: sellingPolicies(load.legal, load.policies),
   };
 }

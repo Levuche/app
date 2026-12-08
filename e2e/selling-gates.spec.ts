@@ -109,6 +109,7 @@ async function addSellingSection(
      FROM pages p JOIN handles h ON h.site_id = p.site_id
      WHERE h.handle = '${handle}' AND p.is_home = 1`
   );
+  return item._id;
 }
 
 test('a page of free sections publishes exactly as before', async ({
@@ -169,7 +170,7 @@ test('a page that sells lists what needs a fix, each with one fix, and the serve
 
   // ...then a section that sells is added: the form sent from that
   // screen is checked again on the server, and refused.
-  await addSellingSection(request, id, handle);
+  const itemId = await addSellingSection(request, id, handle);
   await publish.click();
   await page.waitForURL(/[?&]done=selling-/);
   await expect(page.getByRole('status').first()).toHaveText(REFUSED);
@@ -233,6 +234,28 @@ test('a page that sells lists what needs a fix, each with one fix, and the serve
     .getByRole('button', { name: 'Open the section' })
     .click();
   await expect(sheet).toBeHidden();
+
+  // A download whose file is still a draft gives buyers nothing (#357):
+  // its line sends the creator to their products in Settings > Selling.
+  expect(
+    (
+      await request.post(`${MOCK}/e2e/item`, {
+        data: { id: itemId, content: 'draft-file' },
+      })
+    ).ok()
+  ).toBe(true);
+  await page.goto(`${APP}/sites/${id}/publish`);
+  const empty = page.locator('[data-selling-gate="product-empty"]');
+  await expect(empty).toContainText('has nothing for buyers to get yet.');
+  await expect(
+    empty.getByRole('link', { name: 'Open your products' })
+  ).toHaveAttribute('href', `/sites/${id}/settings?open=selling#selling`);
+  await expect(
+    page.locator('[data-selling-gate="section-unconfirmed"]')
+  ).toHaveCount(0);
+  expect((await sellingReads(request, id)).map((read) => read.kind)).toEqual(
+    expect.arrayContaining(['contents', 'releases'])
+  );
 });
 
 test('when Buildbase can’t answer, nothing publishes', async ({

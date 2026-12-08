@@ -137,7 +137,17 @@ export interface LiveItem {
   typeKey: string;
   /** Who sells it: a page's seller is its workspace (D3). */
   seller: { type: string; id: string };
-  variants: { id: string; prices: LivePrice[] }[];
+  variants: {
+    id: string;
+    prices: LivePrice[];
+    /**
+     * The variant gives buyers something now: a published file, a link, a
+     * message, a key or another benefit (selling.ts readContents). false
+     * holds it back with product-empty; left out where it wasn't read (the
+     * product picker), which the publish checks never are.
+     */
+    ready?: boolean;
+  }[];
 }
 
 /** A section's latest Put on sale press (sale_confirmations). */
@@ -255,6 +265,9 @@ function checkSection(
     return { gate: { code: 'sell-kind' } };
   const variant = item.variants.find((one) => one.id === variantId);
   if (!variant) return { gate: { code: 'product-gone' } };
+  // A download with no published file, link, key or message: buyers
+  // would pay for nothing (#357).
+  if (variant.ready === false) return { gate: { code: 'product-empty' } };
   const confirmed = context.confirmations[section.blockId];
   const sameProduct =
     confirmed?.itemId === itemId &&
@@ -455,6 +468,9 @@ export function gateLine(
       return to(paths.startSelling, words.fix?.() ?? '');
     case 'policies-missing':
       return to(paths.policies, words.fix?.() ?? '');
+    case 'product-empty':
+      // The product is made in Settings > Selling (SellerItems).
+      return to(paths.sellingSettings, words.fix?.() ?? '');
     default:
       // selling-off and every section's line open the section.
       return { code: gate.code, line, ...opens(words.fix?.() ?? '') };
