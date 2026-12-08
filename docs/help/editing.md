@@ -68,8 +68,8 @@ preview changes as you pick. [Your brand](brand.md) goes through each one.
 ## Lay out the items inside a section
 
 A section with a list of items can show them in more ways than one under
-another. It works for **Testimonials**, **Questions and answers** and
-**Picture grid**. Choose the section, open **Style** and pick a
+another. It works for **Testimonials**, **Questions and answers**,
+**Picture grid** and **Collection**. Choose the section, open **Style** and pick a
 **Layout**:
 
 - **One under another**: a simple list.

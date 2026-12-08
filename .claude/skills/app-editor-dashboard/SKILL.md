@@ -1190,6 +1190,12 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   swipe choices elsewhere. e2e: editor-panels "a list section's items…".
   Help: docs/help/editing.md "Lay out the items inside a section". The app
   is on the tagged ui `v0.19.0`, not `#dev`.
+- Collection takes the same layouts from ui 0.20.0 (#650): its old
+  **List**, **Grid** and **Row to scroll** with **Items to a row** are
+  gone, and `withItemLayout` turns a saved `layout` and `columns` into the
+  shared settings (test in `src/lib/collection.test.ts`). Pricing table
+  and Event list take them too, but the editor doesn't offer those
+  sections yet. Link list and Tech stack don't (Levuche/ui#284).
 - ui's hints (Levuche/ui#133, #182): `fieldShows` follows a field's
   `when` first: `is` is a list of values, compared with the setting's
   value or its default; otherwise the setting must be filled and not
