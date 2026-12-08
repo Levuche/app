@@ -217,7 +217,9 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
 - Badge (#8): every live page and policy page draws `PageBadge`
   (`src/components/page-badge.tsx`, plain `<a>`, no script), a navy pill
   fixed bottom-left (Back to top is bottom-right) linking to
-  `${app}/new?like=<handle>` tagged `utm_campaign=badge`. CreatorPage puts
+  `${app}/new?like=<handle>` tagged `utm_campaign=badge`, in a new tab
+  (`target="_blank" rel="noopener"`, sr-only "(opens in a new tab)"; decided
+  8 Dec 2026). CreatorPage puts
   it in a `data-page-footer` spacer, so pings count it as `footer.badge` and
   it never covers the footer's last line. `showBadge` comes from `findSite`
   (the row, not the version) like `hideFromSearch`: the cache key carries
