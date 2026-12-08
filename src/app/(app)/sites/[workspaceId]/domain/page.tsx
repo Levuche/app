@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { LockIcon } from '@/components/app-icons';
 import { BuyButton } from '@/components/buy-button';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
@@ -45,6 +46,51 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `Own domain for ${site.name}` };
 }
 
+/**
+ * What an own domain changes, before it's added: the page's address now and
+ * with a domain, and what stays the same (#591).
+ */
+function DomainPreview({ handleAddress }: { handleAddress: string }) {
+  const address = (label: string, value: string, main: boolean) => (
+    <div className="flex flex-col gap-1">
+      <span className="text-lv-text-2 text-small font-semibold">{label}</span>
+      <span
+        className={`border-lv-border rounded-tile flex items-center gap-2 border-2 px-3 py-2 break-all ${
+          main ? 'bg-lv-surface-2 font-semibold' : 'text-lv-text-2'
+        }`}
+      >
+        <LockIcon aria-hidden="true" className="size-4 shrink-0" />
+        {value}
+      </span>
+    </div>
+  );
+  return (
+    <div data-domain-preview className="flex flex-col gap-4">
+      <p className="m-0">
+        Show your page at a domain you own, such as www.yourname.com.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {address('Now', handleAddress, false)}
+        {address('With your own domain', 'www.yourname.com', true)}
+      </div>
+      <div className="flex flex-col gap-2">
+        <h2 className="text-body m-0 font-bold">What stays the same</h2>
+        <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+          <li>
+            Your {handleAddress} link stays. Links and QR codes you already
+            shared keep working and take visitors to your domain.
+          </li>
+          <li>Your page, its sections, stats and short links don’t change.</li>
+          <li>
+            Remove your domain any time and your page is back at {handleAddress}
+            .
+          </li>
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 const first = (value: string | string[] | undefined) =>
   Array.isArray(value) ? value[0] : value;
 
@@ -52,13 +98,13 @@ const first = (value: string | string[] | undefined) =>
 function boughtWords(done: string | undefined, why: string | undefined) {
   switch (done) {
     case 'paid':
-      return 'Thanks! Your domain year is paid. It can take a moment to show here; reload if it doesn’t.';
+      return 'Thanks! Your own domain is on for a year. Type it below; if the box isn’t there yet, reload in a moment.';
     case 'not-paid':
-      return 'Nothing was paid. You can buy a domain year whenever you’re ready.';
+      return 'Nothing was paid. Add your own domain whenever you’re ready.';
     case 'not-allowed':
-      return 'Only the owner and admins can buy for this page.';
+      return 'Only the owner and admins can add a domain to this page.';
     case 'page-not-bought':
-      return 'Buy your page first: an own domain is for pages that can go live.';
+      return 'Make your page live first: your own domain is for pages that can go live.';
     case 'not-for-sale':
       return 'Own domains aren’t on sale right now.';
     case 'not-bought':
@@ -170,11 +216,7 @@ export default async function DomainPage({ params, searchParams }: Props) {
         >
           {!row ? (
             <>
-              <p className="m-0">
-                Show your page at a domain you own, such as www.yourname.com,
-                instead of {handleAddress}. Your levuche.page link keeps working
-                and sends visitors to your domain.
-              </p>
+              <DomainPreview handleAddress={handleAddress} />
               {!open ? (
                 <p className="m-0 font-semibold">
                   Own domains aren’t open on this address yet.
@@ -186,7 +228,7 @@ export default async function DomainPage({ params, searchParams }: Props) {
                     href={`/sites/${workspaceId}/publish`}
                     className="font-semibold underline"
                   >
-                    Buy your page first
+                    Make your page live first
                   </Link>
                   .
                 </p>
@@ -194,21 +236,21 @@ export default async function DomainPage({ params, searchParams }: Props) {
                 <>
                   <p className="m-0">
                     {price
-                      ? `An own domain costs ${price}, paid once a year for this page.`
+                      ? `It’s ${price} for this page, with HTTPS set up for you.`
                       : 'Own domains aren’t on sale right now.'}{' '}
-                    We set up HTTPS for you. You need a domain from any
-                    registrar, such as Namecheap, GoDaddy or Cloudflare.
+                    You need a domain from any registrar, such as Namecheap,
+                    GoDaddy or Cloudflare.
                   </p>
                   {buyForm(
                     offer?.price
-                      ? `Buy a domain year for ${formatPrice(offer.price)}`
-                      : 'Buy a domain year'
+                      ? `Add your own domain, ${formatPrice(offer.price)} a year`
+                      : 'Add your own domain'
                   )}
                 </>
               ) : (
                 <>
                   <p className="m-0">
-                    Your domain year is paid until {dayWords(until!)}. Type the
+                    Your own domain is on until {dayWords(until!)}. Type the
                     domain to use. A subdomain such as www.yourname.com or
                     links.yourname.com works with every registrar.
                   </p>
@@ -228,7 +270,7 @@ export default async function DomainPage({ params, searchParams }: Props) {
                   {state === 'live'
                     ? `Live. Visitors to ${handleAddress} are sent here.`
                     : state === 'lapsed'
-                      ? `The domain year ended, so ${row.hostname} sends visitors to ${handleAddress}. Renew to show your page here again.`
+                      ? `Its year ended, so ${row.hostname} sends visitors to ${handleAddress}. Turn it back on to show your page here again.`
                       : 'Setting up. Your page stays at its levuche.page address until this is done.'}
                 </p>
               </div>
@@ -237,7 +279,9 @@ export default async function DomainPage({ params, searchParams }: Props) {
                 <>
                   <p className="m-0">
                     Add these two records where your domain’s DNS is managed
-                    (often your registrar), then choose Check again.
+                    (often your registrar), then choose Check again. If your DNS
+                    host adds your domain to the name by itself, type only the
+                    first part, such as _levuche.www or www. Leave TTL on Auto.
                   </p>
                   <div className="overflow-x-auto">
                     <table className="text-small w-full border-collapse text-left">
@@ -351,26 +395,33 @@ export default async function DomainPage({ params, searchParams }: Props) {
             data-domain-year
             className="bg-lv-card border-lv-border rounded-card flex max-w-2xl flex-col gap-3 border-2 p-5"
           >
-            <h2 className="text-body m-0 font-bold">Your domain year</h2>
-            <p className="m-0">
-              {until
-                ? days !== null && days > 0
-                  ? `Paid until ${dayWords(until)}${soon ? `, in ${days} ${days === 1 ? 'day' : 'days'}` : ''}.`
-                  : `Ended on ${dayWords(until)}.`
-                : 'Not paid.'}{' '}
-              {price
-                ? `Renewing costs ${price}; a new year starts when this one ends.`
-                : ''}
-            </p>
-            <p className="text-lv-text-2 text-small m-0">
-              If it isn’t renewed, your domain stays connected and sends
-              visitors to {handleAddress}. Renew any time to show your page
-              there again.
-            </p>
+            <h2 className="text-body m-0 font-bold">Renewal</h2>
+            {days !== null && days > 0 ? (
+              <>
+                <p className="m-0">
+                  {`Paid until ${dayWords(until!)}${soon ? `, in ${days} ${days === 1 ? 'day' : 'days'}` : ''}.`}{' '}
+                  {offer?.price
+                    ? `Another year is ${formatPrice(offer.price)} and starts when this one ends, so you never lose days.`
+                    : ''}
+                </p>
+                <p className="text-lv-text-2 text-small m-0">
+                  If it isn’t renewed, your domain stays connected and sends
+                  visitors to {handleAddress}. Add another year any time to show
+                  your page there again.
+                </p>
+              </>
+            ) : (
+              <p className="m-0">
+                {until ? `Your year ended on ${dayWords(until)}.` : 'Not paid.'}{' '}
+                {offer?.price
+                  ? `A new year is ${formatPrice(offer.price)} and starts the day you pay; your domain shows your page again at once.`
+                  : ''}
+              </p>
+            )}
             {buyForm(
               days !== null && days > 0
-                ? 'Renew for a year'
-                : 'Buy a domain year'
+                ? 'Keep your domain another year'
+                : 'Turn your domain back on'
             )}
           </section>
         ) : null}

@@ -115,7 +115,7 @@ export function RemoveDomain({
         <input type="hidden" name="workspaceId" value={workspaceId} />
         <p className="m-0">
           Visitors to {hostname} won’t reach your page any more, and your
-          levuche.page address is the main one again. Your domain year isn’t
+          levuche.page address is the main one again. The paid year isn’t
           refunded.
         </p>
         <button

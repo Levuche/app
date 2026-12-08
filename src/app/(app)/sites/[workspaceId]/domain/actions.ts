@@ -78,12 +78,12 @@ export const connectDomain = siteAction(
       return {
         domain,
         failed:
-          'We couldn’t check your domain year just now. Reload and try again.',
+          'We couldn’t check your own domain just now. Reload and try again.',
       };
     if (!domainPaid({ paidUntil: until }))
       return {
         domain,
-        failed: 'Buy a domain year first, then add your domain.',
+        failed: 'Choose Add your own domain first, then type your domain.',
       };
     const store = domainStore(await database(), site.id);
     const done = await store.connect(domain, makeVerifyCode(), until);

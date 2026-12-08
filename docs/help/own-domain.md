@@ -2,22 +2,23 @@
 
 Show your page at a domain you own, such as www.yourname.com, instead of
 yourname.levuche.page. Your levuche.page link keeps working and sends
-visitors to your domain, so links you already shared don't break.
+visitors to your domain, so links and QR codes you already shared don't
+break. Your page, its sections, stats and short links stay the same.
 
 An own domain is a yearly extra for one page. You pay once a year, and we
 set up HTTPS for you. You need a page that has been bought, and a domain
 from any registrar, such as Namecheap, GoDaddy or Cloudflare. Only the
-owner and admins of the page can buy a year or connect a domain.
+owner and admins of the page can add or connect a domain.
 
-## Buy a domain year
+## Add your own domain
 
 1. In your page's **Settings**, open **Your own domain**, then **Set up
-   your domain**.
-2. Choose **Buy a domain year**. You pay on a secure checkout page, then
-   come back here.
+   your domain**. You see your address now and how it looks with your own
+   domain.
+2. Choose **Add your own domain**. You pay for a year on a secure checkout
+   page, then come back here.
 
-The price is shown before you pay. It may change for later years: we tell
-you at least 30 days before your year ends.
+The price is shown before you pay.
 
 ## Connect your domain
 
@@ -28,6 +29,11 @@ you at least 30 days before your year ends.
    - a **TXT** record, which proves the domain is yours;
    - a **CNAME** record pointing to domains.levuche.page, which sends
      visitors to your page.
+
+   Copy each value with its copy button. If your DNS host adds your domain
+   to the name by itself, type only the first part: `_levuche.www` and
+   `www` for www.yourname.com. Leave TTL on Auto.
+
 3. Choose **Check again**. Each check turns to **Done** once it's seen.
 
 The TXT record usually shows within minutes. HTTPS can take a few
@@ -46,21 +52,22 @@ ANAME records (Cloudflare does), a bare domain works too.
 
 ## Renew
 
-**Your domain year** shows when it ends. Choose **Renew for a year** any time: the new year
-starts when the current one ends, so you never lose days.
+**Renewal** shows when your year ends. Choose **Keep your domain another
+year** any time: the new year starts when the current one ends, so you
+never lose days.
 
 ## If your year ends
 
 If a year isn't renewed, or its payment is refunded, your domain stays
 connected but sends every visitor to your levuche.page address, on the same
-page they asked for. Renew and your domain shows your page again at once,
+page they asked for. Choose **Turn your domain back on** and it shows your page again at once,
 with nothing to set up.
 
 ## Remove your domain
 
 In **Your own domain**, open **Remove domain** and confirm. Visitors to it
 no longer reach your page, and your levuche.page address is the main one
-again. The domain year isn't refunded. You can remove the DNS records at
+again. The paid year isn't refunded. You can remove the DNS records at
 your registrar afterwards.
 
 ## If something goes wrong
@@ -81,6 +88,6 @@ your registrar afterwards.
 
 | Action                               | Owner | Admin | Editor | Viewer |
 | ------------------------------------ | :---: | :---: | :----: | :----: |
-| Buy or renew a domain year           |  Yes  |  Yes  |   No   |   No   |
+| Add or renew your own domain         |  Yes  |  Yes  |   No   |   No   |
 | Connect, check or remove the domain  |  Yes  |  Yes  |   No   |   No   |
 | See the domain, its records and year |  Yes  |  Yes  |  Yes   |  Yes   |
