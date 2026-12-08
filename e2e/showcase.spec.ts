@@ -16,6 +16,13 @@ test.skip(
 
 const STAFF = 'e2e-staff';
 
+// A second person on the same kind of device as the test's project.
+function device() {
+  const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } =
+    test.info().project.use;
+  return { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch };
+}
+
 function d1<T>(sql: string): T[] {
   const out = execFileSync(
     'npx',
@@ -44,6 +51,7 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   page,
   browser,
   request,
+  isMobile,
 }) => {
   await signInAs(page, STAFF);
   const handle = newHandle();
@@ -82,7 +90,7 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   expect(page.url()).not.toContain('/showcase/');
 
   // A visitor with the link, signed out.
-  const visitor = await (await browser.newContext()).newPage();
+  const visitor = await (await browser.newContext(device())).newPage();
   const asked: string[] = [];
   visitor.on('request', (one) => asked.push(one.url()));
   const response = await visitor.goto(url);
@@ -96,12 +104,34 @@ test('a showcase opens only at its share link, with its banner and no tracking',
     'content',
     /noindex/
   );
-  const banner = visitor.locator('[data-showcase-banner]');
-  await expect(banner).toContainText('Preview only');
-  await expect(banner).toContainText(
+  // The badge is small and floats at the bottom right; its details open on
+  // hover, or on a tap or the keyboard without a script.
+  const badge = visitor.locator('[data-showcase-banner]');
+  const details = visitor.locator('[data-showcase-details]');
+  await expect(badge.locator('summary')).toContainText('Preview only');
+  await expect(details).toBeHidden();
+  if (isMobile) {
+    // A phone has no hover: a tap opens it.
+    await badge.locator('summary').tap();
+  } else {
+    await badge.locator('summary').hover();
+  }
+  await expect(details).toBeVisible();
+  await expect(details).toContainText(
     'Made by Levuche as a preview for @maya.makes on Instagram.'
   );
-  await expect(banner).toContainText('Not run by them');
+  await expect(details).toContainText('Not run by them');
+  await expect(
+    details.getByRole('button', { name: 'Claim this page' })
+  ).toBeVisible();
+  if (!isMobile) {
+    // The keyboard opens it too, and it stays open without the pointer.
+    await visitor.mouse.move(0, 0);
+    await badge.locator('summary').focus();
+    await visitor.keyboard.press('Enter');
+    await visitor.mouse.move(0, 0);
+    await expect(details).toBeVisible();
+  }
   await expect(visitor.locator('[data-block="creator-header"]')).toContainText(
     'Maya makes'
   );
@@ -145,6 +175,90 @@ test('a showcase opens only at its share link, with its banner and no tracking',
     'ordinary page again'
   );
   expect((await visitor.goto(url))?.status()).toBe(404);
+});
+
+async function shareShowcase(page: Page) {
+  await signInAs(page, STAFF);
+  const handle = newHandle();
+  // Each its own account: one removed can't be a showcase again.
+  const account = `for_${handle.slice(2)}`;
+  const id = await makeSite(page, `Showcase ${handle}`, handle);
+  await page.goto(`${APP}/staff/showcases`);
+  await page.getByLabel('The page’s address (its handle)').fill(handle);
+  await page
+    .getByLabel('The creator’s Instagram account')
+    .fill(`https://www.instagram.com/${account}/`);
+  await page.getByRole('button', { name: 'Make it a showcase' }).click();
+  const row = page.locator(`[data-showcase="${handle}"]`);
+  await row.getByRole('button', { name: /make a new link/ }).click();
+  const field = row.locator('[data-share-link]');
+  await expect(field).toHaveValue(/\/showcase\/[0-9a-z]{64}$/);
+  return { handle, id, url: await field.inputValue() };
+}
+
+test('a creator claims a showcase by paying, and it moves into their account', async ({
+  page,
+  browser,
+}) => {
+  const { handle, id, url } = await shareShowcase(page);
+  const creator = await (await browser.newContext(device())).newPage();
+  await signInAs(creator, newCreator());
+  await creator.goto(url);
+  await creator.locator('[data-showcase-banner] summary').click();
+  await creator.getByRole('button', { name: 'Claim this page' }).click();
+  await expect(creator).toHaveURL(/\/claim$/);
+  // The token travels in a cookie, never in an address.
+  expect(creator.url()).not.toMatch(/[0-9a-z]{64}/);
+  await expect(creator.locator(`[data-claim="${handle}"]`)).toBeVisible();
+  await expectNoA11yViolations(creator);
+  await creator.getByRole('button', { name: 'Pay and claim' }).click();
+  await expect(creator).toHaveURL(/localhost:3101\/checkout/);
+  await creator.getByRole('button', { name: 'Pay' }).click();
+  await expect(creator).toHaveURL(/\/sites\/[^/]+\/publish\?done=claimed$/);
+  await expect(creator.getByRole('status').first()).toContainText(
+    'This page is yours now.'
+  );
+  const theirs = creator.url().split('/sites/')[1].split('/')[0];
+  expect(theirs).not.toBe(id);
+  const [row] = d1<{ ws: string; sf: string | null }>(
+    `SELECT workspace_id AS ws, showcase_for AS sf FROM sites s JOIN handles h ON h.site_id = s.id AND h.kind = 'site' WHERE h.handle = '${handle}'`
+  );
+  expect(row).toEqual({ ws: theirs, sf: null });
+  // The share link ended with the claim.
+  expect((await creator.goto(url))?.status()).toBe(404);
+
+  // The team sees the claim and can delete its old, empty workspace.
+  await page.goto(`${APP}/staff/showcases`);
+  const claimed = page.locator('[data-claim-row="claimed"]', {
+    hasText: handle,
+  });
+  await expect(claimed).toBeVisible();
+  await claimed
+    .getByRole('button', { name: 'Delete the team’s old empty workspace' })
+    .click();
+  await expect(page.getByRole('status').first()).toContainText(
+    'The old empty workspace is deleted.'
+  );
+});
+
+test('anyone with the link can remove the page for good', async ({
+  page,
+  browser,
+}) => {
+  const { handle, url } = await shareShowcase(page);
+  const visitor = await (await browser.newContext(device())).newPage();
+  await visitor.goto(url);
+  await visitor.locator('[data-showcase-banner] summary').click();
+  await visitor.getByRole('button', { name: 'Remove this page' }).click();
+  await expect(visitor).toHaveURL(/\/showcase\/removed$/);
+  await expect(visitor.getByRole('heading', { level: 1 })).toHaveText(
+    'This page is gone'
+  );
+  await expectNoA11yViolations(visitor);
+  expect((await visitor.goto(url))?.status()).toBe(404);
+  // It leaves the team's list, and can't be made for that account again.
+  await page.goto(`${APP}/staff/showcases`);
+  await expect(page.locator(`[data-showcase="${handle}"]`)).toHaveCount(0);
 });
 
 test('an unknown or ended share link is not found', async ({ page }) => {
