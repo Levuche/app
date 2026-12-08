@@ -54,6 +54,10 @@
 //   workspace's entitlement one Buildbase couldn't compose (no standing and
 //   no plan), so the app must fail closed on packs; known: true brings it
 //   back. Test only.
+// - The own-domain year (#590) is listed with them too: time-boxed, 365
+//   days, at most two held, with each held year's expiresAt. Buying (or
+//   POST /e2e/paid with feature domain) adds a year after the last one.
+//   POST /e2e/domain-ended { workspaceId } ends every year now. Test only.
 //
 // Answers have Buildbase's shapes: the auth routes and permissions/me in its
 // { success, data } wrapper, the rest bare. Anything else answers 404. Every request is logged, so the
@@ -219,25 +223,68 @@ const NO_BADGE_OFFER = {
   maxPerSubject: 1,
   price: { currency: 'usd', amount: 100, interval: 'yearly' },
 };
-const ALL_OFFERS = [OFFER, ...PACK_OFFERS, NO_BADGE_OFFER];
+// The own-domain year (#590): a time-boxed add-on, 365 days, at most two
+// held, so a page can renew before its year ends. Made-up test amount.
+const DOMAIN_OFFER = {
+  id: 'offer-domain',
+  slug: 'own-domain',
+  name: 'Own domain',
+  shape: 'one_time',
+  validityDays: 365,
+  items: [{ itemSlug: 'domain', itemKind: 'feature', quantityPerUnit: 1 }],
+  maxPerSubject: 2,
+  price: { currency: 'usd', amount: 1200 },
+};
+const ALL_OFFERS = [OFFER, ...PACK_OFFERS, DOMAIN_OFFER, NO_BADGE_OFFER];
 const featureOf = (offer) => offer.items[0].itemSlug;
 const isPaid = (id, feature = 'site') =>
   workspaces.get(id)?.workspace.entitlement.features[feature] === true;
+/** Workspace id -> the end of each domain year it holds, oldest first. */
+const domainYears = new Map();
+const DAY = 86_400_000;
 function pay(id, feature = 'site') {
   workspaces.get(id).workspace.entitlement.features[feature] = true;
+  if (feature === 'domain') {
+    // A second year starts when the first ends.
+    const years = (domainYears.get(id) ?? []).filter((at) => at > Date.now());
+    const from = years.length ? years[years.length - 1] : Date.now();
+    domainYears.set(id, [...years, from + 365 * DAY]);
+  }
 }
+const domainOffer = (id) => {
+  const years = (domainYears.get(id) ?? []).filter((at) => at > Date.now());
+  const held = years.map((at, i) => ({
+    id: `grant-own-domain-${i}`,
+    itemSlug: 'domain',
+    itemKind: 'feature',
+    quantity: 1,
+    status: 'active',
+    startsAt: new Date(at - 365 * DAY).toISOString(),
+    expiresAt: new Date(at).toISOString(),
+  }));
+  return held.length >= 2
+    ? {
+        ...DOMAIN_OFFER,
+        held,
+        purchasable: false,
+        reason: 'max_per_subject_reached',
+      }
+    : { ...DOMAIN_OFFER, held, purchasable: true };
+};
 const offers = (id) => ({
   currency: 'usd',
   locked: false,
   offers: ALL_OFFERS.map((offer) =>
-    isPaid(id, featureOf(offer))
-      ? {
-          ...offer,
-          held: [{ id: `grant-${offer.slug}` }],
-          purchasable: false,
-          reason: 'max_per_subject_reached',
-        }
-      : { ...offer, held: [], purchasable: true }
+    offer === DOMAIN_OFFER
+      ? domainOffer(id)
+      : isPaid(id, featureOf(offer))
+        ? {
+            ...offer,
+            held: [{ id: `grant-${offer.slug}` }],
+            purchasable: false,
+            reason: 'max_per_subject_reached',
+          }
+        : { ...offer, held: [], purchasable: true }
   ),
 });
 
@@ -386,6 +433,14 @@ createServer(async (req, res) => {
     const { workspaceId, feature = 'site' } = await readJson(req);
     if (!workspaces.has(workspaceId)) return send(res, 404, {});
     pay(workspaceId, feature);
+    return send(res, 200, { success: true });
+  }
+  if (req.method === 'POST' && path === '/e2e/domain-ended') {
+    // Every domain year the page holds ends now (#590).
+    const { workspaceId } = await readJson(req);
+    if (!workspaces.has(workspaceId)) return send(res, 404, {});
+    domainYears.delete(workspaceId);
+    delete workspaces.get(workspaceId).workspace.entitlement.features.domain;
     return send(res, 200, { success: true });
   }
   if (req.method === 'POST' && path === '/e2e/unpaid') {
@@ -560,7 +615,11 @@ createServer(async (req, res) => {
         return send(res, 403, { message: 'Not allowed' });
       const { offerSlug, successUrl, cancelUrl } = await readJson(req);
       const offer = ALL_OFFERS.find((one) => one.slug === offerSlug);
-      if (!offer || isPaid(billingId, featureOf(offer)))
+      const full =
+        offer === DOMAIN_OFFER
+          ? !domainOffer(billingId).purchasable
+          : isPaid(billingId, featureOf(offer));
+      if (!offer || full)
         return send(res, 409, { reason: 'max_per_subject_reached' });
       const page = new URL('/checkout', 'http://localhost:3101');
       page.search = new URLSearchParams({

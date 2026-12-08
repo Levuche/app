@@ -59,8 +59,36 @@ the new one (cached for an hour only, as the name is freed in the end).
 After that the held row counts as free, and the next handle claimed or
 changed removes it. A site can take one of its own held handles back, and
 holds at most three (`MAX_HELD_HANDLES`), so names can't be hoarded. A
-paused or deleted site can't change its handle. Own domains (the rest of
-#31) need Cloudflare custom hostnames and come later.
+paused or deleted site can't change its handle.
+
+### Own domains
+
+A page can also have its own domain, such as www.yourname.com (#31, #590,
+#591, #593), as a yearly paid extra. It is a Buildbase `one_time` add-on
+(365 days, at most two held) on the page's workspace that grants the
+feature `domain`; it's sold only to a page that holds `site`. The table
+`site_domains` keeps one domain per page with its TXT code, Cloudflare
+custom hostname id and statuses, and `paid_until`, the end of the latest
+year Buildbase lists as held (copied whenever the Domain page loads, and cut
+to now by a refund's `addon.revoked`).
+
+1. The Domain page (`/sites/<id>/domain`, `src/lib/site-domain.ts`) takes
+   the domain and shows a TXT record `_levuche.<domain>` =
+   `levuche-verify=<code>` and a CNAME to `domains.levuche.page`.
+2. Check again reads the TXT record through DNS over HTTPS, then asks
+   Cloudflare for a custom hostname with HTTP validation
+   (`src/lib/cloudflare-saas.ts`). The page re-reads Cloudflare by itself
+   for the first three days.
+3. The sites Worker takes every host that isn't Levuche's through the
+   `*/*` route and looks it up by hostname. Ready (hostname and certificate
+   active) and paid: the page, with the domain as its base, and the handle
+   address answers 301 to the domain (an hour). Not ready or not paid: a 302
+   to the same path at the handle address (five minutes), so links never
+   break and renewing brings it straight back. Unknown hosts: "No page
+   here".
+
+Dev has no Cloudflare for SaaS, so `DOMAINS_STANDIN=1` answers the
+Cloudflare and DNS calls in e2e and local dev.
 
 ### The starting layout
 

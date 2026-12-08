@@ -21,6 +21,8 @@ import {
 } from '@buildbase/sdk';
 import type { D1Database } from '@cloudflare/workers-types';
 import { NO_BADGE_FEATURE, SITE_FEATURE } from './billing.ts';
+import { lapseDomain } from './domain-store.ts';
+import { DOMAIN_FEATURE } from './domains.ts';
 import { isAddOnFeature, packOfFeature } from './packs.ts';
 
 /** The events that do something here; any other is logged as `ignored`. */
@@ -42,6 +44,8 @@ export type BillingEventName = (typeof BILLING_EVENTS)[number];
  * - `pack-locked`: a section pack went; its sections need a fix before the
  *   next publish (the publish checks' `pack-missing`), so they never go
  *   out again;
+ * - `domain-lapsed`: the page's own-domain year was refunded or ended
+ *   (#590): its domain now sends visitors to the levuche.page address;
  * - `kept`: Buildbase ended the rows but the workspace keeps the feature (a
  *   duplicate purchase past its cap, an upgrade or version move, the plan
  *   now includes it, or a refunded upgrade gave the older one back);
@@ -55,6 +59,7 @@ export const OUTCOMES = [
   'held',
   'pack-locked',
   'badge-back',
+  'domain-lapsed',
   'kept',
   'no-site',
   'unmatched',
@@ -299,6 +304,14 @@ async function decide(
       badgeBack: true,
       outcome: 'badge-back',
     };
+  // A domain year that simply ended needs nothing: the Worker reads
+  // site_domains.paid_until, the end of the latest year held, so a renewed
+  // page keeps its domain. A refund cuts the year short now; the next read
+  // of Buildbase's held rows puts back any later year it still holds.
+  if (feature === DOMAIN_FEATURE)
+    return event.name === 'addon.revoked'
+      ? { feature, site, takeDown: false, outcome: 'domain-lapsed' }
+      : { feature, site, takeDown: false, outcome: 'logged' };
   if (feature !== SITE_FEATURE)
     return { feature, site, takeDown: false, outcome: 'unmatched' };
   if (site.status === 'live')
@@ -344,6 +357,8 @@ async function record(
       decision.outcome
     );
   const statements = [log];
+  if (decision.outcome === 'domain-lapsed' && decision.site)
+    statements.push(lapseDomain(db, decision.site.id));
   if (decision.takeDown && decision.site)
     statements.push(
       db
@@ -526,6 +541,7 @@ export const OUTCOME_WORDS: Record<BillingOutcome, string> = {
   held: 'Page wasn’t live; kept down until bought again',
   'pack-locked': 'Pack sections need a fix before the next publish',
   'badge-back': 'The page shows the badge again',
+  'domain-lapsed': 'Own domain now sends visitors to the levuche.page address',
   kept: 'Nothing to do: the page still holds it',
   'no-site': 'No Levuche page for this workspace',
   unmatched: 'Add-on not recognised: check it in Buildbase',

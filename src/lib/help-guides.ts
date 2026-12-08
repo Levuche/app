@@ -10,6 +10,7 @@
 import aiAgents from '../../docs/help/ai-agents.md';
 import brand from '../../docs/help/brand.md';
 import editing from '../../docs/help/editing.md';
+import ownDomain from '../../docs/help/own-domain.md';
 import policies from '../../docs/help/policies.md';
 import previewLink from '../../docs/help/preview-link.md';
 import publishing from '../../docs/help/publishing.md';
@@ -31,6 +32,7 @@ const SOURCES = {
   publishing,
   policies,
   'short-links': shortLinks,
+  'own-domain': ownDomain,
   stats,
   'preview-link': previewLink,
   versions,

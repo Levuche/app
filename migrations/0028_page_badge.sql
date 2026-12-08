@@ -22,8 +22,8 @@ CREATE TABLE billing_events_next (
   reason TEXT CHECK (reason IS NULL OR length(reason) <= 100),
   outcome TEXT NOT NULL CHECK (
     outcome IN (
-      'offline', 'held', 'pack-locked', 'badge-back', 'kept', 'no-site',
-      'unmatched', 'logged', 'ignored'
+      'offline', 'held', 'pack-locked', 'domain-lapsed', 'badge-back',
+      'kept', 'no-site', 'unmatched', 'logged', 'ignored'
     )
   ),
   received_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))

@@ -14,6 +14,7 @@ import {
   priceWords,
   SITE_FEATURE,
 } from './billing.ts';
+import { DOMAIN_FEATURE } from './domains.ts';
 
 /** The paid packs, in the order the Packs board lists them. Core is free. */
 export const PACKS = ['growth', 'media', 'feeds', 'developer'] as const;
@@ -41,13 +42,14 @@ export function packOfFeature(feature: string): Pack | null {
 
 /**
  * The features the app sells as add-ons: the page itself (`site`), each
- * section pack and hiding the badge (`no-badge`). buyAddOn refuses anything
- * else, whatever a form sends.
+ * section pack, the yearly own domain (`domain`, #590) and hiding the badge
+ * (`no-badge`, #8). buyAddOn refuses anything else, whatever a form sends.
  */
 export const isAddOnFeature = (feature: unknown): feature is string =>
   typeof feature === 'string' &&
   (feature === SITE_FEATURE ||
     feature === NO_BADGE_FEATURE ||
+    feature === DOMAIN_FEATURE ||
     packOfFeature(feature) !== null);
 
 /**
