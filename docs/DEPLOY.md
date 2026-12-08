@@ -265,6 +265,22 @@ Without a secret the job only lists the docs; without `write` it runs
 **Actions** > **Deploy to Cloudflare** > **Run workflow**, then pick `dev` or
 `main`.
 
+### Trying a branch on the dev app
+
+To try a branch end to end before it merges (signed in, with its live pages
+at sites-dev.levuche.com), run the same workflow from `dev` and type the
+branch's name in **Branch to put on the dev app**. It deploys that branch's
+latest commit to the dev app and the dev sites Worker, once that commit's CI
+has passed (its pull request's CI counts), and applies its database
+migrations to the dev database.
+
+- Everyone using dev sees that branch until the next deploy of dev: a merge
+  into dev, or **Run workflow** on `dev` with the box empty.
+- Migrations stay applied when dev goes back, so a branch with new
+  migrations should be ready to merge.
+- The help guides keep dev's copy.
+- A run from `main` with a branch name stops: production deploys `main` only.
+
 ## Google Analytics and other tags
 
 The app loads tags through Buildbase's Tracking & tags, like levuche.com,

@@ -435,6 +435,11 @@ page starts using classes from a new app component, add that file to the
   Engine (`PAGE_STATS`: `levuche_page_stats`, `levuche_page_stats_dev`),
   which must be on for the account, or Cloudflare refuses the deploy with
   error 10089 (#245, docs/DEPLOY.md).
+- Trying a branch on dev: **Run workflow** on `deploy.yml` from `dev` with
+  "Branch to put on the dev app" deploys that branch's head (CI passed,
+  its pull request's CI counts) to app-dev and sites-dev, `BUILD_ID` its
+  sha, until dev's next deploy. Production never takes a branch
+  (docs/DEPLOY.md "Trying a branch on the dev app").
 - Dev: `sites-dev.levuche.com/<handle>` (`SITES_PATH_HOST`), noindex.
   The app's dev build sets `NEXT_PUBLIC_SITES_PATH_HOST` to the same host
   (deploy.yml) so `siteAddress` shows dev addresses. Build every address in
