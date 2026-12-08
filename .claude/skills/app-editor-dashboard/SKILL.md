@@ -1931,6 +1931,23 @@ and scope the status to `getByRole('region', { name: 'Your link' })`
 (`e2e/sites.spec.ts`). `CopyAddress` empties its status line before
 saying "Copied." so a second press is heard (app#79).
 
+## @levuche/ui item layouts (ui#279): what changed for the app
+
+ui dev's list layouts (8 Dec 2026, `chore/ui-item-layouts`; tests in
+`src/lib/item-layouts.test.ts`) retire `columns` on `testimonials`,
+`image-grid`, `reel-grid`, `pack-grid` and `top-picks` for seven settings
+(`itemLayout`, `perPhone`, `perTablet`, `perComputer`, `peek`, `arrows`,
+`dots`). Their fields come with each block's panel, so the editor offers
+them with nothing added. A page saved before keeps its grid because
+ui's `withItemLayout(type, props)` runs in three places in `blocks.ts`:
+`readyProps` (every drawn page, live versions included), `savedProps`
+(the next save writes the item layout instead of `columns`) and
+`withSavedLayouts`, which the editor page runs on the sections it loads.
+`db.ts` stays free of @levuche/ui (`db.test.ts` runs without its loader),
+so a raw read (agents' `get_section`) can still show `columns`.
+`choiceControl`'s row of buttons may hold up to six numbers, for the
+counts per screen.
+
 ## When you learn something
 
 Add layout decisions and traps here in the same PR (see `levuche-skills`).
