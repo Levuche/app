@@ -303,6 +303,13 @@ export const order: Schema = {
     paidAt: stringOrNull,
     subscriptionId: stringOrNull,
     cartId: stringOrNull,
+    // Not described yet: issued on the invoice's first download and kept on
+    // the order (docs: Checkout and orders, Invoices).
+    invoice: {
+      type: ['object', 'null'],
+      required: ['number', 'issuedAt'],
+      properties: { number: string, issuedAt: string },
+    },
     createdAt: string,
     updatedAt: string,
   },
@@ -377,6 +384,13 @@ export const orderDownload: Schema = {
     expiresAt: string,
   },
 };
+
+/**
+ * storefront.orders.invoicePdf.list, 200: the paid order's invoice, as a
+ * PDF (the contract's default answer, not described yet). Checked as text:
+ * a PDF opens with `%PDF-`.
+ */
+export const invoicePdf: Schema = { type: 'string', pattern: '^%PDF-' };
 
 /**
  * The guest order read back by its token, 200. Not described yet; the
@@ -637,6 +651,14 @@ export const OPERATIONS = {
       400: validationRefusal,
       403: commerceRefusal('DOWNLOAD_LIMIT_REACHED'),
       404: commerceRefusal('ORDER_NOT_FOUND', 'FILE_NOT_FOUND'),
+    },
+  },
+  'storefront.orders.invoicePdf.list': {
+    path: 'GET /api/v1/guest/{orgId}/orders/{id}/invoice.pdf',
+    answers: {
+      200: invoicePdf,
+      400: validationRefusal,
+      404: orgNotFound,
     },
   },
   'workspaces.selling.list': {
