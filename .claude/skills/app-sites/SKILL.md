@@ -289,7 +289,14 @@ in the page's look, from its live version).
 - `/order/file?order=&token=&grant=&file=` asks Buildbase for a five-minute
   link (storefront.orders.downloads.create) for a file the order offers now
   and 303s to it, only when it is on Buildbase's own origin under
-  `/api/v1/downloads/`.
+  `/api/v1/downloads/`. It stays a GET link (ui's `OrderSummary` draws
+  downloads as links), so before anything is read (#357) it refuses 403
+  when `Sec-Fetch-Site` is `cross-site` or an `Origin` isn't the page's
+  own, then counts `DOWNLOAD_LIMITER` (20 a minute per site and IP, 429
+  with `Retry-After: 60`). Then the token reads the order (a wrong one
+  makes no downloads call). Buildbase's `DOWNLOAD_LIMIT_REACHED` (403)
+  draws the order page with `fileNote` `used-up` (403), `FILE_NOT_FOUND`
+  with `gone` (410), words `order.file`; any other refusal is no order.
 - `levuche.page/order` (and the dev host's `/order`, which is why `order`
   and `orders` are reserved handles) reads the order and 303s to the
   `/order` of the page that put its item on sale (`sale_confirmations` in

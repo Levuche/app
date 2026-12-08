@@ -7,7 +7,12 @@
 // no-referrer with no-store.
 //
 // /order/file is one download: Buildbase gives a five-minute link for a
-// file the order delivers now, and the buyer is sent on to it.
+// file the order delivers now, and the buyer is sent on to it. It is a
+// link on the order page (ui's OrderSummary draws links), so it is
+// refused when the browser says another site sent it (Sec-Fetch-Site or
+// Origin), and DOWNLOAD_LIMITER counts it per page and visitor before
+// Buildbase is asked anything (#357). Buildbase's refusals are said on
+// the order page: every download of the file used, or the file gone.
 //
 // levuche.page/order is the address Buildbase's receipt links to for every
 // page: it reads the order, finds the page that sold it and sends the
@@ -15,6 +20,7 @@
 // names the seller.
 import type { D1Database } from '@cloudflare/workers-types';
 import {
+  type FileNote,
   type OrderLink,
   type OrderView,
   orderFileOf,
@@ -22,6 +28,7 @@ import {
   readOrderView,
 } from '../../src/lib/selling/order.ts';
 import { type BuyEnv, orgOf } from './buy.ts';
+import type { RateLimit } from './forms.ts';
 import { withoutQueries } from './log.ts';
 
 const TIMEOUT_MS = 8000;
@@ -29,7 +36,10 @@ const TIMEOUT_MS = 8000;
 export type OrderEnv = Pick<
   BuyEnv,
   'DB' | 'BUILDBASE_API_TOKEN' | 'BUILDBASE_SERVER_URL'
->;
+> & {
+  /** Downloads from one visitor: missing in local dev and tests. */
+  DOWNLOAD_LIMITER?: RateLimit;
+};
 
 /** What serve.ts answers with. */
 export type OrderAnswer =
@@ -40,9 +50,15 @@ export type OrderAnswer =
       order: OrderView | null;
       link: OrderLink | null;
       consent: boolean;
+      /** A download that wasn't given, and why. */
+      fileNote?: FileNote;
     }
   /** Buildbase couldn't be read: try again in a moment. */
   | { kind: 'busy' }
+  /** Too many downloads from this visitor: try again in a minute. */
+  | { kind: 'slow' }
+  /** Refused before anything was read: a status and nothing drawn. */
+  | { kind: 'refused'; status: number }
   /** On to a download, or to the page that sold the order. */
   | { kind: 'go'; location: string };
 
@@ -130,9 +146,21 @@ export async function serveOrder({
   /** /order/file: one download, not the page. */
   file: boolean;
 }): Promise<OrderAnswer> {
+  const ip = request.headers.get('CF-Connecting-IP') ?? '';
+  if (file) {
+    // Only from the order page itself, or typed or opened from a mail.
+    const site = request.headers.get('Sec-Fetch-Site');
+    const origin = request.headers.get('Origin');
+    if (site === 'cross-site' || (origin !== null && origin !== url.origin))
+      return { kind: 'refused', status: 403 };
+    if (
+      env.DOWNLOAD_LIMITER &&
+      !(await env.DOWNLOAD_LIMITER.limit({ key: `${siteId}:${ip}` })).success
+    )
+      return { kind: 'slow' };
+  }
   const link = orderLinkOf(url);
   if (!link) return none();
-  const ip = request.headers.get('CF-Connecting-IP') ?? '';
   const [order, workspaceId] = await Promise.all([
     readOrder(env, link, ip),
     siteWorkspace(env.DB, siteId),
@@ -152,6 +180,15 @@ export async function serveOrder({
     if (!known) return none();
     const location = await downloadLink(env, link, known, ip);
     if (location === 'busy') return { kind: 'busy' };
+    if (location === 'used-up' || location === 'gone')
+      return {
+        kind: 'page',
+        status: location === 'used-up' ? 403 : 410,
+        order,
+        link,
+        consent: await consented(env.DB, siteId, order.id),
+        fileNote: location,
+      };
     return location ? { kind: 'go', location } : none();
   }
 
@@ -166,15 +203,15 @@ export async function serveOrder({
 
 /**
  * A five-minute link to one file of the order, on Buildbase's own address
- * and nowhere else; null when Buildbase won't give it (a file the order no
- * longer delivers, or its downloads used up).
+ * and nowhere else; 'used-up' when every download of it is used,
+ * 'gone' when the order no longer gives it, null for anything else.
  */
 async function downloadLink(
   env: OrderEnv,
   link: OrderLink,
   file: { grantId: string; fileId: string },
   ip: string
-): Promise<string | null | 'busy'> {
+): Promise<string | null | 'busy' | FileNote> {
   const key = orgOf(env);
   if (!key) return 'busy';
   let answer: Response;
@@ -200,7 +237,15 @@ async function downloadLink(
     );
     return 'busy';
   }
-  if (answer.status === 404 || answer.status === 403) return null;
+  if (answer.status === 404 || answer.status === 403) {
+    const code = (
+      (await answer.json().catch(() => null)) as { code?: unknown } | null
+    )?.code;
+    if (answer.status === 403 && code === 'DOWNLOAD_LIMIT_REACHED')
+      return 'used-up';
+    if (answer.status === 404 && code === 'FILE_NOT_FOUND') return 'gone';
+    return null;
+  }
   if (!answer.ok) {
     console.error(`A download link could not be made (${answer.status})`);
     return 'busy';

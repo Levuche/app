@@ -87,6 +87,13 @@
       "namespace_id": "47107",
       "simple": { "limit": 10, "period": 60 },
     },
+    // Downloads on /order/file (#357): 20 a minute from one visitor to one
+    // page, counted before Buildbase is asked for a download link.
+    {
+      "name": "DOWNLOAD_LIMITER",
+      "namespace_id": "47108",
+      "simple": { "limit": 20, "period": 60 },
+    },
   ],
   "env": {
     // The dev Worker: one levuche.com address, with the handle as the first
@@ -127,6 +134,11 @@
           "name": "BUY_LIMITER",
           "namespace_id": "47207",
           "simple": { "limit": 10, "period": 60 },
+        },
+        {
+          "name": "DOWNLOAD_LIMITER",
+          "namespace_id": "47208",
+          "simple": { "limit": 20, "period": 60 },
         },
       ],
     },

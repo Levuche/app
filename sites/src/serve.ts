@@ -57,7 +57,11 @@ import {
   type StatsDataset,
 } from './stats.ts';
 import type { FormEnv } from './forms.ts';
-import type { OrderLink, OrderView } from '../../src/lib/selling/order.ts';
+import type {
+  FileNote,
+  OrderLink,
+  OrderView,
+} from '../../src/lib/selling/order.ts';
 import type { OrderAnswer } from './order.ts';
 import {
   formBlockId,
@@ -224,6 +228,8 @@ export interface Renderer {
     order: OrderView | null;
     link: OrderLink | null;
     consent: boolean;
+    /** A download that wasn't given, said above the order. */
+    fileNote?: FileNote;
   }): string | Promise<string>;
   /** The sharing picture, as PNG bytes (#7). */
   share(input: { card: ShareCard }): Promise<ArrayBuffer>;
@@ -538,6 +544,19 @@ async function orderAnswer(
       status: 303,
       headers: init('text/plain', { Location: outcome.location }),
     });
+  if (outcome.kind === 'refused')
+    return new Response(null, {
+      status: outcome.status,
+      headers: init('text/plain'),
+    });
+  if (outcome.kind === 'slow')
+    return new Response(
+      head ? null : 'That’s a lot of downloads at once. Try again in a minute.',
+      {
+        status: 429,
+        headers: init('text/plain; charset=utf-8', { 'Retry-After': '60' }),
+      }
+    );
   if (outcome.kind === 'busy')
     return new Response(
       head
@@ -568,6 +587,7 @@ async function orderAnswer(
     order: outcome.order,
     link: outcome.link,
     consent: outcome.consent,
+    fileNote: outcome.fileNote,
   });
   return new Response(head ? null : html, {
     status: outcome.status,
