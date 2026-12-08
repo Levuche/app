@@ -327,8 +327,12 @@ a token that opens it (#191), and its receipt links to
 `levuche.page/order`, which sends the buyer on to the page that sold it.
 The page reads the order fresh from Buildbase each time: what was bought,
 from whom, and a Download for each file the order gives now, through a
-five-minute link from Buildbase. A refund, a dispute or a payment that never
-finished is said in words. It is served even while the page is paused, and
+five-minute link from Buildbase. A paid order that isn't refunded in full
+links its invoice, `<page>/order/invoice`, a PDF Buildbase issues on the
+first download and the page passes on to save. Downloads and the invoice
+come only from the order page or a receipt link, at most 20 a minute per
+visitor. A refund, a dispute or a payment that never finished is said in
+words. It is served even while the page is paused, and
 never kept, listed or sent on as a referrer.
 
 For receipts to be sent, the org's **Order page** setting in Buildbase's

@@ -703,7 +703,7 @@ export const render: Renderer = {
         <OrderView
           order={order}
           link={link}
-          orderPath={new URL(url).pathname}
+          orderPath={new URL(url).pathname.replace(/\/(file|invoice)$/, '')}
           consent={consent}
           fileNote={fileNote}
           home={site ? `${site.base}/` : undefined}

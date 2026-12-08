@@ -544,6 +544,13 @@ async function orderAnswer(
       status: 303,
       headers: init('text/plain', { Location: outcome.location }),
     });
+  if (outcome.kind === 'invoice')
+    return new Response(head ? null : outcome.pdf, {
+      status: 200,
+      headers: init('application/pdf', {
+        'Content-Disposition': 'attachment; filename="invoice.pdf"',
+      }),
+    });
   if (outcome.kind === 'refused')
     return new Response(null, {
       status: outcome.status,
@@ -813,7 +820,11 @@ export async function serve(
 
   // The order page (#191), on any page that sold something, whatever
   // state the page is in now: a buyer keeps what they paid for.
-  if (site.path === 'order' || site.path === 'order/file') {
+  if (
+    site.path === 'order' ||
+    site.path === 'order/file' ||
+    site.path === 'order/invoice'
+  ) {
     if (state.kind !== 'site' || state.status === 'deleted')
       return missing(state.kind === 'site' ? 'removed' : state.kind);
     const { serveOrder } = await import('./order.ts');
@@ -823,6 +834,7 @@ export async function serve(
       env,
       siteId: state.siteId,
       file: site.path === 'order/file',
+      invoice: site.path === 'order/invoice',
     });
     return orderAnswer(outcome, {
       env,

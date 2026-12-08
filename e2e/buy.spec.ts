@@ -147,6 +147,18 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   expect(file.headers()['location']).toMatch(
     /^http:\/\/localhost:3101\/api\/v1\/downloads\//
   );
+  // The invoice (#357): a link under the order, given as a PDF to save.
+  const invoice = page.getByRole('link', { name: 'Download the invoice' });
+  await expect(invoice).toBeVisible();
+  const bill = await request.get(
+    new URL((await invoice.getAttribute('href'))!, page.url()).href
+  );
+  expect(bill.status()).toBe(200);
+  expect(bill.headers()['content-type']).toBe('application/pdf');
+  expect(bill.headers()['content-disposition']).toBe(
+    'attachment; filename="invoice.pdf"'
+  );
+  expect((await bill.body()).subarray(0, 5).toString()).toBe('%PDF-');
   // The same page, with a wrong token, finds no order.
   const wrong = new URL(page.url());
   wrong.searchParams.set('token', 'not-the-token');

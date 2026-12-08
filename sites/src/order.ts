@@ -14,6 +14,10 @@
 // Buildbase is asked anything (#357). Buildbase's refusals are said on
 // the order page: every download of the file used, or the file gone.
 //
+// /order/invoice is the order's invoice, a PDF Buildbase issues on its
+// first download, passed on as it is. It is guarded and counted as a
+// download is, and only a paid order that isn't refunded in full has one.
+//
 // levuche.page/order is the address Buildbase's receipt links to for every
 // page: it reads the order, finds the page that sold it and sends the
 // buyer on to that page's /order. When it can't, a neutral page still
@@ -21,6 +25,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import {
   type FileNote,
+  hasInvoice,
   type OrderLink,
   type OrderView,
   orderFileOf,
@@ -57,6 +62,8 @@ export type OrderAnswer =
   | { kind: 'busy' }
   /** Too many downloads from this visitor: try again in a minute. */
   | { kind: 'slow' }
+  /** The order's invoice, a PDF. */
+  | { kind: 'invoice'; pdf: ArrayBuffer }
   /** Refused before anything was read: a status and nothing drawn. */
   | { kind: 'refused'; status: number }
   /** On to a download, or to the page that sold the order. */
@@ -138,6 +145,7 @@ export async function serveOrder({
   env,
   siteId,
   file,
+  invoice = false,
 }: {
   request: Request;
   url: URL;
@@ -145,9 +153,11 @@ export async function serveOrder({
   siteId: string;
   /** /order/file: one download, not the page. */
   file: boolean;
+  /** /order/invoice: the order's invoice, not the page. */
+  invoice?: boolean;
 }): Promise<OrderAnswer> {
   const ip = request.headers.get('CF-Connecting-IP') ?? '';
-  if (file) {
+  if (file || invoice) {
     // Only from the order page itself, or typed or opened from a mail.
     const site = request.headers.get('Sec-Fetch-Site');
     const origin = request.headers.get('Origin');
@@ -168,6 +178,21 @@ export async function serveOrder({
   if (order === 'busy') return { kind: 'busy' };
   if (!order || !workspaceId || order.workspaceId !== workspaceId)
     return none();
+
+  if (invoice) {
+    const pdf = hasInvoice(order) ? await invoicePdf(env, link, ip) : null;
+    if (pdf === 'busy') return { kind: 'busy' };
+    if (pdf) return { kind: 'invoice', pdf };
+    // Said on the order page, with the order still there.
+    return {
+      kind: 'page',
+      status: 404,
+      order,
+      link,
+      consent: await consented(env.DB, siteId, order.id),
+      fileNote: 'no-invoice',
+    };
+  }
 
   if (file) {
     const wanted = orderFileOf(url);
@@ -260,6 +285,54 @@ async function downloadLink(
     href.pathname.startsWith(`/api/v1/downloads/`)
     ? href.href
     : null;
+}
+
+/** The largest invoice passed on: a one-page PDF is far smaller. */
+const INVOICE_MAX_BYTES = 2 * 1024 * 1024;
+
+/**
+ * The order's invoice from Buildbase (storefront.orders.invoicePdf.list),
+ * only when it is a PDF of a sensible size; null when Buildbase has none.
+ */
+async function invoicePdf(
+  env: OrderEnv,
+  link: OrderLink,
+  ip: string
+): Promise<ArrayBuffer | null | 'busy'> {
+  const key = orgOf(env);
+  if (!key) return 'busy';
+  let answer: Response;
+  try {
+    answer = await fetch(
+      `${key.server}/api/v1/guest/${encodeURIComponent(key.orgId)}/orders/${link.orderId}/invoice.pdf`,
+      {
+        headers: {
+          accept: 'application/pdf',
+          'x-order-token': link.token,
+          ...(ip ? { 'X-Forwarded-For': ip } : {}),
+        },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      }
+    );
+  } catch (error) {
+    console.error(
+      'An invoice could not be read',
+      withoutQueries(String(error))
+    );
+    return 'busy';
+  }
+  if (answer.status === 404 || answer.status === 400) return null;
+  if (!answer.ok) {
+    console.error(`An invoice could not be read (${answer.status})`);
+    return 'busy';
+  }
+  const size = Number(answer.headers.get('Content-Length') ?? 0);
+  if (size > INVOICE_MAX_BYTES) return null;
+  const pdf = await answer.arrayBuffer().catch(() => null);
+  if (!pdf || pdf.byteLength > INVOICE_MAX_BYTES) return null;
+  // A PDF opens with %PDF-, whatever its Content-Type says.
+  const start = new TextDecoder().decode(new Uint8Array(pdf, 0, 5));
+  return start === '%PDF-' ? pdf : null;
 }
 
 /**

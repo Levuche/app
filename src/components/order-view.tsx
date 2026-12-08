@@ -11,8 +11,10 @@ import { formatPrice } from '@/lib/billing';
 import {
   type FileNote,
   type OrderLink,
+  hasInvoice,
   type OrderView as Order,
   orderFilePath,
+  orderInvoicePath,
 } from '@/lib/selling/order';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
 
@@ -182,6 +184,15 @@ export function OrderView({
               </li>
             ))}
           </ul>
+        ) : null}
+        {hasInvoice(order) ? (
+          <a
+            href={orderInvoicePath(orderPath, link)}
+            className="text-site-link self-start text-sm font-semibold underline underline-offset-2"
+            data-order-invoice
+          >
+            {WORDS.invoice}
+          </a>
         ) : null}
       </div>
     );
