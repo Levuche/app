@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { AccountMenu } from '@/components/account-menu';
 import { HelpPanelProvider } from '@/components/help-panel';
 import { SiteSwitcher } from '@/components/site-switcher';
+import { TeamMenu } from '@/components/team-menu';
 import { requireUser } from '@/lib/buildbase';
 import { GUIDES } from '@/lib/help-guides';
 import { openReportCount } from '@/lib/moderation';
@@ -37,14 +38,9 @@ export default async function AppLayout({
             </Link>
             <SiteSwitcher />
           </div>
-          <div className="flex shrink-0 items-center gap-4">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
             {openReports === null ? null : (
-              <Link
-                href="/staff"
-                className="text-lv-link font-semibold underline-offset-4 hover:underline"
-              >
-                Reports ({openReports})
-              </Link>
+              <TeamMenu openReports={openReports} />
             )}
             <AccountMenu name={user.name} email={user.email} />
           </div>

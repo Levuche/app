@@ -56,7 +56,22 @@ copy (blocks, theme, `frame: 'column'`, which `createSite` sets with
 Keep @levuche/ui out of `starter.ts`: `db.test.ts` imports it without the
 ui loader. The form sends the Buildbase event `start_from_example` with
 only the category. With an example the form leaves out the layouts.
-Tests: `example-start.test.ts` and three in `e2e/editor.spec.ts`.
+Tests: `example-start.test.ts` and four in `e2e/editor.spec.ts`.
+
+**A page of tiles (#536).** An example with a `grid` (ui 0.19.0, layout
+`tiles`) is copied arranged: `exampleFrame` gives the usual `beside` frame
+in place of `column`, `exampleCopyTheme` turns even rows on, and once the
+sections exist `exampleArrangement(example, blocks)` gives each screen's
+arrangement (the grid's places handed to the new sections in order, through
+`fitLayout`), saved with `store.saveLayout` by `createSite` and by
+`applyExample` on `replace`. `look` and `add` take neither.
+
+**The examples live in `@levuche/ui`, not here and not on levuche.com.**
+The app finds one with `exampleBySlug`, so an example levuche.com shows but
+ui doesn't have opens an ordinary new page with no word of warning (this
+happened with the first 20 tile examples). A new or changed example is
+done in ui first, released, then bumped here and on levuche.com; the
+shared skill `levuche-new-section` has the steps under "Example pages".
 
 `/new?like=<handle>` (#8, a live page's "Get your own page" badge): signed
 out, a rewrite in `next.config.ts` (query `like`, no session cookie) shows
@@ -181,6 +196,14 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   and pager are still the shared ones.
 - Every section has a heading (`aria-labelledby`); outcome lines are
   `role="status"`; toggles use `aria-pressed`.
+
+## The Team menu (staff only, `src/components/team-menu.tsx`)
+
+For the Levuche team only (`isStaff`, src/lib/staff.ts), the top bar has a
+**Team** button (with the open report count) that opens a native popover
+with Showcases, Reports and pauses, and Growth. Add any new `/staff/*`
+screen to it, so nobody has to type the address. e2e finds it with
+`[data-team-menu]`.
 
 ## Tables, search, filters and pages (`src/components/data-table`)
 
