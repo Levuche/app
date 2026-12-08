@@ -664,7 +664,10 @@ screen at `/staff/showcases`.
   action, `siteStore.publish` in SQL and agents' `publish_site` all
   refuse), its private preview link is turned off and can't come back
   (`setPreview`, agents' `set_preview_link`), so its address on
-  levuche.page shows nothing while the handle stays held.
+  levuche.page shows nothing while the handle stays held. The Publish
+  screen shows a showcase note instead of buying and Publish
+  (`[data-showcase-publish]`): the team never pays for one, and its share
+  link shows the draft as saved, so there is nothing to publish.
 - **Share links.** **Make a new link** on its row makes
   `/showcase/<token>` on the app, working for 24 hours, shown once on the
   screen and never put in an address. Each press makes another; older
