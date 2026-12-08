@@ -27,7 +27,11 @@ import {
   tileSizes,
 } from '@/lib/arrange';
 import { buttonClasses } from '@/lib/button';
-import { besideLayouts } from '@/lib/page-layout';
+import {
+  besideLayouts,
+  DESKTOP_PAGE_WIDTH,
+  profileOnTop,
+} from '@/lib/page-layout';
 
 /** A section as the board shows it. */
 export interface ArrangeSection {
@@ -167,6 +171,7 @@ export function ArrangeBoard({
   onScreen,
   onChange,
   onDone,
+  pageWidth,
 }: {
   sections: readonly ArrangeSection[];
   layouts: PageLayouts;
@@ -174,6 +179,8 @@ export function ArrangeBoard({
   onScreen: (screen: ArrangeScreen) => void;
   onChange: (screen: ArrangeScreen, places: Place[] | null) => void;
   onDone: () => void;
+  /** The page's width in px (Design), to say when a computer's arrangement can't show. */
+  pageWidth?: number;
 }) {
   const id = useId();
   const board = useRef<HTMLDivElement>(null);
@@ -303,6 +310,46 @@ export function ArrangeBoard({
     setDragged(null);
   };
 
+  /**
+   * The profile above the rest, centred (#534), on a tablet and a computer
+   * at once: a phone already shows it first, full width. Each screen keeps
+   * its own undo.
+   */
+  const specs = sections.map(({ id: i, kind, side, size }) => ({
+    i,
+    kind,
+    side,
+    size,
+  }));
+  const hasProfile = sections.some(
+    (section) => section.side ?? section.kind === 'profile'
+  );
+  const onTop = () => {
+    let changed = false;
+    for (const on of ['tablet', 'desktop'] as const) {
+      const next = profileOnTop(specs, on);
+      const was = placesOn(sections, layouts, on);
+      if (samePlaces(next, was)) continue;
+      changed = true;
+      const before = layouts[on] ? (layouts[on] as Place[]) : null;
+      setHistory((old) => ({
+        ...old,
+        [on]: { back: [...old[on].back, before], on: [] },
+      }));
+      onChange(on, next);
+    }
+    setSaid(
+      changed
+        ? 'Your profile is on top, on a tablet and a computer.'
+        : 'Your profile is already on top.'
+    );
+  };
+  // A page narrower than the computer's layout needs never shows it.
+  const tooNarrow =
+    screen === 'desktop' &&
+    pageWidth !== undefined &&
+    pageWidth < DESKTOP_PAGE_WIDTH;
+
   // The sizes the section last chosen can take with one press (#532).
   const picked = chosen ? places.find((item) => item.i === chosen) : undefined;
   const pickedName = chosen
@@ -378,6 +425,16 @@ export function ArrangeBoard({
         >
           Start over
         </button>
+        {hasProfile ? (
+          <button
+            type="button"
+            data-arrange-on-top
+            className={buttonClasses('quiet', 'px-3')}
+            onClick={onTop}
+          >
+            Profile on top
+          </button>
+        ) : null}
         <button
           type="button"
           className={buttonClasses('primary', 'ml-auto')}
@@ -392,6 +449,17 @@ export function ArrangeBoard({
         resizes it. Choose a section to give it a size with one press. Each
         screen keeps its own arrangement.
       </p>
+      {tooNarrow ? (
+        <p
+          data-arrange-narrow
+          className="border-lv-border bg-lv-card rounded-tile text-small text-lv-text m-0 border-2 p-3"
+        >
+          Visitors on a computer will see your Tablet arrangement, not this one:
+          your page is {pageWidth} px wide, and a computer’s arrangement needs{' '}
+          {DESKTOP_PAGE_WIDTH} px. Make it wider under Design, Page width, or
+          arrange for Tablet.
+        </p>
+      ) : null}
       {picked && sizes.length > 0 ? (
         <div
           role="group"

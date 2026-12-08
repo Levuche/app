@@ -9,7 +9,12 @@ import {
 } from '@levuche/ui';
 import type { ReactNode } from 'react';
 import { BackToTop } from '@/components/back-to-top';
-import { besideLayouts, isSideBlock, type PageFrame } from '@/lib/page-layout';
+import {
+  besideLayouts,
+  isSideBlock,
+  staysInView,
+  type PageFrame,
+} from '@/lib/page-layout';
 
 /**
  * A section as the page draws it: the grid's block, with the section's own
@@ -148,15 +153,19 @@ function BesideGrid({
   rows: GridRows;
 }) {
   // The side column (the profile) stays in view on a tablet and a desktop.
-  const placed = blocks.map((block) => ({
-    ...block,
-    sticky: block.sticky ?? isSideBlock(block),
-  }));
   const specs = blocks.map(({ id, kind, side, size }) => ({
     i: id,
     kind,
     side,
     size,
+  }));
+  const shown = besideLayouts(specs, layouts);
+  // Only in a column at the side: a profile arranged across the top scrolls
+  // with the page (#534).
+  const placed = blocks.map((block) => ({
+    ...block,
+    sticky:
+      block.sticky ?? (isSideBlock(block) && staysInView(block.id, shown)),
   }));
   return (
     <SiteGrid
@@ -166,7 +175,7 @@ function BesideGrid({
       data-frame="beside"
       rows={rows}
       blocks={placed}
-      layouts={besideLayouts(specs, layouts)}
+      layouts={shown}
     />
   );
 }

@@ -88,6 +88,9 @@ when it has one, so you can tell two sections of the same kind apart.
 - **Give a section a size with one press**: choose it, then press
   **Small**, **Wide**, **Tall** or **Large** above the board. Only the
   sizes that section can take are offered.
+- **Put your profile on top**: press **Profile on top**. Your profile goes
+  above everything else, in the middle, on a tablet and a computer, with
+  the rest in a grid under it. A phone already shows it first.
 - **Move a section**: drag it. The others make room, and nothing leaves a
   gap: sections rise as far as they can.
 - **Resize it**: drag the small square in its corner. Each kind of section
@@ -109,6 +112,10 @@ the bottom.
 Choose **Done** to see your page again. Your arrangement saves by itself,
 and visitors see it once you publish. Screen readers and the Tab key
 always go through your sections in the order of your Sections list.
+
+If you made your page narrow under **Design**, **Page width** (under 896
+px), a computer shows your **Tablet** arrangement: the page never gets wide
+enough for the Computer one. The board says so when that is the case.
 
 ## Add, move and remove sections
 

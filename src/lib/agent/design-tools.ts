@@ -122,7 +122,11 @@ import {
   readArrangement,
   settle,
 } from '../arrange.ts';
-import { PAGE_FRAMES, type PageFrame } from '../page-layout.ts';
+import {
+  DESKTOP_PAGE_WIDTH,
+  PAGE_FRAMES,
+  type PageFrame,
+} from '../page-layout.ts';
 import {
   barColorHex,
   cleanShareText,
@@ -932,6 +936,12 @@ export const setDesign = defineMcpTool<never, AgentContext>({
             note: `Words set apart went back to their own colour: ${unreadHighlight} no longer reads on the new page colours. Send highlight_colour again with a shade that does.`,
           }
         : {}),
+      // A page this narrow never shows a computer's arrangement (#534).
+      ...(saved.width !== undefined && saved.width < DESKTOP_PAGE_WIDTH
+        ? {
+            width_note: `At ${saved.width} px wide the page never reaches a computer’s layout (${DESKTOP_PAGE_WIDTH} px): visitors on a computer see the tablet arrangement, so arrange_sections for desktop won’t show. Arrange for tablet, or set page_width to ${DESKTOP_PAGE_WIDTH} or more.`,
+          }
+        : {}),
       next: 'Saved in the draft. Call publish_site when the page is ready, so the creator can publish it.',
     };
   },
@@ -1134,7 +1144,7 @@ export const arrangeSections = defineMcpTool<never, AgentContext>({
   name: 'arrange_sections',
   title: 'Arrange a page’s sections on one screen',
   description:
-    'Places a page’s sections on its grid for one screen (phone, tablet or desktop), as the creator does with Arrange in the editor. The grid has 10 columns; each place is a section_id from get_page with x (first column, 0 to 9), y (first row, from 0), w (columns wide, x + w at most 10) and h (rows tall). Rows grow to fit what is in them, so h is a share of height, not a fixed size. Each screen keeps its own arrangement. A section left out is put after the others; one that is too narrow or too wide for its kind is resized, sections that would overlap move down, and gaps close upwards: the answer gives the arrangement as saved and changed lists the sections that moved or were resized. Send places null to go back to the starting arrangement. Only pages with the beside layout (set_page_layout) show an arrangement. Leave path out for the home page. Saved in the draft; the creator publishes.',
+    'Places a page’s sections on its grid for one screen (phone, tablet or desktop), as the creator does with Arrange in the editor. The grid has 10 columns; each place is a section_id from get_page with x (first column, 0 to 9), y (first row, from 0), w (columns wide, x + w at most 10) and h (rows tall). Rows grow to fit what is in them, so h is a share of height, not a fixed size. Each screen keeps its own arrangement. A section left out is put after the others; one that is too narrow or too wide for its kind is resized, sections that would overlap move down, and gaps close upwards: the answer gives the arrangement as saved and changed lists the sections that moved or were resized. Send places null to go back to the starting arrangement. For a profile on top with a grid under it, place the profile first in the middle (on desktop x 3, w 4; on tablet x 1, w 8) and the rest below it: a profile placed away from the sides scrolls with the page. Only pages with the beside layout (set_page_layout) show an arrangement. Leave path out for the home page. Saved in the draft; the creator publishes.',
   inputSchema: {
     type: 'object',
     properties: {
