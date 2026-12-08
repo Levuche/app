@@ -85,6 +85,9 @@ Each section is a tile that says what it holds, such as "YouTube ·
 @yourname" over "Social card", with its picture small beside the words
 when it has one, so you can tell two sections of the same kind apart.
 
+- **Give a section a size with one press**: choose it, then press
+  **Small**, **Wide**, **Tall** or **Large** above the board. Only the
+  sizes that section can take are offered.
 - **Move a section**: drag it. The others make room, and nothing leaves a
   gap: sections rise as far as they can.
 - **Resize it**: drag the small square in its corner. Each kind of section
