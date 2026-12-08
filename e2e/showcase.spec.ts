@@ -278,9 +278,9 @@ test('anyone with the link can remove the page for good', async ({
   await page.goto(`${APP}/staff/showcases?state=removed&q=${handle}`);
   const removed = page.locator(`[data-showcase="${handle}"]`);
   await expect(removed).toHaveAttribute('data-state', 'removed');
-  await expect(
-    removed.getByRole('button', { name: /new link/ })
-  ).toHaveCount(0);
+  await expect(removed.getByRole('button', { name: /new link/ })).toHaveCount(
+    0
+  );
 });
 
 test('an unknown or ended share link is not found', async ({ page }) => {
