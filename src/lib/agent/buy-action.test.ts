@@ -162,7 +162,7 @@ test('buying needs its own permission and always waits for the creator', async (
   )) as Record<string, unknown>;
   assert.equal(answer.status, 'waiting_for_creator');
   assert.match(String(answer.summary), /cleo\.levuche\.page/);
-  assert.match(String(answer.summary), /\$9\.00, paid once/);
+  assert.match(String(answer.summary), /\$9, paid once/);
   assert.deepEqual(purchases, []);
   for (const group of mod.requests.SETTABLE_GROUPS)
     await store.setMode('u1', group, 'ask');
