@@ -160,12 +160,15 @@ function BesideGrid({
     size,
   }));
   const shown = besideLayouts(specs, layouts);
-  // Only in a column at the side: a profile arranged across the top scrolls
-  // with the page (#534).
+  // Only in a column at the side with no section under it: a profile
+  // arranged across the top, or over tiles, scrolls with the page (#534,
+  // #637).
+  const side = new Set(blocks.filter(isSideBlock).map((block) => block.id));
   const placed = blocks.map((block) => ({
     ...block,
     sticky:
-      block.sticky ?? (isSideBlock(block) && staysInView(block.id, shown)),
+      block.sticky ??
+      (isSideBlock(block) && staysInView(block.id, shown, side)),
   }));
   return (
     <SiteGrid

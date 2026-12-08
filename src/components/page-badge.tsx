@@ -9,7 +9,10 @@ import { levucheLink } from '@/lib/sharing';
  * corner. Its link is tagged `badge` (levucheLink), and the sites Worker
  * counts its presses with the footer's (CreatorPage puts it in the
  * footer's counted part). Not drawn in the app's previews or on showcase
- * pages, and a page holding the no-badge add-on can switch it off.
+ * pages, and a page holding the no-badge add-on can switch it off. Once
+ * the visitor scrolls, its words fold away and only the bag stays, where
+ * the browser can tie that to scrolling with no script (#638); the words
+ * come back on hover and focus, and a screen reader always reads them.
  */
 /**
  * Where the badge goes: making a page in the app, saying which page the
@@ -56,7 +59,9 @@ export function PageBadge({ app, handle }: { app: string; handle: string }) {
           strokeLinejoin="round"
         />
       </svg>
-      Get your own page
+      {/* Its words fold away while the page is scrolled, leaving the bag,
+          so it doesn't cover what the visitor is reading (#638, site.css). */}
+      <span data-badge-words="">Get your own page</span>
       <span className="sr-only"> (opens in a new tab)</span>
     </a>
   );
