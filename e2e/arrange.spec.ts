@@ -302,3 +302,76 @@ test('a copy lands right under its section on an arranged screen (#9, #12)', asy
     row: original.row + original.tall,
   });
 });
+
+// Arranging on the page itself, from each section's own frame (#551): the
+// real section moves and resizes in the preview, with no separate screen.
+const liveLinks = (page: Page) =>
+  page.locator('[data-preview-screen] [data-block-frame][aria-label="Links"]');
+
+test('a section takes a size with one press on the page itself, and it stays (#551)', async ({
+  page,
+}) => {
+  await openEditor(page, 'Live sizes');
+  await seePreview(page);
+  const frame = liveLinks(page);
+  await frame.click({ position: { x: 8, y: 8 } });
+  const sizes = frame.getByRole('group', { name: 'Size' });
+  await expect(sizes).toBeVisible();
+  await expectNoA11yViolations(page);
+  const first = sizes.getByRole('button').first();
+  const name = (await first.innerText()).trim();
+  await first.click();
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-place-said]')).toContainText(
+    'Links: column'
+  );
+  // The section's own words are still there: this is the real page.
+  await expect(frame).toContainText(/\S/);
+  await saved(page);
+
+  await page.reload();
+  await seePreview(page);
+  await liveLinks(page).click({ position: { x: 8, y: 8 } });
+  await expect(
+    liveLinks(page)
+      .getByRole('group', { name: 'Size' })
+      .getByRole('button', { name, exact: true })
+  ).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('arrow keys with Shift resize a section on the page, and the corner drags it (#551)', async ({
+  page,
+}, testInfo) => {
+  await openEditor(page, 'Live resize');
+  await seePreview(page);
+  const frame = liveLinks(page);
+  const said = page.locator('[data-place-said]');
+  await frame.focus();
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect(said).toContainText('Links:');
+  const tall = Number(/(\d+) rows? tall/.exec(await said.innerText())?.[1]);
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect(said).toContainText(`${tall + 1} rows tall`);
+  await saved(page);
+
+  // The corner, with a mouse: wide screens only, where there is room to
+  // make it narrower.
+  test.skip(testInfo.project.name !== 'desktop', 'a mouse drag');
+  const corner = frame.locator('[data-block-frame-resize]');
+  await frame.click({ position: { x: 8, y: 8 } });
+  const wide = Number(/(\d+) columns? wide/.exec(await said.innerText())?.[1]);
+  const box = (await corner.boundingBox())!;
+  const before = (await frame.boundingBox())!.width;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x - before / 2, box.y + box.height / 2, {
+    steps: 8,
+  });
+  // It is narrower while the drag is still going, with its words showing.
+  await expect
+    .poll(async () => (await frame.boundingBox())!.width)
+    .toBeLessThan(before - 20);
+  await page.mouse.up();
+  await expect(said).not.toContainText(`${wide} columns wide`);
+  await saved(page);
+});
