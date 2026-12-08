@@ -1154,13 +1154,12 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   it, so picking the whole card (`contact`) opens it on Name. When the
   shared look's Background group is offered, its Kind can be a choice of
   tiles with `fieldShows` hiding the other kinds' fields, inside this row.
-- List layouts (#642, ui 0.19.0): testimonials, questions and picture grid
-  show **Layout** (four drawings, `itemLayout` in `option-icons.tsx`) and
-  the three counts in Style; ui's `when` hides the counts for the stack and
-  the swipe choices elsewhere. "On a computer" is six one-digit buttons:
-  `choice-control.test.ts` lets a ui-hinted `segments` have six when every
-  option is two characters at most. e2e: editor-panels "a list section's
-  items…". Help: docs/help/editing.md "Lay out the items inside a section".
+- List layouts in the panel (#642): **Layout** is four drawings
+  (`itemLayout` in `option-icons.tsx`) and the three counts are rows of
+  numbers, all in Style; ui's `when` hides the counts for the stack and the
+  swipe choices elsewhere. e2e: editor-panels "a list section's items…".
+  Help: docs/help/editing.md "Lay out the items inside a section". The app
+  is on the tagged ui `v0.19.0`, not `#dev`.
 - ui's hints (Levuche/ui#133, #182): `fieldShows` follows a field's
   `when` first: `is` is a list of values, compared with the setting's
   value or its default; otherwise the setting must be filled and not
@@ -1446,6 +1445,18 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   `title`/`poster` only where empty, and the note's "Add …" is worked out
   again after. e2e answers player reads with an error in `openEditor`, so
   no test reaches the web; a test that wants a read routes it itself.
+- When a page says too little (no title or picture) or can't be read at
+  all, `readLinkCard` (`link-card-details.ts`) asks the oEmbed answer
+  (`oembed-details.ts`): one the page's head names
+  (`<link rel=alternate type=application/json+oembed>`), else a known
+  keyless one (the players' `OEMBED`, X via publish.twitter.com, Reddit,
+  Pinterest, Flickr). The page's own words win; oEmbed fills gaps. Tested
+  on dev (Dec 2026): Instagram posts and reels, Threads profiles, GitHub,
+  news sites read fully from the page; an Instagram profile, X post pages,
+  LinkedIn and Amazon block servers (the owner chose no paid preview
+  service for now); YouTube puts its tags in the body past the 512 KB
+  head read, so YouTube links use oEmbed. Meta's Instagram oEmbed needs an
+  app token and has had no cover since Nov 2025, so it isn't used.
 - Link card (#5): starts with `{ href, title: site name }`, then
   `fillFromPage` fetches `POST /api/sites/[workspaceId]/link-card`
   (`{ link }`, JSON only, same site only) and gets `{ ok }` or `{ error }`.
@@ -1937,6 +1948,23 @@ imports `./site.ts`). Copy tests: grant `clipboard-read`/`clipboard-write`
 and scope the status to `getByRole('region', { name: 'Your link' })`
 (`e2e/sites.spec.ts`). `CopyAddress` empties its status line before
 saying "Copied." so a second press is heard (app#79).
+
+## @levuche/ui item layouts (ui#279): what changed for the app
+
+ui dev's list layouts (8 Dec 2026, `chore/ui-item-layouts`; tests in
+`src/lib/item-layouts.test.ts`) retire `columns` on `testimonials`,
+`image-grid`, `reel-grid`, `pack-grid` and `top-picks` for seven settings
+(`itemLayout`, `perPhone`, `perTablet`, `perComputer`, `peek`, `arrows`,
+`dots`). Their fields come with each block's panel, so the editor offers
+them with nothing added. A page saved before keeps its grid because
+ui's `withItemLayout(type, props)` runs in three places in `blocks.ts`:
+`readyProps` (every drawn page, live versions included), `savedProps`
+(the next save writes the item layout instead of `columns`) and
+`withSavedLayouts`, which the editor page runs on the sections it loads.
+`db.ts` stays free of @levuche/ui (`db.test.ts` runs without its loader),
+so a raw read (agents' `get_section`) can still show `columns`.
+`choiceControl`'s row of buttons may hold up to six numbers, for the
+counts per screen.
 
 ## When you learn something
 

@@ -180,18 +180,6 @@ seen)`, and on `shortLinkStore` `update(…, seen)` / `remove(…, seen)` with
   through `savePart`; `purgeDeletedSites` clears its rows.
 - Limits: `MAX_BLOCKS = 60`, `MAX_SHORT_LINKS = 50`.
 
-- **A retired setting is upgraded on read, not migrated** (#642): ui 0.19.0
-  dropped `columns` from testimonials, image-grid, reel-grid, pack-grid and
-  top-picks for the shared layout settings. `readProps` in `db.ts` runs
-  `withItemLayout` (`src/lib/item-layout.ts`) on every block it reads, and
-  `readyProps` / `savedProps` run it too (published versions, agents,
-  pastes), so the old count draws as the same grid and nothing is written
-  until the next save. `db.ts` can't import `@levuche/ui` (node --test
-  can't strip types under node_modules without `test/load-ui.ts`), so the
-  helper is the app's own copy; `item-layout.test.ts` fails when it and
-  ui's `withItemLayout` disagree. When ui moves another section onto the
-  layouts, add it to `COLUMNS_TO_LAYOUT` here in the same bump.
-
 ## Handles
 
 `src/lib/handle.ts`: 3–30 chars, `[a-z0-9]+(-[a-z0-9]+)*`,

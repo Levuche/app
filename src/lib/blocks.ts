@@ -26,9 +26,9 @@ import {
   socialProfileHref,
   type SocialPlatform,
   type SettingField,
+  withItemLayout,
 } from '@levuche/ui';
 import { cleanLink } from './clean-link.ts';
-import { withItemLayout } from './item-layout.ts';
 import { cssScope, fitsStyle, styleProblems } from './custom-style.ts';
 import {
   CONTACT_WORDS,
@@ -489,14 +489,11 @@ export const MAX_PROPS_LENGTH = 20_000;
  */
 export function savedProps(
   type: string,
-  props: unknown
+  given: unknown
 ): Record<string, unknown> | null {
   const panel = blockPanel(type);
-  if (!panel || !isRecord(props)) return null;
-  // An old `columns` from an agent or a pasted section is kept as the
-  // layout it meant, not dropped (#642).
-  props = withItemLayout(type, props);
-  if (!isRecord(props)) return null;
+  if (!panel || !isRecord(given)) return null;
+  const props = withItemLayout(type, given);
   const names = new Set([
     ...[...panel.settings, ...panel.look].map((f) => f.name),
     ...(sellsProducts(type) ? APP_OWNED_SETTINGS : []),
@@ -510,6 +507,23 @@ export function savedProps(
   const json = JSON.stringify(kept);
   if (json.length > MAX_PROPS_LENGTH) return null;
   return JSON.parse(json);
+}
+
+/**
+ * Sections as saved, with a retired `columns` setting (testimonials,
+ * picture grid, reels, product grid, top picks) read as the same item
+ * layout (ui's `withItemLayout`), so the editor shows what the page draws.
+ * readyProps and savedProps do the same, so a page saved before ui's item
+ * layouts draws as it did and keeps its grid when next saved.
+ */
+export function withSavedLayouts<T extends { type: string; props: unknown }>(
+  blocks: readonly T[]
+): T[] {
+  return blocks.map((block) =>
+    isRecord(block.props)
+      ? { ...block, props: withItemLayout(block.type, block.props) }
+      : block
+  );
 }
 
 /** Why savedProps refused a block's settings, for the editor to say. */
@@ -806,8 +820,6 @@ export interface ReadyBlock {
 export function readyProps(type: string, props: unknown): ReadyBlock {
   const panel = blockPanel(type);
   if (!panel) return { props: {}, missing: ['A section Levuche knows'] };
-  // A published version saved before ui 0.19.0 may hold a list section's
-  // old `columns`: it draws as the same grid (#642).
   const value = withStoresFromLinks(
     type,
     withOpenQuestion(type, withItemLayout(type, isRecord(props) ? props : {}))

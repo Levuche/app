@@ -9,21 +9,6 @@ import { sameLook, type ShareWords, type SharingLook } from './sharing.ts';
 import { draftSaveStore, PART, type Part } from './draft-saves.ts';
 import { sellingRecords } from './selling/records.ts';
 import type { StarterBlock } from './starter';
-import { withItemLayout } from './item-layout.ts';
-
-/**
- * A block's saved settings as today's ui takes them. A list section's old
- * "to a row" count (`columns`, retired in ui 0.19.0) becomes the same grid
- * in the layout settings (item-layout.ts), so a page saved before
- * draws as it did and its panel shows the layout it has (#642). Nothing is
- * written back: the next save keeps the new settings.
- */
-const readProps = (type: string, saved: string): Record<string, unknown> => {
-  const props: unknown = JSON.parse(saved);
-  return props !== null && typeof props === 'object' && !Array.isArray(props)
-    ? withItemLayout(type, props as Record<string, unknown>)
-    : (props as Record<string, unknown>);
-};
 
 export type SiteStatus =
   'unpublished' | 'live' | 'offline' | 'paused' | 'deleted';
@@ -401,11 +386,7 @@ export async function readDraft(
         }[]
       )
         .filter((block) => block.pageId === page.id)
-        .map(({ id, type, props }) => ({
-          id,
-          type,
-          props: readProps(type, props),
-        })),
+        .map(({ id, type, props }) => ({ id, type, props: JSON.parse(props) })),
       layouts: Object.fromEntries(
         (
           layouts.results as unknown as {
@@ -677,10 +658,7 @@ export function siteStore(
           )
           .bind(workspaceId, pageId)
           .all<Omit<Block, 'props'> & { props: string }>()
-      ).results.map((row) => ({
-        ...row,
-        props: readProps(row.type, row.props),
-      })),
+      ).results.map((row) => ({ ...row, props: JSON.parse(row.props) })),
 
     /** The page a block is on, when the block is this workspace's. */
     async blockPage(blockId: string) {
