@@ -212,6 +212,17 @@ const PACK_OFFERS = ['growth', 'media', 'feeds', 'developer'].map((pack) => ({
   maxPerSubject: 1,
   price: { currency: 'usd', amount: 100 },
 }));
+// Hiding the "Get your own page" badge (#8), billed yearly. A made-up test
+// amount, not the price.
+const NO_BADGE_OFFER = {
+  id: 'offer-no-badge',
+  slug: 'no-badge',
+  name: 'No badge',
+  shape: 'recurring',
+  items: [{ itemSlug: 'no-badge', itemKind: 'feature', quantityPerUnit: 1 }],
+  maxPerSubject: 1,
+  price: { currency: 'usd', amount: 100, interval: 'yearly' },
+};
 // The own-domain year (#590): a time-boxed add-on, 365 days, at most two
 // held, so a page can renew before its year ends. Made-up test amount.
 const DOMAIN_OFFER = {
@@ -224,7 +235,7 @@ const DOMAIN_OFFER = {
   maxPerSubject: 2,
   price: { currency: 'usd', amount: 1200 },
 };
-const ALL_OFFERS = [OFFER, ...PACK_OFFERS, DOMAIN_OFFER];
+const ALL_OFFERS = [OFFER, ...PACK_OFFERS, DOMAIN_OFFER, NO_BADGE_OFFER];
 const featureOf = (offer) => offer.items[0].itemSlug;
 const isPaid = (id, feature = 'site') =>
   workspaces.get(id)?.workspace.entitlement.features[feature] === true;

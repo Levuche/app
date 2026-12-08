@@ -51,7 +51,8 @@ export type LevucheLinkSlot =
   | 'cookies'
   | 'report'
   | 'claim'
-  | 'learn_more';
+  | 'learn_more'
+  | 'badge';
 
 /**
  * A link from levuche.page to Levuche's own sites (levuche.com, the app)

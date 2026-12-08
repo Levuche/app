@@ -648,6 +648,33 @@ test('sharing and search: title, description and tags go out with a publish; hid
   assert.equal((await store.pages(site.id))[0].shareTitle, 'Sam’s shop');
 });
 
+test('the badge (#8) is on for every page and switches at once, not with a publish', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-badge' });
+  const site = await store.create('badge-db');
+  assert.ok(site);
+  assert.equal(site.showBadge, true);
+  assert.equal(await store.publish(site.id, 'user-1', null), 1);
+
+  assert.equal(await store.setShowBadge(site.id, false, true), true);
+  const off = (await store.get(site.id))!;
+  assert.equal(off.showBadge, false);
+  assert.equal(hasDraftChanges(off), false);
+  // Not in the draft: the published snapshot says nothing of it.
+  assert.equal(
+    'hideBadge' in ((await store.draft(site.id))!.settings ?? {}),
+    false
+  );
+
+  // Switched meanwhile by someone else: the screen's `seen` no longer holds.
+  assert.equal(await store.setShowBadge(site.id, true, true), 'changed');
+  assert.equal((await store.get(site.id))!.showBadge, false);
+
+  // Another workspace can't switch it.
+  const other = siteStore(db, { workspaceId: 'ws-badge-other' });
+  assert.equal(await other.setShowBadge(site.id, true), false);
+  assert.equal((await store.get(site.id))!.showBadge, false);
+});
+
 test('a deleted site keeps its address and comes back as it was', async () => {
   const store = siteStore(db, { workspaceId: 'ws-delete' });
   const site = await store.create('delete-me', starterBlocks('Gone'));

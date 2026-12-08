@@ -683,7 +683,7 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
   `/staff/showcases`.
 - **The team's table.** `/staff/showcases` is one table of every showcase,
   claimed and removed ones too (claims keep the account it was made for,
-  migration `0029_showcase_claim_history.sql`), with search, a filter per
+  migration `0030_showcase_claim_history.sql`), with search, a filter per
   state (Not shared now, Link working, At checkout, Claimed, Needs refund,
   Ended, Paused, Removed by creator) and 20 per page. It's built on the
   app's shared table (`src/components/data-table`).

@@ -1,0 +1,167 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+import { expectNoA11yViolations } from './a11y';
+import { APP, newCreator, signInAs, teamPage } from './live-page';
+
+// The Answers tab: search, a section, pages, Download CSV and deleting,
+// and who may do which (docs/ROLES.md: seeing is app:audience:view, the
+// CSV and deleting app:audience:manage, owner and admins both). Answers
+// are written straight into the local D1, as the sites Worker keeps them.
+test.skip(
+  Boolean(process.env.E2E_BASE_URL),
+  'needs the stand-in Buildbase server and a local database'
+);
+
+/** Runs SQL on the app's local D1 and answers the first statement's rows. */
+function d1<T>(sql: string): T[] {
+  const out = execFileSync(
+    'npx',
+    ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', sql],
+    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
+  ).toString();
+  return (JSON.parse(out) as { results: T[] }[])[0]?.results ?? [];
+}
+
+/** A page with a Contact form and 30 answers to it, plus one from a section since removed. */
+function seedAnswers(workspaceId: string) {
+  const { siteId, pageId } = d1<{ siteId: string; pageId: string }>(
+    `SELECT s.id AS siteId, p.id AS pageId FROM sites s
+     JOIN pages p ON p.site_id = s.id WHERE s.workspace_id = '${workspaceId}' LIMIT 1`
+  )[0];
+  const block = `b-${workspaceId.slice(-8)}`;
+  const rows = Array.from({ length: 30 }, (_, n) => {
+    const day = String(1 + (n % 28)).padStart(2, '0');
+    const answers = JSON.stringify([
+      { label: 'Name', type: 'text', key: 'name', value: `Visitor ${n + 1}` },
+      {
+        label: 'Email',
+        type: 'email',
+        key: 'email',
+        value: `v${n + 1}@example.com`,
+      },
+      {
+        label: 'Message',
+        type: 'textarea',
+        key: 'message',
+        value: 'Hello there',
+      },
+    ]).replace(/'/g, "''");
+    return `('${block}-${n}', '${siteId}', '', '${block}', 1, '${answers}', '2026-11-${day}T12:00:${String(n).padStart(2, '0')}.000Z')`;
+  });
+  const gone = JSON.stringify([
+    { label: 'Email', type: 'email', value: 'early@example.com' },
+  ]);
+  d1(
+    `INSERT INTO blocks (id, page_id, type, props, position)
+       VALUES ('${block}', '${pageId}', 'contact-form', '{}', 99);
+     INSERT INTO form_answers (id, site_id, page_path, block_id, version, answers, created_at)
+       VALUES ${rows.join(',\n')},
+       ('${block}-gone', '${siteId}', 'news', 'gone-section', 1, '${gone}', '2026-10-01T09:00:00.000Z');`
+  );
+}
+
+test('the owner searches, pages, downloads and deletes answers', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(60_000);
+  const owner = newCreator();
+  const editor = newCreator();
+  const id = await teamPage(page, request, owner, { [editor]: 'editor' });
+  seedAnswers(id);
+  await page.goto(`${APP}/sites/${id}/answers`);
+  const main = page.getByRole('main');
+  await expect(main.locator('[data-total="all"]')).toHaveText('31');
+  await expect(main.locator('[data-answer]')).toHaveCount(25);
+  await expect(main.locator('[data-answers-showing]')).toHaveText(
+    'Showing 1–25 of 31'
+  );
+  // Newest first, and every one is new the first time.
+  await expect(main.locator('[data-answer]').first()).toContainText(
+    'v28@example.com'
+  );
+  await expect(main.locator('[data-answer-new]').first()).toBeVisible();
+  await expectNoA11yViolations(page);
+
+  await main.getByRole('link', { name: 'Older' }).click();
+  await expect(page).toHaveURL(/page=2/);
+  await expect(main.locator('[data-answer]')).toHaveCount(6);
+  await expect(main.locator('[data-answer]').last()).toContainText(
+    'Removed section'
+  );
+
+  // Search and a section narrow the list, and Download says so.
+  await page.goto(`${APP}/sites/${id}/answers`);
+  await main.getByLabel('Search').fill('v7@');
+  await main.getByRole('button', { name: 'Show answers' }).click();
+  await expect(main.locator('[data-answer]')).toHaveCount(1);
+  await expect(main.locator('[data-answers-showing]')).toHaveText(
+    'Showing 1–1 of 1 that match'
+  );
+  await main.getByRole('link', { name: 'Clear' }).click();
+  await expect(page).toHaveURL(/\/answers$/);
+  await expect(main.getByLabel('Search')).toHaveValue('');
+  // Folded away on a phone, open beside the list on a wide screen.
+  const more = main.locator('[data-answer-more]');
+  if (!(await more.evaluate((el) => (el as HTMLDetailsElement).open)))
+    await more.getByText('Section and days').click();
+  await main.getByLabel('Section').selectOption({ label: 'Contact form (30)' });
+  await main.getByRole('button', { name: 'Show answers' }).click();
+  await expect(main.locator('[data-answers-showing]')).toHaveText(
+    'Showing 1–25 of 30 that match'
+  );
+  const download = page.waitForEvent('download');
+  await main.getByRole('link', { name: 'Download these as CSV' }).click();
+  const csv = readFileSync(await (await download).path(), 'utf8');
+  const lines = csv.replace(/^﻿/, '').trim().split('\r\n');
+  expect(lines[0]).toBe('Sent at (UTC),Section,Page,Name,Email,Message');
+  expect(lines).toHaveLength(31);
+  expect(lines[1]).toContain(',Contact form,/,Visitor 28,v28@example.com,');
+
+  // Delete two after one confirm; the list and the totals follow.
+  await page.goto(`${APP}/sites/${id}/answers`);
+  await main.locator('[data-answer-tick]').nth(0).check();
+  await main.locator('[data-answer-tick]').nth(1).check();
+  await main.getByRole('button', { name: 'Delete 2' }).click();
+  const confirm = main.getByRole('alertdialog');
+  await expect(confirm).toContainText('Delete 2 answers?');
+  await confirm.getByRole('button', { name: 'Delete 2' }).click();
+  await expect(main.locator('[data-answers-outcome]')).toHaveText(
+    'Deleted 2 answers.'
+  );
+  await expect(main.locator('[data-total="all"]')).toHaveText('29');
+  await expect(main.locator('[data-total="new"]')).toHaveText('0');
+  await main
+    .getByRole('button', { name: 'Delete this answer' })
+    .first()
+    .click();
+  await main
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Keep it' })
+    .click();
+  await expect(main.getByRole('alertdialog')).toHaveCount(0);
+  await expect(main.locator('[data-total="all"]')).toHaveText('29');
+
+  // An editor sees who can, no answers, and the CSV is refused.
+  await signInAs(page, editor);
+  await page.goto(`${APP}/sites/${id}/answers`);
+  await expect(main).toContainText('Only the owner and admins can see');
+  await expect(main.locator('[data-answer]')).toHaveCount(0);
+  await expect(main.locator('[data-answers-csv]')).toHaveCount(0);
+  const refused = await page.request.get(`${APP}/api/sites/${id}/answers`);
+  expect(refused.status()).toBe(403);
+  expect((await refused.json()).error).toBe('not_allowed');
+});
+
+test('a page with no answers says how to get some', async ({
+  page,
+  request,
+}) => {
+  const id = await teamPage(page, request, newCreator());
+  await page.goto(`${APP}/sites/${id}/answers`);
+  await expect(page.locator('[data-no-answers]')).toContainText(
+    'No answers yet'
+  );
+  await expect(page.locator('[data-answers-csv]')).toHaveCount(0);
+});

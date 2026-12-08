@@ -257,6 +257,230 @@ export async function deleteFormAnswer(
   return (result.meta.changes ?? 0) > 0;
 }
 
+/**
+ * What the Answers tab narrows its list to: one section,
+ * words anywhere in what was sent, and a span of days. `from` and `to` are
+ * days (YYYY-MM-DD), both counted whole; `tz` is the browser's
+ * getTimezoneOffset() in minutes, so a day is the creator's own day, and 0
+ * (UTC) when the browser didn't say.
+ */
+export interface AnswerFilter {
+  blockId?: string;
+  search?: string;
+  from?: string;
+  to?: string;
+  tz?: number;
+}
+
+/** The answers shown on one page of the Answers tab. */
+export const ANSWERS_PER_PAGE = 25;
+/** The most answers one CSV holds: more than a page will ever keep. */
+export const MAX_EXPORT = 50_000;
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A day's first moment in the creator's zone, as an ISO time, or null. */
+function dayStart(day: string | undefined, tz: number, plusDays = 0) {
+  if (!day || !DAY.test(day)) return null;
+  const [y, m, d] = day.split('-').map(Number);
+  const at = Date.UTC(y, m - 1, d + plusDays) + tz * 60_000;
+  return Number.isFinite(at) ? new Date(at).toISOString() : null;
+}
+
+/** A browser's offset as the filter takes it: whole minutes, within a day. */
+export const cleanOffset = (value: unknown) => {
+  const n = Number(value);
+  return Number.isInteger(n) && Math.abs(n) <= 14 * 60 ? n : 0;
+};
+
+/** The SQL a filter adds after `WHERE site_id = ?1`, and its values. */
+function filterSql(filter: AnswerFilter) {
+  const tz = cleanOffset(filter.tz);
+  const search = filter.search?.trim().slice(0, 100) ?? '';
+  return {
+    sql: `AND (?2 IS NULL OR block_id = ?2)
+       AND (?3 IS NULL OR answers LIKE '%' || ?3 || '%' ESCAPE '\\'
+            OR page_path LIKE '%' || ?3 || '%' ESCAPE '\\')
+       AND (?4 IS NULL OR created_at >= ?4)
+       AND (?5 IS NULL OR created_at < ?5)`,
+    values: [
+      filter.blockId && BLOCK_ID.test(filter.blockId) ? filter.blockId : null,
+      // Words in what the visitor typed, as kept (JSON): % and _ are
+      // looked for as themselves, and a quote as JSON writes it.
+      search
+        ? JSON.stringify(search)
+            .slice(1, -1)
+            .replace(/[\\%_]/g, (c) => `\\${c}`)
+        : null,
+      dayStart(filter.from, tz),
+      dayStart(filter.to, tz, 1),
+    ],
+  };
+}
+
+/**
+ * One page of a site's answers, newest first, narrowed by `filter`, with
+ * how many match in all.
+ */
+export async function findFormAnswers(
+  db: D1Database,
+  siteId: string,
+  filter: AnswerFilter = {},
+  { limit = ANSWERS_PER_PAGE, offset = 0 } = {}
+): Promise<{ answers: StoredFormAnswer[]; total: number }> {
+  const { sql, values } = filterSql(filter);
+  const [rows, count] = await db.batch<Row | { n: number }>([
+    db
+      .prepare(
+        `SELECT ${COLUMNS} FROM form_answers WHERE site_id = ?1 ${sql}
+         ORDER BY created_at DESC, id LIMIT ?6 OFFSET ?7`
+      )
+      .bind(
+        siteId,
+        ...values,
+        Math.min(Math.max(limit, 1), 1000),
+        Math.max(offset, 0)
+      ),
+    db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM form_answers WHERE site_id = ?1 ${sql}`
+      )
+      .bind(siteId, ...values),
+  ]);
+  return {
+    answers: (rows.results as Row[]).map(fromRow),
+    total: (count.results[0] as { n: number } | undefined)?.n ?? 0,
+  };
+}
+
+/** Every answer a filter matches, newest first, up to MAX_EXPORT. */
+export async function allFormAnswers(
+  db: D1Database,
+  siteId: string,
+  filter: AnswerFilter = {}
+): Promise<StoredFormAnswer[]> {
+  const all: StoredFormAnswer[] = [];
+  for (let offset = 0; offset < MAX_EXPORT; offset += 1000) {
+    const { answers } = await findFormAnswers(db, siteId, filter, {
+      limit: 1000,
+      offset,
+    });
+    all.push(...answers);
+    if (answers.length < 1000) break;
+  }
+  return all;
+}
+
+/** A section that has taken answers, with what to call it. */
+export interface AnswerSection {
+  blockId: string;
+  /** The section's kind ('form-section', …), or null once it's removed. */
+  type: string | null;
+  /** Its own title, when the creator gave it one. */
+  title: string;
+  count: number;
+}
+
+/**
+ * The sections a site's answers came from, the busiest first, each named
+ * from the page as it is now: a section since removed keeps its answers
+ * and has no type.
+ */
+export async function answerSections(
+  db: D1Database,
+  siteId: string
+): Promise<AnswerSection[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT a.block_id AS blockId, COUNT(*) AS count,
+         (SELECT b.type FROM blocks b JOIN pages p ON p.id = b.page_id
+          WHERE p.site_id = ?1 AND b.id = a.block_id) AS type,
+         (SELECT b.props FROM blocks b JOIN pages p ON p.id = b.page_id
+          WHERE p.site_id = ?1 AND b.id = a.block_id) AS props
+       FROM form_answers a WHERE a.site_id = ?1
+       GROUP BY a.block_id ORDER BY count DESC, a.block_id`
+    )
+    .bind(siteId)
+    .all<{
+      blockId: string;
+      count: number;
+      type: string | null;
+      props: string | null;
+    }>();
+  return results.map(({ blockId, count, type, props }) => {
+    let title = '';
+    try {
+      const read = JSON.parse(props ?? '{}') as { title?: unknown };
+      if (typeof read.title === 'string') title = read.title.trim();
+    } catch {
+      // A section's props are always JSON; a bad row just has no title.
+    }
+    return { blockId, count, type, title };
+  });
+}
+
+/** Removes some of a site's answers; gives how many went. */
+export async function deleteFormAnswers(
+  db: D1Database,
+  siteId: string,
+  ids: readonly string[]
+) {
+  const wanted = [...new Set(ids)]
+    .filter((id) => BLOCK_ID.test(id))
+    .slice(0, 100);
+  if (!wanted.length) return 0;
+  const result = await db
+    .prepare(
+      `DELETE FROM form_answers WHERE site_id = ?1
+       AND id IN (SELECT value FROM json_each(?2))`
+    )
+    .bind(siteId, JSON.stringify(wanted))
+    .run();
+  return result.meta.changes ?? 0;
+}
+
+/** A cell a spreadsheet keeps as text, never runs as a formula. */
+const csvCell = (value: string) => {
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
+
+/**
+ * Answers as CSV, for a spreadsheet or a newsletter tool: when each was
+ * sent (UTC), which section and page it came from, then one column per
+ * question, in the order they first appear. A question asked by two
+ * sections shares its column, so a contact form's and a sign-up's Email
+ * land together.
+ */
+export function answersCsv(
+  answers: readonly StoredFormAnswer[],
+  sectionName: (blockId: string) => string
+) {
+  const questions: string[] = [];
+  for (const one of answers)
+    for (const answer of one.answers)
+      if (!questions.includes(answer.label)) questions.push(answer.label);
+  const rows = [
+    ['Sent at (UTC)', 'Section', 'Page', ...questions],
+    ...answers.map((one) => {
+      const byLabel = new Map<string, string>();
+      for (const answer of one.answers) {
+        const before = byLabel.get(answer.label);
+        const text = answerText(answer);
+        byLabel.set(answer.label, before ? `${before}, ${text}` : text);
+      }
+      return [
+        one.createdAt,
+        sectionName(one.blockId),
+        `/${one.pagePath}`,
+        ...questions.map((label) => byLabel.get(label) ?? ''),
+      ];
+    }),
+  ];
+  // A byte-order mark, so Excel reads accents and other alphabets right.
+  return `\uFEFF${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
+}
+
 /** An answer as one line of text: a pick-any answer's picks joined. */
 export const answerText = (answer: FormAnswer) =>
   Array.isArray(answer.value) ? answer.value.join(', ') : answer.value;

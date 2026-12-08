@@ -45,6 +45,7 @@ export const PART = {
   sharing: (): Part => ({ what: 'sharing', thing: 'the sharing settings' }),
   tagLinks: (): Part => ({ what: 'tag-links', thing: 'link tagging' }),
   footer: (): Part => ({ what: 'footer', thing: 'the footer' }),
+  badge: (): Part => ({ what: 'badge', thing: 'the Levuche badge' }),
   policyLinks: (): Part => ({
     what: 'policy-links',
     thing: 'the policy links',

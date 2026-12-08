@@ -20,7 +20,7 @@ import {
   verifyWebhookSignature,
 } from '@buildbase/sdk';
 import type { D1Database } from '@cloudflare/workers-types';
-import { SITE_FEATURE } from './billing.ts';
+import { NO_BADGE_FEATURE, SITE_FEATURE } from './billing.ts';
 import { lapseDomain } from './domain-store.ts';
 import { DOMAIN_FEATURE } from './domains.ts';
 import { isAddOnFeature, packOfFeature } from './packs.ts';
@@ -39,6 +39,8 @@ export type BillingEventName = (typeof BILLING_EVENTS)[number];
  * - `held`: the page wasn't live (offline, paused or deleted), so it stays
  *   down and can't come back until it's bought again; unpublished pages
  *   can't publish unpaid anyway, so they get no hold;
+ * - `badge-back`: the no-badge add-on went (#8), so the page shows the
+ *   "Get your own page" badge again, at once;
  * - `pack-locked`: a section pack went; its sections need a fix before the
  *   next publish (the publish checks' `pack-missing`), so they never go
  *   out again;
@@ -56,6 +58,7 @@ export const OUTCOMES = [
   'offline',
   'held',
   'pack-locked',
+  'badge-back',
   'domain-lapsed',
   'kept',
   'no-site',
@@ -261,6 +264,8 @@ interface Decision {
   site: SiteRow | null;
   /** Take the page down and keep the reason for its creator. */
   takeDown: boolean;
+  /** Show the "Get your own page" badge again (#8). */
+  badgeBack?: boolean;
 }
 
 /**
@@ -291,6 +296,14 @@ async function decide(
   if (keeps) return { feature, site, takeDown: false, outcome: 'kept' };
   if (packOfFeature(feature))
     return { feature, site, takeDown: false, outcome: 'pack-locked' };
+  if (feature === NO_BADGE_FEATURE)
+    return {
+      feature,
+      site,
+      takeDown: false,
+      badgeBack: true,
+      outcome: 'badge-back',
+    };
   // A domain year that simply ended needs nothing: the Worker reads
   // site_domains.paid_until, the end of the latest year held, so a renewed
   // page keeps its domain. A refund cuts the year short now; the next read
@@ -362,6 +375,16 @@ async function record(
            AND status IN ('live', 'offline', 'paused', 'deleted')`
         )
         .bind(decision.site.id, event.workspaceId, event.reason ?? 'unknown')
+    );
+  if (decision.badgeBack && decision.site)
+    statements.push(
+      db
+        .prepare(
+          `UPDATE sites SET show_badge = 1,
+             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?1 AND workspace_id = ?2 AND show_badge = 0`
+        )
+        .bind(decision.site.id, event.workspaceId)
     );
   try {
     await db.batch(statements);
@@ -517,6 +540,7 @@ export const OUTCOME_WORDS: Record<BillingOutcome, string> = {
   offline: 'Page taken offline',
   held: 'Page wasn’t live; kept down until bought again',
   'pack-locked': 'Pack sections need a fix before the next publish',
+  'badge-back': 'The page shows the badge again',
   'domain-lapsed': 'Own domain now sends visitors to the levuche.page address',
   kept: 'Nothing to do: the page still holds it',
   'no-site': 'No Levuche page for this workspace',
