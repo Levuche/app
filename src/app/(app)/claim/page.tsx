@@ -5,11 +5,13 @@ import { LocalTime } from '@/components/local-time';
 import { whyNoCheckout } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { requireUser } from '@/lib/buildbase';
+import { buildbase } from '@/lib/buildbase-config';
 import { CLAIM_COOKIE } from '@/lib/claim-cookie';
 import { finishPaidClaims } from '@/lib/claims';
 import { siteAddress } from '@/lib/handle';
 import { CLAIM_HOLD_MINUTES, showcaseName } from '@/lib/showcase';
 import { heldByOther, showcaseByToken } from '@/lib/showcase-store';
+import { sitePrice } from '@/lib/site-price';
 import { database } from '@/lib/sites';
 import { claimShowcase } from './actions';
 
@@ -47,6 +49,15 @@ export default async function ClaimPage({ searchParams }: Props) {
   const db = await database();
   const found = token ? await showcaseByToken(db, token) : null;
   const heldUntil = found ? await heldByOther(db, found.siteId, user.id) : null;
+  // The fee from Buildbase's public list, as levuche.page's intro reads
+  // it; never typed in. Unknown, the step names no amount.
+  const price = found
+    ? await sitePrice({
+        BUILDBASE_ORG_ID: buildbase.orgId,
+        BUILDBASE_ENVIRONMENT: buildbase.environment,
+        BUILDBASE_SERVER_URL: buildbase.serverUrl,
+      })
+    : null;
   const message =
     done === 'not-bought' ? whyNoCheckout(why) : done ? DONE[done] : null;
 
@@ -66,7 +77,11 @@ export default async function ClaimPage({ searchParams }: Props) {
             Claim it and it’s yours:
           </p>
           <ol className="m-0 flex list-decimal flex-col gap-2 pl-5">
-            <li>You pay the one-time page fee at the checkout.</li>
+            <li data-claim-fee>
+              {price
+                ? `You pay ${price} once at the checkout. There’s no monthly fee.`
+                : 'You pay the one-time page fee at the checkout. There’s no monthly fee.'}
+            </li>
             <li>
               The page moves into your account, with everything on it. Only you
               and the people you invite can change it.

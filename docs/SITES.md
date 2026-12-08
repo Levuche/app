@@ -693,7 +693,9 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
 - **Claiming (#566, #567).** **Claim this page** posts the token to
   `/api/showcase/claim`, which keeps it in the `lv-claim` cookie (httpOnly,
   path `/claim`, 1 hour), never in an address, and opens `/claim`. After
-  signing in the creator sees the page and its steps and presses **Pay and
+  signing in the creator sees the page and its steps, with the fee read from
+  Buildbase's public add-on list as the intro reads it (`sitePrice`, never
+  typed in; with no price it says "the one-time page fee"), and presses **Pay and
   claim**: the app makes them their own workspace (named after the handle),
   records a `showcase_claims` row ('paying') and opens the checkout for the
   one-time page fee on that workspace. Buildbase can't hand a workspace to
