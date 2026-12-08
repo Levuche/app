@@ -205,9 +205,23 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   set in full). `--radius` 0.875rem gives 14 px boxes and 12 px fields;
   the font is `var(--font-sans)`. A token changed in kit changes its
   line there by hand. `e2e/sdk-theme.spec.ts` checks the Account dialog's
-  colours and contrast in both modes. The dialogs' layout stays
-  Buildbase's: at 320 px the switcher's row squeezes its name, which is
-  theirs to fix, not ours to patch.
+  colours and contrast in both modes.
+- **The SDK is Tailwind 3 inside a Tailwind 4 app**, and both answer the
+  same class names. Where they use different properties for one class
+  (Tailwind 4's `translate`, `rotate`, `scale` against Tailwind 3's
+  `transform`), an SDK element gets both: the search icon in Switch
+  workspace was moved up twice. `globals.css` turns the three off inside
+  `.saas-os-ui` with `:where()`. If something in a Buildbase dialog sits
+  oddly, compare its computed style for a property the SDK's stylesheet
+  never sets before blaming the SDK.
+- **Eight numbered fixes** under the theme in `globals.css` patch the
+  dialogs' own layout (members row, add-ons gap and line breaks, agents
+  header, one dialog height, the switcher row at 320 px). They hang on
+  SDK 1.9's class names: after any `@buildbase/sdk` bump open every
+  settings tab, Switch workspace and Add-ons, on a phone and a computer,
+  light and dark, and drop a rule Buildbase has fixed. The stand-in
+  Buildbase answers few of those tabs ("Not in the test server"), so
+  look on the dev app signed in, where the data is real.
 
 ## The Team menu (staff only, `src/components/team-menu.tsx`)
 
