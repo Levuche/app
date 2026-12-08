@@ -4,6 +4,7 @@ import { CreatorPage } from '@/components/creator-page';
 import { pageBlocks, pageOverlaySheets } from '@/components/page-blocks';
 import { SiteFooter } from '@/components/site-footer';
 import { isSellingBlock } from '@/lib/blocks';
+import { buttonClasses } from '@/lib/button';
 import { designTheme, readDesign } from '@/lib/design';
 import {
   leftOutOfShowcase,
@@ -40,46 +41,109 @@ export const metadata: Metadata = {
   referrer: 'no-referrer',
 };
 
+/** A plain page for an ended link or a removed showcase. */
+function Notice({ title, body }: { title: string; body: string }) {
+  return (
+    <main className="px-gutter py-page mx-auto flex max-w-xl flex-1 flex-col gap-3">
+      <h1 className="text-title m-0">{title}</h1>
+      <p className="m-0">{body}</p>
+    </main>
+  );
+}
+
 /**
  * A showcase page at one of its share links (#565): a page the Levuche team
  * made for a creator, shown to anyone with the link while it works, signed
- * in or not. Every view carries the "Preview only" banner, and the sections
- * that would speak or collect for the creator are left out (showcase.ts).
- * Its own address on levuche.page shows nothing: it can't be published.
+ * in or not. A small amber "Preview only" badge floats at the bottom right
+ * of every view; hovering it, or tapping it on a phone, opens who made the
+ * page, that it isn't theirs or live, and Claim (#566) and Remove (#569).
+ * Its summary is a <details>, so a tap or the keyboard opens the details
+ * without a script; the panel shows while it's open or hovered. The
+ * sections that would speak or collect for the creator are left out
+ * (showcase.ts). Its own address on levuche.page shows nothing.
  */
 export default async function ShowcasePage({ params }: Props) {
   const { token } = await params;
+  if (token === 'removed') return <Notice {...WORDS.removed} />;
   const found = await showcaseByToken(await database(), token);
   const home = found?.draft.pages.find((page) => page.path === '');
-  if (!found || !home) notFound();
+  if (token === 'gone' || !found || !home) {
+    if (token === 'gone') return <Notice {...WORDS.gone} />;
+    notFound();
+  }
   const blocks = home.blocks.filter(
     (block) => !leftOutOfShowcase(block.type) && !isSellingBlock(block.type)
   );
 
   return (
     <>
-      <div
-        role="note"
-        aria-label={WORDS.badge}
-        data-showcase-banner
-        className="bg-lv-surface-2 text-lv-text text-small sticky top-0 z-50 m-0 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-center"
-      >
-        <strong className="bg-lv-text text-lv-bg rounded-full px-2 py-0.5 text-xs font-bold tracking-wide uppercase">
-          {WORDS.badge}
-        </strong>
-        <span className="font-semibold">
-          {WORDS.madeFor(showcaseName(found.account))}
-        </span>
-        <span>{WORDS.notRunBy}</span>
-        <span>{WORDS.claim}</span>
-      </div>
       <CreatorPage
         blocks={pageBlocks(blocks, undefined, { forVisitors: true })}
         overlays={pageOverlaySheets(blocks, { forVisitors: true })}
         frame={home.frame}
         theme={designTheme(readDesign(found.draft.theme))}
-        footer={<SiteFooter legal={found.draft.legal} />}
+        footer={
+          <>
+            <SiteFooter legal={found.draft.legal} />
+            {/* Room under the footer, so the badge never covers it. */}
+            <div aria-hidden className="h-20" />
+          </>
+        }
       />
+      <div
+        data-showcase-banner
+        className="group fixed right-3 bottom-3 z-50 flex max-w-[calc(100vw-1.5rem)] flex-col items-end sm:right-5 sm:bottom-5"
+      >
+        <div
+          id="showcase-details"
+          data-showcase-details
+          className="bg-lv-card text-lv-text border-lv-accent text-small mb-2 hidden w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-3 rounded-2xl border-2 p-4 shadow-xl group-hover:flex group-has-[details[open]]:flex"
+        >
+          <p className="m-0 font-semibold">
+            {WORDS.madeFor(showcaseName(found.account))}
+          </p>
+          <p className="m-0">{WORDS.notRunBy}</p>
+          <form
+            action="/api/showcase/claim"
+            method="post"
+            className="flex flex-col gap-2"
+          >
+            <input type="hidden" name="token" value={token} />
+            <span>{WORDS.claimAsk}</span>
+            <button type="submit" className={buttonClasses('primary')}>
+              {WORDS.claim}
+            </button>
+          </form>
+          <form
+            action="/api/showcase/remove"
+            method="post"
+            className="flex flex-wrap items-center gap-x-2"
+          >
+            <input type="hidden" name="token" value={token} />
+            <span>{WORDS.removeAsk}</span>
+            <button
+              type="submit"
+              className="text-lv-link cursor-pointer font-semibold underline underline-offset-4"
+            >
+              {WORDS.remove}
+            </button>
+          </form>
+        </div>
+        <details>
+          <summary
+            aria-controls="showcase-details"
+            className="bg-lv-accent text-lv-on-accent ring-lv-on-accent/20 focus-visible:outline-lv-focus flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full px-4 text-sm font-bold shadow-lg ring-2 focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden"
+          >
+            <span
+              aria-hidden
+              className="border-lv-on-accent grid size-5 place-items-center rounded-full border-2 text-xs leading-none"
+            >
+              i
+            </span>
+            {WORDS.badge}
+          </summary>
+        </details>
+      </div>
     </>
   );
 }

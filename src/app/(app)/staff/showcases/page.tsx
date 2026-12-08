@@ -8,10 +8,10 @@ import {
   showcaseName,
   showcaseProfile,
 } from '@/lib/showcase';
-import { showcases } from '@/lib/showcase-store';
+import { recentClaims, showcases } from '@/lib/showcase-store';
 import { database } from '@/lib/sites';
 import { requireStaff } from '@/lib/staff-session';
-import { end, make } from './actions';
+import { deleteEmptyWorkspace, end, make } from './actions';
 import { ShareButton } from './share-button';
 
 export const metadata: Metadata = { title: 'Showcase pages' };
@@ -26,9 +26,20 @@ const DONE: Record<string, string> = {
   'no-account': 'Type the Instagram account as @name or its profile link.',
   published:
     'That page has been published, so it is public already and can’t be a showcase. Make a new page for the creator instead.',
+  'removed-before':
+    'That account asked for a page made for it to come down, so it can’t be a showcase again.',
+  emptied: 'The old empty workspace is deleted.',
+  'not-owner':
+    'Buildbase didn’t delete it: only its owner can. Ask whoever made the page.',
   'not-changed':
     'Nothing changed: someone may have got there first. Reload to see.',
 };
+
+const CLAIM_WORDS = {
+  paying: 'at the checkout, or left it',
+  claimed: 'paid, and the page moved into their account',
+  lost: 'paid after someone else claimed it, or after it came down: refund it in Buildbase',
+} as const;
 
 const when = (iso: string | null) =>
   iso
@@ -54,7 +65,11 @@ export default async function ShowcasesPage({ searchParams }: Props) {
   await requireStaff();
   const { done } = await searchParams;
   const now = new Date();
-  const list = await showcases(await database(), now);
+  const db = await database();
+  const [list, claims] = await Promise.all([
+    showcases(db, now),
+    recentClaims(db),
+  ]);
 
   return (
     <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
@@ -192,6 +207,35 @@ export default async function ShowcasesPage({ searchParams }: Props) {
               </article>
             );
           })
+        )}
+      </section>
+      <section aria-labelledby="claims" className="flex flex-col gap-4">
+        <h2 id="claims" className="text-lead m-0 font-bold">
+          Claims
+        </h2>
+        {claims.length === 0 ? (
+          <p className="m-0">None yet.</p>
+        ) : (
+          <ol className="m-0 flex flex-col gap-3 pl-5">
+            {claims.map((claim) => (
+              <li key={claim.id} data-claim-row={claim.status}>
+                <span className="font-semibold">
+                  {claim.handle ? siteAddress(claim.handle) : 'a removed page'}
+                </span>
+                : {CLAIM_WORDS[claim.status]}, started {when(claim.createdAt)}
+                {claim.doneAt ? `, done ${when(claim.doneAt)}` : ''}, by{' '}
+                {claim.userId}
+                {claim.status === 'claimed' ? (
+                  <form action={deleteEmptyWorkspace} className="mt-2">
+                    <input type="hidden" name="claimId" value={claim.id} />
+                    <button type="submit" className={buttonClasses('outline')}>
+                      Delete the team’s old empty workspace
+                    </button>
+                  </form>
+                ) : null}
+              </li>
+            ))}
+          </ol>
         )}
       </section>
     </main>

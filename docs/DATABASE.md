@@ -64,12 +64,14 @@ the draft, [SITES.md](SITES.md#sharing-and-search)), and
 [ANALYTICS.md](ANALYTICS.md) section 7), and `0025_draft_saves.sql` for
 who last saved each part of a draft (#437, [ROLES.md](ROLES.md)), and
 `0026_showcases.sql` for showcase pages and their share links (#565,
-[SITES.md](SITES.md#showcase-pages)):
+[SITES.md](SITES.md#showcase-pages)), and `0027_showcase_claims.sql` for
+claims and removed showcases (#566, #569):
 
 | Table                | One row per                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `sites`              | creator site (one per Buildbase workspace): status, live version, its policy links                                                                       |
 | `showcase_links`     | share link of a showcase page (#565): the token's SHA-256 only, who made it, when it ends (24 hours)                                                     |
+| `showcase_claims`    | claim of a showcase page (#566): who, their new workspace, the team's old one, 'paying', 'claimed' or 'lost' (paid too late: refund it)                  |
 | `handles`            | name on levuche.page: a site's current one, an old one held for a while, or reserved                                                                     |
 | `pages`              | page of a site's draft: address, title, order, home, hidden, removed at next publish                                                                     |
 | `blocks`             | block on a page: its @levuche/ui type, settings and reading order                                                                                        |

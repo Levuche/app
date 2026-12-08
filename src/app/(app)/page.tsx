@@ -12,6 +12,8 @@ import { hasDraftChanges } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
 import { SITE_STATUS } from '@/lib/site-status';
 import { roleName } from '@/lib/permissions';
+import { requireUser } from '@/lib/buildbase';
+import { finishPaidClaims } from '@/lib/claims';
 import { hasInvitationsWaiting, listSites } from '@/lib/sites';
 import { ownVisitHref } from '@/lib/visit-marks';
 
@@ -38,6 +40,10 @@ export default async function Home({
 }) {
   const bb = (await searchParams).bb;
   const joining = [bb].flat().some((one) => one?.includes('invite'));
+  // A showcase they paid for and left before it opened (#566) becomes
+  // theirs now.
+  const claimed = await finishPaidClaims((await requireUser()).id);
+  if (claimed) redirect(`/sites/${claimed}/publish?done=claimed`);
   const sites = await listSites();
   if (sites.length === 0) {
     // Decided here, not in the browser, which would know only after its
