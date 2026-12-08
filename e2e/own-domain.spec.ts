@@ -51,7 +51,9 @@ test('the owner buys a domain year, adds a domain, and it goes live', async ({
       path: info.outputPath(`domain-buy-${info.project.name}.png`),
       fullPage: true,
     });
-  await page.getByRole('button', { name: /^Add your own domain, \S+ a year$/ }).click();
+  await page
+    .getByRole('button', { name: /^Add your own domain, \S+ a year$/ })
+    .click();
   await expect(page.getByRole('heading', { name: /^Pay / })).toBeVisible();
   await page.getByRole('button', { name: 'Pay', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/sites/${id}/domain\\?done=paid`));
@@ -160,5 +162,7 @@ test('a domain without its TXT record waits, and teammates only look', async ({
     0
   );
   await expect(page.getByText('Remove domain', { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /another year|back on|^Add your own/ })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: /another year|back on|^Add your own/ })
+  ).toHaveCount(0);
 });
