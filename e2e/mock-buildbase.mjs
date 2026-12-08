@@ -100,6 +100,15 @@ function creator(session) {
   if (session === SESSION) return CREATOR;
   if (!session?.startsWith('e2e-')) return undefined;
   const id = createHash('sha256').update(session).digest('hex').slice(0, 24);
+  // `e2e-domain-ok-…` and `e2e-domain-no-…`: an address at the team's test
+  // domain (STAFF_EMAIL_DOMAINS in e2e/e2e.env), verified or not.
+  if (session.startsWith('e2e-domain-'))
+    return {
+      ...CREATOR,
+      id,
+      email: `${id}@team.example`,
+      emailVerified: session.startsWith('e2e-domain-ok-'),
+    };
   return { ...CREATOR, id, email: `${id}@example.com` };
 }
 

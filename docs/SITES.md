@@ -749,7 +749,8 @@ the open count, never the visitor's words or anything about them. It's
 sent after the visitor's answer, so a failed email loses no report.
 
 `/staff` is the Levuche team's screen, "not found" to anyone whose
-Buildbase user id isn't in the `STAFF_USER_IDS` secret
+Buildbase user id isn't in the `STAFF_USER_IDS` secret and whose
+verified email isn't at a domain in `STAFF_EMAIL_DOMAINS`
 ([DEPLOY.md](DEPLOY.md)). It lists open reports by site, opens the copy
 each one was made against, pauses a site with a reason and a note the
 creator sees, closes reports to keep a site up, unpauses, and shows the

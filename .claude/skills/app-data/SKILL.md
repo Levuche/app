@@ -240,7 +240,7 @@ CORP cross-origin, `CSP: sandbox`, nosniff). The name is checked by ui's
 `/report/<handle>`: no account; reasons spam, impersonation, hate, adult,
 copyright, other; one report per site per visitor a day, 10 in all, keyed by
 a daily hash of the address; each stores a copy of the live version.
-`/staff` (only `STAFF_USER_IDS`, a Worker secret): open reports, pause with
+`/staff` (the `STAFF_USER_IDS` secret, or a verified email at a `STAFF_EMAIL_DOMAINS` domain; `src/lib/staff.ts`): open reports, pause with
 a reason the creator sees, close, unpause (restores the previous status),
 log. Logic in `src/lib/moderation.ts`; `requireStaff()` → `notFound()`.
 Staff get a "Reports (N)" header link (`openReportCount`). Alerts:

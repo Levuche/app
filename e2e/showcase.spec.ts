@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 import { APP, MOCK, newCreator, newHandle, SITES, signInAs } from './live-page';
@@ -55,6 +56,18 @@ test('a creator who isn’t on the team gets not found', async ({ page }) => {
   await signInAs(page, newCreator());
   const response = await page.goto(`${APP}/staff/showcases`);
   expect(response?.status()).toBe(404);
+});
+
+test('a verified address at the team’s domain opens the team’s screens; an unverified one doesn’t', async ({
+  page,
+}) => {
+  await signInAs(page, `e2e-domain-ok-${randomUUID()}`);
+  expect((await page.goto(`${APP}/staff/showcases`))?.status()).toBe(200);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Showcase pages'
+  );
+  await signInAs(page, `e2e-domain-no-${randomUUID()}`);
+  expect((await page.goto(`${APP}/staff/showcases`))?.status()).toBe(404);
 });
 
 test('a showcase opens only at its share link, with its banner and no tracking', async ({
