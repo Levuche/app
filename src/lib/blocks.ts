@@ -28,6 +28,7 @@ import {
   type SettingField,
 } from '@levuche/ui';
 import { cleanLink } from './clean-link.ts';
+import { withItemLayout } from './item-layout.ts';
 import { cssScope, fitsStyle, styleProblems } from './custom-style.ts';
 import {
   CONTACT_WORDS,
@@ -492,6 +493,10 @@ export function savedProps(
 ): Record<string, unknown> | null {
   const panel = blockPanel(type);
   if (!panel || !isRecord(props)) return null;
+  // An old `columns` from an agent or a pasted section is kept as the
+  // layout it meant, not dropped (#642).
+  props = withItemLayout(type, props);
+  if (!isRecord(props)) return null;
   const names = new Set([
     ...[...panel.settings, ...panel.look].map((f) => f.name),
     ...(sellsProducts(type) ? APP_OWNED_SETTINGS : []),
@@ -801,9 +806,11 @@ export interface ReadyBlock {
 export function readyProps(type: string, props: unknown): ReadyBlock {
   const panel = blockPanel(type);
   if (!panel) return { props: {}, missing: ['A section Levuche knows'] };
+  // A published version saved before ui 0.19.0 may hold a list section's
+  // old `columns`: it draws as the same grid (#642).
   const value = withStoresFromLinks(
     type,
-    withOpenQuestion(type, isRecord(props) ? props : {})
+    withOpenQuestion(type, withItemLayout(type, isRecord(props) ? props : {}))
   );
   const shown = readFields(panel.settings, value);
   const look = readFields(panel.look, value);

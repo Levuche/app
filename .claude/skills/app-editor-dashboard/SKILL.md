@@ -1154,6 +1154,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   it, so picking the whole card (`contact`) opens it on Name. When the
   shared look's Background group is offered, its Kind can be a choice of
   tiles with `fieldShows` hiding the other kinds' fields, inside this row.
+- List layouts (#642, ui 0.19.0): testimonials, questions and picture grid
+  show **Layout** (four drawings, `itemLayout` in `option-icons.tsx`) and
+  the three counts in Style; ui's `when` hides the counts for the stack and
+  the swipe choices elsewhere. "On a computer" is six one-digit buttons:
+  `choice-control.test.ts` lets a ui-hinted `segments` have six when every
+  option is two characters at most. e2e: editor-panels "a list section's
+  items…". Help: docs/help/editing.md "Lay out the items inside a section".
 - ui's hints (Levuche/ui#133, #182): `fieldShows` follows a field's
   `when` first: `is` is a list of values, compared with the setting's
   value or its default; otherwise the setting must be filled and not
