@@ -855,8 +855,9 @@ sale-card-load.ts`: the item, fee rule and terms version in effect read
   `SaleSplit` from `@levuche/ui` (for pay what you want, #357, the price
   in words, then a split at the least and one at the suggested amount,
   `saleCard.atLeast`/`atSuggested`; `src/lib/selling/price-terms.ts`
-  works out the terms, and `PAY_WHAT_YOU_WANT` keeps such prices out of
-  the picker and the card until the buy page's amount box, Levuche/ui#190),
+  works out the terms; `PAY_WHAT_YOU_WANT`, on since the buy page's
+  amount box, Levuche/ui#190, takes such prices out of the picker and the
+  card everywhere at once when off; the buyer preview shows the box too),
   the download facts, the small print with
   the Creator rules link (the Seller terms page), an unticked "I confirm
   the above" box and Put on sale (Confirm new price when stale), disabled

@@ -25,7 +25,11 @@ import {
   readBuyItem,
   soldHere,
 } from '../../src/lib/selling/buy.ts';
-import { type PriceTerms, termsOf } from '../../src/lib/selling/price-terms.ts';
+import {
+  buyAmount,
+  type PriceTerms,
+  termsOf,
+} from '../../src/lib/selling/price-terms.ts';
 import { readKillSwitch, sellingOpen } from '../../src/lib/selling/switches.ts';
 import type { BuyStateCode } from '../../src/lib/selling-copy.ts';
 import { shareText } from '../../src/lib/sharing.ts';
@@ -73,6 +77,11 @@ export interface BuyView {
   /** The form's address, a path on this site. */
   action: string;
   values?: { name?: string; email?: string; amount?: string };
+  /**
+   * Pay what you want: ui's amount box, from the price and what the buyer
+   * typed (buyAmount); none for a fixed price or when not open.
+   */
+  amount?: ReturnType<typeof buyAmount>;
   invalid?: {
     name?: boolean;
     email?: boolean;
@@ -316,24 +325,28 @@ export async function serveBuy({
     state: BuyView['state'],
     read: { live: LiveItem; buy: BuyItem } | null,
     extra: Partial<BuyView> = {}
-  ): BuyView => ({
-    state,
-    title: read?.buy.title || shows.title || pageName,
-    image: shows.image,
-    detail: shows.detail,
-    price:
-      state === 'open' && sale
-        ? {
-            amount: sale.amount,
-            currency: sale.currency,
-            ...(sale.priceMode === 'pwyw' ? termsOf(sale) : {}),
-          }
-        : null,
-    seller: read?.buy.sellerName || pageName,
-    refundText: read?.buy.refundPolicy ?? '',
-    action,
-    ...extra,
-  });
+  ): BuyView => {
+    const built: BuyView = {
+      state,
+      title: read?.buy.title || shows.title || pageName,
+      image: shows.image,
+      detail: shows.detail,
+      price:
+        state === 'open' && sale
+          ? {
+              amount: sale.amount,
+              currency: sale.currency,
+              ...(sale.priceMode === 'pwyw' ? termsOf(sale) : {}),
+            }
+          : null,
+      seller: read?.buy.sellerName || pageName,
+      refundText: read?.buy.refundPolicy ?? '',
+      action,
+      ...extra,
+    };
+    const amount = buyAmount(built.price, built.values?.amount);
+    return amount ? { ...built, amount } : built;
+  };
   const page = (
     state: BuyView['state'],
     read: { live: LiveItem; buy: BuyItem } | null,

@@ -250,9 +250,13 @@ held by `form-action`.
   guest checkout with the pinned variant, price and amount, quantity 1
   (pay what you want, #357: the buyer's own `amount` field, read by
   `buyerAmount` in minor units and held to the press's least and most,
-  else 422 with `invalid.amount`; `PAY_WHAT_YOU_WANT` in
-  `src/lib/selling/price-terms.ts` keeps it off until ui's `BuySummary`
-  draws the amount box, Levuche/ui#190, so no page sells it yet),
+  else 422 with `invalid.amount`; the view's `amount` is `buyAmount`,
+  ui's `BuySummary` amount box (Levuche/ui#190), with what the buyer
+  typed; `PAY_WHAT_YOU_WANT` in `src/lib/selling/price-terms.ts` turns it
+  all off at once. Until ui#190 is in a ui release, the selling branch
+  pins ui to that pull request's commit: move it to the release tag
+  before any release. render.tsx must not import from `selling/`, since
+  selling-copy.test.ts reads its source for selling words),
   `successUrl` `<base>/order` (#191) and `cancelUrl` back to `/buy`.
   `checkoutRefusal` maps its codes to the buyer's state (never naming
   Stripe or a reason); a free claim with no url goes to

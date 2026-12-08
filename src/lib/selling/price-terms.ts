@@ -9,11 +9,10 @@
  * a fixed price above 0, or pay what you want with a minimum above 0.
  * Free claims come later (#200). Every amount is in minor units (cents).
  *
- * Pay what you want is built here, on the sale card and in /buy's checks,
- * but no page sells it yet: the buy page needs ui's amount box first
- * (Levuche/ui#190), or a buyer would have nowhere to type their price.
- * Until then PAY_WHAT_YOU_WANT is false and priceTerms reads such a price
- * as one a page can't sell, everywhere at once.
+ * Pay what you want is on the sale card, in /buy's checks and on the buy
+ * page, where the buyer types their price in ui's amount box
+ * (Levuche/ui#190, BuyAmount). PAY_WHAT_YOU_WANT turns it off everywhere
+ * at once: priceTerms then reads such a price as one a page can't sell.
  */
 import { formatPrice } from '../billing.ts';
 import type { SaleCard } from './current.ts';
@@ -62,8 +61,8 @@ export function readLivePrice(raw: unknown): LivePrice {
   };
 }
 
-/** Whether pages sell pay what you want: not until Levuche/ui#190. */
-export const PAY_WHAT_YOU_WANT = false;
+/** Whether pages sell pay what you want: on since ui's amount box (#190). */
+export const PAY_WHAT_YOU_WANT = true;
 
 /**
  * The terms a creator page can sell a price at, or null: a fixed price of
@@ -216,4 +215,40 @@ export function amountFits(
 export function amountTyped(amount: number, currency: string): string {
   const digits = minorDigits(currency);
   return digits ? (amount / 10 ** digits).toFixed(digits) : String(amount);
+}
+
+/**
+ * The buy page's amount box for a pay what you want price (ui's BuyAmount),
+ * or undefined for a fixed price: the least and most in words, the
+ * suggested amount as a buyer types it, and what this buyer typed.
+ */
+export function buyAmount(
+  price: (Partial<PriceTerms> & { amount: number; currency: string }) | null,
+  typed?: string
+):
+  | {
+      currencyLabel: string;
+      decimals: number;
+      minimumText: string;
+      maximumText?: string;
+      suggested?: string;
+      value?: string;
+    }
+  | undefined {
+  if (!price) return undefined;
+  const terms = termsOf(price);
+  if (terms.priceMode !== 'pwyw') return undefined;
+  const currency = price.currency;
+  const money = (amount: number) => formatPrice({ amount, currency });
+  return {
+    currencyLabel: currency.toUpperCase(),
+    decimals: minorDigits(currency),
+    minimumText: money(terms.minimum ?? terms.amount),
+    ...(terms.maximum !== null ? { maximumText: money(terms.maximum) } : {}),
+    suggested: amountTyped(
+      terms.suggested ?? terms.minimum ?? terms.amount,
+      currency
+    ),
+    ...(typeof typed === 'string' ? { value: typed } : {}),
+  };
 }

@@ -1,4 +1,4 @@
-import { BuySummary, type SiteTheme } from '@levuche/ui';
+import { type BuyAmount, BuySummary, type SiteTheme } from '@levuche/ui';
 import type { ReactNode } from 'react';
 import { CreatorPage } from '@/components/creator-page';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
@@ -15,7 +15,8 @@ const isNote = (state: string): state is BuyViewNote =>
 /**
  * The checkout summary at `/buy/<section id>` on a creator's page (#190),
  * in the page's look: @levuche/ui's BuySummary in one column, with the
- * page's footer. A plain form that posts back to the same address; the
+ * page's footer. For pay what you want, ui's amount box takes the price
+ * line's place. A plain form that posts back to the same address; the
  * sites Worker checks it and sends the buyer on to pay. When the product
  * can't be bought, the form isn't drawn and the page says why.
  */
@@ -25,6 +26,7 @@ export function BuyView({
   detail,
   image,
   price,
+  amount,
   seller,
   refundText,
   termsHref,
@@ -44,6 +46,8 @@ export function BuyView({
   image?: string | null;
   /** As it will be charged, written by the app. */
   price?: string | null;
+  /** Pay what you want: the box the buyer types their price in (#357). */
+  amount?: BuyAmount;
   seller: string;
   refundText?: string;
   termsHref?: string;
@@ -52,7 +56,11 @@ export function BuyView({
   /** The form's address, a path on this site such as "/buy/b1". */
   action: string;
   values?: { name?: string; email?: string };
-  invalid?: { name?: boolean; email?: boolean };
+  invalid?: {
+    name?: boolean;
+    email?: boolean;
+    amount?: 'not-an-amount' | 'too-low' | 'too-high';
+  };
   /** The creator's page, for Back to the page. */
   home: string;
   theme?: SiteTheme;
@@ -75,6 +83,7 @@ export function BuyView({
               detail={detail ?? undefined}
               image={image ?? undefined}
               price={price ?? undefined}
+              amount={state === 'open' ? amount : undefined}
               seller={seller}
               termsHref={termsHref}
               refundHref={refundHref}

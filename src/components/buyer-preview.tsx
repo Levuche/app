@@ -1,4 +1,5 @@
 import {
+  type BuyAmount,
   OrderSummary,
   PreviewMode,
   SALE_SPLIT_LABELS,
@@ -63,6 +64,7 @@ export function BuyerPreview({
   product,
   price,
   amount,
+  buyAmount,
   seller,
   refundText,
   policies,
@@ -79,6 +81,8 @@ export function BuyerPreview({
   price: string;
   /** The same price, for the section's own price line. */
   amount: { amount: number; currency: string };
+  /** Pay what you want: the buy page's amount box, shown disabled. */
+  buyAmount?: BuyAmount;
   seller: string;
   refundText: string;
   policies: Partial<Record<PreviewPolicyKind, string>>;
@@ -117,6 +121,7 @@ export function BuyerPreview({
               state="open"
               title={product}
               price={price}
+              amount={buyAmount}
               seller={seller}
               refundText={refundText}
               termsHref={policies.terms}
