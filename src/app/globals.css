@@ -74,9 +74,9 @@ main[tabindex='-1']:focus-visible {
   --success: 142.8 58.5% 26.5%; /* --lv-success */
   --success-foreground: 0 0% 100%;
   --success-text: 142.8 58.5% 26.5%;
-  --warning: 41.5 100% 21%; /* --lv-on-accent-soft */
-  --warning-foreground: 0 0% 100%;
-  --warning-text: 41.5 100% 21%;
+  --warning: 39.7 100% 57.6%; /* --lv-accent: its 10% tint is the amber note */
+  --warning-foreground: 238.9 57.4% 18.4%; /* navy on amber, never white */
+  --warning-text: 41.5 100% 21%; /* --lv-on-accent-soft */
   --info: 238.7 47.4% 38%; /* --lv-brand-2 */
   --info-foreground: 0 0% 100%;
   --info-text: 239.3 54.4% 31%; /* --lv-link */
@@ -117,4 +117,88 @@ main[tabindex='-1']:focus-visible {
   --border: 237.8 38.5% 28%; /* --lv-border */
   --input: 238.1 26.3% 53.7%; /* --lv-field-border */
   --ring: 39.7 100% 57.6%; /* --lv-focus */
+}
+
+/*
+ * Fixes to Buildbase's dialogs that its variables can't reach. Each one was
+ * seen on the dev app with real data (8 Dec 2026, @buildbase/sdk 1.9) and
+ * hangs on the SDK's own markup, so look at every tab again after an SDK
+ * update and drop a rule once Buildbase fixes its side.
+ *
+ * 1. The SDK is built with Tailwind 3, the app with Tailwind 4, and both
+ *    answer the same class names. Tailwind 3 moves, turns and sizes with
+ *    `transform`; Tailwind 4 uses `translate`, `rotate` and `scale`. Where
+ *    the app's own code uses a class the SDK uses too (-translate-y-1/2 on
+ *    the search icon in Switch workspace), the element was moved twice. The
+ *    SDK never sets the three properties itself, so they are off inside it.
+ *    :where() keeps this at no weight; being outside a layer, it still wins
+ *    over the app's layered utilities.
+ */
+:where(.saas-os-ui) :where(*) {
+  translate: none;
+  rotate: none;
+  scale: none;
+}
+/* 2. Plan & Billing: "Add-ons" sat flush against the plan box above it. */
+.saas-os-ui .space-y-4 + .space-y-3 {
+  margin-top: 1.25rem;
+}
+/* 3. Features: the list stopped 16 px short of the column's edge. */
+.saas-os-ui .gap-y-3\.5.pe-4 {
+  padding-inline-end: 0;
+}
+/* 4. Add-ons: an offer's lines (written one a line in Buildbase) ran together. */
+.saas-os-ui [role='dialog'] .rounded-xl.border p.text-sm.mb-2 {
+  white-space: pre-line;
+}
+/* 5. Connected agents: the button sat on a line of its own between the
+      heading and its explanation; now beside the explanation. */
+.saas-os-ui
+  div:has(> .justify-end:first-child + p.text-muted-foreground:last-child) {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.saas-os-ui
+  div:has(> .justify-end:first-child + p.text-muted-foreground:last-child)
+  > p {
+  flex: 1;
+}
+@media (min-width: 640px) {
+  /* 6. Members: a member's role dropped under their picture; now at the
+        end of their row. On a phone it keeps its own line. */
+  .saas-os-ui li.border.rounded-md.p-3:has(> div + div [role='combobox']) {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .saas-os-ui
+    li.border.rounded-md.p-3:has(> div + div [role='combobox'])
+    > div:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+  /* 7. The settings dialog grew and jumped with each tab; one height. */
+  .saas-os-ui [role='dialog'].sm\:min-h-\[600px\] {
+    height: min(680px, 90vh);
+  }
+}
+/* 8. Switch workspace on a narrow phone: the page's name was cut to a word
+      and "1 member" broke over two lines; the buttons take the next line. */
+@media (max-width: 400px) {
+  .saas-os-ui .flex.items-center.gap-3.rounded-lg.border-2.p-3 {
+    flex-wrap: wrap;
+  }
+  .saas-os-ui
+    .flex.items-center.gap-3.rounded-lg.border-2.p-3
+    > .flex-1.min-w-0 {
+    min-width: 9rem;
+  }
+  .saas-os-ui
+    .flex.items-center.gap-3.rounded-lg.border-2.p-3
+    > .flex.items-center.gap-2:last-child {
+    margin-inline-start: auto;
+  }
 }

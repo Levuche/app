@@ -59,3 +59,27 @@ for (const scheme of ['light', 'dark'] as const) {
     await expectNoA11yViolations(page);
   });
 }
+
+// The SDK (Tailwind 3) and the app (Tailwind 4) both answer
+// -translate-y-1/2, which moved this icon up twice (globals.css, fix 1).
+test('the search icon in Switch workspace sits in the middle of its field', async ({
+  page,
+}) => {
+  await page
+    .context()
+    .addCookies([{ name: COOKIE, value: `e2e-${randomUUID()}`, url: APP }]);
+  for (const name of ['Icon one', 'Icon two']) {
+    await page.goto('/new');
+    await page.getByLabel('Page name').fill(name);
+    await page.getByLabel('Address').fill(`t-${randomUUID().slice(0, 8)}`);
+    await page.getByRole('button', { name: 'Make the page' }).click();
+    await expect(page).toHaveURL(/\/brand\?start=1$/);
+  }
+  await page.locator('header [aria-busy]').first().click();
+  const field = page.getByRole('dialog').getByPlaceholder('Search workspaces');
+  await expect(field).toBeVisible();
+  const box = (await field.boundingBox())!;
+  const icon = (await field.locator('xpath=../*[name()="svg"]').boundingBox())!;
+  const middle = (b: { y: number; height: number }) => b.y + b.height / 2;
+  expect(Math.abs(middle(icon) - middle(box))).toBeLessThanOrEqual(1);
+});
