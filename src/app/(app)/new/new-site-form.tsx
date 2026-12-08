@@ -1,8 +1,16 @@
 'use client';
 
-import { useTracking } from '@buildbase/sdk/tracking';
-import { useActionState, useId, useRef, useState } from 'react';
+import { getReferral, useTracking } from '@buildbase/sdk/tracking';
+import { buildbaseEnvironmentId } from '@levuche/kit';
+import {
+  useActionState,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useHandleCheck } from '@/components/handle-check';
+import { buildbase } from '@/lib/buildbase-config';
 import { buttonClasses } from '@/lib/button';
 import {
   addressAround,
@@ -13,6 +21,33 @@ import {
 import type { InspiredStartKind } from '@/lib/inspired';
 import { DEFAULT_LAYOUT, STARTING_LAYOUTS } from '@/lib/starter';
 import { createSite } from './actions';
+
+/**
+ * The affiliate code this browser kept from a ?ref= link (Levuche affiliate
+ * program), sent with the form so the new page records who brought it.
+ * Read in the browser only: storage isn't there on the server. Nothing
+ * when there is none, storage is blocked or the click's window is over.
+ */
+function ReferralFields() {
+  const kept = useSyncExternalStore(noChanges, keptReferral, () => '');
+  if (!kept) return null;
+  const [code, at] = kept.split(' ');
+  return (
+    <>
+      <input type="hidden" name="ref" value={code} />
+      <input type="hidden" name="refAt" value={at} />
+    </>
+  );
+}
+
+const noChanges = () => () => {};
+
+/** `CODE clickedAt`, or '' (a string, so the snapshot stays the same). */
+function keptReferral() {
+  const orgId = buildbaseEnvironmentId(buildbase);
+  const referral = orgId ? getReferral(orgId) : null;
+  return referral ? `${referral.code} ${referral.clickedAt}` : '';
+}
 
 /** The address around the handle field: .levuche.page, or the dev host. */
 const around = addressAround();
@@ -143,6 +178,7 @@ export function NewSiteForm({
     >
       {example && <input type="hidden" name="example" value={example} />}
       {like && <input type="hidden" name="like" value={like} />}
+      <ReferralFields />
       <div className="flex flex-col gap-2">
         <label htmlFor={`${id}-name`} className="font-semibold">
           Page name

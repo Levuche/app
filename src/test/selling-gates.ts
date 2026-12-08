@@ -53,6 +53,7 @@ export function clear(): SellingContext {
           {
             id: 'v1',
             prices: [{ id: 'p1', currency: 'usd', amount: MADE_UP_AMOUNT }],
+            ready: true,
           },
         ],
       },
@@ -102,6 +103,12 @@ export const ONLY: Record<
   },
   'product-gone': (context) => {
     context.items = { item1: null };
+    return draftOf(sellingBlock());
+  },
+  'product-empty': (context) => {
+    const item = context.items.item1;
+    assert.ok(item);
+    item.variants[0].ready = false;
     return draftOf(sellingBlock());
   },
   'policies-missing': (context) => {

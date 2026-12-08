@@ -13,9 +13,40 @@
 //   page, whose Pay and Cancel buttons send the browser back as Stripe's page
 //   does. Refusals are Buildbase's commerce refusals, { error, message, code }.
 // - GET /api/v1/guest/:orgId/orders/:id with x-order-token: the order read
-//   back by its token, with its holdings and subscription.
+//   back by its token, with its holdings and subscription. A paid order
+//   holds one file grant, its release holding one made-up file.
+// - POST /api/v1/guest/:orgId/orders/:id/downloads with x-order-token and
+//   { grantId, fileId } (storefront.orders.downloads.create): a five-minute
+//   link to this server's /api/v1/downloads/:orgId, which answers the
+//   made-up file. Paying sends the browser to the successUrl with `order`
+//   and `token` added, as Buildbase does.
+// - GET /api/v1/guest/:orgId/orders/:id/invoice.pdf with x-order-token
+//   (storefront.orders.invoicePdf.list): a paid order's invoice, a made-up
+//   PDF. The first download issues it and keeps `invoice` ({ number,
+//   issuedAt }) on the order, as Buildbase does. An unpaid order, a wrong
+//   token or another org's order is 404 { success: false, message }.
 // - GET /api/v1/public/workspaces/:id/selling (workspaces.selling.list):
 //   { seller, selling }, seller null before the workspace starts selling.
+// - GET /api/v1/public/workspaces/:id/items (workspaces.items.list): the
+//   workspace's own items, newest first, by `status` (#188's picker).
+// - GET /api/v1/public/workspaces/:id/items/:itemId (workspaces.items.get):
+//   one of the workspace's own items as its seller reads it, its benefits in
+//   full (a file's seriesId, a link's url, a message's text), for the
+//   publish checks' product-empty (#357). Another workspace's is 404.
+// - GET /api/v1/public/workspaces/:id/releases (workspaces.releases.list):
+//   the releases of the workspace's file series, by `seriesId` and
+//   `status`. A file item has one release, published unless its content is
+//   draft-file.
+// - GET /api/v1/public/workspaces/:id/sales (workspaces.sales.list): the
+//   workspace's orders as its seller reads them (SaleView: the order with
+//   appFee and sellerAmount), newest first, `limit` and `page` as Buildbase
+//   pages them, by `paymentStatus` when asked (#438's Sales tab).
+// - GET /api/docs/path?path=legal/seller-terms with the org API key: the
+//   made-up Seller terms (MADE_UP_SELLER_TERMS), as Start selling reads
+//   them (#187).
+// - POST /api/v1/public/token/exchange (token.exchange.create): the org API
+//   key exchanged for a session, as the sites Worker does to read items for
+//   /buy (#190). Refused (401) for any other token.
 // - POST /api/marketplace/sellers/:id/pause (marketplace.sellers.pause.create,
 //   the org API key only): pauses the seller; 409 SELLER_STATE_CONFLICT when
 //   it is already paused.
@@ -27,9 +58,14 @@
 //   paused. GET /e2e/seller?workspaceId=
 //   reads it back.
 // - POST /e2e/item { workspaceId, id?, title?, state?, amount?, currency?,
-//   stock?, typeKey? }: makes an item on sale (or changes one by id). state is
-//   on_sale, sold_out or removed; a new amount retires the old price and adds
-//   a new one, as a price change in Buildbase does. Answers { id, item }.
+//   stock?, typeKey?, content? }: makes an item on sale (or changes one by
+//   id). state is on_sale, sold_out or removed; a new amount retires the old
+//   price and adds a new one, as a price change in Buildbase does. content
+//   is what it gives buyers: file (a published release, the default),
+//   draft-file (a release not yet published), link, message or none.
+//   pwyw { minimum, suggested?, maximum? } makes the price pay what you
+//   want instead (#357), and retires the old one as a new amount does.
+//   Answers { id, item }.
 // - POST /e2e/selling-off { off, workspaceId? }: selling switched off
 //   (503 SELLING_UNAVAILABLE), for that workspace's items only when one is
 //   given, so tests running side by side don't see it.
@@ -59,6 +95,26 @@ export const STAND_IN_ORG = '000000000000000000000e2e';
  * Buildbase. e2e/e2e.env's SELLER_TERMS_VERSIONS names them by hash
  * (stand-in.test.ts checks the two agree).
  */
+/**
+ * MADE UP Seller terms, in the shape Buildbase's Docs keeps
+ * `legal/seller-terms` (a front matter block, then the body), for the tests
+ * only: not Levuche's Seller terms. e2e/e2e.env's SELLER_TERMS_VERSIONS
+ * names e2e-1 by this body's hash (stand-in.test.ts checks the two agree).
+ */
+export const MADE_UP_SELLER_TERMS = [
+  '---',
+  'version: e2e-1',
+  'effectiveAt: 2026-01-01',
+  '---',
+  '# Made-up Seller terms for the tests',
+  '',
+  'These words stand in for the Seller terms in the end-to-end tests.',
+  '',
+  '- You are the seller.',
+  '- Refunds are yours.',
+  '',
+].join('\n');
+
 export const MADE_UP_FEE_RULES = {
   now: { percentBps: 400, fixed: [], minimum: [], maximum: [] },
   raised: { percentBps: 800, fixed: [], minimum: [], maximum: [] },
@@ -79,6 +135,15 @@ export const SELLER_STATES = {
 };
 
 export const ITEM_STATES = ['on_sale', 'sold_out', 'removed'];
+/** What an item gives buyers (POST /e2e/item's content). */
+export const ITEM_CONTENTS = ['file', 'draft-file', 'link', 'message', 'none'];
+
+/** The one file a paid order delivers. MADE UP. */
+const MADE_UP_FILE = {
+  name: 'test-wallpapers.zip',
+  size: 1024,
+  mimeType: 'application/zip',
+};
 
 const hex24 = (seed) =>
   createHash('sha256').update(seed).digest('hex').slice(0, 24);
@@ -94,6 +159,20 @@ const refusal = (status, code, message, problems) => ({
     ...(problems ? { problems } : {}),
   },
 });
+
+/**
+ * The invoice a paid order downloads: a made-up one-page PDF, the same
+ * bytes every time. MADE UP: no seller, buyer or amount is in it.
+ */
+export const MADE_UP_INVOICE_PDF = [
+  '%PDF-1.4',
+  '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+  '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
+  '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] >> endobj',
+  'trailer << /Root 1 0 R >>',
+  '%%EOF',
+  '',
+].join('\n');
 
 /** A body that failed Buildbase's validate(). */
 const invalid = (path, message) => ({
@@ -161,7 +240,7 @@ export function createSelling({
 } = {}) {
   /** Workspace id -> seller state name. */
   const sellers = new Map();
-  /** Item id -> { workspaceId, state, item }. */
+  /** Item id -> { workspaceId, state, content, item }. */
   const items = new Map();
   /** Order id -> { workspaceId, token, order, successUrl, cancelUrl }. */
   const orders = new Map();
@@ -187,6 +266,34 @@ export function createSelling({
     displayName: 'Test seller',
   });
 
+  /**
+   * A paid order's file grant, as Buildbase's HoldingView has it: one
+   * published release holding one made-up file.
+   */
+  const fileHolding = (kept) => ({
+    _id: hex24(`grant:${kept.order._id}`),
+    kind: 'file',
+    state: 'available',
+    title: 'Files',
+    itemTitle: kept.order.lines[0].itemTitle,
+    content: {
+      releases: [
+        {
+          _id: hex24(`release:${kept.order.lines[0].itemId}`),
+          version: '1',
+          publishedAt: kept.order.paidAt ?? kept.order.createdAt,
+          files: [
+            {
+              _id: hex24(`file:${kept.order.lines[0].itemId}`),
+              ...MADE_UP_FILE,
+            },
+          ],
+        },
+      ],
+      downloadsLeft: null,
+    },
+  });
+
   /** The workspace's seller account, null before it starts selling. */
   function sellerAccount(workspaceId) {
     const state = sellerState(workspaceId);
@@ -195,7 +302,24 @@ export function createSelling({
       _id: sellerId(workspaceId),
       subject: { type: 'workspace', id: workspaceId },
       displayName: 'Test seller',
+      country: 'US',
+      shape: 'storefront',
       status: SELLER_STATES[state],
+      // Stripe's own view: what the seller was before a pause.
+      stripeStatus: state === 'paused' ? 'active' : SELLER_STATES[state],
+      stripeAccountId: `acct_e2e${sellerId(workspaceId).slice(-8)}`,
+      livemode: false,
+      capabilities: {},
+      requirements: {
+        userDue: state === 'onboarding' ? 1 : 0,
+        stripeDue: 0,
+        pastDue: state === 'payouts_paused' ? 1 : 0,
+        currentlyDue: state === 'onboarding' ? 1 : 0,
+        deadline: null,
+        descriptions: [],
+      },
+      disabledReason: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
       canSell: SELLING_STATES.includes(state),
       abilities: {
         canSell: SELLING_STATES.includes(state),
@@ -207,7 +331,65 @@ export function createSelling({
     };
   }
 
-  function price(amount, currency) {
+  /** An item's file series, named after the item. */
+  const seriesOf = (itemId) => `series-${itemId.slice(-6)}`;
+
+  /**
+   * An item's benefits as its seller reads them (Benefit): what POST
+   * /e2e/item's content says it gives.
+   */
+  function sellerBenefits(itemId, content) {
+    if (content === 'file' || content === 'draft-file')
+      return [
+        {
+          id: 'file',
+          kind: 'file',
+          title: 'Files',
+          seriesId: seriesOf(itemId),
+          updatePolicy: 'latest',
+        },
+      ];
+    if (content === 'link')
+      return [{ id: 'link', kind: 'link', url: 'https://example.com/made-up' }];
+    if (content === 'message')
+      return [{ id: 'message', kind: 'message', text: 'Made-up thanks.' }];
+    return [];
+  }
+
+  /** The release a file item's series holds (ReleaseView). */
+  function releaseOf(entry) {
+    const id = entry.item._id;
+    const published = entry.content === 'file';
+    return {
+      _id: hex24(`release:${id}`),
+      seriesId: seriesOf(id),
+      sellerId: sellerId(entry.workspaceId),
+      version: '1',
+      notes: null,
+      status: published ? 'published' : 'draft',
+      files: [
+        {
+          _id: hex24(`file:${id}`),
+          ...MADE_UP_FILE,
+          scan: 'clean',
+        },
+      ],
+      publishedAt: published ? entry.item.publishedAt : null,
+      createdAt: entry.item.publishedAt,
+      updatedAt: entry.item.updatedAt,
+    };
+  }
+
+  function price(amount, currency, pwyw) {
+    if (pwyw)
+      return {
+        id: `${currency}-pwyw-${pwyw.minimum}-${pwyw.maximum ?? 'any'}`,
+        currency,
+        mode: 'pwyw',
+        minimum: pwyw.minimum,
+        suggested: pwyw.suggested ?? null,
+        maximum: pwyw.maximum ?? null,
+      };
     return amount === 0
       ? { id: `${currency}-free`, currency, mode: 'free' }
       : { id: `${currency}-${amount}`, currency, mode: 'fixed', amount };
@@ -226,7 +408,7 @@ export function createSelling({
       variants: [
         {
           id: 'default',
-          prices: [price(given.amount ?? 1200, currency)],
+          prices: [price(given.amount ?? 1200, currency, given.pwyw)],
           stock: { mode: 'counted', available: given.stock ?? 50 },
           data: {},
         },
@@ -238,10 +420,10 @@ export function createSelling({
       status: 'published',
       publishedAt: at,
       updatedAt: at,
-      benefits: [{ id: 'file', kind: 'file' }],
+      benefits: [{ id: 'file', kind: 'file', title: 'Files' }],
       restricted: false,
     };
-    items.set(id, { workspaceId, state: 'on_sale', item });
+    items.set(id, { workspaceId, state: 'on_sale', content: 'file', item });
     return id;
   }
 
@@ -251,13 +433,28 @@ export function createSelling({
     const variant = item.variants[0];
     if (given.title !== undefined) item.title = given.title;
     if (given.typeKey !== undefined) item.typeKey = given.typeKey;
-    if (given.amount !== undefined || given.currency !== undefined) {
+    if (
+      given.amount !== undefined ||
+      given.currency !== undefined ||
+      given.pwyw !== undefined
+    ) {
       const was = variant.prices[0];
       // A price change retires the old price, as Buildbase does: it is
       // left out of the item and refused at checkout.
       variant.prices = [
-        price(given.amount ?? was.amount ?? 0, given.currency ?? was.currency),
+        price(
+          given.amount ?? was.amount ?? 0,
+          given.currency ?? was.currency,
+          given.pwyw
+        ),
       ];
+    }
+    if (given.content !== undefined) {
+      entry.content = given.content;
+      // Buyers see each benefit's kind and title only.
+      item.benefits = sellerBenefits(item._id, given.content).map(
+        ({ id, kind, title }) => (title ? { id, kind, title } : { id, kind })
+      );
     }
     if (given.stock !== undefined) variant.stock.available = given.stock;
     if (given.state !== undefined) {
@@ -273,8 +470,21 @@ export function createSelling({
     calls.push({ at: iso(), ...entry });
   }
 
-  function newOrder(workspaceId, entry, variant, chosen, quantity, buyer) {
-    const amount = chosen.mode === 'free' ? 0 : chosen.amount;
+  function newOrder(
+    workspaceId,
+    entry,
+    variant,
+    chosen,
+    quantity,
+    buyer,
+    paid
+  ) {
+    const amount =
+      chosen.mode === 'free'
+        ? 0
+        : chosen.mode === 'pwyw'
+          ? paid
+          : chosen.amount;
     const at = now();
     const free = chosen.mode === 'free';
     const subtotal = amount * quantity;
@@ -390,6 +600,17 @@ export function createSelling({
       return refusal(422, 'CHECKOUT_REFUSED', 'The amount does not match', [
         { path: 'amount', code: 'mismatch', message: 'Not the price' },
       ]);
+    // Pay what you want: the buyer's amount, within the price's least and
+    // most, as Buildbase checks it.
+    if (
+      chosen.mode === 'pwyw' &&
+      (!Number.isInteger(body.amount) ||
+        body.amount < chosen.minimum ||
+        (chosen.maximum !== null && body.amount > chosen.maximum))
+    )
+      return refusal(422, 'CHECKOUT_REFUSED', 'The amount is out of range', [
+        { path: 'amount', code: 'out_of_range', message: 'Out of range' },
+      ]);
     if (entry.state === 'sold_out' || variant.stock.available < quantity)
       return refusal(409, 'OUT_OF_STOCK', 'Sold out');
 
@@ -403,7 +624,8 @@ export function createSelling({
       {
         name: body.name,
         email: body.email,
-      }
+      },
+      body.amount
     );
     const token = randomBytes(16).toString('hex');
     orders.set(order._id, {
@@ -452,7 +674,12 @@ export function createSelling({
       if (variant) variant.stock.available += kept.quantity;
     }
     kept.order.updatedAt = at;
-    return paid ? kept.successUrl : kept.cancelUrl;
+    if (!paid) return kept.cancelUrl;
+    // Buildbase adds the order and its token to the return address.
+    const back = new URL(kept.successUrl);
+    back.searchParams.set('order', orderId);
+    back.searchParams.set('token', kept.token);
+    return back.href;
   }
 
   /**
@@ -507,6 +734,8 @@ export function createSelling({
       const given = await read();
       if (given.state !== undefined && !ITEM_STATES.includes(given.state))
         return { status: 400, body: { message: 'Unknown item state' } };
+      if (given.content !== undefined && !ITEM_CONTENTS.includes(given.content))
+        return { status: 400, body: { message: 'Unknown item content' } };
       let entry = isHex24(given.id) ? items.get(given.id) : undefined;
       if (!entry) {
         if (!given.workspaceId)
@@ -616,19 +845,75 @@ export function createSelling({
         status: 200,
         body: {
           ...kept.order,
-          holdings: paid
-            ? [
-                {
-                  itemId: kept.order.lines[0].itemId,
-                  variantId: kept.order.lines[0].variantId,
-                  status: 'active',
-                },
-              ]
-            : [],
+          holdings: paid ? [fileHolding(kept)] : [],
           subscription: null,
         },
       };
     }
+
+    const [, downloadOrg, downloadOrder] =
+      path.match(/^\/api\/v1\/guest\/([^/]+)\/orders\/([^/]+)\/downloads$/) ??
+      [];
+    if (downloadOrder && method === 'POST') {
+      if (!isHex24(downloadOrder)) return invalid('id', 'Not a valid id');
+      const kept = orders.get(downloadOrder);
+      if (
+        downloadOrg !== orgId ||
+        !kept ||
+        headers['x-order-token'] !== kept.token
+      )
+        return refusal(404, 'ORDER_NOT_FOUND', 'No such order');
+      const asked = await read();
+      const holding =
+        kept.order.paymentStatus === 'paid' ? fileHolding(kept) : null;
+      const file = holding?.content.releases[0].files[0];
+      if (
+        !holding ||
+        asked?.grantId !== holding._id ||
+        asked?.fileId !== file?._id
+      )
+        return refusal(404, 'FILE_NOT_FOUND', 'No such file');
+      const link = new URL(`/api/v1/downloads/${orgId}`, host);
+      link.searchParams.set('file', file._id);
+      return {
+        status: 200,
+        body: {
+          url: link.href,
+          expiresAt: new Date(now().getTime() + 5 * 60 * 1000).toISOString(),
+        },
+      };
+    }
+
+    const [, invoiceOrg, invoiceOrder] =
+      path.match(
+        /^\/api\/v1\/guest\/([^/]+)\/orders\/([^/]+)\/invoice\.pdf$/
+      ) ?? [];
+    if (invoiceOrder && method === 'GET') {
+      if (!isHex24(invoiceOrder)) return invalid('id', 'Not a valid id');
+      const kept = orders.get(invoiceOrder);
+      if (
+        invoiceOrg !== orgId ||
+        !kept ||
+        headers['x-order-token'] !== kept.token ||
+        kept.order.paymentStatus !== 'paid'
+      )
+        return {
+          status: 404,
+          body: { success: false, message: 'No such order' },
+        };
+      // Issued on the first download and kept on the order.
+      kept.order.invoice ??= {
+        number: `INV-${kept.order._id.slice(-6).toUpperCase()}`,
+        issuedAt: iso(),
+      };
+      return {
+        status: 200,
+        type: 'application/pdf',
+        body: MADE_UP_INVOICE_PDF,
+      };
+    }
+    if (method === 'GET' && path === `/api/v1/downloads/${orgId}`)
+      return { status: 200, body: { file: MADE_UP_FILE.name } };
 
     const [, sellingWorkspace] =
       path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/selling$/) ?? [];
@@ -645,6 +930,208 @@ export function createSelling({
             shape,
             feeRule: MADE_UP_FEE_RULES[feeRules.get(sellingWorkspace) ?? 'now'],
           },
+        },
+      };
+    }
+
+    const [, ownWorkspace, ownItem] =
+      path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/items\/([^/]+)$/) ??
+      [];
+    if (ownWorkspace && method === 'GET') {
+      reads.push({ at: iso(), kind: 'contents', workspaceId: ownWorkspace });
+      const refused = member?.(ownWorkspace);
+      if (refused) return refused;
+      if (!isHex24(ownItem)) return invalid('id', 'Not a valid id');
+      const entry = items.get(ownItem);
+      if (!entry || entry.workspaceId !== ownWorkspace)
+        return refusal(404, 'ITEM_NOT_FOUND', 'No such item');
+      // A seller reads its own item without the buyer-only `restricted`.
+      const item = { ...entry.item };
+      delete item.restricted;
+      return {
+        status: 200,
+        body: {
+          ...item,
+          status: entry.state === 'removed' ? 'archived' : item.status,
+          benefits: sellerBenefits(item._id, entry.content),
+          problems: [],
+          createdAt: item.publishedAt,
+        },
+      };
+    }
+
+    const [, releasesWorkspace] =
+      path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/releases$/) ?? [];
+    if (releasesWorkspace && method === 'GET') {
+      reads.push({
+        at: iso(),
+        kind: 'releases',
+        workspaceId: releasesWorkspace,
+      });
+      const refused = member?.(releasesWorkspace);
+      if (refused) return refused;
+      const seriesId = params.get('seriesId');
+      const status = params.get('status');
+      const limit = Number(params.get('limit') ?? 20);
+      const all = [...items.values()]
+        .filter(
+          (entry) =>
+            entry.workspaceId === releasesWorkspace &&
+            (entry.content === 'file' || entry.content === 'draft-file')
+        )
+        .map(releaseOf)
+        .filter(
+          (release) =>
+            (!seriesId || release.seriesId === seriesId) &&
+            (!status || release.status === status)
+        )
+        .reverse();
+      const docs = all.slice(0, limit);
+      return {
+        status: 200,
+        body: {
+          docs,
+          totalDocs: all.length,
+          page: 1,
+          limit,
+          hasNextPage: all.length > docs.length,
+        },
+      };
+    }
+
+    const [, itemsWorkspace] =
+      path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/items$/) ?? [];
+    if (itemsWorkspace && method === 'GET') {
+      reads.push({ at: iso(), kind: 'items', workspaceId: itemsWorkspace });
+      const refused = member?.(itemsWorkspace);
+      if (refused) return refused;
+      const status = params.get('status');
+      const docs = [...items.values()]
+        .filter(
+          (entry) =>
+            entry.workspaceId === itemsWorkspace &&
+            entry.state !== 'removed' &&
+            (!status || entry.item.status === status)
+        )
+        .map((entry) => entry.item)
+        .reverse();
+      const count = (one) => docs.filter((item) => item.status === one).length;
+      return {
+        status: 200,
+        body: {
+          docs,
+          counts: {
+            archived: 0,
+            draft: count('draft'),
+            pending_review: 0,
+            published: count('published'),
+            rejected: 0,
+            unlisted: count('unlisted'),
+          },
+          hasNextPage: false,
+          hasPrevPage: false,
+          limit: Number(params.get('limit') ?? 20),
+          nextPage: null,
+          page: 1,
+          pagingCounter: 1,
+          prevPage: null,
+          totalDocs: docs.length,
+          totalPages: 1,
+        },
+      };
+    }
+
+    const [, salesWorkspace] =
+      path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/sales$/) ?? [];
+    if (salesWorkspace && method === 'GET') {
+      const refused = member?.(salesWorkspace);
+      if (refused) return refused;
+      const limit = Number(params.get('limit') ?? 20);
+      const page = Number(params.get('page') ?? 1);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100)
+        return invalid('limit', 'limit must be 1 to 100');
+      if (!Number.isInteger(page) || page < 1 || page > 10000)
+        return invalid('page', 'page must be 1 to 10000');
+      const status = params.get('paymentStatus');
+      const percentBps = (
+        MADE_UP_FEE_RULES[feeRules.get(salesWorkspace) ?? 'now'] ??
+        MADE_UP_FEE_RULES.now
+      ).percentBps;
+      const all = [...orders.values()]
+        .filter(
+          (kept) =>
+            kept.workspaceId === salesWorkspace &&
+            (!status || kept.order.paymentStatus === status)
+        )
+        .reverse()
+        .map((kept) => {
+          const appFee = Math.round((kept.order.total * percentBps) / 10000);
+          return {
+            ...kept.order,
+            appFee,
+            sellerAmount: kept.order.total - appFee,
+          };
+        });
+      const docs = all.slice((page - 1) * limit, page * limit);
+      const totalPages = Math.max(Math.ceil(all.length / limit), 1);
+      return {
+        status: 200,
+        body: {
+          docs,
+          hasNextPage: page < totalPages,
+          hasPrevPage: page > 1,
+          limit,
+          nextPage: page < totalPages ? page + 1 : null,
+          page,
+          pagingCounter: (page - 1) * limit + 1,
+          prevPage: page > 1 ? page - 1 : null,
+          totalDocs: all.length,
+          totalPages,
+        },
+      };
+    }
+
+    // A doc by its path (docs.path.get), as Start selling reads the Seller
+    // terms (#187): only `legal/seller-terms`, only with the org's key.
+    if (path === '/api/docs/path' && method === 'GET') {
+      const token = (headers.authorization ?? '').replace(/^Bearer /, '');
+      if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
+      if (params.get('path') !== 'legal/seller-terms')
+        return refusal(404, 'DOC_NOT_FOUND', 'No such doc');
+      return {
+        status: 200,
+        body: {
+          success: true,
+          data: {
+            path: 'legal/seller-terms',
+            title: 'Seller terms',
+            content: MADE_UP_SELLER_TERMS,
+            published: true,
+            archived: false,
+          },
+        },
+      };
+    }
+
+    // An org API key exchanged for a session (token.exchange.create), as
+    // the sites Worker does to read items for /buy (#190). Only the org's
+    // own key: anything else is refused, as Buildbase does.
+    if (path === '/api/v1/public/token/exchange' && method === 'POST') {
+      const given = await read();
+      const token =
+        typeof given?.token === 'string'
+          ? given.token.replace(/^Bearer /, '')
+          : '';
+      if (!token || token.length < 3)
+        return invalid('token', 'token is required');
+      if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
+      return {
+        status: 200,
+        body: {
+          expiresIn: 3600,
+          orgId,
+          sessionId: `bb-exchanged-${randomBytes(8).toString('hex')}`,
+          userId: '0000000000000000000a0e2e',
         },
       };
     }

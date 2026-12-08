@@ -5,6 +5,7 @@ import {
   type BlockSize,
   fitLayout,
   limitsFor,
+  type GridRowMode,
   type PageLayouts,
 } from '@levuche/ui';
 import {
@@ -82,7 +83,10 @@ const SIZE_KEYS: Record<string, Nudge> = {
 export function placesOn(
   sections: readonly ArrangeSection[],
   layouts: PageLayouts,
-  screen: ArrangeScreen
+  screen: ArrangeScreen,
+  // The page's rows (Design): with even rows a short card can be one row
+  // on a tablet (ui#281).
+  rows: GridRowMode = 'auto'
 ): Place[] {
   const specs = sections.map(({ id, kind, side, size }) => ({
     i: id,
@@ -92,7 +96,7 @@ export function placesOn(
   }));
   const saved = layouts[screen];
   return saved
-    ? fitLayout(saved, specs, screen)
+    ? fitLayout(saved, specs, screen, rows)
     : (besideLayouts(specs)[screen] ?? []);
 }
 
@@ -113,7 +117,8 @@ export function placeAdded(
   sections: readonly ArrangeSection[],
   layouts: PageLayouts,
   screen: ArrangeScreen,
-  added: ReadonlyMap<string, AddedSection>
+  added: ReadonlyMap<string, AddedSection>,
+  rows: GridRowMode = 'auto'
 ): Place[] | null {
   const saved = layouts[screen];
   if (!saved) return null;
@@ -123,7 +128,7 @@ export function placeAdded(
   );
   if (fresh.length === 0) return null;
   // The grid puts each new one at the bottom, at its usual size.
-  let places = placesOn(sections, layouts, screen);
+  let places = placesOn(sections, layouts, screen, rows);
   for (const section of fresh) {
     const { after, copy } = added.get(section.id) as AddedSection;
     const usual = places.find((item) => item.i === section.id);
@@ -132,7 +137,8 @@ export function placeAdded(
     const { minW, maxW, minH, maxH } = limitsFor(
       section.kind,
       screen,
-      section.size
+      section.size,
+      rows
     );
     const size = original
       ? {
@@ -172,6 +178,7 @@ export function ArrangeBoard({
   onChange,
   onDone,
   pageWidth,
+  rows = 'auto',
 }: {
   sections: readonly ArrangeSection[];
   layouts: PageLayouts;
@@ -181,6 +188,8 @@ export function ArrangeBoard({
   onDone: () => void;
   /** The page's width in px (Design), to say when a computer's arrangement can't show. */
   pageWidth?: number;
+  /** The page's rows (Design), for each section's smallest height. */
+  rows?: GridRowMode;
 }) {
   const id = useId();
   const board = useRef<HTMLDivElement>(null);
@@ -197,11 +206,11 @@ export function ArrangeBoard({
   });
 
   const saved = layouts[screen] ? (layouts[screen] as Place[]) : null;
-  const places = dragged ?? placesOn(sections, layouts, screen);
+  const places = dragged ?? placesOn(sections, layouts, screen, rows);
   const named = new Map(sections.map((section) => [section.id, section]));
   const limits = (sectionId: string) => {
     const section = named.get(sectionId);
-    return limitsFor(section?.kind ?? 'card', screen, section?.size);
+    return limitsFor(section?.kind ?? 'card', screen, section?.size, rows);
   };
   const steps = history[screen];
 
@@ -328,7 +337,7 @@ export function ArrangeBoard({
     let changed = false;
     for (const on of ['tablet', 'desktop'] as const) {
       const next = profileOnTop(specs, on);
-      const was = placesOn(sections, layouts, on);
+      const was = placesOn(sections, layouts, on, rows);
       if (samePlaces(next, was)) continue;
       changed = true;
       const before = layouts[on] ? (layouts[on] as Place[]) : null;
@@ -367,7 +376,7 @@ export function ArrangeBoard({
     if (keep(next)) tell(chosen, next);
   };
 
-  const rows = Math.max(
+  const boardRows = Math.max(
     8,
     places.reduce((bottom, item) => Math.max(bottom, item.y + item.h), 0) + 2
   );
@@ -493,7 +502,7 @@ export function ArrangeBoard({
         className="relative grid grid-cols-10"
         style={{
           gap: GAP,
-          gridTemplateRows: `repeat(${rows}, ${ROW}px)`,
+          gridTemplateRows: `repeat(${boardRows}, ${ROW}px)`,
         }}
       >
         {sections.map((section) => {

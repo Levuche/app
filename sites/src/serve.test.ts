@@ -77,13 +77,22 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     form,
     refresh,
     states,
+    sales,
     badge,
   }) {
     renderer.drawn += 1;
     const sent = form
       ? ` form=${form.blockId}:${form.status}${form.problems ? ` problems=${JSON.stringify(form.problems)}` : ''}${form.values ? ` values=${JSON.stringify(form.values)}` : ''}`
       : '';
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${badge === false ? ' nobadge' : ''}`;
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${badge === false ? ' nobadge' : ''}`;
+  },
+  buy({ site, view }) {
+    renderer.drawn += 1;
+    return `buy ${site.handle} ${JSON.stringify(view)}`;
+  },
+  order({ site, url, order, consent, policies, fileNote }) {
+    renderer.drawn += 1;
+    return `order ${site?.handle ?? '-'} ${JSON.stringify({ url, order, consent, footer: policies.length, fileNote })}`;
   },
   policy({ site, policy, noindex, policies, badge }) {
     renderer.drawn += 1;
@@ -482,6 +491,8 @@ test('when answering fails, the visitor gets the error page', async () => {
   const broken: Renderer = {
     page: () => '',
     policy: () => '',
+    buy: () => '',
+    order: () => '',
     share: async () => new ArrayBuffer(0),
     picture: async () => null,
     intro: () => '',
@@ -2238,9 +2249,827 @@ test('the page takes fonts from the app only, and nothing else changes', () => {
   // An address that isn't one leaves fonts blocked, as before.
   for (const app of ['', 'not an address', 'javascript:alert(1)'])
     assert.equal(policy(app), SECURITY_HEADERS['Content-Security-Policy']);
+  // Only an app on this computer over http drops the https upgrade, which
+  // Safari would apply to the page's own links and forms.
+  assert.doesNotMatch(policy('http://localhost:3100'), /upgrade-insecure/);
+  assert.match(
+    policy('http://localhost:3100'),
+    /font-src http:\/\/localhost:3100/
+  );
+  for (const app of ['https://localhost:3100', 'http://app.levuche.com'])
+    assert.match(policy(app), /; upgrade-insecure-requests$/);
   const fonts = securityHeaders('https://app.levuche.com');
   for (const name of Object.keys(SECURITY_HEADERS))
     if (name !== 'Content-Security-Policy')
       assert.equal(fonts[name], SECURITY_HEADERS[name], name);
   assert.equal(Object.keys(fonts).length, Object.keys(SECURITY_HEADERS).length);
+});
+
+// The buy page (#190): a published selling section with a Put on sale
+// press, read against a stand-in Buildbase (fetch is swapped while each
+// test runs).
+const ITEM_ID = '0000000000000000000000b1';
+
+async function sellingSite(handle: string) {
+  const store = siteStore(env.DB, { workspaceId: `ws-${handle}` });
+  const site = await store.create(handle, [
+    ...starterBlocks(handle),
+    {
+      type: 'featured-pack',
+      props: {
+        title: 'Wallpapers',
+        sell: { itemId: ITEM_ID, variantId: 'default', priceId: 'p1' },
+      },
+    },
+  ]);
+  assert.ok(site);
+  const row = await env.DB.prepare(
+    `SELECT b.id FROM blocks b JOIN pages p ON p.id = b.page_id
+     WHERE p.site_id = ?1 AND b.type = 'featured-pack'`
+  )
+    .bind(site.id)
+    .first<{ id: string }>();
+  assert.ok(row);
+  const confirmation = crypto.randomUUID();
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO sale_confirmations (id, site_id, block_id, item_id,
+       variant_id, price_id, amount, currency, type_key, fee_rule_hash,
+       terms_version, user_id)
+       VALUES (?1, ?2, ?3, ?4, 'default', 'p1', 1200, 'usd', 'download',
+       ?5, 't1', 'user-1')`
+    ).bind(confirmation, site.id, row.id, ITEM_ID, 'a'.repeat(64)),
+    env.DB.prepare('UPDATE sites SET selling_allowed = 1 WHERE id = ?1').bind(
+      site.id
+    ),
+  ]);
+  assert.equal(
+    await store.publish(site.id, 'user-1', null, undefined, [confirmation]),
+    1
+  );
+  return { store, site, blockId: row.id };
+}
+
+/** Buildbase as the buy page asks it: what it answers, and every call. */
+function standInBuildbase() {
+  const calls: { path: string; body: unknown }[] = [];
+  const now = {
+    amount: 1200,
+    stock: 5 as number | null,
+    checkout: (): { status: number; body: unknown } => ({
+      status: 200,
+      body: {
+        order: { _id: 'o1' },
+        url: 'https://checkout.stripe.com/c/pay/cs_test_1',
+        token: 'tok',
+      },
+    }),
+  };
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const body = init?.body ? JSON.parse(String(init.body)) : null;
+    calls.push({ path: url.pathname, body });
+    const json = (status: number, value: unknown) =>
+      new Response(JSON.stringify(value), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    if (url.pathname === '/api/v1/public/token/exchange')
+      return json(200, { sessionId: 's1', expiresIn: 3600 });
+    if (url.pathname === `/api/v1/public/items/${ITEM_ID}`)
+      return json(200, {
+        _id: ITEM_ID,
+        title: 'Wallpapers',
+        typeKey: 'download',
+        status: 'published',
+        seller: {
+          subject: { type: 'workspace', id: 'ws' },
+          displayName: 'Sam',
+        },
+        refundPolicy: 'Within 14 days.',
+        variants: [
+          {
+            id: 'default',
+            prices: [
+              { id: 'p1', currency: 'usd', mode: 'fixed', amount: now.amount },
+            ],
+            stock:
+              now.stock === null
+                ? { mode: 'unlimited' }
+                : { mode: 'counted', available: now.stock },
+          },
+        ],
+      });
+    if (url.pathname === `/api/v1/guest/org1/items/${ITEM_ID}/checkout`) {
+      const answer = now.checkout();
+      return json(answer.status, answer.body);
+    }
+    return json(404, { code: 'NOT_FOUND' });
+  }) as typeof fetch;
+  return {
+    calls,
+    now,
+    checkouts: () => calls.filter((one) => one.path.endsWith('/checkout')),
+    restore: () => {
+      globalThis.fetch = real;
+    },
+  };
+}
+
+const buyEnv = (): SitesEnv => ({
+  ...env,
+  SELLING: 'on',
+  BUILDBASE_API_TOKEN: 'org1:secret',
+  BUILDBASE_SERVER_URL: 'https://bb.test',
+  CHECKOUT_HOSTS: 'checkout.stripe.com',
+  BUY_ITEM_CACHE_SECONDS: '0',
+});
+
+const killSwitch = (on: boolean) =>
+  env.DB.prepare(`UPDATE ops_flags SET value = ?1 WHERE name = 'selling'`)
+    .bind(on ? 1 : 0)
+    .run();
+
+const buyView = async (response: Response) => {
+  const text = await response.text();
+  assert.match(text, /^buy /);
+  return JSON.parse(text.replace(/^buy \S+ /, '')) as {
+    state: string;
+    price: { amount: number } | null;
+    seller: string;
+    action: string;
+    invalid?: { email?: boolean };
+  };
+};
+
+const press = (
+  address: string,
+  fields: Record<string, string>,
+  origin = new URL(address).origin
+) =>
+  serve(
+    new Request(address, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Origin: origin,
+      },
+      body: new URLSearchParams(fields).toString(),
+    }),
+    buyEnv(),
+    renderer
+  );
+
+test('a published section on sale has a buy page, never kept (#190)', async () => {
+  const { blockId } = await sellingSite('buysam');
+  const bb = standInBuildbase();
+  await killSwitch(true);
+  try {
+    const at = `https://buysam.levuche.page/buy/${blockId}`;
+    const response = await serve(new Request(at), buyEnv(), renderer);
+    assert.equal(response.status, 200);
+    const view = await buyView(response);
+    assert.equal(view.state, 'open');
+    assert.equal(view.price?.amount, 1200);
+    assert.equal(view.seller, 'Sam');
+    assert.equal(view.action, `/buy/${blockId}`);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.equal(response.headers.get('Referrer-Policy'), 'same-origin');
+    assert.match(response.headers.get('X-Robots-Tag') ?? '', /noindex/);
+    assert.match(
+      response.headers.get('Content-Security-Policy') ?? '',
+      /form-action 'self' https:\/\/checkout\.stripe\.com;/
+    );
+
+    // The live page draws the section on sale, linking to its buy page.
+    const live = await serve(
+      new Request('https://buysam.levuche.page/'),
+      buyEnv(),
+      renderer
+    );
+    const page = await live.text();
+    assert.match(page, new RegExp(`"buyHref":"/buy/${blockId}"`));
+    assert.match(page, /"amount":1200/);
+    // Every other page keeps posting only to itself.
+    assert.match(
+      live.headers.get('Content-Security-Policy') ?? '',
+      /form-action 'self';/
+    );
+
+    // A section only in the draft, or not selling, has no buy page.
+    assert.equal(
+      (
+        await serve(
+          new Request('https://buysam.levuche.page/buy/nope'),
+          buyEnv(),
+          renderer
+        )
+      ).status,
+      404
+    );
+    assert.equal(bb.checkouts().length, 0);
+  } finally {
+    bb.restore();
+    await killSwitch(false);
+  }
+});
+
+test('the press starts a checkout at the confirmed price only (#190)', async () => {
+  const { blockId } = await sellingSite('buypress');
+  const bb = standInBuildbase();
+  await killSwitch(true);
+  try {
+    const at = `https://buypress.levuche.page/buy/${blockId}`;
+    // A price or item in the form is never read.
+    const sent = await press(at, {
+      name: ' Asha ',
+      email: 'asha@example.com',
+      amount: '1',
+      priceId: 'cheap',
+      itemId: 'other',
+    });
+    assert.equal(sent.status, 303);
+    assert.equal(
+      sent.headers.get('Location'),
+      'https://checkout.stripe.com/c/pay/cs_test_1'
+    );
+    assert.equal(sent.headers.get('Referrer-Policy'), 'same-origin');
+    assert.deepEqual(bb.checkouts()[0].body, {
+      variantId: 'default',
+      priceId: 'p1',
+      quantity: 1,
+      amount: 1200,
+      successUrl: 'https://buypress.levuche.page/order',
+      cancelUrl: at,
+      name: 'Asha',
+      email: 'asha@example.com',
+    });
+
+    // A press from another site starts nothing.
+    const other = await press(
+      at,
+      { name: 'A', email: 'a@example.com' },
+      'https://evil.example'
+    );
+    assert.equal(other.status, 403);
+
+    // A bad email is drawn again, with nothing sent.
+    const bad = await press(at, { name: 'Asha', email: 'nope' });
+    assert.equal(bad.status, 422);
+    assert.equal((await buyView(bad)).invalid?.email, true);
+    assert.equal(bb.checkouts().length, 1);
+
+    // The price changed at Buildbase: not on sale, and no checkout starts.
+    bb.now.amount = 1500;
+    const moved = await serve(new Request(at), buyEnv(), renderer);
+    assert.equal((await buyView(moved)).state, 'not-on-sale');
+    const pressed = await press(at, { name: 'A', email: 'a@example.com' });
+    assert.equal((await buyView(pressed)).state, 'not-on-sale');
+    assert.equal(bb.checkouts().length, 1);
+    bb.now.amount = 1200;
+
+    // Sold out.
+    bb.now.stock = 0;
+    assert.equal(
+      (await buyView(await serve(new Request(at), buyEnv(), renderer))).state,
+      'sold-out'
+    );
+    bb.now.stock = null;
+
+    // Buildbase's refusals, as the buyer's state.
+    const refusedAs = async (status: number, body: unknown) => {
+      bb.now.checkout = () => ({ status, body });
+      return (
+        await buyView(await press(at, { name: 'A', email: 'a@example.com' }))
+      ).state;
+    };
+    assert.equal(
+      await refusedAs(409, { code: 'SELLER_CANNOT_SELL' }),
+      'not-taking-orders'
+    );
+    assert.equal(await refusedAs(409, { code: 'BUY_OWN_ITEM' }), 'own-product');
+    assert.equal(
+      await refusedAs(429, { code: 'GUEST_CHECKOUT_LIMITED' }),
+      'busy'
+    );
+    assert.equal(
+      await refusedAs(422, {
+        code: 'CHECKOUT_REFUSED',
+        problems: [{ code: 'buyer_country_outside', path: 'buyerCountry' }],
+      }),
+      'not-sold-here'
+    );
+    // A checkout address on a host it may not send buyers to.
+    assert.equal(
+      await refusedAs(200, {
+        order: { _id: 'o' },
+        url: 'https://evil.example/pay',
+        token: 't',
+      }),
+      'not-taking-orders'
+    );
+  } finally {
+    bb.restore();
+    await killSwitch(false);
+  }
+});
+
+test('with selling switched off, the buy page asks Buildbase nothing (#190)', async () => {
+  const { blockId } = await sellingSite('buyoff');
+  const bb = standInBuildbase();
+  try {
+    const at = `https://buyoff.levuche.page/buy/${blockId}`;
+    // The kill switch is off.
+    assert.equal(
+      (await buyView(await serve(new Request(at), buyEnv(), renderer))).state,
+      'not-taking-orders'
+    );
+    const pressed = await press(at, { name: 'A', email: 'a@example.com' });
+    assert.equal((await buyView(pressed)).state, 'not-taking-orders');
+    // On, but with no checkout host to send a buyer to.
+    await killSwitch(true);
+    const noHosts = { ...buyEnv(), CHECKOUT_HOSTS: '' };
+    assert.equal(
+      (await buyView(await serve(new Request(at), noHosts, renderer))).state,
+      'not-taking-orders'
+    );
+    assert.equal(bb.calls.length, 0);
+  } finally {
+    await killSwitch(false);
+    bb.restore();
+  }
+});
+
+const ORDER_ID = 'a'.repeat(24);
+const ORDER_TOKEN = 'tok_'.padEnd(32, 'x');
+const GRANT_ID = 'b'.repeat(24);
+const FILE_ID = 'c'.repeat(24);
+
+/**
+ * Buildbase as the order page asks it (#191): one guest order, read by its
+ * token, and a download link for one of its files. MADE UP throughout.
+ */
+function standInOrders(workspaceId: string) {
+  const calls: { method: string; path: string; token: string | null }[] = [];
+  const now = {
+    status: 200,
+    order: (): Record<string, unknown> => ({
+      _id: ORDER_ID,
+      checkout: 'complete',
+      paymentStatus: 'paid',
+      buyer: { type: 'guest', id: null, email: 'buyer@example.com' },
+      seller: {
+        id: 'e'.repeat(24),
+        subject: { type: 'workspace', id: workspaceId },
+        displayName: 'Sam',
+      },
+      currency: 'USD',
+      total: 1200,
+      refunded: 0,
+      dispute: null,
+      lines: [{ itemId: ITEM_ID, itemTitle: 'Wallpapers' }],
+      holdings: [
+        {
+          _id: GRANT_ID,
+          kind: 'file',
+          state: 'available',
+          title: 'Files',
+          content: {
+            releases: [
+              {
+                version: '1',
+                publishedAt: '2026-01-01T00:00:00Z',
+                files: [{ _id: FILE_ID, name: 'wallpapers.zip' }],
+              },
+            ],
+          },
+        },
+      ],
+    }),
+    download: 'https://bb.test/api/v1/downloads/org1?t=five-minutes',
+    /** The invoice Buildbase gives, or null for none. MADE UP. */
+    invoice: '%PDF-1.4\n%%EOF\n' as string | null,
+    /** Buildbase's refusal of a download, when set. */
+    refusal: null as null | { status: number; code: string },
+  };
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const token = new Headers(init?.headers).get('x-order-token');
+    calls.push({ method: init?.method ?? 'GET', path: url.pathname, token });
+    const json = (status: number, value: unknown) =>
+      new Response(JSON.stringify(value), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    if (token !== ORDER_TOKEN) return json(404, { code: 'ORDER_NOT_FOUND' });
+    if (url.pathname === `/api/v1/guest/org1/orders/${ORDER_ID}`)
+      return now.status === 200
+        ? json(200, now.order())
+        : json(now.status, { code: 'NO' });
+    if (url.pathname === `/api/v1/guest/org1/orders/${ORDER_ID}/invoice.pdf`)
+      return now.invoice === null
+        ? json(404, { success: false, message: 'No invoice' })
+        : new Response(now.invoice, {
+            status: 200,
+            headers: { 'Content-Type': 'application/pdf' },
+          });
+    if (url.pathname === `/api/v1/guest/org1/orders/${ORDER_ID}/downloads`)
+      return now.refusal
+        ? json(now.refusal.status, { code: now.refusal.code })
+        : json(200, { url: now.download, expiresAt: '2026-01-01' });
+    return json(404, { code: 'NOT_FOUND' });
+  }) as typeof fetch;
+  return {
+    calls,
+    now,
+    restore: () => {
+      globalThis.fetch = real;
+    },
+  };
+}
+
+const orderQuery = (token = ORDER_TOKEN) => `?order=${ORDER_ID}&token=${token}`;
+
+const orderOf = async (response: Response) => {
+  const text = await response.text();
+  assert.match(text, /^order /);
+  return JSON.parse(text.replace(/^order \S+ /, '')) as {
+    url: string;
+    order: {
+      standing: string;
+      files: { name: string }[];
+      seller: string;
+    } | null;
+    consent: boolean;
+    footer: number;
+    fileNote?: string;
+  };
+};
+
+test('the order page reads the order by its token, drawn for one buyer (#191)', async () => {
+  await sellingSite('ordersam');
+  const bb = standInOrders('ws-ordersam');
+  try {
+    const at = `https://ordersam.levuche.page/order${orderQuery()}`;
+    const response = await serve(new Request(at), buyEnv(), renderer);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.equal(response.headers.get('Referrer-Policy'), 'no-referrer');
+    assert.match(response.headers.get('X-Robots-Tag') ?? '', /noindex/);
+    // It posts only to itself (the download), runs no script and can't be
+    // framed (#357).
+    const policy = response.headers.get('Content-Security-Policy') ?? '';
+    assert.match(policy, /form-action 'self';/);
+    assert.match(policy, /frame-ancestors 'none'/);
+    assert.doesNotMatch(policy, /script-src/);
+    assert.equal(response.headers.get('Refresh'), null);
+    const drawn = await orderOf(response);
+    assert.equal(drawn.url, 'https://ordersam.levuche.page/order');
+    assert.equal(drawn.order?.standing, 'paid');
+    assert.equal(drawn.order?.seller, 'Sam');
+    assert.deepEqual(
+      drawn.order?.files.map((one) => one.name),
+      ['wallpapers.zip']
+    );
+    assert.equal(drawn.consent, false);
+    // The token went in a header, never in Buildbase's address.
+    assert.equal(bb.calls[0].token, ORDER_TOKEN);
+    assert.equal(bb.calls[0].path, `/api/v1/guest/org1/orders/${ORDER_ID}`);
+
+    // A wrong token, or no order at all, is no order: Buildbase is asked
+    // only when the link could be one.
+    const wrong = await serve(
+      new Request(
+        `https://ordersam.levuche.page/order${orderQuery('nope-nope-nope')}`
+      ),
+      buyEnv(),
+      renderer
+    );
+    assert.equal(wrong.status, 404);
+    assert.equal((await orderOf(wrong)).order, null);
+    const asked = bb.calls.length;
+    const bare = await serve(
+      new Request('https://ordersam.levuche.page/order'),
+      buyEnv(),
+      renderer
+    );
+    assert.equal(bare.status, 404);
+    assert.equal(bb.calls.length, asked);
+
+    // Still being paid: the page reloads itself.
+    const paid = bb.now.order;
+    bb.now.order = () => ({
+      ...paid(),
+      checkout: 'open',
+      paymentStatus: 'unpaid',
+    });
+    const waiting = await serve(new Request(at), buyEnv(), renderer);
+    assert.equal(waiting.headers.get('Refresh'), '3');
+    const shown = await orderOf(waiting);
+    assert.equal(shown.order?.standing, 'confirming');
+    assert.deepEqual(shown.order?.files, []);
+  } finally {
+    bb.restore();
+  }
+});
+
+test('an order another seller sold is no order on this page (#191)', async () => {
+  await sellingSite('orderother');
+  const bb = standInOrders('ws-someone-else');
+  try {
+    const response = await serve(
+      new Request(`https://orderother.levuche.page/order${orderQuery()}`),
+      buyEnv(),
+      renderer
+    );
+    assert.equal(response.status, 404);
+    assert.equal((await orderOf(response)).order, null);
+    // Nor its files.
+    const file = await serve(
+      new Request(
+        `https://orderother.levuche.page/order/file${orderQuery()}&grant=${GRANT_ID}&file=${FILE_ID}`
+      ),
+      buyEnv(),
+      renderer
+    );
+    assert.equal(file.status, 404);
+    assert.ok(!bb.calls.some((one) => one.path.endsWith('/downloads')));
+  } finally {
+    bb.restore();
+  }
+});
+
+test('a download goes on to Buildbase’s five-minute link, and nowhere else (#191)', async () => {
+  await sellingSite('orderfile');
+  const bb = standInOrders('ws-orderfile');
+  try {
+    const at = (file = FILE_ID) =>
+      new Request(
+        `https://orderfile.levuche.page/order/file${orderQuery()}&grant=${GRANT_ID}&file=${file}`
+      );
+    const response = await serve(at(), buyEnv(), renderer);
+    assert.equal(response.status, 303);
+    assert.equal(response.headers.get('Location'), bb.now.download);
+    assert.equal(response.headers.get('Referrer-Policy'), 'no-referrer');
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    const posted = bb.calls.find((one) => one.path.endsWith('/downloads'));
+    assert.equal(posted?.method, 'POST');
+    assert.equal(posted?.token, ORDER_TOKEN);
+
+    // A file the order doesn't give asks Buildbase for nothing.
+    const before = bb.calls.length;
+    assert.equal(
+      (await serve(at('d'.repeat(24)), buyEnv(), renderer)).status,
+      404
+    );
+    assert.ok(
+      !bb.calls.slice(before).some((one) => one.path.endsWith('/downloads'))
+    );
+
+    // A link that isn't Buildbase's own download address isn't followed.
+    bb.now.download = 'https://evil.example/api/v1/downloads/x';
+    assert.equal((await serve(at(), buyEnv(), renderer)).status, 404);
+  } finally {
+    bb.restore();
+  }
+});
+
+test('a download comes from the order page only, counted, and its refusals are said (#357)', async () => {
+  await sellingSite('orderguard');
+  const bb = standInOrders('ws-orderguard');
+  const downloads = () =>
+    bb.calls.filter((one) => one.path.endsWith('/downloads')).length;
+  try {
+    const at = (headers: Record<string, string> = {}, token = ORDER_TOKEN) =>
+      new Request(
+        `https://orderguard.levuche.page/order/file${orderQuery(token)}&grant=${GRANT_ID}&file=${FILE_ID}`,
+        { headers: { 'CF-Connecting-IP': '203.0.113.9', ...headers } }
+      );
+
+    // Sent from another site, by the browser's word or its Origin: refused
+    // before Buildbase is asked anything.
+    for (const headers of [
+      { 'Sec-Fetch-Site': 'cross-site' },
+      { Origin: 'https://evil.example' },
+    ] as Record<string, string>[]) {
+      const refused = await serve(at(headers), buyEnv(), renderer);
+      assert.equal(refused.status, 403);
+      assert.equal(refused.headers.get('Cache-Control'), 'no-store');
+    }
+    assert.equal(bb.calls.length, 0);
+
+    // From the order page itself, or opened from the receipt: given.
+    for (const headers of [
+      { 'Sec-Fetch-Site': 'same-origin' },
+      { 'Sec-Fetch-Site': 'none' },
+      { Origin: 'https://orderguard.levuche.page' },
+    ] as Record<string, string>[])
+      assert.equal((await serve(at(headers), buyEnv(), renderer)).status, 303);
+
+    // A wrong token makes no downloads call.
+    const before = downloads();
+    assert.equal(
+      (await serve(at({}, 'nope-nope-nope'), buyEnv(), renderer)).status,
+      404
+    );
+    assert.equal(downloads(), before);
+
+    // Too many from one visitor: counted per page and address, before any
+    // read.
+    const keys: string[] = [];
+    const limited = {
+      ...buyEnv(),
+      DOWNLOAD_LIMITER: {
+        limit: async ({ key }: { key: string }) => {
+          keys.push(key);
+          return { success: false };
+        },
+      },
+    };
+    const asked = bb.calls.length;
+    const slow = await serve(at(), limited, renderer);
+    assert.equal(slow.status, 429);
+    assert.equal(slow.headers.get('Retry-After'), '60');
+    assert.equal(bb.calls.length, asked);
+    assert.match(keys[0], /:203\.0\.113\.9$/);
+
+    // Every download used, or the file gone: the order page says so, with
+    // the order still there.
+    bb.now.refusal = { status: 403, code: 'DOWNLOAD_LIMIT_REACHED' };
+    const usedUp = await serve(at(), buyEnv(), renderer);
+    assert.equal(usedUp.status, 403);
+    const shown = await orderOf(usedUp);
+    assert.equal(shown.fileNote, 'used-up');
+    assert.equal(shown.order?.standing, 'paid');
+    bb.now.refusal = { status: 404, code: 'FILE_NOT_FOUND' };
+    const gone = await serve(at(), buyEnv(), renderer);
+    assert.equal(gone.status, 410);
+    assert.equal((await orderOf(gone)).fileNote, 'gone');
+    // Any other refusal finds no order.
+    bb.now.refusal = { status: 404, code: 'ORDER_NOT_FOUND' };
+    const none = await serve(at(), buyEnv(), renderer);
+    assert.equal(none.status, 404);
+    assert.equal((await orderOf(none)).order, null);
+  } finally {
+    bb.restore();
+  }
+});
+
+test('the invoice comes from the order page only, as a PDF, and a missing one is said (#357)', async () => {
+  await sellingSite('orderbill');
+  const bb = standInOrders('ws-orderbill');
+  const invoices = () =>
+    bb.calls.filter((one) => one.path.endsWith('/invoice.pdf'));
+  try {
+    const at = (headers: Record<string, string> = {}, token = ORDER_TOKEN) =>
+      new Request(
+        `https://orderbill.levuche.page/order/invoice${orderQuery(token)}`,
+        { headers: { 'CF-Connecting-IP': '203.0.113.9', ...headers } }
+      );
+
+    // The order page links it, by the order's own path.
+    const page = await orderOf(
+      await serve(
+        new Request(`https://orderbill.levuche.page/order${orderQuery()}`),
+        buyEnv(),
+        renderer
+      )
+    );
+    assert.equal(page.order?.standing, 'paid');
+
+    // Given as a PDF to save, read by the token in a header.
+    const pdf = await serve(
+      at({ 'Sec-Fetch-Site': 'same-origin' }),
+      buyEnv(),
+      renderer
+    );
+    assert.equal(pdf.status, 200);
+    assert.equal(pdf.headers.get('Content-Type'), 'application/pdf');
+    assert.equal(
+      pdf.headers.get('Content-Disposition'),
+      'attachment; filename="invoice.pdf"'
+    );
+    assert.equal(pdf.headers.get('Cache-Control'), 'no-store');
+    assert.equal(pdf.headers.get('Referrer-Policy'), 'no-referrer');
+    assert.equal(pdf.headers.get('X-Content-Type-Options'), 'nosniff');
+    assert.match(await pdf.text(), /^%PDF-/);
+    assert.equal(invoices().at(-1)?.token, ORDER_TOKEN);
+
+    // From another site: refused before Buildbase is asked anything.
+    const asked = bb.calls.length;
+    for (const headers of [
+      { 'Sec-Fetch-Site': 'cross-site' },
+      { Origin: 'https://evil.example' },
+    ] as Record<string, string>[])
+      assert.equal((await serve(at(headers), buyEnv(), renderer)).status, 403);
+    assert.equal(bb.calls.length, asked);
+
+    // A wrong token asks for no invoice and finds no order.
+    const before = invoices().length;
+    const wrong = await serve(at({}, 'nope-nope-nope'), buyEnv(), renderer);
+    assert.equal(wrong.status, 404);
+    assert.equal((await orderOf(wrong)).order, null);
+    assert.equal(invoices().length, before);
+
+    // Not a PDF, or none from Buildbase: the order page says so.
+    for (const invoice of ['<html>not a pdf</html>', null]) {
+      bb.now.invoice = invoice;
+      const none = await serve(at(), buyEnv(), renderer);
+      assert.equal(none.status, 404);
+      const shown = await orderOf(none);
+      assert.equal(shown.fileNote, 'no-invoice');
+      assert.equal(shown.order?.standing, 'paid');
+    }
+
+    // Refunded in full: no invoice is asked for.
+    bb.now.invoice = '%PDF-1.4\n%%EOF\n';
+    const order = bb.now.order;
+    bb.now.order = () => ({
+      ...order(),
+      paymentStatus: 'refunded',
+      refunded: 1200,
+    });
+    const refunded = invoices().length;
+    const gone = await serve(at(), buyEnv(), renderer);
+    assert.equal((await orderOf(gone)).fileNote, 'no-invoice');
+    assert.equal(invoices().length, refunded);
+  } finally {
+    bb.restore();
+  }
+});
+
+test('a paused page still gives its buyers their order; Buildbase down asks again (#191)', async () => {
+  const { site } = await sellingSite('orderpaused');
+  await env.DB.prepare(`UPDATE sites SET status = 'paused' WHERE id = ?1`)
+    .bind(site.id)
+    .run();
+  const bb = standInOrders('ws-orderpaused');
+  try {
+    const at = `https://orderpaused.levuche.page/order${orderQuery()}`;
+    // The page itself is paused.
+    const page = await serve(
+      new Request('https://orderpaused.levuche.page/'),
+      buyEnv(),
+      renderer
+    );
+    assert.equal(await page.text(), 'missing paused');
+    const response = await serve(new Request(at), buyEnv(), renderer);
+    assert.equal(response.status, 200);
+    const drawn = await orderOf(response);
+    assert.equal(drawn.order?.standing, 'paid');
+
+    bb.now.status = 500;
+    const busy = await serve(new Request(at), buyEnv(), renderer);
+    assert.equal(busy.status, 503);
+    assert.equal(busy.headers.get('Cache-Control'), 'no-store');
+  } finally {
+    bb.restore();
+  }
+});
+
+test('levuche.page/order sends the buyer on to the page that sold it (#191)', async () => {
+  await sellingSite('orderapex');
+  const bb = standInOrders('ws-orderapex');
+  try {
+    const response = await serve(
+      new Request(`https://levuche.page/order${orderQuery()}`),
+      buyEnv(),
+      renderer
+    );
+    assert.equal(response.status, 303);
+    assert.equal(
+      response.headers.get('Location'),
+      `https://orderapex.levuche.page/order${orderQuery()}`
+    );
+    assert.equal(response.headers.get('Referrer-Policy'), 'no-referrer');
+
+    // On the dev Worker, at its root, to the page under its path.
+    const dev = await serve(
+      new Request(`https://sites-dev.example/order${orderQuery()}`),
+      { ...buyEnv(), SITES_PATH_HOST: 'sites-dev.example' },
+      renderer
+    );
+    assert.equal(
+      dev.headers.get('Location'),
+      `https://sites-dev.example/orderapex/order${orderQuery()}`
+    );
+
+    // A seller with no page found: the order on Levuche's own page.
+    bb.restore();
+    const lost = standInOrders('ws-nobody');
+    const neutral = await serve(
+      new Request(`https://levuche.page/order${orderQuery()}`),
+      buyEnv(),
+      renderer
+    );
+    assert.equal(neutral.status, 200);
+    const drawn = await orderOf(neutral);
+    assert.equal(drawn.order?.seller, 'Sam');
+    assert.equal(drawn.url, 'https://levuche.page/order');
+    lost.restore();
+  } finally {
+    bb.restore();
+  }
 });

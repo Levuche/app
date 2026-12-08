@@ -92,7 +92,7 @@ export const showcaseProfile = ({ handle }: ShowcaseFor) =>
  * them in the draft; the share link leaves them out, and the staff screen
  * names them.
  */
-const SELLING = new Set(['featured-pack']);
+const SELLING = new Set(['featured-pack', 'pack-row']);
 const LEFT_OUT = new Set(['form-section', 'save-contact', 'message-card']);
 
 /**
@@ -204,3 +204,6 @@ export function showcaseState(
   if (row.paying > 0) return 'paying';
   return row.openLinks > 0 ? 'shared' : 'waiting';
 }
+
+/** How long starting to pay holds a showcase for one claimer (#566). */
+export const CLAIM_HOLD_MINUTES = 30;

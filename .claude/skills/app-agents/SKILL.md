@@ -38,7 +38,11 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   page's address as `confirm_address`; leave out any tool that removes for
   good (like removing a published policy or a short link) or make it
   always ask.
-  `set_preview_link` answers with the Publish screen, never the link. A
+  `set_preview_link` answers with the Publish screen, never the link.
+  The only tool that hands back a link is `share_showcase_link`
+  (showcase-tools.ts), and only to the Levuche team: it checks `isStaff`
+  on `ctx.bb.users.getProfile()` on every call (the agent's token has no
+  email of its own), so the domain rule applies to agents too. A
   new basis key needs words in `BASIS_WORDS` (`confirm.ts`) and an outcome
   needs words in `outcomeWords` on the confirm page.
 - **The team is Buildbase's, reached as the creator.** Team tools use
@@ -91,6 +95,12 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   page that sells or has a pack section with `selling_needs_creator`
   (`details.publish_url`), even with "allow", before a request is filed.
   Tests stub the checks' sources with `ctx.custom.selling`.
+  The D10 tests run for each section in `SELLING_BLOCKS` (Featured
+  product and Product in a list): `draft-tools.test.ts` (added only in the
+  pilot, never on sale, no `sell`, `sellLabels`, price or link, and a save
+  keeps the creator's `sell`) and `publish-gates.test.ts` (`publish_draft`
+  refuses a page with one the agent added). A new selling section joins
+  both lists.
 - **Actions beyond the draft go through `agent_requests`**
   (`src/lib/agent/requests.ts`, migration 0016): the group's mode from
   `agent_settings` ("ask" unless the creator chose "allow"; `billing`
@@ -156,7 +166,7 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
 
   | What                    | Rule                                                                                                                                                                                                                                                                                                          |
   | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | Selling sections        | `list_sections`/`get_section_catalog` with `site_id` list `selling_sections` (`can_add: true`, catalog with settings) only where `sellingVisible`; `add_section` adds `featured-pack` there and refuses it elsewhere. Never on sale: answer `on_sale: false`, `note`.                                         |
+  | Selling sections        | `list_sections`/`get_section_catalog` with `site_id` list `selling_sections` (`can_add: true`, catalog with settings) only where `sellingVisible`; `add_section` adds `featured-pack` or `pack-row` there and refuses it elsewhere. Never on sale: answer `on_sale: false`, `note`.                           |
   | `sell`, price, checkout | `settingsProblems` refuses `APP_OWNED_SETTINGS` (`sell`, `sellLabels`) on any section, a product inside a list or group (a collection's items, C8), and `PRODUCT_SETTINGS` on a selling one, in `creatorsSetting` words; nothing is written. `savedProps` keeps the creator's `sell` on every save (rule 12). |
   | The note                | "Not on sale yet · added by your assistant": `saleNote` (`selling/sale-note.ts`) from `agent_changes`, in the editor's section list and on `AgentChangeLine.sale`. Never stored.                                                                                                                              |
   | Reading                 | `get_selling_status` (`sites:read`) via `loadSellingStatus`, fails closed to `cant-check`, `not-in-pilot` asks Buildbase nothing; fee as `FEE_RULE_SHAPE`, never a number.                                                                                                                                    |
@@ -225,7 +235,11 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   checked whole by `readArrangement` (refused, never half-kept), then
   `fitLayout` (each kind's limits, overlaps moved down, sections left out
   added) and `settle` (gaps closed), and the answer lists `changed`
-  section ids so the agent sees what was fitted. `places: null` goes back
+  section ids so the agent sees what was fitted. The answer also gives
+  `rows` (auto or even) and, on even rows, `tile_shapes` for that screen
+  (#639): a square is 2 by 3 on a computer and 5 by 3 on a phone or
+  tablet, and an agent that reused a computer's sizes on a tablet drew
+  half-empty tiles. Keep `TILE_SHAPES` in step with ui's `EVEN_ROWS`. `fitLayout` gets the same `rows`, so on even rows a short card keeps 1 row on a tablet (ui#281). `places: null` goes back
   to the starting arrangement. It notes a `layout` change for the Publish
   screen and tells a one-column page to switch to `beside`. `get_page`
   gives `page.layout` and `arrangements` per arranged screen.
@@ -261,6 +275,11 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   the kit's `fetchPublicUrl` or a raw fetch. Fetching counts on
   `LINK_LIMITER`; `upload_picture` needs a `request_key`
   (`agent_uploads`). The tool context's `files` is the R2 bucket.
+  `add_section` also reads a new link card's or player's link
+  (`fillFromLink` in `link-fill.ts`, as the editor does on paste), only
+  into empty fields and never refusing; without it, agent-made showcases
+  had players with no cover (Hamza's reels, Dec 2026). Tests leave `files`
+  out of the context, so no add_section test reaches the web.
   Fonts come in through `upload_font` (C11): base64 `data`, a `name`, a
   `weight` and `italic`, kept with `keepFont` and added to the design with
   `withOwnFont`; `set_design` then picks it by name as `body_font`,

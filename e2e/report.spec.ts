@@ -236,14 +236,17 @@ test('the team gets one email per reported site a day, and staff see the count',
   // Nothing the visitor wrote leaves the app.
   expect(email.text).not.toContain('Private words');
 
-  // Only the team sees the link to the reports screen.
+  // Only the team sees the Team menu, which leads to the reports screen.
   await page.setExtraHTTPHeaders({});
   await signInAs(page, creator);
   await page.goto('/');
-  await expect(page.getByRole('link', { name: /^Reports \(/ })).toHaveCount(0);
+  await expect(page.locator('[data-team-menu]')).toHaveCount(0);
   await signInAs(page, STAFF);
   await page.goto('/');
-  const link = page.getByRole('link', { name: /^Reports \(\d+\)$/ });
+  await page.locator('[data-team-menu]').click();
+  await expect(page.getByRole('link', { name: 'Showcases' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Growth' })).toBeVisible();
+  const link = page.getByRole('link', { name: /^Reports and pauses \d+$/ });
   await expect(link).toBeVisible();
   await link.click();
   await expect(page).toHaveURL(/\/staff$/);

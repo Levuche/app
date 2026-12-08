@@ -65,12 +65,61 @@ the **Brand** tab, which has the same choices and your logo. You can pick a
 look, light or dark, colours, a background, a font and a layout, and the
 preview changes as you pick. [Your brand](brand.md) goes through each one.
 
+## Lay out the items inside a section
+
+A section with a list of items can show them in more ways than one under
+another. It works for **Testimonials**, **Questions and answers**,
+**Picture grid** and **Collection**. Choose the section, open **Style** and pick a
+**Layout**:
+
+- **One under another**: a simple list.
+- **Grid**: rows of items side by side.
+- **Swipe sideways**: one row that visitors swipe or scroll through. It
+  keeps a long list short, which helps on a phone.
+- **Masonry**: columns that fit items of different heights together.
+
+For every layout but the first, pick how many sit side by side: **Side by
+side on a phone** (1 to 3), **On a tablet** (1 to 4) and **On a computer**
+(1 to 6). Switch the preview between Phone, Tablet and Computer to see
+each. In a narrow section fewer show than you picked, so no item is
+squashed.
+
+A row to swipe has three more choices. **Show part of the next one** lets
+a slice of the next item show, so visitors see there is more. **Arrows**
+and **Dots** add buttons to move through the row; Chrome and Edge show
+them, and in other browsers visitors swipe or scroll. The row never moves
+by itself.
+
+A section you set to two or three to a row before keeps that look: it is
+now a **Grid** with the same count.
+
+## Move and resize a section on the page
+
+With **Profile beside the rest**, you arrange the page on the preview
+itself, with your real sections showing. Choose a section in the preview
+and its bar appears:
+
+- Drag the **crossed arrows** on the bar to move the section. The others
+  make room as you go.
+- Drag the **corner** at the bottom right to make it wider, narrower,
+  taller or shorter.
+- Press a size under it, such as **Small**, **Wide**, **Tall** or
+  **Large**. Only the sizes that section can take are offered.
+- From the keyboard: the arrow keys move the chosen section, and Shift
+  with an arrow key resizes it.
+
+What you change is the screen size the preview is showing. A phone, a
+tablet and a computer each keep their own arrangement, so switch the
+preview to set each one. **Arrange** above the preview still opens the
+board, which also has **Undo**, **Start over** and **Profile on top**.
+
 ## Make a page of tiles
 
 Under **Design**, **Rows of the page** has two choices. **Fit what is in
 them** makes each row as tall as its tallest section. **Even, for a page of
 tiles** makes every row the same height, so a small section is a square
-and wide and tall ones line up beside it. Then use **Arrange** to set how
+and wide and tall ones line up beside it. Then press **Arrange sections**,
+right under it (or **Arrange** above the preview), to set how
 many columns and rows each section takes: on a computer a section 2
 columns wide and 3 rows tall is a small square.
 

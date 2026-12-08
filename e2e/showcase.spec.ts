@@ -172,17 +172,29 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   const live = await request.get(`${SITES}/${handle}`);
   expect(await live.text()).not.toContain('Maya makes');
 
-  // It can't be published or get a private preview link.
+  // It can't be published or get a private preview link, and the team is
+  // never asked to pay for it: the Publish screen says why instead.
+  await page.goto(`${APP}/sites/${id}/publish`);
+  await expect(page.locator('[data-showcase-publish]')).toContainText(
+    'nothing to publish or pay for'
+  );
+  await expect(page.getByRole('button', { name: /^(Buy|Pay)/ })).toHaveCount(0);
+  await expectNoA11yViolations(page);
+  // The editor's Publish sheet says the same, with no Buy your page.
+  await page.goto(`${APP}/sites/${id}/edit`);
+  await page.locator('[data-open-publish]').click();
+  const sheet = page.locator('#publish-page');
+  await expect(sheet.locator('[data-showcase-publish]')).toContainText(
+    'nothing to publish or pay for'
+  );
+  await expect(sheet.getByRole('link', { name: 'Buy your page' })).toHaveCount(
+    0
+  );
   await request.post(`${MOCK}/e2e/paid`, { data: { workspaceId: id } });
   await page.goto(`${APP}/sites/${id}/publish`);
-  const publish = page.getByRole('button', { name: 'Publish', exact: true });
-  if (await publish.isVisible()) {
-    await publish.click();
-    await page.waitForURL(/[?&]done=/);
-    await expect(page.getByRole('status').first()).toContainText(
-      'This page is a showcase'
-    );
-  }
+  await expect(
+    page.getByRole('button', { name: 'Publish', exact: true })
+  ).toHaveCount(0);
   expect(
     d1<{ v: number | null }>(
       `SELECT live_version AS v FROM sites WHERE workspace_id = '${id}'`
@@ -191,10 +203,21 @@ test('a showcase opens only at its share link, with its banner and no tracking',
 
   // Made ordinary again, every share link stops at once.
   await page.goto(`${APP}/staff/showcases?q=${handle}`);
-  await page
+  // It asks first: keeping it a showcase changes nothing.
+  const ordinary = page
     .locator(`[data-showcase="${handle}"]`)
-    .getByRole('button', { name: 'Make ordinary' })
-    .click();
+    .locator('[data-make-ordinary]');
+  const sure = page.getByRole('dialog', {
+    name: 'Make this an ordinary page?',
+  });
+  await ordinary.click();
+  await expect(sure).toContainText('Every share link to it stops working');
+  await expectNoA11yViolations(page);
+  await sure.getByRole('button', { name: 'Keep it a showcase' }).click();
+  await expect(sure).toBeHidden();
+  expect((await visitor.goto(url))?.status()).toBe(200);
+  await ordinary.click();
+  await sure.getByRole('button', { name: 'Make ordinary' }).click();
   await expect(page.getByRole('status').first()).toContainText(
     'ordinary page again'
   );
@@ -235,10 +258,27 @@ test('a creator claims a showcase by paying, and it moves into their account', a
   // The token travels in a cookie, never in an address.
   expect(creator.url()).not.toMatch(/[0-9a-z]{64}/);
   await expect(creator.locator(`[data-claim="${handle}"]`)).toBeVisible();
+  // The fee is named: the amount from Buildbase's public list when it has
+  // one (the stand-in's has none), else "the one-time page fee".
+  await expect(creator.locator('[data-claim-fee]')).toContainText(
+    /pay .+ at the checkout\. There’s no monthly fee\./
+  );
   await expectNoA11yViolations(creator);
   await creator.getByRole('button', { name: 'Pay and claim' }).click();
   await expect(creator).toHaveURL(/localhost:3101\/checkout/);
-  await creator.getByRole('button', { name: 'Pay' }).click();
+
+  // While they're at the checkout, someone else with the link can't pay.
+  const other = await (await browser.newContext(device())).newPage();
+  await signInAs(other, newCreator());
+  await other.goto(url);
+  await other.locator('[data-showcase-banner] summary').click();
+  await other.getByRole('button', { name: 'Claim this page' }).click();
+  await expect(other.locator('[data-claim-held]')).toBeVisible();
+  await expect(
+    other.getByRole('button', { name: 'Pay and claim' })
+  ).toHaveCount(0);
+
+  await creator.getByRole('button', { name: 'Pay', exact: true }).click();
   await expect(creator).toHaveURL(/\/sites\/[^/]+\/publish\?done=claimed$/);
   await expect(creator.getByRole('status').first()).toContainText(
     'This page is yours now.'
@@ -299,4 +339,41 @@ test('anyone with the link can remove the page for good', async ({
 test('an unknown or ended share link is not found', async ({ page }) => {
   const response = await page.goto(`${APP}/showcase/${'a'.repeat(64)}`);
   expect(response?.status()).toBe(404);
+});
+
+test('a showcase keeps the team’s arrangement on each screen', async ({
+  page,
+  browser,
+}) => {
+  test.skip(test.info().project.name !== 'desktop', 'arranged on a computer');
+  const { id, url } = await shareShowcase(page);
+  await page.goto(`${APP}/sites/${id}/edit`);
+  await page.getByRole('button', { name: 'Arrange', exact: true }).click();
+  await page
+    .getByRole('group', { name: 'Arrange for' })
+    .getByRole('button', { name: 'Computer' })
+    .click();
+  // The profile, narrower by a column. (A new page's empty links aren't drawn.)
+  const profile = page.locator(
+    '[data-arrange-section][data-arrange-place^="Profile:"]'
+  );
+  const wide = Number(
+    /(\d+) columns wide/.exec(
+      (await profile.getAttribute('data-arrange-place'))!
+    )![1]
+  );
+  await profile.focus();
+  await page.keyboard.press('Shift+ArrowLeft');
+  await expect(profile).toHaveAttribute(
+    'data-arrange-place',
+    new RegExp(`${wide - 1} columns wide`)
+  );
+  await expect(page.locator('[data-save]')).toHaveText('Saved');
+
+  // The share link draws the page as arranged, not the starting layout.
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(url);
+  await expect(
+    visitor.locator(`[style*="--grid-d-col:1 / span ${wide - 1};"]`)
+  ).toHaveCount(1);
 });

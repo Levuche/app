@@ -22,7 +22,7 @@ const offer = (over: Partial<IAddOnOffer> = {}) =>
 test('the add-on is found by what it grants, and priced while it can be bought', () => {
   assert.deepEqual(badgeShown(false, [offer()]), {
     owned: false,
-    price: '$1.00 a year',
+    price: '$1 a year',
     until: null,
   });
   // Unknown: nothing is priced or sold.
@@ -58,7 +58,7 @@ test('a page holding a year sees when it ends, and can renew up to the cap', () 
     badgeShown(true, [yearly([row('2027-12-08T00:00:00.000Z')])]),
     {
       owned: true,
-      price: '$1.00 a year',
+      price: '$1 a year',
       until: '2027-12-08T00:00:00.000Z',
     }
   );

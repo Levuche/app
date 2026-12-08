@@ -18,7 +18,7 @@ import {
   TextIcon,
   UserIcon,
 } from '@/components/app-icons';
-import type { EditorBlockType } from '@/lib/blocks';
+import type { EditorBlockType, SellingBlockType } from '@/lib/blocks';
 import { packLockLine, packNote, type PackShown } from '@/lib/packs';
 import {
   canAdd,
@@ -68,7 +68,7 @@ export function SectionPicker({
   packs = [],
   packsHref,
 }: {
-  onPick: (type: EditorBlockType) => void;
+  onPick: (type: EditorBlockType | SellingBlockType) => void;
   selling?: boolean;
   /** Each paid pack, owned or not, with its price (packsShown). */
   packs?: readonly PackShown[];

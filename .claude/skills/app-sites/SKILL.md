@@ -11,20 +11,22 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 
 ## Files
 
-| File                                  | Role                                                                                                              |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `sites/src/worker.ts`                 | `fetch` → `serve(...)`; on throw logs and returns `failed()`                                                      |
-| `serve.ts`                            | routing, state lookup, cache, headers; no React (`serve.test.ts`)                                                 |
-| `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                                                    |
-| `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS                                    |
-| `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`) |
-| `structured-data.ts`                  | JSON-LD in a live page's head (#321): `creatorJsonLd`, `socialAccounts` (`structured-data.test.ts`)               |
-| `stats.ts`                            | page view and click points for Analytics Engine (`PAGE_STATS`); `deviceClass`, `referrerHost`, `record`           |
-| `site.css`                            | Tailwind entry with explicit `@source` lines                                                                      |
-| `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                    |
-| `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                      |
-| `../src/lib/sharing.ts`               | titles, picture hash and path, link tagging; plain TS (`sharing.test.ts`)                                         |
-| `../src/components/share-picture.tsx` | the 1200×630 picture, inline styles only (satori)                                                                 |
+| File                                  | Role                                                                                                                            |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `sites/src/worker.ts`                 | `fetch` → `serve(...)`; on throw logs and returns `failed()`                                                                    |
+| `serve.ts`                            | routing, state lookup, cache, headers; no React (`serve.test.ts`)                                                               |
+| `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                                                                  |
+| `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS                                                  |
+| `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`)               |
+| `structured-data.ts`                  | JSON-LD in a live page's head (#321): `creatorJsonLd`, `socialAccounts` (`structured-data.test.ts`)                             |
+| `stats.ts`                            | page view and click points for Analytics Engine (`PAGE_STATS`); `deviceClass`, `referrerHost`, `record`                         |
+| `buy.ts`                              | `/buy/<section id>` (#190): `serveBuy`, `versionSales`; the pure checks are in `src/lib/selling/buy.ts`                         |
+| `order.ts`                            | `/order`, `/order/file` and levuche.page/order (#191): `serveOrder`, `serveApexOrder`; pure reads in `src/lib/selling/order.ts` |
+| `site.css`                            | Tailwind entry with explicit `@source` lines                                                                                    |
+| `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                                  |
+| `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                                    |
+| `../src/lib/sharing.ts`               | titles, picture hash and path, link tagging; plain TS (`sharing.test.ts`)                                                       |
+| `../src/components/share-picture.tsx` | the 1200×630 picture, inline styles only (satori)                                                                               |
 
 ## Request → page
 
@@ -59,7 +61,8 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 2. Bare `levuche.page`, `www`, or the dev host's `/` → the Levuche intro
    ("Get started" into the app, "Learn more" on levuche.com). Cache 5 min.
    Its price ("Pay once. $9 per page", the description's "Pay $9 once") is
-   read, never typed (#284): `sitePrice(env)` (`price.ts`) fetches
+   read, never typed (#284): `sitePrice(env)` (`src/lib/site-price.ts`,
+   re-exported by `price.ts`, so `/claim` names the fee the same way) fetches
    Buildbase's public add-on list (`publicAddOnsUrl`, org id plus the dev
    environment key) with a 2 s timeout and a 5 min edge cache, and
    `sitePriceFrom` (`src/lib/site-price.ts`) takes the `site` add-on's
@@ -217,12 +220,19 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
 - Badge (#8): every live page and policy page draws `PageBadge`
   (`src/components/page-badge.tsx`, plain `<a>`, no script), a navy pill
   fixed bottom-left (Back to top is bottom-right) linking to
-  `${app}/new?like=<handle>` tagged `utm_campaign=badge`. CreatorPage puts
+  `${app}/new?like=<handle>` tagged `utm_campaign=badge`, in a new tab
+  (`target="_blank" rel="noopener"`, sr-only "(opens in a new tab)"; decided
+  8 Dec 2026). CreatorPage puts
   it in a `data-page-footer` spacer, so pings count it as `footer.badge` and
   it never covers the footer's last line. `showBadge` comes from `findSite`
   (the row, not the version) like `hideFromSearch`: the cache key carries
   `&nb=1` and the ETag `-nb` when hidden, so switching needs no publish. The
   ping path draws with the badge so its key is in the link table. Hiding it
+  Past the top of the page its words fold away and only the bag is left
+  (#638): `sites/src/site.css` ties two keyframes to scrolling
+  (`animation-timeline: scroll()`, inside `@supports`), no script; hover
+  and focus bring the words back, and the words stay in the page for
+  screen readers (`data-badge-words`). Keep the folded badge 44 px.
   needs the yearly `no-badge` add-on (app-data, Settings > Footer); the
   billing webhook's `badge-back` sets it shown again when that ends. Never
   drawn in app previews, the draft link or showcase pages.
@@ -263,13 +273,129 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
   Tags live in the address only: never write analytics ids to the
   visitor's storage or cookies on levuche.page (that would need consent).
 
+## Buying on /buy (#190)
+
+`<base>/buy/<section id>` (`buyBlockId`, `buyPath`) is the buyer's checkout
+summary for a published selling section, drawn by `render.buy` with
+`src/components/buy-view.tsx` (ui's `BuySummary` in the page's look). It is
+routed before the `?form=` POST and is never cached: `no-store`,
+`X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: same-origin` (not `no-referrer`: browsers then post
+the form with `Origin: null` and the same-origin check refuses it), and the
+CSP's `form-action 'self'` widened to `'self' https://<each CHECKOUT_HOSTS
+host>` (`http://localhost:*` for localhost), since a form's redirect is
+held by `form-action`.
+
+- Only the live version counts: the section must be in its snapshot
+  (`publishedSellingBlock`) and pinned to a Put on sale press
+  (`version_sales` JOIN `sale_confirmations`, `versionSales`). The live page
+  draws a section on sale (with its price and a Buy link to `/buy`) only
+  when it's pinned; otherwise ui's not-on-sale state.
+- Every open reads: `sellingOpen` (`SELLING=on`, `ops_flags.selling`,
+  `sites.selling_allowed`), then Buildbase's item (`items.get` with a
+  session from `token.exchange` of the org key, kept until a minute before
+  it ends; item reads kept `BUY_ITEM_CACHE_SECONDS`, 60 unless set).
+  `buyState` is `open` only when the item still sells the pressed variant
+  at the pressed price id, amount, currency and type (and for pay what
+  you want the same least, suggested amount and most, `cardCurrent`);
+  anything else is not on sale, never a checkout at another price. Then sold out, then the
+  item's buyer countries against `request.cf.country`.
+- Missing `BUILDBASE_API_TOKEN` or `CHECKOUT_HOSTS`, or selling closed:
+  not taking orders, and Buildbase is never asked.
+- The press: a same-origin POST (else 403), a form of at most 4 KB, name
+  and email only (`buyerOf`, 422 redrawn with the fields marked), then
+  `BUY_LIMITER` (10 a minute per site and IP, 429 busy), then Buildbase's
+  guest checkout with the pinned variant, price and amount, quantity 1
+  (pay what you want, #357: the buyer's own `amount` field, read by
+  `buyerAmount` in minor units and held to the press's least and most,
+  else 422 with `invalid.amount`; the view's `amount` is `buyAmount`,
+  ui's `BuySummary` amount box (Levuche/ui#190), with what the buyer
+  typed; `PAY_WHAT_YOU_WANT` in `src/lib/selling/price-terms.ts` turns it
+  all off at once. ui#190 shipped in ui `v0.19.0`, the tag the app
+  installs. render.tsx must not import from `selling/`, since
+  selling-copy.test.ts reads its source for selling words),
+  `successUrl` `<base>/order` (#191) and `cancelUrl` back to `/buy`.
+  `checkoutRefusal` maps its codes to the buyer's state (never naming
+  Stripe or a reason); a free claim with no url goes to
+  `<base>/order?order=&token=`; a url whose host isn't in `CHECKOUT_HOSTS`
+  (`allowedCheckout`, https, or http on localhost) is never followed.
+- Logs never carry the buyer's name or email. Buildbase limits guest
+  checkouts per IP, so the Worker sends `X-Forwarded-For`.
+
+## The order page (#191)
+
+`<base>/order?order=&token=` is where Buildbase sends a buyer after paying
+(it adds both to `successUrl`) and where its receipt links. `serveOrder`
+(`sites/src/order.ts`) reads the guest order fresh each time with the token
+in the `x-order-token` header (never in Buildbase's address), and
+`render.order` draws `src/components/order-view.tsx` (ui's `OrderSummary`
+in the page's look, from its live version).
+
+- Served for any site status but deleted, before the live check: a paused
+  page still gives its buyers what they paid for.
+- The order's `seller.subject` must be this site's workspace, else it is
+  no order here (404). A wrong token or a link that can't be one is 404
+  too; Buildbase down is 503 with `Retry-After`.
+- `readOrderView` decides the standing (an open dispute first, then the
+  money, as Buildbase's `orderDisplayStatus`) and offers files only from
+  grants `available` now, from each grant's newest release. Refunded,
+  disputed and never-paid orders are said in words; while the checkout is
+  open, a `Refresh: 3` header reloads the page, with no script.
+- The creator's side of the same orders is the app's Sales tab (#438,
+  `src/app/(app)/sites/[workspaceId]/sales`): Buildbase's
+  `workspaces.sales.list` (workspace:selling:view) read live, paid,
+  refunded and disputed orders only, with each buyer's name and email.
+  The stand-in (`e2e/stand-in-selling.mjs`) answers it from its orders, with
+  `appFee` and `sellerAmount` from the made-up fee rule.
+- `/order/file?order=&token=&grant=&file=` asks Buildbase for a five-minute
+  link (storefront.orders.downloads.create) for a file the order offers now
+  and 303s to it, only when it is on Buildbase's own origin under
+  `/api/v1/downloads/`. It stays a GET link (ui's `OrderSummary` draws
+  downloads as links), so before anything is read (#357) it refuses 403
+  when `Sec-Fetch-Site` is `cross-site` or an `Origin` isn't the page's
+  own, then counts `DOWNLOAD_LIMITER` (20 a minute per site and IP, 429
+  with `Retry-After: 60`). Then the token reads the order (a wrong one
+  makes no downloads call). Buildbase's `DOWNLOAD_LIMIT_REACHED` (403)
+  draws the order page with `fileNote` `used-up` (403), `FILE_NOT_FOUND`
+  with `gone` (410), words `order.file`; any other refusal is no order.
+- `/order/invoice?order=&token=` (#357) has the same guard and count, then
+  reads the order and, when `hasInvoice` (paid, partly refunded or
+  disputed), Buildbase's invoice (storefront.orders.invoicePdf.list,
+  `x-order-token`). Only a body that opens `%PDF-` and is under 2 MB is
+  passed on: 200 `application/pdf`, `Content-Disposition: attachment`.
+  Anything else draws the order page with `fileNote` `no-invoice` (404).
+  The order page links it under the order as "Download the invoice"
+  (`orderInvoicePath`); the render takes `/file` or `/invoice` off the
+  path, so the links on a page drawn there still point at `/order`.
+- The stand-in answers the guest downloads route and the invoice
+  (`GET /api/v1/guest/:orgId/orders/:id/invoice.pdf` with `x-order-token`,
+  storefront.orders.invoicePdf.list): a made-up PDF for a paid order, which
+  issues `invoice` ({ number, issuedAt }) on the order the first time; an
+  unpaid order, a wrong token or another org's order is 404. Both are in
+  `src/lib/selling/contract.ts` and covered by `stand-in.test.ts`.
+- `levuche.page/order` (and the dev host's `/order`, which is why `order`
+  and `orders` are reserved handles) reads the order and 303s to the
+  `/order` of the page that put its item on sale (`sale_confirmations` in
+  the seller's workspace); with none found, the order on a neutral page.
+  The org's "Order page" setting in Buildbase's console must name
+  `https://levuche.page/order` (production) or
+  `https://sites-dev.levuche.com/order` (development) for receipts to be
+  sent; the owner sets it in each environment (docs/SITES.md).
+- Every answer is `no-store`, `noindex` and `Referrer-Policy: no-referrer`,
+  with the pages' CSP (`form-action 'self'`, no script, no framing): the
+  query holds the token. Logs carry status codes only, and every error the
+  Worker logs goes through `sites/src/log.ts` (`withoutQueries`,
+  `loggable`), which cuts any address's query to `?…` (#357).
+
 ## Security
 
 CSP `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:;
-media-src https:; base-uri 'none'; form-action 'none'; frame-ancestors
+media-src https:; base-uri 'none'; form-action 'self'; frame-ancestors
 'none'` plus HSTS, nosniff, COOP, CORP. `securityHeaders(appUrl(env))`
 adds `font-src <the app's origin>` after `style-src`, so uploaded fonts
-load from the app's `/fonts/` and from nowhere else (`serve.test.ts`). One
+load from the app's `/fonts/` and from nowhere else (`serve.test.ts`). The
+policy ends with `upgrade-insecure-requests`, dropped only when the app is
+on this computer over http (localhost): Safari otherwise moves the page's
+own links and forms to https, which wrangler dev doesn't answer. One
 cookie only: `page_state` (C14), set by the visitor's own `?state=` link or
 form send; never for stats or anything else. The app's cookie never reaches
 levuche.page. A live page can't run scripts, so interactive blocks
@@ -393,10 +519,19 @@ missing pages are Levuche's own: English and light.
 ## Drawing creator pages (shared by editor, overview, draft, live)
 
 - `src/components/creator-page.tsx` `CreatorPage({ blocks, frame, theme,
-layouts, preview })` inside `CreatorTheme`.
+layouts, preview })` inside `CreatorTheme`. Every place that draws a
+  page passes the page's saved `layouts` (live, private preview, staff
+  report, showcase share link): left out, a beside page falls back to the
+  starting layout. The showcase link once did, and the team's arrangement
+  was lost (Dec 2026, e2e "a showcase keeps the team’s arrangement").
 - Frames (`src/lib/page-layout.ts`): `beside` (default; ui `SiteGrid`,
   profile column sticky on tablet/desktop, stacked on phone) and `column`
-  (ui `SitePage`).
+  (ui `SitePage`). Sticky only when `staysInView(id, layouts, sideIds)`
+  says so: at an edge of the grid, with nothing but other side blocks
+  under it in its columns. On a page of tiles, sections sit under the
+  profile, and a sticky one slid over them while scrolling (#637), so it
+  scrolls with the page there. Pass the side ids, or the default side
+  column (profile over social icons) stops sticking.
 - `src/components/page-blocks.tsx` `pageBlocks(blocks)` → `readyProps`
   (safe links, https or uploaded pictures, unfinished items dropped; a
   block missing required fields is left off the live page).
@@ -517,7 +652,10 @@ page starts using classes from a new app component, add that file to the
   `isPictureAddress` (`src/lib/pictures.ts`) keeps uploaded pictures only
   on `appUrl`, read from `NEXT_PUBLIC_APP_URL`; without it the Worker took
   the production address, dropped every uploaded picture and every
-  Picture section from live pages in the tests, and nothing failed. It uses the top-level config, whose
+  Picture section from live pages in the tests, and nothing failed. For
+  /buy it also gets `SELLING:on`, `BUILDBASE_SERVER_URL` (the stand-in),
+  e2e/e2e.env's made-up org key, `CHECKOUT_HOSTS:localhost` and
+  `BUY_ITEM_CACHE_SECONDS:0`. It uses the top-level config, whose
   D1 id is the app's, so it reads the same local database `next start`
   and `wrangler d1 migrations apply DB --local` use. Never `--env dev`
   there: that's the dev D1's id, a different local file, and pages
@@ -532,7 +670,11 @@ page starts using classes from a new app component, add that file to the
 - `e2e/live-page.ts` signs in and publishes a page (`livePage`);
   `e2e/sites-worker.spec.ts` reads it back from port 3102 (desktop only);
   `e2e/buy.spec.ts` runs in the buy-chromium, buy-firefox and buy-webkit
-  projects (local runs only). On a deployed preview both are skipped.
+  projects (local runs only): it puts a section on sale straight in D1
+  (version 2, `sale_confirmations`, `version_sales`, the pilot and the kill
+  switch on), then buys through `/buy` and the stand-in's checkout, lands
+  on `/order` with the stand-in's order and token, and follows the
+  download to the stand-in's link. On a deployed preview both are skipped.
 - `e2e/every-section-live.spec.ts` adds every section in
   `get_section_catalog` through `/mcp`, publishes on the Publish screen and
   checks the live page and the editor preview draw the same sections, each

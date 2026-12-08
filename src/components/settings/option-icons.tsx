@@ -118,6 +118,21 @@ function drawing(name: string, option: string): ReactNode {
           stroke={option === 'soft' ? 'none' : 'currentColor'}
         />
       );
+    // How a list section's items sit (#642).
+    case 'itemLayout':
+      return option === 'stack' ? (
+        <path d="M4 4h16v4H4zM4 10h16v4H4zM4 16h16v4H4z" />
+      ) : option === 'grid' ? (
+        <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />
+      ) : option === 'carousel' ? (
+        // A whole card, part of the next one, and the dots under them.
+        <>
+          <path d="M3 5h11v10H3zM17 5h4M17 15h4M17 5v10" />
+          <path d="M8 19h.01M12 19h.01M16 19h.01" />
+        </>
+      ) : option === 'masonry' ? (
+        <path d="M4 4h7v10H4zM13 4h7v5h-7zM4 16h7v4H4zM13 11h7v9h-7z" />
+      ) : null;
     default:
       return null;
   }

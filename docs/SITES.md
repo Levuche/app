@@ -347,6 +347,59 @@ Run it locally with `npm run sites:dev` (it builds the stylesheet and the
 picture drawer first); its tests are in `sites/src/serve.test.ts`
 (`npm test`).
 
+## Buying
+
+A section on sale (#190) links to `<page>/buy/<section id>`, a checkout
+summary the Worker draws fresh every time and never keeps. It sells only
+what the live version pins: the section as published and its Put on sale
+press, at that press's price. When Buildbase's item no longer matches the
+press (a new price, a removed item), the page says it isn't on sale and
+starts no checkout. Pressing Continue to payment sends the buyer's name and
+email to Buildbase's guest checkout and on to its payment page; the
+buyer's details are never kept or logged by levuche.page.
+
+The Worker needs, per deploy:
+
+- `SELLING` set to `on`, and the kill switch and the page's pilot flag on
+  (the same switches as the app).
+- The secret `BUILDBASE_API_TOKEN` (the org key, `<orgId>:<secret>`).
+- `BUILDBASE_SERVER_URL`, when it isn't Buildbase's production API.
+- `CHECKOUT_HOSTS`: the hosts Buildbase's checkout links use, comma
+  separated. A link to any other host is never followed. Set it from a
+  checkout answer recorded in that environment, not from memory.
+- Optional `BUY_ITEM_CACHE_SECONDS` (default 60): how long an item read is
+  reused.
+- The `BUY_LIMITER` and `DOWNLOAD_LIMITER` rate limit bindings (in
+  `sites/wrangler.jsonc`).
+
+Until `SELLING`, the token and `CHECKOUT_HOSTS` are set, every buy page says
+it isn't taking orders and Buildbase is never asked.
+
+## The order page
+
+After paying, Buildbase sends the buyer to `<page>/order` with the order and
+a token that opens it (#191), and its receipt links to
+`levuche.page/order`, which sends the buyer on to the page that sold it.
+The page reads the order fresh from Buildbase each time: what was bought,
+from whom, and a Download for each file the order gives now, through a
+five-minute link from Buildbase. A paid order that isn't refunded in full
+links its invoice, `<page>/order/invoice`, a PDF Buildbase issues on the
+first download and the page passes on to save. Downloads and the invoice
+come only from the order page or a receipt link, at most 20 a minute per
+visitor. A refund, a dispute or a payment that never finished is said in
+words. It is served even while the page is paused, and
+never kept, listed or sent on as a referrer.
+
+For receipts to be sent, the org's **Order page** setting in Buildbase's
+console (Billing, Selling, Settings, "Your terms and policies") must name
+the receipt's address; the owner sets it there, in each environment:
+`https://levuche.page/order` in production, and
+`https://sites-dev.levuche.com/order` in development, where pages are at
+`sites-dev.levuche.com/<handle>` and the same route sends the buyer on.
+Until it is set, Buildbase sends no receipt; the return from checkout
+still lands on the order page. An agent can't set it: changing selling
+settings is the owner's.
+
 ## Forms
 
 A form section (`form-section`, C7) asks the creator's own questions: short
@@ -664,7 +717,10 @@ screen at `/staff/showcases`.
   action, `siteStore.publish` in SQL and agents' `publish_site` all
   refuse), its private preview link is turned off and can't come back
   (`setPreview`, agents' `set_preview_link`), so its address on
-  levuche.page shows nothing while the handle stays held.
+  levuche.page shows nothing while the handle stays held. The Publish
+  screen and the editor's Publish sheet show a showcase note instead of
+  buying and Publish (`[data-showcase-publish]`): the team never pays for one, and its share
+  link shows the draft as saved, so there is nothing to publish.
 - **Share links.** **Make a new link** on its row makes
   `/showcase/<token>` on the app, working for 24 hours, shown once on the
   screen and never put in an address. Each press makes another; older
@@ -693,7 +749,9 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
 - **Claiming (#566, #567).** **Claim this page** posts the token to
   `/api/showcase/claim`, which keeps it in the `lv-claim` cookie (httpOnly,
   path `/claim`, 1 hour), never in an address, and opens `/claim`. After
-  signing in the creator sees the page and its steps and presses **Pay and
+  signing in the creator sees the page and its steps, with the fee read from
+  Buildbase's public add-on list as the intro reads it (`sitePrice`, never
+  typed in; with no price it says "the one-time page fee"), and presses **Pay and
   claim**: the app makes them their own workspace (named after the handle),
   records a `showcase_claims` row ('paying') and opens the checkout for the
   one-time page fee on that workspace. Buildbase can't hand a workspace to
@@ -703,8 +761,15 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
   a page's data hangs off its site id, so it all comes along. A paid claim
   is finished on `/claim/done`, on `/claim` and on Your pages, so a creator
   who closes the tab after paying still gets it. They land on Publish with
-  "This page is yours now." A second paid claim, or one paid after the
-  page came down, is 'lost': the done page says the payment will be
+  "This page is yours now." **One claimer at a time** (owner, 8 Dec 2026:
+  no copies for other buyers, since the address is unique and only one
+  person runs the account): pressing Pay and claim holds the page for that
+  person for `CLAIM_HOLD_MINUTES` (30), renewed each time they press it
+  (`showcase_claims.held_until`, migration `0034_showcase_claim_hold.sql`).
+  Anyone else sees "Someone else is paying for this page right now" with
+  the time it opens up again, and no Pay button; `startClaim` refuses in
+  SQL too. A paid claim that still loses (paid after its hold ran out and
+  someone else's went through), or one paid after the page came down, is 'lost': the done page says the payment will be
   refunded, and the team refunds it in Buildbase by hand. The team's old,
   empty workspace can be deleted from the Claims list on
   `/staff/showcases`.
@@ -727,6 +792,9 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
   be same-origin, or, without it, Origin must be ours. A showcase sends no
   referrer, so its posts carry `Origin: null`.
 - **Made ordinary again** (by mistake): the page publishes like any other.
+  **Make ordinary** asks first in a sheet (`make-ordinary.tsx`) that says
+  the links stop and nobody can claim it; to undo, make it a showcase
+  again and send a new link (the 30 days start over).
 
 ## Reports and pauses
 

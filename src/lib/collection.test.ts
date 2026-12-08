@@ -105,3 +105,34 @@ test('a filled-in collection draws on the page', () => {
   // With no item, there's something still to fill in.
   assert.ok(readyProps('collection', {}).missing.length > 0);
 });
+
+test('a collection saved with the old layout and columns keeps its look (ui 0.20.0)', () => {
+  // ui 0.20.0 replaced `layout` and `columns` with the shared layout
+  // settings; a saved section is upgraded before its settings are read.
+  const { props } = readyProps('collection', {
+    items: ITEMS,
+    layout: 'carousel',
+    columns: 3,
+  });
+  assert.equal(props.itemLayout, 'carousel');
+  assert.equal(props.perPhone, 1);
+  assert.equal(props.perTablet, 3);
+  assert.equal(props.perComputer, 3);
+  assert.equal('layout' in props, false);
+  assert.equal('columns' in props, false);
+  const html = renderToStaticMarkup(
+    createElement(Collection, props as Parameters<typeof Collection>[0])
+  );
+  assert.match(html, /data-items="carousel"/);
+  // The new settings are accepted as they are.
+  assert.deepEqual(
+    settingsProblems('collection', {
+      items: ITEMS,
+      itemLayout: 'masonry',
+      perPhone: 2,
+      perTablet: 3,
+      perComputer: 4,
+    }),
+    []
+  );
+});

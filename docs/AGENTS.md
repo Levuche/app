@@ -120,7 +120,7 @@ never reads the dashboard's cookie.
 | `set_design`              | `sites:edit`    | Look, light or dark, two colours, fonts for words and headings, text size, page background, page width, space between sections, exact corners, how sections appear, hover, even rows, custom CSS |
 | `upload_font`             | `sites:edit`    | Keeps a font file (WOFF2, WOFF, TTF or OTF) and adds it to the design's own fonts                                                                                                                |
 | `set_page_layout`         | `sites:edit`    | A page beside (profile column) or in one column                                                                                                                                                  |
-| `arrange_sections`        | `sites:edit`    | Where a page's sections sit on one screen's 10-column grid, fitted to each kind's sizes; null starts over                                                                                        |
+| `arrange_sections`        | `sites:edit`    | Where a page's sections sit on one screen's 10-column grid, fitted to each kind's sizes; null starts over. Answers `rows` and, on even rows, that screen's `tile_shapes`                         |
 | `set_sharing`             | `sites:edit`    | Sharing title and description, link tagging, sharing picture, bar colour, icon                                                                                                                   |
 | `list_policies`           | `sites:read`    | Written policies, links to the creator's own, the kinds, the site's own footer                                                                                                                   |
 | `get_policy`              | `sites:read`    | One written policy's draft or newest version, its versions                                                                                                                                       |
@@ -159,6 +159,8 @@ never reads the dashboard's cookie.
 | `buy_section_pack`        | `sites:billing` | Asks the creator to buy a section pack for a page, owner and admins; always waits, they pay themselves                                                                                           |
 | `get_request`             | `sites:read`    | What came of a request that waited for the creator                                                                                                                                               |
 | `get_user_profile`        | (Buildbase)     | Who the agent is connected as                                                                                                                                                                    |
+| `make_showcase`           | `sites:edit`    | Levuche team only: makes a page they made a showcase for an Instagram account                                                                                                                    |
+| `share_showcase_link`     | `sites:edit`    | Levuche team only: a 24-hour share link to a showcase, to send by direct message                                                                                                                 |
 
 ### Roles
 
@@ -272,7 +274,12 @@ editor's link card does, through `linkCardDetails`
 (`src/lib/link-card-details.ts`, shared with `readLinkCard`): its title,
 description, preview picture and icon, with the pictures kept for the site,
 so the agent can put them in a card's settings. It needs `SITE_EDIT` and
-counts on `LINK_LIMITER`. `list_versions` and `list_short_links` read what
+counts on `LINK_LIMITER`. `add_section` reads a new link card's or
+player's link the same way (`fillFromLink`, `src/lib/agent/link-fill.ts`),
+as a pasted link in the editor is read: a card's title, line, picture and
+icon, a player's title and cover, only where the agent sent none, and its
+answer says so in `read_from_link`. A link that can't be read, or reads
+used up, still adds the section as sent. `list_versions` and `list_short_links` read what
 the Publish screen and Settings show: the versions with the live one
 marked, and each short link with its clicks. They name no user.
 `list_form_answers` reads what visitors typed into a form section (C7),
@@ -365,7 +372,7 @@ What an agent may do:
 - **Add a selling section, not on sale.** On a page whose selling is
   visible (`sellingVisible`: the deploy's `SELLING` and the page in the
   pilot), `list_sections` and `get_section_catalog` list Featured product
-  (`featured-pack`) under `selling_sections` with `can_add: true`, as the
+  (`featured-pack`) and Product in a list (`pack-row`) under `selling_sections` with `can_add: true`, as the
   editor's Add a section lists it, and `add_section` adds it. Anywhere else
   it is refused (`invalid_arguments`). The section's panel leaves out what
   comes with its product (`PRODUCT_SETTINGS`: price, old price, saving line,
@@ -401,7 +408,8 @@ the app needs the dashboard's cookie: `refuseAgentRequest`
 sale, filled in by #189) does, and `sellingRecords` refuses an agent
 `RecordActor` (`AgentRefused`). The `levuche` server's instructions
 (`LEVUCHE_INSTRUCTIONS` in `prompts.ts`, sent on `initialize`) and
-`build_my_page` say the same: an agent may add Featured product and read
+`build_my_page` say the same: an agent may add Featured product or
+Product in a list and read
 the status; the creator does the rest in Levuche.
 
 ### The public tool list
@@ -497,7 +505,13 @@ group (`src/lib/agent/live-actions.ts`), then the pages and deleting groups
 good: `delete_site` is the dashboard's delete, which can be undone for
 `RESTORE_DAYS`, and needs the page's address as `confirm_address`.
 `set_preview_link` never gives the agent the link: anyone with it can open
-the draft, so the creator shares it from the Publish screen. `create_site`
+the draft, so the creator shares it from the Publish screen. The one
+exception is `share_showcase_link` (`src/lib/agent/showcase-tools.ts`,
+owner's choice, 8 Dec 2026): it answers a showcase's share link, but only
+to someone on the Levuche team (`isStaff` on their Buildbase profile, read
+again on every call), for a page on their own team, so the team can ask
+its agent to make and share showcases. Everyone else is refused with
+`forbidden`. `create_site`
 makes the Buildbase workspace as the creator (`actor.workspace.create`) and
 removes it again if the page can't be made, as the New page screen does. The team group
 (`src/lib/agent/team-actions.ts`) uses Buildbase's own team calls as the

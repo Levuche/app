@@ -17,6 +17,8 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import { cleanSellRef, isSafeHref, type ItemSell, sellKind } from '@levuche/ui';
 import { legalLinks, type WrittenPolicy } from './legal.ts';
+import { type BuyItem, readBuyItem } from './selling/buy.ts';
+import { readLivePrice } from './selling/price-terms.ts';
 import { pageTermsCurrent } from './selling/current.ts';
 import {
   type BuildbaseFeeRule,
@@ -40,12 +42,14 @@ import {
 } from './selling/gates.ts';
 import type { OwnedPacks } from './packs.ts';
 import { sellingRecords } from './selling/records.ts';
+import { readSalesPage, type SalesPage } from './selling/sales.ts';
 import { sectionName } from './section-menu.ts';
 import {
   type TermsChangeCard,
   termsChangeCard,
 } from './selling/terms-change.ts';
 import {
+  agreementsSkipped,
   readKillSwitch,
   type SellingEnv,
   sellingOpen,
@@ -64,6 +68,17 @@ export interface SellingSources {
   seller(workspaceId: string): Promise<SellerState | null>;
   /** An item as a buyer sees it (items.get); null when it's gone. */
   item(itemId: string): Promise<LiveItem | null>;
+  /**
+   * The workspace's own published items (workspaces.items.list), for the
+   * product picker (#188): the first 100, newest first.
+   */
+  items(workspaceId: string): Promise<LiveItem[]>;
+  /**
+   * Which of an item's variants give buyers something now (#357), by
+   * variant id, read as its seller (workspaces.items.get, and
+   * workspaces.releases.list for a file's series).
+   */
+  contents(workspaceId: string, itemId: string): Promise<ItemContents>;
   /**
    * Levuche's fee rule now (`selling.feeRule` on the same answer as the
    * seller), null when it takes no fee (#198).
@@ -137,16 +152,85 @@ export function readItem(body: unknown): LiveItem | null {
       prices: (Array.isArray(variant.prices) ? variant.prices : [])
         .filter(isRecord)
         .filter((price) => price.retired !== true)
-        .map((price) => ({
-          id: String(price.id ?? ''),
-          currency: String(price.currency ?? ''),
-          amount:
-            price.mode === 'fixed' && typeof price.amount === 'number'
-              ? price.amount
-              : null,
-        })),
+        .map(readLivePrice),
     })),
   };
+}
+
+/** Each variant of an item: true when it gives buyers something now. */
+export type ItemContents = Readonly<Record<string, boolean>>;
+
+/** A benefit as its seller reads it, trimmed to what readContents needs. */
+interface SellerBenefit {
+  id: string;
+  kind: string;
+  seriesId?: string;
+  url?: string;
+  text?: string;
+}
+
+/** The file series an item's file benefits name, to read their releases. */
+export function fileSeries(body: unknown): string[] {
+  if (!isRecord(body) || !Array.isArray(body.benefits)) return [];
+  return [
+    ...new Set(
+      body.benefits.flatMap((one) =>
+        isRecord(one) &&
+        one.kind === 'file' &&
+        typeof one.seriesId === 'string' &&
+        one.seriesId !== ''
+          ? [one.seriesId]
+          : []
+      )
+    ),
+  ];
+}
+
+/**
+ * Which variants of an item, as its seller reads it, give buyers something
+ * now (#357): a file whose series has a published release, a link with an
+ * address, a message with words, a key, or any other benefit Buildbase
+ * delivers. A variant takes the benefits its `benefitIds` name, or all of
+ * them when it names none. A draft release gives nothing, so a download
+ * with only that can't go on sale.
+ */
+export function readContents(
+  body: unknown,
+  published: ReadonlySet<string>
+): ItemContents {
+  if (!isRecord(body) || !Array.isArray(body.variants))
+    throw new SellingUnreadable('an item’s contents', 'shape');
+  const benefits: SellerBenefit[] = (
+    Array.isArray(body.benefits) ? body.benefits : []
+  )
+    .filter(isRecord)
+    .map((one) => ({
+      id: String(one.id ?? ''),
+      kind: String(one.kind ?? ''),
+      seriesId: typeof one.seriesId === 'string' ? one.seriesId : undefined,
+      url: typeof one.url === 'string' ? one.url : undefined,
+      text: typeof one.text === 'string' ? one.text : undefined,
+    }));
+  const gives = (one: SellerBenefit) => {
+    if (one.kind === 'file')
+      return one.seriesId !== undefined && published.has(one.seriesId);
+    if (one.kind === 'link') return Boolean(one.url?.trim());
+    if (one.kind === 'message') return Boolean(one.text?.trim());
+    return one.kind !== '';
+  };
+  return Object.fromEntries(
+    body.variants.filter(isRecord).map((variant) => {
+      const named = Array.isArray(variant.benefitIds)
+        ? variant.benefitIds.filter(
+            (id): id is string => typeof id === 'string'
+          )
+        : [];
+      const its = named.length
+        ? benefits.filter((one) => named.includes(one.id))
+        : benefits;
+      return [String(variant.id ?? ''), its.some(gives)];
+    })
+  );
 }
 
 /**
@@ -161,7 +245,7 @@ export function buildbaseSelling({
   serverUrl: string;
   sessionId: string | null | undefined;
   fetchFn?: typeof fetch;
-}): Pick<SellingSources, 'seller' | 'item' | 'feeRule'> {
+}): Pick<SellingSources, 'seller' | 'item' | 'items' | 'feeRule' | 'contents'> {
   const base = serverUrl.replace(/\/+$/, '');
   const get = (path: string) => {
     if (!sessionId) throw new SellingUnreadable(path, 'no session');
@@ -205,7 +289,108 @@ export function buildbaseSelling({
       if (!answer.ok) throw new SellingUnreadable('an item', answer.status);
       return readItem(await answer.json());
     },
+    async contents(workspaceId, itemId) {
+      const at = `/api/v1/public/workspaces/${encodeURIComponent(workspaceId)}`;
+      const answer = await get(`${at}/items/${encodeURIComponent(itemId)}`);
+      if (!answer.ok)
+        throw new SellingUnreadable('an item’s contents', answer.status);
+      const body: unknown = await answer.json();
+      const series = fileSeries(body);
+      const released = await Promise.all(
+        series.map(async (seriesId) => {
+          const page = await get(
+            `${at}/releases?seriesId=${encodeURIComponent(seriesId)}&status=published&limit=1`
+          );
+          if (!page.ok)
+            throw new SellingUnreadable('a file’s releases', page.status);
+          const list: unknown = await page.json();
+          if (!isRecord(list) || !Array.isArray(list.docs))
+            throw new SellingUnreadable('a file’s releases', 'shape');
+          return list.docs.length > 0;
+        })
+      );
+      return readContents(
+        body,
+        new Set(series.filter((_, at) => released[at]))
+      );
+    },
+    async items(workspaceId) {
+      const answer = await get(
+        `/api/v1/public/workspaces/${encodeURIComponent(workspaceId)}/items?status=published&limit=100`
+      );
+      if (!answer.ok) throw new SellingUnreadable('the items', answer.status);
+      const body: unknown = await answer.json();
+      if (!isRecord(body) || !Array.isArray(body.docs))
+        throw new SellingUnreadable('the items', 'shape');
+      return body.docs
+        .map(readItem)
+        .filter((item): item is LiveItem => item !== null);
+    },
   };
+}
+
+/**
+ * An item with what its buy page shows: the seller's name and refund text
+ * (#189, See what buyers see), read as the creator's session, the same
+ * items.get the buy page reads. Null when it's gone or can't be bought.
+ */
+export async function readItemForBuyers({
+  serverUrl,
+  sessionId,
+  itemId,
+  variantId,
+  fetchFn = fetch,
+}: {
+  serverUrl: string;
+  sessionId: string | null | undefined;
+  itemId: string;
+  variantId: string;
+  fetchFn?: typeof fetch;
+}): Promise<BuyItem | null> {
+  if (!sessionId) throw new SellingUnreadable('an item', 'no session');
+  const answer = await fetchFn(
+    `${serverUrl.replace(/\/+$/, '')}/api/v1/public/items/${encodeURIComponent(itemId)}`,
+    {
+      headers: { 'x-session-id': sessionId, accept: 'application/json' },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }
+  );
+  if (answer.status === 404) return null;
+  if (!answer.ok) throw new SellingUnreadable('an item', answer.status);
+  return readBuyItem(await answer.json(), variantId)?.buy ?? null;
+}
+
+/**
+ * A page of the workspace's sales (#438), as its seller reads them
+ * (workspaces.sales.list), read as the creator's session: Buildbase checks
+ * `workspace:selling:view` again. 50 orders a page, newest first.
+ */
+export async function readSales({
+  serverUrl,
+  sessionId,
+  workspaceId,
+  page = 1,
+  fetchFn = fetch,
+}: {
+  serverUrl: string;
+  sessionId: string | null | undefined;
+  workspaceId: string;
+  page?: number;
+  fetchFn?: typeof fetch;
+}): Promise<SalesPage> {
+  if (!sessionId) throw new SellingUnreadable('the sales', 'no session');
+  const query = new URLSearchParams({ limit: '50', page: String(page) });
+  const answer = await fetchFn(
+    `${serverUrl.replace(/\/+$/, '')}/api/v1/public/workspaces/${encodeURIComponent(workspaceId)}/sales?${query}`,
+    {
+      headers: { 'x-session-id': sessionId, accept: 'application/json' },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }
+  );
+  if (!answer.ok) throw new SellingUnreadable('the sales', answer.status);
+  const read = readSalesPage(await answer.json());
+  if (!read) throw new SellingUnreadable('the sales', 'shape');
+  return read;
 }
 
 /** The packs seam's answer when the caller didn't say: none owned. */
@@ -379,8 +564,35 @@ async function readContext(
       Promise.all(itemIds.map((id) => sources.item(id))),
       sources.termsVersions(),
     ]);
+  // What each product gives buyers (#357), read as its seller: only for
+  // the page's own items, since another seller's is sell-kind anyway.
+  const contents = await Promise.all(
+    items.map((item) =>
+      item && item.seller.type === 'workspace' && item.seller.id === workspaceId
+        ? sources.contents(workspaceId, item.id)
+        : null
+    )
+  );
+  const withContents = items.map((item, at) => {
+    const given = contents[at];
+    if (!item || !given) return item;
+    return {
+      ...item,
+      variants: item.variants.map((variant) => ({
+        ...variant,
+        ready: given[variant.id] === true,
+      })),
+    };
+  });
   const accepted = consents.filter((one) => one.kind === 'seller-terms');
-  const terms = pageTermsCurrent(accepted, versions, load.now);
+  // Dev only: SELLING_SKIP_AGREEMENTS counts the terms, the holder and the
+  // policies as done (switches.ts). Production never skips.
+  const skipped = agreementsSkipped(load.env);
+  const agreed = pageTermsCurrent(accepted, versions, load.now);
+  const terms: typeof agreed =
+    skipped && !agreed.current
+      ? { current: true, version: agreed.version ?? 'dev-skipped' }
+      : agreed;
   // The acceptance that holds: the newest of the version in effect.
   const holding = terms.current
     ? accepted.filter((one) => one.version === terms.version).at(-1)
@@ -389,7 +601,9 @@ async function readContext(
     ...base,
     open: sellingOpen(site, { env: load.env, killSwitchOn }),
     seller,
-    holder: Boolean(site.sellingHolder && load.members.has(site.sellingHolder)),
+    holder:
+      skipped ||
+      Boolean(site.sellingHolder && load.members.has(site.sellingHolder)),
     terms,
     termsAgreed: holding
       ? { version: holding.version, at: holding.acceptedAt }
@@ -415,8 +629,10 @@ async function readContext(
           : []
       )
     ),
-    items: Object.fromEntries(itemIds.map((id, at) => [id, items[at]])),
-    policies: sellingPolicies(load.legal, load.policies),
+    items: Object.fromEntries(itemIds.map((id, at) => [id, withContents[at]])),
+    policies: skipped
+      ? { terms: true, refund: true, privacy: true }
+      : sellingPolicies(load.legal, load.policies),
   };
 }
 

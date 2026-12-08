@@ -11,6 +11,7 @@
 @source '../../src/components/site-footer.tsx';
 @source '../../src/components/page-badge.tsx';
 @source '../../src/components/policy-view.tsx';
+@source '../../src/components/buy-view.tsx';
 @source '../../src/components/legal-note.tsx';
 @source './';
 
@@ -27,4 +28,47 @@ html {
 :focus-visible {
   outline: 2px solid var(--lv-primary);
   outline-offset: 2px;
+}
+
+/*
+ * The "Get your own page" badge (page-badge.tsx) stays in its corner while
+ * the page scrolls, over whatever is there. Past the top of the page its
+ * words fold away and only the bag is left, a round mark that covers far
+ * less of a tile (#638); they come back under the pointer and on focus.
+ * Tied to scrolling with no script, where the browser can; elsewhere, and
+ * for visitors who ask for less motion, the badge keeps its words. The
+ * rules name the words, not the badge: a page's styles are written into its
+ * HTML, and a page that has paid to hide the badge must not carry its name.
+ */
+@supports (animation-timeline: scroll()) {
+  :has(> [data-badge-words]) {
+    animation: page-badge-fold linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 2rem 10rem;
+  }
+  [data-badge-words] {
+    display: inline-block;
+    max-width: 12rem;
+    overflow: hidden;
+    white-space: nowrap;
+    animation: page-badge-words linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 2rem 10rem;
+  }
+  :has(> [data-badge-words]):is(:hover, :focus-visible),
+  :is(:hover, :focus-visible) > [data-badge-words] {
+    animation: none;
+  }
+}
+@keyframes page-badge-fold {
+  to {
+    gap: 0;
+    padding-inline: 0.75rem;
+  }
+}
+@keyframes page-badge-words {
+  to {
+    max-width: 0;
+    opacity: 0;
+  }
 }

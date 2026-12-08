@@ -21,6 +21,7 @@ import { agentPrompts } from './prompts.ts';
 import { publishSite } from './publish-tool.ts';
 import { searchFetchTools } from './search-tools.ts';
 import { sellingTools } from './selling-tools.ts';
+import { showcaseTools } from './showcase-tools.ts';
 import { siteTools } from './site-tools.ts';
 import { statsTools } from './stats-tools.ts';
 import { readTools, SCOPES } from './tools.ts';
@@ -62,6 +63,7 @@ export const agentTools = [
   buyTool,
   buyPackTool,
   getRequest,
+  ...showcaseTools,
 ];
 
 /**
@@ -86,6 +88,7 @@ export const TOOL_GROUPS = {
   team: 'Your team',
   billing: 'Buying',
   account: 'Account',
+  team_only: 'Levuche team only',
 } as const;
 type Group = keyof typeof TOOL_GROUPS;
 
@@ -139,6 +142,8 @@ const GROUP_OF: Record<string, Group> = {
   buy_section_pack: 'billing',
   get_request: 'live',
   get_user_profile: 'account',
+  make_showcase: 'team_only',
+  share_showcase_link: 'team_only',
 };
 
 /** A tool's group: the policy tools by name, the rest from GROUP_OF. */

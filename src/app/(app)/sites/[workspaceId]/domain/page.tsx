@@ -306,6 +306,7 @@ export default async function DomainPage({ params, searchParams }: Props) {
                               {verifyValue(row.verifyCode)}
                               <CopyAddress
                                 compact
+                                label="Copy TXT value"
                                 address={verifyValue(row.verifyCode)}
                                 url={verifyValue(row.verifyCode)}
                               />
@@ -322,6 +323,7 @@ export default async function DomainPage({ params, searchParams }: Props) {
                               {CNAME_TARGET}
                               <CopyAddress
                                 compact
+                                label="Copy CNAME value"
                                 address={CNAME_TARGET}
                                 url={CNAME_TARGET}
                               />

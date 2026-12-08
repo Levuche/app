@@ -1,12 +1,15 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { GRID_SCREENS } from '@levuche/ui';
+import { referralFrom } from '@/lib/affiliate-referral';
 import { bb, requireUser } from '@/lib/buildbase';
 import { siteStore } from '@/lib/db';
 import { readDesign } from '@/lib/design';
 import {
   exampleFrom,
   exampleStartFrom,
+  exampleArrangement,
   siteStart,
   type ExampleStart,
 } from '@/lib/example-start';
@@ -35,7 +38,8 @@ export interface NewSiteState {
  * first sections (#582). With the form's `like` (#8), a live page's
  * look goes over the starting layout (unless `inspiredStart` is 'fresh'),
  * and the new page records
- * which page it started from. If the handle is taken, the workspace is deleted again, so
+ * which page it started from. The affiliate code the browser kept (`ref`,
+ * `refAt`) is recorded on the new page. If the handle is taken, the workspace is deleted again, so
  * a workspace never stands without its site.
  */
 export async function createSite(
@@ -102,10 +106,21 @@ export async function createSite(
       await store.setTheme(site.id, inspiredLook(source.theme));
     await store.setInspiredBy(site.id, source.siteId);
   }
-  // A copy of an example is one column, as levuche.com draws it.
-  if (start.frame && start.frame !== DEFAULT_PAGE_FRAME) {
+  // The affiliate whose link brought the creator here, as their browser
+  // kept it: recorded for the affiliate program, never shown.
+  const referral = referralFrom(form.get('ref'), form.get('refAt'));
+  if (referral) await store.setReferral(site.id, referral);
+  // A copy of an example is one column, as levuche.com draws it; a page of
+  // tiles keeps the usual frame and takes the example's arrangement.
+  if (start.copied) {
     const home = (await store.pages(site.id)).find((page) => page.isHome);
-    if (home) await store.setFrame(home.id, start.frame, home.frame);
+    if (home && start.frame && start.frame !== DEFAULT_PAGE_FRAME)
+      await store.setFrame(home.id, start.frame, home.frame);
+    const arranged =
+      home && exampleArrangement(start.copied, await store.blocks(home.id));
+    if (home && arranged)
+      for (const screen of GRID_SCREENS)
+        await store.saveLayout(home.id, screen, arranged[screen]);
   }
   // A new page asks for its look first (#18), on the Brand tab's own
   // controls, then goes on to the editor and its setup strip.

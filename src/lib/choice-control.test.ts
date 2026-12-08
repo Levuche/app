@@ -76,7 +76,10 @@ test('long or many options keep the browser’s list', () => {
 test('a few short names are a row of buttons', () => {
   for (const [path, field] of all) {
     if (choiceControl(field) !== 'segments') continue;
-    assert.ok(field.options.length <= 4, path);
+    // A count per screen (ui's item layouts) is up to six numbers, which
+    // fit a row as well as four words do.
+    const numbers = field.options.every((option) => typeof option === 'number');
+    assert.ok(field.options.length <= (numbers ? 6 : 4), path);
   }
 });
 

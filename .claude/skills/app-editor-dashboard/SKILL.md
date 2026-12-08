@@ -1,6 +1,6 @@
 ---
 name: app-editor-dashboard
-description: The Levuche app's screens and how they are laid out - app shell and header, the sites list, a site's tabs (Home, Page, Brand, Stats, Settings), the page editor (blocks list, settings panel, preview with phone/tablet/desktop, EditMode and BlockFrame), the Publish screen, Make a site, staff screens, the public Help screen and its guides in docs/help - with their files, layout classes, sizing presets, shared buttons and icons, saving, and the layout decisions the owner made. Use before changing or adding any screen, panel, card, button or layout in the app.
+description: The Levuche app's screens and how they are laid out - app shell and header, the sites list, a site's tabs (Home, Page, Brand, Stats, Answers, Sales, Settings), the page editor (blocks list, settings panel, preview with phone/tablet/desktop, EditMode and BlockFrame), the Publish screen, Make a site, staff screens, the public Help screen and its guides in docs/help - with their files, layout classes, sizing presets, shared buttons and icons, saving, and the layout decisions the owner made. Use before changing or adding any screen, panel, card, button or layout in the app.
 ---
 
 # App screens: dashboard and editor
@@ -22,6 +22,8 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)               |
 | `/sites/[workspaceId]/settings`           | `settings/page.tsx`                                         | **Settings tab**: every setting, one row each, More closed            |
 | `/sites/[workspaceId]/stats`              | `stats/{page,stats-view,views-chart}.tsx`                   | **Stats tab** (#461): views, sources, link clicks, CSV                |
+| `/sites/[workspaceId]/sales`              | `sales/page.tsx`, `lib/selling/sales.ts`                    | **Sales tab** (#438): each sale and its buyer, owner and admins only  |
+| `/sites/[workspaceId]/selling`            | `selling/{page,actions,load,seller-screens}.ts(x)`          | **Start selling** (#187): the five-step checklist, owner agrees       |
 | `/sites/[workspaceId]/policies`           | `policies/{page,policy-cards,policy-actions}.tsx`           | redirects to Settings `?open=policies`; cards and action live here    |
 | `…/policies/new`, `…/policies/[policyId]` | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | `new` redirects to Settings; a written policy's editor and versions   |
 | `/agents`                                 | `(app)/agents/{page,agent-settings,actions}.tsx`            | AI agents: Ask or Allow per group, what agents asked for (`agentsOn`) |
@@ -56,7 +58,22 @@ copy (blocks, theme, `frame: 'column'`, which `createSite` sets with
 Keep @levuche/ui out of `starter.ts`: `db.test.ts` imports it without the
 ui loader. The form sends the Buildbase event `start_from_example` with
 only the category. With an example the form leaves out the layouts.
-Tests: `example-start.test.ts` and three in `e2e/editor.spec.ts`.
+Tests: `example-start.test.ts` and four in `e2e/editor.spec.ts`.
+
+**A page of tiles (#536).** An example with a `grid` (ui 0.19.0, layout
+`tiles`) is copied arranged: `exampleFrame` gives the usual `beside` frame
+in place of `column`, `exampleCopyTheme` turns even rows on, and once the
+sections exist `exampleArrangement(example, blocks)` gives each screen's
+arrangement (the grid's places handed to the new sections in order, through
+`fitLayout`), saved with `store.saveLayout` by `createSite` and by
+`applyExample` on `replace`. `look` and `add` take neither.
+
+**The examples live in `@levuche/ui`, not here and not on levuche.com.**
+The app finds one with `exampleBySlug`, so an example levuche.com shows but
+ui doesn't have opens an ordinary new page with no word of warning (this
+happened with the first 20 tile examples). A new or changed example is
+done in ui first, released, then bumped here and on levuche.com; the
+shared skill `levuche-new-section` has the steps under "Example pages".
 
 `/new?like=<handle>` (#8, a live page's "Get your own page" badge): signed
 out, a rewrite in `next.config.ts` (query `like`, no session cookie) shows
@@ -181,6 +198,40 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   and pager are still the shared ones.
 - Every section has a heading (`aria-labelledby`); outcome lines are
   `role="status"`; toggles use `aria-pressed`.
+- **Buildbase's own dialogs** (Switch workspace, Account and its tabs,
+  Members, Plan & Billing, the cookie banner) are themed, not rebuilt: the
+  `.saas-os-ui` block at the end of `src/app/globals.css` sets the SDK's
+  variables (docs.buildbase.app/pre-built-ui/theming) to the `--lv-*`
+  tokens as HSL triplets, light and under `[data-lv='dark']` (the SDK's
+  own dark mode wants a `.dark` class we don't use, so the dark column is
+  set in full). `--radius` 0.875rem gives 14 px boxes and 12 px fields;
+  the font is `var(--font-sans)`. A token changed in kit changes its
+  line there by hand. `e2e/sdk-theme.spec.ts` checks the Account dialog's
+  colours and contrast in both modes.
+- **The SDK is Tailwind 3 inside a Tailwind 4 app**, and both answer the
+  same class names. Where they use different properties for one class
+  (Tailwind 4's `translate`, `rotate`, `scale` against Tailwind 3's
+  `transform`), an SDK element gets both: the search icon in Switch
+  workspace was moved up twice. `globals.css` turns the three off inside
+  `.saas-os-ui` with `:where()`. If something in a Buildbase dialog sits
+  oddly, compare its computed style for a property the SDK's stylesheet
+  never sets before blaming the SDK.
+- **Eight numbered fixes** under the theme in `globals.css` patch the
+  dialogs' own layout (members row, add-ons gap and line breaks, agents
+  header, one dialog height, the switcher row at 320 px). They hang on
+  SDK 1.9's class names: after any `@buildbase/sdk` bump open every
+  settings tab, Switch workspace and Add-ons, on a phone and a computer,
+  light and dark, and drop a rule Buildbase has fixed. The stand-in
+  Buildbase answers few of those tabs ("Not in the test server"), so
+  look on the dev app signed in, where the data is real.
+
+## The Team menu (staff only, `src/components/team-menu.tsx`)
+
+For the Levuche team only (`isStaff`, src/lib/staff.ts), the top bar has a
+**Team** button (with the open report count) that opens a native popover
+with Showcases, Reports and pauses, and Growth. Add any new `/staff/*`
+screen to it, so nobody has to type the address. e2e finds it with
+`[data-team-menu]`.
 
 ## Tables, search, filters and pages (`src/components/data-table`)
 
@@ -208,6 +259,16 @@ text-lv-success` (good), `bg-lv-accent-soft text-lv-on-accent-soft`
   (in progress), `bg-lv-surface-2 text-lv-text-2` (quiet) or
   `bg-lv-danger/10 text-lv-danger` (needs action). Put the row's state on
   `data-state` for tests.
+- Publish on a showcase (`site.showcaseFor`) returns early with a note
+  and a link to Showcases: no buy step, no Publish button. Before, the
+  buy step showed first and team members were asked to pay (Dec 2026).
+  The editor's Publish sheet does the same (`publishing.showcase`), as
+  its "Buy your page" asked again after the screen was fixed. Any new
+  buy prompt on a site screen or sheet must skip showcases too.
+- A row action that can't be taken back in one press (like **Make
+  ordinary**, which ends every share link) opens an "Are you sure?" Sheet
+  that says what changes, with a danger button and a Keep button
+  (`staff/showcases/make-ordinary.tsx`, after a misclick in Dec 2026).
 - A rarely used form above a table (like "Make a page a showcase") folds
   into a `<details>` so the table is what's in view; it opens when the list
   is empty or the form just failed.
@@ -224,17 +285,21 @@ button per screen.
   simple): **Home** `/sites/id`, **Page** `/sites/id/edit` (Publish counts
   as Page), **Brand** `/sites/id/brand` (#3), **Stats** `/sites/id/stats`
   (#461, `ChartIcon`), **Answers** `/sites/id/answers` (form answers, C7),
-  **Settings** `/sites/id/settings`. `<nav aria-label="Your
+  **Sales** `/sites/id/sales` (#438, `BagIcon`: shown only on a page that
+  sells, `sellingVisible`, to the owner and admins, `seeSales`; it lists
+  Buildbase's `workspaces.sales.list` live with each buyer's name and email,
+  keeps nothing and logs no buyer; `buy.spec.ts` checks an editor and a
+  viewer get no tab, sale or buyer), **Settings** `/sites/id/settings`. `<nav aria-label="Your
 page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
   one, full width on a phone with each icon over its name (`text-small`,
   `flex-col` below `sm`). Four side-by-side labels already overflowed 390 px, and a
   real phone (Playwright's `phone`/`tablet` projects, `isMobile`) then
   widens the page, so the editor's fixed bar was covered and its Preview
   button couldn't be pressed. `e2e/brand.spec.ts` checks all six tabs fit
-  at 360 px with nothing scrolling sideways; keep it passing when a tab is
-  added. No side menu: the old `SiteFrame`/`site-nav`
-  is gone. Add a tab only when a screen is used weekly (Design #3, Inbox,
-  Sales later); rarer things go in Settings. No "Back to" links on tab
+  at 360 px with nothing scrolling sideways, and `e2e/buy.spec.ts` the seven
+  on a page that sells; keep both passing when a tab is added. No side menu: the old `SiteFrame`/`site-nav`
+  is gone. Add a tab only when a screen is used weekly (Design #3, Inbox
+  later); rarer things go in Settings. No "Back to" links on tab
   screens.
 - "Make another site" is in the account menu (`AccountMenu`), not on a
   site's screens. So is **AI agents** (the app's `/agents` screen, which
@@ -489,6 +554,13 @@ so Home still draws when stats can't be read.
   see the cards with no forms), **payment** (`BILLING_VIEW` only, "Bought" / "Not bought
   yet", Buildbase's subscription tab), **packs** ("Section packs",
   `section-packs.tsx`, #196: owned and available packs; see Buying below),
+  **selling** ("Selling", `selling/settings-row.tsx`, #187: only where
+  `sellingVisible`; `seeSales` reads it, anyone else is told to ask an
+  admin; until the page can sell, "Set up selling…" and a Start selling
+  link; then Buildbase's own screens under three headings: Payments and
+  payouts (`SellerPayments`, `canManage` = `connectPayouts`), Products
+  (`SellerProducts`, `sell`) and Orders and refunds (`SellerOrders`,
+  `sell`), from `selling/seller-screens.tsx`; Buildbase checks each again),
   **team** (#434: "N people" from `memberNames`, the person's role and what
   each role does, `SiteSettingButton tab="users"`: Buildbase's own members
   screen does invite, roles, remove, seats and invitations, themed by the
@@ -947,25 +1019,76 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   page and Tickets pop-ups (ui#146). A third test fails once ui fixes one,
   so it comes off the list and is held to every rule again. Selling cards
   (booking, membership) link to `href` while `sell` waits on #28.
-  Selling sections (#186): `SELLING_CHOICES` (today Featured product,
-  `featured-pack`) are listed only when `sellingVisible(site, env)` is
+  Selling sections (#186): `SELLING_CHOICES` (Featured product,
+  `featured-pack`, and Product in a list, `pack-row`, #357, named by
+  `CREATOR_SELLING_WORDS.section.row`) are listed only when `sellingVisible(site, env)` is
   true (`SELLING=on` and the page in the selling pilot); the page passes
   `selling` to `PageEditor` and on to `SectionPicker`, which uses
   `sectionChoices`/`shownGroups`/`findSections` with `{ selling }`. They
-  carry `soon: true`, so `canAdd` is false: picking one opens a note
-  ("Putting things on sale is coming soon…", `data-section-soon`) with Back
-  to sections. Their name, line ("One product with a Buy button",
-  PackLockFlow), group label and that note come from
-  `src/lib/selling-copy.ts` (below). The kill switch never hides them; it only stops orders.
-  Once on a page (today only an AI agent's `add_section` puts one there,
-  #193), a selling section (`SELLING_BLOCKS`, `isSellingBlock`) has a panel
-  without what comes with its product (`PRODUCT_SETTINGS`: price, old
-  price, saving line, checkout elsewhere), every save keeps its `sell`
-  (`APP_OWNED_SETTINGS` in `savedProps`), the section list shows its
-  `saleNote` ("Not on sale yet", "· added by your assistant" for ids in
-  `addedByAgents`, `data-sale-note`), and `pageBlocks` draws it only in
-  the editor, with "Not on sale yet" for its price: live pages, the
+  can be added (#188: `canAdd` takes `isSellingBlock`, and `addBlock`
+  allows one where `sellingVisible`); none carries `soon` any more. Their
+  name, line ("One product with a Buy button", PackLockFlow) and group
+  label come from `src/lib/selling-copy.ts` (below). The kill switch never
+  hides them; it only stops orders.
+  On a page, a selling section (`SELLING_BLOCKS`, `isSellingBlock`) has a
+  panel without what comes with its product (`PRODUCT_SETTINGS`: price,
+  old price, saving line, checkout elsewhere). At its top, `ProductPicker`
+  (`product-picker.tsx`, `data-product-picker`: owners-pick, loading,
+  cant-check with Try again, none with Start selling, list) lists the
+  page's own products from Buildbase (`listProducts`, reading
+  `workspaces.items.list` through `SellingSources.items`, filtered by
+  `pageProducts` in `src/lib/selling/products.ts`: this workspace's,
+  of a type in `SECTION_ITEM_TYPES`, with a fixed price above 0). Picking
+  one runs `pickProduct` in the block's save queue: owner and admins only
+  (`siteAction('sell')` plus `SITE_EDIT`; the page passes `canSell`, an
+  editor reads who picks), the item read again from Buildbase, `sell`
+  written with `updateBlockIf`, the product's title filled in only when
+  the section has none. Every creator save keeps the stored `sell` and
+  `sellLabels`, whatever the browser sent (`keepAppOwned` after
+  `savedProps`). The section list shows its `saleNote` ("Not on sale
+  yet", "· added by your assistant" for ids in `addedByAgents`,
+  `data-sale-note`) until a product is picked, and `pageBlocks` draws it
+  only in the editor, with the picked product's price
+  (`PRODUCT_PRICE_SHOWN`, locked) or "Not on sale yet": live pages, the
   preview and preview links leave it out until #189 and #190.
+  Under the picker, `SaleCard` (`sale-card.tsx`, keyed by the picked item,
+  `data-sale-card`: loading, missing, ready, confirmed, stale) is the sale
+  card (#189, SaleCardFlow version B, the owner's pick): `readSaleCard`
+  (`siteAction('sell')`) runs `loadSaleCard` (`src/lib/selling/
+sale-card-load.ts`: the item, fee rule and terms version in effect read
+  together, the card from `cardOf`, which follows the variant's price now
+  after a price change, the split from `feeSplitForNow` with
+  `STRIPE_FEE_ESTIMATE`, the state from `latestConfirmation`). It draws
+  `SaleSplit` from `@levuche/ui` (for pay what you want, #357, the price
+  in words, then a split at the least and one at the suggested amount,
+  `saleCard.atLeast`/`atSuggested`; `src/lib/selling/price-terms.ts`
+  works out the terms; `PAY_WHAT_YOU_WANT`, on since the buy page's
+  amount box, Levuche/ui#190, takes such prices out of the picker and the
+  card everywhere at once when off; the buyer preview shows the box too),
+  the download facts, the small print with
+  the Creator rules link (the Seller terms page), an unticked "I confirm
+  the above" box and Put on sale (Confirm new price when stale), disabled
+  until the box is ticked. The press posts `{ blockId, confirmed: true,
+shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
+  403 first (`refuseAgentRequest`), then `allows('sell')`, `sellingVisible`,
+  `readShown`; the card is worked out again and a press that doesn't
+  `pressHolds` gets 409 with the card as it is now; otherwise one
+  `sale_confirmations` row (`recordSaleConfirmation`, the dashboard's
+  Actor). Its words are `saleCard.press` and `saleCard.missing`.
+  Under the payout line, See what buyers see (`data-sale-card-buyers`)
+  opens `/sites/[workspaceId]/buyers/[blockId]` (`sellingPaths().buyers`;
+  the Publish screen's selling list links there too for `sell`): owner
+  and admins only (`allows('sell')` and `sellingVisible`, else 404). It
+  reads the draft's section, `loadSaleCard` again and the item for buyers
+  (`readItemForBuyers` in `src/lib/selling.ts`: seller name and refund
+  words, from public items.get), and `BuyerPreview`
+  (`src/components/buyer-preview.tsx`) draws four steps with the live
+  page's own pieces: the section through `pageBlocks` with its sale
+  (inert), `BuyView` in a disabled fieldset, a grey frame standing for
+  Stripe's page, and ui's `OrderSummary`; then What you get, the card's
+  split. Policy links and the seller's name are worked out as the buy page
+  does (`src/lib/selling/buyer-preview.ts`). Nothing in it sells. Words:
+  `buyerPreview`.
   Page states (C14): every section's "Show after a visitor action"
   (`showWhen`, in `LOOK_NAMES`, on the More tab) and a form's "Then turn on
   a state" (`setsState`). The editor draws every section; the section list
@@ -1131,6 +1254,18 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   it, so picking the whole card (`contact`) opens it on Name. When the
   shared look's Background group is offered, its Kind can be a choice of
   tiles with `fieldShows` hiding the other kinds' fields, inside this row.
+- List layouts in the panel (#642): **Layout** is four drawings
+  (`itemLayout` in `option-icons.tsx`) and the three counts are rows of
+  numbers, all in Style; ui's `when` hides the counts for the stack and the
+  swipe choices elsewhere. e2e: editor-panels "a list section's items…".
+  Help: docs/help/editing.md "Lay out the items inside a section". The app
+  is on the tagged ui `v0.19.0`, not `#dev`.
+- Collection takes the same layouts from ui 0.20.0 (#650): its old
+  **List**, **Grid** and **Row to scroll** with **Items to a row** are
+  gone, and `withItemLayout` turns a saved `layout` and `columns` into the
+  shared settings (test in `src/lib/collection.test.ts`). Pricing table
+  and Event list take them too, but the editor doesn't offer those
+  sections yet. Link list and Tech stack don't (Levuche/ui#284).
 - ui's hints (Levuche/ui#133, #182): `fieldShows` follows a field's
   `when` first: `is` is a list of values, compared with the setting's
   value or its default; otherwise the setting must be filled and not
@@ -1317,6 +1452,33 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   through `changeLayout`. Screens the grid arranges need nothing. Don't
   save an arrangement just because the editor opened: that would mark the
   draft changed.
+- **Layout is one place (owner's pick on #551: combined, not a tab of its
+  own).** In the Design tab, the parts that decide where things sit are
+  kept together and in this order: the frame (`[data-design-frame]`),
+  Rows of the page (`[data-design-rows]`), **Arrange sections**
+  (`[data-design-arrange]`, button `[data-design-arrange-toggle]`) and Size
+  and spacing (`[data-design-sizing]`). The button is the same switch as
+  the preview header's Arrange (`arranging` in `page-editor.tsx`; on a
+  phone it also moves to the preview view), is off with a reason under One
+  column, and only shows where `onArrange` is given, so the Brand tab's
+  `DesignPanel` has none. A new layout setting goes in this run, not
+  elsewhere in the panel: the owner's complaint was setting the layout in
+  one place and arranging in another, with nothing saying so. An e2e test
+  checks the order.
+- **Arranging on the page itself (#551, the owner: "it should be live
+  preview with real data, a separate arrange screen doesn't make sense").**
+  In the `beside` frame each section's `BlockFrame` (ui 0.19.0) also gets
+  `onArrange` (the place handle and the resize corner), `onNudge` (arrow
+  keys, Shift to resize) and `sizes`/`onSize` (`tileSizes`), wired in
+  `page-editor.tsx` to the same `placeSection`, `nudge` and `changeLayout`
+  the board uses. It changes the arrangement of `gridScreen`, the screen
+  the preview's grid is really drawn for (`gridScreenAt` on the grid's
+  width, kept by a ResizeObserver; `[data-grid-screen]`), not the screen
+  button: a "Computer" preview narrower than 896 px shows the tablet's
+  places. A drag draws `dragging` (not saved) and saves once on release;
+  `[data-place-said]` tells screen readers where the section went. The
+  board stays for Undo, Start over and Profile on top until those move
+  beside the preview; build new arranging on the page, not on the board.
 - Arrange (#9): the preview header's **Arrange** (`[data-arrange-toggle]`,
   `beside` frame and editors only) swaps the preview for `ArrangeBoard`
   (`edit/arrange-board.tsx`, `[data-arrange=<screen>]`): its own "Arrange
@@ -1363,7 +1525,11 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   `fitLayout`, `defaultLayout` and `limitsFor`. That is what lets a map set
   to "tile", a logo tile or a small social card be a 2-column square on a
   computer; leave `size` out anywhere and that place widens the tile again,
-  so the page and the board disagree. `changeLayout` in the editor updates `layouts` (also passed
+  so the page and the board disagree. The page's rows go with it the
+  same way (ui#281): the editor's `gridRows` (`designRows(design)`), the
+  board's `rows` and the agents' tool pass `rows` to `fitLayout` and
+  `limitsFor`, so with even rows a short card can be one row on a tablet;
+  leave it out and that place pushes the card back to two rows. `changeLayout` in the editor updates `layouts` (also passed
   to both previews) and saves after `SAVE_AFTER_MS` under the timer key
   `layout:<screen>` through `saveLayout` (checks with `readArrangement`
   against the page's blocks, then `siteStore.saveLayout`). The board's
@@ -1389,6 +1555,18 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   `title`/`poster` only where empty, and the note's "Add …" is worked out
   again after. e2e answers player reads with an error in `openEditor`, so
   no test reaches the web; a test that wants a read routes it itself.
+- When a page says too little (no title or picture) or can't be read at
+  all, `readLinkCard` (`link-card-details.ts`) asks the oEmbed answer
+  (`oembed-details.ts`): one the page's head names
+  (`<link rel=alternate type=application/json+oembed>`), else a known
+  keyless one (the players' `OEMBED`, X via publish.twitter.com, Reddit,
+  Pinterest, Flickr). The page's own words win; oEmbed fills gaps. Tested
+  on dev (Dec 2026): Instagram posts and reels, Threads profiles, GitHub,
+  news sites read fully from the page; an Instagram profile, X post pages,
+  LinkedIn and Amazon block servers (the owner chose no paid preview
+  service for now); YouTube puts its tags in the body past the 512 KB
+  head read, so YouTube links use oEmbed. Meta's Instagram oEmbed needs an
+  app token and has had no cover since Nov 2025, so it isn't used.
 - Link card (#5): starts with `{ href, title: site name }`, then
   `fillFromPage` fetches `POST /api/sites/[workspaceId]/link-card`
   (`{ link }`, JSON only, same site only) and gets `{ ok }` or `{ error }`.
@@ -1539,6 +1717,12 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   the agent's `publish_site`. Its context comes only from
   `loadSellingContext` (`src/lib/selling.ts`), the one place that asks
   Buildbase about selling (seller, items) with the creator's session.
+  For items this workspace sells it also reads the seller's own item and
+  its file series' published releases (`workspaces.items.get`,
+  `workspaces.releases.list`, both needing `workspace:selling:view`), so
+  `product-empty` (#357) stops a download whose variant gives buyers no
+  published file, link, message or other benefit; its fix goes to
+  `?open=selling`.
 - Free sections go ahead (rule 14): `needsSellingCheck(draft)` is false for
   a page with no `sell` ref, no `selling`-group section and no paid-pack
   section (the pasted-link players in `KEPT_FREE` count as free). Then
@@ -1567,6 +1751,29 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   `done=selling-<code>` / `selling-cant-check` when a gate holds
   (`sellingRefusalWords` words them). It then pins the sales' confirmation
   ids to the new version (`version_sales`, see `app-data`).
+- Start selling (`/sites/[workspaceId]/selling`, #187) is one `<ol>` of
+  five `li#<step>[data-step][data-step-state=done|current|later]`: buyPage
+  (BuyButton, or a link to Publish when the price can't be read),
+  sellerTerms, payments, policies, firstProduct. Only the current step
+  shows its body. `startSellingFor` (`selling/load.ts`) works it out from
+  Buildbase (the creator's session), the published Seller terms
+  (`legal/seller-terms` in Buildbase Docs, read with
+  `BUILDBASE_API_TOKEN`, docs:read; its front-matter `version` must be in
+  `SELLER_TERMS_VERSIONS` and its hash must match, else no form and a
+  staff alert to `REPORT_ALERT_TO`) and the page's policies. sellerTerms
+  shows the made-up fee example (`SELLING_FEE_EXAMPLE`, drawn with
+  `SaleSplit`), the terms in `<details data-terms-text>` and
+  `[data-agree-form]` only when the fee rule loaded too: a required
+  "I’m 18 or over and agree…" box and Agree and continue, the server
+  action `agreeOnStart` (`siteAction('connectPayouts')`: owner only;
+  everyone else sees `[data-ask-owner]` and no steps). It redirects with
+  `?done=<outcome>#sellerTerms`. The payments step holds Buildbase's
+  SellerHome (Stripe onboarding is the owner's, in Buildbase's screen;
+  agents never do it). `[data-not-open]` outside the pilot,
+  `[data-cant-check]` when Buildbase or the terms didn't answer, and
+  `[data-ready]` once all five are done. e2e: `start-selling.spec.ts`
+  (desktop and phone), with the stand-in's `/api/docs/path` serving
+  `MADE_UP_SELLER_TERMS`.
 - Start selling records the account holder and the Seller terms (#187):
   until then `SELLER_TERMS_VERSIONS` is empty, every selling page shows
   terms-stale, and the all-clear is covered by unit tests only. Test builds
@@ -1574,7 +1781,14 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   `e2e/e2e.env`); a deploy leaves it unset. A new version (#198) holds
   terms-stale only from its date; agreeing early on Home is kept, and a
   terms or fee change never makes a sale card stale (`cardCurrent` reads
-  six keys only).
+  ten keys only: item, variant, price, amount, currency, type, and the
+  price mode, minimum, suggested amount and maximum, #357).
+- Dev only, `SELLING_SKIP_AGREEMENTS=on` (`agreementsSkipped`,
+  `src/lib/selling/switches.ts`) ticks the Seller terms, the account holder
+  and the three policies in `loadSellingContext` and `loadStartSelling`, so
+  a dev test page sells without them. It never applies in a build for
+  production's Buildbase environment or at production's app address; tests
+  in `current.test.ts` and `start-selling.test.ts`.
 
 The buy box's button is `BuyButton` (`src/components/buy-button.tsx`): a
 plain submit for `buyAddOn.bind(null, 'site')` that also sends the analytics event
@@ -1880,6 +2094,23 @@ imports `./site.ts`). Copy tests: grant `clipboard-read`/`clipboard-write`
 and scope the status to `getByRole('region', { name: 'Your link' })`
 (`e2e/sites.spec.ts`). `CopyAddress` empties its status line before
 saying "Copied." so a second press is heard (app#79).
+
+## @levuche/ui item layouts (ui#279): what changed for the app
+
+ui dev's list layouts (8 Dec 2026, `chore/ui-item-layouts`; tests in
+`src/lib/item-layouts.test.ts`) retire `columns` on `testimonials`,
+`image-grid`, `reel-grid`, `pack-grid` and `top-picks` for seven settings
+(`itemLayout`, `perPhone`, `perTablet`, `perComputer`, `peek`, `arrows`,
+`dots`). Their fields come with each block's panel, so the editor offers
+them with nothing added. A page saved before keeps its grid because
+ui's `withItemLayout(type, props)` runs in three places in `blocks.ts`:
+`readyProps` (every drawn page, live versions included), `savedProps`
+(the next save writes the item layout instead of `columns`) and
+`withSavedLayouts`, which the editor page runs on the sections it loads.
+`db.ts` stays free of @levuche/ui (`db.test.ts` runs without its loader),
+so a raw read (agents' `get_section`) can still show `columns`.
+`choiceControl`'s row of buttons may hold up to six numbers, for the
+counts per screen.
 
 ## When you learn something
 

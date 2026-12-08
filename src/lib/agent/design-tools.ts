@@ -1140,11 +1140,41 @@ const placeOut = (place: Place) => ({
   h: place.h,
 });
 
+/**
+ * With even rows, what a section's w by h draws as on each screen: three
+ * rows are as tall as 2 columns are wide on a computer, 5 on a phone or
+ * tablet (SiteGrid's EVEN_ROWS in @levuche/ui).
+ */
+const TILE_SHAPES: Record<
+  'phone' | 'tablet' | 'desktop',
+  Record<string, string>
+> = {
+  desktop: {
+    square: 'w 2, h 3',
+    wide: 'w 4, h 3',
+    tall: 'w 2, h 6',
+    big_square: 'w 4, h 6',
+    short: 'h 2 for a chip, icons or a button: one row is a third of a square',
+  },
+  tablet: {
+    square: 'w 5, h 3',
+    wide: 'w 10, h 3',
+    half_width_short_card: 'w 5, h 1 or 2',
+    one_row: 'as tall as 1.7 columns are wide: a chip, icons or a button',
+  },
+  phone: {
+    square: 'w 5, h 3',
+    wide: 'w 10, h 3',
+    full_width_card: 'w 10, h 1 to 3 by how much it holds',
+    one_row: 'as tall as 1.7 columns are wide: a chip, icons or a button',
+  },
+};
+
 export const arrangeSections = defineMcpTool<never, AgentContext>({
   name: 'arrange_sections',
   title: 'Arrange a page’s sections on one screen',
   description:
-    'Places a page’s sections on its grid for one screen (phone, tablet or desktop), as the creator does with Arrange in the editor. The grid has 10 columns; each place is a section_id from get_page with x (first column, 0 to 9), y (first row, from 0), w (columns wide, x + w at most 10) and h (rows tall). Rows grow to fit what is in them, so h is a share of height, not a fixed size. Each screen keeps its own arrangement. A section left out is put after the others; one that is too narrow or too wide for its kind is resized, sections that would overlap move down, and gaps close upwards: the answer gives the arrangement as saved and changed lists the sections that moved or were resized. Send places null to go back to the starting arrangement. For a profile on top with a grid under it, place the profile first in the middle (on desktop x 3, w 4; on tablet x 1, w 8) and the rest below it: a profile placed away from the sides scrolls with the page. Only pages with the beside layout (set_page_layout) show an arrangement. Leave path out for the home page. Saved in the draft; the creator publishes.',
+    'Places a page’s sections on its grid for one screen (phone, tablet or desktop), as the creator does with Arrange in the editor. The grid has 10 columns; each place is a section_id from get_page with x (first column, 0 to 9), y (first row, from 0), w (columns wide, x + w at most 10) and h (rows tall). With the design’s rows on auto (the usual), rows grow to fit what is in them, so h is a share of height, not a fixed size. With rows even (set_design, for a page of tiles), every row is a fixed share of the page’s width and a row on a phone or tablet is two and a half times as tall as one on a computer: a square is 2 wide by 3 tall on a computer and 5 by 3 on a phone or tablet, a wide tile 4 by 3 and 10 by 3, a big square 4 by 6 and 10 by 6. So never reuse a computer’s sizes on a tablet or phone: give a short section (a link chip, social icons, a button) 1 row there and a card 2 or 3, or it is drawn with empty room; the answer’s rows and tile_shapes say which applies. Each screen keeps its own arrangement. A section left out is put after the others; one that is too narrow or too wide for its kind is resized, sections that would overlap move down, and gaps close upwards: the answer gives the arrangement as saved and changed lists the sections that moved or were resized. Send places null to go back to the starting arrangement. For a profile on top with a grid under it, place the profile first in the middle (on desktop x 3, w 4; on tablet x 1, w 8) and the rest below it: a profile placed away from the sides scrolls with the page. Only pages with the beside layout (set_page_layout) show an arrangement. Leave path out for the home page. Saved in the draft; the creator publishes.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -1192,12 +1222,17 @@ export const arrangeSections = defineMcpTool<never, AgentContext>({
       new McpToolError('That page is gone. Call get_page again.', {
         code: 'not_found',
       });
+    // Even rows are a fixed share of the width, so a size is a real shape,
+    // and a different one on each screen: say it with the answer (#639).
+    const rows = designRows(readDesign(await site.store.theme(site.site.id)));
     const done = (arrangement: Place[] | null, changed: string[]) => ({
       site_id,
       page: { path: page.path, title: page.title, layout: page.frame },
       screen,
       arrangement: arrangement?.map(placeOut) ?? null,
       changed,
+      rows,
+      ...(rows === 'even' ? { tile_shapes: TILE_SHAPES[screen] } : {}),
       next:
         page.frame === 'beside'
           ? 'Saved in the draft. Call publish_site when the page is ready, so the creator can publish it.'
@@ -1244,7 +1279,7 @@ export const arrangeSections = defineMcpTool<never, AgentContext>({
         size: blockGridSize(block.type, block.props),
       };
     });
-    const fitted = settle(fitLayout(read as Place[], specs, screen));
+    const fitted = settle(fitLayout(read as Place[], specs, screen, rows));
     const was = new Map((read as Place[]).map((place) => [place.i, place]));
     const changed = fitted
       .filter((place) => {

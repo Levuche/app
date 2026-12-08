@@ -146,17 +146,34 @@ export function profileOnTop(
 
 /**
  * Whether a side block stays in view while the page scrolls: only when it
- * sits in a column at an edge of the grid on a tablet and a computer. One
- * placed across the top or in the middle scrolls with the page, or it would
- * cover what comes under it.
+ * sits in a column at an edge of the grid on a tablet and a computer, with
+ * nothing but other side blocks under it in that column. One placed across
+ * the top or in the middle scrolls with the page, and so does one on a page
+ * of tiles with sections under it, or it would slide over them (#637).
+ * `side` holds the ids of the page's side blocks.
  */
-export function staysInView(id: string, layouts: PageLayouts): boolean {
+export function staysInView(
+  id: string,
+  layouts: PageLayouts,
+  side: ReadonlySet<string> = new Set()
+): boolean {
   return (['tablet', 'desktop'] as const).every((screen) => {
-    const place = layouts[screen]?.find((item) => item.i === id);
-    if (!place) return true;
-    return (
-      place.w < GRID_COLUMNS &&
-      (place.x === 0 || place.x + place.w === GRID_COLUMNS)
+    const layout = layouts[screen];
+    const place = layout?.find((item) => item.i === id);
+    if (!layout || !place) return true;
+    if (
+      place.w >= GRID_COLUMNS ||
+      !(place.x === 0 || place.x + place.w === GRID_COLUMNS)
+    ) {
+      return false;
+    }
+    return !layout.some(
+      (item) =>
+        item.i !== id &&
+        !side.has(item.i) &&
+        item.y >= place.y + place.h &&
+        item.x < place.x + place.w &&
+        item.x + item.w > place.x
     );
   });
 }

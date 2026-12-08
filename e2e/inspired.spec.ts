@@ -44,24 +44,28 @@ test('a signed-out visitor from the badge sees the page they came from', async (
 
   await page.context().clearCookies();
   await page.goto(`${SITES}/${handle}`);
-  await page.getByRole('link', { name: 'Get your own page' }).click();
+  // The badge opens a new tab, so the creator's page stays open.
+  const [inspired] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.getByRole('link', { name: 'Get your own page' }).click(),
+  ]);
   // The address keeps the badge's tags; the screen isn't the sign-in one.
-  await expect(page).toHaveURL(/\/new\?like=.*utm_campaign=badge/);
+  await expect(inspired).toHaveURL(/\/new\?like=.*utm_campaign=badge/);
   await expect(
-    page.getByRole('heading', { name: "Make a page like Night Owl's" })
+    inspired.getByRole('heading', { name: "Make a page like Night Owl's" })
   ).toBeVisible();
-  await expect(page.locator('[data-inspired-by]')).toHaveText(
+  await expect(inspired.locator('[data-inspired-by]')).toHaveText(
     `Inspired by @${handle}`
   );
-  await expect(page.locator('[data-inspired-preview]')).toBeVisible();
-  await expect(page.getByLabel("Your page's name")).toBeVisible();
+  await expect(inspired.locator('[data-inspired-preview]')).toBeVisible();
+  await expect(inspired.getByLabel("Your page's name")).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Start with this look' })
+    inspired.getByRole('button', { name: 'Start with this look' })
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Start fresh instead' })
+    inspired.getByRole('button', { name: 'Start fresh instead' })
   ).toBeVisible();
-  await expectNoA11yViolations(page);
+  await expectNoA11yViolations(inspired);
 
   // A page that isn't live has nothing to show, and still offers a page.
   await page.goto(`${APP}/new?like=${newHandle()}`);

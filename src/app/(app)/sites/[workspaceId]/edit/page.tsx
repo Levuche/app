@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 import { GuideLink } from '@/components/guide-link';
 import { SiteTabs } from '@/components/site-tabs';
 import { PrivacyReminder } from '@/components/privacy-reminder';
-import { detailsKind } from '@/lib/blocks';
+import { detailsKind, withSavedLayouts } from '@/lib/blocks';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { hasDraftChanges, siteStore } from '@/lib/db';
@@ -26,6 +26,7 @@ import {
   SITE_EDIT,
   SITE_PUBLISH,
 } from '@/lib/sites';
+import { SELLING_MANAGE } from '@/lib/permissions';
 import { FreshEditor } from './fresh-editor';
 import { PageEditor } from './page-editor';
 
@@ -62,7 +63,7 @@ export default async function EditPage({ params, searchParams }: Props) {
   const pricesWanted =
     packs.known && PACKS.some((pack) => !packs.owned.has(pack));
   const [
-    blocks,
+    saved,
     layouts,
     legal,
     theme,
@@ -80,6 +81,7 @@ export default async function EditPage({ params, searchParams }: Props) {
     pricesWanted ? listAddOns(workspaceId) : null,
     teammatesAtWork(access),
   ]);
+  const blocks = withSavedLayouts(saved);
   // Uploaded pictures no longer kept for this page, for Publish's checks.
   const shown = [
     ...ownFiles(readDesign(theme).background),
@@ -137,6 +139,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             canPublish={can(SITE_PUBLISH)}
             ownerName={ownerName}
             selling={sellingVisible(site, process.env)}
+            canSell={can(SELLING_MANAGE)}
             packs={packsShown(packs, offers)}
             addedByAgents={[...addedByAgents(agentChanges)]}
             heading={<h1 className="text-title m-0">Edit your page</h1>}
@@ -153,6 +156,7 @@ export default async function EditPage({ params, searchParams }: Props) {
                 site.liveVersion !== null &&
                 (hasDraftChanges(site) || policiesChanged(policies)),
               paid,
+              showcase: Boolean(site.showcaseFor),
               status: site.status,
               policies,
               byAgents: agentChanges.length > 0,

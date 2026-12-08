@@ -39,6 +39,11 @@ test('every live page shows the badge, tracked, in the bottom-left corner', asyn
   await page.goto(`${SITES}/${handle}`);
   const badge = page.getByRole('link', { name: 'Get your own page' });
   await expect(badge).toBeVisible();
+  // A new tab, so the creator's page stays open behind it.
+  await expect(badge).toHaveAttribute('target', '_blank');
+  await expect(badge).toHaveAccessibleName(
+    'Get your own page (opens in a new tab)'
+  );
   const href = new URL((await badge.getAttribute('href')) ?? '');
   expect(`${href.origin}${href.pathname}`).toBe(`${APP}/new`);
   expect(href.searchParams.get('utm_source')).toBe('levuche_page');
@@ -57,6 +62,34 @@ test('every live page shows the badge, tracked, in the bottom-left corner', asyn
   );
   // Big enough to tap.
   expect(box.height).toBeGreaterThanOrEqual(44);
+
+  // Once the visitor scrolls, its words fold away and the bag stays, so it
+  // covers less of the page (#638); it is still big enough to tap, keeps
+  // its name, and opens again on focus.
+  await page.setViewportSize({ width: viewport.width, height: 320 });
+  await page.evaluate(() => {
+    document.body.style.minHeight = '3000px';
+    window.scrollTo(0, 600);
+  });
+  await expect
+    .poll(async () => (await badge.boundingBox())!.width)
+    .toBeLessThan(60);
+  const folded = (await badge.boundingBox())!;
+  expect(folded.width).toBeGreaterThanOrEqual(44);
+  expect(folded.height).toBeGreaterThanOrEqual(44);
+  await expect(badge).toHaveAccessibleName(
+    'Get your own page (opens in a new tab)'
+  );
+  await badge.focus();
+  await expect
+    .poll(async () => (await badge.boundingBox())!.width)
+    .toBeGreaterThan(120);
+  await page.evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    document.body.style.minHeight = '';
+    window.scrollTo(0, 0);
+  });
+  await page.setViewportSize(viewport);
   await expectNoA11yViolations(page);
 
   // A page that isn't there draws no badge.
@@ -75,9 +108,13 @@ test('without scripts the badge shows and opens sign-up', async ({
   const plain = await visitor.newPage();
   await plain.goto(`${SITES}/${handle}`);
   await expect(badgeOf(plain)).toBeVisible();
-  await expect(badgeOf(plain)).toHaveText('Get your own page');
-  await badgeOf(plain).click();
-  await expect(plain).toHaveURL(/\/new\?like=/);
+  await expect(badgeOf(plain)).toContainText('Get your own page');
+  const [opened] = await Promise.all([
+    visitor.waitForEvent('page'),
+    badgeOf(plain).click(),
+  ]);
+  await expect(opened).toHaveURL(/\/new\?like=/);
+  await expect(plain).toHaveURL(new RegExp(`/${handle}$`));
   await visitor.close();
 });
 

@@ -153,3 +153,17 @@ test('the panel and AI agents offer both settings, in plain words', () => {
   ]);
   assert.match(schema.properties.overlay.description ?? '', /#guides/);
 });
+
+test('the editor keeps a selling section’s picked price, which isn’t a field (#188)', () => {
+  const featured = {
+    id: 'f',
+    type: 'featured-pack',
+    props: { title: 'Wallpapers', productPriceShown: '$12.00' },
+  };
+  const [inEditor] = readyBlocks([featured], true);
+  assert.equal(inEditor.props.productPriceShown, '$12.00');
+  // Another section never carries it, and a live page has no selling section.
+  const [other] = readyBlocks([card('a', { productPriceShown: '$1' })], true);
+  assert.equal(other.props.productPriceShown, undefined);
+  assert.deepEqual(readyBlocks([featured], false), []);
+});

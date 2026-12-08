@@ -56,6 +56,11 @@
     "STATS_PING_OFF": "",
     // The PAGE_STATS dataset's name, for the nightly job to read it (#460).
     "PAGE_STATS_DATASET": "levuche_page_stats",
+    // Buying on /buy (#190) stays off until these are set for the deploy
+    // (docs/SITES.md "Buying"): SELLING ("on"), BUILDBASE_SERVER_URL,
+    // CHECKOUT_HOSTS (the hosts Buildbase's checkout links use) and the
+    // secret BUILDBASE_API_TOKEN. Unset, every buy page says it isn't
+    // taking orders and Buildbase is never asked.
   },
   // The nightly page stats job (#460): yesterday's points into D1's daily
   // totals. Needs the secret CF_ANALYTICS_TOKEN (docs/SITES.md "Reading").
@@ -83,6 +88,20 @@
       "name": "FORM_LIMITER",
       "namespace_id": "47106",
       "simple": { "limit": 5, "period": 60 },
+    },
+    // Buy presses on /buy (#190): 10 a minute from one visitor to one page,
+    // counted before any call to Buildbase's guest checkout.
+    {
+      "name": "BUY_LIMITER",
+      "namespace_id": "47107",
+      "simple": { "limit": 10, "period": 60 },
+    },
+    // Downloads on /order/file (#357): 20 a minute from one visitor to one
+    // page, counted before Buildbase is asked for a download link.
+    {
+      "name": "DOWNLOAD_LIMITER",
+      "namespace_id": "47108",
+      "simple": { "limit": 20, "period": 60 },
     },
   ],
   "env": {
@@ -119,6 +138,16 @@
           "name": "FORM_LIMITER",
           "namespace_id": "47206",
           "simple": { "limit": 5, "period": 60 },
+        },
+        {
+          "name": "BUY_LIMITER",
+          "namespace_id": "47207",
+          "simple": { "limit": 10, "period": 60 },
+        },
+        {
+          "name": "DOWNLOAD_LIMITER",
+          "namespace_id": "47208",
+          "simple": { "limit": 20, "period": 60 },
         },
       ],
     },

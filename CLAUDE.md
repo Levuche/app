@@ -64,7 +64,7 @@ Nobody should have to ask. Work for a module that isn't built yet
 Shared skills (in `Levuche/design`, used by every repo): `levuche-skills`, `levuche-map`,
 `levuche-brand`, `levuche-design-system`, `levuche-release`,
 `levuche-new-section`,
-`levuche-live-check`, `levuche-sign-in-billing`, `buildbase`, `cloudflare`,
+`levuche-live-check`, `levuche-ui-review`, `levuche-sign-in-billing`, `buildbase`, `cloudflare`,
 `github`, `stripe-checkout`, `google-analytics`, `nextjs`, `testing`.
 
 ## Before you push
@@ -72,3 +72,8 @@ Shared skills (in `Levuche/design`, used by every repo): `levuche-skills`, `levu
 Branch `type/short-name` from `dev` (feature, fix, hotfix, chore, docs,
 ci), run `npm run check`, `npm test`, `npm run e2e:build && npm run e2e`, open a PR into `dev` with the template filled. The
 owner merges.
+
+For anything people see, do the UI review in the shared skill
+`levuche-ui-review` first: the layout check passes, and you have looked at
+screenshots at 320, 390, 1024 and 1440 px in light and dark and put them in
+the thread and the PR.

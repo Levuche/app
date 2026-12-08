@@ -15,6 +15,8 @@ export async function expectNoA11yViolations(page: Page, include?: string) {
   // 60% to full opacity in 150 ms (src/lib/button.ts), and axe counts
   // opacity: caught mid-fade, the sign-in button read as too faint (app#46).
   // Endless or paused animations are left alone, or this would never end.
+  // So are ones tied to scrolling (the badge folding on a creator page):
+  // they only move when the page does, and never finish by themselves.
   // So are ones on what isn't drawn, such as a button inside a closed
   // <details> (Settings' rows): the browser doesn't run them until it opens,
   // and axe doesn't check what isn't shown.
@@ -35,6 +37,7 @@ export async function expectNoA11yViolations(page: Page, include?: string) {
             : null;
         return (
           animation.playState === 'running' &&
+          animation.timeline instanceof DocumentTimeline &&
           animation.effect?.getComputedTiming().endTime !== Infinity &&
           !(target && !target.checkVisibility())
         );

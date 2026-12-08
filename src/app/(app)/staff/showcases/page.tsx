@@ -32,6 +32,7 @@ import { showcaseList, type ShowcaseListRow } from '@/lib/showcase-store';
 import { database } from '@/lib/sites';
 import { requireStaff } from '@/lib/staff-session';
 import { deleteEmptyWorkspace, end, make } from './actions';
+import { MakeOrdinary } from './make-ordinary';
 import { ShareButton } from './share-button';
 
 export const metadata: Metadata = { title: 'Showcase pages' };
@@ -381,15 +382,11 @@ function ShowcaseRowView({ row }: { row: Listed }) {
         <div className="flex flex-col items-start gap-2">
           {live ? <ShareButton siteId={row.siteId} /> : null}
           {live || row.state === 'ended' || row.state === 'paused' ? (
-            <form action={end}>
-              <input type="hidden" name="siteId" value={row.siteId} />
-              <button
-                type="submit"
-                className={buttonClasses('quiet', 'px-2 whitespace-nowrap')}
-              >
-                Make ordinary
-              </button>
-            </form>
+            <MakeOrdinary
+              siteId={row.siteId}
+              address={row.handle ? siteAddress(row.handle) : row.siteId}
+              action={end}
+            />
           ) : null}
           {row.claim ? (
             <form action={deleteEmptyWorkspace}>

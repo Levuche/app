@@ -1,0 +1,199 @@
+import {
+  type BuyAmount,
+  OrderSummary,
+  PreviewMode,
+  SALE_SPLIT_LABELS,
+  SaleSplit,
+  type SiteTheme,
+} from '@levuche/ui';
+import type { ReactNode } from 'react';
+import { BuyView } from '@/components/buy-view';
+import { CreatorPage } from '@/components/creator-page';
+import { pageBlocks } from '@/components/page-blocks';
+import type { Block } from '@/lib/db';
+import type { FeeSplit } from '@/lib/selling/fees';
+import type { PreviewPolicyKind } from '@/lib/selling/buyer-preview';
+import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+
+const WORDS = CREATOR_SELLING_WORDS.buyerPreview;
+const SPLIT = CREATOR_SELLING_WORDS.saleSplit;
+const hint = 'text-lv-text-2 text-small m-0';
+
+/** One step of the journey: its number and name, then what the buyer sees. */
+function Step({
+  number,
+  name,
+  id,
+  children,
+}: {
+  number: number;
+  name: string;
+  id: string;
+  children: ReactNode;
+}) {
+  return (
+    <li data-preview-step={id} className="flex flex-col gap-2">
+      <h2 className="text-lead m-0 font-semibold">
+        <span className="text-lv-text-2">
+          {WORDS.stepLabel} {number}
+        </span>{' '}
+        {name}
+      </h2>
+      {children}
+    </li>
+  );
+}
+
+/** A frame around one page the buyer sees, in the page's look. */
+const frame =
+  'border-lv-border rounded-card overflow-hidden border-2 bg-white text-base';
+
+/**
+ * See what buyers see (#189, BuyerPreviewFlow): a selling section's buyer
+ * journey in four frames, drawn with the same pieces the live page and its
+ * buy page use (pageBlocks, BuyView, ui's OrderSummary) with the page's
+ * real look and policies, then what the creator gets from each sale.
+ *
+ * Nothing in it sells: the section is drawn as a picture (inert), the
+ * checkout form is disabled, and Stripe's own page is only a grey frame
+ * standing for it, never redrawn.
+ */
+export function BuyerPreview({
+  block,
+  theme,
+  product,
+  price,
+  amount,
+  buyAmount,
+  seller,
+  refundText,
+  policies,
+  liveHref,
+  split,
+  feePercent,
+}: {
+  /** The selling section as the draft has it. */
+  block: Pick<Block, 'id' | 'type' | 'props'>;
+  theme?: SiteTheme;
+  /** The product's name, as Buildbase has it. */
+  product: string;
+  /** The price as it will be charged, written by the app. */
+  price: string;
+  /** The same price, for the section's own price line. */
+  amount: { amount: number; currency: string };
+  /** Pay what you want: the buy page's amount box, shown disabled. */
+  buyAmount?: BuyAmount;
+  seller: string;
+  refundText: string;
+  policies: Partial<Record<PreviewPolicyKind, string>>;
+  /** The live page's address, for Back to the page. */
+  liveHref: string;
+  split: FeeSplit;
+  feePercent: string;
+}) {
+  const buyPath = `/buy/${block.id}`;
+  return (
+    <div data-buyer-preview className="flex flex-col gap-6">
+      <p className="m-0">{WORDS.lead}</p>
+      <ol className="m-0 flex list-none flex-col gap-8 p-0">
+        <Step number={1} name={WORDS.steps.onPage} id="on-page">
+          <div className={frame} aria-hidden inert data-preview-frame>
+            <PreviewMode>
+              <CreatorPage
+                blocks={pageBlocks([block], undefined, {
+                  forVisitors: true,
+                  sales: { [block.id]: { ...amount, buyHref: buyPath } },
+                })}
+                frame="column"
+                theme={theme}
+                preview
+              />
+            </PreviewMode>
+          </div>
+        </Step>
+        <Step number={2} name={WORDS.steps.checkout} id="checkout">
+          <fieldset
+            disabled
+            className={`${frame} m-0 min-w-0 p-0`}
+            data-preview-frame
+          >
+            <BuyView
+              state="open"
+              title={product}
+              price={price}
+              amount={buyAmount}
+              seller={seller}
+              refundText={refundText}
+              termsHref={policies.terms}
+              refundHref={policies.refund}
+              privacyHref={policies.privacy}
+              action={buyPath}
+              home={liveHref}
+              theme={theme}
+            />
+          </fieldset>
+        </Step>
+        <Step number={3} name={WORDS.steps.payment} id="payment">
+          <div
+            className="border-lv-border rounded-card bg-lv-surface-2 flex flex-col gap-1 border-2 p-4"
+            data-preview-payment
+          >
+            <p className="m-0 font-semibold">{WORDS.paymentFrame.title}</p>
+            <p className="m-0">{seller}</p>
+            <p className="m-0 font-semibold tabular-nums">{price}</p>
+            {refundText ? (
+              <p className={hint}>{WORDS.paymentFrame.refunds(refundText)}</p>
+            ) : null}
+            <p className={hint}>{WORDS.paymentFrame.note}</p>
+          </div>
+        </Step>
+        <Step number={4} name={WORDS.steps.order} id="order">
+          <div className={frame} data-preview-frame>
+            <CreatorPage
+              frame="column"
+              theme={theme}
+              blocks={[
+                {
+                  id: 'order',
+                  kind: 'band',
+                  children: (
+                    <OrderSummary
+                      title={product}
+                      price={price}
+                      seller={seller}
+                      headingAs="h2"
+                      backHref={liveHref}
+                    />
+                  ),
+                },
+              ]}
+            />
+          </div>
+          <p className={hint}>{WORDS.receipt}</p>
+        </Step>
+      </ol>
+      <section
+        aria-labelledby="what-you-get"
+        className="border-lv-border rounded-card p-card flex flex-col gap-2 border-2"
+        data-what-you-get
+      >
+        <h2 id="what-you-get" className="text-lead m-0 font-semibold">
+          {WORDS.whatYouGet.title}
+        </h2>
+        <p className="m-0">{WORDS.whatYouGet.forEachSale(product)}</p>
+        <SaleSplit
+          split={{ ...split, free: false }}
+          labels={{
+            buyerPays: SPLIT.buyerPays,
+            fee: SPLIT.levucheFee(feePercent),
+            stripeFee: SPLIT.cardFee,
+            creatorGets: SPLIT.youGet,
+            free: SALE_SPLIT_LABELS.free,
+          }}
+        />
+        <p className={hint}>{SPLIT.payout}</p>
+        <p className={hint}>{WORDS.whatYouGet.refunds}</p>
+      </section>
+    </div>
+  );
+}

@@ -3,12 +3,16 @@ import { levucheLink } from '@/lib/sharing';
 /**
  * The floating "Get your own page" badge (#8): a small navy pill in the
  * bottom-left corner of a live creator page, with Levuche's bag in amber,
- * that takes visitors to making a page of their own. Plain HTML and CSS, so
+ * that takes visitors to making a page of their own, in a new tab so the
+ * creator's page stays open behind it (8 Dec 2026). Plain HTML and CSS, so
  * it shows on levuche.page with no script; "Back to top" sits in the other
  * corner. Its link is tagged `badge` (levucheLink), and the sites Worker
  * counts its presses with the footer's (CreatorPage puts it in the
  * footer's counted part). Not drawn in the app's previews or on showcase
- * pages, and a page holding the no-badge add-on can switch it off.
+ * pages, and a page holding the no-badge add-on can switch it off. Once
+ * the visitor scrolls, its words fold away and only the bag stays, where
+ * the browser can tie that to scrolling with no script (#638); the words
+ * come back on hover and focus, and a screen reader always reads them.
  */
 /**
  * Where the badge goes: making a page in the app, saying which page the
@@ -22,6 +26,8 @@ export function PageBadge({ app, handle }: { app: string; handle: string }) {
   return (
     <a
       href={badgeHref(app, handle)}
+      target="_blank"
+      rel="noopener"
       data-page-badge=""
       className="bg-lv-brand text-lv-on-brand fixed start-4 bottom-4 z-20 inline-flex min-h-11 items-center gap-2 rounded-full py-2 ps-3 pe-4 text-sm font-semibold no-underline shadow-lg hover:underline hover:underline-offset-2 sm:start-6 sm:bottom-6"
     >
@@ -53,7 +59,10 @@ export function PageBadge({ app, handle }: { app: string; handle: string }) {
           strokeLinejoin="round"
         />
       </svg>
-      Get your own page
+      {/* Its words fold away while the page is scrolled, leaving the bag,
+          so it doesn't cover what the visitor is reading (#638, site.css). */}
+      <span data-badge-words="">Get your own page</span>
+      <span className="sr-only"> (opens in a new tab)</span>
     </a>
   );
 }

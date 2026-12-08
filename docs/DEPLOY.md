@@ -292,6 +292,27 @@ owner. Levuche's own fee is never set here: it comes from Buildbase's fee
 rule at runtime. Unset, the nets aren't shown. `SELLER_TERMS_VERSIONS` is
 read only by test builds (`e2e/e2e.env`); leave it unset on a deploy.
 
+Start selling (#187) shows the Seller terms from Buildbase Docs,
+`legal/seller-terms`, the same doc levuche.com shows, read with
+`BUILDBASE_API_TOKEN`: its API role also needs `docs:read`. The doc's front
+matter `version` must be the version in effect in `SELLER_TERMS_VERSIONS`
+(`src/lib/selling/decisions.ts`), with that version's text hash; until they
+match, nobody can agree and no page can start selling, and if a known
+version's text changed, the team is told at `REPORT_ALERT_TO`.
+`SELLING_FEE_EXAMPLE` (a plain variable) is the made-up sale whose fee split
+Start selling shows beside the terms: JSON `{"amountMinor":…,"currency":"usd"}`,
+set by the owner. Unset, no worked example is shown.
+
+`SELLING_SKIP_AGREEMENTS` (a Worker secret, like `SELLING`) is for the dev
+app only: set to `on`, a page there counts as agreed to the Seller terms and
+as having its terms, refund and privacy policies, so a test page can sell
+without them. It is ignored in any build for production's Buildbase
+environment (`NEXT_PUBLIC_BUILDBASE_ENVIRONMENT` empty) or at production's
+address (`NEXT_PUBLIC_APP_URL`), both inlined at build
+(`agreementsSkipped`, `src/lib/selling/switches.ts`). Never set it on
+production; Stripe onboarding, the section's product and Put on sale are
+still needed.
+
 ## Help guides on levuche.com
 
 After each deploy, the deploy workflow copies `docs/help/*.md` into
