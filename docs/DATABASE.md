@@ -71,7 +71,9 @@ claims and removed showcases (#566, #569), and `0029_page_badge.sql` for the
 "Get your own page" badge switch (`sites.show_badge`, applies at once,
 #8) and the billing log's `badge-back` outcome, and
 `0030_showcase_claim_history.sql` so a claim keeps who the page was made
-for and by:
+for and by, and `0032_inspired_by.sql` for `sites.inspired_by`, the live
+page a new page came from through its badge (#8; read only as a count,
+`inspiredCount`):
 
 | Table                | One row per                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -198,6 +198,12 @@ To hide the badge, buy the yearly extra for your page:
    **Save**. The badge goes at once, with no publish. Editors can switch it
    too, once the page has the extra.
 
+Under the badge's setting, **Footer** also counts how many new pages
+have come from your badge. Visitors who press it see your page's name and
+how it looks on a phone, and can start their own page with your colours,
+fonts and style. Only your look goes across: never your words, photos or
+links. You see a number only, never who made the pages.
+
 Settings shows when the extra's year ends. Choose **Renew for another year**
 any time before then: the new year starts when the current one ends. If it
 isn't renewed, the badge comes back.

@@ -23,12 +23,15 @@ export function BadgeSetting({
   showBadge,
   shown,
   canBuy,
+  inspired = 0,
 }: {
   workspaceId: string;
   editable: boolean;
   showBadge: boolean;
   shown: BadgeShown;
   canBuy: boolean;
+  /** How many new pages were made from this page's badge (#8). */
+  inspired?: number;
 }) {
   const id = useId();
   const [saved, save, saving] = useActionState(saveShowBadge, null);
@@ -48,6 +51,13 @@ export function BadgeSetting({
         A small button in the bottom-left corner of your live page that lets
         visitors make a page of their own. “Made with Levuche” stays in your
         footer either way.
+      </p>
+      <p data-badge-inspired="" className="text-lv-text-2 m-0">
+        {inspired === 0
+          ? 'No new pages have come from your badge yet.'
+          : inspired === 1
+            ? '1 new page has come from your badge.'
+            : `${inspired} new pages have come from your badge.`}
       </p>
       {owned ? (
         <form action={save} className="flex flex-col gap-3">

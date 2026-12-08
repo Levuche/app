@@ -181,6 +181,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     offers,
     storedLook,
     domain,
+    inspired,
   ] = await Promise.all([
     home ? store.blocks(home.id) : [],
     store.legal(site.id),
@@ -193,6 +194,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     pricesWanted ? listAddOns(workspaceId) : null,
     store.sharingLook(site.id),
     domainStore(await database(), site.id).get(),
+    store.inspiredCount(site.id),
   ]);
   const packList = packsShown(packs, offers);
   const badge = badgeShown(noBadge, offers);
@@ -458,6 +460,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               showBadge={site.showBadge}
               shown={badge}
               canBuy={allows('buy')}
+              inspired={inspired}
             />
           </SettingRow>
 

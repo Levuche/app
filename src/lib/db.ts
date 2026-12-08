@@ -1516,6 +1516,40 @@ export function siteStore(
       return seen === undefined || site.showBadge === on || 'changed';
     },
 
+    /**
+     * Records the live page a new page started from (#8, `like=`): the
+     * source site's id, once, on a page of this workspace. Never the page
+     * itself.
+     */
+    async setInspiredBy(siteId: string, sourceId: string) {
+      if (siteId === sourceId) return;
+      await db
+        .prepare(
+          `UPDATE sites SET inspired_by = ?3
+           WHERE id = ?2 AND workspace_id = ?1 AND inspired_by IS NULL`
+        )
+        .bind(workspaceId, siteId, sourceId)
+        .run();
+    },
+
+    /**
+     * How many pages, not deleted, were made from this page's badge (#8): a
+     * number only, never which pages. 0 when the site isn't this
+     * workspace's.
+     */
+    async inspiredCount(siteId: string): Promise<number> {
+      const row = await db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM sites
+           WHERE inspired_by = ?2 AND status != 'deleted'
+           AND EXISTS (SELECT 1 FROM sites o
+             WHERE o.id = ?2 AND o.workspace_id = ?1)`
+        )
+        .bind(workspaceId, siteId)
+        .first<{ n: number }>();
+      return row?.n ?? 0;
+    },
+
     async setHiddenFromSearch(siteId: string, hidden: boolean) {
       const { meta } = await db
         .prepare(
