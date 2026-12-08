@@ -1,0 +1,123 @@
+// Showcase pages for the Levuche team's own agents (#565, owner 8 Dec
+// 2026): make a page the team member made into a showcase for a creator's
+// Instagram account, and make a share link for it to send by direct
+// message. Only someone on the team (src/lib/staff.ts, checked again on
+// every call from their Buildbase profile) gets anything; everyone else is
+// told the tool isn't for them. The team member must be on the page's team
+// too, as on the Showcases screen they made it from their own account.
+import { defineMcpTool, McpToolError } from '@buildbase/sdk/mcp';
+import { siteAddress } from '../handle.ts';
+import { readShowcaseFor, showcaseName, SHARE_HOURS } from '../showcase.ts';
+import { makeShowcase, shareShowcase } from '../showcase-store.ts';
+import { appUrl } from '../site.ts';
+import { isStaff } from '../staff.ts';
+import {
+  type AgentContext,
+  inputOf,
+  openSite,
+  SCOPES,
+  siteIdInput,
+} from './tools.ts';
+import type { McpToolContext } from '@buildbase/sdk/mcp';
+
+/** The person behind the agent, when they're on the Levuche team. */
+async function staffOnly(ctx: McpToolContext<AgentContext>) {
+  const profile = await ctx.bb.users.getProfile().catch(() => null);
+  if (!profile || !isStaff(profile))
+    throw new McpToolError(
+      'This tool is for the Levuche team only. Your account isn’t on the team.',
+      { code: 'forbidden' }
+    );
+  return profile;
+}
+
+const MADE: Record<string, string> = {
+  'no-page': 'That page is paused or deleted, so it can’t be a showcase.',
+  published:
+    'That page has been published, so it is public already and can’t be a showcase. Make a new page for the creator instead.',
+  'removed-before':
+    'That account asked for a page made for it to come down, so it can’t be a showcase again.',
+};
+
+export const makeShowcaseTool = defineMcpTool<never, AgentContext>({
+  name: 'make_showcase',
+  title: 'Make a page a showcase (Levuche team only)',
+  description:
+    'Levuche team only. Makes a page you made, and have never published, a showcase for a creator’s Instagram account: it can’t be published, its address shows nothing, and it opens only at share links, with a Preview only badge, until the creator claims it by paying. It ends 30 days later if nobody claims it. Use only what the creator shows in public. Then make a link with share_showcase_link.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      site_id: siteIdInput,
+      instagram: {
+        type: 'string',
+        description:
+          'The creator’s Instagram account, as @name or its profile link.',
+        maxLength: 120,
+      },
+    },
+    required: ['site_id', 'instagram'],
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: false, openWorldHint: false },
+  requiredScopes: [SCOPES.edit],
+  async execute(input, ctx) {
+    const profile = await staffOnly(ctx);
+    const { site_id, instagram } = inputOf(input, ['site_id', 'instagram']);
+    const account = readShowcaseFor(instagram);
+    if (!account)
+      throw new McpToolError(
+        'instagram is the account as @name or its profile link.',
+        { code: 'invalid_arguments' }
+      );
+    const { site } = await openSite(ctx, site_id, 'edit');
+    const made = await makeShowcase(ctx.custom.db, {
+      siteId: site.id,
+      account,
+      by: profile.id,
+    });
+    if (made !== 'made')
+      throw new McpToolError(MADE[made] ?? 'It can’t be a showcase now.', {
+        code: 'not_now',
+      });
+    return {
+      site_id,
+      address: siteAddress(site.handle),
+      made_for: showcaseName(account),
+      next: 'Make a link to send them with share_showcase_link.',
+      screen: `${appUrl}/staff/showcases?q=${encodeURIComponent(site.handle)}`,
+    };
+  },
+});
+
+export const shareShowcaseLink = defineMcpTool<never, AgentContext>({
+  name: 'share_showcase_link',
+  title: 'Make a share link for a showcase (Levuche team only)',
+  description: `Levuche team only. Makes a new link to a showcase page that works for ${SHARE_HOURS} hours, for the team member to send only by direct message to the account it was made for. Each call makes another; older links end on their own time. Don’t post the link anywhere public.`,
+  inputSchema: {
+    type: 'object',
+    properties: { site_id: siteIdInput },
+    required: ['site_id'],
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: false, openWorldHint: false },
+  requiredScopes: [SCOPES.edit],
+  async execute(input, ctx) {
+    const profile = await staffOnly(ctx);
+    const { site_id } = inputOf(input, ['site_id']);
+    const { site } = await openSite(ctx, site_id);
+    const made = await shareShowcase(ctx.custom.db, site.id, profile.id);
+    if (!made)
+      throw new McpToolError(
+        'No link made: this page isn’t a showcase now, or it has ended or is paused.',
+        { code: 'not_now' }
+      );
+    return {
+      site_id,
+      link: `${appUrl}/showcase/${made.token}`,
+      works_until: made.endsAt,
+      send_to: 'Only the account it was made for, by direct message.',
+    };
+  },
+});
+
+export const showcaseTools = [makeShowcaseTool, shareShowcaseLink];
