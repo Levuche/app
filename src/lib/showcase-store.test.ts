@@ -21,6 +21,7 @@ import {
   removeShowcase,
   shareShowcase,
   showcaseByToken,
+  showcaseList,
   showcases,
   startClaim,
 } from './showcase-store.ts';
@@ -256,4 +257,14 @@ test('a paid claim moves the page into the claimer’s workspace; a second one l
   const rows = await recentClaims(db);
   assert.equal(rows.find((one) => one.id === second.id)?.status, 'lost');
   assert.equal(rows.find((one) => one.id === first.id)?.handle, 'claimme');
+
+  // The team's table keeps it, claimed, with who it was made for and the
+  // lost claim to refund; and the removed one, marked so.
+  const list = await showcaseList(db);
+  const claimed = list.find((one) => one.handle === 'claimme');
+  assert.deepEqual(claimed?.account, maya);
+  assert.equal(claimed?.by, 'staff1');
+  assert.equal(claimed?.claim?.userId, 'creator1');
+  assert.equal(claimed?.lost, 1);
+  assert.ok(list.find((one) => one.handle === 'rmme')?.removedAt);
 });

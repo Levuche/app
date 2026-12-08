@@ -149,8 +149,48 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   optional short `tip` (tooltip on hover and focus). Icons from
   `src/components/app-icons.tsx` (24 px box, 2 px stroke).
 - Group actions and settings into cards, never a column of loose pills.
+- **Lists use the one shared table** (owner, 8 Dec 2026: "multiple
+  sessions are going to add custom tables, make sure they align"). Any
+  list a person searches, filters or pages through (staff screens,
+  answers, orders, claims) is built from `src/components/data-table`, never
+  a table, pager or filter bar of its own. See "Tables, search, filters and
+  pages" below. Cards instead of rows are fine where rows don't fit (each
+  form answer asks different questions), but the search box, filter links
+  and pager are still the shared ones.
 - Every section has a heading (`aria-labelledby`); outcome lines are
   `role="status"`; toggles use `aria-pressed`.
+
+## Tables, search, filters and pages (`src/components/data-table`)
+
+One table for every list in the app, first used by `/staff/showcases`.
+The app has no shadcn (only levuche.com does), so the parts have shadcn's
+Table names and nesting but use `--lv` tokens. All are server components
+and work without a script.
+
+- Parts: `Table` (a scrolling region with `label`, so a wide table scrolls
+  sideways on a phone, not the page), `TableCaption` (screen readers),
+  `TableHeader`, `TableBody`, `TableRow`, `TableHead` (`scope="col"`),
+  `TableCell`, `TableEmpty` (the "nothing matches" row).
+- Controls: `TableSearch` (a GET form, `role="search"`), `TableFilters`
+  (links with counts, the chosen one `aria-current`, `data-filter`),
+  `TablePagination` ("Showing 21–40 of 45 …", Previous and Next links).
+- State lives in the address: `?q=&state=&page=`. Read it on the server
+  with `readTableQuery(searchParams)` from `src/lib/table.ts`, then
+  `matchesSearch(q, texts)`, filter by `state`, and `pageOf(rows, page,
+per)`. `tableHref(base, query, changes)` builds every link. Any other
+  parameter a screen has (a section, a date range, a time zone) is kept in
+  `query.rest` and carried by every link and the search form; `done` is
+  dropped. A screen can also pass its own `href` builder.
+- Status pills in a row: small rounded-full with `bg-lv-success-bg
+text-lv-success` (good), `bg-lv-accent-soft text-lv-on-accent-soft`
+  (in progress), `bg-lv-surface-2 text-lv-text-2` (quiet) or
+  `bg-lv-danger/10 text-lv-danger` (needs action). Put the row's state on
+  `data-state` for tests.
+- A rarely used form above a table (like "Make a page a showcase") folds
+  into a `<details>` so the table is what's in view; it opens when the list
+  is empty or the form just failed.
+- Tests: `src/lib/table.test.ts` for the helpers. In e2e, find a row with
+  `?q=<its handle>` rather than hoping it's on page 1.
 
 ## A site's tabs (#25, owner's picks 30 Nov 2026)
 
