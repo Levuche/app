@@ -444,6 +444,32 @@ export const workspaceItems: Schema = {
 };
 
 /**
+ * One sale as its seller reads it (SaleView): the order with the app's fee
+ * and the seller's share. The SDK's types (@buildbase/sdk 1.9) describe it;
+ * the OpenAPI answer is "not described yet" beyond a page of docs.
+ */
+export const sale: Schema = {
+  ...order,
+  required: [...(order.required ?? []), 'appFee', 'sellerAmount'],
+  properties: { ...order.properties, appFee: integer, sellerAmount: integer },
+};
+
+/** workspaces.sales.list, 200: a page of the workspace's sales (#438). */
+export const workspaceSales: Schema = {
+  type: 'object',
+  required: ['docs', 'hasNextPage', 'page', 'totalDocs', 'totalPages'],
+  properties: {
+    docs: { type: 'array', items: sale },
+    hasNextPage: { type: 'boolean' },
+    hasPrevPage: { type: 'boolean' },
+    limit: integer,
+    page: integer,
+    totalDocs: integer,
+    totalPages: integer,
+  },
+};
+
+/**
  * marketplace.sellers.pause.create, 200. Not described yet; the
  * description promises the seller with its history.
  */
@@ -519,6 +545,10 @@ export const OPERATIONS = {
   'workspaces.items.list': {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/items',
     answers: { 200: workspaceItems },
+  },
+  'workspaces.sales.list': {
+    path: 'GET /api/v1/public/workspaces/{workspaceId}/sales',
+    answers: { 200: workspaceSales, 400: validationRefusal },
   },
   'token.exchange.create': {
     path: 'POST /api/v1/public/token/exchange',

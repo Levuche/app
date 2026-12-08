@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import {
+  BagIcon,
   ChartIcon,
   ChatIcon,
   GearIcon,
@@ -11,11 +12,13 @@ import { LinkPending } from '@/components/link-pending';
 import { RememberPageOn } from '@/components/pages-on';
 import { RoleChip } from '@/components/role-notice';
 import { requireUser } from '@/lib/buildbase';
+import { sellingVisible } from '@/lib/selling/switches';
+import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { getSite } from '@/lib/sites';
 import { cn } from '@levuche/kit';
 
 export type SiteTab =
-  'home' | 'page' | 'brand' | 'stats' | 'answers' | 'settings';
+  'home' | 'page' | 'brand' | 'stats' | 'answers' | 'sales' | 'settings';
 
 const TABS: {
   tab: SiteTab;
@@ -28,6 +31,12 @@ const TABS: {
   { tab: 'brand', label: 'Brand', path: '/brand', icon: <PaletteIcon /> },
   { tab: 'stats', label: 'Stats', path: '/stats', icon: <ChartIcon /> },
   { tab: 'answers', label: 'Answers', path: '/answers', icon: <ChatIcon /> },
+  {
+    tab: 'sales',
+    label: CREATOR_SELLING_WORDS.sales.tab,
+    path: '/sales',
+    icon: <BagIcon />,
+  },
   { tab: 'settings', label: 'Settings', path: '/settings', icon: <GearIcon /> },
 ];
 
@@ -36,7 +45,9 @@ const TABS: {
  * its link, the next step), Page (the editor), Brand (the logo, colours,
  * font and background, #3), Stats (visits and clicks, #461, D6) and
  * Settings (everything set once or rarely). Answers (C7) holds what
- * visitors send through a form section. Six places don't earn a side
+ * visitors send through a form section. Sales (#438) lists what was bought
+ * and by whom, only where selling shows and only for the owner and admins
+ * (`seeSales`), so a page that doesn't sell keeps six tabs. Six places don't earn a side
  * menu; when later releases add more (products, sales), they join as tabs,
  * and past about seven a desktop gets a side menu. On a phone each tab puts
  * its icon over its name, so all six fit on a 360 px phone with no
@@ -54,10 +65,8 @@ export async function SiteTabs({
   workspaceId: string;
   current: SiteTab;
 }) {
-  const [{ role, isOwner, memberNames }, user] = await Promise.all([
-    getSite(workspaceId, true),
-    requireUser(),
-  ]);
+  const [{ site, role, isOwner, memberNames, allows }, user] =
+    await Promise.all([getSite(workspaceId, true), requireUser()]);
   return (
     <nav
       aria-label="Your page"
@@ -65,7 +74,12 @@ export async function SiteTabs({
       className="px-gutter border-lv-border flex items-center gap-2 border-b"
     >
       <ul className="m-0 flex min-w-0 flex-1 list-none gap-1 p-0">
-        {TABS.map(({ tab, label, path, icon }) => {
+        {TABS.filter(
+          ({ tab }) =>
+            tab !== 'sales' ||
+            current === 'sales' ||
+            (allows('seeSales') && sellingVisible(site, process.env))
+        ).map(({ tab, label, path, icon }) => {
           const here = tab === current;
           return (
             <li key={tab} className="min-w-0 flex-1 sm:flex-none">

@@ -92,8 +92,9 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   page,
   request,
 }) => {
-  test.setTimeout(60_000);
-  await signInAs(page, newCreator());
+  test.setTimeout(90_000);
+  const creator = newCreator();
+  await signInAs(page, creator);
   const { id, handle } = await livePage(page, request, 'Shop in every browser');
   const { itemId, blockId } = await onSale(request, id);
   const pageUrl = `${SITES}/${handle}`;
@@ -153,6 +154,33 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   await expect(
     page.getByRole('heading', { name: 'We can’t find that order' })
   ).toBeVisible();
+
+  // The creator's Sales tab lists the sale with who bought it (#438): the
+  // paid order only, since the cancelled checkout was never paid. On a
+  // small phone, the seven tabs still fit.
+  await page.setViewportSize({ width: 360, height: 740 });
+  await signInAs(page, creator);
+  await page.goto(`/sites/${id}/sales`);
+  const tabs = page.getByRole('navigation', { name: 'Your page' });
+  await expect(tabs.getByRole('link', { name: 'Sales' })).toBeInViewport({
+    ratio: 1,
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    )
+  ).toBe(true);
+  const sales = page.locator('[data-sale]');
+  await expect(sales).toHaveCount(1);
+  await expect(sales).toContainText('Test wallpapers');
+  await expect(sales).toContainText('$12.00');
+  await expect(sales).toContainText('Test Buyer');
+  await expect(sales).toContainText('Paid');
+  await expect(
+    sales.getByRole('link', { name: 'buyer@example.com' })
+  ).toHaveAttribute('href', 'mailto:buyer@example.com');
+  await expectNoA11yViolations(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
 
   // The price changes in Buildbase: the page sells at neither price until
   // the creator confirms the new one.

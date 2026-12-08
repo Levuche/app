@@ -383,7 +383,7 @@ export const CREATOR_SELLING_WORDS = {
       title: 'What you get',
       forEachSale: (product: string) => `For each sale of ${product}:`,
       refunds:
-        'Refunds are yours: answer requests in Sales, under Settings > Selling.',
+        'Refunds are yours. Each sale and its buyer’s email are on the Sales tab.',
     },
   },
 
@@ -487,6 +487,38 @@ export const CREATOR_SELLING_WORDS = {
           ? 'Publish and put 1 thing on sale'
           : `Publish and put ${count} things on sale`,
     },
+  },
+  /**
+   * The Sales tab (#438): what sold and to whom, for the owner and admins
+   * (`seeSales`). Not on a board yet.
+   */
+  sales: {
+    tab: 'Sales',
+    title: 'Sales',
+    metaTitle: (page: string) => `Sales for ${page}`,
+    intro:
+      'Everything bought from your page, newest first, with each buyer’s name and email. We read these fresh each time and don’t keep a copy.',
+    onlyAdmins: 'Only the owner and admins can see sales and buyers.',
+    none: 'No sales yet. They show here as soon as a buyer pays.',
+    unreadable: 'We can’t read your sales right now. Try again in a moment.',
+    columns: {
+      when: 'When',
+      product: 'Product',
+      buyer: 'Buyer',
+      paid: 'Paid',
+      status: 'Status',
+    },
+    more: (count: number) => `and ${count} more`,
+    noName: 'No name given',
+    standing: {
+      paid: 'Paid',
+      'partly-refunded': 'Partly refunded',
+      refunded: 'Refunded',
+      disputed: 'Disputed with their bank',
+    },
+    refundedPart: (amount: string) => `${amount} refunded`,
+    newer: 'Newer sales',
+    older: 'Older sales',
   },
 } as const;
 
