@@ -69,7 +69,9 @@ who last saved each part of a draft (#437, [ROLES.md](ROLES.md)), and
 [SITES.md](SITES.md#showcase-pages)), and `0028_showcase_claims.sql` for
 claims and removed showcases (#566, #569), and `0029_page_badge.sql` for the
 "Get your own page" badge switch (`sites.show_badge`, applies at once,
-#8) and the billing log's `badge-back` outcome:
+#8) and the billing log's `badge-back` outcome, and
+`0030_showcase_claim_history.sql` so a claim keeps who the page was made
+for and by:
 
 | Table                | One row per                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |

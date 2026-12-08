@@ -32,6 +32,16 @@ function d1<T>(sql: string): T[] {
   return (JSON.parse(out) as { results: T[] }[])[0]?.results ?? [];
 }
 
+/** The make form folds away once there are showcases: open it. */
+async function openMakeForm(page: Page) {
+  const make = page.locator('[data-make-showcase]');
+  if ((await make.getAttribute('open')) === null)
+    await make.locator('> summary').click();
+  await expect(
+    page.getByLabel('The page’s address (its handle)')
+  ).toBeVisible();
+}
+
 async function makeSite(page: Page, name: string, handle: string) {
   await page.goto(`${APP}/new`);
   await page.getByLabel('Page name').fill(name);
@@ -69,6 +79,7 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   await page.goto(`${APP}/staff`);
   await page.getByRole('link', { name: 'Showcase pages' }).click();
   await expect(page).toHaveURL(/\/staff\/showcases$/);
+  await openMakeForm(page);
   await page.getByLabel('The page’s address (its handle)').fill(handle);
   await page
     .getByLabel('The creator’s Instagram account')
@@ -82,7 +93,7 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   await expect(row).toContainText('Left out of the share link: Form');
   await expectNoA11yViolations(page);
 
-  await row.getByRole('button', { name: /make a new link/ }).click();
+  await row.getByRole('button', { name: /new link/ }).click();
   const field = row.locator('[data-share-link]');
   await expect(field).toHaveValue(/\/showcase\/[0-9a-z]{64}$/);
   const url = await field.inputValue();
@@ -166,10 +177,10 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   ).toBeNull();
 
   // Made ordinary again, every share link stops at once.
-  await page.goto(`${APP}/staff/showcases`);
+  await page.goto(`${APP}/staff/showcases?q=${handle}`);
   await page
     .locator(`[data-showcase="${handle}"]`)
-    .getByRole('button', { name: 'Make it an ordinary page again' })
+    .getByRole('button', { name: 'Make ordinary' })
     .click();
   await expect(page.getByRole('status').first()).toContainText(
     'ordinary page again'
@@ -184,13 +195,14 @@ async function shareShowcase(page: Page) {
   const account = `for_${handle.slice(2)}`;
   const id = await makeSite(page, `Showcase ${handle}`, handle);
   await page.goto(`${APP}/staff/showcases`);
+  await openMakeForm(page);
   await page.getByLabel('The page’s address (its handle)').fill(handle);
   await page
     .getByLabel('The creator’s Instagram account')
     .fill(`https://www.instagram.com/${account}/`);
   await page.getByRole('button', { name: 'Make it a showcase' }).click();
   const row = page.locator(`[data-showcase="${handle}"]`);
-  await row.getByRole('button', { name: /make a new link/ }).click();
+  await row.getByRole('button', { name: /new link/ }).click();
   const field = row.locator('[data-share-link]');
   await expect(field).toHaveValue(/\/showcase\/[0-9a-z]{64}$/);
   return { handle, id, url: await field.inputValue() };
@@ -229,13 +241,19 @@ test('a creator claims a showcase by paying, and it moves into their account', a
 
   // The team sees the claim and can delete its old, empty workspace.
   await page.goto(`${APP}/staff/showcases`);
-  const claimed = page.locator('[data-claim-row="claimed"]', {
-    hasText: handle,
-  });
+  await page
+    .getByLabel('Search by address, Instagram account or person')
+    .fill(handle);
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.locator('[data-filter="claimed"]').click();
+  await expect(page).toHaveURL(/state=claimed/);
+  const claimed = page.locator(
+    `[data-showcase="${handle}"][data-state="claimed"]`
+  );
   await expect(claimed).toBeVisible();
-  await claimed
-    .getByRole('button', { name: 'Delete the team’s old empty workspace' })
-    .click();
+  await expect(claimed).toContainText('Claimed');
+  await expectNoA11yViolations(page);
+  await claimed.getByRole('button', { name: 'Delete old workspace' }).click();
   await expect(page.getByRole('status').first()).toContainText(
     'The old empty workspace is deleted.'
   );
@@ -256,9 +274,13 @@ test('anyone with the link can remove the page for good', async ({
   );
   await expectNoA11yViolations(visitor);
   expect((await visitor.goto(url))?.status()).toBe(404);
-  // It leaves the team's list, and can't be made for that account again.
-  await page.goto(`${APP}/staff/showcases`);
-  await expect(page.locator(`[data-showcase="${handle}"]`)).toHaveCount(0);
+  // The team's table shows it removed, and it can't be shared again.
+  await page.goto(`${APP}/staff/showcases?state=removed&q=${handle}`);
+  const removed = page.locator(`[data-showcase="${handle}"]`);
+  await expect(removed).toHaveAttribute('data-state', 'removed');
+  await expect(removed.getByRole('button', { name: /new link/ })).toHaveCount(
+    0
+  );
 });
 
 test('an unknown or ended share link is not found', async ({ page }) => {

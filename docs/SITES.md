@@ -638,7 +638,7 @@ screen at `/staff/showcases`.
   refuse), its private preview link is turned off and can't come back
   (`setPreview`, agents' `set_preview_link`), so its address on
   levuche.page shows nothing while the handle stays held.
-- **Share links.** **Share: make a new link** on its row makes
+- **Share links.** **Make a new link** on its row makes
   `/showcase/<token>` on the app, working for 24 hours, shown once on the
   screen and never put in an address. Each press makes another; older
   links end on their own time. Only the token's SHA-256 is kept
@@ -681,6 +681,12 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
   refunded, and the team refunds it in Buildbase by hand. The team's old,
   empty workspace can be deleted from the Claims list on
   `/staff/showcases`.
+- **The team's table.** `/staff/showcases` is one table of every showcase,
+  claimed and removed ones too (claims keep the account it was made for,
+  migration `0030_showcase_claim_history.sql`), with search, a filter per
+  state (Not shared now, Link working, At checkout, Claimed, Needs refund,
+  Ended, Paused, Removed by creator) and 20 per page. It's built on the
+  app's shared table (`src/components/data-table`).
 - **Removing (#569).** **Remove this page** posts to
   `/api/showcase/remove`: anyone with a working link may, since the person
   it was made for must be able to say no. The page comes down at once
