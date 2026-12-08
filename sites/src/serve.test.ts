@@ -2583,6 +2583,12 @@ test('the order page reads the order by its token, drawn for one buyer (#191)', 
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
     assert.equal(response.headers.get('Referrer-Policy'), 'no-referrer');
     assert.match(response.headers.get('X-Robots-Tag') ?? '', /noindex/);
+    // It posts only to itself (the download), runs no script and can't be
+    // framed (#357).
+    const policy = response.headers.get('Content-Security-Policy') ?? '';
+    assert.match(policy, /form-action 'self';/);
+    assert.match(policy, /frame-ancestors 'none'/);
+    assert.doesNotMatch(policy, /script-src/);
     assert.equal(response.headers.get('Refresh'), null);
     const drawn = await orderOf(response);
     assert.equal(drawn.url, 'https://ordersam.levuche.page/order');
