@@ -35,15 +35,17 @@ html {
  * words fold away and only the bag is left, a round mark that covers far
  * less of a tile (#638); they come back under the pointer and on focus.
  * Tied to scrolling with no script, where the browser can; elsewhere, and
- * for visitors who ask for less motion, the badge keeps its words.
+ * for visitors who ask for less motion, the badge keeps its words. The
+ * rules name the words, not the badge: a page's styles are written into its
+ * HTML, and a page that has paid to hide the badge must not carry its name.
  */
 @supports (animation-timeline: scroll()) {
-  [data-page-badge] {
+  :has(> [data-badge-words]) {
     animation: page-badge-fold linear both;
     animation-timeline: scroll(root block);
     animation-range: 2rem 10rem;
   }
-  [data-page-badge] [data-badge-words] {
+  [data-badge-words] {
     display: inline-block;
     max-width: 12rem;
     overflow: hidden;
@@ -52,8 +54,8 @@ html {
     animation-timeline: scroll(root block);
     animation-range: 2rem 10rem;
   }
-  [data-page-badge]:is(:hover, :focus-visible),
-  [data-page-badge]:is(:hover, :focus-visible) [data-badge-words] {
+  :has(> [data-badge-words]):is(:hover, :focus-visible),
+  :is(:hover, :focus-visible) > [data-badge-words] {
     animation: none;
   }
 }

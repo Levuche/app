@@ -229,7 +229,11 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   checked whole by `readArrangement` (refused, never half-kept), then
   `fitLayout` (each kind's limits, overlaps moved down, sections left out
   added) and `settle` (gaps closed), and the answer lists `changed`
-  section ids so the agent sees what was fitted. `places: null` goes back
+  section ids so the agent sees what was fitted. The answer also gives
+  `rows` (auto or even) and, on even rows, `tile_shapes` for that screen
+  (#639): a square is 2 by 3 on a computer and 5 by 3 on a phone or
+  tablet, and an agent that reused a computer's sizes on a tablet drew
+  half-empty tiles. Keep `TILE_SHAPES` in step with ui's `EVEN_ROWS`. `places: null` goes back
   to the starting arrangement. It notes a `layout` change for the Publish
   screen and tells a one-column page to switch to `beside`. `get_page`
   gives `page.layout` and `arrangements` per arranged screen.
