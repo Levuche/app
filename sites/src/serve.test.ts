@@ -88,9 +88,9 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     renderer.drawn += 1;
     return `buy ${site.handle} ${JSON.stringify(view)}`;
   },
-  order({ site, url, order, consent, policies }) {
+  order({ site, url, order, consent, policies, fileNote }) {
     renderer.drawn += 1;
-    return `order ${site?.handle ?? '-'} ${JSON.stringify({ url, order, consent, footer: policies.length })}`;
+    return `order ${site?.handle ?? '-'} ${JSON.stringify({ url, order, consent, footer: policies.length, fileNote })}`;
   },
   policy({ site, policy, noindex, policies }) {
     renderer.drawn += 1;
@@ -2527,6 +2527,8 @@ function standInOrders(workspaceId: string) {
       ],
     }),
     download: 'https://bb.test/api/v1/downloads/org1?t=five-minutes',
+    /** Buildbase's refusal of a download, when set. */
+    refusal: null as null | { status: number; code: string },
   };
   const real = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -2544,7 +2546,9 @@ function standInOrders(workspaceId: string) {
         ? json(200, now.order())
         : json(now.status, { code: 'NO' });
     if (url.pathname === `/api/v1/guest/org1/orders/${ORDER_ID}/downloads`)
-      return json(200, { url: now.download, expiresAt: '2026-01-01' });
+      return now.refusal
+        ? json(now.refusal.status, { code: now.refusal.code })
+        : json(200, { url: now.download, expiresAt: '2026-01-01' });
     return json(404, { code: 'NOT_FOUND' });
   }) as typeof fetch;
   return {
@@ -2570,6 +2574,7 @@ const orderOf = async (response: Response) => {
     } | null;
     consent: boolean;
     footer: number;
+    fileNote?: string;
   };
 };
 
@@ -2696,6 +2701,87 @@ test('a download goes on to Buildbase’s five-minute link, and nowhere else (#1
     // A link that isn't Buildbase's own download address isn't followed.
     bb.now.download = 'https://evil.example/api/v1/downloads/x';
     assert.equal((await serve(at(), buyEnv(), renderer)).status, 404);
+  } finally {
+    bb.restore();
+  }
+});
+
+test('a download comes from the order page only, counted, and its refusals are said (#357)', async () => {
+  await sellingSite('orderguard');
+  const bb = standInOrders('ws-orderguard');
+  const downloads = () =>
+    bb.calls.filter((one) => one.path.endsWith('/downloads')).length;
+  try {
+    const at = (headers: Record<string, string> = {}, token = ORDER_TOKEN) =>
+      new Request(
+        `https://orderguard.levuche.page/order/file${orderQuery(token)}&grant=${GRANT_ID}&file=${FILE_ID}`,
+        { headers: { 'CF-Connecting-IP': '203.0.113.9', ...headers } }
+      );
+
+    // Sent from another site, by the browser's word or its Origin: refused
+    // before Buildbase is asked anything.
+    for (const headers of [
+      { 'Sec-Fetch-Site': 'cross-site' },
+      { Origin: 'https://evil.example' },
+    ] as Record<string, string>[]) {
+      const refused = await serve(at(headers), buyEnv(), renderer);
+      assert.equal(refused.status, 403);
+      assert.equal(refused.headers.get('Cache-Control'), 'no-store');
+    }
+    assert.equal(bb.calls.length, 0);
+
+    // From the order page itself, or opened from the receipt: given.
+    for (const headers of [
+      { 'Sec-Fetch-Site': 'same-origin' },
+      { 'Sec-Fetch-Site': 'none' },
+      { Origin: 'https://orderguard.levuche.page' },
+    ] as Record<string, string>[])
+      assert.equal((await serve(at(headers), buyEnv(), renderer)).status, 303);
+
+    // A wrong token makes no downloads call.
+    const before = downloads();
+    assert.equal(
+      (await serve(at({}, 'nope-nope-nope'), buyEnv(), renderer)).status,
+      404
+    );
+    assert.equal(downloads(), before);
+
+    // Too many from one visitor: counted per page and address, before any
+    // read.
+    const keys: string[] = [];
+    const limited = {
+      ...buyEnv(),
+      DOWNLOAD_LIMITER: {
+        limit: async ({ key }: { key: string }) => {
+          keys.push(key);
+          return { success: false };
+        },
+      },
+    };
+    const asked = bb.calls.length;
+    const slow = await serve(at(), limited, renderer);
+    assert.equal(slow.status, 429);
+    assert.equal(slow.headers.get('Retry-After'), '60');
+    assert.equal(bb.calls.length, asked);
+    assert.match(keys[0], /:203\.0\.113\.9$/);
+
+    // Every download used, or the file gone: the order page says so, with
+    // the order still there.
+    bb.now.refusal = { status: 403, code: 'DOWNLOAD_LIMIT_REACHED' };
+    const usedUp = await serve(at(), buyEnv(), renderer);
+    assert.equal(usedUp.status, 403);
+    const shown = await orderOf(usedUp);
+    assert.equal(shown.fileNote, 'used-up');
+    assert.equal(shown.order?.standing, 'paid');
+    bb.now.refusal = { status: 404, code: 'FILE_NOT_FOUND' };
+    const gone = await serve(at(), buyEnv(), renderer);
+    assert.equal(gone.status, 410);
+    assert.equal((await orderOf(gone)).fileNote, 'gone');
+    // Any other refusal finds no order.
+    bb.now.refusal = { status: 404, code: 'ORDER_NOT_FOUND' };
+    const none = await serve(at(), buyEnv(), renderer);
+    assert.equal(none.status, 404);
+    assert.equal((await orderOf(none)).order, null);
   } finally {
     bb.restore();
   }

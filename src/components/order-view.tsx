@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { CreatorPage } from '@/components/creator-page';
 import { formatPrice } from '@/lib/billing';
 import {
+  type FileNote,
   type OrderLink,
   type OrderView as Order,
   orderFilePath,
@@ -87,6 +88,7 @@ export function OrderView({
   link,
   orderPath,
   consent = false,
+  fileNote,
   home,
   theme,
   footer,
@@ -98,6 +100,8 @@ export function OrderView({
   orderPath: string;
   /** The buyer ticked the EU box at /buy for this order. */
   consent?: boolean;
+  /** A download that wasn't given, said above the order (#357). */
+  fileNote?: FileNote;
   /** The creator's page, for Back to the page; none on the neutral page. */
   home?: string;
   theme?: SiteTheme;
@@ -125,6 +129,11 @@ export function OrderView({
     const paid = order.standing !== 'confirming';
     body = (
       <div className="flex flex-col gap-5">
+        {fileNote ? (
+          <SiteText role="alert" data-order-file-note={fileNote}>
+            {WORDS.file[fileNote]}
+          </SiteText>
+        ) : null}
         <OrderSummary
           title={order.title || order.seller}
           price={formatPrice(order.total)}

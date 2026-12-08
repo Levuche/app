@@ -182,6 +182,12 @@ export function readOrderView(body: unknown): OrderView | null {
   };
 }
 
+/**
+ * Why a download wasn't given, said on the order page (#357): every
+ * download of the file used, or the order no longer gives it.
+ */
+export type FileNote = 'used-up' | 'gone';
+
 /** The address of one file's download on the order page, a path. */
 export function orderFilePath(
   orderPath: string,

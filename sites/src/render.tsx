@@ -681,6 +681,7 @@ export const render: Renderer = {
     order,
     link,
     consent,
+    fileNote,
   }) {
     const home = snapshot?.pages.find((one) => one.path === '');
     const siteName = site
@@ -704,6 +705,7 @@ export const render: Renderer = {
           link={link}
           orderPath={new URL(url).pathname}
           consent={consent}
+          fileNote={fileNote}
           home={site ? `${site.base}/` : undefined}
           theme={snapshot ? designTheme(design) : undefined}
           footer={

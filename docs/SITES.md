@@ -314,7 +314,8 @@ The Worker needs, per deploy:
   checkout answer recorded in that environment, not from memory.
 - Optional `BUY_ITEM_CACHE_SECONDS` (default 60): how long an item read is
   reused.
-- The `BUY_LIMITER` rate limit binding (in `sites/wrangler.jsonc`).
+- The `BUY_LIMITER` and `DOWNLOAD_LIMITER` rate limit bindings (in
+  `sites/wrangler.jsonc`).
 
 Until `SELLING`, the token and `CHECKOUT_HOSTS` are set, every buy page says
 it isn't taking orders and Buildbase is never asked.

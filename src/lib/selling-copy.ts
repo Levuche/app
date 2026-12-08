@@ -724,6 +724,12 @@ export const BUYER_SELLING_WORDS = {
       title: 'We can’t find that order',
       body: 'Open the link in your receipt again, or ask the seller.',
     },
+    /** Not on a board yet (#357): above the order, when a download isn't given. */
+    file: {
+      'used-up':
+        'You’ve used every download of that file. Ask the seller if you need it again.',
+      gone: 'That file isn’t part of this order any more. Ask the seller if you need it.',
+    },
   },
 } as const;
 
