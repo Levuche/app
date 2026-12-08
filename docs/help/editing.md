@@ -167,8 +167,8 @@ Three sections in **Contact** take what visitors type on your live page:
 
 What visitors send shows on your page's **Answers** tab, and the page's
 owner and admins get each one by email. A newsletter sign-up shows as
-**Newsletter sign-up** with the visitor's email: copy it into your
-newsletter tool. Nothing is sent on for you yet. In the editor the forms
+**Newsletter sign-up** with the visitor's email: download your answers as
+a CSV and import it into your newsletter tool ([Answers](answers.md)). In the editor the forms
 don't send; try them on your live page. Write a Privacy policy that says
 what you do with what visitors send ([Policies](policies.md)).
 

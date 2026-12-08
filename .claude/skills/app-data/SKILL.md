@@ -132,7 +132,10 @@ store.takenSlugs(siteId, policyId))` before `create` or `saveDraft`.
   `utm_*` and refuses anything not https. Purging a site deletes them.
 - Form answers (C7, migration 0020) live in `form_answers`, written only
   by the sites Worker and read through `src/lib/forms.ts`
-  (`listFormAnswers`, `markAnswersRead`, `deleteFormAnswer`). One row per
+  (`listFormAnswers`, `findFormAnswers` with an `AnswerFilter` and its
+  total, `allFormAnswers` for the CSV, `answerSections`, `markAnswersRead`,
+  `deleteFormAnswer(s)`; a search is LIKE on the stored JSON, with `%`, `_`
+  and backslash escaped and the words JSON-encoded first, so a quote matches). One row per
   checked send: the answers as JSON, no IP, user agent or cookie.
   `delete-site.ts` deletes them with the site's other rows, and the
   foreign key cascades too. They're audience data: read them only after

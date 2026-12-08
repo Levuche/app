@@ -219,6 +219,40 @@ viewers included; the CSV too. Server-drawn, no client script.
   `down`/`up` to make a site's queries fail) and reads site ids and writes
   daily totals with `wrangler d1 execute --local --json`.
 
+## Answers (`/sites/[workspaceId]/answers`)
+
+What visitors send through a Form, Contact form or Newsletter sign-up, for
+the owner and admins only (`app:audience:view`; others get one line).
+Help guide `docs/help/answers.md` (`GuideLink guide="answers"`).
+
+- `page.tsx` (server): totals (`[data-answers-totals] [data-total=all|new|sections]`),
+  then on `lg` a 18 rem filter column beside the list (stacked on a
+  phone). The filter is a plain GET form (`answer-filters.tsx`,
+  `[data-answer-filters]`): `q`, `section` (block id), `from`/`to` days and
+  `tz` (the browser's `getTimezoneOffset`, added after hydration, so days
+  are the creator's own; UTC without script), and `page`.
+  `src/lib/answers-view.ts` reads and writes those (`readAnswerQuery`,
+  `answerQuery`) and names sections (`sectionNames`: block label, then
+  its title; numbered when two read the same; `Removed section` once gone).
+  25 a page (`ANSWERS_PER_PAGE`), Newer/Older links
+  (`[data-answers-pages]`); past the last page redirects to it.
+  `[data-answers-showing]` is the "Showing 1–25 of N" status.
+- **Download CSV** (`[data-answers-csv]`, the one primary button, "Download
+  these as CSV" when filtered) is a GET to `/api/sites/<id>/answers` with
+  the same query: every match, not just the page (`allFormAnswers`, up to
+  `MAX_EXPORT`), `answersCsv` (BOM, CRLF, one column per question label so
+  an Email column is shared, formula cells kept as text). 403
+  `not_allowed` without `app:audience:manage`.
+- `answer-list.tsx` (client): cards (`[data-answer]`, `[data-answer-new]`,
+  `[data-answer-section]`), and with `app:audience:manage` tick boxes
+  (`[data-answer-tick]`, `[data-answers-all]`), a bin per card
+  (`[data-answer-delete]`) and "Delete N" (`[data-answers-delete-picked]`),
+  each opening one inline confirm (`role=alertdialog`,
+  `[data-answers-confirm]`) that posts `deleteAnswers` (`actions.ts`,
+  `siteAction('manageAudience')`). Outcome `[data-answers-outcome]`.
+- Opening the tab marks every answer read (`markAnswersRead` in `after`).
+- e2e: `e2e/answers.spec.ts` seeds `form_answers` straight into local D1.
+
 ## Links for your bios (Settings, `bio-links.tsx`, #462)
 
 The row after Short links (`?open=bio-links#bio-links`,
