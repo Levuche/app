@@ -1,14 +1,15 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { LocalTime } from '@/components/local-time';
 import { whyNoCheckout } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { requireUser } from '@/lib/buildbase';
 import { CLAIM_COOKIE } from '@/lib/claim-cookie';
 import { finishPaidClaims } from '@/lib/claims';
 import { siteAddress } from '@/lib/handle';
-import { showcaseName } from '@/lib/showcase';
-import { showcaseByToken } from '@/lib/showcase-store';
+import { CLAIM_HOLD_MINUTES, showcaseName } from '@/lib/showcase';
+import { heldByOther, showcaseByToken } from '@/lib/showcase-store';
 import { database } from '@/lib/sites';
 import { claimShowcase } from './actions';
 
@@ -23,6 +24,7 @@ const DONE: Record<string, string> = {
     'That preview link has ended, so there’s nothing to claim from it. Ask whoever sent it for a new one.',
   'too-many': 'You’ve made as many pages as your account allows.',
   busy: 'Your last page is still being made. Try again in a moment.',
+  held: `Someone else is paying for this page right now. If they don’t finish, it opens up again within ${CLAIM_HOLD_MINUTES} minutes.`,
   'not-for-sale':
     'The page can’t be bought right now. Try again in a little while.',
 };
@@ -42,7 +44,9 @@ export default async function ClaimPage({ searchParams }: Props) {
   if (claimed) redirect(`/sites/${claimed}/publish?done=claimed`);
   const { done, why } = await searchParams;
   const token = (await cookies()).get(CLAIM_COOKIE)?.value ?? '';
-  const found = token ? await showcaseByToken(await database(), token) : null;
+  const db = await database();
+  const found = token ? await showcaseByToken(db, token) : null;
+  const heldUntil = found ? await heldByOther(db, found.siteId, user.id) : null;
   const message =
     done === 'not-bought' ? whyNoCheckout(why) : done ? DONE[done] : null;
 
@@ -75,11 +79,19 @@ export default async function ClaimPage({ searchParams }: Props) {
           <p className="text-lv-text-2 m-0">
             Only claim a page made for an account you run.
           </p>
-          <form action={claimShowcase}>
-            <button type="submit" className={buttonClasses('primary')}>
-              Pay and claim
-            </button>
-          </form>
+          {heldUntil ? (
+            <p className="m-0 font-semibold" data-claim-held>
+              Someone else is paying for this page right now. If they don’t
+              finish, it opens up again by <LocalTime iso={heldUntil} />. Come
+              back then and press Pay and claim.
+            </p>
+          ) : (
+            <form action={claimShowcase}>
+              <button type="submit" className={buttonClasses('primary')}>
+                Pay and claim
+              </button>
+            </form>
+          )}
         </section>
       ) : (
         <p className="m-0">

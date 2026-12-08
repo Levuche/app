@@ -75,7 +75,9 @@ for and by, and `0032_inspired_by.sql` for `sites.inspired_by`, the live
 page a new page came from through its badge (#8; read only as a count,
 `inspiredCount`), and `0033_site_referral.sql` for `sites.referral_code`
 and `referral_clicked_at`, the affiliate whose `?ref=` link brought a new
-page (set once at Make a page by `setReferral`, never shown in the app):
+page (set once at Make a page by `setReferral`, never shown in the app), and
+`0034_showcase_claim_hold.sql` for `showcase_claims.held_until`, the
+one-claimer-at-a-time hold on a showcase:
 
 | Table                | One row per                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |

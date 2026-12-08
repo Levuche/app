@@ -19,6 +19,7 @@ import {
   parseShowcaseKey,
   SHARE_HOURS,
   SHOWCASE_DAYS,
+  CLAIM_HOLD_MINUTES,
   showcaseKey,
   type ShowcaseFor,
 } from './showcase.ts';
@@ -304,25 +305,80 @@ export async function openClaim(
 /** Records a claim as its checkout starts. */
 export async function startClaim(
   db: D1Database,
-  claim: Omit<ShowcaseClaim, 'id' | 'status'>
-): Promise<ShowcaseClaim> {
+  claim: Omit<ShowcaseClaim, 'id' | 'status'>,
+  now = new Date()
+): Promise<ShowcaseClaim | null> {
   const id = crypto.randomUUID();
-  await db
+  const at = now.toISOString();
+  // Only while nobody else holds the page (one claimer at a time, #566).
+  const { meta } = await db
     .prepare(
       `INSERT INTO showcase_claims
-       (id, site_id, user_id, workspace_id, from_workspace_id, made_for, made_by)
-       SELECT ?1, ?2, ?3, ?4, ?5, showcase_for, showcase_by
-       FROM sites WHERE id = ?2`
+       (id, site_id, user_id, workspace_id, from_workspace_id, made_for,
+        made_by, held_until)
+       SELECT ?1, ?2, ?3, ?4, ?5, showcase_for, showcase_by, ?7
+       FROM sites WHERE id = ?2 AND NOT EXISTS (
+         SELECT 1 FROM showcase_claims o WHERE o.site_id = ?2
+         AND o.user_id != ?3 AND o.status = 'paying' AND o.held_until > ?6)`
     )
     .bind(
       id,
       claim.siteId,
       claim.userId,
       claim.workspaceId,
-      claim.fromWorkspaceId
+      claim.fromWorkspaceId,
+      at,
+      minutesAfter(now, CLAIM_HOLD_MINUTES)
     )
     .run();
-  return { ...claim, id, status: 'paying' };
+  return meta.changes > 0 ? { ...claim, id, status: 'paying' } : null;
+}
+
+const minutesAfter = (now: Date, minutes: number) =>
+  new Date(now.getTime() + minutes * 60_000).toISOString();
+
+/**
+ * When someone else's hold on this showcase ends, or null when nobody
+ * else holds it: they started paying less than CLAIM_HOLD_MINUTES ago.
+ */
+export async function heldByOther(
+  db: D1Database,
+  siteId: string,
+  userId: string,
+  now = new Date()
+): Promise<string | null> {
+  const row = await db
+    .prepare(
+      `SELECT max(held_until) AS until FROM showcase_claims
+       WHERE site_id = ?1 AND user_id != ?2 AND status = 'paying'
+       AND held_until > ?3`
+    )
+    .bind(siteId, userId, now.toISOString())
+    .first<{ until: string | null }>();
+  return row?.until ?? null;
+}
+
+/** Renews the person's own hold; false when someone else holds it now. */
+export async function renewHold(
+  db: D1Database,
+  claim: ShowcaseClaim,
+  now = new Date()
+): Promise<boolean> {
+  const { meta } = await db
+    .prepare(
+      `UPDATE showcase_claims SET held_until = ?3
+       WHERE id = ?1 AND status = 'paying' AND NOT EXISTS (
+         SELECT 1 FROM showcase_claims o WHERE o.site_id = ?2
+         AND o.id != ?1 AND o.status = 'paying' AND o.held_until > ?4)`
+    )
+    .bind(
+      claim.id,
+      claim.siteId,
+      minutesAfter(now, CLAIM_HOLD_MINUTES),
+      now.toISOString()
+    )
+    .run();
+  return meta.changes > 0;
 }
 
 /** One claim, only for the person who made it. */
