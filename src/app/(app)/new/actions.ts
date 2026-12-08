@@ -12,6 +12,8 @@ import {
 } from '@/lib/example-start';
 import { DEFAULT_PAGE_FRAME } from '@/lib/page-layout';
 import { handleProblem, siteAddress } from '@/lib/handle';
+import { inspiredLook } from '@/lib/inspired-look';
+import { inspiredSource, inspiredStartFrom, likeFrom } from '@/lib/inspired';
 import { database } from '@/lib/sites';
 import { type StartingLayoutId, startingLayout } from '@/lib/starter';
 
@@ -30,7 +32,10 @@ export interface NewSiteState {
  * From an example (the form's `example`, #171), the home page starts as a
  * copy of it (its sections with their sample content, its theme, one
  * column), or with the form's `start` 'look', its theme over the usual
- * first sections (#582). If the handle is taken, the workspace is deleted again, so
+ * first sections (#582). With the form's `like` (#8), a live page's
+ * look goes over the starting layout (unless `inspiredStart` is 'fresh'),
+ * and the new page records
+ * which page it started from. If the handle is taken, the workspace is deleted again, so
  * a workspace never stands without its site.
  */
 export async function createSite(
@@ -71,8 +76,13 @@ export async function createSite(
     throw error;
   }
 
-  const start = siteStart(name, exampleFrom(form.get('example')), layout, how);
-  const store = siteStore(await database(), { workspaceId });
+  const example = exampleFrom(form.get('example'));
+  const start = siteStart(name, example, layout, how);
+  // Another creator's live page, read as anyone sees it; never with an example.
+  const liked = example ? undefined : likeFrom(form.get('like'));
+  const db = await database();
+  const source = liked ? await inspiredSource(db, liked) : null;
+  const store = siteStore(db, { workspaceId });
   const site = await store
     .create(handle, start.blocks)
     .catch(async (error: unknown) => {
@@ -85,6 +95,13 @@ export async function createSite(
   }
   // The example's look, read as the Brand tab saves one.
   if (start.theme) await store.setTheme(site.id, readDesign(start.theme));
+  // From a live page's badge (#8): its look, unless they chose fresh, and
+  // which page it was, either way.
+  if (source) {
+    if (inspiredStartFrom(form.get('inspiredStart')) === 'look')
+      await store.setTheme(site.id, inspiredLook(source.theme));
+    await store.setInspiredBy(site.id, source.siteId);
+  }
   // A copy of an example is one column, as levuche.com draws it.
   if (start.frame && start.frame !== DEFAULT_PAGE_FRAME) {
     const home = (await store.pages(site.id)).find((page) => page.isHome);

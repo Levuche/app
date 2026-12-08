@@ -59,6 +59,16 @@ Links from levuche.page to levuche.com and the app carry
 naming the link (made_with, terms, privacy, cookies, report, claim,
 learn_more, logo, badge: the floating "Get your own page" badge, whose link also
 carries `like=<handle>`) and `utm_content` the site's handle ([SITES.md](SITES.md)).
+A signed-out visitor from the badge sees the public "Inspired by @handle"
+screen (`/new?like=` rewritten to `src/app/like/[handle]`), and sign-in
+brings them back to `/new` with the `utm_*` tags, any `ref`, `like`, the
+`name` they typed and `look=fresh` if they chose it (`newPageAddress`).
+Buildbase events: `start_from_page` and `start_fresh_from_page` on that
+screen, `create_from_page` on Make a page, none with a handle. A page made
+from it keeps the source site in `sites.inspired_by` (both starts), and the
+source page's Settings > Footer shows the count. No reward is paid yet
+(owner's choice, 8 Dec 2026): Buildbase affiliates pay only on selling
+items, not on add-on purchases.
 In Google Analytics on levuche.com and the app, filter by session source
 `levuche_page` to see how many visitors come from creator pages, from
 which link and which page, and how many go on to sign up.

@@ -21,6 +21,7 @@ import {
   siteStore,
   takenHandles,
 } from './db.ts';
+import { inspiredSource } from './inspired.ts';
 import { starterBlocks } from './starter.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-db-'));
@@ -673,6 +674,58 @@ test('the badge (#8) is on for every page and switches at once, not with a publi
   const other = siteStore(db, { workspaceId: 'ws-badge-other' });
   assert.equal(await other.setShowBadge(site.id, true), false);
   assert.equal((await store.get(site.id))!.showBadge, false);
+});
+
+test('a live page can be started from, and counts the pages made from it (#8)', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-inspired' });
+  const source = await store.create('inspired-src', starterBlocks('Maya K'));
+  assert.ok(source);
+  await store.setTheme(source.id, { colors: { bg: '#101010' } });
+  // Not published yet: nobody can start from it.
+  assert.equal(await inspiredSource(db, 'inspired-src'), null);
+  assert.equal(await store.publish(source.id, 'user-1', null), 1);
+  const found = await inspiredSource(db, 'Inspired-Src');
+  assert.ok(found);
+  assert.equal(found.siteId, source.id);
+  assert.equal(found.handle, 'inspired-src');
+  assert.equal(found.name, 'Maya K');
+  assert.deepEqual(found.theme, { colors: { bg: '#101010' } });
+  assert.ok(found.home.blocks.length > 0);
+  // Only what's live: a draft change isn't read.
+  await store.setTheme(source.id, { colors: { bg: '#ffffff' } });
+  assert.deepEqual((await inspiredSource(db, 'inspired-src'))!.theme, {
+    colors: { bg: '#101010' },
+  });
+
+  // Two new pages in other workspaces, and one that's deleted later.
+  const made = [];
+  for (const [ws, handle] of [
+    ['ws-inspired-a', 'inspired-a'],
+    ['ws-inspired-b', 'inspired-b'],
+    ['ws-inspired-c', 'inspired-c'],
+  ]) {
+    const other = siteStore(db, { workspaceId: ws });
+    const page = await other.create(handle);
+    assert.ok(page);
+    await other.setInspiredBy(page.id, source.id);
+    made.push({ other, page });
+  }
+  assert.equal(await store.inspiredCount(source.id), 3);
+  await made[2].other.deleteSite(made[2].page.id);
+  assert.equal(await store.inspiredCount(source.id), 2);
+  // Set once: a second source doesn't replace the first.
+  await made[0].other.setInspiredBy(made[0].page.id, 'someone-else');
+  assert.equal(await store.inspiredCount(source.id), 2);
+  // Never itself, and only on the workspace's own page.
+  await store.setInspiredBy(source.id, source.id);
+  await made[1].other.setInspiredBy(source.id, made[1].page.id);
+  assert.equal(await made[1].other.inspiredCount(made[1].page.id), 0);
+  // Another workspace can't read the count.
+  assert.equal(await made[0].other.inspiredCount(source.id), 0);
+
+  // Offline, it can't be started from any more.
+  await store.setOffline(source.id, true);
+  assert.equal(await inspiredSource(db, 'inspired-src'), null);
 });
 
 test('a deleted site keeps its address and comes back as it was', async () => {

@@ -16,6 +16,7 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | ----------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
 | `/`                                       | `(app)/page.tsx`                                            | 0 sites → invitations or `/new`; 1 → its Home; more → "Your sites"    |
 | `/new`                                    | `(app)/new/{page,new-site-form,example-choice,actions}.tsx` | name + handle with live check, layout or example, `createSite`, Brand |
+| `/like/<handle>` (public)                 | `like/[handle]/{page,inspired-start}.tsx`                   | "Inspired by @handle" before sign-in (#8), rewrite of `/new?like=`    |
 | `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                          |
 | `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                           |
 | `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)               |
@@ -56,6 +57,27 @@ Keep @levuche/ui out of `starter.ts`: `db.test.ts` imports it without the
 ui loader. The form sends the Buildbase event `start_from_example` with
 only the category. With an example the form leaves out the layouts.
 Tests: `example-start.test.ts` and three in `e2e/editor.spec.ts`.
+
+`/new?like=<handle>` (#8, a live page's "Get your own page" badge): signed
+out, a rewrite in `next.config.ts` (query `like`, no session cookie) shows
+the public `src/app/like/[handle]` screen instead of sign-in: "Inspired by
+@handle", "Make a page like <name>'s", a name field and **Start with this
+look** / **Start fresh instead** (`inspired-start.tsx`, `auth.signIn` to
+`newPageAddress(...)`), and `InspiredPreview` (the live home page on a
+phone, scaled, inert; showcase's left-out and selling sections dropped).
+Signed in, `/like/<handle>` redirects to `/new`. On `/new`, `InspiredChoice`
+and a **Look** radio `inspiredStart` (`look` default, or `fresh` from
+`look=fresh`); `createSite` applies `inspiredLook` (`inspired-look.ts`:
+the theme without `language`, uploaded `fonts`, `customCss` or photo
+backgrounds) and `setInspiredBy` either way. Only a live page's published
+version is read (`inspiredSource`). Keep `inspired.ts` free of
+@levuche/ui so `inspired.test.ts` and `db.test.ts` run in node. Settings >
+Footer shows `inspiredCount` (`data-badge-inspired`). Tests:
+`e2e/inspired.spec.ts`. Trap: Buildbase's SDK keeps a signed-out
+visit's address as `saas-auth-intent` (local storage) and goes back to it
+once a session appears, so a test that was signed out on one address and
+then signs in by cookie lands there again; the screen's button calls
+`auth.signIn(target)`, which replaces it.
 
 Picking one (#172): with no `?example=`, `/new` shows `ExamplePicker`
 under the form (a blank start stays first and needs no tap): category pills
