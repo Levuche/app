@@ -16,6 +16,7 @@ import { domainStore } from '@/lib/domain-store';
 import { domainState } from '@/lib/domains';
 import { aRole, ROLES_IN_A_LINE } from '@/lib/permissions';
 import { LEGAL_HINTS, LEGAL_KINDS, LEGAL_LABELS, readLegal } from '@/lib/legal';
+import { badgeOutcome, badgeShown } from '@/lib/badge';
 import { packOutcome, PACKS, packsShown } from '@/lib/packs';
 import { MAX_POLICIES, policyState } from '@/lib/policies';
 import { policyStore } from '@/lib/policy-store';
@@ -43,6 +44,7 @@ import { qrDataAddress } from '@/lib/qr-codes';
 import { setSiteOffline } from '../actions';
 import { ChangeHandle } from '../change-handle';
 import { DeleteSite } from '../delete-site';
+import { BadgeSetting } from '../badge-setting';
 import { FooterSettings } from '../footer-settings';
 import { LeavePage } from '../leave-page';
 import {
@@ -155,6 +157,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     allows,
     paid,
     packs,
+    noBadge,
     memberNames,
     ownerName,
     who,
@@ -164,7 +167,8 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   // Prices only for packs the page can still buy; none when what it owns
   // can't be read (fail closed).
   const pricesWanted =
-    packs.known && PACKS.some((pack) => !packs.owned.has(pack));
+    (packs.known && PACKS.some((pack) => !packs.owned.has(pack))) ||
+    noBadge !== null;
   const [
     blocks,
     legal,
@@ -191,6 +195,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     domainStore(await database(), site.id).get(),
   ]);
   const packList = packsShown(packs, offers);
+  const badge = badgeShown(noBadge, offers);
   const editable = can(SITE_EDIT);
   const address = siteAddress(site.handle);
   const saved = readLegal(legal, isSafeHref);
@@ -257,6 +262,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   const open = (row: Row) =>
     asked === row || (row === 'more' && IN_MORE.includes(asked));
   const said =
+    badgeOutcome(first(query.done), noBadge, first(query.why)) ??
     packOutcome(
       first(query.done),
       first(query.pack),
@@ -429,7 +435,11 @@ export default async function SettingsPage({ params, searchParams }: Props) {
           <SettingRow
             id="footer"
             title="Footer"
-            value={footerSummary(footer)}
+            value={
+              site.showBadge
+                ? footerSummary(footer)
+                : `${footerSummary(footer)}, no badge`
+            }
             open={open('footer')}
           >
             <p className="m-0">
@@ -441,6 +451,13 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               workspaceId={workspaceId}
               editable={editable}
               footer={footer}
+            />
+            <BadgeSetting
+              workspaceId={workspaceId}
+              editable={editable}
+              showBadge={site.showBadge}
+              shown={badge}
+              canBuy={allows('buy')}
             />
           </SettingRow>
 

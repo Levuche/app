@@ -1504,6 +1504,40 @@ test('a quote with no name asks for who said it, not for quotes (#294)', async (
   );
 });
 
+test('a creator picks even rows for a page of tiles, and the page keeps them', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Tiles page');
+  await page.goto(`/sites/${id}/edit?tab=design`);
+  const rows = page.locator('[data-design-rows]');
+  await expect(
+    rows.getByRole('radio', { name: /^Fit what is in them/ })
+  ).toBeChecked();
+  await rows.getByRole('radio', { name: /^Even, for a page of tiles/ }).check();
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  await seePreview(page);
+  const even = page.locator(
+    '[data-preview-screen] [data-frame="beside"] [data-rows="even"]'
+  );
+  await expect(even).toHaveCount(1);
+  const edit = page
+    .locator('[data-editor-bar]')
+    .getByRole('button', { name: 'Edit', exact: true });
+  if (await edit.isVisible()) await edit.click();
+
+  // Kept through a reload and a new look; fitting rows takes it off.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(rows.getByRole('radio', { name: /^Even/ })).toBeChecked();
+  await rows.getByRole('radio', { name: /^Fit what is in them/ }).check();
+  await saved(page);
+  await seePreview(page);
+  await expect(even).toHaveCount(0);
+});
+
 test('a creator picks how sections appear and what links do under the pointer (C12)', async ({
   page,
 }) => {

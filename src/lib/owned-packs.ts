@@ -6,6 +6,7 @@ import {
   featureState,
   type IWorkspace,
 } from '@buildbase/sdk';
+import { NO_BADGE_FEATURE } from './billing.ts';
 import { type OwnedPacks, packFeature, PACKS } from './packs.ts';
 
 /**
@@ -28,4 +29,19 @@ export function ownedPacks(entitlement: IWorkspace['entitlement']): OwnedPacks {
       )
     ),
   };
+}
+
+/**
+ * Whether the page holds the no-badge add-on (#8), read with `strictAbsent`
+ * like the packs: true or false, or null when Buildbase composed no
+ * entitlement. Callers fail closed: only `true` may hide the badge.
+ */
+export function ownsNoBadge(
+  entitlement: IWorkspace['entitlement']
+): boolean | null {
+  if (!entitlementIsKnown(entitlement)) return null;
+  return (
+    featureState(entitlement, NO_BADGE_FEATURE, { strictAbsent: true }) ===
+    'granted'
+  );
 }

@@ -65,6 +65,15 @@ the **Brand** tab, which has the same choices and your logo. You can pick a
 look, light or dark, colours, a background, a font and a layout, and the
 preview changes as you pick. [Your brand](brand.md) goes through each one.
 
+## Make a page of tiles
+
+Under **Design**, **Rows of the page** has two choices. **Fit what is in
+them** makes each row as tall as its tallest section. **Even, for a page of
+tiles** makes every row the same height, so a small section is a square
+and wide and tall ones line up beside it. Then use **Arrange** to set how
+many columns and rows each section takes: on a computer a section 2
+columns wide and 3 rows tall is a small square.
+
 ## Arrange your sections on each screen
 
 With your profile beside the rest (the first **Layout** choice), you can
@@ -177,8 +186,8 @@ Three sections in **Contact** take what visitors type on your live page:
 
 What visitors send shows on your page's **Answers** tab, and the page's
 owner and admins get each one by email. A newsletter sign-up shows as
-**Newsletter sign-up** with the visitor's email: copy it into your
-newsletter tool. Nothing is sent on for you yet. In the editor the forms
+**Newsletter sign-up** with the visitor's email: download your answers as
+a CSV and import it into your newsletter tool ([Answers](answers.md)). In the editor the forms
 don't send; try them on your live page. Write a Privacy policy that says
 what you do with what visitors send ([Policies](policies.md)).
 

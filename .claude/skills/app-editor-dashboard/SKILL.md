@@ -149,8 +149,48 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   optional short `tip` (tooltip on hover and focus). Icons from
   `src/components/app-icons.tsx` (24 px box, 2 px stroke).
 - Group actions and settings into cards, never a column of loose pills.
+- **Lists use the one shared table** (owner, 8 Dec 2026: "multiple
+  sessions are going to add custom tables, make sure they align"). Any
+  list a person searches, filters or pages through (staff screens,
+  answers, orders, claims) is built from `src/components/data-table`, never
+  a table, pager or filter bar of its own. See "Tables, search, filters and
+  pages" below. Cards instead of rows are fine where rows don't fit (each
+  form answer asks different questions), but the search box, filter links
+  and pager are still the shared ones.
 - Every section has a heading (`aria-labelledby`); outcome lines are
   `role="status"`; toggles use `aria-pressed`.
+
+## Tables, search, filters and pages (`src/components/data-table`)
+
+One table for every list in the app, first used by `/staff/showcases`.
+The app has no shadcn (only levuche.com does), so the parts have shadcn's
+Table names and nesting but use `--lv` tokens. All are server components
+and work without a script.
+
+- Parts: `Table` (a scrolling region with `label`, so a wide table scrolls
+  sideways on a phone, not the page), `TableCaption` (screen readers),
+  `TableHeader`, `TableBody`, `TableRow`, `TableHead` (`scope="col"`),
+  `TableCell`, `TableEmpty` (the "nothing matches" row).
+- Controls: `TableSearch` (a GET form, `role="search"`), `TableFilters`
+  (links with counts, the chosen one `aria-current`, `data-filter`),
+  `TablePagination` ("Showing 21–40 of 45 …", Previous and Next links).
+- State lives in the address: `?q=&state=&page=`. Read it on the server
+  with `readTableQuery(searchParams)` from `src/lib/table.ts`, then
+  `matchesSearch(q, texts)`, filter by `state`, and `pageOf(rows, page,
+per)`. `tableHref(base, query, changes)` builds every link. Any other
+  parameter a screen has (a section, a date range, a time zone) is kept in
+  `query.rest` and carried by every link and the search form; `done` is
+  dropped. A screen can also pass its own `href` builder.
+- Status pills in a row: small rounded-full with `bg-lv-success-bg
+text-lv-success` (good), `bg-lv-accent-soft text-lv-on-accent-soft`
+  (in progress), `bg-lv-surface-2 text-lv-text-2` (quiet) or
+  `bg-lv-danger/10 text-lv-danger` (needs action). Put the row's state on
+  `data-state` for tests.
+- A rarely used form above a table (like "Make a page a showcase") folds
+  into a `<details>` so the table is what's in view; it opens when the list
+  is empty or the form just failed.
+- Tests: `src/lib/table.test.ts` for the helpers. In e2e, find a row with
+  `?q=<its handle>` rather than hoping it's on page 1.
 
 ## A site's tabs (#25, owner's picks 30 Nov 2026)
 
@@ -218,6 +258,48 @@ viewers included; the CSV too. Server-drawn, no client script.
   `pointBlobs` into the stand-in SQL API (`POST /e2e/stats` on the mock,
   `down`/`up` to make a site's queries fail) and reads site ids and writes
   daily totals with `wrangler d1 execute --local --json`.
+
+## Answers (`/sites/[workspaceId]/answers`)
+
+What visitors send through a Form, Contact form or Newsletter sign-up, for
+the owner and admins only (`app:audience:view`; others get one line).
+Help guide `docs/help/answers.md` (`GuideLink guide="answers"`).
+
+- `page.tsx` (server): totals (`[data-answers-totals] [data-total=all|new|sections]`),
+  then on `lg` a 18 rem filter column beside the list (stacked on a
+  phone). Search, section links and the pager are the shared table's
+  (`src/components/data-table`, see "Tables, search, filters and pages"):
+  `TableSearch` (`q`), `TableFilters` for the sections (`state` = block
+  id, "All sections" first, `data-filter`), `TablePagination` above and
+  below the cards, fed the page D1 already cut (`shown` built from
+  `findFormAnswers`' total). Only the days are the tab's own: a GET form
+  (`[data-answer-days]`, `from`, `to`, and the browser's `tz` from
+  `getTimezoneOffset`, so days are the creator's own; UTC without script)
+  that keeps `q` and `state`; the shared parts carry `from`/`to`/`tz` in
+  `query.rest`. Sections and days fold into a `<details>`
+  (`[data-answer-more]`) on a phone. `src/lib/answers-view.ts` reads the
+  address (`readAnswerQuery`, `section=` still read from older links),
+  builds the shared query (`tableQueryOf`) and links (`answerQuery`, which
+  is `tableHref`), and names sections (`sectionNames`: block label, then
+  its title; numbered when two read the same; `Removed section` once gone).
+  20 a page (`ANSWERS_PER_PAGE`, the shared default); past the last page
+  redirects to it. Answers stay cards, not table rows: every form asks
+  different questions.
+- **Download CSV** (`[data-answers-csv]`, the one primary button, "Download
+  these as CSV" when filtered) is a GET to `/api/sites/<id>/answers` with
+  the same query: every match, not just the page (`allFormAnswers`, up to
+  `MAX_EXPORT`), `answersCsv` (BOM, CRLF, one column per question label so
+  an Email column is shared, formula cells kept as text). 403
+  `not_allowed` without `app:audience:manage`.
+- `answer-list.tsx` (client): cards (`[data-answer]`, `[data-answer-new]`,
+  `[data-answer-section]`), and with `app:audience:manage` tick boxes
+  (`[data-answer-tick]`, `[data-answers-all]`), a bin per card
+  (`[data-answer-delete]`) and "Delete N" (`[data-answers-delete-picked]`),
+  each opening one inline confirm (`role=alertdialog`,
+  `[data-answers-confirm]`) that posts `deleteAnswers` (`actions.ts`,
+  `siteAction('manageAudience')`). Outcome `[data-answers-outcome]`.
+- Opening the tab marks every answer read (`markAnswersRead` in `after`).
+- e2e: `e2e/answers.spec.ts` seeds `form_answers` straight into local D1.
 
 ## Links for your bios (Settings, `bio-links.tsx`, #462)
 
@@ -395,6 +477,14 @@ so Home still draws when stats can't be read.
   owner after the answer, `src/lib/team-email.ts`, #441), then
   `rememberLeft` and `refreshWorkspaces()`, since Buildbase's own Leave sits
   in its hidden danger zone; the owner gets "delete it instead").
+  The Footer row also holds `BadgeSetting` (`badge-setting.tsx`, #8):
+  with the `no-badge` add-on a checkbox (`saveShowBadge`, edit, applies at
+  once, refused without the add-on), "Paid until <date>" (`badgeShown().until`,
+  from the held rows like domains' `paidUntilFrom`) and "Renew for another
+  year" while Buildbase still sells one (one-time 365-day offer, two held at
+  most); without it "Hide the badge for $X a year" (buyAddOn,
+  `allows('buy')`) or "Ask an admin"; can't read: says so. The row's value
+  adds ", no badge" when hidden.
   Then **More**, closed, holding
   `Part`s (`data-more`, h2): versions (`EarlierVersions`), private
   (`PrivateLink`, both in `versions.tsx`), tags (`TagLinksSetting`), search
@@ -555,6 +645,14 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   `DESIGN_HOVERS`; `designHover` is the design's own, else its look's,
   and a new look brings its own back. ui animates `SitePage`'s children and
   `SiteGrid`'s blocks, CSS only, so CreatorPage needs nothing more); and
+  "Rows of the page" (`[data-design-rows]`, `DESIGN_ROWS`: `auto` or
+  `even`, ui 0.18.0's `SiteGrid rows`. Kept in the design as `rows: 'even'`
+  and left out for `auto`; `withLook` keeps it; `designTheme` passes it on
+  (`PageTheme`) and `CreatorPage` gives it to the beside grid, so the
+  editor, private links and levuche.page all draw `data-rows="even"` with
+  no call site to change. It is site-wide, in the theme, on purpose: a
+  column on `pages` would have needed a migration and a new save path);
+  and
   "Size and spacing" (`[data-design-sizing]`, C18:
   ui's `PAGE_SIZING_SETTINGS` through `SettingsFields`, with
   `sizingFields(design, frame)` giving each slider the page's usual size

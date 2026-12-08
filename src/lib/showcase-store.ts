@@ -309,8 +309,10 @@ export async function startClaim(
   const id = crypto.randomUUID();
   await db
     .prepare(
-      `INSERT INTO showcase_claims (id, site_id, user_id, workspace_id, from_workspace_id)
-       VALUES (?1, ?2, ?3, ?4, ?5)`
+      `INSERT INTO showcase_claims
+       (id, site_id, user_id, workspace_id, from_workspace_id, made_for, made_by)
+       SELECT ?1, ?2, ?3, ?4, ?5, showcase_for, showcase_by
+       FROM sites WHERE id = ?2`
     )
     .bind(
       id,
@@ -418,4 +420,139 @@ export async function recentClaims(
       .bind(limit)
       .all<ClaimRow>()
   ).results;
+}
+
+/** A showcase as the team's table lists it: one now, or one claimed. */
+export interface ShowcaseListRow {
+  siteId: string;
+  workspaceId: string;
+  handle: string | null;
+  account: ShowcaseFor | null;
+  by: string | null;
+  endsAt: string | null;
+  status: string;
+  removedAt: string | null;
+  openLinks: number;
+  lastShared: string | null;
+  leftOut: string[];
+  /** Claims at the checkout now, and paid ones that lost (refund them). */
+  paying: number;
+  lost: number;
+  /** The claim that moved the page, if one did. */
+  claim: {
+    id: string;
+    userId: string;
+    doneAt: string | null;
+    fromWorkspaceId: string;
+  } | null;
+}
+
+/**
+ * Every showcase for the team's table (#564): those that are showcases
+ * now, removed ones, and pages that were claimed, newest first. Deleted
+ * pages are left out.
+ */
+export async function showcaseList(
+  db: D1Database,
+  now = new Date()
+): Promise<ShowcaseListRow[]> {
+  const at = now.toISOString();
+  const [current, claimed, blocks] = await db.batch<Record<string, unknown>>([
+    db
+      .prepare(
+        `SELECT s.id AS siteId, s.workspace_id AS workspaceId, h.handle,
+         s.showcase_for AS showcaseFor, s.showcase_by AS by,
+         s.showcase_ends_at AS endsAt, s.status,
+         s.showcase_removed_at AS removedAt,
+         (SELECT COUNT(*) FROM showcase_links l
+          WHERE l.site_id = s.id AND l.ends_at > ?1) AS openLinks,
+         (SELECT max(made_at) FROM showcase_links l
+          WHERE l.site_id = s.id) AS lastShared,
+         (SELECT COUNT(*) FROM showcase_claims c
+          WHERE c.site_id = s.id AND c.status = 'paying') AS paying,
+         (SELECT COUNT(*) FROM showcase_claims c
+          WHERE c.site_id = s.id AND c.status = 'lost') AS lost
+         FROM sites s
+         LEFT JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+         WHERE s.showcase_for IS NOT NULL AND s.status != 'deleted'`
+      )
+      .bind(at),
+    db.prepare(
+      `SELECT s.id AS siteId, s.workspace_id AS workspaceId, h.handle,
+       c.made_for AS showcaseFor, c.made_by AS by, s.status,
+       c.id AS claimId, c.user_id AS userId, c.done_at AS doneAt,
+       c.from_workspace_id AS fromWorkspaceId,
+       (SELECT COUNT(*) FROM showcase_claims o
+        WHERE o.site_id = s.id AND o.status = 'lost') AS lost
+       FROM showcase_claims c
+       JOIN sites s ON s.id = c.site_id
+       LEFT JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+       WHERE c.status = 'claimed' AND s.status != 'deleted'`
+    ),
+    db.prepare(
+      `SELECT p.site_id AS siteId, b.type FROM blocks b
+       JOIN pages p ON p.id = b.page_id
+       JOIN sites s ON s.id = p.site_id
+       WHERE s.showcase_for IS NOT NULL AND p.removed = 0
+       ORDER BY b.position`
+    ),
+  ]);
+  const types = blocks.results as unknown as { siteId: string; type: string }[];
+  type Row = Record<string, string | number | null>;
+  const text = (value: unknown) => (value == null ? null : String(value));
+  const rows: ShowcaseListRow[] = [
+    ...(current.results as Row[]).map((row) => ({
+      siteId: String(row.siteId),
+      workspaceId: String(row.workspaceId),
+      handle: text(row.handle),
+      account: row.showcaseFor
+        ? parseShowcaseKey(String(row.showcaseFor))
+        : null,
+      by: text(row.by),
+      endsAt: text(row.endsAt),
+      status: String(row.status),
+      removedAt: text(row.removedAt),
+      openLinks: Number(row.openLinks),
+      lastShared: text(row.lastShared),
+      leftOut: leftOutNames(types.filter((one) => one.siteId === row.siteId)),
+      paying: Number(row.paying),
+      lost: Number(row.lost),
+      claim: null,
+    })),
+    ...(claimed.results as Row[]).map((row) => ({
+      siteId: String(row.siteId),
+      workspaceId: String(row.workspaceId),
+      handle: text(row.handle),
+      account: row.showcaseFor
+        ? parseShowcaseKey(String(row.showcaseFor))
+        : null,
+      by: text(row.by),
+      endsAt: null,
+      status: String(row.status),
+      removedAt: null,
+      openLinks: 0,
+      lastShared: null,
+      leftOut: [],
+      paying: 0,
+      lost: Number(row.lost),
+      claim: {
+        id: String(row.claimId),
+        userId: String(row.userId),
+        doneAt: text(row.doneAt),
+        fromWorkspaceId: String(row.fromWorkspaceId),
+      },
+    })),
+  ];
+  // Newest activity first: claimed, removed, last shared, or made (its end
+  // date less SHOWCASE_DAYS).
+  const made = (endsAt: string | null) =>
+    endsAt
+      ? new Date(Date.parse(endsAt) - SHOWCASE_DAYS * 86_400_000).toISOString()
+      : '';
+  const when = (row: ShowcaseListRow) =>
+    row.claim?.doneAt ??
+    row.removedAt ??
+    [row.lastShared ?? '', made(row.endsAt)].sort().at(-1) ??
+    '';
+  return rows.sort((a, b) => when(b).localeCompare(when(a)));
 }
