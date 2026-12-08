@@ -43,6 +43,7 @@ export const SECTION_ITEM_TYPES: Readonly<
   Record<SellingBlockType, readonly string[]>
 > = {
   'featured-pack': ['download'],
+  'pack-row': ['download'],
 };
 
 /** A product as the picker lists it: what's shown and what a pick writes. */

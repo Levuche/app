@@ -812,8 +812,9 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   page and Tickets pop-ups (ui#146). A third test fails once ui fixes one,
   so it comes off the list and is held to every rule again. Selling cards
   (booking, membership) link to `href` while `sell` waits on #28.
-  Selling sections (#186): `SELLING_CHOICES` (today Featured product,
-  `featured-pack`) are listed only when `sellingVisible(site, env)` is
+  Selling sections (#186): `SELLING_CHOICES` (Featured product,
+  `featured-pack`, and Product in a list, `pack-row`, #357, named by
+  `CREATOR_SELLING_WORDS.section.row`) are listed only when `sellingVisible(site, env)` is
   true (`SELLING=on` and the page in the selling pilot); the page passes
   `selling` to `PageEditor` and on to `SectionPicker`, which uses
   `sectionChoices`/`shownGroups`/`findSections` with `{ selling }`. They

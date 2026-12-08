@@ -17,6 +17,7 @@ const {
   findSections,
   packSections,
   sectionChoices,
+  sectionName,
   shownGroups,
 } = await import('./section-menu.ts');
 const { isEditorBlock } = await import('./blocks.ts');
@@ -155,7 +156,11 @@ test('selling sections show only for a page in the selling pilot, where they can
   // By default, and for a page outside the pilot: none.
   for (const options of [undefined, { selling: false }]) {
     const choices = sectionChoices(options);
-    assert.ok(choices.every((c) => c.type !== 'featured-pack' && !c.soon));
+    assert.ok(
+      choices.every(
+        (c) => c.type !== 'featured-pack' && c.type !== 'pack-row' && !c.soon
+      )
+    );
     assert.ok(
       findSections('featured product', undefined, options).every(
         (c) => c.type !== 'featured-pack'
@@ -174,6 +179,13 @@ test('selling sections show only for a page in the selling pilot, where they can
   assert.equal(featured.label, 'Featured product');
   assert.equal(featured.soon, undefined);
   assert.equal(canAdd(featured), true);
+  // The product row sells too (#357), under its own name.
+  const row = sectionChoices(selling).find((c) => c.type === 'pack-row');
+  assert.ok(row);
+  assert.equal(row.label, 'Product in a list');
+  assert.equal(canAdd(row), true);
+  assert.equal(sectionName('pack-row'), 'Product in a list');
+  assert.equal(sectionName('featured-pack'), 'Featured product');
   assert.ok(SELLING_CHOICES.every((c) => !c.soon && canAdd(c)));
   assert.ok(shownGroups(selling).some((g) => g.id === 'selling'));
   assert.ok(
