@@ -33,6 +33,8 @@ import {
   designEntrance,
   designHighlightColor,
   designHover,
+  designRows,
+  DESIGN_ROWS,
   designLayers,
   designPageBackground,
   designPicture,
@@ -67,6 +69,7 @@ import {
   withGradientMove,
   withHighlightColor,
   withHover,
+  withRows,
   withLook,
   withLookColors,
   withoutSizing,
@@ -159,6 +162,7 @@ export function DesignPanel({
   const sizing = designSizing(design);
   const entrance = designEntrance(design);
   const hover = designHover(design);
+  const rows = designRows(design);
   const corner = glowCorner(design);
   const angle = gradientAngle(design);
   const moves = gradientMoves(design);
@@ -684,6 +688,32 @@ export function DesignPanel({
             ))}
           </div>
         </fieldset>
+      </fieldset>
+
+      <fieldset
+        disabled={readOnly}
+        className="m-0 border-0 p-0"
+        data-design-rows
+      >
+        <legend className={legend}>Rows of the page</legend>
+        <p className={`${hint} mb-3`}>
+          For a page with your profile beside the rest. Even rows make a page of
+          tiles: small squares, wide and tall ones, lined up.
+        </p>
+        <div className="flex flex-col gap-2">
+          {DESIGN_ROWS.map((one) => (
+            <Choice
+              key={one.id}
+              name="design-rows"
+              value={one.id}
+              checked={rows === one.id}
+              onChange={() => onDesign(withRows(design, one.id))}
+            >
+              <span className="font-semibold">{one.label}</span>
+              <span className={hint}>{one.hint}</span>
+            </Choice>
+          ))}
+        </div>
       </fieldset>
 
       {/* A group, not a fieldset: inside a fieldset, the rows' size

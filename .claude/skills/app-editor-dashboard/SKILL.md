@@ -594,6 +594,14 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   `DESIGN_HOVERS`; `designHover` is the design's own, else its look's,
   and a new look brings its own back. ui animates `SitePage`'s children and
   `SiteGrid`'s blocks, CSS only, so CreatorPage needs nothing more); and
+  "Rows of the page" (`[data-design-rows]`, `DESIGN_ROWS`: `auto` or
+  `even`, ui 0.18.0's `SiteGrid rows`. Kept in the design as `rows: 'even'`
+  and left out for `auto`; `withLook` keeps it; `designTheme` passes it on
+  (`PageTheme`) and `CreatorPage` gives it to the beside grid, so the
+  editor, private links and levuche.page all draw `data-rows="even"` with
+  no call site to change. It is site-wide, in the theme, on purpose: a
+  column on `pages` would have needed a migration and a new save path);
+  and
   "Size and spacing" (`[data-design-sizing]`, C18:
   ui's `PAGE_SIZING_SETTINGS` through `SettingsFields`, with
   `sizingFields(design, frame)` giving each slider the page's usual size
