@@ -444,6 +444,107 @@ export const workspaceItems: Schema = {
 };
 
 /**
+ * workspaces.items.get, 200: one of the workspace's own items as its seller
+ * reads it (ItemView, @buildbase/sdk 1.9): items.get's item with any status,
+ * its problems, and each benefit in full, for product-empty (#357). The
+ * OpenAPI answer is "not described yet"; the SDK's types describe it.
+ */
+export const sellerItem: Schema = {
+  ...item,
+  required: [
+    ...(item.required ?? []).filter((key) => key !== 'restricted'),
+    'problems',
+  ],
+  properties: {
+    ...item.properties,
+    status: {
+      type: 'string',
+      enum: [
+        'draft',
+        'pending_review',
+        'published',
+        'unlisted',
+        'rejected',
+        'archived',
+      ],
+    },
+    problems: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['path', 'code', 'message'],
+        properties: { path: string, code: string, message: string },
+      },
+    },
+    benefits: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['id', 'kind'],
+        properties: {
+          id: string,
+          kind: string,
+          title: string,
+          seriesId: string,
+          updatePolicy: {
+            type: 'string',
+            enum: ['latest', 'purchased', 'until'],
+          },
+          url: string,
+          text: string,
+        },
+      },
+    },
+  },
+};
+
+/**
+ * workspaces.releases.list, 200: a page of the workspace's file releases
+ * (ReleaseListPage, @buildbase/sdk 1.9), by seriesId and status. The
+ * OpenAPI answer is "not described yet"; the SDK's types describe it.
+ */
+export const workspaceReleases: Schema = {
+  type: 'object',
+  required: ['docs'],
+  properties: {
+    docs: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: [
+          '_id',
+          'seriesId',
+          'sellerId',
+          'version',
+          'notes',
+          'status',
+          'files',
+          'publishedAt',
+          'createdAt',
+          'updatedAt',
+        ],
+        properties: {
+          _id: string,
+          seriesId: string,
+          sellerId: string,
+          version: string,
+          notes: stringOrNull,
+          status: { type: 'string', enum: ['draft', 'published'] },
+          files: { type: 'array' },
+          publishedAt: stringOrNull,
+          createdAt: string,
+          updatedAt: string,
+        },
+      },
+    },
+    totalDocs: integer,
+    page: integer,
+    limit: integer,
+    hasNextPage: { type: 'boolean' },
+  },
+};
+
+/**
  * One sale as its seller reads it (SaleView): the order with the app's fee
  * and the seller's share. The SDK's types (@buildbase/sdk 1.9) describe it;
  * the OpenAPI answer is "not described yet" beyond a page of docs.
@@ -545,6 +646,18 @@ export const OPERATIONS = {
   'workspaces.items.list': {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/items',
     answers: { 200: workspaceItems },
+  },
+  'workspaces.items.get': {
+    path: 'GET /api/v1/public/workspaces/{workspaceId}/items/{id}',
+    answers: {
+      200: sellerItem,
+      400: validationRefusal,
+      404: commerceRefusal('ITEM_NOT_FOUND'),
+    },
+  },
+  'workspaces.releases.list': {
+    path: 'GET /api/v1/public/workspaces/{workspaceId}/releases',
+    answers: { 200: workspaceReleases },
   },
   'workspaces.sales.list': {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/sales',

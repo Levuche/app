@@ -1431,6 +1431,12 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   the agent's `publish_site`. Its context comes only from
   `loadSellingContext` (`src/lib/selling.ts`), the one place that asks
   Buildbase about selling (seller, items) with the creator's session.
+  For items this workspace sells it also reads the seller's own item and
+  its file series' published releases (`workspaces.items.get`,
+  `workspaces.releases.list`, both needing `workspace:selling:view`), so
+  `product-empty` (#357) stops a download whose variant gives buyers no
+  published file, link, message or other benefit; its fix goes to
+  `?open=selling`.
 - Free sections go ahead (rule 14): `needsSellingCheck(draft)` is false for
   a page with no `sell` ref, no `selling`-group section and no paid-pack
   section (the pasted-link players in `KEPT_FREE` count as free). Then
