@@ -202,7 +202,7 @@ test('the CSV has a column per question and runs no formula', async () => {
 test('the address keeps the filter, and a backwards span is read forwards', () => {
   const read = readAnswerQuery(
     new URLSearchParams(
-      'section=b1&q=%20asha%20&from=2026-03-09&to=2026-03-01&tz=-60&page=3'
+      'state=b1&q=%20asha%20&from=2026-03-09&to=2026-03-01&tz=-60&page=3'
     )
   );
   assert.deepEqual(read, {
@@ -217,7 +217,12 @@ test('the address keeps the filter, and a backwards span is read forwards', () =
   });
   assert.equal(
     answerQuery(read.filter, 2),
-    '?section=b1&q=asha&from=2026-03-01&to=2026-03-09&tz=-60&page=2'
+    '?from=2026-03-01&to=2026-03-09&tz=-60&q=asha&state=b1&page=2'
+  );
+  // A link from before the shared table named the section `section`.
+  assert.equal(
+    readAnswerQuery(new URLSearchParams('section=b2')).filter.blockId,
+    'b2'
   );
   assert.deepEqual(readAnswerQuery({ from: 'soon', tz: '99999', page: '-1' }), {
     filter: {

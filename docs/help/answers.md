@@ -15,19 +15,22 @@ Answers stay until you delete them or delete the page.
 ## Find an answer
 
 Open your page and choose the **Answers** tab. The newest answers are at
-the top, 25 to a page; choose **Older** and **Newer** to move between pages.
+the top, 20 to a page; choose **Next** and **Previous** to move between pages.
 Answers you haven't seen yet are marked **New**.
 
 To narrow the list, use the box beside it (above it on a phone):
 
 - **Search** finds words anywhere in an answer, such as a name or an email.
-- **Section** shows the answers from one Form, Contact form or Newsletter
-  sign-up. A section you've removed from your page keeps its answers, under
-  **Removed section**.
+  Type them and choose **Search**.
+- Under **Section and days**, choose a section to see the answers from one
+  Form, Contact form or Newsletter sign-up, with how many each has. A
+  section you've removed from your page keeps its answers, under **Removed
+  section**.
 - **Sent between** shows the answers from those days, in your own time
-  zone.
+  zone. Choose **Show these days**.
 
-Choose **Show answers**, and **Clear** to see them all again.
+Each one keeps the others. Choose **Clear search and filters** to see every
+answer again.
 
 ## Download a CSV
 
@@ -55,7 +58,7 @@ team](team.md)).
   page with your form on it, then try it at your page's address. Forms in
   the editor don't send.
 - **"No answers match"**: try fewer words, **All sections** or more days,
-  or choose **Clear**.
+  or choose **Clear search and filters**.
 - **You can't see the Answers tab's answers**: only the owner and admins
   can. Ask the owner to make you an admin ([Your team](team.md)).
 - **Accents look wrong in the CSV**: open the file with your spreadsheet's

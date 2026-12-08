@@ -273,7 +273,7 @@ export interface AnswerFilter {
 }
 
 /** The answers shown on one page of the Answers tab. */
-export const ANSWERS_PER_PAGE = 25;
+export const ANSWERS_PER_PAGE = 20;
 /** The most answers one CSV holds: more than a page will ever keep. */
 export const MAX_EXPORT = 50_000;
 

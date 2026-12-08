@@ -267,16 +267,24 @@ Help guide `docs/help/answers.md` (`GuideLink guide="answers"`).
 
 - `page.tsx` (server): totals (`[data-answers-totals] [data-total=all|new|sections]`),
   then on `lg` a 18 rem filter column beside the list (stacked on a
-  phone). The filter is a plain GET form (`answer-filters.tsx`,
-  `[data-answer-filters]`): `q`, `section` (block id), `from`/`to` days and
-  `tz` (the browser's `getTimezoneOffset`, added after hydration, so days
-  are the creator's own; UTC without script), and `page`.
-  `src/lib/answers-view.ts` reads and writes those (`readAnswerQuery`,
-  `answerQuery`) and names sections (`sectionNames`: block label, then
+  phone). Search, section links and the pager are the shared table's
+  (`src/components/data-table`, see "Tables, search, filters and pages"):
+  `TableSearch` (`q`), `TableFilters` for the sections (`state` = block
+  id, "All sections" first, `data-filter`), `TablePagination` above and
+  below the cards, fed the page D1 already cut (`shown` built from
+  `findFormAnswers`' total). Only the days are the tab's own: a GET form
+  (`[data-answer-days]`, `from`, `to`, and the browser's `tz` from
+  `getTimezoneOffset`, so days are the creator's own; UTC without script)
+  that keeps `q` and `state`; the shared parts carry `from`/`to`/`tz` in
+  `query.rest`. Sections and days fold into a `<details>`
+  (`[data-answer-more]`) on a phone. `src/lib/answers-view.ts` reads the
+  address (`readAnswerQuery`, `section=` still read from older links),
+  builds the shared query (`tableQueryOf`) and links (`answerQuery`, which
+  is `tableHref`), and names sections (`sectionNames`: block label, then
   its title; numbered when two read the same; `Removed section` once gone).
-  25 a page (`ANSWERS_PER_PAGE`), Newer/Older links
-  (`[data-answers-pages]`); past the last page redirects to it.
-  `[data-answers-showing]` is the "Showing 1–25 of N" status.
+  20 a page (`ANSWERS_PER_PAGE`, the shared default); past the last page
+  redirects to it. Answers stay cards, not table rows: every form asks
+  different questions.
 - **Download CSV** (`[data-answers-csv]`, the one primary button, "Download
   these as CSV" when filtered) is a GET to `/api/sites/<id>/answers` with
   the same query: every match, not just the page (`allFormAnswers`, up to

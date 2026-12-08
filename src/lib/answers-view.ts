@@ -5,6 +5,7 @@
  */
 import { blockPanel } from './blocks.ts';
 import { type AnswerFilter, type AnswerSection, cleanOffset } from './forms.ts';
+import { type TableQuery, tableHref } from './table.ts';
 
 /** What a section is called once it's gone from the page. */
 export const REMOVED_SECTION = 'Removed section';
@@ -39,7 +40,11 @@ const one = (value: string | string[] | undefined) =>
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** The filter and page an address asks for: `section`, `q`, `from`, `to`, `tz`, `page`. */
+/**
+ * The filter and page an address asks for, in the shared table's words
+ * (src/lib/table.ts): `q`, `state` (the section's block id; `section` from
+ * older links), `page`, and the Answers tab's own `from`, `to` and `tz`.
+ */
 export function readAnswerQuery(params: Params | URLSearchParams) {
   const get = (name: string) =>
     params instanceof URLSearchParams
@@ -48,7 +53,7 @@ export function readAnswerQuery(params: Params | URLSearchParams) {
   const from = DAY.test(get('from')) ? get('from') : '';
   const to = DAY.test(get('to')) ? get('to') : '';
   const filter: AnswerFilter = {
-    blockId: get('section') || undefined,
+    blockId: get('state') || get('section') || undefined,
     search: get('q').slice(0, 100) || undefined,
     // A span typed backwards is read forwards.
     from: from && to && from > to ? to : from || undefined,
@@ -66,16 +71,22 @@ export function readAnswerQuery(params: Params | URLSearchParams) {
 export const isFiltered = (filter: AnswerFilter) =>
   Boolean(filter.blockId || filter.search || filter.from || filter.to);
 
-/** The search parameters for a filter and page, for links that keep them. */
-export function answerQuery(filter: AnswerFilter, page = 1) {
-  const query = new URLSearchParams();
-  if (filter.blockId) query.set('section', filter.blockId);
-  if (filter.search) query.set('q', filter.search);
-  if (filter.from) query.set('from', filter.from);
-  if (filter.to) query.set('to', filter.to);
-  if (filter.tz && (filter.from || filter.to))
-    query.set('tz', String(filter.tz));
-  if (page > 1) query.set('page', String(page));
-  const text = query.toString();
-  return text ? `?${text}` : '';
+/**
+ * The search parameters for a filter and page, as the shared table writes
+ * them (tableHref), for links that keep them.
+ */
+export const answerQuery = (filter: AnswerFilter, page = 1) =>
+  tableHref('', tableQueryOf(filter, page));
+
+/**
+ * The shared table's query for a filter and page (src/lib/table.ts), so its
+ * search box, filter links and pager build the same addresses as
+ * answerQuery: tableHref(base, tableQueryOf(f, p), changes).
+ */
+export function tableQueryOf(filter: AnswerFilter, page = 1): TableQuery {
+  const rest: Record<string, string> = {};
+  if (filter.from) rest.from = filter.from;
+  if (filter.to) rest.to = filter.to;
+  if (filter.tz && (filter.from || filter.to)) rest.tz = String(filter.tz);
+  return { q: filter.search ?? '', state: filter.blockId ?? '', page, rest };
 }

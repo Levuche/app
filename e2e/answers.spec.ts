@@ -73,10 +73,10 @@ test('the owner searches, pages, downloads and deletes answers', async ({
   await page.goto(`${APP}/sites/${id}/answers`);
   const main = page.getByRole('main');
   await expect(main.locator('[data-total="all"]')).toHaveText('31');
-  await expect(main.locator('[data-answer]')).toHaveCount(25);
-  await expect(main.locator('[data-answers-showing]')).toHaveText(
-    'Showing 1–25 of 31'
-  );
+  await expect(main.locator('[data-answer]')).toHaveCount(20);
+  await expect(
+    main.locator('[data-answers-showing] [data-table-range]')
+  ).toHaveText('Showing 1–20 of 31 answers · page 1 of 2');
   // Newest first, and every one is new the first time.
   await expect(main.locator('[data-answer]').first()).toContainText(
     'v28@example.com'
@@ -84,9 +84,9 @@ test('the owner searches, pages, downloads and deletes answers', async ({
   await expect(main.locator('[data-answer-new]').first()).toBeVisible();
   await expectNoA11yViolations(page);
 
-  await main.getByRole('link', { name: 'Older' }).click();
+  await main.getByRole('link', { name: 'Next' }).first().click();
   await expect(page).toHaveURL(/page=2/);
-  await expect(main.locator('[data-answer]')).toHaveCount(6);
+  await expect(main.locator('[data-answer]')).toHaveCount(11);
   await expect(main.locator('[data-answer]').last()).toContainText(
     'Removed section'
   );
@@ -94,23 +94,27 @@ test('the owner searches, pages, downloads and deletes answers', async ({
   // Search and a section narrow the list, and Download says so.
   await page.goto(`${APP}/sites/${id}/answers`);
   await main.getByLabel('Search').fill('v7@');
-  await main.getByRole('button', { name: 'Show answers' }).click();
+  await main.getByRole('button', { name: 'Search' }).click();
   await expect(main.locator('[data-answer]')).toHaveCount(1);
-  await expect(main.locator('[data-answers-showing]')).toHaveText(
-    'Showing 1–1 of 1 that match'
-  );
-  await main.getByRole('link', { name: 'Clear' }).click();
+  await expect(
+    main.locator('[data-answers-showing] [data-table-range]')
+  ).toHaveText('Showing 1–1 of 1 answers that match');
+  await main.getByRole('link', { name: 'Clear search and filters' }).click();
   await expect(page).toHaveURL(/\/answers$/);
   await expect(main.getByLabel('Search')).toHaveValue('');
   // Folded away on a phone, open beside the list on a wide screen.
   const more = main.locator('[data-answer-more]');
   if (!(await more.evaluate((el) => (el as HTMLDetailsElement).open)))
     await more.getByText('Section and days').click();
-  await main.getByLabel('Section').selectOption({ label: 'Contact form (30)' });
-  await main.getByRole('button', { name: 'Show answers' }).click();
-  await expect(main.locator('[data-answers-showing]')).toHaveText(
-    'Showing 1–25 of 30 that match'
-  );
+  await main.getByRole('link', { name: /^Contact form 30$/ }).click();
+  await expect(page).toHaveURL(/state=/);
+  await expect(
+    main.locator('[data-answers-showing] [data-table-range]')
+  ).toHaveText('Showing 1–20 of 30 answers that match · page 1 of 2');
+  // The pager keeps the section.
+  await main.getByRole('link', { name: 'Next' }).first().click();
+  await expect(main.locator('[data-answer]')).toHaveCount(10);
+  await expect(page).toHaveURL(/state=.*page=2/);
   const download = page.waitForEvent('download');
   await main.getByRole('link', { name: 'Download these as CSV' }).click();
   const csv = readFileSync(await (await download).path(), 'utf8');
