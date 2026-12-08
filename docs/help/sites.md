@@ -189,7 +189,7 @@ Under **More** in **Settings**:
 
 Your live page shows a small **Get your own page** button in its
 bottom-left corner, so visitors who like your page can make one of their
-own. **Made with Levuche** stays in your footer either way.
+own. It opens in a new tab, so your page stays open for them. **Made with Levuche** stays in your footer either way.
 
 To hide the badge, buy the yearly extra for your page:
 

@@ -39,6 +39,11 @@ test('every live page shows the badge, tracked, in the bottom-left corner', asyn
   await page.goto(`${SITES}/${handle}`);
   const badge = page.getByRole('link', { name: 'Get your own page' });
   await expect(badge).toBeVisible();
+  // A new tab, so the creator's page stays open behind it.
+  await expect(badge).toHaveAttribute('target', '_blank');
+  await expect(badge).toHaveAccessibleName(
+    'Get your own page (opens in a new tab)'
+  );
   const href = new URL((await badge.getAttribute('href')) ?? '');
   expect(`${href.origin}${href.pathname}`).toBe(`${APP}/new`);
   expect(href.searchParams.get('utm_source')).toBe('levuche_page');
@@ -75,9 +80,13 @@ test('without scripts the badge shows and opens sign-up', async ({
   const plain = await visitor.newPage();
   await plain.goto(`${SITES}/${handle}`);
   await expect(badgeOf(plain)).toBeVisible();
-  await expect(badgeOf(plain)).toHaveText('Get your own page');
-  await badgeOf(plain).click();
-  await expect(plain).toHaveURL(/\/new\?like=/);
+  await expect(badgeOf(plain)).toContainText('Get your own page');
+  const [opened] = await Promise.all([
+    visitor.waitForEvent('page'),
+    badgeOf(plain).click(),
+  ]);
+  await expect(opened).toHaveURL(/\/new\?like=/);
+  await expect(plain).toHaveURL(new RegExp(`/${handle}$`));
   await visitor.close();
 });
 
