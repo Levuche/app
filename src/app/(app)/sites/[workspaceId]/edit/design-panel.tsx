@@ -134,6 +134,8 @@ export function DesignPanel({
   onDesign,
   onFrame,
   onVersion,
+  arranging = false,
+  onArrange,
 }: {
   design: PageDesign;
   frame: PageFrame;
@@ -144,6 +146,9 @@ export function DesignPanel({
   onDesign: (design: PageDesign) => void;
   onFrame: (frame: PageFrame) => void;
   onVersion: (version: DesignVersion) => void;
+  /** Whether the preview shows the Arrange board, and the press that opens or closes it. */
+  arranging?: boolean;
+  onArrange?: () => void;
 }) {
   const scheme = designScheme(design);
   const both = scheme === 'auto';
@@ -693,6 +698,32 @@ export function DesignPanel({
       <fieldset
         disabled={readOnly}
         className="m-0 border-0 p-0"
+        data-design-frame
+      >
+        <legend className={legend}>Layout on tablets and computers</legend>
+        <p className={`${hint} mb-3`}>
+          Where your profile sits. On phones, everything is one column unless
+          you arranged it.
+        </p>
+        <div className="flex flex-col gap-2">
+          {FRAMES.map((one) => (
+            <Choice
+              key={one.value}
+              name="design-frame"
+              value={one.value}
+              checked={frame === one.value}
+              onChange={() => onFrame(one.value)}
+            >
+              <span className="font-semibold">{one.label}</span>
+              <span className={hint}>{one.hint}</span>
+            </Choice>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset
+        disabled={readOnly}
+        className="m-0 border-0 p-0"
         data-design-rows
       >
         <legend className={legend}>Rows of the page</legend>
@@ -715,6 +746,40 @@ export function DesignPanel({
           ))}
         </div>
       </fieldset>
+
+      {/* Arranging belongs with the layout it depends on (#551): the frame
+          above switches it on, and the rows and width around it decide how
+          an arrangement shows. The board itself opens in the preview. */}
+      {onArrange ? (
+        <div
+          role="group"
+          aria-labelledby="design-arrange"
+          className="flex flex-col"
+          data-design-arrange
+        >
+          <p id="design-arrange" className={legend}>
+            Arrange sections
+          </p>
+          <p className={`${hint} mb-3`} data-design-arrange-hint>
+            {frame === 'beside'
+              ? 'Move each section and set its size in the preview, on a phone, a tablet and a computer, each on its own. The rows above and the page width below change how it looks.'
+              : 'With one column, sections follow their order in the list. Pick “Profile beside the rest” above to move sections and set their sizes.'}
+          </p>
+          <button
+            type="button"
+            className={buttonClasses(
+              arranging ? 'primary' : 'outline',
+              'self-start'
+            )}
+            aria-pressed={arranging}
+            disabled={readOnly || frame !== 'beside'}
+            onClick={onArrange}
+            data-design-arrange-toggle
+          >
+            {arranging ? 'Done arranging' : 'Arrange sections'}
+          </button>
+        </div>
+      ) : null}
 
       {/* A group, not a fieldset: inside a fieldset, the rows' size
           container (SettingsFields) lost its height once a value changed,
@@ -761,25 +826,6 @@ export function DesignPanel({
           </button>
         ) : null}
       </div>
-
-      <fieldset disabled={readOnly} className="m-0 border-0 p-0">
-        <legend className={legend}>Layout on tablets and computers</legend>
-        <p className={`${hint} mb-3`}>On phones, everything is one column.</p>
-        <div className="flex flex-col gap-2">
-          {FRAMES.map((one) => (
-            <Choice
-              key={one.value}
-              name="design-frame"
-              value={one.value}
-              checked={frame === one.value}
-              onChange={() => onFrame(one.value)}
-            >
-              <span className="font-semibold">{one.label}</span>
-              <span className={hint}>{one.hint}</span>
-            </Choice>
-          ))}
-        </div>
-      </fieldset>
 
       <fieldset
         disabled={readOnly}

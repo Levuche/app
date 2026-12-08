@@ -1284,6 +1284,12 @@ export function PageEditor({
                 onDesign={changeDesign}
                 onFrame={changeFrame}
                 onVersion={setVersion}
+                arranging={arranging}
+                onArrange={() => {
+                  // On a phone the preview is its own view: go to it.
+                  if (!arranging) setView('preview');
+                  setArranging((was) => !was);
+                }}
               />
             </section>
           ) : (
