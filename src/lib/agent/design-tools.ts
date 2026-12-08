@@ -29,6 +29,7 @@ import {
   SITE_LOOKS,
   SITE_TEXT_SIZES,
   type BackgroundLayer,
+  type GridRows,
   type SiteLookName,
   type SiteTextSize,
 } from '@levuche/ui';
@@ -38,11 +39,13 @@ import {
   DESIGN_ENTRANCES,
   DESIGN_FONTS,
   DESIGN_HOVERS,
+  DESIGN_ROWS,
   DESIGN_SCHEMES,
   designBodyFont,
   designColors,
   designEntrance,
   designHover,
+  designRows,
   designFont,
   designLayers,
   designFontChoices,
@@ -83,6 +86,7 @@ import {
   withHighlightColor,
   withHighlightFont,
   withHover,
+  withRows,
   withLook,
   withLookColors,
   withPageBackground,
@@ -219,6 +223,7 @@ const CHOICES = {
     shows: hint,
   })),
   hovers: DESIGN_HOVERS.map(({ id, hint }) => ({ hover: id, shows: hint })),
+  rows: DESIGN_ROWS.map(({ id, hint }) => ({ rows: id, shows: hint })),
   custom_css: {
     max_length: MAX_SITE_CSS,
     shows:
@@ -302,6 +307,7 @@ function designAnswer(design: PageDesign) {
       : {}),
     entrance: designEntrance(design),
     hover: designHover(design),
+    rows: designRows(design),
     custom_css: design.customCss ?? null,
   };
 }
@@ -539,6 +545,12 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         description:
           'What links and linked cards do under the pointer and on tap: lift, tint, zoom (the picture grows), glow or none. A section’s look hover wins over it.',
       },
+      rows: {
+        type: 'string',
+        enum: ids(DESIGN_ROWS),
+        description:
+          'How the rows of a page with the beside layout are sized: auto (each row fits what is in it) or even (every row the same height, for a page of tiles: with arrange_sections, a section 2 columns wide and 3 rows tall is a square on a computer, 5 columns wide on a phone or tablet). Stays across looks.',
+      },
       custom_css: {
         type: ['string', 'null'],
         maxLength: MAX_SITE_CSS,
@@ -584,6 +596,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'button_corners',
       'entrance',
       'hover',
+      'rows',
       'custom_css',
     ]);
     const site = await openDraft(ctx, sent.site_id);
@@ -675,6 +688,10 @@ export const setDesign = defineMcpTool<never, AgentContext>({
     check(
       !has('hover') || oneOf(ids(DESIGN_HOVERS), sent.hover),
       'hover is lift, tint, zoom, glow or none.'
+    );
+    check(
+      !has('rows') || oneOf(ids(DESIGN_ROWS), sent.rows),
+      'rows is auto or even.'
     );
     // Custom style (C19): refused, line by line, unless ui draws it as
     // written, so nothing half-kept reaches the page.
@@ -882,6 +899,8 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         design,
         sent.hover as (typeof DESIGN_HOVERS)[number]['id']
       );
+
+    if (has('rows')) design = withRows(design, sent.rows as GridRows);
 
     if (has('custom_css')) design = withCustomCss(design, sent.custom_css);
 

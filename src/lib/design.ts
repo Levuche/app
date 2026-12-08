@@ -33,6 +33,7 @@ import {
   type ImageBackground,
   type PageBackground,
   type SiteColors,
+  type GridRows,
   type SiteEntrance,
   type SiteFontFace,
   type SiteHover,
@@ -61,8 +62,16 @@ import { sameJson } from './same-json.ts';
  * colour moved only as far as it needs to stand out (`colors.accent`), so
  * the Design tab keeps showing what was picked and says when it moved.
  */
+/** A design as the page draws it: ui's theme, and the page's own rows. */
+export type PageTheme = SiteTheme & { rows?: 'even' };
+
 export type PageDesign = SiteTheme & {
   look?: SiteLookName;
+  /**
+   * Rows of the grid all one height, so tiles are exact squares (a page of
+   * tiles): SiteGrid's `rows`. Left out, rows fit what is in them.
+   */
+  rows?: 'even';
   picked?: Partial<Record<DesignVersion, string>>;
 };
 
@@ -356,6 +365,7 @@ export function readDesign(raw: unknown): PageDesign {
   Object.assign(design, cleanSizing(raw as SiteSizing));
   const entrance = oneOf(SITE_ENTRANCES, raw.entrance);
   if (entrance && entrance !== 'none') design.entrance = entrance;
+  if (raw.rows === 'even') design.rows = 'even';
   for (const key of [
     'font',
     'displayFont',
@@ -495,6 +505,8 @@ export function withLook(design: PageDesign, look: SiteLookName): PageDesign {
   // a colour for words set apart go: the look brings its own fonts and
   // colours, which they were picked to sit with.
   if (design.entrance) next.entrance = design.entrance;
+  // Nor are even rows: they go with how the page is arranged.
+  if (design.rows) next.rows = design.rows;
   return design.background
     ? fitBackground({ ...next, background: design.background })
     : next;
@@ -1362,6 +1374,42 @@ export function withEntrance(
   return next;
 }
 
+/**
+ * How the rows of a page beside its profile are sized: `auto` fits each row
+ * to what is in it, `even` makes every row the same height, so a section
+ * 2 columns wide and 3 rows tall is a square on a computer (5 columns on a
+ * phone or tablet) and tiles line up.
+ */
+export const DESIGN_ROWS: readonly {
+  id: GridRows;
+  label: string;
+  hint: string;
+}[] = [
+  {
+    id: 'auto',
+    label: 'Fit what is in them',
+    hint: 'Each row is as tall as its tallest section.',
+  },
+  {
+    id: 'even',
+    label: 'Even, for a page of tiles',
+    hint: 'Every row is the same height, so small tiles are squares and line up. Arrange sets how many rows each section takes.',
+  },
+];
+
+/** The page's rows: even only where the creator picked it. */
+export function designRows(design: PageDesign): GridRows {
+  return design.rows === 'even' ? 'even' : 'auto';
+}
+
+/** The design with its rows sized another way; auto leaves it out. */
+export function withRows(design: PageDesign, rows: GridRows): PageDesign {
+  const next: PageDesign = { ...design };
+  if (rows === 'even') next.rows = 'even';
+  else delete next.rows;
+  return next;
+}
+
 /** What links do under the pointer: the design's own, else its look's. */
 export function designHover(design: PageDesign): SiteHover {
   return design.hover ?? baseOf(design).hover ?? 'lift';
@@ -1459,7 +1507,7 @@ export function fitBackground(design: PageDesign): PageDesign {
  * The theme to draw: the look with the design over it. A page that never
  * picked a look draws as @levuche/ui's default, as before #3.
  */
-export function designTheme(design: PageDesign): SiteTheme {
+export function designTheme(design: PageDesign): PageTheme {
   const theme: PageDesign = { ...design };
   delete theme.look;
   delete theme.darkColors;

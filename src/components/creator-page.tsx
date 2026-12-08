@@ -2,6 +2,7 @@ import {
   CreatorTheme,
   SiteGrid,
   SitePage,
+  type GridRows,
   type PageLayouts,
   type SiteGridBlock,
   type SiteTheme,
@@ -45,7 +46,8 @@ export function CreatorPage({
 }: {
   blocks: PageBlock[];
   frame: PageFrame;
-  theme?: SiteTheme;
+  /** designTheme's answer: ui's theme, and `rows` for the grid. */
+  theme?: SiteTheme & { rows?: 'even' };
   layouts?: PageLayouts;
   /**
    * Drawn inside the editor: the page is a part of the editor's own page,
@@ -69,7 +71,12 @@ export function CreatorPage({
       {frame === 'column' ? (
         <OneColumn blocks={blocks} preview={preview} />
       ) : (
-        <BesideGrid blocks={blocks} layouts={layouts} preview={preview} />
+        <BesideGrid
+          blocks={blocks}
+          layouts={layouts}
+          preview={preview}
+          rows={theme?.rows === 'even' ? 'even' : 'auto'}
+        />
       )}
       {footer ? (
         <div
@@ -119,10 +126,13 @@ function BesideGrid({
   blocks,
   layouts,
   preview,
+  rows,
 }: {
   blocks: PageBlock[];
   layouts?: PageLayouts;
   preview: boolean;
+  /** Even rows, for a page of tiles (the design's `rows`). */
+  rows: GridRows;
 }) {
   // The side column (the profile) stays in view on a tablet and a desktop.
   const placed = blocks.map((block) => ({
@@ -141,6 +151,7 @@ function BesideGrid({
         ? { as: 'div' as const }
         : { as: 'main' as const, id: PAGE_TOP_ID, tabIndex: -1 })}
       data-frame="beside"
+      rows={rows}
       blocks={placed}
       layouts={besideLayouts(specs, layouts)}
     />
