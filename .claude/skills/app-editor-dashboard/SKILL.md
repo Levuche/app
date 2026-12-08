@@ -397,9 +397,12 @@ so Home still draws when stats can't be read.
   in its hidden danger zone; the owner gets "delete it instead").
   The Footer row also holds `BadgeSetting` (`badge-setting.tsx`, #8):
   with the `no-badge` add-on a checkbox (`saveShowBadge`, edit, applies at
-  once, refused without the add-on); without it "Hide the badge for $X a
-  year" (buyAddOn, `allows('buy')`) or "Ask an admin"; can't read: says so.
-  The row's value adds ", no badge" when hidden.
+  once, refused without the add-on), "Paid until <date>" (`badgeShown().until`,
+  from the held rows like domains' `paidUntilFrom`) and "Renew for another
+  year" while Buildbase still sells one (one-time 365-day offer, two held at
+  most); without it "Hide the badge for $X a year" (buyAddOn,
+  `allows('buy')`) or "Ask an admin"; can't read: says so. The row's value
+  adds ", no badge" when hidden.
   Then **More**, closed, holding
   `Part`s (`data-more`, h2): versions (`EarlierVersions`), private
   (`PrivateLink`, both in `versions.tsx`), tags (`TagLinksSetting`), search

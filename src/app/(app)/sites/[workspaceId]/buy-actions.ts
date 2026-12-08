@@ -95,8 +95,10 @@ export const buyAddOn = siteAction(
       if (paid) done(workspaceId, slug, 'already-paid');
       if (!paidKnown) done(workspaceId, slug, 'unknown');
     } else if (slug === NO_BADGE_FEATURE) {
+      // Fail closed while what the page holds is unknown. Holding a year is
+      // fine: the next starts when it ends, and Buildbase's cap (two held)
+      // refuses a third, as for domains.
       if (noBadge === null) done(workspaceId, slug, 'unknown');
-      if (noBadge) done(workspaceId, slug, 'owned');
     }
 
     const offer = await addOnFor(workspaceId, slug);

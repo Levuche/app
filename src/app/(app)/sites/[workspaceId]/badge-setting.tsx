@@ -3,6 +3,7 @@
 import { useActionState, useId } from 'react';
 import { SeenField, useSeen } from '@/components/seen-field';
 import type { BadgeShown } from '@/lib/badge';
+import { dayWords } from '@/lib/domains';
 import { NO_BADGE_FEATURE } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { saveShowBadge } from './actions';
@@ -85,7 +86,33 @@ export function BadgeSetting({
             </p>
           </div>
         </form>
-      ) : shown.owned === null ? (
+      ) : null}
+      {owned && shown.until ? (
+        <p className="text-lv-text-2 text-small m-0" data-badge-until="">
+          Paid until {dayWords(shown.until)}. If it isn’t renewed, the badge
+          comes back then.
+        </p>
+      ) : null}
+      {owned && shown.price && canBuy ? (
+        <form
+          action={buyAddOn.bind(null, NO_BADGE_FEATURE)}
+          className="flex flex-col gap-2"
+        >
+          <input type="hidden" name="workspaceId" value={workspaceId} />
+          <button
+            type="submit"
+            data-badge-renew=""
+            className={buttonClasses('outline', 'self-start')}
+          >
+            Renew for another year
+          </button>
+          <p className="text-lv-text-2 text-small m-0">
+            Renewing costs {shown.price}; the new year starts when this one
+            ends.
+          </p>
+        </form>
+      ) : null}
+      {owned ? null : shown.owned === null ? (
         <p className="m-0" data-badge-unknown="">
           Whether this page can hide the badge can’t be checked right now.
           Reload this page in a moment.

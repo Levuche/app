@@ -105,8 +105,23 @@ test('hiding the badge is bought once a year, then switched off at once', async 
   await page.getByRole('button', { name: 'Pay' }).click();
   await expect(page).toHaveURL(/open=footer&done=badge-paid#footer$/);
   await expect(page.getByRole('status').first()).toHaveText(
-    'Thanks. You can hide the badge on this page now.'
+    'Thanks. This page can hide the badge now.'
   );
+
+  // It says when the year ends, and the next year can be bought early.
+  await expect(footerRow(page).locator('[data-badge-until]')).toContainText(
+    'Paid until '
+  );
+  await footerRow(page)
+    .getByRole('button', { name: 'Renew for another year' })
+    .click();
+  await expect(page.getByRole('heading', { name: /^Pay / })).toBeVisible();
+  await page.getByRole('button', { name: 'Pay' }).click();
+  await expect(page).toHaveURL(/open=footer&done=badge-paid#footer$/);
+  // Two years held: Buildbase sells no third, so no Renew.
+  await expect(
+    footerRow(page).getByRole('button', { name: 'Renew for another year' })
+  ).toHaveCount(0);
 
   // Switched off: the live page loses it with no publish.
   const show = footerRow(page).getByLabel('Show the badge on my page');

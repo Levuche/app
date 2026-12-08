@@ -143,14 +143,18 @@ interface Held {
 }
 
 /**
- * When the last domain year the page holds ends, from Buildbase's held
- * rows: the latest end of an active `domain` row. A pending row (being
- * paid) doesn't count yet. Null when none is held.
+ * When the last year of a yearly add-on the page holds ends, from
+ * Buildbase's held rows: the latest end of an active row for `feature`
+ * (the domain's, unless another is named, as the no-badge add-on's). A
+ * pending row (being paid) doesn't count yet. Null when none is held.
  */
-export function paidUntilFrom(held: readonly Held[]): string | null {
+export function paidUntilFrom(
+  held: readonly Held[],
+  feature: string = DOMAIN_FEATURE
+): string | null {
   let latest: number | null = null;
   for (const row of held) {
-    if (row.itemSlug !== DOMAIN_FEATURE || row.itemKind !== 'feature') continue;
+    if (row.itemSlug !== feature || row.itemKind !== 'feature') continue;
     if (row.status !== 'active' || !row.expiresAt) continue;
     const at = Date.parse(row.expiresAt);
     if (Number.isFinite(at) && (latest === null || at > latest)) latest = at;
