@@ -262,7 +262,9 @@ text-lv-success` (good), `bg-lv-accent-soft text-lv-on-accent-soft`
 - Publish on a showcase (`site.showcaseFor`) returns early with a note
   and a link to Showcases: no buy step, no Publish button. Before, the
   buy step showed first and team members were asked to pay (Dec 2026).
-  Any new buy prompt on a site screen must skip showcases too.
+  The editor's Publish sheet does the same (`publishing.showcase`), as
+  its "Buy your page" asked again after the screen was fixed. Any new
+  buy prompt on a site screen or sheet must skip showcases too.
 - A rarely used form above a table (like "Make a page a showcase") folds
   into a `<details>` so the table is what's in view; it opens when the list
   is empty or the form just failed.
