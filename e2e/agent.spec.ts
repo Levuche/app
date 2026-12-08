@@ -924,6 +924,7 @@ test('an agent adds Featured product, never on sale, and can’t put it on sale'
   });
   expect(selling_sections).toEqual([
     expect.objectContaining({ type: 'featured-pack', can_add: true }),
+    expect.objectContaining({ type: 'pack-row', can_add: true }),
   ]);
   const refused = await call(
     request,

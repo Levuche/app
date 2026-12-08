@@ -178,6 +178,12 @@ export const SELLING_CHOICES: readonly SectionChoice[] = [
     hint: CREATOR_SELLING_WORDS.section.hint,
     group: 'selling',
   },
+  {
+    type: 'pack-row',
+    label: CREATOR_SELLING_WORDS.section.row.name,
+    hint: CREATOR_SELLING_WORDS.section.row.hint,
+    group: 'selling',
+  },
 ];
 
 /**

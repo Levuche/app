@@ -219,6 +219,13 @@ test('with a site_id, list_sections and the catalog add the selling sections of 
             can_add: true,
             note: CREATOR_SELLING_WORDS.agent.canAdd,
           },
+          {
+            type: 'pack-row',
+            name: 'Product in a list',
+            shows: 'A product with its price and a Buy button, in a row',
+            can_add: true,
+            note: CREATOR_SELLING_WORDS.agent.canAdd,
+          },
         ]
       );
     }

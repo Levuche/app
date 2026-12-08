@@ -208,6 +208,36 @@ test('selling sections show only for a page in the selling pilot', async ({
   await page.getByRole('link', { name: 'Back to the section' }).click();
   await expect(card).toHaveAttribute('data-sale-card', 'confirmed');
 
+  // The smaller Product in a list sells the same way (#357): added from
+  // Selling, it picks the product, its price comes locked, and its own
+  // card is ready to put on sale.
+  sheet = await openAddSection(page, id);
+  const row = sheet.locator('[data-section="pack-row"]');
+  await expect(row).toContainText('Product in a list');
+  await row.click();
+  await expect(sheet).toBeHidden();
+  await saved(page);
+  const rowPanel = page.locator('button[aria-controls^="section-"]', {
+    hasText: 'Product in a list',
+  });
+  if ((await rowPanel.getAttribute('aria-expanded')) !== 'true')
+    await rowPanel.click();
+  const rowSettings = page.locator(
+    `#${await rowPanel.getAttribute('aria-controls')}`
+  );
+  await rowSettings
+    .getByLabel('Product', { exact: true })
+    .selectOption({ label: 'Pilot wallpapers · $15.00' });
+  await expect(
+    rowSettings.locator('[data-product-picker="list"]')
+  ).toContainText('$15.00, locked to the product');
+  await saved(page);
+  await expect(rowSettings.locator('[data-sale-card]')).toHaveAttribute(
+    'data-sale-card',
+    'ready'
+  );
+  await expectNoA11yViolations(page);
+
   // Taken out again, the page shows none.
   await signInAs(page, STAFF);
   await page.goto('/staff');
@@ -219,6 +249,7 @@ test('selling sections show only for a page in the selling pilot', async ({
   sheet = await openAddSection(page, id);
   await expect(sheet.locator('[data-section-picker]')).toBeVisible();
   await expect(sheet.locator('[data-section="featured-pack"]')).toHaveCount(0);
+  await expect(sheet.locator('[data-section="pack-row"]')).toHaveCount(0);
 });
 
 test('staff flip the kill switch, and it is logged', async ({ page }) => {

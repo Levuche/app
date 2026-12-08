@@ -37,6 +37,8 @@
  *   publish.agentFixFirst).
  * - Not on a board, added with the product-empty gate (#357): its Needs a
  *   fix line and button (CREATOR_SELLING_WORDS.publish.needsAFix).
+ * - Not on a board, added when the product row could sell (#357): its
+ *   section name and hint (CREATOR_SELLING_WORDS.section.row).
  * - Not on a board, added for a new Seller terms or fee version (#198):
  *   every line of CREATOR_SELLING_WORDS.termsChange. Its feeRise sentence
  *   and the 30 days' notice are a PROPOSAL for counsel too.
@@ -193,6 +195,11 @@ export const CREATOR_SELLING_WORDS = {
     group: 'Selling',
     name: 'Featured product',
     hint: 'One product with a Buy button',
+    /** The smaller selling section, ui's PackRow (#357). Not on a board. */
+    row: {
+      name: 'Product in a list',
+      hint: 'A product with its price and a Buy button, in a row',
+    },
     /**
      * Before the sale card comes (#186): a selling section is listed but
      * can't be added yet. Not on a board; says only what's true today.
