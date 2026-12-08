@@ -1031,3 +1031,35 @@ test('arrange_sections places sections on one screen, fits them and says what it
   await call(arrangeSections, { site_id: MINE, screen: 'phone', places: null });
   await call(setPageLayout, { site_id: MINE, layout: 'beside' });
 });
+
+test('arrange_sections says how rows are sized, and each tile shape on even rows (#639)', async () => {
+  const site = await store().current();
+  assert.ok(site);
+  await call(setPageLayout, { site_id: MINE, layout: 'beside' });
+  type Answer = { rows: string; tile_shapes?: Record<string, string> };
+  await call(setDesign, { site_id: MINE, rows: 'auto' });
+  const auto = (await call(arrangeSections, {
+    site_id: MINE,
+    screen: 'tablet',
+    places: null,
+  })) as Answer;
+  assert.equal(auto.rows, 'auto');
+  assert.equal(auto.tile_shapes, undefined);
+
+  await call(setDesign, { site_id: MINE, rows: 'even' });
+  const shapes = async (screen: string) =>
+    (
+      (await call(arrangeSections, {
+        site_id: MINE,
+        screen,
+        places: null,
+      })) as Answer
+    ).tile_shapes;
+  // A square is 2 by 3 on a computer and 5 by 3 below it: an agent that
+  // reuses a computer's sizes on a tablet draws half-empty tiles.
+  assert.equal((await shapes('desktop'))?.square, 'w 2, h 3');
+  assert.equal((await shapes('tablet'))?.square, 'w 5, h 3');
+  assert.equal((await shapes('phone'))?.square, 'w 5, h 3');
+  assert.match(arrangeSections.description, /never reuse a computer’s sizes/);
+  await call(setDesign, { site_id: MINE, rows: 'auto' });
+});

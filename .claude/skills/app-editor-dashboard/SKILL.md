@@ -198,6 +198,18 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   and pager are still the shared ones.
 - Every section has a heading (`aria-labelledby`); outcome lines are
   `role="status"`; toggles use `aria-pressed`.
+- **Buildbase's own dialogs** (Switch workspace, Account and its tabs,
+  Members, Plan & Billing, the cookie banner) are themed, not rebuilt: the
+  `.saas-os-ui` block at the end of `src/app/globals.css` sets the SDK's
+  variables (docs.buildbase.app/pre-built-ui/theming) to the `--lv-*`
+  tokens as HSL triplets, light and under `[data-lv='dark']` (the SDK's
+  own dark mode wants a `.dark` class we don't use, so the dark column is
+  set in full). `--radius` 0.875rem gives 14 px boxes and 12 px fields;
+  the font is `var(--font-sans)`. A token changed in kit changes its
+  line there by hand. `e2e/sdk-theme.spec.ts` checks the Account dialog's
+  colours and contrast in both modes. The dialogs' layout stays
+  Buildbase's: at 320 px the switcher's row squeezes its name, which is
+  theirs to fix, not ours to patch.
 
 ## The Team menu (staff only, `src/components/team-menu.tsx`)
 
@@ -1218,6 +1230,12 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   it, so picking the whole card (`contact`) opens it on Name. When the
   shared look's Background group is offered, its Kind can be a choice of
   tiles with `fieldShows` hiding the other kinds' fields, inside this row.
+- List layouts in the panel (#642): **Layout** is four drawings
+  (`itemLayout` in `option-icons.tsx`) and the three counts are rows of
+  numbers, all in Style; ui's `when` hides the counts for the stack and the
+  swipe choices elsewhere. e2e: editor-panels "a list section's items…".
+  Help: docs/help/editing.md "Lay out the items inside a section". The app
+  is on the tagged ui `v0.19.0`, not `#dev`.
 - ui's hints (Levuche/ui#133, #182): `fieldShows` follows a field's
   `when` first: `is` is a list of values, compared with the setting's
   value or its default; otherwise the setting must be filled and not

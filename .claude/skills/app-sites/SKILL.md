@@ -228,6 +228,11 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
   (the row, not the version) like `hideFromSearch`: the cache key carries
   `&nb=1` and the ETag `-nb` when hidden, so switching needs no publish. The
   ping path draws with the badge so its key is in the link table. Hiding it
+  Past the top of the page its words fold away and only the bag is left
+  (#638): `sites/src/site.css` ties two keyframes to scrolling
+  (`animation-timeline: scroll()`, inside `@supports`), no script; hover
+  and focus bring the words back, and the words stay in the page for
+  screen readers (`data-badge-words`). Keep the folded badge 44 px.
   needs the yearly `no-badge` add-on (app-data, Settings > Footer); the
   billing webhook's `badge-back` sets it shown again when that ends. Never
   drawn in app previews, the draft link or showcase pages.
@@ -305,8 +310,8 @@ held by `form-action`.
   else 422 with `invalid.amount`; the view's `amount` is `buyAmount`,
   ui's `BuySummary` amount box (Levuche/ui#190), with what the buyer
   typed; `PAY_WHAT_YOU_WANT` in `src/lib/selling/price-terms.ts` turns it
-  all off at once. ui#190 is in ui `dev` (792de28 in the lock), not yet
-  in a ui release: move to the release tag before any release. render.tsx must not import from `selling/`, since
+  all off at once. ui#190 shipped in ui `v0.19.0`, the tag the app
+  installs. render.tsx must not import from `selling/`, since
   selling-copy.test.ts reads its source for selling words),
   `successUrl` `<base>/order` (#191) and `cancelUrl` back to `/buy`.
   `checkoutRefusal` maps its codes to the buyer's state (never naming
@@ -517,7 +522,12 @@ missing pages are Levuche's own: English and light.
 layouts, preview })` inside `CreatorTheme`.
 - Frames (`src/lib/page-layout.ts`): `beside` (default; ui `SiteGrid`,
   profile column sticky on tablet/desktop, stacked on phone) and `column`
-  (ui `SitePage`).
+  (ui `SitePage`). Sticky only when `staysInView(id, layouts, sideIds)`
+  says so: at an edge of the grid, with nothing but other side blocks
+  under it in its columns. On a page of tiles, sections sit under the
+  profile, and a sticky one slid over them while scrolling (#637), so it
+  scrolls with the page there. Pass the side ids, or the default side
+  column (profile over social icons) stops sticking.
 - `src/components/page-blocks.tsx` `pageBlocks(blocks)` → `readyProps`
   (safe links, https or uploaded pictures, unfinished items dropped; a
   block missing required fields is left off the live page).

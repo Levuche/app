@@ -647,3 +647,91 @@ test('on a phone, an open section fits the screen, keeps its tabs in view and pa
   expect(pop.y + pop.height).toBeLessThanOrEqual(under.y);
   await page.keyboard.press('Escape');
 });
+
+test('a list section’s items can be a grid, a row to swipe or masonry, with a count per screen (#642)', async ({
+  page,
+}, testInfo) => {
+  const id = await makeSite(page, 'Layouts');
+  await page.goto(`/sites/${id}/edit`);
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  const sheet = page.getByRole('dialog', {
+    name: 'Add a section',
+    exact: true,
+  });
+  await sheet.getByLabel('Find a section').fill('testimonials');
+  await sheet.locator('[data-section="testimonials"]').click();
+  await expect(sheet).toBeHidden();
+  const section = page.locator('[data-editor-block="testimonials"]');
+  const add = section.getByRole('button', { name: 'Add quote', exact: true });
+  for (const [i, name] of ['Meera', 'Arjun', 'Lena', 'Sam'].entries()) {
+    await add.click();
+    await section
+      .locator(`[data-setting="items.${i}.quote"]`)
+      .locator('textarea, input')
+      .first()
+      .fill(`Quote ${i + 1} is short, clear and fun.`);
+    await section
+      .locator(`[data-setting="items.${i}.name"]`)
+      .locator('input')
+      .first()
+      .fill(name);
+  }
+  await saved(page);
+
+  // Layout and its counts are in Style; the counts wait for a layout that
+  // puts items side by side.
+  await section.getByRole('tab', { name: 'Style' }).click();
+  const layout = section.getByRole('radiogroup', {
+    name: 'Layout',
+    exact: true,
+  });
+  const group = (name: string) =>
+    section.getByRole('radiogroup', { name, exact: true });
+  await expect(
+    layout.getByRole('radio', { name: 'One under another' })
+  ).toHaveAttribute('aria-checked', 'true');
+  await expect(group('On a computer')).toHaveCount(0);
+  await expect(section.getByLabel('Arrows', { exact: true })).toHaveCount(0);
+
+  await layout.getByRole('radio', { name: 'Swipe sideways' }).click();
+  await expect(group('Side by side on a phone')).toBeVisible();
+  await expect(group('On a tablet')).toBeVisible();
+  await expect(group('On a computer').getByRole('radio')).toHaveCount(6);
+  await expect(section.getByLabel('Arrows', { exact: true })).toBeVisible();
+  await expect(section.getByLabel('Dots', { exact: true })).toBeVisible();
+  await group('On a computer').getByRole('radio', { name: '2' }).click();
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  await seePreview(page);
+  const block = page.locator(
+    '[data-preview-screen] [data-block="testimonials"]'
+  );
+  const track = block.locator('[data-items-track]');
+  await expect(track).toHaveAttribute('role', 'region');
+  await expect(block.locator('[data-items="carousel"] > li')).toHaveCount(4);
+  // More than fits: the row scrolls sideways, and the page doesn't.
+  expect(
+    await track.evaluate((el) => el.scrollWidth > el.clientWidth + 1)
+  ).toBe(true);
+  await page.screenshot({
+    path: testInfo.outputPath(`swipe-${testInfo.project.name}.png`),
+  });
+
+  // Masonry and a grid draw from the same settings; the draft keeps them.
+  await page.goto(`/sites/${id}/edit`);
+  const open = page.getByRole('button', { name: 'Testimonials', exact: true });
+  if ((await open.getAttribute('aria-expanded')) !== 'true') await open.click();
+  await section.getByRole('tab', { name: 'Style' }).click();
+  await expect(
+    layout.getByRole('radio', { name: 'Swipe sideways' })
+  ).toHaveAttribute('aria-checked', 'true');
+  await layout.getByRole('radio', { name: 'Grid' }).click();
+  await expect(section.getByLabel('Arrows', { exact: true })).toHaveCount(0);
+  await saved(page);
+  await seePreview(page);
+  await expect(block.locator('[data-items="grid"] > li')).toHaveCount(4);
+  await expect(block.locator('[data-items-track]')).toHaveCount(0);
+});
