@@ -76,7 +76,12 @@ test('long or many options keep the browser’s list', () => {
 test('a few short names are a row of buttons', () => {
   for (const [path, field] of all) {
     if (choiceControl(field) !== 'segments') continue;
-    assert.ok(field.options.length <= 4, path);
+    // ui may ask for a longer row when every name is a character or two,
+    // such as how many sit in a row, 1 to 6 (Levuche/ui#279).
+    const tiny =
+      'control' in field &&
+      field.options.every((option) => String(option).length <= 2);
+    assert.ok(field.options.length <= (tiny ? 6 : 4), path);
   }
 });
 
