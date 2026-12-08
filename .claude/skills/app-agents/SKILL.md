@@ -233,7 +233,7 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   `rows` (auto or even) and, on even rows, `tile_shapes` for that screen
   (#639): a square is 2 by 3 on a computer and 5 by 3 on a phone or
   tablet, and an agent that reused a computer's sizes on a tablet drew
-  half-empty tiles. Keep `TILE_SHAPES` in step with ui's `EVEN_ROWS`. `places: null` goes back
+  half-empty tiles. Keep `TILE_SHAPES` in step with ui's `EVEN_ROWS`. `fitLayout` gets the same `rows`, so on even rows a short card keeps 1 row on a tablet (ui#281). `places: null` goes back
   to the starting arrangement. It notes a `layout` change for the Publish
   screen and tells a one-column page to switch to `beside`. `get_page`
   gives `page.layout` and `arrangements` per arranged screen.

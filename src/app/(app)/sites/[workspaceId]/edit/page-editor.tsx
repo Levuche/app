@@ -73,7 +73,12 @@ import {
   type ArrangeScreen,
   type Place,
 } from '@/lib/arrange';
-import { designTheme, type DesignVersion, type PageDesign } from '@/lib/design';
+import {
+  designRows,
+  designTheme,
+  type DesignVersion,
+  type PageDesign,
+} from '@/lib/design';
 import { pathsUp, readAt, setAt } from '@/lib/edit-paths';
 import { firstSteps } from '@/lib/first-steps';
 import type { LinkCardRead } from '@/lib/link-card';
@@ -565,6 +570,7 @@ export function PageEditor({
   };
 
   const theme = schemeTheme(designTheme(design), version);
+  const gridRows = designRows(design);
 
   /**
    * Adds a block of `type`, with `props` when it's a copy or comes from a
@@ -1131,7 +1137,7 @@ export function PageEditor({
       name: '',
     }));
     for (const on of ARRANGE_SCREENS) {
-      const next = placeAdded(sections, layouts, on, added.current);
+      const next = placeAdded(sections, layouts, on, added.current, gridRows);
       if (next) changeLayout(on, next);
     }
     for (const id of added.current.keys())
@@ -1160,7 +1166,8 @@ export function PageEditor({
           name: '',
         })),
         layouts,
-        gridScreen
+        gridScreen,
+        gridRows
       )
     : [];
   const placed = (id: string, name: string, next: Place[]) => {
@@ -1173,7 +1180,7 @@ export function PageEditor({
     const i = blocks.findIndex((b) => b.id === shown.id);
     const block = blocks[i];
     const name = blockPanel(block.type)?.label ?? block.type;
-    const limits = limitsFor(shown.kind, gridScreen, shown.size);
+    const limits = limitsFor(shown.kind, gridScreen, shown.size, gridRows);
     const here = placesNow.find((place) => place.i === block.id);
     const arrange =
       arrangeHere && here
@@ -1702,6 +1709,7 @@ export function PageEditor({
                     };
                   })}
                   layouts={layouts}
+                  rows={gridRows}
                   screen={screen}
                   onScreen={setScreen}
                   onChange={changeLayout}

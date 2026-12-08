@@ -1061,5 +1061,31 @@ test('arrange_sections says how rows are sized, and each tile shape on even rows
   assert.equal((await shapes('tablet'))?.square, 'w 5, h 3');
   assert.equal((await shapes('phone'))?.square, 'w 5, h 3');
   assert.match(arrangeSections.description, /never reuse a computer’s sizes/);
+
+  // On a tablet's even rows a short card keeps one row (ui#281); with rows
+  // that fit their content its kind's smallest is two.
+  const home = (await store().pages(site.id)).find((page) => page.isHome);
+  assert.ok(home);
+  const card = await store().addBlock(home.id, 'booking-card', {
+    title: 'Book a call',
+    href: 'https://example.com/book',
+  });
+  assert.ok(card);
+  type Placed = { arrangement: { section_id: string; h: number }[] };
+  const heightOf = async () =>
+    (
+      (await call(arrangeSections, {
+        site_id: MINE,
+        screen: 'tablet',
+        places: [{ section_id: card.id, x: 0, y: 0, w: 5, h: 1 }],
+      })) as Placed
+    ).arrangement.find((place) => place.section_id === card.id)?.h;
+  assert.equal(await heightOf(), 1);
   await call(setDesign, { site_id: MINE, rows: 'auto' });
+  assert.equal(await heightOf(), 2);
+  await call(arrangeSections, {
+    site_id: MINE,
+    screen: 'tablet',
+    places: null,
+  });
 });

@@ -1431,7 +1431,11 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   `fitLayout`, `defaultLayout` and `limitsFor`. That is what lets a map set
   to "tile", a logo tile or a small social card be a 2-column square on a
   computer; leave `size` out anywhere and that place widens the tile again,
-  so the page and the board disagree. `changeLayout` in the editor updates `layouts` (also passed
+  so the page and the board disagree. The page's rows go with it the
+  same way (ui#281): the editor's `gridRows` (`designRows(design)`), the
+  board's `rows` and the agents' tool pass `rows` to `fitLayout` and
+  `limitsFor`, so with even rows a short card can be one row on a tablet;
+  leave it out and that place pushes the card back to two rows. `changeLayout` in the editor updates `layouts` (also passed
   to both previews) and saves after `SAVE_AFTER_MS` under the timer key
   `layout:<screen>` through `saveLayout` (checks with `readArrangement`
   against the page's blocks, then `siteStore.saveLayout`). The board's

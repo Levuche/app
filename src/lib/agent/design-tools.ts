@@ -1279,7 +1279,7 @@ export const arrangeSections = defineMcpTool<never, AgentContext>({
         size: blockGridSize(block.type, block.props),
       };
     });
-    const fitted = settle(fitLayout(read as Place[], specs, screen));
+    const fitted = settle(fitLayout(read as Place[], specs, screen, rows));
     const was = new Map((read as Place[]).map((place) => [place.i, place]));
     const changed = fitted
       .filter((place) => {
