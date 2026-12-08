@@ -245,7 +245,7 @@ test("the buyer's amount: the price, or their own for pay what you want", () => 
   assert.deepEqual(buyerAmount(form('50.01'), pwyw), { invalid: 'too-high' });
 });
 
-test('a pay what you want press is never open until pages sell it', () => {
+test('a pay what you want press is open at its confirmed terms', () => {
   const item: LiveItem = {
     ...ITEM,
     variants: [
@@ -273,7 +273,7 @@ test('a pay what you want press is never open until pages sell it', () => {
     suggested: null,
     maximum: null,
   };
-  assert.notEqual(
+  assert.equal(
     buyState({
       open: true,
       sale,

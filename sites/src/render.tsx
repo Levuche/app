@@ -641,6 +641,7 @@ export const render: Renderer = {
           detail={view.detail}
           image={view.image}
           price={view.price ? formatPrice(view.price) : null}
+          amount={view.amount}
           seller={view.seller}
           refundText={view.refundText}
           termsHref={policyHref('terms')}

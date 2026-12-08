@@ -36,7 +36,11 @@ function d1(sql: string) {
  * database, since publishing a page that sells needs Seller terms and
  * payments that no test agrees to.
  */
-async function onSale(request: APIRequestContext, id: string) {
+async function onSale(
+  request: APIRequestContext,
+  id: string,
+  pwyw?: { minimum: number; suggested: number; maximum: number }
+) {
   // The app's address has the workspace id; the database's rows the site's.
   const site = `(SELECT id FROM sites WHERE workspace_id = '${id}')`;
   const seller = await request.post(`${MOCK}/e2e/seller`, {
@@ -44,7 +48,7 @@ async function onSale(request: APIRequestContext, id: string) {
   });
   expect(seller.ok()).toBe(true);
   const made = await request.post(`${MOCK}/e2e/item`, {
-    data: { workspaceId: id, title: 'Test wallpapers', amount: 1200 },
+    data: { workspaceId: id, title: 'Test wallpapers', amount: 1200, pwyw },
   });
   const { item } = (await made.json()) as {
     item: { _id: string; variants: { id: string; prices: { id: string }[] }[] };
@@ -69,10 +73,12 @@ async function onSale(request: APIRequestContext, id: string) {
        FROM versions WHERE site_id = ${site} AND number = 1;
      INSERT INTO sale_confirmations (id, site_id, block_id, item_id,
        variant_id, price_id, amount, currency, type_key, fee_rule_hash,
-       terms_version, user_id)
+       terms_version, user_id, price_mode, minimum, suggested, maximum)
        VALUES ('${confirmation}', ${site}, '${blockId}', '${item._id}',
-       '${variantId}', '${priceId}', 1200, 'usd', 'download',
-       '${'a'.repeat(64)}', 'e2e-1', 'e2e');
+       '${variantId}', '${priceId}', ${pwyw?.minimum ?? 1200}, 'usd',
+       'download', '${'a'.repeat(64)}', 'e2e-1', 'e2e',
+       '${pwyw ? 'pwyw' : 'fixed'}', ${pwyw?.minimum ?? 'NULL'},
+       ${pwyw?.suggested ?? 'NULL'}, ${pwyw?.maximum ?? 'NULL'});
      INSERT INTO version_sales (site_id, version, confirmation_id)
        VALUES (${site}, 2, '${confirmation}');
      UPDATE sites SET live_version = 2, selling_allowed = 1
@@ -269,4 +275,62 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
     calls.filter((call) => call.kind === 'checkout').map((call) => call.status)
   ).toEqual([200, 200, 409]);
   expect(JSON.stringify(calls)).not.toContain('buyer@example.com');
+});
+
+test('a visitor pays what they want, between the least and the most', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const creator = newCreator();
+  await signInAs(page, creator);
+  const { id, handle } = await livePage(page, request, 'Pay what you want');
+  // Example amounts only: $5.00 at least, $9.00 suggested, $50.00 at most.
+  const { blockId } = await onSale(request, id, {
+    minimum: 500,
+    suggested: 900,
+    maximum: 5000,
+  });
+  const pageUrl = `${SITES}/${handle}`;
+  const buyUrl = `${pageUrl}/buy/${blockId}`;
+
+  // The buy page has the amount box in place of the price, starting at the
+  // suggested amount, with the least and the most under it.
+  await page.context().clearCookies();
+  await page.goto(buyUrl);
+  const box = page.getByRole('spinbutton', { name: 'Your price (USD)' });
+  await expect(box).toHaveValue('9.00');
+  await expect(box).toHaveAccessibleDescription('At least $5.00 Up to $50.00');
+  await expectNoA11yViolations(page);
+
+  // Too little, or too much: drawn again with what to pay, and no checkout.
+  const tryAmount = async (amount: string) => {
+    await box.fill(amount);
+    await press(page);
+  };
+  await tryAmount('2');
+  await expect(page).toHaveURL(buyUrl);
+  await expect(page.locator('main')).toContainText('Pay at least $5.00.');
+  await expect(box).toHaveValue('2');
+  await expect(box).toHaveAttribute('aria-invalid', 'true');
+  await tryAmount('60');
+  await expect(page.locator('main')).toContainText('Pay at most $50.00.');
+
+  // Within the range, it goes on to pay that amount, and the order page
+  // shows it.
+  await tryAmount('12.50');
+  await expect(
+    page.getByRole('heading', { name: 'Pay 12.50 USD' })
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Pay' }).click();
+  await expect(page).toHaveURL(new RegExp(`^${pageUrl}/order\\?order=`));
+  await expect(page.locator('main')).toContainText('$12.50');
+
+  // Only the amount in range reached Buildbase.
+  const calls = (await (
+    await request.get(`${MOCK}/e2e/calls?workspaceId=${id}`)
+  ).json()) as { kind: string; status: number }[];
+  expect(
+    calls.filter((call) => call.kind === 'checkout').map((call) => call.status)
+  ).toEqual([200]);
 });

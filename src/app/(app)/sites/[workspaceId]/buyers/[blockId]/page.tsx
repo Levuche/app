@@ -13,6 +13,7 @@ import { siteAddress } from '@/lib/handle';
 import { policyStore } from '@/lib/policy-store';
 import { readItemForBuyers, sellingSources } from '@/lib/selling';
 import { previewPolicyHrefs, previewSeller } from '@/lib/selling/buyer-preview';
+import { buyAmount } from '@/lib/selling/price-terms';
 import { itemSellOf, SECTION_ITEM_TYPES } from '@/lib/selling/products';
 import {
   loadSaleCard,
@@ -109,6 +110,7 @@ export default async function BuyersPage({ params }: Props) {
                 amount: card.ok.shown.card.amount,
                 currency: card.ok.shown.card.currency,
               }}
+              buyAmount={buyAmount(card.ok.shown.card)}
               seller={previewSeller(item?.sellerName ?? null, pageName)}
               refundText={item?.refundPolicy ?? ''}
               policies={previewPolicyHrefs(

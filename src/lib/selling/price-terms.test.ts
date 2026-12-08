@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import {
   amountFits,
   amountTyped,
+  buyAmount,
   cardFor,
   minorDigits,
   PAY_WHAT_YOU_WANT,
@@ -71,9 +72,51 @@ test('a page sells a fixed price above 0, never a free one', () => {
   assert.equal(priceTerms({ id: '', currency: 'usd', amount: 1200 }), null);
 });
 
-test('pay what you want waits for the buy page’s amount box', () => {
-  assert.equal(PAY_WHAT_YOU_WANT, false);
-  assert.equal(priceTerms(PWYW), null);
+test('pages sell pay what you want since the buy page’s amount box', () => {
+  assert.equal(PAY_WHAT_YOU_WANT, true);
+  assert.equal(priceTerms(PWYW)?.priceMode, 'pwyw');
+  // Switched off, such a price is one a page can't sell.
+  assert.equal(priceTerms(PWYW, false), null);
+});
+
+test('the buy page’s amount box has the least, most and suggested amount', () => {
+  const card = { ...priceTerms(PWYW)!, currency: 'usd' };
+  assert.deepEqual(buyAmount(card), {
+    currencyLabel: 'USD',
+    decimals: 2,
+    minimumText: '$5.00',
+    maximumText: '$50.00',
+    suggested: '9.00',
+  });
+  // What the buyer typed comes back as they typed it.
+  assert.equal(buyAmount(card, '3,5')?.value, '3,5');
+  // No most, no suggested amount: it starts at the least.
+  assert.deepEqual(buyAmount({ ...card, maximum: null, suggested: null }), {
+    currencyLabel: 'USD',
+    decimals: 2,
+    minimumText: '$5.00',
+    suggested: '5.00',
+  });
+  // Yen has no decimals.
+  assert.deepEqual(
+    buyAmount({
+      ...card,
+      currency: 'jpy',
+      minimum: 500,
+      amount: 500,
+      suggested: 1000,
+      maximum: null,
+    }),
+    {
+      currencyLabel: 'JPY',
+      decimals: 0,
+      minimumText: '¥500',
+      suggested: '1000',
+    }
+  );
+  // A fixed price, or none, has no box.
+  assert.equal(buyAmount({ amount: 900, currency: 'usd' }), undefined);
+  assert.equal(buyAmount(null), undefined);
 });
 
 test('pay what you want needs a least above 0 and a sensible range', () => {
