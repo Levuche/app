@@ -168,7 +168,9 @@ export function exampleArrangement(
       fitLayout(
         grid[screen].map((place, at) => ({ i: blocks[at].id, ...place })),
         specs,
-        screen
+        screen,
+        // A copied page of tiles is saved with even rows (exampleCopyTheme).
+        'even'
       ),
     ])
   ) as Record<GridScreen, GridLayout>;
