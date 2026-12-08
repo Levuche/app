@@ -2,10 +2,10 @@
 
 import { useEffect, useId, useState } from 'react';
 import { control } from '@/components/settings/parts';
-import { formatPrice } from '@/lib/billing';
 import type { SellingBlockType } from '@/lib/blocks';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { sellingPaths } from '@/lib/selling/gates';
+import { priceWords } from '@/lib/selling/price-terms';
 import type { PageProduct } from '@/lib/selling/products';
 import { listProducts } from './actions';
 
@@ -145,13 +145,13 @@ export function ProductPicker({
         ) : null}
         {products.map((one) => (
           <option key={one.id} value={one.id}>
-            {one.title} · {formatPrice(one)}
+            {one.title} · {priceWords(one, CREATOR_SELLING_WORDS.price)}
           </option>
         ))}
       </select>
       <p id={`${id}-product-hint`} className={hint}>
         {current
-          ? `${WORDS.priceLocked(formatPrice(current))}. ${WORDS.priceSetInProducts}`
+          ? `${WORDS.priceLocked(priceWords(current, CREATOR_SELLING_WORDS.price))}. ${WORDS.priceSetInProducts}`
           : WORDS.priceSetInProducts}
       </p>
     </div>

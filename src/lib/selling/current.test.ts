@@ -29,6 +29,20 @@ const changed: { [K in keyof SaleCard]: SaleCard[K] } = {
   amount: 1500,
   currency: 'eur',
   typeKey: 'course',
+  priceMode: 'pwyw',
+  minimum: 500,
+  suggested: 900,
+  maximum: 5000,
+};
+
+/** A pay what you want card (#357): every amount made up. */
+const pwyw: SaleCard = {
+  ...card,
+  amount: 500,
+  priceMode: 'pwyw',
+  minimum: 500,
+  suggested: 900,
+  maximum: null,
 };
 
 test('a press holds while the section sells the same thing at the same price', () => {
@@ -40,7 +54,18 @@ test('a press holds while the section sells the same thing at the same price', (
 test('changing any one key of the card makes the press stale', () => {
   assert.deepEqual(
     [...CARD_KEYS],
-    ['itemId', 'variantId', 'priceId', 'amount', 'currency', 'typeKey']
+    [
+      'itemId',
+      'variantId',
+      'priceId',
+      'amount',
+      'currency',
+      'typeKey',
+      'priceMode',
+      'minimum',
+      'suggested',
+      'maximum',
+    ]
   );
   for (const key of CARD_KEYS)
     assert.equal(
@@ -50,13 +75,40 @@ test('changing any one key of the card makes the press stale', () => {
     );
 });
 
+test('pay what you want: each of its keys makes the press stale (#357)', () => {
+  assert.equal(cardCurrent(pwyw, { ...pwyw }), true);
+  for (const [key, value] of [
+    ['priceMode', 'fixed'],
+    ['minimum', 600],
+    ['suggested', null],
+    ['suggested', 1000],
+    ['maximum', 9000],
+  ] as const)
+    assert.equal(
+      cardCurrent(pwyw, { ...pwyw, [key]: value }),
+      false,
+      `${key} changed to ${value}`
+    );
+  // A press from before pay what you want is a fixed price, with none.
+  assert.equal(
+    cardCurrent(card, {
+      ...card,
+      priceMode: 'fixed',
+      minimum: null,
+      suggested: null,
+      maximum: null,
+    }),
+    true
+  );
+});
+
 test('a press never made, or a section with nothing on sale, is not current', () => {
   assert.equal(cardCurrent(null, card), false);
   assert.equal(cardCurrent(card, null), false);
   assert.equal(cardCurrent(undefined, undefined), false);
 });
 
-test('nothing but the six keys counts: extra fields change nothing', () => {
+test('nothing but the card keys counts: extra fields change nothing', () => {
   const pressed = { ...card, feeRuleHash: 'a'.repeat(64), termsVersion: '1' };
   const now = { ...card, feeRuleHash: 'b'.repeat(64), termsVersion: '2' };
   assert.equal(cardCurrent(pressed, now), true);

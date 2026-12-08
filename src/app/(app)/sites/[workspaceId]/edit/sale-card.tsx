@@ -6,6 +6,7 @@ import { formatPrice } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { CREATOR_AGREEMENTS } from '@/lib/selling/decisions';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+import { priceWords } from '@/lib/selling/price-terms';
 import type { SaleCardView } from '@/lib/selling/sale-card';
 import type { SaleCardMissing } from '@/lib/selling/sale-card-load';
 import { site } from '@/lib/site';
@@ -101,7 +102,15 @@ export function SaleCard({
     );
 
   const { card } = read;
-  const price = formatPrice(card.shown.card);
+  const price = priceWords(card.shown.card, CREATOR_SELLING_WORDS.price);
+  const pwyw = card.shown.card.priceMode === 'pwyw';
+  const labels = {
+    buyerPays: SPLIT.buyerPays,
+    fee: SPLIT.levucheFee(card.feePercent),
+    stripeFee: SPLIT.cardFee,
+    creatorGets: SPLIT.youGet,
+    free: SALE_SPLIT_LABELS.free,
+  };
   const stale = card.state === 'stale';
   const confirmed = card.state === 'confirmed';
   const small = WORDS.smallPrint(card.feePercent);
@@ -144,16 +153,33 @@ export function SaleCard({
           {WORDS.priceChanged(price)}
         </p>
       ) : null}
-      <SaleSplit
-        split={{ ...card.split, free: false }}
-        labels={{
-          buyerPays: SPLIT.buyerPays,
-          fee: SPLIT.levucheFee(card.feePercent),
-          stripeFee: SPLIT.cardFee,
-          creatorGets: SPLIT.youGet,
-          free: SALE_SPLIT_LABELS.free,
-        }}
-      />
+      {pwyw ? (
+        <p className="m-0" data-sale-card-price>
+          {price}
+        </p>
+      ) : null}
+      {pwyw ? (
+        <p className={hint} data-sale-card-split="least">
+          {WORDS.atLeast(formatPrice(card.shown.card))}
+        </p>
+      ) : null}
+      <SaleSplit split={{ ...card.split, free: false }} labels={labels} />
+      {pwyw && card.suggestedSplit && card.shown.card.suggested ? (
+        <>
+          <p className={hint} data-sale-card-split="suggested">
+            {WORDS.atSuggested(
+              formatPrice({
+                amount: card.shown.card.suggested,
+                currency: card.shown.card.currency,
+              })
+            )}
+          </p>
+          <SaleSplit
+            split={{ ...card.suggestedSplit, free: false }}
+            labels={labels}
+          />
+        </>
+      ) : null}
       <p className={hint}>{SPLIT.payout}</p>
       <a
         // sellingPaths(…).buyers, written out to keep gates.ts off the client.

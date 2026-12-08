@@ -22,7 +22,6 @@ import {
   sellKind,
   type ItemSell,
 } from '@levuche/ui';
-import { formatPrice } from '../billing.ts';
 import { LINK_BLOCKS } from '../blocks.ts';
 import { PACK_NAMES, type PaidPack, sectionName } from '../section-menu.ts';
 import {
@@ -32,6 +31,7 @@ import {
   type SellingGateCode,
 } from '../selling-copy.ts';
 import { cardCurrent, type SaleCard, type TermsState } from './current.ts';
+import { cardFor, livePriceWords, priceTerms } from './price-terms.ts';
 
 /** A section of the draft, as saved. */
 export interface DraftBlock {
@@ -128,6 +128,15 @@ export interface LivePrice {
   currency: string;
   /** Minor units; null for a free or pay-what-you-want price. */
   amount: number | null;
+  /**
+   * Buildbase's mode when it isn't a fixed price (#357): 'pwyw' with its
+   * minimum, suggested amount and maximum (null when not given), or
+   * 'free'. Left out for a fixed price.
+   */
+  mode?: 'pwyw' | 'free';
+  minimum?: number | null;
+  suggested?: number | null;
+  maximum?: number | null;
 }
 
 /** A Buildbase item as the checks need it (items.get, trimmed). */
@@ -238,7 +247,7 @@ export type SellingCheck =
     };
 
 const priceWords = (price: LivePrice) =>
-  formatPrice({ amount: price.amount ?? 0, currency: price.currency });
+  livePriceWords(price, CREATOR_SELLING_WORDS.price);
 
 type SectionAnswer =
   | { gate: Pick<SellingGate, 'code' | 'newPrice'> }
@@ -283,20 +292,27 @@ function checkSection(
       ? { gate: { code: 'price-changed', newPrice: priceWords(now) } }
       : { gate: { code: 'section-unconfirmed' } };
   }
-  const card: SaleCard = {
-    itemId,
+  // A price the page can't sell (free, or no amount) is never the one
+  // pressed: it reads as changed.
+  const card: SaleCard = cardFor(
+    item,
     variantId,
-    priceId,
-    amount: price.amount ?? 0,
-    currency: price.currency,
-    typeKey: item.typeKey,
-  };
+    price,
+    priceTerms(price) ?? {
+      priceMode: 'fixed',
+      amount: price.amount ?? 0,
+      minimum: null,
+      suggested: null,
+      maximum: null,
+    }
+  );
   if (!confirmed) return { gate: { code: 'section-unconfirmed' } };
-  if (cardCurrent(confirmed, card))
+  if (priceTerms(price) && cardCurrent(confirmed, card))
     return {
       sale: {
         product: item.title,
         price: priceWords(price),
+        // Pay what you want: the least a buyer pays.
         amount: card.amount,
         currency: card.currency.toLowerCase(),
         confirmationId: confirmed.id,

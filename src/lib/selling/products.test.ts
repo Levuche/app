@@ -30,6 +30,13 @@ const item = (over: Partial<LiveItem> = {}): LiveItem => ({
   ...over,
 });
 
+const FIXED = {
+  priceMode: 'fixed',
+  minimum: null,
+  suggested: null,
+  maximum: null,
+} as const;
+
 test('Featured product sells downloads first', () => {
   assert.deepEqual(TYPES, ['download']);
 });
@@ -43,6 +50,7 @@ test('a section sells only its own workspace’s products, of its types, with a 
     priceId: 'usd-1200',
     amount: 1200,
     currency: 'usd',
+    ...FIXED,
   });
   assert.equal(pageProduct(null, WORKSPACE, TYPES), null);
   // Another workspace's, or a user's.
@@ -123,10 +131,12 @@ test('a pick writes the item, its variant and its price, and the editor reads th
   assert.deepEqual(pickedPrice({ sell }, item()), {
     amount: 1200,
     currency: 'usd',
+    ...FIXED,
   });
   assert.deepEqual(pickedPrice({ sell }, productItem(product, WORKSPACE)), {
     amount: 1200,
     currency: 'usd',
+    ...FIXED,
   });
   // Gone, another item, or a price no longer on it.
   assert.equal(pickedPrice({ sell }, null), null);

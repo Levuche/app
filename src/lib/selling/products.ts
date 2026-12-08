@@ -15,6 +15,7 @@
 import type { ItemSell } from '@levuche/ui';
 import type { SellingBlockType } from '../blocks.ts';
 import type { LiveItem } from './gates.ts';
+import { type PriceMode, type PriceTerms, priceTerms } from './price-terms.ts';
 
 /** An id ui's cleanItemSell takes (system/sell.ts in @levuche/ui). */
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -57,12 +58,18 @@ export interface PageProduct {
   amount: number;
   /** As Buildbase gives it, such as "usd". */
   currency: string;
+  /** Pay what you want (#357): amount is its minimum. */
+  priceMode?: PriceMode;
+  minimum?: number | null;
+  suggested?: number | null;
+  maximum?: number | null;
 }
 
 /**
  * The product a section can sell from `item`, or null: an item of this
- * workspace's own, of a type the section takes, with a fixed price on
- * sale (its first variant's first one, as Buildbase lists them).
+ * workspace's own, of a type the section takes, with a price a page can
+ * sell (priceTerms: a fixed price, or pay what you want, #357): its first
+ * variant's first one, as Buildbase lists them.
  */
 export function pageProduct(
   item: LiveItem | null,
@@ -74,18 +81,17 @@ export function pageProduct(
     return null;
   if (!types.includes(item.typeKey)) return null;
   for (const variant of item.variants) {
-    const price = variant.prices.find(
-      (one) => one.amount !== null && one.amount > 0 && one.id && one.currency
-    );
-    if (!variant.id || !price || price.amount === null) continue;
+    const price = variant.prices.find((one) => priceTerms(one) !== null);
+    const terms = price && priceTerms(price);
+    if (!variant.id || !price || !terms) continue;
     const product: PageProduct = {
       id: item.id,
       title: item.title,
       typeKey: item.typeKey,
       variantId: variant.id,
       priceId: price.id,
-      amount: price.amount,
       currency: price.currency,
+      ...terms,
     };
     // Ids ui wouldn't take never reach a page.
     if (itemSellOf(productSell(product))) return product;
@@ -125,15 +131,14 @@ export function pickedItem(props: Record<string, unknown>): string | null {
 export function pickedPrice(
   props: Record<string, unknown>,
   item: LiveItem | null | undefined
-): { amount: number; currency: string } | null {
+): (PriceTerms & { currency: string }) | null {
   const sell = itemSellOf(props.sell);
   if (!sell || !item || item.id !== sell.itemId) return null;
   const price = item.variants
     .find((one) => one.id === sell.variantId)
     ?.prices.find((one) => one.id === sell.priceId);
-  return price && price.amount !== null
-    ? { amount: price.amount, currency: price.currency }
-    : null;
+  const terms = price && priceTerms(price);
+  return terms ? { ...terms, currency: price.currency } : null;
 }
 
 /** A picked product as the item it came from, for pickedPrice. */
@@ -149,11 +154,21 @@ export const productItem = (
     {
       id: product.variantId,
       prices: [
-        {
-          id: product.priceId,
-          currency: product.currency,
-          amount: product.amount,
-        },
+        product.priceMode === 'pwyw'
+          ? {
+              id: product.priceId,
+              currency: product.currency,
+              amount: null,
+              mode: 'pwyw',
+              minimum: product.minimum ?? product.amount,
+              suggested: product.suggested ?? null,
+              maximum: product.maximum ?? null,
+            }
+          : {
+              id: product.priceId,
+              currency: product.currency,
+              amount: product.amount,
+            },
       ],
     },
   ],

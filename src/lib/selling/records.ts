@@ -85,7 +85,8 @@ const CONSENT = `SELECT id, user_id AS userId, kind, doc_slug AS docSlug,
 
 const CONFIRMATION = `SELECT id, block_id AS blockId, item_id AS itemId,
   variant_id AS variantId, price_id AS priceId, amount, currency,
-  type_key AS typeKey, fee_rule_hash AS feeRuleHash,
+  type_key AS typeKey, price_mode AS priceMode, minimum, suggested,
+  maximum, fee_rule_hash AS feeRuleHash,
   terms_version AS termsVersion, user_id AS userId,
   confirmed_at AS confirmedAt FROM sale_confirmations`;
 
@@ -194,7 +195,14 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
         !isHash(given.feeRuleHash) ||
         !Number.isInteger(card.amount) ||
         card.amount < 0 ||
-        !/^[a-zA-Z]{3}$/.test(card.currency)
+        !/^[a-zA-Z]{3}$/.test(card.currency) ||
+        ![undefined, 'fixed', 'pwyw'].includes(card.priceMode) ||
+        [card.minimum, card.suggested, card.maximum].some(
+          (one) =>
+            one !== undefined &&
+            one !== null &&
+            (!Number.isInteger(one) || one < 0)
+        )
       )
         return null;
       const id = crypto.randomUUID();
@@ -202,8 +210,10 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
         .prepare(
           `INSERT INTO sale_confirmations
            (id, site_id, block_id, item_id, variant_id, price_id, amount,
-            currency, type_key, fee_rule_hash, terms_version, user_id)
-           SELECT ?3, s.id, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13
+            currency, type_key, fee_rule_hash, terms_version, user_id,
+            price_mode, minimum, suggested, maximum)
+           SELECT ?3, s.id, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13,
+            ?14, ?15, ?16, ?17
            FROM sites s WHERE s.id = ?2 AND s.workspace_id = ?1
            AND s.status != 'deleted'`
         )
@@ -220,7 +230,11 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
           card.typeKey,
           given.feeRuleHash,
           given.termsVersion,
-          actor.userId
+          actor.userId,
+          card.priceMode ?? 'fixed',
+          card.minimum ?? null,
+          card.suggested ?? null,
+          card.maximum ?? null
         )
         .run();
       return meta.changes > 0 ? id : null;
@@ -261,7 +275,8 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
           .prepare(
             `SELECT c.id, c.block_id AS blockId, c.item_id AS itemId,
              c.variant_id AS variantId, c.price_id AS priceId, c.amount,
-             c.currency, c.type_key AS typeKey,
+             c.currency, c.type_key AS typeKey, c.price_mode AS priceMode,
+             c.minimum, c.suggested, c.maximum,
              c.fee_rule_hash AS feeRuleHash, c.terms_version AS termsVersion,
              c.user_id AS userId, c.confirmed_at AS confirmedAt
              FROM version_sales p

@@ -18,6 +18,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { cleanSellRef, isSafeHref, type ItemSell, sellKind } from '@levuche/ui';
 import { legalLinks, type WrittenPolicy } from './legal.ts';
 import { type BuyItem, readBuyItem } from './selling/buy.ts';
+import { readLivePrice } from './selling/price-terms.ts';
 import { pageTermsCurrent } from './selling/current.ts';
 import {
   type BuildbaseFeeRule,
@@ -150,14 +151,7 @@ export function readItem(body: unknown): LiveItem | null {
       prices: (Array.isArray(variant.prices) ? variant.prices : [])
         .filter(isRecord)
         .filter((price) => price.retired !== true)
-        .map((price) => ({
-          id: String(price.id ?? ''),
-          currency: String(price.currency ?? ''),
-          amount:
-            price.mode === 'fixed' && typeof price.amount === 'number'
-              ? price.amount
-              : null,
-        })),
+        .map(readLivePrice),
     })),
   };
 }

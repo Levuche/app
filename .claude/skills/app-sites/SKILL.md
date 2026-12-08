@@ -238,15 +238,21 @@ held by `form-action`.
   session from `token.exchange` of the org key, kept until a minute before
   it ends; item reads kept `BUY_ITEM_CACHE_SECONDS`, 60 unless set).
   `buyState` is `open` only when the item still sells the pressed variant
-  at the pressed price id, amount, currency and type; anything else is
-  not on sale, never a checkout at another price. Then sold out, then the
+  at the pressed price id, amount, currency and type (and for pay what
+  you want the same least, suggested amount and most, `cardCurrent`);
+  anything else is not on sale, never a checkout at another price. Then sold out, then the
   item's buyer countries against `request.cf.country`.
 - Missing `BUILDBASE_API_TOKEN` or `CHECKOUT_HOSTS`, or selling closed:
   not taking orders, and Buildbase is never asked.
 - The press: a same-origin POST (else 403), a form of at most 4 KB, name
   and email only (`buyerOf`, 422 redrawn with the fields marked), then
   `BUY_LIMITER` (10 a minute per site and IP, 429 busy), then Buildbase's
-  guest checkout with the pinned variant, price and amount, quantity 1,
+  guest checkout with the pinned variant, price and amount, quantity 1
+  (pay what you want, #357: the buyer's own `amount` field, read by
+  `buyerAmount` in minor units and held to the press's least and most,
+  else 422 with `invalid.amount`; `PAY_WHAT_YOU_WANT` in
+  `src/lib/selling/price-terms.ts` keeps it off until ui's `BuySummary`
+  draws the amount box, Levuche/ui#190, so no page sells it yet),
   `successUrl` `<base>/order` (#191) and `cancelUrl` back to `/buy`.
   `checkoutRefusal` maps its codes to the buyer's state (never naming
   Stripe or a reason); a free claim with no url goes to
