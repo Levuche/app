@@ -6,24 +6,46 @@
 // them.
 import type { IAddOnOffer } from '@buildbase/sdk';
 import { addOnOffer, NO_BADGE_FEATURE, priceWords } from './billing.ts';
+import { paidUntilFrom } from './domains.ts';
 
 /** The no-badge add-on as Settings > Footer shows it. */
 export interface BadgeShown {
   /** True or false, or null when Buildbase couldn't say (fail closed). */
   owned: boolean | null;
-  /** Its price in words ("$X a year") when it can be bought now. */
+  /**
+   * Its price in words ("$X a year") when it can be bought now: a
+   * first year, or, while one is held, the next (Buildbase allows two held,
+   * so a page can renew before its year ends).
+   */
   price: string | null;
+  /** When the last year it holds ends, while it holds one. */
+  until: string | null;
 }
 
-/** Whether the page holds the add-on, and its price when it can buy it. */
+/**
+ * Whether the page holds the add-on, when its last year ends, and its
+ * price when it can buy (another) year. Nothing is priced while what it
+ * holds can't be read.
+ */
 export function badgeShown(
   owned: boolean | null,
   offers: readonly IAddOnOffer[] | null
 ): BadgeShown {
   const offer =
-    owned === false && offers ? addOnOffer(offers, NO_BADGE_FEATURE) : null;
+    owned !== null && offers ? addOnOffer(offers, NO_BADGE_FEATURE) : null;
   const price = offer?.purchasable && offer.price ? priceWords(offer) : null;
-  return { owned, price };
+  const until =
+    owned && offers
+      ? paidUntilFrom(
+          offers
+            .filter((one) =>
+              one.items.some((item) => item.itemSlug === NO_BADGE_FEATURE)
+            )
+            .flatMap((one) => one.held ?? []),
+          NO_BADGE_FEATURE
+        )
+      : null;
+  return { owned, price, until };
 }
 
 /**
@@ -49,7 +71,7 @@ export function badgeOutcome(
   switch (done) {
     case 'badge-paid':
       return owned
-        ? 'Thanks. You can hide the badge on this page now.'
+        ? 'Thanks. This page can hide the badge now.'
         : 'Thanks. Your payment is still being confirmed, so reload this page in a moment.';
     case 'badge-not-paid':
       return 'You didn’t finish paying, so nothing was charged.';

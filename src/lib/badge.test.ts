@@ -19,18 +19,64 @@ const offer = (over: Partial<IAddOnOffer> = {}) =>
     ...over,
   }) as unknown as IAddOnOffer;
 
-test('the add-on is found by what it grants, priced by the year', () => {
+test('the add-on is found by what it grants, and priced while it can be bought', () => {
   assert.deepEqual(badgeShown(false, [offer()]), {
     owned: false,
     price: '$1.00 a year',
+    until: null,
   });
-  // Held, or unknown: nothing is priced or sold.
-  assert.deepEqual(badgeShown(true, [offer()]), { owned: true, price: null });
-  assert.deepEqual(badgeShown(null, [offer()]), { owned: null, price: null });
+  // Unknown: nothing is priced or sold.
+  assert.deepEqual(badgeShown(null, [offer()]), {
+    owned: null,
+    price: null,
+    until: null,
+  });
   // Not on sale, or not listed.
   assert.equal(badgeShown(false, [offer({ purchasable: false })]).price, null);
   assert.equal(badgeShown(false, null).price, null);
   assert.equal(badgeShown(false, []).price, null);
+});
+
+test('a page holding a year sees when it ends, and can renew up to the cap', () => {
+  const row = (expiresAt: string, status = 'active') => ({
+    id: `g-${expiresAt}`,
+    itemSlug: 'no-badge',
+    itemKind: 'feature',
+    status,
+    expiresAt,
+  });
+  const yearly = (held: unknown[], purchasable = true) =>
+    offer({
+      shape: 'one_time',
+      validityDays: 365,
+      price: { currency: 'usd', amount: 100 },
+      held,
+      purchasable,
+    } as unknown as Partial<IAddOnOffer>);
+  // One year held: the next can be bought now, and it says when this ends.
+  assert.deepEqual(
+    badgeShown(true, [yearly([row('2027-12-08T00:00:00.000Z')])]),
+    {
+      owned: true,
+      price: '$1.00 a year',
+      until: '2027-12-08T00:00:00.000Z',
+    }
+  );
+  // Two held: Buildbase sells no third; the latest end counts, and a row
+  // still being paid doesn't.
+  assert.deepEqual(
+    badgeShown(true, [
+      yearly(
+        [
+          row('2027-12-08T00:00:00.000Z'),
+          row('2028-12-07T00:00:00.000Z'),
+          row('2029-12-07T00:00:00.000Z', 'pending'),
+        ],
+        false
+      ),
+    ]),
+    { owned: true, price: null, until: '2028-12-07T00:00:00.000Z' }
+  );
 });
 
 test('showing the badge is always allowed; hiding needs the add-on', () => {
@@ -53,7 +99,10 @@ test('the buy comes back to Settings > Footer, saying what happened', () => {
     '/sites/ws1/settings?open=footer&done=badge-paid#footer'
   );
   assert.equal(badgePath('ws1'), '/sites/ws1/settings?open=footer#footer');
-  assert.match(badgeOutcome('badge-paid', true, undefined)!, /hide the badge/);
+  assert.match(
+    badgeOutcome('badge-paid', true, undefined)!,
+    /hide the badge now/
+  );
   assert.match(badgeOutcome('badge-paid', false, undefined)!, /confirmed/);
   assert.match(badgeOutcome('badge-not-paid', false)!, /nothing was charged/);
   assert.match(

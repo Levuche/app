@@ -212,16 +212,18 @@ const PACK_OFFERS = ['growth', 'media', 'feeds', 'developer'].map((pack) => ({
   maxPerSubject: 1,
   price: { currency: 'usd', amount: 100 },
 }));
-// Hiding the "Get your own page" badge (#8), billed yearly. A made-up test
-// amount, not the price.
+// Hiding the "Get your own page" badge (#8): like the domain year, a
+// time-boxed add-on, 365 days, at most two held, so a page can renew early.
+// A made-up test amount, not the price.
 const NO_BADGE_OFFER = {
   id: 'offer-no-badge',
   slug: 'no-badge',
   name: 'No badge',
-  shape: 'recurring',
+  shape: 'one_time',
+  validityDays: 365,
   items: [{ itemSlug: 'no-badge', itemKind: 'feature', quantityPerUnit: 1 }],
-  maxPerSubject: 1,
-  price: { currency: 'usd', amount: 100, interval: 'yearly' },
+  maxPerSubject: 2,
+  price: { currency: 'usd', amount: 100 },
 };
 // The own-domain year (#590): a time-boxed add-on, 365 days, at most two
 // held, so a page can renew before its year ends. Made-up test amount.
@@ -244,18 +246,27 @@ const domainYears = new Map();
 const DAY = 86_400_000;
 function pay(id, feature = 'site') {
   workspaces.get(id).workspace.entitlement.features[feature] = true;
-  if (feature === 'domain') {
+  if (YEARLY.has(feature)) {
     // A second year starts when the first ends.
-    const years = (domainYears.get(id) ?? []).filter((at) => at > Date.now());
+    const key = `${feature}:${id}`;
+    const years = (domainYears.get(key) ?? []).filter((at) => at > Date.now());
     const from = years.length ? years[years.length - 1] : Date.now();
-    domainYears.set(id, [...years, from + 365 * DAY]);
+    domainYears.set(key, [...years, from + 365 * DAY]);
   }
 }
-const domainOffer = (id) => {
-  const years = (domainYears.get(id) ?? []).filter((at) => at > Date.now());
+// The add-ons bought a year at a time, up to two held (own domain, no badge).
+const YEARLY = new Map([
+  ['domain', DOMAIN_OFFER],
+  ['no-badge', NO_BADGE_OFFER],
+]);
+const yearlyOffer = (id, feature) => {
+  const offer = YEARLY.get(feature);
+  const years = (domainYears.get(`${feature}:${id}`) ?? []).filter(
+    (at) => at > Date.now()
+  );
   const held = years.map((at, i) => ({
-    id: `grant-own-domain-${i}`,
-    itemSlug: 'domain',
+    id: `grant-${offer.slug}-${i}`,
+    itemSlug: feature,
     itemKind: 'feature',
     quantity: 1,
     status: 'active',
@@ -263,20 +274,16 @@ const domainOffer = (id) => {
     expiresAt: new Date(at).toISOString(),
   }));
   return held.length >= 2
-    ? {
-        ...DOMAIN_OFFER,
-        held,
-        purchasable: false,
-        reason: 'max_per_subject_reached',
-      }
-    : { ...DOMAIN_OFFER, held, purchasable: true };
+    ? { ...offer, held, purchasable: false, reason: 'max_per_subject_reached' }
+    : { ...offer, held, purchasable: true };
 };
+const domainOffer = (id) => yearlyOffer(id, 'domain');
 const offers = (id) => ({
   currency: 'usd',
   locked: false,
   offers: ALL_OFFERS.map((offer) =>
-    offer === DOMAIN_OFFER
-      ? domainOffer(id)
+    YEARLY.has(featureOf(offer))
+      ? yearlyOffer(id, featureOf(offer))
       : isPaid(id, featureOf(offer))
         ? {
             ...offer,
@@ -439,7 +446,7 @@ createServer(async (req, res) => {
     // Every domain year the page holds ends now (#590).
     const { workspaceId } = await readJson(req);
     if (!workspaces.has(workspaceId)) return send(res, 404, {});
-    domainYears.delete(workspaceId);
+    domainYears.delete(`domain:${workspaceId}`);
     delete workspaces.get(workspaceId).workspace.entitlement.features.domain;
     return send(res, 200, { success: true });
   }
@@ -616,8 +623,8 @@ createServer(async (req, res) => {
       const { offerSlug, successUrl, cancelUrl } = await readJson(req);
       const offer = ALL_OFFERS.find((one) => one.slug === offerSlug);
       const full =
-        offer === DOMAIN_OFFER
-          ? !domainOffer(billingId).purchasable
+        offer && YEARLY.has(featureOf(offer))
+          ? !yearlyOffer(billingId, featureOf(offer)).purchasable
           : isPaid(billingId, featureOf(offer));
       if (!offer || full)
         return send(res, 409, { reason: 'max_per_subject_reached' });

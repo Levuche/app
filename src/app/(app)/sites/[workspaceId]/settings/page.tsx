@@ -168,7 +168,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   // can't be read (fail closed).
   const pricesWanted =
     (packs.known && PACKS.some((pack) => !packs.owned.has(pack))) ||
-    noBadge === false;
+    noBadge !== null;
   const [
     blocks,
     legal,

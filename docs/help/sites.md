@@ -198,7 +198,9 @@ To hide the badge, buy the yearly extra for your page:
    **Save**. The badge goes at once, with no publish. Editors can switch it
    too, once the page has the extra.
 
-If the extra ends and isn't renewed, the badge comes back.
+Settings shows when the extra's year ends. Choose **Renew for another year**
+any time before then: the new year starts when the current one ends. If it
+isn't renewed, the badge comes back.
 
 ## Take your page down
 
