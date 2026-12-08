@@ -182,6 +182,49 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   await expectNoA11yViolations(page);
   await page.setViewportSize({ width: 1280, height: 720 });
 
+  // Only the owner and admins see sales and buyers (seeSales, docs/ROLES.md).
+  // An editor and a viewer get no Sales tab, no sale and no buyer, even at
+  // its address, and Settings > Selling tells them to ask an admin; an
+  // admin sees the sale as the owner does.
+  for (const role of ['editor', 'viewer', 'admin'] as const) {
+    const teammate = newCreator();
+    expect(
+      (
+        await request.post(`${MOCK}/e2e/members`, {
+          data: { workspaceId: id, session: teammate, role },
+        })
+      ).ok()
+    ).toBe(true);
+    await signInAs(page, teammate);
+    await page.goto(`/sites/${id}`);
+    const tab = page
+      .getByRole('navigation', { name: 'Your page' })
+      .getByRole('link', { name: 'Sales' });
+    if (role === 'admin') {
+      await expect(tab).toBeVisible();
+      await page.goto(`/sites/${id}/sales`);
+      await expect(page.locator('[data-sale]')).toHaveCount(1);
+      await expect(page.locator('[data-sale]')).toContainText('Test Buyer');
+      continue;
+    }
+    await expect(tab).toHaveCount(0);
+    await page.goto(`/sites/${id}/sales`);
+    const shown = page.getByRole('main');
+    await expect(shown).toContainText(
+      'Only the owner and admins can see sales and buyers.'
+    );
+    await expect(page.locator('[data-sale]')).toHaveCount(0);
+    await expect(shown).not.toContainText('Test Buyer');
+    await expect(shown).not.toContainText('buyer@example.com');
+    await page.goto(`/sites/${id}/settings?open=selling#selling`);
+    const row = page.locator('[data-setting-row="selling"]');
+    await expect(row.locator('[data-selling-ask]')).toHaveText(
+      'Ask an admin of this page about payments, payouts and refunds.'
+    );
+    await expect(row.locator('[data-selling-settings]')).toHaveCount(0);
+  }
+  await signInAs(page, creator);
+
   // The price changes in Buildbase: the page sells at neither price until
   // the creator confirms the new one.
   await request.post(`${MOCK}/e2e/item`, {

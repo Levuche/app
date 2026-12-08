@@ -167,7 +167,8 @@ button per screen.
   **Sales** `/sites/id/sales` (#438, `BagIcon`: shown only on a page that
   sells, `sellingVisible`, to the owner and admins, `seeSales`; it lists
   Buildbase's `workspaces.sales.list` live with each buyer's name and email,
-  keeps nothing and logs no buyer), **Settings** `/sites/id/settings`. `<nav aria-label="Your
+  keeps nothing and logs no buyer; `buy.spec.ts` checks an editor and a
+  viewer get no tab, sale or buyer), **Settings** `/sites/id/settings`. `<nav aria-label="Your
 page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
   one, full width on a phone with each icon over its name (`text-small`,
   `flex-col` below `sm`). Four side-by-side labels already overflowed 390 px, and a
