@@ -267,7 +267,8 @@ export const WHO_CAN: Record<Action, string> = {
   seeSales: 'Only the owner and admins can see sales and buyers.',
   seeAudience:
     'Only the owner and admins can see the inbox, subscribers and form answers.',
-  manageAudience: 'Only the owner and admins can export or email subscribers.',
+  manageAudience:
+    'Only the owner and admins can export, delete or email subscribers and form answers.',
   seeTeam: 'Only people on this page’s team can see it.',
   seeInvitations:
     'Only the owner and admins can see emails and pending invitations.',

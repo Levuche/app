@@ -54,7 +54,7 @@ One matrix for every page; no per-page changes.
 | Selling  | Put on sale, prices, discounts, selling settings, refunds, cancel a membership, charge a balance, ship, deliver                                             |   ✓   |   ✓   |        |        | `workspace:selling:manage`     |
 | Selling  | See sales, orders, buyers, members, students, bookings, payouts, revenue                                                                                    |   ✓   |   ✓   |        |        | `workspace:selling:view`       |
 | Audience | See the inbox, subscribers and form answers                                                                                                                 |   ✓   |   ✓   |        |        | `app:audience:view`            |
-| Audience | Export, email subscribers, send sign-ups on, send form answers to a webhook                                                                                 |   ✓   |   ✓   |        |        | `app:audience:manage`          |
+| Audience | Export (CSV), delete, email subscribers, send sign-ups on, send form answers to a webhook                                                                   |   ✓   |   ✓   |        |        | `app:audience:manage`          |
 | Team     | See names and roles                                                                                                                                         |   ✓   |   ✓   |   ✓    |   ✓    | `workspace:members:view`       |
 | Team     | See emails and pending invitations                                                                                                                          |   ✓   |   ✓   |        |        | `workspace:members:invite`     |
 | Team     | Invite any role, resend, withdraw, change roles, remove anyone but the owner                                                                                |   ✓   |   ✓   |        |        | `workspace:members:*`          |
@@ -89,7 +89,11 @@ Newsletter sign-up takes (#513), which is kept and shown as answers: the Answers
 one line saying who can, `list_form_answers` refuses them, and a form's
 webhook is set or changed only with `app:audience:manage` (editors build
 the form and its questions with `app:site:edit`). Each answer's email goes
-to the page's admins.
+to the page's admins. On the Answers tab, searching, filtering by section
+or day and paging are `app:audience:view`; **Download CSV** (the route
+`/api/sites/<id>/answers`, 403 `not_allowed` otherwise) and deleting
+answers are `app:audience:manage`. Both are owner and admins today, so
+everyone who sees the list may export and delete it.
 
 ## How the code checks
 

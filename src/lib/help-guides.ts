@@ -8,6 +8,7 @@
  * docs/help/ is missing from this list.
  */
 import aiAgents from '../../docs/help/ai-agents.md';
+import answers from '../../docs/help/answers.md';
 import brand from '../../docs/help/brand.md';
 import editing from '../../docs/help/editing.md';
 import ownDomain from '../../docs/help/own-domain.md';
@@ -34,6 +35,7 @@ const SOURCES = {
   'short-links': shortLinks,
   'own-domain': ownDomain,
   stats,
+  answers,
   'preview-link': previewLink,
   versions,
   // Only where creators can connect agents (agentsOn).
