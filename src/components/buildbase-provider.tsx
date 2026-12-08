@@ -4,6 +4,7 @@ import { ApiVersion, type IWorkspace } from '@buildbase/sdk';
 import { CookieBanner, SaaSOSProvider } from '@buildbase/sdk/react';
 import { captureReferral } from '@buildbase/sdk/tracking';
 import { buildbaseEnvironmentId } from '@levuche/kit';
+import { loadConnectAndInitialize } from '@stripe/connect-js/pure';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { NewRelicUser } from '@/components/new-relic-user';
@@ -104,6 +105,12 @@ export function BuildbaseProvider({ children }: { children: React.ReactNode }) {
       // its own sign-in client, so a tag attached there only loads on
       // app.levuche.com.
       tracking={{}}
+      // Stripe's own set-up, payouts and refund screens inside Buildbase's
+      // seller screens (Start selling and Settings > Selling, #187). The
+      // `pure` entry loads Connect.js from Stripe only when a seller screen
+      // asks for it, so no other screen fetches anything from Stripe. Its
+      // hosts are in the CSP (src/lib/csp.ts, STRIPE_CONNECT).
+      loadConnectAndInitialize={loadConnectAndInitialize}
       // The app shows its own state (the Sign in button turns off, then
       // reads "Signing in…"), so
       // Buildbase's full-screen "Redirecting..." cover stays off.

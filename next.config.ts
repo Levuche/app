@@ -28,8 +28,12 @@ const buildbaseApi = new URL(
  * when a creator adds or changes how they pay.
  */
 const stripe = {
-  script: 'https://js.stripe.com',
-  frame: 'https://js.stripe.com https://hooks.stripe.com',
+  // connect-js.stripe.com: Stripe's own set-up, payouts and refund screens
+  // inside Buildbase's seller screens (Start selling and Settings > Selling,
+  // #187), loaded only when one of those opens.
+  script: 'https://js.stripe.com https://connect-js.stripe.com',
+  frame:
+    'https://js.stripe.com https://hooks.stripe.com https://connect-js.stripe.com',
   connect: 'https://api.stripe.com',
 };
 
