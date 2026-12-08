@@ -16,6 +16,8 @@ import { hasDraftChanges, siteStore } from '@/lib/db';
 import { designTheme, readDesign } from '@/lib/design';
 import { firstSteps } from '@/lib/first-steps';
 import { siteAddress } from '@/lib/handle';
+import { domainStore } from '@/lib/domain-store';
+import { domainState } from '@/lib/domains';
 import { policyCount } from '@/lib/legal';
 import { pauseNotice } from '@/lib/moderation';
 import { aRole, ROLE, ROLE_LETS_YOU } from '@/lib/permissions';
@@ -111,7 +113,11 @@ export default async function SitePage({ params, searchParams }: Props) {
   if (site.status === 'deleted')
     return <DeletedSite site={site} isOwner={isOwner} />;
   const workspaceId = site.workspaceId;
-  const address = siteAddress(site.handle);
+  // Its own domain, once it shows the page, is its link (#591).
+  const domain = await domainStore(await database(), site.id).get();
+  const domainNow = domain ? domainState(domain) : null;
+  const address =
+    domain && domainNow === 'live' ? domain.hostname : siteAddress(site.handle);
   const status = SITE_STATUS[site.status];
   const paused =
     site.status === 'paused'
@@ -348,6 +354,18 @@ export default async function SitePage({ params, searchParams }: Props) {
                 )}
               </p>
               <p className="text-lv-text-2 m-0">{status.detail}</p>
+              {domain && domainNow === 'lapsed' ? (
+                <p className="m-0" data-domain-lapsed>
+                  Your domain year ended, so {domain.hostname} sends visitors to
+                  this link.{' '}
+                  <Link
+                    href={`/sites/${workspaceId}/domain`}
+                    className="font-semibold underline"
+                  >
+                    Renew your domain
+                  </Link>
+                </p>
+              ) : null}
               <CopyAddress
                 address={address}
                 share={live ? (next ? 'outline' : 'primary') : undefined}

@@ -12,6 +12,7 @@ import '../../src/test/load-ui.ts';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from '../../src/lib/db.ts';
+import { domainStore } from '../../src/lib/domain-store.ts';
 import { policyStore } from '../../src/lib/policy-store.ts';
 import { shortLinkStore } from '../../src/lib/short-link-store.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
@@ -997,6 +998,76 @@ test('an old handle sends visitors to the same page at the new one, then is free
   const freed = await get('https://first-name.levuche.page/');
   assert.equal(freed.status, 404);
   assert.equal(await freed.text(), 'missing free');
+});
+
+test('an own domain shows the page while paid and ready, else sends visitors on', async () => {
+  const { site } = await liveSite('ws-domain', 'own-domain');
+  const domains = domainStore(env.DB, site.id);
+  const year = new Date(Date.now() + 86_400_000 * 300).toISOString();
+  assert.equal(
+    await domains.connect('www.own-example.com', 'c'.repeat(24), year),
+    true
+  );
+  // Another page can't take the same domain.
+  const other = await liveSite('ws-domain-2', 'own-domain-2');
+  assert.equal(
+    await domainStore(env.DB, other.site.id).connect(
+      'www.own-example.com',
+      'd'.repeat(24),
+      year
+    ),
+    'taken'
+  );
+
+  // Not ready yet: the domain sends visitors on, the handle shows the page.
+  const early = await get('https://www.own-example.com/about?ref=ig');
+  assert.equal(early.status, 302);
+  assert.equal(
+    early.headers.get('Location'),
+    'https://own-domain.levuche.page/about?ref=ig'
+  );
+  assert.equal((await get('https://own-domain.levuche.page/')).status, 200);
+
+  // Ready and paid: the domain shows the page, the handle sends visitors there.
+  await domains.verified();
+  await domains.cloudflare({
+    id: 'cf1',
+    status: 'active',
+    sslStatus: 'active',
+    problem: null,
+  });
+  const shown = await get('https://www.own-example.com/');
+  assert.equal(shown.status, 200);
+  assert.match(await shown.text(), /^page own-domain\//);
+  const sent = await get('https://own-domain.levuche.page/?ref=bio');
+  assert.equal(sent.status, 301);
+  assert.equal(
+    sent.headers.get('Location'),
+    'https://www.own-example.com/?ref=bio'
+  );
+  assert.equal(sent.headers.get('Cache-Control'), 'public, max-age=3600');
+  // Its sitemap and robots name the domain.
+  assert.match(
+    await (await get('https://www.own-example.com/robots.txt')).text(),
+    /www\.own-example\.com/
+  );
+
+  // The year ends: the domain stays and sends visitors to levuche.page.
+  await env.DB.prepare(
+    `UPDATE site_domains SET paid_until = '2000-01-01T00:00:00.000Z' WHERE site_id = ?1`
+  )
+    .bind(site.id)
+    .run();
+  const lapsed = await get('https://www.own-example.com/shop');
+  assert.equal(lapsed.status, 302);
+  assert.equal(
+    lapsed.headers.get('Location'),
+    'https://own-domain.levuche.page/shop'
+  );
+  assert.equal((await get('https://own-domain.levuche.page/')).status, 200);
+
+  // A host nobody connected is no page.
+  assert.equal((await get('https://nobody-example.org/')).status, 404);
 });
 
 test('a short link sends the visitor straight on, tagged, and counts it', async () => {

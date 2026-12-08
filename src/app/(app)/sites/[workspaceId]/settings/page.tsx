@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { TrackedSubmit } from '@/components/tracked-submit';
 import { TrackOutcome } from '@/components/track-outcome';
 import { colorHex, isSafeHref, SCHEME_COLORS } from '@levuche/ui';
@@ -11,6 +12,8 @@ import { buttonClasses } from '@/lib/button';
 import { HOLD_DAYS, siteStore } from '@/lib/db';
 import { footerSummary, readFooter } from '@/lib/footer';
 import { siteAddress } from '@/lib/handle';
+import { domainStore } from '@/lib/domain-store';
+import { domainState } from '@/lib/domains';
 import { aRole, ROLES_IN_A_LINE } from '@/lib/permissions';
 import { LEGAL_HINTS, LEGAL_KINDS, LEGAL_LABELS, readLegal } from '@/lib/legal';
 import { packOutcome, PACKS, packsShown } from '@/lib/packs';
@@ -78,6 +81,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** The rows a link can open, and the parts of More that open More. */
 type Row =
   | 'name'
+  | 'domain'
   | 'sharing'
   | 'links'
   | 'bio-links'
@@ -172,6 +176,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     held,
     offers,
     storedLook,
+    domain,
   ] = await Promise.all([
     home ? store.blocks(home.id) : [],
     store.legal(site.id),
@@ -183,6 +188,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     store.heldHandles(site.id),
     pricesWanted ? listAddOns(workspaceId) : null,
     store.sharingLook(site.id),
+    domainStore(await database(), site.id).get(),
   ]);
   const packList = packsShown(packs, offers);
   const editable = can(SITE_EDIT);
@@ -310,6 +316,36 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               admin={can(SITE_MANAGE) && site.status !== 'paused'}
             />
             <Allowed access={access} action="manage" />
+          </SettingRow>
+
+          <SettingRow
+            id="domain"
+            title="Your own domain"
+            value={
+              domain
+                ? `${domain.hostname}, ${
+                    {
+                      checking: 'setting up',
+                      pointing: 'setting up',
+                      live: 'live',
+                      lapsed: 'year ended',
+                    }[domainState(domain)]
+                  }`
+                : 'Not set up'
+            }
+            open={open('domain')}
+          >
+            <p className="m-0">
+              Show your page at a domain you own, such as www.yourname.com, as a
+              yearly extra. Your levuche.page link keeps working and sends
+              visitors there.
+            </p>
+            <Link
+              href={`/sites/${workspaceId}/domain`}
+              className={buttonClasses('outline', 'self-start')}
+            >
+              {domain ? 'Manage your domain' : 'Set up your domain'}
+            </Link>
           </SettingRow>
 
           <SettingRow

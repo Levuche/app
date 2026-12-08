@@ -18,6 +18,7 @@ const GUIDES = [
   'Publishing your page',
   'Your policies',
   'Short links and QR codes',
+  'Your own domain',
   'Stats',
   'Sharing a preview link',
   'Versions of your page',
