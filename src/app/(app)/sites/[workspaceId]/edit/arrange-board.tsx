@@ -2,6 +2,7 @@
 
 import {
   type BlockKind,
+  type BlockSize,
   fitLayout,
   limitsFor,
   type PageLayouts,
@@ -22,17 +23,37 @@ import {
   placeSection,
   placeWords,
   samePlaces,
+  type TileSize,
+  tileSizes,
 } from '@/lib/arrange';
 import { buttonClasses } from '@/lib/button';
-import { besideLayouts } from '@/lib/page-layout';
+import {
+  besideLayouts,
+  DESKTOP_PAGE_WIDTH,
+  profileOnTop,
+} from '@/lib/page-layout';
 
 /** A section as the board shows it. */
 export interface ArrangeSection {
   id: string;
   kind: BlockKind;
   side?: boolean;
+  /** Its own sizes over its kind's, in the form its settings pick (blockGridSize). */
+  size?: Partial<BlockSize>;
+  /** The kind of section, as "Social card". */
   name: string;
+  /** What this one holds, as "YouTube · @handle", to tell it from the next (#531). */
+  holds?: string;
+  /** A picture it already shows, drawn small. */
+  picture?: string;
 }
+
+const SIZE_NAMES: Record<TileSize, string> = {
+  small: 'Small',
+  wide: 'Wide',
+  tall: 'Tall',
+  large: 'Large',
+};
 
 const SCREEN_NAMES: Record<ArrangeScreen, string> = {
   phone: 'Phone',
@@ -63,7 +84,12 @@ export function placesOn(
   layouts: PageLayouts,
   screen: ArrangeScreen
 ): Place[] {
-  const specs = sections.map(({ id, kind, side }) => ({ i: id, kind, side }));
+  const specs = sections.map(({ id, kind, side, size }) => ({
+    i: id,
+    kind,
+    side,
+    size,
+  }));
   const saved = layouts[screen];
   return saved
     ? fitLayout(saved, specs, screen)
@@ -103,7 +129,11 @@ export function placeAdded(
     const usual = places.find((item) => item.i === section.id);
     if (!usual) continue;
     const original = copy && places.find((item) => item.i === after);
-    const { minW, maxW, minH, maxH } = limitsFor(section.kind, screen);
+    const { minW, maxW, minH, maxH } = limitsFor(
+      section.kind,
+      screen,
+      section.size
+    );
     const size = original
       ? {
           w: Math.min(Math.max(original.w, minW), maxW),
@@ -141,6 +171,7 @@ export function ArrangeBoard({
   onScreen,
   onChange,
   onDone,
+  pageWidth,
 }: {
   sections: readonly ArrangeSection[];
   layouts: PageLayouts;
@@ -148,6 +179,8 @@ export function ArrangeBoard({
   onScreen: (screen: ArrangeScreen) => void;
   onChange: (screen: ArrangeScreen, places: Place[] | null) => void;
   onDone: () => void;
+  /** The page's width in px (Design), to say when a computer's arrangement can't show. */
+  pageWidth?: number;
 }) {
   const id = useId();
   const board = useRef<HTMLDivElement>(null);
@@ -167,8 +200,8 @@ export function ArrangeBoard({
   const places = dragged ?? placesOn(sections, layouts, screen);
   const named = new Map(sections.map((section) => [section.id, section]));
   const limits = (sectionId: string) => {
-    const kind = named.get(sectionId)?.kind ?? 'card';
-    return limitsFor(kind, screen);
+    const section = named.get(sectionId);
+    return limitsFor(section?.kind ?? 'card', screen, section?.size);
   };
   const steps = history[screen];
 
@@ -277,6 +310,63 @@ export function ArrangeBoard({
     setDragged(null);
   };
 
+  /**
+   * The profile above the rest, centred (#534), on a tablet and a computer
+   * at once: a phone already shows it first, full width. Each screen keeps
+   * its own undo.
+   */
+  const specs = sections.map(({ id: i, kind, side, size }) => ({
+    i,
+    kind,
+    side,
+    size,
+  }));
+  const hasProfile = sections.some(
+    (section) => section.side ?? section.kind === 'profile'
+  );
+  const onTop = () => {
+    let changed = false;
+    for (const on of ['tablet', 'desktop'] as const) {
+      const next = profileOnTop(specs, on);
+      const was = placesOn(sections, layouts, on);
+      if (samePlaces(next, was)) continue;
+      changed = true;
+      const before = layouts[on] ? (layouts[on] as Place[]) : null;
+      setHistory((old) => ({
+        ...old,
+        [on]: { back: [...old[on].back, before], on: [] },
+      }));
+      onChange(on, next);
+    }
+    setSaid(
+      changed
+        ? 'Your profile is on top, on a tablet and a computer.'
+        : 'Your profile is already on top.'
+    );
+  };
+  // A page narrower than the computer's layout needs never shows it.
+  const tooNarrow =
+    screen === 'desktop' &&
+    pageWidth !== undefined &&
+    pageWidth < DESKTOP_PAGE_WIDTH;
+
+  // The sizes the section last chosen can take with one press (#532).
+  const picked = chosen ? places.find((item) => item.i === chosen) : undefined;
+  const pickedName = chosen
+    ? (named.get(chosen)?.holds ?? named.get(chosen)?.name)
+    : undefined;
+  const sizes = chosen && picked ? tileSizes(screen, limits(chosen)) : [];
+  const resize = (to: { size: TileSize; w: number; h: number }) => {
+    if (!chosen) return;
+    const next = placeSection(
+      places,
+      chosen,
+      { w: to.w, h: to.h },
+      limits(chosen)
+    );
+    if (keep(next)) tell(chosen, next);
+  };
+
   const rows = Math.max(
     8,
     places.reduce((bottom, item) => Math.max(bottom, item.y + item.h), 0) + 2
@@ -335,6 +425,16 @@ export function ArrangeBoard({
         >
           Start over
         </button>
+        {hasProfile ? (
+          <button
+            type="button"
+            data-arrange-on-top
+            className={buttonClasses('quiet', 'px-3')}
+            onClick={onTop}
+          >
+            Profile on top
+          </button>
+        ) : null}
         <button
           type="button"
           className={buttonClasses('primary', 'ml-auto')}
@@ -346,8 +446,47 @@ export function ArrangeBoard({
       <p id={`${id}-how`} className="text-lv-text-2 text-small m-0">
         Drag a section to move it, or its corner to resize it. With the
         keyboard, the arrow keys move the section you’re on, and Shift with them
-        resizes it. Each screen keeps its own arrangement.
+        resizes it. Choose a section to give it a size with one press. Each
+        screen keeps its own arrangement.
       </p>
+      {tooNarrow ? (
+        <p
+          data-arrange-narrow
+          className="border-lv-border bg-lv-card rounded-tile text-small text-lv-text m-0 border-2 p-3"
+        >
+          Visitors on a computer will see your Tablet arrangement, not this one:
+          your page is {pageWidth} px wide, and a computer’s arrangement needs{' '}
+          {DESKTOP_PAGE_WIDTH} px. Make it wider under Design, Page width, or
+          arrange for Tablet.
+        </p>
+      ) : null}
+      {picked && sizes.length > 0 ? (
+        <div
+          role="group"
+          aria-label={`Size of ${pickedName}`}
+          data-arrange-sizes
+          className="flex flex-wrap items-center gap-2"
+        >
+          <span aria-hidden className="text-small text-lv-text-2">
+            Size of <span className="font-semibold">{pickedName}</span>
+          </span>
+          {sizes.map((one) => (
+            <button
+              key={one.size}
+              type="button"
+              data-arrange-size={one.size}
+              aria-pressed={picked.w === one.w && picked.h === one.h}
+              className={buttonClasses(
+                picked.w === one.w && picked.h === one.h ? 'primary' : 'quiet',
+                'px-3'
+              )}
+              onClick={() => resize(one)}
+            >
+              {SIZE_NAMES[one.size]}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div
         ref={board}
         data-arrange-board
@@ -374,7 +513,7 @@ export function ArrangeBoard({
                 type="button"
                 data-arrange-section={section.id}
                 aria-describedby={`${id}-how`}
-                data-place={placeWords(section.name, place)}
+                data-arrange-place={placeWords(section.name, place)}
                 className={`bg-lv-card text-lv-text rounded-tile flex size-full cursor-grab touch-none flex-col items-start justify-start gap-0.5 overflow-hidden border-2 p-2 text-start select-none focus-visible:outline-2 focus-visible:outline-offset-2 active:cursor-grabbing ${
                   active ? 'border-lv-primary' : 'border-lv-border'
                 }`}
@@ -385,12 +524,43 @@ export function ArrangeBoard({
                 onPointerUp={end}
                 onPointerCancel={end}
               >
-                {/* Named by what it shows: the name, then where it is
-                    in words for screen readers, which the size stands for. */}
-                <span className="text-small max-w-full truncate font-semibold">
-                  {section.name}
-                  <span className="sr-only">
-                    {placeWords(section.name, place).slice(section.name.length)}
+                {/* What it holds, so one tile is told from the next (#531),
+                    then its kind and, for screen readers, where it is,
+                    which the size stands for. */}
+                <span className="flex w-full min-w-0 items-center gap-2">
+                  {section.picture ? (
+                    // Decoration: the words beside it say what this is.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={section.picture}
+                      alt=""
+                      data-arrange-picture
+                      draggable={false}
+                      className="rounded-tile size-7 flex-none object-cover"
+                    />
+                  ) : null}
+                  <span className="flex min-w-0 flex-col">
+                    {section.holds ? (
+                      <span
+                        data-arrange-holds
+                        className="text-small max-w-full truncate font-semibold"
+                      >
+                        {section.holds}
+                        <span className="sr-only">, </span>
+                      </span>
+                    ) : null}
+                    <span
+                      className={`text-small max-w-full truncate ${
+                        section.holds ? 'text-lv-text-2' : 'font-semibold'
+                      }`}
+                    >
+                      {section.name}
+                      <span className="sr-only">
+                        {placeWords(section.name, place).slice(
+                          section.name.length
+                        )}
+                      </span>
+                    </span>
                   </span>
                 </span>
                 <span aria-hidden className="text-lv-text-2 text-small">

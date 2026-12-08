@@ -116,6 +116,11 @@ test('a creator fills in their links and sees them in the preview', async ({
 
   // Fill in a link: it shows in the preview and saves by itself.
   await page.getByRole('button', { name: 'Links', exact: true }).click();
+  // The section's own help is its page in the gallery, in a new tab (#470).
+  const help = page.locator('[data-section-help="link-list"]');
+  await expect(help).toHaveText('Help with this section');
+  await expect(help).toHaveAttribute('href', /\/components\/link-list$/);
+  await expect(help).toHaveAttribute('target', '_blank');
   await page.getByRole('button', { name: 'Add link', exact: true }).click();
   await page.getByLabel(/^Title/).fill('Order a cake');
   await page.getByLabel(/^Address/).fill('https://example.com/cakes');
@@ -148,7 +153,7 @@ test('a creator fills in their links and sees them in the preview', async ({
   );
 });
 
-test('a page started from an example opens with its sections and none of its words', async ({
+test('a page started from an example is a copy of it, sample words and all (#582)', async ({
   page,
 }) => {
   await signInAs(page, newCreator());
@@ -157,8 +162,12 @@ test('a page started from an example opens with its sections and none of its wor
   await expect(
     page.getByRole('heading', { name: 'Starting from Maths Made Kind' })
   ).toBeVisible();
-  // The example decides the sections, so no starting layout is offered.
+  // The example decides the sections, so no starting layout is offered;
+  // it asks for a copy or its look only, a copy picked.
   await expect(page.locator('[data-starting-layouts]')).toHaveCount(0);
+  await expect(
+    page.getByRole('radio', { name: 'A copy of the example' })
+  ).toBeChecked();
   await expectNoA11yViolations(page);
   await page.getByLabel('Page name').fill('Priya tutors');
   await page.getByLabel('Address').fill(newHandle());
@@ -177,10 +186,33 @@ test('a page started from an example opens with its sections and none of its wor
     'social-icons',
   ]);
   const preview = page.locator('[data-preview-screen]');
-  await expect(preview.locator('[data-block="creator-header"]')).toContainText(
-    'Priya tutors'
-  );
+  const header = preview.locator('[data-block="creator-header"]');
+  await expect(header).toContainText('Priya tutors');
+  await expect(header).toContainText('think they hate maths');
+  await expect(preview).toContainText('Work with me');
+  await expect(preview).toContainText('Do you offer group rates?');
   await expect(preview).not.toContainText('Maths Made Kind');
+});
+
+test('a page can take an example’s look only, with the usual sections (#582)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  await page.goto('/new?example=coaching/maths-made-kind');
+  await page.getByText('Its look only', { exact: true }).click();
+  await page.getByLabel('Page name').fill('Priya looks');
+  await page.getByLabel('Address').fill(newHandle());
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await page.goto(page.url().replace(/\/brand\?start=1$/, '/edit'));
+  expect(await blockList(page)).toEqual([
+    'creator-header',
+    'social-icons',
+    'link-list',
+  ]);
+  await expect(page.locator('[data-preview-screen]')).not.toContainText(
+    'Work with me'
+  );
 });
 
 test('an unknown example starts the usual way', async ({ page }) => {
@@ -229,7 +261,7 @@ test('a new page offers examples under the form, and one starts the page', async
   await expect(picker).toHaveCount(0);
 });
 
-test('the overview shows ideas, and adds one’s sections only when asked', async ({
+test('the overview shows ideas, and applies one only the way they pick (#581)', async ({
   page,
 }) => {
   await signInAs(page, newCreator());
@@ -238,43 +270,75 @@ test('the overview shows ideas, and adds one’s sections only when asked', asyn
   await expect(
     ideas.getByRole('heading', { name: 'Ideas for your page' })
   ).toBeVisible();
-  await expect(ideas.getByRole('listitem').getByRole('button')).toHaveCount(3);
-
-  // Looking changes nothing.
-  await ideas.getByRole('listitem').getByRole('button').first().click();
+  const cards = ideas.getByRole('listitem').getByRole('button');
+  await expect(cards).toHaveCount(3);
   const sheet = page.locator('[data-sheet="example-idea"]');
-  await expect(sheet).toBeVisible();
-  await sheet.getByRole('button', { name: 'Use this layout' }).click();
+  const open = async () => {
+    await page.goto(`/sites/${id}`);
+    await cards.first().click();
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: 'Use this example' }).click();
+    await expect(
+      sheet.getByRole('group', { name: 'How do you want to use it?' })
+    ).toBeVisible();
+  };
+
+  // Looking, and asking, changes nothing.
+  await open();
+  await expect(
+    sheet.getByRole('radio', { name: /Replace my page with this example/ })
+  ).toBeChecked();
+  await expectNoA11yViolations(page);
   await sheet.getByRole('button', { name: 'Not now' }).click();
   await expect(
-    sheet.getByRole('button', { name: 'Use this layout' })
+    sheet.getByRole('button', { name: 'Use this example' })
   ).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await page.goto(`/sites/${id}/edit`);
-  expect(await blockList(page)).toEqual([
-    'creator-header',
-    'social-icons',
-    'link-list',
-  ]);
+  const own = ['creator-header', 'social-icons', 'link-list'];
+  expect(await blockList(page)).toEqual(own);
 
-  // Asked twice, it adds the sections, empty, after the page's own.
-  await page.goto(`/sites/${id}`);
-  await ideas.getByRole('listitem').getByRole('button').first().click();
-  await sheet.getByRole('button', { name: 'Use this layout' }).click();
-  await sheet.getByRole('button', { name: 'Add the sections' }).click();
+  // Its look only: the sections stay.
+  await open();
+  await sheet.getByText('Use its look only').click();
+  await sheet.getByRole('button', { name: 'Use its look' }).click();
+  await expect(sheet.getByRole('status')).toContainText(
+    'Your page now has this example’s look.'
+  );
+  await page.goto(`/sites/${id}/edit`);
+  expect(await blockList(page)).toEqual(own);
+
+  // Add its sections: filled in, after the page's own, one header.
+  await open();
+  await sheet.getByText('Add its sections to my page').click();
+  await sheet.getByRole('button', { name: 'Add its sections' }).click();
   const status = sheet.getByRole('status');
   await expect(status).toContainText(/Added \d+ sections/);
   const added = Number(/Added (\d+)/.exec(await status.innerText())![1]);
   await page.goto(`/sites/${id}/edit`);
   const blocks = await blockList(page);
-  expect(blocks.slice(0, 3)).toEqual([
-    'creator-header',
-    'social-icons',
-    'link-list',
-  ]);
+  expect(blocks.slice(0, 3)).toEqual(own);
   expect(blocks).toHaveLength(3 + added);
   expect(blocks.filter((type) => type === 'creator-header')).toHaveLength(1);
+
+  // Replace: the page becomes the example, sample words in, its own name kept.
+  await open();
+  // The sheet's line under its title is the example's tagline.
+  const tagline = (await sheet.locator('p').first().innerText()).trim();
+  await sheet.getByRole('button', { name: 'Replace my page' }).click();
+  await expect(sheet.getByRole('status')).toContainText(
+    /Your page is now a copy of this example, with \d+ sections/
+  );
+  await page.goto(`/sites/${id}/edit`);
+  const replaced = await blockList(page);
+  expect(replaced[0]).toBe('creator-header');
+  expect(replaced).not.toEqual(blocks);
+  const header = page
+    .locator('[data-preview-screen]')
+    .locator('[data-block="creator-header"]');
+  await expect(header).toContainText('Kabir cooks');
+  await expect(header).toContainText(tagline);
 });
 
 test('blocks are added, moved and removed', async ({ page }) => {
@@ -370,9 +434,9 @@ test('the Add sidebar finds sections by group and by search', async ({
   const sections = sheet.locator('[data-section]');
 
   // Every section, under its group's heading, each with room for a picture:
-  // 25 to add and 30 locked in paid packs.
-  await expect(count).toHaveText('55 sections');
-  await expect(sections).toHaveCount(55);
+  // 28 to add and 30 locked in paid packs.
+  await expect(count).toHaveText('58 sections');
+  await expect(sections).toHaveCount(58);
   await expect(sheet.locator('[data-section-locked]')).toHaveCount(30);
   await expect(sheet.getByRole('heading', { name: 'Trust' })).toBeVisible();
   await expect(
@@ -410,7 +474,7 @@ test('the Add sidebar finds sections by group and by search', async ({
     .getByRole('button', { name: 'Add a section', exact: true })
     .click();
   await expect(sheet.getByLabel('Find a section')).toHaveValue('');
-  await expect(count).toHaveText('55 sections');
+  await expect(count).toHaveText('58 sections');
 
   // A locked section says which pack holds it and where to buy it (the
   // stand-in offers every pack, #196), and adds nothing yet.
@@ -1438,6 +1502,40 @@ test('a quote with no name asks for who said it, not for quotes (#294)', async (
   await expect(page.locator('[data-preview-screen]')).toContainText(
     'Add who said it to quote 1 to show this section.'
   );
+});
+
+test('a creator picks even rows for a page of tiles, and the page keeps them', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Tiles page');
+  await page.goto(`/sites/${id}/edit?tab=design`);
+  const rows = page.locator('[data-design-rows]');
+  await expect(
+    rows.getByRole('radio', { name: /^Fit what is in them/ })
+  ).toBeChecked();
+  await rows.getByRole('radio', { name: /^Even, for a page of tiles/ }).check();
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  await seePreview(page);
+  const even = page.locator(
+    '[data-preview-screen] [data-frame="beside"] [data-rows="even"]'
+  );
+  await expect(even).toHaveCount(1);
+  const edit = page
+    .locator('[data-editor-bar]')
+    .getByRole('button', { name: 'Edit', exact: true });
+  if (await edit.isVisible()) await edit.click();
+
+  // Kept through a reload and a new look; fitting rows takes it off.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(rows.getByRole('radio', { name: /^Even/ })).toBeChecked();
+  await rows.getByRole('radio', { name: /^Fit what is in them/ }).check();
+  await saved(page);
+  await seePreview(page);
+  await expect(even).toHaveCount(0);
 });
 
 test('a creator picks how sections appear and what links do under the pointer (C12)', async ({

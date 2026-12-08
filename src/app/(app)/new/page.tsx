@@ -3,8 +3,11 @@ import { GuideLink } from '@/components/guide-link';
 import { requireUser } from '@/lib/buildbase';
 import { exampleFrom } from '@/lib/example-start';
 import { isHandle } from '@/lib/handle';
+import { inspiredSource, inspiredStartFrom, likeFrom } from '@/lib/inspired';
+import { database } from '@/lib/sites';
 import { ExampleChoice } from './example-choice';
 import { ExamplePicker } from './example-picker';
+import { InspiredChoice } from './inspired-choice';
 import { NewSiteForm } from './new-site-form';
 
 export const metadata: Metadata = { title: 'New page' };
@@ -12,19 +15,35 @@ export const metadata: Metadata = { title: 'New page' };
 interface Props {
   /**
    * ?handle=, from "Make it yours" on a free levuche.page address, and
-   * ?example=<category>/<slug>, from an example page on levuche.com (#171).
+   * ?example=<category>/<slug>, from an example page on levuche.com (#171),
+   * and ?like=<handle> (with ?name=), from a live page's "Get your own
+   * page" badge and the public "Inspired by" screen (#8).
    */
   searchParams: Promise<{
     handle?: string | string[];
     example?: string | string[];
+    like?: string | string[];
+    name?: string | string[];
+    look?: string | string[];
   }>;
 }
 
 export default async function NewSite({ searchParams }: Props) {
   await requireUser();
-  const { handle: asked, example: picked } = await searchParams;
+  const {
+    handle: asked,
+    example: picked,
+    like,
+    name,
+    look,
+  } = await searchParams;
   const wanted = (typeof asked === 'string' ? asked : '').trim().toLowerCase();
   const example = exampleFrom(picked);
+  // A page's look, only when there's no example, and only a live page.
+  const liked = example ? undefined : likeFrom(like);
+  const source = liked ? await inspiredSource(await database(), liked) : null;
+  const typedName =
+    typeof name === 'string' ? name.trim().slice(0, 60) : undefined;
 
   return (
     <main className="px-gutter max-w-form py-page mx-auto flex w-full flex-1 flex-col gap-6">
@@ -39,12 +58,16 @@ export default async function NewSite({ searchParams }: Props) {
         </p>
       </div>
       {example && <ExampleChoice example={example} />}
+      {source && <InspiredChoice source={source} />}
       <NewSiteForm
         handle={isHandle(wanted) ? wanted : ''}
+        name={typedName}
+        like={source?.handle}
+        likeStart={inspiredStartFrom(look)}
         example={example ? `${example.category}/${example.slug}` : undefined}
         exampleCategory={example?.category}
       />
-      {example ? null : (
+      {example || source ? null : (
         <ExamplePicker handle={isHandle(wanted) ? wanted : undefined} />
       )}
       <GuideLink guide="sites" className="-ms-4 self-start" />

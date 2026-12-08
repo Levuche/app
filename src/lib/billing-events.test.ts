@@ -23,6 +23,7 @@ import {
   featureOf,
   handleBuildbaseWebhook,
   holdWords,
+  OUTCOME_WORDS,
   readEvent,
   type Takedown,
 } from './billing-events.ts';
@@ -335,6 +336,25 @@ test('addon.expired for the page holds an offline page down', async () => {
   );
 });
 
+test('the no-badge add-on ending shows the badge again, at once (#8)', async () => {
+  const { store, site } = await liveSite('ws-bill-badge', 'bill-badge');
+  assert.equal(await store.setShowBadge(site.id, false), true);
+  const d = delivery('addon.expired', {
+    workspaceId: 'ws-bill-badge',
+    grantId: 'g-badge',
+    itemSlug: 'no-badge',
+    offerSlug: 'some-yearly-offer',
+    expiredAt: new Date().toISOString(),
+  });
+  const answer = await send(d, { catalog: async () => null });
+  assert.equal(answer.body.outcome, 'badge-back');
+  const after = (await store.get(site.id))!;
+  assert.equal(after.showBadge, true);
+  // The page itself is untouched.
+  assert.equal(after.status, 'live');
+  assert.equal(OUTCOME_WORDS['badge-back'], 'The page shows the badge again');
+});
+
 test('a pack revoke leaves the page live and is logged as pack-locked', async () => {
   const { site } = await liveSite('ws-bill-pack', 'bill-pack');
   const d = delivery('addon.revoked', {
@@ -586,6 +606,30 @@ test('taking a live page offline emails its owner once, with the event’s key',
   );
   assert.equal(again.body.duplicate, true);
   assert.equal(bb.sends.length, 1);
+});
+
+test('the takedown email goes to the owner and each admin, never an editor (#443)', async () => {
+  await liveSite('ws-mail-team', 'mail-team');
+  const bb = fakeBuildbase(() =>
+    Response.json({
+      createdBy: { _id: 'u-owner', email: 'owner@example.com' },
+      users: [
+        { _id: 'u-owner', email: 'owner@example.com', role: 'admin' },
+        { _id: 'u-ad', email: 'admin@example.com', role: 'admin' },
+        { _id: 'u-ed', email: 'editor@example.com', role: 'editor' },
+        { _id: 'u-vi', email: 'viewer@example.com', role: 'viewer' },
+      ],
+    })
+  );
+  const d = refunded('ws-mail-team');
+  await quietly(() => send(d, { onTakenOffline: emailing(bb.fetchFn) }));
+  assert.deepEqual(
+    bb.sends.map((one) => [one.key, (one.body.to as { email: string }).email]),
+    [
+      [offlineEmailKey(d.id), 'owner@example.com'],
+      [`${offlineEmailKey(d.id)}-1`, 'admin@example.com'],
+    ]
+  );
 });
 
 test('no email for a page that wasn’t live, a kept or ignored event, or a pack', async () => {

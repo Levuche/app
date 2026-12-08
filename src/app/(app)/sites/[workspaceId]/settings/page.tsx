@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { TrackedSubmit } from '@/components/tracked-submit';
 import { TrackOutcome } from '@/components/track-outcome';
 import { colorHex, isSafeHref, SCHEME_COLORS } from '@levuche/ui';
@@ -11,8 +12,11 @@ import { buttonClasses } from '@/lib/button';
 import { HOLD_DAYS, siteStore } from '@/lib/db';
 import { footerSummary, readFooter } from '@/lib/footer';
 import { siteAddress } from '@/lib/handle';
+import { domainStore } from '@/lib/domain-store';
+import { domainState } from '@/lib/domains';
 import { aRole, ROLES_IN_A_LINE } from '@/lib/permissions';
 import { LEGAL_HINTS, LEGAL_KINDS, LEGAL_LABELS, readLegal } from '@/lib/legal';
+import { badgeOutcome, badgeShown } from '@/lib/badge';
 import { packOutcome, PACKS, packsShown } from '@/lib/packs';
 import { MAX_POLICIES, policyState } from '@/lib/policies';
 import { policyStore } from '@/lib/policy-store';
@@ -40,6 +44,7 @@ import { qrDataAddress } from '@/lib/qr-codes';
 import { setSiteOffline } from '../actions';
 import { ChangeHandle } from '../change-handle';
 import { DeleteSite } from '../delete-site';
+import { BadgeSetting } from '../badge-setting';
 import { FooterSettings } from '../footer-settings';
 import { LeavePage } from '../leave-page';
 import {
@@ -78,6 +83,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** The rows a link can open, and the parts of More that open More. */
 type Row =
   | 'name'
+  | 'domain'
   | 'sharing'
   | 'links'
   | 'bio-links'
@@ -151,6 +157,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     allows,
     paid,
     packs,
+    noBadge,
     memberNames,
     ownerName,
     who,
@@ -160,7 +167,8 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   // Prices only for packs the page can still buy; none when what it owns
   // can't be read (fail closed).
   const pricesWanted =
-    packs.known && PACKS.some((pack) => !packs.owned.has(pack));
+    (packs.known && PACKS.some((pack) => !packs.owned.has(pack))) ||
+    noBadge !== null;
   const [
     blocks,
     legal,
@@ -172,6 +180,8 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     held,
     offers,
     storedLook,
+    domain,
+    inspired,
   ] = await Promise.all([
     home ? store.blocks(home.id) : [],
     store.legal(site.id),
@@ -183,8 +193,11 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     store.heldHandles(site.id),
     pricesWanted ? listAddOns(workspaceId) : null,
     store.sharingLook(site.id),
+    domainStore(await database(), site.id).get(),
+    store.inspiredCount(site.id),
   ]);
   const packList = packsShown(packs, offers);
+  const badge = badgeShown(noBadge, offers);
   const editable = can(SITE_EDIT);
   const address = siteAddress(site.handle);
   const saved = readLegal(legal, isSafeHref);
@@ -251,6 +264,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   const open = (row: Row) =>
     asked === row || (row === 'more' && IN_MORE.includes(asked));
   const said =
+    badgeOutcome(first(query.done), noBadge, first(query.why)) ??
     packOutcome(
       first(query.done),
       first(query.pack),
@@ -310,6 +324,36 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               admin={can(SITE_MANAGE) && site.status !== 'paused'}
             />
             <Allowed access={access} action="manage" />
+          </SettingRow>
+
+          <SettingRow
+            id="domain"
+            title="Your own domain"
+            value={
+              domain
+                ? `${domain.hostname}, ${
+                    {
+                      checking: 'setting up',
+                      pointing: 'setting up',
+                      live: 'live',
+                      lapsed: 'year ended',
+                    }[domainState(domain)]
+                  }`
+                : 'Not set up'
+            }
+            open={open('domain')}
+          >
+            <p className="m-0">
+              Show your page at a domain you own, such as www.yourname.com, as a
+              yearly extra. Your levuche.page link keeps working and sends
+              visitors there.
+            </p>
+            <Link
+              href={`/sites/${workspaceId}/domain`}
+              className={buttonClasses('outline', 'self-start')}
+            >
+              {domain ? 'Manage your domain' : 'Set up your domain'}
+            </Link>
           </SettingRow>
 
           <SettingRow
@@ -393,7 +437,11 @@ export default async function SettingsPage({ params, searchParams }: Props) {
           <SettingRow
             id="footer"
             title="Footer"
-            value={footerSummary(footer)}
+            value={
+              site.showBadge
+                ? footerSummary(footer)
+                : `${footerSummary(footer)}, no badge`
+            }
             open={open('footer')}
           >
             <p className="m-0">
@@ -405,6 +453,14 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               workspaceId={workspaceId}
               editable={editable}
               footer={footer}
+            />
+            <BadgeSetting
+              workspaceId={workspaceId}
+              editable={editable}
+              showBadge={site.showBadge}
+              shown={badge}
+              canBuy={allows('buy')}
+              inspired={inspired}
             />
           </SettingRow>
 

@@ -1,8 +1,9 @@
 // One email through Buildbase's transactional email API
 // (POST /api/v1/server/emails/send), with the org API key in the Worker
 // secret BUILDBASE_API_TOKEN, whose API role may create `emails_api_sends`
-// (docs/DEPLOY.md). Used by the team's report alert (./report-alert.ts) and
-// the creator's billing email (./billing-email.ts). Never throws: whatever
+// (docs/DEPLOY.md). Used by the team's report alert (./report-alert.ts),
+// the creator's billing email (./billing-email.ts) and the own-domain
+// reminders (./domain-reminders.ts). Never throws: whatever
 // the email is about is already saved before it runs, and a failed send
 // only logs a label and Buildbase's status, never the address or the text.
 import { buildbase } from './buildbase-config.ts';
@@ -28,14 +29,28 @@ export function emailConfig(
   return { serverUrl: serverUrl.replace(/\/+$/, ''), token };
 }
 
-export interface Email {
+/** A plain-text email written by the app. */
+export interface TextEmail {
   to: string;
   subject: string;
   text: string;
 }
 
 /**
- * Sends one plain-text email. `key` (Buildbase's idempotency key) makes a
+ * An email from one of Levuche's Buildbase templates (Emails > Templates),
+ * with its merge tags in `data`. The template's id differs between dev and
+ * production, so it comes from the Worker's settings, never the code.
+ */
+export interface TemplateEmail {
+  to: string;
+  templateId: string;
+  data: Record<string, string>;
+}
+
+export type Email = TextEmail | TemplateEmail;
+
+/**
+ * Sends one email, plain text or from a template. `key` (Buildbase's idempotency key) makes a
  * retry of the same email within 24 hours send nothing twice. `label` names
  * the failure in the logs. False when Buildbase refused it (such as
  * RECIPIENT_SUPPRESSED 422 or SEND_LIMIT_REACHED 429) or couldn't be
@@ -58,11 +73,19 @@ export async function sendTransactionalEmail(
           'content-type': 'application/json',
           'idempotency-key': key,
         },
-        body: JSON.stringify({
-          to: { email: email.to },
-          subject: email.subject,
-          text: email.text,
-        }),
+        body: JSON.stringify(
+          'templateId' in email
+            ? {
+                to: { email: email.to },
+                templateId: email.templateId,
+                data: email.data,
+              }
+            : {
+                to: { email: email.to },
+                subject: email.subject,
+                text: email.text,
+              }
+        ),
         signal: AbortSignal.timeout(10_000),
       }
     );

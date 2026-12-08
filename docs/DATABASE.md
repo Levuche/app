@@ -43,6 +43,8 @@ for a site's own policy links (`sites.legal`, #10), and
 `status_before_delete` and `purged_at`, #26), `0009_policies.sql`
 for the policies a creator writes in Levuche, with versions (#10),
 `0010_short_links.sql` for short links under a site's address (#30),
+`0027_site_domains.sql` for a page's own domain (`site_domains`, #591;
+it also rebuilds `billing_events` to allow the outcome `domain-lapsed`),
 `0011_report_alerts.sql` for the team's one email per reported site a day,
 `0012_agent_revocations.sql` for AI agents a creator disconnected and
 `0013_agent_changes.sql` for what AI agents changed in a draft, for the
@@ -62,11 +64,22 @@ colour and icon (`sites.share_picture`, `bar_color`, `site_icon`, part of
 the draft, [SITES.md](SITES.md#sharing-and-search)), and
 `0024_page_stats_daily.sql` for page stats' daily totals (#460,
 [ANALYTICS.md](ANALYTICS.md) section 7), and `0025_draft_saves.sql` for
-who last saved each part of a draft (#437, [ROLES.md](ROLES.md)):
+who last saved each part of a draft (#437, [ROLES.md](ROLES.md)), and
+`0026_showcases.sql` for showcase pages and their share links (#565,
+[SITES.md](SITES.md#showcase-pages)), and `0028_showcase_claims.sql` for
+claims and removed showcases (#566, #569), and `0029_page_badge.sql` for the
+"Get your own page" badge switch (`sites.show_badge`, applies at once,
+#8) and the billing log's `badge-back` outcome, and
+`0030_showcase_claim_history.sql` so a claim keeps who the page was made
+for and by, and `0032_inspired_by.sql` for `sites.inspired_by`, the live
+page a new page came from through its badge (#8; read only as a count,
+`inspiredCount`):
 
 | Table                | One row per                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `sites`              | creator site (one per Buildbase workspace): status, live version, its policy links                                                                       |
+| `showcase_links`     | share link of a showcase page (#565): the token's SHA-256 only, who made it, when it ends (24 hours)                                                     |
+| `showcase_claims`    | claim of a showcase page (#566): who, their new workspace, the team's old one, 'paying', 'claimed' or 'lost' (paid too late: refund it)                  |
 | `handles`            | name on levuche.page: a site's current one, an old one held for a while, or reserved                                                                     |
 | `pages`              | page of a site's draft: address, title, order, home, hidden, removed at next publish                                                                     |
 | `blocks`             | block on a page: its @levuche/ui type, settings and reading order                                                                                        |

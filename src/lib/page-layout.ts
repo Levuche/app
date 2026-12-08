@@ -8,9 +8,13 @@
  * for a screen, that one is used instead.
  */
 import {
+  GRID_BREAKPOINTS,
   GRID_COLUMNS,
   GRID_SCREENS,
   defaultLayout,
+  fitLayout,
+  limitsFor,
+  type GridScreen,
   type GridBlockSpec,
   type GridLayout,
   type PageLayouts,
@@ -95,3 +99,67 @@ export function besideLayouts(
   }
   return layouts;
 }
+
+/**
+ * An arrangement with the profile above the rest, centred, instead of in a
+ * column beside it (#534): each side block as wide as its kind allows (an
+ * even number of columns, so it sits in the middle), one under the other,
+ * then every other block in the grid's own starting arrangement below. For
+ * the Arrange board's "Profile on top"; saved like any arrangement.
+ */
+export function profileOnTop(
+  blocks: GridBlockSpec[],
+  screen: GridScreen
+): GridLayout {
+  const side = blocks.filter(isSideBlock);
+  const main = blocks.filter((block) => !isSideBlock(block));
+  const usual = defaultLayout(blocks, screen);
+  const top: GridLayout = [];
+  let row = 0;
+  for (const block of side) {
+    const { minW, maxW } = limitsFor(block.kind, screen, block.size);
+    const most = Math.min(maxW, GRID_COLUMNS);
+    const w = Math.max(minW, most - (most % 2));
+    const h = usual.find((item) => item.i === block.i)?.h ?? 3;
+    top.push({
+      i: block.i,
+      x: Math.floor((GRID_COLUMNS - w) / 2),
+      y: row,
+      w,
+      h,
+    });
+    row += h;
+  }
+  // The grid's own limits have the last word on each size.
+  return fitLayout(
+    [
+      ...top,
+      ...defaultLayout(main, screen).map((item) => ({
+        ...item,
+        y: item.y + row,
+      })),
+    ],
+    blocks,
+    screen
+  );
+}
+
+/**
+ * Whether a side block stays in view while the page scrolls: only when it
+ * sits in a column at an edge of the grid on a tablet and a computer. One
+ * placed across the top or in the middle scrolls with the page, or it would
+ * cover what comes under it.
+ */
+export function staysInView(id: string, layouts: PageLayouts): boolean {
+  return (['tablet', 'desktop'] as const).every((screen) => {
+    const place = layouts[screen]?.find((item) => item.i === id);
+    if (!place) return true;
+    return (
+      place.w < GRID_COLUMNS &&
+      (place.x === 0 || place.x + place.w === GRID_COLUMNS)
+    );
+  });
+}
+
+/** The page width, in px, a computer's arrangement needs before it shows. */
+export const DESKTOP_PAGE_WIDTH = GRID_BREAKPOINTS.desktop * 16;

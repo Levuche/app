@@ -207,6 +207,18 @@ const nextConfig: NextConfig = {
           destination: '/sign-in',
           missing: [{ type: 'cookie', key: sessionCookie }],
         },
+        // A signed-out visitor from a live page's "Get your own page" badge
+        // (/new?like=<handle>, #8) sees the public "Inspired by @handle"
+        // screen (src/app/like) instead of the sign-in screen; the address
+        // and its tags stay as they were.
+        {
+          source: '/new',
+          destination: '/like/:like',
+          has: [
+            { type: 'query', key: 'like', value: '(?<like>[a-z0-9-]{1,40})' },
+          ],
+          missing: [{ type: 'cookie', key: sessionCookie }],
+        },
       ],
       afterFiles: [],
       fallback: [],
@@ -220,6 +232,19 @@ const nextConfig: NextConfig = {
       {
         source: '/',
         headers: [{ key: 'Link', value: DISCOVERY_LINK_HEADER }],
+      },
+      // Showcase share links (#565): as the draft preview, and no archive
+      // or snippet anywhere a crawler sees one anyway.
+      {
+        source: '/showcase/:token',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow, noarchive, nosnippet, noimageindex',
+          },
+          { key: 'Cache-Control', value: 'private, no-store' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
       },
       // Private draft previews (#21): never indexed or kept by a cache.
       {

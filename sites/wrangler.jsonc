@@ -30,11 +30,20 @@
   // visitors on to levuche.com. The levuche.page zone, its DNS records (the
   // wildcard and the bare domain) and certificate are set up by the owner
   // first (docs/DEPLOY.md).
+  // `*/*` takes creators' own domains (#593): Cloudflare for SaaS custom
+  // hostnames on this zone reach the Worker through it (docs/DEPLOY.md,
+  // "Own domains"). It does nothing until the owner turns on Custom
+  // Hostnames for the zone.
   "routes": [
     { "pattern": "*.levuche.page/*", "zone_name": "levuche.page" },
     { "pattern": "levuche.page/*", "zone_name": "levuche.page" },
+    { "pattern": "*/*", "zone_name": "levuche.page" },
   ],
   "workers_dev": false,
+  // Own domains connected on app-dev reach production too (the zone has
+  // one `*/*` route); a domain production doesn't know is handed to the dev
+  // Worker (serve.ts, DEV_SITES). Not inherited by env.dev.
+  "services": [{ "binding": "DEV_SITES", "service": "levuche-sites-dev" }],
   "vars": {
     "SITES_DOMAIN": "levuche.page",
     "APP_URL": "https://app.levuche.com",

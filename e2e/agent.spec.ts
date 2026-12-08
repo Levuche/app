@@ -311,6 +311,7 @@ test("an agent lists its tools and the creator's pages", async ({
       'set_design',
       'upload_font',
       'set_page_layout',
+      'arrange_sections',
       'set_sharing',
       'list_policies',
       'get_policy',
@@ -782,6 +783,62 @@ test('an agent builds a whole page, and the creator publishes it', async ({
     font: 'rounded',
     background: 'glow',
   });
+  // A page too narrow for a computer's layout says so (#534).
+  const narrow = await tool(request, token, 'set_design', {
+    ...site,
+    page_width: 800,
+  });
+  expect(narrow.width_note).toMatch(/tablet arrangement/);
+  const usual = await tool(request, token, 'set_design', {
+    ...site,
+    page_width: null,
+  });
+  expect(usual.width_note).toBeUndefined();
+  // Where a section sits on a computer (#533), as Arrange saves it.
+  const arranged = await tool(request, token, 'arrange_sections', {
+    ...site,
+    screen: 'desktop',
+    places: [{ section_id: links.section.section_id, x: 4, y: 0, w: 6, h: 3 }],
+  });
+  expect(
+    arranged.arrangement.find(
+      (place: { section_id: string }) =>
+        place.section_id === links.section.section_id
+    )
+  ).toMatchObject({ x: 4, w: 6 });
+  const arrangedPage = await tool(request, token, 'get_page', site);
+  expect(Object.keys(arrangedPage.arrangements)).toEqual(['desktop']);
+  // A section's own form sets how small it may be (ui 0.18.0): a map as a
+  // tile fits a small square where a map card is kept wider.
+  const tile = await tool(request, token, 'add_section', {
+    ...site,
+    type: 'map-card',
+    settings: { place: 'Leeds', form: 'tile' },
+  });
+  const card = await tool(request, token, 'add_section', {
+    ...site,
+    type: 'map-card',
+    settings: { place: 'York' },
+  });
+  const small = await tool(request, token, 'arrange_sections', {
+    ...site,
+    screen: 'desktop',
+    places: [
+      { section_id: tile.section.section_id, x: 0, y: 0, w: 2, h: 3 },
+      { section_id: card.section.section_id, x: 2, y: 0, w: 2, h: 3 },
+    ],
+  });
+  const widthOf = (id: string) =>
+    small.arrangement.find(
+      (place: { section_id: string }) => place.section_id === id
+    ).w;
+  expect(widthOf(tile.section.section_id)).toBe(2);
+  expect(widthOf(card.section.section_id)).toBeGreaterThan(2);
+  for (const added of [tile, card])
+    await tool(request, token, 'remove_section', {
+      ...site,
+      section_id: added.section.section_id,
+    });
   await tool(request, token, 'set_page_layout', { ...site, layout: 'column' });
   await tool(request, token, 'set_sharing', {
     ...site,

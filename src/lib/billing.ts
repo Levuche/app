@@ -12,6 +12,13 @@ export { BILLING_MANAGE, BILLING_VIEW } from './permissions.ts';
 export const SITE_FEATURE = 'site';
 
 /**
+ * The Buildbase feature the "no badge" add-on switches on (#8): with it a
+ * page may hide the floating "Get your own page" badge. Billed yearly; its
+ * price and terms are set in Buildbase (Billing > Add-ons), never here.
+ */
+export const NO_BADGE_FEATURE = 'no-badge';
+
+/**
  * Whether the workspace holds the `site` feature, as Buildbase composed its
  * entitlement. Anything short of an explicit yes is no: a workspace with no
  * entitlement (an older server) or a lapsed one can't go live.
@@ -112,6 +119,8 @@ export function priceWords(
   if (!offer.price) return null;
   const price = formatPrice(offer.price);
   if (offer.shape === 'lifetime') return `${price}, paid once`;
+  if (offer.shape === 'one_time' && offer.validityDays === 365)
+    return `${price} a year`;
   if (offer.shape === 'one_time' && offer.validityDays)
     return `${price} for ${offer.validityDays} days`;
   if (offer.shape === 'recurring' && offer.price.interval)

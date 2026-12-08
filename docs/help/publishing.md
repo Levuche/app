@@ -32,7 +32,7 @@ Putting it at your link for everyone takes buying it once.
 2. Pay on the secure checkout page.
 3. You come back to the Publish screen. Choose **Publish**.
 
-Only a page's admins can buy. Your receipt is in **Settings**, under
+Only the page's owner and admins can buy. Your receipt is in **Settings**, under
 **Payment**.
 
 ## Section packs (coming soon)
@@ -49,7 +49,8 @@ In **Settings**, **Section packs** shows what's in each pack.
 - **Needs a fix**: a section has something missing, or a link that doesn't
   start with https://. Each item says what to do.
 - **"Add at least one section to your page."**: an empty page can't go live.
-- **"Ask an admin of this page to buy it."**: only admins can buy. Once it's
+- **"Ask an admin of this page to buy it."**: only the owner and admins can
+  buy. Once it's
   bought, you can publish.
 - **"You didn't finish paying, so nothing was charged."**: choose **Buy
   for** again when you're ready.
@@ -61,7 +62,7 @@ In **Settings**, **Section packs** shows what's in each pack.
   or sold until we can. Reload the page in a moment.
 - **"That didn't publish."**: reload the page and try again.
 - **"Your page is taken down"**: the new version is ready, and visitors see it
-  once an admin chooses **Put back online** (see
+  once the owner or an admin chooses **Put back online** (see
   [taking your page down](sites.md#take-your-page-down)).
 - **"The Levuche team paused this page"**: it can't be published while it's
   paused. Home says why and how to ask us to look again.

@@ -39,8 +39,8 @@ export function ExamplePicker({ handle }: { handle?: string }) {
           Or start from an example
         </h2>
         <p className="text-lv-text-2 m-0">
-          Get its sections and colours, then fill them in with your own words
-          and pictures.
+          Get a copy of it, sample words and pictures included, then change them
+          to your own. Or take its look only.
         </p>
       </div>
       <div

@@ -32,6 +32,12 @@ export interface Site {
   tagLinks: boolean;
   /** The live site asks search engines not to list it (#7). Applies at once. */
   hideFromSearch: boolean;
+  /**
+   * The live page shows the floating "Get your own page" badge (#8). On
+   * unless the page holds the no-badge add-on and the creator switched it
+   * off. Applies at once, like hideFromSearch.
+   */
+  showBadge: boolean;
   /** When it was deleted (#26); null unless its status is 'deleted'. */
   deletedAt: string | null;
   /**
@@ -46,6 +52,12 @@ export interface Site {
    * did Stripe's form. Null before selling starts.
    */
   sellingHolder: string | null;
+  /**
+   * The account a showcase page was made for (#565), as
+   * '<platform>:<handle>', or null for an ordinary page. A showcase can't
+   * be published or have a private preview link (src/lib/showcase.ts).
+   */
+  showcaseFor: string | null;
 }
 
 /** How long a deleted site can be brought back as it was (#26). */
@@ -131,8 +143,10 @@ type PageRow = Omit<Page, 'isHome' | 'hidden' | 'removed'> &
 const SITES = `SELECT s.id, h.handle, s.status, s.live_version AS liveVersion,
   s.draft_changed_at AS draftChangedAt, s.created_at AS createdAt,
   s.tag_links AS tagLinks, s.hide_from_search AS hideFromSearch,
+  s.show_badge AS showBadge,
   s.deleted_at AS deletedAt, s.selling_allowed AS sellingAllowed,
   s.seller_ref AS sellerRef, s.selling_holder AS sellingHolder,
+  s.showcase_for AS showcaseFor,
   (SELECT v.published_at FROM versions v WHERE v.site_id = s.id
    AND v.number = s.live_version) AS livePublishedAt
   FROM sites s JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
@@ -140,13 +154,14 @@ const SITES = `SELECT s.id, h.handle, s.status, s.live_version AS liveVersion,
 
 const OWN_SITE = 'site_id IN (SELECT id FROM sites WHERE workspace_id = ?1)';
 
-type SiteRow = Omit<Site, 'tagLinks' | 'hideFromSearch' | 'sellingAllowed'> &
-  Record<'tagLinks' | 'hideFromSearch' | 'sellingAllowed', 0 | 1>;
+type Flags = 'tagLinks' | 'hideFromSearch' | 'showBadge' | 'sellingAllowed';
+type SiteRow = Omit<Site, Flags> & Record<Flags, 0 | 1>;
 
 const toSite = (row: SiteRow): Site => ({
   ...row,
   tagLinks: row.tagLinks === 1,
   hideFromSearch: row.hideFromSearch === 1,
+  showBadge: row.showBadge === 1,
   sellingAllowed: row.sellingAllowed === 1,
 });
 
@@ -297,7 +312,7 @@ const newToken = () => {
 };
 
 /** Reads a site's draft: every page not removed, its blocks and layouts. */
-async function readDraft(
+export async function readDraft(
   db: D1Database,
   siteId: string
 ): Promise<SiteSnapshot | null> {
@@ -682,6 +697,42 @@ export function siteStore(
       return (await this.blocks(pageId)).find((b) => b.id === id) ?? null;
     },
 
+    /**
+     * Replaces every block on a page with `blocks`, in that order, and takes
+     * off the page's own arrangements (#9), which named the old blocks, all
+     * in one batch: applying an example in place of the page (#581). Null
+     * when the page isn't this workspace's or `blocks` is over MAX_BLOCKS.
+     */
+    async replaceBlocks(
+      pageId: string,
+      blocks: StarterBlock[]
+    ): Promise<Block[] | null> {
+      if (blocks.length > MAX_BLOCKS) return null;
+      const page = await db
+        .prepare(`SELECT id FROM pages WHERE id = ?2 AND ${OWN_SITE}`)
+        .bind(workspaceId, pageId)
+        .first<{ id: string }>();
+      if (!page) return null;
+      await db.batch([
+        db.prepare('DELETE FROM blocks WHERE page_id = ?1').bind(pageId),
+        db.prepare('DELETE FROM layouts WHERE page_id = ?1').bind(pageId),
+        ...blocks.map((block, position) =>
+          db
+            .prepare(
+              'INSERT INTO blocks (id, page_id, type, props, position) VALUES (?1, ?2, ?3, ?4, ?5)'
+            )
+            .bind(
+              crypto.randomUUID(),
+              pageId,
+              block.type,
+              JSON.stringify(block.props),
+              position
+            )
+        ),
+      ]);
+      return this.blocks(pageId);
+    },
+
     /** Replaces a block's settings. False when it isn't this workspace's. */
     async updateBlock(blockId: string, props: Record<string, unknown>) {
       const { meta } = await db
@@ -890,6 +941,8 @@ export function siteStore(
         const site = await get(siteId);
         if (!site || !['unpublished', 'live', 'offline'].includes(site.status))
           return null;
+        // A showcase (#565) is never public before it's claimed.
+        if (site.showcaseFor) return null;
         const draft = await readDraft(db, siteId);
         if (!draft) return null;
         const snapshot = withCovers(draft, covers);
@@ -906,7 +959,8 @@ export function siteStore(
               .prepare(
                 `INSERT INTO versions (site_id, number, snapshot, note, published_by)
                  SELECT id, ?3, ?4, ?5, ?6 FROM sites
-                 WHERE id = ?2 AND workspace_id = ?1 AND status IN ${PUBLISHABLE}`
+                 WHERE id = ?2 AND workspace_id = ?1 AND status IN ${PUBLISHABLE}
+                 AND showcase_for IS NULL`
               )
               .bind(
                 workspaceId,
@@ -1138,13 +1192,16 @@ export function siteStore(
      */
     async setPreview(siteId: string, on: boolean) {
       const token = on ? newToken() : null;
-      await db
+      // A showcase (#565) shows only at its share links, with its banner:
+      // its preview link stays off.
+      const { meta } = await db
         .prepare(
-          'UPDATE sites SET preview_token = ?3 WHERE id = ?2 AND workspace_id = ?1'
+          `UPDATE sites SET preview_token = ?3 WHERE id = ?2 AND workspace_id = ?1
+           AND (?3 IS NULL OR showcase_for IS NULL)`
         )
         .bind(workspaceId, siteId, token)
         .run();
-      return token;
+      return meta.changes > 0 ? token : null;
     },
 
     /**
@@ -1428,6 +1485,71 @@ export function siteStore(
      * Not part of the draft: the live site follows at once. False when the
      * site isn't this workspace's.
      */
+    /**
+     * Shows or hides the "Get your own page" badge (#8) on the live page, at
+     * once, like hiding from search. The caller checks the page holds the
+     * no-badge add-on before hiding it. With `seen`, the setting the screen
+     * showed, it says 'changed' when someone else switched it meanwhile
+     * (#437). False when the site isn't this workspace's.
+     */
+    async setShowBadge(
+      siteId: string,
+      on: boolean,
+      seen?: boolean
+    ): Promise<boolean | 'changed'> {
+      await db
+        .prepare(
+          `UPDATE sites SET show_badge = ?3,
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?2 AND workspace_id = ?1 AND show_badge != ?3
+           AND (?4 IS NULL OR show_badge = ?4)`
+        )
+        .bind(
+          workspaceId,
+          siteId,
+          Number(on),
+          seen === undefined ? null : Number(seen)
+        )
+        .run();
+      const site = await get(siteId);
+      if (!site) return false;
+      return seen === undefined || site.showBadge === on || 'changed';
+    },
+
+    /**
+     * Records the live page a new page started from (#8, `like=`): the
+     * source site's id, once, on a page of this workspace. Never the page
+     * itself.
+     */
+    async setInspiredBy(siteId: string, sourceId: string) {
+      if (siteId === sourceId) return;
+      await db
+        .prepare(
+          `UPDATE sites SET inspired_by = ?3
+           WHERE id = ?2 AND workspace_id = ?1 AND inspired_by IS NULL`
+        )
+        .bind(workspaceId, siteId, sourceId)
+        .run();
+    },
+
+    /**
+     * How many pages, not deleted, were made from this page's badge (#8): a
+     * number only, never which pages. 0 when the site isn't this
+     * workspace's.
+     */
+    async inspiredCount(siteId: string): Promise<number> {
+      const row = await db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM sites
+           WHERE inspired_by = ?2 AND status != 'deleted'
+           AND EXISTS (SELECT 1 FROM sites o
+             WHERE o.id = ?2 AND o.workspace_id = ?1)`
+        )
+        .bind(workspaceId, siteId)
+        .first<{ n: number }>();
+      return row?.n ?? 0;
+    },
+
     async setHiddenFromSearch(siteId: string, hidden: boolean) {
       const { meta } = await db
         .prepare(
@@ -1633,7 +1755,8 @@ export async function draftByPreviewToken(
     .prepare(
       `SELECT s.id, h.handle FROM sites s
        JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
-       WHERE s.preview_token = ?1 AND s.status NOT IN ('paused', 'deleted')`
+       WHERE s.preview_token = ?1 AND s.status NOT IN ('paused', 'deleted')
+       AND s.showcase_for IS NULL`
     )
     .bind(token)
     .first<{ id: string; handle: string }>();

@@ -30,8 +30,14 @@ If the address is taken, pick another; your page name stays filled in.
 ## Start from an example
 
 You can start from one of the example pages on levuche.com instead of a
-blank one. Your page gets the example's sections and its theme, but none of
-its words, links or pictures: you fill each section in with your own.
+blank one. Pick how under **Start with**:
+
+- **A copy of the example**: your page opens looking just like it, with
+  its sections, its theme and its sample words, links and pictures. Your
+  page's name goes in the header. The rest is made up, so change it to your
+  own before you publish.
+- **Its look only**: the example's colours, fonts and background, with the
+  usual first sections, empty for you to fill in.
 
 1. On **Make a page**, scroll to **Or start from an example**. Pick a kind
    of page, like music or food, then choose an example. The button under
@@ -40,17 +46,37 @@ its words, links or pictures: you fill each section in with your own.
 ![The examples on Make a page, with Food and cooking picked and the first example, Tamarind Table, marked 1](pictures/new-example-picker.png)
 
 2. A card at the top says **Starting from** and the example's name, with
-   its colours and the sections your page will open with. **See the
-   example** opens it on levuche.com.
+   its colours and its sections. **See the example** opens it on
+   levuche.com.
 
 ![The Starting from Tamarind Table card, marked 2, above the page name and address](pictures/new-example-choice.png)
 
-3. Give your page a name and an address, then choose **Make the page**.
+3. Give your page a name and an address, pick a copy or its look only
+   under **Start with**, then choose **Make the page**.
 
 To go back to a blank page, choose **Start blank instead** on the card.
 
 On levuche.com, each example page has **Make a page like this**. It opens
 **Make a page** in the app with that example already chosen.
+
+## Use an example on a page you have
+
+The **Home** tab shows **Ideas for your page**: three example pages, drawn
+small. Choose one to see it bigger, then **Use this example**. It asks how
+you want to use it:
+
+- **Replace my page with this example**: your home page's sections give way
+  to the example's, with its sample words, links and pictures, in its look
+  and one column. Your page's name stays in the header.
+- **Use its look only**: its colours, fonts, cards, corners and background.
+  Your sections and words stay as they are.
+- **Add its sections to my page**: its sections, with their sample words
+  and pictures, after yours. Your look and your header stay.
+
+Pick one, then choose the button under it. Everything changes in your
+draft only: visitors see nothing new until you publish, and the sample
+words, links and pictures are made up, so change them to your own first.
+Only owners, admins and editors can use an example.
 
 ## Find your way around
 
@@ -98,7 +124,7 @@ name or picture**.
 
 ## Change your page's address
 
-Admins can give a page a new address: in **Settings**, open **Name, picture
+The owner and admins can give a page a new address: in **Settings**, open **Name, picture
 and address**, type the new one under **New address** and choose **Change
 address**. Your page moves there at once.
 
@@ -157,27 +183,52 @@ Under **More** in **Settings**:
   Google not to list your page. Anyone with your link can still open it, and
   a page already listed can take a while to drop out of search results.
 
+## The "Get your own page" badge
+
+Your live page shows a small **Get your own page** button in its
+bottom-left corner, so visitors who like your page can make one of their
+own. **Made with Levuche** stays in your footer either way.
+
+To hide the badge, buy the yearly extra for your page:
+
+1. Choose **Settings**, then **Footer**.
+2. Under **"Get your own page" badge**, choose **Hide the badge for** and
+   pay on the checkout page. Only the owner and admins can buy it.
+3. Back in **Footer**, untick **Show the badge on my page** and choose
+   **Save**. The badge goes at once, with no publish. Editors can switch it
+   too, once the page has the extra.
+
+Under the badge's setting, **Footer** also counts how many new pages
+have come from your badge. Visitors who press it see your page's name and
+how it looks on a phone, and can start their own page with your colours,
+fonts and style. Only your look goes across: never your words, photos or
+links. You see a number only, never who made the pages.
+
+Settings shows when the extra's year ends. Choose **Renew for another year**
+any time before then: the new year starts when the current one ends. If it
+isn't renewed, the badge comes back.
+
 ## Take your page down
 
-Admins can take a live page down: in **Settings**, open **More**, then
+The owner and admins can take a live page down: in **Settings**, open **More**, then
 choose **Take your page down**. Visitors see that your page isn't
 available, and nothing is deleted. To bring your last published version back
 at the same link, choose **Put back online** on **Home**.
 
 If the payment for your page is refunded or disputed, Levuche takes the page
-down the same way, and **Home** says why. The page's owner also gets an
-email saying the page is offline and why. Nothing is deleted: once an admin
-buys the page again (**Buy your page** on Home), they can put it back online
+down the same way, and **Home** says why. The page's owner and admins also
+get an email saying the page is offline and why; editors and viewers don't.
+Nothing is deleted: once the owner or an admin buys the page again (**Buy your page** on Home), they can put it back online
 at the same link.
 
 ## Delete your page
 
-Admins can delete the page: in **Settings**, open **More**, then under
+Only the page's owner can delete it: in **Settings**, open **More**, then under
 **Delete this page** type the page's address to confirm and choose **Delete
 page**. Visitors see straight away that your page was removed.
 
-You can change your mind for 30 days: open the page and choose **Bring it
-back**. It comes back as it was, live if it was live. After 30 days, its
+The owner can change their mind for 30 days: open the page and choose
+**Bring it back**. It comes back as it was, live if it was live. After 30 days, its
 sections, versions and pictures are removed for good and the address is
 free for anyone to take. Deleting doesn't refund a page you bought; brought
 back within 30 days, it's still bought.
@@ -189,7 +240,9 @@ back within 30 days, it's still bought.
 - **"You already have a page with that name"**: give this one another name.
 - **"You've made as many pages as your account allows"**: you have 5 pages.
 - **"Your page was taken offline"** on Home: its payment was refunded,
-  disputed or ended, so it's no longer bought. An admin can buy it again,
-  then choose **Put back online**.
+  disputed or ended, so it's no longer bought. The owner or an admin can buy
+  it again, then choose **Put back online**.
 - **"Page not found"** in the app: you aren't a teammate on that page, or it
-  was removed. Ask its admin to invite you.
+  was removed. Ask its owner or an admin to invite you.
+- **A line saying who can** instead of a button: your role on this page
+  doesn't include it. See [Working as a team](team.md).

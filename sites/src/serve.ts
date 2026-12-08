@@ -10,6 +10,12 @@ import type {
   SiteStatus,
 } from '../../src/lib/db.ts';
 import { handleProblem } from '../../src/lib/handle.ts';
+import { byHostname } from '../../src/lib/domain-store.ts';
+import {
+  domainPaid,
+  domainReady,
+  lapsedTarget,
+} from '../../src/lib/domains.ts';
 import {
   movedPolicy,
   pinnedPolicies,
@@ -36,6 +42,9 @@ import {
   movedTo,
   type Located,
   type SitesConfig,
+  atOwnDomain,
+  handleBase,
+  isOurHost,
 } from './locate.ts';
 import {
   inAppBrowser,
@@ -88,6 +97,13 @@ export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv {
    * such as "DE,AT". Empty by default; set as a Worker var, no code change.
    */
   STATS_PING_OFF?: string;
+  /**
+   * Production only: the dev sites Worker (a service binding). Own domains
+   * all reach production through the zone's one catch-all route, so a domain
+   * production doesn't know is handed to dev, which looks it up in the dev
+   * database. That lets a domain connected on app-dev show the dev page.
+   */
+  DEV_SITES?: { fetch(request: Request): Promise<Response> };
   /** Secret: a Cloudflare token with Account Analytics Read (#460). */
   CF_ANALYTICS_TOKEN?: string;
   /** The account id, passed at deploy from the CLOUDFLARE_ACCOUNT_ID variable. */
@@ -96,6 +112,13 @@ export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv {
   PAGE_STATS_DATASET?: string;
   /** Cloudflare's API; set only by tests to a stand-in. */
   CF_API_BASE?: string;
+  /**
+   * Secrets: the Buildbase template ids of the own-domain reminder emails
+   * (#590), "year ends soon" and "year ended". They differ between dev and
+   * production; without them no reminder is sent (docs/DEPLOY.md).
+   */
+  DOMAIN_SOON_TEMPLATE_ID?: string;
+  DOMAIN_ENDED_TEMPLATE_ID?: string;
 }
 
 const DEFAULT_APP = 'https://app.levuche.com';
@@ -162,6 +185,8 @@ export interface Renderer {
     states?: readonly string[];
     /** The creator's browser bar colour and site icon (C17), when set. */
     look?: PageLook;
+    /** Draw the floating "Get your own page" badge (#8). Off when left out. */
+    badge?: boolean;
   }): string | Promise<string>;
   /** One of the site's policies on a page of its own, at `/{slug}` (#10). */
   policy(input: {
@@ -176,6 +201,8 @@ export interface Renderer {
     sharePicture: string;
     policies: ShownPolicy[];
     look?: PageLook;
+    /** Draw the floating "Get your own page" badge (#8). Off when left out. */
+    badge?: boolean;
   }): string | Promise<string>;
   /** The sharing picture, as PNG bytes (#7). */
   share(input: { card: ShareCard }): Promise<ArrayBuffer>;
@@ -235,6 +262,10 @@ type SiteState =
       publishedAt: string | null;
       /** The creator hid the site from search engines (#7). */
       hideFromSearch: boolean;
+      /** The live page shows the "Get your own page" badge (#8). */
+      showBadge: boolean;
+      /** Its own domain, when it's ready and its year is paid (#593). */
+      domain: string | null;
     };
 
 /** A handle's site and its state, in one read. */
@@ -246,11 +277,14 @@ export async function findSite(
     .prepare(
       `SELECT h.kind, h.site_id AS siteId, h.free_at AS freeAt,
          s.status, s.live_version AS liveVersion,
-         s.hide_from_search AS hideFromSearch,
+         s.hide_from_search AS hideFromSearch, s.show_badge AS showBadge,
          (SELECT c.handle FROM handles c WHERE c.site_id = h.site_id
           AND c.kind = 'site') AS current,
          (SELECT v.published_at FROM versions v
-          WHERE v.site_id = s.id AND v.number = s.live_version) AS publishedAt
+          WHERE v.site_id = s.id AND v.number = s.live_version) AS publishedAt,
+         (SELECT d.hostname FROM site_domains d WHERE d.site_id = s.id
+          AND d.hostname_status = 'active' AND d.ssl_status = 'active'
+          AND d.paid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) AS domain
        FROM handles h LEFT JOIN sites s ON s.id = h.site_id
        WHERE h.handle = ?1`
     )
@@ -264,6 +298,8 @@ export async function findSite(
       liveVersion: number | null;
       publishedAt: string | null;
       hideFromSearch: 0 | 1 | null;
+      showBadge: 0 | 1 | null;
+      domain: string | null;
     }>();
   // A name the app won't let anyone claim (kept for Levuche in code, or
   // read as "levuche") isn't free, so it never offers "Make it yours".
@@ -287,6 +323,9 @@ export async function findSite(
     liveVersion: row.liveVersion,
     publishedAt: row.publishedAt,
     hideFromSearch: row.hideFromSearch === 1,
+    // Shown unless switched off: a row from before the column shows it.
+    showBadge: row.showBadge !== 0,
+    domain: row.domain ?? null,
   };
 }
 
@@ -447,6 +486,16 @@ export async function serve(
   later: (work: Promise<unknown>) => void = () => undefined
 ): Promise<Response> {
   const head = request.method === 'HEAD';
+  // A domain this database doesn't know, on production, may be one
+  // connected on app-dev: dev answers it, pings and forms included.
+  if (env.DEV_SITES) {
+    const own = new URL(request.url);
+    if (
+      !isOurHost(own, env) &&
+      !(await byHostname(env.DB, own.hostname.toLowerCase()))
+    )
+      return env.DEV_SITES.fetch(request);
+  }
   // A link's ping (#457) always gets 204; a form section's send (C7) is
   // the only other POST a site takes.
   if (request.method === 'POST' && isPingAddress(request.url))
@@ -507,7 +556,28 @@ export async function serve(
       })
     );
   }
-  const site = locate(url, env);
+  let site = locate(url, env);
+  // A creator's own domain (#593): any host that isn't Levuche's reaches
+  // here through Cloudflare for SaaS. Ready and paid, it shows the page
+  // with the domain as its address; set up but unpaid (the year ended or
+  // was refunded), it sends visitors to the same path at the levuche.page
+  // address, never with a lasting redirect, so renewing brings it back.
+  let ownDomain = false;
+  if (!site && !isOurHost(url, env)) {
+    const found = await byHostname(env.DB, url.hostname.toLowerCase());
+    if (found?.handle) {
+      if (!domainReady(found) || !domainPaid(found))
+        return new Response(null, {
+          status: 302,
+          headers: headers(env, 'text/plain', {
+            Location: lapsedTarget(handleBase(found.handle, env), url),
+            'Cache-Control': 'public, max-age=300',
+          }),
+        });
+      site = atOwnDomain(url, found.handle);
+      ownDomain = true;
+    }
+  }
   if (!site) {
     if (url.pathname === '/robots.txt')
       return answer(
@@ -577,6 +647,26 @@ export async function serve(
         'Cache-Control': 'public, max-age=3600',
       }),
     });
+  // A page with its own domain ready and paid: its levuche.page address
+  // sends visitors there, same path and query. Kept an hour, as the year
+  // can end, and then this address shows the page again.
+  if (state.kind === 'site' && state.domain && !ownDomain && !post) {
+    const target = new URL(
+      `https://${state.domain}/${site.path
+        .split('/')
+        .filter(Boolean)
+        .map(encodeURIComponent)
+        .join('/')}`
+    );
+    target.search = url.search;
+    return new Response(null, {
+      status: 301,
+      headers: headers(env, 'text/plain', {
+        Location: target.href,
+        'Cache-Control': 'public, max-age=3600',
+      }),
+    });
+  }
   const live =
     state.kind === 'site' &&
     state.status === 'live' &&
@@ -629,6 +719,7 @@ export async function serve(
 
   const version = live.liveVersion!;
   const hidden = live.hideFromSearch;
+  const badge = live.showBadge;
   // A person's GET is counted (#167): not HEAD, the robots that read a link
   // before anyone opens it, prefetches or scripts (#456). A visitor who
   // sent Global Privacy Control or Do Not Track writes no point at all (D5).
@@ -918,13 +1009,13 @@ export async function serve(
 
   // Each version is drawn once per data centre and browser kind, then kept:
   // a publish or a rollback changes the version, so the old copy is never
-  // asked for again. Hiding the site from search gets its own copy, and so
-  // does a visitor from a country where link pings are off (D9).
+  // asked for again. Hiding the site from search gets its own copy, so does
+  // hiding the badge (#8), which also applies at once, and so does a visitor from a country where link pings are off (D9).
   // A visitor with page states (C14) gets the copy drawn for those states,
   // which is theirs alone: never kept by anyone between them and the site.
   const noPings = pingOff(env.STATS_PING_OFF, countryOf(request));
   const stateTag = states.length ? `-s${[...states].sort().join('.')}` : '';
-  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${noPings ? '-np' : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
+  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${badge ? '' : '-nb'}${noPings ? '-np' : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
   const pageHeaders = headers(env, 'text/html; charset=utf-8', {
     'Cache-Control': states.length
       ? 'private, max-age=0, must-revalidate'
@@ -977,7 +1068,7 @@ export async function serve(
       )
     : [];
   const key = new Request(
-    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${noPings ? '&np=1' : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
+    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${badge ? '' : '&nb=1'}${noPings ? '&np=1' : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
   );
   const kept = fresh ? undefined : await cache?.match(key);
   if (kept) {
@@ -994,6 +1085,7 @@ export async function serve(
     app,
     website,
     hidden,
+    badge,
     pings: !noPings,
     sentForm,
     states: keptStates,
@@ -1076,6 +1168,8 @@ async function draw(
     app: string;
     website: string;
     hidden: boolean;
+    /** Draw the "Get your own page" badge (#8). */
+    badge: boolean;
     pings: boolean;
     /** The form section just sent (C7): its thank-you is drawn. */
     sentForm?: string | null;
@@ -1121,6 +1215,7 @@ async function draw(
     sharePicture,
     policies,
     look,
+    badge: how.badge,
   };
   const sentForm = how.sentForm ?? null;
   const drawn = page
@@ -1274,6 +1369,8 @@ async function countPing(
           app: appUrl(env),
           website: websiteUrl(env),
           hidden: state.hideFromSearch,
+          // With the badge, so its press has a key in the table (#8).
+          badge: true,
           pings: true,
         }
       );

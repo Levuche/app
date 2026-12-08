@@ -6,9 +6,9 @@ import { useRef, useState, useTransition } from 'react';
 import { ExampleThumb } from '@/components/example-thumb';
 import { Sheet } from '@/components/sheet';
 import { buttonClasses } from '@/lib/button';
-import { blockName } from '@/lib/example-start';
+import { blockName, type ExampleApply } from '@/lib/example-start';
 import { examplesOrigin } from '@/lib/site';
-import { addExampleSections } from './actions';
+import { applyExample, type ApplyExampleResult } from './actions';
 
 /** How many ideas the card shows. */
 const SHOWN = 3;
@@ -24,29 +24,78 @@ function ideasFor(seed: string): Example[] {
   );
 }
 
-type Done = { added: number } | { error: string } | null;
+/** The ways to use an example, as the sheet asks (#581). */
+const WAYS: {
+  how: ExampleApply;
+  label: string;
+  detail: (sections: number, theirs: number) => string;
+  button: string;
+}[] = [
+  {
+    how: 'replace',
+    label: 'Replace my page with this example',
+    detail: (sections, theirs) =>
+      `Your ${sections === 1 ? 'section' : `${sections} sections`} give${sections === 1 ? 's' : ''} way to its ${theirs}, with its sample words and pictures, in its look. Your page’s name stays.`,
+    button: 'Replace my page',
+  },
+  {
+    how: 'look',
+    label: 'Use its look only',
+    detail: () =>
+      'Its colours, fonts, cards, corners and background. Your sections and words stay as they are.',
+    button: 'Use its look',
+  },
+  {
+    how: 'add',
+    label: 'Add its sections to my page',
+    detail: (_, theirs) =>
+      `Its ${theirs} sections, with their sample words and pictures, after yours. Your look stays.`,
+    button: 'Add its sections',
+  },
+];
+
+function doneWords(done: { how: ExampleApply; added: number }): string {
+  if (done.how === 'replace')
+    return `Your page is now a copy of this example, with ${done.added} sections.`;
+  if (done.how === 'look') return 'Your page now has this example’s look.';
+  return `Added ${done.added} sections to the end of your page.`;
+}
+
+type Done = ApplyExampleResult | null;
 
 /**
  * "Ideas for your page" on the overview (#172): three of levuche.com's
  * example pages, drawn small. Each opens a sheet with a bigger look, a link
- * to every example, and "Use this layout", which asks first, then adds the
- * example's sections, empty, to the end of the draft. Nothing is replaced
- * and nothing goes live until the creator publishes.
+ * to every example, and "Use this example", which asks how (#581): replace
+ * the page with it, take its look only, or add its sections. Whatever they
+ * pick comes as levuche.com draws it, sample words and pictures included,
+ * so the preview shows what they picked. Nothing goes live until the
+ * creator publishes.
  */
-export function ExampleIdeas({ workspaceId }: { workspaceId: string }) {
+export function ExampleIdeas({
+  workspaceId,
+  sections,
+}: {
+  workspaceId: string;
+  /** How many sections the home page holds now. */
+  sections: number;
+}) {
   const ideas = ideasFor(workspaceId);
   const sheet = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState<Example | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [how, setHow] = useState<ExampleApply>('replace');
   const [done, setDone] = useState<Done>(null);
   const [pending, start] = useTransition();
 
   const show = (example: Example) => {
     setOpen(example);
-    setConfirming(false);
+    setAsking(false);
+    setHow('replace');
     setDone(null);
     sheet.current?.showModal();
   };
+  const way = WAYS.find((one) => one.how === how) ?? WAYS[0];
 
   return (
     <section
@@ -58,8 +107,8 @@ export function ExampleIdeas({ workspaceId }: { workspaceId: string }) {
         Ideas for your page
       </h2>
       <p className="text-lv-text-2 m-0">
-        Pages other creators could make. Look at one, or add its sections to
-        yours.
+        Pages other creators could make. Look at one, then make your page like
+        it, take its look, or add its sections.
       </p>
       <ul className="m-0 flex list-none flex-wrap gap-4 p-0">
         {ideas.map((example) => (
@@ -106,28 +155,73 @@ export function ExampleIdeas({ workspaceId }: { workspaceId: string }) {
             <p className="text-lv-text-2 text-small m-0">
               {open.blocks.map((block) => blockName(block.type)).join(', ')}.
             </p>
-            {done && 'added' in done ? (
+            {done && 'how' in done ? (
               <div role="status" className="flex flex-col gap-3">
-                <p className="m-0 font-semibold">
-                  Added {done.added} sections to the end of your page.
-                </p>
+                <p className="m-0 font-semibold">{doneWords(done)}</p>
                 <p className="text-lv-text-2 m-0">
-                  Fill them in on the Page tab. Visitors see nothing new until
-                  you publish.
+                  {done.how === 'look'
+                    ? 'Change it any time on the Brand tab.'
+                    : 'Its words, links and pictures are made up: change them to your own on the Page tab.'}{' '}
+                  Visitors see nothing new until you publish.
                 </p>
                 <Link
-                  href={`/sites/${workspaceId}/edit`}
+                  href={`/sites/${workspaceId}/${done.how === 'look' ? 'brand' : 'edit'}`}
                   className={buttonClasses('primary', 'self-start')}
                 >
-                  Open the Page tab
+                  {done.how === 'look'
+                    ? 'Open the Brand tab'
+                    : 'Open the Page tab'}
                 </Link>
               </div>
-            ) : confirming ? (
-              <div className="flex flex-col gap-3">
-                <p className="m-0">
-                  Add these sections, empty, to the end of your page? Your own
-                  sections stay as they are, and nothing goes live until you
-                  publish.
+            ) : asking ? (
+              <form
+                className="flex flex-col gap-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  start(async () => {
+                    setDone(
+                      await applyExample(
+                        workspaceId,
+                        `${open.category}/${open.slug}`,
+                        how
+                      )
+                    );
+                  });
+                }}
+              >
+                <fieldset
+                  data-example-ways
+                  className="m-0 flex flex-col gap-2 border-0 p-0"
+                >
+                  <legend className="mb-2 p-0 font-semibold">
+                    How do you want to use it?
+                  </legend>
+                  {WAYS.map((one) => (
+                    <label
+                      key={one.how}
+                      className="border-lv-border has-checked:border-lv-primary has-checked:bg-lv-surface-2 rounded-card flex cursor-pointer items-start gap-3 border-2 p-3"
+                    >
+                      <input
+                        type="radio"
+                        name="how"
+                        value={one.how}
+                        checked={how === one.how}
+                        onChange={() => setHow(one.how)}
+                        className="accent-lv-primary mt-1 size-4 shrink-0"
+                      />
+                      <span className="flex flex-col gap-0.5">
+                        <span className="font-semibold">{one.label}</span>
+                        <span className="text-lv-text-2 text-small">
+                          {one.detail(sections, open.blocks.length)}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </fieldset>
+                <p className="text-lv-text-2 text-small m-0">
+                  {how === 'look'
+                    ? 'Nothing goes live until you publish.'
+                    : 'Its words, links and pictures are made up, to show the page. Change them to your own before you publish: nothing goes live until you do.'}
                 </p>
                 {done && 'error' in done ? (
                   <p role="alert" className="text-lv-danger m-0 font-semibold">
@@ -136,40 +230,30 @@ export function ExampleIdeas({ workspaceId }: { workspaceId: string }) {
                 ) : null}
                 <div className="flex flex-wrap gap-3">
                   <button
-                    type="button"
+                    type="submit"
                     aria-busy={pending}
                     disabled={pending}
                     className={buttonClasses('primary')}
-                    onClick={() =>
-                      start(async () => {
-                        setDone(
-                          await addExampleSections(
-                            workspaceId,
-                            `${open.category}/${open.slug}`
-                          )
-                        );
-                      })
-                    }
                   >
-                    {pending ? 'Adding…' : 'Add the sections'}
+                    {pending ? 'Working…' : way.button}
                   </button>
                   <button
                     type="button"
                     className={buttonClasses('outline')}
-                    onClick={() => setConfirming(false)}
+                    onClick={() => setAsking(false)}
                   >
                     Not now
                   </button>
                 </div>
-              </div>
+              </form>
             ) : (
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
                   className={buttonClasses('primary')}
-                  onClick={() => setConfirming(true)}
+                  onClick={() => setAsking(true)}
                 >
-                  Use this layout
+                  Use this example
                 </button>
                 <a
                   href={`${examplesOrigin}/examples/${open.category}/${open.slug}`}

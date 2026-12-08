@@ -12,7 +12,7 @@ const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { OFFERED_BLOCKS, blockPanel, readyProps } = await import('./blocks.ts');
 const { noScriptProblems } = await import('../test/no-script.ts');
-const { visitorFormProps } = await import('./forms.ts');
+const { isPostingBlock, visitorSendProps } = await import('./forms.ts');
 
 type Field = import('@levuche/ui').SettingField;
 
@@ -159,12 +159,11 @@ function liveHtml(type: string, props: Record<string, unknown>) {
   const Component = (ui as unknown as Record<string, unknown>)[
     info.component
   ] as Parameters<typeof createElement>[0];
-  // A form section posts to its own page on a live page (C7), as
-  // pageBlocks gives it there.
-  const live =
-    type === 'form-section'
-      ? { ...ready.props, ...visitorFormProps('b1') }
-      : ready.props;
+  // A form section, contact form or newsletter sign-up posts to its own
+  // page on a live page (C7, #513), as pageBlocks gives it there.
+  const live = isPostingBlock(type)
+    ? { ...ready.props, ...visitorSendProps(type, 'b1') }
+    : ready.props;
   return renderToStaticMarkup(createElement(Component, live));
 }
 

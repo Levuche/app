@@ -16,6 +16,7 @@ import '../../test/load-ui.ts';
 import { siteStore } from '../db.ts';
 
 const {
+  arrangeSections,
   designTools,
   getDesign,
   setDesign,
@@ -873,4 +874,160 @@ test('upload_font keeps a font file and adds it to the design', async () => {
     (error: unknown) =>
       error instanceof McpToolError && error.code === 'forbidden'
   );
+});
+
+test('arrange_sections places sections on one screen, fits them and says what it changed (#533)', async () => {
+  const { getPage } = await import('./tools.ts');
+  const site = await store().current();
+  assert.ok(site);
+  const home = (await store().pages(site.id)).find((page) => page.isHome);
+  assert.ok(home);
+  await call(setPageLayout, { site_id: MINE, layout: 'beside' });
+  const a = await store().addBlock(home.id, 'social-card', {
+    platform: 'instagram',
+    handle: 'maya',
+  });
+  const b = await store().addBlock(home.id, 'site-image', {
+    src: 'https://example.com/a.jpg',
+    alt: 'A pot',
+  });
+  assert.ok(a && b);
+  type Answer = {
+    screen: string;
+    arrangement:
+      | { section_id: string; x: number; y: number; w: number; h: number }[]
+      | null;
+    changed: string[];
+    next: string;
+  };
+  const all = (await store().blocks(home.id)).map((block) => block.id);
+
+  // Two sections side by side; the rest are added after them.
+  const placed = await call<Answer>(arrangeSections, {
+    site_id: MINE,
+    screen: 'desktop',
+    places: [
+      { section_id: a.id, x: 0, y: 0, w: 5, h: 4 },
+      { section_id: b.id, x: 5, y: 0, w: 5, h: 4 },
+    ],
+  });
+  assert.equal(placed.screen, 'desktop');
+  const at = (answer: Answer, id: string) =>
+    answer.arrangement?.find((place) => place.section_id === id);
+  assert.deepEqual(at(placed, a.id), {
+    section_id: a.id,
+    x: 0,
+    y: 0,
+    w: 5,
+    h: 4,
+  });
+  assert.equal(at(placed, b.id)?.x, 5);
+  assert.equal(at(placed, b.id)?.y, 0);
+  assert.equal(placed.arrangement?.length, all.length);
+  assert.ok(!placed.changed.includes(a.id));
+  assert.match(placed.next, /publish_site/);
+
+  // get_page reads it back, and only for the screen that was arranged.
+  const read = await call<{
+    page: { layout: string };
+    arrangements: Record<string, { section_id: string; w: number }[]>;
+  }>(getPage, { site_id: MINE });
+  assert.equal(read.page.layout, 'beside');
+  assert.deepEqual(Object.keys(read.arrangements), ['desktop']);
+  assert.equal(
+    read.arrangements.desktop?.find((place) => place.section_id === a.id)?.w,
+    5
+  );
+
+  // Too narrow for its kind and on top of another: resized, moved, and said.
+  const fitted = await call<Answer>(arrangeSections, {
+    site_id: MINE,
+    screen: 'desktop',
+    places: [
+      { section_id: a.id, x: 0, y: 0, w: 1, h: 4 },
+      { section_id: b.id, x: 0, y: 0, w: 5, h: 4 },
+    ],
+  });
+  assert.ok((at(fitted, a.id)?.w ?? 0) > 1);
+  assert.ok(fitted.changed.includes(a.id));
+  const [pa, pb] = [at(fitted, a.id)!, at(fitted, b.id)!];
+  const overlap =
+    pa.x < pb.x + pb.w &&
+    pb.x < pa.x + pa.w &&
+    pa.y < pb.y + pb.h &&
+    pb.y < pa.y + pa.h;
+  assert.equal(overlap, false);
+
+  // Refused whole: a section that isn't the page's, twice the same one,
+  // off the grid, or a screen that isn't one.
+  for (const places of [
+    [{ section_id: 'nope', x: 0, y: 0, w: 5, h: 2 }],
+    [
+      { section_id: a.id, x: 0, y: 0, w: 5, h: 2 },
+      { section_id: a.id, x: 5, y: 0, w: 5, h: 2 },
+    ],
+    [{ section_id: a.id, x: 8, y: 0, w: 5, h: 2 }],
+    [{ section_id: a.id, x: 0, y: 0, w: 2.5, h: 2 }],
+    'side by side',
+  ])
+    await fails(
+      arrangeSections,
+      { site_id: MINE, screen: 'desktop', places },
+      'invalid_arguments'
+    );
+  await fails(
+    arrangeSections,
+    { site_id: MINE, screen: 'watch', places: null },
+    'invalid_arguments'
+  );
+  await fails(
+    arrangeSections,
+    { site_id: MINE, path: 'nowhere', screen: 'phone', places: null },
+    'not_found'
+  );
+  // The refused calls changed nothing.
+  assert.deepEqual(
+    (
+      await call<Answer>(arrangeSections, {
+        site_id: MINE,
+        screen: 'desktop',
+        places: fitted.arrangement,
+      })
+    ).arrangement,
+    fitted.arrangement
+  );
+
+  // Someone who can only view, or isn't in the site, can't arrange it.
+  await fails(
+    arrangeSections,
+    { site_id: VIEWING, screen: 'desktop', places: null },
+    'forbidden'
+  );
+  await fails(
+    arrangeSections,
+    { site_id: OTHERS, screen: 'desktop', places: null },
+    'not_found'
+  );
+
+  // null goes back to the starting arrangement; a one-column page is told.
+  const cleared = await call<Answer>(arrangeSections, {
+    site_id: MINE,
+    screen: 'desktop',
+    places: null,
+  });
+  assert.equal(cleared.arrangement, null);
+  assert.deepEqual(
+    (await call<{ arrangements: object }>(getPage, { site_id: MINE }))
+      .arrangements,
+    {}
+  );
+  await call(setPageLayout, { site_id: MINE, layout: 'column' });
+  const column = await call<Answer>(arrangeSections, {
+    site_id: MINE,
+    screen: 'phone',
+    places: [{ section_id: a.id, x: 0, y: 0, w: 10, h: 3 }],
+  });
+  assert.match(column.next, /set_page_layout/);
+  await call(arrangeSections, { site_id: MINE, screen: 'phone', places: null });
+  await call(setPageLayout, { site_id: MINE, layout: 'beside' });
 });

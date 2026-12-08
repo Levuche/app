@@ -24,8 +24,9 @@ under **Team**, and beside the page's tabs on a larger screen.
 | Change the page's name, picture and address            |  Yes  |  Yes  |   No   |   No   |
 | Take the page down and put it back                     |  Yes  |  Yes  |   No   |   No   |
 | Buy the page or section packs, see receipts            |  Yes  |  Yes  |   No   |   No   |
+| Add, connect or remove the own domain                  |  Yes  |  Yes  |   No   |   No   |
 | Put things on sale                                     |  Yes  |  Yes  |   No   |   No   |
-| See a form's answers, send them on to a webhook        |  Yes  |  Yes  |   No   |   No   |
+| See, send on, download or delete form answers          |  Yes  |  Yes  |   No   |   No   |
 | See teammates' emails and invitations waiting          |  Yes  |  Yes  |   No   |   No   |
 | Invite, change a role, remove a teammate               |  Yes  |  Yes  |   No   |   No   |
 | Accept the Seller terms and connect the account to pay |  Yes  |  No   |   No   |   No   |
@@ -81,6 +82,16 @@ subscription is moved to someone else or cancelled.
 A page's ownership can't be handed to someone else. To share the running
 of it, make them an admin. While other people work on a page you own, you
 can't delete your Levuche account: delete the page or remove them first.
+
+## Who gets emails about a page
+
+- **The owner and admins** get what visitors send through a form, a contact
+  form or a newsletter sign-up, and an email when the page goes offline
+  because its payment was refunded, disputed or ended. Editors and viewers
+  don't get these, and someone removed from the team stops getting them
+  straight away.
+- **The owner** gets an email when someone leaves the page.
+- **Each person** gets their own invitation by email.
 
 ## AI agents
 

@@ -12,6 +12,7 @@ import '../../src/test/load-ui.ts';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from '../../src/lib/db.ts';
+import { domainStore } from '../../src/lib/domain-store.ts';
 import { policyStore } from '../../src/lib/policy-store.ts';
 import { shortLinkStore } from '../../src/lib/short-link-store.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
@@ -76,16 +77,17 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     form,
     refresh,
     states,
+    badge,
   }) {
     renderer.drawn += 1;
     const sent = form
       ? ` form=${form.blockId}:${form.status}${form.problems ? ` problems=${JSON.stringify(form.problems)}` : ''}${form.values ? ` values=${JSON.stringify(form.values)}` : ''}`
       : '';
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}`;
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${badge === false ? ' nobadge' : ''}`;
   },
-  policy({ site, policy, noindex, policies }) {
+  policy({ site, policy, noindex, policies, badge }) {
     renderer.drawn += 1;
-    return `policy ${site.handle}/${policy.slug} v${policy.number} ${policy.title}: ${policy.body} noindex=${noindex} footer=${policies.map((one) => one.slug).join(',')}`;
+    return `policy ${site.handle}/${policy.slug} v${policy.number} ${policy.title}: ${policy.body} noindex=${noindex} footer=${policies.map((one) => one.slug).join(',')}${badge === false ? ' nobadge' : ''}`;
   },
   async share({ card }) {
     renderer.pictures += 1;
@@ -856,6 +858,26 @@ test('a site hidden from search says noindex at once, with no sitemap', async ()
   assert.equal(back.headers.get('X-Levuche-Cache'), 'hit');
 });
 
+test('the badge (#8) shows on live pages and hides at once, in its own copy', async () => {
+  const { store, site } = await liveSite('ws-badge-live', 'badge-live');
+  const cache = memoryCache();
+  const shown = await get('https://badge-live.levuche.page/', {}, cache);
+  assert.doesNotMatch(await shown.text(), /nobadge/);
+
+  // No publish needed: the next visit has no badge, from a copy of its own.
+  assert.ok(await store.setShowBadge(site.id, false));
+  const hidden = await get('https://badge-live.levuche.page/', {}, cache);
+  assert.equal(hidden.headers.get('X-Levuche-Cache'), 'miss');
+  assert.match(await hidden.text(), / nobadge$/);
+  assert.notEqual(hidden.headers.get('ETag'), shown.headers.get('ETag'));
+
+  // Back on, the shown copy is kept still.
+  assert.ok(await store.setShowBadge(site.id, true));
+  const back = await get('https://badge-live.levuche.page/', {}, cache);
+  assert.equal(back.headers.get('X-Levuche-Cache'), 'hit');
+  assert.doesNotMatch(await back.text(), /nobadge/);
+});
+
 /** A written policy on `siteId`, published once with `body`. */
 async function writtenPolicy(
   workspaceId: string,
@@ -997,6 +1019,105 @@ test('an old handle sends visitors to the same page at the new one, then is free
   const freed = await get('https://first-name.levuche.page/');
   assert.equal(freed.status, 404);
   assert.equal(await freed.text(), 'missing free');
+});
+
+test('an own domain shows the page while paid and ready, else sends visitors on', async () => {
+  const { site } = await liveSite('ws-domain', 'own-domain');
+  const domains = domainStore(env.DB, site.id);
+  const year = new Date(Date.now() + 86_400_000 * 300).toISOString();
+  assert.equal(
+    await domains.connect('www.own-example.com', 'c'.repeat(24), year),
+    true
+  );
+  // Another page can't take the same domain.
+  const other = await liveSite('ws-domain-2', 'own-domain-2');
+  assert.equal(
+    await domainStore(env.DB, other.site.id).connect(
+      'www.own-example.com',
+      'd'.repeat(24),
+      year
+    ),
+    'taken'
+  );
+
+  // Not ready yet: the domain sends visitors on, the handle shows the page.
+  const early = await get('https://www.own-example.com/about?ref=ig');
+  assert.equal(early.status, 302);
+  assert.equal(
+    early.headers.get('Location'),
+    'https://own-domain.levuche.page/about?ref=ig'
+  );
+  assert.equal((await get('https://own-domain.levuche.page/')).status, 200);
+
+  // Ready and paid: the domain shows the page, the handle sends visitors there.
+  await domains.verified();
+  await domains.cloudflare({
+    id: 'cf1',
+    status: 'active',
+    sslStatus: 'active',
+    problem: null,
+  });
+  const shown = await get('https://www.own-example.com/');
+  assert.equal(shown.status, 200);
+  assert.match(await shown.text(), /^page own-domain\//);
+  const sent = await get('https://own-domain.levuche.page/?ref=bio');
+  assert.equal(sent.status, 301);
+  assert.equal(
+    sent.headers.get('Location'),
+    'https://www.own-example.com/?ref=bio'
+  );
+  assert.equal(sent.headers.get('Cache-Control'), 'public, max-age=3600');
+  // Its sitemap and robots name the domain.
+  assert.match(
+    await (await get('https://www.own-example.com/robots.txt')).text(),
+    /www\.own-example\.com/
+  );
+
+  // The year ends: the domain stays and sends visitors to levuche.page.
+  await env.DB.prepare(
+    `UPDATE site_domains SET paid_until = '2000-01-01T00:00:00.000Z' WHERE site_id = ?1`
+  )
+    .bind(site.id)
+    .run();
+  const lapsed = await get('https://www.own-example.com/shop');
+  assert.equal(lapsed.status, 302);
+  assert.equal(
+    lapsed.headers.get('Location'),
+    'https://own-domain.levuche.page/shop'
+  );
+  assert.equal((await get('https://own-domain.levuche.page/')).status, 200);
+
+  // A host nobody connected is no page.
+  assert.equal((await get('https://nobody-example.org/')).status, 404);
+});
+
+test('production hands a domain it does not know to the dev Worker', async () => {
+  const { site } = await liveSite('ws-domain-dev', 'own-domain-prod');
+  const year = new Date(Date.now() + 86_400_000 * 300).toISOString();
+  await domainStore(env.DB, site.id).connect(
+    'www.prod-example.com',
+    'e'.repeat(24),
+    year
+  );
+  const handed: string[] = [];
+  const prod = {
+    ...env,
+    DEV_SITES: {
+      async fetch(request: Request) {
+        handed.push(request.url);
+        return new Response('from dev', { status: 200 });
+      },
+    },
+  };
+  const at = (url: string) => serve(new Request(url), prod, renderer);
+  // Unknown here: dev answers, with the same address and path.
+  const dev = await at('https://www.dev-only.example/about?x=1');
+  assert.equal(await dev.text(), 'from dev');
+  assert.deepEqual(handed, ['https://www.dev-only.example/about?x=1']);
+  // Production's own domains and levuche.page never go to dev.
+  assert.equal((await at('https://www.prod-example.com/')).status, 302);
+  assert.equal((await at('https://own-domain-prod.levuche.page/')).status, 200);
+  assert.equal(handed.length, 1);
 });
 
 test('a short link sends the visitor straight on, tagged, and counts it', async () => {
@@ -1739,19 +1860,23 @@ test('a visitor from a country with pings off gets a page with none, kept apart 
 });
 
 /** A live site whose home page has a form section, and that section's id. */
-async function formSite(handle: string, props: Record<string, unknown>) {
+async function formSite(
+  handle: string,
+  props: Record<string, unknown>,
+  type = 'form-section'
+) {
   const store = siteStore(env.DB, { workspaceId: `ws-${handle}` });
   const site = await store.create(handle, [
     ...starterBlocks(handle),
-    { type: 'form-section', props },
+    { type, props },
   ]);
   assert.ok(site);
   assert.equal(await store.publish(site.id, 'user-1', null), 1);
   const row = await env.DB.prepare(
     `SELECT b.id FROM blocks b JOIN pages p ON p.id = b.page_id
-     WHERE p.site_id = ?1 AND b.type = 'form-section'`
+     WHERE p.site_id = ?1 AND b.type = ?2`
   )
-    .bind(site.id)
+    .bind(site.id, type)
     .first<{ id: string }>();
   assert.ok(row);
   return { siteId: site.id, blockId: row.id };
@@ -1839,6 +1964,55 @@ test('a form send is checked, kept and sent on to the thank-you', async () => {
   assert.match(await thanks.text(), new RegExp(`form=${blockId}:sent`));
   const plain = await get('https://formsam.levuche.page/', {}, cache);
   assert.doesNotMatch(await plain.text(), /form=/);
+});
+
+test('a contact form and a newsletter sign-up post like a form (#513)', async () => {
+  const contact = await formSite('contactsam', {}, 'contact-form');
+  const sent = await send(
+    `https://contactsam.levuche.page/?form=${contact.blockId}`,
+    {
+      name: ' Asha ',
+      email: 'asha@example.com',
+      message: 'Can we talk?',
+      website: '',
+    }
+  );
+  assert.equal(sent.status, 303);
+  assert.equal(
+    sent.headers.get('Location'),
+    `https://contactsam.levuche.page/?sent=${contact.blockId}`
+  );
+  assert.deepEqual(JSON.parse((await answersOf(contact.siteId))[0].answers), [
+    { label: 'Name', type: 'text', value: 'Asha' },
+    { label: 'Email', type: 'email', value: 'asha@example.com' },
+    { label: 'Message', type: 'longText', value: 'Can we talk?' },
+  ]);
+
+  // A wrong email or a message over its length is drawn again, with only
+  // how it went: these sections draw no line beside each box.
+  const bad = await send(
+    `https://contactsam.levuche.page/?form=${contact.blockId}`,
+    { name: 'Asha', email: 'asha@', message: 'x'.repeat(2001) }
+  );
+  assert.equal(bad.status, 422);
+  const again = await bad.text();
+  assert.match(again, new RegExp(`form=${contact.blockId}:error`));
+  assert.doesNotMatch(again, /values=|problems=/);
+  assert.equal((await answersOf(contact.siteId)).length, 1);
+
+  const band = await formSite(
+    'newssam',
+    { title: 'My letter' },
+    'newsletter-band'
+  );
+  const joined = await send(
+    `https://newssam.levuche.page/?form=${band.blockId}`,
+    { email: 'Asha@Example.com' }
+  );
+  assert.equal(joined.status, 303);
+  const [kept] = await answersOf(band.siteId);
+  assert.equal(JSON.parse(kept.answers)[0].label, 'Newsletter sign-up');
+  assert.equal(JSON.parse(kept.answers)[0].type, 'email');
 });
 
 test('a send with problems draws the form again, and keeps nothing', async () => {

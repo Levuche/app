@@ -110,6 +110,7 @@ const GROUP_OF: Record<string, Group> = {
   set_design: 'design',
   upload_font: 'design',
   set_page_layout: 'design',
+  arrange_sections: 'design',
   set_sharing: 'design',
   upload_picture: 'media',
   read_link_card: 'media',

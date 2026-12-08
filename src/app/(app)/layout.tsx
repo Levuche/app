@@ -20,7 +20,7 @@ export default async function AppLayout({
   children: React.ReactNode;
 }) {
   const user = await requireUser();
-  const openReports = isStaff(user.id)
+  const openReports = isStaff(user)
     ? await openReportCount(await database())
     : null;
 

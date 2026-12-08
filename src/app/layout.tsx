@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { BuildbaseProvider } from '@/components/buildbase-provider';
 import { NewRelicBrowser } from '@/components/new-relic-browser';
+import { NotOnPrivatePages } from '@/components/not-on-private-pages';
 import { ThemeProvider } from '@/components/theme-provider';
 import { LevucheWebMcpTools } from '@/components/web-mcp-tools';
 import { appUrl, site } from '@/lib/site';
@@ -41,8 +42,11 @@ export default function RootLayout({
         >
           <BuildbaseProvider>{children}</BuildbaseProvider>
         </ThemeProvider>
-        <NewRelicBrowser />
-        <LevucheWebMcpTools />
+        {/* Not on the preview and share links: src/lib/private-paths.ts. */}
+        <NotOnPrivatePages>
+          <NewRelicBrowser />
+          <LevucheWebMcpTools />
+        </NotOnPrivatePages>
       </body>
     </html>
   );
