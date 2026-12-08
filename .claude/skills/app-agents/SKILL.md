@@ -91,6 +91,12 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   page that sells or has a pack section with `selling_needs_creator`
   (`details.publish_url`), even with "allow", before a request is filed.
   Tests stub the checks' sources with `ctx.custom.selling`.
+  The D10 tests run for each section in `SELLING_BLOCKS` (Featured
+  product and Product in a list): `draft-tools.test.ts` (added only in the
+  pilot, never on sale, no `sell`, `sellLabels`, price or link, and a save
+  keeps the creator's `sell`) and `publish-gates.test.ts` (`publish_draft`
+  refuses a page with one the agent added). A new selling section joins
+  both lists.
 - **Actions beyond the draft go through `agent_requests`**
   (`src/lib/agent/requests.ts`, migration 0016): the group's mode from
   `agent_settings` ("ask" unless the creator chose "allow"; `billing`
