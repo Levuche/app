@@ -735,3 +735,55 @@ test('a list section’s items can be a grid, a row to swipe or masonry, with a 
   await expect(block.locator('[data-items="grid"] > li')).toHaveCount(4);
   await expect(block.locator('[data-items-track]')).toHaveCount(0);
 });
+
+test('a collection takes the same layouts, with a count per screen (#650)', async ({
+  page,
+}, testInfo) => {
+  const id = await makeSite(page, 'Collection layouts');
+  await page.goto(`/sites/${id}/edit`);
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  const sheet = page.getByRole('dialog', {
+    name: 'Add a section',
+    exact: true,
+  });
+  await sheet.getByLabel('Find a section').fill('collection');
+  await sheet.locator('[data-section="collection"]').click();
+  await expect(sheet).toBeHidden();
+  const section = page.locator('[data-editor-block="collection"]');
+  const add = section.getByRole('button', { name: 'Add item', exact: true });
+  for (const [i, title] of ['Presets', 'Course', 'Critique'].entries()) {
+    await add.click();
+    await section
+      .locator(`[data-setting="items.${i}.title"]`)
+      .locator('input')
+      .first()
+      .fill(title);
+  }
+  await saved(page);
+
+  // The old List, Grid and Row to scroll gave way to the shared settings.
+  await section.getByRole('tab', { name: 'Style' }).click();
+  const layout = section.getByRole('radiogroup', {
+    name: 'Layout',
+    exact: true,
+  });
+  await expect(
+    layout.getByRole('radio', { name: 'One under another' })
+  ).toHaveAttribute('aria-checked', 'true');
+  await expect(layout.getByRole('radio')).toHaveCount(4);
+  await layout.getByRole('radio', { name: 'Masonry' }).click();
+  await expect(
+    section.getByRole('radiogroup', { name: 'On a computer', exact: true })
+  ).toBeVisible();
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  await seePreview(page);
+  const block = page.locator('[data-preview-screen] [data-block="collection"]');
+  await expect(block.locator('[data-items="masonry"] > li')).toHaveCount(3);
+  await page.screenshot({
+    path: testInfo.outputPath(`collection-${testInfo.project.name}.png`),
+  });
+});
