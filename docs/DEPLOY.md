@@ -195,6 +195,19 @@ npx wrangler secret put STAFF_USER_IDS --env dev
 npx wrangler secret put STAFF_USER_IDS
 ```
 
+Or by email domain: anyone signed in with a **verified** address at one of
+these domains is on the team too (comma-separated, `levuche.com,buildbase.app`).
+Only the exact domain counts (not `sub.levuche.com`), an unverified or guest
+address never does, and a console owner signed in as someone else never
+becomes staff that way (`src/lib/staff.ts`). Anyone who can get an address
+at those domains gets the staff screens, so list only domains whose
+addresses you hand out yourself:
+
+```sh
+npx wrangler secret put STAFF_EMAIL_DOMAINS --env dev
+npx wrangler secret put STAFF_EMAIL_DOMAINS
+```
+
 To email the team when a page is reported (one email per site a day,
 `src/lib/report-alert.ts`), create an API role in the Buildbase console
 (**Settings > API roles**) that may create `emails_api_sends`, then an API

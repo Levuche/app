@@ -67,7 +67,8 @@ nobody publishes it or turns on its private preview link, whatever their
 role: the server and agents refuse. Making a page a showcase, sharing it
 and making it ordinary again aren't page actions: only the Levuche team
 does them, on `/staff/showcases`, checked by `requireStaff` on every
-action (the `STAFF_USER_IDS` list; the plan is that the team is the
+action (the `STAFF_USER_IDS` list, or a verified email at a
+`STAFF_EMAIL_DOMAINS` domain; the plan is that the team is the
 Buildbase console's owners and admins, #577). Everyone else gets "not
 found" there. Claiming and removing are the exceptions, because they belong
 to the person it was made for: anyone holding a working share link may
