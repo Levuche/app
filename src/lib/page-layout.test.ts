@@ -77,3 +77,30 @@ test('profile on top: centred above the rest, which keeps the grid (#534)', () =
   assert.equal(staysInView('me', besideLayouts(blocks)), true);
   assert.equal(DESKTOP_PAGE_WIDTH, 896);
 });
+
+test('a profile with sections under it scrolls with the page (#637)', () => {
+  // A page of tiles: the profile in the first four columns, a tile beside
+  // it and another under it in the same columns.
+  const tiles = [
+    { i: 'me', x: 0, y: 0, w: 4, h: 6 },
+    { i: 'beside', x: 4, y: 0, w: 6, h: 6 },
+    { i: 'under', x: 0, y: 6, w: 4, h: 3 },
+  ];
+  for (const screen of ['tablet', 'desktop'] as const)
+    assert.equal(staysInView('me', { [screen]: tiles }), false, screen);
+  // Nothing under it: it stays, as in the side column.
+  const column = tiles.filter((item) => item.i !== 'under');
+  assert.equal(staysInView('me', { desktop: column, tablet: column }), true);
+  // Another side block under it (social icons in the side column) doesn't
+  // count: the column stays in view together.
+  assert.equal(
+    staysInView('me', { desktop: tiles, tablet: tiles }, new Set(['under'])),
+    true
+  );
+  // Under it but in other columns is fine too.
+  const apart = [
+    { i: 'me', x: 0, y: 0, w: 4, h: 6 },
+    { i: 'under', x: 4, y: 6, w: 6, h: 3 },
+  ];
+  assert.equal(staysInView('me', { desktop: apart, tablet: apart }), true);
+});
