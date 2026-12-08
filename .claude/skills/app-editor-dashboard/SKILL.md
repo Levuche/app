@@ -197,6 +197,14 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
 - Every section has a heading (`aria-labelledby`); outcome lines are
   `role="status"`; toggles use `aria-pressed`.
 
+## The Team menu (staff only, `src/components/team-menu.tsx`)
+
+For the Levuche team only (`isStaff`, src/lib/staff.ts), the top bar has a
+**Team** button (with the open report count) that opens a native popover
+with Showcases, Reports and pauses, and Growth. Add any new `/staff/*`
+screen to it, so nobody has to type the address. e2e finds it with
+`[data-team-menu]`.
+
 ## Tables, search, filters and pages (`src/components/data-table`)
 
 One table for every list in the app, first used by `/staff/showcases`.
