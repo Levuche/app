@@ -15,6 +15,9 @@ owner and admins of the page can add or connect a domain.
 1. In your page's **Settings**, open **Your own domain**, then **Set up
    your domain**. You see your address now and how it looks with your own
    domain.
+
+![Your own domain in Settings, with your address now and with your own domain, and what stays the same, marked 1, above the Add your own domain button](pictures/domain-offer.png)
+
 2. Choose **Add your own domain**. You pay for a year on a secure checkout
    page, then come back here.
 
@@ -24,6 +27,9 @@ The price is shown before you pay.
 
 1. Under **Domain**, type the domain to use, such as www.yourname.com or
    links.yourname.com, and choose **Add domain**.
+
+![The Domain box with www.yourname.com typed in and the Add domain button, marked 2](pictures/domain-type.png)
+
 2. Two records appear. Add both where your domain's DNS is managed, which
    is often your registrar:
    - a **TXT** record, which proves the domain is yours;
@@ -34,6 +40,8 @@ The price is shown before you pay.
    to the name by itself, type only the first part: `_levuche.www` and
    `www` for www.yourname.com. Leave TTL on Auto.
 
+![The TXT and CNAME records for www.yourname.com, each with a copy button, marked 3, above the three checks and Check again](pictures/domain-records.png)
+
 3. Choose **Check again**. Each check turns to **Done** once it's seen.
 
 The TXT record usually shows within minutes. HTTPS can take a few
@@ -42,6 +50,8 @@ the first three days, so you can close the page and come back.
 
 Once all three checks are done, your domain is your page's main address:
 Copy link, your QR codes and search engines use it.
+
+![www.yourname.com live with all three checks Done, and the Renewal box, marked 4, with the date the year ends and Keep your domain another year](pictures/domain-live.png)
 
 ## A bare domain (yourname.com)
 
@@ -63,6 +73,8 @@ If a year isn't renewed, or its payment is refunded, your domain stays
 connected but sends every visitor to your levuche.page address, on the same
 page they asked for. Choose **Turn your domain back on** and it shows your page again at once,
 with nothing to set up.
+
+![A domain whose year ended: it sends visitors to the levuche.page address, and Turn your domain back on is ringed](pictures/domain-lapsed.png)
 
 ## Remove your domain
 
