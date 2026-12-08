@@ -372,7 +372,7 @@ What an agent may do:
 - **Add a selling section, not on sale.** On a page whose selling is
   visible (`sellingVisible`: the deploy's `SELLING` and the page in the
   pilot), `list_sections` and `get_section_catalog` list Featured product
-  (`featured-pack`) under `selling_sections` with `can_add: true`, as the
+  (`featured-pack`) and Product in a list (`pack-row`) under `selling_sections` with `can_add: true`, as the
   editor's Add a section lists it, and `add_section` adds it. Anywhere else
   it is refused (`invalid_arguments`). The section's panel leaves out what
   comes with its product (`PRODUCT_SETTINGS`: price, old price, saving line,
@@ -408,7 +408,8 @@ the app needs the dashboard's cookie: `refuseAgentRequest`
 sale, filled in by #189) does, and `sellingRecords` refuses an agent
 `RecordActor` (`AgentRefused`). The `levuche` server's instructions
 (`LEVUCHE_INSTRUCTIONS` in `prompts.ts`, sent on `initialize`) and
-`build_my_page` say the same: an agent may add Featured product and read
+`build_my_page` say the same: an agent may add Featured product or
+Product in a list and read
 the status; the creator does the rest in Levuche.
 
 ### The public tool list

@@ -138,13 +138,13 @@ export const isEditorBlock = (type: string): type is EditorBlockType =>
   (OFFERED_BLOCKS as readonly string[]).includes(type);
 
 /**
- * The selling sections (#186, #193): saved and edited like any block once
+ * The selling sections (#186, #193; pack-row #357): saved and edited like any block once
  * on a page, but added only on a page whose selling is visible
  * (sellingVisible), and for now only by an AI agent's add_section, as
  * "Not on sale yet". The creator's Add a section lists them as coming
  * next until the sale card (#189) lets them pick a product.
  */
-export const SELLING_BLOCKS = ['featured-pack'] as const;
+export const SELLING_BLOCKS = ['featured-pack', 'pack-row'] as const;
 export type SellingBlockType = (typeof SELLING_BLOCKS)[number];
 
 export const isSellingBlock = (type: string): type is SellingBlockType =>
@@ -399,9 +399,12 @@ export function blockPanel(type: string): BlockPanel | undefined {
   const info = isEditorBlock(type) || selling ? blockInfo(type) : undefined;
   if (!info) return undefined;
   return {
-    label: selling
-      ? CREATOR_SELLING_WORDS.section.name
-      : LABELS[type as EditorBlockType],
+    label:
+      type === 'pack-row'
+        ? CREATOR_SELLING_WORDS.section.row.name
+        : selling
+          ? CREATOR_SELLING_WORDS.section.name
+          : LABELS[type as EditorBlockType],
     kind: info.kind,
     settings: forNow(type, editable(info.settings)).filter(
       (field) => !selling || !PRODUCT_SETTINGS.includes(field.name)
@@ -507,6 +510,27 @@ export function savedProps(
   const json = JSON.stringify(kept);
   if (json.length > MAX_PROPS_LENGTH) return null;
   return JSON.parse(json);
+}
+
+/**
+ * A creator's save of a block that can sell, with the settings the app owns
+ * (APP_OWNED_SETTINGS) as `stored` has them, whatever the save sent: the
+ * panel never types them, a save that drops them would take a product off
+ * sale (rule 12), and one that sends its own would put a product on the
+ * page without a pick (#188). Other blocks come back as they are.
+ */
+export function keepAppOwned(
+  type: string,
+  saved: Record<string, unknown>,
+  stored: Record<string, unknown>
+): Record<string, unknown> {
+  if (!sellsProducts(type)) return saved;
+  const kept = { ...saved };
+  for (const name of APP_OWNED_SETTINGS) {
+    if (stored[name] === undefined) delete kept[name];
+    else kept[name] = stored[name];
+  }
+  return kept;
 }
 
 /**

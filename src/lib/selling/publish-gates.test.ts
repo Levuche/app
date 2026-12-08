@@ -81,6 +81,8 @@ const world = {
     payoutsPaused: boolean;
   } | null,
   items: {} as Record<string, LiveItem | null>,
+  /** Each item's variants that give buyers something, by item id. */
+  contents: {} as Record<string, Record<string, boolean>>,
   packs: NO_PACKS_SOLD as Awaited<ReturnType<SellingSources['packs']>>,
   terms: [TERMS] as (typeof TERMS)[],
   /** Every source call, to prove a free page makes none. */
@@ -100,6 +102,7 @@ function reset() {
   world.members = [HOLDER];
   world.seller = { canSell: true, payoutsPaused: false };
   world.items = { item1: liveItem('item1'), item2: liveItem('item2') };
+  world.contents = { item1: { v1: true }, item2: { v1: true } };
   world.packs = NO_PACKS_SOLD;
   world.terms = [TERMS];
   world.calls = [];
@@ -115,6 +118,16 @@ const sources: SellingSources = {
     world.calls.push(`item:${itemId}`);
     if (!Object.hasOwn(world.items, itemId)) throw new Error('no answer');
     return world.items[itemId];
+  },
+  items: async (workspaceId) => {
+    world.calls.push(`items:${workspaceId}`);
+    return [];
+  },
+  contents: async (workspaceId, itemId) => {
+    world.calls.push(`contents:${itemId}`);
+    const given = world.contents[itemId];
+    if (!given) throw new Error('no answer');
+    return given;
   },
   packs: () => {
     world.calls.push('packs');
@@ -352,6 +365,10 @@ const TURN_ON: Record<
   'product-gone': async () => {
     world.items.item1 = null;
   },
+  'product-empty': async () => {
+    // A download whose file is still a draft: nothing for buyers yet.
+    world.contents.item1 = { v1: false };
+  },
   'policies-missing': async () => {
     await store().setLegal(siteId, {
       terms: 'https://example.com/terms',
@@ -439,6 +456,7 @@ test('every code: the sheet’s line, the server’s refusal and the agent’s o
         [
           paths.buy,
           paths.startSelling,
+          paths.sellingSettings,
           paths.policies,
           paths.packs,
           gate.blockId ? paths.section(gate.blockId) : '',
@@ -704,6 +722,36 @@ test('an agent can’t publish a page that sells, even when asked to', async () 
       error.code === 'selling_needs_creator' &&
       error.message === CREATOR_SELLING_WORDS.publish.agentRefused
   );
+});
+
+test('an agent can’t publish a page with a selling section it added, not on sale (D10)', async () => {
+  reset();
+  const publishDraft = liveTools.find(
+    (tool) => tool.name === 'publish_draft'
+  ) as unknown as Tool;
+  const free = siteStore(db, { workspaceId: FREE });
+  const freeSite = await free.current();
+  assert.ok(freeSite);
+  const home = (await free.pages(freeSite.id)).find((page) => page.isHome);
+  assert.ok(home);
+  for (const type of ['featured-pack', 'pack-row']) {
+    const block = await free.addBlock(home.id, type, { title: 'Made-up' });
+    assert.ok(block, type);
+    await assert.rejects(
+      async () =>
+        publishDraft.execute(
+          { site_id: FREE, request_key: `made-up-${type}` } as never,
+          ctx()
+        ),
+      (error: unknown) =>
+        error instanceof McpToolError &&
+        error.code === 'selling_needs_creator' &&
+        error.message === CREATOR_SELLING_WORDS.publish.agentRefused,
+      type
+    );
+    assert.equal((await free.current())?.liveVersion, freeSite.liveVersion);
+    await free.removeBlock(block.id);
+  }
 });
 
 test('sellingSources passes on the packs a page owns, failing closed', async () => {

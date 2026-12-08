@@ -219,6 +219,13 @@ test('with a site_id, list_sections and the catalog add the selling sections of 
             can_add: true,
             note: CREATOR_SELLING_WORDS.agent.canAdd,
           },
+          {
+            type: 'pack-row',
+            name: 'Product in a list',
+            shows: 'A product with its price and a Buy button, in a row',
+            can_add: true,
+            note: CREATOR_SELLING_WORDS.agent.canAdd,
+          },
         ]
       );
     }
@@ -796,123 +803,137 @@ test('the catalog lists what the editor lists, for pages in and out of the pilot
   });
 });
 
-test('add_section adds Featured product to a page in the pilot, never on sale', async () => {
-  // Out of the pilot: refused, and nothing written.
-  const before = await homeNow();
-  await fails(
-    addSection,
-    { site_id: MINE, type: 'featured-pack', settings: { title: 'Guide' } },
-    'invalid_arguments'
-  );
-  await fails(getSectionSchema, { type: 'featured-pack' }, 'invalid_arguments');
-  assert.equal(await homeNow(), before);
+/** The sections that can sell, with the name the agent and editor show. */
+const SELLING_SECTIONS = [
+  ['featured-pack', 'Featured product'],
+  ['pack-row', 'Product in a list'],
+] as const;
 
-  await inPilot(async () => {
-    const { settings } = await call<{
-      settings: { properties: Record<string, unknown> };
-    }>(getSectionSchema, { type: 'featured-pack', site_id: MINE });
-    // The product's own settings aren't the agent's to send.
-    for (const name of ['sell', 'sellLabels', 'price', 'was', 'href'])
-      assert.equal(name in settings.properties, false, name);
-    assert.ok('title' in settings.properties);
-
-    const added = await call<{
-      section: Section & { on_sale: boolean };
-      note: string;
-      next: string;
-    }>(addSection, {
-      site_id: MINE,
-      type: 'featured-pack',
-      settings: { title: 'My guide', detail: 'Forty pages of tips.' },
-    });
-    assert.equal(added.section.type, 'featured-pack');
-    assert.equal(added.section.on_sale, false);
-    assert.deepEqual(added.section.still_needs, []);
-    assert.equal(added.note, 'Not on sale yet · added by your assistant');
-    assert.equal(added.next, CREATOR_SELLING_WORDS.agent.added);
-    assert.equal('sell' in added.section.settings, false);
-
-    // The Publish screen lists it under the agent's changes, not on sale.
-    const { agentChangeLines } = await import('../publish.ts');
-    const store = siteStore(db, { workspaceId: MINE });
-    const site = await store.current();
-    assert.ok(site);
-    const draft = await store.draft(site.id);
-    assert.ok(draft);
-    const line = agentChangeLines(
-      await store.agentChanges(site.id, null),
-      draft
-    ).find((one) => one.blockId === added.section.section_id);
-    assert.deepEqual(
-      line && { what: line.what, label: line.label, sale: line.sale },
-      {
-        what: 'added',
-        label: 'Featured product',
-        sale: 'Not on sale yet · added by your assistant',
-      }
-    );
-    await call(removeSection, {
-      site_id: MINE,
-      section_id: added.section.section_id,
-    });
-  });
-});
-
-test('settingsProblems refuses any sell an agent sends, and nothing is written', async () => {
-  await inPilot(async () => {
+test('add_section adds each selling section to a page in the pilot, never on sale (D10)', async () => {
+  for (const [type, label] of SELLING_SECTIONS) {
+    // Out of the pilot: refused, and nothing written.
     const before = await homeNow();
-    for (const settings of [
-      {
-        title: 'Guide',
-        sell: { itemId: 'i1', variantId: 'v1', priceId: 'p1' },
-      },
-      { title: 'Guide', price: 'Made-up price' },
-      { title: 'Guide', href: 'https://shop.example/buy' },
-      { title: 'Guide', sellLabels: { idle: 'Get it' } },
-    ])
-      await fails(
-        addSection,
-        { site_id: MINE, type: 'featured-pack', settings },
-        'invalid_settings'
-      );
-    // A section that already sells: an agent can't send a sell either.
     await fails(
       addSection,
-      {
+      { site_id: MINE, type, settings: { title: 'Guide' } },
+      'invalid_arguments'
+    );
+    await fails(getSectionSchema, { type }, 'invalid_arguments');
+    assert.equal(await homeNow(), before);
+
+    await inPilot(async () => {
+      const { settings } = await call<{
+        settings: { properties: Record<string, unknown> };
+      }>(getSectionSchema, { type, site_id: MINE });
+      // The product's own settings aren't the agent's to send.
+      for (const name of ['sell', 'sellLabels', 'price', 'was', 'href'])
+        assert.equal(name in settings.properties, false, `${type} ${name}`);
+      assert.ok('title' in settings.properties);
+
+      const added = await call<{
+        section: Section & { on_sale: boolean };
+        note: string;
+        next: string;
+      }>(addSection, {
         site_id: MINE,
-        type: 'booking-card',
-        settings: { sell: { itemId: 'i1', variantId: 'v1', priceId: 'p1' } },
-      },
+        type,
+        settings: { title: 'My guide', detail: 'Forty pages of tips.' },
+      });
+      assert.equal(added.section.type, type);
+      assert.equal(added.section.on_sale, false);
+      assert.deepEqual(added.section.still_needs, []);
+      assert.equal(added.note, 'Not on sale yet · added by your assistant');
+      assert.equal(added.next, CREATOR_SELLING_WORDS.agent.added);
+      assert.equal('sell' in added.section.settings, false);
+
+      // The Publish screen lists it under the agent's changes, not on sale.
+      const { agentChangeLines } = await import('../publish.ts');
+      const store = siteStore(db, { workspaceId: MINE });
+      const site = await store.current();
+      assert.ok(site);
+      const draft = await store.draft(site.id);
+      assert.ok(draft);
+      const line = agentChangeLines(
+        await store.agentChanges(site.id, null),
+        draft
+      ).find((one) => one.blockId === added.section.section_id);
+      assert.deepEqual(
+        line && { what: line.what, label: line.label, sale: line.sale },
+        {
+          what: 'added',
+          label,
+          sale: 'Not on sale yet · added by your assistant',
+        }
+      );
+      await call(removeSection, {
+        site_id: MINE,
+        section_id: added.section.section_id,
+      });
+    });
+  }
+});
+
+test('settingsProblems refuses any sell an agent sends to either selling section, and nothing is written (D10)', async () => {
+  await inPilot(async () => {
+    const SELL = { itemId: 'i1', variantId: 'v1', priceId: 'p1' };
+    for (const [type] of SELLING_SECTIONS) {
+      const before = await homeNow();
+      for (const settings of [
+        { title: 'Guide', sell: SELL },
+        { title: 'Guide', price: 'Made-up price' },
+        { title: 'Guide', href: 'https://shop.example/buy' },
+        { title: 'Guide', sellLabels: { idle: 'Get it' } },
+      ])
+        await fails(
+          addSection,
+          { site_id: MINE, type, settings },
+          'invalid_settings'
+        );
+      assert.equal(await homeNow(), before, type);
+
+      // A selling section the creator put a product in: the agent changes
+      // its words, can't touch or empty its sell, and the sell stays.
+      const store = siteStore(db, { workspaceId: MINE });
+      const site = await store.current();
+      assert.ok(site);
+      const [home] = await store.pages(site.id);
+      const block = await store.addBlock(home.id, type, {
+        title: 'Guide',
+        sell: SELL,
+      });
+      assert.ok(block);
+      const was = await homeNow();
+      for (const settings of [
+        { sell: null },
+        { sell: { itemId: 'i2' } },
+        { sellLabels: { idle: 'Get it' } },
+        { price: 'Made-up price' },
+      ])
+        await fails(
+          updateSection,
+          { site_id: MINE, section_id: block.id, settings },
+          'invalid_settings'
+        );
+      assert.equal(await homeNow(), was, type);
+      const { section } = await call<{
+        section: Section & { on_sale: boolean };
+      }>(updateSection, {
+        site_id: MINE,
+        section_id: block.id,
+        settings: { title: 'New guide' },
+      });
+      assert.deepEqual(section.settings, { title: 'New guide', sell: SELL });
+      assert.equal(section.on_sale, true);
+      await store.removeBlock(block.id);
+    }
+
+    // A section that already sells: an agent can't send a sell either.
+    const before = await homeNow();
+    await fails(
+      addSection,
+      { site_id: MINE, type: 'booking-card', settings: { sell: SELL } },
       'invalid_settings'
     );
     assert.equal(await homeNow(), before);
-
-    // A selling section the creator put a product in: the agent changes
-    // its words, can't touch or empty its sell, and the sell stays.
-    const store = siteStore(db, { workspaceId: MINE });
-    const site = await store.current();
-    assert.ok(site);
-    const [home] = await store.pages(site.id);
-    const SELL = { itemId: 'i1', variantId: 'v1', priceId: 'p1' };
-    const block = await store.addBlock(home.id, 'featured-pack', {
-      title: 'Guide',
-      sell: SELL,
-    });
-    assert.ok(block);
-    const was = await homeNow();
-    for (const settings of [{ sell: null }, { sell: { itemId: 'i2' } }])
-      await fails(
-        updateSection,
-        { site_id: MINE, section_id: block.id, settings },
-        'invalid_settings'
-      );
-    assert.equal(await homeNow(), was);
-    const { section } = await call<{ section: Section & { on_sale: boolean } }>(
-      updateSection,
-      { site_id: MINE, section_id: block.id, settings: { title: 'New guide' } }
-    );
-    assert.deepEqual(section.settings, { title: 'New guide', sell: SELL });
-    assert.equal(section.on_sale, true);
-    await store.removeBlock(block.id);
   });
 });

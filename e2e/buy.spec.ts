@@ -1,93 +1,336 @@
-import { expect, test } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from '@playwright/test';
+import { expectNoA11yViolations } from './a11y';
 import { livePage, MOCK, newCreator, signInAs, SITES } from './live-page';
 
-// Buying from a creator page, in Chromium, Firefox and WebKit (the buy-*
-// projects in playwright.config.ts, #185). Until the page's own /buy screen
-// exists, this proves the round trip it will make: a live page read from
-// the sites Worker, a guest checkout at the stand-in Buildbase, its
-// checkout page (standing in for Stripe's), and the way back to the page
-// with the order paid. Skipped on a deployed preview.
+// Buying from a creator page (#190), in Chromium, Firefox and WebKit (the
+// buy-* projects in playwright.config.ts): a section on sale on the live
+// page, its /buy page read fresh from the stand-in Buildbase, the press
+// that starts a guest checkout at the confirmed price, the stand-in's
+// checkout page (standing in for Stripe's), and the way back. Skipped on a
+// deployed preview.
 test.skip(
   Boolean(process.env.E2E_BASE_URL),
   'Needs the stand-in Buildbase server, a local database and the sites Worker.'
 );
 
-const ORG = '000000000000000000000e2e';
+/** Runs SQL on the app's local D1, as e2e/selling-gates.spec.ts does. */
+function d1(sql: string) {
+  execFileSync(
+    'npx',
+    ['wrangler', 'd1', 'execute', 'DB', '--local', '--command', sql],
+    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
+  );
+}
 
-test('a visitor checks out from a live page and comes back paid', async ({
-  page,
-  request,
-}) => {
-  await signInAs(page, newCreator());
-  const { id, handle } = await livePage(page, request, 'Shop in every browser');
-
-  // The creator sells one item, through a seller that's ready.
+/**
+ * Puts a Featured product on sale on the live page, as a Put on sale press
+ * and a publish leave it: version 2 is version 1 with the section, pinned
+ * to the press, and the page is in the pilot with selling on. Made in the
+ * database, since publishing a page that sells needs Seller terms and
+ * payments that no test agrees to.
+ */
+async function onSale(
+  request: APIRequestContext,
+  id: string,
+  pwyw?: { minimum: number; suggested: number; maximum: number }
+) {
+  // The app's address has the workspace id; the database's rows the site's.
+  const site = `(SELECT id FROM sites WHERE workspace_id = '${id}')`;
   const seller = await request.post(`${MOCK}/e2e/seller`, {
     data: { workspaceId: id, state: 'ready' },
   });
   expect(seller.ok()).toBe(true);
   const made = await request.post(`${MOCK}/e2e/item`, {
-    data: { workspaceId: id, title: 'Test wallpapers', amount: 1200 },
+    data: { workspaceId: id, title: 'Test wallpapers', amount: 1200, pwyw },
   });
-  const { id: itemId } = (await made.json()) as { id: string };
-
-  // A visitor with no account, on the live page.
-  await page.context().clearCookies();
-  const pageUrl = `${SITES}/${handle}`;
-  await page.goto(pageUrl);
-  await expect(page).toHaveTitle('Shop in every browser');
-
-  const startCheckout = async () => {
-    const started = await request.post(
-      `${MOCK}/api/v1/guest/${ORG}/items/${itemId}/checkout`,
-      {
-        data: {
-          successUrl: `${pageUrl}?paid=1`,
-          cancelUrl: pageUrl,
-          name: 'Test Buyer',
-          email: 'buyer@example.com',
-        },
-      }
-    );
-    expect(started.status()).toBe(200);
-    return (await started.json()) as {
-      order: { _id: string };
-      url: string;
-      token: string;
-    };
+  const { item } = (await made.json()) as {
+    item: { _id: string; variants: { id: string; prices: { id: string }[] }[] };
   };
+  const variantId = item.variants[0].id;
+  const priceId = item.variants[0].prices[0].id;
+  const blockId = `buy-${randomUUID().slice(0, 8)}`;
+  const confirmation = randomUUID();
+  const block = JSON.stringify({
+    id: blockId,
+    type: 'featured-pack',
+    props: {
+      title: 'Test wallpapers',
+      sell: { itemId: item._id, variantId, priceId },
+    },
+  });
+  d1(
+    `INSERT INTO versions (site_id, number, snapshot, published_by)
+       SELECT site_id, 2,
+         json_insert(snapshot, '$.pages[0].blocks[#]', json('${block}')),
+         'e2e'
+       FROM versions WHERE site_id = ${site} AND number = 1;
+     INSERT INTO sale_confirmations (id, site_id, block_id, item_id,
+       variant_id, price_id, amount, currency, type_key, fee_rule_hash,
+       terms_version, user_id, price_mode, minimum, suggested, maximum)
+       VALUES ('${confirmation}', ${site}, '${blockId}', '${item._id}',
+       '${variantId}', '${priceId}', ${pwyw?.minimum ?? 1200}, 'usd',
+       'download', '${'a'.repeat(64)}', 'e2e-1', 'e2e',
+       '${pwyw ? 'pwyw' : 'fixed'}', ${pwyw?.minimum ?? 'NULL'},
+       ${pwyw?.suggested ?? 'NULL'}, ${pwyw?.maximum ?? 'NULL'});
+     INSERT INTO version_sales (site_id, version, confirmation_id)
+       VALUES (${site}, 2, '${confirmation}');
+     UPDATE sites SET live_version = 2, selling_allowed = 1
+       WHERE id = ${site};
+     UPDATE ops_flags SET value = 1 WHERE name = 'selling';`
+  );
+  return { itemId: item._id, blockId };
+}
 
-  // Cancelling goes back to the page.
-  const cancelled = await startCheckout();
-  await page.goto(cancelled.url);
+const press = async (page: Page) => {
+  await page.getByLabel('Your name').fill('Test Buyer');
+  await page.getByLabel('Your email').fill('buyer@example.com');
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+};
+
+test('a visitor buys from a section on sale, at its confirmed price', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const creator = newCreator();
+  await signInAs(page, creator);
+  const { id, handle } = await livePage(page, request, 'Shop in every browser');
+  const { itemId, blockId } = await onSale(request, id);
+  const pageUrl = `${SITES}/${handle}`;
+  const buyUrl = `${pageUrl}/buy/${blockId}`;
+
+  // A visitor with no account sees the section on sale, and its button
+  // opens the buy page.
+  await page.context().clearCookies();
+  await page.goto(pageUrl);
+  const buy = page.locator(`a[href$="/buy/${blockId}"]`).first();
+  await expect(buy).toBeVisible();
+  await buy.click();
+  await expect(page).toHaveURL(buyUrl);
+  await expect(page).toHaveTitle(/^Test wallpapers \| /);
+  const main = page.locator('main');
+  await expect(main).toContainText('$12');
+  await expect(main).toContainText('Test seller');
+  await expectNoA11yViolations(page);
+
+  // Pressed, it goes on to the checkout page at the confirmed price, and
+  // cancelling there comes back to the buy page.
+  await press(page);
   await expect(
     page.getByRole('heading', { name: 'Pay 12.00 USD' })
   ).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page).toHaveURL(pageUrl);
+  await expect(page).toHaveURL(buyUrl);
 
-  // Paying comes back paid.
-  const paid = await startCheckout();
-  await page.goto(paid.url);
+  // Paying goes on to the page's order page (#191), read by the token
+  // Buildbase adds: what was bought, from whom, and its download.
+  await press(page);
   await page.getByRole('button', { name: 'Pay' }).click();
-  await expect(page).toHaveURL(`${pageUrl}?paid=1`);
-  await expect(page).toHaveTitle('Shop in every browser');
-
-  const order = await request.get(
-    `${MOCK}/api/v1/guest/${ORG}/orders/${paid.order._id}`,
-    { headers: { 'x-order-token': paid.token } }
+  await expect(page).toHaveURL(
+    new RegExp(`^${pageUrl}/order\\?order=[a-f0-9]{24}&token=\\w+$`)
   );
-  expect(
-    ((await order.json()) as { paymentStatus: string }).paymentStatus
-  ).toBe('paid');
+  await expect(main).toContainText('Thanks, it’s yours');
+  await expect(main).toContainText('Test seller');
+  await expect(main).toContainText('$12');
+  const download = page.getByRole('link', {
+    name: 'Download test-wallpapers.zip',
+  });
+  await expect(download).toBeVisible();
+  await expectNoA11yViolations(page);
+  // The download goes on to Buildbase's five-minute link.
+  const href = await download.getAttribute('href');
+  const file = await request.get(new URL(href!, page.url()).href, {
+    maxRedirects: 0,
+  });
+  expect(file.status()).toBe(303);
+  expect(file.headers()['location']).toMatch(
+    /^http:\/\/localhost:3101\/api\/v1\/downloads\//
+  );
+  // The invoice (#357): a link under the order, given as a PDF to save.
+  const invoice = page.getByRole('link', { name: 'Download the invoice' });
+  await expect(invoice).toBeVisible();
+  const bill = await request.get(
+    new URL((await invoice.getAttribute('href'))!, page.url()).href
+  );
+  expect(bill.status()).toBe(200);
+  expect(bill.headers()['content-type']).toBe('application/pdf');
+  expect(bill.headers()['content-disposition']).toBe(
+    'attachment; filename="invoice.pdf"'
+  );
+  expect((await bill.body()).subarray(0, 5).toString()).toBe('%PDF-');
+  // The same page, with a wrong token, finds no order.
+  const wrong = new URL(page.url());
+  wrong.searchParams.set('token', 'not-the-token');
+  await page.goto(wrong.href);
+  await expect(
+    page.getByRole('heading', { name: 'We can’t find that order' })
+  ).toBeVisible();
 
-  // Both checkouts are in the stand-in's log, with no buyer's details.
+  // The creator's Sales tab lists the sale with who bought it (#438): the
+  // paid order only, since the cancelled checkout was never paid. On a
+  // small phone, the seven tabs still fit.
+  await page.setViewportSize({ width: 360, height: 740 });
+  await signInAs(page, creator);
+  await page.goto(`/sites/${id}/sales`);
+  const tabs = page.getByRole('navigation', { name: 'Your page' });
+  await expect(tabs.getByRole('link', { name: 'Sales' })).toBeInViewport({
+    ratio: 1,
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    )
+  ).toBe(true);
+  const sales = page.locator('[data-sale]');
+  await expect(sales).toHaveCount(1);
+  await expect(sales).toContainText('Test wallpapers');
+  await expect(sales).toContainText('$12');
+  await expect(sales).toContainText('Test Buyer');
+  await expect(sales).toContainText('Paid');
+  await expect(
+    sales.getByRole('link', { name: 'buyer@example.com' })
+  ).toHaveAttribute('href', 'mailto:buyer@example.com');
+  await expectNoA11yViolations(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // Only the owner and admins see sales and buyers (seeSales, docs/ROLES.md).
+  // An editor and a viewer get no Sales tab, no sale and no buyer, even at
+  // its address, and Settings > Selling tells them to ask an admin; an
+  // admin sees the sale as the owner does.
+  for (const role of ['editor', 'viewer', 'admin'] as const) {
+    const teammate = newCreator();
+    expect(
+      (
+        await request.post(`${MOCK}/e2e/members`, {
+          data: { workspaceId: id, session: teammate, role },
+        })
+      ).ok()
+    ).toBe(true);
+    await signInAs(page, teammate);
+    await page.goto(`/sites/${id}`);
+    const tab = page
+      .getByRole('navigation', { name: 'Your page' })
+      .getByRole('link', { name: 'Sales' });
+    if (role === 'admin') {
+      await expect(tab).toBeVisible();
+      await page.goto(`/sites/${id}/sales`);
+      await expect(page.locator('[data-sale]')).toHaveCount(1);
+      await expect(page.locator('[data-sale]')).toContainText('Test Buyer');
+      continue;
+    }
+    await expect(tab).toHaveCount(0);
+    await page.goto(`/sites/${id}/sales`);
+    const shown = page.getByRole('main');
+    await expect(shown).toContainText(
+      'Only the owner and admins can see sales and buyers.'
+    );
+    await expect(page.locator('[data-sale]')).toHaveCount(0);
+    await expect(shown).not.toContainText('Test Buyer');
+    await expect(shown).not.toContainText('buyer@example.com');
+    await page.goto(`/sites/${id}/settings?open=selling#selling`);
+    const row = page.locator('[data-setting-row="selling"]');
+    await expect(row.locator('[data-selling-ask]')).toHaveText(
+      'Ask an admin of this page about payments, payouts and refunds.'
+    );
+    await expect(row.locator('[data-selling-settings]')).toHaveCount(0);
+  }
+  await signInAs(page, creator);
+
+  // The price changes in Buildbase: the page sells at neither price until
+  // the creator confirms the new one.
+  await request.post(`${MOCK}/e2e/item`, {
+    data: { workspaceId: id, id: itemId, amount: 1500 },
+  });
+  await page.goto(buyUrl);
+  await expect(main).toContainText('Not on sale right now.');
+  await expect(main).not.toContainText('$15');
+  await expect(page.getByLabel('Your email')).toHaveCount(0);
+
+  // Back at the confirmed price, with a seller who can't sell now: the
+  // press says so, and the form isn't drawn.
+  await request.post(`${MOCK}/e2e/item`, {
+    data: { workspaceId: id, id: itemId, amount: 1200 },
+  });
+  await request.post(`${MOCK}/e2e/seller`, {
+    data: { workspaceId: id, state: 'paused' },
+  });
+  await page.goto(buyUrl);
+  await press(page);
+  await expect(page).toHaveURL(buyUrl);
+  await expect(main).toContainText('Not taking orders right now.');
+  await expect(page.getByLabel('Your email')).toHaveCount(0);
+
+  // Every checkout came from the buy page, with no buyer's details kept.
   const calls = (await (
     await request.get(`${MOCK}/e2e/calls?workspaceId=${id}`)
   ).json()) as { kind: string; status: number }[];
-  expect(calls.map((call) => [call.kind, call.status])).toEqual([
-    ['checkout', 200],
-    ['checkout', 200],
-  ]);
+  expect(
+    calls.filter((call) => call.kind === 'checkout').map((call) => call.status)
+  ).toEqual([200, 200, 409]);
   expect(JSON.stringify(calls)).not.toContain('buyer@example.com');
+});
+
+test('a visitor pays what they want, between the least and the most', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const creator = newCreator();
+  await signInAs(page, creator);
+  const { id, handle } = await livePage(page, request, 'Pay what you want');
+  // Example amounts only: $5.00 at least, $9.00 suggested, $50.00 at most.
+  const { blockId } = await onSale(request, id, {
+    minimum: 500,
+    suggested: 900,
+    maximum: 5000,
+  });
+  const pageUrl = `${SITES}/${handle}`;
+  const buyUrl = `${pageUrl}/buy/${blockId}`;
+
+  // The buy page has the amount box in place of the price, starting at the
+  // suggested amount, with the least and the most under it.
+  await page.context().clearCookies();
+  await page.goto(buyUrl);
+  const box = page.getByRole('spinbutton', { name: 'Your price (USD)' });
+  await expect(box).toHaveValue('9.00');
+  await expect(box).toHaveAccessibleDescription('At least $5 Up to $50');
+  await expectNoA11yViolations(page);
+
+  // Too little, or too much: drawn again with what to pay, and no checkout.
+  const tryAmount = async (amount: string) => {
+    await box.fill(amount);
+    await press(page);
+  };
+  await tryAmount('2');
+  await expect(page).toHaveURL(buyUrl);
+  await expect(page.locator('main')).toContainText('Pay at least $5.');
+  await expect(box).toHaveValue('2');
+  await expect(box).toHaveAttribute('aria-invalid', 'true');
+  await tryAmount('60');
+  await expect(page.locator('main')).toContainText('Pay at most $50.');
+
+  // Within the range, it goes on to pay that amount, and the order page
+  // shows it.
+  await tryAmount('12.50');
+  await expect(
+    page.getByRole('heading', { name: 'Pay 12.50 USD' })
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Pay' }).click();
+  await expect(page).toHaveURL(new RegExp(`^${pageUrl}/order\\?order=`));
+  await expect(page.locator('main')).toContainText('$12.50');
+
+  // Only the amount in range reached Buildbase.
+  const calls = (await (
+    await request.get(`${MOCK}/e2e/calls?workspaceId=${id}`)
+  ).json()) as { kind: string; status: number }[];
+  expect(
+    calls.filter((call) => call.kind === 'checkout').map((call) => call.status)
+  ).toEqual([200]);
 });

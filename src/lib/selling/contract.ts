@@ -303,6 +303,13 @@ export const order: Schema = {
     paidAt: stringOrNull,
     subscriptionId: stringOrNull,
     cartId: stringOrNull,
+    // Not described yet: issued on the invoice's first download and kept on
+    // the order (docs: Checkout and orders, Invoices).
+    invoice: {
+      type: ['object', 'null'],
+      required: ['number', 'issuedAt'],
+      properties: { number: string, issuedAt: string },
+    },
     createdAt: string,
     updatedAt: string,
   },
@@ -319,6 +326,73 @@ export const guestCheckout: Schema = {
 };
 
 /**
+ * One thing an order gives (HoldingView), as the order page reads it. Not
+ * described yet; Buildbase's docs and SDK name `_id`, `kind`, `state`
+ * (available, not_yet, expired or revoked) and `content`, there only while
+ * it is available. A file's content holds its releases and their files.
+ */
+export const holding: Schema = {
+  type: 'object',
+  required: ['_id', 'kind', 'state'],
+  properties: {
+    _id: id24,
+    kind: string,
+    state: {
+      type: 'string',
+      enum: ['available', 'not_yet', 'expired', 'revoked'],
+    },
+    title: stringOrNull,
+    itemTitle: stringOrNull,
+    content: {
+      type: ['object', 'null'],
+      properties: {
+        releases: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['_id', 'files'],
+            properties: {
+              _id: id24,
+              version: string,
+              publishedAt: stringOrNull,
+              files: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  required: ['_id', 'name'],
+                  properties: { _id: id24, name: string, size: integer },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+/**
+ * storefront.orders.downloads.create, 200. Not described yet; the
+ * description promises a `url` to GET /api/v1/downloads/{orgId} and its
+ * `expiresAt`.
+ */
+export const orderDownload: Schema = {
+  type: 'object',
+  required: ['url', 'expiresAt'],
+  properties: {
+    url: { type: 'string', pattern: '/api/v1/downloads/' },
+    expiresAt: string,
+  },
+};
+
+/**
+ * storefront.orders.invoicePdf.list, 200: the paid order's invoice, as a
+ * PDF (the contract's default answer, not described yet). Checked as text:
+ * a PDF opens with `%PDF-`.
+ */
+export const invoicePdf: Schema = { type: 'string', pattern: '^%PDF-' };
+
+/**
  * The guest order read back by its token, 200. Not described yet; the
  * description promises the order with its `holdings` and `subscription`.
  */
@@ -327,7 +401,7 @@ export const guestOrder: Schema = {
   required: [...(order.required ?? []), 'holdings', 'subscription'],
   properties: {
     ...order.properties,
-    holdings: { type: 'array' },
+    holdings: { type: 'array', items: holding },
     subscription: { type: ['object', 'null'] },
   },
 };
@@ -368,6 +442,149 @@ export const workspaceSelling: Schema = {
 };
 
 /**
+ * workspaces.items.list, 200: a page of the workspace's own items, each as
+ * items.get answers it, with the page's counts (#188's product picker).
+ */
+export const workspaceItems: Schema = {
+  type: 'object',
+  required: ['docs', 'counts', 'hasNextPage', 'page', 'totalDocs'],
+  properties: {
+    docs: { type: 'array', items: item },
+    counts: { type: 'object' },
+    hasNextPage: { type: 'boolean' },
+    page: { type: 'number' },
+    totalDocs: { type: 'number' },
+  },
+};
+
+/**
+ * workspaces.items.get, 200: one of the workspace's own items as its seller
+ * reads it (ItemView, @buildbase/sdk 1.9): items.get's item with any status,
+ * its problems, and each benefit in full, for product-empty (#357). The
+ * OpenAPI answer is "not described yet"; the SDK's types describe it.
+ */
+export const sellerItem: Schema = {
+  ...item,
+  required: [
+    ...(item.required ?? []).filter((key) => key !== 'restricted'),
+    'problems',
+  ],
+  properties: {
+    ...item.properties,
+    status: {
+      type: 'string',
+      enum: [
+        'draft',
+        'pending_review',
+        'published',
+        'unlisted',
+        'rejected',
+        'archived',
+      ],
+    },
+    problems: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['path', 'code', 'message'],
+        properties: { path: string, code: string, message: string },
+      },
+    },
+    benefits: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['id', 'kind'],
+        properties: {
+          id: string,
+          kind: string,
+          title: string,
+          seriesId: string,
+          updatePolicy: {
+            type: 'string',
+            enum: ['latest', 'purchased', 'until'],
+          },
+          url: string,
+          text: string,
+        },
+      },
+    },
+  },
+};
+
+/**
+ * workspaces.releases.list, 200: a page of the workspace's file releases
+ * (ReleaseListPage, @buildbase/sdk 1.9), by seriesId and status. The
+ * OpenAPI answer is "not described yet"; the SDK's types describe it.
+ */
+export const workspaceReleases: Schema = {
+  type: 'object',
+  required: ['docs'],
+  properties: {
+    docs: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: [
+          '_id',
+          'seriesId',
+          'sellerId',
+          'version',
+          'notes',
+          'status',
+          'files',
+          'publishedAt',
+          'createdAt',
+          'updatedAt',
+        ],
+        properties: {
+          _id: string,
+          seriesId: string,
+          sellerId: string,
+          version: string,
+          notes: stringOrNull,
+          status: { type: 'string', enum: ['draft', 'published'] },
+          files: { type: 'array' },
+          publishedAt: stringOrNull,
+          createdAt: string,
+          updatedAt: string,
+        },
+      },
+    },
+    totalDocs: integer,
+    page: integer,
+    limit: integer,
+    hasNextPage: { type: 'boolean' },
+  },
+};
+
+/**
+ * One sale as its seller reads it (SaleView): the order with the app's fee
+ * and the seller's share. The SDK's types (@buildbase/sdk 1.9) describe it;
+ * the OpenAPI answer is "not described yet" beyond a page of docs.
+ */
+export const sale: Schema = {
+  ...order,
+  required: [...(order.required ?? []), 'appFee', 'sellerAmount'],
+  properties: { ...order.properties, appFee: integer, sellerAmount: integer },
+};
+
+/** workspaces.sales.list, 200: a page of the workspace's sales (#438). */
+export const workspaceSales: Schema = {
+  type: 'object',
+  required: ['docs', 'hasNextPage', 'page', 'totalDocs', 'totalPages'],
+  properties: {
+    docs: { type: 'array', items: sale },
+    hasNextPage: { type: 'boolean' },
+    hasPrevPage: { type: 'boolean' },
+    limit: integer,
+    page: integer,
+    totalDocs: integer,
+    totalPages: integer,
+  },
+};
+
+/**
  * marketplace.sellers.pause.create, 200. Not described yet; the
  * description promises the seller with its history.
  */
@@ -377,6 +594,21 @@ export const pausedSeller: Schema = {
   properties: {
     status: { type: 'string', const: 'paused' },
     history: { type: 'array' },
+  },
+};
+
+/**
+ * token.exchange.create, 200: an org API key's session, for the sites
+ * Worker's item reads on /buy (#190). Buildbase's observed answer.
+ */
+export const tokenExchange: Schema = {
+  type: 'object',
+  required: ['sessionId', 'expiresIn'],
+  properties: {
+    sessionId: { type: 'string' },
+    expiresIn: { type: 'integer' },
+    orgId: { type: 'string' },
+    userId: { type: 'string' },
   },
 };
 
@@ -412,9 +644,50 @@ export const OPERATIONS = {
       503: commerceRefusal('SELLING_UNAVAILABLE'),
     },
   },
+  'storefront.orders.downloads.create': {
+    path: 'POST /api/v1/guest/{orgId}/orders/{id}/downloads',
+    answers: {
+      200: orderDownload,
+      400: validationRefusal,
+      403: commerceRefusal('DOWNLOAD_LIMIT_REACHED'),
+      404: commerceRefusal('ORDER_NOT_FOUND', 'FILE_NOT_FOUND'),
+    },
+  },
+  'storefront.orders.invoicePdf.list': {
+    path: 'GET /api/v1/guest/{orgId}/orders/{id}/invoice.pdf',
+    answers: {
+      200: invoicePdf,
+      400: validationRefusal,
+      404: orgNotFound,
+    },
+  },
   'workspaces.selling.list': {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/selling',
     answers: { 200: workspaceSelling },
+  },
+  'workspaces.items.list': {
+    path: 'GET /api/v1/public/workspaces/{workspaceId}/items',
+    answers: { 200: workspaceItems },
+  },
+  'workspaces.items.get': {
+    path: 'GET /api/v1/public/workspaces/{workspaceId}/items/{id}',
+    answers: {
+      200: sellerItem,
+      400: validationRefusal,
+      404: commerceRefusal('ITEM_NOT_FOUND'),
+    },
+  },
+  'workspaces.releases.list': {
+    path: 'GET /api/v1/public/workspaces/{workspaceId}/releases',
+    answers: { 200: workspaceReleases },
+  },
+  'workspaces.sales.list': {
+    path: 'GET /api/v1/public/workspaces/{workspaceId}/sales',
+    answers: { 200: workspaceSales, 400: validationRefusal },
+  },
+  'token.exchange.create': {
+    path: 'POST /api/v1/public/token/exchange',
+    answers: { 200: tokenExchange, 400: validationRefusal },
   },
   'marketplace.sellers.pause.create': {
     path: 'POST /api/marketplace/sellers/{id}/pause',

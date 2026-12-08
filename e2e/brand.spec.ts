@@ -84,7 +84,7 @@ test('a creator sets their logo, look and background on the Brand tab (#3)', asy
   ).toBeChecked();
 });
 
-test('on a small phone the six tabs fit, with nothing scrolling sideways (#3, #461)', async ({
+test('on a small phone the six tabs fit, with nothing scrolling sideways (#3, #461, #438)', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 740 });
@@ -117,5 +117,8 @@ test('on a small phone the six tabs fit, with nothing scrolling sideways (#3, #4
       ),
       path || 'home'
     ).toBe(true);
+    // A page that doesn't sell has no Sales tab (e2e/buy.spec.ts checks the
+    // seven tabs of one that does).
+    await expect(tabs.getByRole('link', { name: 'Sales' })).toHaveCount(0);
   }
 });

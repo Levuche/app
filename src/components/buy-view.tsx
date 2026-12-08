@@ -1,0 +1,108 @@
+import { type BuyAmount, BuySummary, type SiteTheme } from '@levuche/ui';
+import type { ReactNode } from 'react';
+import { CreatorPage } from '@/components/creator-page';
+import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
+
+/** What a buyer can't do, beyond the states every buy page has (#190). */
+export type BuyViewNote = keyof typeof BUYER_SELLING_WORDS.buyNote;
+
+type BuyViewState =
+  'open' | 'sold-out' | 'not-on-sale' | 'not-taking-orders' | 'busy';
+
+const isNote = (state: string): state is BuyViewNote =>
+  Object.hasOwn(BUYER_SELLING_WORDS.buyNote, state);
+
+/**
+ * The checkout summary at `/buy/<section id>` on a creator's page (#190),
+ * in the page's look: @levuche/ui's BuySummary in one column, with the
+ * page's footer. For pay what you want, ui's amount box takes the price
+ * line's place. A plain form that posts back to the same address; the
+ * sites Worker checks it and sends the buyer on to pay. When the product
+ * can't be bought, the form isn't drawn and the page says why.
+ */
+export function BuyView({
+  state: given,
+  title,
+  detail,
+  image,
+  price,
+  amount,
+  seller,
+  refundText,
+  termsHref,
+  refundHref,
+  privacyHref,
+  action,
+  values,
+  invalid,
+  home,
+  theme,
+  footer,
+}: {
+  /** A note (not sold here, your own product) reads as not on sale, in its own words. */
+  state: BuyViewState | BuyViewNote;
+  title: string;
+  detail?: string | null;
+  image?: string | null;
+  /** As it will be charged, written by the app. */
+  price?: string | null;
+  /** Pay what you want: the box the buyer types their price in (#357). */
+  amount?: BuyAmount;
+  seller: string;
+  refundText?: string;
+  termsHref?: string;
+  refundHref?: string;
+  privacyHref?: string;
+  /** The form's address, a path on this site such as "/buy/b1". */
+  action: string;
+  values?: { name?: string; email?: string };
+  invalid?: {
+    name?: boolean;
+    email?: boolean;
+    amount?: 'not-an-amount' | 'too-low' | 'too-high';
+  };
+  /** The creator's page, for Back to the page. */
+  home: string;
+  theme?: SiteTheme;
+  footer?: ReactNode;
+}) {
+  const note = isNote(given) ? given : null;
+  const state: BuyViewState = note ? 'not-on-sale' : (given as BuyViewState);
+  return (
+    <CreatorPage
+      frame="column"
+      theme={theme}
+      footer={footer}
+      blocks={[
+        {
+          id: 'buy',
+          kind: 'band',
+          children: (
+            <BuySummary
+              title={title}
+              detail={detail ?? undefined}
+              image={image ?? undefined}
+              price={price ?? undefined}
+              amount={state === 'open' ? amount : undefined}
+              seller={seller}
+              termsHref={termsHref}
+              refundHref={refundHref}
+              privacyHref={privacyHref}
+              refundText={refundText || undefined}
+              state={state}
+              action={action}
+              values={values}
+              invalid={invalid}
+              backHref={home}
+              retryHref={action}
+              smallPrint={BUYER_SELLING_WORDS.checkout.hosted(seller).line}
+              labels={
+                note ? { notOnSale: BUYER_SELLING_WORDS.buyNote[note] } : {}
+              }
+            />
+          ),
+        },
+      ]}
+    />
+  );
+}

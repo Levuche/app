@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import {
   createSelling,
   MADE_UP_FEE_RULES,
+  MADE_UP_SELLER_TERMS,
   SELLER_STATES,
   SELLING_STATES,
   STAND_IN_ORG,
@@ -28,6 +29,7 @@ import { OPERATIONS, orgNotFound, type OperationId } from './contract.ts';
 import { sellerTermsVersions } from './decisions.ts';
 import { feeRuleHash, readFeeRule } from './fees.ts';
 import { schemaProblems, shapeDifferences } from './schema-check.ts';
+import { sellerTermsDoc, shownTerms } from './seller-terms-text.ts';
 
 type Answer = { status: number; body: unknown };
 type Item = {
@@ -177,21 +179,94 @@ test('a guest checkout answers an order, a page on the stand-in and a token', as
     'unpaid'
   );
   fits('storefront.orders.get', await read('wrong'), 404);
+  // An unpaid order has no invoice.
+  fits(
+    'storefront.orders.invoicePdf.list',
+    await call(
+      'GET',
+      `/api/v1/guest/${STAND_IN_ORG}/orders/${order._id}/invoice.pdf`,
+      { headers: { 'x-order-token': token } }
+    ),
+    404
+  );
   fits(
     'storefront.orders.get',
     await call('GET', `/api/v1/guest/${STAND_IN_ORG}/orders/nope`),
     400
   );
 
+  // Paid, the buyer goes back with the order and its token, as Buildbase
+  // sends them.
   assert.equal(
     selling.finishCheckout(order._id, true),
-    'http://localhost:3102/buy/done'
+    `http://localhost:3102/buy/done?order=${order._id}&token=${token}`
   );
   const paid = await read(token);
   fits('storefront.orders.get', paid, 200);
-  const body = paid.body as { paymentStatus: string; holdings: unknown[] };
+  const body = paid.body as {
+    paymentStatus: string;
+    holdings: {
+      _id: string;
+      content: { releases: { files: { _id: string }[] }[] };
+    }[];
+  };
   assert.equal(body.paymentStatus, 'paid');
   assert.equal(body.holdings.length, 1);
+
+  // A file it gives has a five-minute link; anything else is not found.
+  const grantId = body.holdings[0]._id;
+  const fileId = body.holdings[0].content.releases[0].files[0]._id;
+  const download = (with_: string, file = fileId) =>
+    call(
+      'POST',
+      `/api/v1/guest/${STAND_IN_ORG}/orders/${order._id}/downloads`,
+      {
+        headers: { 'x-order-token': with_ },
+        body: { grantId, fileId: file },
+      }
+    );
+  const link = await download(token);
+  fits('storefront.orders.downloads.create', link, 200);
+  assert.ok(
+    (link.body as { url: string }).url.startsWith(
+      `${HOST}/api/v1/downloads/${STAND_IN_ORG}`
+    )
+  );
+  fits('storefront.orders.downloads.create', await download('wrong'), 404);
+  fits(
+    'storefront.orders.downloads.create',
+    await download(token, '0'.repeat(24)),
+    404
+  );
+
+  // A paid order's invoice is a PDF, issued on its first download and kept
+  // on the order; a wrong token or a bad id is refused.
+  const invoice = (with_: string, id = order._id) =>
+    call('GET', `/api/v1/guest/${STAND_IN_ORG}/orders/${id}/invoice.pdf`, {
+      headers: { 'x-order-token': with_ },
+    });
+  const pdf = (await invoice(token)) as Answer & { type?: string };
+  fits('storefront.orders.invoicePdf.list', pdf, 200);
+  assert.equal(pdf.type, 'application/pdf');
+  const issued = (await read(token)).body as {
+    invoice: { number: string; issuedAt: string };
+  };
+  fits('storefront.orders.get', await read(token), 200);
+  assert.match(issued.invoice.number, /^INV-/);
+  const again = await invoice(token);
+  assert.equal(again.body, pdf.body);
+  assert.deepEqual(
+    ((await read(token)).body as typeof issued).invoice,
+    issued.invoice,
+    'the invoice is issued once'
+  );
+  fits('storefront.orders.invoicePdf.list', await invoice('wrong'), 404);
+  fits('storefront.orders.invoicePdf.list', await invoice(token, 'nope'), 400);
+  fits(
+    'storefront.orders.invoicePdf.list',
+    await invoice(token, '0'.repeat(24)),
+    404
+  );
 
   // The log says what was asked and how it was answered, never who asked.
   const calls = (
@@ -313,6 +388,77 @@ test('a workspace reads its seller in each state', async () => {
   }
 });
 
+test('a workspace lists only its own published items, newest first (#188)', async () => {
+  const { workspaceId, id: first } = await shop({ title: 'First pack' });
+  const second = (
+    await call('POST', '/e2e/item', {
+      body: { workspaceId, title: 'Second pack' },
+    })
+  ).body as { id: string };
+  const gone = (
+    await call('POST', '/e2e/item', { body: { workspaceId, title: 'Gone' } })
+  ).body as { id: string };
+  await call('POST', '/e2e/item', { body: { id: gone.id, state: 'removed' } });
+  const other = await shop({ title: 'Someone else’s' });
+  const answer = await call(
+    'GET',
+    `/api/v1/public/workspaces/${workspaceId}/items`,
+    { query: 'status=published&limit=100' }
+  );
+  fits('workspaces.items.list', answer, 200);
+  const { docs } = answer.body as { docs: Item[] };
+  assert.deepEqual(
+    docs.map((doc) => doc._id),
+    [second.id, first]
+  );
+  assert.ok(!docs.some((doc) => doc._id === other.id));
+});
+
+test('a workspace reads its own item’s benefits and its files’ releases (#357)', async () => {
+  const { workspaceId, id } = await shop({ title: 'Made-up guide' });
+  const own = (path: string, query = '') =>
+    call('GET', `/api/v1/public/workspaces/${workspaceId}${path}`, { query });
+  const read = await own(`/items/${id}`);
+  fits('workspaces.items.get', read, 200);
+  const { benefits } = read.body as {
+    benefits: { kind: string; seriesId?: string }[];
+  };
+  assert.equal(benefits[0].kind, 'file');
+  const seriesId = benefits[0].seriesId;
+  assert.ok(seriesId);
+  const published = await own(
+    '/releases',
+    `seriesId=${seriesId}&status=published&limit=1`
+  );
+  fits('workspaces.releases.list', published, 200);
+  assert.equal((published.body as { docs: unknown[] }).docs.length, 1);
+  // A release still a draft isn't published; content none has no file.
+  await call('POST', '/e2e/item', { body: { id, content: 'draft-file' } });
+  const draft = await own(
+    '/releases',
+    `seriesId=${seriesId}&status=published&limit=1`
+  );
+  fits('workspaces.releases.list', draft, 200);
+  assert.equal((draft.body as { docs: unknown[] }).docs.length, 0);
+  await call('POST', '/e2e/item', { body: { id, content: 'none' } });
+  const empty = await own(`/items/${id}`);
+  fits('workspaces.items.get', empty, 200);
+  assert.deepEqual((empty.body as { benefits: unknown[] }).benefits, []);
+  // Buyers see only each benefit's kind; another workspace's item is 404.
+  await call('POST', '/e2e/item', { body: { id, content: 'link' } });
+  fits('items.get', await getItem(id), 200);
+  const other = await shop();
+  fits(
+    'workspaces.items.get',
+    await call(
+      'GET',
+      `/api/v1/public/workspaces/${workspaceId}/items/${other.id}`
+    ),
+    404
+  );
+  fits('workspaces.items.get', await own('/items/not-an-id'), 400);
+});
+
 test('Pause seller takes only the org key, pauses once and is logged', async () => {
   const { workspaceId } = await shop();
   const path = `/api/marketplace/sellers/${selling.sellerId(workspaceId)}/pause`;
@@ -357,6 +503,14 @@ test('Pause seller takes only the org key, pauses once and is logged', async () 
   assert.equal(calls[1].reason, 'Paused by staff');
 });
 
+test('the org key exchanges for a session, and nothing else does (#190)', async () => {
+  const exchange = (body: unknown) =>
+    call('POST', '/api/v1/public/token/exchange', { body });
+  fits('token.exchange.create', await exchange({ token: API_TOKEN }), 200);
+  fits('token.exchange.create', await exchange({}), 400);
+  assert.equal((await exchange({ token: 'someone:else' })).status, 401);
+});
+
 test('the check catches a renamed key or a changed shape', () => {
   const answer = { ...(seen.get('items.get.200') as Record<string, unknown>) };
   answer.id = answer._id;
@@ -371,6 +525,66 @@ test('the check catches a renamed key or a changed shape', () => {
   assert.deepEqual(
     shapeDifferences({ a: 1, b: [{ c: 'x' }] }, { a: 2, b: [{ d: 'y' }] }),
     ['$.b[0].c: only in the stand-in', '$.b[0].d: only recorded']
+  );
+});
+
+test('a workspace’s sales list its own orders, with the buyer, newest first (#438)', async () => {
+  const { workspaceId, id } = await shop({ title: 'Sold pack', amount: 1200 });
+  const other = await shop({ title: 'Someone else’s' });
+  const first = (await checkout(id)).body as Checkout;
+  selling.finishCheckout(first.order._id, true);
+  const left = (await checkout(id, { name: 'Left', email: 'left@example.com' }))
+    .body as Checkout;
+  selling.finishCheckout(left.order._id, false);
+  await checkout(other.id);
+
+  const answer = await call(
+    'GET',
+    `/api/v1/public/workspaces/${workspaceId}/sales`,
+    { headers: session, query: 'limit=50&page=1' }
+  );
+  fits('workspaces.sales.list', answer, 200);
+  const body = answer.body as {
+    docs: {
+      _id: string;
+      paymentStatus: string;
+      buyer: { name: string; email: string };
+      appFee: number;
+      sellerAmount: number;
+      total: number;
+    }[];
+    totalDocs: number;
+  };
+  // Both of its orders, the left one first, and none of the other's.
+  assert.deepEqual(
+    body.docs.map((doc) => doc._id),
+    [left.order._id, first.order._id]
+  );
+  const paid = body.docs[1];
+  assert.equal(paid.paymentStatus, 'paid');
+  assert.deepEqual(paid.buyer, {
+    type: 'guest',
+    id: null,
+    email: 'buyer@example.com',
+    name: 'Test Buyer',
+  } as unknown as typeof paid.buyer);
+  assert.equal(paid.appFee + paid.sellerAmount, paid.total);
+
+  const onlyPaid = await call(
+    'GET',
+    `/api/v1/public/workspaces/${workspaceId}/sales`,
+    { headers: session, query: 'paymentStatus=paid' }
+  );
+  assert.deepEqual(
+    (onlyPaid.body as typeof body).docs.map((doc) => doc._id),
+    [first.order._id]
+  );
+  fits(
+    'workspaces.sales.list',
+    await call('GET', `/api/v1/public/workspaces/${workspaceId}/sales`, {
+      query: 'limit=0',
+    }),
+    400
   );
 });
 
@@ -453,4 +667,34 @@ test('the fee rule (#198): Buildbase’s shape, switched per workspace, and name
       await feeRuleHash(MADE_UP_FEE_RULES.raised),
     ]
   );
+});
+
+test('the Seller terms doc (#187): only with the org key, and its body is e2e.env’s e2e-1 text', async () => {
+  const doc = (headers: Record<string, string>) =>
+    selling.route('GET', '/api/docs/path', {
+      headers,
+      query: new URLSearchParams({ path: 'legal/seller-terms' }),
+    });
+  assert.equal((await doc({}))?.status, 401);
+  const answer = await doc({ authorization: `Bearer ${API_TOKEN}` });
+  assert.equal(answer?.status, 200);
+  const markdown = await sellerTermsDoc({
+    serverUrl: 'https://stand-in.example',
+    token: API_TOKEN,
+    fetchFn: async () => Response.json(answer?.body),
+  })();
+  assert.equal(markdown, MADE_UP_SELLER_TERMS);
+  const env = readFileSync(
+    join(fileURLToPath(new URL('.', import.meta.url)), '../../../e2e/e2e.env'),
+    'utf8'
+  );
+  const setting = env.match(/^SELLER_TERMS_VERSIONS='(.+)'$/m)?.[1];
+  const versions = sellerTermsVersions({ SELLER_TERMS_VERSIONS: setting });
+  const shown = await shownTerms(
+    markdown,
+    versions,
+    new Date('2026-06-01T00:00:00Z')
+  );
+  assert.equal(shown.state, 'ready');
+  assert.equal(shown.version, 'e2e-1');
 });

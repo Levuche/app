@@ -347,6 +347,59 @@ Run it locally with `npm run sites:dev` (it builds the stylesheet and the
 picture drawer first); its tests are in `sites/src/serve.test.ts`
 (`npm test`).
 
+## Buying
+
+A section on sale (#190) links to `<page>/buy/<section id>`, a checkout
+summary the Worker draws fresh every time and never keeps. It sells only
+what the live version pins: the section as published and its Put on sale
+press, at that press's price. When Buildbase's item no longer matches the
+press (a new price, a removed item), the page says it isn't on sale and
+starts no checkout. Pressing Continue to payment sends the buyer's name and
+email to Buildbase's guest checkout and on to its payment page; the
+buyer's details are never kept or logged by levuche.page.
+
+The Worker needs, per deploy:
+
+- `SELLING` set to `on`, and the kill switch and the page's pilot flag on
+  (the same switches as the app).
+- The secret `BUILDBASE_API_TOKEN` (the org key, `<orgId>:<secret>`).
+- `BUILDBASE_SERVER_URL`, when it isn't Buildbase's production API.
+- `CHECKOUT_HOSTS`: the hosts Buildbase's checkout links use, comma
+  separated. A link to any other host is never followed. Set it from a
+  checkout answer recorded in that environment, not from memory.
+- Optional `BUY_ITEM_CACHE_SECONDS` (default 60): how long an item read is
+  reused.
+- The `BUY_LIMITER` and `DOWNLOAD_LIMITER` rate limit bindings (in
+  `sites/wrangler.jsonc`).
+
+Until `SELLING`, the token and `CHECKOUT_HOSTS` are set, every buy page says
+it isn't taking orders and Buildbase is never asked.
+
+## The order page
+
+After paying, Buildbase sends the buyer to `<page>/order` with the order and
+a token that opens it (#191), and its receipt links to
+`levuche.page/order`, which sends the buyer on to the page that sold it.
+The page reads the order fresh from Buildbase each time: what was bought,
+from whom, and a Download for each file the order gives now, through a
+five-minute link from Buildbase. A paid order that isn't refunded in full
+links its invoice, `<page>/order/invoice`, a PDF Buildbase issues on the
+first download and the page passes on to save. Downloads and the invoice
+come only from the order page or a receipt link, at most 20 a minute per
+visitor. A refund, a dispute or a payment that never finished is said in
+words. It is served even while the page is paused, and
+never kept, listed or sent on as a referrer.
+
+For receipts to be sent, the org's **Order page** setting in Buildbase's
+console (Billing, Selling, Settings, "Your terms and policies") must name
+the receipt's address; the owner sets it there, in each environment:
+`https://levuche.page/order` in production, and
+`https://sites-dev.levuche.com/order` in development, where pages are at
+`sites-dev.levuche.com/<handle>` and the same route sends the buyer on.
+Until it is set, Buildbase sends no receipt; the return from checkout
+still lands on the order page. An agent can't set it: changing selling
+settings is the owner's.
+
 ## Forms
 
 A form section (`form-section`, C7) asks the creator's own questions: short

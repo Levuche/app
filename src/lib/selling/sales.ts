@@ -1,0 +1,108 @@
+/*
+ * The Sales screen's rows (#438): the page's orders as Buildbase's
+ * workspaces.sales.list answers them (SaleView: the order as its seller
+ * reads it), made into what the screen shows: when, what, who bought it,
+ * what they paid and where the order stands. Plain data and functions, for
+ * node's test runner; no ui, no fetch.
+ *
+ * Buyers' names and emails are personal data: they're read here only for
+ * the screen of an owner or admin (`seeSales`), and never logged or kept.
+ */
+import { type OrderStanding, standingOf } from './order.ts';
+
+const HEX24 = /^[a-f0-9]{24}$/;
+
+/** One sale, as the Sales screen lists it. */
+export interface SaleRow {
+  id: string;
+  /** When it was paid, or made when it was never paid; ISO. */
+  at: string;
+  standing: OrderStanding;
+  /** The first line's item, as it was sold, and how many lines more. */
+  title: string;
+  more: number;
+  buyer: { name: string | null; email: string | null };
+  /** What the buyer paid, and what was refunded, in minor units. */
+  total: number;
+  refunded: number;
+  currency: string;
+}
+
+/** A page of sales, and whether there's another after it. */
+export interface SalesPage {
+  rows: SaleRow[];
+  page: number;
+  hasNextPage: boolean;
+  /** Every order Buildbase has for the page, paid or not. */
+  totalDocs: number;
+}
+
+const text = (value: unknown, max = 500) =>
+  typeof value === 'string' ? value.trim().slice(0, max) : '';
+const count = (value: unknown) =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0
+    ? value
+    : 0;
+const record = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+
+/**
+ * A sale is a checkout the buyer finished: paid, refunded or disputed.
+ * One still open, or left, is no sale: its buyer never paid, so the
+ * screen doesn't list who they are.
+ */
+const SOLD: ReadonlySet<OrderStanding> = new Set([
+  'paid',
+  'partly-refunded',
+  'refunded',
+  'disputed',
+]);
+
+/** One SaleView as a row; null when it isn't one, or was never paid. */
+export function readSale(body: unknown): SaleRow | null {
+  const order = record(body);
+  if (typeof order._id !== 'string' || !HEX24.test(order._id)) return null;
+  const currency = text(order.currency).toLowerCase();
+  if (!/^[a-z]{3}$/.test(currency)) return null;
+  const standing = standingOf(order);
+  if (!SOLD.has(standing)) return null;
+  const lines = Array.isArray(order.lines) ? order.lines.map(record) : [];
+  const buyer = record(order.buyer);
+  const at = text(order.paidAt, 40) || text(order.createdAt, 40);
+  if (Number.isNaN(Date.parse(at))) return null;
+  return {
+    id: order._id,
+    at,
+    standing,
+    title: text(lines[0]?.itemTitle, 200),
+    more: Math.max(lines.length - 1, 0),
+    buyer: {
+      name: text(buyer.name, 100) || null,
+      email: text(buyer.email, 254) || null,
+    },
+    total: count(order.total),
+    refunded: count(order.refunded),
+    currency,
+  };
+}
+
+/**
+ * workspaces.sales.list's page as the screen's; null when the answer isn't
+ * a page at all. Orders never paid are left out of the rows (see SOLD).
+ */
+export function readSalesPage(body: unknown): SalesPage | null {
+  const page = record(body);
+  if (!Array.isArray(page.docs)) return null;
+  return {
+    rows: page.docs.map(readSale).filter((row): row is SaleRow => row !== null),
+    page: count(page.page) || 1,
+    hasNextPage: page.hasNextPage === true,
+    totalDocs: count(page.totalDocs),
+  };
+}
+
+/** The page of sales a `?page=` asks for: 1 to 10,000, else 1. */
+export function salesPageOf(value: string | string[] | undefined) {
+  const asked = Number(Array.isArray(value) ? value[0] : value);
+  return Number.isInteger(asked) && asked >= 1 && asked <= 10_000 ? asked : 1;
+}

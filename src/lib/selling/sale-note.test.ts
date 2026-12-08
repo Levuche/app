@@ -6,8 +6,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../../test/load-ui.ts';
 
-const { blockPanel, savedProps, settingsProblems, PRODUCT_SETTINGS } =
-  await import('../blocks.ts');
+const {
+  blockPanel,
+  keepAppOwned,
+  savedProps,
+  settingsProblems,
+  PRODUCT_SETTINGS,
+} = await import('../blocks.ts');
+const { PRODUCT_PRICE_SHOWN } = await import('./products.ts');
 const { addedByAgents, saleNote } = await import('./sale-note.ts');
 const { refuseAgentRequest } = await import('./person-only.ts');
 const { CREATOR_SELLING_WORDS } = await import('../selling-copy.ts');
@@ -39,6 +45,40 @@ test('every save keeps the sell the creator picked (rule 12)', () => {
   assert.deepEqual(savedProps('text-block', { text: 'Hi', sell: SELL }), {
     text: 'Hi',
   });
+});
+
+test('a creator’s save keeps the stored product, whatever it sends (#188)', () => {
+  const OTHER = { itemId: 'item2', variantId: 'v1', priceId: 'p1' };
+  // Sent without its sell, as a panel that never had it: kept.
+  assert.deepEqual(
+    keepAppOwned(
+      'featured-pack',
+      { title: 'New' },
+      { title: 'Old', sell: SELL }
+    ),
+    { title: 'New', sell: SELL }
+  );
+  // Sent with another product: the stored one stays; only a pick changes it.
+  assert.deepEqual(
+    keepAppOwned(
+      'featured-pack',
+      { title: 'New', sell: OTHER, sellLabels: { soldOut: 'Gone' } },
+      { title: 'Old' }
+    ),
+    { title: 'New' }
+  );
+  // A section that can't sell comes back as sent.
+  assert.deepEqual(keepAppOwned('text-block', { text: 'Hi' }, { sell: SELL }), {
+    text: 'Hi',
+  });
+  // The price the editor draws a picked product with is never saved.
+  assert.deepEqual(
+    savedProps('featured-pack', {
+      title: 'Guide',
+      [PRODUCT_PRICE_SHOWN]: '$1',
+    }),
+    { title: 'Guide' }
+  );
 });
 
 test('an agent’s sell, price or checkout link is a problem, in words', () => {
