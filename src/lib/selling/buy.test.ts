@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import {
   allowedCheckout,
   buyBlockId,
+  buyerAmount,
   buyerOf,
   buyPath,
   buyState,
@@ -216,4 +217,69 @@ test("Buildbase's item is read for the buy page, stock and all", () => {
     'default'
   )!;
   assert.equal(unlimited.buy.soldOut, false);
+});
+
+test("the buyer's amount: the price, or their own for pay what you want", () => {
+  const form = (amount?: string) => {
+    const data = new FormData();
+    if (amount !== undefined) data.set('amount', amount);
+    return data;
+  };
+  // A fixed price is charged as confirmed, whatever the form says.
+  assert.deepEqual(buyerAmount(form('1'), SALE), { amount: SALE.amount });
+  const pwyw: SaleCard = {
+    ...SALE,
+    priceMode: 'pwyw',
+    amount: 500,
+    minimum: 500,
+    suggested: 900,
+    maximum: 5000,
+  };
+  assert.deepEqual(buyerAmount(form('9.50'), pwyw), { amount: 950 });
+  assert.deepEqual(buyerAmount(form('5'), pwyw), { amount: 500 });
+  assert.deepEqual(buyerAmount(form(), pwyw), { invalid: 'not-an-amount' });
+  assert.deepEqual(buyerAmount(form('lots'), pwyw), {
+    invalid: 'not-an-amount',
+  });
+  assert.deepEqual(buyerAmount(form('4.99'), pwyw), { invalid: 'too-low' });
+  assert.deepEqual(buyerAmount(form('50.01'), pwyw), { invalid: 'too-high' });
+});
+
+test('a pay what you want press is never open until pages sell it', () => {
+  const item: LiveItem = {
+    ...ITEM,
+    variants: [
+      {
+        id: 'default',
+        prices: [
+          {
+            id: 'p1',
+            currency: 'USD',
+            amount: null,
+            mode: 'pwyw',
+            minimum: 500,
+            suggested: null,
+            maximum: null,
+          },
+        ],
+      },
+    ],
+  };
+  const sale: SaleCard = {
+    ...SALE,
+    priceMode: 'pwyw',
+    amount: 500,
+    minimum: 500,
+    suggested: null,
+    maximum: null,
+  };
+  assert.notEqual(
+    buyState({
+      open: true,
+      sale,
+      section: SECTION,
+      item,
+    }),
+    'open'
+  );
 });

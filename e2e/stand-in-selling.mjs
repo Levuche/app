@@ -58,6 +58,8 @@
 //   price and adds a new one, as a price change in Buildbase does. content
 //   is what it gives buyers: file (a published release, the default),
 //   draft-file (a release not yet published), link, message or none.
+//   pwyw { minimum, suggested?, maximum? } makes the price pay what you
+//   want instead (#357), and retires the old one as a new amount does.
 //   Answers { id, item }.
 // - POST /e2e/selling-off { off, workspaceId? }: selling switched off
 //   (503 SELLING_UNAVAILABLE), for that workspace's items only when one is
@@ -359,7 +361,16 @@ export function createSelling({
     };
   }
 
-  function price(amount, currency) {
+  function price(amount, currency, pwyw) {
+    if (pwyw)
+      return {
+        id: `${currency}-pwyw-${pwyw.minimum}-${pwyw.maximum ?? 'any'}`,
+        currency,
+        mode: 'pwyw',
+        minimum: pwyw.minimum,
+        suggested: pwyw.suggested ?? null,
+        maximum: pwyw.maximum ?? null,
+      };
     return amount === 0
       ? { id: `${currency}-free`, currency, mode: 'free' }
       : { id: `${currency}-${amount}`, currency, mode: 'fixed', amount };
@@ -378,7 +389,7 @@ export function createSelling({
       variants: [
         {
           id: 'default',
-          prices: [price(given.amount ?? 1200, currency)],
+          prices: [price(given.amount ?? 1200, currency, given.pwyw)],
           stock: { mode: 'counted', available: given.stock ?? 50 },
           data: {},
         },
@@ -403,12 +414,20 @@ export function createSelling({
     const variant = item.variants[0];
     if (given.title !== undefined) item.title = given.title;
     if (given.typeKey !== undefined) item.typeKey = given.typeKey;
-    if (given.amount !== undefined || given.currency !== undefined) {
+    if (
+      given.amount !== undefined ||
+      given.currency !== undefined ||
+      given.pwyw !== undefined
+    ) {
       const was = variant.prices[0];
       // A price change retires the old price, as Buildbase does: it is
       // left out of the item and refused at checkout.
       variant.prices = [
-        price(given.amount ?? was.amount ?? 0, given.currency ?? was.currency),
+        price(
+          given.amount ?? was.amount ?? 0,
+          given.currency ?? was.currency,
+          given.pwyw
+        ),
       ];
     }
     if (given.content !== undefined) {
@@ -432,8 +451,21 @@ export function createSelling({
     calls.push({ at: iso(), ...entry });
   }
 
-  function newOrder(workspaceId, entry, variant, chosen, quantity, buyer) {
-    const amount = chosen.mode === 'free' ? 0 : chosen.amount;
+  function newOrder(
+    workspaceId,
+    entry,
+    variant,
+    chosen,
+    quantity,
+    buyer,
+    paid
+  ) {
+    const amount =
+      chosen.mode === 'free'
+        ? 0
+        : chosen.mode === 'pwyw'
+          ? paid
+          : chosen.amount;
     const at = now();
     const free = chosen.mode === 'free';
     const subtotal = amount * quantity;
@@ -549,6 +581,17 @@ export function createSelling({
       return refusal(422, 'CHECKOUT_REFUSED', 'The amount does not match', [
         { path: 'amount', code: 'mismatch', message: 'Not the price' },
       ]);
+    // Pay what you want: the buyer's amount, within the price's least and
+    // most, as Buildbase checks it.
+    if (
+      chosen.mode === 'pwyw' &&
+      (!Number.isInteger(body.amount) ||
+        body.amount < chosen.minimum ||
+        (chosen.maximum !== null && body.amount > chosen.maximum))
+    )
+      return refusal(422, 'CHECKOUT_REFUSED', 'The amount is out of range', [
+        { path: 'amount', code: 'out_of_range', message: 'Out of range' },
+      ]);
     if (entry.state === 'sold_out' || variant.stock.available < quantity)
       return refusal(409, 'OUT_OF_STOCK', 'Sold out');
 
@@ -562,7 +605,8 @@ export function createSelling({
       {
         name: body.name,
         email: body.email,
-      }
+      },
+      body.amount
     );
     const token = randomBytes(16).toString('hex');
     orders.set(order._id, {

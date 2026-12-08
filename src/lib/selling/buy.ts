@@ -11,8 +11,15 @@
  * checkout at another price.
  */
 import type { BuyStateCode } from '../selling-copy.ts';
-import type { SaleCard } from './current.ts';
+import { cardCurrent, type SaleCard } from './current.ts';
 import type { LiveItem } from './gates.ts';
+import {
+  amountFits,
+  cardFor,
+  priceTerms,
+  readLivePrice,
+  typedAmount,
+} from './price-terms.ts';
 import { itemSellOf, SECTION_ITEM_TYPES } from './products.ts';
 
 /** A section id as the address holds it (ui's ids, and the editor's). */
@@ -103,11 +110,13 @@ export function buyState({
   const price = item.variants
     .find((one) => one.id === sale.variantId)
     ?.prices.find((one) => one.id === sale.priceId);
+  // The same price on the same terms: a fixed amount, or pay what you
+  // want's minimum, suggested amount and maximum (#357).
+  const terms = price && priceTerms(price);
   if (
     !price ||
-    price.amount !== sale.amount ||
-    price.currency.toLowerCase() !== sale.currency.toLowerCase() ||
-    item.typeKey !== sale.typeKey
+    !terms ||
+    !cardCurrent(sale, cardFor(item, sale.variantId, price, terms))
   )
     return 'not-on-sale';
   return 'open';
@@ -229,6 +238,22 @@ export function buyerOf(form: FormData): {
   return { values: { name, email }, invalid };
 }
 
+/**
+ * What a buyer pays, in minor units: the confirmed price, or for pay what
+ * you want the amount they typed, held to the press's minimum and maximum
+ * (the same as Buildbase's now, buyState checked). What's wrong otherwise.
+ */
+export function buyerAmount(
+  form: FormData,
+  sale: SaleCard
+): { amount: number } | { invalid: 'not-an-amount' | 'too-low' | 'too-high' } {
+  if (sale.priceMode !== 'pwyw') return { amount: sale.amount };
+  const amount = typedAmount(form.get('amount'), sale.currency);
+  if (amount === null) return { invalid: 'not-an-amount' };
+  const fits = amountFits(sale, amount);
+  return fits === 'fits' ? { amount } : { invalid: fits };
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -258,14 +283,7 @@ export function readBuyItem(
       prices: (Array.isArray(variant.prices) ? variant.prices : [])
         .filter(isRecord)
         .filter((price) => price.retired !== true)
-        .map((price) => ({
-          id: String(price.id ?? ''),
-          currency: String(price.currency ?? ''),
-          amount:
-            price.mode === 'fixed' && typeof price.amount === 'number'
-              ? price.amount
-              : null,
-        })),
+        .map(readLivePrice),
     })),
   };
   const stock = variants.find((one) => one.id === variantId)?.stock;

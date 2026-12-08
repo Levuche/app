@@ -4,8 +4,10 @@
  * always worked out, never stored.
  *
  * - A sale card's Put on sale press holds while the section sells the same
- *   thing at the same price: item, variant, price, amount, currency and
- *   type. Nothing else makes it stale, a new terms or fee version included.
+ *   thing at the same price: item, variant, price, amount, currency, type
+ *   and, for pay what you want (#357), its mode, minimum, suggested amount
+ *   and maximum. Nothing else makes it stale, a new terms or fee version
+ *   included.
  * - The page's Seller terms hold while the version in effect is the one
  *   accepted, with the same text.
  */
@@ -15,10 +17,19 @@ export interface SaleCard {
   itemId: string;
   variantId: string;
   priceId: string;
-  /** Minor units (cents). */
+  /** Minor units (cents): the price, or pay what you want's minimum. */
   amount: number;
   currency: string;
   typeKey: string;
+  /**
+   * Pay what you want (#357): 'pwyw', with its minimum, suggested amount
+   * and maximum (null when none). A press from before them, with none of
+   * these, is a fixed price.
+   */
+  priceMode?: 'fixed' | 'pwyw';
+  minimum?: number | null;
+  suggested?: number | null;
+  maximum?: number | null;
 }
 
 /** The keys a press is held to, and nothing else. */
@@ -29,7 +40,21 @@ export const CARD_KEYS = [
   'amount',
   'currency',
   'typeKey',
+  'priceMode',
+  'minimum',
+  'suggested',
+  'maximum',
 ] as const satisfies readonly (keyof SaleCard)[];
+
+/** A key as compared: no mode is fixed, no amount is none. */
+const compared = (card: SaleCard, key: (typeof CARD_KEYS)[number]) =>
+  key === 'currency'
+    ? card.currency.toLowerCase()
+    : key === 'priceMode'
+      ? (card.priceMode ?? 'fixed')
+      : key === 'minimum' || key === 'suggested' || key === 'maximum'
+        ? (card[key] ?? null)
+        : card[key];
 
 /**
  * Whether a section's Put on sale press still holds for what the section
@@ -42,10 +67,8 @@ export function cardCurrent(
   section: SaleCard | null | undefined
 ): boolean {
   if (!card || !section) return false;
-  return CARD_KEYS.every((key) =>
-    key === 'currency'
-      ? card.currency.toLowerCase() === section.currency.toLowerCase()
-      : card[key] === section[key]
+  return CARD_KEYS.every(
+    (key) => compared(card, key) === compared(section, key)
   );
 }
 

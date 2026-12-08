@@ -34,6 +34,12 @@ const SELL = {
   priceId: 'usd-1200',
 };
 const HASH = 'a'.repeat(64);
+const FIXED = {
+  priceMode: 'fixed',
+  minimum: null,
+  suggested: null,
+  maximum: null,
+} as const;
 
 test('a section’s product makes its card, in lower-case currency', () => {
   assert.deepEqual(cardOf(SELL, ITEM), {
@@ -41,6 +47,7 @@ test('a section’s product makes its card, in lower-case currency', () => {
     amount: 1200,
     currency: 'usd',
     typeKey: 'download',
+    ...FIXED,
   });
 });
 
@@ -50,6 +57,7 @@ test('after a price change the card shows the variant’s price now', () => {
     amount: 1200,
     currency: 'usd',
     typeKey: 'download',
+    ...FIXED,
   });
 });
 

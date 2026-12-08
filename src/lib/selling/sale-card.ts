@@ -13,6 +13,7 @@
 import { cardCurrent, type SaleCard } from './current.ts';
 import type { BuildbaseFeeRule, FeeSplit } from './fees.ts';
 import type { LiveItem } from './gates.ts';
+import { cardFor, priceTerms } from './price-terms.ts';
 
 /** What a Put on sale press agrees to, as the card showed it. */
 export interface SaleCardShown {
@@ -34,8 +35,13 @@ export type SaleCardState = 'ready' | 'confirmed' | 'stale';
 export interface SaleCardView {
   state: SaleCardState;
   title: string;
-  /** The fee lines, in minor units of the sale's currency. */
+  /**
+   * The fee lines, in minor units of the sale's currency: at the price,
+   * or for pay what you want at its minimum.
+   */
   split: FeeSplit;
+  /** Pay what you want with a suggested amount: the lines at it (#357). */
+  suggestedSplit?: FeeSplit;
   /** Levuche's fee as a percent, in words: "5", "4.5". */
   feePercent: string;
   shown: SaleCardShown;
@@ -49,7 +55,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /**
  * The card a section's `sell` makes with the item as Buildbase has it now,
  * or null when the item no longer has that variant and price, or the
- * price has no fixed amount above 0 (free claims come later, #200).
+ * price is neither a fixed amount above 0 nor pay what you want from
+ * above 0 (priceTerms; free claims come later, #200).
  */
 export function cardOf(
   sell: { itemId: string; variantId: string; priceId: string },
@@ -59,25 +66,16 @@ export function cardOf(
   const prices =
     item.variants.find((variant) => variant.id === sell.variantId)?.prices ??
     [];
-  const sellable = (one: (typeof prices)[number]) =>
-    Boolean(one.id && one.currency) &&
-    typeof one.amount === 'number' &&
-    one.amount > 0;
+  const sellable = (one: (typeof prices)[number]) => priceTerms(one) !== null;
   // The picked price while Buildbase still has it; after a price change
   // (Buildbase retires the old price and adds a new one) the variant's
   // price now, so the card shows the new price and reads as stale.
   const price =
     prices.find((one) => one.id === sell.priceId && sellable(one)) ??
     prices.find(sellable);
-  if (!price || typeof price.amount !== 'number') return null;
-  return {
-    itemId: item.id,
-    variantId: sell.variantId,
-    priceId: price.id,
-    amount: price.amount,
-    currency: price.currency.toLowerCase(),
-    typeKey: item.typeKey,
-  };
+  const terms = price && priceTerms(price);
+  if (!price || !terms) return null;
+  return cardFor(item, sell.variantId, price, terms);
 }
 
 /** Levuche's fee as a percent in words: 500 bps is "5", 450 is "4.5". */
@@ -109,6 +107,17 @@ export function readShown(value: unknown): SaleCardShown | null {
   if (!isRecord(value) || !isRecord(value.card)) return null;
   const card = value.card;
   const ids = [card.itemId, card.variantId, card.priceId];
+  const amountOrNull = (one: unknown) =>
+    one === null ||
+    one === undefined ||
+    (typeof one === 'number' && Number.isInteger(one) && one >= 0);
+  const pwyw = card.priceMode === 'pwyw';
+  if (
+    (card.priceMode !== undefined && card.priceMode !== 'fixed' && !pwyw) ||
+    ![card.minimum, card.suggested, card.maximum].every(amountOrNull) ||
+    (pwyw && typeof card.minimum !== 'number')
+  )
+    return null;
   if (
     !ids.every((id) => typeof id === 'string' && ID.test(id)) ||
     typeof card.amount !== 'number' ||
@@ -133,6 +142,10 @@ export function readShown(value: unknown): SaleCardShown | null {
       amount: card.amount,
       currency: card.currency.toLowerCase(),
       typeKey: card.typeKey,
+      priceMode: pwyw ? 'pwyw' : 'fixed',
+      minimum: pwyw ? (card.minimum as number) : null,
+      suggested: pwyw ? ((card.suggested as number | null) ?? null) : null,
+      maximum: pwyw ? ((card.maximum as number | null) ?? null) : null,
     },
     feeRuleHash: value.feeRuleHash,
     termsVersion: value.termsVersion,

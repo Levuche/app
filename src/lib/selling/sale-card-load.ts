@@ -71,6 +71,18 @@ export async function loadSaleCard(
     readStripeEstimate(load.env.STRIPE_FEE_ESTIMATE)
   );
   if (!split) return { missing: 'no-fees' };
+  // Pay what you want: the lines at the suggested amount too (#357).
+  const suggestedSplit =
+    card.priceMode === 'pwyw' &&
+    typeof card.suggested === 'number' &&
+    card.suggested !== card.amount
+      ? feeSplitForNow(
+          card.suggested,
+          card.currency,
+          rule,
+          readStripeEstimate(load.env.STRIPE_FEE_ESTIMATE)
+        )
+      : null;
   const terms = versionInEffect(versions, load.now ?? new Date());
   if (!terms) return { missing: 'no-terms' };
   const latest = await sellingRecords(load.db, workspaceId).latestConfirmation(
@@ -82,6 +94,7 @@ export async function loadSaleCard(
       state: saleCardState(latest, card),
       title: item.title,
       split,
+      ...(suggestedSplit ? { suggestedSplit } : {}),
       feePercent: feePercentWords(rule),
       shown: {
         card,

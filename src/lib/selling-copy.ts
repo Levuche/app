@@ -39,6 +39,10 @@
  *   fix line and button (CREATOR_SELLING_WORDS.publish.needsAFix).
  * - Not on a board, added when the product row could sell (#357): its
  *   section name and hint (CREATOR_SELLING_WORDS.section.row).
+ * - Not on a board, added for pay what you want (#357): the price words
+ *   (price.payWhatYouWant), the sale card's two lines above its splits
+ *   (saleCard.atLeast, atSuggested) and the buyer's price field and its
+ *   lines (BUYER_SELLING_WORDS.checkout.yourPrice to tooHigh).
  * - Not on a board, added for a new Seller terms or fee version (#198):
  *   every line of CREATOR_SELLING_WORDS.termsChange. Its feeRise sentence
  *   and the 30 days' notice are a PROPOSAL for counsel too.
@@ -118,6 +122,12 @@ interface FixLine {
  * See what buyers see and the Publish summary. Each amount comes from
  * feeSplit; the percent from the page's fee rule.
  */
+/** How a price reads (#357). Not on a board. */
+const PRICE = {
+  /** A pay what you want price: "Pay what you want, from $5.00". */
+  payWhatYouWant: (least: Money) => `Pay what you want, from ${least}`,
+};
+
 const SALE_SPLIT = {
   buyerPays: 'Buyer pays',
   levucheFee: (feePercent: string) => `Levuche fee (${feePercent}%)`,
@@ -361,6 +371,9 @@ export const CREATOR_SELLING_WORDS = {
   /** The fee lines, wherever a creator reads them. */
   saleSplit: SALE_SPLIT,
 
+  /** How a price reads, wherever a creator reads one (#357). */
+  price: PRICE,
+
   /** The sale card in a selling section's settings (SaleCardFlow). */
   saleCard: {
     notOnSaleYet: 'Not on sale yet',
@@ -391,6 +404,10 @@ export const CREATOR_SELLING_WORDS = {
       `Its price changed to ${newPrice}. Confirm the new price to put it back on sale.`,
     confirmNewPrice: 'Confirm new price',
     onSale: 'On sale',
+    /** Pay what you want (#357), above each SaleSplit. Not on a board. */
+    atLeast: (least: Money) => `When a buyer pays the least, ${least}`,
+    atSuggested: (suggested: Money) =>
+      `When a buyer pays the suggested ${suggested}`,
     /** What Put on sale answers when it can't record the press (#189). */
     press: {
       notOffered: 'That section isn’t offered yet.',
@@ -627,10 +644,20 @@ export const BUYER_SELLING_WORDS = {
   },
   backToPage: 'Back to the page',
 
+  /** How a price reads on /buy (#357). */
+  price: PRICE,
+
   /** /buy: the checkout summary. */
   checkout: {
     download: 'Download it straight after paying.',
     price: 'Price',
+    /** Pay what you want (#357). Not on a board. */
+    yourPrice: 'Your price',
+    priceRange: (least: Money, most: Money | null) =>
+      most ? `From ${least} to ${most}.` : `${least} or more.`,
+    notAnAmount: 'Enter an amount in numbers.',
+    tooLow: (least: Money) => `Enter at least ${least}.`,
+    tooHigh: (most: Money) => `Enter no more than ${most}.`,
     soldBy: (creator: string) => `Sold by ${creator}`,
     /** "By buying, you agree to [creator]’s [Terms] and [Refund policy]." */
     agree: (creator: string) => ({

@@ -852,7 +852,12 @@ sale-card-load.ts`: the item, fee rule and terms version in effect read
   together, the card from `cardOf`, which follows the variant's price now
   after a price change, the split from `feeSplitForNow` with
   `STRIPE_FEE_ESTIMATE`, the state from `latestConfirmation`). It draws
-  `SaleSplit` from `@levuche/ui`, the download facts, the small print with
+  `SaleSplit` from `@levuche/ui` (for pay what you want, #357, the price
+  in words, then a split at the least and one at the suggested amount,
+  `saleCard.atLeast`/`atSuggested`; `src/lib/selling/price-terms.ts`
+  works out the terms, and `PAY_WHAT_YOU_WANT` keeps such prices out of
+  the picker and the card until the buy page's amount box, Levuche/ui#190),
+  the download facts, the small print with
   the Creator rules link (the Seller terms page), an unticked "I confirm
   the above" box and Put on sale (Confirm new price when stale), disabled
   until the box is ticked. The press posts `{ blockId, confirmed: true,
@@ -1496,7 +1501,8 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   `e2e/e2e.env`); a deploy leaves it unset. A new version (#198) holds
   terms-stale only from its date; agreeing early on Home is kept, and a
   terms or fee change never makes a sale card stale (`cardCurrent` reads
-  six keys only).
+  ten keys only: item, variant, price, amount, currency, type, and the
+  price mode, minimum, suggested amount and maximum, #357).
 
 The buy box's button is `BuyButton` (`src/components/buy-button.tsx`): a
 plain submit for `buyAddOn.bind(null, 'site')` that also sends the analytics event

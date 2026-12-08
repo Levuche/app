@@ -14,6 +14,7 @@ import {
   allowedCheckout,
   type BuyItem,
   type BuyNote,
+  buyerAmount,
   buyerOf,
   buyPath,
   buyState,
@@ -24,6 +25,7 @@ import {
   readBuyItem,
   soldHere,
 } from '../../src/lib/selling/buy.ts';
+import { type PriceTerms, termsOf } from '../../src/lib/selling/price-terms.ts';
 import { readKillSwitch, sellingOpen } from '../../src/lib/selling/switches.ts';
 import type { BuyStateCode } from '../../src/lib/selling-copy.ts';
 import { shareText } from '../../src/lib/sharing.ts';
@@ -60,14 +62,23 @@ export interface BuyView {
   title: string;
   image: string | null;
   detail: string | null;
-  /** The confirmed price, as it will be charged; null when not open. */
-  price: { amount: number; currency: string } | null;
+  /**
+   * The confirmed price, as it will be charged; null when not open. For
+   * pay what you want, amount is the least a buyer pays, and the buyer
+   * types their own between minimum and maximum (#357).
+   */
+  price: ({ amount: number; currency: string } & Partial<PriceTerms>) | null;
   seller: string;
   refundText: string;
   /** The form's address, a path on this site. */
   action: string;
-  values?: { name?: string; email?: string };
-  invalid?: { name?: boolean; email?: boolean };
+  values?: { name?: string; email?: string; amount?: string };
+  invalid?: {
+    name?: boolean;
+    email?: boolean;
+    /** Pay what you want: why the typed amount can't be charged. */
+    amount?: 'not-an-amount' | 'too-low' | 'too-high';
+  };
 }
 
 /** What serve.ts answers with. */
@@ -91,7 +102,8 @@ export async function versionSales(
     .prepare(
       `SELECT c.block_id AS blockId, c.item_id AS itemId,
        c.variant_id AS variantId, c.price_id AS priceId, c.amount,
-       c.currency, c.type_key AS typeKey
+       c.currency, c.type_key AS typeKey, c.price_mode AS priceMode,
+       c.minimum, c.suggested, c.maximum
        FROM version_sales p
        JOIN sale_confirmations c ON c.id = p.confirmation_id
        WHERE p.site_id = ?1 AND p.version = ?2`
@@ -311,7 +323,11 @@ export async function serveBuy({
     detail: shows.detail,
     price:
       state === 'open' && sale
-        ? { amount: sale.amount, currency: sale.currency }
+        ? {
+            amount: sale.amount,
+            currency: sale.currency,
+            ...(sale.priceMode === 'pwyw' ? termsOf(sale) : {}),
+          }
         : null,
     seller: read?.buy.sellerName || pageName,
     refundText: read?.buy.refundPolicy ?? '',
@@ -361,8 +377,22 @@ export async function serveBuy({
   const form = await readForm(request);
   if (!form) return { kind: 'refused', status: 400 };
   const buyer = buyerOf(form);
-  if (buyer.invalid.name || buyer.invalid.email)
-    return page('open', read, 422, buyer);
+  // Pay what you want: the buyer's own amount, checked against the card's
+  // least and most, which buyState found current against Buildbase.
+  const typed = form.get('amount');
+  const amount = buyerAmount(form, sale);
+  const amountBack =
+    sale.priceMode === 'pwyw' && typeof typed === 'string'
+      ? { amount: typed.slice(0, 20) }
+      : {};
+  if (buyer.invalid.name || buyer.invalid.email || 'invalid' in amount)
+    return page('open', read, 422, {
+      values: { ...buyer.values, ...amountBack },
+      invalid: {
+        ...buyer.invalid,
+        ...('invalid' in amount ? { amount: amount.invalid } : {}),
+      },
+    });
 
   const ip = request.headers.get('CF-Connecting-IP') ?? '';
   if (
@@ -387,7 +417,9 @@ export async function serveBuy({
           variantId: sale.variantId,
           priceId: sale.priceId,
           quantity: 1,
-          amount: sale.amount,
+          // In minor units: the price, or the buyer's own for pay what
+          // you want.
+          amount: amount.amount,
           successUrl: `${url.origin}${orderPath}`,
           cancelUrl: `${url.origin}${action}`,
           name: buyer.values.name,
@@ -424,7 +456,7 @@ export async function serveBuy({
     );
     if (refusal === 'email')
       return page('open', read, 422, {
-        values: buyer.values,
+        values: { ...buyer.values, ...amountBack },
         invalid: { email: true },
       });
     if (refusal === 'failed') return page('busy', read, 502);

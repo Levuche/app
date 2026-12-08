@@ -39,7 +39,6 @@ import { CreatorPage } from '@/components/creator-page';
 import { useTrackEvent } from '@/hooks/use-track-event';
 import { IconButton } from '@/components/icon-button';
 import { pageBlocks } from '@/components/page-blocks';
-import { formatPrice } from '@/lib/billing';
 import {
   type PageProduct,
   pickedItem,
@@ -47,6 +46,8 @@ import {
   PRODUCT_PRICE_SHOWN,
   productItem,
 } from '@/lib/selling/products';
+import { priceWords } from '@/lib/selling/price-terms';
+import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import type { LiveItem } from '@/lib/selling/gates';
 import { PictureUploads } from '@/components/settings-fields';
 import { SwatchThemeProvider } from '@/components/settings/swatch-theme';
@@ -1113,7 +1114,13 @@ export function PageEditor({
     return price
       ? {
           ...block,
-          props: { ...block.props, [PRODUCT_PRICE_SHOWN]: formatPrice(price) },
+          props: {
+            ...block.props,
+            [PRODUCT_PRICE_SHOWN]: priceWords(
+              price,
+              CREATOR_SELLING_WORDS.price
+            ),
+          },
         }
       : block;
   });

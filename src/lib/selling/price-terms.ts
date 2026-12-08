@@ -1,0 +1,219 @@
+/**
+ * How a product's price is paid (#357): a fixed price, or pay what you
+ * want between a minimum and an optional maximum, with an optional
+ * suggested amount. Pure, so the app, the sites Worker and the tests
+ * share it.
+ *
+ * Buildbase's prices carry a `mode`: `fixed` with an `amount`, `pwyw` with
+ * a `minimum`, `suggested` and `maximum`, or `free`. A creator page sells
+ * a fixed price above 0, or pay what you want with a minimum above 0.
+ * Free claims come later (#200). Every amount is in minor units (cents).
+ *
+ * Pay what you want is built here, on the sale card and in /buy's checks,
+ * but no page sells it yet: the buy page needs ui's amount box first
+ * (Levuche/ui#190), or a buyer would have nowhere to type their price.
+ * Until then PAY_WHAT_YOU_WANT is false and priceTerms reads such a price
+ * as one a page can't sell, everywhere at once.
+ */
+import { formatPrice } from '../billing.ts';
+import type { SaleCard } from './current.ts';
+import type { LivePrice } from './gates.ts';
+
+export type PriceMode = 'fixed' | 'pwyw';
+
+/** What a sellable price is, as a sale card keeps it. */
+export interface PriceTerms {
+  priceMode: PriceMode;
+  /** The price, or for pay what you want the least a buyer pays. */
+  amount: number;
+  /** Pay what you want only; null for a fixed price. */
+  minimum: number | null;
+  suggested: number | null;
+  /** Null when there is no most. */
+  maximum: number | null;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const whole = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0
+    ? value
+    : null;
+
+/** One of Buildbase's prices (items.get), as the checks keep it. */
+export function readLivePrice(raw: unknown): LivePrice {
+  const price = isRecord(raw) ? raw : {};
+  const mode = price.mode;
+  return {
+    id: String(price.id ?? ''),
+    currency: String(price.currency ?? ''),
+    amount: mode === 'fixed' ? whole(price.amount) : null,
+    ...(mode === 'pwyw'
+      ? {
+          mode: 'pwyw' as const,
+          minimum: whole(price.minimum),
+          suggested: whole(price.suggested),
+          maximum: whole(price.maximum),
+        }
+      : mode === 'free'
+        ? { mode: 'free' as const }
+        : {}),
+  };
+}
+
+/** Whether pages sell pay what you want: not until Levuche/ui#190. */
+export const PAY_WHAT_YOU_WANT = false;
+
+/**
+ * The terms a creator page can sell a price at, or null: a fixed price of
+ * 0 or less, a free price, or a pay what you want price with no minimum
+ * above 0, a maximum under its minimum or a suggested amount outside them.
+ * Pay what you want only when `payWhatYouWant` (PAY_WHAT_YOU_WANT).
+ */
+export function priceTerms(
+  price: LivePrice,
+  payWhatYouWant: boolean = PAY_WHAT_YOU_WANT
+): PriceTerms | null {
+  if (!price.id || !price.currency) return null;
+  if (price.mode === 'free') return null;
+  if (price.mode === 'pwyw') {
+    if (!payWhatYouWant) return null;
+    const minimum = price.minimum ?? null;
+    const maximum = price.maximum ?? null;
+    const suggested = price.suggested ?? null;
+    if (minimum === null || minimum <= 0) return null;
+    if (maximum !== null && maximum < minimum) return null;
+    if (
+      suggested !== null &&
+      (suggested < minimum || (maximum !== null && suggested > maximum))
+    )
+      return null;
+    return { priceMode: 'pwyw', amount: minimum, minimum, suggested, maximum };
+  }
+  if (typeof price.amount !== 'number' || price.amount <= 0) return null;
+  return {
+    priceMode: 'fixed',
+    amount: price.amount,
+    minimum: null,
+    suggested: null,
+    maximum: null,
+  };
+}
+
+/** The card a section selling `price` of the item's variant would show. */
+export function cardFor(
+  item: { id: string; typeKey: string },
+  variantId: string,
+  price: LivePrice,
+  terms: PriceTerms
+): SaleCard {
+  return {
+    itemId: item.id,
+    variantId,
+    priceId: price.id,
+    currency: price.currency.toLowerCase(),
+    typeKey: item.typeKey,
+    ...terms,
+  };
+}
+
+/** A card's or a price's terms, with a card from before pay what you want. */
+export const termsOf = (card: Partial<PriceTerms> & { amount: number }) => ({
+  priceMode: card.priceMode ?? 'fixed',
+  amount: card.amount,
+  minimum: card.minimum ?? null,
+  suggested: card.suggested ?? null,
+  maximum: card.maximum ?? null,
+});
+
+/**
+ * A price in words: "$12.00", or "Pay what you want, from $5.00". Prices
+ * a page can't sell read as their amount, or $0.00.
+ */
+export function priceWords(
+  price: (Partial<PriceTerms> & { amount: number; currency: string }) | null,
+  words: { payWhatYouWant: (least: string) => string }
+): string {
+  if (!price) return '';
+  const terms = termsOf(price);
+  const money = (amount: number) =>
+    formatPrice({ amount, currency: price.currency });
+  return terms.priceMode === 'pwyw'
+    ? words.payWhatYouWant(money(terms.minimum ?? terms.amount))
+    : money(terms.amount);
+}
+
+/** A live price in words, for the publish checks' lines. */
+export function livePriceWords(
+  price: LivePrice,
+  words: { payWhatYouWant: (least: string) => string }
+): string {
+  // Words for any price Buildbase has, sold yet or not.
+  const terms = priceTerms(price, true);
+  return priceWords(
+    terms
+      ? { ...terms, currency: price.currency }
+      : { amount: price.amount ?? 0, currency: price.currency },
+    words
+  );
+}
+
+/** A currency's minor digits: 2 for usd, 0 for jpy. */
+export function minorDigits(currency: string): number {
+  try {
+    return (
+      new Intl.NumberFormat('en', {
+        style: 'currency',
+        currency: currency.toUpperCase(),
+      }).resolvedOptions().maximumFractionDigits ?? 2
+    );
+  } catch {
+    return 2;
+  }
+}
+
+/**
+ * What a buyer typed as their price, in minor units, or null when it isn't
+ * an amount: digits with at most the currency's decimals, a "." or ","
+ * before them, and a currency sign or spaces around it.
+ */
+export function typedAmount(text: unknown, currency: string): number | null {
+  if (typeof text !== 'string') return null;
+  const bare = text.replace(/[\s$€£¥₹]/g, '');
+  const digits = minorDigits(currency);
+  const match = /^(\d{1,8})(?:[.,](\d+))?$/.exec(bare);
+  if (!match) return null;
+  const fraction = match[2] ?? '';
+  if (fraction.length > digits) return null;
+  return (
+    Number(match[1]) * 10 ** digits + Number(fraction.padEnd(digits, '0') || 0)
+  );
+}
+
+/**
+ * Whether a buyer's amount fits a pay what you want card: at least its
+ * minimum and, when it has one, at most its maximum. A fixed price takes
+ * only its own amount.
+ */
+export function amountFits(
+  card: Partial<PriceTerms> & { amount: number },
+  amount: number
+): 'fits' | 'too-low' | 'too-high' {
+  const terms = termsOf(card);
+  if (terms.priceMode !== 'pwyw')
+    return amount === terms.amount
+      ? 'fits'
+      : amount < terms.amount
+        ? 'too-low'
+        : 'too-high';
+  if (amount < (terms.minimum ?? terms.amount)) return 'too-low';
+  if (terms.maximum !== null && amount > terms.maximum) return 'too-high';
+  return 'fits';
+}
+
+/** An amount in minor units as a buyer types it: "12.50", "1200" for jpy. */
+export function amountTyped(amount: number, currency: string): string {
+  const digits = minorDigits(currency);
+  return digits ? (amount / 10 ** digits).toFixed(digits) : String(amount);
+}
