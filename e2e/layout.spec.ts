@@ -1,0 +1,109 @@
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expectCleanLayout, type LayoutOptions } from './layout';
+import { APP, SITES, livePage, newCreator, signInAs } from './live-page';
+
+/**
+ * Every screen, at every width a person uses, drawn without broken layout:
+ * no text outside its card or button, nothing cut off or past the side of
+ * the screen, no column squeezed to a word a line, no text on top of text
+ * (e2e/layout.ts says what each check means). Signed out, as a creator with
+ * a live page (every tab of it, and the live page itself as a visitor gets
+ * it) and as staff.
+ *
+ * Mock-only: it needs the stand-in Buildbase to sign in and pay. Against a
+ * preview, run the same check by hand (the `levuche-ui-review` skill).
+ */
+
+const WIDTHS = [320, 390, 768, 1024, 1280, 1440];
+// Dark changes colours, rarely sizes: one phone and one desktop width.
+const DARK_WIDTHS = [390, 1280];
+const STAFF = 'e2e-staff';
+
+/** Each path at each width and both themes; fails once with every problem. */
+async function checkAll(
+  page: Page,
+  testInfo: TestInfo,
+  paths: string[],
+  options: LayoutOptions = {}
+) {
+  const failures: string[] = [];
+  for (const path of paths) {
+    for (const [scheme, widths] of [
+      ['light', WIDTHS],
+      ['dark', DARK_WIDTHS],
+    ] as const) {
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 900 });
+        const response = await page.goto(path, { waitUntil: 'load' });
+        expect(response?.status(), path).toBeLessThan(400);
+        const name = `${path.replace(/^https?:\/\/[^/]+/, '').replaceAll('/', '_') || 'home'}-${width}-${scheme}`;
+        try {
+          await expectCleanLayout(page, testInfo, name, options);
+        } catch (error) {
+          failures.push((error as Error).message.split('\n\n')[0]);
+        }
+      }
+    }
+  }
+  expect(failures, failures.join('\n\n')).toEqual([]);
+}
+
+test.describe('layout', () => {
+  test.skip(
+    ({ isMobile }) => isMobile,
+    'Widths are set here; the desktop run covers phone sizes too.'
+  );
+  test.skip(
+    Boolean(process.env.E2E_BASE_URL),
+    'Needs the stand-in Buildbase to sign in and pay.'
+  );
+
+  test('signed-out screens hold together at every width', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(300_000);
+    await checkAll(page, testInfo, [
+      `${APP}/sign-in`,
+      `${APP}/help`,
+      `${APP}/help/editing`,
+    ]);
+  });
+
+  test('a creator’s screens and live page hold together at every width', async ({
+    page,
+    request,
+  }, testInfo) => {
+    test.setTimeout(600_000);
+    await signInAs(page, newCreator());
+    const { id, handle } = await livePage(page, request, 'Layout check');
+    const site = `${APP}/sites/${id}`;
+    await checkAll(page, testInfo, [
+      `${APP}/`,
+      `${APP}/new`,
+      `${APP}/agents`,
+      site,
+      `${site}/edit`,
+      `${site}/brand`,
+      `${site}/stats`,
+      `${site}/answers`,
+      `${site}/settings`,
+      `${site}/domain`,
+      `${site}/policies`,
+      `${site}/publish`,
+      `${SITES}/${handle}`,
+    ]);
+  });
+
+  test('staff screens hold together at every width', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(300_000);
+    await signInAs(page, STAFF);
+    await checkAll(page, testInfo, [
+      `${APP}/staff`,
+      `${APP}/staff/stats`,
+      `${APP}/staff/showcases`,
+    ]);
+  });
+});

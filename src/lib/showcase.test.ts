@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  showcaseState,
   hashShareToken,
   isShareToken,
   leftOutNames,
@@ -92,4 +93,29 @@ test('the preview and share links are the quiet pages', () => {
   assert.ok(isPrivatePath('/draft/abc/privacy'));
   for (const path of ['/', '/sites/1', '/staff/showcases', '/showcases', null])
     assert.ok(!isPrivatePath(path), String(path));
+});
+
+test('a showcase’s state for the team’s table', () => {
+  const now = '2026-12-08T00:00:00.000Z';
+  const base = {
+    claim: null,
+    removedAt: null,
+    status: 'unpublished',
+    endsAt: '2026-12-30T00:00:00.000Z',
+    paying: 0,
+    openLinks: 0,
+  };
+  assert.equal(showcaseState(base, now), 'waiting');
+  assert.equal(showcaseState({ ...base, openLinks: 2 }, now), 'shared');
+  assert.equal(
+    showcaseState({ ...base, paying: 1, openLinks: 1 }, now),
+    'paying'
+  );
+  assert.equal(showcaseState({ ...base, endsAt: now }, now), 'ended');
+  assert.equal(showcaseState({ ...base, status: 'paused' }, now), 'paused');
+  assert.equal(showcaseState({ ...base, claim: {} }, now), 'claimed');
+  assert.equal(
+    showcaseState({ ...base, removedAt: now, claim: {} }, now),
+    'removed'
+  );
 });

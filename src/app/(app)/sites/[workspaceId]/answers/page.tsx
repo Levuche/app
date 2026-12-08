@@ -1,29 +1,53 @@
 import type { Metadata } from 'next';
-import { LocalTime } from '@/components/local-time';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { after } from 'next/server';
+import { TablePagination } from '@/components/data-table';
+import { GuideLink } from '@/components/guide-link';
 import { SiteTabs } from '@/components/site-tabs';
 import {
+  answerQuery,
+  isFiltered,
+  readAnswerQuery,
+  sectionNames,
+  tableQueryOf,
+} from '@/lib/answers-view';
+import { buttonClasses } from '@/lib/button';
+import {
+  ANSWERS_MANAGE,
+  ANSWERS_PER_PAGE,
   ANSWERS_VIEW,
+  answerSections,
   answerText,
-  listFormAnswers,
+  findFormAnswers,
   markAnswersRead,
 } from '@/lib/forms';
 import { siteAddress } from '@/lib/handle';
 import { database, getSite } from '@/lib/sites';
+import { AnswerFilters } from './answer-filters';
+import { AnswerList } from './answer-list';
 
-type Props = { params: Promise<{ workspaceId: string }> };
+type Props = {
+  params: Promise<{ workspaceId: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { site } = await getSite((await params).workspaceId);
   return { title: `Answers for ${site.name}` };
 }
 
+const card =
+  'bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3 border-2';
+
 /**
  * What visitors sent through the page's forms (C7), newest first: every
  * answer is kept here, whether or not it's also emailed or posted to a
- * webhook. Opening the screen marks them read.
+ * webhook. Searched, narrowed to a section or some days, and paged through
+ * the address (answers-view.ts), so the CSV holds what's listed. Opening
+ * the screen marks them read.
  */
-export default async function AnswersPage({ params }: Props) {
+export default async function AnswersPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const { site, can } = await getSite(workspaceId);
   // Visitors' answers are the page's audience (docs/ROLES.md): editors and
@@ -41,56 +65,174 @@ export default async function AnswersPage({ params }: Props) {
         </main>
       </>
     );
+  const { filter, page } = readAnswerQuery((await searchParams) ?? {});
+  const filtered = isFiltered(filter);
   const db = await database();
-  const answers = await listFormAnswers(db, site.id, { limit: 100 });
-  const unread = new Set(
-    answers.filter((one) => !one.readAt).map((one) => one.id)
-  );
-  if (unread.size) after(() => markAnswersRead(db, site.id));
+  const [sections, found, unread] = await Promise.all([
+    answerSections(db, site.id),
+    findFormAnswers(db, site.id, filter, {
+      offset: (page - 1) * ANSWERS_PER_PAGE,
+    }),
+    db
+      .prepare(
+        'SELECT COUNT(*) AS n FROM form_answers WHERE site_id = ?1 AND read_at IS NULL'
+      )
+      .bind(site.id)
+      .first<{ n: number }>()
+      .then((row) => row?.n ?? 0),
+  ]);
+  if (unread) after(() => markAnswersRead(db, site.id));
+  const nameOf = sectionNames(sections);
+  const all = sections.reduce((sum, one) => sum + one.count, 0);
+  const { answers, total } = found;
+  const pages = Math.max(1, Math.ceil(total / ANSWERS_PER_PAGE));
+  // Past the last page (the rest were just deleted): show the last one.
+  if (page > pages)
+    redirect(`/sites/${workspaceId}/answers${answerQuery(filter, pages)}`);
+  const first = total ? (page - 1) * ANSWERS_PER_PAGE + 1 : 0;
+  const last = Math.min(page * ANSWERS_PER_PAGE, total);
   const address = siteAddress(site.handle);
+  const canManage = can(ANSWERS_MANAGE);
+  const here = `/sites/${workspaceId}/answers`;
+  // The shared table's pager, fed the page the database already cut.
+  const query = tableQueryOf(filter, page);
+  const shown = { rows: answers, page, pages, total, from: first, to: last };
   return (
     <>
       <SiteTabs workspaceId={workspaceId} current="answers" />
       <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
-        <div className="flex max-w-2xl flex-col gap-2">
-          <h1 className="text-title m-0">Answers</h1>
-          <p className="text-lv-text-2 m-0">
-            What visitors send through a Form, Contact form or Newsletter
-            sign-up on your page. Add one on the Page tab.
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex max-w-2xl flex-col gap-2">
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
+              <h1 className="text-title m-0">Answers</h1>
+              <GuideLink guide="answers" />
+            </div>
+            <p className="text-lv-text-2 m-0">
+              What visitors send through a Form, Contact form or Newsletter
+              sign-up on your page. Add one on the Page tab.
+            </p>
+          </div>
+          {all && canManage ? (
+            <a
+              href={`/api/sites/${workspaceId}/answers${answerQuery(filter)}`}
+              download
+              data-answers-csv
+              className={buttonClasses('primary')}
+            >
+              {filtered ? 'Download these as CSV' : 'Download CSV'}
+            </a>
+          ) : null}
         </div>
-        {answers.length ? (
-          <ol className="m-0 flex max-w-2xl list-none flex-col gap-4 p-0">
-            {answers.map((one) => (
-              <li
-                key={one.id}
-                data-answer
-                className="border-lv-border bg-lv-card rounded-tile flex flex-col gap-3 border-2 p-4"
+        {all ? (
+          <>
+            <dl
+              className="bg-lv-card border-lv-border rounded-card m-0 grid grid-cols-3 border-2 sm:max-w-xl"
+              data-answers-totals
+            >
+              {(
+                [
+                  ['all', 'All answers', all],
+                  ['new', 'New', unread],
+                  ['sections', 'Sections', sections.length],
+                ] as const
+              ).map(([id, words, value], n) => (
+                <div
+                  key={id}
+                  className={`flex min-w-0 flex-col gap-1 px-4 py-3 ${n ? 'border-lv-border border-s-2' : ''}`}
+                >
+                  <dt className="text-small text-lv-text-2 font-bold">
+                    {words}
+                  </dt>
+                  <dd className="text-lead m-0 font-bold" data-total={id}>
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <div className="grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+              <div className="lg:sticky lg:top-4">
+                <AnswerFilters
+                  // Drawn afresh for each filter, so Clear and Back empty
+                  // the boxes too.
+                  key={answerQuery(filter)}
+                  base={here}
+                  query={query}
+                  filtered={filtered}
+                  sections={[
+                    { key: '', label: 'All sections', count: all },
+                    ...sections.map((one) => ({
+                      key: one.blockId,
+                      label: nameOf(one.blockId),
+                      count: one.count,
+                    })),
+                  ]}
+                />
+              </div>
+              <section
+                aria-labelledby="answers-list"
+                className="flex min-w-0 flex-col gap-4"
               >
-                <p className="text-small text-lv-text-2 m-0">
-                  {unread.has(one.id) ? (
-                    <span className="text-lv-text me-2 font-bold">New</span>
-                  ) : null}
-                  <LocalTime iso={one.createdAt} />, from {address}
-                  {one.pagePath ? `/${one.pagePath}` : ''}
-                </p>
-                <dl className="m-0 flex flex-col gap-2">
-                  {one.answers.map((answer, n) => (
-                    <div key={n} className="flex flex-col">
-                      <dt className="font-semibold">{answer.label}</dt>
-                      <dd className="m-0 [overflow-wrap:anywhere] whitespace-pre-line">
-                        {answerText(answer)}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </li>
-            ))}
-          </ol>
+                <h2 id="answers-list" className="sr-only">
+                  The answers
+                </h2>
+                <div data-answers-showing>
+                  <TablePagination
+                    base={here}
+                    query={query}
+                    shown={shown}
+                    noun={filtered ? 'answers that match' : 'answers'}
+                  />
+                </div>
+                {!total && filtered ? (
+                  <p className="text-lv-text-2 m-0" data-answers-no-match>
+                    Try other words, another section or more days.
+                  </p>
+                ) : null}
+                {answers.length ? (
+                  <AnswerList
+                    workspaceId={workspaceId}
+                    canDelete={canManage}
+                    answers={answers.map((one) => ({
+                      id: one.id,
+                      createdAt: one.createdAt,
+                      isNew: !one.readAt,
+                      section: nameOf(one.blockId),
+                      from: `${address}${one.pagePath ? `/${one.pagePath}` : ''}`,
+                      rows: one.answers.map((answer) => ({
+                        label: answer.label,
+                        text: answerText(answer),
+                      })),
+                    }))}
+                  />
+                ) : null}
+                {pages > 1 ? (
+                  <TablePagination
+                    base={here}
+                    query={query}
+                    shown={shown}
+                    noun={filtered ? 'answers that match' : 'answers'}
+                  />
+                ) : null}
+              </section>
+            </div>
+          </>
         ) : (
-          <p className="m-0 max-w-2xl" data-no-answers>
-            No answers yet. They show here as soon as a visitor sends one.
-          </p>
+          <section className={`${card} max-w-2xl`} data-no-answers>
+            <h2 className="text-lead m-0 font-bold">No answers yet</h2>
+            <p className="m-0">
+              They show here as soon as a visitor sends one. Add a Form, Contact
+              form or Newsletter sign-up to your page, publish it, and try it on
+              your live page.
+            </p>
+            <div>
+              <Link
+                href={`/sites/${workspaceId}/edit`}
+                className={buttonClasses('primary')}
+              >
+                Add a form on the Page tab
+              </Link>
+            </div>
+          </section>
         )}
       </main>
     </>

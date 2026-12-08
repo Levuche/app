@@ -27,6 +27,6 @@ second, add a row for each new action or kind of data. -->
 - [ ] No secrets, keys or personal data in the code, commits or screenshots
 - [ ] Each role tried, or a test that a role without the permission is refused
 - [ ] Docs and `.env.example` updated if setup changed
-- [ ] Screenshots for anything people see (light and dark, phone and desktop)
+- [ ] Anything people see passes the UI review in `levuche-ui-review`: the layout check (`e2e/layout.spec.ts`) and screenshots at 320, 390, 1024 and 1440 px, light and dark, looked at and shown here
 - [ ] Works with a keyboard and a screen reader, with readable contrast
 - [ ] A new or changed section, component or setting has every step in `levuche-new-section` done for this repo, and what's left elsewhere is listed above with its issues

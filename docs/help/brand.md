@@ -143,7 +143,13 @@ A page can hold 10,000 characters of custom style, a section 2,000.
 ## Layout on tablets and computers
 
 Choose **Profile beside the rest** or **One column**. On phones,
-everything is one column.
+everything is one column unless you arrange it.
+
+In the page editor's **Design** tab, everything about where things sit is
+together, in this order: the layout, **Rows of the page**, **Arrange
+sections**, then **Size and spacing**. **Arrange sections** opens the
+board in the preview, where you move each section and set its size on a
+phone, a tablet and a computer. It needs **Profile beside the rest**.
 
 ## If something goes wrong
 

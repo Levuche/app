@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 import { GuideLink } from '@/components/guide-link';
 import { SiteTabs } from '@/components/site-tabs';
 import { PrivacyReminder } from '@/components/privacy-reminder';
-import { detailsKind } from '@/lib/blocks';
+import { detailsKind, withSavedLayouts } from '@/lib/blocks';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { hasDraftChanges, siteStore } from '@/lib/db';
@@ -63,7 +63,7 @@ export default async function EditPage({ params, searchParams }: Props) {
   const pricesWanted =
     packs.known && PACKS.some((pack) => !packs.owned.has(pack));
   const [
-    blocks,
+    saved,
     layouts,
     legal,
     theme,
@@ -81,6 +81,7 @@ export default async function EditPage({ params, searchParams }: Props) {
     pricesWanted ? listAddOns(workspaceId) : null,
     teammatesAtWork(access),
   ]);
+  const blocks = withSavedLayouts(saved);
   // Uploaded pictures no longer kept for this page, for Publish's checks.
   const shown = [
     ...ownFiles(readDesign(theme).background),

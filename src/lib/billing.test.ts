@@ -61,7 +61,7 @@ test('the site add-on is found by what it grants, preferring one on sale', () =>
 });
 
 test('prices read in the currency’s own units', () => {
-  assert.equal(formatPrice({ amount: 900, currency: 'usd' }), '$9.00');
+  assert.equal(formatPrice({ amount: 900, currency: 'usd' }), '$9');
   assert.equal(formatPrice({ amount: 1250, currency: 'EUR' }), '€12.50');
   assert.equal(formatPrice({ amount: 900, currency: 'jpy' }), '¥900');
 });
@@ -102,17 +102,22 @@ test('a reason it can’t be bought says what to do', () => {
 
 test('the price says how long it lasts', () => {
   const base = { price: { amount: 900, currency: 'usd' } };
-  assert.equal(priceWords({ ...base, shape: 'lifetime' }), '$9.00, paid once');
+  assert.equal(priceWords({ ...base, shape: 'lifetime' }), '$9, paid once');
+  assert.equal(
+    priceWords({ ...base, shape: 'one_time', validityDays: 30 }),
+    '$9 for 30 days'
+  );
+  // A year, as the own-domain extra is sold (#590).
   assert.equal(
     priceWords({ ...base, shape: 'one_time', validityDays: 365 }),
-    '$9.00 for 365 days'
+    '$9 a year'
   );
   assert.equal(
     priceWords({
       price: { amount: 900, currency: 'usd', interval: 'yearly' },
       shape: 'recurring',
     }),
-    '$9.00 a year'
+    '$9 a year'
   );
   assert.equal(priceWords({ price: null, shape: 'lifetime' }), null);
 });

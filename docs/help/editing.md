@@ -65,6 +65,36 @@ the **Brand** tab, which has the same choices and your logo. You can pick a
 look, light or dark, colours, a background, a font and a layout, and the
 preview changes as you pick. [Your brand](brand.md) goes through each one.
 
+## Move and resize a section on the page
+
+With **Profile beside the rest**, you arrange the page on the preview
+itself, with your real sections showing. Choose a section in the preview
+and its bar appears:
+
+- Drag the **crossed arrows** on the bar to move the section. The others
+  make room as you go.
+- Drag the **corner** at the bottom right to make it wider, narrower,
+  taller or shorter.
+- Press a size under it, such as **Small**, **Wide**, **Tall** or
+  **Large**. Only the sizes that section can take are offered.
+- From the keyboard: the arrow keys move the chosen section, and Shift
+  with an arrow key resizes it.
+
+What you change is the screen size the preview is showing. A phone, a
+tablet and a computer each keep their own arrangement, so switch the
+preview to set each one. **Arrange** above the preview still opens the
+board, which also has **Undo**, **Start over** and **Profile on top**.
+
+## Make a page of tiles
+
+Under **Design**, **Rows of the page** has two choices. **Fit what is in
+them** makes each row as tall as its tallest section. **Even, for a page of
+tiles** makes every row the same height, so a small section is a square
+and wide and tall ones line up beside it. Then press **Arrange sections**,
+right under it (or **Arrange** above the preview), to set how
+many columns and rows each section takes: on a computer a section 2
+columns wide and 3 rows tall is a small square.
+
 ## Arrange your sections on each screen
 
 With your profile beside the rest (the first **Layout** choice), you can
@@ -76,6 +106,12 @@ Each section is a tile that says what it holds, such as "YouTube ·
 @yourname" over "Social card", with its picture small beside the words
 when it has one, so you can tell two sections of the same kind apart.
 
+- **Give a section a size with one press**: choose it, then press
+  **Small**, **Wide**, **Tall** or **Large** above the board. Only the
+  sizes that section can take are offered.
+- **Put your profile on top**: press **Profile on top**. Your profile goes
+  above everything else, in the middle, on a tablet and a computer, with
+  the rest in a grid under it. A phone already shows it first.
 - **Move a section**: drag it. The others make room, and nothing leaves a
   gap: sections rise as far as they can.
 - **Resize it**: drag the small square in its corner. Each kind of section
@@ -97,6 +133,10 @@ the bottom.
 Choose **Done** to see your page again. Your arrangement saves by itself,
 and visitors see it once you publish. Screen readers and the Tab key
 always go through your sections in the order of your Sections list.
+
+If you made your page narrow under **Design**, **Page width** (under 896
+px), a computer shows your **Tablet** arrangement: the page never gets wide
+enough for the Computer one. The board says so when that is the case.
 
 ## Add, move and remove sections
 
@@ -143,6 +183,8 @@ always go through your sections in the order of your Sections list.
   put a section in a certain place, choose **Add a section below** on the
   section above it in the preview: the same panel opens, and what you pick
   goes below that section.
+- **Help**: open the section and choose **Help with this section**. Its page
+  on levuche.com opens in a new tab, with every way it can look.
 - **Move**: open the section and choose **Up** or **Down**, or drag a section
   on the preview.
 - **Copy**: open the section and choose **Duplicate**.
@@ -165,8 +207,8 @@ Three sections in **Contact** take what visitors type on your live page:
 
 What visitors send shows on your page's **Answers** tab, and the page's
 owner and admins get each one by email. A newsletter sign-up shows as
-**Newsletter sign-up** with the visitor's email: copy it into your
-newsletter tool. Nothing is sent on for you yet. In the editor the forms
+**Newsletter sign-up** with the visitor's email: download your answers as
+a CSV and import it into your newsletter tool ([Answers](answers.md)). In the editor the forms
 don't send; try them on your live page. Write a Privacy policy that says
 what you do with what visitors send ([Policies](policies.md)).
 

@@ -16,6 +16,7 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | ----------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
 | `/`                                       | `(app)/page.tsx`                                            | 0 sites → invitations or `/new`; 1 → its Home; more → "Your sites"    |
 | `/new`                                    | `(app)/new/{page,new-site-form,example-choice,actions}.tsx` | name + handle with live check, layout or example, `createSite`, Brand |
+| `/like/<handle>` (public)                 | `like/[handle]/{page,inspired-start}.tsx`                   | "Inspired by @handle" before sign-in (#8), rewrite of `/new?like=`    |
 | `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                          |
 | `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                           |
 | `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)               |
@@ -57,7 +58,43 @@ copy (blocks, theme, `frame: 'column'`, which `createSite` sets with
 Keep @levuche/ui out of `starter.ts`: `db.test.ts` imports it without the
 ui loader. The form sends the Buildbase event `start_from_example` with
 only the category. With an example the form leaves out the layouts.
-Tests: `example-start.test.ts` and three in `e2e/editor.spec.ts`.
+Tests: `example-start.test.ts` and four in `e2e/editor.spec.ts`.
+
+**A page of tiles (#536).** An example with a `grid` (ui 0.19.0, layout
+`tiles`) is copied arranged: `exampleFrame` gives the usual `beside` frame
+in place of `column`, `exampleCopyTheme` turns even rows on, and once the
+sections exist `exampleArrangement(example, blocks)` gives each screen's
+arrangement (the grid's places handed to the new sections in order, through
+`fitLayout`), saved with `store.saveLayout` by `createSite` and by
+`applyExample` on `replace`. `look` and `add` take neither.
+
+**The examples live in `@levuche/ui`, not here and not on levuche.com.**
+The app finds one with `exampleBySlug`, so an example levuche.com shows but
+ui doesn't have opens an ordinary new page with no word of warning (this
+happened with the first 20 tile examples). A new or changed example is
+done in ui first, released, then bumped here and on levuche.com; the
+shared skill `levuche-new-section` has the steps under "Example pages".
+
+`/new?like=<handle>` (#8, a live page's "Get your own page" badge): signed
+out, a rewrite in `next.config.ts` (query `like`, no session cookie) shows
+the public `src/app/like/[handle]` screen instead of sign-in: "Inspired by
+@handle", "Make a page like <name>'s", a name field and **Start with this
+look** / **Start fresh instead** (`inspired-start.tsx`, `auth.signIn` to
+`newPageAddress(...)`), and `InspiredPreview` (the live home page on a
+phone, scaled, inert; showcase's left-out and selling sections dropped).
+Signed in, `/like/<handle>` redirects to `/new`. On `/new`, `InspiredChoice`
+and a **Look** radio `inspiredStart` (`look` default, or `fresh` from
+`look=fresh`); `createSite` applies `inspiredLook` (`inspired-look.ts`:
+the theme without `language`, uploaded `fonts`, `customCss` or photo
+backgrounds) and `setInspiredBy` either way. Only a live page's published
+version is read (`inspiredSource`). Keep `inspired.ts` free of
+@levuche/ui so `inspired.test.ts` and `db.test.ts` run in node. Settings >
+Footer shows `inspiredCount` (`data-badge-inspired`). Tests:
+`e2e/inspired.spec.ts`. Trap: Buildbase's SDK keeps a signed-out
+visit's address as `saas-auth-intent` (local storage) and goes back to it
+once a session appears, so a test that was signed out on one address and
+then signs in by cookie lands there again; the screen's button calls
+`auth.signIn(target)`, which replaces it.
 
 Picking one (#172): with no `?example=`, `/new` shows `ExamplePicker`
 under the form (a blank start stays first and needs no tap): category pills
@@ -151,8 +188,56 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   optional short `tip` (tooltip on hover and focus). Icons from
   `src/components/app-icons.tsx` (24 px box, 2 px stroke).
 - Group actions and settings into cards, never a column of loose pills.
+- **Lists use the one shared table** (owner, 8 Dec 2026: "multiple
+  sessions are going to add custom tables, make sure they align"). Any
+  list a person searches, filters or pages through (staff screens,
+  answers, orders, claims) is built from `src/components/data-table`, never
+  a table, pager or filter bar of its own. See "Tables, search, filters and
+  pages" below. Cards instead of rows are fine where rows don't fit (each
+  form answer asks different questions), but the search box, filter links
+  and pager are still the shared ones.
 - Every section has a heading (`aria-labelledby`); outcome lines are
   `role="status"`; toggles use `aria-pressed`.
+
+## The Team menu (staff only, `src/components/team-menu.tsx`)
+
+For the Levuche team only (`isStaff`, src/lib/staff.ts), the top bar has a
+**Team** button (with the open report count) that opens a native popover
+with Showcases, Reports and pauses, and Growth. Add any new `/staff/*`
+screen to it, so nobody has to type the address. e2e finds it with
+`[data-team-menu]`.
+
+## Tables, search, filters and pages (`src/components/data-table`)
+
+One table for every list in the app, first used by `/staff/showcases`.
+The app has no shadcn (only levuche.com does), so the parts have shadcn's
+Table names and nesting but use `--lv` tokens. All are server components
+and work without a script.
+
+- Parts: `Table` (a scrolling region with `label`, so a wide table scrolls
+  sideways on a phone, not the page), `TableCaption` (screen readers),
+  `TableHeader`, `TableBody`, `TableRow`, `TableHead` (`scope="col"`),
+  `TableCell`, `TableEmpty` (the "nothing matches" row).
+- Controls: `TableSearch` (a GET form, `role="search"`), `TableFilters`
+  (links with counts, the chosen one `aria-current`, `data-filter`),
+  `TablePagination` ("Showing 21–40 of 45 …", Previous and Next links).
+- State lives in the address: `?q=&state=&page=`. Read it on the server
+  with `readTableQuery(searchParams)` from `src/lib/table.ts`, then
+  `matchesSearch(q, texts)`, filter by `state`, and `pageOf(rows, page,
+per)`. `tableHref(base, query, changes)` builds every link. Any other
+  parameter a screen has (a section, a date range, a time zone) is kept in
+  `query.rest` and carried by every link and the search form; `done` is
+  dropped. A screen can also pass its own `href` builder.
+- Status pills in a row: small rounded-full with `bg-lv-success-bg
+text-lv-success` (good), `bg-lv-accent-soft text-lv-on-accent-soft`
+  (in progress), `bg-lv-surface-2 text-lv-text-2` (quiet) or
+  `bg-lv-danger/10 text-lv-danger` (needs action). Put the row's state on
+  `data-state` for tests.
+- A rarely used form above a table (like "Make a page a showcase") folds
+  into a `<details>` so the table is what's in view; it opens when the list
+  is empty or the form just failed.
+- Tests: `src/lib/table.test.ts` for the helpers. In e2e, find a row with
+  `?q=<its handle>` rather than hoping it's on page 1.
 
 ## A site's tabs (#25, owner's picks 30 Nov 2026)
 
@@ -224,6 +309,48 @@ viewers included; the CSV too. Server-drawn, no client script.
   `pointBlobs` into the stand-in SQL API (`POST /e2e/stats` on the mock,
   `down`/`up` to make a site's queries fail) and reads site ids and writes
   daily totals with `wrangler d1 execute --local --json`.
+
+## Answers (`/sites/[workspaceId]/answers`)
+
+What visitors send through a Form, Contact form or Newsletter sign-up, for
+the owner and admins only (`app:audience:view`; others get one line).
+Help guide `docs/help/answers.md` (`GuideLink guide="answers"`).
+
+- `page.tsx` (server): totals (`[data-answers-totals] [data-total=all|new|sections]`),
+  then on `lg` a 18 rem filter column beside the list (stacked on a
+  phone). Search, section links and the pager are the shared table's
+  (`src/components/data-table`, see "Tables, search, filters and pages"):
+  `TableSearch` (`q`), `TableFilters` for the sections (`state` = block
+  id, "All sections" first, `data-filter`), `TablePagination` above and
+  below the cards, fed the page D1 already cut (`shown` built from
+  `findFormAnswers`' total). Only the days are the tab's own: a GET form
+  (`[data-answer-days]`, `from`, `to`, and the browser's `tz` from
+  `getTimezoneOffset`, so days are the creator's own; UTC without script)
+  that keeps `q` and `state`; the shared parts carry `from`/`to`/`tz` in
+  `query.rest`. Sections and days fold into a `<details>`
+  (`[data-answer-more]`) on a phone. `src/lib/answers-view.ts` reads the
+  address (`readAnswerQuery`, `section=` still read from older links),
+  builds the shared query (`tableQueryOf`) and links (`answerQuery`, which
+  is `tableHref`), and names sections (`sectionNames`: block label, then
+  its title; numbered when two read the same; `Removed section` once gone).
+  20 a page (`ANSWERS_PER_PAGE`, the shared default); past the last page
+  redirects to it. Answers stay cards, not table rows: every form asks
+  different questions.
+- **Download CSV** (`[data-answers-csv]`, the one primary button, "Download
+  these as CSV" when filtered) is a GET to `/api/sites/<id>/answers` with
+  the same query: every match, not just the page (`allFormAnswers`, up to
+  `MAX_EXPORT`), `answersCsv` (BOM, CRLF, one column per question label so
+  an Email column is shared, formula cells kept as text). 403
+  `not_allowed` without `app:audience:manage`.
+- `answer-list.tsx` (client): cards (`[data-answer]`, `[data-answer-new]`,
+  `[data-answer-section]`), and with `app:audience:manage` tick boxes
+  (`[data-answer-tick]`, `[data-answers-all]`), a bin per card
+  (`[data-answer-delete]`) and "Delete N" (`[data-answers-delete-picked]`),
+  each opening one inline confirm (`role=alertdialog`,
+  `[data-answers-confirm]`) that posts `deleteAnswers` (`actions.ts`,
+  `siteAction('manageAudience')`). Outcome `[data-answers-outcome]`.
+- Opening the tab marks every answer read (`markAnswersRead` in `after`).
+- e2e: `e2e/answers.spec.ts` seeds `form_answers` straight into local D1.
 
 ## Links for your bios (Settings, `bio-links.tsx`, #462)
 
@@ -408,6 +535,14 @@ so Home still draws when stats can't be read.
   owner after the answer, `src/lib/team-email.ts`, #441), then
   `rememberLeft` and `refreshWorkspaces()`, since Buildbase's own Leave sits
   in its hidden danger zone; the owner gets "delete it instead").
+  The Footer row also holds `BadgeSetting` (`badge-setting.tsx`, #8):
+  with the `no-badge` add-on a checkbox (`saveShowBadge`, edit, applies at
+  once, refused without the add-on), "Paid until <date>" (`badgeShown().until`,
+  from the held rows like domains' `paidUntilFrom`) and "Renew for another
+  year" while Buildbase still sells one (one-time 365-day offer, two held at
+  most); without it "Hide the badge for $X a year" (buyAddOn,
+  `allows('buy')`) or "Ask an admin"; can't read: says so. The row's value
+  adds ", no badge" when hidden.
   Then **More**, closed, holding
   `Part`s (`data-more`, h2): versions (`EarlierVersions`), private
   (`PrivateLink`, both in `versions.tsx`), tags (`TagLinksSetting`), search
@@ -438,6 +573,27 @@ so Home still draws when stats can't be read.
 - Settings actions revalidate with `revalidatePath(path, 'layout')`, and a
   row's `<details>` stays open across the re-render because `open` doesn't
   change.
+
+## Own domain (`/sites/[workspaceId]/domain`, #591)
+
+A screen of its own under the Settings tab (owner's ask, 8 Dec 2026),
+opened from Settings' "Your own domain" row and Home's lapsed notice.
+States (`data-domain-state`): `not-bought`, `no-domain`, `checking`,
+`pointing`, `live`, `lapsed`. Buy and Renew use `buyAddOn('domain')`
+(`buy`), which returns to `?done=paid|not-paid|...`; Add, Check again and
+Remove use `siteAction('manage')` in `domain/actions.ts`. A form that
+disappears with its state (Remove) redirects with `?done=removed` so the
+page itself says what happened; Check again needs no line once live, as
+the page then reads "Live". Home's link is the domain once it's live.
+Reminder emails before the year ends aren't built yet (#590): don't
+promise them on screen.
+Words (owner, 8 Dec 2026): never "buy" for the domain. The offer state
+shows `DomainPreview` (address now and with a domain, and "What stays the
+same": the levuche.page link stays, page, stats and short links don't
+change). Buttons: "Add your own domain, $X a year", "Keep your domain
+another year" (paid), "Turn your domain back on" (ended). The records
+step says to type only the first part of the name when the DNS host adds
+the domain itself.
 
 ## Editor (`/sites/[workspaceId]/edit`)
 
@@ -554,6 +710,14 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   `DESIGN_HOVERS`; `designHover` is the design's own, else its look's,
   and a new look brings its own back. ui animates `SitePage`'s children and
   `SiteGrid`'s blocks, CSS only, so CreatorPage needs nothing more); and
+  "Rows of the page" (`[data-design-rows]`, `DESIGN_ROWS`: `auto` or
+  `even`, ui 0.18.0's `SiteGrid rows`. Kept in the design as `rows: 'even'`
+  and left out for `auto`; `withLook` keeps it; `designTheme` passes it on
+  (`PageTheme`) and `CreatorPage` gives it to the beside grid, so the
+  editor, private links and levuche.page all draw `data-rows="even"` with
+  no call site to change. It is site-wide, in the theme, on purpose: a
+  column on `pages` would have needed a migration and a new save path);
+  and
   "Size and spacing" (`[data-design-sizing]`, C18:
   ui's `PAGE_SIZING_SETTINGS` through `SettingsFields`, with
   `sizingFields(design, frame)` giving each slider the page's usual size
@@ -783,6 +947,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   isn't on the panel, since the sale card picks it; a save keeps it, and
   `sellsProduct` counts a collection with one as selling (B4, any depth,
   `selling/product-link.ts`). `collection.test.ts` checks both.
+- Section help (#470): an open section's panel ends with "Help with this
+  section" (`SectionHelp` in `page-editor.tsx`, `data-section-help`), its
+  page in levuche.com's gallery in a new tab (`sectionHelpHref`,
+  `src/lib/section-help.ts`). `GALLERY_PAGES` there mirrors the website's
+  `GALLERY`; `section-help.test.ts` fails for an offered section with no
+  page, so add the website page first. Its `aria-label` starts with the
+  visible words, or axe's label-content-name-mismatch fails the editor e2e.
 - Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (28, in panel
   order; Contact form, Newsletter sign-up and Local time joined in #513) are the "Add a section" sidebar. `src/lib/section-menu.ts` gives
   each its line (`HINTS`, creators' words) and group (ui's registry
@@ -1233,6 +1404,33 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   through `changeLayout`. Screens the grid arranges need nothing. Don't
   save an arrangement just because the editor opened: that would mark the
   draft changed.
+- **Layout is one place (owner's pick on #551: combined, not a tab of its
+  own).** In the Design tab, the parts that decide where things sit are
+  kept together and in this order: the frame (`[data-design-frame]`),
+  Rows of the page (`[data-design-rows]`), **Arrange sections**
+  (`[data-design-arrange]`, button `[data-design-arrange-toggle]`) and Size
+  and spacing (`[data-design-sizing]`). The button is the same switch as
+  the preview header's Arrange (`arranging` in `page-editor.tsx`; on a
+  phone it also moves to the preview view), is off with a reason under One
+  column, and only shows where `onArrange` is given, so the Brand tab's
+  `DesignPanel` has none. A new layout setting goes in this run, not
+  elsewhere in the panel: the owner's complaint was setting the layout in
+  one place and arranging in another, with nothing saying so. An e2e test
+  checks the order.
+- **Arranging on the page itself (#551, the owner: "it should be live
+  preview with real data, a separate arrange screen doesn't make sense").**
+  In the `beside` frame each section's `BlockFrame` (ui 0.19.0) also gets
+  `onArrange` (the place handle and the resize corner), `onNudge` (arrow
+  keys, Shift to resize) and `sizes`/`onSize` (`tileSizes`), wired in
+  `page-editor.tsx` to the same `placeSection`, `nudge` and `changeLayout`
+  the board uses. It changes the arrangement of `gridScreen`, the screen
+  the preview's grid is really drawn for (`gridScreenAt` on the grid's
+  width, kept by a ResizeObserver; `[data-grid-screen]`), not the screen
+  button: a "Computer" preview narrower than 896 px shows the tablet's
+  places. A drag draws `dragging` (not saved) and saves once on release;
+  `[data-place-said]` tells screen readers where the section went. The
+  board stays for Undo, Start over and Profile on top until those move
+  beside the preview; build new arranging on the page, not on the board.
 - Arrange (#9): the preview header's **Arrange** (`[data-arrange-toggle]`,
   `beside` frame and editors only) swaps the preview for `ArrangeBoard`
   (`edit/arrange-board.tsx`, `[data-arrange=<screen>]`): its own "Arrange
@@ -1240,19 +1438,36 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Y, per screen), Start over (null = the
   grid's own arrangement) and Done. Tiles (`[data-arrange-section]`) are
   buttons named by their content: the name, then the rest of `placeWords`
-  in an sr-only span (also in `data-place`, which e2e reads), with the
+  in an sr-only span (also in `data-arrange-place`, which e2e reads; it was
+  `data-place` until ui's own `[data-place]` rule for placed marks made
+  every tile `position: absolute; z-index: 10` and covered its resize
+  corner, so never give app markup a bare `data-*` name ui styles), with the
   visible "w × h" aria-hidden. Over the kind's name a tile says what it
   holds (#531): `sectionHint(props)` in `src/lib/arrange-hint.ts` reads the
   section's own settings (a social card's platform and handle, a title, a
   picture's alt, a text's first line, a list's first item) and one picture
   address it already shows (https, same-site or blob only), drawn 28 px
   with empty alt; `[data-arrange-holds]`, `[data-arrange-picture]`. The
-  kind's name stays first in `data-place`, so `data-place^="Links:"` in
+  kind's name stays first in `data-arrange-place`, so `data-arrange-place^="Links:"` in
   e2e still finds a tile. An aria-label would fail axe's
   label-content-name-mismatch. In reading order; arrows move, Shift+arrows
   resize, pointer drag moves and the corner square (`[data-arrange-corner]`)
   resizes, `touch-none` for tablets. The rules are in `src/lib/arrange.ts`
-  (no imports, unit tested): `settle` lets every section rise as far as it
+  (no imports, unit tested); **Profile on top** (`[data-arrange-on-top]`,
+  #534) saves `profileOnTop(specs, screen)` from `page-layout.ts` for the
+  tablet and the computer at once, each with its own undo step. It is an
+  arrangement, not a third frame: a frame would have meant rebuilding the
+  `pages` table for its CHECK, with blocks and layouts cascading from it.
+  `staysInView` keeps a side block sticky only in a column at an edge, so
+  a profile across the top scrolls with the page. With Design's page
+  width under `DESKTOP_PAGE_WIDTH` (896 px, ui's `GRID_BREAKPOINTS`) the
+  Computer screen shows `[data-arrange-narrow]` and `set_design` answers
+  `width_note`: the grid picks its screen from the page's own width, so a
+  computer then draws the tablet arrangement. `tileSizes(screen, limits)` gives the
+  one-press sizes (#532: small 2x3 on a computer and 5x3 on a phone or
+  tablet, wide, tall, large; only those inside the section's limits),
+  shown as pressed buttons in `[data-arrange-sizes]` for the tile last
+  focused and applied with `placeSection`, so Undo covers them; `settle` lets every section rise as far as it
   can in its order from the top (a `y` between rows picks its place),
   `nudge` moves past the next section up or down, sizes keep to ui's
   `limitsFor`. A section's own sizes go with it everywhere (ui 0.18.0):
@@ -1809,6 +2024,23 @@ imports `./site.ts`). Copy tests: grant `clipboard-read`/`clipboard-write`
 and scope the status to `getByRole('region', { name: 'Your link' })`
 (`e2e/sites.spec.ts`). `CopyAddress` empties its status line before
 saying "Copied." so a second press is heard (app#79).
+
+## @levuche/ui item layouts (ui#279): what changed for the app
+
+ui dev's list layouts (8 Dec 2026, `chore/ui-item-layouts`; tests in
+`src/lib/item-layouts.test.ts`) retire `columns` on `testimonials`,
+`image-grid`, `reel-grid`, `pack-grid` and `top-picks` for seven settings
+(`itemLayout`, `perPhone`, `perTablet`, `perComputer`, `peek`, `arrows`,
+`dots`). Their fields come with each block's panel, so the editor offers
+them with nothing added. A page saved before keeps its grid because
+ui's `withItemLayout(type, props)` runs in three places in `blocks.ts`:
+`readyProps` (every drawn page, live versions included), `savedProps`
+(the next save writes the item layout instead of `columns`) and
+`withSavedLayouts`, which the editor page runs on the sections it loads.
+`db.ts` stays free of @levuche/ui (`db.test.ts` runs without its loader),
+so a raw read (agents' `get_section`) can still show `columns`.
+`choiceControl`'s row of buttons may hold up to six numbers, for the
+counts per screen.
 
 ## When you learn something
 

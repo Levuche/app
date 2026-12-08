@@ -50,7 +50,7 @@ async function arrangeOnComputer(page: Page) {
 }
 
 const links = (page: Page) =>
-  page.locator('[data-arrange-section][data-place^="Links:"]');
+  page.locator('[data-arrange-section][data-arrange-place^="Links:"]');
 
 test('a creator resizes a section on the computer screen, and it stays (#9)', async ({
   page,
@@ -65,21 +65,21 @@ test('a creator resizes a section on the computer screen, and it stays (#9)', as
   // screen readers hear where it is now.
   const wide = Number(
     /(\d+) columns wide/.exec(
-      (await links(page).getAttribute('data-place'))!
+      (await links(page).getAttribute('data-arrange-place'))!
     )![1]
   );
   await links(page).focus();
   await page.keyboard.press('Shift+ArrowLeft');
   const narrower = new RegExp(`^Links: .*${wide - 1} columns wide`);
   await expect(page.locator('[data-arrange-said]')).toHaveText(narrower);
-  await expect(links(page)).toHaveAttribute('data-place', narrower);
+  await expect(links(page)).toHaveAttribute('data-arrange-place', narrower);
   await expect(startOver).toBeEnabled();
   await saved(page);
 
   // Still so after a reload: it was saved with the draft.
   await page.reload();
   await arrangeOnComputer(page);
-  await expect(links(page)).toHaveAttribute('data-place', narrower);
+  await expect(links(page)).toHaveAttribute('data-arrange-place', narrower);
 
   // The phone keeps its own arrangement.
   await page
@@ -103,7 +103,7 @@ test('each tile says what it holds, so one is told from the next (#531)', async 
   await expect(profile).toHaveCount(1);
   // Screen readers still hear the kind, the place and the size.
   await expect(profile).toHaveAttribute(
-    'data-place',
+    'data-arrange-place',
     /: column \d+, row \d+, \d+ columns? wide, \d+ rows? tall\.$/
   );
   await expect(profile).toHaveAccessibleName(
@@ -112,21 +112,135 @@ test('each tile says what it holds, so one is told from the next (#531)', async 
   await expectNoA11yViolations(page);
 });
 
+test('a chosen section takes a size with one press, and the pointer moves and resizes it (#532)', async ({
+  page,
+}, info) => {
+  await openEditor(page, 'Sized');
+  await arrangeOnComputer(page);
+  const before = await links(page).getAttribute('data-arrange-place');
+  // No sizes until a section is chosen.
+  const sizes = page.locator('[data-arrange-sizes]');
+  await expect(sizes).toHaveCount(0);
+  await links(page).focus();
+  await expect(sizes).toBeVisible();
+  await expect(page.getByRole('group', { name: /^Size of / })).toBeVisible();
+
+  // Wide is 4 columns and 3 rows on a computer.
+  const wide = sizes.getByRole('button', { name: 'Wide', exact: true });
+  await wide.click();
+  await expect(links(page)).toHaveAttribute(
+    'data-arrange-place',
+    /4 columns wide, 3 rows tall\.$/
+  );
+  await expect(wide).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-arrange-said]')).toHaveText(
+    /^Links: .*4 columns wide/
+  );
+  await expectNoA11yViolations(page);
+  await saved(page);
+
+  // Undo covers it.
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(links(page)).toHaveAttribute('data-arrange-place', before!);
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect(links(page)).toHaveAttribute(
+    'data-arrange-place',
+    /4 columns wide/
+  );
+
+  // The pointer: pulling the corner one column right makes it wider, and
+  // dragging the section left moves it. A mouse here; touch has its own
+  // events, which the phone project's fingers don't send to a drag.
+  test.skip(info.project.name !== 'desktop', 'pointer drag: desktop only');
+  const board = page.locator('[data-arrange-board]');
+  const column = ((await board.boundingBox())!.width + 8) / 10;
+  const corner = links(page)
+    .locator('xpath=..')
+    .locator('[data-arrange-corner]');
+  await corner.scrollIntoViewIfNeeded();
+  const at = (await corner.boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x + at.width / 2 + column, at.y + at.height / 2, {
+    steps: 5,
+  });
+  await page.mouse.up();
+  await expect(links(page)).toHaveAttribute(
+    'data-arrange-place',
+    /5 columns wide/
+  );
+
+  const column1 = Number(
+    /column (\d+),/.exec(
+      (await links(page).getAttribute('data-arrange-place'))!
+    )![1]
+  );
+  await links(page).scrollIntoViewIfNeeded();
+  const tile = (await links(page).boundingBox())!;
+  await page.mouse.move(tile.x + 30, tile.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(tile.x + 30 - column, tile.y + 20, { steps: 5 });
+  await page.mouse.up();
+  await expect(links(page)).toHaveAttribute(
+    'data-arrange-place',
+    new RegExp(`^Links: column ${column1 - 1},`)
+  );
+});
+
+test('Profile on top puts the profile above the rest on a tablet and a computer (#534)', async ({
+  page,
+}) => {
+  await openEditor(page, 'On top');
+  await arrangeOnComputer(page);
+  const profile = page.locator(
+    '[data-arrange-section][data-arrange-place^="Profile:"]'
+  );
+  const before = await profile.getAttribute('data-arrange-place');
+  await page.getByRole('button', { name: 'Profile on top' }).click();
+  // In the middle of the 10 columns, on the first row, with Links under it.
+  await expect(profile).toHaveAttribute(
+    'data-arrange-place',
+    /^Profile: column 4, row 1, 4 columns wide/
+  );
+  await expect(links(page)).not.toHaveAttribute('data-arrange-place', /row 1,/);
+  await expect(page.locator('[data-arrange-said]')).toHaveText(
+    'Your profile is on top, on a tablet and a computer.'
+  );
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  // The tablet got it too, and each screen undoes its own.
+  await page
+    .getByRole('group', { name: 'Arrange for' })
+    .getByRole('button', { name: 'Tablet' })
+    .click();
+  await expect(profile).toHaveAttribute(
+    'data-arrange-place',
+    /^Profile: column 2, row 1, 8 columns wide/
+  );
+  await page
+    .getByRole('group', { name: 'Arrange for' })
+    .getByRole('button', { name: 'Computer' })
+    .click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(profile).toHaveAttribute('data-arrange-place', before!);
+});
+
 test('undo and Start over take an arrangement back (#9)', async ({ page }) => {
   await openEditor(page, 'Undone');
   await arrangeOnComputer(page);
-  const before = await links(page).getAttribute('data-place');
+  const before = await links(page).getAttribute('data-arrange-place');
 
   await links(page).focus();
   await page.keyboard.press('Shift+ArrowLeft');
-  await expect(links(page)).not.toHaveAttribute('data-place', before!);
+  await expect(links(page)).not.toHaveAttribute('data-arrange-place', before!);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(links(page)).toHaveAttribute('data-place', before!);
+  await expect(links(page)).toHaveAttribute('data-arrange-place', before!);
   await page.getByRole('button', { name: 'Redo', exact: true }).click();
-  await expect(links(page)).not.toHaveAttribute('data-place', before!);
+  await expect(links(page)).not.toHaveAttribute('data-arrange-place', before!);
 
   await page.getByRole('button', { name: 'Start over' }).click();
-  await expect(links(page)).toHaveAttribute('data-place', before!);
+  await expect(links(page)).toHaveAttribute('data-arrange-place', before!);
   await expect(page.getByRole('button', { name: 'Start over' })).toBeDisabled();
   await saved(page);
 
@@ -161,7 +275,7 @@ test('a copy lands right under its section on an arranged screen (#9, #12)', asy
   await page.keyboard.press('Shift+ArrowLeft');
   await page.keyboard.press('Shift+ArrowLeft');
   await saved(page);
-  const original = where(await links(page).getAttribute('data-place'));
+  const original = where(await links(page).getAttribute('data-arrange-place'));
   await page.getByRole('button', { name: 'Done', exact: true }).click();
 
   const frame = page
@@ -177,7 +291,7 @@ test('a copy lands right under its section on an arranged screen (#9, #12)', asy
   await expect(links(page)).toHaveCount(2);
   const [first, second] = (
     await links(page).evaluateAll((tiles) =>
-      tiles.map((tile) => tile.getAttribute('data-place'))
+      tiles.map((tile) => tile.getAttribute('data-arrange-place'))
     )
   )
     .map(where)
@@ -187,4 +301,77 @@ test('a copy lands right under its section on an arranged screen (#9, #12)', asy
     ...original,
     row: original.row + original.tall,
   });
+});
+
+// Arranging on the page itself, from each section's own frame (#551): the
+// real section moves and resizes in the preview, with no separate screen.
+const liveLinks = (page: Page) =>
+  page.locator('[data-preview-screen] [data-block-frame][aria-label="Links"]');
+
+test('a section takes a size with one press on the page itself, and it stays (#551)', async ({
+  page,
+}) => {
+  await openEditor(page, 'Live sizes');
+  await seePreview(page);
+  const frame = liveLinks(page);
+  await frame.click({ position: { x: 8, y: 8 } });
+  const sizes = frame.getByRole('group', { name: 'Size' });
+  await expect(sizes).toBeVisible();
+  await expectNoA11yViolations(page);
+  const first = sizes.getByRole('button').first();
+  const name = (await first.innerText()).trim();
+  await first.click();
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-place-said]')).toContainText(
+    'Links: column'
+  );
+  // The section's own words are still there: this is the real page.
+  await expect(frame).toContainText(/\S/);
+  await saved(page);
+
+  await page.reload();
+  await seePreview(page);
+  await liveLinks(page).click({ position: { x: 8, y: 8 } });
+  await expect(
+    liveLinks(page)
+      .getByRole('group', { name: 'Size' })
+      .getByRole('button', { name, exact: true })
+  ).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('arrow keys with Shift resize a section on the page, and the corner drags it (#551)', async ({
+  page,
+}, testInfo) => {
+  await openEditor(page, 'Live resize');
+  await seePreview(page);
+  const frame = liveLinks(page);
+  const said = page.locator('[data-place-said]');
+  await frame.focus();
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect(said).toContainText('Links:');
+  const tall = Number(/(\d+) rows? tall/.exec(await said.innerText())?.[1]);
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect(said).toContainText(`${tall + 1} rows tall`);
+  await saved(page);
+
+  // The corner, with a mouse: wide screens only, where there is room to
+  // make it narrower.
+  test.skip(testInfo.project.name !== 'desktop', 'a mouse drag');
+  const corner = frame.locator('[data-block-frame-resize]');
+  await frame.click({ position: { x: 8, y: 8 } });
+  const wide = Number(/(\d+) columns? wide/.exec(await said.innerText())?.[1]);
+  const box = (await corner.boundingBox())!;
+  const before = (await frame.boundingBox())!.width;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x - before / 2, box.y + box.height / 2, {
+    steps: 8,
+  });
+  // It is narrower while the drag is still going, with its words showing.
+  await expect
+    .poll(async () => (await frame.boundingBox())!.width)
+    .toBeLessThan(before - 20);
+  await page.mouse.up();
+  await expect(said).not.toContainText(`${wide} columns wide`);
+  await saved(page);
 });

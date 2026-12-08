@@ -2,13 +2,19 @@ import {
   CreatorTheme,
   SiteGrid,
   SitePage,
+  type GridRows,
   type PageLayouts,
   type SiteGridBlock,
   type SiteTheme,
 } from '@levuche/ui';
 import type { ReactNode } from 'react';
 import { BackToTop } from '@/components/back-to-top';
-import { besideLayouts, isSideBlock, type PageFrame } from '@/lib/page-layout';
+import {
+  besideLayouts,
+  isSideBlock,
+  staysInView,
+  type PageFrame,
+} from '@/lib/page-layout';
 
 /**
  * A section as the page draws it: the grid's block, with the section's own
@@ -41,11 +47,13 @@ export function CreatorPage({
   layouts,
   preview = false,
   footer,
+  badge,
   overlays,
 }: {
   blocks: PageBlock[];
   frame: PageFrame;
-  theme?: SiteTheme;
+  /** designTheme's answer: ui's theme, and `rows` for the grid. */
+  theme?: SiteTheme & { rows?: 'even' };
   layouts?: PageLayouts;
   /**
    * Drawn inside the editor: the page is a part of the editor's own page,
@@ -54,6 +62,13 @@ export function CreatorPage({
   preview?: boolean;
   /** The foot of the page, in the creator's theme: SiteFooter. */
   footer?: ReactNode;
+  /**
+   * The floating "Get your own page" badge (PageBadge), on live pages only.
+   * It goes in the footer's counted part, so its presses are counted with
+   * the footer's links, and leaves room under the footer so it never covers
+   * the last line.
+   */
+  badge?: ReactNode;
   /**
    * The sheets and pop-ups the page's links open (pageOverlaySheets), in the
    * creator's theme so they take its colours.
@@ -69,7 +84,12 @@ export function CreatorPage({
       {frame === 'column' ? (
         <OneColumn blocks={blocks} preview={preview} />
       ) : (
-        <BesideGrid blocks={blocks} layouts={layouts} preview={preview} />
+        <BesideGrid
+          blocks={blocks}
+          layouts={layouts}
+          preview={preview}
+          rows={theme?.rows === 'even' ? 'even' : 'auto'}
+        />
       )}
       {footer ? (
         <div
@@ -80,6 +100,11 @@ export function CreatorPage({
           className={`mx-auto mt-10 w-full ${frame === 'column' ? 'max-w-site' : 'max-w-[var(--site-page-width,72rem)]'}`}
         >
           {footer}
+        </div>
+      ) : null}
+      {badge ? (
+        <div data-page-footer="" className="h-14 sm:h-12">
+          {badge}
         </div>
       ) : null}
       {overlays}
@@ -119,21 +144,28 @@ function BesideGrid({
   blocks,
   layouts,
   preview,
+  rows,
 }: {
   blocks: PageBlock[];
   layouts?: PageLayouts;
   preview: boolean;
+  /** Even rows, for a page of tiles (the design's `rows`). */
+  rows: GridRows;
 }) {
   // The side column (the profile) stays in view on a tablet and a desktop.
-  const placed = blocks.map((block) => ({
-    ...block,
-    sticky: block.sticky ?? isSideBlock(block),
-  }));
   const specs = blocks.map(({ id, kind, side, size }) => ({
     i: id,
     kind,
     side,
     size,
+  }));
+  const shown = besideLayouts(specs, layouts);
+  // Only in a column at the side: a profile arranged across the top scrolls
+  // with the page (#534).
+  const placed = blocks.map((block) => ({
+    ...block,
+    sticky:
+      block.sticky ?? (isSideBlock(block) && staysInView(block.id, shown)),
   }));
   return (
     <SiteGrid
@@ -141,8 +173,9 @@ function BesideGrid({
         ? { as: 'div' as const }
         : { as: 'main' as const, id: PAGE_TOP_ID, tabIndex: -1 })}
       data-frame="beside"
+      rows={rows}
       blocks={placed}
-      layouts={besideLayouts(specs, layouts)}
+      layouts={shown}
     />
   );
 }

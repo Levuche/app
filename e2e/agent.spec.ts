@@ -783,6 +783,17 @@ test('an agent builds a whole page, and the creator publishes it', async ({
     font: 'rounded',
     background: 'glow',
   });
+  // A page too narrow for a computer's layout says so (#534).
+  const narrow = await tool(request, token, 'set_design', {
+    ...site,
+    page_width: 800,
+  });
+  expect(narrow.width_note).toMatch(/tablet arrangement/);
+  const usual = await tool(request, token, 'set_design', {
+    ...site,
+    page_width: null,
+  });
+  expect(usual.width_note).toBeUndefined();
   // Where a section sits on a computer (#533), as Arrange saves it.
   const arranged = await tool(request, token, 'arrange_sections', {
     ...site,

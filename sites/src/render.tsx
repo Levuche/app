@@ -20,6 +20,7 @@ import {
   type PageDesign,
 } from '../../src/lib/design';
 import { SiteFooter } from '../../src/components/site-footer';
+import { PageBadge } from '../../src/components/page-badge';
 import { PolicyView } from '../../src/components/policy-view';
 import { BuyView } from '../../src/components/buy-view';
 import { OrderView } from '../../src/components/order-view';
@@ -506,6 +507,7 @@ export const render: Renderer = {
     states,
     look,
     sales,
+    badge,
   }) {
     const { title, description } = shareText(page, site.handle);
     const home = snapshot.pages.find((one) => one.path === '') ?? page;
@@ -551,6 +553,7 @@ export const render: Renderer = {
           frame={page.frame}
           theme={designTheme(design)}
           layouts={page.layouts as PageLayouts}
+          badge={badge ? <PageBadge app={app} handle={site.handle} /> : null}
           footer={
             <SiteFooter
               legal={snapshot.legal}
@@ -576,6 +579,7 @@ export const render: Renderer = {
     sharePicture,
     policies,
     look,
+    badge,
   }) {
     const home = snapshot.pages.find((one) => one.path === '');
     const { title: siteName } = home
@@ -598,6 +602,7 @@ export const render: Renderer = {
           theme={designTheme(design)}
           pageName={siteName}
           home={`${site.base}/`}
+          badge={badge ? <PageBadge app={app} handle={site.handle} /> : null}
           footer={
             <SiteFooter
               legal={snapshot.legal}

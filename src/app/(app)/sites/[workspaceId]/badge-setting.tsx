@@ -1,0 +1,162 @@
+'use client';
+
+import { useActionState, useId } from 'react';
+import { SeenField, useSeen } from '@/components/seen-field';
+import type { BadgeShown } from '@/lib/badge';
+import { dayWords } from '@/lib/domains';
+import { NO_BADGE_FEATURE } from '@/lib/billing';
+import { buttonClasses } from '@/lib/button';
+import { saveShowBadge } from './actions';
+import { buyAddOn } from './buy-actions';
+
+/**
+ * The floating "Get your own page" badge (#8), in Settings > Footer. Every
+ * live page shows it in its bottom-left corner. A page that holds the
+ * yearly no-badge add-on can switch it off, and the change shows at once,
+ * with no publish. Without the add-on, those who manage the page's billing
+ * see its price and Buy (buyAddOn checks again); everyone else is told to
+ * ask an admin. When what the page holds can't be read, nothing is offered.
+ */
+export function BadgeSetting({
+  workspaceId,
+  editable,
+  showBadge,
+  shown,
+  canBuy,
+  inspired = 0,
+}: {
+  workspaceId: string;
+  editable: boolean;
+  showBadge: boolean;
+  shown: BadgeShown;
+  canBuy: boolean;
+  /** How many new pages were made from this page's badge (#8). */
+  inspired?: number;
+}) {
+  const id = useId();
+  const [saved, save, saving] = useActionState(saveShowBadge, null);
+  const seen = useSeen(showBadge, saved?.seen);
+  const owned = shown.owned === true;
+
+  return (
+    <section
+      data-badge-setting=""
+      aria-labelledby={`${id}-title`}
+      className="border-lv-border flex flex-col gap-3 border-t pt-4"
+    >
+      <h3 id={`${id}-title`} className="text-body m-0 font-bold">
+        “Get your own page” badge
+      </h3>
+      <p className="m-0">
+        A small button in the bottom-left corner of your live page that lets
+        visitors make a page of their own. “Made with Levuche” stays in your
+        footer either way.
+      </p>
+      <p data-badge-inspired="" className="text-lv-text-2 m-0">
+        {inspired === 0
+          ? 'No new pages have come from your badge yet.'
+          : inspired === 1
+            ? '1 new page has come from your badge.'
+            : `${inspired} new pages have come from your badge.`}
+      </p>
+      {owned ? (
+        <form action={save} className="flex flex-col gap-3">
+          <input type="hidden" name="workspaceId" value={workspaceId} />
+          <SeenField value={seen} />
+          <div className="flex min-h-11 items-center gap-3">
+            <input
+              id={`${id}-badge`}
+              name="showBadge"
+              type="checkbox"
+              defaultChecked={showBadge}
+              disabled={!editable}
+              className="accent-lv-primary size-5 shrink-0"
+            />
+            <label htmlFor={`${id}-badge`} className="font-semibold">
+              Show the badge on my page
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 empty:hidden">
+            {editable ? (
+              <button
+                type="submit"
+                disabled={saving}
+                aria-busy={saving || undefined}
+                className={buttonClasses('outline')}
+              >
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+            ) : null}
+            <p
+              role="status"
+              data-badge-status=""
+              className={`text-small m-0 empty:hidden ${saved?.ok === false ? 'text-lv-danger' : ''}`}
+            >
+              {saved?.message ?? ''}
+            </p>
+          </div>
+        </form>
+      ) : null}
+      {owned && shown.until ? (
+        <p className="text-lv-text-2 text-small m-0" data-badge-until="">
+          Paid until {dayWords(shown.until)}. If it isn’t renewed, the badge
+          comes back then.
+        </p>
+      ) : null}
+      {owned && shown.price && canBuy ? (
+        <form
+          action={buyAddOn.bind(null, NO_BADGE_FEATURE)}
+          className="flex flex-col gap-2"
+        >
+          <input type="hidden" name="workspaceId" value={workspaceId} />
+          <button
+            type="submit"
+            data-badge-renew=""
+            className={buttonClasses('outline', 'self-start')}
+          >
+            Renew for another year
+          </button>
+          <p className="text-lv-text-2 text-small m-0">
+            Renewing costs {shown.price}; the new year starts when this one
+            ends.
+          </p>
+        </form>
+      ) : null}
+      {owned ? null : shown.owned === null ? (
+        <p className="m-0" data-badge-unknown="">
+          Whether this page can hide the badge can’t be checked right now.
+          Reload this page in a moment.
+        </p>
+      ) : shown.price ? (
+        canBuy ? (
+          <form
+            action={buyAddOn.bind(null, NO_BADGE_FEATURE)}
+            className="flex flex-col gap-2"
+          >
+            <input type="hidden" name="workspaceId" value={workspaceId} />
+            <button
+              type="submit"
+              data-badge-buy=""
+              className={buttonClasses('outline', 'self-start')}
+            >
+              Hide the badge for {shown.price}
+            </button>
+            <p className="text-lv-text-2 text-small m-0">
+              You pay on a secure checkout page, then come back here. Your
+              receipts are kept under Payment.
+            </p>
+          </form>
+        ) : (
+          <p className="m-0" data-badge-ask="">
+            Hiding the badge costs {shown.price}. Ask an admin of this page to
+            buy it.
+          </p>
+        )
+      ) : (
+        <p className="m-0" data-badge-soon="">
+          Hiding the badge is coming soon.
+        </p>
+      )}
+    </section>
+  );
+}

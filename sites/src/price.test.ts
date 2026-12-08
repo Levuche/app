@@ -155,3 +155,25 @@ test('the intro names the price it read, or no price at all', () => {
   assert.match(introDescription(null), /Pay once per page\.$/);
   assert.doesNotMatch(introDescription(null), /\$/);
 });
+
+test('a domain year’s price is the yearly domain add-on’s (#590)', async () => {
+  const { domainPriceFrom } = await import('../../src/lib/site-price.ts');
+  const domainAddOn = (more: Record<string, unknown> = {}) => ({
+    slug: 'own-domain',
+    shape: 'one_time',
+    validityDays: 365,
+    items: [{ itemSlug: 'domain', itemKind: 'feature', quantityPerUnit: 1 }],
+    pricingVariants: [{ currency: 'usd', prices: { oneTime: 1200 } }],
+    ...more,
+  });
+  assert.equal(domainPriceFrom(answer(domainAddOn())), '$12');
+  // Not a page's price, and not one that never ends.
+  assert.equal(sitePriceFrom(answer(domainAddOn())), null);
+  assert.equal(domainPriceFrom(answer(domainAddOn({ validityDays: 0 }))), null);
+  assert.equal(
+    domainPriceFrom(
+      answer(siteAddOn([{ currency: 'usd', prices: { oneTime: 900 } }]))
+    ),
+    null
+  );
+});

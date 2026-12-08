@@ -33,6 +33,8 @@ import {
   designEntrance,
   designHighlightColor,
   designHover,
+  designRows,
+  DESIGN_ROWS,
   designLayers,
   designPageBackground,
   designPicture,
@@ -67,6 +69,7 @@ import {
   withGradientMove,
   withHighlightColor,
   withHover,
+  withRows,
   withLook,
   withLookColors,
   withoutSizing,
@@ -131,6 +134,8 @@ export function DesignPanel({
   onDesign,
   onFrame,
   onVersion,
+  arranging = false,
+  onArrange,
 }: {
   design: PageDesign;
   frame: PageFrame;
@@ -141,6 +146,9 @@ export function DesignPanel({
   onDesign: (design: PageDesign) => void;
   onFrame: (frame: PageFrame) => void;
   onVersion: (version: DesignVersion) => void;
+  /** Whether the preview shows the Arrange board, and the press that opens or closes it. */
+  arranging?: boolean;
+  onArrange?: () => void;
 }) {
   const scheme = designScheme(design);
   const both = scheme === 'auto';
@@ -159,6 +167,7 @@ export function DesignPanel({
   const sizing = designSizing(design);
   const entrance = designEntrance(design);
   const hover = designHover(design);
+  const rows = designRows(design);
   const corner = glowCorner(design);
   const angle = gradientAngle(design);
   const moves = gradientMoves(design);
@@ -686,6 +695,92 @@ export function DesignPanel({
         </fieldset>
       </fieldset>
 
+      <fieldset
+        disabled={readOnly}
+        className="m-0 border-0 p-0"
+        data-design-frame
+      >
+        <legend className={legend}>Layout on tablets and computers</legend>
+        <p className={`${hint} mb-3`}>
+          Where your profile sits. On phones, everything is one column unless
+          you arranged it.
+        </p>
+        <div className="flex flex-col gap-2">
+          {FRAMES.map((one) => (
+            <Choice
+              key={one.value}
+              name="design-frame"
+              value={one.value}
+              checked={frame === one.value}
+              onChange={() => onFrame(one.value)}
+            >
+              <span className="font-semibold">{one.label}</span>
+              <span className={hint}>{one.hint}</span>
+            </Choice>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset
+        disabled={readOnly}
+        className="m-0 border-0 p-0"
+        data-design-rows
+      >
+        <legend className={legend}>Rows of the page</legend>
+        <p className={`${hint} mb-3`}>
+          For a page with your profile beside the rest. Even rows make a page of
+          tiles: small squares, wide and tall ones, lined up.
+        </p>
+        <div className="flex flex-col gap-2">
+          {DESIGN_ROWS.map((one) => (
+            <Choice
+              key={one.id}
+              name="design-rows"
+              value={one.id}
+              checked={rows === one.id}
+              onChange={() => onDesign(withRows(design, one.id))}
+            >
+              <span className="font-semibold">{one.label}</span>
+              <span className={hint}>{one.hint}</span>
+            </Choice>
+          ))}
+        </div>
+      </fieldset>
+
+      {/* Arranging belongs with the layout it depends on (#551): the frame
+          above switches it on, and the rows and width around it decide how
+          an arrangement shows. The board itself opens in the preview. */}
+      {onArrange ? (
+        <div
+          role="group"
+          aria-labelledby="design-arrange"
+          className="flex flex-col"
+          data-design-arrange
+        >
+          <p id="design-arrange" className={legend}>
+            Arrange sections
+          </p>
+          <p className={`${hint} mb-3`} data-design-arrange-hint>
+            {frame === 'beside'
+              ? 'Choose a section in the preview, then drag the crossed arrows on its bar to move it, its corner to resize it, or press a size under it. Each screen size keeps its own arrangement. The board below also has Undo, Start over and Profile on top.'
+              : 'With one column, sections follow their order in the list. Pick “Profile beside the rest” above to move sections and set their sizes.'}
+          </p>
+          <button
+            type="button"
+            className={buttonClasses(
+              arranging ? 'primary' : 'outline',
+              'self-start'
+            )}
+            aria-pressed={arranging}
+            disabled={readOnly || frame !== 'beside'}
+            onClick={onArrange}
+            data-design-arrange-toggle
+          >
+            {arranging ? 'Done arranging' : 'Arrange sections'}
+          </button>
+        </div>
+      ) : null}
+
       {/* A group, not a fieldset: inside a fieldset, the rows' size
           container (SettingsFields) lost its height once a value changed,
           so every slider vanished. */}
@@ -731,25 +826,6 @@ export function DesignPanel({
           </button>
         ) : null}
       </div>
-
-      <fieldset disabled={readOnly} className="m-0 border-0 p-0">
-        <legend className={legend}>Layout on tablets and computers</legend>
-        <p className={`${hint} mb-3`}>On phones, everything is one column.</p>
-        <div className="flex flex-col gap-2">
-          {FRAMES.map((one) => (
-            <Choice
-              key={one.value}
-              name="design-frame"
-              value={one.value}
-              checked={frame === one.value}
-              onChange={() => onFrame(one.value)}
-            >
-              <span className="font-semibold">{one.label}</span>
-              <span className={hint}>{one.hint}</span>
-            </Choice>
-          ))}
-        </div>
-      </fieldset>
 
       <fieldset
         disabled={readOnly}

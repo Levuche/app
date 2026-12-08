@@ -1,18 +1,48 @@
-// Who is on the Levuche team (#33): the Buildbase user ids in the Worker's
-// STAFF_USER_IDS setting, separated by commas, set by the owner with
-// `wrangler secret put STAFF_USER_IDS` (docs/DEPLOY.md). Not in the repo.
-// With none set, nobody is staff and the staff screens are "not found".
+// Who is on the Levuche team (#33): a signed-in person whose Buildbase user
+// id is in the Worker's STAFF_USER_IDS setting, or whose verified email is
+// at one of the domains in STAFF_EMAIL_DOMAINS (both comma-separated, set by
+// the owner with `wrangler secret put`, docs/DEPLOY.md; not in the repo).
+// With neither set, nobody is staff and the staff screens are "not found".
 // No Next.js here, so it's tested on its own; requireStaff is in
 // ./staff-session.ts.
 
+const list = (value: string | undefined) =>
+  (value ?? '')
+    .split(',')
+    .map((one) => one.trim())
+    .filter(Boolean);
+
 export function staffIds(value = process.env.STAFF_USER_IDS) {
-  return new Set(
-    (value ?? '')
-      .split(',')
-      .map((id) => id.trim())
-      .filter(Boolean)
-  );
+  return new Set(list(value));
 }
 
-export const isStaff = (userId: string, value?: string) =>
-  staffIds(value).has(userId);
+/** Domains as typed (`levuche.com` or `@levuche.com`), lower-case. */
+export function staffDomains(value = process.env.STAFF_EMAIL_DOMAINS) {
+  return new Set(list(value).map((one) => one.replace(/^@/, '').toLowerCase()));
+}
+
+/** What the staff check reads from Buildbase's profile. */
+export interface StaffCandidate {
+  id: string;
+  email?: string | null;
+  /** Only a verified address counts: anyone can type one at sign-up. */
+  emailVerified?: boolean;
+  isAnonymous?: boolean;
+  /** A console owner signed in as this person: never staff that way. */
+  impersonation?: unknown;
+}
+
+export function isStaff(
+  user: StaffCandidate,
+  settings: { ids?: string; domains?: string } = {}
+): boolean {
+  if (!user.id || user.impersonation) return false;
+  if (staffIds(settings.ids).has(user.id)) return true;
+  if (user.isAnonymous || user.emailVerified !== true || !user.email)
+    return false;
+  const email = user.email.trim().toLowerCase();
+  const at = email.lastIndexOf('@');
+  // Exactly the domain: `x@levuche.com.evil.io` and `x@sub.levuche.com`
+  // don't count.
+  return at > 0 && staffDomains(settings.domains).has(email.slice(at + 1));
+}

@@ -59,8 +59,63 @@ the new one (cached for an hour only, as the name is freed in the end).
 After that the held row counts as free, and the next handle claimed or
 changed removes it. A site can take one of its own held handles back, and
 holds at most three (`MAX_HELD_HANDLES`), so names can't be hoarded. A
-paused or deleted site can't change its handle. Own domains (the rest of
-#31) need Cloudflare custom hostnames and come later.
+paused or deleted site can't change its handle.
+
+### Own domains
+
+A page can also have its own domain, such as www.yourname.com (#31, #590,
+#591, #593), as a yearly paid extra. It is a Buildbase `one_time` add-on
+(365 days, at most two held) on the page's workspace that grants the
+feature `domain`; it's sold only to a page that holds `site`. The table
+`site_domains` keeps one domain per page with its TXT code, Cloudflare
+custom hostname id and statuses, and `paid_until`, the end of the latest
+year Buildbase lists as held (copied whenever the Domain page loads, and cut
+to now by a refund's `addon.revoked`).
+
+1. The Domain page (`/sites/<id>/domain`, `src/lib/site-domain.ts`) takes
+   the domain and shows a TXT record `_levuche.<domain>` =
+   `levuche-verify=<code>` and a CNAME to `domains.levuche.page`.
+2. Check again reads the TXT record through DNS over HTTPS, then asks
+   Cloudflare for a custom hostname with HTTP validation
+   (`src/lib/cloudflare-saas.ts`). The page re-reads Cloudflare by itself
+   for the first three days.
+3. The sites Worker takes every host that isn't Levuche's through the
+   `*/*` route and looks it up by hostname. Ready (hostname and certificate
+   active) and paid: the page, with the domain as its base, and the handle
+   address answers 301 to the domain (an hour). Not ready or not paid: a 302
+   to the same path at the handle address (five minutes), so links never
+   break and renewing brings it straight back. Unknown hosts: "No page
+   here".
+
+Dev and production share the one levuche.page zone, its custom hostnames
+and its one `*/*` route, which belongs to the production Worker. So
+production hands any host it doesn't know to the dev Worker through the
+`DEV_SITES` service binding, and dev looks it up in the dev database: a
+domain connected on app-dev shows the dev page. Production's own domains
+and levuche.page addresses never go to dev. Testing the same real domain on
+both app-dev and the app shares one Cloudflare hostname, so removing it on
+one removes the certificate for both; test with a domain production
+doesn't use. `DOMAINS_STANDIN=1` answers the Cloudflare and DNS calls in
+e2e and local dev.
+
+**Reminders (#590).** Buildbase's workflows can't wait a year or start
+from an add-on, so the sites Worker's nightly job (after the page stats
+rollup) runs `sendDomainReminders` (`src/lib/domain-reminders.ts`). A
+domain whose `paid_until` is 30 days or less away gets the "year ends
+soon" template, again at 7 days, and the "year ended" template on the
+day it ends (up to three days late, never after). It goes to the owner and
+admins (`noticeRecipients`) with Buildbase's transactional send and the
+merge tags `domain`, `endDate`, `daysWords`, `price` (read from the public
+add-on list), `pageLink` and `renewUrl`. `site_domains.reminded` and
+`reminded_for` (migration 0031) keep each step to once per paid year; a
+domain that comes due between steps gets only the latest, and a failed
+send is tried the next night. Off, with `off` in the log line, until the
+sites Worker has `BUILDBASE_API_TOKEN` and the two template ids
+(docs/DEPLOY.md, "Own domains").
+
+The zone's plan refuses `custom_metadata` on a hostname (code 1413,
+Enterprise only), so hostnames carry no site id; the app finds them by id
+or by name.
 
 ### The starting layout
 
@@ -647,8 +702,9 @@ editors (viewers see it with nothing to change). The rules are in
 
 A showcase (#565, plan #564) is a page the Levuche team makes for a creator
 who hasn't signed up, from what they show in public, to show them before
-they claim it (claiming is #566). Rules in `src/lib/showcase.ts`, data in
-`src/lib/showcase-store.ts` (migration `0026_showcases.sql`), the team's
+they claim it. Rules in `src/lib/showcase.ts`, data in
+`src/lib/showcase-store.ts` (migrations `0026_showcases.sql` and
+`0028_showcase_claims.sql`), claims in `src/lib/claims.ts`, the team's
 screen at `/staff/showcases`.
 
 - **Made by the team only.** A team member makes the page from their own
@@ -662,15 +718,19 @@ screen at `/staff/showcases`.
   refuse), its private preview link is turned off and can't come back
   (`setPreview`, agents' `set_preview_link`), so its address on
   levuche.page shows nothing while the handle stays held.
-- **Share links.** **Share: make a new link** on its row makes
+- **Share links.** **Make a new link** on its row makes
   `/showcase/<token>` on the app, working for 24 hours, shown once on the
   screen and never put in an address. Each press makes another; older
   links end on their own time. Only the token's SHA-256 is kept
   (`showcase_links`). Every link stops at once when the page is made
   ordinary again, ends, is paused or is deleted.
-- **What a visitor sees.** The draft's home page, with a sticky banner:
-  "Preview only", "Made by Levuche as a preview for @name on Instagram.",
-  "Not run by them, and not live…", and how to claim it. Forms, Save
+- **What a visitor sees.** The draft's home page, with a small amber
+  "Preview only" badge floating at the bottom right (the owner asked for it
+  small, so it takes little room on a phone). Its details open above it on
+  hover, or on a tap or the keyboard without a script (the badge is a
+  `<details>` and the panel shows with `group-has-[details[open]]`): "Made
+  by Levuche as a preview for @name on Instagram.", "Not run by them, and
+  not live…", **Claim this page** and **Remove this page**. Forms, Save
   contact, message buttons and selling sections are left out
   (`leftOutOfShowcase`, plus `isSellingBlock`); the staff row names any the
   draft holds. No policy pages.
@@ -683,8 +743,50 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
   "Page preview", naming nobody, so a link preview in a chat says nothing.
   It isn't in the app's sitemap and the app's robots.txt lets crawlers in
   nowhere but the agent files. Views aren't counted.
-- **Made ordinary again** (after a claim, or by mistake): the page publishes
-  like any other.
+- **Claiming (#566, #567).** **Claim this page** posts the token to
+  `/api/showcase/claim`, which keeps it in the `lv-claim` cookie (httpOnly,
+  path `/claim`, 1 hour), never in an address, and opens `/claim`. After
+  signing in the creator sees the page and its steps and presses **Pay and
+  claim**: the app makes them their own workspace (named after the handle),
+  records a `showcase_claims` row ('paying') and opens the checkout for the
+  one-time page fee on that workspace. Buildbase can't hand a workspace to
+  someone else, so the page moves instead: once the add-on is paid,
+  `finishClaim` points the site row at their workspace and clears the
+  showcase columns in one guarded UPDATE, and every share link ends. All of
+  a page's data hangs off its site id, so it all comes along. A paid claim
+  is finished on `/claim/done`, on `/claim` and on Your pages, so a creator
+  who closes the tab after paying still gets it. They land on Publish with
+  "This page is yours now." **One claimer at a time** (owner, 8 Dec 2026:
+  no copies for other buyers, since the address is unique and only one
+  person runs the account): pressing Pay and claim holds the page for that
+  person for `CLAIM_HOLD_MINUTES` (30), renewed each time they press it
+  (`showcase_claims.held_until`, migration `0034_showcase_claim_hold.sql`).
+  Anyone else sees "Someone else is paying for this page right now" with
+  the time it opens up again, and no Pay button; `startClaim` refuses in
+  SQL too. A paid claim that still loses (paid after its hold ran out and
+  someone else's went through), or one paid after the page came down, is 'lost': the done page says the payment will be
+  refunded, and the team refunds it in Buildbase by hand. The team's old,
+  empty workspace can be deleted from the Claims list on
+  `/staff/showcases`.
+- **The team's table.** `/staff/showcases` is one table of every showcase,
+  claimed and removed ones too (claims keep the account it was made for,
+  migration `0030_showcase_claim_history.sql`), with search, a filter per
+  state (Not shared now, Link working, At checkout, Claimed, Needs refund,
+  Ended, Paused, Removed by creator) and 20 per page. It's built on the
+  app's shared table (`src/components/data-table`).
+- **Removing (#569).** **Remove this page** posts to
+  `/api/showcase/remove`: anyone with a working link may, since the person
+  it was made for must be able to say no. The page comes down at once
+  (`showcase_removed_at`), its links end, it leaves the team's list, and
+  that account can't be made a showcase again. The visitor sees
+  `/showcase/removed`; an ended link that's used to claim sees
+  `/showcase/gone`.
+- **The two forms** are plain posts that work without a script. The SDK's
+  `refuseCrossSiteAuthPost` takes only JSON, so they use
+  `refuseCrossSiteFormPost` (`src/lib/same-origin.ts`): Sec-Fetch-Site must
+  be same-origin, or, without it, Origin must be ours. A showcase sends no
+  referrer, so its posts carry `Origin: null`.
+- **Made ordinary again** (by mistake): the page publishes like any other.
 
 ## Reports and pauses
 
@@ -707,7 +809,8 @@ the open count, never the visitor's words or anything about them. It's
 sent after the visitor's answer, so a failed email loses no report.
 
 `/staff` is the Levuche team's screen, "not found" to anyone whose
-Buildbase user id isn't in the `STAFF_USER_IDS` secret
+Buildbase user id isn't in the `STAFF_USER_IDS` secret and whose
+verified email isn't at a domain in `STAFF_EMAIL_DOMAINS`
 ([DEPLOY.md](DEPLOY.md)). It lists open reports by site, opens the copy
 each one was made against, pauses a site with a reason and a note the
 creator sees, closes reports to keep a site up, unpauses, and shows the

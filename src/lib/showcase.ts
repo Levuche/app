@@ -149,11 +149,61 @@ export const SHOWCASE_WORDS = {
   madeFor: (name: string) => `Made by Levuche as a preview for ${name}.`,
   notRunBy:
     'Not run by them, and not live: only people with this link can see it.',
-  /**
-   * Until claiming is built (#566), the creator answers the message the
-   * link came in.
-   */
-  claim:
-    'Is this you? Reply to the message this link came in to make it yours.',
+  claimAsk:
+    'Is this you? Make it yours: sign in and pay the one-time page fee.',
+  claim: 'Claim this page',
+  removeAsk: 'Not you, or don’t want it?',
+  remove: 'Remove this page',
   title: 'Page preview',
+  removed: {
+    title: 'This page is gone',
+    body: 'It was taken down at once, and won’t be made again. Nothing about you is kept beyond the account name it was made for.',
+  },
+  gone: {
+    title: 'This link has ended',
+    body: 'Preview links work for 24 hours. Ask whoever sent it for a new one.',
+  },
 } as const;
+
+/**
+ * Where a showcase stands, for the team's table (#564). The first that
+ * holds wins: removed by the creator, claimed, paused, ended, someone at
+ * the checkout, a share link working, or none working.
+ */
+export type ShowcaseState =
+  'removed' | 'claimed' | 'paused' | 'ended' | 'paying' | 'shared' | 'waiting';
+
+export const SHOWCASE_STATES: Record<
+  ShowcaseState,
+  { label: string; tone: 'good' | 'busy' | 'quiet' | 'bad' }
+> = {
+  shared: { label: 'Link working', tone: 'busy' },
+  waiting: { label: 'Not shared now', tone: 'quiet' },
+  paying: { label: 'At checkout', tone: 'busy' },
+  claimed: { label: 'Claimed', tone: 'good' },
+  ended: { label: 'Ended', tone: 'quiet' },
+  paused: { label: 'Paused', tone: 'bad' },
+  removed: { label: 'Removed by creator', tone: 'bad' },
+};
+
+export function showcaseState(
+  row: {
+    claim: unknown;
+    removedAt: string | null;
+    status: string;
+    endsAt: string | null;
+    paying: number;
+    openLinks: number;
+  },
+  now: string
+): ShowcaseState {
+  if (row.removedAt) return 'removed';
+  if (row.claim) return 'claimed';
+  if (row.status === 'paused') return 'paused';
+  if (!row.endsAt || row.endsAt <= now) return 'ended';
+  if (row.paying > 0) return 'paying';
+  return row.openLinks > 0 ? 'shared' : 'waiting';
+}
+
+/** How long starting to pay holds a showcase for one claimer (#566). */
+export const CLAIM_HOLD_MINUTES = 30;

@@ -134,6 +134,43 @@ page's last copy (`lastKey`, no version): when `findSite` throws because
 D1 is out of reach, that copy answers with `X-Levuche-Cache: fallback`
 and `no-store`, instead of the error page. 7. In-app browsers (Instagram, TikTok, …) get an "open in your browser" bar.
 
+## Own domains (#593)
+
+- Every host that isn't Levuche's reaches the Worker through the `*/*`
+  route on levuche.page (Cloudflare for SaaS custom hostnames). `serve`
+  looks it up with `byHostname` (`src/lib/domain-store.ts`). Ready
+  (`hostname_status` and `ssl_status` active) and paid (`paid_until` in
+  the future): drawn with `atOwnDomain` (base `https://<domain>`), so
+  canonical, sitemap and robots name the domain. Anything else: 302 to the
+  same path at `handleBase(handle)`, five minutes, never a 301, so renewing
+  brings it back. An unknown host is "No page here".
+- `findSite` also returns `domain` (ready and paid only); the handle
+  address then answers 301 to it with `max-age=3600`.
+- Cloudflare serves HTTP validation itself; the Worker never answers
+  `/.well-known/acme-challenge`.
+- The dashboard side (Domain page, TXT check through DNS over HTTPS,
+  hostname create/read/delete) is `src/lib/site-domain.ts` and
+  `src/lib/cloudflare-saas.ts`; `DOMAINS_STANDIN=1` answers it in e2e.
+- Dev domains: the zone's `*/*` route is production's, so production's
+  `serve` hands a host its database doesn't know to the dev Worker
+  (`DEV_SITES` service binding, top level of `sites/wrangler.jsonc` only;
+  `services` isn't inherited by `env.dev`, so dev never loops). Never let
+  a production domain or levuche.page reach that branch.
+- Never send `custom_metadata` when creating a hostname: the zone's plan
+  answers 1413 (Enterprise only) and the connect fails.
+- Don't write `*/*` inside a `/** */` comment in a `.ts` file: it ends
+  the comment and node's type stripping fails on the next line.
+- Renewal reminders (#590) run in the nightly `scheduled` job, not in a
+  Buildbase workflow: workflows have no add-on trigger and a wait is
+  cleared after 30 days. `sendDomainReminders`
+  (`src/lib/domain-reminders.ts`) sends the Buildbase templates by id
+  (sites Worker secrets `DOMAIN_SOON_TEMPLATE_ID`,
+  `DOMAIN_ENDED_TEMPLATE_ID`, never in code) and marks
+  `site_domains.reminded`/`reminded_for` only after someone got it. The
+  template's merge tags show Buildbase's "not available for this
+  template" warning in the console; transactional `data` still fills
+  them.
+
 ## First paint (#3)
 
 Nothing holds up drawing a page: one inline `<style>`, no scripts, and
@@ -179,6 +216,20 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
   `X-Robots-Tag: noindex`, sitemap 404s, robots.txt still `Allow: /` with
   no Sitemap line (crawlers must read the noindex). The page cache key and
   ETag carry `h=0|1`, so flipping it needs no purge or publish.
+- Badge (#8): every live page and policy page draws `PageBadge`
+  (`src/components/page-badge.tsx`, plain `<a>`, no script), a navy pill
+  fixed bottom-left (Back to top is bottom-right) linking to
+  `${app}/new?like=<handle>` tagged `utm_campaign=badge`, in a new tab
+  (`target="_blank" rel="noopener"`, sr-only "(opens in a new tab)"; decided
+  8 Dec 2026). CreatorPage puts
+  it in a `data-page-footer` spacer, so pings count it as `footer.badge` and
+  it never covers the footer's last line. `showBadge` comes from `findSite`
+  (the row, not the version) like `hideFromSearch`: the cache key carries
+  `&nb=1` and the ETag `-nb` when hidden, so switching needs no publish. The
+  ping path draws with the badge so its key is in the link table. Hiding it
+  needs the yearly `no-badge` add-on (app-data, Settings > Footer); the
+  billing webhook's `badge-back` sets it shown again when that ends. Never
+  drawn in app previews, the draft link or showcase pages.
 - JSON-LD (#321): `render.page` puts `creatorJsonLd(...)`
   (`structured-data.ts`) in the head: `ProfilePage` with the creator as
   `Person` (`profile()` of the page, else of the home page, else
@@ -253,9 +304,8 @@ held by `form-action`.
   else 422 with `invalid.amount`; the view's `amount` is `buyAmount`,
   ui's `BuySummary` amount box (Levuche/ui#190), with what the buyer
   typed; `PAY_WHAT_YOU_WANT` in `src/lib/selling/price-terms.ts` turns it
-  all off at once. Until ui#190 is in a ui release, the selling branch
-  pins ui to that pull request's commit: move it to the release tag
-  before any release. render.tsx must not import from `selling/`, since
+  all off at once. ui#190 is in ui `dev` (792de28 in the lock), not yet
+  in a ui release: move to the release tag before any release. render.tsx must not import from `selling/`, since
   selling-copy.test.ts reads its source for selling words),
   `successUrl` `<base>/order` (#191) and `cancelUrl` back to `/buy`.
   `checkoutRefusal` maps its codes to the buyer's state (never naming
@@ -554,6 +604,11 @@ page starts using classes from a new app component, add that file to the
   Engine (`PAGE_STATS`: `levuche_page_stats`, `levuche_page_stats_dev`),
   which must be on for the account, or Cloudflare refuses the deploy with
   error 10089 (#245, docs/DEPLOY.md).
+- Trying a branch on dev: **Run workflow** on `deploy.yml` from `dev` with
+  "Branch to put on the dev app" deploys that branch's head (CI passed,
+  its pull request's CI counts) to app-dev and sites-dev, `BUILD_ID` its
+  sha, until dev's next deploy. Production never takes a branch
+  (docs/DEPLOY.md "Trying a branch on the dev app").
 - Dev: `sites-dev.levuche.com/<handle>` (`SITES_PATH_HOST`), noindex.
   The app's dev build sets `NEXT_PUBLIC_SITES_PATH_HOST` to the same host
   (deploy.yml) so `siteAddress` shows dev addresses. Build every address in
@@ -629,6 +684,16 @@ page starts using classes from a new app component, add that file to the
 - A showcase page (docs/SITES.md "Showcase pages") is never public before
   it's claimed: `siteStore.publish` and `setPreview` refuse it in SQL, so
   any new way to make a page live must check `showcase_for IS NULL` too.
+- A plain form POST (one that works without a script) can't use the SDK's
+  `refuseCrossSiteAuthPost`: it answers "Content-Type must be
+  application/json". Use `refuseCrossSiteFormPost` in
+  `src/lib/same-origin.ts`. Pages sent with `Referrer-Policy: no-referrer`
+  post `Origin: null`, so it trusts Sec-Fetch-Site first.
+- Tailwind 4's `group-hover` only applies where the device can hover, so a
+  phone never opens something by hover: give it a tap path too (the
+  showcase badge uses `<details>` with `group-has-[details[open]]`). In e2e,
+  a second context from `browser.newContext()` is a desktop one unless you
+  pass the project's device settings.
 
 - Cloudflare Web Analytics on the `levuche.page` zone injects
   `static.cloudflareinsights.com/beacon.min.js` into every page, which the

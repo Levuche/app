@@ -1,11 +1,15 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { GRID_SCREENS } from '@levuche/ui';
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/buildbase';
 import { MAX_BLOCKS, siteStore } from '@/lib/db';
 import {
+  exampleArrangement,
   exampleCopy,
+  exampleCopyTheme,
+  exampleFrame,
   exampleFrom,
   exampleLook,
   isExampleApply,
@@ -27,6 +31,7 @@ import {
   refusedByThrowing,
 } from '@/lib/site-action';
 import { database, getSite, siteAction } from '@/lib/sites';
+import { mayHideBadge } from '@/lib/badge';
 import { PART } from '@/lib/draft-saves';
 import { savePart } from '@/lib/saved-part';
 import { aBoolean, seenIn, textFields } from '@/lib/seen';
@@ -220,6 +225,53 @@ export const saveSharing = siteAction(
 );
 
 /**
+ * Shows or hides the floating "Get your own page" badge (#8) on the live
+ * page, at once (no publish). Admins and editors can, checked with
+ * Buildbase on every call; hiding it also needs the page to hold the
+ * yearly no-badge add-on, read from Buildbase's answer for this request
+ * (fail closed). Only over the setting the screen showed (#437).
+ */
+export const saveShowBadge = siteAction(
+  'edit',
+  { workspace: fromForm, refused: refusedAsMessage },
+  async (
+    access,
+    _previous: SharingResult<boolean>,
+    form: FormData
+  ): Promise<SharingResult<boolean>> => {
+    const { site, noBadge } = access;
+    const workspaceId = site.workspaceId;
+    const on = form.get('showBadge') === 'on';
+    const seen = seenIn(form, aBoolean);
+    if (seen === undefined) return { ok: false, message: SAVE_AGAIN };
+    if (!mayHideBadge(on, noBadge))
+      return {
+        ok: false,
+        message:
+          noBadge === null
+            ? 'That can’t be checked right now. Reload the page and try again.'
+            : 'Hiding the badge needs the extra for this page. Buy it under Footer first.',
+      };
+    const saved = await savePart(access, PART.badge(), async () =>
+      siteStore(await database(), { workspaceId }).setShowBadge(
+        site.id,
+        on,
+        seen
+      )
+    );
+    if (!saved.ok) return { ok: false, message: saved.changed ?? SAVE_AGAIN };
+    revalidatePath(`/sites/${workspaceId}`, 'layout');
+    return {
+      ok: true,
+      message: on
+        ? 'Saved. Your page shows the badge again.'
+        : 'Saved. Your page no longer shows the badge.',
+      seen: on,
+    };
+  }
+);
+
+/**
  * Turns tagging links to other sites on or off (#7), so the sites a creator
  * links to can see which visitors came from their page. Part of the draft,
  * so it reaches visitors with the next publish. Admins and editors can,
@@ -299,7 +351,8 @@ export type ApplyExampleResult =
  * - `replace`: the home page's sections give way to the example's, with
  *   its sample words, links and pictures (exampleCopy), and the page takes
  *   its look and its one column, with no arrangement of its own, so it
- *   looks as levuche.com draws it. The page's own name stays in the header.
+ *   looks as levuche.com draws it. A page of tiles takes the usual frame,
+ *   even rows and the example's arrangement on each screen instead. The page's own name stays in the header.
  * - `look`: only its look (exampleLook), over the page's own sections.
  * - `add`: its sections, filled in, at the end; the page's header stays its
  *   only one, and never past MAX_BLOCKS.
@@ -333,7 +386,12 @@ export const applyExample = siteAction(
       const done = await store.replaceBlocks(home.id, blocks);
       if (!done) return { error: 'That didn’t change. Reload and try again.' };
       added = done.length;
-      await store.setFrame(home.id, 'column', home.frame);
+      await store.setFrame(home.id, exampleFrame(example), home.frame);
+      // A page of tiles keeps where each tile sits, on every screen.
+      const arranged = exampleArrangement(example, done);
+      if (arranged)
+        for (const screen of GRID_SCREENS)
+          await store.saveLayout(home.id, screen, arranged[screen]);
     }
     if (how === 'add') {
       const blocks = exampleCopy(example, name).filter(
@@ -348,11 +406,15 @@ export const applyExample = siteAction(
         added++;
       }
     }
-    if (how !== 'add')
+    if (how !== 'add') {
+      const current = await store.theme(site.id);
       await store.setTheme(
         site.id,
-        exampleLook(example, await store.theme(site.id))
+        how === 'replace'
+          ? exampleCopyTheme(example, current)
+          : exampleLook(example, current)
       );
+    }
     revalidatePath(`/sites/${workspaceId}`, 'layout');
     return { how, added };
   }

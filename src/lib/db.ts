@@ -32,6 +32,12 @@ export interface Site {
   tagLinks: boolean;
   /** The live site asks search engines not to list it (#7). Applies at once. */
   hideFromSearch: boolean;
+  /**
+   * The live page shows the floating "Get your own page" badge (#8). On
+   * unless the page holds the no-badge add-on and the creator switched it
+   * off. Applies at once, like hideFromSearch.
+   */
+  showBadge: boolean;
   /** When it was deleted (#26); null unless its status is 'deleted'. */
   deletedAt: string | null;
   /**
@@ -137,6 +143,7 @@ type PageRow = Omit<Page, 'isHome' | 'hidden' | 'removed'> &
 const SITES = `SELECT s.id, h.handle, s.status, s.live_version AS liveVersion,
   s.draft_changed_at AS draftChangedAt, s.created_at AS createdAt,
   s.tag_links AS tagLinks, s.hide_from_search AS hideFromSearch,
+  s.show_badge AS showBadge,
   s.deleted_at AS deletedAt, s.selling_allowed AS sellingAllowed,
   s.seller_ref AS sellerRef, s.selling_holder AS sellingHolder,
   s.showcase_for AS showcaseFor,
@@ -147,13 +154,14 @@ const SITES = `SELECT s.id, h.handle, s.status, s.live_version AS liveVersion,
 
 const OWN_SITE = 'site_id IN (SELECT id FROM sites WHERE workspace_id = ?1)';
 
-type SiteRow = Omit<Site, 'tagLinks' | 'hideFromSearch' | 'sellingAllowed'> &
-  Record<'tagLinks' | 'hideFromSearch' | 'sellingAllowed', 0 | 1>;
+type Flags = 'tagLinks' | 'hideFromSearch' | 'showBadge' | 'sellingAllowed';
+type SiteRow = Omit<Site, Flags> & Record<Flags, 0 | 1>;
 
 const toSite = (row: SiteRow): Site => ({
   ...row,
   tagLinks: row.tagLinks === 1,
   hideFromSearch: row.hideFromSearch === 1,
+  showBadge: row.showBadge === 1,
   sellingAllowed: row.sellingAllowed === 1,
 });
 
@@ -1477,6 +1485,89 @@ export function siteStore(
      * Not part of the draft: the live site follows at once. False when the
      * site isn't this workspace's.
      */
+    /**
+     * Shows or hides the "Get your own page" badge (#8) on the live page, at
+     * once, like hiding from search. The caller checks the page holds the
+     * no-badge add-on before hiding it. With `seen`, the setting the screen
+     * showed, it says 'changed' when someone else switched it meanwhile
+     * (#437). False when the site isn't this workspace's.
+     */
+    async setShowBadge(
+      siteId: string,
+      on: boolean,
+      seen?: boolean
+    ): Promise<boolean | 'changed'> {
+      await db
+        .prepare(
+          `UPDATE sites SET show_badge = ?3,
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?2 AND workspace_id = ?1 AND show_badge != ?3
+           AND (?4 IS NULL OR show_badge = ?4)`
+        )
+        .bind(
+          workspaceId,
+          siteId,
+          Number(on),
+          seen === undefined ? null : Number(seen)
+        )
+        .run();
+      const site = await get(siteId);
+      if (!site) return false;
+      return seen === undefined || site.showBadge === on || 'changed';
+    },
+
+    /**
+     * Records the live page a new page started from (#8, `like=`): the
+     * source site's id, once, on a page of this workspace. Never the page
+     * itself.
+     */
+    async setInspiredBy(siteId: string, sourceId: string) {
+      if (siteId === sourceId) return;
+      await db
+        .prepare(
+          `UPDATE sites SET inspired_by = ?3
+           WHERE id = ?2 AND workspace_id = ?1 AND inspired_by IS NULL`
+        )
+        .bind(workspaceId, siteId, sourceId)
+        .run();
+    },
+
+    /**
+     * Records the affiliate who brought this new page (Levuche affiliate
+     * program): their code and when their link was followed, once, on a
+     * page of this workspace. Never read back in the app's screens.
+     */
+    async setReferral(
+      siteId: string,
+      referral: { code: string; clickedAt: string }
+    ) {
+      await db
+        .prepare(
+          `UPDATE sites SET referral_code = ?3, referral_clicked_at = ?4
+           WHERE id = ?2 AND workspace_id = ?1 AND referral_code IS NULL`
+        )
+        .bind(workspaceId, siteId, referral.code, referral.clickedAt)
+        .run();
+    },
+
+    /**
+     * How many pages, not deleted, were made from this page's badge (#8): a
+     * number only, never which pages. 0 when the site isn't this
+     * workspace's.
+     */
+    async inspiredCount(siteId: string): Promise<number> {
+      const row = await db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM sites
+           WHERE inspired_by = ?2 AND status != 'deleted'
+           AND EXISTS (SELECT 1 FROM sites o
+             WHERE o.id = ?2 AND o.workspace_id = ?1)`
+        )
+        .bind(workspaceId, siteId)
+        .first<{ n: number }>();
+      return row?.n ?? 0;
+    },
+
     async setHiddenFromSearch(siteId: string, hidden: boolean) {
       const { meta } = await db
         .prepare(

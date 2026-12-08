@@ -18,13 +18,19 @@ export function CopyAddress({
   address,
   url = `https://${address}`,
   compact = false,
+  label = 'Copy link',
   share,
 }: {
   address: string;
   /** What's copied, when it isn't the address on https. */
   url?: string;
-  /** Just the copy icon, with "Copy link" in its tooltip. */
+  /** Just the copy icon, with `label` in its tooltip. */
   compact?: boolean;
+  /**
+   * What the copy button says: "Copy link" for an address, or as "Copy
+   * value" for a DNS record's value, which isn't a link.
+   */
+  label?: string;
   /**
    * Also a Share button, in this look: the phone's own share sheet where
    * there is one, so the link goes straight into a post or a message, and a
@@ -55,7 +61,11 @@ export function CopyAddress({
       await navigator.clipboard.writeText(url);
       say('Copied.');
     } catch {
-      say('Select the address to copy it.');
+      say(
+        label === 'Copy link'
+          ? 'Select the address to copy it.'
+          : 'Select the text to copy it.'
+      );
     }
   };
 
@@ -86,7 +96,7 @@ export function CopyAddress({
       ) : null}
       {compact ? (
         <IconButton
-          label="Copy link"
+          label={label}
           look="outline"
           icon={<CopyIcon />}
           onClick={copy}
@@ -98,7 +108,7 @@ export function CopyAddress({
           onClick={copy}
         >
           <CopyIcon />
-          Copy link
+          {label}
         </button>
       )}
       <span role="status" className="text-lv-text-2 text-small">

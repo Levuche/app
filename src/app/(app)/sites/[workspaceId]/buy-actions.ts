@@ -2,7 +2,14 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { checkoutRefusal, refusalTag, SITE_FEATURE } from '@/lib/billing';
+import {
+  checkoutRefusal,
+  NO_BADGE_FEATURE,
+  refusalTag,
+  SITE_FEATURE,
+} from '@/lib/billing';
+import { badgePath } from '@/lib/badge';
+import { DOMAIN_FEATURE } from '@/lib/domains';
 import { bb } from '@/lib/buildbase';
 import { fromForm } from '@/lib/site-action';
 import {
@@ -15,8 +22,9 @@ import { appUrl } from '@/lib/site';
 import { addOnFor, type SiteAccess, siteAction } from '@/lib/sites';
 
 /*
- * Buying for a page (#19, #196): the page itself (`site`, which lets it go
- * live) or a section pack (`pack-<name>`). Each is a Buildbase add-on on the
+ * Buying for a page (#19, #196, #8): the page itself (`site`, which lets it
+ * go live), a section pack (`pack-<name>`) or hiding the badge (`no-badge`,
+ * billed yearly). Each is a Buildbase add-on on the
  * page's workspace, found by the feature it grants, at the price Buildbase
  * has for it. Only those who manage the page's billing (its owner and
  * admins, `workspace:billing:manage`) can buy: the action goes through
@@ -28,9 +36,13 @@ import { addOnFor, type SiteAccess, siteAction } from '@/lib/sites';
 
 /**
  * Where a buy comes back to: Publish for the page, Settings > Section
- * packs for a pack, saying what happened.
+ * packs for a pack, the Domain page for a domain year, Settings > Footer
+ * for the badge, saying what happened.
  */
 function backTo(workspaceId: string, feature: string, outcome: string) {
+  if (feature === NO_BADGE_FEATURE) return badgePath(workspaceId, outcome);
+  if (feature === DOMAIN_FEATURE)
+    return `/sites/${workspaceId}/domain?done=${outcome}`;
   const pack = packOfFeature(feature);
   return pack
     ? packsPath(workspaceId, outcome, pack)
@@ -50,7 +62,8 @@ function done(workspaceId: string, feature: string, outcome: string): never {
  * Opens Buildbase's checkout for the add-on that switches `slug` on (bound
  * by the form that calls it: `buyAddOn.bind(null, 'pack-media')`), and
  * comes back whether the creator pays or not. `slug` comes from the
- * browser, so only the page's own feature and the four packs' are taken.
+ * browser, so only the page's own feature, the four packs' and the domain
+ * year's are taken.
  */
 export const buyAddOn = siteAction(
   'buy',
@@ -60,7 +73,7 @@ export const buyAddOn = siteAction(
       done(fromForm(form), slug, 'not-allowed'),
   },
   async (
-    { paid, paidKnown, packs }: SiteAccess,
+    { paid, paidKnown, packs, noBadge }: SiteAccess,
     slug: string,
     form: FormData
   ): Promise<never> => {
@@ -72,10 +85,20 @@ export const buyAddOn = siteAction(
       // Fail closed: what the page owns must be known before selling it more.
       if (!packs.known) done(workspaceId, slug, 'unknown');
       if (ownsPack(packs, pack)) done(workspaceId, slug, 'owned');
+    } else if (slug === DOMAIN_FEATURE) {
+      // A domain is for a page that can go live (#590). Renewing early is
+      // fine: Buildbase starts the next year when this one ends, and its
+      // cap (two held) refuses a third.
+      if (!paid) done(workspaceId, slug, 'page-not-bought');
     } else if (slug === SITE_FEATURE) {
       // Never sold twice: bought already, or not known (fail closed, as packs).
       if (paid) done(workspaceId, slug, 'already-paid');
       if (!paidKnown) done(workspaceId, slug, 'unknown');
+    } else if (slug === NO_BADGE_FEATURE) {
+      // Fail closed while what the page holds is unknown. Holding a year is
+      // fine: the next starts when it ends, and Buildbase's cap (two held)
+      // refuses a third, as for domains.
+      if (noBadge === null) done(workspaceId, slug, 'unknown');
     }
 
     const offer = await addOnFor(workspaceId, slug);

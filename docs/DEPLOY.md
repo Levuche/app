@@ -101,6 +101,51 @@ The sites Worker (`sites/`, [SITES.md](SITES.md)) deploys with the app:
    Worker's deploy with error 10089 and the Worker keeps its last version.
    It is on in the Levuche account.
 
+## Own domains (Cloudflare for SaaS)
+
+Creators' own domains (#31, #592) reach the sites Worker as Cloudflare for
+SaaS custom hostnames on the levuche.page zone. Once, in production:
+
+1. Cloudflare dashboard, zone levuche.page: **SSL/TLS > Custom Hostnames >
+   Enable Cloudflare for SaaS** (100 hostnames are included; more cost a
+   little each a month).
+2. **DNS**: add `domains` AAAA `100::`, proxied. Back in Custom Hostnames,
+   set `domains.levuche.page` as the **Fallback Origin**.
+3. The `*/*` route in `sites/wrangler.jsonc` sends the hostnames to the
+   Worker on its next deploy.
+4. **API token** (My Profile > API Tokens > Create): Zone > SSL and
+   Certificates > Edit, for levuche.page only. Save it, and the zone's id,
+   as the app Worker's secrets `CLOUDFLARE_SAAS_TOKEN` and
+   `CLOUDFLARE_SAAS_ZONE_ID` (`npx wrangler secret put ...`). Without them
+   the Domain page says own domains aren't open.
+5. **Buildbase**, Billing > Add-ons, dev then production: a Time-boxed
+   add-on, 365 days, bought by a workspace, granting the feature `domain`,
+   at most 2 held, with its yearly price. Publish it.
+
+6. **Reminder emails** (#590): Buildbase, Emails > Templates, dev then
+   production, has "Own domain: year ends soon" and "Own domain: year
+   ended". Set their ids, and an org API key whose API role may create
+   `emails_api_sends` and read `workspaces` and `users`, as the sites
+   Worker's secrets (the ids differ between dev and production):
+
+   ```sh
+   cd sites
+   npx wrangler secret put BUILDBASE_API_TOKEN --env dev
+   npx wrangler secret put DOMAIN_SOON_TEMPLATE_ID --env dev
+   npx wrangler secret put DOMAIN_ENDED_TEMPLATE_ID --env dev
+   npx wrangler secret put BUILDBASE_API_TOKEN
+   npx wrangler secret put DOMAIN_SOON_TEMPLATE_ID
+   npx wrangler secret put DOMAIN_ENDED_TEMPLATE_ID
+   ```
+
+   The nightly log line "Own-domain reminders" says `off: no-key` or
+   `no-template` while one is missing. The sites Worker also needs
+   `BUILDBASE_ORG_ID` (and `BUILDBASE_ENVIRONMENT` on dev) to name the
+   price; without them the email says "the price shown in Levuche".
+
+Check: add a test domain on a paid page, set its two records, and see the
+three checks turn Done, then the domain show the page.
+
 ## Security headers
 
 `next.config.ts` sends a Content-Security-Policy with every response,
@@ -148,6 +193,19 @@ the repo:
 ```sh
 npx wrangler secret put STAFF_USER_IDS --env dev
 npx wrangler secret put STAFF_USER_IDS
+```
+
+Or by email domain: anyone signed in with a **verified** address at one of
+these domains is on the team too (comma-separated, `levuche.com,buildbase.app`).
+Only the exact domain counts (not `sub.levuche.com`), an unverified or guest
+address never does, and a console owner signed in as someone else never
+becomes staff that way (`src/lib/staff.ts`). Anyone who can get an address
+at those domains gets the staff screens, so list only domains whose
+addresses you hand out yourself:
+
+```sh
+npx wrangler secret put STAFF_EMAIL_DOMAINS --env dev
+npx wrangler secret put STAFF_EMAIL_DOMAINS
 ```
 
 To email the team when a page is reported (one email per site a day,
@@ -275,6 +333,22 @@ Without a secret the job only lists the docs; without `write` it runs
 
 **Actions** > **Deploy to Cloudflare** > **Run workflow**, then pick `dev` or
 `main`.
+
+### Trying a branch on the dev app
+
+To try a branch end to end before it merges (signed in, with its live pages
+at sites-dev.levuche.com), run the same workflow from `dev` and type the
+branch's name in **Branch to put on the dev app**. It deploys that branch's
+latest commit to the dev app and the dev sites Worker, once that commit's CI
+has passed (its pull request's CI counts), and applies its database
+migrations to the dev database.
+
+- Everyone using dev sees that branch until the next deploy of dev: a merge
+  into dev, or **Run workflow** on `dev` with the box empty.
+- Migrations stay applied when dev goes back, so a branch with new
+  migrations should be ready to merge.
+- The help guides keep dev's copy.
+- A run from `main` with a branch name stops: production deploys `main` only.
 
 ## Google Analytics and other tags
 

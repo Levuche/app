@@ -24,8 +24,9 @@ under **Team**, and beside the page's tabs on a larger screen.
 | Change the page's name, picture and address            |  Yes  |  Yes  |   No   |   No   |
 | Take the page down and put it back                     |  Yes  |  Yes  |   No   |   No   |
 | Buy the page or section packs, see receipts            |  Yes  |  Yes  |   No   |   No   |
+| Add, connect or remove the own domain                  |  Yes  |  Yes  |   No   |   No   |
 | Put things on sale                                     |  Yes  |  Yes  |   No   |   No   |
-| See what visitors send through forms, send it on       |  Yes  |  Yes  |   No   |   No   |
+| See, send on, download or delete form answers          |  Yes  |  Yes  |   No   |   No   |
 | See teammates' emails and invitations waiting          |  Yes  |  Yes  |   No   |   No   |
 | Invite, change a role, remove a teammate               |  Yes  |  Yes  |   No   |   No   |
 | Accept the Seller terms and connect the account to pay |  Yes  |  No   |   No   |   No   |

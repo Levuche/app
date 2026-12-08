@@ -21,11 +21,11 @@ export function ShareButton({ siteId }: { siteId: string }) {
       <button
         type="submit"
         disabled={pending}
-        className={buttonClasses('primary', 'self-start')}
+        className={buttonClasses('primary', 'self-start whitespace-nowrap')}
       >
-        {pending ? 'Making a link…' : 'Share: make a new link'}
+        {pending ? 'Making a link…' : 'Make a new link'}
       </button>
-      <div role="status" className="flex flex-col gap-1 empty:hidden">
+      <div role="status" className="flex max-w-80 flex-col gap-1 empty:hidden">
         {shared?.link ? (
           <>
             <input

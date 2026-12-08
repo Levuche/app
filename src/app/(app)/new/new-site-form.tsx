@@ -1,8 +1,16 @@
 'use client';
 
-import { useTracking } from '@buildbase/sdk/tracking';
-import { useActionState, useId, useRef, useState } from 'react';
+import { getReferral, useTracking } from '@buildbase/sdk/tracking';
+import { buildbaseEnvironmentId } from '@levuche/kit';
+import {
+  useActionState,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useHandleCheck } from '@/components/handle-check';
+import { buildbase } from '@/lib/buildbase-config';
 import { buttonClasses } from '@/lib/button';
 import {
   addressAround,
@@ -10,8 +18,36 @@ import {
   siteAddress,
   TYPED_HANDLE_PATTERN,
 } from '@/lib/handle';
+import type { InspiredStartKind } from '@/lib/inspired';
 import { DEFAULT_LAYOUT, STARTING_LAYOUTS } from '@/lib/starter';
 import { createSite } from './actions';
+
+/**
+ * The affiliate code this browser kept from a ?ref= link (Levuche affiliate
+ * program), sent with the form so the new page records who brought it.
+ * Read in the browser only: storage isn't there on the server. Nothing
+ * when there is none, storage is blocked or the click's window is over.
+ */
+function ReferralFields() {
+  const kept = useSyncExternalStore(noChanges, keptReferral, () => '');
+  if (!kept) return null;
+  const [code, at] = kept.split(' ');
+  return (
+    <>
+      <input type="hidden" name="ref" value={code} />
+      <input type="hidden" name="refAt" value={at} />
+    </>
+  );
+}
+
+const noChanges = () => () => {};
+
+/** `CODE clickedAt`, or '' (a string, so the snapshot stays the same). */
+function keptReferral() {
+  const orgId = buildbaseEnvironmentId(buildbase);
+  const referral = orgId ? getReferral(orgId) : null;
+  return referral ? `${referral.code} ${referral.clickedAt}` : '';
+}
 
 /** The address around the handle field: .levuche.page, or the dev host. */
 const around = addressAround();
@@ -30,6 +66,20 @@ const EXAMPLE_START_CHOICES = [
     id: 'look',
     label: 'Its look only',
     hint: 'Its colours, fonts and background, with the usual first sections, empty for you to fill in.',
+  },
+] as const;
+
+/** How a page from another page's badge can start (#8). */
+const INSPIRED_START_CHOICES = [
+  {
+    id: 'look',
+    label: 'With its look',
+    hint: 'The same colours, fonts and style. Nothing of theirs comes across.',
+  },
+  {
+    id: 'fresh',
+    label: 'Fresh',
+    hint: 'Levuche’s usual look, to make your own.',
   },
 ] as const;
 
@@ -87,16 +137,25 @@ const field =
  */
 export function NewSiteForm({
   handle: asked = '',
+  name: typed = '',
   example,
   exampleCategory,
+  like,
+  likeStart = 'look',
 }: {
   handle?: string;
+  /** The name they typed on the public "Inspired by" screen (#8). */
+  name?: string;
   example?: string;
   exampleCategory?: string;
+  /** The live page the visitor came from (#8). */
+  like?: string;
+  /** Whether to start with that page's look or fresh. */
+  likeStart?: InspiredStartKind;
 }) {
   const { track } = useTracking();
   const [state, action, pending] = useActionState(createSite, {
-    name: '',
+    name: typed,
     handle: asked,
     layout: DEFAULT_LAYOUT,
   });
@@ -113,9 +172,13 @@ export function NewSiteForm({
         // Only the example's category: nothing about the creator.
         if (exampleCategory)
           track('start_from_example', { category: exampleCategory });
+        // Nothing about either creator: only that it came from a page's look.
+        if (like) track('create_from_page');
       }}
     >
       {example && <input type="hidden" name="example" value={example} />}
+      {like && <input type="hidden" name="like" value={like} />}
+      <ReferralFields />
       <div className="flex flex-col gap-2">
         <label htmlFor={`${id}-name`} className="font-semibold">
           Page name
@@ -224,6 +287,37 @@ export function NewSiteForm({
               </span>
             </label>
           ))}
+        </fieldset>
+      )}
+      {like && (
+        <fieldset
+          className="m-0 flex flex-col gap-2 border-0 p-0"
+          data-inspired-start
+        >
+          <legend className="mb-2 p-0 font-semibold">Look</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {INSPIRED_START_CHOICES.map((choice) => (
+              <label key={choice.id} className="relative">
+                <input
+                  type="radio"
+                  name="inspiredStart"
+                  value={choice.id}
+                  defaultChecked={likeStart === choice.id}
+                  aria-describedby={`${id}-inspired-${choice.id}`}
+                  className="peer sr-only"
+                />
+                <span className={tile}>
+                  <span className="font-semibold">{choice.label}</span>
+                  <span
+                    id={`${id}-inspired-${choice.id}`}
+                    className="text-lv-text-2 text-small"
+                  >
+                    {choice.hint}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
         </fieldset>
       )}
       {!example && (

@@ -116,6 +116,11 @@ test('a creator fills in their links and sees them in the preview', async ({
 
   // Fill in a link: it shows in the preview and saves by itself.
   await page.getByRole('button', { name: 'Links', exact: true }).click();
+  // The section's own help is its page in the gallery, in a new tab (#470).
+  const help = page.locator('[data-section-help="link-list"]');
+  await expect(help).toHaveText('Help with this section');
+  await expect(help).toHaveAttribute('href', /\/components\/link-list$/);
+  await expect(help).toHaveAttribute('target', '_blank');
   await page.getByRole('button', { name: 'Add link', exact: true }).click();
   await page.getByLabel(/^Title/).fill('Order a cake');
   await page.getByLabel(/^Address/).fill('https://example.com/cakes');
@@ -187,6 +192,29 @@ test('a page started from an example is a copy of it, sample words and all (#582
   await expect(preview).toContainText('Work with me');
   await expect(preview).toContainText('Do you offer group rates?');
   await expect(preview).not.toContainText('Maths Made Kind');
+});
+
+test('a page started from an example page of tiles keeps its tiles where they were (#536)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  await page.goto('/new?example=fitness/northlight-reps');
+  await expect(
+    page.getByRole('heading', { name: 'Starting from Northlight Reps' })
+  ).toBeVisible();
+  await page.getByLabel('Page name').fill('Tile copy');
+  await page.getByLabel('Address').fill(newHandle());
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await page.goto(page.url().replace(/\/brand\?start=1$/, '/edit'));
+  const list = await blockList(page);
+  expect(list).toHaveLength(10);
+  expect(list[0]).toBe('creator-header');
+  expect(list.filter((type) => type === 'logo-tile').length).toBeGreaterThan(4);
+  // Even rows came with the copy, so the small tiles are squares.
+  const preview = page.locator('[data-preview-screen]');
+  await expect(preview.locator('[data-rows="even"]')).toHaveCount(1);
+  await expect(preview).toContainText('Tile copy');
 });
 
 test('a page can take an example’s look only, with the usual sections (#582)', async ({
@@ -1497,6 +1525,88 @@ test('a quote with no name asks for who said it, not for quotes (#294)', async (
   await expect(page.locator('[data-preview-screen]')).toContainText(
     'Add who said it to quote 1 to show this section.'
   );
+});
+
+test('the layout, the rows, Arrange and the sizes are in one place under Design (#551)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'One place');
+  await page.goto(`/sites/${id}/edit?tab=design`);
+  // In this order: where the profile sits, the rows, Arrange, the sizes.
+  const order = await page
+    .locator(
+      '[data-design-frame], [data-design-rows], [data-design-arrange], [data-design-sizing]'
+    )
+    .evaluateAll((parts) =>
+      parts.map((part) =>
+        ['frame', 'rows', 'arrange', 'sizing'].find((name) =>
+          part.hasAttribute(`data-design-${name}`)
+        )
+      )
+    );
+  expect(order).toEqual(['frame', 'rows', 'arrange', 'sizing']);
+
+  const arrange = page.locator('[data-design-arrange-toggle]');
+  await expect(arrange).toBeEnabled();
+  await expect(arrange).toHaveAttribute('aria-pressed', 'false');
+  await expectNoA11yViolations(page);
+  // It opens the board in the preview, as the preview's own button does.
+  await arrange.click();
+  await expect(page.getByRole('group', { name: 'Arrange for' })).toBeVisible();
+  const edit = page
+    .locator('[data-editor-bar]')
+    .getByRole('button', { name: 'Edit', exact: true });
+  if (await edit.isVisible()) await edit.click();
+  await expect(arrange).toHaveAttribute('aria-pressed', 'true');
+  await expect(arrange).toHaveText('Done arranging');
+  await arrange.click();
+  await expect(arrange).toHaveAttribute('aria-pressed', 'false');
+
+  // One column has nothing to arrange, and says why.
+  await page
+    .locator('[data-design-frame]')
+    .getByRole('radio', { name: /^One column/ })
+    .check();
+  await saved(page);
+  await expect(arrange).toBeDisabled();
+  await expect(page.locator('[data-design-arrange-hint]')).toContainText(
+    'Profile beside the rest'
+  );
+});
+
+test('a creator picks even rows for a page of tiles, and the page keeps them', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Tiles page');
+  await page.goto(`/sites/${id}/edit?tab=design`);
+  const rows = page.locator('[data-design-rows]');
+  await expect(
+    rows.getByRole('radio', { name: /^Fit what is in them/ })
+  ).toBeChecked();
+  await rows.getByRole('radio', { name: /^Even, for a page of tiles/ }).check();
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  await seePreview(page);
+  const even = page.locator(
+    '[data-preview-screen] [data-frame="beside"] [data-rows="even"]'
+  );
+  await expect(even).toHaveCount(1);
+  const edit = page
+    .locator('[data-editor-bar]')
+    .getByRole('button', { name: 'Edit', exact: true });
+  if (await edit.isVisible()) await edit.click();
+
+  // Kept through a reload and a new look; fitting rows takes it off.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(rows.getByRole('radio', { name: /^Even/ })).toBeChecked();
+  await rows.getByRole('radio', { name: /^Fit what is in them/ }).check();
+  await saved(page);
+  await seePreview(page);
+  await expect(even).toHaveCount(0);
 });
 
 test('a creator picks how sections appear and what links do under the pointer (C12)', async ({

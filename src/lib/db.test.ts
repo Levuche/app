@@ -21,6 +21,7 @@ import {
   siteStore,
   takenHandles,
 } from './db.ts';
+import { inspiredSource } from './inspired.ts';
 import { starterBlocks } from './starter.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-db-'));
@@ -648,6 +649,85 @@ test('sharing and search: title, description and tags go out with a publish; hid
   assert.equal((await store.pages(site.id))[0].shareTitle, 'Sam’s shop');
 });
 
+test('the badge (#8) is on for every page and switches at once, not with a publish', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-badge' });
+  const site = await store.create('badge-db');
+  assert.ok(site);
+  assert.equal(site.showBadge, true);
+  assert.equal(await store.publish(site.id, 'user-1', null), 1);
+
+  assert.equal(await store.setShowBadge(site.id, false, true), true);
+  const off = (await store.get(site.id))!;
+  assert.equal(off.showBadge, false);
+  assert.equal(hasDraftChanges(off), false);
+  // Not in the draft: the published snapshot says nothing of it.
+  assert.equal(
+    'hideBadge' in ((await store.draft(site.id))!.settings ?? {}),
+    false
+  );
+
+  // Switched meanwhile by someone else: the screen's `seen` no longer holds.
+  assert.equal(await store.setShowBadge(site.id, true, true), 'changed');
+  assert.equal((await store.get(site.id))!.showBadge, false);
+
+  // Another workspace can't switch it.
+  const other = siteStore(db, { workspaceId: 'ws-badge-other' });
+  assert.equal(await other.setShowBadge(site.id, true), false);
+  assert.equal((await store.get(site.id))!.showBadge, false);
+});
+
+test('a live page can be started from, and counts the pages made from it (#8)', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-inspired' });
+  const source = await store.create('inspired-src', starterBlocks('Maya K'));
+  assert.ok(source);
+  await store.setTheme(source.id, { colors: { bg: '#101010' } });
+  // Not published yet: nobody can start from it.
+  assert.equal(await inspiredSource(db, 'inspired-src'), null);
+  assert.equal(await store.publish(source.id, 'user-1', null), 1);
+  const found = await inspiredSource(db, 'Inspired-Src');
+  assert.ok(found);
+  assert.equal(found.siteId, source.id);
+  assert.equal(found.handle, 'inspired-src');
+  assert.equal(found.name, 'Maya K');
+  assert.deepEqual(found.theme, { colors: { bg: '#101010' } });
+  assert.ok(found.home.blocks.length > 0);
+  // Only what's live: a draft change isn't read.
+  await store.setTheme(source.id, { colors: { bg: '#ffffff' } });
+  assert.deepEqual((await inspiredSource(db, 'inspired-src'))!.theme, {
+    colors: { bg: '#101010' },
+  });
+
+  // Two new pages in other workspaces, and one that's deleted later.
+  const made = [];
+  for (const [ws, handle] of [
+    ['ws-inspired-a', 'inspired-a'],
+    ['ws-inspired-b', 'inspired-b'],
+    ['ws-inspired-c', 'inspired-c'],
+  ]) {
+    const other = siteStore(db, { workspaceId: ws });
+    const page = await other.create(handle);
+    assert.ok(page);
+    await other.setInspiredBy(page.id, source.id);
+    made.push({ other, page });
+  }
+  assert.equal(await store.inspiredCount(source.id), 3);
+  await made[2].other.deleteSite(made[2].page.id);
+  assert.equal(await store.inspiredCount(source.id), 2);
+  // Set once: a second source doesn't replace the first.
+  await made[0].other.setInspiredBy(made[0].page.id, 'someone-else');
+  assert.equal(await store.inspiredCount(source.id), 2);
+  // Never itself, and only on the workspace's own page.
+  await store.setInspiredBy(source.id, source.id);
+  await made[1].other.setInspiredBy(source.id, made[1].page.id);
+  assert.equal(await made[1].other.inspiredCount(made[1].page.id), 0);
+  // Another workspace can't read the count.
+  assert.equal(await made[0].other.inspiredCount(source.id), 0);
+
+  // Offline, it can't be started from any more.
+  await store.setOffline(source.id, true);
+  assert.equal(await inspiredSource(db, 'inspired-src'), null);
+});
+
 test('a deleted site keeps its address and comes back as it was', async () => {
   const store = siteStore(db, { workspaceId: 'ws-delete' });
   const site = await store.create('delete-me', starterBlocks('Gone'));
@@ -862,4 +942,45 @@ test('a page’s arrangement saves per screen, goes out with a publish, and stay
   // Back to the grid's own arrangement.
   assert.equal(await store.saveLayout(home.id, 'desktop', null), true);
   assert.deepEqual(await store.layouts(home.id), {});
+});
+
+test('a new page keeps the affiliate who brought it, once (affiliate program)', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-referral' });
+  const page = await store.create('referral-page');
+  assert.ok(page);
+  const read = () =>
+    db
+      .prepare(
+        'SELECT referral_code AS code, referral_clicked_at AS at FROM sites WHERE id = ?1'
+      )
+      .bind(page.id)
+      .first<{ code: string | null; at: string | null }>();
+  assert.deepEqual(await read(), { code: null, at: null });
+  await store.setReferral(page.id, {
+    code: 'MAYA',
+    clickedAt: '2026-12-07T12:00:00.000Z',
+  });
+  assert.deepEqual(await read(), {
+    code: 'MAYA',
+    at: '2026-12-07T12:00:00.000Z',
+  });
+  // Set once: a later code doesn't replace it.
+  await store.setReferral(page.id, {
+    code: 'OTHER',
+    clickedAt: '2026-12-08T12:00:00.000Z',
+  });
+  assert.equal((await read())?.code, 'MAYA');
+  // Only on the workspace's own page.
+  const other = siteStore(db, { workspaceId: 'ws-referral-other' });
+  const theirs = await other.create('referral-other');
+  assert.ok(theirs);
+  await store.setReferral(theirs.id, {
+    code: 'MAYA',
+    clickedAt: '2026-12-07T12:00:00.000Z',
+  });
+  const row = await db
+    .prepare('SELECT referral_code AS code FROM sites WHERE id = ?1')
+    .bind(theirs.id)
+    .first<{ code: string | null }>();
+  assert.equal(row?.code, null);
 });

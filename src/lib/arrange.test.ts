@@ -10,6 +10,7 @@ import {
   readArrangement,
   samePlaces,
   settle,
+  tileSizes,
 } from './arrange.ts';
 
 const any: Limits = { minW: 1, maxW: 10, minH: 1, maxH: 20 };
@@ -146,4 +147,31 @@ test('a section added below another lands right under it, and the rest make room
     w: 6,
     h: 2,
   });
+});
+
+test('one-press sizes keep to what a section allows (#532)', () => {
+  // A computer's small tile is 2 columns, a phone's and a tablet's is 5.
+  assert.deepEqual(tileSizes('desktop', any), [
+    { size: 'small', w: 2, h: 3 },
+    { size: 'wide', w: 4, h: 3 },
+    { size: 'tall', w: 2, h: 6 },
+    { size: 'large', w: 4, h: 6 },
+  ]);
+  assert.deepEqual(
+    tileSizes('phone', any).map(({ w, h }) => [w, h]),
+    [
+      [5, 3],
+      [10, 3],
+      [5, 6],
+      [10, 6],
+    ]
+  );
+  // A section that can't be that narrow or that tall isn't offered it.
+  assert.deepEqual(
+    tileSizes('desktop', { minW: 3, maxW: 10, minH: 1, maxH: 4 }).map(
+      (one) => one.size
+    ),
+    ['wide']
+  );
+  assert.deepEqual(tileSizes('desktop', { ...any, minW: 5 }), []);
 });

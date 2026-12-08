@@ -4,7 +4,13 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { siteIdByHandle } from '@/lib/selling/switches';
 import { readShowcaseFor } from '@/lib/showcase';
-import { endShowcase, makeShowcase, shareShowcase } from '@/lib/showcase-store';
+import { bb } from '@/lib/buildbase';
+import {
+  endShowcase,
+  makeShowcase,
+  recentClaims,
+  shareShowcase,
+} from '@/lib/showcase-store';
 import { appUrl } from '@/lib/site';
 import { database } from '@/lib/sites';
 import { requireStaff } from '@/lib/staff-session';
@@ -63,4 +69,25 @@ export async function share(_previous: Shared | null, form: FormData) {
     link: `${appUrl}/showcase/${made.token}`,
     endsAt: made.endsAt,
   } satisfies Shared;
+}
+
+/**
+ * After a claim moved a page out (#567), the team's workspace it was made
+ * in stands empty: its owner on the team deletes it here. Refused unless
+ * that claim moved the page, and by Buildbase unless they own it.
+ */
+export async function deleteEmptyWorkspace(form: FormData) {
+  await requireStaff();
+  const id = String(form.get('claimId') ?? '');
+  const claim = (await recentClaims(await database(), 200)).find(
+    (one) => one.id === id && one.status === 'claimed'
+  );
+  if (!claim) done('not-changed');
+  try {
+    await bb.workspace.delete(claim.fromWorkspaceId);
+  } catch (error) {
+    console.error('Could not delete a claimed showcase’s old workspace', error);
+    done('not-owner');
+  }
+  done('emptied');
 }

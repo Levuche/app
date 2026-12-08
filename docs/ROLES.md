@@ -35,17 +35,24 @@ One matrix for every page; no per-page changes.
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---: | :---: | :----: | :----: | ------------------------------- |
 | Page     | Open the page, draft, preview, versions, traffic stats and their CSV; copy short links, QR and an existing private preview link                                       |   ✓   |   ✓   |   ✓    |   ✓    | membership                      |
 | Page     | Edit sections, design, brand, policies, short links, sharing, search, tag links, more pages; add a selling section to the draft; ask the team to look again           |   ✓   |   ✓   |   ✓    |        | `app:site:edit`                 |
+| Page     | Show or hide the "Get your own page" badge (#8), once the page holds the no-badge add-on; applies at once                                                             |   ✓   |   ✓   |   ✓    |        | `app:site:edit` and the add-on  |
 | Page     | Publish, roll back, schedule a publish, private preview link on, renew, off                                                                                           |   ✓   |   ✓   |   ✓    |        | `app:site:publish`              |
 | Page     | Fonts for headings and words, a text size, a font file uploaded (Design tab, Style, agents' `set_design` and `upload_font`)                                           |   ✓   |   ✓   |   ✓    |        | `app:site:edit`                 |
 | Page     | Use an example page: replace the home page with it, take its look only, or add its sections (overview's Ideas for your page, #581)                                    |   ✓   |   ✓   |   ✓    |        | `app:site:edit`                 |
 | Page     | Arrange a page's sections on a screen (the editor's Arrange, agents' `arrange_sections`); read the arrangement (`get_page`: anyone who may see the draft)             |   ✓   |   ✓   |   ✓    |        | `app:site:edit`                 |
 | Page     | Open an uploaded font file at `/fonts/<id>`: public, with an unguessable address, as live pages load it                                                               |   ✓   |   ✓   |   ✓    |   ✓    | none (public, as pictures)      |
 | Page     | Open a showcase page at one of its share links (`/showcase/<token>`, #565): anyone with a link under 24 hours old, signed in or not                                   |   ✓   |   ✓   |   ✓    |   ✓    | none (public, the token)        |
+| Page     | Claim a showcase page (`/claim`, #566): any signed-in person with a working share link; they pay the page fee and the page moves into their own workspace             |   ✓   |   ✓   |   ✓    |   ✓    | none (signed in + token)        |
+| Page     | Remove a showcase page for good (`/api/showcase/remove`, #569): anyone with a working share link, signed in or not                                                    |   ✓   |   ✓   |   ✓    |   ✓    | none (public, the token)        |
+| Page     | Open the "Inspired by @handle" screen (`/new?like=<handle>`, #8): anyone, signed in or not; it shows only what the live page already shows                            |   ✓   |   ✓   |   ✓    |   ✓    | none (public, live pages only)  |
+| Page     | Start a new page with a live page's look (`like=`): any signed-in person, as Make a page; only its colours, fonts and style, never its words or pictures              |   ✓   |   ✓   |   ✓    |   ✓    | none (signed in)                |
+| Page     | See how many new pages came from this page's badge, as a number only: never which pages or who made them                                                              |   ✓   |   ✓   |   ✓    |   ✓    | membership                      |
+| Page     | Record which affiliate brought a new page (Make a page sends the code its browser kept from a `?ref=` link): set once, never shown to anyone in the app               |   ✓   |   ✓   |   ✓    |   ✓    | none (signed in, own new page)  |
 | Page     | Name and picture                                                                                                                                                      |   ✓   |   ✓   |        |        | `workspace:settings:edit`       |
 | Page     | Address, own domain, take down and put back, read-only API keys                                                                                                       |   ✓   |   ✓   |        |        | `app:site:manage`               |
 | Page     | Delete, bring back                                                                                                                                                    |   ✓   |       |        |        | owner (`isOwner`)               |
-| Money    | See whether the page and packs are bought                                                                                                                             |   ✓   |   ✓   |   ✓    |   ✓    | membership                      |
-| Money    | Buy the page or packs, agree to Levuche's terms                                                                                                                       |   ✓   |   ✓   |        |        | `workspace:billing:manage`      |
+| Money    | See whether the page, packs and no-badge add-on are bought                                                                                                            |   ✓   |   ✓   |   ✓    |   ✓    | membership                      |
+| Money    | Buy the page, packs or the no-badge add-on, buy or renew the own-domain year, agree to Levuche's terms                                                                |   ✓   |   ✓   |        |        | `workspace:billing:manage`      |
 | Money    | Receipts                                                                                                                                                              |   ✓   |   ✓   |        |        | `workspace:billing:view`        |
 | Selling  | Connect the Stripe account that gets paid, accept Seller terms                                                                                                        |   ✓   |       |        |        | owner (`isOwner`)               |
 | Selling  | See what buyers see: a selling section's buyer journey and what each sale leaves the page, before it goes on sale                                                     |   ✓   |   ✓   |        |        | `workspace:selling:manage`      |
@@ -54,11 +61,12 @@ One matrix for every page; no per-page changes.
 | Selling  | Open a live page's buy page at `/buy/<section id>` and press to pay: public, like the live page; it only sells what the owner or an admin put on sale                 |   ✓   |   ✓   |   ✓    |   ✓    | none (public, as the live page) |
 | Selling  | Open an order page at `/order` with the link Buildbase sent after paying or in the receipt, and download its files: public to whoever holds that link, like a receipt |   ✓   |   ✓   |   ✓    |   ✓    | none (the order's token)        |
 | Audience | See the inbox, subscribers and form answers                                                                                                                           |   ✓   |   ✓   |        |        | `app:audience:view`             |
-| Audience | Export, email subscribers, send sign-ups on, send form answers to a webhook                                                                                           |   ✓   |   ✓   |        |        | `app:audience:manage`           |
+| Audience | Export (CSV), delete, email subscribers, send sign-ups on, send form answers to a webhook                                                                             |   ✓   |   ✓   |        |        | `app:audience:manage`           |
 | Team     | See names and roles                                                                                                                                                   |   ✓   |   ✓   |   ✓    |   ✓    | `workspace:members:view`        |
 | Team     | See emails and pending invitations                                                                                                                                    |   ✓   |   ✓   |        |        | `workspace:members:invite`      |
 | Team     | Invite any role, resend, withdraw, change roles, remove anyone but the owner                                                                                          |   ✓   |   ✓   |        |        | `workspace:members:*`           |
 | Team     | Leave the page                                                                                                                                                        |       |   ✓   |   ✓    |   ✓    | membership, not the owner       |
+| Agents   | Make a showcase and get its share link through an agent (`make_showcase`, `share_showcase_link`): the Levuche team only, on a page on their own team                  |       |       |        |        | none (Levuche team: isStaff)    |
 | Agents   | Connect an AI agent: it works with its person's role, never more; buying always asks                                                                                  |   ✓   |   ✓   |   ✓    |   ✓    | the person's permissions        |
 
 A **showcase page** (#565, [SITES.md](SITES.md#showcase-pages)) is one the
@@ -67,17 +75,24 @@ nobody publishes it or turns on its private preview link, whatever their
 role: the server and agents refuse. Making a page a showcase, sharing it
 and making it ordinary again aren't page actions: only the Levuche team
 does them, on `/staff/showcases`, checked by `requireStaff` on every
-action (the `STAFF_USER_IDS` list; the plan is that the team is the
+action (the `STAFF_USER_IDS` list, or a verified email at a
+`STAFF_EMAIL_DOMAINS` domain; the plan is that the team is the
 Buildbase console's owners and admins, #577). Everyone else gets "not
-found" there.
+found" there. Claiming and removing are the exceptions, because they belong
+to the person it was made for: anyone holding a working share link may
+claim it (signed in, paying the fee) or remove it. Once claimed, the page is
+in the claimer's own workspace, where they're the owner and the team has no
+role.
 
 Notices follow the same lines (#443): money and audience notices go to the
 owner and admins only. Every such email reads its people with one helper,
 `noticeRecipients` (`src/lib/notice-recipients.ts`): the owner, then each
 admin, from Buildbase's members and roles when it's sent and never stored,
 so a removed admin gets the next one no more, and an editor or viewer never
-does. Today that's a form's, contact form's or sign-up's answer and a page
-taken offline over its payment. The email that someone left the team goes
+does. Today that's a form's, contact form's or sign-up's answer, a page
+taken offline over its payment, and the own-domain reminders: 30 and 7
+days before a domain's paid year ends and on the day it ends (#590,
+`src/lib/domain-reminders.ts`). The email that someone left the team goes
 to the owner alone (#441).
 
 Form answers (C7) are audience, and so is what a Contact form or a
@@ -85,7 +100,11 @@ Newsletter sign-up takes (#513), which is kept and shown as answers: the Answers
 one line saying who can, `list_form_answers` refuses them, and a form's
 webhook is set or changed only with `app:audience:manage` (editors build
 the form and its questions with `app:site:edit`). Each answer's email goes
-to the page's admins.
+to the page's admins. On the Answers tab, searching, filtering by section
+or day and paging are `app:audience:view`; **Download CSV** (the route
+`/api/sites/<id>/answers`, 403 `not_allowed` otherwise) and deleting
+answers are `app:audience:manage`. Both are owner and admins today, so
+everyone who sees the list may export and delete it.
 
 ## How the code checks
 

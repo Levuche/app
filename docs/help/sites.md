@@ -35,7 +35,9 @@ blank one. Pick how under **Start with**:
 - **A copy of the example**: your page opens looking just like it, with
   its sections, its theme and its sample words, links and pictures. Your
   page's name goes in the header. The rest is made up, so change it to your
-  own before you publish.
+  own before you publish. An example that is a page of tiles keeps each
+  tile where it sits, on a phone, a tablet and a computer; move them in
+  **Arrange**.
 - **Its look only**: the example's colours, fonts and background, with the
   usual first sections, empty for you to fill in.
 
@@ -182,6 +184,31 @@ Under **More** in **Settings**:
 - **Search engines**: choose **Hide from search** to ask search engines like
   Google not to list your page. Anyone with your link can still open it, and
   a page already listed can take a while to drop out of search results.
+
+## The "Get your own page" badge
+
+Your live page shows a small **Get your own page** button in its
+bottom-left corner, so visitors who like your page can make one of their
+own. It opens in a new tab, so your page stays open for them. **Made with Levuche** stays in your footer either way.
+
+To hide the badge, buy the yearly extra for your page:
+
+1. Choose **Settings**, then **Footer**.
+2. Under **"Get your own page" badge**, choose **Hide the badge for** and
+   pay on the checkout page. Only the owner and admins can buy it.
+3. Back in **Footer**, untick **Show the badge on my page** and choose
+   **Save**. The badge goes at once, with no publish. Editors can switch it
+   too, once the page has the extra.
+
+Under the badge's setting, **Footer** also counts how many new pages
+have come from your badge. Visitors who press it see your page's name and
+how it looks on a phone, and can start their own page with your colours,
+fonts and style. Only your look goes across: never your words, photos or
+links. You see a number only, never who made the pages.
+
+Settings shows when the extra's year ends. Choose **Renew for another year**
+any time before then: the new year starts when the current one ends. If it
+isn't renewed, the badge comes back.
 
 ## Take your page down
 

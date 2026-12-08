@@ -29,6 +29,7 @@ import {
   SITE_LOOKS,
   SITE_TEXT_SIZES,
   type BackgroundLayer,
+  type GridRows,
   type SiteLookName,
   type SiteTextSize,
 } from '@levuche/ui';
@@ -38,11 +39,13 @@ import {
   DESIGN_ENTRANCES,
   DESIGN_FONTS,
   DESIGN_HOVERS,
+  DESIGN_ROWS,
   DESIGN_SCHEMES,
   designBodyFont,
   designColors,
   designEntrance,
   designHover,
+  designRows,
   designFont,
   designLayers,
   designFontChoices,
@@ -83,6 +86,7 @@ import {
   withHighlightColor,
   withHighlightFont,
   withHover,
+  withRows,
   withLook,
   withLookColors,
   withPageBackground,
@@ -118,7 +122,11 @@ import {
   readArrangement,
   settle,
 } from '../arrange.ts';
-import { PAGE_FRAMES, type PageFrame } from '../page-layout.ts';
+import {
+  DESKTOP_PAGE_WIDTH,
+  PAGE_FRAMES,
+  type PageFrame,
+} from '../page-layout.ts';
 import {
   barColorHex,
   cleanShareText,
@@ -219,6 +227,7 @@ const CHOICES = {
     shows: hint,
   })),
   hovers: DESIGN_HOVERS.map(({ id, hint }) => ({ hover: id, shows: hint })),
+  rows: DESIGN_ROWS.map(({ id, hint }) => ({ rows: id, shows: hint })),
   custom_css: {
     max_length: MAX_SITE_CSS,
     shows:
@@ -302,6 +311,7 @@ function designAnswer(design: PageDesign) {
       : {}),
     entrance: designEntrance(design),
     hover: designHover(design),
+    rows: designRows(design),
     custom_css: design.customCss ?? null,
   };
 }
@@ -539,6 +549,12 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         description:
           'What links and linked cards do under the pointer and on tap: lift, tint, zoom (the picture grows), glow or none. A section’s look hover wins over it.',
       },
+      rows: {
+        type: 'string',
+        enum: ids(DESIGN_ROWS),
+        description:
+          'How the rows of a page with the beside layout are sized: auto (each row fits what is in it) or even (every row the same height, for a page of tiles: with arrange_sections, a section 2 columns wide and 3 rows tall is a square on a computer, 5 columns wide on a phone or tablet). Stays across looks.',
+      },
       custom_css: {
         type: ['string', 'null'],
         maxLength: MAX_SITE_CSS,
@@ -584,6 +600,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'button_corners',
       'entrance',
       'hover',
+      'rows',
       'custom_css',
     ]);
     const site = await openDraft(ctx, sent.site_id);
@@ -675,6 +692,10 @@ export const setDesign = defineMcpTool<never, AgentContext>({
     check(
       !has('hover') || oneOf(ids(DESIGN_HOVERS), sent.hover),
       'hover is lift, tint, zoom, glow or none.'
+    );
+    check(
+      !has('rows') || oneOf(ids(DESIGN_ROWS), sent.rows),
+      'rows is auto or even.'
     );
     // Custom style (C19): refused, line by line, unless ui draws it as
     // written, so nothing half-kept reaches the page.
@@ -883,6 +904,8 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         sent.hover as (typeof DESIGN_HOVERS)[number]['id']
       );
 
+    if (has('rows')) design = withRows(design, sent.rows as GridRows);
+
     if (has('custom_css')) design = withCustomCss(design, sent.custom_css);
 
     // A colour for words set apart that the new page colours made hard to
@@ -911,6 +934,12 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       ...(unreadHighlight
         ? {
             note: `Words set apart went back to their own colour: ${unreadHighlight} no longer reads on the new page colours. Send highlight_colour again with a shade that does.`,
+          }
+        : {}),
+      // A page this narrow never shows a computer's arrangement (#534).
+      ...(saved.width !== undefined && saved.width < DESKTOP_PAGE_WIDTH
+        ? {
+            width_note: `At ${saved.width} px wide the page never reaches a computer’s layout (${DESKTOP_PAGE_WIDTH} px): visitors on a computer see the tablet arrangement, so arrange_sections for desktop won’t show. Arrange for tablet, or set page_width to ${DESKTOP_PAGE_WIDTH} or more.`,
           }
         : {}),
       next: 'Saved in the draft. Call publish_site when the page is ready, so the creator can publish it.',
@@ -1115,7 +1144,7 @@ export const arrangeSections = defineMcpTool<never, AgentContext>({
   name: 'arrange_sections',
   title: 'Arrange a page’s sections on one screen',
   description:
-    'Places a page’s sections on its grid for one screen (phone, tablet or desktop), as the creator does with Arrange in the editor. The grid has 10 columns; each place is a section_id from get_page with x (first column, 0 to 9), y (first row, from 0), w (columns wide, x + w at most 10) and h (rows tall). Rows grow to fit what is in them, so h is a share of height, not a fixed size. Each screen keeps its own arrangement. A section left out is put after the others; one that is too narrow or too wide for its kind is resized, sections that would overlap move down, and gaps close upwards: the answer gives the arrangement as saved and changed lists the sections that moved or were resized. Send places null to go back to the starting arrangement. Only pages with the beside layout (set_page_layout) show an arrangement. Leave path out for the home page. Saved in the draft; the creator publishes.',
+    'Places a page’s sections on its grid for one screen (phone, tablet or desktop), as the creator does with Arrange in the editor. The grid has 10 columns; each place is a section_id from get_page with x (first column, 0 to 9), y (first row, from 0), w (columns wide, x + w at most 10) and h (rows tall). Rows grow to fit what is in them, so h is a share of height, not a fixed size. Each screen keeps its own arrangement. A section left out is put after the others; one that is too narrow or too wide for its kind is resized, sections that would overlap move down, and gaps close upwards: the answer gives the arrangement as saved and changed lists the sections that moved or were resized. Send places null to go back to the starting arrangement. For a profile on top with a grid under it, place the profile first in the middle (on desktop x 3, w 4; on tablet x 1, w 8) and the rest below it: a profile placed away from the sides scrolls with the page. Only pages with the beside layout (set_page_layout) show an arrangement. Leave path out for the home page. Saved in the draft; the creator publishes.',
   inputSchema: {
     type: 'object',
     properties: {

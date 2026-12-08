@@ -26,6 +26,7 @@ import {
   socialProfileHref,
   type SocialPlatform,
   type SettingField,
+  withItemLayout,
 } from '@levuche/ui';
 import { cleanLink } from './clean-link.ts';
 import { cssScope, fitsStyle, styleProblems } from './custom-style.ts';
@@ -491,10 +492,11 @@ export const MAX_PROPS_LENGTH = 20_000;
  */
 export function savedProps(
   type: string,
-  props: unknown
+  given: unknown
 ): Record<string, unknown> | null {
   const panel = blockPanel(type);
-  if (!panel || !isRecord(props)) return null;
+  if (!panel || !isRecord(given)) return null;
+  const props = withItemLayout(type, given);
   const names = new Set([
     ...[...panel.settings, ...panel.look].map((f) => f.name),
     ...(sellsProducts(type) ? APP_OWNED_SETTINGS : []),
@@ -529,6 +531,23 @@ export function keepAppOwned(
     else kept[name] = stored[name];
   }
   return kept;
+}
+
+/**
+ * Sections as saved, with a retired `columns` setting (testimonials,
+ * picture grid, reels, product grid, top picks) read as the same item
+ * layout (ui's `withItemLayout`), so the editor shows what the page draws.
+ * readyProps and savedProps do the same, so a page saved before ui's item
+ * layouts draws as it did and keeps its grid when next saved.
+ */
+export function withSavedLayouts<T extends { type: string; props: unknown }>(
+  blocks: readonly T[]
+): T[] {
+  return blocks.map((block) =>
+    isRecord(block.props)
+      ? { ...block, props: withItemLayout(block.type, block.props) }
+      : block
+  );
 }
 
 /** Why savedProps refused a block's settings, for the editor to say. */
@@ -827,7 +846,7 @@ export function readyProps(type: string, props: unknown): ReadyBlock {
   if (!panel) return { props: {}, missing: ['A section Levuche knows'] };
   const value = withStoresFromLinks(
     type,
-    withOpenQuestion(type, isRecord(props) ? props : {})
+    withOpenQuestion(type, withItemLayout(type, isRecord(props) ? props : {}))
   );
   const shown = readFields(panel.settings, value);
   const look = readFields(panel.look, value);

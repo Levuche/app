@@ -9,7 +9,9 @@ const { EXAMPLES, exampleIssues, exampleTheme } = await import('@levuche/ui');
 const {
   SAMPLE_PICTURES_ORIGIN,
   blockName,
+  exampleArrangement,
   exampleCopy,
+  exampleCopyTheme,
   exampleFrom,
   exampleLook,
   exampleStartFrom,
@@ -54,7 +56,8 @@ test('an example starts as a copy of it: sections, sample words, pictures and lo
     );
     assert.equal(start.blocks[0].props.name, 'Sam Rivera');
     assert.ok(start.theme?.colors?.accent, example.slug);
-    assert.equal(start.frame, 'column');
+    assert.equal(start.frame, example.grid ? 'beside' : 'column');
+    assert.equal(start.copied, example);
     assert.deepEqual(exampleIssues({ blocks: start.blocks }), [], example.slug);
     // Every other setting is the example's own, pictures from levuche.com.
     start.blocks.forEach((block, index) => {
@@ -138,4 +141,40 @@ test('a copy keeps the page’s own header name, or the example’s without one'
 test('a block is named in plain words', () => {
   assert.equal(blockName('creator-header'), 'Creator header');
   assert.equal(blockName('faq-list'), 'FAQ list');
+});
+
+test('a page of tiles is copied with its arrangement and even rows (#536)', () => {
+  const tiles = EXAMPLES.filter((example) => example.grid);
+  assert.equal(tiles.length, 20);
+  for (const example of tiles) {
+    const start = siteStart('Sam Rivera', example);
+    assert.equal((start.theme as { rows?: string }).rows, 'even', example.slug);
+    assert.equal(exampleCopyTheme(example).rows, 'even');
+    const blocks = start.blocks.map((block, at) => ({
+      id: `b${at}`,
+      ...block,
+    }));
+    const arranged = exampleArrangement(example, blocks);
+    assert.ok(arranged, example.slug);
+    for (const screen of ['phone', 'tablet', 'desktop'] as const) {
+      // Every section keeps the place levuche.com draws it at: the grid's
+      // places already fit each kind's limits and don't overlap.
+      assert.deepEqual(
+        [...arranged[screen]].sort((a, b) =>
+          a.i.localeCompare(b.i, 'en', { numeric: true })
+        ),
+        example.grid![screen].map((place, at) => ({ i: `b${at}`, ...place })),
+        `${example.slug} ${screen}`
+      );
+    }
+    // Sections that aren't the example's, one for one, get no arrangement.
+    assert.equal(exampleArrangement(example, blocks.slice(1)), undefined);
+  }
+});
+
+test('an example without a grid has no arrangement and keeps auto rows', () => {
+  const plain = EXAMPLES.find((example) => !example.grid)!;
+  assert.equal(exampleArrangement(plain, []), undefined);
+  assert.equal(exampleCopyTheme(plain).rows, undefined);
+  assert.equal(siteStart('Sam', plain).frame, 'column');
 });

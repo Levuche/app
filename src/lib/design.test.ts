@@ -23,6 +23,8 @@ const {
   readableOn,
   withAccent,
   withBackground,
+  withRows,
+  designRows,
   withFont,
   withGlowCorner,
   withLook,
@@ -918,4 +920,14 @@ test('removing an uploaded font puts what used it back', () => {
   const one = withoutOwnFont(two, INTER_ITALIC.src);
   assert.equal(designBodyFont(one), 'Inter');
   assert.equal(designHeadingFont(one), 'Inter');
+});
+
+test('even rows are kept, stay across looks and reach the page', () => {
+  assert.equal(designRows(readDesign({})), 'auto');
+  assert.equal(readDesign({ rows: 'wide' }).rows, undefined);
+  const even = withRows(readDesign({ look: 'clean' }), 'even');
+  assert.equal(readDesign(even).rows, 'even');
+  assert.equal(withLook(even, 'night').rows, 'even');
+  assert.equal(designTheme(even).rows, 'even');
+  assert.equal(withRows(even, 'auto').rows, undefined);
 });

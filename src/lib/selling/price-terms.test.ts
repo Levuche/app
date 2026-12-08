@@ -84,8 +84,8 @@ test('the buy page’s amount box has the least, most and suggested amount', () 
   assert.deepEqual(buyAmount(card), {
     currencyLabel: 'USD',
     decimals: 2,
-    minimumText: '$5.00',
-    maximumText: '$50.00',
+    minimumText: '$5',
+    maximumText: '$50',
     suggested: '9.00',
   });
   // What the buyer typed comes back as they typed it.
@@ -94,7 +94,7 @@ test('the buy page’s amount box has the least, most and suggested amount', () 
   assert.deepEqual(buyAmount({ ...card, maximum: null, suggested: null }), {
     currencyLabel: 'USD',
     decimals: 2,
-    minimumText: '$5.00',
+    minimumText: '$5',
     suggested: '5.00',
   });
   // Yen has no decimals.
@@ -156,10 +156,10 @@ test('the card keeps the terms and a lower-case currency', () => {
 });
 
 test('a price in words', () => {
-  assert.equal(priceWords({ amount: 1200, currency: 'usd' }, WORDS), '$12.00');
+  assert.equal(priceWords({ amount: 1200, currency: 'usd' }, WORDS), '$12');
   assert.equal(
     priceWords({ ...priceTerms(PWYW, true)!, currency: 'usd' }, WORDS),
-    'PWYW from $5.00'
+    'PWYW from $5'
   );
   assert.equal(priceWords(null, WORDS), '');
 });
