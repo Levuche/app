@@ -3,11 +3,15 @@
 import {
   BlockFrame,
   EditMode,
+  GRID_BREAKPOINTS,
+  limitsFor,
   OUTSIDE_SERVICES,
   PreviewMode,
   schemeTheme,
   SOCIAL_PLATFORM_INFO,
+  type BlockArrangeDrag,
   type BlockDropPlace,
+  type BlockNudge,
   type EditChange,
   type EditPick,
   type PageLayouts,
@@ -59,7 +63,16 @@ import type { ShareLinkRead } from '@/lib/share-link-read';
 import { sizeBucket } from '@/lib/editor-events';
 import { buttonClasses } from '@/lib/button';
 import type { Block } from '@/lib/db';
-import { ARRANGE_SCREENS, type ArrangeScreen, type Place } from '@/lib/arrange';
+import {
+  ARRANGE_SCREENS,
+  nudge,
+  placeSection,
+  placeWords,
+  samePlaces,
+  tileSizes,
+  type ArrangeScreen,
+  type Place,
+} from '@/lib/arrange';
 import { designTheme, type DesignVersion, type PageDesign } from '@/lib/design';
 import { pathsUp, readAt, setAt } from '@/lib/edit-paths';
 import { firstSteps } from '@/lib/first-steps';
@@ -109,7 +122,12 @@ import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
 import { SectionPicker } from './section-picker';
 import { sectionHint } from '@/lib/arrange-hint';
-import { type AddedSection, ArrangeBoard, placeAdded } from './arrange-board';
+import {
+  type AddedSection,
+  ArrangeBoard,
+  placeAdded,
+  placesOn,
+} from './arrange-board';
 import { SectionSettings } from './section-settings';
 import { DesignPanel } from './design-panel';
 import { fontUploader } from './font-uploader';
@@ -134,7 +152,30 @@ const FRAME_LABELS = {
   add: 'Add a section below',
   settings: 'Edit',
   delete: 'Remove',
+  place: 'Drag to move on the page',
+  resize: 'Drag to resize',
+  sizes: 'Size',
 };
+
+/** The one-press sizes' names on a section's frame (#532, #551). */
+const SIZE_NAMES = {
+  small: 'Small',
+  wide: 'Wide',
+  tall: 'Tall',
+  large: 'Large',
+} as const;
+
+/**
+ * The screen the page's grid is drawn for at `width` px: the grid picks by
+ * its own width (ui's GRID_BREAKPOINTS, in rem), not by the preview's
+ * screen button, so a "Computer" preview squeezed under 896 px shows, and
+ * must arrange, the tablet's places.
+ */
+function gridScreenAt(width: number): ArrangeScreen {
+  if (width >= GRID_BREAKPOINTS.desktop * 16) return 'desktop';
+  if (width >= GRID_BREAKPOINTS.tablet * 16) return 'tablet';
+  return 'phone';
+}
 
 type SaveState =
   { kind: 'saved' } | { kind: 'saving' } | { kind: 'error'; message: string };
@@ -325,6 +366,28 @@ export function PageEditor({
       saveLayout(workspaceId, pageId, on, places, seen ?? null)
   );
   const [arranging, setArranging] = useState(false);
+  /**
+   * Arranging on the page itself (#551): the screen the preview's grid is
+   * drawn for, the arrangement a drag began from, the one being dragged
+   * (drawn, not yet saved) and what was last done, for screen readers.
+   */
+  const previewBox = useRef<HTMLDivElement>(null);
+  const [gridScreen, setGridScreen] = useState<ArrangeScreen>('desktop');
+  const dragFrom = useRef<Place[] | null>(null);
+  const [dragging, setDragging] = useState<Place[] | null>(null);
+  const [placeSaid, setPlaceSaid] = useState('');
+  useEffect(() => {
+    const box = previewBox.current;
+    if (!box) return;
+    const read = () => {
+      const grid = box.querySelector('[data-site-grid]');
+      if (grid) setGridScreen(gridScreenAt(grid.getBoundingClientRect().width));
+    };
+    read();
+    const watch = new ResizeObserver(read);
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, []);
   /** Sections added below another one, still to be put under it on each arranged screen. */
   const added = useRef(new Map<string, AddedSection>());
   const [save, setSave] = useState<SaveState>({ kind: 'saved' });
@@ -1082,10 +1145,94 @@ export function PageEditor({
   // Each block in the frame that gives it its buttons on the page. The
   // blocks themselves have none: the frame only reports what was pressed,
   // and the functions above change the page and save it.
+  // On a page with the profile beside the rest, the same frame also places
+  // and resizes its section on the grid, where it is and with its own
+  // content (#551): no separate screen. It changes the arrangement of the
+  // screen the preview is showing; each screen keeps its own.
+  const arrangeHere = !readOnly && frame === 'beside';
+  const placesNow = arrangeHere
+    ? placesOn(
+        drawn.map(({ id, kind, side, size }) => ({
+          id,
+          kind,
+          side,
+          size,
+          name: '',
+        })),
+        layouts,
+        gridScreen
+      )
+    : [];
+  const placed = (id: string, name: string, next: Place[]) => {
+    if (samePlaces(next, placesNow)) return;
+    changeLayout(gridScreen, next);
+    const place = next.find((item) => item.i === id);
+    if (place) setPlaceSaid(placeWords(name, place));
+  };
   const preview = drawn.map((shown) => {
     const i = blocks.findIndex((b) => b.id === shown.id);
     const block = blocks[i];
     const name = blockPanel(block.type)?.label ?? block.type;
+    const limits = limitsFor(shown.kind, gridScreen, shown.size);
+    const here = placesNow.find((place) => place.i === block.id);
+    const arrange =
+      arrangeHere && here
+        ? {
+            sizes: tileSizes(gridScreen, limits).map((one) => ({
+              id: one.size,
+              label: SIZE_NAMES[one.size],
+              pressed: here.w === one.w && here.h === one.h,
+            })),
+            onSize: (size: string) => {
+              const one = tileSizes(gridScreen, limits).find(
+                (item) => item.size === size
+              );
+              if (one)
+                placed(
+                  block.id,
+                  name,
+                  placeSection(
+                    placesNow,
+                    block.id,
+                    { w: one.w, h: one.h },
+                    limits
+                  )
+                );
+            },
+            onNudge: (how: BlockNudge) =>
+              placed(block.id, name, nudge(placesNow, block.id, how, limits)),
+            onArrange: (drag: BlockArrangeDrag) => {
+              if (drag.phase === 'start') {
+                dragFrom.current = placesNow;
+                return;
+              }
+              const from = dragFrom.current;
+              const item = from?.find((place) => place.i === block.id);
+              if (!from || !item) return;
+              const next = placeSection(
+                from,
+                block.id,
+                drag.how === 'move'
+                  ? { x: item.x + Math.round(drag.cols), y: item.y + drag.rows }
+                  : {
+                      w: item.w + Math.round(drag.cols),
+                      h: item.h + Math.round(drag.rows),
+                    },
+                limits
+              );
+              if (drag.phase === 'move') {
+                setDragging(samePlaces(next, from) ? null : next);
+                return;
+              }
+              dragFrom.current = null;
+              setDragging(null);
+              if (samePlaces(next, from)) return;
+              changeLayout(gridScreen, next);
+              const place = next.find((one) => one.i === block.id);
+              if (place) setPlaceSaid(placeWords(name, place));
+            },
+          }
+        : {};
     return {
       ...shown,
       children: (
@@ -1107,6 +1254,7 @@ export function PageEditor({
                 onSettings: () => showSettings(block.id),
                 onDelete: () => void removeSection(block.id),
                 onAdd: () => openAdd(block.id),
+                ...arrange,
               })}
         >
           {shown.children}
@@ -1528,9 +1676,15 @@ export function PageEditor({
               })}
             </div>
           </div>
+          {/* Where a section went when it was moved or resized on the page. */}
+          <p role="status" className="sr-only" data-place-said>
+            {placeSaid}
+          </p>
           <div className="bg-lv-surface border-lv-border rounded-card border-2 p-2 sm:p-4">
             <div
+              ref={previewBox}
               data-preview-screen={screen}
+              data-grid-screen={arrangeHere ? gridScreen : undefined}
               className="bg-lv-bg rounded-card mx-auto w-full overflow-x-auto text-base shadow-sm transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
               style={{ maxWidth: SCREENS[screen].width }}
             >
@@ -1582,7 +1736,11 @@ export function PageEditor({
                     blocks={preview}
                     frame={frame}
                     theme={theme}
-                    layouts={layouts}
+                    layouts={
+                      dragging
+                        ? { ...layouts, [gridScreen]: dragging }
+                        : layouts
+                    }
                     preview
                   />
                 </EditMode>
