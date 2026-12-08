@@ -184,9 +184,10 @@ export function readOrderView(body: unknown): OrderView | null {
 
 /**
  * Why a download wasn't given, said on the order page (#357): every
- * download of the file used, or the order no longer gives it.
+ * download of the file used, the order no longer gives it, or Buildbase
+ * gave no invoice.
  */
-export type FileNote = 'used-up' | 'gone';
+export type FileNote = 'used-up' | 'gone' | 'no-invoice';
 
 /** The address of one file's download on the order page, a path. */
 export function orderFilePath(
@@ -202,6 +203,21 @@ export function orderFilePath(
   });
   return `${orderPath}/file?${query}`;
 }
+
+/** The address of the order's invoice on the order page, a path. */
+export function orderInvoicePath(orderPath: string, link: OrderLink) {
+  const query = new URLSearchParams({ order: link.orderId, token: link.token });
+  return `${orderPath}/invoice?${query}`;
+}
+
+/**
+ * Whether the order page offers the invoice (#357): an order that was paid
+ * and isn't refunded in full. Buildbase issues it on the first download.
+ */
+export const hasInvoice = (order: Pick<OrderView, 'standing'>) =>
+  order.standing === 'paid' ||
+  order.standing === 'partly-refunded' ||
+  order.standing === 'disputed';
 
 /** The grant and file a download address asks for; null if not one. */
 export function orderFileOf(url: URL) {

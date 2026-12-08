@@ -297,13 +297,21 @@ in the page's look, from its live version).
   makes no downloads call). Buildbase's `DOWNLOAD_LIMIT_REACHED` (403)
   draws the order page with `fileNote` `used-up` (403), `FILE_NOT_FOUND`
   with `gone` (410), words `order.file`; any other refusal is no order.
+- `/order/invoice?order=&token=` (#357) has the same guard and count, then
+  reads the order and, when `hasInvoice` (paid, partly refunded or
+  disputed), Buildbase's invoice (storefront.orders.invoicePdf.list,
+  `x-order-token`). Only a body that opens `%PDF-` and is under 2 MB is
+  passed on: 200 `application/pdf`, `Content-Disposition: attachment`.
+  Anything else draws the order page with `fileNote` `no-invoice` (404).
+  The order page links it under the order as "Download the invoice"
+  (`orderInvoicePath`); the render takes `/file` or `/invoice` off the
+  path, so the links on a page drawn there still point at `/order`.
 - The stand-in answers the guest downloads route and the invoice
   (`GET /api/v1/guest/:orgId/orders/:id/invoice.pdf` with `x-order-token`,
   storefront.orders.invoicePdf.list): a made-up PDF for a paid order, which
   issues `invoice` ({ number, issuedAt }) on the order the first time; an
   unpaid order, a wrong token or another org's order is 404. Both are in
-  `src/lib/selling/contract.ts` and covered by `stand-in.test.ts`. The
-  order page doesn't link the invoice yet.
+  `src/lib/selling/contract.ts` and covered by `stand-in.test.ts`.
 - `levuche.page/order` (and the dev host's `/order`, which is why `order`
   and `orders` are reserved handles) reads the order and 303s to the
   `/order` of the page that put its item on sale (`sale_confirmations` in

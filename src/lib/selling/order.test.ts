@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   orderFileOf,
+  hasInvoice,
   orderFilePath,
+  orderInvoicePath,
   orderLinkOf,
   readOrderView,
   standingOf,
@@ -169,4 +171,17 @@ test('a download address carries the order, its token, the grant and the file', 
   assert.deepEqual(orderLinkOf(url), { orderId: ORDER, token: TOKEN });
   assert.deepEqual(orderFileOf(url), { grantId: GRANT, fileId: FILE });
   assert.equal(orderFileOf(new URL('https://x/order/file?grant=1')), null);
+});
+
+test('the invoice is at the order page’s /invoice, for a paid order not refunded in full (#357)', () => {
+  const url = new URL(
+    orderInvoicePath('/order', { orderId: ORDER, token: TOKEN }),
+    'https://x'
+  );
+  assert.equal(url.pathname, '/order/invoice');
+  assert.deepEqual(orderLinkOf(url), { orderId: ORDER, token: TOKEN });
+  for (const standing of ['paid', 'partly-refunded', 'disputed'] as const)
+    assert.equal(hasInvoice({ standing }), true, standing);
+  for (const standing of ['confirming', 'refunded', 'not-completed'] as const)
+    assert.equal(hasInvoice({ standing }), false, standing);
 });

@@ -2527,6 +2527,8 @@ function standInOrders(workspaceId: string) {
       ],
     }),
     download: 'https://bb.test/api/v1/downloads/org1?t=five-minutes',
+    /** The invoice Buildbase gives, or null for none. MADE UP. */
+    invoice: '%PDF-1.4\n%%EOF\n' as string | null,
     /** Buildbase's refusal of a download, when set. */
     refusal: null as null | { status: number; code: string },
   };
@@ -2545,6 +2547,13 @@ function standInOrders(workspaceId: string) {
       return now.status === 200
         ? json(200, now.order())
         : json(now.status, { code: 'NO' });
+    if (url.pathname === `/api/v1/guest/org1/orders/${ORDER_ID}/invoice.pdf`)
+      return now.invoice === null
+        ? json(404, { success: false, message: 'No invoice' })
+        : new Response(now.invoice, {
+            status: 200,
+            headers: { 'Content-Type': 'application/pdf' },
+          });
     if (url.pathname === `/api/v1/guest/org1/orders/${ORDER_ID}/downloads`)
       return now.refusal
         ? json(now.refusal.status, { code: now.refusal.code })
@@ -2782,6 +2791,89 @@ test('a download comes from the order page only, counted, and its refusals are s
     const none = await serve(at(), buyEnv(), renderer);
     assert.equal(none.status, 404);
     assert.equal((await orderOf(none)).order, null);
+  } finally {
+    bb.restore();
+  }
+});
+
+test('the invoice comes from the order page only, as a PDF, and a missing one is said (#357)', async () => {
+  await sellingSite('orderbill');
+  const bb = standInOrders('ws-orderbill');
+  const invoices = () =>
+    bb.calls.filter((one) => one.path.endsWith('/invoice.pdf'));
+  try {
+    const at = (headers: Record<string, string> = {}, token = ORDER_TOKEN) =>
+      new Request(
+        `https://orderbill.levuche.page/order/invoice${orderQuery(token)}`,
+        { headers: { 'CF-Connecting-IP': '203.0.113.9', ...headers } }
+      );
+
+    // The order page links it, by the order's own path.
+    const page = await orderOf(
+      await serve(
+        new Request(`https://orderbill.levuche.page/order${orderQuery()}`),
+        buyEnv(),
+        renderer
+      )
+    );
+    assert.equal(page.order?.standing, 'paid');
+
+    // Given as a PDF to save, read by the token in a header.
+    const pdf = await serve(
+      at({ 'Sec-Fetch-Site': 'same-origin' }),
+      buyEnv(),
+      renderer
+    );
+    assert.equal(pdf.status, 200);
+    assert.equal(pdf.headers.get('Content-Type'), 'application/pdf');
+    assert.equal(
+      pdf.headers.get('Content-Disposition'),
+      'attachment; filename="invoice.pdf"'
+    );
+    assert.equal(pdf.headers.get('Cache-Control'), 'no-store');
+    assert.equal(pdf.headers.get('Referrer-Policy'), 'no-referrer');
+    assert.equal(pdf.headers.get('X-Content-Type-Options'), 'nosniff');
+    assert.match(await pdf.text(), /^%PDF-/);
+    assert.equal(invoices().at(-1)?.token, ORDER_TOKEN);
+
+    // From another site: refused before Buildbase is asked anything.
+    const asked = bb.calls.length;
+    for (const headers of [
+      { 'Sec-Fetch-Site': 'cross-site' },
+      { Origin: 'https://evil.example' },
+    ] as Record<string, string>[])
+      assert.equal((await serve(at(headers), buyEnv(), renderer)).status, 403);
+    assert.equal(bb.calls.length, asked);
+
+    // A wrong token asks for no invoice and finds no order.
+    const before = invoices().length;
+    const wrong = await serve(at({}, 'nope-nope-nope'), buyEnv(), renderer);
+    assert.equal(wrong.status, 404);
+    assert.equal((await orderOf(wrong)).order, null);
+    assert.equal(invoices().length, before);
+
+    // Not a PDF, or none from Buildbase: the order page says so.
+    for (const invoice of ['<html>not a pdf</html>', null]) {
+      bb.now.invoice = invoice;
+      const none = await serve(at(), buyEnv(), renderer);
+      assert.equal(none.status, 404);
+      const shown = await orderOf(none);
+      assert.equal(shown.fileNote, 'no-invoice');
+      assert.equal(shown.order?.standing, 'paid');
+    }
+
+    // Refunded in full: no invoice is asked for.
+    bb.now.invoice = '%PDF-1.4\n%%EOF\n';
+    const order = bb.now.order;
+    bb.now.order = () => ({
+      ...order(),
+      paymentStatus: 'refunded',
+      refunded: 1200,
+    });
+    const refunded = invoices().length;
+    const gone = await serve(at(), buyEnv(), renderer);
+    assert.equal((await orderOf(gone)).fileNote, 'no-invoice');
+    assert.equal(invoices().length, refunded);
   } finally {
     bb.restore();
   }
