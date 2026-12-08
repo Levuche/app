@@ -1503,6 +1503,18 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   `title`/`poster` only where empty, and the note's "Add …" is worked out
   again after. e2e answers player reads with an error in `openEditor`, so
   no test reaches the web; a test that wants a read routes it itself.
+- When a page says too little (no title or picture) or can't be read at
+  all, `readLinkCard` (`link-card-details.ts`) asks the oEmbed answer
+  (`oembed-details.ts`): one the page's head names
+  (`<link rel=alternate type=application/json+oembed>`), else a known
+  keyless one (the players' `OEMBED`, X via publish.twitter.com, Reddit,
+  Pinterest, Flickr). The page's own words win; oEmbed fills gaps. Tested
+  on dev (Dec 2026): Instagram posts and reels, Threads profiles, GitHub,
+  news sites read fully from the page; an Instagram profile, X post pages,
+  LinkedIn and Amazon block servers (the owner chose no paid preview
+  service for now); YouTube puts its tags in the body past the 512 KB
+  head read, so YouTube links use oEmbed. Meta's Instagram oEmbed needs an
+  app token and has had no cover since Nov 2025, so it isn't used.
 - Link card (#5): starts with `{ href, title: site name }`, then
   `fillFromPage` fetches `POST /api/sites/[workspaceId]/link-card`
   (`{ link }`, JSON only, same site only) and gets `{ ok }` or `{ error }`.

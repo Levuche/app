@@ -3,6 +3,7 @@
 // read what the creator sees, only on their own sites, and read_link_card
 // reads a link's page and keeps its picture. Pages are served by a
 // stand-in fetch, never the web. Run with `npm test`.
+import '../../test/load-ui.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -19,12 +20,9 @@ import { shortLinkStore } from '../short-link-store.ts';
 import { appUrl } from '../site.ts';
 import { storeFormAnswer } from '../forms.ts';
 import { WHO_CAN } from '../permissions.ts';
-import {
-  listFormAnswersTool,
-  listShortLinks,
-  listVersions,
-  readLinkCard,
-} from './site-tools.ts';
+// After load-ui: the link card reader reaches @levuche/ui (oEmbed links).
+const { listFormAnswersTool, listShortLinks, listVersions, readLinkCard } =
+  await import('./site-tools.ts');
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-site-tools-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;

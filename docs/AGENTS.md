@@ -274,7 +274,12 @@ editor's link card does, through `linkCardDetails`
 (`src/lib/link-card-details.ts`, shared with `readLinkCard`): its title,
 description, preview picture and icon, with the pictures kept for the site,
 so the agent can put them in a card's settings. It needs `SITE_EDIT` and
-counts on `LINK_LIMITER`. `list_versions` and `list_short_links` read what
+counts on `LINK_LIMITER`. `add_section` reads a new link card's or
+player's link the same way (`fillFromLink`, `src/lib/agent/link-fill.ts`),
+as a pasted link in the editor is read: a card's title, line, picture and
+icon, a player's title and cover, only where the agent sent none, and its
+answer says so in `read_from_link`. A link that can't be read, or reads
+used up, still adds the section as sent. `list_versions` and `list_short_links` read what
 the Publish screen and Settings show: the versions with the live one
 marked, and each short link with its clicks. They name no user.
 `list_form_answers` reads what visitors typed into a form section (C7),

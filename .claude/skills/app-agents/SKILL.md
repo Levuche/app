@@ -271,6 +271,11 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   the kit's `fetchPublicUrl` or a raw fetch. Fetching counts on
   `LINK_LIMITER`; `upload_picture` needs a `request_key`
   (`agent_uploads`). The tool context's `files` is the R2 bucket.
+  `add_section` also reads a new link card's or player's link
+  (`fillFromLink` in `link-fill.ts`, as the editor does on paste), only
+  into empty fields and never refusing; without it, agent-made showcases
+  had players with no cover (Hamza's reels, Dec 2026). Tests leave `files`
+  out of the context, so no add_section test reaches the web.
   Fonts come in through `upload_font` (C11): base64 `data`, a `name`, a
   `weight` and `italic`, kept with `keepFont` and added to the design with
   `withOwnFont`; `set_design` then picks it by name as `body_font`,
