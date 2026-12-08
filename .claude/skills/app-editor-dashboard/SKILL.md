@@ -1,6 +1,6 @@
 ---
 name: app-editor-dashboard
-description: The Levuche app's screens and how they are laid out - app shell and header, the sites list, a site's tabs (Home, Page, Brand, Stats, Settings), the page editor (blocks list, settings panel, preview with phone/tablet/desktop, EditMode and BlockFrame), the Publish screen, Make a site, staff screens, the public Help screen and its guides in docs/help - with their files, layout classes, sizing presets, shared buttons and icons, saving, and the layout decisions the owner made. Use before changing or adding any screen, panel, card, button or layout in the app.
+description: The Levuche app's screens and how they are laid out - app shell and header, the sites list, a site's tabs (Home, Page, Brand, Stats, Answers, Sales, Settings), the page editor (blocks list, settings panel, preview with phone/tablet/desktop, EditMode and BlockFrame), the Publish screen, Make a site, staff screens, the public Help screen and its guides in docs/help - with their files, layout classes, sizing presets, shared buttons and icons, saving, and the layout decisions the owner made. Use before changing or adding any screen, panel, card, button or layout in the app.
 ---
 
 # App screens: dashboard and editor
@@ -22,6 +22,8 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)               |
 | `/sites/[workspaceId]/settings`           | `settings/page.tsx`                                         | **Settings tab**: every setting, one row each, More closed            |
 | `/sites/[workspaceId]/stats`              | `stats/{page,stats-view,views-chart}.tsx`                   | **Stats tab** (#461): views, sources, link clicks, CSV                |
+| `/sites/[workspaceId]/sales`              | `sales/page.tsx`, `lib/selling/sales.ts`                    | **Sales tab** (#438): each sale and its buyer, owner and admins only  |
+| `/sites/[workspaceId]/selling`            | `selling/{page,actions,load,seller-screens}.ts(x)`          | **Start selling** (#187): the five-step checklist, owner agrees       |
 | `/sites/[workspaceId]/policies`           | `policies/{page,policy-cards,policy-actions}.tsx`           | redirects to Settings `?open=policies`; cards and action live here    |
 | `…/policies/new`, `…/policies/[policyId]` | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | `new` redirects to Settings; a written policy's editor and versions   |
 | `/agents`                                 | `(app)/agents/{page,agent-settings,actions}.tsx`            | AI agents: Ask or Allow per group, what agents asked for (`agentsOn`) |
@@ -277,17 +279,21 @@ button per screen.
   simple): **Home** `/sites/id`, **Page** `/sites/id/edit` (Publish counts
   as Page), **Brand** `/sites/id/brand` (#3), **Stats** `/sites/id/stats`
   (#461, `ChartIcon`), **Answers** `/sites/id/answers` (form answers, C7),
-  **Settings** `/sites/id/settings`. `<nav aria-label="Your
+  **Sales** `/sites/id/sales` (#438, `BagIcon`: shown only on a page that
+  sells, `sellingVisible`, to the owner and admins, `seeSales`; it lists
+  Buildbase's `workspaces.sales.list` live with each buyer's name and email,
+  keeps nothing and logs no buyer; `buy.spec.ts` checks an editor and a
+  viewer get no tab, sale or buyer), **Settings** `/sites/id/settings`. `<nav aria-label="Your
 page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
   one, full width on a phone with each icon over its name (`text-small`,
   `flex-col` below `sm`). Four side-by-side labels already overflowed 390 px, and a
   real phone (Playwright's `phone`/`tablet` projects, `isMobile`) then
   widens the page, so the editor's fixed bar was covered and its Preview
   button couldn't be pressed. `e2e/brand.spec.ts` checks all six tabs fit
-  at 360 px with nothing scrolling sideways; keep it passing when a tab is
-  added. No side menu: the old `SiteFrame`/`site-nav`
-  is gone. Add a tab only when a screen is used weekly (Design #3, Inbox,
-  Sales later); rarer things go in Settings. No "Back to" links on tab
+  at 360 px with nothing scrolling sideways, and `e2e/buy.spec.ts` the seven
+  on a page that sells; keep both passing when a tab is added. No side menu: the old `SiteFrame`/`site-nav`
+  is gone. Add a tab only when a screen is used weekly (Design #3, Inbox
+  later); rarer things go in Settings. No "Back to" links on tab
   screens.
 - "Make another site" is in the account menu (`AccountMenu`), not on a
   site's screens. So is **AI agents** (the app's `/agents` screen, which
@@ -542,6 +548,13 @@ so Home still draws when stats can't be read.
   see the cards with no forms), **payment** (`BILLING_VIEW` only, "Bought" / "Not bought
   yet", Buildbase's subscription tab), **packs** ("Section packs",
   `section-packs.tsx`, #196: owned and available packs; see Buying below),
+  **selling** ("Selling", `selling/settings-row.tsx`, #187: only where
+  `sellingVisible`; `seeSales` reads it, anyone else is told to ask an
+  admin; until the page can sell, "Set up selling…" and a Start selling
+  link; then Buildbase's own screens under three headings: Payments and
+  payouts (`SellerPayments`, `canManage` = `connectPayouts`), Products
+  (`SellerProducts`, `sell`) and Orders and refunds (`SellerOrders`,
+  `sell`), from `selling/seller-screens.tsx`; Buildbase checks each again),
   **team** (#434: "N people" from `memberNames`, the person's role and what
   each role does, `SiteSettingButton tab="users"`: Buildbase's own members
   screen does invite, roles, remove, seats and invitations, themed by the
@@ -1000,25 +1013,76 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   page and Tickets pop-ups (ui#146). A third test fails once ui fixes one,
   so it comes off the list and is held to every rule again. Selling cards
   (booking, membership) link to `href` while `sell` waits on #28.
-  Selling sections (#186): `SELLING_CHOICES` (today Featured product,
-  `featured-pack`) are listed only when `sellingVisible(site, env)` is
+  Selling sections (#186): `SELLING_CHOICES` (Featured product,
+  `featured-pack`, and Product in a list, `pack-row`, #357, named by
+  `CREATOR_SELLING_WORDS.section.row`) are listed only when `sellingVisible(site, env)` is
   true (`SELLING=on` and the page in the selling pilot); the page passes
   `selling` to `PageEditor` and on to `SectionPicker`, which uses
   `sectionChoices`/`shownGroups`/`findSections` with `{ selling }`. They
-  carry `soon: true`, so `canAdd` is false: picking one opens a note
-  ("Putting things on sale is coming soon…", `data-section-soon`) with Back
-  to sections. Their name, line ("One product with a Buy button",
-  PackLockFlow), group label and that note come from
-  `src/lib/selling-copy.ts` (below). The kill switch never hides them; it only stops orders.
-  Once on a page (today only an AI agent's `add_section` puts one there,
-  #193), a selling section (`SELLING_BLOCKS`, `isSellingBlock`) has a panel
-  without what comes with its product (`PRODUCT_SETTINGS`: price, old
-  price, saving line, checkout elsewhere), every save keeps its `sell`
-  (`APP_OWNED_SETTINGS` in `savedProps`), the section list shows its
-  `saleNote` ("Not on sale yet", "· added by your assistant" for ids in
-  `addedByAgents`, `data-sale-note`), and `pageBlocks` draws it only in
-  the editor, with "Not on sale yet" for its price: live pages, the
+  can be added (#188: `canAdd` takes `isSellingBlock`, and `addBlock`
+  allows one where `sellingVisible`); none carries `soon` any more. Their
+  name, line ("One product with a Buy button", PackLockFlow) and group
+  label come from `src/lib/selling-copy.ts` (below). The kill switch never
+  hides them; it only stops orders.
+  On a page, a selling section (`SELLING_BLOCKS`, `isSellingBlock`) has a
+  panel without what comes with its product (`PRODUCT_SETTINGS`: price,
+  old price, saving line, checkout elsewhere). At its top, `ProductPicker`
+  (`product-picker.tsx`, `data-product-picker`: owners-pick, loading,
+  cant-check with Try again, none with Start selling, list) lists the
+  page's own products from Buildbase (`listProducts`, reading
+  `workspaces.items.list` through `SellingSources.items`, filtered by
+  `pageProducts` in `src/lib/selling/products.ts`: this workspace's,
+  of a type in `SECTION_ITEM_TYPES`, with a fixed price above 0). Picking
+  one runs `pickProduct` in the block's save queue: owner and admins only
+  (`siteAction('sell')` plus `SITE_EDIT`; the page passes `canSell`, an
+  editor reads who picks), the item read again from Buildbase, `sell`
+  written with `updateBlockIf`, the product's title filled in only when
+  the section has none. Every creator save keeps the stored `sell` and
+  `sellLabels`, whatever the browser sent (`keepAppOwned` after
+  `savedProps`). The section list shows its `saleNote` ("Not on sale
+  yet", "· added by your assistant" for ids in `addedByAgents`,
+  `data-sale-note`) until a product is picked, and `pageBlocks` draws it
+  only in the editor, with the picked product's price
+  (`PRODUCT_PRICE_SHOWN`, locked) or "Not on sale yet": live pages, the
   preview and preview links leave it out until #189 and #190.
+  Under the picker, `SaleCard` (`sale-card.tsx`, keyed by the picked item,
+  `data-sale-card`: loading, missing, ready, confirmed, stale) is the sale
+  card (#189, SaleCardFlow version B, the owner's pick): `readSaleCard`
+  (`siteAction('sell')`) runs `loadSaleCard` (`src/lib/selling/
+sale-card-load.ts`: the item, fee rule and terms version in effect read
+  together, the card from `cardOf`, which follows the variant's price now
+  after a price change, the split from `feeSplitForNow` with
+  `STRIPE_FEE_ESTIMATE`, the state from `latestConfirmation`). It draws
+  `SaleSplit` from `@levuche/ui` (for pay what you want, #357, the price
+  in words, then a split at the least and one at the suggested amount,
+  `saleCard.atLeast`/`atSuggested`; `src/lib/selling/price-terms.ts`
+  works out the terms; `PAY_WHAT_YOU_WANT`, on since the buy page's
+  amount box, Levuche/ui#190, takes such prices out of the picker and the
+  card everywhere at once when off; the buyer preview shows the box too),
+  the download facts, the small print with
+  the Creator rules link (the Seller terms page), an unticked "I confirm
+  the above" box and Put on sale (Confirm new price when stale), disabled
+  until the box is ticked. The press posts `{ blockId, confirmed: true,
+shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
+  403 first (`refuseAgentRequest`), then `allows('sell')`, `sellingVisible`,
+  `readShown`; the card is worked out again and a press that doesn't
+  `pressHolds` gets 409 with the card as it is now; otherwise one
+  `sale_confirmations` row (`recordSaleConfirmation`, the dashboard's
+  Actor). Its words are `saleCard.press` and `saleCard.missing`.
+  Under the payout line, See what buyers see (`data-sale-card-buyers`)
+  opens `/sites/[workspaceId]/buyers/[blockId]` (`sellingPaths().buyers`;
+  the Publish screen's selling list links there too for `sell`): owner
+  and admins only (`allows('sell')` and `sellingVisible`, else 404). It
+  reads the draft's section, `loadSaleCard` again and the item for buyers
+  (`readItemForBuyers` in `src/lib/selling.ts`: seller name and refund
+  words, from public items.get), and `BuyerPreview`
+  (`src/components/buyer-preview.tsx`) draws four steps with the live
+  page's own pieces: the section through `pageBlocks` with its sale
+  (inert), `BuyView` in a disabled fieldset, a grey frame standing for
+  Stripe's page, and ui's `OrderSummary`; then What you get, the card's
+  split. Policy links and the seller's name are worked out as the buy page
+  does (`src/lib/selling/buyer-preview.ts`). Nothing in it sells. Words:
+  `buyerPreview`.
   Page states (C14): every section's "Show after a visitor action"
   (`showWhen`, in `LOOK_NAMES`, on the More tab) and a form's "Then turn on
   a state" (`setsState`). The editor draws every section; the section list
@@ -1637,6 +1701,12 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   the agent's `publish_site`. Its context comes only from
   `loadSellingContext` (`src/lib/selling.ts`), the one place that asks
   Buildbase about selling (seller, items) with the creator's session.
+  For items this workspace sells it also reads the seller's own item and
+  its file series' published releases (`workspaces.items.get`,
+  `workspaces.releases.list`, both needing `workspace:selling:view`), so
+  `product-empty` (#357) stops a download whose variant gives buyers no
+  published file, link, message or other benefit; its fix goes to
+  `?open=selling`.
 - Free sections go ahead (rule 14): `needsSellingCheck(draft)` is false for
   a page with no `sell` ref, no `selling`-group section and no paid-pack
   section (the pasted-link players in `KEPT_FREE` count as free). Then
@@ -1665,6 +1735,29 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   `done=selling-<code>` / `selling-cant-check` when a gate holds
   (`sellingRefusalWords` words them). It then pins the sales' confirmation
   ids to the new version (`version_sales`, see `app-data`).
+- Start selling (`/sites/[workspaceId]/selling`, #187) is one `<ol>` of
+  five `li#<step>[data-step][data-step-state=done|current|later]`: buyPage
+  (BuyButton, or a link to Publish when the price can't be read),
+  sellerTerms, payments, policies, firstProduct. Only the current step
+  shows its body. `startSellingFor` (`selling/load.ts`) works it out from
+  Buildbase (the creator's session), the published Seller terms
+  (`legal/seller-terms` in Buildbase Docs, read with
+  `BUILDBASE_API_TOKEN`, docs:read; its front-matter `version` must be in
+  `SELLER_TERMS_VERSIONS` and its hash must match, else no form and a
+  staff alert to `REPORT_ALERT_TO`) and the page's policies. sellerTerms
+  shows the made-up fee example (`SELLING_FEE_EXAMPLE`, drawn with
+  `SaleSplit`), the terms in `<details data-terms-text>` and
+  `[data-agree-form]` only when the fee rule loaded too: a required
+  "I’m 18 or over and agree…" box and Agree and continue, the server
+  action `agreeOnStart` (`siteAction('connectPayouts')`: owner only;
+  everyone else sees `[data-ask-owner]` and no steps). It redirects with
+  `?done=<outcome>#sellerTerms`. The payments step holds Buildbase's
+  SellerHome (Stripe onboarding is the owner's, in Buildbase's screen;
+  agents never do it). `[data-not-open]` outside the pilot,
+  `[data-cant-check]` when Buildbase or the terms didn't answer, and
+  `[data-ready]` once all five are done. e2e: `start-selling.spec.ts`
+  (desktop and phone), with the stand-in's `/api/docs/path` serving
+  `MADE_UP_SELLER_TERMS`.
 - Start selling records the account holder and the Seller terms (#187):
   until then `SELLER_TERMS_VERSIONS` is empty, every selling page shows
   terms-stale, and the all-clear is covered by unit tests only. Test builds
@@ -1672,7 +1765,8 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   `e2e/e2e.env`); a deploy leaves it unset. A new version (#198) holds
   terms-stale only from its date; agreeing early on Home is kept, and a
   terms or fee change never makes a sale card stale (`cardCurrent` reads
-  six keys only).
+  ten keys only: item, variant, price, amount, currency, type, and the
+  price mode, minimum, suggested amount and maximum, #357).
 
 The buy box's button is `BuyButton` (`src/components/buy-button.tsx`): a
 plain submit for `buyAddOn.bind(null, 'site')` that also sends the analytics event

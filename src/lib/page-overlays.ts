@@ -6,6 +6,7 @@ import {
   type LinkOverlay,
 } from '@levuche/ui';
 import { blockPanel, isSellingBlock, readyProps } from './blocks.ts';
+import { PRODUCT_PRICE_SHOWN } from './selling/products.ts';
 
 /*
  * Sheets and pop-ups over a page (C6 of the Gui Paulino clone test): any
@@ -30,20 +31,37 @@ export interface ReadyBlock {
 /**
  * The sections drawn at all, in page order, each with its pop-up name. In
  * the editor (`inEditor`) unfinished and selling sections are kept, to show
- * where they go. A link whose sheet or pop-up would have nothing in it
+ * where they go; outside it, a selling section only while it's on sale. A link whose sheet or pop-up would have nothing in it
  * goes to its address as usual, so no button opens nothing. Only `#name`
  * can have sections: a page has no other pages to open over it yet.
  */
 export function readyBlocks(
   blocks: readonly { id: string; type: string; props: unknown }[],
-  inEditor: boolean
+  inEditor: boolean,
+  /**
+   * The selling sections on sale (#190), by id: outside the editor, only
+   * these selling sections are kept. None by default.
+   */
+  onSale: ReadonlySet<string> = new Set()
 ): ReadyBlock[] {
   const ready = blocks.flatMap((block): ReadyBlock[] => {
     const panel = blockPanel(block.type);
     if (!panel) return [];
-    if (isSellingBlock(block.type) && !inEditor) return [];
-    const { props, missing } = readyProps(block.type, block.props);
+    if (isSellingBlock(block.type) && !inEditor && !onSale.has(block.id))
+      return [];
+    const ready = readyProps(block.type, block.props);
+    const { missing } = ready;
     if (missing.length && !inEditor) return [];
+    // The picked product's price the editor drew in (#188) isn't a panel
+    // field, so readyProps leaves it out: a selling section keeps it.
+    const shownPrice =
+      block.props && typeof block.props === 'object'
+        ? (block.props as Record<string, unknown>)[PRODUCT_PRICE_SHOWN]
+        : undefined;
+    const props =
+      isSellingBlock(block.type) && typeof shownPrice === 'string'
+        ? { ...ready.props, [PRODUCT_PRICE_SHOWN]: shownPrice }
+        : ready.props;
     return [
       {
         id: block.id,

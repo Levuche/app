@@ -1,10 +1,11 @@
 /*
- * Module hooks that let `node --test` load @levuche/ui, which ships its
- * TypeScript and JSX source with imports written without extensions (as a
- * bundler reads them). Node can't strip types inside node_modules or read
- * JSX, so ui's files are compiled here with the TypeScript the app already
- * has, and its extensionless imports are found as .ts, .tsx or index.ts.
- * Only ui's own files are touched. Registered by load-ui.ts.
+ * Module hooks that let `node --test` load @levuche/ui and @levuche/kit,
+ * which ship their TypeScript (and ui's JSX) source with imports written
+ * without extensions (as a bundler reads them). Node can't strip types
+ * inside node_modules or read JSX, so their files are compiled here with
+ * the TypeScript the app already has, and extensionless imports are found
+ * as .ts, .tsx or index.ts. Only those two packages' own files are
+ * touched. Registered by load-ui.ts.
  */
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -12,9 +13,13 @@ import { fileURLToPath } from 'node:url';
 
 const ts = createRequire(import.meta.url)('typescript');
 
-const UI_SOURCE = '/node_modules/@levuche/ui/src/';
+const SOURCES = [
+  '/node_modules/@levuche/ui/src/',
+  '/node_modules/@levuche/kit/src/',
+];
 
-const isUi = (url) => typeof url === 'string' && url.includes(UI_SOURCE);
+const isUi = (url) =>
+  typeof url === 'string' && SOURCES.some((source) => url.includes(source));
 
 export async function resolve(specifier, context, next) {
   if (

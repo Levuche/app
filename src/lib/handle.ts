@@ -90,6 +90,10 @@ export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
   'levuche-app',
   'levuche-team',
   'app',
+  // levuche.page/order (#191): the receipt's link for every page, which
+  // the dev Worker serves at its root, where a handle would be.
+  'order',
+  'orders',
   'www',
   'web',
   'api',

@@ -12,8 +12,13 @@ import {
   SELLING_STATES,
 } from '../../e2e/stand-in-selling.mjs';
 
-const { buildbaseSelling, readItem, readSeller, sellingPolicies } =
-  await import('./selling.ts');
+const {
+  buildbaseSelling,
+  readContents,
+  readItem,
+  readSeller,
+  sellingPolicies,
+} = await import('./selling.ts');
 
 /** Made up: no real price is ever written down. */
 const MADE_UP_AMOUNT = 4321;
@@ -101,6 +106,79 @@ test('an item as the checks read it; removed reads as gone', async () => {
   assert.equal(item?.variants[0].prices[0].amount, MADE_UP_AMOUNT);
   await helper('/e2e/item', { id, workspaceId, state: 'removed' });
   assert.equal(await source.item(id), null);
+});
+
+test('what an item gives buyers, as its seller reads it (#357)', async () => {
+  const workspaceId = newWorkspace();
+  await helper('/e2e/seller', { workspaceId, state: 'ready' });
+  const { id } = (await helper('/e2e/item', { workspaceId })) as {
+    id: string;
+  };
+  // A file with a published release gives buyers something.
+  assert.deepEqual(await source.contents(workspaceId, id), { default: true });
+  for (const [content, gives] of [
+    ['draft-file', false],
+    ['none', false],
+    ['link', true],
+    ['message', true],
+  ] as const) {
+    await helper('/e2e/item', { id, content });
+    assert.deepEqual(
+      await source.contents(workspaceId, id),
+      { default: gives },
+      content
+    );
+  }
+  // Another workspace's item can't be read as its seller: fail closed.
+  await assert.rejects(() => source.contents(newWorkspace(), id));
+});
+
+test('readContents: a variant takes the benefits it names, or all', () => {
+  const body = {
+    variants: [
+      { id: 'all' },
+      { id: 'link', benefitIds: ['l'] },
+      { id: 'f', benefitIds: ['f'] },
+    ],
+    benefits: [
+      { id: 'f', kind: 'file', seriesId: 's1' },
+      { id: 'l', kind: 'link', url: ' ' },
+    ],
+  };
+  // The file's series has no published release, and the link no address.
+  assert.deepEqual(readContents(body, new Set()), {
+    all: false,
+    link: false,
+    f: false,
+  });
+  assert.deepEqual(readContents(body, new Set(['s1'])), {
+    all: true,
+    link: false,
+    f: true,
+  });
+  // A message needs words; a key or a manual delivery gives something.
+  assert.deepEqual(
+    readContents(
+      {
+        variants: [{ id: 'm' }],
+        benefits: [{ id: 'm', kind: 'message', text: '' }],
+      },
+      new Set()
+    ),
+    { m: false }
+  );
+  assert.deepEqual(
+    readContents(
+      { variants: [{ id: 'k' }], benefits: [{ id: 'k', kind: 'license_key' }] },
+      new Set()
+    ),
+    { k: true }
+  );
+  assert.deepEqual(
+    readContents({ variants: [{ id: 'n' }], benefits: [] }, new Set()),
+    { n: false }
+  );
+  assert.throws(() => readContents({}, new Set()));
 });
 
 test('anything else Buildbase answers fails closed', async () => {

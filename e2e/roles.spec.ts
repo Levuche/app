@@ -138,6 +138,13 @@ test('each role sees and may do what the matrix says, on one page', async ({
           `${role}: who can ${action}`
         ).toHaveCount(want.whoCan.includes(action) ? 1 : 0);
 
+      // See what buyers see (#189) is the seller's, as Put on sale is: for
+      // anyone else its address is not found.
+      if (!want.sell) {
+        const answer = await page.goto(`/sites/${id}/buyers/any`);
+        expect(answer?.status(), role).toBe(404);
+      }
+
       // The server asks again, whatever the screen showed.
       const sale = await putOnSale(page, id);
       if (want.sell) expect(sale.error, role).not.toBe('not_allowed');

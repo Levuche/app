@@ -22,7 +22,6 @@ import {
   sellKind,
   type ItemSell,
 } from '@levuche/ui';
-import { formatPrice } from '../billing.ts';
 import { LINK_BLOCKS } from '../blocks.ts';
 import { PACK_NAMES, type PaidPack, sectionName } from '../section-menu.ts';
 import {
@@ -32,6 +31,7 @@ import {
   type SellingGateCode,
 } from '../selling-copy.ts';
 import { cardCurrent, type SaleCard, type TermsState } from './current.ts';
+import { cardFor, livePriceWords, priceTerms } from './price-terms.ts';
 
 /** A section of the draft, as saved. */
 export interface DraftBlock {
@@ -128,6 +128,15 @@ export interface LivePrice {
   currency: string;
   /** Minor units; null for a free or pay-what-you-want price. */
   amount: number | null;
+  /**
+   * Buildbase's mode when it isn't a fixed price (#357): 'pwyw' with its
+   * minimum, suggested amount and maximum (null when not given), or
+   * 'free'. Left out for a fixed price.
+   */
+  mode?: 'pwyw' | 'free';
+  minimum?: number | null;
+  suggested?: number | null;
+  maximum?: number | null;
 }
 
 /** A Buildbase item as the checks need it (items.get, trimmed). */
@@ -137,7 +146,17 @@ export interface LiveItem {
   typeKey: string;
   /** Who sells it: a page's seller is its workspace (D3). */
   seller: { type: string; id: string };
-  variants: { id: string; prices: LivePrice[] }[];
+  variants: {
+    id: string;
+    prices: LivePrice[];
+    /**
+     * The variant gives buyers something now: a published file, a link, a
+     * message, a key or another benefit (selling.ts readContents). false
+     * holds it back with product-empty; left out where it wasn't read (the
+     * product picker), which the publish checks never are.
+     */
+    ready?: boolean;
+  }[];
 }
 
 /** A section's latest Put on sale press (sale_confirmations). */
@@ -228,7 +247,7 @@ export type SellingCheck =
     };
 
 const priceWords = (price: LivePrice) =>
-  formatPrice({ amount: price.amount ?? 0, currency: price.currency });
+  livePriceWords(price, CREATOR_SELLING_WORDS.price);
 
 type SectionAnswer =
   | { gate: Pick<SellingGate, 'code' | 'newPrice'> }
@@ -255,6 +274,9 @@ function checkSection(
     return { gate: { code: 'sell-kind' } };
   const variant = item.variants.find((one) => one.id === variantId);
   if (!variant) return { gate: { code: 'product-gone' } };
+  // A download with no published file, link, key or message: buyers
+  // would pay for nothing (#357).
+  if (variant.ready === false) return { gate: { code: 'product-empty' } };
   const confirmed = context.confirmations[section.blockId];
   const sameProduct =
     confirmed?.itemId === itemId &&
@@ -270,20 +292,27 @@ function checkSection(
       ? { gate: { code: 'price-changed', newPrice: priceWords(now) } }
       : { gate: { code: 'section-unconfirmed' } };
   }
-  const card: SaleCard = {
-    itemId,
+  // A price the page can't sell (free, or no amount) is never the one
+  // pressed: it reads as changed.
+  const card: SaleCard = cardFor(
+    item,
     variantId,
-    priceId,
-    amount: price.amount ?? 0,
-    currency: price.currency,
-    typeKey: item.typeKey,
-  };
+    price,
+    priceTerms(price) ?? {
+      priceMode: 'fixed',
+      amount: price.amount ?? 0,
+      minimum: null,
+      suggested: null,
+      maximum: null,
+    }
+  );
   if (!confirmed) return { gate: { code: 'section-unconfirmed' } };
-  if (cardCurrent(confirmed, card))
+  if (priceTerms(price) && cardCurrent(confirmed, card))
     return {
       sale: {
         product: item.title,
         price: priceWords(price),
+        // Pay what you want: the least a buyer pays.
         amount: card.amount,
         currency: card.currency.toLowerCase(),
         confirmationId: confirmed.id,
@@ -387,6 +416,8 @@ export function sellingPaths(workspaceId: string) {
     packs: `${at}/settings?open=packs#packs`,
     /** The section in the editor: its sale card (#189) is in its settings. */
     section: (blockId: string) => `${at}/edit?block=${blockId}`,
+    /** See what buyers see (#189): the section's buyer journey. */
+    buyers: (blockId: string) => `${at}/buyers/${blockId}`,
   };
 }
 
@@ -453,6 +484,9 @@ export function gateLine(
       return to(paths.startSelling, words.fix?.() ?? '');
     case 'policies-missing':
       return to(paths.policies, words.fix?.() ?? '');
+    case 'product-empty':
+      // The product is made in Settings > Selling (SellerItems).
+      return to(paths.sellingSettings, words.fix?.() ?? '');
     default:
       // selling-off and every section's line open the section.
       return { code: gate.code, line, ...opens(words.fix?.() ?? '') };

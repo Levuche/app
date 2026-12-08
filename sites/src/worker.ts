@@ -5,6 +5,7 @@
 // page stats totals.
 import { sendDomainReminders } from '../../src/lib/domain-reminders';
 import { runRollup } from '../../src/lib/page-stats-rollup';
+import { loggable } from './log';
 import { domainPriceFrom, publicAddOnsUrl } from '../../src/lib/site-price';
 import { render } from './render';
 import { failed, serve, type SitesEnv } from './serve';
@@ -24,7 +25,8 @@ async function answer(
       (work) => ctx?.waitUntil(work)
     );
   } catch (error) {
-    console.error('A site failed to load', error);
+    // Never the address's query: it can hold an order's token (log.ts).
+    console.error('A site failed to load', loggable(error));
     return failed(request, env, render);
   }
 }

@@ -66,14 +66,27 @@ import {
   type StatsDataset,
 } from './stats.ts';
 import type { FormEnv } from './forms.ts';
+import type {
+  FileNote,
+  OrderLink,
+  OrderView,
+} from '../../src/lib/selling/order.ts';
+import type { OrderAnswer } from './order.ts';
 import {
   formBlockId,
   SENT_QUERY,
   type FormState,
 } from '../../src/lib/forms.ts';
 import { hasStateCookie, STATE_QUERY } from '../../src/lib/page-state-names.ts';
+import { buyBlockId, buyPath } from '../../src/lib/selling/buy.ts';
+import {
+  type BuyEnv,
+  buyFormAction,
+  type BuyView,
+  versionSales,
+} from './buy.ts';
 
-export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv {
+export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv, BuyEnv {
   DB: D1Database;
   /** "true" on the dev Worker: nothing it serves is ever indexed. */
   SITES_NOINDEX?: string;
@@ -185,6 +198,12 @@ export interface Renderer {
     states?: readonly string[];
     /** The creator's browser bar colour and site icon (C17), when set. */
     look?: PageLook;
+    /**
+     * The selling sections this version was published on sale with (#190),
+     * by section id: each draws its confirmed price and a link to its buy
+     * page. Any other selling section isn't drawn.
+     */
+    sales?: Readonly<Record<string, ForSale>>;
     /** Draw the floating "Get your own page" badge (#8). Off when left out. */
     badge?: boolean;
   }): string | Promise<string>;
@@ -203,6 +222,41 @@ export interface Renderer {
     look?: PageLook;
     /** Draw the floating "Get your own page" badge (#8). Off when left out. */
     badge?: boolean;
+  }): string | Promise<string>;
+  /**
+   * The checkout summary at `/buy/<section id>` (#190): drawn for one
+   * buyer, never kept.
+   */
+  buy(input: {
+    site: Located;
+    snapshot: SiteSnapshot;
+    inApp: InApp;
+    app: string;
+    website: string;
+    policies: ShownPolicy[];
+    look?: PageLook;
+    view: BuyView;
+  }): string | Promise<string>;
+  /**
+   * The order page at `/order` (#191): one guest order, read by its token,
+   * in the page's look when the page that sold it is known; drawn for one
+   * buyer, never kept. With no site, Levuche's neutral page.
+   */
+  order(input: {
+    site: Located | null;
+    snapshot: SiteSnapshot | null;
+    inApp: InApp;
+    app: string;
+    website: string;
+    policies: ShownPolicy[];
+    look?: PageLook;
+    /** The order page's own address, with no query. */
+    url: string;
+    order: OrderView | null;
+    link: OrderLink | null;
+    consent: boolean;
+    /** A download that wasn't given, said above the order. */
+    fileNote?: FileNote;
   }): string | Promise<string>;
   /** The sharing picture, as PNG bytes (#7). */
   share(input: { card: ShareCard }): Promise<ArrayBuffer>;
@@ -240,6 +294,15 @@ export interface Renderer {
     /** For a free address's intro, as `intro`'s; null for any other. */
     price: string | null;
   }): string | Promise<string>;
+}
+
+/** A selling section on sale, as the live page draws it (#190). */
+export interface ForSale {
+  /** The confirmed price, as it will be charged. */
+  amount: number;
+  currency: string;
+  /** Its buy page, a path on the creator's address. */
+  buyHref: string;
 }
 
 /** What the page's head shows of the creator's own look (C17). */
@@ -476,6 +539,111 @@ export async function failed(
   }
 }
 
+/**
+ * How an order page's outcome is sent (#191). Never kept, never listed,
+ * and no address of it goes to another site, the download's included: the
+ * query holds the order's token. While the payment is confirming, the page
+ * reloads itself every few seconds, with no script.
+ */
+async function orderAnswer(
+  outcome: OrderAnswer,
+  {
+    env,
+    head,
+    render,
+    inApp,
+    app,
+    website,
+    site,
+    siteId,
+    liveVersion,
+    url,
+  }: {
+    env: SitesEnv;
+    head: boolean;
+    render: Renderer;
+    inApp: InApp;
+    app: string;
+    website: string;
+    site: Located | null;
+    siteId: string | null;
+    liveVersion: number | null;
+    url: string;
+  }
+): Promise<Response> {
+  const init = (type: string, extra: Record<string, string> = {}) =>
+    headers(env, type, {
+      ...NO_CACHE,
+      'X-Robots-Tag': 'noindex, nofollow',
+      'Referrer-Policy': 'no-referrer',
+      ...extra,
+    });
+  if (outcome.kind === 'go')
+    return new Response(null, {
+      status: 303,
+      headers: init('text/plain', { Location: outcome.location }),
+    });
+  if (outcome.kind === 'invoice')
+    return new Response(head ? null : outcome.pdf, {
+      status: 200,
+      headers: init('application/pdf', {
+        'Content-Disposition': 'attachment; filename="invoice.pdf"',
+      }),
+    });
+  if (outcome.kind === 'refused')
+    return new Response(null, {
+      status: outcome.status,
+      headers: init('text/plain'),
+    });
+  if (outcome.kind === 'slow')
+    return new Response(
+      head ? null : 'That’s a lot of downloads at once. Try again in a minute.',
+      {
+        status: 429,
+        headers: init('text/plain; charset=utf-8', { 'Retry-After': '60' }),
+      }
+    );
+  if (outcome.kind === 'busy')
+    return new Response(
+      head
+        ? null
+        : 'We can’t read this order right now. Try again in a moment.',
+      {
+        status: 503,
+        headers: init('text/plain; charset=utf-8', { 'Retry-After': '5' }),
+      }
+    );
+  // The page's look, from its live version: a paused page has one too.
+  const [snapshot, policies] =
+    siteId && liveVersion !== null
+      ? await Promise.all([
+          versionSnapshot(env.DB, siteId, liveVersion),
+          pinnedPolicies(env.DB, siteId, liveVersion),
+        ])
+      : [null, []];
+  const html = await render.order({
+    site,
+    snapshot,
+    inApp,
+    app,
+    website,
+    policies,
+    look: snapshot && site ? await pageLook(snapshot, site) : undefined,
+    url,
+    order: outcome.order,
+    link: outcome.link,
+    consent: outcome.consent,
+    fileNote: outcome.fileNote,
+  });
+  return new Response(head ? null : html, {
+    status: outcome.status,
+    headers: init(
+      'text/html; charset=utf-8',
+      outcome.order?.standing === 'confirming' ? { Refresh: '3' } : {}
+    ),
+  });
+}
+
 /** The answer to one request to the sites Worker. */
 export async function serve(
   request: Request,
@@ -502,7 +670,12 @@ export async function serve(
     return countPing(request, env, render, cache);
   const post =
     request.method === 'POST' && formBlockId(new URL(request.url)) !== null;
-  if (request.method !== 'GET' && !head && !post)
+  // The buy page's press (#190), at /buy/<section id>.
+  const buyPost =
+    request.method === 'POST' &&
+    !post &&
+    /\/buy\/[^/]+$/.test(new URL(request.url).pathname);
+  if (request.method !== 'GET' && !head && !post && !buyPost)
     return new Response(null, {
       status: 405,
       headers: headers(env, 'text/plain', { Allow: 'GET, HEAD' }),
@@ -527,6 +700,36 @@ export async function serve(
         'X-Robots-Tag': 'noindex',
       })
     );
+
+  // levuche.page/order (#191), the receipt's link for every page: on to
+  // the /order of the page that sold the order.
+  const pathHost = env.SITES_PATH_HOST?.toLowerCase();
+  const onPathHost = !!pathHost && url.hostname.toLowerCase() === pathHost;
+  if (url.pathname === '/order' && (onPathHost || isApex(url, env))) {
+    const { serveApexOrder } = await import('./order.ts');
+    const domain = (env.SITES_DOMAIN || 'levuche.page').toLowerCase();
+    const outcome = await serveApexOrder({
+      request,
+      url,
+      env,
+      base: (handle) =>
+        onPathHost
+          ? `https://${pathHost}/${handle}`
+          : `https://${handle}.${domain}`,
+    });
+    return orderAnswer(outcome, {
+      env,
+      head,
+      render,
+      inApp,
+      app,
+      website,
+      site: null,
+      siteId: null,
+      liveVersion: null,
+      url: `${url.origin}/order`,
+    });
+  }
 
   // levuche.page itself (and the dev host's root) introduces Levuche, with
   // a way to start and a way to read more. www and any other path go to it.
@@ -611,18 +814,19 @@ export async function serve(
   } catch (error) {
     // The database is out of reach: the page's last copy in this data
     // centre answers, if there is one, rather than an error page.
-    const last = post
-      ? undefined
-      : await cache
-          ?.match(
-            lastKey(
-              site,
-              inApp ?? 'web',
-              pingOff(env.STATS_PING_OFF, countryOf(request)),
-              env.BUILD_ID ?? 'dev'
+    const last =
+      post || buyPost
+        ? undefined
+        : await cache
+            ?.match(
+              lastKey(
+                site,
+                inApp ?? 'web',
+                pingOff(env.STATS_PING_OFF, countryOf(request)),
+                env.BUILD_ID ?? 'dev'
+              )
             )
-          )
-          .catch(() => undefined);
+            .catch(() => undefined);
     if (!last) throw error;
     const robots = last.headers.get('X-Robots-Tag');
     return answer(
@@ -704,6 +908,38 @@ export async function serve(
       })
     );
 
+  // The order page (#191), on any page that sold something, whatever
+  // state the page is in now: a buyer keeps what they paid for.
+  if (
+    site.path === 'order' ||
+    site.path === 'order/file' ||
+    site.path === 'order/invoice'
+  ) {
+    if (state.kind !== 'site' || state.status === 'deleted')
+      return missing(state.kind === 'site' ? 'removed' : state.kind);
+    const { serveOrder } = await import('./order.ts');
+    const outcome = await serveOrder({
+      request,
+      url,
+      env,
+      siteId: state.siteId,
+      file: site.path === 'order/file',
+      invoice: site.path === 'order/invoice',
+    });
+    return orderAnswer(outcome, {
+      env,
+      head,
+      render,
+      inApp,
+      app,
+      website,
+      site,
+      siteId: state.siteId,
+      liveVersion: state.liveVersion,
+      url: `${site.base}/order`,
+    });
+  }
+
   if (!live) {
     if (state.kind !== 'site') return missing(state.kind);
     return missing(
@@ -765,12 +1001,78 @@ export async function serve(
     return new Response(null, { status: 303, headers: redirect });
   }
 
-  // A form section's send (C7): checked, kept and passed on, then the page
-  // again, drawn for this visitor alone and never kept.
-  if (post) {
+  // The buy page (#190): decided each time, for this buyer alone.
+  const buyId = buyBlockId(site.path);
+  if (buyId !== null) {
     const [snapshot, policies] = await Promise.all([
       versionSnapshot(env.DB, live.siteId, version),
       pinnedPolicies(env.DB, live.siteId, version),
+    ]);
+    if (!snapshot) return missing('no-page');
+    const { serveBuy } = await import('./buy.ts');
+    const outcome = await serveBuy({
+      request,
+      url,
+      env,
+      site,
+      siteId: live.siteId,
+      version,
+      snapshot,
+      blockId: buyId,
+    });
+    const buyHeaders = (type: string, extra: Record<string, string> = {}) => {
+      const init = headers(env, type, {
+        ...NO_CACHE,
+        'X-Robots-Tag': 'noindex, nofollow',
+        // No address of this page goes to another site, the checkout
+        // included. Not no-referrer: then a browser posts the form with
+        // Origin: null, and the same-origin check refuses the buyer.
+        'Referrer-Policy': 'same-origin',
+        ...extra,
+      });
+      init.set(
+        'Content-Security-Policy',
+        (init.get('Content-Security-Policy') ?? '').replace(
+          "form-action 'self'",
+          `form-action ${buyFormAction(env.CHECKOUT_HOSTS)}`
+        )
+      );
+      return init;
+    };
+    if (outcome.kind === 'missing') return missing('no-page');
+    if (outcome.kind === 'refused')
+      return new Response(null, {
+        status: outcome.status,
+        headers: buyHeaders('text/plain'),
+      });
+    if (outcome.kind === 'pay')
+      return new Response(null, {
+        status: 303,
+        headers: buyHeaders('text/plain', { Location: outcome.location }),
+      });
+    return answer(
+      await render.buy({
+        site,
+        snapshot,
+        inApp,
+        app,
+        website,
+        policies,
+        look: await pageLook(snapshot, site),
+        view: outcome.view,
+      }),
+      outcome.status,
+      buyHeaders('text/html; charset=utf-8')
+    );
+  }
+
+  // A form section's send (C7): checked, kept and passed on, then the page
+  // again, drawn for this visitor alone and never kept.
+  if (post) {
+    const [snapshot, policies, pinnedSales] = await Promise.all([
+      versionSnapshot(env.DB, live.siteId, version),
+      pinnedPolicies(env.DB, live.siteId, version),
+      versionSales(env.DB, live.siteId, version),
     ]);
     if (!snapshot) return missing('no-page');
     // Loaded only for a send: it reads @levuche/ui's checks, which a page
@@ -832,6 +1134,7 @@ export async function serve(
         form: outcome.state,
         refresh: outcome.kind === 'next' ? outcome.next : undefined,
         states: nowStates,
+        sales: forSale(pinnedSales, site),
       }),
       outcome.kind === 'next' ? 200 : outcome.status,
       keep(
@@ -1181,12 +1484,14 @@ async function draw(
   | { moved: string }
   | null
 > {
-  const [snapshot, policies] = await Promise.all([
+  const [snapshot, policies, pinnedSales] = await Promise.all([
     versionSnapshot(env.DB, siteId, version),
     pinnedPolicies(env.DB, siteId, version),
+    versionSales(env.DB, siteId, version),
   ]);
   if (!snapshot) return null;
   const page = snapshot.pages.find((one) => one.path === site.path);
+  const sales = forSale(pinnedSales, site);
   // A page's address comes first; a policy can't take one (#10).
   const policy = page
     ? undefined
@@ -1226,6 +1531,7 @@ async function draw(
         noindex: unlisted || sentForm !== null,
         form: sentForm ? { blockId: sentForm, status: 'sent' } : null,
         states: how.states ?? [],
+        sales,
       })
     : await render.policy({ ...common, policy: policy! });
   const blockTypes: Record<string, string> = page
@@ -1239,6 +1545,25 @@ async function draw(
   });
   return { html, unlisted, page: Boolean(page), links };
 }
+
+/**
+ * A version's selling sections on sale (#190): the price each one's Put on
+ * sale press confirmed, and a link to its buy page.
+ */
+const forSale = (
+  pinned: Awaited<ReturnType<typeof versionSales>>,
+  site: Located
+): Record<string, ForSale> =>
+  Object.fromEntries(
+    [...pinned].map(([blockId, sale]): [string, ForSale] => [
+      blockId,
+      {
+        amount: sale.amount,
+        currency: sale.currency,
+        buyHref: buyPath(site.base, blockId),
+      },
+    ])
+  );
 
 /**
  * Where a page's last copy is kept, whatever its version: what answers
