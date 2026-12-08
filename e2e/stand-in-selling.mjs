@@ -28,6 +28,9 @@
 //   workspace's orders as its seller reads them (SaleView: the order with
 //   appFee and sellerAmount), newest first, `limit` and `page` as Buildbase
 //   pages them, by `paymentStatus` when asked (#438's Sales tab).
+// - GET /api/docs/path?path=legal/seller-terms with the org API key: the
+//   made-up Seller terms (MADE_UP_SELLER_TERMS), as Start selling reads
+//   them (#187).
 // - POST /api/v1/public/token/exchange (token.exchange.create): the org API
 //   key exchanged for a session, as the sites Worker does to read items for
 //   /buy (#190). Refused (401) for any other token.
@@ -74,6 +77,26 @@ export const STAND_IN_ORG = '000000000000000000000e2e';
  * Buildbase. e2e/e2e.env's SELLER_TERMS_VERSIONS names them by hash
  * (stand-in.test.ts checks the two agree).
  */
+/**
+ * MADE UP Seller terms, in the shape Buildbase's Docs keeps
+ * `legal/seller-terms` (a front matter block, then the body), for the tests
+ * only: not Levuche's Seller terms. e2e/e2e.env's SELLER_TERMS_VERSIONS
+ * names e2e-1 by this body's hash (stand-in.test.ts checks the two agree).
+ */
+export const MADE_UP_SELLER_TERMS = [
+  '---',
+  'version: e2e-1',
+  'effectiveAt: 2026-01-01',
+  '---',
+  '# Made-up Seller terms for the tests',
+  '',
+  'These words stand in for the Seller terms in the end-to-end tests.',
+  '',
+  '- You are the seller.',
+  '- Refunds are yours.',
+  '',
+].join('\n');
+
 export const MADE_UP_FEE_RULES = {
   now: { percentBps: 400, fixed: [], minimum: [], maximum: [] },
   raised: { percentBps: 800, fixed: [], minimum: [], maximum: [] },
@@ -245,7 +268,24 @@ export function createSelling({
       _id: sellerId(workspaceId),
       subject: { type: 'workspace', id: workspaceId },
       displayName: 'Test seller',
+      country: 'US',
+      shape: 'storefront',
       status: SELLER_STATES[state],
+      // Stripe's own view: what the seller was before a pause.
+      stripeStatus: state === 'paused' ? 'active' : SELLER_STATES[state],
+      stripeAccountId: `acct_e2e${sellerId(workspaceId).slice(-8)}`,
+      livemode: false,
+      capabilities: {},
+      requirements: {
+        userDue: state === 'onboarding' ? 1 : 0,
+        stripeDue: 0,
+        pastDue: state === 'payouts_paused' ? 1 : 0,
+        currentlyDue: state === 'onboarding' ? 1 : 0,
+        deadline: null,
+        descriptions: [],
+      },
+      disabledReason: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
       canSell: SELLING_STATES.includes(state),
       abilities: {
         canSell: SELLING_STATES.includes(state),
@@ -819,6 +859,28 @@ export function createSelling({
           prevPage: page > 1 ? page - 1 : null,
           totalDocs: all.length,
           totalPages,
+        },
+      };
+    }
+
+    // A doc by its path (docs.path.get), as Start selling reads the Seller
+    // terms (#187): only `legal/seller-terms`, only with the org's key.
+    if (path === '/api/docs/path' && method === 'GET') {
+      const token = (headers.authorization ?? '').replace(/^Bearer /, '');
+      if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
+      if (params.get('path') !== 'legal/seller-terms')
+        return refusal(404, 'DOC_NOT_FOUND', 'No such doc');
+      return {
+        status: 200,
+        body: {
+          success: true,
+          data: {
+            path: 'legal/seller-terms',
+            title: 'Seller terms',
+            content: MADE_UP_SELLER_TERMS,
+            published: true,
+            archived: false,
+          },
         },
       };
     }

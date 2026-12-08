@@ -22,6 +22,7 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | `/sites/[workspaceId]/settings`           | `settings/page.tsx`                                         | **Settings tab**: every setting, one row each, More closed            |
 | `/sites/[workspaceId]/stats`              | `stats/{page,stats-view,views-chart}.tsx`                   | **Stats tab** (#461): views, sources, link clicks, CSV                |
 | `/sites/[workspaceId]/sales`              | `sales/page.tsx`, `lib/selling/sales.ts`                    | **Sales tab** (#438): each sale and its buyer, owner and admins only  |
+| `/sites/[workspaceId]/selling`            | `selling/{page,actions,load,seller-screens}.ts(x)`          | **Start selling** (#187): the five-step checklist, owner agrees       |
 | `/sites/[workspaceId]/policies`           | `policies/{page,policy-cards,policy-actions}.tsx`           | redirects to Settings `?open=policies`; cards and action live here    |
 | `…/policies/new`, `…/policies/[policyId]` | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | `new` redirects to Settings; a written policy's editor and versions   |
 | `/agents`                                 | `(app)/agents/{page,agent-settings,actions}.tsx`            | AI agents: Ask or Allow per group, what agents asked for (`agentsOn`) |
@@ -389,6 +390,13 @@ so Home still draws when stats can't be read.
   see the cards with no forms), **payment** (`BILLING_VIEW` only, "Bought" / "Not bought
   yet", Buildbase's subscription tab), **packs** ("Section packs",
   `section-packs.tsx`, #196: owned and available packs; see Buying below),
+  **selling** ("Selling", `selling/settings-row.tsx`, #187: only where
+  `sellingVisible`; `seeSales` reads it, anyone else is told to ask an
+  admin; until the page can sell, "Set up selling…" and a Start selling
+  link; then Buildbase's own screens under three headings: Payments and
+  payouts (`SellerPayments`, `canManage` = `connectPayouts`), Products
+  (`SellerProducts`, `sell`) and Orders and refunds (`SellerOrders`,
+  `sell`), from `selling/seller-screens.tsx`; Buildbase checks each again),
   **team** (#434: "N people" from `memberNames`, the person's role and what
   each role does, `SiteSettingButton tab="users"`: Buildbase's own members
   screen does invite, roles, remove, seats and invitations, themed by the
@@ -1450,6 +1458,29 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   `done=selling-<code>` / `selling-cant-check` when a gate holds
   (`sellingRefusalWords` words them). It then pins the sales' confirmation
   ids to the new version (`version_sales`, see `app-data`).
+- Start selling (`/sites/[workspaceId]/selling`, #187) is one `<ol>` of
+  five `li#<step>[data-step][data-step-state=done|current|later]`: buyPage
+  (BuyButton, or a link to Publish when the price can't be read),
+  sellerTerms, payments, policies, firstProduct. Only the current step
+  shows its body. `startSellingFor` (`selling/load.ts`) works it out from
+  Buildbase (the creator's session), the published Seller terms
+  (`legal/seller-terms` in Buildbase Docs, read with
+  `BUILDBASE_API_TOKEN`, docs:read; its front-matter `version` must be in
+  `SELLER_TERMS_VERSIONS` and its hash must match, else no form and a
+  staff alert to `REPORT_ALERT_TO`) and the page's policies. sellerTerms
+  shows the made-up fee example (`SELLING_FEE_EXAMPLE`, drawn with
+  `SaleSplit`), the terms in `<details data-terms-text>` and
+  `[data-agree-form]` only when the fee rule loaded too: a required
+  "I’m 18 or over and agree…" box and Agree and continue, the server
+  action `agreeOnStart` (`siteAction('connectPayouts')`: owner only;
+  everyone else sees `[data-ask-owner]` and no steps). It redirects with
+  `?done=<outcome>#sellerTerms`. The payments step holds Buildbase's
+  SellerHome (Stripe onboarding is the owner's, in Buildbase's screen;
+  agents never do it). `[data-not-open]` outside the pilot,
+  `[data-cant-check]` when Buildbase or the terms didn't answer, and
+  `[data-ready]` once all five are done. e2e: `start-selling.spec.ts`
+  (desktop and phone), with the stand-in's `/api/docs/path` serving
+  `MADE_UP_SELLER_TERMS`.
 - Start selling records the account holder and the Seller terms (#187):
   until then `SELLER_TERMS_VERSIONS` is empty, every selling page shows
   terms-stale, and the all-clear is covered by unit tests only. Test builds

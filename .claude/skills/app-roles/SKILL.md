@@ -85,6 +85,9 @@ onRefused: refresh })`), so someone whose role was lowered mid-edit sees
 'sell' | 'seeSales')` on screens, `siteAction(action, …)` on server
   actions, and the same `allows` check in API routes (the sale card answers
   403 `not_allowed` with `WHO_CAN.sell`). Never `can(BILLING_MANAGE)` by hand.
+  Start selling (#187) follows them: the Seller terms and Stripe are the
+  owner's (`connectPayouts`, others see "Ask the owner"), products and
+  refunds `sell`, Settings > Selling `seeSales`.
 - Notices go only to roles that may see what they're about (#443). A
   money or audience email reads its people with `noticeRecipients`
   (`src/lib/notice-recipients.ts`: owner, then admins, read when sent);

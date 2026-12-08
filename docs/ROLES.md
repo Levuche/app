@@ -110,6 +110,10 @@ to the page's admins.
   of record), and Put on sale refuses anyone without `sell`, an editor
   included: editors lay out a selling section but don't put it on sale.
   Screens decide with `getSite().allows(action)`, the same check.
+  Start selling (`/sites/<id>/selling`, #187) shows its steps to the
+  owner only; others there are told to ask the owner. Settings > Selling
+  shows to `seeSales` (owner and admins): Stripe and payouts manageable by
+  the owner, products and refunds by `sell`. Buildbase checks each again.
 - AI agents (#439) have their person's role on each page, checked on every
   call by the action's name (`actorSite(..., { allow })`), so a lowered or
   removed role counts from the next call. A refusal is `forbidden` with the

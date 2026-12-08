@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import {
   createSelling,
   MADE_UP_FEE_RULES,
+  MADE_UP_SELLER_TERMS,
   SELLER_STATES,
   SELLING_STATES,
   STAND_IN_ORG,
@@ -28,6 +29,7 @@ import { OPERATIONS, orgNotFound, type OperationId } from './contract.ts';
 import { sellerTermsVersions } from './decisions.ts';
 import { feeRuleHash, readFeeRule } from './fees.ts';
 import { schemaProblems, shapeDifferences } from './schema-check.ts';
+import { sellerTermsDoc, shownTerms } from './seller-terms-text.ts';
 
 type Answer = { status: number; body: unknown };
 type Item = {
@@ -581,4 +583,34 @@ test('the fee rule (#198): Buildbase’s shape, switched per workspace, and name
       await feeRuleHash(MADE_UP_FEE_RULES.raised),
     ]
   );
+});
+
+test('the Seller terms doc (#187): only with the org key, and its body is e2e.env’s e2e-1 text', async () => {
+  const doc = (headers: Record<string, string>) =>
+    selling.route('GET', '/api/docs/path', {
+      headers,
+      query: new URLSearchParams({ path: 'legal/seller-terms' }),
+    });
+  assert.equal((await doc({}))?.status, 401);
+  const answer = await doc({ authorization: `Bearer ${API_TOKEN}` });
+  assert.equal(answer?.status, 200);
+  const markdown = await sellerTermsDoc({
+    serverUrl: 'https://stand-in.example',
+    token: API_TOKEN,
+    fetchFn: async () => Response.json(answer?.body),
+  })();
+  assert.equal(markdown, MADE_UP_SELLER_TERMS);
+  const env = readFileSync(
+    join(fileURLToPath(new URL('.', import.meta.url)), '../../../e2e/e2e.env'),
+    'utf8'
+  );
+  const setting = env.match(/^SELLER_TERMS_VERSIONS='(.+)'$/m)?.[1];
+  const versions = sellerTermsVersions({ SELLER_TERMS_VERSIONS: setting });
+  const shown = await shownTerms(
+    markdown,
+    versions,
+    new Date('2026-06-01T00:00:00Z')
+  );
+  assert.equal(shown.state, 'ready');
+  assert.equal(shown.version, 'e2e-1');
 });
