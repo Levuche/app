@@ -38,3 +38,83 @@ html {
 main[tabindex='-1']:focus-visible {
   outline: none;
 }
+
+/*
+ * Buildbase's own screens (Switch workspace, Account and its settings tabs,
+ * Members, Plan & Billing, the cookie banner) in Levuche's colours, type and
+ * corners. The SDK reads HSL triplets ("239.3 54.4% 31%", no hsl()) from its
+ * own .saas-os-ui root, so the --lv-* hex tokens can't be passed straight
+ * in: each line below is one token from @levuche/kit/theme.css as a triplet.
+ * When a token changes, change its line here (and levuche.com's copy in the
+ * website's globals.css). The variable list is Buildbase's:
+ * https://docs.buildbase.app/pre-built-ui/theming
+ *
+ * The SDK's dark values hang on a `.dark` class; Levuche's theme is
+ * data-lv="dark" on <html>, so the dark column is set here in full.
+ * layout.tsx imports @buildbase/sdk/css before this file, so these win.
+ */
+.saas-os-ui {
+  --background: 0 0% 100%; /* --lv-bg */
+  --foreground: 238.9 57.4% 18.4%; /* --lv-text */
+  --card: 0 0% 100%; /* --lv-card */
+  --card-foreground: 238.9 57.4% 18.4%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 238.9 57.4% 18.4%;
+  --primary: 239.3 54.4% 31%; /* --lv-primary, navy */
+  --primary-foreground: 0 0% 100%; /* --lv-on-primary */
+  --secondary: 230.8 61.9% 95.9%; /* --lv-surface-2 */
+  --secondary-foreground: 238.9 57.4% 18.4%;
+  --muted: 231.4 63.6% 97.8%; /* --lv-surface */
+  --muted-foreground: 236.6 16.1% 42.5%; /* --lv-text-3 */
+  --accent: 230.8 61.9% 95.9%; /* --lv-surface-2 */
+  --accent-foreground: 238.9 57.4% 18.4%;
+  --destructive: 0 69.4% 35.9%; /* --lv-danger */
+  --destructive-foreground: 0 0% 100%;
+  --destructive-text: 0 69.4% 35.9%;
+  --success: 142.8 58.5% 26.5%; /* --lv-success */
+  --success-foreground: 0 0% 100%;
+  --success-text: 142.8 58.5% 26.5%;
+  --warning: 41.5 100% 21%; /* --lv-on-accent-soft */
+  --warning-foreground: 0 0% 100%;
+  --warning-text: 41.5 100% 21%;
+  --info: 238.7 47.4% 38%; /* --lv-brand-2 */
+  --info-foreground: 0 0% 100%;
+  --info-text: 239.3 54.4% 31%; /* --lv-link */
+  --border: 231.8 47.8% 91%; /* --lv-border */
+  --input: 237 17.9% 56.1%; /* --lv-field-border */
+  --ring: 239.3 54.4% 31%; /* --lv-focus */
+  /* 14 px boxes (rounded-box), 12 px fields (rounded-tile); buttons are pills. */
+  --radius: 0.875rem;
+  font-family: var(--font-sans);
+}
+[data-lv='dark'] .saas-os-ui {
+  --background: 237.6 49% 10%; /* --lv-bg */
+  --foreground: 234.5 64.7% 96.7%; /* --lv-text */
+  --card: 237.1 46.7% 17.6%; /* --lv-card */
+  --card-foreground: 234.5 64.7% 96.7%;
+  --popover: 237.1 46.7% 17.6%;
+  --popover-foreground: 234.5 64.7% 96.7%;
+  --primary: 39.7 100% 57.6%; /* --lv-primary, amber in dark */
+  --primary-foreground: 238.9 57.4% 18.4%; /* --lv-on-primary: never white on amber */
+  --secondary: 237.4 45.1% 20%; /* --lv-surface-2 */
+  --secondary-foreground: 234.5 64.7% 96.7%;
+  --muted: 238.4 48.7% 15.3%; /* --lv-surface */
+  --muted-foreground: 236.5 38.3% 73.9%; /* --lv-text-3 */
+  --accent: 237.4 45.1% 20%; /* --lv-surface-2 */
+  --accent-foreground: 234.5 64.7% 96.7%;
+  --destructive: 0 100% 80.4%; /* --lv-danger */
+  --destructive-foreground: 238.9 57.4% 18.4%;
+  --destructive-text: 0 100% 80.4%;
+  --success: 144.4 56.6% 72%; /* --lv-success */
+  --success-foreground: 238.9 57.4% 18.4%;
+  --success-text: 144.4 56.6% 72%;
+  --warning: 39.7 100% 57.6%; /* --lv-accent */
+  --warning-foreground: 238.9 57.4% 18.4%;
+  --warning-text: 39.7 100% 73.9%; /* --lv-on-accent-soft */
+  --info: 237.1 61.2% 86.9%; /* --lv-text-2 */
+  --info-foreground: 238.9 57.4% 18.4%;
+  --info-text: 237.1 61.2% 86.9%;
+  --border: 237.8 38.5% 28%; /* --lv-border */
+  --input: 238.1 26.3% 53.7%; /* --lv-field-border */
+  --ring: 39.7 100% 57.6%; /* --lv-focus */
+}
