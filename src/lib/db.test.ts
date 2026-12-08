@@ -943,3 +943,44 @@ test('a page’s arrangement saves per screen, goes out with a publish, and stay
   assert.equal(await store.saveLayout(home.id, 'desktop', null), true);
   assert.deepEqual(await store.layouts(home.id), {});
 });
+
+test('a new page keeps the affiliate who brought it, once (affiliate program)', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-referral' });
+  const page = await store.create('referral-page');
+  assert.ok(page);
+  const read = () =>
+    db
+      .prepare(
+        'SELECT referral_code AS code, referral_clicked_at AS at FROM sites WHERE id = ?1'
+      )
+      .bind(page.id)
+      .first<{ code: string | null; at: string | null }>();
+  assert.deepEqual(await read(), { code: null, at: null });
+  await store.setReferral(page.id, {
+    code: 'MAYA',
+    clickedAt: '2026-12-07T12:00:00.000Z',
+  });
+  assert.deepEqual(await read(), {
+    code: 'MAYA',
+    at: '2026-12-07T12:00:00.000Z',
+  });
+  // Set once: a later code doesn't replace it.
+  await store.setReferral(page.id, {
+    code: 'OTHER',
+    clickedAt: '2026-12-08T12:00:00.000Z',
+  });
+  assert.equal((await read())?.code, 'MAYA');
+  // Only on the workspace's own page.
+  const other = siteStore(db, { workspaceId: 'ws-referral-other' });
+  const theirs = await other.create('referral-other');
+  assert.ok(theirs);
+  await store.setReferral(theirs.id, {
+    code: 'MAYA',
+    clickedAt: '2026-12-07T12:00:00.000Z',
+  });
+  const row = await db
+    .prepare('SELECT referral_code AS code FROM sites WHERE id = ?1')
+    .bind(theirs.id)
+    .first<{ code: string | null }>();
+  assert.equal(row?.code, null);
+});

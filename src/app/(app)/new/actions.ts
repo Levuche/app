@@ -1,6 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { referralFrom } from '@/lib/affiliate-referral';
 import { bb, requireUser } from '@/lib/buildbase';
 import { siteStore } from '@/lib/db';
 import { readDesign } from '@/lib/design';
@@ -35,7 +36,8 @@ export interface NewSiteState {
  * first sections (#582). With the form's `like` (#8), a live page's
  * look goes over the starting layout (unless `inspiredStart` is 'fresh'),
  * and the new page records
- * which page it started from. If the handle is taken, the workspace is deleted again, so
+ * which page it started from. The affiliate code the browser kept (`ref`,
+ * `refAt`) is recorded on the new page. If the handle is taken, the workspace is deleted again, so
  * a workspace never stands without its site.
  */
 export async function createSite(
@@ -102,6 +104,10 @@ export async function createSite(
       await store.setTheme(site.id, inspiredLook(source.theme));
     await store.setInspiredBy(site.id, source.siteId);
   }
+  // The affiliate whose link brought the creator here, as their browser
+  // kept it: recorded for the affiliate program, never shown.
+  const referral = referralFrom(form.get('ref'), form.get('refAt'));
+  if (referral) await store.setReferral(site.id, referral);
   // A copy of an example is one column, as levuche.com draws it.
   if (start.frame && start.frame !== DEFAULT_PAGE_FRAME) {
     const home = (await store.pages(site.id)).find((page) => page.isHome);
