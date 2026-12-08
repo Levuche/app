@@ -1,6 +1,6 @@
 ---
 name: app-editor-dashboard
-description: The Levuche app's screens and how they are laid out - app shell and header, the sites list, a site's tabs (Home, Page, Brand, Stats, Settings), the page editor (blocks list, settings panel, preview with phone/tablet/desktop, EditMode and BlockFrame), the Publish screen, Make a site, staff screens, the public Help screen and its guides in docs/help - with their files, layout classes, sizing presets, shared buttons and icons, saving, and the layout decisions the owner made. Use before changing or adding any screen, panel, card, button or layout in the app.
+description: The Levuche app's screens and how they are laid out - app shell and header, the sites list, a site's tabs (Home, Page, Brand, Stats, Answers, Sales, Settings), the page editor (blocks list, settings panel, preview with phone/tablet/desktop, EditMode and BlockFrame), the Publish screen, Make a site, staff screens, the public Help screen and its guides in docs/help - with their files, layout classes, sizing presets, shared buttons and icons, saving, and the layout decisions the owner made. Use before changing or adding any screen, panel, card, button or layout in the app.
 ---
 
 # App screens: dashboard and editor
@@ -21,6 +21,7 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)               |
 | `/sites/[workspaceId]/settings`           | `settings/page.tsx`                                         | **Settings tab**: every setting, one row each, More closed            |
 | `/sites/[workspaceId]/stats`              | `stats/{page,stats-view,views-chart}.tsx`                   | **Stats tab** (#461): views, sources, link clicks, CSV                |
+| `/sites/[workspaceId]/sales`              | `sales/page.tsx`, `lib/selling/sales.ts`                    | **Sales tab** (#438): each sale and its buyer, owner and admins only  |
 | `/sites/[workspaceId]/policies`           | `policies/{page,policy-cards,policy-actions}.tsx`           | redirects to Settings `?open=policies`; cards and action live here    |
 | `…/policies/new`, `…/policies/[policyId]` | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | `new` redirects to Settings; a written policy's editor and versions   |
 | `/agents`                                 | `(app)/agents/{page,agent-settings,actions}.tsx`            | AI agents: Ask or Allow per group, what agents asked for (`agentsOn`) |
@@ -162,17 +163,20 @@ button per screen.
   simple): **Home** `/sites/id`, **Page** `/sites/id/edit` (Publish counts
   as Page), **Brand** `/sites/id/brand` (#3), **Stats** `/sites/id/stats`
   (#461, `ChartIcon`), **Answers** `/sites/id/answers` (form answers, C7),
-  **Settings** `/sites/id/settings`. `<nav aria-label="Your
+  **Sales** `/sites/id/sales` (#438, `BagIcon`: shown only on a page that
+  sells, `sellingVisible`, to the owner and admins, `seeSales`; it lists
+  Buildbase's `workspaces.sales.list` live with each buyer's name and email,
+  keeps nothing and logs no buyer), **Settings** `/sites/id/settings`. `<nav aria-label="Your
 page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
   one, full width on a phone with each icon over its name (`text-small`,
   `flex-col` below `sm`). Four side-by-side labels already overflowed 390 px, and a
   real phone (Playwright's `phone`/`tablet` projects, `isMobile`) then
   widens the page, so the editor's fixed bar was covered and its Preview
   button couldn't be pressed. `e2e/brand.spec.ts` checks all six tabs fit
-  at 360 px with nothing scrolling sideways; keep it passing when a tab is
-  added. No side menu: the old `SiteFrame`/`site-nav`
-  is gone. Add a tab only when a screen is used weekly (Design #3, Inbox,
-  Sales later); rarer things go in Settings. No "Back to" links on tab
+  at 360 px with nothing scrolling sideways, and `e2e/buy.spec.ts` the seven
+  on a page that sells; keep both passing when a tab is added. No side menu: the old `SiteFrame`/`site-nav`
+  is gone. Add a tab only when a screen is used weekly (Design #3, Inbox
+  later); rarer things go in Settings. No "Back to" links on tab
   screens.
 - "Make another site" is in the account menu (`AccountMenu`), not on a
   site's screens. So is **AI agents** (the app's `/agents` screen, which

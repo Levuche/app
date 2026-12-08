@@ -442,6 +442,66 @@ test('the check catches a renamed key or a changed shape', () => {
   );
 });
 
+test('a workspace’s sales list its own orders, with the buyer, newest first (#438)', async () => {
+  const { workspaceId, id } = await shop({ title: 'Sold pack', amount: 1200 });
+  const other = await shop({ title: 'Someone else’s' });
+  const first = (await checkout(id)).body as Checkout;
+  selling.finishCheckout(first.order._id, true);
+  const left = (await checkout(id, { name: 'Left', email: 'left@example.com' }))
+    .body as Checkout;
+  selling.finishCheckout(left.order._id, false);
+  await checkout(other.id);
+
+  const answer = await call(
+    'GET',
+    `/api/v1/public/workspaces/${workspaceId}/sales`,
+    { headers: session, query: 'limit=50&page=1' }
+  );
+  fits('workspaces.sales.list', answer, 200);
+  const body = answer.body as {
+    docs: {
+      _id: string;
+      paymentStatus: string;
+      buyer: { name: string; email: string };
+      appFee: number;
+      sellerAmount: number;
+      total: number;
+    }[];
+    totalDocs: number;
+  };
+  // Both of its orders, the left one first, and none of the other's.
+  assert.deepEqual(
+    body.docs.map((doc) => doc._id),
+    [left.order._id, first.order._id]
+  );
+  const paid = body.docs[1];
+  assert.equal(paid.paymentStatus, 'paid');
+  assert.deepEqual(paid.buyer, {
+    type: 'guest',
+    id: null,
+    email: 'buyer@example.com',
+    name: 'Test Buyer',
+  } as unknown as typeof paid.buyer);
+  assert.equal(paid.appFee + paid.sellerAmount, paid.total);
+
+  const onlyPaid = await call(
+    'GET',
+    `/api/v1/public/workspaces/${workspaceId}/sales`,
+    { headers: session, query: 'paymentStatus=paid' }
+  );
+  assert.deepEqual(
+    (onlyPaid.body as typeof body).docs.map((doc) => doc._id),
+    [first.order._id]
+  );
+  fits(
+    'workspaces.sales.list',
+    await call('GET', `/api/v1/public/workspaces/${workspaceId}/sales`, {
+      query: 'limit=0',
+    }),
+    400
+  );
+});
+
 test('recorded dev answers fit the contract and the stand-in matches them', () => {
   const dir = join(fileURLToPath(new URL('.', import.meta.url)), 'fixtures');
   const files = existsSync(dir)

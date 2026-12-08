@@ -41,6 +41,7 @@ import {
 } from './selling/gates.ts';
 import type { OwnedPacks } from './packs.ts';
 import { sellingRecords } from './selling/records.ts';
+import { readSalesPage, type SalesPage } from './selling/sales.ts';
 import { sectionName } from './section-menu.ts';
 import {
   type TermsChangeCard,
@@ -255,6 +256,39 @@ export async function readItemForBuyers({
   if (answer.status === 404) return null;
   if (!answer.ok) throw new SellingUnreadable('an item', answer.status);
   return readBuyItem(await answer.json(), variantId)?.buy ?? null;
+}
+
+/**
+ * A page of the workspace's sales (#438), as its seller reads them
+ * (workspaces.sales.list), read as the creator's session: Buildbase checks
+ * `workspace:selling:view` again. 50 orders a page, newest first.
+ */
+export async function readSales({
+  serverUrl,
+  sessionId,
+  workspaceId,
+  page = 1,
+  fetchFn = fetch,
+}: {
+  serverUrl: string;
+  sessionId: string | null | undefined;
+  workspaceId: string;
+  page?: number;
+  fetchFn?: typeof fetch;
+}): Promise<SalesPage> {
+  if (!sessionId) throw new SellingUnreadable('the sales', 'no session');
+  const query = new URLSearchParams({ limit: '50', page: String(page) });
+  const answer = await fetchFn(
+    `${serverUrl.replace(/\/+$/, '')}/api/v1/public/workspaces/${encodeURIComponent(workspaceId)}/sales?${query}`,
+    {
+      headers: { 'x-session-id': sessionId, accept: 'application/json' },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }
+  );
+  if (!answer.ok) throw new SellingUnreadable('the sales', answer.status);
+  const read = readSalesPage(await answer.json());
+  if (!read) throw new SellingUnreadable('the sales', 'shape');
+  return read;
 }
 
 /** The packs seam's answer when the caller didn't say: none owned. */

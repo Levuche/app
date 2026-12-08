@@ -274,6 +274,12 @@ in the page's look, from its live version).
   grants `available` now, from each grant's newest release. Refunded,
   disputed and never-paid orders are said in words; while the checkout is
   open, a `Refresh: 3` header reloads the page, with no script.
+- The creator's side of the same orders is the app's Sales tab (#438,
+  `src/app/(app)/sites/[workspaceId]/sales`): Buildbase's
+  `workspaces.sales.list` (workspace:selling:view) read live, paid,
+  refunded and disputed orders only, with each buyer's name and email.
+  The stand-in (`e2e/stand-in-selling.mjs`) answers it from its orders, with
+  `appFee` and `sellerAmount` from the made-up fee rule.
 - `/order/file?order=&token=&grant=&file=` asks Buildbase for a five-minute
   link (storefront.orders.downloads.create) for a file the order offers now
   and 303s to it, only when it is on Buildbase's own origin under

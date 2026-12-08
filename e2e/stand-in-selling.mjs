@@ -24,6 +24,10 @@
 //   { seller, selling }, seller null before the workspace starts selling.
 // - GET /api/v1/public/workspaces/:id/items (workspaces.items.list): the
 //   workspace's own items, newest first, by `status` (#188's picker).
+// - GET /api/v1/public/workspaces/:id/sales (workspaces.sales.list): the
+//   workspace's orders as its seller reads them (SaleView: the order with
+//   appFee and sellerAmount), newest first, `limit` and `page` as Buildbase
+//   pages them, by `paymentStatus` when asked (#438's Sales tab).
 // - POST /api/v1/public/token/exchange (token.exchange.create): the org API
 //   key exchanged for a session, as the sites Worker does to read items for
 //   /buy (#190). Refused (401) for any other token.
@@ -765,6 +769,56 @@ export function createSelling({
           prevPage: null,
           totalDocs: docs.length,
           totalPages: 1,
+        },
+      };
+    }
+
+    const [, salesWorkspace] =
+      path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/sales$/) ?? [];
+    if (salesWorkspace && method === 'GET') {
+      const refused = member?.(salesWorkspace);
+      if (refused) return refused;
+      const limit = Number(params.get('limit') ?? 20);
+      const page = Number(params.get('page') ?? 1);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100)
+        return invalid('limit', 'limit must be 1 to 100');
+      if (!Number.isInteger(page) || page < 1 || page > 10000)
+        return invalid('page', 'page must be 1 to 10000');
+      const status = params.get('paymentStatus');
+      const percentBps = (
+        MADE_UP_FEE_RULES[feeRules.get(salesWorkspace) ?? 'now'] ??
+        MADE_UP_FEE_RULES.now
+      ).percentBps;
+      const all = [...orders.values()]
+        .filter(
+          (kept) =>
+            kept.workspaceId === salesWorkspace &&
+            (!status || kept.order.paymentStatus === status)
+        )
+        .reverse()
+        .map((kept) => {
+          const appFee = Math.round((kept.order.total * percentBps) / 10000);
+          return {
+            ...kept.order,
+            appFee,
+            sellerAmount: kept.order.total - appFee,
+          };
+        });
+      const docs = all.slice((page - 1) * limit, page * limit);
+      const totalPages = Math.max(Math.ceil(all.length / limit), 1);
+      return {
+        status: 200,
+        body: {
+          docs,
+          hasNextPage: page < totalPages,
+          hasPrevPage: page > 1,
+          limit,
+          nextPage: page < totalPages ? page + 1 : null,
+          page,
+          pagingCounter: (page - 1) * limit + 1,
+          prevPage: page > 1 ? page - 1 : null,
+          totalDocs: all.length,
+          totalPages,
         },
       };
     }
