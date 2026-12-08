@@ -82,6 +82,13 @@ test('the owner buys a domain year, adds a domain, and it goes live', async ({
   await expect(page.locator('[data-record="cname"]')).toContainText(
     'domains.levuche.page'
   );
+  // Each copy button says which value it copies, not "Copy link".
+  await expect(
+    page.getByRole('button', { name: 'Copy TXT value' })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Copy CNAME value' })
+  ).toBeVisible();
   await expectNoA11yViolations(page);
   if (info.project.name === 'desktop' || info.project.name === 'phone')
     await page.screenshot({
