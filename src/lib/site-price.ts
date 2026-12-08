@@ -1,11 +1,13 @@
 /*
- * What one Levuche page costs, as levuche.page's intro says it (#284): read
+ * What one Levuche page costs, as levuche.page's intro says it (#284), and
+ * what a year of a page's own domain costs, for its reminder emails (#590): read
  * from Buildbase's public list of add-ons, the same list the pricing page
  * reads, never typed in. A price change, a sale or another currency then
  * reaches every intro without a deploy. Plain functions, so the sites
  * Worker and the tests run them.
  */
 import { formatPrice, SITE_FEATURE } from './billing.ts';
+import { DOMAIN_FEATURE } from './domains.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -31,6 +33,38 @@ export function publicAddOnsUrl(
  * wrong one.
  */
 export function sitePriceFrom(answer: unknown): string | null {
+  return priceOfFeature(
+    answer,
+    SITE_FEATURE,
+    // "Pay once": a lifetime add-on, or a one-time one that never runs out.
+    (offer) =>
+      offer.shape === 'lifetime' ||
+      (offer.shape === 'one_time' && !offer.validityDays)
+  );
+}
+
+/**
+ * The price of a page's own-domain year (#590), the add-on that switches on
+ * the `domain` feature for a set number of days, as people read it ("$12").
+ * Null when there's none or it has no set price, so a reminder email names
+ * no price rather than a wrong one.
+ */
+export function domainPriceFrom(answer: unknown): string | null {
+  return priceOfFeature(
+    answer,
+    DOMAIN_FEATURE,
+    (offer) =>
+      offer.shape === 'one_time' &&
+      typeof offer.validityDays === 'number' &&
+      offer.validityDays > 0
+  );
+}
+
+function priceOfFeature(
+  answer: unknown,
+  feature: string,
+  shapeFits: (offer: Record<string, unknown>) => boolean
+): string | null {
   if (isRecord(answer) && answer.success === false) return null;
   const body = isRecord(answer) && 'data' in answer ? answer.data : answer;
   const addOns =
@@ -42,19 +76,11 @@ export function sitePriceFrom(answer: unknown): string | null {
       one.items.some(
         (item) =>
           isRecord(item) &&
-          item.itemSlug === SITE_FEATURE &&
+          item.itemSlug === feature &&
           item.itemKind === 'feature'
       )
   );
-  // "Pay once": a lifetime add-on, or a one-time one that never runs out.
-  if (
-    !isRecord(offer) ||
-    !(
-      offer.shape === 'lifetime' ||
-      (offer.shape === 'one_time' && !offer.validityDays)
-    )
-  )
-    return null;
+  if (!isRecord(offer) || !shapeFits(offer)) return null;
   const variants = Array.isArray(offer.pricingVariants)
     ? offer.pricingVariants.filter(isRecord)
     : [];

@@ -98,6 +98,21 @@ one removes the certificate for both; test with a domain production
 doesn't use. `DOMAINS_STANDIN=1` answers the Cloudflare and DNS calls in
 e2e and local dev.
 
+**Reminders (#590).** Buildbase's workflows can't wait a year or start
+from an add-on, so the sites Worker's nightly job (after the page stats
+rollup) runs `sendDomainReminders` (`src/lib/domain-reminders.ts`). A
+domain whose `paid_until` is 30 days or less away gets the "year ends
+soon" template, again at 7 days, and the "year ended" template on the
+day it ends (up to three days late, never after). It goes to the owner and
+admins (`noticeRecipients`) with Buildbase's transactional send and the
+merge tags `domain`, `endDate`, `daysWords`, `price` (read from the public
+add-on list), `pageLink` and `renewUrl`. `site_domains.reminded` and
+`reminded_for` (migration 0031) keep each step to once per paid year; a
+domain that comes due between steps gets only the latest, and a failed
+send is tried the next night. Off, with `off` in the log line, until the
+sites Worker has `BUILDBASE_API_TOKEN` and the two template ids
+(docs/DEPLOY.md, "Own domains").
+
 The zone's plan refuses `custom_metadata` on a hostname (code 1413,
 Enterprise only), so hostnames carry no site id; the app finds them by id
 or by name.

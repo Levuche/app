@@ -54,7 +54,8 @@ ANAME records (Cloudflare does), a bare domain works too.
 
 **Renewal** shows when your year ends. Choose **Keep your domain another
 year** any time: the new year starts when the current one ends, so you
-never lose days.
+never lose days. We email the page's owner and admins 30 days and 7 days
+before the year ends, and again on the day it ends.
 
 ## If your year ends
 
