@@ -203,10 +203,21 @@ test('a showcase opens only at its share link, with its banner and no tracking',
 
   // Made ordinary again, every share link stops at once.
   await page.goto(`${APP}/staff/showcases?q=${handle}`);
-  await page
+  // It asks first: keeping it a showcase changes nothing.
+  const ordinary = page
     .locator(`[data-showcase="${handle}"]`)
-    .getByRole('button', { name: 'Make ordinary' })
-    .click();
+    .locator('[data-make-ordinary]');
+  const sure = page.getByRole('dialog', {
+    name: 'Make this an ordinary page?',
+  });
+  await ordinary.click();
+  await expect(sure).toContainText('Every share link to it stops working');
+  await expectNoA11yViolations(page);
+  await sure.getByRole('button', { name: 'Keep it a showcase' }).click();
+  await expect(sure).toBeHidden();
+  expect((await visitor.goto(url))?.status()).toBe(200);
+  await ordinary.click();
+  await sure.getByRole('button', { name: 'Make ordinary' }).click();
   await expect(page.getByRole('status').first()).toContainText(
     'ordinary page again'
   );

@@ -265,6 +265,10 @@ text-lv-success` (good), `bg-lv-accent-soft text-lv-on-accent-soft`
   The editor's Publish sheet does the same (`publishing.showcase`), as
   its "Buy your page" asked again after the screen was fixed. Any new
   buy prompt on a site screen or sheet must skip showcases too.
+- A row action that can't be taken back in one press (like **Make
+  ordinary**, which ends every share link) opens an "Are you sure?" Sheet
+  that says what changes, with a danger button and a Keep button
+  (`staff/showcases/make-ordinary.tsx`, after a misclick in Dec 2026).
 - A rarely used form above a table (like "Make a page a showcase") folds
   into a `<details>` so the table is what's in view; it opens when the list
   is empty or the form just failed.
