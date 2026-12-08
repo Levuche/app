@@ -31,6 +31,32 @@ export function sellingVisible(
   return sellingBuilt(env) && site.sellingAllowed;
 }
 
+/** Production's app address: the dev-only skip below never applies there. */
+const PRODUCTION_APP_URL = 'https://app.levuche.com';
+
+/**
+ * Dev only, for trying a sale before the real Seller terms exist:
+ * `SELLING_SKIP_AGREEMENTS=on` (a Worker secret, like SELLING) counts a
+ * page's Seller terms as agreed, with its account holder in place, and its
+ * Terms, Refund and Privacy policies as added. Off unless set, and only in
+ * a build for a Buildbase environment other than production, at an address
+ * other than production's (both inlined at build), so production always
+ * asks for all four whatever its secrets say.
+ */
+export function agreementsSkipped(env: SellingEnv): boolean {
+  if (env.SELLING_SKIP_AGREEMENTS !== 'on') return false;
+  const buildbaseEnvironment =
+    process.env.NEXT_PUBLIC_BUILDBASE_ENVIRONMENT?.trim() ?? '';
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? '')
+    .trim()
+    .replace(/\/+$/, '');
+  return (
+    buildbaseEnvironment !== '' &&
+    appUrl !== '' &&
+    appUrl !== PRODUCTION_APP_URL
+  );
+}
+
 /** Whether a page takes orders now: every switch on. */
 export function sellingOpen(
   site: { sellingAllowed: boolean },

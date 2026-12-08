@@ -1783,6 +1783,12 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   terms or fee change never makes a sale card stale (`cardCurrent` reads
   ten keys only: item, variant, price, amount, currency, type, and the
   price mode, minimum, suggested amount and maximum, #357).
+- Dev only, `SELLING_SKIP_AGREEMENTS=on` (`agreementsSkipped`,
+  `src/lib/selling/switches.ts`) ticks the Seller terms, the account holder
+  and the three policies in `loadSellingContext` and `loadStartSelling`, so
+  a dev test page sells without them. It never applies in a build for
+  production's Buildbase environment or at production's app address; tests
+  in `current.test.ts` and `start-selling.test.ts`.
 
 The buy box's button is `BuyButton` (`src/components/buy-button.tsx`): a
 plain submit for `buyAddOn.bind(null, 'site')` that also sends the analytics event
