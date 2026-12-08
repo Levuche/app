@@ -762,7 +762,7 @@ export function DesignPanel({
           </p>
           <p className={`${hint} mb-3`} data-design-arrange-hint>
             {frame === 'beside'
-              ? 'Move each section and set its size in the preview, on a phone, a tablet and a computer, each on its own. The rows above and the page width below change how it looks.'
+              ? 'Choose a section in the preview, then drag the crossed arrows on its bar to move it, its corner to resize it, or press a size under it. Each screen size keeps its own arrangement. The board below also has Undo, Start over and Profile on top.'
               : 'With one column, sections follow their order in the list. Pick “Profile beside the rest” above to move sections and set their sizes.'}
           </p>
           <button

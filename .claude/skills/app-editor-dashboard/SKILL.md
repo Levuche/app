@@ -1353,6 +1353,20 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   elsewhere in the panel: the owner's complaint was setting the layout in
   one place and arranging in another, with nothing saying so. An e2e test
   checks the order.
+- **Arranging on the page itself (#551, the owner: "it should be live
+  preview with real data, a separate arrange screen doesn't make sense").**
+  In the `beside` frame each section's `BlockFrame` (ui 0.19.0) also gets
+  `onArrange` (the place handle and the resize corner), `onNudge` (arrow
+  keys, Shift to resize) and `sizes`/`onSize` (`tileSizes`), wired in
+  `page-editor.tsx` to the same `placeSection`, `nudge` and `changeLayout`
+  the board uses. It changes the arrangement of `gridScreen`, the screen
+  the preview's grid is really drawn for (`gridScreenAt` on the grid's
+  width, kept by a ResizeObserver; `[data-grid-screen]`), not the screen
+  button: a "Computer" preview narrower than 896 px shows the tablet's
+  places. A drag draws `dragging` (not saved) and saves once on release;
+  `[data-place-said]` tells screen readers where the section went. The
+  board stays for Undo, Start over and Profile on top until those move
+  beside the preview; build new arranging on the page, not on the board.
 - Arrange (#9): the preview header's **Arrange** (`[data-arrange-toggle]`,
   `beside` frame and editors only) swaps the preview for `ArrangeBoard`
   (`edit/arrange-board.tsx`, `[data-arrange=<screen>]`): its own "Arrange

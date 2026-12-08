@@ -65,6 +65,26 @@ the **Brand** tab, which has the same choices and your logo. You can pick a
 look, light or dark, colours, a background, a font and a layout, and the
 preview changes as you pick. [Your brand](brand.md) goes through each one.
 
+## Move and resize a section on the page
+
+With **Profile beside the rest**, you arrange the page on the preview
+itself, with your real sections showing. Choose a section in the preview
+and its bar appears:
+
+- Drag the **crossed arrows** on the bar to move the section. The others
+  make room as you go.
+- Drag the **corner** at the bottom right to make it wider, narrower,
+  taller or shorter.
+- Press a size under it, such as **Small**, **Wide**, **Tall** or
+  **Large**. Only the sizes that section can take are offered.
+- From the keyboard: the arrow keys move the chosen section, and Shift
+  with an arrow key resizes it.
+
+What you change is the screen size the preview is showing. A phone, a
+tablet and a computer each keep their own arrangement, so switch the
+preview to set each one. **Arrange** above the preview still opens the
+board, which also has **Undo**, **Start over** and **Profile on top**.
+
 ## Make a page of tiles
 
 Under **Design**, **Rows of the page** has two choices. **Fit what is in
