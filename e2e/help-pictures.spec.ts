@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
+import { newCreator, teamPage } from './live-page';
 
 /*
  * The help guides' pictures (#37): one run through the main screens on a
@@ -225,4 +226,67 @@ test('a picture of each main screen, for the guides', async ({
     page.getByRole('heading', { level: 1, name: 'AI agents' })
   ).toBeVisible();
   await picture(page, 'ai-agents-screen');
+});
+
+test('pictures of the own-domain screens, for its guide', async ({
+  page,
+  request,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'pictures on a computer');
+  test.setTimeout(120_000);
+  // The stand-in Cloudflare and DNS (DOMAINS_STANDIN) answer the checks; a
+  // made-up name keeps any real domain out of the guide.
+  const host = 'www.yourname.com';
+  const id = await teamPage(page, request, newCreator());
+  await request.post(`${MOCK}/e2e/paid`, { data: { workspaceId: id } });
+
+  // 1. The offer, with what changes and what stays (own-domain.md, "Add").
+  await page.goto(`/sites/${id}/domain`);
+  const add = page.getByRole('button', {
+    name: /^Add your own domain, \S+ a year$/,
+  });
+  await expect(add).toBeVisible();
+  await mark(page, '[data-domain-preview]', 1);
+  await picture(page, 'domain-offer');
+  await unmark(page);
+
+  // 2. Paid: the domain typed in.
+  await add.click();
+  await page.getByRole('button', { name: 'Pay', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/domain\\?done=paid`));
+  const field = page.getByLabel('Domain', { exact: true });
+  await field.fill(host);
+  await mark(page, 'form:has(input[name="domain"])', 2);
+  await picture(page, 'domain-type');
+  await unmark(page);
+
+  // 3. The two records to set at the domain's provider.
+  await page.getByRole('button', { name: 'Add domain' }).click();
+  await expect(page.locator('[data-record="cname"]')).toBeVisible();
+  await toTop(page, ':is(h2, h3):text-is("www.yourname.com")');
+  await mark(page, 'table:has([data-record="txt"])', 3);
+  await picture(page, 'domain-records');
+  await unmark(page);
+
+  // 4. Checked and live, with the renewal date.
+  await page.getByRole('button', { name: 'Check again' }).click();
+  await expect(page.locator('[data-domain-state="live"]')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('[data-domain-check][data-done]')).toHaveCount(3);
+  await mark(page, '[data-domain-year]', 4);
+  await picture(page, 'domain-live');
+  await unmark(page);
+
+  // 5. The year ended: the domain stays connected and forwards.
+  await request.post(`${MOCK}/e2e/domain-ended`, { data: { workspaceId: id } });
+  await page.goto(`/sites/${id}/domain`);
+  await expect(page.locator('[data-domain-state="lapsed"]')).toBeVisible();
+  await mark(page, 'button:has-text("Turn your domain back on")');
+  await picture(page, 'domain-lapsed');
+  await unmark(page);
+
+  // Removed, so the next run can use the same made-up name.
+  await page.getByText('Remove domain', { exact: true }).click();
+  await page.getByRole('button', { name: `Remove ${host}` }).click();
+  await expect(page.getByText(/^Domain removed\./)).toBeVisible();
 });
