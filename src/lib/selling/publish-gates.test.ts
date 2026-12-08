@@ -724,6 +724,36 @@ test('an agent can’t publish a page that sells, even when asked to', async () 
   );
 });
 
+test('an agent can’t publish a page with a selling section it added, not on sale (D10)', async () => {
+  reset();
+  const publishDraft = liveTools.find(
+    (tool) => tool.name === 'publish_draft'
+  ) as unknown as Tool;
+  const free = siteStore(db, { workspaceId: FREE });
+  const freeSite = await free.current();
+  assert.ok(freeSite);
+  const home = (await free.pages(freeSite.id)).find((page) => page.isHome);
+  assert.ok(home);
+  for (const type of ['featured-pack', 'pack-row']) {
+    const block = await free.addBlock(home.id, type, { title: 'Made-up' });
+    assert.ok(block, type);
+    await assert.rejects(
+      async () =>
+        publishDraft.execute(
+          { site_id: FREE, request_key: `made-up-${type}` } as never,
+          ctx()
+        ),
+      (error: unknown) =>
+        error instanceof McpToolError &&
+        error.code === 'selling_needs_creator' &&
+        error.message === CREATOR_SELLING_WORDS.publish.agentRefused,
+      type
+    );
+    assert.equal((await free.current())?.liveVersion, freeSite.liveVersion);
+    await free.removeBlock(block.id);
+  }
+});
+
 test('sellingSources passes on the packs a page owns, failing closed', async () => {
   const { packsOwned, sellingSources } = await import('../selling.ts');
   const config = {
