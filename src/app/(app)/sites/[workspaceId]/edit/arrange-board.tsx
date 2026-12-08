@@ -23,6 +23,8 @@ import {
   placeSection,
   placeWords,
   samePlaces,
+  type TileSize,
+  tileSizes,
 } from '@/lib/arrange';
 import { buttonClasses } from '@/lib/button';
 import { besideLayouts } from '@/lib/page-layout';
@@ -41,6 +43,13 @@ export interface ArrangeSection {
   /** A picture it already shows, drawn small. */
   picture?: string;
 }
+
+const SIZE_NAMES: Record<TileSize, string> = {
+  small: 'Small',
+  wide: 'Wide',
+  tall: 'Tall',
+  large: 'Large',
+};
 
 const SCREEN_NAMES: Record<ArrangeScreen, string> = {
   phone: 'Phone',
@@ -294,6 +303,23 @@ export function ArrangeBoard({
     setDragged(null);
   };
 
+  // The sizes the section last chosen can take with one press (#532).
+  const picked = chosen ? places.find((item) => item.i === chosen) : undefined;
+  const pickedName = chosen
+    ? (named.get(chosen)?.holds ?? named.get(chosen)?.name)
+    : undefined;
+  const sizes = chosen && picked ? tileSizes(screen, limits(chosen)) : [];
+  const resize = (to: { size: TileSize; w: number; h: number }) => {
+    if (!chosen) return;
+    const next = placeSection(
+      places,
+      chosen,
+      { w: to.w, h: to.h },
+      limits(chosen)
+    );
+    if (keep(next)) tell(chosen, next);
+  };
+
   const rows = Math.max(
     8,
     places.reduce((bottom, item) => Math.max(bottom, item.y + item.h), 0) + 2
@@ -363,8 +389,36 @@ export function ArrangeBoard({
       <p id={`${id}-how`} className="text-lv-text-2 text-small m-0">
         Drag a section to move it, or its corner to resize it. With the
         keyboard, the arrow keys move the section you’re on, and Shift with them
-        resizes it. Each screen keeps its own arrangement.
+        resizes it. Choose a section to give it a size with one press. Each
+        screen keeps its own arrangement.
       </p>
+      {picked && sizes.length > 0 ? (
+        <div
+          role="group"
+          aria-label={`Size of ${pickedName}`}
+          data-arrange-sizes
+          className="flex flex-wrap items-center gap-2"
+        >
+          <span aria-hidden className="text-small text-lv-text-2">
+            Size of <span className="font-semibold">{pickedName}</span>
+          </span>
+          {sizes.map((one) => (
+            <button
+              key={one.size}
+              type="button"
+              data-arrange-size={one.size}
+              aria-pressed={picked.w === one.w && picked.h === one.h}
+              className={buttonClasses(
+                picked.w === one.w && picked.h === one.h ? 'primary' : 'quiet',
+                'px-3'
+              )}
+              onClick={() => resize(one)}
+            >
+              {SIZE_NAMES[one.size]}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div
         ref={board}
         data-arrange-board
@@ -391,7 +445,7 @@ export function ArrangeBoard({
                 type="button"
                 data-arrange-section={section.id}
                 aria-describedby={`${id}-how`}
-                data-place={placeWords(section.name, place)}
+                data-arrange-place={placeWords(section.name, place)}
                 className={`bg-lv-card text-lv-text rounded-tile flex size-full cursor-grab touch-none flex-col items-start justify-start gap-0.5 overflow-hidden border-2 p-2 text-start select-none focus-visible:outline-2 focus-visible:outline-offset-2 active:cursor-grabbing ${
                   active ? 'border-lv-primary' : 'border-lv-border'
                 }`}

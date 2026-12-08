@@ -228,3 +228,34 @@ export function placeWords(name: string, place: Place) {
     place.w === 1 ? 'column' : 'columns'
   } wide, ${place.h} ${place.h === 1 ? 'row' : 'rows'} tall.`;
 }
+
+/** The sizes a section can be given with one press (#532). */
+export const TILE_SIZES = ['small', 'wide', 'tall', 'large'] as const;
+export type TileSize = (typeof TILE_SIZES)[number];
+
+/**
+ * The one-press sizes a section may take on a screen: columns and rows for
+ * a small, wide, tall and large tile, keeping only those inside its limits.
+ * A small tile is 2 columns on a computer and 5 on a phone or tablet, and 3
+ * rows, which is a square once the page's rows are even; wide doubles the
+ * columns, tall the rows, large both.
+ */
+export function tileSizes(
+  screen: ArrangeScreen,
+  limits: Limits
+): { size: TileSize; w: number; h: number }[] {
+  const unit = screen === 'desktop' ? 2 : 5;
+  const all = [
+    { size: 'small', w: unit, h: 3 },
+    { size: 'wide', w: unit * 2, h: 3 },
+    { size: 'tall', w: unit, h: 6 },
+    { size: 'large', w: unit * 2, h: 6 },
+  ] as const;
+  return all.filter(
+    ({ w, h }) =>
+      w >= limits.minW &&
+      w <= Math.min(limits.maxW, COLUMNS) &&
+      h >= limits.minH &&
+      h <= limits.maxH
+  );
+}

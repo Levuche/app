@@ -1197,19 +1197,26 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Y, per screen), Start over (null = the
   grid's own arrangement) and Done. Tiles (`[data-arrange-section]`) are
   buttons named by their content: the name, then the rest of `placeWords`
-  in an sr-only span (also in `data-place`, which e2e reads), with the
+  in an sr-only span (also in `data-arrange-place`, which e2e reads; it was
+  `data-place` until ui's own `[data-place]` rule for placed marks made
+  every tile `position: absolute; z-index: 10` and covered its resize
+  corner, so never give app markup a bare `data-*` name ui styles), with the
   visible "w × h" aria-hidden. Over the kind's name a tile says what it
   holds (#531): `sectionHint(props)` in `src/lib/arrange-hint.ts` reads the
   section's own settings (a social card's platform and handle, a title, a
   picture's alt, a text's first line, a list's first item) and one picture
   address it already shows (https, same-site or blob only), drawn 28 px
   with empty alt; `[data-arrange-holds]`, `[data-arrange-picture]`. The
-  kind's name stays first in `data-place`, so `data-place^="Links:"` in
+  kind's name stays first in `data-arrange-place`, so `data-arrange-place^="Links:"` in
   e2e still finds a tile. An aria-label would fail axe's
   label-content-name-mismatch. In reading order; arrows move, Shift+arrows
   resize, pointer drag moves and the corner square (`[data-arrange-corner]`)
   resizes, `touch-none` for tablets. The rules are in `src/lib/arrange.ts`
-  (no imports, unit tested): `settle` lets every section rise as far as it
+  (no imports, unit tested): `tileSizes(screen, limits)` gives the
+  one-press sizes (#532: small 2x3 on a computer and 5x3 on a phone or
+  tablet, wide, tall, large; only those inside the section's limits),
+  shown as pressed buttons in `[data-arrange-sizes]` for the tile last
+  focused and applied with `placeSection`, so Undo covers them; `settle` lets every section rise as far as it
   can in its order from the top (a `y` between rows picks its place),
   `nudge` moves past the next section up or down, sizes keep to ui's
   `limitsFor`. A section's own sizes go with it everywhere (ui 0.18.0):

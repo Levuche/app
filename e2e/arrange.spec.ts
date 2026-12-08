@@ -50,7 +50,7 @@ async function arrangeOnComputer(page: Page) {
 }
 
 const links = (page: Page) =>
-  page.locator('[data-arrange-section][data-place^="Links:"]');
+  page.locator('[data-arrange-section][data-arrange-place^="Links:"]');
 
 test('a creator resizes a section on the computer screen, and it stays (#9)', async ({
   page,
@@ -65,21 +65,21 @@ test('a creator resizes a section on the computer screen, and it stays (#9)', as
   // screen readers hear where it is now.
   const wide = Number(
     /(\d+) columns wide/.exec(
-      (await links(page).getAttribute('data-place'))!
+      (await links(page).getAttribute('data-arrange-place'))!
     )![1]
   );
   await links(page).focus();
   await page.keyboard.press('Shift+ArrowLeft');
   const narrower = new RegExp(`^Links: .*${wide - 1} columns wide`);
   await expect(page.locator('[data-arrange-said]')).toHaveText(narrower);
-  await expect(links(page)).toHaveAttribute('data-place', narrower);
+  await expect(links(page)).toHaveAttribute('data-arrange-place', narrower);
   await expect(startOver).toBeEnabled();
   await saved(page);
 
   // Still so after a reload: it was saved with the draft.
   await page.reload();
   await arrangeOnComputer(page);
-  await expect(links(page)).toHaveAttribute('data-place', narrower);
+  await expect(links(page)).toHaveAttribute('data-arrange-place', narrower);
 
   // The phone keeps its own arrangement.
   await page
@@ -103,7 +103,7 @@ test('each tile says what it holds, so one is told from the next (#531)', async 
   await expect(profile).toHaveCount(1);
   // Screen readers still hear the kind, the place and the size.
   await expect(profile).toHaveAttribute(
-    'data-place',
+    'data-arrange-place',
     /: column \d+, row \d+, \d+ columns? wide, \d+ rows? tall\.$/
   );
   await expect(profile).toHaveAccessibleName(
@@ -112,21 +112,96 @@ test('each tile says what it holds, so one is told from the next (#531)', async 
   await expectNoA11yViolations(page);
 });
 
+test('a chosen section takes a size with one press, and the pointer moves and resizes it (#532)', async ({
+  page,
+}, info) => {
+  await openEditor(page, 'Sized');
+  await arrangeOnComputer(page);
+  const before = await links(page).getAttribute('data-arrange-place');
+  // No sizes until a section is chosen.
+  const sizes = page.locator('[data-arrange-sizes]');
+  await expect(sizes).toHaveCount(0);
+  await links(page).focus();
+  await expect(sizes).toBeVisible();
+  await expect(page.getByRole('group', { name: /^Size of / })).toBeVisible();
+
+  // Wide is 4 columns and 3 rows on a computer.
+  const wide = sizes.getByRole('button', { name: 'Wide', exact: true });
+  await wide.click();
+  await expect(links(page)).toHaveAttribute(
+    'data-arrange-place',
+    /4 columns wide, 3 rows tall\.$/
+  );
+  await expect(wide).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-arrange-said]')).toHaveText(
+    /^Links: .*4 columns wide/
+  );
+  await expectNoA11yViolations(page);
+  await saved(page);
+
+  // Undo covers it.
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(links(page)).toHaveAttribute('data-arrange-place', before!);
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect(links(page)).toHaveAttribute(
+    'data-arrange-place',
+    /4 columns wide/
+  );
+
+  // The pointer: pulling the corner one column right makes it wider, and
+  // dragging the section left moves it. A mouse here; touch has its own
+  // events, which the phone project's fingers don't send to a drag.
+  test.skip(info.project.name !== 'desktop', 'pointer drag: desktop only');
+  const board = page.locator('[data-arrange-board]');
+  const column = ((await board.boundingBox())!.width + 8) / 10;
+  const corner = links(page)
+    .locator('xpath=..')
+    .locator('[data-arrange-corner]');
+  await corner.scrollIntoViewIfNeeded();
+  const at = (await corner.boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x + at.width / 2 + column, at.y + at.height / 2, {
+    steps: 5,
+  });
+  await page.mouse.up();
+  await expect(links(page)).toHaveAttribute(
+    'data-arrange-place',
+    /5 columns wide/
+  );
+
+  const column1 = Number(
+    /column (\d+),/.exec(
+      (await links(page).getAttribute('data-arrange-place'))!
+    )![1]
+  );
+  await links(page).scrollIntoViewIfNeeded();
+  const tile = (await links(page).boundingBox())!;
+  await page.mouse.move(tile.x + 30, tile.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(tile.x + 30 - column, tile.y + 20, { steps: 5 });
+  await page.mouse.up();
+  await expect(links(page)).toHaveAttribute(
+    'data-arrange-place',
+    new RegExp(`^Links: column ${column1 - 1},`)
+  );
+});
+
 test('undo and Start over take an arrangement back (#9)', async ({ page }) => {
   await openEditor(page, 'Undone');
   await arrangeOnComputer(page);
-  const before = await links(page).getAttribute('data-place');
+  const before = await links(page).getAttribute('data-arrange-place');
 
   await links(page).focus();
   await page.keyboard.press('Shift+ArrowLeft');
-  await expect(links(page)).not.toHaveAttribute('data-place', before!);
+  await expect(links(page)).not.toHaveAttribute('data-arrange-place', before!);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(links(page)).toHaveAttribute('data-place', before!);
+  await expect(links(page)).toHaveAttribute('data-arrange-place', before!);
   await page.getByRole('button', { name: 'Redo', exact: true }).click();
-  await expect(links(page)).not.toHaveAttribute('data-place', before!);
+  await expect(links(page)).not.toHaveAttribute('data-arrange-place', before!);
 
   await page.getByRole('button', { name: 'Start over' }).click();
-  await expect(links(page)).toHaveAttribute('data-place', before!);
+  await expect(links(page)).toHaveAttribute('data-arrange-place', before!);
   await expect(page.getByRole('button', { name: 'Start over' })).toBeDisabled();
   await saved(page);
 
@@ -161,7 +236,7 @@ test('a copy lands right under its section on an arranged screen (#9, #12)', asy
   await page.keyboard.press('Shift+ArrowLeft');
   await page.keyboard.press('Shift+ArrowLeft');
   await saved(page);
-  const original = where(await links(page).getAttribute('data-place'));
+  const original = where(await links(page).getAttribute('data-arrange-place'));
   await page.getByRole('button', { name: 'Done', exact: true }).click();
 
   const frame = page
@@ -177,7 +252,7 @@ test('a copy lands right under its section on an arranged screen (#9, #12)', asy
   await expect(links(page)).toHaveCount(2);
   const [first, second] = (
     await links(page).evaluateAll((tiles) =>
-      tiles.map((tile) => tile.getAttribute('data-place'))
+      tiles.map((tile) => tile.getAttribute('data-arrange-place'))
     )
   )
     .map(where)
