@@ -73,7 +73,9 @@ claims and removed showcases (#566, #569), and `0029_page_badge.sql` for the
 `0030_showcase_claim_history.sql` so a claim keeps who the page was made
 for and by, and `0032_inspired_by.sql` for `sites.inspired_by`, the live
 page a new page came from through its badge (#8; read only as a count,
-`inspiredCount`):
+`inspiredCount`), and `0033_site_referral.sql` for `sites.referral_code`
+and `referral_clicked_at`, the affiliate whose `?ref=` link brought a new
+page (set once at Make a page by `setReferral`, never shown in the app):
 
 | Table                | One row per                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |

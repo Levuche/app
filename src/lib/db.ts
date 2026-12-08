@@ -1533,6 +1533,24 @@ export function siteStore(
     },
 
     /**
+     * Records the affiliate who brought this new page (Levuche affiliate
+     * program): their code and when their link was followed, once, on a
+     * page of this workspace. Never read back in the app's screens.
+     */
+    async setReferral(
+      siteId: string,
+      referral: { code: string; clickedAt: string }
+    ) {
+      await db
+        .prepare(
+          `UPDATE sites SET referral_code = ?3, referral_clicked_at = ?4
+           WHERE id = ?2 AND workspace_id = ?1 AND referral_code IS NULL`
+        )
+        .bind(workspaceId, siteId, referral.code, referral.clickedAt)
+        .run();
+    },
+
+    /**
      * How many pages, not deleted, were made from this page's badge (#8): a
      * number only, never which pages. 0 when the site isn't this
      * workspace's.
