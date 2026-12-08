@@ -538,6 +538,16 @@ page starts using classes from a new app component, add that file to the
 - A showcase page (docs/SITES.md "Showcase pages") is never public before
   it's claimed: `siteStore.publish` and `setPreview` refuse it in SQL, so
   any new way to make a page live must check `showcase_for IS NULL` too.
+- A plain form POST (one that works without a script) can't use the SDK's
+  `refuseCrossSiteAuthPost`: it answers "Content-Type must be
+  application/json". Use `refuseCrossSiteFormPost` in
+  `src/lib/same-origin.ts`. Pages sent with `Referrer-Policy: no-referrer`
+  post `Origin: null`, so it trusts Sec-Fetch-Site first.
+- Tailwind 4's `group-hover` only applies where the device can hover, so a
+  phone never opens something by hover: give it a tap path too (the
+  showcase badge uses `<details>` with `group-has-[details[open]]`). In e2e,
+  a second context from `browser.newContext()` is a desktop one unless you
+  pass the project's device settings.
 
 - Cloudflare Web Analytics on the `levuche.page` zone injects
   `static.cloudflareinsights.com/beacon.min.js` into every page, which the

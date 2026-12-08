@@ -42,6 +42,8 @@ One matrix for every page; no per-page changes.
 | Page     | Arrange a page's sections on a screen (the editor's Arrange, agents' `arrange_sections`); read the arrangement (`get_page`: anyone who may see the draft)   |   ✓   |   ✓   |   ✓    |        | `app:site:edit`                |
 | Page     | Open an uploaded font file at `/fonts/<id>`: public, with an unguessable address, as live pages load it                                                     |   ✓   |   ✓   |   ✓    |   ✓    | none (public, as pictures)     |
 | Page     | Open a showcase page at one of its share links (`/showcase/<token>`, #565): anyone with a link under 24 hours old, signed in or not                         |   ✓   |   ✓   |   ✓    |   ✓    | none (public, the token)       |
+| Page     | Claim a showcase page (`/claim`, #566): any signed-in person with a working share link; they pay the page fee and the page moves into their own workspace   |   ✓   |   ✓   |   ✓    |   ✓    | none (signed in + token)       |
+| Page     | Remove a showcase page for good (`/api/showcase/remove`, #569): anyone with a working share link, signed in or not                                          |   ✓   |   ✓   |   ✓    |   ✓    | none (public, the token)       |
 | Page     | Name and picture                                                                                                                                            |   ✓   |   ✓   |        |        | `workspace:settings:edit`      |
 | Page     | Address, own domain, take down and put back, read-only API keys                                                                                             |   ✓   |   ✓   |        |        | `app:site:manage`              |
 | Page     | Delete, bring back                                                                                                                                          |   ✓   |       |        |        | owner (`isOwner`)              |
@@ -67,7 +69,11 @@ and making it ordinary again aren't page actions: only the Levuche team
 does them, on `/staff/showcases`, checked by `requireStaff` on every
 action (the `STAFF_USER_IDS` list; the plan is that the team is the
 Buildbase console's owners and admins, #577). Everyone else gets "not
-found" there.
+found" there. Claiming and removing are the exceptions, because they belong
+to the person it was made for: anyone holding a working share link may
+claim it (signed in, paying the fee) or remove it. Once claimed, the page is
+in the claimer's own workspace, where they're the owner and the team has no
+role.
 
 Notices follow the same lines (#443): money and audience notices go to the
 owner and admins only. Every such email reads its people with one helper,

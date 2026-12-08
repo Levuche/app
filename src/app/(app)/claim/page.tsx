@@ -1,0 +1,93 @@
+import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { whyNoCheckout } from '@/lib/billing';
+import { buttonClasses } from '@/lib/button';
+import { requireUser } from '@/lib/buildbase';
+import { CLAIM_COOKIE } from '@/lib/claim-cookie';
+import { finishPaidClaims } from '@/lib/claims';
+import { siteAddress } from '@/lib/handle';
+import { showcaseName } from '@/lib/showcase';
+import { showcaseByToken } from '@/lib/showcase-store';
+import { database } from '@/lib/sites';
+import { claimShowcase } from './actions';
+
+export const metadata: Metadata = { title: 'Claim your page' };
+
+type Props = { searchParams: Promise<{ done?: string; why?: string }> };
+
+const DONE: Record<string, string> = {
+  'not-paid':
+    'You didn’t finish paying, so nothing was charged. The page is still waiting for you.',
+  ended:
+    'That preview link has ended, so there’s nothing to claim from it. Ask whoever sent it for a new one.',
+  'too-many': 'You’ve made as many pages as your account allows.',
+  busy: 'Your last page is still being made. Try again in a moment.',
+  'not-for-sale':
+    'The page can’t be bought right now. Try again in a little while.',
+};
+
+const card =
+  'bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-4 border-2';
+
+/**
+ * The claim screen (#566): signed in, the creator sees the page they were
+ * sent, what claiming does, and Pay and claim. The share link they came
+ * from is in the claim cookie, never in this address. A claim they already
+ * paid for finishes here (or on Your pages) and opens their page.
+ */
+export default async function ClaimPage({ searchParams }: Props) {
+  const user = await requireUser();
+  const claimed = await finishPaidClaims(user.id);
+  if (claimed) redirect(`/sites/${claimed}/publish?done=claimed`);
+  const { done, why } = await searchParams;
+  const token = (await cookies()).get(CLAIM_COOKIE)?.value ?? '';
+  const found = token ? await showcaseByToken(await database(), token) : null;
+  const message =
+    done === 'not-bought' ? whyNoCheckout(why) : done ? DONE[done] : null;
+
+  return (
+    <main className="px-gutter py-page mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5">
+      <h1 className="text-title m-0">Claim your page</h1>
+      <p role="status" className="m-0 font-semibold empty:hidden">
+        {message ?? null}
+      </p>
+      {found ? (
+        <section className={card} data-claim={found.handle}>
+          <h2 className="text-lead m-0 font-semibold break-all">
+            {siteAddress(found.handle)}
+          </h2>
+          <p className="m-0">
+            The Levuche team made this page for {showcaseName(found.account)}.
+            Claim it and it’s yours:
+          </p>
+          <ol className="m-0 flex list-decimal flex-col gap-2 pl-5">
+            <li>You pay the one-time page fee at the checkout.</li>
+            <li>
+              The page moves into your account, with everything on it. Only you
+              and the people you invite can change it.
+            </li>
+            <li>
+              You change anything you like, then publish it at{' '}
+              {siteAddress(found.handle)}.
+            </li>
+          </ol>
+          <p className="text-lv-text-2 m-0">
+            Only claim a page made for an account you run.
+          </p>
+          <form action={claimShowcase}>
+            <button type="submit" className={buttonClasses('primary')}>
+              Pay and claim
+            </button>
+          </form>
+        </section>
+      ) : (
+        <p className="m-0">
+          There’s no page waiting to be claimed here. Open the preview link you
+          were sent and press Claim this page. Preview links work for 24 hours:
+          ask whoever sent it for a new one.
+        </p>
+      )}
+    </main>
+  );
+}

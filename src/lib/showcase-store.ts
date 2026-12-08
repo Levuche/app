@@ -29,7 +29,9 @@ export type MakeShowcase =
   /** No page at that address, or it's deleted or paused. */
   | 'no-page'
   /** The page has been published: it's public already, so it can't be one. */
-  | 'published';
+  | 'published'
+  /** The account asked for a showcase made for it to come down (#569). */
+  | 'removed-before';
 
 /**
  * Makes a page a showcase for an account, ending in SHOWCASE_DAYS. Only a
@@ -54,6 +56,14 @@ export async function makeShowcase(
     return 'no-page';
   if (site.status !== 'unpublished' || site.liveVersion || site.versions > 0)
     return 'published';
+  const removed = await db
+    .prepare(
+      `SELECT 1 AS yes FROM sites WHERE showcase_for = ?1
+       AND showcase_removed_at IS NOT NULL LIMIT 1`
+    )
+    .bind(showcaseKey(input.account))
+    .first<{ yes: number }>();
+  if (removed) return 'removed-before';
   const ends = hoursAfter(input.now ?? new Date(), SHOWCASE_DAYS * 24);
   const { meta } = await db
     .prepare(
@@ -118,6 +128,8 @@ export async function shareShowcase(
 /** What a share link opens. */
 export interface SharedShowcase {
   siteId: string;
+  /** The team's workspace the page is in until it's claimed. */
+  workspaceId: string;
   handle: string;
   account: ShowcaseFor;
   /** When this link stops working. */
@@ -139,7 +151,8 @@ export async function showcaseByToken(
   const at = now.toISOString();
   const row = await db
     .prepare(
-      `SELECT s.id, h.handle, s.showcase_for AS showcaseFor, l.ends_at AS endsAt
+      `SELECT s.id, s.workspace_id AS workspaceId, h.handle,
+       s.showcase_for AS showcaseFor, l.ends_at AS endsAt
        FROM showcase_links l
        JOIN sites s ON s.id = l.site_id
        JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
@@ -150,6 +163,7 @@ export async function showcaseByToken(
     .bind(await hashShareToken(token), at)
     .first<{
       id: string;
+      workspaceId: string;
       handle: string;
       showcaseFor: string;
       endsAt: string;
@@ -160,6 +174,7 @@ export async function showcaseByToken(
   return draft
     ? {
         siteId: row.id,
+        workspaceId: row.workspaceId,
         handle: row.handle,
         account,
         linkEndsAt: row.endsAt,
@@ -203,6 +218,7 @@ export async function showcases(
           WHERE l.site_id = s.id) AS lastShared
          FROM sites s JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
          WHERE s.showcase_for IS NOT NULL AND s.status != 'deleted'
+         AND s.showcase_removed_at IS NULL
          ORDER BY s.showcase_ends_at, h.handle`
       )
       .bind(at),
@@ -224,4 +240,182 @@ export async function showcases(
     account: parseShowcaseKey(showcaseFor),
     leftOut: leftOutNames(types.filter((one) => one.siteId === row.siteId)),
   }));
+}
+
+/**
+ * Takes a showcase down at the request of anyone holding a working share
+ * link (#569): "Remove this page" on its banner. It ends at once, every
+ * link with it, and its account isn't made a showcase again. Removing a
+ * page nobody asked for costs nothing, so no proof is asked. False for a
+ * link that doesn't open a showcase now.
+ */
+export async function removeShowcase(
+  db: D1Database,
+  token: string,
+  now = new Date()
+): Promise<boolean> {
+  const found = await showcaseByToken(db, token, now);
+  if (!found) return false;
+  const at = now.toISOString();
+  const [update] = await db.batch([
+    db
+      .prepare(
+        `UPDATE sites SET showcase_removed_at = ?2, showcase_ends_at = ?2,
+         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE id = ?1 AND showcase_for IS NOT NULL`
+      )
+      .bind(found.siteId, at),
+    db
+      .prepare('DELETE FROM showcase_links WHERE site_id = ?1')
+      .bind(found.siteId),
+  ]);
+  return update.meta.changes > 0;
+}
+
+/** One person's claim on a showcase (#566). */
+export interface ShowcaseClaim {
+  id: string;
+  siteId: string;
+  userId: string;
+  /** The claimer's own workspace: the fee is bought on it, the page moves in. */
+  workspaceId: string;
+  fromWorkspaceId: string;
+  status: 'paying' | 'claimed' | 'lost';
+}
+
+const CLAIM = `SELECT id, site_id AS siteId, user_id AS userId,
+  workspace_id AS workspaceId, from_workspace_id AS fromWorkspaceId, status
+  FROM showcase_claims`;
+
+/** The person's claim on this showcase still at the checkout, if any. */
+export async function openClaim(
+  db: D1Database,
+  siteId: string,
+  userId: string
+): Promise<ShowcaseClaim | null> {
+  return db
+    .prepare(
+      `${CLAIM} WHERE site_id = ?1 AND user_id = ?2 AND status = 'paying'`
+    )
+    .bind(siteId, userId)
+    .first<ShowcaseClaim>();
+}
+
+/** Records a claim as its checkout starts. */
+export async function startClaim(
+  db: D1Database,
+  claim: Omit<ShowcaseClaim, 'id' | 'status'>
+): Promise<ShowcaseClaim> {
+  const id = crypto.randomUUID();
+  await db
+    .prepare(
+      `INSERT INTO showcase_claims (id, site_id, user_id, workspace_id, from_workspace_id)
+       VALUES (?1, ?2, ?3, ?4, ?5)`
+    )
+    .bind(
+      id,
+      claim.siteId,
+      claim.userId,
+      claim.workspaceId,
+      claim.fromWorkspaceId
+    )
+    .run();
+  return { ...claim, id, status: 'paying' };
+}
+
+/** One claim, only for the person who made it. */
+export async function claimOf(
+  db: D1Database,
+  id: string,
+  userId: string
+): Promise<ShowcaseClaim | null> {
+  return db
+    .prepare(`${CLAIM} WHERE id = ?1 AND user_id = ?2`)
+    .bind(id, userId)
+    .first<ShowcaseClaim>();
+}
+
+/** The person's claims still at the checkout, to finish once paid. */
+export async function claimsPaying(
+  db: D1Database,
+  userId: string
+): Promise<ShowcaseClaim[]> {
+  return (
+    await db
+      .prepare(`${CLAIM} WHERE user_id = ?1 AND status = 'paying'`)
+      .bind(userId)
+      .all<ShowcaseClaim>()
+  ).results;
+}
+
+/**
+ * Moves a paid claim's page into the claimer's workspace (#567): a page's
+ * data all hangs off its site id, so this is the site's workspace_id, in
+ * one statement that only moves a page still waiting as a showcase. It
+ * becomes an ordinary, unpublished page there, its share links end, and
+ * the claim is 'claimed'. When another claim got there first, or the page
+ * was removed, paused or deleted meanwhile, the claim is 'lost' and the
+ * team refunds it. Call only once Buildbase says the claim's workspace
+ * holds the page fee. Safe to call again.
+ */
+export async function finishClaim(
+  db: D1Database,
+  claim: ShowcaseClaim
+): Promise<'claimed' | 'lost'> {
+  if (claim.status !== 'paying') return claim.status;
+  const { meta } = await db
+    .prepare(
+      `UPDATE sites SET workspace_id = ?2, showcase_for = NULL,
+       showcase_by = NULL, showcase_ends_at = NULL, preview_token = NULL,
+       updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+       WHERE id = ?1 AND workspace_id = ?3 AND showcase_for IS NOT NULL
+       AND showcase_removed_at IS NULL AND status = 'unpublished'`
+    )
+    .bind(claim.siteId, claim.workspaceId, claim.fromWorkspaceId)
+    .run();
+  const status = meta.changes > 0 ? 'claimed' : 'lost';
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE showcase_claims SET status = ?2,
+         done_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE id = ?1 AND status = 'paying'`
+      )
+      .bind(claim.id, status),
+    ...(status === 'claimed'
+      ? [
+          db
+            .prepare('DELETE FROM showcase_links WHERE site_id = ?1')
+            .bind(claim.siteId),
+        ]
+      : []),
+  ]);
+  return status;
+}
+
+/** A claim as the staff screen lists it. */
+export interface ClaimRow extends ShowcaseClaim {
+  handle: string | null;
+  createdAt: string;
+  doneAt: string | null;
+}
+
+/** The latest claims, newest first, for the staff screen. */
+export async function recentClaims(
+  db: D1Database,
+  limit = 30
+): Promise<ClaimRow[]> {
+  return (
+    await db
+      .prepare(
+        `SELECT c.id, c.site_id AS siteId, c.user_id AS userId,
+         c.workspace_id AS workspaceId, c.from_workspace_id AS fromWorkspaceId,
+         c.status, c.created_at AS createdAt, c.done_at AS doneAt, h.handle
+         FROM showcase_claims c
+         LEFT JOIN handles h ON h.site_id = c.site_id AND h.kind = 'site'
+         ORDER BY c.created_at DESC LIMIT ?1`
+      )
+      .bind(limit)
+      .all<ClaimRow>()
+  ).results;
 }

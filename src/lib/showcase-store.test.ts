@@ -11,11 +11,18 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from './db.ts';
 import {
+  claimOf,
+  claimsPaying,
   endShowcase,
+  finishClaim,
   makeShowcase,
+  openClaim,
+  recentClaims,
+  removeShowcase,
   shareShowcase,
   showcaseByToken,
   showcases,
+  startClaim,
 } from './showcase-store.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-showcase-'));
@@ -170,4 +177,83 @@ test('an ended showcase shares nothing, and turning it back ends every link', as
   // An ordinary page again: it publishes as any page.
   assert.equal(await other.publish(page2.id, 'u1', null), 1);
   assert.ok(store);
+});
+
+test('“Remove this page” ends it at once, and the account can’t have one again', async () => {
+  const { site } = await page('ws-rm', 'rmme');
+  const sam = { platform: 'instagram', handle: 'sam.removes' } as const;
+  await makeShowcase(db, { siteId: site.id, account: sam, by: 'staff1' });
+  const link = await shareShowcase(db, site.id, 'staff1');
+  assert.ok(link);
+  assert.equal(await removeShowcase(db, link.token), true);
+  assert.equal(await showcaseByToken(db, link.token), null);
+  assert.equal(await removeShowcase(db, link.token), false);
+  assert.equal(await shareShowcase(db, site.id, 'staff1'), null);
+  assert.ok(!(await showcases(db)).some((one) => one.handle === 'rmme'));
+  const again = await page('ws-rm2', 'rmme2');
+  assert.equal(
+    await makeShowcase(db, {
+      siteId: again.site.id,
+      account: sam,
+      by: 'staff1',
+    }),
+    'removed-before'
+  );
+});
+
+test('a paid claim moves the page into the claimer’s workspace; a second one loses', async () => {
+  const { site } = await page('ws-team', 'claimme');
+  await makeShowcase(db, { siteId: site.id, account: maya, by: 'staff1' });
+  const link = await shareShowcase(db, site.id, 'staff1');
+  assert.ok(link);
+  const first = await startClaim(db, {
+    siteId: site.id,
+    userId: 'creator1',
+    workspaceId: 'ws-creator1',
+    fromWorkspaceId: 'ws-team',
+  });
+  const second = await startClaim(db, {
+    siteId: site.id,
+    userId: 'creator2',
+    workspaceId: 'ws-creator2',
+    fromWorkspaceId: 'ws-team',
+  });
+  assert.deepEqual(await openClaim(db, site.id, 'creator1'), first);
+  assert.deepEqual(await claimsPaying(db, 'creator1'), [first]);
+  assert.equal(await claimOf(db, first.id, 'creator2'), null);
+
+  assert.equal(await finishClaim(db, first), 'claimed');
+  // Again changes nothing.
+  assert.equal(
+    await finishClaim(db, (await claimOf(db, first.id, 'creator1'))!),
+    'claimed'
+  );
+  const theirs = await siteStore(db, { workspaceId: 'ws-creator1' }).current();
+  assert.equal(theirs?.id, site.id);
+  assert.equal(theirs?.showcaseFor, null);
+  assert.equal(theirs?.status, 'unpublished');
+  assert.equal(
+    await siteStore(db, { workspaceId: 'ws-team' }).current(),
+    undefined
+  );
+  assert.equal(await showcaseByToken(db, link.token), null);
+  // Its blocks came with it, and it publishes as any page.
+  assert.ok(
+    (await siteStore(db, { workspaceId: 'ws-creator1' }).draft(site.id))
+      ?.pages[0].blocks.length
+  );
+  assert.equal(
+    await siteStore(db, { workspaceId: 'ws-creator1' }).publish(
+      site.id,
+      'creator1',
+      null
+    ),
+    1
+  );
+
+  assert.equal(await finishClaim(db, second), 'lost');
+  assert.deepEqual(await claimsPaying(db, 'creator2'), []);
+  const rows = await recentClaims(db);
+  assert.equal(rows.find((one) => one.id === second.id)?.status, 'lost');
+  assert.equal(rows.find((one) => one.id === first.id)?.handle, 'claimme');
 });

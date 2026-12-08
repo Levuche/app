@@ -622,8 +622,9 @@ editors (viewers see it with nothing to change). The rules are in
 
 A showcase (#565, plan #564) is a page the Levuche team makes for a creator
 who hasn't signed up, from what they show in public, to show them before
-they claim it (claiming is #566). Rules in `src/lib/showcase.ts`, data in
-`src/lib/showcase-store.ts` (migration `0026_showcases.sql`), the team's
+they claim it. Rules in `src/lib/showcase.ts`, data in
+`src/lib/showcase-store.ts` (migrations `0026_showcases.sql` and
+`0028_showcase_claims.sql`), claims in `src/lib/claims.ts`, the team's
 screen at `/staff/showcases`.
 
 - **Made by the team only.** A team member makes the page from their own
@@ -643,9 +644,13 @@ screen at `/staff/showcases`.
   links end on their own time. Only the token's SHA-256 is kept
   (`showcase_links`). Every link stops at once when the page is made
   ordinary again, ends, is paused or is deleted.
-- **What a visitor sees.** The draft's home page, with a sticky banner:
-  "Preview only", "Made by Levuche as a preview for @name on Instagram.",
-  "Not run by them, and not live…", and how to claim it. Forms, Save
+- **What a visitor sees.** The draft's home page, with a small amber
+  "Preview only" badge floating at the bottom right (the owner asked for it
+  small, so it takes little room on a phone). Its details open above it on
+  hover, or on a tap or the keyboard without a script (the badge is a
+  `<details>` and the panel shows with `group-has-[details[open]]`): "Made
+  by Levuche as a preview for @name on Instagram.", "Not run by them, and
+  not live…", **Claim this page** and **Remove this page**. Forms, Save
   contact, message buttons and selling sections are left out
   (`leftOutOfShowcase`, plus `isSellingBlock`); the staff row names any the
   draft holds. No policy pages.
@@ -658,8 +663,37 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
   "Page preview", naming nobody, so a link preview in a chat says nothing.
   It isn't in the app's sitemap and the app's robots.txt lets crawlers in
   nowhere but the agent files. Views aren't counted.
-- **Made ordinary again** (after a claim, or by mistake): the page publishes
-  like any other.
+- **Claiming (#566, #567).** **Claim this page** posts the token to
+  `/api/showcase/claim`, which keeps it in the `lv-claim` cookie (httpOnly,
+  path `/claim`, 1 hour), never in an address, and opens `/claim`. After
+  signing in the creator sees the page and its steps and presses **Pay and
+  claim**: the app makes them their own workspace (named after the handle),
+  records a `showcase_claims` row ('paying') and opens the checkout for the
+  one-time page fee on that workspace. Buildbase can't hand a workspace to
+  someone else, so the page moves instead: once the add-on is paid,
+  `finishClaim` points the site row at their workspace and clears the
+  showcase columns in one guarded UPDATE, and every share link ends. All of
+  a page's data hangs off its site id, so it all comes along. A paid claim
+  is finished on `/claim/done`, on `/claim` and on Your pages, so a creator
+  who closes the tab after paying still gets it. They land on Publish with
+  "This page is yours now." A second paid claim, or one paid after the
+  page came down, is 'lost': the done page says the payment will be
+  refunded, and the team refunds it in Buildbase by hand. The team's old,
+  empty workspace can be deleted from the Claims list on
+  `/staff/showcases`.
+- **Removing (#569).** **Remove this page** posts to
+  `/api/showcase/remove`: anyone with a working link may, since the person
+  it was made for must be able to say no. The page comes down at once
+  (`showcase_removed_at`), its links end, it leaves the team's list, and
+  that account can't be made a showcase again. The visitor sees
+  `/showcase/removed`; an ended link that's used to claim sees
+  `/showcase/gone`.
+- **The two forms** are plain posts that work without a script. The SDK's
+  `refuseCrossSiteAuthPost` takes only JSON, so they use
+  `refuseCrossSiteFormPost` (`src/lib/same-origin.ts`): Sec-Fetch-Site must
+  be same-origin, or, without it, Origin must be ours. A showcase sends no
+  referrer, so its posts carry `Origin: null`.
+- **Made ordinary again** (by mistake): the page publishes like any other.
 
 ## Reports and pauses
 

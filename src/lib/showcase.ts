@@ -149,11 +149,18 @@ export const SHOWCASE_WORDS = {
   madeFor: (name: string) => `Made by Levuche as a preview for ${name}.`,
   notRunBy:
     'Not run by them, and not live: only people with this link can see it.',
-  /**
-   * Until claiming is built (#566), the creator answers the message the
-   * link came in.
-   */
-  claim:
-    'Is this you? Reply to the message this link came in to make it yours.',
+  claimAsk:
+    'Is this you? Make it yours: sign in and pay the one-time page fee.',
+  claim: 'Claim this page',
+  removeAsk: 'Not you, or don’t want it?',
+  remove: 'Remove this page',
   title: 'Page preview',
+  removed: {
+    title: 'This page is gone',
+    body: 'It was taken down at once, and won’t be made again. Nothing about you is kept beyond the account name it was made for.',
+  },
+  gone: {
+    title: 'This link has ended',
+    body: 'Preview links work for 24 hours. Ask whoever sent it for a new one.',
+  },
 } as const;
