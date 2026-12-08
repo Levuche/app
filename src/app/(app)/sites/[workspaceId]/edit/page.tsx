@@ -26,6 +26,7 @@ import {
   SITE_EDIT,
   SITE_PUBLISH,
 } from '@/lib/sites';
+import { SELLING_MANAGE } from '@/lib/permissions';
 import { FreshEditor } from './fresh-editor';
 import { PageEditor } from './page-editor';
 
@@ -138,6 +139,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             canPublish={can(SITE_PUBLISH)}
             ownerName={ownerName}
             selling={sellingVisible(site, process.env)}
+            canSell={can(SELLING_MANAGE)}
             packs={packsShown(packs, offers)}
             addedByAgents={[...addedByAgents(agentChanges)]}
             heading={<h1 className="text-title m-0">Edit your page</h1>}

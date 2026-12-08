@@ -31,6 +31,7 @@ import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { hasDraftChanges, siteStore } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
+import { parseShowcaseKey, showcaseName } from '@/lib/showcase';
 import { keptFiles } from '@/lib/files';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
 import {
@@ -81,6 +82,41 @@ export default async function PublishPage({ params, searchParams }: Props) {
   const access = await getSite(workspaceId);
   const { site, can, allows, paid, paidKnown, packs, memberNames, ownerName } =
     access;
+  // A showcase (#565) is never published or bought by the team: its share
+  // link shows the draft as saved, and the creator pays when they claim it.
+  const showcase = parseShowcaseKey(site.showcaseFor);
+  if (site.showcaseFor)
+    return (
+      <>
+        <SiteTabs workspaceId={workspaceId} current="page" />
+        <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
+          <h1 className="text-title m-0 break-words">Publish</h1>
+          <section
+            data-showcase-publish
+            className="bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3 border-2"
+          >
+            <h2 className="text-lead m-0 font-semibold">
+              {showcase
+                ? `This page is a showcase for ${showcaseName(showcase)}`
+                : 'This page is a showcase'}
+            </h2>
+            <p className="m-0">
+              There’s nothing to publish or pay for. Every change you save shows
+              on its share link straight away. The page goes live only after the
+              creator claims it and pays for it themselves.
+            </p>
+            <p className="m-0">
+              <Link
+                href="/staff/showcases"
+                className={buttonClasses('outline')}
+              >
+                Open Showcases
+              </Link>
+            </p>
+          </section>
+        </main>
+      </>
+    );
   const db = await database();
   const store = siteStore(db, { workspaceId });
   const [draft, policies, agentChanges, teammates] = await Promise.all([
@@ -363,7 +399,11 @@ export default async function PublishPage({ params, searchParams }: Props) {
                       value={salesSeen(check)}
                     />
                   ) : null}
-                  <SellingSummary check={check} workspaceId={workspaceId} />
+                  <SellingSummary
+                    check={check}
+                    workspaceId={workspaceId}
+                    canSell={allows('sell')}
+                  />
                   <PolicyPins workspaceId={workspaceId} policies={policies} />
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="publish-note" className="font-semibold">

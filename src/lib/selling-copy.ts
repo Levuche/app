@@ -35,11 +35,19 @@
  *   refusals after a publish that didn't go out (publish.refused,
  *   publish.changed) and the agent's lines (publish.agentRefused,
  *   publish.agentFixFirst).
+ * - Not on a board, added with the product-empty gate (#357): its Needs a
+ *   fix line and button (CREATOR_SELLING_WORDS.publish.needsAFix).
+ * - Not on a board, added when the product row could sell (#357): its
+ *   section name and hint (CREATOR_SELLING_WORDS.section.row).
+ * - Not on a board, added for pay what you want (#357): the price words
+ *   (price.payWhatYouWant), the sale card's two lines above its splits
+ *   (saleCard.atLeast, atSuggested) and the buyer's price field and its
+ *   lines (BUYER_SELLING_WORDS.checkout.yourPrice to tooHigh).
  * - Not on a board, added for a new Seller terms or fee version (#198):
  *   every line of CREATOR_SELLING_WORDS.termsChange. Its feeRise sentence
  *   and the 30 days' notice are a PROPOSAL for counsel too.
- * Also open with the owner: sale card version A or B (the "I confirm the
- * above" box, saleCard.confirmBox, is drawn only in version B).
+ * The owner picked sale card version B: the "I confirm the above" box,
+ * saleCard.confirmBox, must be ticked before Put on sale works.
  */
 
 import type { SellState } from '@levuche/ui';
@@ -87,6 +95,7 @@ export const SELLING_GATES = [
   'section-unconfirmed',
   'price-changed',
   'product-gone',
+  'product-empty',
   'policies-missing',
   'sell-kind',
   'pack-missing',
@@ -113,6 +122,12 @@ interface FixLine {
  * See what buyers see and the Publish summary. Each amount comes from
  * feeSplit; the percent from the page's fee rule.
  */
+/** How a price reads (#357). Not on a board. */
+const PRICE = {
+  /** A pay what you want price: "Pay what you want, from $5.00". */
+  payWhatYouWant: (least: Money) => `Pay what you want, from ${least}`,
+};
+
 const SALE_SPLIT = {
   buyerPays: 'Buyer pays',
   levucheFee: (feePercent: string) => `Levuche fee (${feePercent}%)`,
@@ -167,6 +182,11 @@ const NEEDS_A_FIX: Readonly<
     line: (section) => `${section}: its product isn’t on sale any more.`,
     fix: () => 'Pick a product',
   },
+  'product-empty': {
+    line: (section) =>
+      `${section}: its product has nothing for buyers to get yet. Add a file, link or message to it.`,
+    fix: () => 'Open your products',
+  },
   'policies-missing': {
     line: () =>
       'Your page sells, so it needs your Terms, Refund policy and Privacy policy.',
@@ -185,6 +205,11 @@ export const CREATOR_SELLING_WORDS = {
     group: 'Selling',
     name: 'Featured product',
     hint: 'One product with a Buy button',
+    /** The smaller selling section, ui's PackRow (#357). Not on a board. */
+    row: {
+      name: 'Product in a list',
+      hint: 'A product with its price and a Buy button, in a row',
+    },
     /**
      * Before the sale card comes (#186): a selling section is listed but
      * can't be added yet. Not on a board; says only what's true today.
@@ -238,6 +263,8 @@ export const CREATOR_SELLING_WORDS = {
         body: 'Selling opens once your page is bought, so nothing is left to pay after you set up payments.',
         button: (price: Money) => `Buy for ${price}`,
         note: 'You pay on a secure checkout page, then come back here.',
+        /** No price to show: buy from Publish instead. */
+        fromPublish: 'Buy your page from Publish',
       },
       sellerTerms: {
         title: 'Agree to the Seller terms',
@@ -280,15 +307,72 @@ export const CREATOR_SELLING_WORDS = {
       line: 'Your page can sell. Add a Featured product section and put it on sale.',
       button: 'Edit your page',
     },
-    /** A teammate who can't pay for the page: no checklist, no box. */
+    /**
+     * Anyone but the page's owner: no checklist, no box. Only the owner
+     * agrees and connects the account that gets paid (decided in #431).
+     */
     noBillingRights: {
-      title: 'Ask an admin of this page to set up selling.',
-      body: 'Only someone who can pay for this page can agree to the Seller terms and set up payments.',
+      title: (owner: string | null) =>
+        owner
+          ? `Ask ${owner}, the page’s owner, to set up selling.`
+          : 'Ask the page’s owner to set up selling.',
+      body: 'Only the owner can agree to the Seller terms and set up payments.',
     },
+    /*
+     * Not on the board, added with the page (#187): the words around the
+     * Seller terms shown on the page, the fee example's fallback, what
+     * Agree answers, and the page's own states.
+     */
+    /** The Seller terms' own text, shown on the page under the box. */
+    termsText: {
+      summary: 'Read the Seller terms',
+      version: (version: string) => `Version ${version}`,
+    },
+    /** The terms couldn't be shown as published: nothing to agree to. */
+    termsCantShow:
+      'The Seller terms can’t be shown right now, so you can’t agree yet. Try again later.',
+    /** No fee example can be worked out (no rule or estimate to hand). */
+    feeCantShow:
+      'Levuche takes a small fee on each sale, only when you sell. The fee for a sale can’t be shown right now.',
+    /** What Agree answers, back on the page. */
+    outcome: {
+      agreed: 'Seller terms agreed. Next, set up payments with Stripe.',
+      changed:
+        'The Seller terms changed while you were reading, so nothing was agreed. Read them again, then agree.',
+      unticked: 'Tick the box to agree, then press Agree and continue.',
+      failed: 'That didn’t go through. Try again.',
+    },
+    /** The checklist couldn't be read: nothing is ticked or offered. */
+    cantCheck:
+      'Can’t check selling for this page right now. Try again in a minute.',
+    /** Selling isn't open to this page (not in the pilot). */
+    notOpen: 'Selling isn’t open to this page yet.',
+    /** The payments step's seller screen, once the terms are agreed. */
+    paymentsLater: 'Agree to the Seller terms first.',
+    /** The page's title for the browser tab. */
+    pageTitle: 'Start selling',
+  },
+
+  /**
+   * Settings > Selling (#187): one row opening the seller's status and
+   * payouts, and their orders and refunds. Not on a board.
+   */
+  settingsRow: {
+    name: 'Selling',
+    value: 'Payments, payouts, orders and refunds',
+    setUp: 'Set up selling to see payments, payouts and orders here.',
+    startSelling: 'Start selling',
+    seller: 'Payments and payouts',
+    sales: 'Orders and refunds',
+    products: 'Products',
+    askAdmin: 'Ask an admin of this page about payments, payouts and refunds.',
   },
 
   /** The fee lines, wherever a creator reads them. */
   saleSplit: SALE_SPLIT,
+
+  /** How a price reads, wherever a creator reads one (#357). */
+  price: PRICE,
 
   /** The sale card in a selling section's settings (SaleCardFlow). */
   saleCard: {
@@ -310,7 +394,7 @@ export const CREATOR_SELLING_WORDS = {
       link: 'Creator rules',
       after: `, and Levuche’s fee is ${feePercent}%.`,
     }),
-    /** Version B only (the owner picks A or B). */
+    /** Version B, the owner's pick: ticked before Put on sale works. */
     confirmBox: 'I confirm the above',
     putOnSale: 'Put on sale',
     seeWhatBuyersSee: 'See what buyers see',
@@ -319,6 +403,41 @@ export const CREATOR_SELLING_WORDS = {
     priceChanged: (newPrice: Money) =>
       `Its price changed to ${newPrice}. Confirm the new price to put it back on sale.`,
     confirmNewPrice: 'Confirm new price',
+    onSale: 'On sale',
+    /** Pay what you want (#357), above each SaleSplit. Not on a board. */
+    atLeast: (least: Money) => `When a buyer pays the least, ${least}`,
+    atSuggested: (suggested: Money) =>
+      `When a buyer pays the suggested ${suggested}`,
+    /** What Put on sale answers when it can't record the press (#189). */
+    press: {
+      notOffered: 'That section isn’t offered yet.',
+      tickTheBox: 'Tick “I confirm the above” to put it on sale.',
+      reload: 'This section changed. Reload to see the latest.',
+      cantCheck: 'Can’t check your product right now. Try again.',
+      changed: 'Something on this card changed. Check it and confirm again.',
+      failed: 'Couldn’t put it on sale. Try again.',
+    },
+    /** Why a selling section has no card to confirm yet. */
+    missing: {
+      noProduct: 'Pick a product to put this section on sale.',
+      productGone:
+        'That product isn’t published any more, or has no price. Pick another.',
+      cantCheck: 'Can’t check your product right now.',
+      noFees: 'Selling isn’t ready on this page yet.',
+      noTerms: 'Selling isn’t ready on this page yet.',
+    },
+    /**
+     * The product picker in a selling section's settings (#188). Not on a
+     * board yet; says only what's true today.
+     */
+    picker: {
+      choose: 'Pick a product',
+      loading: 'Getting your products…',
+      cantCheck: 'Can’t check your products right now.',
+      tryAgain: 'Try again',
+      ownersPick:
+        'The page’s owner or an admin picks the product and puts it on sale.',
+    },
     noProducts: {
       title: 'No products yet',
       body: 'Set up selling for this page, then pick the product to sell here.',
@@ -332,6 +451,8 @@ export const CREATOR_SELLING_WORDS = {
   buyerPreview: {
     title: 'See what buyers see',
     lead: 'Your Featured product section, as a buyer meets it. The payment step is Stripe’s own page.',
+    /** Back from the preview to the section in the editor. Not on a board yet. */
+    back: 'Back to the section',
     stepLabel: 'Step',
     steps: {
       onPage: 'On your page',
@@ -350,7 +471,7 @@ export const CREATOR_SELLING_WORDS = {
       title: 'What you get',
       forEachSale: (product: string) => `For each sale of ${product}:`,
       refunds:
-        'Refunds are yours: answer requests in Sales, under Settings > Selling.',
+        'Refunds are yours. Each sale and its buyer’s email are on the Sales tab.',
     },
   },
 
@@ -455,6 +576,38 @@ export const CREATOR_SELLING_WORDS = {
           : `Publish and put ${count} things on sale`,
     },
   },
+  /**
+   * The Sales tab (#438): what sold and to whom, for the owner and admins
+   * (`seeSales`). Not on a board yet.
+   */
+  sales: {
+    tab: 'Sales',
+    title: 'Sales',
+    metaTitle: (page: string) => `Sales for ${page}`,
+    intro:
+      'Everything bought from your page, newest first, with each buyer’s name and email. We read these fresh each time and don’t keep a copy.',
+    onlyAdmins: 'Only the owner and admins can see sales and buyers.',
+    none: 'No sales yet. They show here as soon as a buyer pays.',
+    unreadable: 'We can’t read your sales right now. Try again in a moment.',
+    columns: {
+      when: 'When',
+      product: 'Product',
+      buyer: 'Buyer',
+      paid: 'Paid',
+      status: 'Status',
+    },
+    more: (count: number) => `and ${count} more`,
+    noName: 'No name given',
+    standing: {
+      paid: 'Paid',
+      'partly-refunded': 'Partly refunded',
+      refunded: 'Refunded',
+      disputed: 'Disputed with their bank',
+    },
+    refundedPart: (amount: string) => `${amount} refunded`,
+    newer: 'Newer sales',
+    older: 'Older sales',
+  },
 } as const;
 
 /** Words a buyer reads: the section on the page, /buy and the order page. */
@@ -484,12 +637,27 @@ export const BUYER_SELLING_WORDS = {
     BuyStateCode,
     { title: string; body?: (creator: string) => string; button?: string }
   >,
+  /** /buy, when the item can't go to this buyer (said in place of not on sale). */
+  buyNote: {
+    'not-sold-here': 'Not sold where you are.',
+    'own-product': 'You can’t buy your own product.',
+  },
   backToPage: 'Back to the page',
+
+  /** How a price reads on /buy (#357). */
+  price: PRICE,
 
   /** /buy: the checkout summary. */
   checkout: {
     download: 'Download it straight after paying.',
     price: 'Price',
+    /** Pay what you want (#357). Not on a board. */
+    yourPrice: 'Your price',
+    priceRange: (least: Money, most: Money | null) =>
+      most ? `From ${least} to ${most}.` : `${least} or more.`,
+    notAnAmount: 'Enter an amount in numbers.',
+    tooLow: (least: Money) => `Enter at least ${least}.`,
+    tooHigh: (most: Money) => `Enter no more than ${most}.`,
     soldBy: (creator: string) => `Sold by ${creator}`,
     /** "By buying, you agree to [creator]’s [Terms] and [Refund policy]." */
     agree: (creator: string) => ({
@@ -534,6 +702,37 @@ export const BUYER_SELLING_WORDS = {
       writeTo: (creator: string) => `Write to ${creator}`,
       waiverGiven:
         'You asked to download now, so the 14-day right to cancel no longer applies.',
+    },
+    /** Not on a board yet (#191, 5 Dec): said plainly, in place of thanks. */
+    refunded: {
+      title: 'This order was refunded',
+      body: (amount: string) => `${amount} went back to how you paid.`,
+    },
+    partlyRefunded: {
+      title: 'Part of this order was refunded',
+      body: (amount: string) => `${amount} went back to how you paid.`,
+    },
+    disputed: {
+      title: 'This payment is disputed',
+      body: 'Your bank is looking into it. Your download stays here until it’s settled.',
+    },
+    notCompleted: {
+      title: 'This order wasn’t paid',
+      body: 'Nothing was charged. You can buy it again from the page.',
+    },
+    notFound: {
+      title: 'We can’t find that order',
+      body: 'Open the link in your receipt again, or ask the seller.',
+    },
+    /** Not on a board yet (#357): under the order, once it's paid. */
+    invoice: 'Download the invoice',
+    /** Not on a board yet (#357): above the order, when a download isn't given. */
+    file: {
+      'used-up':
+        'You’ve used every download of that file. Ask the seller if you need it again.',
+      gone: 'That file isn’t part of this order any more. Ask the seller if you need it.',
+      'no-invoice':
+        'The invoice isn’t available right now. Ask the seller if you need it.',
     },
   },
 } as const;

@@ -40,6 +40,9 @@ const NET_RAISED = '$38.45';
 /** e2e-2's date, 2099-01-01, as the app writes it. */
 const DATE = '1 Jan 2099';
 /** The stand-in's 'now' rule, as the app keeps it (fees.ts feeRuleText). */
+/** e2e-1's text hash in e2e.env: the stand-in's MADE_UP_SELLER_TERMS. */
+const E2E_1_TEXT =
+  'bd4cd930be4831ecf7249cb6475f53639e06f0ce947d72b0405d84f90e35ae4f';
 const RULE_NOW = '{"percentBps":400,"fixed":[],"minimum":[],"maximum":[]}';
 const HASH_NOW =
   '19ab0b85d5c5227f5078688e7d413cd07f0b0ab73a456ebdf1599afdb52122e5';
@@ -131,7 +134,7 @@ async function sellingPage(page: Page, request: APIRequestContext) {
     `INSERT INTO consents (id, site_id, user_id, kind, doc_slug, version,
        text_hash, via, fee_rule_hash, fee_rule)
      VALUES ('${randomUUID()}', ${site}, '${userIdOf(session)}',
-       'seller-terms', 'seller-terms', 'e2e-1', '${'1'.repeat(64)}',
+       'seller-terms', 'seller-terms', 'e2e-1', '${E2E_1_TEXT}',
        'dashboard', '${HASH_NOW}', '${RULE_NOW}')`
   );
   d1(

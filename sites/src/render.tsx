@@ -22,6 +22,11 @@ import {
 import { SiteFooter } from '../../src/components/site-footer';
 import { PageBadge } from '../../src/components/page-badge';
 import { PolicyView } from '../../src/components/policy-view';
+import { BuyView } from '../../src/components/buy-view';
+import { OrderView } from '../../src/components/order-view';
+import { formatPrice } from '../../src/lib/billing';
+import { legalLinks } from '../../src/lib/legal';
+import { isSafeHref } from '@levuche/ui';
 import { SharePicture } from '../../src/components/share-picture';
 import {
   levucheLink,
@@ -501,6 +506,7 @@ export const render: Renderer = {
     refresh,
     states,
     look,
+    sales,
     badge,
   }) {
     const { title, description } = shareText(page, site.handle);
@@ -536,11 +542,13 @@ export const render: Renderer = {
             forVisitors: true,
             forms: { state: form },
             states,
+            sales,
           })}
           overlays={pageOverlaySheets(blocks, {
             forVisitors: true,
             forms: { state: form },
             states,
+            sales,
           })}
           frame={page.frame}
           theme={designTheme(design)}
@@ -604,6 +612,119 @@ export const render: Renderer = {
               handle={site.handle}
               website={website}
             />
+          }
+        />
+      ),
+    });
+  },
+  buy({ site, snapshot, inApp, app, website, policies, look, view }) {
+    const home = snapshot.pages.find((one) => one.path === '');
+    const { title: siteName } = home
+      ? shareText(home, site.handle)
+      : { title: site.handle };
+    const design = readDesign(snapshot.theme);
+    // The page's own Terms, Refund and Privacy policies: a written one at
+    // its address on the page, else the link the creator pasted.
+    const linked = legalLinks(snapshot.legal, isSafeHref);
+    const policyHref = (kind: 'terms' | 'refund' | 'privacy') => {
+      const written = policies.find((one) => one.kind === kind);
+      if (written) return `${site.base}/${written.slug}`;
+      return linked.find((one) => one.kind === kind)?.href;
+    };
+    const origin = new URL(site.base).origin;
+    return document({
+      title: `${view.title} | ${siteName}`,
+      url: `${origin}${view.action}`,
+      noindex: true,
+      inApp,
+      design,
+      look,
+      children: (
+        <BuyView
+          state={view.state}
+          title={view.title}
+          detail={view.detail}
+          image={view.image}
+          price={view.price ? formatPrice(view.price) : null}
+          amount={view.amount}
+          seller={view.seller}
+          refundText={view.refundText}
+          termsHref={policyHref('terms')}
+          refundHref={policyHref('refund')}
+          privacyHref={policyHref('privacy')}
+          action={view.action}
+          values={view.values}
+          invalid={view.invalid}
+          home={`${site.base}/`}
+          theme={designTheme(design)}
+          footer={
+            <SiteFooter
+              legal={snapshot.legal}
+              policies={policies}
+              base={site.base}
+              report={reportUrl(
+                app,
+                site.handle,
+                view.action.replace(/^\/+/, '')
+              )}
+              handle={site.handle}
+              website={website}
+            />
+          }
+        />
+      ),
+    });
+  },
+  order({
+    site,
+    snapshot,
+    inApp,
+    app,
+    website,
+    policies,
+    look,
+    url,
+    order,
+    link,
+    consent,
+    fileNote,
+  }) {
+    const home = snapshot?.pages.find((one) => one.path === '');
+    const siteName = site
+      ? home
+        ? shareText(home, site.handle).title
+        : site.handle
+      : 'Levuche';
+    const design = snapshot ? readDesign(snapshot.theme) : {};
+    const title = order?.title || order?.seller || 'Your order';
+    return document({
+      // The address without its query: the token stays out of the head.
+      title: `${title} | ${siteName}`,
+      url,
+      noindex: true,
+      inApp,
+      design,
+      look,
+      children: (
+        <OrderView
+          order={order}
+          link={link}
+          orderPath={new URL(url).pathname.replace(/\/(file|invoice)$/, '')}
+          consent={consent}
+          fileNote={fileNote}
+          home={site ? `${site.base}/` : undefined}
+          theme={snapshot ? designTheme(design) : undefined}
+          footer={
+            site && snapshot ? (
+              <SiteFooter
+                legal={snapshot.legal}
+                policies={policies}
+                base={site.base}
+                report={reportUrl(app, site.handle, 'order')}
+                handle={site.handle}
+                website={website}
+              />
+            ) : undefined
           }
         />
       ),

@@ -54,6 +54,7 @@ import {
   type WrittenCard,
 } from '../policies/policy-cards';
 import { outcome } from '../publish/outcome';
+import { SellingSettingsRow } from '../selling/settings-row';
 import {
   SearchSetting,
   ShareLookSettings,
@@ -90,6 +91,7 @@ type Row =
   | 'policies'
   | 'footer'
   | 'payment'
+  | 'selling'
   | 'packs'
   | 'team'
   | 'more';
@@ -481,6 +483,8 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               </SiteSettingButton>
             </Allowed>
           </SettingRow>
+
+          <SellingSettingsRow access={access} open={open('selling')} />
 
           <SettingRow
             id="packs"

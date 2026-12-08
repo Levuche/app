@@ -311,7 +311,12 @@ const cors = {
   'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
 };
 
-function send(res, status, body) {
+function send(res, status, body, type) {
+  if (type) {
+    // A file Buildbase answers, such as an invoice's PDF.
+    res.writeHead(status, { ...cors, 'Content-Type': type });
+    return res.end(body);
+  }
   if (typeof body === 'string') {
     // Buildbase's plain-text answers, such as 401 Unauthorized.
     res.writeHead(status, { ...cors, 'Content-Type': 'text/plain' });
@@ -598,7 +603,7 @@ createServer(async (req, res) => {
       return undefined;
     },
   });
-  if (sold) return send(res, sold.status, sold.body);
+  if (sold) return send(res, sold.status, sold.body, sold.type);
   if (
     req.method === 'GET' &&
     /^\/api\/v1\/public\/(?!workspaces\/)[\w-]+\/settings$/.test(path)

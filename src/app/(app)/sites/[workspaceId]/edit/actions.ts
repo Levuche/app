@@ -3,11 +3,28 @@
 import { isArrangeScreen, readArrangement } from '@/lib/arrange';
 import {
   isEditorBlock,
+  isSellingBlock,
+  keepAppOwned,
   newBlockProps,
   saveProblem,
   savedProps,
 } from '@/lib/blocks';
-import { requireUser } from '@/lib/buildbase';
+import { currentSessionId, requireUser } from '@/lib/buildbase';
+import { buildbase } from '@/lib/buildbase-config';
+import { SITE_EDIT } from '@/lib/permissions';
+import { sellingSources } from '@/lib/selling';
+import {
+  type PageProduct,
+  pageProduct,
+  pageProducts,
+  productSell,
+  SECTION_ITEM_TYPES,
+} from '@/lib/selling/products';
+import { sellingVisible } from '@/lib/selling/switches';
+import {
+  loadSaleCard,
+  type SaleCardLoaded,
+} from '@/lib/selling/sale-card-load';
 import { type Block, MAX_BLOCKS, siteStore } from '@/lib/db';
 import { readDesign, sameDesign } from '@/lib/design';
 import { sameJson } from '@/lib/same-json';
@@ -63,7 +80,11 @@ export const addBlock = siteAction(
     type: string
   ): Promise<EditResult<Block>> => {
     const edit = await editing(access.site);
-    if (!isEditorBlock(type))
+    // A selling section only on a page whose selling is visible (#188), as
+    // Add a section lists it.
+    const selling =
+      isSellingBlock(type) && sellingVisible(access.site, process.env);
+    if (!isEditorBlock(type) && !selling)
       return { error: 'That section isn’t offered yet.' };
     return answer(
       await savePart(access, PART.order(pageId), () =>
@@ -93,14 +114,17 @@ export const saveBlock = siteAction(
   ): Promise<EditResult<string>> => {
     const { site, can } = access;
     const edit = await editing(site);
-    const saved = savedProps(type, props);
-    if (!saved) return { error: saveProblem(type, props) };
+    const typed = savedProps(type, props);
+    if (!typed) return { error: saveProblem(type, props) };
     const page = await edit.store.blockPage(blockId);
     const current = page
       ? (await edit.store.blocks(page)).find((b) => b.id === blockId)
       : undefined;
     if (!current || current.type !== type || typeof savedAt !== 'string')
       return { error: 'This section is gone. Reload to see the latest.' };
+    // The product it sells stays as picked (#188, rule 12): only pickProduct
+    // changes it.
+    const saved = keepAppOwned(type, typed, current.props);
     // Answers sent on to a webhook leave Levuche: owner and admins only.
     if (formWebhookChanged(type, current.props, saved) && !can(ANSWERS_MANAGE))
       return { error: WEBHOOK_NOT_ALLOWED };
@@ -285,5 +309,161 @@ export const savePageFrame = siteAction(
       ),
       'This page is gone. Reload to see the latest.'
     );
+  }
+);
+
+/** The picker's answer: the products a selling section can sell. */
+export type ProductsResult =
+  { ok: PageProduct[] } | { error: string; cantCheck?: true };
+
+const GONE = 'This section is gone. Reload to see the latest.';
+const CANT_CHECK = 'Can’t check your products right now. Try again.';
+
+/** The Buildbase reads, as the signed-in creator. */
+const productSources = async () =>
+  sellingSources({
+    serverUrl: buildbase.serverUrl,
+    sessionId: await currentSessionId(),
+  });
+
+/**
+ * The products a selling section of this page can sell (#188): the
+ * workspace's own published items of the types the section takes. Only
+ * for someone who may put things on sale (`sell`: owner and admins) on a
+ * page whose selling is visible.
+ */
+export const listProducts = siteAction(
+  'sell',
+  EDIT,
+  async (
+    access,
+    workspaceId: string,
+    type: string
+  ): Promise<ProductsResult> => {
+    if (!isSellingBlock(type) || !sellingVisible(access.site, process.env))
+      return { error: 'That section isn’t offered yet.' };
+    try {
+      const items = await (
+        await productSources()
+      ).items(access.site.workspaceId);
+      return {
+        ok: pageProducts(
+          items,
+          access.site.workspaceId,
+          SECTION_ITEM_TYPES[type]
+        ),
+      };
+    } catch {
+      return { error: CANT_CHECK, cantCheck: true };
+    }
+  }
+);
+
+/**
+ * Picks the product a selling section sells, or takes it off (`itemId`
+ * null), writing its `sell` ref (#188). The item is read again from
+ * Buildbase, never taken from the browser: it has to be this workspace's
+ * own, of a type the section takes, with a fixed price. Nothing goes on
+ * sale here: that's Put on sale (#189) and Publish. Owner and admins only
+ * (`sell` and `edit`), and never an AI agent (#193), who has no cookie
+ * session for a server action. A section with no title yet takes the
+ * product's. Gives back the block's new saved time, its `sell` and the
+ * title it filled, if any, so the editor's next save isn't refused.
+ */
+export const pickProduct = siteAction(
+  'sell',
+  EDIT,
+  async (
+    access,
+    workspaceId: string,
+    blockId: string,
+    itemId: string | null,
+    savedAt: string
+  ): Promise<
+    EditResult<{
+      updatedAt: string;
+      sell: Record<string, unknown> | null;
+      title?: string;
+    }>
+  > => {
+    if (!access.can(SITE_EDIT))
+      return { error: 'Only someone who can change the page can do that.' };
+    if (!sellingVisible(access.site, process.env))
+      return { error: 'That section isn’t offered yet.' };
+    if (
+      typeof savedAt !== 'string' ||
+      (itemId !== null && typeof itemId !== 'string')
+    )
+      return { error: GONE };
+    const edit = await editing(access.site);
+    const page = await edit.store.blockPage(blockId);
+    const current = page
+      ? (await edit.store.blocks(page)).find((b) => b.id === blockId)
+      : undefined;
+    if (!current || !isSellingBlock(current.type)) return { error: GONE };
+    let sell: Record<string, unknown> | null = null;
+    let title: string | undefined;
+    if (itemId !== null) {
+      let product: PageProduct | null;
+      try {
+        product = pageProduct(
+          await (await productSources()).item(itemId),
+          access.site.workspaceId,
+          SECTION_ITEM_TYPES[current.type]
+        );
+      } catch {
+        return { error: CANT_CHECK };
+      }
+      if (!product)
+        return { error: 'That product can’t be sold here. Pick another.' };
+      sell = { ...productSell(product) };
+      if (!String(current.props.title ?? '').trim()) title = product.title;
+    }
+    const props = { ...current.props };
+    delete props.sell;
+    if (sell) props.sell = sell;
+    if (title) props.title = title;
+    const result = await savePart(access, PART.block(blockId), async () => {
+      const done = await edit.store.updateBlockIf(blockId, props, savedAt);
+      return done.ok ? done.updatedAt : done.reason === 'changed' && 'changed';
+    });
+    const saved = answer(result, GONE);
+    return 'ok' in saved
+      ? { ok: { updatedAt: saved.ok, sell, ...(title ? { title } : {}) } }
+      : saved;
+  }
+);
+
+/**
+ * A selling section's sale card (#189): its product and price now, the fee
+ * lines, the Seller terms version in effect and whether its Put on sale
+ * press still holds. Read when the section opens; the press itself goes
+ * to POST /api/sites/[workspaceId]/sale-card, which works all of this out
+ * again. Owner and admins only (`sell`), as Put on sale is theirs.
+ */
+export const readSaleCard = siteAction(
+  'sell',
+  EDIT,
+  async (
+    access,
+    workspaceId: string,
+    blockId: string
+  ): Promise<SaleCardLoaded | { error: string }> => {
+    if (!sellingVisible(access.site, process.env))
+      return { error: 'That section isn’t offered yet.' };
+    const edit = await editing(access.site);
+    const page = await edit.store.blockPage(blockId);
+    const block = page
+      ? (await edit.store.blocks(page)).find((b) => b.id === blockId)
+      : undefined;
+    if (!block || !isSellingBlock(block.type)) return { error: GONE };
+    return loadSaleCard({
+      db: await database(),
+      workspaceId: access.site.workspaceId,
+      siteId: access.site.id,
+      block,
+      sources: await productSources(),
+      env: process.env,
+    });
   }
 );
