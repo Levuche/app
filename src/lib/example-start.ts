@@ -1,13 +1,18 @@
 import {
+  GRID_SCREENS,
+  blockGridSize,
   blockInfo,
   exampleBySlug,
   examplePicturesFrom,
   exampleTheme,
+  fitLayout,
   type Example,
+  type GridLayout,
+  type GridScreen,
   type SiteTheme,
 } from '@levuche/ui';
-import { readDesign, type PageDesign } from './design.ts';
-import type { PageFrame } from './page-layout.ts';
+import { readDesign, withRows, type PageDesign } from './design.ts';
+import { DEFAULT_PAGE_FRAME, type PageFrame } from './page-layout.ts';
 import { PRODUCTION_WEBSITE_URL } from './site.ts';
 import {
   starterBlocks,
@@ -112,17 +117,77 @@ export function exampleLook(
   return readDesign({ ...exampleTheme(example), ...own });
 }
 
+/**
+ * The frame a copy of an example takes: a page of tiles (an example with a
+ * `grid`) is arranged on the grid, so it takes the usual frame; every other
+ * example is one column, as levuche.com draws it.
+ */
+export function exampleFrame(example: Pick<Example, 'grid'>): PageFrame {
+  return example.grid ? DEFAULT_PAGE_FRAME : 'column';
+}
+
+/**
+ * The look a copy of an example is saved with: its theme, and even rows for
+ * a page of tiles, without which its tiles wouldn't be squares.
+ */
+export function exampleCopyTheme(
+  example: Pick<Example, 'theme' | 'grid'>,
+  current: unknown = {}
+): PageDesign {
+  const look = exampleLook(example, current);
+  return example.grid ? withRows(look, 'even') : look;
+}
+
+/**
+ * A copied page of tiles' arrangement on each screen (#536): the example's
+ * `grid`, its places given to the page's new sections in order (`blocks`,
+ * as the store made them from exampleCopy), and passed through fitLayout so
+ * each keeps its kind's limits. Undefined for an example without a grid, or
+ * when the sections aren't the example's, one for one.
+ */
+export function exampleArrangement(
+  example: Pick<Example, 'grid'>,
+  blocks: readonly {
+    id: string;
+    type: string;
+    props: Record<string, unknown>;
+  }[]
+): Record<GridScreen, GridLayout> | undefined {
+  const grid = example.grid;
+  if (!grid) return undefined;
+  if (GRID_SCREENS.some((screen) => grid[screen].length !== blocks.length))
+    return undefined;
+  const specs = blocks.map((block) => ({
+    i: block.id,
+    kind: blockInfo(block.type)?.kind ?? ('card' as const),
+    size: blockGridSize(block.type, block.props),
+  }));
+  return Object.fromEntries(
+    GRID_SCREENS.map((screen) => [
+      screen,
+      fitLayout(
+        grid[screen].map((place, at) => ({ i: blocks[at].id, ...place })),
+        specs,
+        screen
+      ),
+    ])
+  ) as Record<GridScreen, GridLayout>;
+}
+
 /** How a new page starts: its home page's blocks and, from an example, its look. */
 export interface SiteStart {
   blocks: StarterBlock[];
-  theme?: SiteTheme;
+  theme?: SiteTheme | PageDesign;
   /** The home page's frame, when it isn't the usual one. */
   frame?: PageFrame;
+  /** The example copied whole, for its arrangement once the sections exist. */
+  copied?: Example;
 }
 
 /**
  * A new page's start: from an example, a copy of it (its sections with
- * their sample content, its theme and one column, as levuche.com draws it)
+ * their sample content, its theme and one column, or for a page of tiles
+ * the usual frame with even rows, as levuche.com draws it)
  * or, with `how` 'look', the starting layout they picked in its theme;
  * without one, the starting layout they picked (the default one when none).
  */
@@ -137,8 +202,9 @@ export function siteStart(
   if (how === 'look') return { blocks: starterBlocks(siteName, layout), theme };
   return {
     blocks: exampleCopy(example, siteName),
-    theme,
-    frame: 'column',
+    theme: exampleCopyTheme(example),
+    frame: exampleFrame(example),
+    copied: example,
   };
 }
 

@@ -194,6 +194,29 @@ test('a page started from an example is a copy of it, sample words and all (#582
   await expect(preview).not.toContainText('Maths Made Kind');
 });
 
+test('a page started from an example page of tiles keeps its tiles where they were (#536)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  await page.goto('/new?example=fitness/northlight-reps');
+  await expect(
+    page.getByRole('heading', { name: 'Starting from Northlight Reps' })
+  ).toBeVisible();
+  await page.getByLabel('Page name').fill('Tile copy');
+  await page.getByLabel('Address').fill(newHandle());
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await page.goto(page.url().replace(/\/brand\?start=1$/, '/edit'));
+  const list = await blockList(page);
+  expect(list).toHaveLength(10);
+  expect(list[0]).toBe('creator-header');
+  expect(list.filter((type) => type === 'logo-tile').length).toBeGreaterThan(4);
+  // Even rows came with the copy, so the small tiles are squares.
+  const preview = page.locator('[data-preview-screen]');
+  await expect(preview.locator('[data-rows="even"]')).toHaveCount(1);
+  await expect(preview).toContainText('Tile copy');
+});
+
 test('a page can take an example’s look only, with the usual sections (#582)', async ({
   page,
 }) => {
