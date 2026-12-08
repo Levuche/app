@@ -50,6 +50,7 @@ import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
 import { sellOf } from '../selling/gates.ts';
 import { sellingVisible } from '../selling/switches.ts';
 import { appUrl } from '../site.ts';
+import { fillFromLink } from './link-fill.ts';
 import {
   agentActor,
   type AgentContext,
@@ -487,7 +488,7 @@ export const addSection = defineMcpTool<never, AgentContext>({
   name: 'add_section',
   title: 'Add a section to a page draft',
   description:
-    'Adds a section to a page of the draft, at the end or at position (from 0). Settings left out start empty. The section shows on the live page once its required settings are filled and the creator publishes. A selling section is added without a product: only the creator picks one, in Levuche.',
+    'Adds a section to a page of the draft, at the end or at position (from 0). Settings left out start empty, except that a link card or player reads its link for a title, picture or cover it wasn’t sent. The section shows on the live page once its required settings are filled and the creator publishes. A selling section is added without a product: only the creator picks one, in Levuche.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -538,7 +539,9 @@ export const addSection = defineMcpTool<never, AgentContext>({
       sentSettings(settings),
       newBlockProps(kind)
     );
-    const block = await site.store.addBlock(page.id, kind, saved);
+    // A link card or player reads its link, as a pasted one does.
+    const read = await fillFromLink(ctx, site.site.id, kind, saved);
+    const block = await site.store.addBlock(page.id, kind, read.props);
     if (!block)
       throw new McpToolError(
         `A page holds up to ${MAX_BLOCKS} sections. Remove one first.`,
@@ -557,6 +560,12 @@ export const addSection = defineMcpTool<never, AgentContext>({
     return {
       site_id,
       section: sectionAnswer(added ?? block),
+      ...(read.filled
+        ? {
+            read_from_link:
+              'The title, picture and other details it was missing were read from its link. Change any with update_section.',
+          }
+        : {}),
       ...(isSellingBlock(kind)
         ? {
             note: CREATOR_SELLING_WORDS.saleCard.addedByAssistant,

@@ -21,6 +21,8 @@ export interface LinkDetails {
   image?: string;
   imageAlt?: string;
   icon?: string;
+  /** The page's own oEmbed address, when its head names one. */
+  oembed?: string;
 }
 
 /** The longest title and line kept, so a card never holds a paragraph. */
@@ -374,12 +376,18 @@ export function readLinkDetails(html: string, pageUrl: string): LinkDetails {
   // WebP icon. An .ico or SVG icon can't be kept, so the card goes without.
   let touch: string | undefined;
   let icon: string | undefined;
+  let oembed: string | undefined;
   for (const [tag] of tags.matchAll(/<link\b[^>]*>/gi)) {
     const a = attributes(tag);
     const rel = (a.get('rel') ?? '').toLowerCase().split(/\s+/);
     const href = absolute(a.get('href'), pageUrl);
     if (!href) continue;
     const type = (a.get('type') ?? '').toLowerCase();
+    // oEmbed discovery: the page says where its own preview answer is.
+    if (rel.includes('alternate') && type === 'application/json+oembed') {
+      oembed ??= href;
+      continue;
+    }
     const keepable =
       /^image\/(png|jpeg|webp)$/.test(type) ||
       (!type && KEEPABLE_ICON.test(new URL(href).pathname));
@@ -400,6 +408,7 @@ export function readLinkDetails(html: string, pageUrl: string): LinkDetails {
   if (image && imageAlt) details.imageAlt = imageAlt;
   const chosen = touch ?? icon;
   if (chosen) details.icon = chosen;
+  if (oembed) details.oembed = oembed;
   return details;
 }
 
