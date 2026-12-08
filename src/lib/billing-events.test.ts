@@ -23,6 +23,7 @@ import {
   featureOf,
   handleBuildbaseWebhook,
   holdWords,
+  OUTCOME_WORDS,
   readEvent,
   type Takedown,
 } from './billing-events.ts';
@@ -333,6 +334,25 @@ test('addon.expired for the page holds an offline page down', async () => {
     (await billingHold(db, 'ws-bill-expired', site.id))?.reason,
     'expired'
   );
+});
+
+test('the no-badge add-on ending shows the badge again, at once (#8)', async () => {
+  const { store, site } = await liveSite('ws-bill-badge', 'bill-badge');
+  assert.equal(await store.setShowBadge(site.id, false), true);
+  const d = delivery('addon.expired', {
+    workspaceId: 'ws-bill-badge',
+    grantId: 'g-badge',
+    itemSlug: 'no-badge',
+    offerSlug: 'some-yearly-offer',
+    expiredAt: new Date().toISOString(),
+  });
+  const answer = await send(d, { catalog: async () => null });
+  assert.equal(answer.body.outcome, 'badge-back');
+  const after = (await store.get(site.id))!;
+  assert.equal(after.showBadge, true);
+  // The page itself is untouched.
+  assert.equal(after.status, 'live');
+  assert.equal(OUTCOME_WORDS['badge-back'], 'The page shows the badge again');
 });
 
 test('a pack revoke leaves the page live and is logged as pack-locked', async () => {

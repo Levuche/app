@@ -30,7 +30,7 @@ import {
   SITE_EDIT,
 } from '@/lib/permissions';
 import { guardWith } from '@/lib/site-action';
-import { ownedPacks } from '@/lib/owned-packs';
+import { ownedPacks, ownsNoBadge } from '@/lib/owned-packs';
 import type { FileBucket } from '@/lib/files';
 
 /** What each action needs (docs/ROLES.md): the one list is permissions.ts. */
@@ -207,6 +207,11 @@ const loadSite = cache(async (workspaceId: string) => {
      * the same answer; `known: false` fails closed.
      */
     packs: ownedPacks(workspace.entitlement),
+    /**
+     * Whether the page holds the no-badge add-on (#8), from the same
+     * answer: null when Buildbase didn't say (fail closed).
+     */
+    noBadge: ownsNoBadge(workspace.entitlement),
     /** The workspace's members' names, by Buildbase user id. */
     memberNames,
     /**

@@ -67,7 +67,9 @@ the draft, [SITES.md](SITES.md#sharing-and-search)), and
 who last saved each part of a draft (#437, [ROLES.md](ROLES.md)), and
 `0026_showcases.sql` for showcase pages and their share links (#565,
 [SITES.md](SITES.md#showcase-pages)), and `0028_showcase_claims.sql` for
-claims and removed showcases (#566, #569):
+claims and removed showcases (#566, #569), and `0029_page_badge.sql` for the
+"Get your own page" badge switch (`sites.show_badge`, applies at once,
+#8) and the billing log's `badge-back` outcome:
 
 | Table                | One row per                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |

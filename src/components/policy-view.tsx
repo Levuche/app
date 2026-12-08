@@ -15,6 +15,7 @@ export function PolicyView({
   pageName,
   home,
   footer,
+  badge,
 }: {
   policy: ShownPolicy;
   theme?: SiteTheme;
@@ -23,6 +24,8 @@ export function PolicyView({
   /** Where "Back to {name}" goes. */
   home: string;
   footer?: ReactNode;
+  /** The floating badge (PageBadge), on live pages only. */
+  badge?: ReactNode;
 }) {
   const draft = policy.number === null;
   return (
@@ -30,6 +33,7 @@ export function PolicyView({
       frame="column"
       theme={theme}
       footer={footer}
+      badge={badge}
       blocks={[
         {
           id: 'policy',

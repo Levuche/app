@@ -77,16 +77,17 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     form,
     refresh,
     states,
+    badge,
   }) {
     renderer.drawn += 1;
     const sent = form
       ? ` form=${form.blockId}:${form.status}${form.problems ? ` problems=${JSON.stringify(form.problems)}` : ''}${form.values ? ` values=${JSON.stringify(form.values)}` : ''}`
       : '';
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}`;
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${badge === false ? ' nobadge' : ''}`;
   },
-  policy({ site, policy, noindex, policies }) {
+  policy({ site, policy, noindex, policies, badge }) {
     renderer.drawn += 1;
-    return `policy ${site.handle}/${policy.slug} v${policy.number} ${policy.title}: ${policy.body} noindex=${noindex} footer=${policies.map((one) => one.slug).join(',')}`;
+    return `policy ${site.handle}/${policy.slug} v${policy.number} ${policy.title}: ${policy.body} noindex=${noindex} footer=${policies.map((one) => one.slug).join(',')}${badge === false ? ' nobadge' : ''}`;
   },
   async share({ card }) {
     renderer.pictures += 1;
@@ -855,6 +856,26 @@ test('a site hidden from search says noindex at once, with no sitemap', async ()
   const back = await get('https://hide-me.levuche.page/', {}, cache);
   assert.equal(back.headers.get('X-Robots-Tag'), null);
   assert.equal(back.headers.get('X-Levuche-Cache'), 'hit');
+});
+
+test('the badge (#8) shows on live pages and hides at once, in its own copy', async () => {
+  const { store, site } = await liveSite('ws-badge-live', 'badge-live');
+  const cache = memoryCache();
+  const shown = await get('https://badge-live.levuche.page/', {}, cache);
+  assert.doesNotMatch(await shown.text(), /nobadge/);
+
+  // No publish needed: the next visit has no badge, from a copy of its own.
+  assert.ok(await store.setShowBadge(site.id, false));
+  const hidden = await get('https://badge-live.levuche.page/', {}, cache);
+  assert.equal(hidden.headers.get('X-Levuche-Cache'), 'miss');
+  assert.match(await hidden.text(), / nobadge$/);
+  assert.notEqual(hidden.headers.get('ETag'), shown.headers.get('ETag'));
+
+  // Back on, the shown copy is kept still.
+  assert.ok(await store.setShowBadge(site.id, true));
+  const back = await get('https://badge-live.levuche.page/', {}, cache);
+  assert.equal(back.headers.get('X-Levuche-Cache'), 'hit');
+  assert.doesNotMatch(await back.text(), /nobadge/);
 });
 
 /** A written policy on `siteId`, published once with `body`. */
