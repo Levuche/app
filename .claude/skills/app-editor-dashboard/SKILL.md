@@ -119,6 +119,18 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
 - Group actions and settings into cards, never a column of loose pills.
 - Every section has a heading (`aria-labelledby`); outcome lines are
   `role="status"`; toggles use `aria-pressed`.
+- **Buildbase's own dialogs** (Switch workspace, Account and its tabs,
+  Members, Plan & Billing, the cookie banner) are themed, not rebuilt: the
+  `.saas-os-ui` block at the end of `src/app/globals.css` sets the SDK's
+  variables (docs.buildbase.app/pre-built-ui/theming) to the `--lv-*`
+  tokens as HSL triplets, light and under `[data-lv='dark']` (the SDK's
+  own dark mode wants a `.dark` class we don't use, so the dark column is
+  set in full). `--radius` 0.875rem gives 14 px boxes and 12 px fields;
+  the font is `var(--font-sans)`. A token changed in kit changes its
+  line there by hand. `e2e/sdk-theme.spec.ts` checks the Account dialog's
+  colours and contrast in both modes. The dialogs' layout stays
+  Buildbase's: at 320 px the switcher's row squeezes its name, which is
+  theirs to fix, not ours to patch.
 
 ## A site's tabs (#25, owner's picks 30 Nov 2026)
 
