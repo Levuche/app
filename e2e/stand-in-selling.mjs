@@ -20,6 +20,11 @@
 //   link to this server's /api/v1/downloads/:orgId, which answers the
 //   made-up file. Paying sends the browser to the successUrl with `order`
 //   and `token` added, as Buildbase does.
+// - GET /api/v1/guest/:orgId/orders/:id/invoice.pdf with x-order-token
+//   (storefront.orders.invoicePdf.list): a paid order's invoice, a made-up
+//   PDF. The first download issues it and keeps `invoice` ({ number,
+//   issuedAt }) on the order, as Buildbase does. An unpaid order, a wrong
+//   token or another org's order is 404 { success: false, message }.
 // - GET /api/v1/public/workspaces/:id/selling (workspaces.selling.list):
 //   { seller, selling }, seller null before the workspace starts selling.
 // - GET /api/v1/public/workspaces/:id/items (workspaces.items.list): the
@@ -154,6 +159,20 @@ const refusal = (status, code, message, problems) => ({
     ...(problems ? { problems } : {}),
   },
 });
+
+/**
+ * The invoice a paid order downloads: a made-up one-page PDF, the same
+ * bytes every time. MADE UP: no seller, buyer or amount is in it.
+ */
+export const MADE_UP_INVOICE_PDF = [
+  '%PDF-1.4',
+  '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+  '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
+  '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] >> endobj',
+  'trailer << /Root 1 0 R >>',
+  '%%EOF',
+  '',
+].join('\n');
 
 /** A body that failed Buildbase's validate(). */
 const invalid = (path, message) => ({
@@ -862,6 +881,35 @@ export function createSelling({
           url: link.href,
           expiresAt: new Date(now().getTime() + 5 * 60 * 1000).toISOString(),
         },
+      };
+    }
+
+    const [, invoiceOrg, invoiceOrder] =
+      path.match(
+        /^\/api\/v1\/guest\/([^/]+)\/orders\/([^/]+)\/invoice\.pdf$/
+      ) ?? [];
+    if (invoiceOrder && method === 'GET') {
+      if (!isHex24(invoiceOrder)) return invalid('id', 'Not a valid id');
+      const kept = orders.get(invoiceOrder);
+      if (
+        invoiceOrg !== orgId ||
+        !kept ||
+        headers['x-order-token'] !== kept.token ||
+        kept.order.paymentStatus !== 'paid'
+      )
+        return {
+          status: 404,
+          body: { success: false, message: 'No such order' },
+        };
+      // Issued on the first download and kept on the order.
+      kept.order.invoice ??= {
+        number: `INV-${kept.order._id.slice(-6).toUpperCase()}`,
+        issuedAt: iso(),
+      };
+      return {
+        status: 200,
+        type: 'application/pdf',
+        body: MADE_UP_INVOICE_PDF,
       };
     }
     if (method === 'GET' && path === `/api/v1/downloads/${orgId}`)

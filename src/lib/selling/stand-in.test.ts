@@ -179,6 +179,16 @@ test('a guest checkout answers an order, a page on the stand-in and a token', as
     'unpaid'
   );
   fits('storefront.orders.get', await read('wrong'), 404);
+  // An unpaid order has no invoice.
+  fits(
+    'storefront.orders.invoicePdf.list',
+    await call(
+      'GET',
+      `/api/v1/guest/${STAND_IN_ORG}/orders/${order._id}/invoice.pdf`,
+      { headers: { 'x-order-token': token } }
+    ),
+    404
+  );
   fits(
     'storefront.orders.get',
     await call('GET', `/api/v1/guest/${STAND_IN_ORG}/orders/nope`),
@@ -226,6 +236,35 @@ test('a guest checkout answers an order, a page on the stand-in and a token', as
   fits(
     'storefront.orders.downloads.create',
     await download(token, '0'.repeat(24)),
+    404
+  );
+
+  // A paid order's invoice is a PDF, issued on its first download and kept
+  // on the order; a wrong token or a bad id is refused.
+  const invoice = (with_: string, id = order._id) =>
+    call('GET', `/api/v1/guest/${STAND_IN_ORG}/orders/${id}/invoice.pdf`, {
+      headers: { 'x-order-token': with_ },
+    });
+  const pdf = (await invoice(token)) as Answer & { type?: string };
+  fits('storefront.orders.invoicePdf.list', pdf, 200);
+  assert.equal(pdf.type, 'application/pdf');
+  const issued = (await read(token)).body as {
+    invoice: { number: string; issuedAt: string };
+  };
+  fits('storefront.orders.get', await read(token), 200);
+  assert.match(issued.invoice.number, /^INV-/);
+  const again = await invoice(token);
+  assert.equal(again.body, pdf.body);
+  assert.deepEqual(
+    ((await read(token)).body as typeof issued).invoice,
+    issued.invoice,
+    'the invoice is issued once'
+  );
+  fits('storefront.orders.invoicePdf.list', await invoice('wrong'), 404);
+  fits('storefront.orders.invoicePdf.list', await invoice(token, 'nope'), 400);
+  fits(
+    'storefront.orders.invoicePdf.list',
+    await invoice(token, '0'.repeat(24)),
     404
   );
 
