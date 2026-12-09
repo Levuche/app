@@ -801,7 +801,13 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   Publish). A section's own custom style is the look's `customCss`
   (`LOOK_NAMES`, on its More tab). `LongTextControl` shows a `cssScope`
   field in a code font, with ui's issues by line under it once left
-  (`[data-style-issues]`)
+  (`[data-style-issues]`). Its count shows from the first letter
+  (`LengthCount always`), and a paste that would run past `maxLength` is
+  kept out whole with ui's own sentence (`styleTooLong`,
+  `[data-style-too-long]`, #728): the box's `maxLength` alone cut pastes
+  short and said nothing. The limits are ui's (`MAX_SECTION_CSS`,
+  `MAX_SITE_CSS`), never copies; the save action, Publish and agents give
+  the same sentence through `lengthProblems`
   and the frame. Design saves through `saveDesign` (debounced on the
   `'design'` timer key) into `sites.theme`; the frame through
   `savePageFrame` into `pages.frame`. Both go live with the next publish.

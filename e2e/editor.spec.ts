@@ -1442,6 +1442,44 @@ test('a creator writes custom style for the page and one section, checked and ke
   await saved(page);
 });
 
+test('custom style shows its count and keeps out a paste that is too long, saying how far over (#728)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Long style');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  await profile.getByRole('tab', { name: 'More' }).click();
+  const own = profile.getByLabel('Custom style (advanced)', { exact: true });
+  await own.fill('h2 { color: red }');
+  // The count shows from the first letter, not only near the end.
+  await expect(profile.getByText(/^17 of [\d,]+ characters$/)).toBeVisible();
+  const limit = Number(await own.getAttribute('maxlength'));
+  // Paste more than the box holds: nothing is cut, nothing lands.
+  await own.evaluate((box, length) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', `/*${'x'.repeat(length)}*/`);
+    (box as HTMLTextAreaElement).setSelectionRange(17, 17);
+    box.dispatchEvent(
+      new ClipboardEvent('paste', {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+  }, limit);
+  const said = profile.locator('[data-style-too-long]');
+  await expect(said).toContainText(limit.toLocaleString('en-US'));
+  await expect(said).toContainText('Nothing was pasted.');
+  await expect(own).toHaveValue('h2 { color: red }');
+  await expect(own).toHaveAttribute('aria-invalid', 'true');
+  // Typing again clears the message.
+  await own.press('End');
+  await own.pressSequentially(' ');
+  await expect(said).toHaveCount(0);
+  await expectNoA11yViolations(page);
+});
+
 test('the Design tab opens even when clicked before the page’s script loads', async ({
   page,
 }) => {

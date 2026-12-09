@@ -25,6 +25,37 @@ export function cssScope(
   return undefined;
 }
 
+/**
+ * What to say when a custom style is longer than ui lets it be: ui's own
+ * sentence (how many characters over, and for a section that shared rules
+ * fit in the page's style), so the editor, the save action, Publish and AI
+ * agents all say the same. Null when it fits.
+ */
+export function styleTooLong(
+  css: string,
+  scope: CustomStyleScope,
+  limit: number
+): string | null {
+  if (css.length <= limit) return null;
+  const [first] = customStyleIssues(css, scope);
+  return (
+    first?.message ??
+    `This custom style has ${css.length.toLocaleString('en-US')} characters. Keep it to ${limit.toLocaleString('en-US')}.`
+  );
+}
+
+/**
+ * The box's words once `pasted` replaces what's selected, from `start` to
+ * `end`, as the browser would put them in, so a paste can be checked
+ * before it lands.
+ */
+export const pastedText = (
+  value: string,
+  start: number,
+  end: number,
+  pasted: string
+) => value.slice(0, start) + pasted + value.slice(end);
+
 /** Whether a custom style draws as written: text with no problems. */
 export const fitsStyle = (css: unknown, scope: CustomStyleScope) =>
   typeof css === 'string' && customStyleIssues(css, scope).length === 0;

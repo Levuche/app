@@ -166,13 +166,16 @@ export function LengthCount({
   id,
   length,
   limit,
+  always = false,
 }: {
   /** From useId(): the line is `${id}-count`. */
   id: string;
   length: number;
   limit: number;
+  /** Show it from the first letter, as custom style does (#728). */
+  always?: boolean;
 }) {
-  return showsCount(length, limit) ? (
+  return always || showsCount(length, limit) ? (
     <p id={partIds(id).count} className="text-lv-text-2 text-small m-0">
       {countWords(length)} of {countWords(limit)} characters
     </p>
