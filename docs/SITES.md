@@ -705,7 +705,7 @@ who hasn't signed up, from what they show in public, to show them before
 they claim it. Rules in `src/lib/showcase.ts`, data in
 `src/lib/showcase-store.ts` (migrations `0026_showcases.sql` and
 `0028_showcase_claims.sql`), removals and restores in
-`src/lib/showcase-takedowns.ts` (`0037_showcase_takedowns.sql`), claims in `src/lib/claims.ts`, the team's
+`src/lib/showcase-takedowns.ts` (`0038_showcase_takedowns.sql`), claims in `src/lib/claims.ts`, the team's
 screen at `/staff/showcases`.
 
 - **Made by the team only.** On `/staff/showcases` a team member gives
@@ -832,7 +832,7 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
   visitor sees `/showcase/removed`; an ended link that's used to claim
   sees `/showcase/gone`.
 - **Who removed it, Undo and restore (owner, 9 Dec 2026, migration
-  `0037_showcase_takedowns`).** Each removal is a `showcase_takedowns` row:
+  `0038_showcase_takedowns`).** Each removal is a `showcase_takedowns` row:
   whether a signed-in team member (`isStaff`) pressed it, their user id if
   signed in at all, the time, site and account, and the end date before
   it. A team member's own removal shows **Undo** on `/showcase/removed` for
@@ -849,7 +849,7 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
   date (or 30 days from then if that passed) and a new 24-hour link
   (`src/lib/showcase-takedowns.ts`). Every removal, undo, restore and
   override is in `showcase_takedown_log`, listed under **Removals and
-  restores** on `/staff/showcases`. Removals from before 0037 were
+  restores** on `/staff/showcases`. Removals from before 0038 were
   backfilled as not the team's, so they stay protected.
 - **The two forms** are plain posts that work without a script. The SDK's
   `refuseCrossSiteAuthPost` takes only JSON, so they use

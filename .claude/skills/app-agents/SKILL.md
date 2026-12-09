@@ -356,6 +356,8 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   hints left (`hintsLeft`, #517), naming the headings to ask the creator
   about.
 
+Style presets (#730): `list_style_presets` (sites:read) and `apply_style_preset` (sites:edit, `openDraft`) in `draft-tools.ts`. Apply goes through `checked()` like update_section (set = the preset's look, cleared = look keys the preset leaves unset) and `updateBlockIf`, then links the section. Only a preset of the same section type on the same site; `preset_id: null` unlinks and keeps the look. Agents can't save, change or delete presets: that stays in the editor.
+
 ## Tokens
 
 - `/api/agent/token`: `handleAppTokenRequest` checks Buildbase's call with

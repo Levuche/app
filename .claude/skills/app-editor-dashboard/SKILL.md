@@ -801,7 +801,13 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   Publish). A section's own custom style is the look's `customCss`
   (`LOOK_NAMES`, on its More tab). `LongTextControl` shows a `cssScope`
   field in a code font, with ui's issues by line under it once left
-  (`[data-style-issues]`)
+  (`[data-style-issues]`). Its count shows from the first letter
+  (`LengthCount always`), and a paste that would run past `maxLength` is
+  kept out whole with ui's own sentence (`styleTooLong`,
+  `[data-style-too-long]`, #728): the box's `maxLength` alone cut pastes
+  short and said nothing. The limits are ui's (`MAX_SECTION_CSS`,
+  `MAX_SITE_CSS`), never copies; the save action, Publish and agents give
+  the same sentence through `lengthProblems`
   and the frame. Design saves through `saveDesign` (debounced on the
   `'design'` timer key) into `sites.theme`; the frame through
   `savePageFrame` into `pages.frame`. Both go live with the next publish.
@@ -1628,6 +1634,10 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   so players, maps, calendars and booking pop-ups show only their cover
   there until that changes. Publish doesn't check packs yet (#197): the
   media pack's players are offered to everyone.
+
+### Style presets in the editor (#730, owner 9 Dec 2026: per page, copy to others)
+
+`StylePresetBar` (`edit/style-preset-bar.tsx`) sits at the top of a section's Style tab (`SectionSettings`' `styleTop`). It picks a preset (native select), saves the section's look as a new one, lists the look settings the section sets its own way ("Changed on this section", each with "Use the preset's") with "Update the preset", and renames, copies to another page the person edits (`copyTargets` reads `listSites()` `canEdit`) or deletes. Actions in `edit/preset-actions.ts`, all `siteAction('edit')`; a copy also needs edit on the target. The editor `settle()`s a section's waiting save before a preset action, and `updatePreset` hands back every section it rewrote so their `savedAt` stay right. Viewers only read "Follows the style preset X". A preset only fits sections of the same type; the look is the Style tab's fields (`presetKeys`).
 
 ## Policies (Settings → "Your policies")
 

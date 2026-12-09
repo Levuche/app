@@ -24,7 +24,10 @@ const {
   removeSection,
   reorderSections,
   updateSection,
+  listStylePresets,
+  applyStylePreset,
 } = await import('./draft-tools.ts');
+const { stylePresetStore } = await import('../style-preset-store.ts');
 const { OFFERED_BLOCKS } = await import('../blocks.ts');
 const { setSellingAllowed } = await import('../selling/switches.ts');
 const { CREATOR_SELLING_WORDS } = await import('../selling-copy.ts');
@@ -538,6 +541,84 @@ test('update_section changes only what it sends, and null empties', async () => 
     { site_id: MINE, section_id: othersSection, settings: { text: 'Mine' } },
     'not_found'
   );
+});
+
+test('agents list style presets and give a section one (#730)', async () => {
+  const store = siteStore(db, { workspaceId: MINE });
+  const site = await store.current();
+  assert.ok(site);
+  const made = await stylePresetStore(db, { workspaceId: MINE }).create(
+    site.id,
+    {
+      name: 'Accent',
+      type: 'text-block',
+      props: { tone: 'accent', size: 'lg' },
+    },
+    'u1'
+  );
+  assert.ok(made && typeof made === 'object');
+  const { section } = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'text-block',
+    settings: { text: 'Keep my words', tone: 'muted', radius: 'none' },
+  });
+  const applied = await call<{ section: Section }>(applyStylePreset, {
+    site_id: MINE,
+    section_id: section.section_id,
+    preset_id: made.id,
+  });
+  assert.equal(applied.section.settings.text, 'Keep my words');
+  assert.equal(applied.section.settings.tone, 'accent');
+  assert.equal(applied.section.settings.size, 'lg');
+  assert.equal(
+    'radius' in applied.section.settings,
+    false,
+    'preset leaves it unset'
+  );
+
+  await call(updateSection, {
+    site_id: MINE,
+    section_id: section.section_id,
+    settings: { size: 'sm' },
+  });
+  const listed = await call<{
+    presets: {
+      preset_id: string;
+      sections: { section_id: string; own_settings: string[] }[];
+    }[];
+  }>(listStylePresets, { site_id: MINE });
+  const mine = listed.presets.find((one) => one.preset_id === made.id);
+  assert.deepEqual(mine?.sections, [
+    { section_id: section.section_id, own_settings: ['size'] },
+  ]);
+
+  // Another kind of section, another site's section, and a viewer.
+  const { section: heading } = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'section-heading',
+    settings: { title: 'Hi there' },
+  });
+  await fails(
+    applyStylePreset,
+    { site_id: MINE, section_id: heading.section_id, preset_id: made.id },
+    'invalid_arguments'
+  );
+  await fails(
+    applyStylePreset,
+    { site_id: MINE, section_id: othersSection, preset_id: made.id },
+    'not_found'
+  );
+  await fails(
+    applyStylePreset,
+    { site_id: VIEWING, section_id: section.section_id, preset_id: made.id },
+    'forbidden'
+  );
+  const off = await call<{ preset_id: null }>(applyStylePreset, {
+    site_id: MINE,
+    section_id: section.section_id,
+    preset_id: null,
+  });
+  assert.equal(off.preset_id, null);
 });
 
 test('a membership card’s period sent as "" or null shows no period (B1)', async () => {

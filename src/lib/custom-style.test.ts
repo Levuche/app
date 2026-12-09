@@ -13,7 +13,7 @@ const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { blockPanel, blockProblems, readyProps, settingsProblems } =
   await import('./blocks.ts');
-const { cssScope, fitsStyle, styleProblems } =
+const { cssScope, fitsStyle, pastedText, styleProblems, styleTooLong } =
   await import('./custom-style.ts');
 const { designTheme, readDesign, withCustomCss, withLook } =
   await import('./design.ts');
@@ -87,14 +87,51 @@ test('the editor and Publish list what to change in a section’s style', () => 
     blockProblems('section-heading', { title: 'About', customCss: SAFE }),
     []
   );
-  // Too long says so once, not twice.
-  const long = `h2 { color: red }${' '.repeat(2100)}`;
+  // Too long says so once, not twice, in ui's words with ui's limit (#728).
+  const max = ui.MAX_SECTION_CSS;
+  const long = `h2 { color: red }\n/*${'x'.repeat(max)}*/`;
   const tooLong = blockProblems('section-heading', {
     title: 'About',
     customCss: long,
   });
   assert.equal(tooLong.length, 1);
-  assert.match(tooLong[0], /2,000/);
+  assert.ok(tooLong[0].startsWith('Custom style (advanced): '), tooLong[0]);
+  assert.ok(tooLong[0].includes(max.toLocaleString('en-US')), tooLong[0]);
+});
+
+test('custom style at its limit fits, one over and a long paste are refused with how far over', () => {
+  const max = ui.MAX_SECTION_CSS;
+  // A rule, then a comment that runs to the length asked for.
+  const fill = (length: number) =>
+    `h2 { color: red }\n/*${'x'.repeat(length - 22)}*/`;
+  assert.equal(fill(max).length, max);
+  assert.equal(styleTooLong(fill(max), 'section', max), null);
+  assert.deepEqual(
+    blockProblems('section-heading', { title: 'About', customCss: fill(max) }),
+    []
+  );
+  // One over: ui's own sentence.
+  const one = styleTooLong(fill(max + 1), 'section', max);
+  assert.equal(one, ui.customStyleIssues(fill(max + 1), 'section')[0].message);
+  // A paste into the middle of what's there, checked before it lands.
+  const before = 'h2 { color: red }';
+  const pasted = pastedText(before, 2, 2, 'x'.repeat(max));
+  assert.equal(pasted.length, before.length + max);
+  assert.equal(pasted.slice(0, 2), 'h2');
+  assert.ok(styleTooLong(pasted, 'section', max));
+  // Replacing a selection takes it out first.
+  assert.equal(pastedText('abcdef', 1, 4, 'XY'), 'aXYef');
+  // The page-wide style has its own, larger limit.
+  assert.equal(styleTooLong(fill(max + 1), 'site', ui.MAX_SITE_CSS), null);
+});
+
+test('a custom style saved before the new limit draws exactly as before', () => {
+  const theme = designTheme(readDesign({ customCss: SAFE }));
+  assert.equal(theme.customCss, SAFE);
+  assert.deepEqual(
+    blockProblems('section-heading', { title: 'About', customCss: SAFE }),
+    []
+  );
 });
 
 test('an agent’s section settings with an unsafe style are refused by line', () => {

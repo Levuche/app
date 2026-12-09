@@ -1,7 +1,7 @@
 'use client';
 
 import type { SettingField } from '@levuche/ui';
-import { useRef, type KeyboardEvent } from 'react';
+import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { SettingsFields } from '@/components/settings-fields';
 import { FieldRule } from '@/components/settings/parts';
 import { PANEL_LABELS, splitByPanel, type Panel } from '@/lib/setting-panels';
@@ -29,6 +29,7 @@ export function SectionSettings({
   onPanel,
   onChange,
   fieldProblem = noProblem,
+  styleTop,
 }: {
   /** The section's id, for the tabs' ids. */
   id: string;
@@ -45,6 +46,8 @@ export function SectionSettings({
    * with a value, shown under its box once it's left.
    */
   fieldProblem?: (path: string, value: string) => string | null;
+  /** Drawn at the top of the Style tab: the style preset (#730). */
+  styleTop?: ReactNode;
 }) {
   const tabs = splitByPanel(settings, look);
   const shown = tabs.find((tab) => tab.panel === panel) ?? tabs[0];
@@ -53,6 +56,7 @@ export function SectionSettings({
 
   const fields = (
     <FieldRule.Provider value={fieldProblem}>
+      {shown.panel === 'style' ? styleTop : null}
       {shown.settings.length ? (
         <SettingsFields
           fields={shown.settings}

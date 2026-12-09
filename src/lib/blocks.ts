@@ -29,7 +29,12 @@ import {
   withItemLayout,
 } from '@levuche/ui';
 import { cleanLink } from './clean-link.ts';
-import { cssScope, fitsStyle, styleProblems } from './custom-style.ts';
+import {
+  cssScope,
+  fitsStyle,
+  styleProblems,
+  styleTooLong,
+} from './custom-style.ts';
 import {
   CONTACT_WORDS,
   contactKind,
@@ -615,11 +620,15 @@ export function lengthProblems(type: string, props: unknown): string[] {
   return typedValues([...panel.settings, ...panel.look], props).flatMap(
     ({ field, value, where }) => {
       const limit = textLimit(field);
-      return limit !== undefined && value.length > limit
-        ? [
-            `${field.label}${where} is ${countWords(value.length)} characters long. Keep it to ${countWords(limit)}.`,
-          ]
-        : [];
+      if (limit === undefined || value.length <= limit) return [];
+      // Custom style says how far over it is, in ui's words (#728).
+      const scope = cssScope(field);
+      const over = scope ? styleTooLong(value, scope, limit) : null;
+      return [
+        over
+          ? `${field.label}${where}: ${over}`
+          : `${field.label}${where} is ${countWords(value.length)} characters long. Keep it to ${countWords(limit)}.`,
+      ];
     }
   );
 }

@@ -27,6 +27,7 @@ import {
   SITE_PUBLISH,
 } from '@/lib/sites';
 import { SELLING_MANAGE } from '@/lib/permissions';
+import { stylePresetStore } from '@/lib/style-preset-store';
 import { FreshEditor } from './fresh-editor';
 import { PageEditor } from './page-editor';
 
@@ -71,6 +72,7 @@ export default async function EditPage({ params, searchParams }: Props) {
     agentChanges,
     offers,
     teammates,
+    presets,
   ] = await Promise.all([
     store.blocks(home.id),
     store.layouts(home.id),
@@ -80,6 +82,7 @@ export default async function EditPage({ params, searchParams }: Props) {
     store.agentChanges(site.id, site.livePublishedAt),
     pricesWanted ? listAddOns(workspaceId) : null,
     teammatesAtWork(access),
+    stylePresetStore(db, { workspaceId }).list(site.id),
   ]);
   const blocks = withSavedLayouts(saved);
   // Uploaded pictures no longer kept for this page, for Publish's checks.
@@ -130,6 +133,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             pageId={home.id}
             frame={home.frame}
             initialDesign={readDesign(theme)}
+            initialPresets={presets}
             initialBlocks={blocks}
             initialLayouts={layouts as PageLayouts}
             initialSelected={typeof block === 'string' ? block : undefined}
