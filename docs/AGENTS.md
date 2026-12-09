@@ -161,6 +161,11 @@ never reads the dashboard's cookie.
 | `get_user_profile`        | (Buildbase)     | Who the agent is connected as                                                                                                                                                                    |
 | `make_showcase`           | `sites:edit`    | Levuche team only: makes a page they made a showcase for an Instagram account; `permanent` keeps it for good as an example (no end, links never end, no claim)                                   |
 | `share_showcase_link`     | `sites:edit`    | Levuche team only: a 24-hour share link to a showcase, to send by direct message; on a permanent one, a link that never ends, for levuche.com/showcases                                          |
+| `list_showcase_stories`   | `sites:read`    | Showcase publishers only: the case studies on levuche.com/showcases, drafts included                                                                                                             |
+| `get_showcase_story`      | `sites:read`    | Showcase publishers only: every field of one case study, by slug                                                                                                                                 |
+| `upload_showcase_picture` | `sites:edit`    | Showcase publishers only: keeps a picture as a public file for a case study, camera and location data taken out                                                                                  |
+| `save_showcase_story`     | `sites:edit`    | Showcase publishers only: adds a case study (a draft unless told) or changes the fields sent                                                                                                     |
+| `delete_showcase_story`   | `sites:edit`    | Showcase publishers only: deletes a case study for good, with confirm: true                                                                                                                      |
 
 ### Roles
 
@@ -511,7 +516,26 @@ owner's choice, 8 Dec 2026): it answers a showcase's share link, but only
 to someone on the Levuche team (`isStaff` on their Buildbase profile, read
 again on every call), for a page on their own team, so the team can ask
 its agent to make and share showcases. Everyone else is refused with
-`forbidden`. `create_site`
+`forbidden`.
+
+levuche.com's showcase stories (the case studies at /showcases, not the
+showcase pages above) have five tools of their own
+(`src/lib/agent/showcase-story-tools.ts`, owner, 9 Dec 2026), only for a
+showcase publisher: on the team and listed in `SHOWCASE_PUBLISHERS` by
+user id, verified email or `*@domain` (`isShowcasePublisher`, checked from their profile on every call before
+Buildbase is asked anything). They read and write the Buildbase collection
+`showcases` (fields: website `docs/BUILDBASE.md`) with the app's own
+`SHOWCASES_BUILDBASE_TOKEN`, never the publisher's session
+(`src/lib/showcase-stories.ts`). `save_showcase_story` adds a story (a
+draft unless told) or changes only the fields sent on the newest record
+with that slug; it refuses, with every problem at once, pictures that
+aren't from `upload_showcase_picture`, a screenshot without alt text, and
+Levuche share, showcase, preview or claim links. It writes each picture's
+width and height into `image_sizes` from the file itself.
+`upload_showcase_picture` takes the camera and location data out first.
+`delete_showcase_story` needs `confirm: true` and deletes for good, so
+saving as a draft is the way to take one off the site. Without the key
+every tool answers `not_now`. `create_site`
 makes the Buildbase workspace as the creator (`actor.workspace.create`) and
 removes it again if the page can't be made, as the New page screen does. The team group
 (`src/lib/agent/team-actions.ts`) uses Buildbase's own team calls as the

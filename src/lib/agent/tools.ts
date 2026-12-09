@@ -6,6 +6,7 @@
 // live only when the creator presses Publish in the app.
 import type { D1Database } from '@cloudflare/workers-types';
 import type { ReaderConfig } from '../page-stats.ts';
+import type { ShowcaseStories } from '../showcase-stories.ts';
 import {
   defineMcpTool,
   McpToolError,
@@ -35,6 +36,11 @@ export interface AgentContext {
    * get_page_stats reads the Worker's settings (page-stats-env.ts).
    */
   stats?: ReaderConfig;
+  /**
+   * A stand-in for levuche.com's showcase stories, for tests only: left
+   * out, the showcase story tools use the app's showcases key.
+   */
+  showcaseStories?: ShowcaseStories;
 }
 
 /** The permissions agents ask for, as set in the Buildbase console. */
