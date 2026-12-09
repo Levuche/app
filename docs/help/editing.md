@@ -236,8 +236,10 @@ Three sections in **Contact** take what visitors type on your live page:
 What visitors send shows on your page's **Answers** tab, and the page's
 owner and admins get each one by email. A newsletter sign-up shows as
 **Newsletter sign-up** with the visitor's email: download your answers as
-a CSV and import it into your newsletter tool ([Answers](answers.md)). In the editor the forms
-don't send; try them on your live page. Write a Privacy policy that says
+a CSV and import it into your newsletter tool ([Answers](answers.md)). The
+preview shows each form as visitors will see it, on every screen, but it
+doesn't send: press send there and it says forms send only on your live
+page. Try them on your live page. Write a Privacy policy that says
 what you do with what visitors send ([Policies](policies.md)).
 
 **Local time** in **Profile** shows where you are. On your live page it

@@ -926,6 +926,14 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   Up/Down, the frame's arrows and drag all announce (#9). Scope e2e status
   checks to `[data-save]` or `[data-moved]`, never a bare
   `getByRole('status')` in the editor.
+  Under the preview's heading, `role="status"` `[data-send-note]` stays
+  empty (screen-reader-only) until a send is pressed on a form in the
+  preview (#732): `pressedSend` on the preview box's `onClickCapture` and
+  `onSubmitCapture` (they run before ui's PreviewMode guard stops the
+  send) then shows "Forms send only on your live page. Nothing was sent
+  from here." A click on the button's own words (`[data-edit]`) opens
+  them for typing and doesn't count. Forms always drew in the preview;
+  e2e/form-preview.spec.ts proves it on each screen.
   In e2e's phone project only one column shows: call the spec's
   `seePreview(page)` (clicks the bar's Preview when it's visible) before a
   `toBeVisible`, `getByRole` or click in `[data-preview-screen]`, and again

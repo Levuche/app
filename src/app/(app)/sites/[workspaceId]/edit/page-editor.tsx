@@ -19,6 +19,7 @@ import {
 import Link from 'next/link';
 import {
   type ReactNode,
+  type SyntheticEvent,
   useCallback,
   useEffect,
   useRef,
@@ -157,6 +158,10 @@ import { readOnlyWords } from '@/components/role-notice';
 
 /** How long typing has to stop before a block is saved. */
 const SAVE_AFTER_MS = 700;
+
+/** The buttons that send a form, as ui's PreviewMode reads them. */
+const SEND_BUTTONS =
+  'button:not([type]), button[type="submit" i], input[type="submit" i], input[type="image" i]';
 
 /** The preview's width on each screen; the grid lays itself out to fit. */
 const SCREENS = {
@@ -406,6 +411,20 @@ export function PageEditor({
   const dragFrom = useRef<Place[] | null>(null);
   const [dragging, setDragging] = useState<Place[] | null>(null);
   const [placeSaid, setPlaceSaid] = useState('');
+  /**
+   * A send pressed on a form in the preview (#732): forms send only from
+   * the live page, so the preview (ui's PreviewMode) sends nothing and the
+   * editor says so under the preview's heading.
+   */
+  const [sendPressed, setSendPressed] = useState(false);
+  const pressedSend = (event: SyntheticEvent) => {
+    const target = event.target;
+    if (!(target instanceof Element) || !target.closest('form')) return;
+    if (event.type === 'submit') return setSendPressed(true);
+    // Pressing the button's own words opens them for typing instead.
+    if (target.closest('[data-edit]')) return;
+    if (target.closest(SEND_BUTTONS)) setSendPressed(true);
+  };
   useEffect(() => {
     const box = previewBox.current;
     if (!box) return;
@@ -1799,10 +1818,23 @@ export function PageEditor({
           <p role="status" className="sr-only" data-place-said>
             {placeSaid}
           </p>
+          <p
+            role="status"
+            data-send-note
+            className={
+              sendPressed ? 'text-lv-text-2 text-small m-0 mb-3' : 'sr-only'
+            }
+          >
+            {sendPressed
+              ? 'Forms send only on your live page. Nothing was sent from here.'
+              : ''}
+          </p>
           <div className="bg-lv-surface border-lv-border rounded-card border-2 p-2 sm:p-4">
             <div
               ref={previewBox}
               data-preview-screen={screen}
+              onClickCapture={pressedSend}
+              onSubmitCapture={pressedSend}
               data-grid-screen={arrangeHere ? gridScreen : undefined}
               className="bg-lv-bg rounded-card mx-auto w-full overflow-x-auto text-base shadow-sm transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
               style={{ maxWidth: SCREENS[screen].width }}
