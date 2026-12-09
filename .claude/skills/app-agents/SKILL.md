@@ -42,7 +42,16 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   The only tool that hands back a link is `share_showcase_link`
   (showcase-tools.ts), and only to the Levuche team: it checks `isStaff`
   on `ctx.bb.users.getProfile()` on every call (the agent's token has no
-  email of its own), so the domain rule applies to agents too. A
+  email of its own), so the domain rule applies to agents too.
+  levuche.com's showcase stories (`showcase-story-tools.ts`, the
+  `showcases` collection) are a narrower group again: `isShowcasePublisher`
+  (team AND `SHOWCASE_PUBLISHER_IDS`), checked before Buildbase is asked
+  anything, writing with the app's own `SHOWCASES_BUILDBASE_TOKEN` (role:
+  collection records and assets only), never the person's session. Their
+  `delete_showcase_story` is the one tool that deletes for good (the
+  owner asked for delete, 9 Dec 2026): it needs `confirm: true` and says
+  to save as a draft to take a story off the site. Tests pass a stand-in
+  through `custom.showcaseStories`. A
   new basis key needs words in `BASIS_WORDS` (`confirm.ts`) and an outcome
   needs words in `outcomeWords` on the confirm page.
 - **The team is Buildbase's, reached as the creator.** Team tools use

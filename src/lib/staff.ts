@@ -46,3 +46,20 @@ export function isStaff(
   // don't count.
   return at > 0 && staffDomains(settings.domains).has(email.slice(at + 1));
 }
+
+/**
+ * Who may write levuche.com's showcase stories through an agent: someone on
+ * the team (isStaff) whose Buildbase user id is also in the Worker's
+ * SHOWCASE_PUBLISHER_IDS setting (comma-separated, set by the owner with
+ * `wrangler secret put`, docs/DEPLOY.md). Being on the team alone isn't
+ * enough, and with no list set nobody is a publisher.
+ */
+export function isShowcasePublisher(
+  user: StaffCandidate,
+  settings: { ids?: string; domains?: string; publishers?: string } = {}
+): boolean {
+  const publishers = new Set(
+    list(settings.publishers ?? process.env.SHOWCASE_PUBLISHER_IDS)
+  );
+  return publishers.has(user.id) && isStaff(user, settings);
+}
