@@ -24,13 +24,49 @@ function done(result: string): never {
   redirect(`/staff/showcases?done=${result}`);
 }
 
+/**
+ * Whether the page's address (its handle) was typed in the confirm sheet
+ * (confirm-action.tsx, owner, 9 Dec 2026). Checked here too, so a form
+ * sent without the sheet changes nothing.
+ */
+function confirmed(form: FormData, handle: string | null | undefined) {
+  const typed = String(form.get('confirm') ?? '')
+    .trim()
+    .toLowerCase();
+  return Boolean(handle) && typed === handle;
+}
+
+/** The page's handle, to check the typed one against. */
+async function handleOf(siteId: string): Promise<string | null> {
+  const row = await (
+    await database()
+  )
+    .prepare(
+      "SELECT handle FROM handles WHERE site_id = ?1 AND kind = 'site' LIMIT 1"
+    )
+    .bind(siteId)
+    .first<{ handle: string }>();
+  return row?.handle ?? null;
+}
+
+/** Refused unless the page's address was typed to confirm. */
+async function requireConfirmed(form: FormData) {
+  const siteId = String(form.get('siteId') ?? '');
+  if (!confirmed(form, await handleOf(siteId))) done('not-confirmed');
+  return siteId;
+}
+
 /** Makes a page that has never been published a showcase for an account. */
 export async function make(form: FormData) {
   const user = await requireStaff();
   const account = readShowcaseFor(form.get('account'));
   if (!account) done('no-account');
+  const handle = String(form.get('handle') ?? '')
+    .trim()
+    .toLowerCase();
+  if (!confirmed(form, handle)) done('not-confirmed');
   const db = await database();
-  const siteId = await siteIdByHandle(db, String(form.get('handle') ?? ''));
+  const siteId = await siteIdByHandle(db, handle);
   if (!siteId) done('no-page');
   done(await makeShowcase(db, { siteId, account, by: user.id }));
 }
@@ -38,10 +74,8 @@ export async function make(form: FormData) {
 /** Turns a showcase back into an ordinary page; its links stop at once. */
 export async function end(form: FormData) {
   await requireStaff();
-  const ended = await endShowcase(
-    await database(),
-    String(form.get('siteId') ?? '')
-  );
+  const siteId = await requireConfirmed(form);
+  const ended = await endShowcase(await database(), siteId);
   done(ended ? 'ended' : 'not-changed');
 }
 
@@ -52,10 +86,11 @@ export async function end(form: FormData) {
  */
 export async function permanent(form: FormData) {
   await requireStaff();
+  const siteId = await requireConfirmed(form);
   done(
     await setShowcasePermanent(
       await database(),
-      String(form.get('siteId') ?? ''),
+      siteId,
       form.get('permanent') === '1'
     )
   );
@@ -72,11 +107,12 @@ export type Shared =
  */
 export async function share(_previous: Shared | null, form: FormData) {
   const user = await requireStaff();
-  const made = await shareShowcase(
-    await database(),
-    String(form.get('siteId') ?? ''),
-    user.id
-  );
+  const siteId = String(form.get('siteId') ?? '');
+  if (!confirmed(form, await handleOf(siteId)))
+    return {
+      error: 'No link made: type the page’s address exactly to confirm.',
+    } satisfies Shared;
+  const made = await shareShowcase(await database(), siteId, user.id);
   if (!made)
     return {
       error:
@@ -101,6 +137,7 @@ export async function deleteEmptyWorkspace(form: FormData) {
     (one) => one.id === id && one.status === 'claimed'
   );
   if (!claim) done('not-changed');
+  if (!confirmed(form, claim.handle)) done('not-confirmed');
   try {
     await bb.workspace.delete(claim.fromWorkspaceId);
   } catch (error) {
