@@ -233,6 +233,17 @@ with Showcases, Reports and pauses, and Growth. Add any new `/staff/*`
 screen to it, so nobody has to type the address. e2e finds it with
 `[data-team-menu]`.
 
+Every action on `/staff/showcases` (Make it a showcase, Make a new link,
+Make permanent, Stop being permanent, Make ordinary, Delete old workspace)
+goes through `ConfirmAction` (`(app)/staff/showcases/confirm-action.tsx`,
+owner, 9 Dec 2026): a sheet says what happens, and its button appears only
+once the page's address (handle) is typed exactly. The server action checks
+the typed `confirm` field again (`confirmed` in actions.ts) and answers
+`not-confirmed` otherwise. The sheet sits beside its form, never inside it
+(the sheet's Close is a form, and forms can't nest): its fields join with
+`form=`. Use it for any new staff action that changes a page. e2e presses
+one with `confirmWith` (e2e/showcase.spec.ts).
+
 ## Tables, search, filters and pages (`src/components/data-table`)
 
 One table for every list in the app, first used by `/staff/showcases`.

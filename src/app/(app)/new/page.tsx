@@ -4,11 +4,13 @@ import { requireUser } from '@/lib/buildbase';
 import { exampleFrom } from '@/lib/example-start';
 import { isHandle } from '@/lib/handle';
 import { inspiredSource, inspiredStartFrom, likeFrom } from '@/lib/inspired';
+import { copyableShowcase } from '@/lib/showcase-copy';
 import { database } from '@/lib/sites';
 import { ExampleChoice } from './example-choice';
 import { ExamplePicker } from './example-picker';
 import { InspiredChoice } from './inspired-choice';
 import { NewSiteForm } from './new-site-form';
+import { ShowcaseChoice } from './showcase-choice';
 
 export const metadata: Metadata = { title: 'New page' };
 
@@ -17,7 +19,9 @@ interface Props {
    * ?handle=, from "Make it yours" on a free levuche.page address, and
    * ?example=<category>/<slug>, from an example page on levuche.com (#171),
    * and ?like=<handle> (with ?name=), from a live page's "Get your own
-   * page" badge and the public "Inspired by" screen (#8).
+   * page" badge and the public "Inspired by" screen (#8), and
+   * ?showcase=<token>, from a permanent showcase's "Make a page like this"
+   * (an exact copy of it).
    */
   searchParams: Promise<{
     handle?: string | string[];
@@ -25,6 +29,7 @@ interface Props {
     like?: string | string[];
     name?: string | string[];
     look?: string | string[];
+    showcase?: string | string[];
   }>;
 }
 
@@ -36,12 +41,15 @@ export default async function NewSite({ searchParams }: Props) {
     like,
     name,
     look,
+    showcase: copied,
   } = await searchParams;
   const wanted = (typeof asked === 'string' ? asked : '').trim().toLowerCase();
   const example = exampleFrom(picked);
+  const db = await database();
+  const showcase = example ? null : await copyableShowcase(db, copied);
   // A page's look, only when there's no example, and only a live page.
-  const liked = example ? undefined : likeFrom(like);
-  const source = liked ? await inspiredSource(await database(), liked) : null;
+  const liked = example || showcase ? undefined : likeFrom(like);
+  const source = liked ? await inspiredSource(db, liked) : null;
   const typedName =
     typeof name === 'string' ? name.trim().slice(0, 60) : undefined;
 
@@ -59,6 +67,9 @@ export default async function NewSite({ searchParams }: Props) {
       </div>
       {example && <ExampleChoice example={example} />}
       {source && <InspiredChoice source={source} />}
+      {showcase && typeof copied === 'string' && (
+        <ShowcaseChoice showcase={showcase} token={copied} />
+      )}
       <NewSiteForm
         handle={isHandle(wanted) ? wanted : ''}
         name={typedName}
@@ -66,8 +77,9 @@ export default async function NewSite({ searchParams }: Props) {
         likeStart={inspiredStartFrom(look)}
         example={example ? `${example.category}/${example.slug}` : undefined}
         exampleCategory={example?.category}
+        showcase={showcase && typeof copied === 'string' ? copied : undefined}
       />
-      {example || source ? null : (
+      {example || source || showcase ? null : (
         <ExamplePicker handle={isHandle(wanted) ? wanted : undefined} />
       )}
       <GuideLink guide="sites" className="-ms-4 self-start" />

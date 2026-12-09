@@ -26,7 +26,13 @@ import {
   showcaseList,
   showcases,
   startClaim,
+  setShowcasePermanent,
+  claimableShowcase,
+  showcaseCandidates,
 } from './showcase-store.ts';
+import { copyableShowcase, copyShowcase } from './showcase-copy.ts';
+import { keepPicture, type FileBucket } from './files.ts';
+import { FOREVER } from './showcase.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-showcase-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -290,4 +296,228 @@ test('a paid claim moves the page into the claimer’s workspace; a second one l
   assert.equal(claimed?.claim?.userId, 'creator1');
   assert.equal(claimed?.lost, 1);
   assert.ok(list.find((one) => one.handle === 'rmme')?.removedAt);
+});
+
+test('a permanent showcase never ends, nor do its links, and nobody claims or removes it', async () => {
+  const { site } = await page('ws-keep', 'keepme');
+  const made = new Date('2026-01-01T00:00:00Z');
+  await makeShowcase(db, {
+    siteId: site.id,
+    account: maya,
+    by: 'staff1',
+    now: made,
+  });
+  const old = await shareShowcase(db, site.id, 'staff1', made);
+  assert.ok(old && !old.permanent);
+  // Ordinary showcases aren't copied.
+  assert.equal(await copyableShowcase(db, old.token, made), null);
+
+  const on = new Date('2026-01-01T12:00:00Z');
+  assert.equal(await setShowcasePermanent(db, site.id, true, on), 'permanent');
+  assert.equal(
+    await setShowcasePermanent(db, site.id, true, on),
+    'not-changed'
+  );
+  // The link made before still works, years after both would have ended.
+  const years = new Date('2031-06-01T00:00:00Z');
+  const found = await showcaseByToken(db, old.token, years);
+  assert.equal(found?.permanent, true);
+  assert.equal(found?.linkEndsAt, FOREVER);
+  const link = await shareShowcase(db, site.id, 'staff1', years);
+  assert.equal(link?.permanent, true);
+  assert.equal(link?.endsAt, FOREVER);
+  assert.ok(await copyableShowcase(db, old.token, years));
+
+  // Not claimable or removable from a link.
+  assert.equal(await claimableShowcase(db, old.token, years), null);
+  assert.equal(
+    await startClaim(
+      db,
+      {
+        siteId: site.id,
+        userId: 'u9',
+        workspaceId: 'w9',
+        fromWorkspaceId: 'ws-keep',
+      },
+      years
+    ),
+    null
+  );
+  assert.equal(await removeShowcase(db, old.token, years), false);
+  assert.ok(await showcaseByToken(db, old.token, years));
+  const [row] = (await showcaseList(db, years)).filter(
+    (one) => one.handle === 'keepme'
+  );
+  assert.equal(row.permanent, true);
+
+  // Off again: 30 days for the showcase and 24 hours for its links.
+  assert.equal(
+    await setShowcasePermanent(db, site.id, false, years),
+    'not-permanent'
+  );
+  const day = new Date(years.getTime() + 23 * 3600_000);
+  assert.equal((await claimableShowcase(db, old.token, day))?.permanent, false);
+  assert.equal(
+    await showcaseByToken(
+      db,
+      old.token,
+      new Date(years.getTime() + 25 * 3600_000)
+    ),
+    null
+  );
+  assert.ok(
+    await shareShowcase(
+      db,
+      site.id,
+      'staff1',
+      new Date(years.getTime() + 29 * 86_400_000)
+    )
+  );
+  assert.equal(
+    await shareShowcase(
+      db,
+      site.id,
+      'staff1',
+      new Date(years.getTime() + 31 * 86_400_000)
+    ),
+    null
+  );
+
+  // Turning it on again brings back an ended showcase.
+  assert.equal(
+    await setShowcasePermanent(
+      db,
+      site.id,
+      true,
+      new Date('2032-01-01T00:00:00Z')
+    ),
+    'permanent'
+  );
+  assert.ok(
+    await shareShowcase(db, site.id, 'staff1', new Date('2032-01-02T00:00:00Z'))
+  );
+});
+
+/** An R2 bucket in memory. */
+function memoryBucket() {
+  const objects = new Map<string, Uint8Array>();
+  const bucket: FileBucket = {
+    async put(key, value) {
+      objects.set(key, value);
+    },
+    async get(key) {
+      const value = objects.get(key);
+      return value
+        ? {
+            body: new Blob([new Uint8Array(value)]).stream(),
+            size: value.length,
+          }
+        : null;
+    },
+    async delete(keys) {
+      for (const key of [keys].flat()) objects.delete(key);
+    },
+  };
+  return bucket;
+}
+
+/** A small PNG. */
+function png() {
+  const be32 = (n: number) => [
+    n >>> 24,
+    (n >> 16) & 0xff,
+    (n >> 8) & 0xff,
+    n & 0xff,
+  ];
+  const text = (t: string) => [...t].map((c) => c.charCodeAt(0));
+  const chunk = (type: string, body: number[]) => [
+    ...be32(body.length),
+    ...text(type),
+    ...body,
+    0,
+    0,
+    0,
+    0,
+  ];
+  return new Uint8Array([
+    0x89,
+    0x50,
+    0x4e,
+    0x47,
+    0x0d,
+    0x0a,
+    0x1a,
+    0x0a,
+    ...chunk('IHDR', [...be32(20), ...be32(10), 8, 6, 0, 0, 0]),
+    ...chunk('IDAT', []),
+    ...chunk('IEND', []),
+  ]);
+}
+
+test('a page made like a permanent showcase is an exact copy, with its own pictures', async () => {
+  const bucket = memoryBucket();
+  const { store, site } = await page('ws-copyfrom', 'copyfrom');
+  const kept = await keepPicture(db, bucket, {
+    siteId: site.id,
+    by: 'staff1',
+    bytes: png(),
+  });
+  assert.ok('file' in kept);
+  const home = (await store.pages(site.id)).find((one) => one.isHome)!;
+  const pic = await store.addBlock(home.id, 'image-block', {
+    src: `/files/${kept.file.id}`,
+    alt: 'Hi',
+  });
+  assert.ok(pic);
+  await store.setTheme(site.id, { look: 'bold' });
+  await store.saveLayout(home.id, 'desktop', [
+    { i: pic.id, x: 0, y: 0, w: 2, h: 2 },
+  ]);
+  await makeShowcase(db, { siteId: site.id, account: maya, by: 'staff1' });
+  await setShowcasePermanent(db, site.id, true);
+  const link = await shareShowcase(db, site.id, 'staff1');
+  assert.ok(link);
+  const source = await copyableShowcase(db, link.token);
+  assert.ok(source);
+
+  const mine = siteStore(db, { workspaceId: 'ws-copy' });
+  const copy = await mine.create('mycopy');
+  assert.ok(copy);
+  await copyShowcase(db, bucket, mine, { source, siteId: copy.id, by: 'u1' });
+  const copyHome = (await mine.pages(copy.id)).find((one) => one.isHome)!;
+  const blocks = await mine.blocks(copyHome.id);
+  // The form stays out, as on the share link; the rest comes across in order.
+  assert.deepEqual(
+    blocks.map((b) => b.type),
+    ['text-block', 'image-block']
+  );
+  const src = String(blocks[1].props.src);
+  assert.notEqual(src, `/files/${kept.file.id}`);
+  const newId = src.replace('/files/', '');
+  const row = await db
+    .prepare('SELECT site_id AS siteId FROM files WHERE id = ?1')
+    .bind(newId)
+    .first<{ siteId: string }>();
+  assert.equal(row?.siteId, copy.id);
+  assert.equal((await mine.current())?.showcaseFor ?? null, null);
+  const layouts = await mine.layouts(copyHome.id);
+  assert.deepEqual(
+    (layouts.desktop as { i: string }[]).map((one) => one.i),
+    [blocks[1].id]
+  );
+});
+
+test('the team sees its own pages that could be showcases', async () => {
+  const { store, site } = await page('ws-cand', 'candidate1');
+  const listed = async () =>
+    (await showcaseCandidates(db, ['ws-cand'])).map((one) => one.handle);
+  assert.deepEqual(await listed(), ['candidate1']);
+  // Another workspace's pages aren't listed.
+  assert.deepEqual(await showcaseCandidates(db, ['ws-nobody']), []);
+  await makeShowcase(db, { siteId: site.id, account: maya, by: 'staff1' });
+  assert.deepEqual(await listed(), []);
+  await endShowcase(db, site.id);
+  assert.deepEqual(await listed(), ['candidate1']);
+  await store.publish(site.id, 'u1', null);
+  assert.deepEqual(await listed(), []);
 });

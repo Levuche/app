@@ -142,6 +142,7 @@ export function NewSiteForm({
   exampleCategory,
   like,
   likeStart = 'look',
+  showcase,
 }: {
   handle?: string;
   /** The name they typed on the public "Inspired by" screen (#8). */
@@ -152,6 +153,8 @@ export function NewSiteForm({
   like?: string;
   /** Whether to start with that page's look or fresh. */
   likeStart?: InspiredStartKind;
+  /** A permanent showcase's share link token: the page starts as its copy. */
+  showcase?: string;
 }) {
   const { track } = useTracking();
   const [state, action, pending] = useActionState(createSite, {
@@ -174,10 +177,12 @@ export function NewSiteForm({
           track('start_from_example', { category: exampleCategory });
         // Nothing about either creator: only that it came from a page's look.
         if (like) track('create_from_page');
+        if (showcase) track('create_from_showcase');
       }}
     >
       {example && <input type="hidden" name="example" value={example} />}
       {like && <input type="hidden" name="like" value={like} />}
+      {showcase && <input type="hidden" name="showcase" value={showcase} />}
       <ReferralFields />
       <div className="flex flex-col gap-2">
         <label htmlFor={`${id}-name`} className="font-semibold">
@@ -320,7 +325,7 @@ export function NewSiteForm({
           </div>
         </fieldset>
       )}
-      {!example && (
+      {!example && !showcase && (
         <fieldset
           className="m-0 flex flex-col gap-2 border-0 p-0"
           data-starting-layouts
