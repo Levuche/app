@@ -7,8 +7,8 @@ import { share, type Shared } from './actions';
 
 /**
  * Share on a showcase's row: each press makes a new link that works for
- * SHARE_HOURS, shown here once to copy into the message to the creator.
- * Earlier links keep working until their own time ends.
+ * SHARE_HOURS (or for good, on a permanent showcase), shown here once to
+ * copy. Earlier links keep working until their own time ends.
  */
 export function ShareButton({ siteId }: { siteId: string }) {
   const [shared, action, pending] = useActionState<Shared | null, FormData>(
@@ -36,16 +36,24 @@ export function ShareButton({ siteId }: { siteId: string }) {
               data-share-link
               className="border-lv-field-border bg-lv-bg text-lv-text rounded-tile border-2 p-3 font-[inherit]"
             />
-            <span className="text-small">
-              Works for {SHARE_HOURS} hours, until{' '}
-              {new Date(shared.endsAt).toLocaleString('en-GB', {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-                timeZone: 'UTC',
-              })}{' '}
-              UTC. Send it only by direct message to the account it was made
-              for. It isn&apos;t shown again.
-            </span>
+            {shared.permanent ? (
+              <span className="text-small">
+                Never ends while the showcase is permanent. Use it on
+                levuche.com/showcases or anywhere public. It isn&apos;t shown
+                again.
+              </span>
+            ) : (
+              <span className="text-small">
+                Works for {SHARE_HOURS} hours, until{' '}
+                {new Date(shared.endsAt).toLocaleString('en-GB', {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                  timeZone: 'UTC',
+                })}{' '}
+                UTC. Send it only by direct message to the account it was made
+                for. It isn&apos;t shown again.
+              </span>
+            )}
           </>
         ) : shared?.error ? (
           <span className="font-semibold">{shared.error}</span>

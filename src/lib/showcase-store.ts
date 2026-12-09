@@ -20,6 +20,7 @@ import {
   SHARE_HOURS,
   SHOWCASE_DAYS,
   CLAIM_HOLD_MINUTES,
+  FOREVER,
   showcaseKey,
   type ShowcaseFor,
 } from './showcase.ts';
@@ -90,7 +91,7 @@ export async function endShowcase(
     db
       .prepare(
         `UPDATE sites SET showcase_for = NULL, showcase_by = NULL,
-         showcase_ends_at = NULL,
+         showcase_ends_at = NULL, showcase_permanent = 0,
          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
          WHERE id = ?1 AND showcase_for IS NOT NULL`
       )
@@ -101,29 +102,93 @@ export async function endShowcase(
 }
 
 /**
- * A new share link's token, working for SHARE_HOURS; other links are left
- * to end on their own time. Null when the page isn't a showcase now, or it
- * has ended, been paused or deleted. Only the token's hash is kept, so the
- * token is shown once, to whoever pressed Share.
+ * A new share link's token, working for SHARE_HOURS, or for good (FOREVER)
+ * while the showcase is permanent; other links are left to end on their
+ * own time. Null when the page isn't a showcase now, or it has ended, been
+ * paused or deleted. Only the token's hash is kept, so the token is shown
+ * once, to whoever pressed Share.
  */
 export async function shareShowcase(
   db: D1Database,
   siteId: string,
   by: string,
   now = new Date()
-): Promise<{ token: string; endsAt: string } | null> {
+): Promise<{ token: string; endsAt: string; permanent: boolean } | null> {
   const token = newShareToken();
-  const endsAt = hoursAfter(now, SHARE_HOURS);
-  const { meta } = await db
+  const { results } = await db
     .prepare(
       `INSERT INTO showcase_links (token_hash, site_id, made_by, made_at, ends_at)
-       SELECT ?1, id, ?3, ?4, ?5 FROM sites
+       SELECT ?1, id, ?3, ?4,
+       CASE WHEN showcase_permanent = 1 THEN ?6 ELSE ?5 END FROM sites
        WHERE id = ?2 AND showcase_for IS NOT NULL
-       AND status NOT IN ('paused', 'deleted') AND showcase_ends_at > ?4`
+       AND status NOT IN ('paused', 'deleted')
+       AND (showcase_permanent = 1 OR showcase_ends_at > ?4)
+       RETURNING ends_at AS endsAt`
     )
-    .bind(await hashShareToken(token), siteId, by, now.toISOString(), endsAt)
-    .run();
-  return meta.changes > 0 ? { token, endsAt } : null;
+    .bind(
+      await hashShareToken(token),
+      siteId,
+      by,
+      now.toISOString(),
+      hoursAfter(now, SHARE_HOURS),
+      FOREVER
+    )
+    .all<{ endsAt: string }>();
+  const endsAt = results[0]?.endsAt;
+  return endsAt ? { token, endsAt, permanent: endsAt === FOREVER } : null;
+}
+
+/** What turning a showcase's Permanent on or off came to. */
+export type SetPermanent = 'permanent' | 'not-permanent' | 'not-changed';
+
+/**
+ * Makes a showcase permanent, or ordinary again (owner, 9 Dec 2026). A
+ * permanent showcase is an example the team keeps, linked from
+ * levuche.com/showcases: it never ends, every share link still working (and
+ * each new one) works for good, and nobody can claim or remove it from a
+ * link. Turning it on also brings back one that had ended. Turning it off
+ * gives it SHOWCASE_DAYS from now (or its old end date, if later) and its
+ * links SHARE_HOURS, so a link on a public page doesn't stay open by
+ * mistake. Only a showcase that isn't paused, deleted or removed.
+ */
+export async function setShowcasePermanent(
+  db: D1Database,
+  siteId: string,
+  permanent: boolean,
+  now = new Date()
+): Promise<SetPermanent> {
+  const at = now.toISOString();
+  const [update] = await db.batch([
+    db
+      .prepare(
+        `UPDATE sites SET showcase_permanent = ?2,
+         showcase_ends_at = CASE WHEN ?2 = 1 THEN showcase_ends_at
+           ELSE max(coalesce(showcase_ends_at, ''), ?3) END,
+         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE id = ?1 AND showcase_for IS NOT NULL
+         AND showcase_removed_at IS NULL
+         AND status NOT IN ('paused', 'deleted')
+         AND showcase_permanent != ?2`
+      )
+      .bind(siteId, permanent ? 1 : 0, hoursAfter(now, SHOWCASE_DAYS * 24)),
+    permanent
+      ? db
+          .prepare(
+            `UPDATE showcase_links SET ends_at = ?3 WHERE site_id = ?1
+             AND ends_at > ?2 AND EXISTS (SELECT 1 FROM sites
+               WHERE id = ?1 AND showcase_permanent = 1)`
+          )
+          .bind(siteId, at, FOREVER)
+      : db
+          .prepare(
+            `UPDATE showcase_links SET ends_at = min(ends_at, ?2)
+             WHERE site_id = ?1 AND EXISTS (SELECT 1 FROM sites
+               WHERE id = ?1 AND showcase_permanent = 0)`
+          )
+          .bind(siteId, hoursAfter(now, SHARE_HOURS)),
+  ]);
+  if (update.meta.changes === 0) return 'not-changed';
+  return permanent ? 'permanent' : 'not-permanent';
 }
 
 /** What a share link opens. */
@@ -133,8 +198,10 @@ export interface SharedShowcase {
   workspaceId: string;
   handle: string;
   account: ShowcaseFor;
-  /** When this link stops working. */
+  /** When this link stops working (FOREVER while permanent). */
   linkEndsAt: string;
+  /** A permanent showcase: an example, not claimable or removable. */
+  permanent: boolean;
   draft: SiteSnapshot;
 }
 
@@ -153,12 +220,14 @@ export async function showcaseByToken(
   const row = await db
     .prepare(
       `SELECT s.id, s.workspace_id AS workspaceId, h.handle,
-       s.showcase_for AS showcaseFor, l.ends_at AS endsAt
+       s.showcase_for AS showcaseFor, l.ends_at AS endsAt,
+       s.showcase_permanent AS permanent
        FROM showcase_links l
        JOIN sites s ON s.id = l.site_id
        JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
        WHERE l.token_hash = ?1 AND l.ends_at > ?2
-       AND s.showcase_for IS NOT NULL AND s.showcase_ends_at > ?2
+       AND s.showcase_for IS NOT NULL
+       AND (s.showcase_permanent = 1 OR s.showcase_ends_at > ?2)
        AND s.status NOT IN ('paused', 'deleted')`
     )
     .bind(await hashShareToken(token), at)
@@ -168,6 +237,7 @@ export async function showcaseByToken(
       handle: string;
       showcaseFor: string;
       endsAt: string;
+      permanent: number;
     }>();
   const account = parseShowcaseKey(row?.showcaseFor ?? null);
   if (!row || !account) return null;
@@ -179,6 +249,7 @@ export async function showcaseByToken(
         handle: row.handle,
         account,
         linkEndsAt: row.endsAt,
+        permanent: row.permanent === 1,
         draft,
       }
     : null;
@@ -199,6 +270,8 @@ export interface ShowcaseRow {
   lastShared: string | null;
   /** Sections in the draft the share link leaves out. */
   leftOut: string[];
+  /** Kept for good as an example (setShowcasePermanent). */
+  permanent: boolean;
 }
 
 /** Every showcase, ending soonest first, for the staff screen. */
@@ -213,6 +286,7 @@ export async function showcases(
         `SELECT s.id AS siteId, s.workspace_id AS workspaceId, h.handle,
          s.showcase_for AS showcaseFor, s.showcase_by AS by,
          s.showcase_ends_at AS endsAt, s.status,
+         s.showcase_permanent AS permanent,
          (SELECT COUNT(*) FROM showcase_links l
           WHERE l.site_id = s.id AND l.ends_at > ?1) AS openLinks,
          (SELECT max(made_at) FROM showcase_links l
@@ -233,11 +307,16 @@ export async function showcases(
   ]);
   const types = blocks.results as unknown as { siteId: string; type: string }[];
   return (
-    sites.results as unknown as (Omit<ShowcaseRow, 'account' | 'leftOut'> & {
+    sites.results as unknown as (Omit<
+      ShowcaseRow,
+      'account' | 'leftOut' | 'permanent'
+    > & {
       showcaseFor: string;
+      permanent: number;
     })[]
-  ).map(({ showcaseFor, ...row }) => ({
+  ).map(({ showcaseFor, permanent, ...row }) => ({
     ...row,
+    permanent: permanent === 1,
     account: parseShowcaseKey(showcaseFor),
     leftOut: leftOutNames(types.filter((one) => one.siteId === row.siteId)),
   }));
@@ -248,7 +327,8 @@ export async function showcases(
  * link (#569): "Remove this page" on its banner. It ends at once, every
  * link with it, and its account isn't made a showcase again. Removing a
  * page nobody asked for costs nothing, so no proof is asked. False for a
- * link that doesn't open a showcase now.
+ * link that doesn't open a showcase now, and for a permanent one: its link
+ * is public, so only the team takes it down.
  */
 export async function removeShowcase(
   db: D1Database,
@@ -256,18 +336,22 @@ export async function removeShowcase(
   now = new Date()
 ): Promise<boolean> {
   const found = await showcaseByToken(db, token, now);
-  if (!found) return false;
+  if (!found || found.permanent) return false;
   const at = now.toISOString();
   const [update] = await db.batch([
     db
       .prepare(
         `UPDATE sites SET showcase_removed_at = ?2, showcase_ends_at = ?2,
          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE id = ?1 AND showcase_for IS NOT NULL`
+         WHERE id = ?1 AND showcase_for IS NOT NULL
+         AND showcase_permanent = 0`
       )
       .bind(found.siteId, at),
     db
-      .prepare('DELETE FROM showcase_links WHERE site_id = ?1')
+      .prepare(
+        `DELETE FROM showcase_links WHERE site_id = ?1 AND EXISTS (
+           SELECT 1 FROM sites WHERE id = ?1 AND showcase_permanent = 0)`
+      )
       .bind(found.siteId),
   ]);
   return update.meta.changes > 0;
@@ -317,7 +401,7 @@ export async function startClaim(
        (id, site_id, user_id, workspace_id, from_workspace_id, made_for,
         made_by, held_until)
        SELECT ?1, ?2, ?3, ?4, ?5, showcase_for, showcase_by, ?7
-       FROM sites WHERE id = ?2 AND NOT EXISTS (
+       FROM sites WHERE id = ?2 AND showcase_permanent = 0 AND NOT EXISTS (
          SELECT 1 FROM showcase_claims o WHERE o.site_id = ?2
          AND o.user_id != ?3 AND o.status = 'paying' AND o.held_until > ?6)`
     )
@@ -427,7 +511,8 @@ export async function finishClaim(
        showcase_by = NULL, showcase_ends_at = NULL, preview_token = NULL,
        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
        WHERE id = ?1 AND workspace_id = ?3 AND showcase_for IS NOT NULL
-       AND showcase_removed_at IS NULL AND status = 'unpublished'`
+       AND showcase_removed_at IS NULL AND showcase_permanent = 0
+       AND status = 'unpublished'`
     )
     .bind(claim.siteId, claim.workspaceId, claim.fromWorkspaceId)
     .run();
@@ -491,6 +576,8 @@ export interface ShowcaseListRow {
   openLinks: number;
   lastShared: string | null;
   leftOut: string[];
+  /** Kept for good as an example (setShowcasePermanent). */
+  permanent: boolean;
   /** Claims at the checkout now, and paid ones that lost (refund them). */
   paying: number;
   lost: number;
@@ -520,6 +607,7 @@ export async function showcaseList(
          s.showcase_for AS showcaseFor, s.showcase_by AS by,
          s.showcase_ends_at AS endsAt, s.status,
          s.showcase_removed_at AS removedAt,
+         s.showcase_permanent AS permanent,
          (SELECT COUNT(*) FROM showcase_links l
           WHERE l.site_id = s.id AND l.ends_at > ?1) AS openLinks,
          (SELECT max(made_at) FROM showcase_links l
@@ -571,6 +659,7 @@ export async function showcaseList(
       openLinks: Number(row.openLinks),
       lastShared: text(row.lastShared),
       leftOut: leftOutNames(types.filter((one) => one.siteId === row.siteId)),
+      permanent: Number(row.permanent) === 1,
       paying: Number(row.paying),
       lost: Number(row.lost),
       claim: null,
@@ -589,6 +678,7 @@ export async function showcaseList(
       openLinks: 0,
       lastShared: null,
       leftOut: [],
+      permanent: false,
       paying: 0,
       lost: Number(row.lost),
       claim: {
@@ -611,4 +701,18 @@ export async function showcaseList(
     [row.lastShared ?? '', made(row.endsAt)].sort().at(-1) ??
     '';
   return rows.sort((a, b) => when(b).localeCompare(when(a)));
+}
+
+/**
+ * The showcase behind a share link when it can be claimed (#566): as
+ * showcaseByToken, but null for a permanent one, which is an example the
+ * team keeps and nobody claims while it's permanent.
+ */
+export async function claimableShowcase(
+  db: D1Database,
+  token: string,
+  now = new Date()
+): Promise<SharedShowcase | null> {
+  const found = await showcaseByToken(db, token, now);
+  return found && !found.permanent ? found : null;
 }

@@ -1,0 +1,186 @@
+/*
+ * Making a page like a permanent showcase (owner, 9 Dec 2026): a permanent
+ * showcase is an example the Levuche team keeps, linked from
+ * levuche.com/showcases, and anyone may start their own page as an exact
+ * copy of it, as they can from an example page (#171). Its share link
+ * carries them to /new?showcase=<token>.
+ *
+ * The copy is the home page as the share link shows it: its sections with
+ * their words, links and settings, its pictures (copied into the new page,
+ * so they stay when the showcase changes), its look, its frame and where
+ * each section sits on each screen. The sections a showcase leaves out
+ * (forms, Save contact, message buttons, selling) stay out of the copy too.
+ *
+ * The database and the bucket are passed in, so this runs in tests too.
+ */
+import type { D1Database } from '@cloudflare/workers-types';
+import type { siteStore, SiteSnapshot } from './db.ts';
+import { isFileId, keepFont, keepPicture, type FileBucket } from './files.ts';
+import { fileKey, fontKey } from './files.ts';
+import type { PageFrame } from './page-layout.ts';
+import { leftOutOfShowcase } from './showcase.ts';
+import { showcaseByToken, type SharedShowcase } from './showcase-store.ts';
+
+/** The screens a page keeps an arrangement for. */
+const SCREENS = ['phone', 'tablet', 'desktop'] as const;
+
+/**
+ * The permanent showcase behind a share link, to copy; null for any other
+ * link, and for a showcase that isn't permanent (one made for a creator
+ * who hasn't said yes is never copied).
+ */
+export async function copyableShowcase(
+  db: D1Database,
+  token: unknown,
+  now = new Date()
+): Promise<SharedShowcase | null> {
+  if (typeof token !== 'string' || !token) return null;
+  const found = await showcaseByToken(db, token, now);
+  return found?.permanent ? found : null;
+}
+
+/** The showcase's home page as its share link shows it. */
+export function showcaseHome(draft: SiteSnapshot) {
+  return draft.pages.find((page) => page.path === '') ?? draft.pages[0];
+}
+
+/** The sections of `draft`'s home page that a copy takes, in order. */
+export function copiedBlocks(
+  draft: SiteSnapshot,
+  isSelling: (type: string) => boolean = () => false
+) {
+  return (showcaseHome(draft)?.blocks ?? []).filter(
+    (block) => !leftOutOfShowcase(block.type) && !isSelling(block.type)
+  );
+}
+
+/** Every file id named anywhere in `value`, once each. */
+function fileIds(value: unknown): string[] {
+  const found = JSON.stringify(value).match(
+    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g
+  );
+  return [...new Set(found ?? [])].filter(isFileId);
+}
+
+/** `value` with every old id in `ids` swapped for its new one. */
+function swapIds<T>(value: T, ids: Map<string, string>): T {
+  if (ids.size === 0) return value;
+  let json = JSON.stringify(value);
+  for (const [from, to] of ids) json = json.replaceAll(from, to);
+  return JSON.parse(json) as T;
+}
+
+async function bytesOf(bucket: FileBucket, key: string) {
+  const object = await bucket.get(key);
+  return object
+    ? new Uint8Array(await new Response(object.body).arrayBuffer())
+    : null;
+}
+
+/**
+ * Copies the showcase's pictures and fonts that `value` names into the new
+ * site, each kept again as an upload would be, and answers old id → new id.
+ * A picture that can't be copied (gone, or the new page is full) is left
+ * out of the map, so the copy shows nothing there rather than borrowing
+ * the showcase's.
+ */
+async function copyFiles(
+  db: D1Database,
+  bucket: FileBucket,
+  input: { fromSiteId: string; toSiteId: string; by: string; value: unknown }
+): Promise<Map<string, string>> {
+  const ids = fileIds(input.value);
+  const swapped = new Map<string, string>();
+  if (ids.length === 0) return swapped;
+  const [pictures, fonts] = await db.batch<{ id: string }>([
+    db
+      .prepare(
+        `SELECT id FROM files WHERE site_id = ?1
+         AND id IN (SELECT value FROM json_each(?2))`
+      )
+      .bind(input.fromSiteId, JSON.stringify(ids)),
+    db
+      .prepare(
+        `SELECT id FROM site_fonts WHERE site_id = ?1
+         AND id IN (SELECT value FROM json_each(?2))`
+      )
+      .bind(input.fromSiteId, JSON.stringify(ids)),
+  ]);
+  for (const { id } of pictures.results) {
+    const bytes = await bytesOf(bucket, fileKey(id));
+    if (!bytes) continue;
+    const kept = await keepPicture(db, bucket, {
+      siteId: input.toSiteId,
+      by: input.by,
+      bytes,
+    });
+    if ('file' in kept && kept.file) swapped.set(id, kept.file.id);
+  }
+  for (const { id } of fonts.results) {
+    const bytes = await bytesOf(bucket, fontKey(id));
+    if (!bytes) continue;
+    const kept = await keepFont(db, bucket, {
+      siteId: input.toSiteId,
+      by: input.by,
+      bytes,
+    });
+    if ('font' in kept) swapped.set(id, kept.font.id);
+  }
+  return swapped;
+}
+
+/**
+ * Fills a new, empty site (made by `store.create(handle)`) with a copy of a
+ * permanent showcase's home page: sections, pictures, look, frame and
+ * arrangement. `isSelling` is blocks.ts's isSellingBlock, passed in so the
+ * tests needn't load the blocks.
+ */
+export async function copyShowcase(
+  db: D1Database,
+  bucket: FileBucket,
+  store: ReturnType<typeof siteStore>,
+  input: {
+    source: SharedShowcase;
+    siteId: string;
+    by: string;
+    isSelling?: (type: string) => boolean;
+  }
+): Promise<void> {
+  const { source, siteId, by } = input;
+  const from = showcaseHome(source.draft);
+  if (!from) return;
+  const blocks = copiedBlocks(source.draft, input.isSelling);
+  const files = await copyFiles(db, bucket, {
+    fromSiteId: source.siteId,
+    toSiteId: siteId,
+    by,
+    value: { blocks, theme: source.draft.theme },
+  });
+
+  const home = (await store.pages(siteId)).find((page) => page.isHome);
+  if (!home) return;
+  // Section ids change too, so the arrangement follows its sections.
+  const sections = new Map<string, string>();
+  for (const block of swapIds(blocks, files)) {
+    const added = await store.addBlock(home.id, block.type, block.props);
+    if (added) sections.set(block.id, added.id);
+  }
+  await store.setTheme(siteId, swapIds(source.draft.theme ?? {}, files));
+  const frame = from.frame as PageFrame;
+  if (frame && frame !== home.frame)
+    await store.setFrame(home.id, frame, home.frame);
+  for (const screen of SCREENS) {
+    const items = from.layouts?.[screen];
+    if (!Array.isArray(items)) continue;
+    const moved = (items as { i: string }[])
+      .filter((item) => sections.has(item.i))
+      .map((item) => ({ ...item, i: sections.get(item.i)! })) as {
+      i: string;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+    }[];
+    if (moved.length > 0) await store.saveLayout(home.id, screen, moved);
+  }
+}

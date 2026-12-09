@@ -435,3 +435,101 @@ test('a showcase keeps the team’s arrangement on each screen', async ({
     visitor.locator(`[style*="--grid-d-col:1 / span ${wide - 1};"]`)
   ).toHaveCount(1);
 });
+
+test('a permanent showcase keeps its link, offers no claim, and anyone can make a page like it', async ({
+  page,
+  browser,
+  isMobile,
+}) => {
+  await signInAs(page, STAFF);
+  const handle = newHandle();
+  const id = await makeSite(page, `Example ${handle}`, handle);
+  await page.goto(`${APP}/staff/showcases`);
+  await openMakeForm(page);
+  await page.getByLabel('The page’s address (its handle)').fill(handle);
+  await page.getByLabel('The creator’s Instagram account').fill('@example.co');
+  await page.getByRole('button', { name: 'Make it a showcase' }).click();
+  await expect(page).toHaveURL(/done=made/);
+  const row = page.locator(`[data-showcase="${handle}"]`);
+  await page.goto(`${APP}/staff/showcases?q=${handle}`);
+  await row.getByRole('button', { name: 'Make permanent' }).click();
+  await expect(page.getByRole('status').first()).toContainText(
+    'That showcase is permanent now'
+  );
+  await page.goto(`${APP}/staff/showcases?q=${handle}`);
+  await expect(row).toHaveAttribute('data-state', 'permanent');
+  await expect(row).toContainText('Never');
+  await expectNoA11yViolations(page);
+  await row.getByRole('button', { name: /new link/ }).click();
+  await expect(row).toContainText('Never ends while the showcase is permanent');
+  const url = await row.locator('[data-share-link]').inputValue();
+  const [{ endsAt }] = d1<{ endsAt: string }>(
+    `SELECT max(l.ends_at) AS endsAt FROM showcase_links l
+     JOIN sites s ON s.id = l.site_id WHERE s.workspace_id = '${id}'`
+  );
+  expect(endsAt.startsWith('9999-')).toBe(true);
+
+  // A visitor sees an example: no Claim, no Remove, and a way to copy it.
+  const visitor = await (await browser.newContext(device())).newPage();
+  expect((await visitor.goto(url))?.status()).toBe(200);
+  const badge = visitor.locator('[data-showcase-banner]');
+  await expect(badge.locator('summary')).toContainText('Example page');
+  if (isMobile) await badge.locator('summary').tap();
+  else await badge.locator('summary').hover();
+  const details = visitor.locator('[data-showcase-details]');
+  await expect(details).toContainText(
+    'Made by Levuche as an example for @example.co on Instagram.'
+  );
+  await expect(details.getByRole('button')).toHaveCount(0);
+  await expect(
+    details.getByRole('link', { name: 'Make a page like this' })
+  ).toBeVisible();
+  await expectNoA11yViolations(visitor);
+  await visitor.screenshot({
+    path: test.info().outputPath('permanent-showcase.png'),
+  });
+  // A claim sent by hand goes back to the page.
+  const token = url.split('/showcase/')[1];
+  const claim = await visitor.request.post(`${APP}/api/showcase/claim`, {
+    form: { token },
+    headers: { Origin: APP },
+    maxRedirects: 0,
+  });
+  expect(claim.headers().location).toContain(`/showcase/${token}`);
+
+  // A creator makes their own page as a copy of it.
+  const creator = await (await browser.newContext(device())).newPage();
+  await signInAs(creator, newCreator());
+  await creator.goto(`${APP}/new?showcase=${token}`);
+  await expect(creator.getByTestId('showcase-choice')).toContainText(
+    `Starting from Example ${handle}`
+  );
+  await expect(creator.locator('[data-starting-layouts]')).toHaveCount(0);
+  await expectNoA11yViolations(creator);
+  await creator.screenshot({
+    path: test.info().outputPath('new-from-showcase.png'),
+    fullPage: true,
+  });
+  const mine = newHandle();
+  await creator.getByLabel('Page name').fill('My copy');
+  await creator.getByLabel('Address').fill(mine);
+  await creator.getByRole('button', { name: 'Make the page' }).click();
+  await expect(creator).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  const types = (ws: string) =>
+    d1<{ type: string }>(
+      `SELECT b.type FROM blocks b JOIN pages p ON p.id = b.page_id
+       JOIN sites s ON s.id = p.site_id
+       WHERE s.workspace_id = '${ws}' AND p.path = '' ORDER BY b.position`
+    ).map((one) => one.type);
+  const copyWs = creator.url().split('/sites/')[1].split('/')[0];
+  expect(types(copyWs)).toEqual(types(id));
+
+  // Off again: it can be claimed.
+  await page.goto(`${APP}/staff/showcases?q=${handle}`);
+  await row.getByRole('button', { name: 'Stop being permanent' }).click();
+  await expect(row).not.toHaveAttribute('data-state', 'permanent');
+  await visitor.goto(url);
+  await expect(visitor.locator('[data-showcase-banner] summary')).toContainText(
+    'Preview only'
+  );
+});

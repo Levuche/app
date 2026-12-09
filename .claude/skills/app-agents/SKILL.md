@@ -40,7 +40,9 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   always ask.
   `set_preview_link` answers with the Publish screen, never the link.
   The only tool that hands back a link is `share_showcase_link`
-  (showcase-tools.ts), and only to the Levuche team: it checks `isStaff`
+  (showcase-tools.ts), and only to the Levuche team (on a permanent
+  showcase, set by `make_showcase` with `permanent`, the link never ends
+  and is meant for levuche.com/showcases): it checks `isStaff`
   on `ctx.bb.users.getProfile()` on every call (the agent's token has no
   email of its own), so the domain rule applies to agents too. A
   new basis key needs words in `BASIS_WORDS` (`confirm.ts`) and an outcome

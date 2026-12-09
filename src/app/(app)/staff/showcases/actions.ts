@@ -9,6 +9,7 @@ import {
   endShowcase,
   makeShowcase,
   recentClaims,
+  setShowcasePermanent,
   shareShowcase,
 } from '@/lib/showcase-store';
 import { appUrl } from '@/lib/site';
@@ -44,9 +45,25 @@ export async function end(form: FormData) {
   done(ended ? 'ended' : 'not-changed');
 }
 
+/**
+ * Makes a showcase permanent, or not (owner, 9 Dec 2026): a permanent one
+ * never ends, its links never end, nobody can claim or remove it from a
+ * link, and anyone can start a page as a copy of it.
+ */
+export async function permanent(form: FormData) {
+  await requireStaff();
+  done(
+    await setShowcasePermanent(
+      await database(),
+      String(form.get('siteId') ?? ''),
+      form.get('permanent') === '1'
+    )
+  );
+}
+
 /** What pressing Share answers, shown once on the screen. */
 export type Shared =
-  | { link: string; endsAt: string; error?: undefined }
+  | { link: string; endsAt: string; permanent: boolean; error?: undefined }
   | { error: string; link?: undefined };
 
 /**
@@ -68,6 +85,7 @@ export async function share(_previous: Shared | null, form: FormData) {
   return {
     link: `${appUrl}/showcase/${made.token}`,
     endsAt: made.endsAt,
+    permanent: made.permanent,
   } satisfies Shared;
 }
 

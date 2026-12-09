@@ -12,12 +12,15 @@ import {
   exampleArrangement,
   siteStart,
   type ExampleStart,
+  type SiteStart,
 } from '@/lib/example-start';
 import { DEFAULT_PAGE_FRAME } from '@/lib/page-layout';
 import { handleProblem, siteAddress } from '@/lib/handle';
 import { inspiredLook } from '@/lib/inspired-look';
 import { inspiredSource, inspiredStartFrom, likeFrom } from '@/lib/inspired';
-import { database } from '@/lib/sites';
+import { isSellingBlock } from '@/lib/blocks';
+import { copyableShowcase, copyShowcase } from '@/lib/showcase-copy';
+import { database, fileBucket } from '@/lib/sites';
 import { type StartingLayoutId, startingLayout } from '@/lib/starter';
 
 export interface NewSiteState {
@@ -38,7 +41,9 @@ export interface NewSiteState {
  * first sections (#582). With the form's `like` (#8), a live page's
  * look goes over the starting layout (unless `inspiredStart` is 'fresh'),
  * and the new page records
- * which page it started from. The affiliate code the browser kept (`ref`,
+ * which page it started from. With the form's `showcase`, a permanent
+ * showcase's share link, the home page is an exact copy of it, pictures
+ * included (showcase-copy.ts). The affiliate code the browser kept (`ref`,
  * `refAt`) is recorded on the new page. If the handle is taken, the workspace is deleted again, so
  * a workspace never stands without its site.
  */
@@ -46,7 +51,7 @@ export async function createSite(
   _: NewSiteState,
   form: FormData
 ): Promise<NewSiteState> {
-  await requireUser();
+  const user = await requireUser();
   const name = String(form.get('name') ?? '').trim();
   const handle = String(form.get('handle') ?? '')
     .trim()
@@ -81,10 +86,17 @@ export async function createSite(
   }
 
   const example = exampleFrom(form.get('example'));
-  const start = siteStart(name, example, layout, how);
-  // Another creator's live page, read as anyone sees it; never with an example.
-  const liked = example ? undefined : likeFrom(form.get('like'));
   const db = await database();
+  // A permanent showcase's share link (owner, 9 Dec 2026): an exact copy
+  // of it, never with an example or another page's look.
+  const showcase = example
+    ? null
+    : await copyableShowcase(db, form.get('showcase'));
+  const start: SiteStart = showcase
+    ? { blocks: [] }
+    : siteStart(name, example, layout, how);
+  // Another creator's live page, read as anyone sees it; never with an example.
+  const liked = example || showcase ? undefined : likeFrom(form.get('like'));
   const source = liked ? await inspiredSource(db, liked) : null;
   const store = siteStore(db, { workspaceId });
   const site = await store
@@ -97,6 +109,13 @@ export async function createSite(
     await bb.workspace.delete(workspaceId);
     return { ...typed, error: `${siteAddress(handle)} is taken. Try another.` };
   }
+  if (showcase)
+    await copyShowcase(db, await fileBucket(), store, {
+      source: showcase,
+      siteId: site.id,
+      by: user.id,
+      isSelling: isSellingBlock,
+    });
   // The example's look, read as the Brand tab saves one.
   if (start.theme) await store.setTheme(site.id, readDesign(start.theme));
   // From a live page's badge (#8): its look, unless they chose fresh, and

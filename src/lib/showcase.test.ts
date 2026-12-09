@@ -114,6 +114,15 @@ test('a showcase’s state for the team’s table', () => {
   assert.equal(showcaseState({ ...base, endsAt: now }, now), 'ended');
   assert.equal(showcaseState({ ...base, status: 'paused' }, now), 'paused');
   assert.equal(showcaseState({ ...base, claim: {} }, now), 'claimed');
+  // Permanent: never ended, whatever its end date says.
+  assert.equal(
+    showcaseState({ ...base, endsAt: now, permanent: true }, now),
+    'permanent'
+  );
+  assert.equal(
+    showcaseState({ ...base, status: 'paused', permanent: true }, now),
+    'paused'
+  );
   assert.equal(
     showcaseState({ ...base, removedAt: now, claim: {} }, now),
     'removed'

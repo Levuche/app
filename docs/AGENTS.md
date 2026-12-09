@@ -159,8 +159,8 @@ never reads the dashboard's cookie.
 | `buy_section_pack`        | `sites:billing` | Asks the creator to buy a section pack for a page, owner and admins; always waits, they pay themselves                                                                                           |
 | `get_request`             | `sites:read`    | What came of a request that waited for the creator                                                                                                                                               |
 | `get_user_profile`        | (Buildbase)     | Who the agent is connected as                                                                                                                                                                    |
-| `make_showcase`           | `sites:edit`    | Levuche team only: makes a page they made a showcase for an Instagram account                                                                                                                    |
-| `share_showcase_link`     | `sites:edit`    | Levuche team only: a 24-hour share link to a showcase, to send by direct message                                                                                                                 |
+| `make_showcase`           | `sites:edit`    | Levuche team only: makes a page they made a showcase for an Instagram account; `permanent` keeps it for good as an example (no end, links never end, no claim)                                   |
+| `share_showcase_link`     | `sites:edit`    | Levuche team only: a 24-hour share link to a showcase, to send by direct message; on a permanent one, a link that never ends, for levuche.com/showcases                                          |
 
 ### Roles
 
