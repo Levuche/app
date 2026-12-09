@@ -106,4 +106,46 @@ test.describe('layout', () => {
       `${APP}/staff/showcases`,
     ]);
   });
+
+  test('a permanent showcase and a page made like it hold together at every width', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(300_000);
+    const token = await permanentShowcase(page);
+    // Seen as a creator would: signed out at the link, then signed in.
+    await signInAs(page, newCreator());
+    await checkAll(page, testInfo, [
+      `${APP}/showcase/${token}`,
+      `${APP}/new?showcase=${token}`,
+    ]);
+  });
 });
+
+/** A permanent showcase made on the staff screen; its share link's token. */
+async function permanentShowcase(page: Page) {
+  await signInAs(page, STAFF);
+  const handle = `keep${Date.now().toString(36)}`;
+  await page.goto(`${APP}/new`);
+  await page.getByLabel('Page name').fill(`Example ${handle}`);
+  await page.getByLabel('Address').fill(handle);
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/brand\?start=1$/);
+  await page.goto(`${APP}/staff/showcases`);
+  const make = page.locator('[data-make-showcase]');
+  if ((await make.getAttribute('open')) === null)
+    await make.locator('> summary').click();
+  await page.getByLabel('The page’s address (its handle)').fill(handle);
+  await page.getByLabel('The creator’s Instagram account').fill('@example.co');
+  await page.getByRole('button', { name: 'Make it a showcase' }).click();
+  await expect(page).toHaveURL(/done=made/);
+  const row = page.locator(`[data-showcase="${handle}"]`);
+  // Searched, so the row is on the first page however many there are.
+  await page.goto(`${APP}/staff/showcases?q=${handle}`);
+  await row.getByRole('button', { name: 'Make permanent' }).click();
+  await expect(page).toHaveURL(/done=permanent/);
+  await page.goto(`${APP}/staff/showcases?q=${handle}`);
+  await expect(row).toHaveAttribute('data-state', 'permanent');
+  await row.getByRole('button', { name: /new link/ }).click();
+  const url = await row.locator('[data-share-link]').inputValue();
+  return url.split('/showcase/')[1];
+}

@@ -23,6 +23,13 @@ export const SHARE_HOURS = 24;
 /** How long a showcase waits to be claimed before it ends (decision C3). */
 export const SHOWCASE_DAYS = 30;
 
+/**
+ * The end time of a share link made while its showcase is permanent: never,
+ * in practice. Kept as a far-off time rather than NULL so every "still
+ * working" check stays one comparison.
+ */
+export const FOREVER = '9999-12-31T23:59:59.999Z';
+
 /** The platforms a showcase can be made for. Instagram first. */
 export const SHOWCASE_PLATFORMS = ['instagram'] as const;
 export type ShowcasePlatform = (typeof SHOWCASE_PLATFORMS)[number];
@@ -163,15 +170,33 @@ export const SHOWCASE_WORDS = {
     title: 'This link has ended',
     body: 'Preview links work for 24 hours. Ask whoever sent it for a new one.',
   },
+  /**
+   * A permanent showcase (owner, 9 Dec 2026): an example the team keeps,
+   * linked from levuche.com/showcases. Its link is public, so it offers no
+   * claim or removal, and it says it's an example rather than a preview.
+   */
+  permanent: {
+    badge: 'Example page',
+    madeFor: (name: string) => `Made by Levuche as an example for ${name}.`,
+    notRunBy: 'Not run by them: it shows what a Levuche page can look like.',
+    copy: 'Make a page like this',
+  },
 } as const;
 
 /**
  * Where a showcase stands, for the team's table (#564). The first that
- * holds wins: removed by the creator, claimed, paused, ended, someone at
+ * holds wins: removed by the creator, claimed, paused, permanent, ended, someone at
  * the checkout, a share link working, or none working.
  */
 export type ShowcaseState =
-  'removed' | 'claimed' | 'paused' | 'ended' | 'paying' | 'shared' | 'waiting';
+  | 'removed'
+  | 'claimed'
+  | 'paused'
+  | 'permanent'
+  | 'ended'
+  | 'paying'
+  | 'shared'
+  | 'waiting';
 
 export const SHOWCASE_STATES: Record<
   ShowcaseState,
@@ -180,6 +205,7 @@ export const SHOWCASE_STATES: Record<
   shared: { label: 'Link working', tone: 'busy' },
   waiting: { label: 'Not shared now', tone: 'quiet' },
   paying: { label: 'At checkout', tone: 'busy' },
+  permanent: { label: 'Permanent', tone: 'good' },
   claimed: { label: 'Claimed', tone: 'good' },
   ended: { label: 'Ended', tone: 'quiet' },
   paused: { label: 'Paused', tone: 'bad' },
@@ -194,12 +220,14 @@ export function showcaseState(
     endsAt: string | null;
     paying: number;
     openLinks: number;
+    permanent?: boolean;
   },
   now: string
 ): ShowcaseState {
   if (row.removedAt) return 'removed';
   if (row.claim) return 'claimed';
   if (row.status === 'paused') return 'paused';
+  if (row.permanent) return 'permanent';
   if (!row.endsAt || row.endsAt <= now) return 'ended';
   if (row.paying > 0) return 'paying';
   return row.openLinks > 0 ? 'shared' : 'waiting';

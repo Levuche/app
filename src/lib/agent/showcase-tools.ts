@@ -8,7 +8,11 @@
 import { defineMcpTool, McpToolError } from '@buildbase/sdk/mcp';
 import { siteAddress } from '../handle.ts';
 import { readShowcaseFor, showcaseName, SHARE_HOURS } from '../showcase.ts';
-import { makeShowcase, shareShowcase } from '../showcase-store.ts';
+import {
+  makeShowcase,
+  setShowcasePermanent,
+  shareShowcase,
+} from '../showcase-store.ts';
 import { appUrl } from '../site.ts';
 import { isStaff } from '../staff.ts';
 import {
@@ -43,7 +47,7 @@ export const makeShowcaseTool = defineMcpTool<never, AgentContext>({
   name: 'make_showcase',
   title: 'Make a page a showcase (Levuche team only)',
   description:
-    'Levuche team only. Makes a page you made, and have never published, a showcase for a creator’s Instagram account: it can’t be published, its address shows nothing, and it opens only at share links, with a Preview only badge, until the creator claims it by paying. It ends 30 days later if nobody claims it. Use only what the creator shows in public. Then make a link with share_showcase_link.',
+    'Levuche team only. Makes a page you made, and have never published, a showcase for a creator’s Instagram account: it can’t be published, its address shows nothing, and it opens only at share links, with a Preview only badge, until the creator claims it by paying. It ends 30 days later if nobody claims it. Use only what the creator shows in public. Then make a link with share_showcase_link. Call it again on a showcase with `permanent` to keep it, or stop keeping it, as an example for levuche.com/showcases: a permanent showcase never ends, its links never end, nobody can claim or remove it, and anyone can make a page as a copy of it.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -54,6 +58,11 @@ export const makeShowcaseTool = defineMcpTool<never, AgentContext>({
           'The creator’s Instagram account, as @name or its profile link.',
         maxLength: 120,
       },
+      permanent: {
+        type: 'boolean',
+        description:
+          'true keeps it for good as an example (no end date, share links that never end, no claim or removal); false makes it an ordinary showcase again (ends in 30 days, links in 24 hours, can be claimed). Leave out to keep it as it is.',
+      },
     },
     required: ['site_id', 'instagram'],
     additionalProperties: false,
@@ -62,7 +71,11 @@ export const makeShowcaseTool = defineMcpTool<never, AgentContext>({
   requiredScopes: [SCOPES.edit],
   async execute(input, ctx) {
     const profile = await staffOnly(ctx);
-    const { site_id, instagram } = inputOf(input, ['site_id', 'instagram']);
+    const {
+      site_id,
+      instagram,
+      permanent: keep,
+    } = inputOf(input, ['site_id', 'instagram', 'permanent']);
     const account = readShowcaseFor(instagram);
     if (!account)
       throw new McpToolError(
@@ -79,10 +92,13 @@ export const makeShowcaseTool = defineMcpTool<never, AgentContext>({
       throw new McpToolError(MADE[made] ?? 'It can’t be a showcase now.', {
         code: 'not_now',
       });
+    if (typeof keep === 'boolean')
+      await setShowcasePermanent(ctx.custom.db, site.id, keep);
     return {
       site_id,
       address: siteAddress(site.handle),
       made_for: showcaseName(account),
+      ...(typeof keep === 'boolean' ? { permanent: keep } : {}),
       next: 'Make a link to send them with share_showcase_link.',
       screen: `${appUrl}/staff/showcases?q=${encodeURIComponent(site.handle)}`,
     };
@@ -92,7 +108,7 @@ export const makeShowcaseTool = defineMcpTool<never, AgentContext>({
 export const shareShowcaseLink = defineMcpTool<never, AgentContext>({
   name: 'share_showcase_link',
   title: 'Make a share link for a showcase (Levuche team only)',
-  description: `Levuche team only. Makes a new link to a showcase page that works for ${SHARE_HOURS} hours, for the team member to send only by direct message to the account it was made for. Each call makes another; older links end on their own time. Don’t post the link anywhere public.`,
+  description: `Levuche team only. Makes a new link to a showcase page that works for ${SHARE_HOURS} hours, for the team member to send only by direct message to the account it was made for. Each call makes another; older links end on their own time. Don’t post the link anywhere public, unless the showcase is permanent (make_showcase with permanent): then the link never ends and is meant for levuche.com/showcases.`,
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -114,8 +130,10 @@ export const shareShowcaseLink = defineMcpTool<never, AgentContext>({
     return {
       site_id,
       link: `${appUrl}/showcase/${made.token}`,
-      works_until: made.endsAt,
-      send_to: 'Only the account it was made for, by direct message.',
+      works_until: made.permanent ? 'never (permanent)' : made.endsAt,
+      send_to: made.permanent
+        ? 'Anywhere public, such as levuche.com/showcases: it’s a permanent example.'
+        : 'Only the account it was made for, by direct message.',
     };
   },
 });

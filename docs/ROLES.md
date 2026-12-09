@@ -43,6 +43,7 @@ One matrix for every page; no per-page changes.
 | Page     | Open an uploaded font file at `/fonts/<id>`: public, with an unguessable address, as live pages load it                                                                                                    |   ✓   |   ✓   |   ✓    |   ✓    | none (public, as pictures)      |
 | Page     | Open a showcase page at one of its share links (`/showcase/<token>`, #565): anyone with a link under 24 hours old, signed in or not                                                                        |   ✓   |   ✓   |   ✓    |   ✓    | none (public, the token)        |
 | Page     | Claim a showcase page (`/claim`, #566): any signed-in person with a working share link; they pay the page fee and the page moves into their own workspace                                                  |   ✓   |   ✓   |   ✓    |   ✓    | none (signed in + token)        |
+| Page     | Make a page as a copy of a permanent showcase (`/new?showcase=<token>`): any signed-in person with its link; never one that isn't permanent, and nobody claims or removes a permanent one                  |   ✓   |   ✓   |   ✓    |   ✓    | none (signed in + token)        |
 | Page     | Remove a showcase page for good (`/api/showcase/remove`, #569): anyone with a working share link, signed in or not                                                                                         |   ✓   |   ✓   |   ✓    |   ✓    | none (public, the token)        |
 | Page     | Open the "Inspired by @handle" screen (`/new?like=<handle>`, #8): anyone, signed in or not; it shows only what the live page already shows                                                                 |   ✓   |   ✓   |   ✓    |   ✓    | none (public, live pages only)  |
 | Page     | Start a new page with a live page's look (`like=`): any signed-in person, as Make a page; only its colours, fonts and style, never its words or pictures                                                   |   ✓   |   ✓   |   ✓    |   ✓    | none (signed in)                |
@@ -66,7 +67,7 @@ One matrix for every page; no per-page changes.
 | Team     | See emails and pending invitations                                                                                                                                                                         |   ✓   |   ✓   |        |        | `workspace:members:invite`      |
 | Team     | Invite any role, resend, withdraw, change roles, remove anyone but the owner                                                                                                                               |   ✓   |   ✓   |        |        | `workspace:members:*`           |
 | Team     | Leave the page                                                                                                                                                                                             |       |   ✓   |   ✓    |   ✓    | membership, not the owner       |
-| Agents   | Make a showcase and get its share link through an agent (`make_showcase`, `share_showcase_link`): the Levuche team only, on a page on their own team                                                       |       |       |        |        | none (Levuche team: isStaff)    |
+| Agents   | Make a showcase, make it permanent or not, and get its share link through an agent (`make_showcase` with `permanent`, `share_showcase_link`): the Levuche team only, on a page on their own team           |       |       |        |        | none (Levuche team: isStaff)    |
 | Agents   | Write levuche.com's showcase stories through an agent (`list_showcase_stories`, `get_showcase_story`, `upload_showcase_picture`, `save_showcase_story`, `delete_showcase_story`): showcase publishers only |       |       |        |        | none (isShowcasePublisher)      |
 | Agents   | Connect an AI agent: it works with its person's role, never more; buying always asks                                                                                                                       |   ✓   |   ✓   |   ✓    |   ✓    | the person's permissions        |
 
@@ -81,7 +82,10 @@ action (the `STAFF_USER_IDS` list, or a verified email at a
 Buildbase console's owners and admins, #577). Everyone else gets "not
 found" there. Claiming and removing are the exceptions, because they belong
 to the person it was made for: anyone holding a working share link may
-claim it (signed in, paying the fee) or remove it. Once claimed, the page is
+claim it (signed in, paying the fee) or remove it. A **permanent** showcase
+(made so on `/staff/showcases` by the team only, `requireStaff`) is an
+example on levuche.com, so nobody claims or removes it from its link
+(owner, 9 Dec 2026); anyone signed in may start a page as a copy of it. Once claimed, the page is
 in the claimer's own workspace, where they're the owner and the team has no
 role.
 

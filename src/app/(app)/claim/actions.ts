@@ -10,7 +10,7 @@ import {
   heldByOther,
   openClaim,
   renewHold,
-  showcaseByToken,
+  claimableShowcase,
   startClaim,
 } from '@/lib/showcase-store';
 import { appUrl } from '@/lib/site';
@@ -54,7 +54,7 @@ export async function claimShowcase() {
   const user = await requireUser();
   const token = (await cookies()).get(CLAIM_COOKIE)?.value ?? '';
   const db = await database();
-  const found = await showcaseByToken(db, token);
+  const found = await claimableShowcase(db, token);
   if (!found) back('ended');
 
   // One claimer at a time: someone else at the checkout holds the page.

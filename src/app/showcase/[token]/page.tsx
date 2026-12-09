@@ -17,8 +17,8 @@ import { database } from '@/lib/sites';
 
 type Props = { params: Promise<{ token: string }> };
 
-// Read on every visit: a link ends after 24 hours, or as soon as the page
-// stops being a showcase.
+// Read on every visit: a link ends after 24 hours (never while the showcase
+// is permanent), or as soon as the page stops being a showcase.
 export const dynamic = 'force-dynamic';
 
 // A private link about someone who hasn't said yes: never indexed, archived
@@ -72,6 +72,9 @@ export default async function ShowcasePage({ params }: Props) {
     if (token === 'gone') return <Notice {...WORDS.gone} />;
     notFound();
   }
+  // A permanent showcase is an example linked from levuche.com: it says so,
+  // and offers no claim or removal (owner, 9 Dec 2026).
+  const words = found.permanent ? WORDS.permanent : WORDS;
   const blocks = home.blocks.filter(
     (block) => !leftOutOfShowcase(block.type) && !isSellingBlock(block.type)
   );
@@ -103,34 +106,47 @@ export default async function ShowcasePage({ params }: Props) {
           className="bg-lv-card text-lv-text border-lv-accent text-small mb-2 hidden w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-3 rounded-2xl border-2 p-4 shadow-xl group-hover:flex group-has-[details[open]]:flex"
         >
           <p className="m-0 font-semibold">
-            {WORDS.madeFor(showcaseName(found.account))}
+            {words.madeFor(showcaseName(found.account))}
           </p>
-          <p className="m-0">{WORDS.notRunBy}</p>
-          <form
-            action="/api/showcase/claim"
-            method="post"
-            className="flex flex-col gap-2"
-          >
-            <input type="hidden" name="token" value={token} />
-            <span>{WORDS.claimAsk}</span>
-            <button type="submit" className={buttonClasses('primary')}>
-              {WORDS.claim}
-            </button>
-          </form>
-          <form
-            action="/api/showcase/remove"
-            method="post"
-            className="flex flex-wrap items-center gap-x-2"
-          >
-            <input type="hidden" name="token" value={token} />
-            <span>{WORDS.removeAsk}</span>
-            <button
-              type="submit"
-              className="text-lv-link cursor-pointer font-semibold underline underline-offset-4"
+          <p className="m-0">{words.notRunBy}</p>
+          {found.permanent ? (
+            // Anyone may start their own page as a copy of an example.
+            <a
+              href={`/new?showcase=${token}`}
+              data-showcase-copy
+              className={buttonClasses('primary')}
             >
-              {WORDS.remove}
-            </button>
-          </form>
+              {WORDS.permanent.copy}
+            </a>
+          ) : (
+            <>
+              <form
+                action="/api/showcase/claim"
+                method="post"
+                className="flex flex-col gap-2"
+              >
+                <input type="hidden" name="token" value={token} />
+                <span>{WORDS.claimAsk}</span>
+                <button type="submit" className={buttonClasses('primary')}>
+                  {WORDS.claim}
+                </button>
+              </form>
+              <form
+                action="/api/showcase/remove"
+                method="post"
+                className="flex flex-wrap items-center gap-x-2"
+              >
+                <input type="hidden" name="token" value={token} />
+                <span>{WORDS.removeAsk}</span>
+                <button
+                  type="submit"
+                  className="text-lv-link cursor-pointer font-semibold underline underline-offset-4"
+                >
+                  {WORDS.remove}
+                </button>
+              </form>
+            </>
+          )}
         </div>
         <details>
           <summary
@@ -143,7 +159,7 @@ export default async function ShowcasePage({ params }: Props) {
             >
               i
             </span>
-            {WORDS.badge}
+            {words.badge}
           </summary>
         </details>
       </div>

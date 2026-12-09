@@ -10,7 +10,7 @@ import { CLAIM_COOKIE } from '@/lib/claim-cookie';
 import { finishPaidClaims } from '@/lib/claims';
 import { siteAddress } from '@/lib/handle';
 import { CLAIM_HOLD_MINUTES, showcaseName } from '@/lib/showcase';
-import { heldByOther, showcaseByToken } from '@/lib/showcase-store';
+import { claimableShowcase, heldByOther } from '@/lib/showcase-store';
 import { sitePrice } from '@/lib/site-price';
 import { database } from '@/lib/sites';
 import { claimShowcase } from './actions';
@@ -50,7 +50,7 @@ export default async function ClaimPage({ searchParams }: Props) {
   const { done, why } = await searchParams;
   const token = (await cookies()).get(CLAIM_COOKIE)?.value ?? '';
   const db = await database();
-  const found = token ? await showcaseByToken(db, token) : null;
+  const found = token ? await claimableShowcase(db, token) : null;
   const heldUntil = found ? await heldByOther(db, found.siteId, user.id) : null;
   // The fee from Buildbase's public list, as levuche.page's intro reads
   // it; never typed in. Unknown, the step names no amount.

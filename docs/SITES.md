@@ -737,6 +737,23 @@ screen at `/staff/showcases`.
   contact, message buttons and selling sections are left out
   (`leftOutOfShowcase`, plus `isSellingBlock`); the staff row names any the
   draft holds. No policy pages.
+- **Permanent showcases (owner, 9 Dec 2026, migration
+  `0036_showcase_permanent`).** A showcase kept as an example on
+  levuche.com/showcases. The team presses **Make permanent** on its row (or
+  an agent calls `make_showcase` with `permanent: true`;
+  `setShowcasePermanent`). It never ends, every share link still working
+  and each new one ends at `FOREVER` (9999-12-31), so a link on a public
+  page never 404s. Its badge says "Example page", its details say "Made by
+  Levuche as an example for @name…", and instead of Claim and Remove it
+  offers **Make a page like this** (`/new?showcase=<token>`): an exact copy
+  of its home page, sections, words, look, frame and arrangement, with its
+  pictures and fonts copied into the new page (`src/lib/showcase-copy.ts`),
+  left-out sections still out. Nobody can claim or remove a permanent one
+  (`claimableShowcase`, `startClaim`, `finishClaim` and `removeShowcase`
+  all refuse; a claim post goes back to the page); the owner chose that,
+  since the link is public. **Stop being permanent** gives it 30 days from
+  then (or its old end, if later) and caps its links at 24 hours, and it
+  can be claimed again. Turning it on brings back an ended one.
 - **Nothing tracks or leaks.** The share link (like `/draft/<token>`) is a
   private path (`src/lib/private-paths.ts`): no Buildbase provider, so no
   tags, cookie banner, referral or sign-in calls; no New Relic; no WebMCP

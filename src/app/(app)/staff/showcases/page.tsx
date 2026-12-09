@@ -31,7 +31,7 @@ import { matchesSearch, pageOf, readTableQuery } from '@/lib/table';
 import { showcaseList, type ShowcaseListRow } from '@/lib/showcase-store';
 import { database } from '@/lib/sites';
 import { requireStaff } from '@/lib/staff-session';
-import { deleteEmptyWorkspace, end, make } from './actions';
+import { deleteEmptyWorkspace, end, make, permanent } from './actions';
 import { MakeOrdinary } from './make-ordinary';
 import { ShareButton } from './share-button';
 
@@ -56,6 +56,9 @@ const DONE: Record<string, string> = {
     'Buildbase didn’t delete it: only its owner can. Ask whoever made the page.',
   'not-changed':
     'Nothing changed: someone may have got there first. Reload to see.',
+  permanent:
+    'That showcase is permanent now: it never ends, its working links never end, nobody can claim or remove it, and anyone can make a page like it.',
+  'not-permanent': `That showcase isn’t permanent any more: it ends in ${SHOWCASE_DAYS} days, its links in ${SHARE_HOURS} hours, and it can be claimed again.`,
 };
 
 const BASE = '/staff/showcases';
@@ -96,6 +99,7 @@ function Pill({
 /** Filters in the order the team works through them. */
 const FILTERS: (ShowcaseState | 'refund' | '')[] = [
   '',
+  'permanent',
   'waiting',
   'shared',
   'paying',
@@ -246,6 +250,13 @@ export default async function ShowcasesPage({ searchParams }: Props) {
             account. If two people pay, the second is listed under Needs refund:
             refund it in Buildbase.
           </p>
+          <p className="mt-2 mb-0">
+            Make a showcase permanent to keep it as an example on
+            levuche.com/showcases: it never ends, its links never end, its badge
+            says “Example page”, nobody can claim or remove it from a link, and
+            anyone can make a page as a copy of it. Turn Permanent off before a
+            creator claims it.
+          </p>
         </details>
       </details>
 
@@ -313,7 +324,10 @@ export default async function ShowcasesPage({ searchParams }: Props) {
 function ShowcaseRowView({ row }: { row: Listed }) {
   const { label, tone } = SHOWCASE_STATES[row.state];
   const live =
-    row.state === 'shared' || row.state === 'waiting' || row.state === 'paying';
+    row.state === 'shared' ||
+    row.state === 'waiting' ||
+    row.state === 'paying' ||
+    row.state === 'permanent';
   const doneAt = row.claim?.doneAt ?? row.removedAt ?? row.endsAt;
   return (
     <TableRow data-showcase={row.handle ?? row.siteId} data-state={row.state}>
@@ -369,7 +383,13 @@ function ShowcaseRowView({ row }: { row: Listed }) {
         )}
       </TableCell>
       <TableCell className="whitespace-nowrap">
-        {doneAt ? <LocalTime iso={doneAt} /> : '–'}
+        {row.state === 'permanent' ? (
+          'Never'
+        ) : doneAt ? (
+          <LocalTime iso={doneAt} />
+        ) : (
+          '–'
+        )}
       </TableCell>
       <TableCell className="text-small max-w-40 break-all">
         {row.claim ? (
@@ -381,6 +401,22 @@ function ShowcaseRowView({ row }: { row: Listed }) {
       <TableCell>
         <div className="flex flex-col items-start gap-2">
           {live ? <ShareButton siteId={row.siteId} /> : null}
+          {live || row.state === 'ended' ? (
+            <form action={permanent} data-showcase-permanent>
+              <input type="hidden" name="siteId" value={row.siteId} />
+              <input
+                type="hidden"
+                name="permanent"
+                value={row.permanent ? '0' : '1'}
+              />
+              <button
+                type="submit"
+                className={buttonClasses('outline', 'whitespace-nowrap')}
+              >
+                {row.permanent ? 'Stop being permanent' : 'Make permanent'}
+              </button>
+            </form>
+          ) : null}
           {live || row.state === 'ended' || row.state === 'paused' ? (
             <MakeOrdinary
               siteId={row.siteId}
