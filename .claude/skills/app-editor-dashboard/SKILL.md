@@ -1635,6 +1635,10 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   there until that changes. Publish doesn't check packs yet (#197): the
   media pack's players are offered to everyone.
 
+### Style presets in the editor (#730, owner 9 Dec 2026: per page, copy to others)
+
+`StylePresetBar` (`edit/style-preset-bar.tsx`) sits at the top of a section's Style tab (`SectionSettings`' `styleTop`). It picks a preset (native select), saves the section's look as a new one, lists the look settings the section sets its own way ("Changed on this section", each with "Use the preset's") with "Update the preset", and renames, copies to another page the person edits (`copyTargets` reads `listSites()` `canEdit`) or deletes. Actions in `edit/preset-actions.ts`, all `siteAction('edit')`; a copy also needs edit on the target. The editor `settle()`s a section's waiting save before a preset action, and `updatePreset` hands back every section it rewrote so their `savedAt` stay right. Viewers only read "Follows the style preset X". A preset only fits sections of the same type; the look is the Style tab's fields (`presetKeys`).
+
 ## Policies (Settings → "Your policies")
 
 One inline choice per policy (`PolicyCards`, `policy-cards.tsx`): a card
