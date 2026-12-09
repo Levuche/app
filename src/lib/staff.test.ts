@@ -66,8 +66,11 @@ test('a showcase publisher is on the team and in the publishers list', async () 
   // Listed, not on the team.
   assert.equal(ok({ id: 'other' }, 'other'), false);
   assert.equal(ok(at('x@gmail.com'), 'x@gmail.com'), false);
-  // No list: nobody.
-  assert.equal(ok({ id: 'staff1' }, ' '), false);
+  // No list: everyone on the team, nobody else.
+  assert.equal(ok({ id: 'staff1' }, ' '), true);
+  assert.equal(ok(at('ana@levuche.com'), ''), true);
+  assert.equal(ok(at('x@gmail.com'), ''), false);
+  assert.equal(ok(at('ana@levuche.com', false), ''), false);
   // A console owner signed in as a publisher never is one.
   assert.equal(
     ok({ id: 'staff1', impersonation: { by: 'x' } }, 'staff1'),

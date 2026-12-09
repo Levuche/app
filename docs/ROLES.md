@@ -93,9 +93,9 @@ A **showcase story** is a case study on levuche.com/showcases, kept in
 the Buildbase collection `showcases`. It isn't a page action and no page
 role reaches it: only a **showcase publisher** may list, read, write or
 delete one, or upload its pictures, through the five agent tools. A
-publisher is someone on the Levuche team (`isStaff`) who is also in the
-Worker's `SHOWCASE_PUBLISHERS` setting (user ids, verified emails, or
-`*@domain` for every verified address at a domain)
+publisher is someone on the Levuche team (`isStaff`), narrowed by the
+Worker's `SHOWCASE_PUBLISHERS` setting when it is set (user ids, verified
+emails, or `*@domain` for every verified address at a domain)
 (`isShowcasePublisher`, `src/lib/staff.ts`), checked from their profile on
 every call before Buildbase is asked anything; everyone else, team members
 not listed and creators alike, is refused with `forbidden`. The writes use
