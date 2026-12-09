@@ -9,6 +9,7 @@ import type { ScopedActions } from '@buildbase/sdk';
 import { McpToolError } from '@buildbase/sdk/mcp';
 import {
   bodyProblems,
+  expiringLevucheLink,
   showcaseStories,
   storyRecord,
 } from '../showcase-stories.ts';
@@ -381,4 +382,9 @@ test('without the showcases key the tools say they are not set up', async () => 
     'not_now',
     /showcases key/
   );
+});
+
+test('the dev pages host counts only exactly or under it', () => {
+  assert.ok(expiringLevucheLink('https://maya.sites-dev.levuche.com/share/a'));
+  assert.ok(!expiringLevucheLink('https://evilsites-dev.levuche.com/share/a'));
 });
