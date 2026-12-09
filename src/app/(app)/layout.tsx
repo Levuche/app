@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { AccountMenu } from '@/components/account-menu';
+import { LevucheLogoMark, logoClasses } from '@/components/levuche-logo';
 import { HelpPanelProvider } from '@/components/help-panel';
 import { SiteSwitcher } from '@/components/site-switcher';
 import { TeamMenu } from '@/components/team-menu';
@@ -30,11 +31,8 @@ export default async function AppLayout({
       <div className="text-body flex min-h-dvh flex-col">
         <header className="px-gutter border-lv-border flex h-14 items-center justify-between gap-4 border-b">
           <div className="flex min-w-0 items-center gap-4">
-            <Link
-              href="/"
-              className="text-logo text-lv-brand dark:text-lv-text no-underline"
-            >
-              levuche
+            <Link href="/" className={logoClasses()} data-levuche-logo="">
+              <LevucheLogoMark compact />
             </Link>
             <SiteSwitcher />
           </div>

@@ -120,9 +120,14 @@ covers the card, and tests find cards with `getByRole`, which skips it.
 
 - `src/app/layout.tsx`: ThemeProvider (`data-lv`), BuildbaseProvider,
   `@buildbase/sdk/css` then `globals.css`; body `bg-lv-bg text-lv-text`.
+- The logo everywhere (headers, `PageShell`, `/like`, levuche.page's own
+  screens) is `components/levuche-logo.tsx`, never the word typed alone
+  (`levuche-brand`).
 - `(app)/layout.tsx`: 56 px header `px-gutter flex h-14 items-center
-justify-between gap-4 border-b border-lv-border` with the `levuche`
-  wordmark, `SiteSwitcher` (Buildbase workspace switcher kept in step with
+justify-between gap-4 border-b border-lv-border` with the Levuche
+  logo (icon plus `levuche`, `LevucheLogoMark compact` from
+  `components/levuche-logo.tsx`: only the icon under 360 px so the header
+  fits at 320; owner, 9 Dec 2026), `SiteSwitcher` (Buildbase workspace switcher kept in step with
   `/sites/<id>`), `AccountMenu` (native `popover`: Account, Security and
   devices, AI agents (a link to `/agents`), Help, Cookie settings, Sign out). Text is `text-body` from here
   down. Help is a `<Link href="/help">` that hides the popover in its
@@ -1867,7 +1872,7 @@ a name, email or page address.
 ## Help (`/help`, `/help/[guide]`)
 
 - **Public.** `src/app/help/` sits outside `(app)`, with its own header
-  (wordmark, "Help", outline "Dashboard"); it calls neither `requireUser()`
+  (logo, "Help", outline "Dashboard"); it calls neither `requireUser()`
   nor `getUser()`. Don't move it under `(app)`: that layout asks for a
   session.
 - **Guides are `docs/help/*.md`**, imported as text at build time

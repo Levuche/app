@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { InspiredPreview } from '@/components/inspired-preview';
+import { LevucheLogo } from '@/components/levuche-logo';
 import { getUser } from '@/lib/buildbase';
 import { siteAddress } from '@/lib/handle';
 import { inspiredSource, likeFrom, newPageAddress } from '@/lib/inspired';
@@ -62,7 +63,7 @@ export default async function Inspired({ params, searchParams }: Props) {
   return (
     <main className="px-gutter py-page mx-auto flex w-full max-w-5xl flex-1 flex-col items-center gap-10 md:flex-row md:items-start md:justify-center">
       <div className="max-w-form flex w-full flex-col gap-5">
-        <p className="text-logo text-lv-brand dark:text-lv-text m-0">levuche</p>
+        <LevucheLogo />
         {source ? (
           <>
             <p className="m-0">

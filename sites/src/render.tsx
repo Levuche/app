@@ -21,6 +21,10 @@ import {
 } from '../../src/lib/design';
 import { SiteFooter } from '../../src/components/site-footer';
 import { PageBadge } from '../../src/components/page-badge';
+import {
+  LevucheLogoMark,
+  logoClasses,
+} from '../../src/components/levuche-logo';
 import { PolicyView } from '../../src/components/policy-view';
 import { BuyView } from '../../src/components/buy-view';
 import { OrderView } from '../../src/components/order-view';
@@ -278,9 +282,10 @@ function Missing({
     <main className="mx-auto flex min-h-[80dvh] max-w-xl flex-col items-center justify-center gap-4 px-6 py-16 text-center">
       <a
         href={levucheLink(website, 'logo')}
-        className="text-logo text-lv-brand mb-4 no-underline"
+        className={`${logoClasses({ dark: false })} mb-4`}
+        data-levuche-logo=""
       >
-        levuche
+        <LevucheLogoMark />
       </a>
       <h1 className="text-h2 m-0">{title}</h1>
       <p className="text-lv-text-2 m-0">{say(handle)}</p>
@@ -353,9 +358,10 @@ function Intro({
     <main className="mx-auto flex min-h-[90dvh] max-w-2xl flex-col justify-center gap-6 px-6 py-16">
       <a
         href={levucheLink(website, 'logo')}
-        className="text-logo text-lv-brand no-underline"
+        className={logoClasses({ dark: false })}
+        data-levuche-logo=""
       >
-        levuche
+        <LevucheLogoMark />
       </a>
       {free ? (
         <>
