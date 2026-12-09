@@ -420,6 +420,18 @@ Hooks: `[data-growth-top] [data-stat]`, `[data-growth-days] [data-day]`,
 
 ## Your pages (`/`, `src/app/(app)/page.tsx`)
 
+Before anything else (after `finishPaidClaims`): a showcase claim waiting
+in this browser (`pendingClaim()` in `src/lib/pending-claim.ts`, the
+`lv-claim` cookie, path `/`, 24 h) sends them to `/claim`, even with no
+pages. Buildbase's own return address (`signIn(returnPath)`) lives 10
+minutes in localStorage, so sign-up with an email code often lands here
+instead of `/claim`; without this a new claimer went to `/new`. The
+sign-in screen (`unauthorized.tsx`) names the page being claimed while the
+cookie holds a live showcase (`[data-claiming]`), and `/claim` has
+**Not now** (`POST /api/showcase/not-now`) to drop it. A dead link or a
+claimed page reads as no claim, so nobody is bounced to a dead screen.
+Test: `e2e/showcase.spec.ts` "someone with no account who presses Claim".
+
 Only with two or more sites (none → `NoPagesYet` in
 `src/components/invitations-waiting.tsx` when `hasInvitationsWaiting()`
 in sites.ts finds one or an invitation link's `?bb=` is open, else `/new`,

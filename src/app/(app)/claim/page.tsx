@@ -39,6 +39,9 @@ const card =
  * sent, what claiming does, and Pay and claim. The share link they came
  * from is in the claim cookie, never in this address. A claim they already
  * paid for finishes here (or on Your pages) and opens their page.
+ * Signed out, the sign-in screen names the page (unauthorized.tsx), and
+ * once they're in, Your pages sends them back here however they arrive.
+ * Not now forgets the claim.
  */
 export default async function ClaimPage({ searchParams }: Props) {
   const user = await requireUser();
@@ -100,13 +103,26 @@ export default async function ClaimPage({ searchParams }: Props) {
               finish, it opens up again by <LocalTime iso={heldUntil} />. Come
               back then and press Pay and claim.
             </p>
-          ) : (
-            <form action={claimShowcase}>
-              <button type="submit" className={buttonClasses('primary')}>
-                Pay and claim
+          ) : null}
+          <div className="flex flex-wrap items-center gap-3">
+            {heldUntil ? null : (
+              <form action={claimShowcase}>
+                <button type="submit" className={buttonClasses('primary')}>
+                  Pay and claim
+                </button>
+              </form>
+            )}
+            {/* Lets the claim go, so Your pages stops opening it. */}
+            <form action="/api/showcase/not-now" method="post">
+              <button
+                type="submit"
+                className={buttonClasses('quiet')}
+                data-claim-not-now
+              >
+                Not now
               </button>
             </form>
-          )}
+          </div>
         </section>
       ) : (
         <p className="m-0">

@@ -375,6 +375,23 @@ Microsoft Clarity is a tag in the same place, attached to the dev client
 first. Its hosts are in the CSP (`scripts.clarity.ms`, `*.clarity.ms`),
 which the SDK's own list misses.
 
+Clarity's servers fetch the page's stylesheets and fonts themselves to
+draw a recording. On app-dev, Cloudflare Access answered them with its
+sign-in page, so recordings played back as a grey page with no styles. The
+Access application "Levuche dev open paths" (Bypass, everyone) therefore
+also holds `app-dev.levuche.com/_next/static`,
+`app-dev.levuche.com/backgrounds` and `dev.levuche.com/_next/static`:
+built files and stock backgrounds only, the same as in this public repo.
+Pages, `/api` and uploads stay behind Access.
+
+Masking: run the Clarity project in **Balanced** (Settings > Masking), not
+Strict, which turns every word into dots. Balanced still hides inputs,
+numbers and email addresses; the app adds `data-clarity-mask="true"` to
+what holds other people's words or details: the Answers list, the Sales
+list, report details on `/staff`, the order view and the name and email in
+the account menu. Mark any new screen showing visitors', buyers' or
+teammates' details the same way.
+
 ## Errors (New Relic)
 
 Errors and page timings from creators' browsers go to New Relic Browser

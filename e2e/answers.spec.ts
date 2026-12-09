@@ -77,6 +77,10 @@ test('the owner searches, pages, downloads and deletes answers', async ({
   await expect(
     main.locator('[data-answers-showing] [data-table-range]')
   ).toHaveText('Showing 1–20 of 31 answers · page 1 of 2');
+  // Visitors' answers stay out of session recordings (Microsoft Clarity).
+  await expect(
+    main.locator('[data-clarity-mask="true"] [data-answer]')
+  ).toHaveCount(20);
   // Newest first, and every one is new the first time.
   await expect(main.locator('[data-answer]').first()).toContainText(
     'v28@example.com'

@@ -2,7 +2,15 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
-import { APP, MOCK, newCreator, newHandle, SITES, signInAs } from './live-page';
+import {
+  APP,
+  COOKIE,
+  MOCK,
+  newCreator,
+  newHandle,
+  SITES,
+  signInAs,
+} from './live-page';
 
 // Showcase pages (#565) against the stand-in Buildbase server and the local
 // D1: the Levuche team makes one, shares it, and a visitor with the link
@@ -310,6 +318,56 @@ test('a creator claims a showcase by paying, and it moves into their account', a
   await expect(page.getByRole('status').first()).toContainText(
     'The old empty workspace is deleted.'
   );
+});
+
+test('someone with no account who presses Claim comes back to that page after signing up', async ({
+  page,
+  browser,
+}) => {
+  const { handle, url } = await shareShowcase(page);
+  const visitorContext = await browser.newContext(device());
+  const visitor = await visitorContext.newPage();
+  await visitor.goto(url);
+  await visitor.locator('[data-showcase-banner] summary').click();
+  await visitor.getByRole('button', { name: 'Claim this page' }).click();
+  // Signed out: the sign-in screen names the page being claimed.
+  await expect(visitor).toHaveURL(/\/claim$/);
+  await expect(visitor.getByRole('heading', { level: 1 })).toHaveText(
+    'Sign in to claim your page'
+  );
+  await expect(visitor.locator(`[data-claiming="${handle}"]`)).toBeVisible();
+  await expectNoA11yViolations(visitor);
+  // levuche.com's sign-in screen at the app's home says the same.
+  await visitor.goto(`${APP}/`);
+  await expect(visitor.locator(`[data-claiming="${handle}"]`)).toBeVisible();
+
+  // Signing up brings them back to the home screen, not /claim (Buildbase
+  // keeps its return address for ten minutes only). With no pages yet they
+  // still go to the claim first, not to make a new page.
+  // (Off the sign-in screen first: it loads again by itself once a
+  // session appears.)
+  await visitor.goto('about:blank');
+  await visitorContext.addCookies([
+    { name: COOKIE, value: newCreator(), url: APP },
+  ]);
+  await visitor.goto(`${APP}/`);
+  await expect(visitor).toHaveURL(/\/claim$/);
+  await expect(visitor.locator(`[data-claim="${handle}"]`)).toBeVisible();
+  await expect(
+    visitor.getByRole('button', { name: 'Pay and claim' })
+  ).toBeVisible();
+
+  // Not now lets it go: home goes on to make a first page.
+  await visitor.getByRole('button', { name: 'Not now' }).click();
+  await expect(visitor).toHaveURL(/\/new$/);
+  await expect(visitor.getByLabel('Page name')).toBeVisible();
+  await visitor.goto(`${APP}/`);
+  await expect(visitor).toHaveURL(/\/new$/);
+  // Claim this page on the link again starts over.
+  await visitor.goto(url);
+  await visitor.locator('[data-showcase-banner] summary').click();
+  await visitor.getByRole('button', { name: 'Claim this page' }).click();
+  await expect(visitor.locator(`[data-claim="${handle}"]`)).toBeVisible();
 });
 
 test('anyone with the link can remove the page for good', async ({

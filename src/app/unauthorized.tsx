@@ -2,6 +2,9 @@ import type { Metadata } from 'next';
 import { PageShell } from '@/components/page-shell';
 import { SignInButton } from '@/components/sign-in';
 import { isAuthConfigured } from '@/lib/buildbase-config';
+import { siteAddress } from '@/lib/handle';
+import { pendingClaim } from '@/lib/pending-claim';
+import { showcaseName } from '@/lib/showcase';
 import { site } from '@/lib/site';
 
 export const metadata: Metadata = { title: 'Sign in' };
@@ -9,16 +12,47 @@ export const metadata: Metadata = { title: 'Sign in' };
 /**
  * Shown, with a 401, in place of any page a signed-out visitor opens
  * (requireUser in src/lib/buildbase.ts). Signing in brings them back to that
- * same address.
+ * same address. Someone who pressed Claim this page on a showcase (#566)
+ * first sees which page they're claiming, and that they come back to it:
+ * Your pages sends them on to /claim however signing up brings them back.
  */
-export default function Unauthorized() {
+export default async function Unauthorized() {
+  const claiming = await pendingClaim();
   return (
     <PageShell>
-      <h1 className="text-title m-0">Sign in to Levuche</h1>
-      <p className="text-lv-text-2 m-0">
-        Build your page, publish it and see how it&apos;s going. New here?
-        Signing in creates your account.
-      </p>
+      {claiming ? (
+        <>
+          <h1 className="text-title m-0">Sign in to claim your page</h1>
+          <section
+            className="bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-2 border-2"
+            data-claiming={claiming.handle}
+          >
+            <h2 className="text-lead m-0 font-semibold break-all">
+              {siteAddress(claiming.handle)}
+            </h2>
+            <p className="m-0">
+              The Levuche team made this page for{' '}
+              {showcaseName(claiming.account)}.
+            </p>
+          </section>
+          <p className="text-lv-text-2 m-0">
+            New here? Signing in creates your account. Once you&apos;re in, you
+            come straight back here to claim the page.
+          </p>
+          <p className="text-lv-text-2 m-0">
+            Finishing sign-up in another browser or app? Open your preview link
+            there and press Claim this page again.
+          </p>
+        </>
+      ) : (
+        <>
+          <h1 className="text-title m-0">Sign in to Levuche</h1>
+          <p className="text-lv-text-2 m-0">
+            Build your page, publish it and see how it&apos;s going. New here?
+            Signing in creates your account.
+          </p>
+        </>
+      )}
       {isAuthConfigured ? (
         <SignInButton />
       ) : (
