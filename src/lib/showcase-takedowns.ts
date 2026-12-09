@@ -1,6 +1,6 @@
 /*
  * Bringing back a showcase that was removed from its share link (owner,
- * 9 Dec 2026). Every removal is a takedown row (migration 0037) that says
+ * 9 Dec 2026). Every removal is a takedown row (migration 0038) that says
  * whether a signed-in Levuche team member pressed Remove:
  *
  * - Undo: the team member who removed it may undo it from the same browser
