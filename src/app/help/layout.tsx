@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { LevucheLogoMark, logoClasses } from '@/components/levuche-logo';
 import { buttonClasses } from '@/lib/button';
 
 /**
@@ -16,11 +17,8 @@ export default function HelpLayout({
     <div className="text-body flex min-h-dvh flex-col">
       <header className="px-gutter border-lv-border flex h-14 items-center justify-between gap-4 border-b">
         <div className="flex min-w-0 items-center gap-4">
-          <Link
-            href="/"
-            className="text-logo text-lv-brand dark:text-lv-text no-underline"
-          >
-            levuche
+          <Link href="/" className={logoClasses()} data-levuche-logo="">
+            <LevucheLogoMark />
           </Link>
           <Link
             href="/help"
