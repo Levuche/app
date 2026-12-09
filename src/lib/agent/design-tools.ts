@@ -33,7 +33,7 @@ import {
   type SiteLookName,
   type SiteTextSize,
 } from '@levuche/ui';
-import { styleProblems } from '../custom-style.ts';
+import { styleProblems, styleTooLong } from '../custom-style.ts';
 import type { AgentChange } from '../db.ts';
 import {
   DESIGN_ENTRANCES,
@@ -704,7 +704,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         problems.push('custom_css is text (CSS), or null to take it off.');
       else if (sent.custom_css.length > MAX_SITE_CSS)
         problems.push(
-          `custom_css is ${sent.custom_css.length.toLocaleString('en-US')} characters long. Keep it to ${MAX_SITE_CSS.toLocaleString('en-US')}.`
+          `custom_css: ${styleTooLong(sent.custom_css, 'site', MAX_SITE_CSS)}`
         );
       else
         problems.push(...styleProblems(sent.custom_css, 'site', 'custom_css'));
