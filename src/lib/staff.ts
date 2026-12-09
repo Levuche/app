@@ -55,7 +55,8 @@ export function isStaff(
  * (`sam@levuche.com`) or every address at a domain (`*@levuche.com` or
  * `@levuche.com`). Emails count only when verified, exactly as typed (no
  * sub-domains), and never for a console owner signed in as someone else.
- * Being on the team alone isn't enough, and with no list nobody is one.
+ * With SHOWCASE_PUBLISHERS left unset (or empty), everyone on the team is a
+ * publisher (owner, 9 Dec 2026): the staff settings are the one list.
  */
 export function isShowcasePublisher(
   user: StaffCandidate,
@@ -65,6 +66,7 @@ export function isShowcasePublisher(
   const entries = list(
     settings.publishers ?? process.env.SHOWCASE_PUBLISHERS
   ).map((one) => one.toLowerCase());
+  if (!entries.length) return true;
   if (entries.includes(user.id.toLowerCase())) return true;
   if (user.isAnonymous || user.emailVerified !== true || !user.email)
     return false;
