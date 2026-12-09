@@ -754,6 +754,16 @@ screen at `/staff/showcases`.
   since the link is public. **Stop being permanent** gives it 30 days from
   then (or its old end, if later) and caps its links at 24 hours, and it
   can be claimed again. Turning it on brings back an ended one.
+- **A permanent showcase at its own address (owner, 9 Dec 2026).** Its
+  `<handle>.levuche.page` home answers 200 with its draft, drawn by the
+  sites Worker (`findSite` `example`, `drawExample` in `sites/src/serve.ts`),
+  never cached, `X-Robots-Tag: noindex`, no tracking, left-out sections
+  still out, and the badge reads "Example page · Make one like it", which
+  opens `/new?showcase=<handle>` (`exampleHref`; `copyableShowcase` takes a
+  handle as well as a token). Only the home path; other paths 404. A
+  showcase that isn't permanent, or a removed one, still 404s there. The
+  share picture and site icon of a page that isn't live may not serve
+  (known, minor). The owner chose permanent ones only.
 - **Not showcases yet.** Above the table, the signed-in team member's own
   never-published pages that aren't showcases (`showcaseCandidates`), each
   with **Make it a showcase**, which opens the form with its address

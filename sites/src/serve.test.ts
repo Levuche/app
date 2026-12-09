@@ -79,12 +79,13 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     states,
     sales,
     badge,
+    example,
   }) {
     renderer.drawn += 1;
     const sent = form
       ? ` form=${form.blockId}:${form.status}${form.problems ? ` problems=${JSON.stringify(form.problems)}` : ''}${form.values ? ` values=${JSON.stringify(form.values)}` : ''}`
       : '';
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${badge === false ? ' nobadge' : ''}`;
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${badge === false ? ' nobadge' : ''}${example ? ' example' : ''}`;
   },
   buy({ site, view }) {
     renderer.drawn += 1;
@@ -3072,4 +3073,47 @@ test('levuche.page/order sends the buyer on to the page that sold it (#191)', as
   } finally {
     bb.restore();
   }
+});
+
+test('a permanent showcase shows its draft at its address as an example, never indexed', async () => {
+  const store = siteStore(env.DB, { workspaceId: 'ws-example' });
+  const site = await store.create('our-example', starterBlocks('our-example'));
+  assert.ok(site);
+  const home = (await store.pages(site.id)).find((one) => one.isHome)!;
+  await store.addBlock(home.id, 'form-section', {});
+  const blocks = (await store.blocks(home.id)).length;
+  await env.DB.prepare(
+    `UPDATE sites SET showcase_for = 'instagram:ours', showcase_by = 'staff',
+     showcase_ends_at = '2000-01-01T00:00:00.000Z' WHERE id = ?1`
+  )
+    .bind(site.id)
+    .run();
+  // A showcase that isn't permanent shows nothing at its address.
+  let response = await get('https://our-example.levuche.page/');
+  assert.equal(response.status, 404);
+  assert.equal(await response.text(), 'missing not-live');
+
+  await env.DB.prepare('UPDATE sites SET showcase_permanent = 1 WHERE id = ?1')
+    .bind(site.id)
+    .run();
+  response = await get('https://our-example.levuche.page/');
+  assert.equal(response.status, 200);
+  const text = await response.text();
+  // The form is left out, as on the share link; never indexed or kept.
+  assert.match(text, new RegExp(`blocks=${blocks - 1} noindex=true`));
+  assert.match(text, / nobadge example$/);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  assert.match(response.headers.get('X-Robots-Tag') ?? '', /noindex/);
+  // Only its home page.
+  assert.equal(
+    (await get('https://our-example.levuche.page/more')).status,
+    404
+  );
+  // Removed by the creator before: shows nothing.
+  await env.DB.prepare(
+    `UPDATE sites SET showcase_removed_at = '2026-01-01T00:00:00.000Z' WHERE id = ?1`
+  )
+    .bind(site.id)
+    .run();
+  assert.equal((await get('https://our-example.levuche.page/')).status, 404);
 });

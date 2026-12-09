@@ -754,3 +754,45 @@ export async function showcaseCandidates(
       .all<ShowcaseCandidate>()
   ).results;
 }
+
+/**
+ * A permanent showcase by its address (owner, 9 Dec 2026), as a share link
+ * would open it: it shows at its address on levuche.page, so its handle is
+ * no secret. Null for any page that isn't a permanent showcase now.
+ */
+export async function permanentShowcaseByHandle(
+  db: D1Database,
+  handle: string
+): Promise<SharedShowcase | null> {
+  const row = await db
+    .prepare(
+      `SELECT s.id, s.workspace_id AS workspaceId, h.handle,
+       s.showcase_for AS showcaseFor
+       FROM handles h JOIN sites s ON s.id = h.site_id
+       WHERE h.handle = ?1 AND h.kind = 'site'
+       AND s.showcase_for IS NOT NULL AND s.showcase_permanent = 1
+       AND s.showcase_removed_at IS NULL
+       AND s.status NOT IN ('paused', 'deleted')`
+    )
+    .bind(handle.trim().toLowerCase())
+    .first<{
+      id: string;
+      workspaceId: string;
+      handle: string;
+      showcaseFor: string;
+    }>();
+  const account = parseShowcaseKey(row?.showcaseFor ?? null);
+  if (!row || !account) return null;
+  const draft = await readDraft(db, row.id);
+  return draft
+    ? {
+        siteId: row.id,
+        workspaceId: row.workspaceId,
+        handle: row.handle,
+        account,
+        linkEndsAt: FOREVER,
+        permanent: true,
+        draft,
+      }
+    : null;
+}

@@ -18,8 +18,12 @@ import type { siteStore, SiteSnapshot } from './db.ts';
 import { isFileId, keepFont, keepPicture, type FileBucket } from './files.ts';
 import { fileKey, fontKey } from './files.ts';
 import type { PageFrame } from './page-layout.ts';
-import { leftOutOfShowcase } from './showcase.ts';
-import { showcaseByToken, type SharedShowcase } from './showcase-store.ts';
+import { isShareToken, leftOutOfShowcase } from './showcase.ts';
+import {
+  permanentShowcaseByHandle,
+  showcaseByToken,
+  type SharedShowcase,
+} from './showcase-store.ts';
 
 /** The screens a page keeps an arrangement for. */
 const SCREENS = ['phone', 'tablet', 'desktop'] as const;
@@ -35,7 +39,11 @@ export async function copyableShowcase(
   now = new Date()
 ): Promise<SharedShowcase | null> {
   if (typeof token !== 'string' || !token) return null;
-  const found = await showcaseByToken(db, token, now);
+  // A permanent showcase is also copied by its address (its badge on
+  // levuche.page links /new?showcase=<handle>): it's public there anyway.
+  const found = isShareToken(token)
+    ? await showcaseByToken(db, token, now)
+    : await permanentShowcaseByHandle(db, token);
   return found?.permanent ? found : null;
 }
 

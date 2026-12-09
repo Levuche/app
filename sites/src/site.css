@@ -49,7 +49,7 @@ html {
   }
   [data-badge-words] {
     display: inline-block;
-    max-width: 12rem;
+    max-width: 16rem;
     overflow: hidden;
     white-space: nowrap;
     animation: page-badge-words linear both;
