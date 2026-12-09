@@ -9,7 +9,7 @@ export const APP = 'http://localhost:3100';
 export const MOCK = 'http://localhost:3101';
 /** The sites Worker, which playwright.config.ts starts with wrangler dev. */
 export const SITES = 'http://localhost:3102';
-const COOKIE = 'bb-session-id-testtest';
+export const COOKIE = 'bb-session-id-testtest';
 
 export const newCreator = () => `e2e-${randomUUID()}`;
 export const newHandle = () => `t-${randomUUID().slice(0, 8)}`;
