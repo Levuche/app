@@ -59,7 +59,12 @@ function Said({
   home?: string;
 }) {
   return (
-    <section data-checkout="order" className="flex flex-col gap-3">
+    // The buyer's email and order: never in session recordings (Clarity).
+    <section
+      data-checkout="order"
+      data-clarity-mask="true"
+      className="flex flex-col gap-3"
+    >
       <SiteHeading as="h1" size="lg">
         {title}
       </SiteHeading>
