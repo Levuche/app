@@ -524,6 +524,15 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   await visitor.screenshot({
     path: test.info().outputPath('permanent-showcase.png'),
   });
+  // Its own address shows it too, as an example that offers a copy.
+  const own = await visitor.goto(`${SITES}/${handle}`);
+  expect(own?.status()).toBe(200);
+  expect((await own?.allHeaders())?.['x-robots-tag']).toContain('noindex');
+  await expect(visitor.locator('[data-example-badge]')).toHaveAttribute(
+    'href',
+    new RegExp(`/new\\?showcase=${handle}`)
+  );
+  await visitor.goto(url);
   // A claim sent by hand goes back to the page.
   const token = url.split('/showcase/')[1];
   const claim = await visitor.request.post(`${APP}/api/showcase/claim`, {
@@ -572,6 +581,8 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   await expect(visitor.locator('[data-showcase-banner] summary')).toContainText(
     'Preview only'
   );
+  // And its address shows nothing again.
+  expect((await visitor.goto(`${SITES}/${handle}`))?.status()).toBe(404);
 });
 
 /**
