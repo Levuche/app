@@ -546,7 +546,10 @@ test('story facts ride on the body, change on their own and keep the body', asyn
       use_case: 'link in bio',
       style: 'pastel rounded',
       live_url: 'https://sugar-loaf.levuche.page',
-      made_with: ['Hero', 'Prompt: make it warm & friendly */ ok'],
+      made_with: JSON.stringify([
+        'Hero',
+        'Prompt: make it warm & friendly */ ok',
+      ]),
     } as never,
     me
   );

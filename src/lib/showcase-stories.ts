@@ -323,7 +323,15 @@ function storyFacts(input: StoryInput, problems: string[]): StoryFacts {
     facts.live_url = value;
   }
   if (input.made_with !== undefined) {
-    const list = input.made_with;
+    // Some agent apps send a list as its JSON text when their copy of the
+    // tool's schema is older than the field (seen from claude.ai, 9 Dec).
+    let list: unknown = input.made_with;
+    if (typeof list === 'string' && list.trim().startsWith('['))
+      try {
+        list = JSON.parse(list);
+      } catch {
+        // Left as is: refused below.
+      }
     if (!Array.isArray(list))
       problems.push('made_with is a list of sections and prompts.');
     else {
@@ -835,7 +843,11 @@ export async function fetchPicture(
   try {
     res = await go(url.href, {
       redirect: 'follow',
-      headers: { Accept: 'image/png,image/jpeg,image/webp' },
+      // Some hosts refuse a fetch with no User-Agent (Wikimedia: 403).
+      headers: {
+        Accept: 'image/png,image/jpeg,image/webp',
+        'User-Agent': 'LevucheShowcases/1.0 (+https://levuche.com)',
+      },
       signal: AbortSignal.timeout(20_000),
     });
   } catch {
