@@ -112,6 +112,8 @@ const GROUP_OF: Record<string, Group> = {
   update_section: 'sections',
   remove_section: 'sections',
   reorder_sections: 'sections',
+  list_style_presets: 'sections',
+  apply_style_preset: 'sections',
   get_design: 'design',
   set_design: 'design',
   upload_font: 'design',

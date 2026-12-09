@@ -65,6 +65,27 @@ the **Brand** tab, which has the same choices and your logo. You can pick a
 look, light or dark, colours, a background, a font and a layout, and the
 preview changes as you pick. [Your brand](brand.md) goes through each one.
 
+## Use the same look on several sections
+
+Built a card look you like? Save it as a **style preset** and give other
+sections of the same kind the same look in one pick.
+
+1. Open the section and choose **Style**.
+2. Under **Style preset**, choose **Save as a new preset** and name it.
+3. Open another section of the same kind, choose **Style**, and pick the
+   preset under **Style preset**. Its words and links stay; its look
+   becomes the preset's.
+
+Change a setting on one section and it's listed under **Changed on this
+section**: choose **Use the preset's** to go back, or **Update the preset**
+to change the preset and every section that follows it. A
+section's own changes stay when the preset changes.
+
+Presets belong to this page. **Copy to another page** gives another page
+you edit its own copy. **Delete** takes the preset away; the sections keep
+the look they have. Anyone on your team who can edit the page can do this;
+viewers see which preset a section follows.
+
 ## Lay out the items inside a section
 
 A section with a list of items can show them in more ways than one under

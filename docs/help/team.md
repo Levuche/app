@@ -15,23 +15,23 @@ under **Team**, and beside the page's tabs on a larger screen.
 - **Editor**: change the page and publish it.
 - **Viewer**: look at the page and its traffic without changing anything.
 
-| What you can do                                        | Owner | Admin | Editor | Viewer |
-| ------------------------------------------------------ | :---: | :---: | :----: | :----: |
-| Open the page, its draft, versions and traffic         |  Yes  |  Yes  |  Yes   |  Yes   |
-| See who's on the team and their roles                  |  Yes  |  Yes  |  Yes   |  Yes   |
-| Change sections, brand, policies and short links       |  Yes  |  Yes  |  Yes   |   No   |
-| Publish, go back to a version, turn on a preview link  |  Yes  |  Yes  |  Yes   |   No   |
-| Change the page's name, picture and address            |  Yes  |  Yes  |   No   |   No   |
-| Take the page down and put it back                     |  Yes  |  Yes  |   No   |   No   |
-| Buy the page or section packs, see receipts            |  Yes  |  Yes  |   No   |   No   |
-| Add, connect or remove the own domain                  |  Yes  |  Yes  |   No   |   No   |
-| Put things on sale                                     |  Yes  |  Yes  |   No   |   No   |
-| See, send on, download or delete form answers          |  Yes  |  Yes  |   No   |   No   |
-| See teammates' emails and invitations waiting          |  Yes  |  Yes  |   No   |   No   |
-| Invite, change a role, remove a teammate               |  Yes  |  Yes  |   No   |   No   |
-| Accept the Seller terms and connect the account to pay |  Yes  |  No   |   No   |   No   |
-| Delete the page and bring it back                      |  Yes  |  No   |   No   |   No   |
-| Leave the page                                         |  No   |  Yes  |  Yes   |  Yes   |
+| What you can do                                                 | Owner | Admin | Editor | Viewer |
+| --------------------------------------------------------------- | :---: | :---: | :----: | :----: |
+| Open the page, its draft, versions and traffic                  |  Yes  |  Yes  |  Yes   |  Yes   |
+| See who's on the team and their roles                           |  Yes  |  Yes  |  Yes   |  Yes   |
+| Change sections, style presets, brand, policies and short links |  Yes  |  Yes  |  Yes   |   No   |
+| Publish, go back to a version, turn on a preview link           |  Yes  |  Yes  |  Yes   |   No   |
+| Change the page's name, picture and address                     |  Yes  |  Yes  |   No   |   No   |
+| Take the page down and put it back                              |  Yes  |  Yes  |   No   |   No   |
+| Buy the page or section packs, see receipts                     |  Yes  |  Yes  |   No   |   No   |
+| Add, connect or remove the own domain                           |  Yes  |  Yes  |   No   |   No   |
+| Put things on sale                                              |  Yes  |  Yes  |   No   |   No   |
+| See, send on, download or delete form answers                   |  Yes  |  Yes  |   No   |   No   |
+| See teammates' emails and invitations waiting                   |  Yes  |  Yes  |   No   |   No   |
+| Invite, change a role, remove a teammate                        |  Yes  |  Yes  |   No   |   No   |
+| Accept the Seller terms and connect the account to pay          |  Yes  |  No   |   No   |   No   |
+| Delete the page and bring it back                               |  Yes  |  No   |   No   |   No   |
+| Leave the page                                                  |  No   |  Yes  |  Yes   |  Yes   |
 
 Where something isn't yours to change, the screen still shows it, with a
 line saying who can.

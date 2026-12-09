@@ -50,6 +50,8 @@ import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
 import { sellOf } from '../selling/gates.ts';
 import { sellingVisible } from '../selling/switches.ts';
 import { appUrl } from '../site.ts';
+import { stylePresetStore } from '../style-preset-store.ts';
+import { overrides, presetKeys } from '../style-presets.ts';
 import { fillFromLink } from './link-fill.ts';
 import {
   agentActor,
@@ -738,6 +740,143 @@ export const reorderSections = defineMcpTool<never, AgentContext>({
   },
 });
 
+export const listStylePresets = defineMcpTool<never, AgentContext>({
+  name: 'list_style_presets',
+  title: 'List a page’s style presets',
+  description:
+    'Lists the style presets of a site: looks the creator saved from a section, each with its preset_id, name, the section type it fits, its settings and the section_ids that follow it. A section that follows a preset and sets a look setting its own way lists it under own_settings. Presets belong to one site.',
+  inputSchema: {
+    type: 'object',
+    properties: { site_id: siteIdInput },
+    required: ['site_id'],
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: true, openWorldHint: false },
+  requiredScopes: [SCOPES.read],
+  async execute(input, ctx) {
+    const { site_id } = inputOf(input, ['site_id']);
+    const site = await openSite(ctx, site_id);
+    const presets = await stylePresetStore(ctx.custom.db, {
+      workspaceId: site.site.workspaceId,
+    }).list(site.site.id);
+    const pages = await site.store.pages(site.site.id);
+    const blocks = (
+      await Promise.all(pages.map((page) => site.store.blocks(page.id)))
+    ).flat();
+    return {
+      site_id,
+      presets: presets.map((preset) => ({
+        preset_id: preset.id,
+        name: preset.name,
+        type: preset.type,
+        settings: preset.props,
+        sections: preset.sections.map((id) => {
+          const block = blocks.find((b) => b.id === id);
+          return {
+            section_id: id,
+            own_settings: block
+              ? overrides(preset.type, block.props, preset.props)
+              : [],
+          };
+        }),
+      })),
+    };
+  },
+});
+
+export const applyStylePreset = defineMcpTool<never, AgentContext>({
+  name: 'apply_style_preset',
+  title: 'Give a section a style preset',
+  description:
+    'Makes a section follow one of the site’s style presets (list_style_presets): its look settings become the preset’s, its words and links stay, and later changes to the preset reach it. Only a preset of the same section type. Send preset_id null to stop following; the section keeps the look it has. Changes the draft only.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      site_id: siteIdInput,
+      section_id: sectionIdInput,
+      preset_id: {
+        type: ['string', 'null'],
+        description: 'The preset_id from list_style_presets, or null.',
+      },
+    },
+    required: ['site_id', 'section_id', 'preset_id'],
+    additionalProperties: false,
+  },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  requiredScopes: [SCOPES.edit],
+  async execute(input, ctx) {
+    const { site_id, section_id, preset_id } = inputOf(input, [
+      'site_id',
+      'section_id',
+      'preset_id',
+    ]);
+    const site = await openDraft(ctx, site_id);
+    const { pageId, block } = await findSection(site, section_id);
+    const presets = stylePresetStore(ctx.custom.db, {
+      workspaceId: site.site.workspaceId,
+    });
+    if (preset_id === null) {
+      await presets.link(block.id, null);
+      return { site_id, section: sectionAnswer(block), preset_id: null };
+    }
+    const preset =
+      typeof preset_id === 'string' ? await presets.get(preset_id) : null;
+    if (!preset || preset.siteId !== site.site.id)
+      throw new McpToolError(
+        'No style preset with that preset_id on this site. Call list_style_presets.',
+        { code: 'not_found' }
+      );
+    if (preset.type !== block.type)
+      throw new McpToolError(
+        `That preset is for ${preset.type} sections, and this one is ${block.type}.`,
+        { code: 'invalid_arguments' }
+      );
+    const saved = await checked(
+      ctx,
+      site,
+      block.type,
+      // The preset's look; a look setting it leaves unset is emptied.
+      {
+        set: preset.props,
+        cleared: presetKeys(block.type).filter(
+          (key) =>
+            preset.props[key] === undefined && block.props[key] !== undefined
+        ),
+      },
+      block.props
+    );
+    const result = await site.store.updateBlockIf(
+      block.id,
+      saved,
+      block.updatedAt
+    );
+    if (!result.ok)
+      throw new McpToolError(
+        result.reason === 'changed'
+          ? 'The section changed while you were saving. Read it again with get_page and try again.'
+          : 'That section was just removed. Call get_page for the current ones.',
+        { code: result.reason === 'changed' ? 'conflict' : 'not_found' }
+      );
+    await presets.link(block.id, preset.id);
+    await noteChange(ctx, site, {
+      pageId,
+      blockId: block.id,
+      blockType: block.type,
+      action: 'changed',
+    });
+    return {
+      site_id,
+      preset_id: preset.id,
+      section: sectionAnswer({ ...block, props: saved }),
+    };
+  },
+});
+
 /** The section tools: the three that read need sites:read, the rest sites:edit. */
 export const draftTools = [
   listSections,
@@ -747,4 +886,6 @@ export const draftTools = [
   updateSection,
   removeSection,
   reorderSections,
+  listStylePresets,
+  applyStylePreset,
 ];
