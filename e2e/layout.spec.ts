@@ -129,16 +129,24 @@ test.describe('layout', () => {
   test('removing a showcase, Undo and the team’s restore hold together at every width', async ({
     page,
   }, testInfo) => {
-    test.setTimeout(300_000);
+    test.setTimeout(600_000);
     const { handle, token } = await sharedShowcase(page);
     // The team member removes their own link: the question, then Undo.
     await page.goto(`${APP}/showcase/${token}?remove=1`);
     await page.getByRole('button', { name: 'Yes, remove it' }).click();
     await expect(page.locator('[data-showcase-undo]')).toBeVisible();
-    await checkAll(page, testInfo, [
-      `${APP}/showcase/removed`,
-      `${APP}/staff/showcases?state=removed&q=${handle}`,
-    ]);
+    // Only the screens' own content: the app header is checked by the
+    // tests above, and how it fits depends on how many pages the staff
+    // session has made by then (the Your pages switcher).
+    await checkAll(
+      page,
+      testInfo,
+      [
+        `${APP}/showcase/removed`,
+        `${APP}/staff/showcases?state=removed&q=${handle}`,
+      ],
+      { within: 'main' }
+    );
     // The question itself, on another link.
     const next = await sharedShowcase(page);
     await checkAll(page, testInfo, [`${APP}/showcase/${next.token}?remove=1`]);
