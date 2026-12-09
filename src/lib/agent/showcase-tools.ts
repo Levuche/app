@@ -92,8 +92,15 @@ export const makeShowcaseTool = defineMcpTool<never, AgentContext>({
       throw new McpToolError(MADE[made] ?? 'It can’t be a showcase now.', {
         code: 'not_now',
       });
-    if (typeof keep === 'boolean')
-      await setShowcasePermanent(ctx.custom.db, site.id, keep);
+    if (
+      typeof keep === 'boolean' &&
+      (await setShowcasePermanent(ctx.custom.db, site.id, keep)) ===
+        'claim-paying'
+    )
+      throw new McpToolError(
+        'It wasn’t made permanent: someone is at the checkout for this page now. A page a creator is claiming is never made permanent (app#739).',
+        { code: 'not_now' }
+      );
     return {
       site_id,
       address: siteAddress(site.handle),

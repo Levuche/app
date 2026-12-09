@@ -585,6 +585,62 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   expect((await visitor.goto(`${SITES}/${handle}`))?.status()).toBe(404);
 });
 
+test('making a showcase of an address with no page makes the page too', async ({
+  page,
+}) => {
+  await signInAs(page, STAFF);
+  const handle = newHandle();
+  await page.goto(`${APP}/staff/showcases`);
+  await openMakeForm(page);
+  await page.getByLabel('The page’s address (its handle)').fill(handle);
+  await page.getByLabel('The creator’s Instagram account').fill('@new.creator');
+  await confirmWith(
+    page,
+    page.getByRole('button', { name: 'Make it a showcase' }),
+    handle
+  );
+  await expect(page).toHaveURL(/done=made-new/);
+  await expect(page.getByRole('status').first()).toContainText(
+    'A new page was made at that address'
+  );
+  const [made] = d1<{ showcaseFor: string; status: string }>(
+    `SELECT s.showcase_for AS showcaseFor, s.status FROM sites s
+     JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+     WHERE h.handle = '${handle}'`
+  );
+  expect(made.showcaseFor).toBe('instagram:new.creator');
+  await page.goto(`${APP}/staff/showcases?q=${handle}`);
+  await expect(page.locator(`[data-showcase="${handle}"]`)).toBeVisible();
+});
+
+test('a refused showcase says why in the form and keeps what was typed', async ({
+  page,
+}) => {
+  await signInAs(page, STAFF);
+  await page.goto(`${APP}/staff/showcases`);
+  await openMakeForm(page);
+  await page.getByLabel('The page’s address (its handle)').fill('ab');
+  await page.getByLabel('The creator’s Instagram account').fill('@nobody.yet');
+  await confirmWith(
+    page,
+    page.getByRole('button', { name: 'Make it a showcase' }),
+    'ab'
+  );
+  const refused = page.locator('[data-make-refused="bad-handle"]');
+  await expect(refused).toContainText('That address can’t be used');
+  await expect(page.getByLabel('The page’s address (its handle)')).toHaveValue(
+    'ab'
+  );
+  await expect(page.getByLabel('The creator’s Instagram account')).toHaveValue(
+    '@nobody.yet'
+  );
+  await expectNoA11yViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('make-refused.png'),
+    fullPage: true,
+  });
+});
+
 /**
  * Presses a staff showcase action (owner, 9 Dec 2026): its sheet offers no
  * button until the page's address is typed exactly; then it goes.

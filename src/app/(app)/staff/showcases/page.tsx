@@ -46,11 +46,30 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
+/** Results of Make it a showcase that change nothing. */
+const MAKE_REFUSALS = new Set([
+  'no-page',
+  'bad-handle',
+  'not-made',
+  'no-account',
+  'not-confirmed',
+  'published',
+  'removed-before',
+  'not-changed',
+]);
+
 const DONE: Record<string, string> = {
   made: 'That page is a showcase now. Press Share to make a link for it.',
   ended:
     'That page is an ordinary page again. Its share links stopped working.',
-  'no-page': 'No page at that address, or it is paused or deleted.',
+  'made-new':
+    'A new page was made at that address in your account, and it is a showcase now. Fill it in from Your pages, then press Share here.',
+  'no-page':
+    'That address belongs to a page that is paused or deleted, so it can’t be used.',
+  'bad-handle':
+    'That address can’t be used: use 3 to 30 lowercase letters and numbers with single hyphens, and not a name Levuche keeps.',
+  'not-made':
+    'Buildbase didn’t make the new page: your account may be at its page limit, or a page already has that name. Try again in a moment.',
   'no-account': 'Type the Instagram account as @name or its profile link.',
   published:
     'That page has been published, so it is public already and can’t be a showcase. Make a new page for the creator instead.',
@@ -65,6 +84,8 @@ const DONE: Record<string, string> = {
     'Nothing changed: the page’s address wasn’t typed exactly to confirm.',
   permanent:
     'That showcase is permanent now: it never ends, its working links never end, nobody can claim or remove it, and anyone can make a page like it.',
+  'claim-paying':
+    'Not made permanent: someone is at the checkout for that page now. Wait until their claim ends, or end the showcase instead.',
   'not-permanent': `That showcase isn’t permanent any more: it ends in ${SHOWCASE_DAYS} days, its links in ${SHARE_HOURS} hours, and it can be claimed again.`,
 };
 
@@ -156,6 +177,11 @@ export default async function ShowcasesPage({ searchParams }: Props) {
   );
   const picked =
     typeof params.handle === 'string' ? params.handle.trim().toLowerCase() : '';
+  const typedAccount =
+    typeof params.account === 'string' ? params.account.trim() : '';
+  // A refused "Make it a showcase" shows its reason in the form, beside
+  // what was typed, not only in the line at the top (9 Dec 2026).
+  const refused = done && MAKE_REFUSALS.has(done) ? done : null;
   const found = all.filter((row) =>
     matchesSearch(query.q, [
       row.handle,
@@ -187,19 +213,12 @@ export default async function ShowcasesPage({ searchParams }: Props) {
         </Link>
       </div>
       <p role="status" className="m-0 font-semibold empty:hidden">
-        {done ? (DONE[done] ?? null) : null}
+        {done && !refused ? (DONE[done] ?? null) : null}
       </p>
 
       <details
         className={cn(card, 'group/make')}
-        open={
-          all.length === 0 ||
-          Boolean(picked) ||
-          done === 'no-page' ||
-          done === 'no-account' ||
-          done === 'published' ||
-          done === 'removed-before'
-        }
+        open={all.length === 0 || Boolean(picked) || Boolean(refused)}
         data-make-showcase
       >
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
@@ -215,10 +234,20 @@ export default async function ShowcasesPage({ searchParams }: Props) {
           </span>
         </summary>
         <p className="m-0">
-          Make the page from your own account first, with the creator’s handle
-          as its address, and don’t publish it. It ends {SHOWCASE_DAYS} days
+          Type the creator’s handle as the address. If there’s no page there
+          yet, a new one is made in your account; if you made one already and
+          never published it, that one is used. It ends {SHOWCASE_DAYS} days
           from now if nobody claims it.
         </p>
+        {refused ? (
+          <div
+            role="alert"
+            data-make-refused={refused}
+            className="border-lv-danger-border bg-lv-danger/10 text-lv-danger flex flex-col gap-1 rounded-md border p-3 font-semibold"
+          >
+            <p className="m-0">{DONE[refused]}</p>
+          </div>
+        ) : null}
         <form
           id="make-showcase-form"
           action={make}
@@ -244,6 +273,7 @@ export default async function ShowcasesPage({ searchParams }: Props) {
             <input
               id="showcase-account"
               name="account"
+              defaultValue={typedAccount}
               required
               autoComplete="off"
               placeholder="@name"
@@ -261,6 +291,10 @@ export default async function ShowcasesPage({ searchParams }: Props) {
           confirmLabel="Make it a showcase"
         >
           <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+            <li>
+              If there’s no page at that address yet, a new one is made in your
+              account, with the usual starting sections.
+            </li>
             <li>It can’t be published while it’s a showcase.</li>
             <li>Its address on levuche.page shows nothing.</li>
             <li>

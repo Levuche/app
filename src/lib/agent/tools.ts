@@ -41,6 +41,8 @@ export interface AgentContext {
    * out, the showcase story tools use the app's showcases key.
    */
   showcaseStories?: ShowcaseStories;
+  /** A stand-in for fetching a picture by its address, for tests only. */
+  pictureFetch?: typeof fetch;
 }
 
 /** The permissions agents ask for, as set in the Buildbase console. */

@@ -14,11 +14,16 @@ import {
 } from '@buildbase/sdk/mcp';
 import { buildbase } from '../buildbase-config.ts';
 import { stripPictureData } from '../pictures.ts';
+import { permanentShowcaseByHandle } from '../showcase-store.ts';
 import {
   checkPicture,
   DEVICES,
+  FACT_LIMITS,
+  fetchPicture,
   LIMITS,
+  pageHandleOf,
   readImageSizes,
+  readStory,
   RELATIONSHIPS,
   type ShowcaseStories,
   showcaseStories,
@@ -86,7 +91,7 @@ const addressOf = (slug: unknown) => `${websiteUrl}/showcases/${String(slug)}`;
 
 const summaryOf = (story: StoredStory) => ({
   slug: story.data.slug,
-  title: story.data.title,
+  title: readStory(story.data).title,
   status: story.data.status === 'published' ? 'published' : 'draft',
   relationship: story.data.relationship,
   published_at: story.data.published_at || null,
@@ -94,30 +99,14 @@ const summaryOf = (story: StoredStory) => ({
   address: addressOf(story.data.slug),
 });
 
-/** A stored story as the agent reads it: lists as lists. */
+/** A stored story as the agent reads it: text as written, lists as lists. */
 function storyOf(story: StoredStory) {
   const { data } = story;
-  let screenshots: unknown = [];
-  try {
-    screenshots = JSON.parse(String(data.screenshots || '[]'));
-  } catch {
-    screenshots = [];
-  }
-  const words = (value: unknown) =>
-    String(value ?? '')
-      .split(',')
-      .map((one) => one.trim())
-      .filter(Boolean);
   return {
     ...summaryOf(story),
-    summary: data.summary,
-    brand_name: data.brand_name,
+    ...readStory(data),
     brand_url: data.brand_url,
     cover_image: data.cover_image,
-    screenshots,
-    tools_used: words(data.tools_used),
-    tags: words(data.tags),
-    body: data.body,
   };
 }
 
@@ -186,14 +175,21 @@ export const uploadShowcasePicture = defineMcpTool<never, AgentContext>({
   name: 'upload_showcase_picture',
   title: 'Upload a picture for a showcase story (showcase publishers only)',
   description:
-    'Showcase publishers only. Keeps a JPEG, PNG or WebP picture (at most 5 MB, sent as base64) as a public file for levuche.com/showcases, with camera and location data taken out. Use the answer’s address as cover_image, a screenshot’s src, or a picture in the body.',
+    'Showcase publishers only. Keeps a JPEG, PNG or WebP picture (at most 5 MB) as a public file for levuche.com/showcases, with camera and location data taken out. Send url, a public https address the app fetches itself (best for screenshots), or data, the file as base64 (only for small pictures: an agent writes every character). Use the answer’s address as cover_image, a screenshot’s src, or a picture in the body.',
   inputSchema: {
     type: 'object',
     properties: {
       data: {
         type: 'string',
-        description: 'The picture’s file, as base64.',
+        description:
+          'The picture’s file, as base64. For anything past a few KB, send url instead.',
         maxLength: 7_100_000,
+      },
+      url: {
+        type: 'string',
+        description:
+          'A public https address of the picture, which the app fetches (instead of data).',
+        maxLength: 2000,
       },
       name: {
         type: 'string',
@@ -201,19 +197,35 @@ export const uploadShowcasePicture = defineMcpTool<never, AgentContext>({
         maxLength: 120,
       },
     },
-    required: ['data', 'name'],
+    required: ['name'],
     additionalProperties: false,
   },
-  annotations: { readOnlyHint: false, openWorldHint: false },
+  annotations: { readOnlyHint: false, openWorldHint: true },
   requiredScopes: [SCOPES.edit],
   async execute(input, ctx) {
     await publisherOnly(ctx);
-    const { data, name } = inputOf(input, ['data', 'name']);
-    const bytes = pictureBytes(String(data ?? ''));
-    if (!bytes)
-      throw new McpToolError('data is the picture’s file as base64.', {
-        code: 'invalid_arguments',
-      });
+    const { data, url, name } = inputOf(input, ['data', 'url', 'name']);
+    if ((data === undefined) === (url === undefined))
+      throw new McpToolError(
+        'Send the picture as url (a public https address) or as data (base64), one of them.',
+        { code: 'invalid_arguments' }
+      );
+    let bytes: Uint8Array | null;
+    if (url !== undefined) {
+      const fetched = await fetchPicture(
+        String(url),
+        ctx.custom.pictureFetch ?? fetch
+      );
+      if (!fetched.ok)
+        throw new McpToolError(fetched.error, { code: 'invalid_arguments' });
+      bytes = fetched.bytes;
+    } else {
+      bytes = pictureBytes(String(data ?? ''));
+      if (!bytes)
+        throw new McpToolError('data is the picture’s file as base64.', {
+          code: 'invalid_arguments',
+        });
+    }
     const checked = checkPicture(bytes);
     if (!checked.ok)
       throw new McpToolError(checked.error, { code: 'invalid_arguments' });
@@ -276,6 +288,11 @@ const STORY_KEYS = [
   'status',
   'published_at',
   'order',
+  'niche',
+  'use_case',
+  'style',
+  'live_url',
+  'made_with',
 ] as const;
 
 export const saveShowcaseStory = defineMcpTool<never, AgentContext>({
@@ -320,6 +337,35 @@ export const saveShowcaseStory = defineMcpTool<never, AgentContext>({
         type: ['integer', 'null'],
         description: 'Manual order, lowest first; null for none.',
       },
+      niche: {
+        type: 'string',
+        maxLength: FACT_LIMITS.word,
+        description:
+          'Who the page is for, such as bakery or fitness coach. levuche.com filters by it.',
+      },
+      use_case: {
+        type: 'string',
+        maxLength: FACT_LIMITS.word,
+        description:
+          'What the page is for, such as link in bio, portfolio or launch page. levuche.com filters by it.',
+      },
+      style: {
+        type: 'string',
+        maxLength: FACT_LIMITS.word,
+        description: 'Its look in a few words, such as dark minimal.',
+      },
+      live_url: {
+        type: 'string',
+        description:
+          'The live example: a PERMANENT showcase page’s own address (make_showcase with permanent), such as https://maya.levuche.page. Never a share, preview or claim link, and never a page made for a real customer to claim.',
+      },
+      made_with: {
+        type: 'array',
+        items: { type: 'string', maxLength: FACT_LIMITS.madeWithItem },
+        maxItems: FACT_LIMITS.madeWith,
+        description:
+          'The sections and prompts the page was made with, one per item.',
+      },
     },
     required: ['slug'],
     additionalProperties: false,
@@ -331,7 +377,20 @@ export const saveShowcaseStory = defineMcpTool<never, AgentContext>({
     const story = inputOf(input, STORY_KEYS) as unknown as StoryInput;
     const store = stories(ctx);
     const existing = await asked(() => store.find(String(story.slug ?? '')));
-    const record = storyRecord(story, !existing);
+    const record = storyRecord(story, !existing, existing?.data ?? null);
+    // The live example is a permanent showcase, never a page someone can
+    // claim (owner policy, app#739, app#741).
+    const handle = story.live_url ? pageHandleOf(String(story.live_url)) : null;
+    if (
+      record.ok &&
+      handle &&
+      ctx.custom.db &&
+      !(await permanentShowcaseByHandle(ctx.custom.db, handle))
+    )
+      throw new McpToolError(
+        `live_url: ${handle} isn’t a permanent showcase. Make it one first with make_showcase and permanent: true; a page made for a customer to claim is never a live example.`,
+        { code: 'invalid_arguments' }
+      );
     if (!record.ok)
       throw new McpToolError(record.problems.join(' '), {
         code: 'invalid_arguments',

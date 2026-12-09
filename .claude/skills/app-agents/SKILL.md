@@ -54,7 +54,16 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   `delete_showcase_story` is the one tool that deletes for good (the
   owner asked for delete, 9 Dec 2026): it needs `confirm: true` and says
   to save as a draft to take a story off the site. Tests pass a stand-in
-  through `custom.showcaseStories`. A
+  through `custom.showcaseStories` (and `custom.pictureFetch`).
+  **Buildbase sanitises any collection text value holding a `<`** (drops
+  unknown tags such as every MDX component, escapes `& < >`); a value
+  without `<` is kept. So story text is stored with `encodeText` and read
+  with `decodeText`/`readStory` (app#737); the stand-in in
+  `showcase-story-tools.test.ts` sanitises like Buildbase, so keep it.
+  Story facts (niche, use_case, style, live_url, made_with) are an MDX
+  comment on the body's first line, not collection fields; `live_url`
+  must be a permanent showcase (owner policy: claimable pages are never
+  showcases). A
   new basis key needs words in `BASIS_WORDS` (`confirm.ts`) and an outcome
   needs words in `outcomeWords` on the confirm page.
 - **The team is Buildbase's, reached as the creator.** Team tools use
@@ -134,6 +143,9 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   was not granted..."). Declared
   `requiredScopes` are checked by the kit before `execute`, so that text
   doesn't pass through `formatToolError`.
+  claude.ai's connector doesn't follow the step-up: reconnecting asks for
+  the first sign-in's scopes again, so `sites:live`, `sites:manage` and
+  the other group scopes are never granted there (9 Dec 2026, app#742).
   `siteAccess` gives `paid`, and `{ allowDeleted: true }` for restore.
 - **Each tool names its permission** in `requiredScopes` (`SCOPES` in
   `tools.ts`): `sites:read` to read, `sites:edit` to change a draft. A new

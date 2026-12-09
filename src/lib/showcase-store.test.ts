@@ -524,3 +524,65 @@ test('the team sees its own pages that could be showcases', async () => {
   await store.publish(site.id, 'u1', null);
   assert.deepEqual(await listed(), []);
 });
+
+test('a showcase someone holds at the checkout is never made permanent (app#739)', async () => {
+  const { site } = await page('ws-hold', 'holdme');
+  const start = new Date();
+  await makeShowcase(db, {
+    siteId: site.id,
+    account: maya,
+    by: 'staff1',
+    now: start,
+  });
+  const claim = await startClaim(
+    db,
+    {
+      siteId: site.id,
+      userId: 'creator9',
+      workspaceId: 'ws-creator9',
+      fromWorkspaceId: 'ws-hold',
+    },
+    start
+  );
+  assert.ok(claim);
+  const in5 = new Date(start.getTime() + 5 * 60_000);
+  assert.equal(
+    await setShowcasePermanent(db, site.id, true, in5),
+    'claim-paying'
+  );
+  assert.equal(
+    (
+      await claimableShowcase(
+        db,
+        (await shareShowcase(db, site.id, 'staff1', in5))!.token,
+        in5
+      )
+    )?.permanent,
+    false
+  );
+  // Once the hold has run out, the team may keep it.
+  const later = new Date(start.getTime() + 2 * 60 * 60_000);
+  assert.equal(
+    await setShowcasePermanent(db, site.id, true, later),
+    'permanent'
+  );
+  // A claimed page isn't a showcase any more, so it can't be made permanent.
+  const other = await page('ws-claimed', 'claimedone');
+  await makeShowcase(db, {
+    siteId: other.site.id,
+    account: { platform: 'instagram', handle: 'claimed.one' },
+    by: 'staff1',
+  });
+  const paid = await startClaim(db, {
+    siteId: other.site.id,
+    userId: 'creator8',
+    workspaceId: 'ws-creator8',
+    fromWorkspaceId: 'ws-claimed',
+  });
+  assert.ok(paid);
+  assert.equal(await finishClaim(db, paid), 'claimed');
+  assert.equal(
+    await setShowcasePermanent(db, other.site.id, true),
+    'not-changed'
+  );
+});
