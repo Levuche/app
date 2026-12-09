@@ -707,12 +707,18 @@ they claim it. Rules in `src/lib/showcase.ts`, data in
 `0028_showcase_claims.sql`), claims in `src/lib/claims.ts`, the team's
 screen at `/staff/showcases`.
 
-- **Made by the team only.** A team member makes the page from their own
-  account as usual, with the creator's handle as its address, and doesn't
-  publish it. On `/staff/showcases` they give the page's address and the
-  creator's Instagram account (`@name` or the profile link) and press
-  **Make it a showcase**. Only a page that has never been published can be
-  one. It ends 30 days later (#569 takes it down then).
+- **Made by the team only.** On `/staff/showcases` a team member gives
+  the creator's handle as the page's address and the creator's Instagram
+  account (`@name` or the profile link) and presses **Make it a
+  showcase**. If no page has that address, a new one is made in their own
+  account with the usual starting sections, named after the address
+  (owner, 9 Dec 2026: no trip to Make a page first; `newPageFor` in
+  `staff/showcases/actions.ts`, result `made-new`). A page they made
+  already is used as it is. Only a page that has never been published can
+  be one. A refusal (address taken by a paused or deleted page, bad
+  address, Buildbase refusing the new workspace, a published page) shows
+  in the form beside what was typed (`[data-make-refused]`), not only in
+  the line at the top. It ends 30 days later (#569 takes it down then).
 - **Never public before the claim.** It can't be published (the Publish
   action, `siteStore.publish` in SQL and agents' `publish_site` all
   refuse), its private preview link is turned off and can't come back

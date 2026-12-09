@@ -3,6 +3,9 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { siteIdByHandle } from '@/lib/selling/switches';
+import { siteStore } from '@/lib/db';
+import { siteStart } from '@/lib/example-start';
+import { handleProblem } from '@/lib/handle';
 import { readShowcaseFor } from '@/lib/showcase';
 import { bb } from '@/lib/buildbase';
 import {
@@ -59,16 +62,57 @@ async function requireConfirmed(form: FormData) {
 /** Makes a page that has never been published a showcase for an account. */
 export async function make(form: FormData) {
   const user = await requireStaff();
-  const account = readShowcaseFor(form.get('account'));
-  if (!account) done('no-account');
   const handle = String(form.get('handle') ?? '')
     .trim()
+    .replace(/^@/, '')
     .toLowerCase();
-  if (!confirmed(form, handle)) done('not-confirmed');
+  const typed = String(form.get('account') ?? '').trim();
+  // A refusal keeps what was typed and opens the form on it, with the
+  // reason beside the fields (9 Dec 2026: "nothing happens" when the page
+  // didn't exist yet).
+  function refuse(result: string): never {
+    revalidatePath('/staff/showcases');
+    const kept = new URLSearchParams({ done: result, handle, account: typed });
+    redirect(`/staff/showcases?${kept}#make`);
+  }
+  const account = readShowcaseFor(form.get('account'));
+  if (!account) refuse('no-account');
+  if (!confirmed(form, handle)) refuse('not-confirmed');
   const db = await database();
-  const siteId = await siteIdByHandle(db, handle);
-  if (!siteId) done('no-page');
-  done(await makeShowcase(db, { siteId, account, by: user.id }));
+  const found = await siteIdByHandle(db, handle);
+  const siteId = found ?? (await newPageFor(handle, refuse));
+  const result = await makeShowcase(db, { siteId, account, by: user.id });
+  if (result !== 'made') refuse(result);
+  done(found ? 'made' : 'made-new');
+}
+
+/**
+ * A new page at the address, in the team member's own account, with the
+ * usual starting sections, when there's no page there yet (owner, 9 Dec
+ * 2026: making a showcase shouldn't need a trip to Make a page first).
+ * Its name is the address; the team renames it in the editor.
+ */
+async function newPageFor(
+  handle: string,
+  refuse: (result: string) => never
+): Promise<string> {
+  if (handleProblem(handle)) refuse('bad-handle');
+  let workspaceId: string;
+  try {
+    workspaceId = (await bb.workspace.create({ name: handle }))._id;
+  } catch {
+    refuse('not-made');
+  }
+  const store = siteStore(await database(), { workspaceId });
+  const site = await store
+    .create(handle, siteStart(handle).blocks)
+    .catch(() => null);
+  if (!site) {
+    // Taken after all (a paused or deleted page keeps its address).
+    await bb.workspace.delete(workspaceId).catch(() => undefined);
+    refuse('no-page');
+  }
+  return site.id;
 }
 
 /** Turns a showcase back into an ordinary page; its links stop at once. */
