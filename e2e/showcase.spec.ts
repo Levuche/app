@@ -401,12 +401,12 @@ test('anyone with the link can remove the page for good', async ({
   const { handle, url } = await shareShowcase(page);
   const visitor = await (await browser.newContext(device())).newPage();
   await visitor.goto(url);
-  await visitor.locator('[data-showcase-banner] summary').click();
-  await visitor.getByRole('button', { name: 'Remove this page' }).click();
-  await expect(visitor).toHaveURL(/\/showcase\/removed$/);
+  await removeFrom(visitor);
   await expect(visitor.getByRole('heading', { level: 1 })).toHaveText(
     'This page is gone'
   );
+  // Not signed in as the team: no Undo.
+  await expect(visitor.locator('[data-showcase-undo]')).toHaveCount(0);
   await expectNoA11yViolations(visitor);
   expect((await visitor.goto(url))?.status()).toBe(404);
   // The team's table shows it removed, and it can't be shared again.
@@ -416,6 +416,146 @@ test('anyone with the link can remove the page for good', async ({
   await expect(removed.getByRole('button', { name: /new link/ })).toHaveCount(
     0
   );
+});
+
+/**
+ * Remove from a share link's panel: it asks first, and nothing is
+ * recorded until "Yes, remove it" (owner, 9 Dec 2026).
+ */
+async function removeFrom(page: Page) {
+  const url = page.url();
+  await page.locator('[data-showcase-banner] summary').click();
+  await page.getByRole('link', { name: 'Remove this page' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Remove this page for good?'
+  );
+  await expect(
+    page.getByText('The creator won’t be shown it again.')
+  ).toBeVisible();
+  // Keep it: nothing happened, the link still works.
+  await page.getByRole('link', { name: 'Keep it' }).click();
+  await expect(page).toHaveURL(url);
+  await expect(page.locator('[data-showcase-banner]')).toBeAttached();
+  await page.locator('[data-showcase-banner] summary').click();
+  await page.getByRole('link', { name: 'Remove this page' }).click();
+  await page.getByRole('button', { name: 'Yes, remove it' }).click();
+  await expect(page).toHaveURL(/\/showcase\/removed$/);
+}
+
+/** The team's table, on the row of one removed showcase. */
+async function removedRow(page: Page, handle: string) {
+  await page.goto(`${APP}/staff/showcases?state=removed&q=${handle}`);
+  const row = page.locator(`[data-showcase="${handle}"]`);
+  await expect(row).toHaveAttribute('data-state', 'removed');
+  return row;
+}
+
+/** Fills a restore or override sheet: the address, then a reason. */
+async function restoreWith(
+  page: Page,
+  open: Locator,
+  handle: string,
+  reason: string
+) {
+  await open.click();
+  const sheet = page.locator('dialog[open]');
+  await sheet.locator('[data-confirm-input]').fill(handle);
+  await expect(sheet.locator('[data-confirm-button]')).toHaveCount(0);
+  await sheet.locator('[data-confirm-reason]').fill(reason);
+  await sheet.locator('[data-confirm-button]').click();
+}
+
+test('a team member who removes their own link by mistake can undo it for 10 minutes', async ({
+  page,
+}) => {
+  const { url } = await shareShowcase(page);
+  // Still signed in as the team member, checking their own link.
+  await page.goto(url);
+  await removeFrom(page);
+  const undo = page.locator('[data-showcase-undo]');
+  await expect(undo).toContainText('undo this for 10 minutes');
+  await expectNoA11yViolations(page);
+  expect((await page.request.get(url)).status()).toBe(404);
+  await undo.getByRole('button', { name: 'Undo' }).click();
+  // Back as a showcase, on a new link that works.
+  await expect(page).toHaveURL(/\/showcase\/[0-9a-z]{64}$/);
+  expect(page.url()).not.toBe(url);
+  await expect(page.locator('[data-showcase-banner]')).toBeAttached();
+  // Undo is used up.
+  await page.goto(`${APP}/showcase/removed`);
+  await expect(page.locator('[data-showcase-undo]')).toHaveCount(0);
+});
+
+test('a team member’s removal is restored later from the team’s screen, and logged', async ({
+  page,
+}) => {
+  const { handle, url } = await shareShowcase(page);
+  await page.goto(url);
+  await removeFrom(page);
+  // Another team member (not an admin) restores it.
+  await signInAs(page, `e2e-domain-ok-${randomUUID()}`);
+  const row = await removedRow(page, handle);
+  await expect(row.locator('[data-removed-by]')).toHaveText('By a team member');
+  await restoreWith(
+    page,
+    row.getByRole('button', { name: 'Restore' }),
+    handle,
+    'Pressed Remove while checking the link'
+  );
+  const field = row.locator('[data-share-link]');
+  await expect(field).toHaveValue(/\/showcase\/[0-9a-z]{64}$/);
+  const link = await field.inputValue();
+  expect((await page.request.get(link)).status()).toBe(200);
+  await page.goto(`${APP}/staff/showcases?q=${handle}`);
+  await expect(page.locator(`[data-showcase="${handle}"]`)).not.toHaveAttribute(
+    'data-state',
+    'removed'
+  );
+  const log = page.locator('[data-takedown-log]');
+  await log.locator('> summary').click();
+  await expect(
+    log.locator('[data-log-action="restore"]').filter({ hasText: handle })
+  ).toContainText('Pressed Remove while checking the link');
+  await expectNoA11yViolations(page);
+});
+
+test('a removal by someone not signed in can’t be restored: only an admin overrides it', async ({
+  page,
+  browser,
+}) => {
+  const { handle, url } = await shareShowcase(page);
+  const visitor = await (await browser.newContext(device())).newPage();
+  await visitor.goto(url);
+  await removeFrom(visitor);
+
+  // A team member who isn't an admin: no Restore, no Override.
+  await signInAs(page, `e2e-domain-ok-${randomUUID()}`);
+  let row = await removedRow(page, handle);
+  await expect(row.locator('[data-removed-by]')).toHaveText('Not by the team');
+  await expect(row.getByRole('button', { name: 'Restore' })).toHaveCount(0);
+  await expect(
+    row.getByRole('button', { name: 'Override removal' })
+  ).toHaveCount(0);
+  await expect(row).toContainText('It can’t be restored.');
+
+  // An admin overrides it with a written reason.
+  await signInAs(page, STAFF);
+  row = await removedRow(page, handle);
+  await restoreWith(
+    page,
+    row.getByRole('button', { name: 'Override removal' }),
+    handle,
+    'The creator wrote to us asking to see the page again'
+  );
+  const field = row.locator('[data-share-link]');
+  await expect(field).toHaveValue(/\/showcase\/[0-9a-z]{64}$/);
+  expect((await page.request.get(await field.inputValue())).status()).toBe(200);
+  await page.goto(`${APP}/staff/showcases`);
+  const log = page.locator('[data-takedown-log]');
+  await log.locator('> summary').click();
+  await expect(
+    log.locator('[data-log-action="override"]').filter({ hasText: handle })
+  ).toContainText('The creator wrote to us');
 });
 
 test('an unknown or ended share link is not found', async ({ page }) => {

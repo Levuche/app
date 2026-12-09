@@ -80,3 +80,20 @@ export function isShowcasePublisher(
     return wildcard ? wildcard[1] === domain : entry === email;
   });
 }
+
+/**
+ * A Levuche admin (owner, 9 Dec 2026): someone on the team (isStaff) whose
+ * Buildbase user id is also in the Worker's STAFF_ADMIN_IDS setting
+ * (comma-separated, set by the owner with `wrangler secret put`,
+ * docs/DEPLOY.md). Ids only: an email or domain never makes an admin. With
+ * the setting unset, nobody is an admin. Only an admin may override a
+ * showcase removal made by someone who wasn't a signed-in team member
+ * (showcase-takedowns.ts), which may have been the creator.
+ */
+export function isStaffAdmin(
+  user: StaffCandidate,
+  settings: { ids?: string; domains?: string; admins?: string } = {}
+): boolean {
+  if (!isStaff(user, settings)) return false;
+  return list(settings.admins ?? process.env.STAFF_ADMIN_IDS).includes(user.id);
+}

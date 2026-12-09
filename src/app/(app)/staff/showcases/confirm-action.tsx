@@ -30,6 +30,7 @@ export function ConfirmAction({
   action,
   formId,
   fields = {},
+  reason,
   children,
 }: {
   label: string;
@@ -42,13 +43,23 @@ export function ConfirmAction({
   action?: (form: FormData) => void | Promise<void>;
   formId?: string;
   fields?: Record<string, string>;
+  /**
+   * A written reason the action needs (restore and override, owner, 9 Dec
+   * 2026): a box sent as `reason`, and the button shows only once it holds
+   * at least `min` characters. The server checks it again.
+   */
+  reason?: { label: string; min: number; hint?: string };
   children: ReactNode;
 }) {
   const id = useId().replace(/:/g, '');
   const sheet = useRef<HTMLDialogElement>(null);
   const [asked, setAsked] = useState(phrase ?? '');
   const [typed, setTyped] = useState('');
-  const matches = asked !== '' && typed.trim().toLowerCase() === asked;
+  const [why, setWhy] = useState('');
+  const matches =
+    asked !== '' &&
+    typed.trim().toLowerCase() === asked &&
+    (!reason || why.trim().length >= reason.min);
 
   function open() {
     let wanted = phrase ?? '';
@@ -62,11 +73,41 @@ export function ConfirmAction({
     if (!wanted) return;
     setAsked(wanted);
     setTyped('');
+    setWhy('');
     sheet.current?.showModal();
   }
 
   const confirm = (
     <>
+      {reason ? (
+        <div className="flex flex-col gap-2">
+          <label htmlFor={`${id}-reason`} className="font-semibold">
+            {reason.label}
+          </label>
+          {reason.hint ? (
+            <span
+              id={`${id}-reason-hint`}
+              className="text-lv-text-2 text-small"
+            >
+              {reason.hint}
+            </span>
+          ) : null}
+          <textarea
+            id={`${id}-reason`}
+            name="reason"
+            form={formId}
+            value={why}
+            onChange={(event) => setWhy(event.target.value)}
+            required
+            minLength={reason.min}
+            maxLength={500}
+            rows={3}
+            aria-describedby={reason.hint ? `${id}-reason-hint` : undefined}
+            data-confirm-reason
+            className="border-lv-field-border bg-lv-bg text-lv-text rounded-tile border-2 p-3 font-[inherit]"
+          />
+        </div>
+      ) : null}
       <div className="flex flex-col gap-2">
         <label htmlFor={`${id}-confirm`} className="font-semibold">
           Type <span className="font-mono break-all">{asked}</span> to confirm

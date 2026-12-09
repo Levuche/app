@@ -36,8 +36,11 @@ import {
 import { bb } from '@/lib/buildbase';
 import { database } from '@/lib/sites';
 import { requireStaff } from '@/lib/staff-session';
+import { isStaffAdmin } from '@/lib/staff';
+import { takedownLog, type TakedownLogRow } from '@/lib/showcase-takedowns';
 import { deleteEmptyWorkspace, end, make, permanent } from './actions';
 import { ConfirmAction } from './confirm-action';
+import { RestoreButton } from './restore-button';
 import { ShareButton } from './share-button';
 
 export const metadata: Metadata = { title: 'Showcase pages' };
@@ -157,7 +160,9 @@ const inFilter = (row: Listed, key: string) =>
  * src/components/data-table). "Not found" for anyone who isn't on the team.
  */
 export default async function ShowcasesPage({ searchParams }: Props) {
-  await requireStaff();
+  const user = await requireStaff();
+  // Only an admin may override a removal that may be the creator's.
+  const admin = isStaffAdmin(user);
   const params = await searchParams;
   const done = typeof params.done === 'string' ? params.done : undefined;
   const query = readTableQuery(params);
@@ -168,6 +173,7 @@ export default async function ShowcasesPage({ searchParams }: Props) {
     ...row,
     state: showcaseState(row, at),
   }));
+  const log = await takedownLog(db, 50);
   // The team member's own pages that could be showcases but aren't yet,
   // so a page made for one shows here before it's made one.
   const workspaces = await bb.workspace.list().catch(() => []);
@@ -423,6 +429,7 @@ export default async function ShowcasesPage({ searchParams }: Props) {
                 <ShowcaseRowView
                   key={`${row.siteId}-${row.claim?.id ?? ''}`}
                   row={row}
+                  admin={admin}
                 />
               ))
             )}
@@ -435,11 +442,89 @@ export default async function ShowcasesPage({ searchParams }: Props) {
           noun="showcases"
         />
       </section>
+
+      <TakedownLog rows={log} />
     </main>
   );
 }
 
-function ShowcaseRowView({ row }: { row: Listed }) {
+const ACTION_NAMES: Record<TakedownLogRow['action'], string> = {
+  remove: 'Removed',
+  undo: 'Undone',
+  restore: 'Restored',
+  override: 'Overridden by an admin',
+};
+
+/**
+ * Every removal from a share link, undo, restore and admin override, newest
+ * first (owner, 9 Dec 2026): who, when, the page and why. Folded, as the
+ * team opens it only to check.
+ */
+function TakedownLog({ rows }: { rows: TakedownLogRow[] }) {
+  return (
+    <details className={cn(card, 'group/log')} data-takedown-log>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+        <h2 className="text-lead m-0 font-bold">
+          Removals and restores ({rows.length})
+        </h2>
+        <span
+          className={buttonClasses('outline', 'pointer-events-none')}
+          aria-hidden="true"
+        >
+          <span className="group-open/log:hidden">Show</span>
+          <span className="hidden group-open/log:inline">Hide</span>
+        </span>
+      </summary>
+      <Table label="Removals and restores">
+        <TableCaption>Removals and restores, newest first</TableCaption>
+        <TableHeader>
+          <tr>
+            <TableHead>When</TableHead>
+            <TableHead>What</TableHead>
+            <TableHead>Page</TableHead>
+            <TableHead>Who</TableHead>
+            <TableHead>Why</TableHead>
+          </tr>
+        </TableHeader>
+        <TableBody>
+          {rows.length === 0 ? (
+            <TableEmpty colSpan={5}>Nothing removed yet.</TableEmpty>
+          ) : (
+            rows.map((row) => (
+              <TableRow key={row.id} data-log-action={row.action}>
+                <TableCell className="whitespace-nowrap">
+                  <LocalTime iso={row.at} />
+                </TableCell>
+                <TableCell className="whitespace-nowrap">
+                  {ACTION_NAMES[row.action]}
+                </TableCell>
+                <TableCell className="break-all">
+                  {row.handle ? siteAddress(row.handle) : row.siteId}
+                  <br />
+                  <span className="text-lv-text-2 text-small">
+                    {row.account}
+                  </span>
+                </TableCell>
+                <TableCell className="text-small max-w-40 break-all">
+                  {row.byTeam
+                    ? `Team member ${row.userId ?? ''}`
+                    : row.userId
+                      ? `Signed in, not the team: ${row.userId}`
+                      : 'Not signed in'}
+                </TableCell>
+                <TableCell className="text-small max-w-72">
+                  {row.reason ?? <span className="text-lv-text-2">–</span>}
+                </TableCell>
+              </TableRow>
+            ))
+          )}
+        </TableBody>
+      </Table>
+    </details>
+  );
+}
+
+function ShowcaseRowView({ row, admin }: { row: Listed; admin: boolean }) {
   const { label, tone } = SHOWCASE_STATES[row.state];
   const live =
     row.state === 'shared' ||
@@ -483,6 +568,11 @@ function ShowcaseRowView({ row }: { row: Listed }) {
       <TableCell>
         <div className="flex flex-col items-start gap-1">
           <Pill tone={tone}>{label}</Pill>
+          {row.state === 'removed' ? (
+            <span className="text-small text-lv-text-2" data-removed-by>
+              {row.removedByTeam ? 'By a team member' : 'Not by the team'}
+            </span>
+          ) : null}
           {row.lost > 0 ? <Pill tone="bad">Refund {row.lost}</Pill> : null}
         </div>
       </TableCell>
@@ -597,6 +687,14 @@ function ShowcaseRowView({ row }: { row: Listed }) {
                 </li>
               </ul>
             </ConfirmAction>
+          ) : null}
+          {row.state === 'removed' && row.handle ? (
+            <RestoreButton
+              siteId={row.siteId}
+              handle={row.handle}
+              byTeam={row.removedByTeam === true}
+              admin={admin}
+            />
           ) : null}
           {row.claim && row.handle ? (
             <ConfirmAction

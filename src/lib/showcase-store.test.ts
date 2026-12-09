@@ -65,6 +65,8 @@ after(async () => {
 });
 
 const maya = { platform: 'instagram', handle: 'maya' } as const;
+/** Someone not signed in pressing Remove. */
+const visitor = { userId: null, team: false };
 
 async function page(workspaceId: string, handle: string) {
   const store = siteStore(db, { workspaceId });
@@ -194,9 +196,9 @@ test('“Remove this page” ends it at once, and the account can’t have one a
   await makeShowcase(db, { siteId: site.id, account: sam, by: 'staff1' });
   const link = await shareShowcase(db, site.id, 'staff1');
   assert.ok(link);
-  assert.equal(await removeShowcase(db, link.token), true);
+  assert.ok(await removeShowcase(db, link.token, visitor));
   assert.equal(await showcaseByToken(db, link.token), null);
-  assert.equal(await removeShowcase(db, link.token), false);
+  assert.equal(await removeShowcase(db, link.token, visitor), null);
   assert.equal(await shareShowcase(db, site.id, 'staff1'), null);
   assert.ok(!(await showcases(db)).some((one) => one.handle === 'rmme'));
   const again = await page('ws-rm2', 'rmme2');
@@ -343,7 +345,7 @@ test('a permanent showcase never ends, nor do its links, and nobody claims or re
     ),
     null
   );
-  assert.equal(await removeShowcase(db, old.token, years), false);
+  assert.equal(await removeShowcase(db, old.token, visitor, years), null);
   assert.ok(await showcaseByToken(db, old.token, years));
   const [row] = (await showcaseList(db, years)).filter(
     (one) => one.handle === 'keepme'

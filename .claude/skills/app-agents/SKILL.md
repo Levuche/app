@@ -39,7 +39,11 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   good (like removing a published policy or a short link) or make it
   always ask.
   `set_preview_link` answers with the Publish screen, never the link.
-  The only tool that hands back a link is `share_showcase_link`
+  `restore_showcase` (also team only) hands back a new link too, but only
+  for a removal a signed-in team member made; anyone else's is refused
+  with `forbidden`, and there is deliberately no agent tool for the
+  admin override (screen only, owner, 9 Dec 2026).
+  The only other tool that hands back a link is `share_showcase_link`
   (showcase-tools.ts), and only to the Levuche team (on a permanent
   showcase, set by `make_showcase` with `permanent`, the link never ends
   and is meant for levuche.com/showcases): it checks `isStaff`

@@ -7,12 +7,18 @@
 // too, as on the Showcases screen they made it from their own account.
 import { defineMcpTool, McpToolError } from '@buildbase/sdk/mcp';
 import { siteAddress } from '../handle.ts';
-import { readShowcaseFor, showcaseName, SHARE_HOURS } from '../showcase.ts';
+import {
+  readShowcaseFor,
+  showcaseName,
+  SHARE_HOURS,
+  SHOWCASE_DAYS,
+} from '../showcase.ts';
 import {
   makeShowcase,
   setShowcasePermanent,
   shareShowcase,
 } from '../showcase-store.ts';
+import { restoreShowcase } from '../showcase-takedowns.ts';
 import { appUrl } from '../site.ts';
 import { isStaff } from '../staff.ts';
 import {
@@ -145,4 +151,64 @@ export const shareShowcaseLink = defineMcpTool<never, AgentContext>({
   },
 });
 
-export const showcaseTools = [makeShowcaseTool, shareShowcaseLink];
+const NOT_RESTORED: Record<string, string> = {
+  'not-removed': 'That page isn’t removed now, so there is nothing to restore.',
+  'not-team':
+    'Not restored: someone who wasn’t signed in as the Levuche team removed it, and it may have been the creator. A removal like that stays. Only a Levuche admin can override it, on Showcase pages in the team’s screens, with a written reason.',
+  'reason-needed': 'Give a reason, so the log says why.',
+  'not-now': 'Not restored: the page is paused, deleted or claimed now.',
+};
+
+export const restoreShowcaseTool = defineMcpTool<never, AgentContext>({
+  name: 'restore_showcase',
+  title: 'Restore a removed showcase (Levuche team only)',
+  description: `Levuche team only. Brings back a showcase that a Levuche team member removed from its share link by mistake: it is a showcase again (not permanent) with its old end date, or ${SHOWCASE_DAYS} days from now if that has passed, and you get a new link that works for ${SHARE_HOURS} hours. Refused when the removal came from anyone who wasn’t signed in as the team, since that may have been the creator: those stay removed. The reason is kept in the team’s log.`,
+  inputSchema: {
+    type: 'object',
+    properties: {
+      site_id: siteIdInput,
+      reason: {
+        type: 'string',
+        description: 'Why it’s being restored, for the team’s log.',
+        minLength: 3,
+        maxLength: 500,
+      },
+    },
+    required: ['site_id', 'reason'],
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: false, openWorldHint: false },
+  requiredScopes: [SCOPES.edit],
+  async execute(input, ctx) {
+    const profile = await staffOnly(ctx);
+    const { site_id, reason } = inputOf(input, ['site_id', 'reason']);
+    if (typeof reason !== 'string' || reason.trim().length < 3)
+      throw new McpToolError('Give a reason, so the log says why.', {
+        code: 'invalid_arguments',
+      });
+    const { site } = await openSite(ctx, site_id);
+    const done = await restoreShowcase(ctx.custom.db, {
+      siteId: site.id,
+      by: profile.id,
+      reason,
+    });
+    if (done.result !== 'restored')
+      throw new McpToolError(
+        NOT_RESTORED[done.result] ?? NOT_RESTORED['not-now'],
+        { code: done.result === 'not-team' ? 'forbidden' : 'not_now' }
+      );
+    return {
+      site_id,
+      restored: true,
+      link: `${appUrl}/showcase/${done.token}`,
+      works_until: done.endsAt,
+      send_to: 'Only the account it was made for, by direct message.',
+    };
+  },
+});
+
+export const showcaseTools = [
+  makeShowcaseTool,
+  shareShowcaseLink,
+  restoreShowcaseTool,
+];

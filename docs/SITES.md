@@ -704,7 +704,8 @@ A showcase (#565, plan #564) is a page the Levuche team makes for a creator
 who hasn't signed up, from what they show in public, to show them before
 they claim it. Rules in `src/lib/showcase.ts`, data in
 `src/lib/showcase-store.ts` (migrations `0026_showcases.sql` and
-`0028_showcase_claims.sql`), claims in `src/lib/claims.ts`, the team's
+`0028_showcase_claims.sql`), removals and restores in
+`src/lib/showcase-takedowns.ts` (`0037_showcase_takedowns.sql`), claims in `src/lib/claims.ts`, the team's
 screen at `/staff/showcases`.
 
 - **Made by the team only.** On `/staff/showcases` a team member gives
@@ -818,15 +819,38 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
   claimed and removed ones too (claims keep the account it was made for,
   migration `0030_showcase_claim_history.sql`), with search, a filter per
   state (Not shared now, Link working, At checkout, Claimed, Needs refund,
-  Ended, Paused, Removed by creator) and 20 per page. It's built on the
+  Ended, Paused, Removed) and 20 per page. It's built on the
   app's shared table (`src/components/data-table`).
-- **Removing (#569).** **Remove this page** posts to
-  `/api/showcase/remove`: anyone with a working link may, since the person
-  it was made for must be able to say no. The page comes down at once
-  (`showcase_removed_at`), its links end, it leaves the team's list, and
-  that account can't be made a showcase again. The visitor sees
-  `/showcase/removed`; an ended link that's used to claim sees
-  `/showcase/gone`.
+- **Removing (#569).** **Remove this page** is a link to
+  `/showcase/<token>?remove=1`, which asks "Remove this page for good? The
+  creator won't be shown it again." (owner, 9 Dec 2026); only **Yes, remove
+  it** posts to `/api/showcase/remove` with `confirm=yes`, and a post
+  without it is sent back to the question. Anyone with a working link may
+  remove it, since the person it was made for must be able to say no. The
+  page comes down at once (`showcase_removed_at`), its links end, and that
+  account can't be made a showcase again while the takedown stands. The
+  visitor sees `/showcase/removed`; an ended link that's used to claim
+  sees `/showcase/gone`.
+- **Who removed it, Undo and restore (owner, 9 Dec 2026, migration
+  `0037_showcase_takedowns`).** Each removal is a `showcase_takedowns` row:
+  whether a signed-in team member (`isStaff`) pressed it, their user id if
+  signed in at all, the time, site and account, and the end date before
+  it. A team member's own removal shows **Undo** on `/showcase/removed` for
+  10 minutes (`UNDO_MINUTES`), from the browser that pressed it (token in
+  the httpOnly `lv-showcase-undo` cookie, only its hash stored), and lands
+  on a new share link (`/api/showcase/undo`). Later, anyone on the team
+  restores a team member's removal from the removed row on
+  `/staff/showcases` (**Restore**, with a reason) or with the agent tool
+  `restore_showcase`. A removal by anyone else (signed out, or signed in
+  but not on the team, maybe the creator) is refused; only a Levuche admin
+  (`isStaffAdmin`: on the team and in `STAFF_ADMIN_IDS`) may **Override
+  removal**, on the screen only, with a written reason of 20+ characters.
+  Each brings it back as a showcase, never permanent, with its old end
+  date (or 30 days from then if that passed) and a new 24-hour link
+  (`src/lib/showcase-takedowns.ts`). Every removal, undo, restore and
+  override is in `showcase_takedown_log`, listed under **Removals and
+  restores** on `/staff/showcases`. Removals from before 0037 were
+  backfilled as not the team's, so they stay protected.
 - **The two forms** are plain posts that work without a script. The SDK's
   `refuseCrossSiteAuthPost` takes only JSON, so they use
   `refuseCrossSiteFormPost` (`src/lib/same-origin.ts`): Sec-Fetch-Site must

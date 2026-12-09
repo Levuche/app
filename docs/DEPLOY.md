@@ -208,6 +208,17 @@ npx wrangler secret put STAFF_EMAIL_DOMAINS --env dev
 npx wrangler secret put STAFF_EMAIL_DOMAINS
 ```
 
+Levuche admins (owner, 9 Dec 2026): Buildbase user ids, separated by
+commas, of team members who may override a showcase removal made by
+someone who wasn't signed in as the team (`isStaffAdmin`,
+`src/lib/staff.ts`). Ids only: an email or domain never makes an admin.
+Each must be on the team too. Unset, nobody can override:
+
+```sh
+npx wrangler secret put STAFF_ADMIN_IDS --env dev
+npx wrangler secret put STAFF_ADMIN_IDS
+```
+
 Showcase publishers write levuche.com's showcase stories through the
 agent tools (docs/AGENTS.md). Two settings, kept out of the repo:
 
