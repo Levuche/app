@@ -163,7 +163,7 @@ never reads the dashboard's cookie.
 | `share_showcase_link`     | `sites:edit`    | Levuche team only: a 24-hour share link to a showcase, to send by direct message; on a permanent one, a link that never ends, for levuche.com/showcases                                          |
 | `list_showcase_stories`   | `sites:read`    | Showcase publishers only: the case studies on levuche.com/showcases, drafts included                                                                                                             |
 | `get_showcase_story`      | `sites:read`    | Showcase publishers only: every field of one case study, by slug                                                                                                                                 |
-| `upload_showcase_picture` | `sites:edit`    | Showcase publishers only: keeps a picture as a public file for a case study, camera and location data taken out                                                                                  |
+| `upload_showcase_picture` | `sites:edit`    | Showcase publishers only: keeps a picture (by public address or base64) as a public file for a case study, camera and location data taken out                                                    |
 | `save_showcase_story`     | `sites:edit`    | Showcase publishers only: adds a case study (a draft unless told) or changes the fields sent                                                                                                     |
 | `delete_showcase_story`   | `sites:edit`    | Showcase publishers only: deletes a case study for good, with confirm: true                                                                                                                      |
 
@@ -532,10 +532,36 @@ with that slug; it refuses, with every problem at once, pictures that
 aren't from `upload_showcase_picture`, a screenshot without alt text, and
 Levuche share, showcase, preview or claim links. It writes each picture's
 width and height into `image_sizes` from the file itself.
-`upload_showcase_picture` takes the camera and location data out first.
+`upload_showcase_picture` takes the picture as `url` (a public https
+address the app fetches itself: no private networks, 5 MB at most) or as
+base64 `data` (small pictures only, since the agent writes every
+character), takes the camera and location data out, and waits about 30
+seconds for Buildbase's `complete` while it answers 409 ("being
+finalized") before saying so.
 `delete_showcase_story` needs `confirm: true` and deletes for good, so
 saving as a draft is the way to take one off the site. Without the key
-every tool answers `not_now`. `create_site`
+every tool answers `not_now`.
+
+Story text is stored encoded (app#737, app#738): Buildbase's collection
+API sanitises any text value holding a `<`, which removed every MDX
+component and escaped `&`, `<` and `>`. So `&`, `<` and `>` are stored as
+`&amp;`, `&lt;` and `&gt;` in every text field (the value then never holds
+a `<`), and read back with `decodeText`; levuche.com decodes the same way.
+`niche`, `use_case`, `style`, `live_url` and `made_with` (app#741) ride on
+the body as one MDX comment on its first line, `{/* levuche-story: {...}
+*/}`, so the collection needs no new version. `live_url` must be a
+permanent showcase's own address (`permanentShowcaseByHandle`): a page
+made for a customer to claim is never a live example.
+
+Scopes from claude.ai (app#742): the first sign-in asks for `sites:read`
+and `sites:edit` only. A tool needing more (`create_short_link`:
+`sites:live`, `create_site`: `sites:manage`) answers the 403
+`insufficient_scope` step-up naming every scope the token should have.
+claude.ai's connector doesn't act on it: it shows "This connector requires
+additional permissions… reconnect", and reconnecting asks for the first
+sign-in's scopes again, so those tools stay refused there (seen 9 Dec
+2026; `publish_site` needs only `sites:read` and works). Use the app, or an
+agent app that follows the step-up, for them. `create_site`
 makes the Buildbase workspace as the creator (`actor.workspace.create`) and
 removes it again if the page can't be made, as the New page screen does. The team group
 (`src/lib/agent/team-actions.ts`) uses Buildbase's own team calls as the

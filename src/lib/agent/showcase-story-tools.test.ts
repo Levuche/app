@@ -9,8 +9,14 @@ import type { ScopedActions } from '@buildbase/sdk';
 import { McpToolError } from '@buildbase/sdk/mcp';
 import {
   bodyProblems,
+  COMPLETE_WAITS,
+  decodeText,
+  encodeText,
   expiringLevucheLink,
+  fetchPicture,
+  pageHandleOf,
   showcaseStories,
+  splitBody,
   storyRecord,
 } from '../showcase-stories.ts';
 import {
@@ -64,8 +70,25 @@ function png() {
   ]);
 }
 
+/**
+ * What Buildbase's collection API does to a text value that holds a `<`
+ * (seen on dev, 9 Dec 2026, app#737/#738): tags it doesn't know go, and
+ * `&`, `<` and `>` are escaped. Without a `<` the value is kept as sent.
+ */
+function sanitise(value: unknown): unknown {
+  if (typeof value !== 'string' || !value.includes('<')) return value;
+  return value
+    .replace(/<\/?[A-Z][^>]*>/g, '')
+    .replace(/&/g, '&amp;')
+    .replace(/<(?!\/?[a-z])/g, '&lt;')
+    .replace(/(?<![a-z"'\/])>/g, '&gt;');
+}
+const sanitised = (data: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(data).map(([k, v]) => [k, sanitise(v)]));
+
 /** A stand-in for Buildbase's organization API and its storage. */
-function fakeBuildbase() {
+function fakeBuildbase(options: { busyCompletes?: number } = {}) {
+  let busy = options.busyCompletes ?? 0;
   const records = new Map<string, Record<string, unknown>>();
   const files = new Map<string, Uint8Array>();
   const calls: string[] = [];
@@ -116,7 +139,7 @@ function fakeBuildbase() {
       const row = {
         _id: `r${++n}`,
         createdAt: new Date(Date.UTC(2026, 11, 9, 0, 0, n)).toISOString(),
-        data: JSON.parse(String(init?.body)),
+        data: sanitised(JSON.parse(String(init?.body))),
       };
       records.set(row._id, row);
       return json({ data: row });
@@ -127,7 +150,7 @@ function fakeBuildbase() {
     if (one && method === 'PATCH') {
       one.data = {
         ...(one.data as object),
-        ...JSON.parse(String(init?.body)),
+        ...sanitised(JSON.parse(String(init?.body))),
       };
       return json({ data: one });
     }
@@ -154,6 +177,13 @@ function fakeBuildbase() {
       });
     }
     const done = /^\/api\/assets\/uploads\/(.+)\/complete$/.exec(u.pathname);
+    if (done && busy > 0) {
+      busy--;
+      return json(
+        { error: true, message: 'This upload is being finalized.' },
+        409
+      );
+    }
     if (done) return json({ data: { bucket: { url: `${STORE}/${done[1]}` } } });
     return json({ error: true, message: 'not found' }, 404);
   }) as typeof fetch;
@@ -166,7 +196,11 @@ const profiles = {
   outsider: { id: 'outsider' },
 };
 
-function ctx(profile: { id: string }, store: ReturnType<typeof fakeBuildbase>) {
+function ctx(
+  profile: { id: string },
+  store: ReturnType<typeof fakeBuildbase>,
+  extra: Record<string, unknown> = {}
+) {
   return {
     bb: {
       users: { getProfile: async () => profile },
@@ -183,7 +217,9 @@ function ctx(profile: { id: string }, store: ReturnType<typeof fakeBuildbase>) {
         serverUrl: SERVER,
         token: 'org:secret',
         fetch: store.fetcher,
+        sleep: async () => {},
       }),
+      ...extra,
     },
   } as never;
 }
@@ -387,4 +423,241 @@ test('without the showcases key the tools say they are not set up', async () => 
 test('the dev pages host counts only exactly or under it', () => {
   assert.ok(expiringLevucheLink('https://maya.sites-dev.levuche.com/share/a'));
   assert.ok(!expiringLevucheLink('https://evilsites-dev.levuche.com/share/a'));
+});
+
+const ALL_EIGHT = (src: string) => `## Round trip
+
+Text with & ampersand, <angle> brackets, a > b and a < b, "quotes" and 'apostrophes'.
+
+<Screenshot src="${src}" alt="Test & picture" device="phone" caption="A & B" />
+
+<DeviceGallery shots={[{ src: "${src}", alt: "Computer", device: "computer" }]} />
+
+<BeforeAfter before="${src}" after="${src}" beforeAlt="Before" afterAlt="After" />
+
+<PromptBlock>
+Make a page for a bakery & café. Use <b>bold</b> and keep a > b.
+</PromptBlock>
+
+<Steps>
+  <Step title="One">First & only.</Step>
+  <Step title="Two">Second.</Step>
+</Steps>
+
+<SettingsTable rows={[["Theme", "Dark & bold"], ["Width", "> 1024"]]} />
+
+<Callout type="tip">Remember: a < b && b > c.</Callout>
+
+<CodeBlock language="bash">
+echo "a && b" > out.txt &amp; literally
+</CodeBlock>
+
+\`\`\`html
+<div class="x">&amp; a > b</div>
+\`\`\`
+`;
+
+test('a story with all eight components and & < > reads back exactly as sent (app#737, app#738)', async () => {
+  const store = fakeBuildbase();
+  const me = ctx(profiles.publisher, store);
+  const shot = `${STORE}/shot.png`;
+  store.files.set(shot, png());
+  const sent = {
+    ...story(shot, shot),
+    title: 'Tom & Jerry: a < b > c',
+    summary: 'Test story & check: a < b > c.',
+    brand_name: 'Less < & more >',
+    tags: ['a<b', 'R&D'],
+    tools_used: ['Claude <3'],
+    screenshots: [
+      {
+        src: shot,
+        alt: 'Phone <view> & more',
+        caption: 'A < B',
+        device: 'phone',
+      },
+    ],
+    body: ALL_EIGHT(shot),
+  };
+  await saveShowcaseStory.execute(sent as never, me);
+  // What Buildbase keeps never holds a `<`, so its sanitiser never runs.
+  const [row] = store.records.values();
+  for (const [key, value] of Object.entries(row.data as object))
+    assert.ok(!String(value).includes('<'), key);
+  const read = (await getShowcaseStory.execute(
+    { slug: sent.slug } as never,
+    me
+  )) as Record<string, unknown>;
+  assert.equal(read.body, sent.body);
+  assert.equal(read.title, sent.title);
+  assert.equal(read.summary, sent.summary);
+  assert.equal(read.brand_name, sent.brand_name);
+  assert.deepEqual(read.tags, sent.tags);
+  assert.deepEqual(read.tools_used, sent.tools_used);
+  assert.deepEqual(read.screenshots, sent.screenshots);
+  for (const name of [
+    'Screenshot',
+    'DeviceGallery',
+    'BeforeAfter',
+    'PromptBlock',
+    'Steps',
+    'Step',
+    'SettingsTable',
+    'Callout',
+    'CodeBlock',
+  ])
+    assert.match(String(read.body), new RegExp(`<${name}\\b`), name);
+  const list = (await listShowcaseStories.execute({} as never, me)) as {
+    stories: { title: string }[];
+  };
+  assert.equal(list.stories[0].title, sent.title);
+});
+
+test('a story the sanitiser already escaped reads back as plain text', () => {
+  assert.equal(
+    decodeText('Test &amp; check: a &lt; b &gt; c.'),
+    'Test & check: a < b > c.'
+  );
+  // One pass: an escaped entity stays one.
+  assert.equal(decodeText(encodeText('&amp; &lt;')), '&amp; &lt;');
+});
+
+test('story facts ride on the body, change on their own and keep the body', async () => {
+  const store = fakeBuildbase();
+  const me = ctx(profiles.publisher, store);
+  const shot = `${STORE}/shot.png`;
+  await refused(
+    saveShowcaseStory.execute(
+      {
+        ...story(shot, shot),
+        niche: 'Bakery',
+        use_case: 'link in bio',
+        style: 'pastel, rounded',
+      } as never,
+      me
+    ),
+    'invalid_arguments',
+    /style is one word/
+  );
+  await saveShowcaseStory.execute(
+    {
+      ...story(shot, shot),
+      niche: 'Bakery',
+      use_case: 'link in bio',
+      style: 'pastel rounded',
+      live_url: 'https://sugar-loaf.levuche.page',
+      made_with: ['Hero', 'Prompt: make it warm & friendly */ ok'],
+    } as never,
+    me
+  );
+  await saveShowcaseStory.execute(
+    { slug: 'sample-studio', niche: 'Bakery & café' } as never,
+    me
+  );
+  const read = (await getShowcaseStory.execute(
+    { slug: 'sample-studio' } as never,
+    me
+  )) as Record<string, unknown>;
+  assert.equal(read.niche, 'Bakery & café');
+  assert.equal(read.use_case, 'link in bio');
+  assert.equal(read.live_url, 'https://sugar-loaf.levuche.page');
+  assert.deepEqual(read.made_with, [
+    'Hero',
+    'Prompt: make it warm & friendly */ ok',
+  ]);
+  assert.equal(read.body, story(shot, shot).body);
+  // The facts are one MDX comment on the body's first line.
+  const stored = decodeText(
+    (store.records.values().next().value!.data as { body: string }).body
+  );
+  assert.match(stored, /^\{\/\* levuche-story: \{/);
+  assert.deepEqual(splitBody(stored).mdx, story(shot, shot).body);
+});
+
+test('live_url is a page’s own address, never a share, preview or claim link', () => {
+  assert.equal(pageHandleOf('https://maya.levuche.page'), 'maya');
+  assert.equal(pageHandleOf('https://maya.levuche.page/'), 'maya');
+  assert.equal(pageHandleOf('https://sites-dev.levuche.com/maya'), 'maya');
+  for (const bad of [
+    'http://maya.levuche.page',
+    'https://maya.levuche.page/share/abc',
+    'https://maya.levuche.page/?preview=1',
+    'https://app.levuche.com/claim/abc',
+    'https://app.levuche.com/showcase/abc',
+    'https://example.com',
+  ])
+    assert.equal(pageHandleOf(bad), null, bad);
+  const result = storyRecord(
+    { slug: 'x', live_url: 'https://app.levuche.com/claim/abc' },
+    false,
+    { body: 'Hi' }
+  );
+  assert.equal(result.ok, false);
+});
+
+test('a picture can come from its address, and a slow upload is waited for (app#740)', async () => {
+  const store = fakeBuildbase({ busyCompletes: 2 });
+  const file = png();
+  const me = ctx(profiles.publisher, store, {
+    pictureFetch: (async (url: string) =>
+      String(url) === 'https://pictures.example/shot.png'
+        ? new Response(new Uint8Array(file))
+        : new Response('', { status: 404 })) as typeof fetch,
+  });
+  const up = (await uploadShowcasePicture.execute(
+    { url: 'https://pictures.example/shot.png', name: 'shot.png' } as never,
+    me
+  )) as { address: string; width: number };
+  assert.equal(up.width, 20);
+  assert.ok(store.files.has(up.address));
+  assert.equal(
+    store.calls.filter((call) => call.endsWith('/complete')).length,
+    3
+  );
+  await refused(
+    uploadShowcasePicture.execute({ name: 'x.png' } as never, me),
+    'invalid_arguments',
+    /url .* or as data/
+  );
+  await refused(
+    uploadShowcasePicture.execute(
+      { url: 'https://pictures.example/none.png', name: 'x.png' } as never,
+      me
+    ),
+    'invalid_arguments',
+    /404/
+  );
+  // Busy for longer than the waits: the tool says so instead of stalling.
+  const slow = fakeBuildbase({ busyCompletes: COMPLETE_WAITS.length + 1 });
+  await refused(
+    uploadShowcasePicture.execute(
+      { data: Buffer.from(png()).toString('base64'), name: 'x.png' } as never,
+      ctx(profiles.publisher, slow)
+    ),
+    'not_now',
+    /still finishing/
+  );
+});
+
+test('a picture address inside a private network, or too big, is refused', async () => {
+  for (const bad of [
+    'http://pictures.example/a.png',
+    'https://localhost/a.png',
+    'https://127.0.0.1/a.png',
+    'https://10.0.0.2/a.png',
+    'https://192.168.1.4/a.png',
+    'https://169.254.169.254/latest',
+    'https://[::1]/a.png',
+    'https://user:pw@pictures.example/a.png',
+  ]) {
+    const got = await fetchPicture(bad, (() => {
+      throw new Error('fetched');
+    }) as never);
+    assert.equal(got.ok, false, bad);
+  }
+  const big = await fetchPicture(
+    'https://pictures.example/big.png',
+    (async () => new Response(new Uint8Array(5 * 1024 * 1024 + 10))) as never
+  );
+  assert.equal(big.ok, false);
 });
