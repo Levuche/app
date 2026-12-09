@@ -28,6 +28,7 @@ import {
   startClaim,
   setShowcasePermanent,
   claimableShowcase,
+  showcaseCandidates,
 } from './showcase-store.ts';
 import { copyableShowcase, copyShowcase } from './showcase-copy.ts';
 import { keepPicture, type FileBucket } from './files.ts';
@@ -504,4 +505,19 @@ test('a page made like a permanent showcase is an exact copy, with its own pictu
     (layouts.desktop as { i: string }[]).map((one) => one.i),
     [blocks[1].id]
   );
+});
+
+test('the team sees its own pages that could be showcases', async () => {
+  const { store, site } = await page('ws-cand', 'candidate1');
+  const listed = async () =>
+    (await showcaseCandidates(db, ['ws-cand'])).map((one) => one.handle);
+  assert.deepEqual(await listed(), ['candidate1']);
+  // Another workspace's pages aren't listed.
+  assert.deepEqual(await showcaseCandidates(db, ['ws-nobody']), []);
+  await makeShowcase(db, { siteId: site.id, account: maya, by: 'staff1' });
+  assert.deepEqual(await listed(), []);
+  await endShowcase(db, site.id);
+  assert.deepEqual(await listed(), ['candidate1']);
+  await store.publish(site.id, 'u1', null);
+  assert.deepEqual(await listed(), []);
 });

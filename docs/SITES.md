@@ -754,6 +754,10 @@ screen at `/staff/showcases`.
   since the link is public. **Stop being permanent** gives it 30 days from
   then (or its old end, if later) and caps its links at 24 hours, and it
   can be claimed again. Turning it on brings back an ended one.
+- **Not showcases yet.** Above the table, the signed-in team member's own
+  never-published pages that aren't showcases (`showcaseCandidates`), each
+  with **Make it a showcase**, which opens the form with its address
+  filled in. A page is in the table only once it's made a showcase.
 - **Type to confirm (owner, 9 Dec 2026).** Every action on
   `/staff/showcases` opens a sheet saying what it does, and its button
   shows only once the page's address is typed exactly; the server checks

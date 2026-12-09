@@ -585,3 +585,27 @@ async function confirmWith(page: Page, open: Locator, phrase: string) {
   await sheet.locator('[data-confirm-input]').fill(phrase);
   await sheet.locator('[data-confirm-button]').click();
 }
+
+test('a page made for a showcase is listed before it is made one', async ({
+  page,
+}) => {
+  await signInAs(page, STAFF);
+  const handle = newHandle();
+  await makeSite(page, `Not yet ${handle}`, handle);
+  await page.goto(`${APP}/staff/showcases`);
+  const waiting = page.locator(`[data-candidate="${handle}"]`);
+  await expect(waiting).toBeVisible();
+  await waiting.getByRole('link', { name: 'Make it a showcase' }).click();
+  await expect(page.getByLabel('The page’s address (its handle)')).toHaveValue(
+    handle
+  );
+  await expectNoA11yViolations(page);
+  await page.getByLabel('The creator’s Instagram account').fill('@not.yet');
+  await confirmWith(
+    page,
+    page.getByRole('button', { name: 'Make it a showcase' }),
+    handle
+  );
+  await expect(page).toHaveURL(/done=made/);
+  await expect(page.locator(`[data-candidate="${handle}"]`)).toHaveCount(0);
+});

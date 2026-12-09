@@ -28,7 +28,12 @@ import {
   type ShowcaseState,
 } from '@/lib/showcase';
 import { matchesSearch, pageOf, readTableQuery } from '@/lib/table';
-import { showcaseList, type ShowcaseListRow } from '@/lib/showcase-store';
+import {
+  showcaseCandidates,
+  showcaseList,
+  type ShowcaseListRow,
+} from '@/lib/showcase-store';
+import { bb } from '@/lib/buildbase';
 import { database } from '@/lib/sites';
 import { requireStaff } from '@/lib/staff-session';
 import { deleteEmptyWorkspace, end, make, permanent } from './actions';
@@ -137,9 +142,20 @@ export default async function ShowcasesPage({ searchParams }: Props) {
   const query = readTableQuery(params);
   const now = new Date();
   const at = now.toISOString();
-  const all: Listed[] = (await showcaseList(await database(), now)).map(
-    (row) => ({ ...row, state: showcaseState(row, at) })
+  const db = await database();
+  const all: Listed[] = (await showcaseList(db, now)).map((row) => ({
+    ...row,
+    state: showcaseState(row, at),
+  }));
+  // The team member's own pages that could be showcases but aren't yet,
+  // so a page made for one shows here before it's made one.
+  const workspaces = await bb.workspace.list().catch(() => []);
+  const candidates = await showcaseCandidates(
+    db,
+    workspaces.map((one) => one._id)
   );
+  const picked =
+    typeof params.handle === 'string' ? params.handle.trim().toLowerCase() : '';
   const found = all.filter((row) =>
     matchesSearch(query.q, [
       row.handle,
@@ -178,6 +194,7 @@ export default async function ShowcasesPage({ searchParams }: Props) {
         className={cn(card, 'group/make')}
         open={
           all.length === 0 ||
+          Boolean(picked) ||
           done === 'no-page' ||
           done === 'no-account' ||
           done === 'published' ||
@@ -214,6 +231,7 @@ export default async function ShowcasesPage({ searchParams }: Props) {
             <input
               id="showcase-handle"
               name="handle"
+              defaultValue={picked}
               required
               autoComplete="off"
               className={field}
@@ -277,6 +295,54 @@ export default async function ShowcasesPage({ searchParams }: Props) {
           </p>
         </details>
       </details>
+
+      {candidates.length > 0 ? (
+        <section
+          aria-labelledby="not-yet"
+          className={card}
+          data-showcase-candidates
+        >
+          <h2 id="not-yet" className="text-lead m-0 font-bold">
+            Your pages that aren’t showcases yet ({candidates.length})
+          </h2>
+          <p className="text-lv-text-2 m-0">
+            Pages in your own account that have never been published. A page is
+            listed under Showcases once it’s made one.
+          </p>
+          <ul className="m-0 flex list-none flex-col gap-3 p-0">
+            {candidates.map((page) => (
+              <li
+                key={page.siteId}
+                data-candidate={page.handle}
+                className="border-lv-border flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t-2 pt-3 first:border-t-0 first:pt-0"
+              >
+                <span className="flex min-w-0 flex-col">
+                  <span className="font-semibold break-all">
+                    {siteAddress(page.handle)}
+                  </span>
+                  <span className="text-lv-text-2 text-small">
+                    Made <LocalTime iso={page.createdAt} />
+                  </span>
+                </span>
+                <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <Link
+                    href={`/sites/${page.workspaceId}`}
+                    className={cn(link, 'inline-flex min-h-6 items-center')}
+                  >
+                    Edit the page
+                  </Link>
+                  <Link
+                    href={`${BASE}?handle=${encodeURIComponent(page.handle)}#make`}
+                    className={buttonClasses('outline', 'whitespace-nowrap')}
+                  >
+                    Make it a showcase
+                  </Link>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section aria-labelledby="list" className="flex flex-col gap-4">
         <h2 id="list" className="text-lead m-0 font-bold">
