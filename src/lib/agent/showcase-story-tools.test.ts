@@ -23,7 +23,7 @@ import {
 
 process.env.STAFF_USER_IDS = 'pub1,staff2';
 process.env.STAFF_EMAIL_DOMAINS = '';
-process.env.SHOWCASE_PUBLISHER_IDS = 'pub1,outsider';
+process.env.SHOWCASE_PUBLISHERS = 'pub1,outsider';
 
 const STORE = 'https://storage.googleapis.com/buildbase/orgs/o-dev/assets';
 const SERVER = 'https://bb.example';

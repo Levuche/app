@@ -45,7 +45,7 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   email of its own), so the domain rule applies to agents too.
   levuche.com's showcase stories (`showcase-story-tools.ts`, the
   `showcases` collection) are a narrower group again: `isShowcasePublisher`
-  (team AND `SHOWCASE_PUBLISHER_IDS`), checked before Buildbase is asked
+  (team AND `SHOWCASE_PUBLISHERS`), checked before Buildbase is asked
   anything, writing with the app's own `SHOWCASES_BUILDBASE_TOKEN` (role:
   collection records and assets only), never the person's session. Their
   `delete_showcase_story` is the one tool that deletes for good (the

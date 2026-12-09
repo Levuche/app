@@ -521,8 +521,8 @@ its agent to make and share showcases. Everyone else is refused with
 levuche.com's showcase stories (the case studies at /showcases, not the
 showcase pages above) have five tools of their own
 (`src/lib/agent/showcase-story-tools.ts`, owner, 9 Dec 2026), only for a
-showcase publisher: on the team and listed in `SHOWCASE_PUBLISHER_IDS`
-(`isShowcasePublisher`, checked from their profile on every call before
+showcase publisher: on the team and listed in `SHOWCASE_PUBLISHERS` by
+user id, verified email or `*@domain` (`isShowcasePublisher`, checked from their profile on every call before
 Buildbase is asked anything). They read and write the Buildbase collection
 `showcases` (fields: website `docs/BUILDBASE.md`) with the app's own
 `SHOWCASES_BUILDBASE_TOKEN`, never the publisher's session
