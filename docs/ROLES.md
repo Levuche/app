@@ -85,7 +85,9 @@ to the person it was made for: anyone holding a working share link may
 claim it (signed in, paying the fee) or remove it. A **permanent** showcase
 (made so on `/staff/showcases` by the team only, `requireStaff`) is an
 example on levuche.com, so nobody claims or removes it from its link
-(owner, 9 Dec 2026); anyone signed in may start a page as a copy of it. Once claimed, the page is
+(owner, 9 Dec 2026); anyone signed in may start a page as a copy of it.
+The team can't make a page permanent while someone holds it at the
+checkout, nor once it is claimed (app#739). Once claimed, the page is
 in the claimer's own workspace, where they're the owner and the team has no
 role.
 

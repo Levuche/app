@@ -139,7 +139,8 @@ export async function shareShowcase(
 }
 
 /** What turning a showcase's Permanent on or off came to. */
-export type SetPermanent = 'permanent' | 'not-permanent' | 'not-changed';
+export type SetPermanent =
+  'permanent' | 'not-permanent' | 'not-changed' | 'claim-paying';
 
 /**
  * Makes a showcase permanent, or ordinary again (owner, 9 Dec 2026). A
@@ -150,6 +151,11 @@ export type SetPermanent = 'permanent' | 'not-permanent' | 'not-changed';
  * gives it SHOWCASE_DAYS from now (or its old end date, if later) and its
  * links SHARE_HOURS, so a link on a public page doesn't stay open by
  * mistake. Only a showcase that isn't paused, deleted or removed.
+ *
+ * Never made permanent while someone holds it at the checkout
+ * ('claim-paying', app#739): their claim would end 'lost' after they paid.
+ * A claimed page is no longer a showcase, so it can't be made permanent
+ * either ('not-changed').
  */
 export async function setShowcasePermanent(
   db: D1Database,
@@ -158,6 +164,16 @@ export async function setShowcasePermanent(
   now = new Date()
 ): Promise<SetPermanent> {
   const at = now.toISOString();
+  if (permanent) {
+    const paying = await db
+      .prepare(
+        `SELECT 1 AS one FROM showcase_claims
+         WHERE site_id = ?1 AND status = 'paying' AND held_until > ?2 LIMIT 1`
+      )
+      .bind(siteId, at)
+      .first<{ one: number }>();
+    if (paying) return 'claim-paying';
+  }
   const [update] = await db.batch([
     db
       .prepare(
@@ -168,9 +184,12 @@ export async function setShowcasePermanent(
          WHERE id = ?1 AND showcase_for IS NOT NULL
          AND showcase_removed_at IS NULL
          AND status NOT IN ('paused', 'deleted')
-         AND showcase_permanent != ?2`
+         AND showcase_permanent != ?2
+         AND (?2 = 0 OR NOT EXISTS (SELECT 1 FROM showcase_claims c
+           WHERE c.site_id = ?1 AND c.status = 'paying'
+           AND c.held_until > ?4))`
       )
-      .bind(siteId, permanent ? 1 : 0, hoursAfter(now, SHOWCASE_DAYS * 24)),
+      .bind(siteId, permanent ? 1 : 0, hoursAfter(now, SHOWCASE_DAYS * 24), at),
     permanent
       ? db
           .prepare(

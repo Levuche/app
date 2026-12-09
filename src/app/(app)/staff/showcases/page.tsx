@@ -65,6 +65,8 @@ const DONE: Record<string, string> = {
     'Nothing changed: the page’s address wasn’t typed exactly to confirm.',
   permanent:
     'That showcase is permanent now: it never ends, its working links never end, nobody can claim or remove it, and anyone can make a page like it.',
+  'claim-paying':
+    'Not made permanent: someone is at the checkout for that page now. Wait until their claim ends, or end the showcase instead.',
   'not-permanent': `That showcase isn’t permanent any more: it ends in ${SHOWCASE_DAYS} days, its links in ${SHARE_HOURS} hours, and it can be claimed again.`,
 };
 
