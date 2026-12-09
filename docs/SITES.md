@@ -754,6 +754,10 @@ screen at `/staff/showcases`.
   since the link is public. **Stop being permanent** gives it 30 days from
   then (or its old end, if later) and caps its links at 24 hours, and it
   can be claimed again. Turning it on brings back an ended one.
+- **Type to confirm (owner, 9 Dec 2026).** Every action on
+  `/staff/showcases` opens a sheet saying what it does, and its button
+  shows only once the page's address is typed exactly; the server checks
+  it again (`confirm-action.tsx`, `confirmed` in actions.ts).
 - **Nothing tracks or leaks.** The share link (like `/draft/<token>`) is a
   private path (`src/lib/private-paths.ts`): no Buildbase provider, so no
   tags, cookie banner, referral or sign-in calls; no New Relic; no WebMCP

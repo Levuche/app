@@ -1,4 +1,10 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
 import { expectCleanLayout, type LayoutOptions } from './layout';
 import { APP, SITES, livePage, newCreator, signInAs } from './live-page';
 
@@ -136,16 +142,40 @@ async function permanentShowcase(page: Page) {
     await make.locator('> summary').click();
   await page.getByLabel('The page’s address (its handle)').fill(handle);
   await page.getByLabel('The creator’s Instagram account').fill('@example.co');
-  await page.getByRole('button', { name: 'Make it a showcase' }).click();
+  await confirmWith(
+    page,
+    page.getByRole('button', { name: 'Make it a showcase' }),
+    handle
+  );
   await expect(page).toHaveURL(/done=made/);
   const row = page.locator(`[data-showcase="${handle}"]`);
   // Searched, so the row is on the first page however many there are.
   await page.goto(`${APP}/staff/showcases?q=${handle}`);
-  await row.getByRole('button', { name: 'Make permanent' }).click();
+  await confirmWith(
+    page,
+    row.getByRole('button', { name: 'Make permanent' }),
+    handle
+  );
   await expect(page).toHaveURL(/done=permanent/);
   await page.goto(`${APP}/staff/showcases?q=${handle}`);
   await expect(row).toHaveAttribute('data-state', 'permanent');
-  await row.getByRole('button', { name: /new link/ }).click();
+  await confirmWith(
+    page,
+    row.getByRole('button', { name: /new link/ }),
+    handle
+  );
   const url = await row.locator('[data-share-link]').inputValue();
   return url.split('/showcase/')[1];
+}
+
+/**
+ * Presses a staff showcase action (owner, 9 Dec 2026): its sheet offers no
+ * button until the page's address is typed exactly; then it goes.
+ */
+async function confirmWith(page: Page, open: Locator, phrase: string) {
+  await open.click();
+  const sheet = page.locator('dialog[open]');
+  await expect(sheet.locator('[data-confirm-button]')).toHaveCount(0);
+  await sheet.locator('[data-confirm-input]').fill(phrase);
+  await sheet.locator('[data-confirm-button]').click();
 }

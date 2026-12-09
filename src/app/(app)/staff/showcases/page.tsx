@@ -32,7 +32,7 @@ import { showcaseList, type ShowcaseListRow } from '@/lib/showcase-store';
 import { database } from '@/lib/sites';
 import { requireStaff } from '@/lib/staff-session';
 import { deleteEmptyWorkspace, end, make, permanent } from './actions';
-import { MakeOrdinary } from './make-ordinary';
+import { ConfirmAction } from './confirm-action';
 import { ShareButton } from './share-button';
 
 export const metadata: Metadata = { title: 'Showcase pages' };
@@ -56,6 +56,8 @@ const DONE: Record<string, string> = {
     'Buildbase didn’t delete it: only its owner can. Ask whoever made the page.',
   'not-changed':
     'Nothing changed: someone may have got there first. Reload to see.',
+  'not-confirmed':
+    'Nothing changed: the page’s address wasn’t typed exactly to confirm.',
   permanent:
     'That showcase is permanent now: it never ends, its working links never end, nobody can claim or remove it, and anyone can make a page like it.',
   'not-permanent': `That showcase isn’t permanent any more: it ends in ${SHOWCASE_DAYS} days, its links in ${SHARE_HOURS} hours, and it can be claimed again.`,
@@ -201,8 +203,9 @@ export default async function ShowcasesPage({ searchParams }: Props) {
           from now if nobody claims it.
         </p>
         <form
+          id="make-showcase-form"
           action={make}
-          className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+          className="grid gap-3 sm:grid-cols-2 sm:items-end"
         >
           <div className="flex flex-col gap-1">
             <label htmlFor="showcase-handle" className="font-semibold">
@@ -229,10 +232,25 @@ export default async function ShowcasesPage({ searchParams }: Props) {
               className={field}
             />
           </div>
-          <button type="submit" className={buttonClasses('primary')}>
-            Make it a showcase
-          </button>
         </form>
+        {/* Beside the form, not in it: its fields join by `form=`. */}
+        <ConfirmAction
+          label="Make it a showcase"
+          look="primary"
+          title="Make this page a showcase?"
+          phraseFrom="showcase-handle"
+          formId="make-showcase-form"
+          confirmLabel="Make it a showcase"
+        >
+          <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+            <li>It can’t be published while it’s a showcase.</li>
+            <li>Its address on levuche.page shows nothing.</li>
+            <li>
+              It opens only at share links, and ends in {SHOWCASE_DAYS} days
+              unless the creator claims it.
+            </li>
+          </ul>
+        </ConfirmAction>
         <details className="text-lv-text-2">
           <summary className="text-lv-link cursor-pointer font-semibold">
             How showcases work
@@ -400,40 +418,103 @@ function ShowcaseRowView({ row }: { row: Listed }) {
       </TableCell>
       <TableCell>
         <div className="flex flex-col items-start gap-2">
-          {live ? <ShareButton siteId={row.siteId} /> : null}
-          {live || row.state === 'ended' ? (
-            <form action={permanent} data-showcase-permanent>
-              <input type="hidden" name="siteId" value={row.siteId} />
-              <input
-                type="hidden"
-                name="permanent"
-                value={row.permanent ? '0' : '1'}
-              />
-              <button
-                type="submit"
-                className={buttonClasses('outline', 'whitespace-nowrap')}
-              >
-                {row.permanent ? 'Stop being permanent' : 'Make permanent'}
-              </button>
-            </form>
-          ) : null}
-          {live || row.state === 'ended' || row.state === 'paused' ? (
-            <MakeOrdinary
+          {live && row.handle ? (
+            <ShareButton
               siteId={row.siteId}
-              address={row.handle ? siteAddress(row.handle) : row.siteId}
-              action={end}
+              handle={row.handle}
+              permanent={row.permanent}
             />
           ) : null}
-          {row.claim ? (
-            <form action={deleteEmptyWorkspace}>
-              <input type="hidden" name="claimId" value={row.claim.id} />
-              <button
-                type="submit"
-                className={buttonClasses('quiet', 'px-2 whitespace-nowrap')}
-              >
-                Delete old workspace
-              </button>
-            </form>
+          {(live || row.state === 'ended') && row.handle ? (
+            <div data-showcase-permanent>
+              {row.permanent ? (
+                <ConfirmAction
+                  label="Stop being permanent"
+                  title="Stop keeping this showcase permanent?"
+                  phrase={row.handle}
+                  confirmLabel="Stop being permanent"
+                  danger
+                  action={permanent}
+                  fields={{ siteId: row.siteId, permanent: '0' }}
+                >
+                  <p className="m-0 font-semibold break-all">
+                    {siteAddress(row.handle)}
+                  </p>
+                  <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+                    <li>
+                      Its share links stop working in {SHARE_HOURS} hours,
+                      including any on levuche.com/showcases.
+                    </li>
+                    <li>It ends in {SHOWCASE_DAYS} days unless claimed.</li>
+                    <li>Anyone with a link can claim or remove it again.</li>
+                  </ul>
+                </ConfirmAction>
+              ) : (
+                <ConfirmAction
+                  label="Make permanent"
+                  title="Make this showcase permanent?"
+                  phrase={row.handle}
+                  confirmLabel="Make permanent"
+                  action={permanent}
+                  fields={{ siteId: row.siteId, permanent: '1' }}
+                >
+                  <p className="m-0 font-semibold break-all">
+                    {siteAddress(row.handle)}
+                  </p>
+                  <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+                    <li>
+                      It never ends, and every working share link never ends, so
+                      a link can be shown in public.
+                    </li>
+                    <li>Nobody can claim or remove it from a link.</li>
+                    <li>Anyone can make a page as a copy of it.</li>
+                  </ul>
+                </ConfirmAction>
+              )}
+            </div>
+          ) : null}
+          {(live || row.state === 'ended' || row.state === 'paused') &&
+          row.handle ? (
+            <ConfirmAction
+              label="Make ordinary"
+              look="quiet"
+              title="Make this an ordinary page?"
+              phrase={row.handle}
+              confirmLabel="Make ordinary"
+              danger
+              action={end}
+              fields={{ siteId: row.siteId }}
+            >
+              <p className="m-0 font-semibold break-all">
+                {siteAddress(row.handle)}
+              </p>
+              <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+                <li>Every share link to it stops working at once.</li>
+                <li>Nobody can claim it any more.</li>
+                <li>
+                  It stays in the team’s account as a normal page, with
+                  everything on it, and can be published like any other.
+                </li>
+              </ul>
+            </ConfirmAction>
+          ) : null}
+          {row.claim && row.handle ? (
+            <ConfirmAction
+              label="Delete old workspace"
+              look="quiet"
+              title="Delete the old empty workspace?"
+              phrase={row.handle}
+              confirmLabel="Delete old workspace"
+              danger
+              action={deleteEmptyWorkspace}
+              fields={{ claimId: row.claim.id }}
+            >
+              <p className="m-0">
+                The team’s workspace this page was made in, before the creator
+                claimed it. The page itself is in their account and stays.
+                Deleting the workspace can’t be undone.
+              </p>
+            </ConfirmAction>
           ) : null}
         </div>
       </TableCell>

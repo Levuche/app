@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 import {
   APP,
@@ -105,7 +105,11 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   await page
     .getByLabel('The creator’s Instagram account')
     .fill('https://www.instagram.com/maya.makes/');
-  await page.getByRole('button', { name: 'Make it a showcase' }).click();
+  await confirmWith(
+    page,
+    page.getByRole('button', { name: 'Make it a showcase' }),
+    handle
+  );
   await expect(page.getByRole('status').first()).toContainText(
     'That page is a showcase now.'
   );
@@ -114,7 +118,11 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   await expect(row).toContainText('Left out of the share link: Form');
   await expectNoA11yViolations(page);
 
-  await row.getByRole('button', { name: /new link/ }).click();
+  await confirmWith(
+    page,
+    row.getByRole('button', { name: /new link/ }),
+    handle
+  );
   const field = row.locator('[data-share-link]');
   await expect(field).toHaveValue(/\/showcase\/[0-9a-z]{64}$/);
   const url = await field.inputValue();
@@ -214,18 +222,22 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   // It asks first: keeping it a showcase changes nothing.
   const ordinary = page
     .locator(`[data-showcase="${handle}"]`)
-    .locator('[data-make-ordinary]');
+    .getByRole('button', { name: 'Make ordinary' });
   const sure = page.getByRole('dialog', {
     name: 'Make this an ordinary page?',
   });
   await ordinary.click();
   await expect(sure).toContainText('Every share link to it stops working');
+  // No button to do it until the page's address is typed exactly.
+  const go = sure.locator('[data-confirm-button]');
+  await expect(go).toHaveCount(0);
+  await sure.locator('[data-confirm-input]').fill(`${handle}x`);
+  await expect(go).toHaveCount(0);
   await expectNoA11yViolations(page);
-  await sure.getByRole('button', { name: 'Keep it a showcase' }).click();
+  await sure.getByRole('button', { name: 'Cancel' }).click();
   await expect(sure).toBeHidden();
   expect((await visitor.goto(url))?.status()).toBe(200);
-  await ordinary.click();
-  await sure.getByRole('button', { name: 'Make ordinary' }).click();
+  await confirmWith(page, ordinary, handle);
   await expect(page.getByRole('status').first()).toContainText(
     'ordinary page again'
   );
@@ -244,9 +256,17 @@ async function shareShowcase(page: Page) {
   await page
     .getByLabel('The creator’s Instagram account')
     .fill(`https://www.instagram.com/${account}/`);
-  await page.getByRole('button', { name: 'Make it a showcase' }).click();
+  await confirmWith(
+    page,
+    page.getByRole('button', { name: 'Make it a showcase' }),
+    handle
+  );
   const row = page.locator(`[data-showcase="${handle}"]`);
-  await row.getByRole('button', { name: /new link/ }).click();
+  await confirmWith(
+    page,
+    row.getByRole('button', { name: /new link/ }),
+    handle
+  );
   const field = row.locator('[data-share-link]');
   await expect(field).toHaveValue(/\/showcase\/[0-9a-z]{64}$/);
   return { handle, id, url: await field.inputValue() };
@@ -314,7 +334,11 @@ test('a creator claims a showcase by paying, and it moves into their account', a
   await expect(claimed).toBeVisible();
   await expect(claimed).toContainText('Claimed');
   await expectNoA11yViolations(page);
-  await claimed.getByRole('button', { name: 'Delete old workspace' }).click();
+  await confirmWith(
+    page,
+    claimed.getByRole('button', { name: 'Delete old workspace' }),
+    handle
+  );
   await expect(page.getByRole('status').first()).toContainText(
     'The old empty workspace is deleted.'
   );
@@ -448,11 +472,19 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   await openMakeForm(page);
   await page.getByLabel('The page’s address (its handle)').fill(handle);
   await page.getByLabel('The creator’s Instagram account').fill('@example.co');
-  await page.getByRole('button', { name: 'Make it a showcase' }).click();
+  await confirmWith(
+    page,
+    page.getByRole('button', { name: 'Make it a showcase' }),
+    handle
+  );
   await expect(page).toHaveURL(/done=made/);
   const row = page.locator(`[data-showcase="${handle}"]`);
   await page.goto(`${APP}/staff/showcases?q=${handle}`);
-  await row.getByRole('button', { name: 'Make permanent' }).click();
+  await confirmWith(
+    page,
+    row.getByRole('button', { name: 'Make permanent' }),
+    handle
+  );
   await expect(page.getByRole('status').first()).toContainText(
     'That showcase is permanent now'
   );
@@ -460,7 +492,11 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   await expect(row).toHaveAttribute('data-state', 'permanent');
   await expect(row).toContainText('Never');
   await expectNoA11yViolations(page);
-  await row.getByRole('button', { name: /new link/ }).click();
+  await confirmWith(
+    page,
+    row.getByRole('button', { name: /new link/ }),
+    handle
+  );
   await expect(row).toContainText('Never ends while the showcase is permanent');
   const url = await row.locator('[data-share-link]').inputValue();
   const [{ endsAt }] = d1<{ endsAt: string }>(
@@ -526,10 +562,26 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
 
   // Off again: it can be claimed.
   await page.goto(`${APP}/staff/showcases?q=${handle}`);
-  await row.getByRole('button', { name: 'Stop being permanent' }).click();
+  await confirmWith(
+    page,
+    row.getByRole('button', { name: 'Stop being permanent' }),
+    handle
+  );
   await expect(row).not.toHaveAttribute('data-state', 'permanent');
   await visitor.goto(url);
   await expect(visitor.locator('[data-showcase-banner] summary')).toContainText(
     'Preview only'
   );
 });
+
+/**
+ * Presses a staff showcase action (owner, 9 Dec 2026): its sheet offers no
+ * button until the page's address is typed exactly; then it goes.
+ */
+async function confirmWith(page: Page, open: Locator, phrase: string) {
+  await open.click();
+  const sheet = page.locator('dialog[open]');
+  await expect(sheet.locator('[data-confirm-button]')).toHaveCount(0);
+  await sheet.locator('[data-confirm-input]').fill(phrase);
+  await sheet.locator('[data-confirm-button]').click();
+}
