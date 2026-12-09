@@ -45,14 +45,19 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
         {/* On a phone the bar has no room for a name beside the page
             switcher (#516): a person mark, with the name for screen readers. */}
         <UserIcon className="sm:hidden" />
-        <span className="truncate max-sm:sr-only">{name || email}</span>
+        <span className="truncate max-sm:sr-only" data-clarity-mask="true">
+          {name || email}
+        </span>
       </button>
       <div
         id={id}
         popover="auto"
         className="bg-lv-card text-lv-text border-lv-border right-gutter rounded-card inset-auto top-14 m-0 w-64 max-w-[calc(100vw-2rem)] border p-2 shadow-lg"
       >
-        <p className="text-lv-text-2 text-small m-0 truncate px-3 pt-1 pb-2">
+        <p
+          className="text-lv-text-2 text-small m-0 truncate px-3 pt-1 pb-2"
+          data-clarity-mask="true"
+        >
           {email}
         </p>
         <button

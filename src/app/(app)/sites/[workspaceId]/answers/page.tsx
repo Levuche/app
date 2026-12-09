@@ -170,6 +170,8 @@ export default async function AnswersPage({ params, searchParams }: Props) {
               </div>
               <section
                 aria-labelledby="answers-list"
+                // Visitors' own words: never in session recordings (Clarity).
+                data-clarity-mask="true"
                 className="flex min-w-0 flex-col gap-4"
               >
                 <h2 id="answers-list" className="sr-only">

@@ -137,7 +137,10 @@ export default async function StaffPage({ searchParams }: Props) {
                       See version {report.version} as reported
                     </Link>
                     {report.details ? (
-                      <p className="m-0 mt-1 break-words whitespace-pre-line">
+                      <p
+                        className="m-0 mt-1 break-words whitespace-pre-line"
+                        data-clarity-mask="true"
+                      >
                         {report.details}
                       </p>
                     ) : null}

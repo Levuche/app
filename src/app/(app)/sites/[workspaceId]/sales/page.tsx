@@ -75,7 +75,11 @@ export default async function SalesPage({ params, searchParams }: Props) {
             {WORDS.unreadable}
           </p>
         ) : sales.rows.length ? (
-          <ol className="m-0 flex max-w-2xl list-none flex-col gap-4 p-0">
+          // Buyers' names and emails: never in session recordings (Clarity).
+          <ol
+            data-clarity-mask="true"
+            className="m-0 flex max-w-2xl list-none flex-col gap-4 p-0"
+          >
             {sales.rows.map((sale) => (
               <li
                 key={sale.id}
