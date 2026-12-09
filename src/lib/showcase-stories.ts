@@ -109,7 +109,8 @@ export function expiringLevucheLink(href: string): boolean {
   const onPages =
     host === 'levuche.page' ||
     host.endsWith('.levuche.page') ||
-    host.endsWith('sites-dev.levuche.com');
+    host === 'sites-dev.levuche.com' ||
+    host.endsWith('.sites-dev.levuche.com');
   if (onPages)
     return (
       /\/(share|showcase|s|preview)(\/|$)/i.test(url.pathname) ||
