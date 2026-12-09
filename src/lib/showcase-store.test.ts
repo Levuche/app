@@ -479,6 +479,9 @@ test('a page made like a permanent showcase is an exact copy, with its own pictu
   assert.ok(link);
   const source = await copyableShowcase(db, link.token);
   assert.ok(source);
+  // By its address too, once permanent.
+  assert.equal((await copyableShowcase(db, 'copyfrom'))?.siteId, site.id);
+  assert.equal(await copyableShowcase(db, 'maya'), null);
 
   const mine = siteStore(db, { workspaceId: 'ws-copy' });
   const copy = await mine.create('mycopy');

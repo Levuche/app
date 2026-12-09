@@ -699,6 +699,11 @@ page starts using classes from a new app component, add that file to the
 - A showcase page (docs/SITES.md "Showcase pages") is never public before
   it's claimed: `siteStore.publish` and `setPreview` refuse it in SQL, so
   any new way to make a page live must check `showcase_for IS NULL` too.
+  The one exception is a permanent showcase: its address shows its draft
+  as an example (never published, never cached, `noindex`, home path only;
+  `drawExample` in `sites/src/serve.ts`, docs/SITES.md). Keep the
+  `showcase_permanent = 1 AND showcase_removed_at IS NULL` check in
+  `findSite` if you touch it, or every showcase leaks.
 - A plain form POST (one that works without a script) can't use the SDK's
   `refuseCrossSiteAuthPost`: it answers "Content-Type must be
   application/json". Use `refuseCrossSiteFormPost` in

@@ -22,10 +22,31 @@ import { levucheLink } from '@/lib/sharing';
 export const badgeHref = (app: string, handle: string) =>
   levucheLink(`${app}/new?like=${encodeURIComponent(handle)}`, 'badge', handle);
 
-export function PageBadge({ app, handle }: { app: string; handle: string }) {
+/**
+ * Where a permanent showcase's "Example page" badge goes (owner, 9 Dec
+ * 2026): making a page as an exact copy of it.
+ */
+export const exampleHref = (app: string, handle: string) =>
+  levucheLink(
+    `${app}/new?showcase=${encodeURIComponent(handle)}`,
+    'badge',
+    handle
+  );
+
+export function PageBadge({
+  app,
+  handle,
+  example = false,
+}: {
+  app: string;
+  handle: string;
+  /** A permanent showcase: "Example page · Make one like it", a copy. */
+  example?: boolean;
+}) {
   return (
     <a
-      href={badgeHref(app, handle)}
+      href={example ? exampleHref(app, handle) : badgeHref(app, handle)}
+      data-example-badge={example ? '' : undefined}
       target="_blank"
       rel="noopener"
       data-page-badge=""
@@ -61,7 +82,9 @@ export function PageBadge({ app, handle }: { app: string; handle: string }) {
       </svg>
       {/* Its words fold away while the page is scrolled, leaving the bag,
           so it doesn't cover what the visitor is reading (#638, site.css). */}
-      <span data-badge-words="">Get your own page</span>
+      <span data-badge-words="">
+        {example ? 'Example page · Make one like it' : 'Get your own page'}
+      </span>
       <span className="sr-only"> (opens in a new tab)</span>
     </a>
   );

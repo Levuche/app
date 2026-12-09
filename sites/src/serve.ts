@@ -10,6 +10,7 @@ import type {
   SiteStatus,
 } from '../../src/lib/db.ts';
 import { handleProblem } from '../../src/lib/handle.ts';
+import { leftOutOfShowcase } from '../../src/lib/showcase.ts';
 import { byHostname } from '../../src/lib/domain-store.ts';
 import {
   domainPaid,
@@ -204,6 +205,11 @@ export interface Renderer {
      * page. Any other selling section isn't drawn.
      */
     sales?: Readonly<Record<string, ForSale>>;
+    /**
+     * A permanent showcase drawn at its own address (owner, 9 Dec 2026):
+     * the "Example page" badge, which offers a copy, instead of any other.
+     */
+    example?: boolean;
     /** Draw the floating "Get your own page" badge (#8). Off when left out. */
     badge?: boolean;
   }): string | Promise<string>;
@@ -329,6 +335,11 @@ type SiteState =
       showBadge: boolean;
       /** Its own domain, when it's ready and its year is paid (#593). */
       domain: string | null;
+      /**
+       * A permanent showcase (owner, 9 Dec 2026): never published, but its
+       * draft's home page shows here as an example, never indexed.
+       */
+      example: boolean;
     };
 
 /** A handle's site and its state, in one read. */
@@ -341,6 +352,8 @@ export async function findSite(
       `SELECT h.kind, h.site_id AS siteId, h.free_at AS freeAt,
          s.status, s.live_version AS liveVersion,
          s.hide_from_search AS hideFromSearch, s.show_badge AS showBadge,
+         (s.showcase_for IS NOT NULL AND s.showcase_permanent = 1
+          AND s.showcase_removed_at IS NULL) AS example,
          (SELECT c.handle FROM handles c WHERE c.site_id = h.site_id
           AND c.kind = 'site') AS current,
          (SELECT v.published_at FROM versions v
@@ -363,6 +376,7 @@ export async function findSite(
       hideFromSearch: 0 | 1 | null;
       showBadge: 0 | 1 | null;
       domain: string | null;
+      example: 0 | 1 | null;
     }>();
   // A name the app won't let anyone claim (kept for Levuche in code, or
   // read as "levuche") isn't free, so it never offers "Make it yours".
@@ -389,6 +403,7 @@ export async function findSite(
     // Shown unless switched off: a row from before the column shows it.
     showBadge: row.showBadge !== 0,
     domain: row.domain ?? null,
+    example: row.example === 1,
   };
 }
 
@@ -942,6 +957,26 @@ export async function serve(
 
   if (!live) {
     if (state.kind !== 'site') return missing(state.kind);
+    // A permanent showcase shows its draft's home page as an example.
+    if (state.example && state.status === 'unpublished') {
+      if (site.path !== '') return missing('no-page');
+      const html = await drawExample(env, render, site, state.siteId, {
+        inApp,
+        url: url.href,
+        app,
+        website,
+      });
+      if (!html) return missing('not-live');
+      return answer(
+        html,
+        200,
+        headers(env, 'text/html; charset=utf-8', {
+          ...NO_CACHE,
+          'X-Robots-Tag': 'noindex, nofollow, noarchive',
+          Vary: 'User-Agent',
+        })
+      );
+    }
     return missing(
       state.status === 'offline'
         ? 'offline'
@@ -1544,6 +1579,51 @@ async function draw(
     pings: how.pings,
   });
   return { html, unlisted, page: Boolean(page), links };
+}
+
+/**
+ * A permanent showcase's draft home page (owner, 9 Dec 2026): an example
+ * the Levuche team keeps, shown at its own address with the "Example page"
+ * badge in place of "Get your own page", never indexed, kept, counted or
+ * pinged. The sections a showcase leaves out stay out (forms, Save contact,
+ * message buttons), and selling sections aren't drawn (no sales).
+ */
+async function drawExample(
+  env: SitesEnv,
+  render: Renderer,
+  site: Located,
+  siteId: string,
+  how: { inApp: InApp; url: string; app: string; website: string }
+): Promise<string | null> {
+  const { readDraft } = await import('../../src/lib/db.ts');
+  const draft = await readDraft(env.DB, siteId);
+  const home = draft?.pages.find((one) => one.path === '');
+  if (!draft || !home) return null;
+  const page = {
+    ...home,
+    blocks: home.blocks.filter((block) => !leftOutOfShowcase(block.type)),
+  };
+  const snapshot = { ...draft, pages: [page] };
+  const [picture, look] = await Promise.all([
+    sitePicture(snapshot, site, page),
+    pageLook(snapshot, site),
+  ]);
+  return render.page({
+    site,
+    page,
+    snapshot,
+    inApp: how.inApp,
+    url: how.url,
+    app: how.app,
+    website: how.website,
+    noindex: true,
+    sharePicture: `${site.base}/${sharePicturePath(picture!.hash, picture!.card)}`,
+    policies: [],
+    look,
+    sales: {},
+    badge: false,
+    example: true,
+  });
 }
 
 /**

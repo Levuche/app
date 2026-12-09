@@ -514,6 +514,7 @@ export const render: Renderer = {
     look,
     sales,
     badge,
+    example,
   }) {
     const { title, description } = shareText(page, site.handle);
     const home = snapshot.pages.find((one) => one.path === '') ?? page;
@@ -559,7 +560,13 @@ export const render: Renderer = {
           frame={page.frame}
           theme={designTheme(design)}
           layouts={page.layouts as PageLayouts}
-          badge={badge ? <PageBadge app={app} handle={site.handle} /> : null}
+          badge={
+            example ? (
+              <PageBadge app={app} handle={site.handle} example />
+            ) : badge ? (
+              <PageBadge app={app} handle={site.handle} />
+            ) : null
+          }
           footer={
             <SiteFooter
               legal={snapshot.legal}
