@@ -14,6 +14,7 @@ import { SITE_STATUS } from '@/lib/site-status';
 import { roleName } from '@/lib/permissions';
 import { requireUser } from '@/lib/buildbase';
 import { finishPaidClaims } from '@/lib/claims';
+import { pendingClaim } from '@/lib/pending-claim';
 import { hasInvitationsWaiting, listSites } from '@/lib/sites';
 import { ownVisitHref } from '@/lib/visit-marks';
 
@@ -21,7 +22,8 @@ const badge =
   'inline-flex items-center rounded-full px-3 py-1 text-small font-bold';
 
 /**
- * Where signing in lands: a new creator goes on to make a site, and someone
+ * Where signing in lands: someone claiming a showcase goes back to the
+ * claim, a new creator goes on to make a site, and someone
  * with one site goes straight to it. With more, each site's card (#25) says
  * whether it's up, which version visitors see and whether there are changes
  * they don't see yet, with its live link and a way into the editor. Deleted
@@ -44,6 +46,10 @@ export default async function Home({
   // theirs now.
   const claimed = await finishPaidClaims((await requireUser()).id);
   if (claimed) redirect(`/sites/${claimed}/publish?done=claimed`);
+  // A showcase they pressed Claim on before signing in or signing up comes
+  // before anything else, even making a first page: Buildbase can bring
+  // them back here rather than to /claim. "Not now" there lets it go.
+  if (await pendingClaim()) redirect('/claim');
   const sites = await listSites();
   if (sites.length === 0) {
     // Decided here, not in the browser, which would know only after its

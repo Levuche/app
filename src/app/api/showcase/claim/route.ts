@@ -1,14 +1,19 @@
 import { refuseCrossSiteFormPost } from '@/lib/same-origin';
 import { NextResponse } from 'next/server';
-import { CLAIM_COOKIE, claimCookieOptions } from '@/lib/claim-cookie';
+import {
+  CLAIM_COOKIE,
+  claimCookieOptions,
+  endOldClaimCookie,
+} from '@/lib/claim-cookie';
 import { isShareToken } from '@/lib/showcase';
 import { showcaseByToken } from '@/lib/showcase-store';
 import { database } from '@/lib/sites';
 
 /**
  * "Claim this page" on a showcase's banner (#566): keeps its share link in
- * the claim cookie and opens /claim, which asks the creator to sign in
- * first. A link that no longer opens a showcase goes back to it, which
+ * the claim cookie and opens /claim, which asks the creator to sign in or
+ * sign up first, naming the page; wherever signing up lands, Your pages
+ * sends them back to /claim. A link that no longer opens a showcase goes back to it, which
  * says so.
  */
 export async function POST(request: Request) {
@@ -21,5 +26,6 @@ export async function POST(request: Request) {
     return NextResponse.redirect(new URL('/showcase/gone', url), 303);
   const response = NextResponse.redirect(new URL('/claim', url), 303);
   response.cookies.set(CLAIM_COOKIE, token, claimCookieOptions(url));
+  response.headers.append('Set-Cookie', endOldClaimCookie(url));
   return response;
 }
