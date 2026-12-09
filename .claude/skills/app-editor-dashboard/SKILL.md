@@ -249,6 +249,12 @@ the typed `confirm` field again (`confirmed` in actions.ts) and answers
 `form=`. Use it for any new staff action that changes a page. e2e presses
 one with `confirmWith` (e2e/showcase.spec.ts).
 
+Make it a showcase makes the page too when no page has that address
+(owner, 9 Dec 2026). A staff action that refuses must say why where the
+person is looking: redirect with what was typed (`handle`, `account`) and
+show the reason in the form (`role="alert"`, `[data-make-refused]`). The
+line at the top of the screen alone was missed ("it does nothing").
+
 ## Tables, search, filters and pages (`src/components/data-table`)
 
 One table for every list in the app, first used by `/staff/showcases`.
