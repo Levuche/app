@@ -716,3 +716,41 @@ export async function claimableShowcase(
   const found = await showcaseByToken(db, token, now);
   return found && !found.permanent ? found : null;
 }
+
+/** A page that could be made a showcase, for the team's screen. */
+export interface ShowcaseCandidate {
+  siteId: string;
+  workspaceId: string;
+  handle: string;
+  createdAt: string;
+}
+
+/**
+ * The pages in `workspaceIds` (the signed-in team member's own) that could
+ * be made a showcase but aren't one: never published, not paused or
+ * deleted, and not a showcase now or before (owner, 9 Dec 2026: a page
+ * made for a showcase didn't show on the team's screen until "Make it a
+ * showcase" was pressed). Newest first.
+ */
+export async function showcaseCandidates(
+  db: D1Database,
+  workspaceIds: readonly string[]
+): Promise<ShowcaseCandidate[]> {
+  if (workspaceIds.length === 0) return [];
+  return (
+    await db
+      .prepare(
+        `SELECT s.id AS siteId, s.workspace_id AS workspaceId, h.handle,
+         s.created_at AS createdAt
+         FROM sites s JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+         WHERE s.workspace_id IN (SELECT value FROM json_each(?1))
+         AND s.showcase_for IS NULL AND s.showcase_removed_at IS NULL
+         AND s.status = 'unpublished' AND s.live_version IS NULL
+         AND NOT EXISTS (SELECT 1 FROM versions v WHERE v.site_id = s.id)
+         AND NOT EXISTS (SELECT 1 FROM showcase_claims c WHERE c.site_id = s.id)
+         ORDER BY s.created_at DESC`
+      )
+      .bind(JSON.stringify(workspaceIds))
+      .all<ShowcaseCandidate>()
+  ).results;
+}
