@@ -211,9 +211,12 @@ npx wrangler secret put STAFF_EMAIL_DOMAINS
 Showcase publishers write levuche.com's showcase stories through the
 agent tools (docs/AGENTS.md). Two settings, kept out of the repo:
 
-1. `SHOWCASE_PUBLISHER_IDS`: the Buildbase user ids allowed to, separated
-   by commas. Each must be on the team (`STAFF_USER_IDS` or a staff email
-   domain) as well. Leave it empty and nobody is.
+1. `SHOWCASE_PUBLISHERS`: who may, separated by commas. Each entry is a
+   Buildbase user id, an email (`sam@levuche.com`) or every address at a
+   domain (`*@levuche.com`). Emails count only when verified, and only the
+   exact domain (not `sub.levuche.com`). Each person must be on the team
+   (`STAFF_USER_IDS` or a staff email domain) as well. Leave it empty and
+   nobody is.
 2. `SHOWCASES_BUILDBASE_TOKEN`: in the Buildbase console (each
    environment), make an API role (**Settings > API roles**) that may
    read, create, update and delete **collection records**, read
@@ -222,9 +225,9 @@ agent tools (docs/AGENTS.md). Two settings, kept out of the repo:
    tools answer that showcase stories aren't set up.
 
 ```sh
-npx wrangler secret put SHOWCASE_PUBLISHER_IDS --env dev
+npx wrangler secret put SHOWCASE_PUBLISHERS --env dev
 npx wrangler secret put SHOWCASES_BUILDBASE_TOKEN --env dev
-npx wrangler secret put SHOWCASE_PUBLISHER_IDS
+npx wrangler secret put SHOWCASE_PUBLISHERS
 npx wrangler secret put SHOWCASES_BUILDBASE_TOKEN
 ```
 

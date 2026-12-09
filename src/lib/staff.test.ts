@@ -41,33 +41,36 @@ test('a verified email at a listed domain is staff, nothing else is', () => {
 
 test('a showcase publisher is on the team and in the publishers list', async () => {
   const { isShowcasePublisher } = await import('./staff.ts');
-  const team = { ids: 'staff1,staff2', domains: '' };
-  // On the team and listed.
-  assert.equal(
-    isShowcasePublisher({ id: 'staff1' }, { ...team, publishers: 'staff1' }),
-    true
-  );
-  // On the team, not listed.
-  assert.equal(
-    isShowcasePublisher({ id: 'staff2' }, { ...team, publishers: 'staff1' }),
-    false
-  );
+  const team = { ids: 'staff1,staff2', domains: 'levuche.com' };
+  const at = (email: string, emailVerified = true) => ({
+    id: `u-${email}`,
+    email,
+    emailVerified,
+  });
+  const ok = (user: Parameters<typeof isShowcasePublisher>[0], list: string) =>
+    isShowcasePublisher(user, { ...team, publishers: list });
+
+  // By user id.
+  assert.equal(ok({ id: 'staff1' }, 'staff1'), true);
+  assert.equal(ok({ id: 'staff2' }, 'staff1'), false);
+  // By email, any case.
+  assert.equal(ok(at('Sam@Levuche.com'), 'sam@levuche.com'), true);
+  assert.equal(ok(at('ana@levuche.com'), 'sam@levuche.com'), false);
+  // Every address at a domain, written either way.
+  assert.equal(ok(at('ana@levuche.com'), '*@levuche.com'), true);
+  assert.equal(ok(at('ana@levuche.com'), '@levuche.com'), true);
+  assert.equal(ok(at('ana@sub.levuche.com'), '*@levuche.com'), false);
+  assert.equal(ok(at('ana@levuche.com.evil.io'), '*@levuche.com'), false);
+  // An unverified address never counts.
+  assert.equal(ok(at('ana@levuche.com', false), '*@levuche.com'), false);
   // Listed, not on the team.
-  assert.equal(
-    isShowcasePublisher({ id: 'other' }, { ...team, publishers: 'other' }),
-    false
-  );
+  assert.equal(ok({ id: 'other' }, 'other'), false);
+  assert.equal(ok(at('x@gmail.com'), 'x@gmail.com'), false);
   // No list: nobody.
-  assert.equal(
-    isShowcasePublisher({ id: 'staff1' }, { ...team, publishers: ' ' }),
-    false
-  );
+  assert.equal(ok({ id: 'staff1' }, ' '), false);
   // A console owner signed in as a publisher never is one.
   assert.equal(
-    isShowcasePublisher(
-      { id: 'staff1', impersonation: { by: 'x' } },
-      { ...team, publishers: 'staff1' }
-    ),
+    ok({ id: 'staff1', impersonation: { by: 'x' } }, 'staff1'),
     false
   );
 });

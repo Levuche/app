@@ -2,7 +2,7 @@
 // 9 Dec 2026): list, read, write and delete the case studies on
 // levuche.com/showcases, and upload their pictures. Only a showcase
 // publisher (src/lib/staff.ts isShowcasePublisher: on the Levuche team and
-// in SHOWCASE_PUBLISHER_IDS, checked again on every call from their
+// in SHOWCASE_PUBLISHERS, checked again on every call from their
 // Buildbase profile) gets anything; everyone else, creators included, is
 // told the tool isn't for them. The public only reads published stories,
 // on levuche.com. The writes use the app's own showcases key, never the

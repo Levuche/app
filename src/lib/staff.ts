@@ -49,17 +49,32 @@ export function isStaff(
 
 /**
  * Who may write levuche.com's showcase stories through an agent: someone on
- * the team (isStaff) whose Buildbase user id is also in the Worker's
- * SHOWCASE_PUBLISHER_IDS setting (comma-separated, set by the owner with
- * `wrangler secret put`, docs/DEPLOY.md). Being on the team alone isn't
- * enough, and with no list set nobody is a publisher.
+ * the team (isStaff) who is also in the Worker's SHOWCASE_PUBLISHERS setting
+ * (comma-separated, set by the owner with `wrangler secret put`,
+ * docs/DEPLOY.md). Each entry is a Buildbase user id, an email
+ * (`sam@levuche.com`) or every address at a domain (`*@levuche.com` or
+ * `@levuche.com`). Emails count only when verified, exactly as typed (no
+ * sub-domains), and never for a console owner signed in as someone else.
+ * Being on the team alone isn't enough, and with no list nobody is one.
  */
 export function isShowcasePublisher(
   user: StaffCandidate,
   settings: { ids?: string; domains?: string; publishers?: string } = {}
 ): boolean {
-  const publishers = new Set(
-    list(settings.publishers ?? process.env.SHOWCASE_PUBLISHER_IDS)
-  );
-  return publishers.has(user.id) && isStaff(user, settings);
+  if (!isStaff(user, settings)) return false;
+  const entries = list(
+    settings.publishers ?? process.env.SHOWCASE_PUBLISHERS
+  ).map((one) => one.toLowerCase());
+  if (entries.includes(user.id.toLowerCase())) return true;
+  if (user.isAnonymous || user.emailVerified !== true || !user.email)
+    return false;
+  const email = user.email.trim().toLowerCase();
+  const at = email.lastIndexOf('@');
+  if (at <= 0) return false;
+  const domain = email.slice(at + 1);
+  return entries.some((entry) => {
+    // `*@levuche.com` or `@levuche.com`: every address at that domain.
+    const wildcard = /^\*?@([^@]+)$/.exec(entry);
+    return wildcard ? wildcard[1] === domain : entry === email;
+  });
 }
