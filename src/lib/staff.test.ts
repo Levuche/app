@@ -78,31 +78,22 @@ test('a showcase publisher is on the team and in the publishers list', async () 
   );
 });
 
-test('an admin is on the team and in STAFF_ADMIN_IDS; nobody when it’s unset', () => {
-  const settings = { ids: 'a1,s1', domains: 'team.example', admins: 'a1, d1' };
-  assert.equal(isStaffAdmin({ id: 'a1' }, settings), true);
-  assert.equal(isStaffAdmin({ id: 's1' }, settings), false);
-  // In the admin list but not on the team: no.
-  assert.equal(
-    isStaffAdmin({ id: 'x9' }, { ...settings, admins: 'x9' }),
-    false
-  );
-  // A team email never makes an admin by itself.
+test('an admin is a showcase publisher: the team, narrowed by SHOWCASE_PUBLISHERS when set', () => {
+  const team = { ids: 'a1,s1', domains: 'team.example' };
+  // Unset: everyone on the team.
+  assert.equal(isStaffAdmin({ id: 's1' }, { ...team, publishers: '' }), true);
+  assert.equal(isStaffAdmin({ id: 'x9' }, { ...team, publishers: '' }), false);
+  // Set: only those listed, by id or verified email wildcard.
+  const narrowed = { ...team, publishers: 'a1,*@team.example' };
+  assert.equal(isStaffAdmin({ id: 'a1' }, narrowed), true);
+  assert.equal(isStaffAdmin({ id: 's1' }, narrowed), false);
   assert.equal(
     isStaffAdmin(
       { id: 'u5', email: 'sam@team.example', emailVerified: true },
-      settings
-    ),
-    false
-  );
-  assert.equal(
-    isStaffAdmin(
-      { id: 'd1', email: 'sam@team.example', emailVerified: true },
-      settings
+      narrowed
     ),
     true
   );
-  assert.equal(isStaffAdmin({ id: 'a1' }, { ...settings, admins: '' }), false);
-  // A console owner signed in as an admin is never one.
-  assert.equal(isStaffAdmin({ id: 'a1', impersonation: {} }, settings), false);
+  // A console owner signed in as someone is never one.
+  assert.equal(isStaffAdmin({ id: 'a1', impersonation: {} }, narrowed), false);
 });

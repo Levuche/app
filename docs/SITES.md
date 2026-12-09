@@ -843,7 +843,7 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
   `/staff/showcases` (**Restore**, with a reason) or with the agent tool
   `restore_showcase`. A removal by anyone else (signed out, or signed in
   but not on the team, maybe the creator) is refused; only a Levuche admin
-  (`isStaffAdmin`: on the team and in `STAFF_ADMIN_IDS`) may **Override
+  (`isStaffAdmin`: a showcase publisher, so everyone on the team while `SHOWCASE_PUBLISHERS` is unset) may **Override
   removal**, on the screen only, with a written reason of 20+ characters.
   Each brings it back as a showcase, never permanent, with its old end
   date (or 30 days from then if that passed) and a new 24-hour link

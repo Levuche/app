@@ -93,8 +93,7 @@ A removal records whether a signed-in team member pressed Remove
 (owner, 9 Dec 2026). Only that team member may undo it, for 10 minutes;
 anyone on the team may restore a team member's removal later. A removal
 by anyone else may be the creator's: restore refuses it, and only a
-**Levuche admin** (on the team and in the Worker's `STAFF_ADMIN_IDS`,
-`isStaffAdmin`; nobody while it's unset) may override it, on
+**Levuche admin** (`isStaffAdmin`: a showcase publisher, the staff list narrowed by `SHOWCASE_PUBLISHERS` when it is set, so everyone on the team today) may override it, on
 `/staff/showcases`, with a written reason. Every removal, undo, restore
 and override is logged with who, when, the page and why.
 The team can't make a page permanent while someone holds it at the
