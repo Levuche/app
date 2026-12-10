@@ -1837,3 +1837,61 @@ test('a creator saves a look as a style preset and reuses it (#730)', async ({
   );
   await expect(previews.nth(1)).toHaveAttribute('data-tone', 'muted');
 });
+
+test('a wide editor shows the page on phone, tablet and computer side by side, all kept up to date (#733)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'side by side is for wide screens');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Three screens');
+  await page.goto(`/sites/${id}/edit`);
+  const screens = page.getByRole('group', { name: 'Screen' });
+  const toggle = screens.getByRole('button', {
+    name: 'Every screen side by side',
+  });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    screens.getByRole('button', { name: 'Phone', exact: true })
+  ).toHaveAttribute('aria-pressed', 'false');
+
+  const preview = page.locator('[data-preview-screen="all"]');
+  const each = ['phone', 'tablet', 'desktop'].map((key) =>
+    preview.locator(`[data-side-screen="${key}"]`)
+  );
+  await expect(each[0].locator('figcaption')).toHaveText('Phone · 390 px');
+  await expect(each[1].locator('figcaption')).toHaveText('Tablet · 820 px');
+  await expect(each[2].locator('figcaption')).toHaveText('Computer · 1200 px');
+  for (const one of each)
+    await expect(one.locator('[data-block="creator-header"]')).toContainText(
+      'Three screens'
+    );
+  // Scaled by the same amount, so each keeps its true proportion.
+  const phone = await each[0].boundingBox();
+  const computer = await each[2].boundingBox();
+  expect(phone && computer && phone.width / computer.width).toBeCloseTo(
+    390 / 1200,
+    2
+  );
+  await expectNoA11yViolations(page);
+
+  // A change shows on all three at once.
+  await page.getByRole('button', { name: 'Links', exact: true }).click();
+  await page.getByRole('button', { name: 'Add link', exact: true }).click();
+  await page.getByLabel(/^Title/).fill('Order a cake');
+  // A link draws once it has an address too.
+  await page.getByLabel(/^Address/).fill('https://example.com/cakes');
+  for (const one of each) await expect(one).toContainText('Order a cake');
+
+  // Picking one screen goes back to it alone.
+  await screens.getByRole('button', { name: 'Tablet', exact: true }).click();
+  await expect(page.locator('[data-preview-screen="tablet"]')).toBeVisible();
+  await expect(page.locator('[data-side-by-side]')).toHaveCount(0);
+
+  // Too narrow an editor doesn't offer it.
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await expect(toggle).toHaveCount(0);
+});
