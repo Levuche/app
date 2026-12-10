@@ -7,6 +7,8 @@ import {
   downloadProducts,
   FILES_BENEFIT_ID,
   filesSeriesOf,
+  hasUnlistedFiles,
+  nextFilesLook,
   seriesFor,
   withFiles,
 } from './download-files.ts';
@@ -159,4 +161,25 @@ test('only downloads that are not archived take files', () => {
     ]),
     [{ id: ITEM, title: 'Pack', status: 'draft' }]
   );
+});
+
+test('after a file is still being checked, looks again soon, then slower, then stops', () => {
+  assert.equal(nextFilesLook(0), 5_000);
+  assert.equal(nextFilesLook(11), 5_000);
+  assert.equal(nextFilesLook(12), 15_000);
+  assert.equal(nextFilesLook(47), 15_000);
+  assert.equal(nextFilesLook(48), null);
+  assert.equal(nextFilesLook(-1), null);
+  assert.equal(nextFilesLook(1.5), null);
+  let total = 0;
+  for (let looks = 0; nextFilesLook(looks) !== null; looks++)
+    total += nextFilesLook(looks) ?? 0;
+  assert.ok(total <= 10 * 60_000, 'stops within about ten minutes');
+});
+
+test('opens the files again only when Buildbase holds more than the screen lists', () => {
+  assert.equal(hasUnlistedFiles(3, 2), true);
+  assert.equal(hasUnlistedFiles(2, 2), false);
+  assert.equal(hasUnlistedFiles(1, 2), false);
+  assert.equal(hasUnlistedFiles(Number.NaN, 0), false);
 });

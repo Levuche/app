@@ -136,3 +136,36 @@ export function downloadProducts(items: readonly unknown[]): DownloadProduct[] {
     return [{ id, title, status }];
   });
 }
+
+/*
+ * After an upload, Buildbase can answer "the file is being checked" before
+ * it has finished storing the file. Buildbase's files screen shows that as
+ * an error and doesn't look again, so the new file stays hidden until the
+ * screen is opened again. While that error shows, the app looks at the
+ * seller's files itself, sooner at first, then less often, and opens the
+ * screen again once Buildbase has more files than the screen lists.
+ */
+
+/** Quick looks first, for a file that lands within a minute. */
+const QUICK_LOOKS = 12;
+const QUICK_MS = 5_000;
+/** Then slower ones, up to about ten minutes in all. */
+const SLOW_LOOKS = 36;
+const SLOW_MS = 15_000;
+
+/**
+ * How long to wait before the next look at the seller's files, after
+ * `looks` looks, or null once the app should stop and leave it to the
+ * creator's own "Refresh files".
+ */
+export function nextFilesLook(looks: number): number | null {
+  if (!Number.isInteger(looks) || looks < 0) return null;
+  if (looks < QUICK_LOOKS) return QUICK_MS;
+  if (looks < QUICK_LOOKS + SLOW_LOOKS) return SLOW_MS;
+  return null;
+}
+
+/** Whether Buildbase holds files that the files screen doesn't list yet. */
+export function hasUnlistedFiles(stored: number, listed: number): boolean {
+  return Number.isFinite(stored) && Number.isFinite(listed) && stored > listed;
+}

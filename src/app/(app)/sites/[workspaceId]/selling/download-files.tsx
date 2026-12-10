@@ -4,16 +4,19 @@ import {
   itemDraftOf,
   SellerFiles,
   useSaveItem,
+  useSellerFiles,
   useSellerItem,
   useSellerItems,
 } from '@buildbase/sdk/react';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { buttonClasses } from '@/lib/button';
 import {
   DOWNLOAD_TYPE,
   downloadProducts,
   type DownloadProduct,
   filesSeriesOf,
+  hasUnlistedFiles,
+  nextFilesLook,
   seriesFor,
   withFiles,
 } from '@/lib/selling/download-files';
@@ -154,15 +157,11 @@ function DownloadFilesOf({
   const series = filesSeriesOf(item);
   if (series)
     return (
-      <div data-download-series className="min-w-0">
-        <SellerFiles
-          subject={workspaceId}
-          seriesId={series}
-          canManage={canManage}
-          title={null}
-          description={null}
-        />
-      </div>
+      <FilesWithRefresh
+        workspaceId={workspaceId}
+        series={series}
+        canManage={canManage}
+      />
     );
 
   const named = seriesFor(item._id);
@@ -198,6 +197,106 @@ function DownloadFilesOf({
           {saveError ? ` ${saveError}` : ''}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+/** How many files Buildbase's files screen lists right now. */
+const listedFiles = (box: HTMLElement): number =>
+  box.querySelectorAll('[data-testid="bb-seller-file-list"] > li').length;
+
+/** Whether Buildbase's files screen shows an error. */
+const showsError = (box: HTMLElement): boolean =>
+  box.querySelector('[data-testid="bb-seller-files"] [role="alert"]') !== null;
+
+/*
+ * Buildbase's files screen, with a way to see a file that was still being
+ * checked when its upload ended. The screen then shows "The file is being
+ * checked" as an error and doesn't look again. While an error shows, this
+ * looks at the seller's files (nextFilesLook) and opens the screen again,
+ * by giving it a new key, once Buildbase holds more files than the screen
+ * lists; that also clears the error. "Refresh files" does the same by hand.
+ * Other errors stay up: the screen opens again only for a file that came.
+ */
+function FilesWithRefresh({
+  workspaceId,
+  series,
+  canManage,
+}: {
+  workspaceId: string;
+  series: string;
+  canManage: boolean;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const [round, setRound] = useState(0);
+  const [watching, setWatching] = useState(false);
+  const { files, refetch } = useSellerFiles(workspaceId);
+
+  const reopen = useCallback(() => {
+    setWatching(false);
+    setRound((r) => r + 1);
+  }, []);
+
+  // Notice when the files screen shows an error, and when it goes.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const note = () => setWatching(showsError(el));
+    note();
+    const seen = new MutationObserver(note);
+    seen.observe(el, { childList: true, subtree: true });
+    return () => seen.disconnect();
+  }, [round]);
+
+  // While it does, look at the seller's files again now and then.
+  useEffect(() => {
+    if (!watching) return;
+    let looks = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const next = () => {
+      const wait = nextFilesLook(looks);
+      if (wait === null) return;
+      timer = setTimeout(() => {
+        looks += 1;
+        void refetch().finally(next);
+      }, wait);
+    };
+    next();
+    return () => clearTimeout(timer);
+  }, [watching, refetch]);
+
+  // Open the screen again once Buildbase holds a file it doesn't list.
+  useEffect(() => {
+    const el = box.current;
+    if (watching && el && hasUnlistedFiles(files.length, listedFiles(el)))
+      reopen();
+  }, [watching, files, reopen]);
+
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <div ref={box} data-download-series className="min-w-0">
+        <SellerFiles
+          key={round}
+          subject={workspaceId}
+          seriesId={series}
+          canManage={canManage}
+          title={null}
+          description={null}
+        />
+      </div>
+      {watching ? (
+        <p className={hint} data-download-checking>
+          {WORDS.checking}
+        </p>
+      ) : null}
+      <button
+        type="button"
+        onClick={reopen}
+        className={buttonClasses('outline', 'self-start')}
+        data-download-refresh-files
+      >
+        {WORDS.refreshFiles}
+      </button>
     </div>
   );
 }
