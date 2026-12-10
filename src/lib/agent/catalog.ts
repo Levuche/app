@@ -23,6 +23,7 @@ import { searchFetchTools } from './search-tools.ts';
 import { sellingTools } from './selling-tools.ts';
 import { showcaseStoryTools } from './showcase-story-tools.ts';
 import { showcaseTools } from './showcase-tools.ts';
+import { leadTools } from './lead-tools.ts';
 import { siteTools } from './site-tools.ts';
 import { statsTools } from './stats-tools.ts';
 import { readTools, SCOPES } from './tools.ts';
@@ -66,6 +67,7 @@ export const agentTools = [
   getRequest,
   ...showcaseTools,
   ...showcaseStoryTools,
+  ...leadTools,
 ];
 
 /**
@@ -150,6 +152,13 @@ const GROUP_OF: Record<string, Group> = {
   make_showcase: 'team_only',
   share_showcase_link: 'team_only',
   restore_showcase: 'team_only',
+  find_lead: 'team_only',
+  create_lead: 'team_only',
+  update_lead: 'team_only',
+  add_lead_account: 'team_only',
+  set_lead_status: 'team_only',
+  list_leads: 'team_only',
+  start_research_batch: 'team_only',
   list_showcase_stories: 'showcase_publishers',
   get_showcase_story: 'showcase_publishers',
   upload_showcase_picture: 'showcase_publishers',
