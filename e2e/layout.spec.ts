@@ -101,6 +101,41 @@ test.describe('layout', () => {
     ]);
   });
 
+  test('the header fits a long page name beside Team at every width', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(300_000);
+    // Staff get the Team button; once they have a page, Your pages turns
+    // into its name, which used to draw over Team on a phone.
+    await signInAs(page, STAFF);
+    const handle = `hdr${Date.now().toString(36)}`;
+    await page.goto(`${APP}/new`);
+    await page
+      .getByLabel('Page name')
+      .fill('A really long page name for the header check');
+    await page.getByLabel('Address').fill(handle);
+    await page.getByRole('button', { name: 'Make the page' }).click();
+    await expect(page).toHaveURL(/\/brand\?start=1$/);
+    const site = page.url().replace(/\/brand\?start=1$/, '');
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(site);
+      const switcher = page.locator('[data-site-switcher] [aria-busy]');
+      const team = page.locator('[data-team-menu]');
+      await expect(switcher).toContainText('A really long');
+      const [left, right] = [
+        await switcher.boundingBox(),
+        await team.boundingBox(),
+      ];
+      expect(left && right, `both drawn at ${width}`).toBeTruthy();
+      expect(
+        left!.x + left!.width,
+        `the page name stops before Team at ${width} px`
+      ).toBeLessThanOrEqual(right!.x);
+    }
+    await checkAll(page, testInfo, [`${APP}/`, site]);
+  });
+
   test('staff screens hold together at every width', async ({
     page,
   }, testInfo) => {
@@ -125,7 +160,68 @@ test.describe('layout', () => {
       `${APP}/new?showcase=${token}`,
     ]);
   });
+
+  test('removing a showcase, Undo and the team’s restore hold together at every width', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(600_000);
+    const { handle, token } = await sharedShowcase(page);
+    // The team member removes their own link: the question, then Undo.
+    await page.goto(`${APP}/showcase/${token}?remove=1`);
+    await page.getByRole('button', { name: 'Yes, remove it' }).click();
+    await expect(page.locator('[data-showcase-undo]')).toBeVisible();
+    // Only the screens' own content: the app header is checked by the
+    // tests above, and how it fits depends on how many pages the staff
+    // session has made by then (the Your pages switcher).
+    await checkAll(
+      page,
+      testInfo,
+      [
+        `${APP}/showcase/removed`,
+        `${APP}/staff/showcases?state=removed&q=${handle}`,
+      ],
+      { within: 'main' }
+    );
+    // The question itself, on another link.
+    const next = await sharedShowcase(page);
+    await checkAll(page, testInfo, [`${APP}/showcase/${next.token}?remove=1`]);
+  });
 });
+
+/** A showcase made and shared on the staff screen: its handle and token. */
+async function sharedShowcase(page: Page) {
+  await signInAs(page, STAFF);
+  const handle = `gone${Date.now().toString(36)}`;
+  await page.goto(`${APP}/new`);
+  await page.getByLabel('Page name').fill(`Removed ${handle}`);
+  await page.getByLabel('Address').fill(handle);
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/brand\?start=1$/);
+  await page.goto(`${APP}/staff/showcases`);
+  const make = page.locator('[data-make-showcase]');
+  if ((await make.getAttribute('open')) === null)
+    await make.locator('> summary').click();
+  await page.getByLabel('The page’s address (its handle)').fill(handle);
+  await page
+    .getByLabel('The creator’s Instagram account')
+    .fill(`@for.${handle}`);
+  await confirmWith(
+    page,
+    page.getByRole('button', { name: 'Make it a showcase' }),
+    handle
+  );
+  await expect(page).toHaveURL(/done=made/);
+  await page.goto(`${APP}/staff/showcases?q=${handle}`);
+  const row = page.locator(`[data-showcase="${handle}"]`);
+  await confirmWith(
+    page,
+    row.getByRole('button', { name: /^Make a (new )?link$/ }),
+    handle
+  );
+  const field = row.locator('[data-share-link]');
+  await expect(field).toHaveValue(/\/showcase\/[0-9a-z]{64}$/);
+  return { handle, token: (await field.inputValue()).split('/showcase/')[1] };
+}
 
 /** A permanent showcase made on the staff screen; its share link's token. */
 async function permanentShowcase(page: Page) {
@@ -161,7 +257,7 @@ async function permanentShowcase(page: Page) {
   await expect(row).toHaveAttribute('data-state', 'permanent');
   await confirmWith(
     page,
-    row.getByRole('button', { name: /new link/ }),
+    row.getByRole('button', { name: /^Make a (new )?link$/ }),
     handle
   );
   const url = await row.locator('[data-share-link]').inputValue();

@@ -19,7 +19,7 @@ import {
 } from '@/components/data-table';
 import { LocalTime } from '@/components/local-time';
 import {
-  SHARE_HOURS,
+  SHARE_FOR,
   SHOWCASE_DAYS,
   SHOWCASE_STATES,
   showcaseName,
@@ -34,10 +34,14 @@ import {
   type ShowcaseListRow,
 } from '@/lib/showcase-store';
 import { bb } from '@/lib/buildbase';
+import { appUrl } from '@/lib/site';
 import { database } from '@/lib/sites';
 import { requireStaff } from '@/lib/staff-session';
+import { isStaffAdmin } from '@/lib/staff';
+import { takedownLog, type TakedownLogRow } from '@/lib/showcase-takedowns';
 import { deleteEmptyWorkspace, end, make, permanent } from './actions';
 import { ConfirmAction } from './confirm-action';
+import { RestoreButton } from './restore-button';
 import { ShareButton } from './share-button';
 
 export const metadata: Metadata = { title: 'Showcase pages' };
@@ -86,7 +90,7 @@ const DONE: Record<string, string> = {
     'That showcase is permanent now: it never ends, its working links never end, nobody can claim or remove it, and anyone can make a page like it.',
   'claim-paying':
     'Not made permanent: someone is at the checkout for that page now. Wait until their claim ends, or end the showcase instead.',
-  'not-permanent': `That showcase isn’t permanent any more: it ends in ${SHOWCASE_DAYS} days, its links in ${SHARE_HOURS} hours, and it can be claimed again.`,
+  'not-permanent': `That showcase isn’t permanent any more: it ends in ${SHOWCASE_DAYS} days, its links in ${SHARE_FOR}, and it can be claimed again.`,
 };
 
 const BASE = '/staff/showcases';
@@ -157,7 +161,9 @@ const inFilter = (row: Listed, key: string) =>
  * src/components/data-table). "Not found" for anyone who isn't on the team.
  */
 export default async function ShowcasesPage({ searchParams }: Props) {
-  await requireStaff();
+  const user = await requireStaff();
+  // Only an admin may override a removal that may be the creator's.
+  const admin = isStaffAdmin(user);
   const params = await searchParams;
   const done = typeof params.done === 'string' ? params.done : undefined;
   const query = readTableQuery(params);
@@ -168,6 +174,7 @@ export default async function ShowcasesPage({ searchParams }: Props) {
     ...row,
     state: showcaseState(row, at),
   }));
+  const log = await takedownLog(db, 50);
   // The team member's own pages that could be showcases but aren't yet,
   // so a page made for one shows here before it's made one.
   const workspaces = await bb.workspace.list().catch(() => []);
@@ -311,14 +318,14 @@ export default async function ShowcasesPage({ searchParams }: Props) {
             A showcase is a page made for a creator who hasn’t signed up, to
             show them before they claim it. It is never public: it can’t be
             published, its address shows nothing, and it opens only at a share
-            link that works for {SHARE_HOURS} hours, with a “Preview only”
-            badge. Share links load no analytics or tags and tell search engines
-            to stay away. Forms, Save contact, message buttons and selling are
-            left out. Use only what the creator shows in public, and show their
-            posts as Instagram posts rather than copies of their pictures. A
-            claim pays the page fee and moves the page into the creator’s own
-            account. If two people pay, the second is listed under Needs refund:
-            refund it in Buildbase.
+            link that works for {SHARE_FOR}, with a “Preview only” badge. Share
+            links load no analytics or tags and tell search engines to stay
+            away. Forms, Save contact, message buttons and selling are left out.
+            Use only what the creator shows in public, and show their posts as
+            Instagram posts rather than copies of their pictures. A claim pays
+            the page fee and moves the page into the creator’s own account. If
+            two people pay, the second is listed under Needs refund: refund it
+            in Buildbase.
           </p>
           <p className="mt-2 mb-0">
             Make a showcase permanent to keep it as an example on
@@ -423,6 +430,7 @@ export default async function ShowcasesPage({ searchParams }: Props) {
                 <ShowcaseRowView
                   key={`${row.siteId}-${row.claim?.id ?? ''}`}
                   row={row}
+                  admin={admin}
                 />
               ))
             )}
@@ -435,11 +443,89 @@ export default async function ShowcasesPage({ searchParams }: Props) {
           noun="showcases"
         />
       </section>
+
+      <TakedownLog rows={log} />
     </main>
   );
 }
 
-function ShowcaseRowView({ row }: { row: Listed }) {
+const ACTION_NAMES: Record<TakedownLogRow['action'], string> = {
+  remove: 'Removed',
+  undo: 'Undone',
+  restore: 'Restored',
+  override: 'Overridden by an admin',
+};
+
+/**
+ * Every removal from a share link, undo, restore and admin override, newest
+ * first (owner, 9 Dec 2026): who, when, the page and why. Folded, as the
+ * team opens it only to check.
+ */
+function TakedownLog({ rows }: { rows: TakedownLogRow[] }) {
+  return (
+    <details className={cn(card, 'group/log')} data-takedown-log>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+        <h2 className="text-lead m-0 font-bold">
+          Removals and restores ({rows.length})
+        </h2>
+        <span
+          className={buttonClasses('outline', 'pointer-events-none')}
+          aria-hidden="true"
+        >
+          <span className="group-open/log:hidden">Show</span>
+          <span className="hidden group-open/log:inline">Hide</span>
+        </span>
+      </summary>
+      <Table label="Removals and restores">
+        <TableCaption>Removals and restores, newest first</TableCaption>
+        <TableHeader>
+          <tr>
+            <TableHead>When</TableHead>
+            <TableHead>What</TableHead>
+            <TableHead>Page</TableHead>
+            <TableHead>Who</TableHead>
+            <TableHead>Why</TableHead>
+          </tr>
+        </TableHeader>
+        <TableBody>
+          {rows.length === 0 ? (
+            <TableEmpty colSpan={5}>Nothing removed yet.</TableEmpty>
+          ) : (
+            rows.map((row) => (
+              <TableRow key={row.id} data-log-action={row.action}>
+                <TableCell className="whitespace-nowrap">
+                  <LocalTime iso={row.at} />
+                </TableCell>
+                <TableCell className="whitespace-nowrap">
+                  {ACTION_NAMES[row.action]}
+                </TableCell>
+                <TableCell className="break-all">
+                  {row.handle ? siteAddress(row.handle) : row.siteId}
+                  <br />
+                  <span className="text-lv-text-2 text-small">
+                    {row.account}
+                  </span>
+                </TableCell>
+                <TableCell className="text-small max-w-40 break-all">
+                  {row.byTeam
+                    ? `Team member ${row.userId ?? ''}`
+                    : row.userId
+                      ? `Signed in, not the team: ${row.userId}`
+                      : 'Not signed in'}
+                </TableCell>
+                <TableCell className="text-small max-w-72">
+                  {row.reason ?? <span className="text-lv-text-2">–</span>}
+                </TableCell>
+              </TableRow>
+            ))
+          )}
+        </TableBody>
+      </Table>
+    </details>
+  );
+}
+
+function ShowcaseRowView({ row, admin }: { row: Listed; admin: boolean }) {
   const { label, tone } = SHOWCASE_STATES[row.state];
   const live =
     row.state === 'shared' ||
@@ -483,6 +569,11 @@ function ShowcaseRowView({ row }: { row: Listed }) {
       <TableCell>
         <div className="flex flex-col items-start gap-1">
           <Pill tone={tone}>{label}</Pill>
+          {row.state === 'removed' ? (
+            <span className="text-small text-lv-text-2" data-removed-by>
+              {row.removedByTeam ? 'By a team member' : 'Not by the team'}
+            </span>
+          ) : null}
           {row.lost > 0 ? <Pill tone="bad">Refund {row.lost}</Pill> : null}
         </div>
       </TableCell>
@@ -523,6 +614,15 @@ function ShowcaseRowView({ row }: { row: Listed }) {
               siteId={row.siteId}
               handle={row.handle}
               permanent={row.permanent}
+              current={
+                row.link
+                  ? {
+                      link: `${appUrl}/showcase/${row.link.token}`,
+                      endsAt: row.link.endsAt,
+                    }
+                  : null
+              }
+              older={!row.link && row.openLinks > 0}
             />
           ) : null}
           {(live || row.state === 'ended') && row.handle ? (
@@ -542,8 +642,8 @@ function ShowcaseRowView({ row }: { row: Listed }) {
                   </p>
                   <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
                     <li>
-                      Its share links stop working in {SHARE_HOURS} hours,
-                      including any on levuche.com/showcases.
+                      Its share links stop working in {SHARE_FOR}, including any
+                      on levuche.com/showcases.
                     </li>
                     <li>It ends in {SHOWCASE_DAYS} days unless claimed.</li>
                     <li>Anyone with a link can claim or remove it again.</li>
@@ -597,6 +697,14 @@ function ShowcaseRowView({ row }: { row: Listed }) {
                 </li>
               </ul>
             </ConfirmAction>
+          ) : null}
+          {row.state === 'removed' && row.handle ? (
+            <RestoreButton
+              siteId={row.siteId}
+              handle={row.handle}
+              byTeam={row.removedByTeam === true}
+              admin={admin}
+            />
           ) : null}
           {row.claim && row.handle ? (
             <ConfirmAction

@@ -12,26 +12,27 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 
 ## Routes
 
-| Route                                     | File(s) in `src/app/`                                       | What                                                                  |
-| ----------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
-| `/`                                       | `(app)/page.tsx`                                            | 0 sites → invitations or `/new`; 1 → its Home; more → "Your sites"    |
-| `/new`                                    | `(app)/new/{page,new-site-form,example-choice,actions}.tsx` | name + handle with live check, layout or example, `createSite`, Brand |
-| `/like/<handle>` (public)                 | `like/[handle]/{page,inspired-start}.tsx`                   | "Inspired by @handle" before sign-in (#8), rewrite of `/new?like=`    |
-| `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                          |
-| `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                           |
-| `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)               |
-| `/sites/[workspaceId]/settings`           | `settings/page.tsx`                                         | **Settings tab**: every setting, one row each, More closed            |
-| `/sites/[workspaceId]/stats`              | `stats/{page,stats-view,views-chart}.tsx`                   | **Stats tab** (#461): views, sources, link clicks, CSV                |
-| `/sites/[workspaceId]/sales`              | `sales/page.tsx`, `lib/selling/sales.ts`                    | **Sales tab** (#438): each sale and its buyer, owner and admins only  |
-| `/sites/[workspaceId]/selling`            | `selling/{page,actions,load,seller-screens}.ts(x)`          | **Start selling** (#187): the five-step checklist, owner agrees       |
-| `/sites/[workspaceId]/policies`           | `policies/{page,policy-cards,policy-actions}.tsx`           | redirects to Settings `?open=policies`; cards and action live here    |
-| `…/policies/new`, `…/policies/[policyId]` | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | `new` redirects to Settings; a written policy's editor and versions   |
-| `/agents`                                 | `(app)/agents/{page,agent-settings,actions}.tsx`            | AI agents: Ask or Allow per group, what agents asked for (`agentsOn`) |
-| `/staff`, `/staff/reports/[id]`           | `(app)/staff/…`                                             | moderation (staff only)                                               |
-| `/staff/stats`                            | `(app)/staff/stats/{page,actions}.ts(x)`                    | growth view across pages, re-sum a day (staff only, #464)             |
-| `/report/[handle]`                        | `report/[handle]/…`                                         | public report form, no sign-in                                        |
-| `/draft/[token]`, `/preview`              |                                                             | private draft, sample page                                            |
-| `/help`, `/help/[guide]`                  | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                     |
+| Route                                       | File(s) in `src/app/`                                       | What                                                                  |
+| ------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
+| `/`                                         | `(app)/page.tsx`                                            | 0 sites → invitations or `/new`; 1 → its Home; more → "Your sites"    |
+| `/new`                                      | `(app)/new/{page,new-site-form,example-choice,actions}.tsx` | name + handle with live check, layout or example, `createSite`, Brand |
+| `/like/<handle>` (public)                   | `like/[handle]/{page,inspired-start}.tsx`                   | "Inspired by @handle" before sign-in (#8), rewrite of `/new?like=`    |
+| `/sites/[workspaceId]`                      | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                          |
+| `/sites/[workspaceId]/edit`                 | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                           |
+| `/sites/[workspaceId]/publish`              | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)               |
+| `/sites/[workspaceId]/settings`             | `settings/page.tsx`                                         | **Settings tab**: every setting, one row each, More closed            |
+| `/sites/[workspaceId]/stats`                | `stats/{page,stats-view,views-chart}.tsx`                   | **Stats tab** (#461): views, sources, link clicks, CSV                |
+| `/sites/[workspaceId]/sales`                | `sales/page.tsx`, `lib/selling/sales.ts`                    | **Sales tab** (#438): each sale and its buyer, owner and admins only  |
+| `/sites/[workspaceId]/selling`              | `selling/{page,actions,load,seller-screens}.ts(x)`          | **Start selling** (#187): the five-step checklist, owner agrees       |
+| `/sites/[workspaceId]/policies`             | `policies/{page,policy-cards,policy-actions}.tsx`           | redirects to Settings `?open=policies`; cards and action live here    |
+| `…/policies/new`, `…/policies/[policyId]`   | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | `new` redirects to Settings; a written policy's editor and versions   |
+| `/agents`                                   | `(app)/agents/{page,agent-settings,actions}.tsx`            | AI agents: Ask or Allow per group, what agents asked for (`agentsOn`) |
+| `/staff`, `/staff/reports/[id]`             | `(app)/staff/…`                                             | moderation (staff only)                                               |
+| `/staff/stats`                              | `(app)/staff/stats/{page,actions}.ts(x)`                    | growth view across pages, re-sum a day (staff only, #464)             |
+| `/staff/leads`, `/staff/leads/[id]`, `/new` | `(app)/staff/leads/…`, `lib/lead-store.ts`                  | lead dashboard (staff only, plan phase 1)                             |
+| `/report/[handle]`                          | `report/[handle]/…`                                         | public report form, no sign-in                                        |
+| `/draft/[token]`, `/preview`                |                                                             | private draft, sample page                                            |
+| `/help`, `/help/[guide]`                    | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                     |
 
 ## Starting from an example (#171) and applying one (#580)
 
@@ -128,7 +129,11 @@ justify-between gap-4 border-b border-lv-border` with the Levuche
   logo (icon plus `levuche`, `LevucheLogoMark compact` from
   `components/levuche-logo.tsx`: only the icon under 360 px so the header
   fits at 320; owner, 9 Dec 2026), `SiteSwitcher` (Buildbase workspace switcher kept in step with
-  `/sites/<id>`), `AccountMenu` (native `popover`: Account, Security and
+  `/sites/<id>`; Buildbase wraps its trigger in a div or a Radix button
+  that won't shrink, so the layout wraps it in `[data-site-switcher]`
+  with `[&>*]:min-w-0` and the trigger is capped at
+  `max-w-[min(40vw,100%)]` with a truncating name: a long page name drew
+  over Team at 390 px before, Dec 2026; e2e `layout.spec.ts` checks it), `AccountMenu` (native `popover`: Account, Security and
   devices, AI agents (a link to `/agents`), Help, Cookie settings, Sign out). Text is `text-body` from here
   down. Help is a `<Link href="/help">` that hides the popover in its
   `onClick` (a link can't take `popoverTarget`) and opens the help panel
@@ -291,6 +296,10 @@ text-lv-success` (good), `bg-lv-accent-soft text-lv-on-accent-soft`
   ordinary**, which ends every share link) opens an "Are you sure?" Sheet
   that says what changes, with a danger button and a Keep button
   (`staff/showcases/make-ordinary.tsx`, after a misclick in Dec 2026).
+- A thing the team sends again and again (a showcase's share link) stays
+  on its row with Copy and its end time (`share-button.tsx`,
+  `[data-share-link]`, `[data-share-ends]`, `[data-share-none]`), so
+  nobody makes a new one just to send it (owner, 10 Dec 2026).
 - A rarely used form above a table (like "Make a page a showcase") folds
   into a `<details>` so the table is what's in view; it opens when the list
   is empty or the form just failed.
@@ -440,11 +449,29 @@ Hooks: `[data-growth-top] [data-stat]`, `[data-growth-days] [data-day]`,
 `[data-growing=<handle>]`, `[data-growth-list=<id>] [data-row]`,
 `[data-growth-through]`. e2e: `e2e/staff-stats.spec.ts`.
 
+## Leads (`/staff/leads`, owner's plan 10 Dec 2026)
+
+Staff only (`requireStaff()` in each page and again in every action in
+`staff/leads/actions.ts`); in the Team menu. One table of every creator
+the team researches, filtered and paged in SQL (`listLeads`): statuses
+(several, one `status=a,b` parameter), platform, niche, language,
+created in the last 1/7/30 days, a research batch, an order, and the
+saved views as the table's filters (`LEAD_VIEWS`). The funnel strip on
+top counts per status (`statusCounts`). Add lead (`new/`) and every form
+on a lead (`[id]/`) use `useActionState`, so a refused save keeps what
+was typed; a duplicate account shows "already in the dashboard" with
+Open that lead and saves nothing. The status form offers only
+`allowedMoves`; a lead marked Do not contact opens read-only. Hooks:
+`[data-lead-table] [data-lead=<id>]`, `[data-lead-funnel]
+[data-funnel=<status>]`, `[data-new-lead]`, `[data-account-row=<n>]`,
+`[data-lead-problem=duplicate]`, `[data-status-form]`, `[data-lead-history]
+[data-event=<type>]`, `[data-lead-locked]`. e2e: `e2e/staff-leads.spec.ts`.
+
 ## Your pages (`/`, `src/app/(app)/page.tsx`)
 
 Before anything else (after `finishPaidClaims`): a showcase claim waiting
 in this browser (`pendingClaim()` in `src/lib/pending-claim.ts`, the
-`lv-claim` cookie, path `/`, 24 h) sends them to `/claim`, even with no
+`lv-claim` cookie, path `/`, as long as a share link: `SHARE_HOURS`) sends them to `/claim`, even with no
 pages. Buildbase's own return address (`signIn(returnPath)`) lives 10
 minutes in localStorage, so sign-up with an email code often lands here
 instead of `/claim`; without this a new claimer went to `/new`. The
@@ -799,9 +826,22 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   `withCustomCss`; kept as typed by `readDesign`, drawn only once ui finds
   nothing to change, by `designTheme`; `designProblems` lists the rest for
   Publish). A section's own custom style is the look's `customCss`
-  (`LOOK_NAMES`, on its More tab). `LongTextControl` shows a `cssScope`
-  field in a code font, with ui's issues by line under it once left
-  (`[data-style-issues]`)
+  (`LOOK_NAMES`, on its More tab). `LongTextControl` hands a `cssScope`
+  field to `CustomStyleControl` (#729): a code font, typed CSS kept in the
+  box until **Apply** (`[data-style-draft]`, Apply and Cancel), checked
+  `STYLE_CHECK_PAUSE` ms after typing stops, every ui issue listed by line
+  (`[data-style-issues]`, each line a button that selects it with
+  `lineRange`), the count spoken in `[data-style-count]`, and Apply with
+  problems left refused (`[data-style-held]`). While unapplied, the typed
+  style shows in the preview through the `StylePreview` context
+  (`style-preview.ts`): the page editor keeps `stylePreviews` by `site` or
+  block id and draws them over the design and the section's props. Its count shows from the first letter
+  (`LengthCount always`), and a paste that would run past `maxLength` is
+  kept out whole with ui's own sentence (`styleTooLong`,
+  `[data-style-too-long]`, #728): the box's `maxLength` alone cut pastes
+  short and said nothing. The limits are ui's (`MAX_SECTION_CSS`,
+  `MAX_SITE_CSS`), never copies; the save action, Publish and agents give
+  the same sentence through `lengthProblems`
   and the frame. Design saves through `saveDesign` (debounced on the
   `'design'` timer key) into `sites.theme`; the frame through
   `savePageFrame` into `pages.frame`. Both go live with the next publish.
@@ -926,6 +966,14 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   Up/Down, the frame's arrows and drag all announce (#9). Scope e2e status
   checks to `[data-save]` or `[data-moved]`, never a bare
   `getByRole('status')` in the editor.
+  Under the preview's heading, `role="status"` `[data-send-note]` stays
+  empty (screen-reader-only) until a send is pressed on a form in the
+  preview (#732): `pressedSend` on the preview box's `onClickCapture` and
+  `onSubmitCapture` (they run before ui's PreviewMode guard stops the
+  send) then shows "Forms send only on your live page. Nothing was sent
+  from here." A click on the button's own words (`[data-edit]`) opens
+  them for typing and doesn't count. Forms always drew in the preview;
+  e2e/form-preview.spec.ts proves it on each screen.
   In e2e's phone project only one column shows: call the spec's
   `seePreview(page)` (clicks the bar's Preview when it's visible) before a
   `toBeVisible`, `getByRole` or click in `[data-preview-screen]`, and again
@@ -1628,6 +1676,10 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   so players, maps, calendars and booking pop-ups show only their cover
   there until that changes. Publish doesn't check packs yet (#197): the
   media pack's players are offered to everyone.
+
+### Style presets in the editor (#730, owner 9 Dec 2026: per page, copy to others)
+
+`StylePresetBar` (`edit/style-preset-bar.tsx`) sits at the top of a section's Style tab (`SectionSettings`' `styleTop`). It picks a preset (native select), saves the section's look as a new one, lists the look settings the section sets its own way ("Changed on this section", each with "Use the preset's") with "Update the preset", and renames, copies to another page the person edits (`copyTargets` reads `listSites()` `canEdit`) or deletes. Actions in `edit/preset-actions.ts`, all `siteAction('edit')`; a copy also needs edit on the target. The editor `settle()`s a section's waiting save before a preset action, and `updatePreset` hands back every section it rewrote so their `savedAt` stay right. Viewers only read "Follows the style preset X". A preset only fits sections of the same type; the look is the Style tab's fields (`presetKeys`).
 
 ## Policies (Settings → "Your policies")
 

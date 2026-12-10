@@ -5,7 +5,7 @@ const item = buttonClasses('quiet', 'w-full justify-between no-underline');
 
 /**
  * The Levuche team's screens, in the top bar for staff only (src/lib/staff.ts):
- * Showcases, Reports and pauses with the open count, and Growth. A native
+ * Leads, Showcases, Reports and pauses with the open count, and Growth. A native
  * popover, like the account menu: it closes on Escape or a tap outside, with
  * no script of its own.
  */
@@ -35,6 +35,9 @@ export function TeamMenu({ openReports }: { openReports: number }) {
         aria-label="Team"
         className="bg-lv-card text-lv-text border-lv-border right-gutter rounded-card inset-auto top-14 m-0 w-64 max-w-[calc(100vw-2rem)] border p-2 shadow-lg"
       >
+        <Link href="/staff/leads" className={item}>
+          Leads
+        </Link>
         <Link href="/staff/showcases" className={item}>
           Showcases
         </Link>

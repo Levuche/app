@@ -73,9 +73,9 @@ export function SiteSwitcher() {
       trigger={(loading, workspace) => (
         <span
           aria-busy={loading}
-          className={buttonClasses('outline', 'max-w-[40vw]')}
+          className={buttonClasses('outline', 'max-w-[min(40vw,100%)]')}
         >
-          <span className="truncate">
+          <span className="min-w-0 truncate">
             {workspace && workspace._id === pageWorkspace
               ? workspace.name
               : 'Your pages'}

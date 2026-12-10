@@ -1391,20 +1391,23 @@ test('a creator writes custom style for the page and one section, checked and ke
   await profile.getByRole('tab', { name: 'More' }).click();
   const own = profile.getByLabel('Custom style (advanced)', { exact: true });
   await own.fill('& { outline: 3px solid rgb(1, 2, 3) }');
-  await own.blur();
   await expect(profile.locator('[data-style-issues]')).toHaveCount(0);
-  await saved(page);
+  // Shown in the preview before it's applied (#729).
   const styled = page.locator('[data-preview-screen] [data-section-style]');
   await expect(styled).toHaveCount(1);
   await expect
     .poll(() => styled.evaluate((el) => getComputedStyle(el).outlineColor))
     .toBe('rgb(1, 2, 3)');
+  await profile.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(profile.locator('[data-style-draft]')).toHaveCount(0);
+  await saved(page);
+  await expect(styled).toHaveCount(1);
 
   // The page's own style, on the Design tab.
   await page.getByRole('button', { name: 'Design', exact: true }).click();
   await css.fill('body { outline: 2px solid rgb(4, 5, 6) }');
-  await css.blur();
   await expect(custom.locator('[data-style-issues]')).toHaveCount(0);
+  await custom.getByRole('button', { name: 'Apply', exact: true }).click();
   await saved(page);
   await seePreview(page);
   await expect(preview).toHaveAttribute('data-site-style', /^k/);
@@ -1422,24 +1425,124 @@ test('a creator writes custom style for the page and one section, checked and ke
     .getByRole('button', { name: 'Edit', exact: true });
   if (await edit.isVisible()) await edit.click();
 
-  // A picture from another site is refused, line by line, and the page
-  // draws none of the style until it's fixed.
+  // A picture from another site is refused, line by line, as it's typed,
+  // and the preview draws none of the style until it's fixed.
   await css.fill(
     'h2 { color: red }\nbody { background: url(https://example.com/a.png) }'
   );
-  await css.blur();
   await expect(custom.locator('[data-style-issues]')).toContainText('Line 2');
   await expect(css).toHaveAttribute('aria-invalid', 'true');
-  await saved(page);
   await expect(preview).not.toHaveAttribute('data-site-style', /.+/);
+  await expect(custom.locator('[data-style-count]')).toHaveText(
+    'One thing to change in this style.'
+  );
   await expectNoA11yViolations(page);
 
-  // Kept as typed in the draft, so it can be fixed.
+  // Apply keeps it out of the draft and says what's left.
+  await custom.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(custom.locator('[data-style-held]')).toContainText(
+    'Fix the line above'
+  );
+
+  // Cancel puts back the applied style, in the box and the preview.
+  await custom.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(css).toHaveValue('body { outline: 2px solid rgb(4, 5, 6) }');
+  await expect(custom.locator('[data-style-issues]')).toHaveCount(0);
+  await expect(preview).toHaveAttribute('data-site-style', /^k/);
+
+  // The draft kept only what was applied.
   await page.reload();
   await page.getByRole('button', { name: 'Design', exact: true }).click();
-  await expect(css).toHaveValue(/url\(https:\/\/example\.com/);
+  await expect(css).toHaveValue('body { outline: 2px solid rgb(4, 5, 6) }');
   await css.fill('');
+  await custom.getByRole('button', { name: 'Apply', exact: true }).click();
   await saved(page);
+});
+
+test('custom style lists every problem as it is typed, and each one finds its line (#729)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Many problems');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  await profile.getByRole('tab', { name: 'More' }).click();
+  const own = profile.getByLabel('Custom style (advanced)', { exact: true });
+  const lines = [
+    'h2 { color: red }',
+    ...Array.from(
+      { length: 5 },
+      (_, i) => `.a${i} { background: url(https://example.com/${i}.png) }`
+    ),
+  ];
+  // Typed, not filled, and never left: checked once typing pauses.
+  await own.click();
+  await own.pressSequentially(lines.join('\n'), { delay: 0 });
+  const problems = profile.locator('[data-style-issues] li');
+  await expect(problems).toHaveCount(5);
+  await expect(profile.locator('[data-style-issues]')).toContainText(
+    '5 things to change'
+  );
+  await expect(profile.locator('[data-style-count]')).toHaveText(
+    '5 things to change in this style.'
+  );
+  await expect(own).toBeFocused();
+
+  // Pressing the last one selects its line in the box.
+  await problems
+    .last()
+    .getByRole('button', { name: /^Line 6/ })
+    .click();
+  await expect(own).toBeFocused();
+  const picked = await own.evaluate((box) => {
+    const el = box as HTMLTextAreaElement;
+    return el.value.slice(el.selectionStart, el.selectionEnd);
+  });
+  expect(picked).toBe(lines[5]);
+
+  // Nothing was applied: the draft and the preview have no style.
+  await expect(
+    page.locator('[data-preview-screen] [data-section-style]')
+  ).toHaveCount(0);
+  await expectNoA11yViolations(page);
+});
+
+test('custom style shows its count and keeps out a paste that is too long, saying how far over (#728)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Long style');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  await profile.getByRole('tab', { name: 'More' }).click();
+  const own = profile.getByLabel('Custom style (advanced)', { exact: true });
+  await own.fill('h2 { color: red }');
+  // The count shows from the first letter, not only near the end.
+  await expect(profile.getByText(/^17 of [\d,]+ characters$/)).toBeVisible();
+  const limit = Number(await own.getAttribute('maxlength'));
+  // Paste more than the box holds: nothing is cut, nothing lands.
+  await own.evaluate((box, length) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', `/*${'x'.repeat(length)}*/`);
+    (box as HTMLTextAreaElement).setSelectionRange(17, 17);
+    box.dispatchEvent(
+      new ClipboardEvent('paste', {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+  }, limit);
+  const said = profile.locator('[data-style-too-long]');
+  await expect(said).toContainText(limit.toLocaleString('en-US'));
+  await expect(said).toContainText('Nothing was pasted.');
+  await expect(own).toHaveValue('h2 { color: red }');
+  await expect(own).toHaveAttribute('aria-invalid', 'true');
+  // Typing again clears the message.
+  await own.press('End');
+  await own.pressSequentially(' ');
+  await expect(said).toHaveCount(0);
+  await expectNoA11yViolations(page);
 });
 
 test('the Design tab opens even when clicked before the page’s script loads', async ({
@@ -1646,4 +1749,91 @@ test('a creator picks how sections appear and what links do under the pointer (C
   await saved(page);
   await seePreview(page);
   await expect(preview).not.toHaveAttribute('data-entrance', /.*/);
+});
+
+test('a creator saves a look as a style preset and reuses it (#730)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Presets');
+  await page.goto(`/sites/${id}/edit`);
+
+  const texts = page.locator('[data-editor-block="text-block"]');
+  const addText = async (words: string) => {
+    const count = await texts.count();
+    await page
+      .getByRole('button', { name: 'Add a section', exact: true })
+      .click();
+    await page
+      .getByRole('dialog', { name: 'Add a section', exact: true })
+      .getByRole('button', {
+        name: 'Text Paragraphs and lists, with bold and links',
+      })
+      .click();
+    await expect(texts).toHaveCount(count + 1);
+    await texts.nth(count).getByRole('textbox', { name: /^Text/ }).fill(words);
+    await saved(page);
+  };
+  await addText('First card');
+  const first = texts.nth(0);
+  await first.getByRole('tab', { name: 'Style' }).click();
+  const bar = first.locator('[data-style-preset]');
+  await expect(bar.getByLabel('Style preset')).toHaveValue('');
+  await first.getByRole('radio', { name: 'Accent', exact: true }).click();
+  await saved(page);
+  await bar.getByRole('button', { name: 'Save as a new preset' }).click();
+  await bar.getByLabel('Name the preset').fill('Orange card');
+  await bar.getByRole('button', { name: 'Save preset' }).click();
+  await expect(bar.getByRole('status')).toHaveText('Saved as “Orange card”.');
+  await expectNoA11yViolations(page);
+
+  // A second text section picks it: its words stay, its look follows.
+  await addText('Second card');
+  const second = texts.nth(1);
+  await second.getByRole('tab', { name: 'Style' }).click();
+  await second
+    .locator('[data-style-preset]')
+    .getByLabel('Style preset')
+    .selectOption({ label: 'Orange card' });
+  await saved(page);
+  const previews = page.locator(
+    '[data-preview-screen] [data-block="text-block"]'
+  );
+  await expect(previews.nth(1)).toHaveAttribute('data-tone', 'accent');
+  await expect(previews.nth(1)).toContainText('Second card');
+  await expect(previews.nth(0)).toContainText('First card');
+
+  // Its own change is marked, and goes back to the preset's.
+  await second.getByRole('radio', { name: 'Quiet card', exact: true }).click();
+  const own = second.locator('[data-preset-overrides]');
+  await expect(own).toContainText('Colours');
+  await own.getByRole('button', { name: /Use the preset’s/ }).click();
+  await expect(own).toBeHidden();
+  await saved(page);
+
+  // Changing the preset from the first section reaches the second.
+  await page.getByRole('button', { name: 'Text', exact: true }).first().click();
+  await first.getByRole('tab', { name: 'Style' }).click();
+  await first.getByRole('radio', { name: 'Quiet card', exact: true }).click();
+  await first
+    .locator('[data-preset-overrides]')
+    .getByRole('button', { name: 'Update the preset' })
+    .click();
+  await expect(first.locator('[data-style-preset] [role="status"]')).toHaveText(
+    'Updated “Orange card” and 1 section.'
+  );
+  await expect(previews.nth(1)).toHaveAttribute('data-tone', 'muted');
+
+  // After a reload the link is still there; deleting keeps the look.
+  await page.reload();
+  await page.getByRole('button', { name: 'Text', exact: true }).nth(1).click();
+  await second.getByRole('tab', { name: 'Style' }).click();
+  const after = second.locator('[data-style-preset]');
+  await expect(after.getByLabel('Style preset')).toHaveValue(/.+/);
+  await after.getByRole('button', { name: 'Delete' }).click();
+  await after.getByRole('button', { name: 'Delete preset' }).click();
+  await expect(after.getByRole('status')).toHaveText(
+    'Deleted. Sections kept their look.'
+  );
+  await expect(previews.nth(1)).toHaveAttribute('data-tone', 'muted');
 });

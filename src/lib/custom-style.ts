@@ -25,6 +25,37 @@ export function cssScope(
   return undefined;
 }
 
+/**
+ * What to say when a custom style is longer than ui lets it be: ui's own
+ * sentence (how many characters over, and for a section that shared rules
+ * fit in the page's style), so the editor, the save action, Publish and AI
+ * agents all say the same. Null when it fits.
+ */
+export function styleTooLong(
+  css: string,
+  scope: CustomStyleScope,
+  limit: number
+): string | null {
+  if (css.length <= limit) return null;
+  const [first] = customStyleIssues(css, scope);
+  return (
+    first?.message ??
+    `This custom style has ${css.length.toLocaleString('en-US')} characters. Keep it to ${limit.toLocaleString('en-US')}.`
+  );
+}
+
+/**
+ * The box's words once `pasted` replaces what's selected, from `start` to
+ * `end`, as the browser would put them in, so a paste can be checked
+ * before it lands.
+ */
+export const pastedText = (
+  value: string,
+  start: number,
+  end: number,
+  pasted: string
+) => value.slice(0, start) + pasted + value.slice(end);
+
 /** Whether a custom style draws as written: text with no problems. */
 export const fitsStyle = (css: unknown, scope: CustomStyleScope) =>
   typeof css === 'string' && customStyleIssues(css, scope).length === 0;
@@ -49,4 +80,20 @@ export function styleProblems(
       `${label}: ${issues.length - most} more ${issues.length - most === 1 ? 'thing' : 'things'} to change after these.`
     );
   return lines;
+}
+
+/**
+ * Where line `line` (from 1) of `text` starts and ends, without its line
+ * break, so the editor can select the line a problem is on. A line past
+ * the end gives the end of the text.
+ */
+export function lineRange(text: string, line: number): [number, number] {
+  let start = 0;
+  for (let at = 1; at < line; at++) {
+    const next = text.indexOf('\n', start);
+    if (next === -1) return [text.length, text.length];
+    start = next + 1;
+  }
+  const end = text.indexOf('\n', start);
+  return [start, end === -1 ? text.length : end];
 }

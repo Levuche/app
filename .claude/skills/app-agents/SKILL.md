@@ -39,12 +39,28 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   good (like removing a published policy or a short link) or make it
   always ask.
   `set_preview_link` answers with the Publish screen, never the link.
-  The only tool that hands back a link is `share_showcase_link`
+  `restore_showcase` (also team only) hands back a new link too, but only
+  for a removal a signed-in team member made; anyone else's is refused
+  with `forbidden`, and there is deliberately no agent tool for the
+  admin override (screen only, owner, 9 Dec 2026).
+  The only other tool that hands back a link is `share_showcase_link`
   (showcase-tools.ts), and only to the Levuche team (on a permanent
   showcase, set by `make_showcase` with `permanent`, the link never ends
   and is meant for levuche.com/showcases): it checks `isStaff`
   on `ctx.bb.users.getProfile()` on every call (the agent's token has no
-  email of its own), so the domain rule applies to agents too.
+  email of its own), so the domain rule applies to agents too. It
+  answers the showcase's working link that ends last
+  (`currentShowcaseLink`, tokens kept since migration 0039) and makes a
+  new one only when none works or `new_link: true`; `made_now` says
+  which. Links work `SHARE_DAYS` (15) and never past the showcase's end.
+  The lead dashboard's tools (`lead-tools.ts`: `find_lead`,
+  `create_lead`, `update_lead`, `add_lead_account`, `set_lead_status`,
+  `list_leads`, `start_research_batch`) are team only the same way, in
+  `GROUP_OF` as `team_only`, on `sites:read` and `sites:edit` until a
+  leads scope is set up in Buildbase. Every write is logged as `via:
+'agent'` with the client id; an agent is refused the statuses only a
+  person sets (`PERSON_ONLY` in `leads.ts`: messaged, replied, declined,
+  do_not_contact), so it can never mark a creator as messaged.
   levuche.com's showcase stories (`showcase-story-tools.ts`, the
   `showcases` collection) are a narrower group again: `isShowcasePublisher`
   (team, AND `SHOWCASE_PUBLISHERS` when set; unset means the whole
@@ -55,6 +71,15 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   owner asked for delete, 9 Dec 2026): it needs `confirm: true` and says
   to save as a draft to take a story off the site. Tests pass a stand-in
   through `custom.showcaseStories` (and `custom.pictureFetch`).
+  `make_showcase_story` (app#743) starts a draft from a permanent
+  showcase and takes its pictures on the server with Cloudflare's
+  browser service (`src/lib/page-screenshots.ts`, REST, no binding).
+  It is OFF until `SCREENSHOTS_ACCOUNT_ID` and `SCREENSHOTS_API_TOKEN`
+  are set, because the service may cost money (owner's call to turn on);
+  off, it saves nothing and answers the fields. It saves through
+  `saveShowcaseStory.execute`, so every story rule stays in one place.
+  Tests pass `custom.shooter` (null = off) and run against a real D1
+  (`make-showcase-story.test.ts`; one page per workspace).
   **Buildbase sanitises any collection text value holding a `<`** (drops
   unknown tags such as every MDX component, escapes `& < >`); a value
   without `<` is kept. So story text is stored with `encodeText` and read
@@ -351,6 +376,8 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
 - `publish_policy` refuses (`invalid_arguments`) a draft with starting
   hints left (`hintsLeft`, #517), naming the headings to ask the creator
   about.
+
+Style presets (#730): `list_style_presets` (sites:read) and `apply_style_preset` (sites:edit, `openDraft`) in `draft-tools.ts`. Apply goes through `checked()` like update_section (set = the preset's look, cleared = look keys the preset leaves unset) and `updateBlockIf`, then links the section. Only a preset of the same section type on the same site; `preset_id: null` unlinks and keeps the look. Agents can't save, change or delete presets: that stays in the editor.
 
 ## Tokens
 

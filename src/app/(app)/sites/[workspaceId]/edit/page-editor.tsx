@@ -19,6 +19,7 @@ import {
 import Link from 'next/link';
 import {
   type ReactNode,
+  type SyntheticEvent,
   useCallback,
   useEffect,
   useRef,
@@ -87,9 +88,15 @@ import {
 import {
   designRows,
   designTheme,
+  withCustomCss,
   type DesignVersion,
   type PageDesign,
 } from '@/lib/design';
+import {
+  StylePreview,
+  withPreview,
+  type ShowStyle,
+} from '@/components/settings/style-preview';
 import { pathsUp, readAt, setAt } from '@/lib/edit-paths';
 import { firstSteps } from '@/lib/first-steps';
 import type { LinkCardRead } from '@/lib/link-card';
@@ -148,6 +155,22 @@ import {
   placesOn,
 } from './arrange-board';
 import { SectionSettings } from './section-settings';
+import {
+  copyPreset,
+  copyTargets,
+  deletePreset,
+  pickPreset,
+  renamePreset,
+  savePreset,
+  updatePreset,
+} from './preset-actions';
+import { StylePresetBar } from './style-preset-bar';
+import {
+  overrides,
+  resetToPreset,
+  type StylePreset,
+  takesPresets,
+} from '@/lib/style-presets';
 import { DesignPanel } from './design-panel';
 import { fontUploader } from './font-uploader';
 import { pictureUploader } from './picture-uploader';
@@ -157,6 +180,10 @@ import { readOnlyWords } from '@/components/role-notice';
 
 /** How long typing has to stop before a block is saved. */
 const SAVE_AFTER_MS = 700;
+
+/** The buttons that send a form, as ui's PreviewMode reads them. */
+const SEND_BUTTONS =
+  'button:not([type]), button[type="submit" i], input[type="submit" i], input[type="image" i]';
 
 /** The preview's width on each screen; the grid lays itself out to fit. */
 const SCREENS = {
@@ -298,12 +325,15 @@ export function PageEditor({
   canSell = false,
   packs,
   addedByAgents = [],
+  initialPresets = [],
 }: {
   workspaceId: string;
   pageId: string;
   frame: PageFrame;
   /** The page's saved design (#3): its look, colours and font. */
   initialDesign: PageDesign;
+  /** The page's style presets (#730), with the sections that follow each. */
+  initialPresets?: readonly StylePreset[];
   initialBlocks: Block[];
   /** Where the sections sit on each screen, where the creator arranged them (#9). */
   initialLayouts?: PageLayouts;
@@ -370,6 +400,18 @@ export function PageEditor({
   // Sections taken off the page, so work that finishes later (a link card
   // reading its page) doesn't change or save one that's gone.
   const removed = useRef(new Set<string>());
+  // Custom style typed and not applied yet, shown in the preview while its
+  // box is open (#729): `site` for the Design tab, a block's id for its
+  // section.
+  const [stylePreviews, setStylePreviews] = useState<
+    Readonly<Record<string, string>>
+  >({});
+  const previewStyle = useCallback(
+    (key: string): ShowStyle =>
+      (css) =>
+        setStylePreviews((was) => withPreview(was, key, css)),
+    []
+  );
   const [selected, setSelected] = useState<string | null>(
     initialBlocks.find((b) => b.id === initialSelected)?.id ??
       initialBlocks[0]?.id ??
@@ -406,6 +448,20 @@ export function PageEditor({
   const dragFrom = useRef<Place[] | null>(null);
   const [dragging, setDragging] = useState<Place[] | null>(null);
   const [placeSaid, setPlaceSaid] = useState('');
+  /**
+   * A send pressed on a form in the preview (#732): forms send only from
+   * the live page, so the preview (ui's PreviewMode) sends nothing and the
+   * editor says so under the preview's heading.
+   */
+  const [sendPressed, setSendPressed] = useState(false);
+  const pressedSend = (event: SyntheticEvent) => {
+    const target = event.target;
+    if (!(target instanceof Element) || !target.closest('form')) return;
+    if (event.type === 'submit') return setSendPressed(true);
+    // Pressing the button's own words opens them for typing instead.
+    if (target.closest('[data-edit]')) return;
+    if (target.closest(SEND_BUTTONS)) setSendPressed(true);
+  };
   useEffect(() => {
     const box = previewBox.current;
     if (!box) return;
@@ -563,6 +619,133 @@ export function PageEditor({
   /** A section the server just made, with its first saved time. */
   const seen = (block: Block) => savedAt.current.set(block.id, block.updatedAt);
 
+  const [presets, setPresets] =
+    useState<readonly StylePreset[]>(initialPresets);
+  /** The preset a section follows (#730), or null. */
+  const presetOf = (blockId: string) =>
+    presets.find((preset) => preset.sections.includes(blockId)) ?? null;
+  /** The presets with `blockId` following `presetId` only (or none). */
+  const relink = (blockId: string, presetId: string | null) =>
+    setPresets((all) =>
+      all.map((preset) => {
+        const without = preset.sections.filter((id) => id !== blockId);
+        return {
+          ...preset,
+          sections: preset.id === presetId ? [...without, blockId] : without,
+        };
+      })
+    );
+  /**
+   * Sends a section's waiting change now and waits for its saves, so a
+   * preset action reads what the creator sees.
+   */
+  const settle = async (block: Block) => {
+    const waiting = timers.current.get(block.id);
+    if (waiting) {
+      clearTimeout(waiting);
+      timers.current.delete(block.id);
+      const now = blocksNow.current.find((b) => b.id === block.id);
+      if (now) void saveProps(block.id, block.type, now.props);
+    }
+    await saving.current.get(block.id);
+    return blocksNow.current.find((b) => b.id === block.id) ?? block;
+  };
+  const presetActions = (block: Block) => {
+    const following = presetOf(block.id);
+    return {
+      onPick: async (presetId: string | null) => {
+        await settle(block);
+        const done = await run(
+          pickPreset(
+            workspaceId,
+            block.id,
+            presetId,
+            savedAt.current.get(block.id) ?? ''
+          )
+        );
+        if (done === null && presetId !== null) return false;
+        if (done) {
+          savedAt.current.set(block.id, done.updatedAt);
+          setBlocks((all) =>
+            all.map((b) =>
+              b.id === block.id ? { ...b, props: done.props } : b
+            )
+          );
+        }
+        relink(block.id, presetId);
+        return true;
+      },
+      onSave: async (name: string) => {
+        const now = await settle(block);
+        const made = await savePreset(workspaceId, block.id, now.props, name);
+        if ('error' in made) return made.error;
+        setPresets((all) => [
+          ...all.map((preset) => ({
+            ...preset,
+            sections: preset.sections.filter((id) => id !== block.id),
+          })),
+          made.ok,
+        ]);
+        return null;
+      },
+      onUpdate: async () => {
+        if (!following) return false;
+        const now = await settle(block);
+        const done = await run(
+          updatePreset(workspaceId, following.id, block.id, now.props)
+        );
+        if (!done) return false;
+        for (const one of done.saved)
+          savedAt.current.set(one.id, one.updatedAt);
+        const saved = new Map(done.saved.map((one) => [one.id, one.props]));
+        setBlocks((all) =>
+          all.map((b) =>
+            saved.has(b.id) ? { ...b, props: saved.get(b.id)! } : b
+          )
+        );
+        setPresets((all) =>
+          all.map((preset) =>
+            preset.id === following.id
+              ? { ...preset, props: done.preset.props }
+              : preset
+          )
+        );
+        return true;
+      },
+      onReset: (name: string) => {
+        if (following)
+          change(block, resetToPreset(block.props, following.props, name));
+      },
+      onRename: async (name: string) => {
+        if (!following) return null;
+        const done = await renamePreset(workspaceId, following.id, name);
+        if ('error' in done) return done.error;
+        setPresets((all) =>
+          all.map((preset) =>
+            preset.id === following.id ? { ...preset, name } : preset
+          )
+        );
+        return null;
+      },
+      onDelete: async () => {
+        if (!following) return false;
+        const done = await run(deletePreset(workspaceId, following.id));
+        if (!done) return false;
+        setPresets((all) => all.filter((preset) => preset.id !== following.id));
+        return true;
+      },
+      loadTargets: async () => {
+        const found = await copyTargets(workspaceId);
+        return 'error' in found ? found.error : found.ok;
+      },
+      onCopy: async (to: string) => {
+        if (!following) return '';
+        const done = await copyPreset(workspaceId, following.id, to);
+        return 'error' in done ? done.error : `Copied as “${done.ok}”.`;
+      },
+    };
+  };
+
   // Warn before leaving with a change still waiting to save.
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
@@ -640,7 +823,14 @@ export function PageEditor({
     void run(storeFrame(next));
   };
 
-  const theme = schemeTheme(designTheme(design), version);
+  const theme = schemeTheme(
+    designTheme(
+      stylePreviews.site === undefined
+        ? design
+        : withCustomCss(design, stylePreviews.site)
+    ),
+    version
+  );
   const gridRows = designRows(design);
 
   /**
@@ -939,13 +1129,16 @@ export function PageEditor({
     const at = blocks.findIndex((b) => b.id === id);
     if (at < 0) return;
     const block = blocks[at];
-    if (await remove(id))
+    if (await remove(id)) {
+      // It no longer follows a preset (the server ended the link).
+      relink(id, null);
       setPasted({
         kind: 'deleted',
         block,
         at,
         label: blockPanel(block.type)?.label ?? block.type,
       });
+    }
   };
 
   /** Puts a removed section back where it was, with what it said. */
@@ -1180,7 +1373,13 @@ export function PageEditor({
 
   // A selling section draws its picked product's price (#188): the one
   // just picked here, or the item as the selling checks last read it.
-  const shownBlocks = blocks.map((block) => {
+  const shownBlocks = blocks.map((shown) => {
+    // A section's own custom style, typed and not applied yet (#729).
+    const tried = stylePreviews[shown.id];
+    const block =
+      tried === undefined
+        ? shown
+        : { ...shown, props: { ...shown.props, customCss: tried } };
     const itemId = isSellingBlock(block.type) ? pickedItem(block.props) : null;
     if (!itemId) return block;
     const price = pickedPrice(
@@ -1523,23 +1722,25 @@ export function PageEditor({
               <h2 id="editor-design" className="text-lead m-0 font-bold">
                 Design
               </h2>
-              <DesignPanel
-                design={design}
-                frame={frame}
-                readOnly={readOnly}
-                version={version}
-                upload={uploadPicture}
-                uploadFont={uploadFont}
-                onDesign={changeDesign}
-                onFrame={changeFrame}
-                onVersion={setVersion}
-                arranging={arranging}
-                onArrange={() => {
-                  // On a phone the preview is its own view: go to it.
-                  if (!arranging) setView('preview');
-                  setArranging((was) => !was);
-                }}
-              />
+              <StylePreview.Provider value={previewStyle('site')}>
+                <DesignPanel
+                  design={design}
+                  frame={frame}
+                  readOnly={readOnly}
+                  version={version}
+                  upload={uploadPicture}
+                  uploadFont={uploadFont}
+                  onDesign={changeDesign}
+                  onFrame={changeFrame}
+                  onVersion={setVersion}
+                  arranging={arranging}
+                  onArrange={() => {
+                    // On a phone the preview is its own view: go to it.
+                    if (!arranging) setView('preview');
+                    setArranging((was) => !was);
+                  }}
+                />
+              </StylePreview.Provider>
             </section>
           ) : (
             <section
@@ -1652,29 +1853,64 @@ export function PageEditor({
                           ) : null}
                           <PictureUploads.Provider value={uploadPicture}>
                             <SwatchThemeProvider value={theme}>
-                              <SectionSettings
-                                id={`section-${block.id}`}
-                                settings={info.settings}
-                                look={info.look}
-                                values={block.props}
-                                disabled={readOnly}
-                                panel={panels[block.id]}
-                                onPanel={(panel) =>
-                                  setPanels((was) => ({
-                                    ...was,
-                                    [block.id]: panel,
-                                  }))
-                                }
-                                onChange={(props) => change(block, props)}
-                                fieldProblem={(path, value) =>
-                                  sectionFieldProblem(
-                                    block.type,
-                                    block.props,
-                                    path,
-                                    value
-                                  )
-                                }
-                              />
+                              <StylePreview.Provider
+                                value={previewStyle(block.id)}
+                              >
+                                <SectionSettings
+                                  id={`section-${block.id}`}
+                                  settings={info.settings}
+                                  look={info.look}
+                                  values={block.props}
+                                  disabled={readOnly}
+                                  panel={panels[block.id]}
+                                  onPanel={(panel) =>
+                                    setPanels((was) => ({
+                                      ...was,
+                                      [block.id]: panel,
+                                    }))
+                                  }
+                                  onChange={(props) => change(block, props)}
+                                  fieldProblem={(path, value) =>
+                                    sectionFieldProblem(
+                                      block.type,
+                                      block.props,
+                                      path,
+                                      value
+                                    )
+                                  }
+                                  styleTop={
+                                    takesPresets(block.type) ? (
+                                      <StylePresetBar
+                                        presets={presets.filter(
+                                          (preset) => preset.type === block.type
+                                        )}
+                                        following={presetOf(block.id)}
+                                        overridden={(() => {
+                                          const following = presetOf(block.id);
+                                          if (!following) return [];
+                                          const fields = [
+                                            ...info.settings,
+                                            ...info.look,
+                                          ];
+                                          return overrides(
+                                            block.type,
+                                            block.props,
+                                            following.props
+                                          ).map((name) => ({
+                                            name,
+                                            label:
+                                              fields.find(
+                                                (f) => f.name === name
+                                              )?.label ?? name,
+                                          }));
+                                        })()}
+                                        readOnly={readOnly}
+                                        {...presetActions(block)}
+                                      />
+                                    ) : null
+                                  }
+                                />
+                              </StylePreview.Provider>
                             </SwatchThemeProvider>
                           </PictureUploads.Provider>
                           <SectionHelp type={block.type} name={name} />
@@ -1799,10 +2035,23 @@ export function PageEditor({
           <p role="status" className="sr-only" data-place-said>
             {placeSaid}
           </p>
+          <p
+            role="status"
+            data-send-note
+            className={
+              sendPressed ? 'text-lv-text-2 text-small m-0 mb-3' : 'sr-only'
+            }
+          >
+            {sendPressed
+              ? 'Forms send only on your live page. Nothing was sent from here.'
+              : ''}
+          </p>
           <div className="bg-lv-surface border-lv-border rounded-card border-2 p-2 sm:p-4">
             <div
               ref={previewBox}
               data-preview-screen={screen}
+              onClickCapture={pressedSend}
+              onSubmitCapture={pressedSend}
               data-grid-screen={arrangeHere ? gridScreen : undefined}
               className="bg-lv-bg rounded-card mx-auto w-full overflow-x-auto text-base shadow-sm transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
               style={{ maxWidth: SCREENS[screen].width }}

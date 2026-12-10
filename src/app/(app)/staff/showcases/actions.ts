@@ -18,6 +18,8 @@ import {
 import { appUrl } from '@/lib/site';
 import { database } from '@/lib/sites';
 import { requireStaff } from '@/lib/staff-session';
+import { isStaffAdmin } from '@/lib/staff';
+import { restoreShowcase } from '@/lib/showcase-takedowns';
 
 // The Levuche team's showcase pages (#565). Each action checks the
 // signed-in person is on the team again, whatever the screen showed.
@@ -146,8 +148,8 @@ export type Shared =
   | { error: string; link?: undefined };
 
 /**
- * A new share link for a showcase. The token is shown once, to whoever
- * pressed Share, and never put in an address, so it isn't kept in a log.
+ * A new share link for a showcase. The token is never put in an address,
+ * so it isn't kept in a log; the table shows the kept one to copy again.
  */
 export async function share(_previous: Shared | null, form: FormData) {
   const user = await requireStaff();
@@ -189,4 +191,64 @@ export async function deleteEmptyWorkspace(form: FormData) {
     done('not-owner');
   }
   done('emptied');
+}
+
+/** What Restore or Override answers, shown once on the screen. */
+export type Restore =
+  | { link: string; endsAt: string; error?: undefined }
+  | { error: string; link?: undefined };
+
+const RESTORE_REFUSED: Record<string, string> = {
+  'not-confirmed':
+    'Nothing changed: type the page’s address exactly to confirm.',
+  'not-removed': 'Nothing changed: it isn’t removed now. Reload to see.',
+  'not-team':
+    'Not restored: someone who wasn’t signed in as the Levuche team removed it, and it may have been the creator. Only a Levuche admin can override that, with a written reason.',
+  'reason-needed': 'Write why, so the log says.',
+  'not-admin': 'Only a Levuche admin can override a creator’s removal.',
+  'not-now':
+    'Not restored: the page is paused, deleted or claimed. Reload to see.',
+};
+
+/**
+ * Brings back a showcase a team member removed from its share link (owner,
+ * 9 Dec 2026): a showcase again, not permanent, with a new share link
+ * shown once. Refused for a removal anyone else made: that's `override`.
+ */
+export async function restore(_previous: Restore | null, form: FormData) {
+  return restoreOrOverride(form, false);
+}
+
+/**
+ * Overrides a removal made by someone who wasn't a signed-in team member,
+ * who may have been the creator: a Levuche admin only (isStaffAdmin), with
+ * a written reason, kept in the log.
+ */
+export async function override(_previous: Restore | null, form: FormData) {
+  return restoreOrOverride(form, true);
+}
+
+async function restoreOrOverride(
+  form: FormData,
+  overriding: boolean
+): Promise<Restore> {
+  const user = await requireStaff();
+  if (overriding && !isStaffAdmin(user))
+    return { error: RESTORE_REFUSED['not-admin'] };
+  const siteId = String(form.get('siteId') ?? '');
+  if (!confirmed(form, await handleOf(siteId)))
+    return { error: RESTORE_REFUSED['not-confirmed'] };
+  const done = await restoreShowcase(await database(), {
+    siteId,
+    by: user.id,
+    reason: String(form.get('reason') ?? ''),
+    override: overriding,
+  });
+  if (done.result !== 'restored')
+    return {
+      error: RESTORE_REFUSED[done.result] ?? RESTORE_REFUSED['not-now'],
+    };
+  // No refresh here: the row would change and drop the link before it's
+  // copied. The screen says to reload.
+  return { link: `${appUrl}/showcase/${done.token}`, endsAt: done.endsAt };
 }

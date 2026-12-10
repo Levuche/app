@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isStaff, staffDomains, staffIds } from './staff.ts';
+import { isStaff, isStaffAdmin, staffDomains, staffIds } from './staff.ts';
 
 test('staff are the user ids listed, and nobody when none are', () => {
   assert.equal(staffIds(undefined).size, 0);
@@ -76,4 +76,24 @@ test('a showcase publisher is on the team and in the publishers list', async () 
     ok({ id: 'staff1', impersonation: { by: 'x' } }, 'staff1'),
     false
   );
+});
+
+test('an admin is a showcase publisher: the team, narrowed by SHOWCASE_PUBLISHERS when set', () => {
+  const team = { ids: 'a1,s1', domains: 'team.example' };
+  // Unset: everyone on the team.
+  assert.equal(isStaffAdmin({ id: 's1' }, { ...team, publishers: '' }), true);
+  assert.equal(isStaffAdmin({ id: 'x9' }, { ...team, publishers: '' }), false);
+  // Set: only those listed, by id or verified email wildcard.
+  const narrowed = { ...team, publishers: 'a1,*@team.example' };
+  assert.equal(isStaffAdmin({ id: 'a1' }, narrowed), true);
+  assert.equal(isStaffAdmin({ id: 's1' }, narrowed), false);
+  assert.equal(
+    isStaffAdmin(
+      { id: 'u5', email: 'sam@team.example', emailVerified: true },
+      narrowed
+    ),
+    true
+  );
+  // A console owner signed in as someone is never one.
+  assert.equal(isStaffAdmin({ id: 'a1', impersonation: {} }, narrowed), false);
 });

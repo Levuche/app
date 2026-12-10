@@ -17,8 +17,25 @@
  * Plain functions with no Next.js or database, so they're tested alone;
  * the database side is showcase-store.ts.
  */
-/** How long one share link works. */
-export const SHARE_HOURS = 24;
+/**
+ * How long one share link works (owner, 10 Dec 2026: creators don't always
+ * look the same day). Never past the showcase's own end: a link made late
+ * ends with it (shareShowcase).
+ */
+export const SHARE_DAYS = 15;
+export const SHARE_HOURS = SHARE_DAYS * 24;
+/** The same, in words: "15 days". */
+export const SHARE_FOR = `${SHARE_DAYS} days`;
+
+/**
+ * How long a team member's removal can be undone from the browser they
+ * pressed Remove in (owner, 9 Dec 2026). After that, the team restores it
+ * from /staff/showcases or restore_showcase.
+ */
+export const UNDO_MINUTES = 10;
+
+/** The shortest reason an admin's override takes: it must say why. */
+export const OVERRIDE_REASON_MIN = 20;
 
 /** How long a showcase waits to be claimed before it ends (decision C3). */
 export const SHOWCASE_DAYS = 30;
@@ -166,9 +183,31 @@ export const SHOWCASE_WORDS = {
     title: 'This page is gone',
     body: 'It was taken down at once, and won’t be made again. Nothing about you is kept beyond the account name it was made for.',
   },
+  /** Asked before anything is recorded (owner, 9 Dec 2026). */
+  confirmRemove: {
+    title: 'Remove this page for good?',
+    body: 'The creator won’t be shown it again.',
+    yes: 'Yes, remove it',
+    no: 'Keep it',
+  },
+  /** Shown to the team member who removed it, for UNDO_MINUTES. */
+  undo: {
+    ask: (minutes: number) =>
+      `Removed it by mistake? You’re signed in as the Levuche team, so you can undo this for ${minutes} minutes.`,
+    button: 'Undo',
+    refused: {
+      expired:
+        'Undo has ended. Restore it from Showcase pages in the team’s screens instead.',
+      'not-yours':
+        'Only the team member who removed it can undo it here. Restore it from Showcase pages instead.',
+      'not-now':
+        'It couldn’t come back: the page was paused, deleted or claimed meanwhile.',
+      gone: 'Nothing to undo: it may have been brought back already.',
+    } as Record<string, string>,
+  },
   gone: {
     title: 'This link has ended',
-    body: 'Preview links work for 24 hours. Ask whoever sent it for a new one.',
+    body: `Preview links work for ${SHARE_FOR}. Ask whoever sent it for a new one.`,
   },
   /**
    * A permanent showcase (owner, 9 Dec 2026): an example the team keeps,
@@ -185,7 +224,7 @@ export const SHOWCASE_WORDS = {
 
 /**
  * Where a showcase stands, for the team's table (#564). The first that
- * holds wins: removed by the creator, claimed, paused, permanent, ended, someone at
+ * holds wins: removed (from a share link), claimed, paused, permanent, ended, someone at
  * the checkout, a share link working, or none working.
  */
 export type ShowcaseState =
@@ -209,7 +248,7 @@ export const SHOWCASE_STATES: Record<
   claimed: { label: 'Claimed', tone: 'good' },
   ended: { label: 'Ended', tone: 'quiet' },
   paused: { label: 'Paused', tone: 'bad' },
-  removed: { label: 'Removed by creator', tone: 'bad' },
+  removed: { label: 'Removed', tone: 'bad' },
 };
 
 export function showcaseState(

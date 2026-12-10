@@ -80,3 +80,19 @@ export function isShowcasePublisher(
     return wildcard ? wildcard[1] === domain : entry === email;
   });
 }
+
+/**
+ * A Levuche admin (owner, 9 Dec 2026): who may override a showcase
+ * removal made by someone who wasn't a signed-in team member, which may
+ * have been the creator (showcase-takedowns.ts). The owner chose no new
+ * setting: it's the showcase publishers, so the same staff and
+ * SHOWCASE_PUBLISHERS settings (ids, verified emails, `*@domain`). With
+ * SHOWCASE_PUBLISHERS unset, everyone on the team may override, still only
+ * as a separate action with a written reason.
+ */
+export function isStaffAdmin(
+  user: StaffCandidate,
+  settings: { ids?: string; domains?: string; publishers?: string } = {}
+): boolean {
+  return isShowcasePublisher(user, settings);
+}
