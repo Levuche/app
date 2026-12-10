@@ -68,6 +68,7 @@ One matrix for every page; no per-page changes.
 | Selling  | Connect the Stripe account that gets paid, accept Seller terms                                                                                                                                                                                                           |   ✓   |       |        |        | owner (`isOwner`)                        |
 | Selling  | See what buyers see: a selling section's buyer journey and what each sale leaves the page, before it goes on sale                                                                                                                                                        |   ✓   |   ✓   |        |        | `workspace:selling:manage`               |
 | Selling  | Put on sale, pick a selling section's product, prices, discounts, selling settings, refunds, cancel a membership, charge a balance, ship, deliver                                                                                                                        |   ✓   |   ✓   |        |        | `workspace:selling:manage`               |
+| Selling  | Upload a download's files and publish them for buyers (#779)                                                                                                                                                                                                             |   ✓   |   ✓   |        |        | `workspace:selling:manage`               |
 | Selling  | See sales, orders, buyers, members, students, bookings, payouts, revenue                                                                                                                                                                                                 |   ✓   |   ✓   |        |        | `workspace:selling:view`                 |
 | Selling  | Open a live page's buy page at `/buy/<section id>` and press to pay: public, like the live page; it only sells what the owner or an admin put on sale                                                                                                                    |   ✓   |   ✓   |   ✓    |   ✓    | none (public, as the live page)          |
 | Selling  | Open an order page at `/order` with the link Buildbase sent after paying or in the receipt, and download its files: public to whoever holds that link, like a receipt                                                                                                    |   ✓   |   ✓   |   ✓    |   ✓    | none (the order's token)                 |
@@ -175,7 +176,8 @@ everyone who sees the list may export and delete it.
   Start selling (`/sites/<id>/selling`, #187) shows its steps to the
   owner only; others there are told to ask the owner. Settings > Selling
   shows to `seeSales` (owner and admins): Stripe and payouts manageable by
-  the owner, products and refunds by `sell`. Buildbase checks each again.
+  the owner, products, a download's files and refunds by `sell`. Buildbase
+  checks each again.
 - AI agents (#439) have their person's role on each page, checked on every
   call by the action's name (`actorSite(..., { allow })`), so a lowered or
   removed role counts from the next call. A refusal is `forbidden` with the

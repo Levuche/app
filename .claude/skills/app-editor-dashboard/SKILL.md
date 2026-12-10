@@ -620,8 +620,9 @@ so Home still draws when stats can't be read.
   admin; until the page can sell, "Set up selling…" and a Start selling
   link; then Buildbase's own screens under three headings: Payments and
   payouts (`SellerPayments`, `canManage` = `connectPayouts`), Products
-  (`SellerProducts`, `sell`) and Orders and refunds (`SellerOrders`,
-  `sell`), from `selling/seller-screens.tsx`; Buildbase checks each again),
+  (`SellerProducts`, `sell`), Files buyers download (`DownloadFiles`,
+  `sell`, see below) and Orders and refunds (`SellerOrders`, `sell`), from
+  `selling/seller-screens.tsx`; Buildbase checks each again),
   **team** (#434: "N people" from `memberNames`, the person's role and what
   each role does, `SiteSettingButton tab="users"`: Buildbase's own members
   screen does invite, roles, remove, seats and invitations, themed by the
@@ -1866,7 +1867,20 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   SellerHome (Stripe onboarding is the owner's, in Buildbase's screen;
   agents never do it). `[data-not-open]` outside the pilot,
   `[data-cant-check]` when Buildbase or the terms didn't answer, and
-  `[data-ready]` once all five are done. e2e: `start-selling.spec.ts`
+  `[data-ready]` once all five are done. The firstProduct step also holds
+  `DownloadFiles` (`selling/download-files.tsx`, #779), as Settings >
+  Selling does: Buildbase's product form ("What a buyer gets") has no
+  files, so each download (`typeKey` `download`) gets a closed
+  `<details data-download>` row; opening it reads the item, and one
+  with no `file` benefit gets "Add files to this download", which saves
+  the whole item (`itemDraftOf`) plus a `file` benefit on the series
+  `levuche-<itemId>` (`withFiles`, `src/lib/selling/download-files.ts`);
+  then Buildbase's `SellerFiles` uploads and publishes releases of it.
+  The order page already serves the newest published release. The upload
+  goes from the browser to a signed Google Cloud Storage URL, so
+  `https://storage.googleapis.com` is in `connect-src`. A product editor
+  left open from before the files were added saves its stale copy and can
+  drop them: reopen it. e2e: `start-selling.spec.ts`
   (desktop and phone), with the stand-in's `/api/docs/path` serving
   `MADE_UP_SELLER_TERMS`.
 - Start selling records the account holder and the Seller terms (#187):

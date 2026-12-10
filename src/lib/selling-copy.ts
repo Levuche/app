@@ -366,6 +366,38 @@ export const CREATOR_SELLING_WORDS = {
     sales: 'Orders and refunds',
     products: 'Products',
     askAdmin: 'Ask an admin of this page about payments, payouts and refunds.',
+    files: 'Files buyers download',
+  },
+
+  /**
+   * The files a download gives buyers (#779), under the products in Start
+   * selling and Settings > Selling: one row per download, opened to
+   * upload files and publish them.
+   */
+  downloadFiles: {
+    title: 'Files buyers download',
+    lead: 'Upload the files for each download, then publish them. Buyers get the files you publish on their order page, and every later version you publish too.',
+    none: 'Make a download in your products and save it. It shows here so you can add its files.',
+    refresh: 'Check for new products',
+    cantLoad: 'Can’t show your downloads right now. Try again in a moment.',
+    status: (status: string) =>
+      status === 'published'
+        ? 'On sale'
+        : status === 'draft'
+          ? 'Draft'
+          : status === 'unlisted'
+            ? 'Hidden'
+            : status === 'pending_review'
+              ? 'Waiting'
+              : 'Not on sale',
+    untitled: 'Untitled download',
+    noFilesYet:
+      'This download gives no files yet. Add files to it, then upload them and publish.',
+    addFiles: 'Add files to this download',
+    adding: 'Adding…',
+    cantAdd: 'Couldn’t add files to this download. Try again.',
+    readOnly: 'Only the owner and admins can change a download’s files.',
+    loading: 'Loading…',
   },
 
   /** The fee lines, wherever a creator reads them. */
