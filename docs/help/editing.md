@@ -294,6 +294,10 @@ before it uploads. Each page has room for 100 MB of pictures.
 On a computer, choose **Phone**, **Tablet** or **Computer** above the
 preview to see your page as visitors will on each one.
 
+On a wide screen, **Every screen side by side** (the last button there)
+shows all three at once, scaled to fit, and each one changes as you edit.
+To type on the page or arrange it, pick one screen again.
+
 ## Publish from the editor
 
 Choose **Publish** at the top (on a phone, in the bar at the bottom). It

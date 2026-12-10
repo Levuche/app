@@ -136,6 +136,14 @@ export const ComputerIcon = (p: IconProps) => (
     <path d="M8 20.5h8M12 16.5v4" />
   </Svg>
 );
+/** A phone beside a computer: every screen at once (#733). */
+export const ScreensIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="9" y="4" width="13" height="10" rx="1.5" />
+    <path d="M13 18h5M15.5 14v4" />
+    <rect x="2" y="8" width="5.5" height="11" rx="1.5" />
+  </Svg>
+);
 export const EyeIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />

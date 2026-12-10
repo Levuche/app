@@ -18,8 +18,10 @@ import {
   MAX_CORNER_RADIUS,
   MAX_PAGE_WIDTH,
   MAX_SECTION_GAP,
+  MAX_SECTION_CSS,
   MAX_SITE_CSS,
   MIN_PAGE_WIDTH,
+  customStyleIssues,
   blockGridSize,
   blockInfo,
   fitLayout,
@@ -372,7 +374,8 @@ async function homePage(site: Site) {
 }
 
 function invalid(problems: string[], what: string): never {
-  throw new McpToolError(`${what} wasn’t saved. ${problems.join(' ')}`, {
+  const said = what === 'The check' ? 'wasn’t run' : 'wasn’t saved';
+  throw new McpToolError(`${what} ${said}. ${problems.join(' ')}`, {
     code: 'invalid_arguments',
     details: { problems },
   });
@@ -1474,7 +1477,59 @@ export const setSharing = defineMcpTool<never, AgentContext>({
 });
 
 /** The design and page-settings tools; stack.ts serves them. */
+/**
+ * Checks custom style without saving it (#735): the same problems by line
+ * that set_design's custom_css and a section's customCss would be refused
+ * with, as ui's customStyleIssues gives them, so an agent can fix its CSS
+ * before it sends it. Reads nothing of any site.
+ */
+export const checkCustomCss = defineMcpTool<never, AgentContext>({
+  name: 'check_custom_css',
+  title: 'Check custom CSS without saving it',
+  description:
+    "Checks CSS for a page (set_design’s custom_css) or one section (its customCss setting) and gives back what Levuche would refuse, line by line, with the same words those tools use. Saves nothing. A section’s CSS can reach its parts by name, as [data-part='title']: get_section_schema lists each section’s parts.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      css: { type: 'string', description: 'The CSS to check.' },
+      scope: {
+        type: 'string',
+        enum: ['page', 'section'],
+        description:
+          'page for the whole page (set_design’s custom_css), section for one section (its customCss).',
+      },
+    },
+    required: ['css', 'scope'],
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: true, openWorldHint: false },
+  requiredScopes: [SCOPES.read],
+  async execute(input) {
+    const { css, scope } = inputOf(input, ['css', 'scope']);
+    const problems: string[] = [];
+    if (typeof css !== 'string') problems.push('css is text (CSS).');
+    if (scope !== 'page' && scope !== 'section')
+      problems.push('scope is page or section.');
+    if (problems.length) invalid(problems, 'The check');
+    const text = css as string;
+    const uiScope = scope === 'page' ? 'site' : 'section';
+    const limit = uiScope === 'site' ? MAX_SITE_CSS : MAX_SECTION_CSS;
+    const found = text.trim() ? customStyleIssues(text, uiScope) : [];
+    return {
+      scope,
+      ok: found.length === 0,
+      characters: text.length,
+      limit,
+      problems: found.map((issue) => ({
+        line: issue.line,
+        message: issue.message,
+      })),
+    };
+  },
+});
+
 export const designTools = [
+  checkCustomCss,
   getDesign,
   setDesign,
   uploadFont,

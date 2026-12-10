@@ -36,6 +36,7 @@ import {
   LinkIcon,
   PencilIcon,
   PhoneIcon,
+  ScreensIcon,
   PlusIcon,
   PublishIcon,
   TabletIcon,
@@ -156,6 +157,7 @@ import {
 } from './arrange-board';
 import { SectionSettings } from './section-settings';
 import { sectionSettingNote } from '@/lib/setting-notes';
+import { SideBySide, useSideBySideFits } from './side-by-side';
 import {
   copyPreset,
   copyTargets,
@@ -419,6 +421,10 @@ export function PageEditor({
       null
   );
   const [screen, setScreen] = useState<Screen>('phone');
+  // Every screen at once, beside each other (#733), on an editor wide
+  // enough for it; the single screen stays the usual view.
+  const [sideBySide, setSideBySide] = useState(false);
+  const sideBySideFits = useSideBySideFits();
   /** The left column: the page's sections, or its design (#3). */
   const [tab, setTab] = useState(initialTab);
   const [design, setDesign] = useState(initialDesign);
@@ -1450,6 +1456,8 @@ export function PageEditor({
   // content (#551): no separate screen. It changes the arrangement of the
   // screen the preview is showing; each screen keeps its own.
   const arrangeHere = !readOnly && frame === 'beside';
+  const arrangingHere = arranging && arrangeHere;
+  const showsSideBySide = sideBySide && sideBySideFits && !arrangingHere;
   const placesNow = arrangeHere
     ? placesOn(
         drawn.map(({ id, kind, side, size }) => ({
@@ -2023,16 +2031,34 @@ export function PageEditor({
                   <IconButton
                     key={key}
                     label={SCREENS[key].label}
-                    aria-pressed={screen === key}
-                    look={screen === key ? 'primary' : 'quiet'}
+                    aria-pressed={!showsSideBySide && screen === key}
+                    look={
+                      !showsSideBySide && screen === key ? 'primary' : 'quiet'
+                    }
                     side="bottom"
                     align={key === 'desktop' ? 'end' : 'center'}
                     className="border-0 shadow-none hover:shadow-none"
                     icon={<Icon />}
-                    onClick={() => setScreen(key)}
+                    onClick={() => {
+                      setScreen(key);
+                      setSideBySide(false);
+                    }}
                   />
                 );
               })}
+              {sideBySideFits && !arrangingHere ? (
+                <IconButton
+                  label="Every screen side by side"
+                  aria-pressed={sideBySide}
+                  data-side-by-side-toggle
+                  look={sideBySide ? 'primary' : 'quiet'}
+                  side="bottom"
+                  align="end"
+                  className="border-0 shadow-none hover:shadow-none"
+                  icon={<ScreensIcon />}
+                  onClick={() => setSideBySide((was) => !was)}
+                />
+              ) : null}
             </div>
           </div>
           {/* Where a section went when it was moved or resized on the page. */}
@@ -2053,14 +2079,35 @@ export function PageEditor({
           <div className="bg-lv-surface border-lv-border rounded-card border-2 p-2 sm:p-4">
             <div
               ref={previewBox}
-              data-preview-screen={screen}
+              data-preview-screen={showsSideBySide ? 'all' : screen}
               onClickCapture={pressedSend}
               onSubmitCapture={pressedSend}
               data-grid-screen={arrangeHere ? gridScreen : undefined}
               className="bg-lv-bg rounded-card mx-auto w-full overflow-x-auto text-base shadow-sm transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
-              style={{ maxWidth: SCREENS[screen].width }}
+              style={{
+                maxWidth: showsSideBySide ? undefined : SCREENS[screen].width,
+              }}
             >
-              {arranging && !readOnly && frame === 'beside' ? (
+              {showsSideBySide ? (
+                <SideBySide
+                  screens={(Object.keys(SCREENS) as Screen[]).map((key) => ({
+                    key,
+                    label: SCREENS[key].label,
+                    width: SCREENS[key].width,
+                  }))}
+                  page={() => (
+                    <PreviewMode>
+                      <CreatorPage
+                        blocks={preview}
+                        frame={frame}
+                        theme={theme}
+                        layouts={layouts}
+                        preview
+                      />
+                    </PreviewMode>
+                  )}
+                />
+              ) : arrangingHere ? (
                 <ArrangeBoard
                   sections={drawn.map((shown) => {
                     const block = blocks.find((b) => b.id === shown.id);

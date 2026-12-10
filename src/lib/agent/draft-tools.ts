@@ -12,6 +12,8 @@ import {
 } from '@buildbase/sdk/mcp';
 import {
   blockInfo,
+  blockParts,
+  PARTS,
   settingsToJsonSchema,
   type JsonSchema,
   type SettingField,
@@ -409,6 +411,20 @@ const schemaSiteInput = {
     'Optional: the site_id from list_sites, needed for a selling section’s settings.',
 } as const;
 
+/**
+ * The parts a section draws, by the stable names ui gives them (ui#305),
+ * with what each one is and the selector its custom style reaches it by
+ * (#735). Shared parts a section can draw from its look (its badge, its
+ * live status) are listed too.
+ */
+export function sectionParts(type: string) {
+  return blockParts(type).map((name) => ({
+    name,
+    selector: `[data-part='${name}']`,
+    what: PARTS[name],
+  }));
+}
+
 export const listSections = defineMcpTool<never, AgentContext>({
   name: 'list_sections',
   title: 'List the sections I can add',
@@ -434,7 +450,7 @@ export const getSectionSchema = defineMcpTool<never, AgentContext>({
   name: 'get_section_schema',
   title: 'Read what a section takes',
   description:
-    'Gives the settings one section type takes, as JSON Schema: each setting’s name, what it holds and which are required. A section with required settings left empty is saved in the draft but stays off the live page.',
+    "Gives the settings one section type takes, as JSON Schema: each setting’s name, what it holds and which are required, and the parts the section draws, by the stable names its customCss setting can reach as [data-part='name']. A section with required settings left empty is saved in the draft but stays off the live page.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -458,6 +474,7 @@ export const getSectionSchema = defineMcpTool<never, AgentContext>({
       type,
       name: blockPanel(type)!.label,
       settings: sectionSettingsSchema(type),
+      parts: sectionParts(type),
     };
   },
 });
@@ -466,7 +483,7 @@ export const getSectionCatalog = defineMcpTool<never, AgentContext>({
   name: 'get_section_catalog',
   title: 'Read every section and its settings',
   description:
-    'Gives every section a Levuche page can hold in one call: each one’s type, name, what it shows and all the settings it takes, as JSON Schema. The same as calling list_sections and then get_section_schema for each type. With a site_id, also lists that site’s selling sections, if it has any.',
+    'Gives every section a Levuche page can hold in one call: each one’s type, name, what it shows, all the settings it takes, as JSON Schema, and the parts it draws. The same as calling list_sections and then get_section_schema for each type. With a site_id, also lists that site’s selling sections, if it has any.',
   inputSchema: {
     type: 'object',
     properties: { site_id: catalogSiteInput },
@@ -480,6 +497,7 @@ export const getSectionCatalog = defineMcpTool<never, AgentContext>({
       sections: OFFERED_BLOCKS.map((type) => ({
         ...sectionSummary(type),
         settings: sectionSettingsSchema(type),
+        parts: sectionParts(type),
       })),
       ...(await sellingSections(ctx, site_id, true)),
     };

@@ -272,21 +272,52 @@ test('get_section_schema gives a closed schema with required settings', async ()
   await fails(getSectionSchema, { type: 'script-tag' }, 'invalid_arguments');
 });
 
+test('get_section_schema lists the parts a section draws, by the names its custom style reaches (#735)', async () => {
+  const { blockParts, PARTS } = await import('@levuche/ui');
+  type Part = { name: string; selector: string; what: string };
+  const { parts } = await call<{ parts: Part[] }>(getSectionSchema, {
+    type: 'link-list',
+  });
+  assert.deepEqual(
+    parts.map((part) => part.name),
+    [...blockParts('link-list')]
+  );
+  const title = parts.find((part) => part.name === 'title');
+  assert.deepEqual(title, {
+    name: 'title',
+    selector: "[data-part='title']",
+    what: PARTS.title,
+  });
+  // Every section, with its look's badge and status too.
+  for (const type of OFFERED_BLOCKS) {
+    const one = await call<{ parts: Part[] }>(getSectionSchema, { type });
+    const names = one.parts.map((part) => part.name);
+    assert.ok(names.includes('tag') && names.includes('status'), type);
+    for (const part of one.parts) assert.ok(part.what, `${type} ${part.name}`);
+  }
+});
+
 test('get_section_catalog gives every section with the settings get_section_schema gives', async () => {
   const { sections } = await call<{
-    sections: { type: string; name: string; settings: unknown }[];
+    sections: {
+      type: string;
+      name: string;
+      settings: unknown;
+      parts: unknown;
+    }[];
   }>(getSectionCatalog, {});
   assert.deepEqual(
     sections.map((s) => s.type),
     [...OFFERED_BLOCKS]
   );
   for (const section of sections) {
-    const one = await call<{ name: string; settings: unknown }>(
+    const one = await call<{ name: string; settings: unknown; parts: unknown }>(
       getSectionSchema,
       { type: section.type }
     );
     assert.equal(section.name, one.name);
     assert.deepEqual(section.settings, one.settings, section.type);
+    assert.deepEqual(section.parts, one.parts, section.type);
   }
   await fails(getSectionCatalog, { type: 'site-image' }, 'invalid_arguments');
 });

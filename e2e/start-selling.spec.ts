@@ -190,6 +190,8 @@ test('the owner works through Start selling, one step at a time', async ({
     'current'
   );
   await expect(page.locator('[data-seller-items]')).toBeAttached();
+  // Beside it, where each download's files are uploaded (#779): none yet.
+  await expect(page.locator('[data-download-files-none]')).toBeVisible();
   await settled();
 
   // A product made: the page can sell.
@@ -215,6 +217,10 @@ test('the owner works through Start selling, one step at a time', async ({
   await expect(row.locator('[data-seller-sales]')).toBeAttached();
   await settled();
   await expect(row.locator('[data-seller-home]')).toBeVisible();
+  // The download made above is listed for its files.
+  await expect(
+    row.locator('[data-download-files] [data-download]')
+  ).toContainText('Made-up guide');
 });
 
 test('a page not bought yet starts with buying it', async ({

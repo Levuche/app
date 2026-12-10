@@ -620,8 +620,9 @@ so Home still draws when stats can't be read.
   admin; until the page can sell, "Set up selling…" and a Start selling
   link; then Buildbase's own screens under three headings: Payments and
   payouts (`SellerPayments`, `canManage` = `connectPayouts`), Products
-  (`SellerProducts`, `sell`) and Orders and refunds (`SellerOrders`,
-  `sell`), from `selling/seller-screens.tsx`; Buildbase checks each again),
+  (`SellerProducts`, `sell`), Files buyers download (`DownloadFiles`,
+  `sell`, see below) and Orders and refunds (`SellerOrders`, `sell`), from
+  `selling/seller-screens.tsx`; Buildbase checks each again),
   **team** (#434: "N people" from `memberNames`, the person's role and what
   each role does, `SiteSettingButton tab="users"`: Buildbase's own members
   screen does invite, roles, remove, seats and invitations, themed by the
@@ -1005,6 +1006,15 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     1200 max width, scrolls inside `lg:max-h-[calc(100dvh-7rem)]`. **Sticky
     goes on the preview column, not the long settings column.** A part
     picked on the preview switches a phone back to the list.
+  - Side by side (#733): the screen switch's last button, **Every screen
+    side by side** (`[data-side-by-side-toggle]`, xl only through
+    `useSideBySideFits`), swaps the preview for `SideBySide`
+    (`edit/side-by-side.tsx`, `[data-preview-screen="all"]`): the page in
+    `<PreviewMode>` once per screen at its true width, zoomed by one
+    `sideBySideScale` (`lib/side-by-side.ts`) to fit, each a `figure`
+    (`[data-side-screen]`) named above an inert, aria-hidden copy. Typing on
+    the page and Arrange need one screen: picking one leaves it, and Arrange
+    hides it until done.
   - The preview is `@levuche/ui` `<EditMode onEdit onPick readValue>`; each
     block sits in `<BlockFrame>` with `FRAME_LABELS` (add "Add a section
     below", settings "Edit", delete "Remove", which removes at once).
@@ -1867,7 +1877,20 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   SellerHome (Stripe onboarding is the owner's, in Buildbase's screen;
   agents never do it). `[data-not-open]` outside the pilot,
   `[data-cant-check]` when Buildbase or the terms didn't answer, and
-  `[data-ready]` once all five are done. e2e: `start-selling.spec.ts`
+  `[data-ready]` once all five are done. The firstProduct step also holds
+  `DownloadFiles` (`selling/download-files.tsx`, #779), as Settings >
+  Selling does: Buildbase's product form ("What a buyer gets") has no
+  files, so each download (`typeKey` `download`) gets a closed
+  `<details data-download>` row; opening it reads the item, and one
+  with no `file` benefit gets "Add files to this download", which saves
+  the whole item (`itemDraftOf`) plus a `file` benefit on the series
+  `levuche-<itemId>` (`withFiles`, `src/lib/selling/download-files.ts`);
+  then Buildbase's `SellerFiles` uploads and publishes releases of it.
+  The order page already serves the newest published release. The upload
+  goes from the browser to a signed Google Cloud Storage URL, so
+  `https://storage.googleapis.com` is in `connect-src`. A product editor
+  left open from before the files were added saves its stale copy and can
+  drop them: reopen it. e2e: `start-selling.spec.ts`
   (desktop and phone), with the stand-in's `/api/docs/path` serving
   `MADE_UP_SELLER_TERMS`.
 - Start selling records the account holder and the Seller terms (#187):
