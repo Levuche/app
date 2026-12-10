@@ -175,7 +175,7 @@ test('a guest checkout answers an order, a page on the stand-in and a token', as
   const open = await read(token);
   fits('storefront.orders.get', open, 200);
   assert.equal(
-    (open.body as { paymentStatus: string }).paymentStatus,
+    (open.body as { order: { paymentStatus: string } }).order.paymentStatus,
     'unpaid'
   );
   fits('storefront.orders.get', await read('wrong'), 404);
@@ -204,13 +204,13 @@ test('a guest checkout answers an order, a page on the stand-in and a token', as
   const paid = await read(token);
   fits('storefront.orders.get', paid, 200);
   const body = paid.body as {
-    paymentStatus: string;
+    order: { paymentStatus: string };
     holdings: {
       _id: string;
       content: { releases: { files: { _id: string }[] }[] };
     }[];
   };
-  assert.equal(body.paymentStatus, 'paid');
+  assert.equal(body.order.paymentStatus, 'paid');
   assert.equal(body.holdings.length, 1);
 
   // A file it gives has a five-minute link; anything else is not found.
@@ -248,15 +248,17 @@ test('a guest checkout answers an order, a page on the stand-in and a token', as
   const pdf = (await invoice(token)) as Answer & { type?: string };
   fits('storefront.orders.invoicePdf.list', pdf, 200);
   assert.equal(pdf.type, 'application/pdf');
-  const issued = (await read(token)).body as {
-    invoice: { number: string; issuedAt: string };
-  };
+  const issued = (
+    (await read(token)).body as {
+      order: { invoice: { number: string; issuedAt: string } };
+    }
+  ).order;
   fits('storefront.orders.get', await read(token), 200);
   assert.match(issued.invoice.number, /^INV-/);
   const again = await invoice(token);
   assert.equal(again.body, pdf.body);
   assert.deepEqual(
-    ((await read(token)).body as typeof issued).invoice,
+    ((await read(token)).body as { order: typeof issued }).order.invoice,
     issued.invoice,
     'the invoice is issued once'
   );

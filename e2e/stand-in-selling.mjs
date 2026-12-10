@@ -13,7 +13,7 @@
 //   page, whose Pay and Cancel buttons send the browser back as Stripe's page
 //   does. Refusals are Buildbase's commerce refusals, { error, message, code }.
 // - GET /api/v1/guest/:orgId/orders/:id with x-order-token: the order read
-//   back by its token, with its holdings and subscription. A paid order
+//   back by its token, as { order, holdings, subscription }. A paid order
 //   holds one file grant, its release holding one made-up file.
 // - POST /api/v1/guest/:orgId/orders/:id/downloads with x-order-token and
 //   { grantId, fileId } (storefront.orders.downloads.create): a five-minute
@@ -847,8 +847,9 @@ export function createSelling({
       const paid = kept.order.paymentStatus === 'paid';
       return {
         status: 200,
+        // The order, with its holdings beside it, as Buildbase answers.
         body: {
-          ...kept.order,
+          order: kept.order,
           holdings: paid ? [fileHolding(kept)] : [],
           subscription: null,
         },

@@ -2654,6 +2654,12 @@ function standInOrders(workspaceId: string) {
     /** Buildbase's refusal of a download, when set. */
     refusal: null as null | { status: number; code: string },
   };
+  // As Buildbase answers it: the order, with its holdings beside it (#794).
+  const asBuildbase = ({ holdings, ...order }: Record<string, unknown>) => ({
+    order,
+    holdings,
+    subscription: null,
+  });
   const real = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -2667,7 +2673,7 @@ function standInOrders(workspaceId: string) {
     if (token !== ORDER_TOKEN) return json(404, { code: 'ORDER_NOT_FOUND' });
     if (url.pathname === `/api/v1/guest/org1/orders/${ORDER_ID}`)
       return now.status === 200
-        ? json(200, now.order())
+        ? json(200, asBuildbase(now.order()))
         : json(now.status, { code: 'NO' });
     if (url.pathname === `/api/v1/guest/org1/orders/${ORDER_ID}/invoice.pdf`)
       return now.invoice === null

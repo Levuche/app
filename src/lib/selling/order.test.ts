@@ -117,6 +117,14 @@ test('a paid order offers the newest release’s files, in its own currency', ()
   ]);
 });
 
+test('Buildbase’s answer, the order with its holdings beside it, reads the same (#794)', () => {
+  const { holdings, ...alone } = order();
+  const view = readOrderView({ order: alone, holdings, subscription: null });
+  assert.deepEqual(view, readOrderView(order()));
+  assert.equal(view?.standing, 'paid');
+  assert.equal(view?.files.length, 1);
+});
+
 test('nothing is offered before payment, or from a grant no longer available', () => {
   assert.deepEqual(
     readOrderView(order({ checkout: 'open', paymentStatus: 'unpaid' }))?.files,
