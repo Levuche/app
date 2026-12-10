@@ -698,6 +698,9 @@ export const OPERATIONS = {
       200: invoicePdf,
       400: validationRefusal,
       404: orgNotFound,
+      // The seller set up no invoice details (problem no_issuer), read
+      // from a paid dev order (#798).
+      409: commerceRefusal('INVOICE_UNAVAILABLE'),
     },
   },
   'workspaces.selling.list': {
