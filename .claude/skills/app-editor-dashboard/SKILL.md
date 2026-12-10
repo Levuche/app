@@ -826,9 +826,16 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   `withCustomCss`; kept as typed by `readDesign`, drawn only once ui finds
   nothing to change, by `designTheme`; `designProblems` lists the rest for
   Publish). A section's own custom style is the look's `customCss`
-  (`LOOK_NAMES`, on its More tab). `LongTextControl` shows a `cssScope`
-  field in a code font, with ui's issues by line under it once left
-  (`[data-style-issues]`). Its count shows from the first letter
+  (`LOOK_NAMES`, on its More tab). `LongTextControl` hands a `cssScope`
+  field to `CustomStyleControl` (#729): a code font, typed CSS kept in the
+  box until **Apply** (`[data-style-draft]`, Apply and Cancel), checked
+  `STYLE_CHECK_PAUSE` ms after typing stops, every ui issue listed by line
+  (`[data-style-issues]`, each line a button that selects it with
+  `lineRange`), the count spoken in `[data-style-count]`, and Apply with
+  problems left refused (`[data-style-held]`). While unapplied, the typed
+  style shows in the preview through the `StylePreview` context
+  (`style-preview.ts`): the page editor keeps `stylePreviews` by `site` or
+  block id and draws them over the design and the section's props. Its count shows from the first letter
   (`LengthCount always`), and a paste that would run past `maxLength` is
   kept out whole with ui's own sentence (`styleTooLong`,
   `[data-style-too-long]`, #728): the box's `maxLength` alone cut pastes

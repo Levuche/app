@@ -81,3 +81,19 @@ export function styleProblems(
     );
   return lines;
 }
+
+/**
+ * Where line `line` (from 1) of `text` starts and ends, without its line
+ * break, so the editor can select the line a problem is on. A line past
+ * the end gives the end of the text.
+ */
+export function lineRange(text: string, line: number): [number, number] {
+  let start = 0;
+  for (let at = 1; at < line; at++) {
+    const next = text.indexOf('\n', start);
+    if (next === -1) return [text.length, text.length];
+    start = next + 1;
+  }
+  const end = text.indexOf('\n', start);
+  return [start, end === -1 ? text.length : end];
+}
