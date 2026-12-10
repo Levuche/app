@@ -2679,16 +2679,16 @@ function standInOrders(workspaceId: string) {
       return now.invoice === null
         ? json(404, { success: false, message: 'No invoice' })
         : now.invoice === 'no-issuer'
-        ? json(409, {
-            error: true,
-            message: 'The seller has not set up invoices yet.',
-            code: 'INVOICE_UNAVAILABLE',
-            problems: [{ path: 'invoice', code: 'no_issuer', message: '' }],
-          })
-        : new Response(now.invoice, {
-            status: 200,
-            headers: { 'Content-Type': 'application/pdf' },
-          });
+          ? json(409, {
+              error: true,
+              message: 'The seller has not set up invoices yet.',
+              code: 'INVOICE_UNAVAILABLE',
+              problems: [{ path: 'invoice', code: 'no_issuer', message: '' }],
+            })
+          : new Response(now.invoice, {
+              status: 200,
+              headers: { 'Content-Type': 'application/pdf' },
+            });
     if (url.pathname === `/api/v1/guest/org1/orders/${ORDER_ID}/downloads`)
       return now.refusal
         ? json(now.refusal.status, { code: now.refusal.code })
