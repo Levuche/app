@@ -13,7 +13,7 @@ import { after, before, test } from 'node:test';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from './db.ts';
-import { SHARE_DAYS, showcaseKey, type ShowcaseFor } from './showcase.ts';
+import { FOREVER, showcaseKey, type ShowcaseFor } from './showcase.ts';
 import {
   makeShowcase,
   removeShowcase,
@@ -251,12 +251,13 @@ test('a team member removes, and the team restores it later with a reason', asyn
   assert.equal(done.result, 'restored');
   assert.ok('token' in done);
   assert.ok(await showcaseByToken(db, done.token, days(2)));
-  // A 15-day link, and the old end date kept.
-  assert.equal(done.endsAt, new Date(days(2 + SHARE_DAYS)).toISOString());
+  // Neither the link nor the showcase ends (owner, 10 Dec 2026).
+  assert.equal(done.endsAt, FOREVER);
   const row = (await showcaseList(db, days(2))).find(
     (one) => one.siteId === site.id
   );
-  assert.equal(row?.endsAt, endsAt);
+  assert.equal(row?.endsAt, FOREVER);
+  assert.equal(endsAt, FOREVER);
   assert.equal(row?.permanent, false);
   assert.deepEqual(
     await restoreShowcase(db, {
@@ -277,7 +278,7 @@ test('a team member removes, and the team restores it later with a reason', asyn
   );
 });
 
-test('restored after its end date passed, it gets 30 days from now', async () => {
+test('restored long after it was removed, it still has no end', async () => {
   const { site, link } = await showcase('restore.ended');
   await removeShowcase(db, link.token, team, minutes(1));
   const done = await restoreShowcase(db, {
@@ -290,7 +291,9 @@ test('restored after its end date passed, it gets 30 days from now', async () =>
   const row = (await showcaseList(db, days(40))).find(
     (one) => one.siteId === site.id
   );
-  assert.equal(row?.endsAt, days(70).toISOString());
+  assert.equal(row?.endsAt, FOREVER);
+  assert.ok('token' in done);
+  assert.ok(await showcaseByToken(db, done.token, days(4000)));
 });
 
 test('a removal by someone not signed in as the team stays: only an admin override clears it', async () => {

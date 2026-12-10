@@ -17,6 +17,7 @@ import { siteStore } from '../db.ts';
 
 const {
   arrangeSections,
+  checkCustomCss,
   designTools,
   getDesign,
   setDesign,
@@ -643,6 +644,80 @@ test("a creator who can only view a site, or isn't in it, can't change it", asyn
   );
   await fails(setSharing, { site_id: VIEWING, title: 'Hi' }, 'forbidden');
   await fails(getDesign, { site_id: OTHERS }, 'not_found');
+});
+
+test('check_custom_css gives set_design’s problems by line and saves nothing (#735)', async () => {
+  const site = await store().current();
+  assert.ok(site);
+  const before = await store().theme(site.id);
+  type Checked = {
+    scope: string;
+    ok: boolean;
+    characters: number;
+    limit: number;
+    problems: { line: number; message: string }[];
+  };
+  const unsafe = 'p { color: red }\np { background: url(x) }';
+  const page = await call<Checked>(checkCustomCss, {
+    css: unsafe,
+    scope: 'page',
+  });
+  assert.equal(page.ok, false);
+  assert.equal(page.limit, 10000);
+  assert.equal(page.characters, unsafe.length);
+  assert.deepEqual(
+    page.problems.map((problem) => problem.line),
+    [2]
+  );
+  // The same words set_design is refused with.
+  await assert.rejects(
+    async () =>
+      setDesign.execute({ site_id: MINE, custom_css: unsafe } as never, ctx()),
+    (error: unknown) =>
+      error instanceof McpToolError &&
+      error.message.includes(`custom_css, line 2: ${page.problems[0].message}`)
+  );
+
+  const { MAX_SECTION_CSS } = await import('@levuche/ui');
+  const reach = "[data-part='title'] { letter-spacing: -0.02em }";
+  const fine = await call<Checked>(checkCustomCss, {
+    css: reach,
+    scope: 'section',
+  });
+  assert.deepEqual(fine, {
+    scope: 'section',
+    ok: true,
+    characters: reach.length,
+    limit: MAX_SECTION_CSS,
+    problems: [],
+  });
+  // A page's root is refused in a section, as update_section refuses it.
+  const root = await call<Checked>(checkCustomCss, {
+    css: 'html { color: red }',
+    scope: 'section',
+  });
+  assert.equal(root.ok, false);
+  assert.equal(root.problems[0].line, 1);
+  // Empty is fine: it takes the style off.
+  assert.equal(
+    (await call<Checked>(checkCustomCss, { css: '', scope: 'page' })).ok,
+    true
+  );
+
+  await fails(checkCustomCss, { css: 7, scope: 'page' }, 'invalid_arguments');
+  await fails(
+    checkCustomCss,
+    { css: 'p{}', scope: 'site' },
+    'invalid_arguments'
+  );
+  await fails(
+    checkCustomCss,
+    { css: 'p{}', scope: 'page', site_id: MINE },
+    'invalid_arguments'
+  );
+  assert.deepEqual(await store().theme(site.id), before);
+  assert.deepEqual(checkCustomCss.requiredScopes, ['sites:read']);
+  assert.equal(checkCustomCss.annotations?.readOnlyHint, true);
 });
 
 test('the tools that change need sites:edit; get_design reads', () => {

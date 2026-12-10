@@ -13,7 +13,7 @@
 //   page, whose Pay and Cancel buttons send the browser back as Stripe's page
 //   does. Refusals are Buildbase's commerce refusals, { error, message, code }.
 // - GET /api/v1/guest/:orgId/orders/:id with x-order-token: the order read
-//   back by its token, with its holdings and subscription. A paid order
+//   back by its token, as { order, holdings, subscription }. A paid order
 //   holds one file grant, its release holding one made-up file.
 // - POST /api/v1/guest/:orgId/orders/:id/downloads with x-order-token and
 //   { grantId, fileId } (storefront.orders.downloads.create): a five-minute
@@ -47,6 +47,10 @@
 // - POST /api/v1/public/token/exchange (token.exchange.create): the org API
 //   key exchanged for a session, as the sites Worker does to read items for
 //   /buy (#190). Refused (401) for any other token.
+// - GET /api/marketplace/sellers?limit=&page= (marketplace.sellers.list, the
+//   org API key only): a page of every seller, for the staff pause to find
+//   a workspace's seller by subject (#771). 400 for a limit outside 1-100
+//   or a page below 1.
 // - POST /api/marketplace/sellers/:id/pause (marketplace.sellers.pause.create,
 //   the org API key only): pauses the seller; 409 SELLER_STATE_CONFLICT when
 //   it is already paused.
@@ -843,8 +847,9 @@ export function createSelling({
       const paid = kept.order.paymentStatus === 'paid';
       return {
         status: 200,
+        // The order, with its holdings beside it, as Buildbase answers.
         body: {
-          ...kept.order,
+          order: kept.order,
           holdings: paid ? [fileHolding(kept)] : [],
           subscription: null,
         },
@@ -1132,6 +1137,33 @@ export function createSelling({
           orgId,
           sessionId: `bb-exchanged-${randomBytes(8).toString('hex')}`,
           userId: '0000000000000000000a0e2e',
+        },
+      };
+    }
+
+    if (path === '/api/marketplace/sellers' && method === 'GET') {
+      const token = (headers.authorization ?? '').replace(/^Bearer /, '');
+      if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
+      const limit = Number(params.get('limit') ?? 20);
+      const page = Number(params.get('page') ?? 1);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100)
+        return invalid('limit', 'limit must be 1 to 100');
+      if (!Number.isInteger(page) || page < 1)
+        return invalid('page', 'page must be 1 or more');
+      const all = [...sellers.keys()]
+        .map((one) => sellerAccount(one))
+        .filter(Boolean);
+      const totalPages = Math.max(1, Math.ceil(all.length / limit));
+      return {
+        status: 200,
+        body: {
+          docs: all.slice((page - 1) * limit, page * limit),
+          totalDocs: all.length,
+          limit,
+          totalPages,
+          page,
+          hasPrevPage: page > 1,
+          hasNextPage: page < totalPages,
         },
       };
     }

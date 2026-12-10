@@ -372,6 +372,12 @@ The Worker needs, per deploy:
 - The `BUY_LIMITER` and `DOWNLOAD_LIMITER` rate limit bindings (in
   `sites/wrangler.jsonc`).
 
+Set them in the Worker's dashboard (Settings > Variables and Secrets);
+`"keep_vars": true` in `sites/wrangler.jsonc` keeps them on each deploy
+(#772). On dev the token is a key made inside Buildbase's development
+environment (`<orgId>-<environment key>:<secret>`): the guest checkout goes
+to the org id before its colon.
+
 Until `SELLING`, the token and `CHECKOUT_HOSTS` are set, every buy page says
 it isn't taking orders and Buildbase is never asked.
 
@@ -719,7 +725,10 @@ screen at `/staff/showcases`.
   be one. A refusal (address taken by a paused or deleted page, bad
   address, Buildbase refusing the new workspace, a published page) shows
   in the form beside what was typed (`[data-make-refused]`), not only in
-  the line at the top. It ends 30 days later (#569 takes it down then).
+  the line at the top. It doesn't end (owner, 10 Dec 2026; it used to end
+  after 30 days): it stays a showcase until it's claimed, removed or made
+  ordinary. `showcase_ends_at` is `FOREVER` (9999-12-31) and
+  `showcase_made_at` keeps when it was made (0041).
 - **Never public before the claim.** It can't be published (the Publish
   action, `siteStore.publish` in SQL and agents' `publish_site` all
   refuse), its private preview link is turned off and can't come back
@@ -729,19 +738,24 @@ screen at `/staff/showcases`.
   buying and Publish (`[data-showcase-publish]`): the team never pays for one, and its share
   link shows the draft as saved, so there is nothing to publish.
 - **Share links.** **Make a new link** on its row makes
-  `/showcase/<token>` on the app, working for 15 days (`SHARE_DAYS`, owner,
-  10 Dec 2026: creators don't always look the same day), never past the
-  showcase's own end. The newest working link stays on its row with its
-  end time and Copy (`[data-share-link]`, `[data-share-ends]`), so the team
-  never has to make one again to send it; when none works the row says so
-  (`[data-share-none]`) and offers one. Each press makes another; older
-  links keep working until their own end. Visits are checked against the
+  `/showcase/<token>` on the app. A link doesn't end (owner, 10 Dec 2026:
+  the token is 256 random bits, the page is `noindex` in a header and a meta
+  tag, in no sitemap, and loads no analytics or tags, so it needn't; links
+  used to end after 24 hours, then 15 days). So a showcase keeps one working
+  link: a new one turns the older one off in the same batch
+  (`shareShowcase`), and **Turn off links** on the row (`turnOffLinks`,
+  `turnOffShowcaseLinks`, `[data-showcase-turn-off]` is its sheet) stops it
+  with no new one; the page stays a showcase. The working link stays on
+  its row with Copy (`[data-share-link]`, `[data-share-ends="never"]`), so
+  the team never has to make one again to send it; when none works the row
+  says so (`[data-share-none]`) and offers one. Visits are checked against the
   token's SHA-256 (`showcase_links.token_hash`); since 0039 the token is
   also kept (`showcase_links.token`) so the row and `share_showcase_link`
   can give it again. Anyone on the Levuche team sees every kept link.
-  Links made before 0039 have no kept token and keep their 24-hour end.
-  Every link stops at once when the page is made ordinary again, ends, is
-  claimed, removed, paused or deleted.
+  Links made before 0039 have no kept token, so they can't be shown; links
+  still working at 0041 got no end. Every link stops at once when the team
+  turns it off or makes a new one, or the page is made ordinary, claimed,
+  removed, paused or deleted.
 - **What a visitor sees.** The draft's home page, with a small amber
   "Preview only" badge floating at the bottom right (the owner asked for it
   small, so it takes little room on a phone). Its details open above it on
@@ -756,9 +770,8 @@ screen at `/staff/showcases`.
   `0036_showcase_permanent`).** A showcase kept as an example on
   levuche.com/showcases. The team presses **Make permanent** on its row (or
   an agent calls `make_showcase` with `permanent: true`;
-  `setShowcasePermanent`). It never ends, every share link still working
-  and each new one ends at `FOREVER` (9999-12-31), so a link on a public
-  page never 404s. Its badge says "Example page", its details say "Made by
+  `setShowcasePermanent`). Its share link may be shown in public, on
+  levuche.com/showcases. Its badge says "Example page", its details say "Made by
   Levuche as an example for @name…", and instead of Claim and Remove it
   offers **Make a page like this** (`/new?showcase=<token>`): an exact copy
   of its home page, sections, words, look, frame and arrangement, with its
@@ -766,9 +779,10 @@ screen at `/staff/showcases`.
   left-out sections still out. Nobody can claim or remove a permanent one
   (`claimableShowcase`, `startClaim`, `finishClaim` and `removeShowcase`
   all refuse; a claim post goes back to the page); the owner chose that,
-  since the link is public. **Stop being permanent** gives it 30 days from
-  then (or its old end, if later) and caps its links at 15 days, and it
-  can be claimed again. Turning it on brings back an ended one.
+  since the link is public. **Stop being permanent** turns its links off at
+  once (they may be on a public page, and links don't end), and it can be
+  claimed again; the team makes a new link to send privately. Turning it on
+  brings back one that ended before showcases stopped ending.
 - **A permanent showcase at its own address (owner, 9 Dec 2026).** Its
   `<handle>.levuche.page` home answers 200 with its draft, drawn by the
   sites Worker (`findSite` `example`, `drawExample` in `sites/src/serve.ts`),
@@ -853,9 +867,8 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
   but not on the team, maybe the creator) is refused; only a Levuche admin
   (`isStaffAdmin`: a showcase publisher, so everyone on the team while `SHOWCASE_PUBLISHERS` is unset) may **Override
   removal**, on the screen only, with a written reason of 20+ characters.
-  Each brings it back as a showcase, never permanent, with its old end
-  date (or 30 days from then if that passed) and a new 15-day link
-  (`src/lib/showcase-takedowns.ts`). Every removal, undo, restore and
+  Each brings it back as a showcase, never permanent and with no end, and a
+  new link that doesn't end (`src/lib/showcase-takedowns.ts`). Every removal, undo, restore and
   override is in `showcase_takedown_log`, listed under **Removals and
   restores** on `/staff/showcases`. Removals from before 0038 were
   backfilled as not the team's, so they stay protected.
@@ -867,7 +880,7 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
 - **Made ordinary again** (by mistake): the page publishes like any other.
   **Make ordinary** asks first in a sheet (`make-ordinary.tsx`) that says
   the links stop and nobody can claim it; to undo, make it a showcase
-  again and send a new link (the 30 days start over).
+  again and send a new link.
 
 ## Reports and pauses
 

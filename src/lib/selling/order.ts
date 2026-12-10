@@ -108,14 +108,20 @@ export function standingOf(order: {
 }
 
 /**
- * Buildbase's guest order (storefront.orders.get: the order as its buyer
- * reads it, with its holdings) as the order page shows it; null when it
- * isn't an order at all. Only what a grant delivers now is offered: a
- * refunded download is revoked, so it goes; a disputed one stays until
- * the dispute is lost.
+ * Buildbase's guest order (storefront.orders.get: `{ order, holdings,
+ * subscription }`, the order as its buyer reads it) as the order page
+ * shows it; null when it isn't an order at all. Only what a grant
+ * delivers now is offered: a refunded download is revoked, so it goes; a
+ * disputed one stays until the dispute is lost.
  */
 export function readOrderView(body: unknown): OrderView | null {
-  const order = record(body);
+  // Buildbase answers { order, holdings, subscription } (#794); the flat
+  // order with its holdings beside its own keys is still read the same.
+  const answer = record(body);
+  const wrapped = answer.order && typeof answer.order === 'object';
+  const order = wrapped
+    ? { ...record(answer.order), holdings: answer.holdings }
+    : answer;
   if (typeof order._id !== 'string' || !HEX24.test(order._id)) return null;
   const currency = text(order.currency, 3).toLowerCase();
   if (!/^[a-z]{3}$/.test(currency)) return null;

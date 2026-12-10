@@ -12,19 +12,18 @@
  *   Levuche admin (isStaffAdmin) may override it, as a separate action with
  *   a written reason.
  *
- * Each brings the page back as a showcase, never permanent, with its old
- * end date (or SHOWCASE_DAYS from now if that has passed), and makes a new
- * share link for SHARE_HOURS. Every removal, undo, restore and override is
+ * Each brings the page back as a showcase, never permanent and with no end
+ * (showcases don't end: owner, 10 Dec 2026), and makes a new share link,
+ * which doesn't end either. Every removal, undo, restore and override is
  * written to showcase_takedown_log. Callers check who is asking (isStaff,
  * isStaffAdmin) before calling: these functions only check the takedown.
  */
 import type { D1Database } from '@cloudflare/workers-types';
 import {
+  FOREVER,
   hashShareToken,
-  hoursAfter,
   isShareToken,
   OVERRIDE_REASON_MIN,
-  SHOWCASE_DAYS,
 } from './showcase.ts';
 import { shareShowcase } from './showcase-store.ts';
 
@@ -66,7 +65,6 @@ async function bringBack(
   now: Date
 ): Promise<BroughtBack | { result: 'not-now' }> {
   const at = now.toISOString();
-  const fresh = hoursAfter(now, SHOWCASE_DAYS * 24);
   const [cleared] = await db.batch([
     db
       .prepare(
@@ -82,19 +80,12 @@ async function bringBack(
     db
       .prepare(
         `UPDATE sites SET showcase_removed_at = NULL, showcase_permanent = 0,
-         showcase_ends_at = CASE WHEN ?3 > ?4 THEN ?3 ELSE ?5 END,
+         showcase_ends_at = ?3,
          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
          WHERE id = ?1 AND EXISTS (SELECT 1 FROM showcase_takedowns
-           WHERE id = ?2 AND cleared_at = ?4 AND cleared_how = ?6)`
+           WHERE id = ?2 AND cleared_at = ?4 AND cleared_how = ?5)`
       )
-      .bind(
-        takedown.siteId,
-        takedown.id,
-        takedown.endsBefore ?? '',
-        at,
-        fresh,
-        how
-      ),
+      .bind(takedown.siteId, takedown.id, FOREVER, at, how),
     db
       .prepare(
         `INSERT INTO showcase_takedown_log

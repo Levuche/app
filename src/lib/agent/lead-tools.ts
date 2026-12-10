@@ -45,6 +45,7 @@ import {
   type LeadShowcase,
   type LinkSite,
 } from '../lead-pages.ts';
+import { FOREVER } from '../showcase.ts';
 import { appUrl } from '../site.ts';
 import { isStaff } from '../staff.ts';
 import {
@@ -752,7 +753,10 @@ export const getLeadPageTool = defineMcpTool<never, AgentContext>({
         showcase: page.showcase && {
           made_for: page.showcase.name,
           state: page.showcase.state,
-          ends_at: page.showcase.permanent ? 'never' : page.showcase.endsAt,
+          ends_at:
+            page.showcase.permanent || page.showcase.endsAt === FOREVER
+              ? 'never'
+              : page.showcase.endsAt,
         },
         checked: page.tested && {
           at: page.tested.at,
@@ -760,7 +764,10 @@ export const getLeadPageTool = defineMcpTool<never, AgentContext>({
         },
         share_link: page.link && {
           link: `${appUrl}/showcase/${page.link.token}`,
-          works_until: page.link.permanent ? 'never' : page.link.endsAt,
+          works_until:
+            page.link.permanent || page.link.endsAt === FOREVER
+              ? 'never'
+              : page.link.endsAt,
         },
         last_link_ended_at: page.lastLinkEndedAt,
       },

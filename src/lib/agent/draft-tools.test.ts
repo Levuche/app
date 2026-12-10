@@ -272,21 +272,52 @@ test('get_section_schema gives a closed schema with required settings', async ()
   await fails(getSectionSchema, { type: 'script-tag' }, 'invalid_arguments');
 });
 
+test('get_section_schema lists the parts a section draws, by the names its custom style reaches (#735)', async () => {
+  const { blockParts, PARTS } = await import('@levuche/ui');
+  type Part = { name: string; selector: string; what: string };
+  const { parts } = await call<{ parts: Part[] }>(getSectionSchema, {
+    type: 'link-list',
+  });
+  assert.deepEqual(
+    parts.map((part) => part.name),
+    [...blockParts('link-list')]
+  );
+  const title = parts.find((part) => part.name === 'title');
+  assert.deepEqual(title, {
+    name: 'title',
+    selector: "[data-part='title']",
+    what: PARTS.title,
+  });
+  // Every section, with its look's badge and status too.
+  for (const type of OFFERED_BLOCKS) {
+    const one = await call<{ parts: Part[] }>(getSectionSchema, { type });
+    const names = one.parts.map((part) => part.name);
+    assert.ok(names.includes('tag') && names.includes('status'), type);
+    for (const part of one.parts) assert.ok(part.what, `${type} ${part.name}`);
+  }
+});
+
 test('get_section_catalog gives every section with the settings get_section_schema gives', async () => {
   const { sections } = await call<{
-    sections: { type: string; name: string; settings: unknown }[];
+    sections: {
+      type: string;
+      name: string;
+      settings: unknown;
+      parts: unknown;
+    }[];
   }>(getSectionCatalog, {});
   assert.deepEqual(
     sections.map((s) => s.type),
     [...OFFERED_BLOCKS]
   );
   for (const section of sections) {
-    const one = await call<{ name: string; settings: unknown }>(
+    const one = await call<{ name: string; settings: unknown; parts: unknown }>(
       getSectionSchema,
       { type: section.type }
     );
     assert.equal(section.name, one.name);
     assert.deepEqual(section.settings, one.settings, section.type);
+    assert.deepEqual(section.parts, one.parts, section.type);
   }
   await fails(getSectionCatalog, { type: 'site-image' }, 'invalid_arguments');
 });
@@ -337,6 +368,37 @@ test("add_section refuses what doesn't fit, and saves nothing", async () => {
     'invalid_arguments'
   );
   assert.equal((await homeIds()).length, count);
+});
+
+test('a section’s space above and below reaches get_section_schema and add_section (#755)', async () => {
+  const { settings } = await call<{
+    settings: {
+      properties: Record<
+        string,
+        { properties?: Record<string, { maximum?: number }> }
+      >;
+    };
+  }>(getSectionSchema, { type: 'section-heading' });
+  const space = settings.properties.space;
+  assert.ok(space, 'the space group is offered');
+  assert.equal(space.properties?.top?.maximum, 96);
+  assert.equal(space.properties?.bottom?.maximum, 96);
+
+  const added = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'section-heading',
+    settings: { title: 'Spaced', space: { top: 24, bottom: 0 } },
+  });
+  assert.deepEqual(added.section.settings.space, { top: 24, bottom: 0 });
+  await fails(
+    addSection,
+    {
+      site_id: MINE,
+      type: 'section-heading',
+      settings: { title: 'Too far', space: { top: 500 } },
+    },
+    'invalid_settings'
+  );
 });
 
 test('the schema gives each setting its most characters, and a longer one is refused (#261)', async () => {

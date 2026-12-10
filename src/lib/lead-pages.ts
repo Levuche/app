@@ -574,7 +574,9 @@ export async function leadShareLink(
   const made = await shareShowcase(db, linked.siteId, actor.userId);
   if (!made) return { ok: false, kind: 'no-showcase' };
   await event(db, leadId, actor, 'share_link_made', {
-    note: made.permanent ? 'Works for good' : `Works until ${made.endsAt}`,
+    note: made.permanent
+      ? 'Works for good'
+      : 'Works until turned off or replaced',
   }).run();
   return { ok: true, link: made, madeNow: true };
 }

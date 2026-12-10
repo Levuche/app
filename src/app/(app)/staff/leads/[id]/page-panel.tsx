@@ -5,7 +5,7 @@ import { buttonClasses } from '@/lib/button';
 import { siteAddress } from '@/lib/handle';
 import type { LeadPage } from '@/lib/lead-pages';
 import { LEAD_PLATFORMS, PLATFORM_NAMES } from '@/lib/leads';
-import { SHARE_FOR, SHOWCASE_STATES } from '@/lib/showcase';
+import { SHOWCASE_STATES } from '@/lib/showcase';
 import { appUrl } from '@/lib/site';
 import {
   linkLeadPage,
@@ -137,12 +137,6 @@ export function PagePanel({
                     {page.showcase.name}
                   </a>{' '}
                   · {SHOWCASE_STATES[page.showcase.state].label}
-                  {page.showcase.permanent ? null : page.showcase.endsAt ? (
-                    <>
-                      {' · ends '}
-                      <LocalTime iso={page.showcase.endsAt} />
-                    </>
-                  ) : null}
                 </p>
               ) : locked ? (
                 <p className="text-lv-text-2 m-0">Not a showcase.</p>
@@ -246,13 +240,9 @@ export function PagePanel({
                       />
                     </label>
                     <p className="text-lv-text-2 text-small m-0">
-                      {page.link.permanent ? (
-                        'Never ends: this showcase is permanent.'
-                      ) : (
-                        <>
-                          Works until <LocalTime iso={page.link.endsAt} />.
-                        </>
-                      )}
+                      {page.link.permanent
+                        ? 'Doesn’t end: this showcase is permanent.'
+                        : 'Doesn’t end: it works until you turn it off or make a new one.'}
                     </p>
                   </>
                 ) : page.lastLinkEndedAt ? (
@@ -282,7 +272,9 @@ export function PagePanel({
                       {page.link ? 'Make a new link' : 'Make share link'}
                     </button>
                     <span className="text-lv-text-2 text-small ml-2">
-                      Works for {SHARE_FOR}.
+                      {page.link
+                        ? 'A new link turns this one off.'
+                        : 'Links don’t end.'}
                     </span>
                   </form>
                 )}

@@ -129,6 +129,20 @@ test('selling sections show only for a page in the selling pilot', async ({
   await saved(page);
   await expectNoA11yViolations(page);
 
+  // The editor read the selling checks before the product was picked: it
+  // reads them again, so its Publish sheet lists what's left instead of
+  // saying it can't check (#803), with no reload.
+  const publishSheet = page.getByRole('dialog', { name: 'Publish your page' });
+  await page.locator('[data-open-publish]').click();
+  await expect(
+    publishSheet.locator('[data-selling-gate="section-unconfirmed"]')
+  ).toBeVisible();
+  await expect(publishSheet.locator('[data-selling-cant-check]')).toHaveCount(
+    0
+  );
+  await page.keyboard.press('Escape');
+  await expect(publishSheet).toBeHidden();
+
   // It stays picked, and the preview shows the product's price.
   await page.reload();
   await openFeatured(page);
@@ -149,6 +163,17 @@ test('selling sections show only for a page in the selling pilot', async ({
   await expect(card).toHaveAttribute('data-sale-card', 'confirmed');
   await expect(card).toContainText('Goes on sale when you publish');
   await expectNoA11yViolations(page);
+
+  // The Publish sheet knows at once, with no reload (#803).
+  await page.locator('[data-open-publish]').click();
+  await expect(
+    publishSheet.locator('[data-selling-gate]').first()
+  ).toBeVisible();
+  await expect(
+    publishSheet.locator('[data-selling-gate="section-unconfirmed"]')
+  ).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(publishSheet).toBeHidden();
 
   // The press was recorded: it is still confirmed after a reload.
   await page.reload();

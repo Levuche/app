@@ -2654,6 +2654,12 @@ function standInOrders(workspaceId: string) {
     /** Buildbase's refusal of a download, when set. */
     refusal: null as null | { status: number; code: string },
   };
+  // As Buildbase answers it: the order, with its holdings beside it (#794).
+  const asBuildbase = ({ holdings, ...order }: Record<string, unknown>) => ({
+    order,
+    holdings,
+    subscription: null,
+  });
   const real = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -2667,15 +2673,22 @@ function standInOrders(workspaceId: string) {
     if (token !== ORDER_TOKEN) return json(404, { code: 'ORDER_NOT_FOUND' });
     if (url.pathname === `/api/v1/guest/org1/orders/${ORDER_ID}`)
       return now.status === 200
-        ? json(200, now.order())
+        ? json(200, asBuildbase(now.order()))
         : json(now.status, { code: 'NO' });
     if (url.pathname === `/api/v1/guest/org1/orders/${ORDER_ID}/invoice.pdf`)
       return now.invoice === null
         ? json(404, { success: false, message: 'No invoice' })
-        : new Response(now.invoice, {
-            status: 200,
-            headers: { 'Content-Type': 'application/pdf' },
-          });
+        : now.invoice === 'no-issuer'
+          ? json(409, {
+              error: true,
+              message: 'The seller has not set up invoices yet.',
+              code: 'INVOICE_UNAVAILABLE',
+              problems: [{ path: 'invoice', code: 'no_issuer', message: '' }],
+            })
+          : new Response(now.invoice, {
+              status: 200,
+              headers: { 'Content-Type': 'application/pdf' },
+            });
     if (url.pathname === `/api/v1/guest/org1/orders/${ORDER_ID}/downloads`)
       return now.refusal
         ? json(now.refusal.status, { code: now.refusal.code })
@@ -2974,8 +2987,9 @@ test('the invoice comes from the order page only, as a PDF, and a missing one is
     assert.equal((await orderOf(wrong)).order, null);
     assert.equal(invoices().length, before);
 
-    // Not a PDF, or none from Buildbase: the order page says so.
-    for (const invoice of ['<html>not a pdf</html>', null]) {
+    // Not a PDF, none from Buildbase, or a seller with no invoice details
+    // (409 INVOICE_UNAVAILABLE, #798): the order page says so.
+    for (const invoice of ['<html>not a pdf</html>', null, 'no-issuer']) {
       bb.now.invoice = invoice;
       const none = await serve(at(), buyEnv(), renderer);
       assert.equal(none.status, 404);

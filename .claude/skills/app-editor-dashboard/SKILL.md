@@ -479,7 +479,10 @@ link, or "The share link ended" when every link has ended. Actions in
 or the API is read, and after a claim (`claims.ts`), so Claimed and
 Expired appear on their own; history shows them as "Levuche, from the
 showcase". View `link-expired` lists open showcases whose links all
-ended. The showcases screen asks for "The creator's account" (any
+ended. Since migration 0041 showcases and links don't end on their own
+(a link turned off or replaced is deleted), so "The share link ended"
+and `link-expired` only find links that ended before 0041, and Expired
+comes from a removal, which still ends a showcase. The showcases screen asks for "The creator's account" (any
 platform) and refuses a do-not-contact lead's page or account. Hooks:
 `[data-lead-page]`, `[data-lead-page-site]`, `[data-page-missing]`,
 `[data-lead-showcase]`, `[data-lead-test]`, `[data-lead-link]`,
@@ -489,7 +492,7 @@ platform) and refuses a do-not-contact lead's page or account. Hooks:
 
 Before anything else (after `finishPaidClaims`): a showcase claim waiting
 in this browser (`pendingClaim()` in `src/lib/pending-claim.ts`, the
-`lv-claim` cookie, path `/`, as long as a share link: `SHARE_HOURS`) sends them to `/claim`, even with no
+`lv-claim` cookie, path `/`, 15 days: `CLAIM_COOKIE_SECONDS`, since share links don't end) sends them to `/claim`, even with no
 pages. Buildbase's own return address (`signIn(returnPath)`) lives 10
 minutes in localStorage, so sign-up with an email code often lands here
 instead of `/claim`; without this a new claimer went to `/new`. The
@@ -575,18 +578,15 @@ so Home still draws when stats can't be read.
   `[data-section-net=<blockId>]` per live section on sale ("You get about
   $X, from [date] $Y"), or `[data-terms-cant-show]`, the link to
   `${site.websiteUrl}/seller-terms`, and Agree (a form for
-  `terms-actions.ts` `agreeToSellerTerms`, which recomputes the card and
-  records one `consents` row with the fee shown; the owner only, through
-  `siteAction('connectPayouts')` (#438), others read `WHO_CAN.connectPayouts`). Agree shows only when the card is `ready`
-  (the new fee is readable in Buildbase). The outcome is
-  `?done=terms-agreed|terms-changed|terms-failed`, a
-  `p[role=status][data-terms-outcome]`. The card comes from
-  `loadTermsChange` (`src/lib/selling.ts`) and `termsChangeCard`
-  (`src/lib/selling/terms-change.ts`): no card and no Buildbase read for a
-  page that never agreed to the Seller terms. Nets use
-  `feeSplitForNow` (`src/lib/selling/fees.ts`, Buildbase's rule plus the
-  deploy's `STRIPE_FEE_ESTIMATE`), which kit's `feeSplit` replaces.
-  e2e: `seller-terms.spec.ts`, with the stand-in's `/e2e/fee-rule`.
+`terms-actions.ts` `agreeToSellerTerms`, which recomputes the card and
+records one `consents`row with the fee shown; the owner only, through`siteAction('connectPayouts')`(#438), others read`WHO_CAN.connectPayouts`). Agree shows only when the card is `ready`(the new fee is readable in Buildbase). The outcome is`?done=terms-agreed|terms-changed|terms-failed`, a
+`p[role=status][data-terms-outcome]`. The card comes from
+`loadTermsChange` (`src/lib/selling.ts`) and `termsChangeCard`
+(`src/lib/selling/terms-change.ts`): no card and no Buildbase read for a
+page that never agreed to the Seller terms. Nets use
+`feeSplitForNow` (`src/lib/selling/fees.ts`, Buildbase's rule plus the
+deploy's `STRIPE_FEE_ESTIMATE`), which kit's `feeSplit`replaces.
+e2e:`seller-terms.spec.ts`, with the stand-in's `/e2e/fee-rule`.
 - "Your link" card: address (a link when live), `status.detail`,
   `CopyAddress` with `share` (primary when nothing else is next, outline
   otherwise; none until live). `PausedNotice` when paused.
@@ -638,8 +638,9 @@ so Home still draws when stats can't be read.
   admin; until the page can sell, "Set up selling…" and a Start selling
   link; then Buildbase's own screens under three headings: Payments and
   payouts (`SellerPayments`, `canManage` = `connectPayouts`), Products
-  (`SellerProducts`, `sell`) and Orders and refunds (`SellerOrders`,
-  `sell`), from `selling/seller-screens.tsx`; Buildbase checks each again),
+  (`SellerProducts`, `sell`), Files buyers download (`DownloadFiles`,
+  `sell`, see below) and Orders and refunds (`SellerOrders`, `sell`), from
+  `selling/seller-screens.tsx`; Buildbase checks each again),
   **team** (#434: "N people" from `memberNames`, the person's role and what
   each role does, `SiteSettingButton tab="users"`: Buildbase's own members
   screen does invite, roles, remove, seats and invitations, themed by the
@@ -1023,6 +1024,15 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     1200 max width, scrolls inside `lg:max-h-[calc(100dvh-7rem)]`. **Sticky
     goes on the preview column, not the long settings column.** A part
     picked on the preview switches a phone back to the list.
+  - Side by side (#733): the screen switch's last button, **Every screen
+    side by side** (`[data-side-by-side-toggle]`, xl only through
+    `useSideBySideFits`), swaps the preview for `SideBySide`
+    (`edit/side-by-side.tsx`, `[data-preview-screen="all"]`): the page in
+    `<PreviewMode>` once per screen at its true width, zoomed by one
+    `sideBySideScale` (`lib/side-by-side.ts`) to fit, each a `figure`
+    (`[data-side-screen]`) named above an inert, aria-hidden copy. Typing on
+    the page and Arrange need one screen: picking one leaves it, and Arrange
+    hides it until done.
   - The preview is `@levuche/ui` `<EditMode onEdit onPick readValue>`; each
     block sits in `<BlockFrame>` with `FRAME_LABELS` (add "Add a section
     below", settings "Edit", delete "Remove", which removes at once).
@@ -1453,6 +1463,16 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   (`sectionRuledSettings`: changing a Message card's channel alone checks
   the number already there). A new section whose link ui parses needs a
   `PLAYERS` entry or a rule in `sectionFieldProblem`.
+- A line under any setting (#755): `SettingNote` (`components/settings/setting-note.ts`)
+  is a context of `(path) => { text, tone } | null`, tone `note`, `warning`
+  or `problem`. `SectionSettings` provides it from its `settingNote` prop and
+  `SettingsFields` draws it under the field as `p[data-setting-note=tone]`,
+  led by "Check:" or "To fix:" for the last two, inside the field's
+  `[data-setting]` row. The editor's rules are `sectionSettingNote(path,
+{ frame })` in `src/lib/setting-notes.ts`: today, `space` on a page with
+  the profile beside the rest (tiles keep the page's space). Checks that
+  speak beside a setting, such as the text and button style contrast
+  checks, add their rule there rather than a control of their own.
 
 ### Pasting a link (#12)
 
@@ -1466,7 +1486,7 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   `socialPlatformFromHref` (twitter.com is X; m., mobile. and country
   hosts count), ui's `cleanUsername(platform, link)` for the handle (it
   reads /in/, /channel/UC…, @name, bsky /profile/, Mastodon, and turns
-  away ui's own NOT_A_PROFILE words), then `socialProfileHref` round-
+  away ui's own NOT*A_PROFILE words), then `socialProfileHref` round-
   tripped: the platform's address for that handle must be the same
   address, compared by `profileHost` (no www/m/mobile, fr.linkedin and
   fr.pinterest as the bare host, twitter.com as x.com, threads.com as
@@ -1512,17 +1532,17 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   `linkReadsUsedUp`) runs `openShareLink` (`share-links.ts`), which follows
   up to 5 redirects by hand, checking each with `canFetchLink`, stops at the
   first address the service's own player takes (or a last page's canonical
-  / og:url that it takes), and drops share trackers (`si`, `utm_*`,
-  TikTok's `_r`/`_t`…) when the link still plays without them. The note
-  says "Opening the … Share link…", then the player is added as any pasted
-  link; on failure nothing is added and the note says to open it and paste
-  the full link. A profile's short Share link (`shortProfileService`:
-  `pin.it/<code>`, `facebook.com/share/<code>`, never `/share/p|r|v/`,
-  which are posts) goes the same way, stopping at the first address that
-  `socialProfile` reads as that platform's profile, returned without its
-  query (`profileOnly`); a pin, a post or a sign-in page on the way gives
-  the failure note, so nothing is added for a pin.it to a pin (paste the
-  full link). A map parser still belongs in ui (`mapPlace` is a stop-gap).
+  / og:url that it takes), and drops share trackers (`si`, `utm*\*`,
+TikTok's `\_r`/`\_t`…) when the link still plays without them. The note
+says "Opening the … Share link…", then the player is added as any pasted
+link; on failure nothing is added and the note says to open it and paste
+the full link. A profile's short Share link (`shortProfileService`:
+`pin.it/<code>`, `facebook.com/share/<code>`, never `/share/p|r|v/`,
+which are posts) goes the same way, stopping at the first address that
+`socialProfile` reads as that platform's profile, returned without its
+query (`profileOnly`); a pin, a post or a sign-in page on the way gives
+the failure note, so nothing is added for a pin.it to a pin (paste the
+full link). A map parser still belongs in ui (`mapPlace` is a stop-gap).
 - Component links from the public gallery (website `/components`) come
   first: `componentChoice` reads them with ui's `readComponentLink`, only
   from `COMPONENT_LINK_ORIGINS` (levuche.com, www, dev.levuche.com), only
@@ -1843,6 +1863,16 @@ form while `publishing.byAgents` (docs/AGENTS.md).
 - Anything unread fails closed: `SellingCantCheck` (`role=alert`,
   `data-selling-cant-check`) instead of the form; payouts paused is only a
   `PayoutsPaused` note (`data-payouts-paused`) above the form.
+- The editor reads its context once, when `edit/page.tsx` loads, so a
+  selling section added, picked or put on sale since points at an item or
+  press the context never read (#803). `PageEditor` then calls
+  `router.refresh()` once the draft is saved: `FreshEditor` keeps the
+  editor as it is and only `publishing.selling` changes. It asks once per
+  set of selling sections (`sellingRead`), so a read that really fails
+  still says it can't check. `SaleCard` calls `onPutOnSale` after a press
+  is recorded, which refreshes the same way. Don't send creators to
+  reload for this: `selling.spec.ts` opens the sheet after a pick and
+  after Put on sale, with no reload.
 - All clear: `SellingSummary` ("Selling on this page", one
   `data-sale-row` per section) and the button reads "Publish and put N
   things on sale" (`publishLabel`). It is `PressOnce`
@@ -1875,7 +1905,29 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   SellerHome (Stripe onboarding is the owner's, in Buildbase's screen;
   agents never do it). `[data-not-open]` outside the pilot,
   `[data-cant-check]` when Buildbase or the terms didn't answer, and
-  `[data-ready]` once all five are done. e2e: `start-selling.spec.ts`
+  `[data-ready]` once all five are done. The firstProduct step also holds
+  `DownloadFiles` (`selling/download-files.tsx`, #779), as Settings >
+  Selling does: Buildbase's product form ("What a buyer gets") has no
+  files, so each download (`typeKey` `download`) gets a closed
+  `<details data-download>` row; opening it reads the item, and one
+  with no `file` benefit gets "Add files to this download", which saves
+  the whole item (`itemDraftOf`) plus a `file` benefit on the series
+  `levuche-<itemId>` (`withFiles`, `src/lib/selling/download-files.ts`);
+  then Buildbase's `SellerFiles` uploads and publishes releases of it.
+  The order page already serves the newest published release. The upload
+  goes from the browser to a signed Google Cloud Storage URL, so
+  `https://storage.googleapis.com` is in `connect-src`. A product editor
+  left open from before the files were added saves its stale copy and can
+  drop them: reopen it. Buildbase can answer an upload's complete call
+  with 409 `UPLOAD_FINALIZING` ("The file is being checked") and finish
+  storing the file by itself later; `SellerFiles` shows that as an error
+  and never looks again, and it has no callbacks. So `FilesWithRefresh`
+  watches its box for a `[role="alert"]`, then polls its own
+  `useSellerFiles(workspaceId)` (`nextFilesLook`: 5 s, then 15 s, about
+  10 minutes in all) and remounts `SellerFiles` with a new `key` once
+  Buildbase holds more files than `bb-seller-file-list` lists
+  (`hasUnlistedFiles`); other errors stay up. "Refresh files"
+  (`data-download-refresh-files`) remounts by hand. e2e: `start-selling.spec.ts`
   (desktop and phone), with the stand-in's `/api/docs/path` serving
   `MADE_UP_SELLER_TERMS`.
 - Start selling records the account holder and the Seller terms (#187):
@@ -1886,7 +1938,15 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   terms-stale only from its date; agreeing early on Home is kept, and a
   terms or fee change never makes a sale card stale (`cardCurrent` reads
   ten keys only: item, variant, price, amount, currency, type, and the
-  price mode, minimum, suggested amount and maximum, #357).
+  price mode, minimum, suggested amount and maximum, #357). The context
+  carries every one of those keys for each press through `pressedCard`
+  (`current.ts`): a copy that left out the pay what you want keys made
+  every pay what you want section read "price changed" on publish, and
+  Confirm new price could never clear it.
+- The editor reads the selling context once, when `/edit` loads. A section
+  added and put on sale after that has its item missing from the context,
+  so Update your page answers "Can't check selling right now"; its Try
+  again reloads `/edit`, which reads the context again.
 - Dev only, `SELLING_SKIP_AGREEMENTS=on` (`agreementsSkipped`,
   `src/lib/selling/switches.ts`) ticks the Seller terms, the account holder
   and the three policies in `loadSellingContext` and `loadStartSelling`, so

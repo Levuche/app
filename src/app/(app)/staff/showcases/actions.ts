@@ -21,6 +21,7 @@ import {
   recentClaims,
   setShowcasePermanent,
   shareShowcase,
+  turnOffShowcaseLinks,
 } from '@/lib/showcase-store';
 import { appUrl } from '@/lib/site';
 import { database } from '@/lib/sites';
@@ -156,9 +157,21 @@ export async function end(form: FormData) {
 }
 
 /**
- * Makes a showcase permanent, or not (owner, 9 Dec 2026): a permanent one
- * never ends, its links never end, nobody can claim or remove it from a
- * link, and anyone can start a page as a copy of it.
+ * Turns off a showcase's share links with no new one (owner, 10 Dec 2026:
+ * links don't end, so this is how the team stops one). The page stays a
+ * showcase; Share makes a new link when it's wanted again.
+ */
+export async function turnOffLinks(form: FormData) {
+  await requireStaff();
+  const siteId = await requireConfirmed(form);
+  const off = await turnOffShowcaseLinks(await database(), siteId);
+  done(off > 0 ? 'links-off' : 'not-changed');
+}
+
+/**
+ * Makes a showcase permanent, or not (owner, 9 Dec 2026): nobody can claim
+ * or remove a permanent one from its link, and anyone can start a page as a
+ * copy of it. Making it ordinary turns its links off.
  */
 export async function permanent(form: FormData) {
   await requireStaff();
@@ -225,7 +238,7 @@ export async function share(_previous: Shared | null, form: FormData) {
   if (!made)
     return {
       error:
-        'No link made: this page is no longer a showcase, has ended or is paused. Reload to see.',
+        'No link made: this page is no longer a showcase, was removed or is paused. Reload to see.',
     } satisfies Shared;
   return {
     link: `${appUrl}/showcase/${made.token}`,

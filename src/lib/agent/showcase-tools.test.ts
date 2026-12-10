@@ -173,14 +173,16 @@ test('the team makes its own page a showcase and gets a working link', async () 
   )) as { link: string; made_now: boolean };
   assert.equal(again.link, shared.link);
   assert.equal(again.made_now, false);
-  // new_link makes another; the first keeps working.
+  // new_link makes another and turns the first off: links don't end, so a
+  // showcase keeps one working link.
   const fresh = (await shareShowcaseLink.execute(
     { site_id: TEAM_PAGE, new_link: true } as never,
     ctx(staff)
   )) as { link: string; made_now: boolean };
   assert.notEqual(fresh.link, shared.link);
   assert.equal(fresh.made_now, true);
-  assert.ok(await showcaseByToken(db, token));
+  assert.equal(await showcaseByToken(db, token), null);
+  assert.ok(await showcaseByToken(db, fresh.link.split('/showcase/')[1]));
 });
 
 test('restore_showcase brings back a team member’s removal, and refuses anyone else’s', async () => {

@@ -4,11 +4,13 @@ import type { SettingField } from '@levuche/ui';
 import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { SettingsFields } from '@/components/settings-fields';
 import { FieldRule } from '@/components/settings/parts';
+import { SettingNote, type NoteFor } from '@/components/settings/setting-note';
 import { PANEL_LABELS, splitByPanel, type Panel } from '@/lib/setting-panels';
 
 type Values = Record<string, unknown>;
 
 const noProblem = () => null;
+const noNote: NoteFor = () => null;
 
 /**
  * An open section's settings, in tabs (#175): Content (what it shows),
@@ -29,6 +31,7 @@ export function SectionSettings({
   onPanel,
   onChange,
   fieldProblem = noProblem,
+  settingNote = noNote,
   styleTop,
 }: {
   /** The section's id, for the tabs' ids. */
@@ -46,6 +49,8 @@ export function SectionSettings({
    * with a value, shown under its box once it's left.
    */
   fieldProblem?: (path: string, value: string) => string | null;
+  /** A line under a setting, by its path, from the page around it (#755). */
+  settingNote?: NoteFor;
   /** Drawn at the top of the Style tab: the style preset (#730). */
   styleTop?: ReactNode;
 }) {
@@ -56,24 +61,26 @@ export function SectionSettings({
 
   const fields = (
     <FieldRule.Provider value={fieldProblem}>
-      {shown.panel === 'style' ? styleTop : null}
-      {shown.settings.length ? (
-        <SettingsFields
-          fields={shown.settings}
-          values={values}
-          disabled={disabled}
-          onChange={onChange}
-        />
-      ) : null}
-      {shown.look.length ? (
-        <SettingsFields
-          fields={shown.look}
-          values={values}
-          disabled={disabled}
-          unsetLabel="As the section has it"
-          onChange={onChange}
-        />
-      ) : null}
+      <SettingNote.Provider value={settingNote}>
+        {shown.panel === 'style' ? styleTop : null}
+        {shown.settings.length ? (
+          <SettingsFields
+            fields={shown.settings}
+            values={values}
+            disabled={disabled}
+            onChange={onChange}
+          />
+        ) : null}
+        {shown.look.length ? (
+          <SettingsFields
+            fields={shown.look}
+            values={values}
+            disabled={disabled}
+            unsetLabel="As the section has it"
+            onChange={onChange}
+          />
+        ) : null}
+      </SettingNote.Provider>
     </FieldRule.Provider>
   );
   if (tabs.length < 2)

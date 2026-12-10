@@ -21,8 +21,6 @@ import {
   parseShowcaseKey,
   readShowcaseFor,
   showcaseName,
-  SHARE_FOR,
-  SHOWCASE_DAYS,
 } from '../showcase.ts';
 import {
   currentShowcaseLink,
@@ -88,7 +86,7 @@ export const makeShowcaseTool = defineMcpTool<never, AgentContext>({
   name: 'make_showcase',
   title: 'Make a page a showcase (Levuche team only)',
   description:
-    'Levuche team only. Makes a page you made, and have never published, a showcase for a creator’s account on any platform (Instagram, TikTok, YouTube, X, Threads, LinkedIn, Facebook, a website or an email): it can’t be published, its address shows nothing, and it opens only at share links, with a Preview only badge, until the creator claims it by paying. It ends 30 days later if nobody claims it. Use only what the creator shows in public. Pass lead_id to make it for that lead: the page is linked to the lead (link_lead_site) and, with no account, the showcase is for the lead’s account to message first; a lead marked do_not_contact, or an account of one, is refused. Then make a link with share_showcase_link. Call it again on a showcase with `permanent` to keep it, or stop keeping it, as an example for levuche.com/showcases: a permanent showcase never ends, its links never end, nobody can claim or remove it, and anyone can make a page as a copy of it.',
+    'Levuche team only. Makes a page you made, and have never published, a showcase for a creator’s account on any platform (Instagram, TikTok, YouTube, X, Threads, LinkedIn, Facebook, a website or an email): it can’t be published, its address shows nothing, and it opens only at share links, with a Preview only badge, until the creator claims it by paying. It doesn’t end: it stays a showcase until it’s claimed, removed or made ordinary. Use only what the creator shows in public. Pass lead_id to make it for that lead: the page is linked to the lead (link_lead_site) and, with no account, the showcase is for the lead’s account to message first; a lead marked do_not_contact, or an account of one, is refused. Then make a link with share_showcase_link. Call it again on a showcase with `permanent` to keep it, or stop keeping it, as an example for levuche.com/showcases: nobody can claim or remove a permanent showcase, its link may be shown in public, and anyone can make a page as a copy of it.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -116,7 +114,7 @@ export const makeShowcaseTool = defineMcpTool<never, AgentContext>({
       permanent: {
         type: 'boolean',
         description:
-          'true keeps it for good as an example (no end date, share links that never end, no claim or removal); false makes it an ordinary showcase again (ends in 30 days, links in 15 days, can be claimed). Leave out to keep it as it is.',
+          'true keeps it as an example (no claim or removal, its link may be shown in public); false makes it an ordinary showcase again (its links stop working at once, and it can be claimed). Leave out to keep it as it is.',
       },
     },
     required: ['site_id'],
@@ -207,7 +205,8 @@ export const makeShowcaseTool = defineMcpTool<never, AgentContext>({
 export const shareShowcaseLink = defineMcpTool<never, AgentContext>({
   name: 'share_showcase_link',
   title: 'Get a share link for a showcase (Levuche team only)',
-  description: `Levuche team only. Gives the showcase’s working share link that ends last, so the same link is sent again, or makes one when none works (or when new_link is true). A new link works for ${SHARE_FOR} (never past the showcase’s own end). Send it only by direct message to the account it was made for. Older links end on their own time. A page of a lead marked do_not_contact gets no link. Don’t post the link anywhere public, unless the showcase is permanent (make_showcase with permanent): then the link never ends and is meant for levuche.com/showcases.`,
+  description:
+    'Levuche team only. Gives the showcase’s working share link, so the same link is sent again, or makes one when none works (or when new_link is true). Links don’t end: a new link turns the older one off, and the team can turn links off on Showcase pages in the team’s screens. Send it only by direct message to the account it was made for. A page of a lead marked do_not_contact gets no link. Don’t post the link anywhere public, unless the showcase is permanent (make_showcase with permanent): then it is meant for levuche.com/showcases.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -215,7 +214,7 @@ export const shareShowcaseLink = defineMcpTool<never, AgentContext>({
       new_link: {
         type: 'boolean',
         description:
-          'true makes a new link even when one still works. Leave out to get the working one.',
+          'true makes a new link even when one still works, and turns the older one off. Leave out to get the working one.',
       },
       lead_id: {
         type: 'string',
@@ -272,13 +271,13 @@ export const shareShowcaseLink = defineMcpTool<never, AgentContext>({
     }
     if (!made)
       throw new McpToolError(
-        'No link made: this page isn’t a showcase now, or it has ended or is paused.',
+        'No link made: this page isn’t a showcase now, or it was removed or is paused.',
         { code: 'not_now' }
       );
     return {
       site_id,
       link: `${appUrl}/showcase/${made.token}`,
-      works_until: made.permanent ? 'never (permanent)' : made.endsAt,
+      works_until: 'never: until it’s turned off or a new link replaces it',
       made_now: !kept,
       ...(lead ? { lead_id: lead.id } : {}),
       send_to: made.permanent
@@ -299,7 +298,7 @@ const NOT_RESTORED: Record<string, string> = {
 export const restoreShowcaseTool = defineMcpTool<never, AgentContext>({
   name: 'restore_showcase',
   title: 'Restore a removed showcase (Levuche team only)',
-  description: `Levuche team only. Brings back a showcase that a Levuche team member removed from its share link by mistake: it is a showcase again (not permanent) with its old end date, or ${SHOWCASE_DAYS} days from now if that has passed, and you get a new link that works for ${SHARE_FOR}. Refused when the removal came from anyone who wasn’t signed in as the team, since that may have been the creator: those stay removed. The reason is kept in the team’s log.`,
+  description: `Levuche team only. Brings back a showcase that a Levuche team member removed from its share link by mistake: it is a showcase again (not permanent), and you get a new link, which doesn’t end. Refused when the removal came from anyone who wasn’t signed in as the team, since that may have been the creator: those stay removed. The reason is kept in the team’s log.`,
   inputSchema: {
     type: 'object',
     properties: {
@@ -338,7 +337,7 @@ export const restoreShowcaseTool = defineMcpTool<never, AgentContext>({
       site_id,
       restored: true,
       link: `${appUrl}/showcase/${done.token}`,
-      works_until: done.endsAt,
+      works_until: 'never: until it’s turned off or a new link replaces it',
       send_to: 'Only the account it was made for, by direct message.',
     };
   },

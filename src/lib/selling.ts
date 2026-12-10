@@ -19,7 +19,7 @@ import { cleanSellRef, isSafeHref, type ItemSell, sellKind } from '@levuche/ui';
 import { legalLinks, type WrittenPolicy } from './legal.ts';
 import { type BuyItem, readBuyItem } from './selling/buy.ts';
 import { readLivePrice } from './selling/price-terms.ts';
-import { pageTermsCurrent } from './selling/current.ts';
+import { pageTermsCurrent, pressedCard } from './selling/current.ts';
 import {
   type BuildbaseFeeRule,
   feeRuleHash,
@@ -608,26 +608,9 @@ async function readContext(
     termsAgreed: holding
       ? { version: holding.version, at: holding.acceptedAt }
       : null,
+    // Every card key of each press, pay what you want's included (#357).
     confirmations: Object.fromEntries(
-      latest.flatMap((one) =>
-        one
-          ? [
-              [
-                one.blockId,
-                {
-                  id: one.id,
-                  confirmedAt: one.confirmedAt,
-                  itemId: one.itemId,
-                  variantId: one.variantId,
-                  priceId: one.priceId,
-                  amount: one.amount,
-                  currency: one.currency,
-                  typeKey: one.typeKey,
-                },
-              ],
-            ]
-          : []
-      )
+      latest.flatMap((one) => (one ? [[one.blockId, pressedCard(one)]] : []))
     ),
     items: Object.fromEntries(itemIds.map((id, at) => [id, withContents[at]])),
     policies: skipped

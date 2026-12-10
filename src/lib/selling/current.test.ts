@@ -9,6 +9,7 @@ import {
   cardCurrent,
   nextTermsToAgree,
   pageTermsCurrent,
+  pressedCard,
   type SaleCard,
 } from './current.ts';
 import { agreementsSkipped, sellingOpen, sellingVisible } from './switches.ts';
@@ -100,6 +101,25 @@ test('pay what you want: each of its keys makes the press stale (#357)', () => {
     }),
     true
   );
+});
+
+test('a saved pay what you want press read back keeps all its keys and holds', () => {
+  // A sale_confirmations row as records.ts reads it, with a field the
+  // checks never compare.
+  const row = {
+    ...pwyw,
+    id: 'press-1',
+    confirmedAt: '2026-12-10T08:24:15.000Z',
+    blockId: 'block-1',
+  };
+  const pressed = pressedCard(row);
+  for (const key of CARD_KEYS) assert.equal(pressed[key], pwyw[key], key);
+  assert.equal(pressed.id, 'press-1');
+  assert.equal(pressed.confirmedAt, '2026-12-10T08:24:15.000Z');
+  assert.equal('blockId' in pressed, false);
+  // Before the fix the context kept only the fixed-price keys, so a pay
+  // what you want section always read as "price changed".
+  assert.equal(cardCurrent(pressed, pwyw), true);
 });
 
 test('a press never made, or a section with nothing on sale, is not current', () => {
