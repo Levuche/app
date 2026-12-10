@@ -585,6 +585,43 @@ export const workspaceSales: Schema = {
 };
 
 /**
+ * marketplace.sellers.list, 200 (#771). Not described yet; read in the dev
+ * console on 2026-12-10 as a page of sellers, each with its id and
+ * subject (the console hands it on under `data`).
+ */
+export const sellersPage: Schema = {
+  type: 'object',
+  required: ['docs', 'hasNextPage', 'page', 'totalDocs', 'totalPages'],
+  properties: {
+    docs: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['_id', 'subject', 'status'],
+        properties: {
+          _id: { type: 'string' },
+          subject: {
+            type: 'object',
+            required: ['type', 'id'],
+            properties: {
+              type: { type: 'string', enum: ['user', 'workspace', 'org'] },
+              id: { type: 'string' },
+            },
+          },
+          status: { type: 'string' },
+        },
+      },
+    },
+    hasNextPage: { type: 'boolean' },
+    hasPrevPage: { type: 'boolean' },
+    limit: integer,
+    page: integer,
+    totalDocs: integer,
+    totalPages: integer,
+  },
+};
+
+/**
  * marketplace.sellers.pause.create, 200. Not described yet; the
  * description promises the seller with its history.
  */
@@ -688,6 +725,10 @@ export const OPERATIONS = {
   'token.exchange.create': {
     path: 'POST /api/v1/public/token/exchange',
     answers: { 200: tokenExchange, 400: validationRefusal },
+  },
+  'marketplace.sellers.list': {
+    path: 'GET /api/marketplace/sellers',
+    answers: { 200: sellersPage, 400: validationRefusal },
   },
   'marketplace.sellers.pause.create': {
     path: 'POST /api/marketplace/sellers/{id}/pause',

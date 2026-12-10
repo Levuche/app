@@ -689,6 +689,13 @@ page starts using classes from a new app component, add that file to the
 
 ## Pitfalls
 
+- The sites Worker keeps dashboard variables on deploy only because
+  `sites/wrangler.jsonc` has top-level `"keep_vars": true` (#772). Without
+  it each deploy removed `SELLING` and `CHECKOUT_HOSTS` and `/buy` said it
+  wasn't taking orders. A value in `vars` or a deploy `--var` still wins
+  over the dashboard. On dev, `BUILDBASE_API_TOKEN` must be a key made in
+  the development environment (`<orgId>-<env key>:<secret>`), since the
+  guest checkout path takes the org id from the key.
 - The app's root layout loads Buildbase (tags, cookie banner, referral),
   New Relic and the WebMCP tools on every page. A page of the app that
   shows a creator's page to visitors (`/draft/<token>`, a showcase's

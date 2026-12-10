@@ -5,7 +5,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createSelling, STAND_IN_ORG } from '../../../e2e/stand-in-selling.mjs';
-import { pauseReason, pauseSeller, pauseSellerConfig } from './pause-seller.ts';
+import {
+  findSeller,
+  pauseReason,
+  pauseSeller,
+  pauseSellerConfig,
+  SELLER_PAGES,
+} from './pause-seller.ts';
 
 const TOKEN = `${STAND_IN_ORG}:e2e-not-a-key`;
 const config = { serverUrl: 'http://localhost:3101', token: TOKEN };
@@ -16,8 +22,9 @@ function standIn() {
   const sent: { url: string; init: RequestInit }[] = [];
   const fetchFn = (async (url: string, init: RequestInit) => {
     sent.push({ url, init });
-    const { pathname } = new URL(url);
+    const { pathname, searchParams } = new URL(url);
     const answer = await selling.route(init.method ?? 'GET', pathname, {
+      query: searchParams,
       headers: Object.fromEntries(
         Object.entries(init.headers ?? {}).map(([k, v]) => [
           k.toLowerCase(),
@@ -86,4 +93,76 @@ test('an unknown seller, a wrong key or no network fails, and never throws', asy
     throw new TypeError('network');
   }) as unknown as typeof fetch;
   assert.equal(await pauseSeller(config, 'x', 'why', offline), 'failed');
+});
+
+test("a workspace's seller is found by subject with the org key (#771)", async () => {
+  const { selling, sent, fetchFn } = standIn();
+  for (const [workspaceId, state] of [
+    ['ws-other', 'ready'],
+    ['ws-onboarding', 'onboarding'],
+  ])
+    await selling.route('POST', '/e2e/seller', {
+      body: async () => ({ workspaceId, state }),
+    });
+
+  assert.deepEqual(await findSeller(config, 'ws-onboarding', fetchFn), {
+    id: selling.sellerId('ws-onboarding'),
+  });
+  assert.equal(await findSeller(config, 'ws-none', fetchFn), 'none');
+  assert.equal(await findSeller(null, 'ws-onboarding', fetchFn), 'off');
+  assert.equal(
+    sent[0].url,
+    'http://localhost:3101/api/marketplace/sellers?limit=100&page=1'
+  );
+  assert.equal(
+    (sent[0].init.headers as Record<string, string>).authorization,
+    `Bearer ${TOKEN}`
+  );
+
+  // Then the found seller pauses as before.
+  const found = await findSeller(config, 'ws-onboarding', fetchFn);
+  assert.ok(typeof found === 'object');
+  assert.equal(
+    await pauseSeller(config, found.id, pauseReason('site-1'), fetchFn),
+    'paused'
+  );
+});
+
+test('finding a seller reads the next page, the console wrapper and stops', async () => {
+  const pages = (count: number, match: number | null) =>
+    (async (url: string) => {
+      const page = Number(new URL(url).searchParams.get('page'));
+      const docs =
+        page === match
+          ? [{ _id: 'seller-9', subject: { type: 'workspace', id: 'ws-9' } }]
+          : [{ _id: `x-${page}`, subject: { type: 'user', id: 'ws-9' } }];
+      // The console hands the page on under `data`; the API doesn't.
+      const body = { docs, hasNextPage: page < count };
+      return new Response(JSON.stringify(page === 2 ? { data: body } : body));
+    }) as unknown as typeof fetch;
+
+  assert.deepEqual(await findSeller(config, 'ws-9', pages(3, 3)), {
+    id: 'seller-9',
+  });
+  assert.equal(await findSeller(config, 'ws-9', pages(3, null)), 'none');
+  // A seller of another kind with the same id is never taken.
+  assert.equal(await findSeller(config, 'ws-9', pages(1, null)), 'none');
+  // Past SELLER_PAGES it gives up rather than read on.
+  assert.equal(
+    await findSeller(config, 'ws-9', pages(SELLER_PAGES + 5, null)),
+    'failed'
+  );
+});
+
+test('finding a seller fails on a refusal, a wrong shape or no network', async () => {
+  const { fetchFn } = standIn();
+  const wrongKey = { ...config, token: 'someone:else' };
+  assert.equal(await findSeller(wrongKey, 'ws-1', fetchFn), 'failed');
+  const shape = (async () =>
+    new Response(JSON.stringify({ sellers: [] }))) as unknown as typeof fetch;
+  assert.equal(await findSeller(config, 'ws-1', shape), 'failed');
+  const offline = (async () => {
+    throw new Error('offline');
+  }) as unknown as typeof fetch;
+  assert.equal(await findSeller(config, 'ws-1', offline), 'failed');
 });

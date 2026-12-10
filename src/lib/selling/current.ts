@@ -57,6 +57,23 @@ const compared = (card: SaleCard, key: (typeof CARD_KEYS)[number]) =>
         : card[key];
 
 /**
+ * A saved Put on sale press as the publish checks hold it: its id, when it
+ * was pressed and every card key, read from a sale_confirmations row. The
+ * card keys come from CARD_KEYS, so pay what you want's mode, minimum,
+ * suggested amount and maximum (#357) are never dropped: without them the
+ * press reads as a fixed price and every pay what you want section says
+ * its price changed.
+ */
+export function pressedCard<
+  Row extends SaleCard & { id: string; confirmedAt: string },
+>(row: Row): SaleCard & { id: string; confirmedAt: string } {
+  const card = Object.fromEntries(
+    CARD_KEYS.map((key) => [key, row[key]])
+  ) as unknown as SaleCard;
+  return { id: row.id, confirmedAt: row.confirmedAt, ...card };
+}
+
+/**
  * Whether a section's Put on sale press still holds for what the section
  * sells now. False when it was never pressed (no card), or the section has
  * nothing on sale (no section), or any key differs. Currencies compare

@@ -372,6 +372,12 @@ The Worker needs, per deploy:
 - The `BUY_LIMITER` and `DOWNLOAD_LIMITER` rate limit bindings (in
   `sites/wrangler.jsonc`).
 
+Set them in the Worker's dashboard (Settings > Variables and Secrets);
+`"keep_vars": true` in `sites/wrangler.jsonc` keeps them on each deploy
+(#772). On dev the token is a key made inside Buildbase's development
+environment (`<orgId>-<environment key>:<secret>`): the guest checkout goes
+to the org id before its colon.
+
 Until `SELLING`, the token and `CHECKOUT_HOSTS` are set, every buy page says
 it isn't taking orders and Buildbase is never asked.
 
