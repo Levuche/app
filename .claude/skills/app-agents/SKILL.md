@@ -74,7 +74,10 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   (B9). `make_showcase` takes `account` + `platform` (any lead platform,
   `readShowcaseFor`); `instagram` stays as an older alias. New share
   links: at most `LINKS_PER_TEN_MINUTES` (10) per team member
-  (`tooManyLinks`), counted in `showcase_links.made_by`.
+  (`tooManyLinks`): a lead's links counted in `lead_events`
+  (`share_link_made`), other pages' in `showcase_links.made_by`, since a
+  new link deletes the older one (0041) and a runaway on one page would
+  otherwise never be counted.
   levuche.com's showcase stories (`showcase-story-tools.ts`, the
   `showcases` collection) are a narrower group again: `isShowcasePublisher`
   (team, AND `SHOWCASE_PUBLISHERS` when set; unset means the whole
