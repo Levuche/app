@@ -979,6 +979,15 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     1200 max width, scrolls inside `lg:max-h-[calc(100dvh-7rem)]`. **Sticky
     goes on the preview column, not the long settings column.** A part
     picked on the preview switches a phone back to the list.
+  - Side by side (#733): the screen switch's last button, **Every screen
+    side by side** (`[data-side-by-side-toggle]`, xl only through
+    `useSideBySideFits`), swaps the preview for `SideBySide`
+    (`edit/side-by-side.tsx`, `[data-preview-screen="all"]`): the page in
+    `<PreviewMode>` once per screen at its true width, zoomed by one
+    `sideBySideScale` (`lib/side-by-side.ts`) to fit, each a `figure`
+    (`[data-side-screen]`) named above an inert, aria-hidden copy. Typing on
+    the page and Arrange need one screen: picking one leaves it, and Arrange
+    hides it until done.
   - The preview is `@levuche/ui` `<EditMode onEdit onPick readValue>`; each
     block sits in `<BlockFrame>` with `FRAME_LABELS` (add "Add a section
     below", settings "Edit", delete "Remove", which removes at once).
