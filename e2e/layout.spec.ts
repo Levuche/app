@@ -215,7 +215,7 @@ async function sharedShowcase(page: Page) {
   const row = page.locator(`[data-showcase="${handle}"]`);
   await confirmWith(
     page,
-    row.getByRole('button', { name: /new link/ }),
+    row.getByRole('button', { name: /^Make a (new )?link$/ }),
     handle
   );
   const field = row.locator('[data-share-link]');
@@ -257,7 +257,7 @@ async function permanentShowcase(page: Page) {
   await expect(row).toHaveAttribute('data-state', 'permanent');
   await confirmWith(
     page,
-    row.getByRole('button', { name: /new link/ }),
+    row.getByRole('button', { name: /^Make a (new )?link$/ }),
     handle
   );
   const url = await row.locator('[data-share-link]').inputValue();
