@@ -526,7 +526,13 @@ export async function recordShowcaseTest(
   return { ok: true, testedAt: at };
 }
 
-/** True when this person (with their agents) made too many links lately. */
+/**
+ * True when this person (with their agents) made too many links lately.
+ * A new link deletes the showcase's older one (links don't end, migration
+ * 0041), so showcase_links alone can't count a runaway making links on one
+ * page: a lead's links are counted in its append-only history instead, and
+ * showcase_links only for pages not linked to a lead.
+ */
 export async function tooManyLinks(
   db: D1Database,
   userId: string,
@@ -535,7 +541,12 @@ export async function tooManyLinks(
   const since = new Date(at.getTime() - 10 * 60_000).toISOString();
   const row = await db
     .prepare(
-      'SELECT COUNT(*) AS n FROM showcase_links WHERE made_by = ?1 AND made_at > ?2'
+      `SELECT (SELECT COUNT(*) FROM lead_events WHERE user_id = ?1
+         AND type = 'share_link_made' AND at > ?2)
+       + (SELECT COUNT(*) FROM showcase_links k WHERE k.made_by = ?1
+         AND k.made_at > ?2
+         AND NOT EXISTS (SELECT 1 FROM leads l WHERE l.site_id = k.site_id))
+       AS n`
     )
     .bind(userId, since)
     .first<{ n: number }>();

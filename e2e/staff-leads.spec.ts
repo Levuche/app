@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 import { APP, newCreator, signInAs } from './live-page';
@@ -177,7 +178,11 @@ test('C1, C4 to C7, B9: a lead’s page, its showcase for TikTok, the check and 
 }) => {
   const handle = unique();
   const address = `e2e-l${Date.now().toString(36)}`;
-  await signInAs(page, STAFF);
+  // A team member of its own (an address at the team's domain): the shared
+  // staff session already has a page named Page Creator from the other
+  // screen sizes, and its share links count towards the ten-minute limit
+  // the showcase tests also meet.
+  await signInAs(page, `e2e-domain-ok-${randomUUID()}`);
   const made = await page.request.post(`${APP}/api/staff/leads`, {
     data: {
       displayName: 'Page Creator',
