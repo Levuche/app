@@ -53,6 +53,14 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   (`currentShowcaseLink`, tokens kept since migration 0039) and makes a
   new one only when none works or `new_link: true`; `made_now` says
   which. Links work `SHARE_DAYS` (15) and never past the showcase's end.
+  The lead dashboard's tools (`lead-tools.ts`: `find_lead`,
+  `create_lead`, `update_lead`, `add_lead_account`, `set_lead_status`,
+  `list_leads`, `start_research_batch`) are team only the same way, in
+  `GROUP_OF` as `team_only`, on `sites:read` and `sites:edit` until a
+  leads scope is set up in Buildbase. Every write is logged as `via:
+'agent'` with the client id; an agent is refused the statuses only a
+  person sets (`PERSON_ONLY` in `leads.ts`: messaged, replied, declined,
+  do_not_contact), so it can never mark a creator as messaged.
   levuche.com's showcase stories (`showcase-story-tools.ts`, the
   `showcases` collection) are a narrower group again: `isShowcasePublisher`
   (team, AND `SHOWCASE_PUBLISHERS` when set; unset means the whole

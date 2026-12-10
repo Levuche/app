@@ -84,6 +84,10 @@ one-claimer-at-a-time hold on a showcase:
 | `sites`              | creator site (one per Buildbase workspace): status, live version, its policy links                                                                       |
 | `showcase_links`     | share link of a showcase page (#565): token SHA-256, the token (0039, shown again to the team), who made it, when it ends (15 days)                      |
 | `showcase_claims`    | claim of a showcase page (#566): who, their new workspace, the team's old one, 'paying', 'claimed' or 'lost' (paid too late: refund it)                  |
+| `leads`              | creator the Levuche team researches (0040): name, niche, status and why, priority, research batch, last contacted                                        |
+| `lead_accounts`      | social account of a lead: platform + normalized handle (unique), profile link, followers and where from                                                  |
+| `lead_events`        | change to a lead: what, from, to, who, person or agent; append-only, goes only with its lead                                                             |
+| `research_batches`   | research request: the brief in the team member's words, who, when                                                                                        |
 | `handles`            | name on levuche.page: a site's current one, an old one held for a while, or reserved                                                                     |
 | `pages`              | page of a site's draft: address, title, order, home, hidden, removed at next publish                                                                     |
 | `blocks`             | block on a page: its @levuche/ui type, settings and reading order                                                                                        |

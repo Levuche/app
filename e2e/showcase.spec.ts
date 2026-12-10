@@ -120,7 +120,7 @@ test('a showcase opens only at its share link, with its banner and no tracking',
 
   await confirmWith(
     page,
-    row.getByRole('button', { name: /new link/ }),
+    row.getByRole('button', { name: /^Make a (new )?link$/ }),
     handle
   );
   const field = row.locator('[data-share-link]');
@@ -264,7 +264,7 @@ async function shareShowcase(page: Page) {
   const row = page.locator(`[data-showcase="${handle}"]`);
   await confirmWith(
     page,
-    row.getByRole('button', { name: /new link/ }),
+    row.getByRole('button', { name: /^Make a (new )?link$/ }),
     handle
   );
   const field = row.locator('[data-share-link]');
@@ -413,9 +413,9 @@ test('anyone with the link can remove the page for good', async ({
   await page.goto(`${APP}/staff/showcases?state=removed&q=${handle}`);
   const removed = page.locator(`[data-showcase="${handle}"]`);
   await expect(removed).toHaveAttribute('data-state', 'removed');
-  await expect(removed.getByRole('button', { name: /new link/ })).toHaveCount(
-    0
-  );
+  await expect(
+    removed.getByRole('button', { name: /^Make a (new )?link$/ })
+  ).toHaveCount(0);
 });
 
 /**
@@ -634,7 +634,7 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   await expectNoA11yViolations(page);
   await confirmWith(
     page,
-    row.getByRole('button', { name: /new link/ }),
+    row.getByRole('button', { name: /^Make a (new )?link$/ }),
     handle
   );
   await expect(row).toContainText('Never ends while the showcase is permanent');
