@@ -89,9 +89,15 @@ import {
 import {
   designRows,
   designTheme,
+  withCustomCss,
   type DesignVersion,
   type PageDesign,
 } from '@/lib/design';
+import {
+  StylePreview,
+  withPreview,
+  type ShowStyle,
+} from '@/components/settings/style-preview';
 import { pathsUp, readAt, setAt } from '@/lib/edit-paths';
 import { firstSteps } from '@/lib/first-steps';
 import type { LinkCardRead } from '@/lib/link-card';
@@ -396,6 +402,18 @@ export function PageEditor({
   // Sections taken off the page, so work that finishes later (a link card
   // reading its page) doesn't change or save one that's gone.
   const removed = useRef(new Set<string>());
+  // Custom style typed and not applied yet, shown in the preview while its
+  // box is open (#729): `site` for the Design tab, a block's id for its
+  // section.
+  const [stylePreviews, setStylePreviews] = useState<
+    Readonly<Record<string, string>>
+  >({});
+  const previewStyle = useCallback(
+    (key: string): ShowStyle =>
+      (css) =>
+        setStylePreviews((was) => withPreview(was, key, css)),
+    []
+  );
   const [selected, setSelected] = useState<string | null>(
     initialBlocks.find((b) => b.id === initialSelected)?.id ??
       initialBlocks[0]?.id ??
@@ -811,7 +829,14 @@ export function PageEditor({
     void run(storeFrame(next));
   };
 
-  const theme = schemeTheme(designTheme(design), version);
+  const theme = schemeTheme(
+    designTheme(
+      stylePreviews.site === undefined
+        ? design
+        : withCustomCss(design, stylePreviews.site)
+    ),
+    version
+  );
   const gridRows = designRows(design);
 
   /**
@@ -1354,7 +1379,13 @@ export function PageEditor({
 
   // A selling section draws its picked product's price (#188): the one
   // just picked here, or the item as the selling checks last read it.
-  const shownBlocks = blocks.map((block) => {
+  const shownBlocks = blocks.map((shown) => {
+    // A section's own custom style, typed and not applied yet (#729).
+    const tried = stylePreviews[shown.id];
+    const block =
+      tried === undefined
+        ? shown
+        : { ...shown, props: { ...shown.props, customCss: tried } };
     const itemId = isSellingBlock(block.type) ? pickedItem(block.props) : null;
     if (!itemId) return block;
     const price = pickedPrice(
@@ -1699,23 +1730,25 @@ export function PageEditor({
               <h2 id="editor-design" className="text-lead m-0 font-bold">
                 Design
               </h2>
-              <DesignPanel
-                design={design}
-                frame={frame}
-                readOnly={readOnly}
-                version={version}
-                upload={uploadPicture}
-                uploadFont={uploadFont}
-                onDesign={changeDesign}
-                onFrame={changeFrame}
-                onVersion={setVersion}
-                arranging={arranging}
-                onArrange={() => {
-                  // On a phone the preview is its own view: go to it.
-                  if (!arranging) setView('preview');
-                  setArranging((was) => !was);
-                }}
-              />
+              <StylePreview.Provider value={previewStyle('site')}>
+                <DesignPanel
+                  design={design}
+                  frame={frame}
+                  readOnly={readOnly}
+                  version={version}
+                  upload={uploadPicture}
+                  uploadFont={uploadFont}
+                  onDesign={changeDesign}
+                  onFrame={changeFrame}
+                  onVersion={setVersion}
+                  arranging={arranging}
+                  onArrange={() => {
+                    // On a phone the preview is its own view: go to it.
+                    if (!arranging) setView('preview');
+                    setArranging((was) => !was);
+                  }}
+                />
+              </StylePreview.Provider>
             </section>
           ) : (
             <section
@@ -1828,59 +1861,64 @@ export function PageEditor({
                           ) : null}
                           <PictureUploads.Provider value={uploadPicture}>
                             <SwatchThemeProvider value={theme}>
-                              <SectionSettings
-                                id={`section-${block.id}`}
-                                settings={info.settings}
-                                look={info.look}
-                                values={block.props}
-                                disabled={readOnly}
-                                panel={panels[block.id]}
-                                onPanel={(panel) =>
-                                  setPanels((was) => ({
-                                    ...was,
-                                    [block.id]: panel,
-                                  }))
-                                }
-                                onChange={(props) => change(block, props)}
-                                fieldProblem={(path, value) =>
-                                  sectionFieldProblem(
-                                    block.type,
-                                    block.props,
-                                    path,
-                                    value
-                                  )
-                                }
-                                styleTop={
-                                  takesPresets(block.type) ? (
-                                    <StylePresetBar
-                                      presets={presets.filter(
-                                        (preset) => preset.type === block.type
-                                      )}
-                                      following={presetOf(block.id)}
-                                      overridden={(() => {
-                                        const following = presetOf(block.id);
-                                        if (!following) return [];
-                                        const fields = [
-                                          ...info.settings,
-                                          ...info.look,
-                                        ];
-                                        return overrides(
-                                          block.type,
-                                          block.props,
-                                          following.props
-                                        ).map((name) => ({
-                                          name,
-                                          label:
-                                            fields.find((f) => f.name === name)
-                                              ?.label ?? name,
-                                        }));
-                                      })()}
-                                      readOnly={readOnly}
-                                      {...presetActions(block)}
-                                    />
-                                  ) : null
-                                }
-                              />
+                              <StylePreview.Provider
+                                value={previewStyle(block.id)}
+                              >
+                                <SectionSettings
+                                  id={`section-${block.id}`}
+                                  settings={info.settings}
+                                  look={info.look}
+                                  values={block.props}
+                                  disabled={readOnly}
+                                  panel={panels[block.id]}
+                                  onPanel={(panel) =>
+                                    setPanels((was) => ({
+                                      ...was,
+                                      [block.id]: panel,
+                                    }))
+                                  }
+                                  onChange={(props) => change(block, props)}
+                                  fieldProblem={(path, value) =>
+                                    sectionFieldProblem(
+                                      block.type,
+                                      block.props,
+                                      path,
+                                      value
+                                    )
+                                  }
+                                  styleTop={
+                                    takesPresets(block.type) ? (
+                                      <StylePresetBar
+                                        presets={presets.filter(
+                                          (preset) => preset.type === block.type
+                                        )}
+                                        following={presetOf(block.id)}
+                                        overridden={(() => {
+                                          const following = presetOf(block.id);
+                                          if (!following) return [];
+                                          const fields = [
+                                            ...info.settings,
+                                            ...info.look,
+                                          ];
+                                          return overrides(
+                                            block.type,
+                                            block.props,
+                                            following.props
+                                          ).map((name) => ({
+                                            name,
+                                            label:
+                                              fields.find(
+                                                (f) => f.name === name
+                                              )?.label ?? name,
+                                          }));
+                                        })()}
+                                        readOnly={readOnly}
+                                        {...presetActions(block)}
+                                      />
+                                    ) : null
+                                  }
+                                />
+                              </StylePreview.Provider>
                             </SwatchThemeProvider>
                           </PictureUploads.Provider>
                           <SectionHelp type={block.type} name={name} />
