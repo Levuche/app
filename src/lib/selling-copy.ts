@@ -398,6 +398,9 @@ export const CREATOR_SELLING_WORDS = {
     cantAdd: 'Couldn’t add files to this download. Try again.',
     readOnly: 'Only the owner and admins can change a download’s files.',
     loading: 'Loading…',
+    refreshFiles: 'Refresh files',
+    checking:
+      'A file you just uploaded shows here once it has been checked. This page looks again by itself.',
   },
 
   /** The fee lines, wherever a creator reads them. */

@@ -1890,7 +1890,16 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   goes from the browser to a signed Google Cloud Storage URL, so
   `https://storage.googleapis.com` is in `connect-src`. A product editor
   left open from before the files were added saves its stale copy and can
-  drop them: reopen it. e2e: `start-selling.spec.ts`
+  drop them: reopen it. Buildbase can answer an upload's complete call
+  with 409 `UPLOAD_FINALIZING` ("The file is being checked") and finish
+  storing the file by itself later; `SellerFiles` shows that as an error
+  and never looks again, and it has no callbacks. So `FilesWithRefresh`
+  watches its box for a `[role="alert"]`, then polls its own
+  `useSellerFiles(workspaceId)` (`nextFilesLook`: 5 s, then 15 s, about
+  10 minutes in all) and remounts `SellerFiles` with a new `key` once
+  Buildbase holds more files than `bb-seller-file-list` lists
+  (`hasUnlistedFiles`); other errors stay up. "Refresh files"
+  (`data-download-refresh-files`) remounts by hand. e2e: `start-selling.spec.ts`
   (desktop and phone), with the stand-in's `/api/docs/path` serving
   `MADE_UP_SELLER_TERMS`.
 - Start selling records the account holder and the Seller terms (#187):
