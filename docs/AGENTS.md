@@ -575,15 +575,18 @@ the body as one MDX comment on its first line, `{/* levuche-story: {...}
 permanent showcase's own address (`permanentShowcaseByHandle`): a page
 made for a customer to claim is never a live example.
 
-Scopes from claude.ai (app#742): the first sign-in asks for `sites:read`
-and `sites:edit` only. A tool needing more (`create_short_link`:
-`sites:live`, `create_site`: `sites:manage`) answers the 403
-`insufficient_scope` step-up naming every scope the token should have.
-claude.ai's connector doesn't act on it: it shows "This connector requires
-additional permissions… reconnect", and reconnecting asks for the first
-sign-in's scopes again, so those tools stay refused there (seen 9 Dec
-2026; `publish_site` needs only `sites:read` and works). Use the app, or an
-agent app that follows the step-up, for them. `create_site`
+Scopes from claude.ai (app#742): the first sign-in asks for `sites:read`,
+`sites:edit` and `sites:live` (owner, 10 Dec 2026), so short links,
+publishing and policies work from claude.ai; each of those still waits
+for the creator's Confirm unless they chose Allow for the live group. A
+connection made before then keeps its old scopes until it reconnects. A
+tool needing more (`create_site`: `sites:manage`, and the delete, team
+and billing groups) answers the 403 `insufficient_scope` step-up naming
+every scope the token should have. claude.ai's connector doesn't act on
+it: it shows "This connector requires additional permissions… reconnect",
+and reconnecting asks for the first sign-in's scopes again, so those
+tools stay refused there (seen 9 Dec 2026). Use the app, or an agent app
+that follows the step-up, for them. `create_site`
 makes the Buildbase workspace as the creator (`actor.workspace.create`) and
 removes it again if the page can't be made, as the New page screen does. The team group
 (`src/lib/agent/team-actions.ts`) uses Buildbase's own team calls as the
@@ -608,8 +611,8 @@ request and answers `waiting_for_creator` with `confirm_url`
 filed for what couldn't run. `get_request` tells the agent what came of
 it. With `stepUp`, a tool whose scope the agent lacks answers 403
 `insufficient_scope` naming it, so the agent's app asks the creator for
-that group once; `challengeScope` keeps the first sign-in to `sites:read`
-and `sites:edit`. Each new scope must also be on the Buildbase console's
+that group once; `challengeScope` keeps the first sign-in to `sites:read`,
+`sites:edit` and `sites:live`. Each new scope must also be on the Buildbase console's
 Agent readiness tab.
 
 The confirm page (`src/app/(app)/agents/requests/[id]/`) never acts on

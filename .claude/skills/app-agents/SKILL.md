@@ -161,8 +161,12 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   `requiredScopes` are checked by the kit before `execute`, so that text
   doesn't pass through `formatToolError`.
   claude.ai's connector doesn't follow the step-up: reconnecting asks for
-  the first sign-in's scopes again, so `sites:live`, `sites:manage` and
-  the other group scopes are never granted there (9 Dec 2026, app#742).
+  the first sign-in's scopes again, so the group scopes it leaves out are
+  never granted there (9 Dec 2026, app#742). So the first sign-in
+  (`challengeScope` in `stack.ts`) asks for `sites:read`, `sites:edit` and
+  `sites:live` (owner, 10 Dec 2026): the live group's steps still wait for
+  the creator's Confirm. `sites:manage`, delete, team and billing stay
+  step-up only.
   `siteAccess` gives `paid`, and `{ allowDeleted: true }` for restore.
 - **Each tool names its permission** in `requiredScopes` (`SCOPES` in
   `tools.ts`): `sites:read` to read, `sites:edit` to change a draft. A new
