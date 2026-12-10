@@ -301,6 +301,13 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   takes it off, and it stays across looks. A section's `customCss` (its
   look) is checked the same way in `settingsProblems`. Never save a style
   with problems: the page would draw none of it.
+  `check_custom_css` (design-tools.ts, `sites:read`, #735) runs that
+  check without a site or a save: `css` and `scope` (page or section), and
+  answers `ok`, `characters`, `limit` and ui's `problems` by line.
+  `get_section_schema` and `get_section_catalog` give each section's
+  `parts` (`sectionParts`: ui's `blockParts` with `PARTS` words and the
+  `[data-part='name']` selector), so an agent's CSS reaches parts by their
+  stable names.
 - **Policies go through the Policies screens' checks** (`checkPolicyFields`,
   `checkLegalHref`, `withLegalLink`). Draft tools write drafts and links;
   publishing a policy's version and putting it on (or taking it off) the

@@ -313,6 +313,7 @@ test("an agent lists its tools and the creator's pages", async ({
       'set_page_layout',
       'arrange_sections',
       'set_sharing',
+      'check_custom_css',
       'list_policies',
       'get_policy',
       'create_policy',
