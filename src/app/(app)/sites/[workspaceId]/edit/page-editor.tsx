@@ -17,6 +17,7 @@ import {
   type PageLayouts,
 } from '@levuche/ui';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   type ReactNode,
   type SyntheticEvent,
@@ -395,6 +396,12 @@ export function PageEditor({
   );
   const [uploadFont] = useState(() => fontUploader(workspaceId));
   const [blocks, setBlocks] = useState(initialBlocks);
+  const router = useRouter();
+  /**
+   * The selling reads asked for again here (#803), by the sections they
+   * were for, so a read that still can't answer isn't asked for again.
+   */
+  const sellingRead = useRef(new Set<string>());
   // The blocks as they are now, for work that finishes later (#5).
   const blocksNow = useRef(blocks);
   useEffect(() => {
@@ -1597,14 +1604,33 @@ export function PageEditor({
   const { published, paid, status } = publishing;
   // The selling checks on the sections as they are now: `free` for a page
   // of free sections, which shows nothing of them.
+  const settled = save.kind === 'saved';
   const sellingCheck = sellingGates(
     { pages: [{ blocks }] },
     publishing.selling
   );
   const sellingHeld = sellingBlocks(sellingCheck);
+  // The selling checks compare the sections with what Buildbase and the
+  // records said when the editor loaded (#803). A selling section added or
+  // picked since sells an item they never read, so they can't answer, and
+  // the Publish sheet said "Can't check selling right now" until a reload.
+  // Once the pick is saved, the page is read again: FreshEditor keeps the
+  // editor as it is and hands it the new reads. Once for each set of
+  // sections, so a read that really fails says so and isn't asked again.
+  const sellingAgain =
+    sellingCheck.state === 'cant-check' && settled && !readOnly
+      ? blocks
+          .filter((block) => isSellingBlock(block.type))
+          .map((block) => `${block.id}:${pickedItem(block.props) ?? ''}`)
+          .join(',')
+      : null;
+  useEffect(() => {
+    if (sellingAgain === null || sellingRead.current.has(sellingAgain)) return;
+    sellingRead.current.add(sellingAgain);
+    router.refresh();
+  }, [sellingAgain, router]);
   const changes = publishing.changes || changedHere || !published;
   const publishWord = published ? 'Update your page' : 'Publish';
-  const settled = save.kind === 'saved';
   const sectionAction = buttonClasses('quiet', 'px-3');
 
   return (
@@ -1858,6 +1884,7 @@ export function PageEditor({
                               blockId={block.id}
                               picked={pickedItem(block.props)}
                               canSell={canSell && !readOnly}
+                              onPutOnSale={() => router.refresh()}
                             />
                           ) : null}
                           <PictureUploads.Provider value={uploadPicture}>

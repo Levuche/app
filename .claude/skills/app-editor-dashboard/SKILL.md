@@ -1845,6 +1845,16 @@ form while `publishing.byAgents` (docs/AGENTS.md).
 - Anything unread fails closed: `SellingCantCheck` (`role=alert`,
   `data-selling-cant-check`) instead of the form; payouts paused is only a
   `PayoutsPaused` note (`data-payouts-paused`) above the form.
+- The editor reads its context once, when `edit/page.tsx` loads, so a
+  selling section added, picked or put on sale since points at an item or
+  press the context never read (#803). `PageEditor` then calls
+  `router.refresh()` once the draft is saved: `FreshEditor` keeps the
+  editor as it is and only `publishing.selling` changes. It asks once per
+  set of selling sections (`sellingRead`), so a read that really fails
+  still says it can't check. `SaleCard` calls `onPutOnSale` after a press
+  is recorded, which refreshes the same way. Don't send creators to
+  reload for this: `selling.spec.ts` opens the sheet after a pick and
+  after Put on sale, with no reload.
 - All clear: `SellingSummary` ("Selling on this page", one
   `data-sale-row` per section) and the button reads "Publish and put N
   things on sale" (`publishLabel`). It is `PressOnce`
