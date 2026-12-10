@@ -1817,6 +1817,8 @@ test('a wide editor shows the page on phone, tablet and computer side by side, a
   await page.getByRole('button', { name: 'Links', exact: true }).click();
   await page.getByRole('button', { name: 'Add link', exact: true }).click();
   await page.getByLabel(/^Title/).fill('Order a cake');
+  // A link draws once it has an address too.
+  await page.getByLabel(/^Address/).fill('https://example.com/cakes');
   for (const one of each) await expect(one).toContainText('Order a cake');
 
   // Picking one screen goes back to it alone.
