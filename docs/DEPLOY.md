@@ -327,7 +327,13 @@ npx wrangler secret put BUILDBASE_API_TOKEN
 ```
 
 Selling (#186) is off on a deploy unless its `SELLING` variable is `on`
-(a plain variable, not a secret). Even then a page sells only once staff put
+(a plain variable, not a secret), on the app Worker and the sites Worker.
+Set it in each Worker's dashboard (Settings > Variables and Secrets): both
+`wrangler.jsonc` files have `"keep_vars": true`, so a deploy keeps it
+(before #772 the sites Worker's deploy removed it). On dev, every
+Buildbase key is made inside the development environment and should read
+`<orgId>-<environment key>:<secret>`; a production key there sends buyers
+to production. Even then a page sells only once staff put
 it in the selling pilot on `/staff` and turn the kill switch on there. For
 the staff pause to pause a page's seller in Buildbase too, the API role of
 `BUILDBASE_API_TOKEN` also needs admin rights for marketplace sellers;

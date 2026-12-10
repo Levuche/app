@@ -9,11 +9,13 @@ import {
   unpauseSite,
 } from '@/lib/moderation';
 import {
+  findSeller,
   pauseReason,
   pauseSeller,
   pauseSellerConfig,
 } from '@/lib/selling/pause-seller';
 import {
+  keepSellerRef,
   setKillSwitch,
   setSellingAllowed,
   siteIdByHandle,
@@ -51,13 +53,24 @@ export async function pause(form: FormData) {
     actor: user.id,
   });
   const site = await siteSeller(db, id);
-  if (site?.status === 'paused' && site.sellerRef) {
-    const seller = await pauseSeller(
-      pauseSellerConfig(),
-      site.sellerRef,
-      pauseReason(id)
-    );
-    if (seller === 'failed' || seller === 'off') done('seller-not-paused');
+  if (site?.status === 'paused') {
+    const config = pauseSellerConfig();
+    let sellerRef = site.sellerRef;
+    // Start selling finds the seller by workspace and keeps no id (#771):
+    // look it up, keep it, then pause it. Only a page in the selling pilot
+    // can have one, so no other pause asks Buildbase.
+    if (!sellerRef && site.sellingAllowed === 1) {
+      const found = await findSeller(config, site.workspaceId);
+      if (found === 'failed' || found === 'off') done('seller-not-paused');
+      if (typeof found === 'object') {
+        sellerRef = found.id;
+        await keepSellerRef(db, id, sellerRef);
+      }
+    }
+    if (sellerRef) {
+      const seller = await pauseSeller(config, sellerRef, pauseReason(id));
+      if (seller === 'failed' || seller === 'off') done('seller-not-paused');
+    }
   }
   done(paused ? 'paused' : 'not-changed');
 }

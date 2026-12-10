@@ -12,26 +12,27 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 
 ## Routes
 
-| Route                                     | File(s) in `src/app/`                                       | What                                                                  |
-| ----------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
-| `/`                                       | `(app)/page.tsx`                                            | 0 sites → invitations or `/new`; 1 → its Home; more → "Your sites"    |
-| `/new`                                    | `(app)/new/{page,new-site-form,example-choice,actions}.tsx` | name + handle with live check, layout or example, `createSite`, Brand |
-| `/like/<handle>` (public)                 | `like/[handle]/{page,inspired-start}.tsx`                   | "Inspired by @handle" before sign-in (#8), rewrite of `/new?like=`    |
-| `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                          |
-| `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                           |
-| `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)               |
-| `/sites/[workspaceId]/settings`           | `settings/page.tsx`                                         | **Settings tab**: every setting, one row each, More closed            |
-| `/sites/[workspaceId]/stats`              | `stats/{page,stats-view,views-chart}.tsx`                   | **Stats tab** (#461): views, sources, link clicks, CSV                |
-| `/sites/[workspaceId]/sales`              | `sales/page.tsx`, `lib/selling/sales.ts`                    | **Sales tab** (#438): each sale and its buyer, owner and admins only  |
-| `/sites/[workspaceId]/selling`            | `selling/{page,actions,load,seller-screens}.ts(x)`          | **Start selling** (#187): the five-step checklist, owner agrees       |
-| `/sites/[workspaceId]/policies`           | `policies/{page,policy-cards,policy-actions}.tsx`           | redirects to Settings `?open=policies`; cards and action live here    |
-| `…/policies/new`, `…/policies/[policyId]` | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | `new` redirects to Settings; a written policy's editor and versions   |
-| `/agents`                                 | `(app)/agents/{page,agent-settings,actions}.tsx`            | AI agents: Ask or Allow per group, what agents asked for (`agentsOn`) |
-| `/staff`, `/staff/reports/[id]`           | `(app)/staff/…`                                             | moderation (staff only)                                               |
-| `/staff/stats`                            | `(app)/staff/stats/{page,actions}.ts(x)`                    | growth view across pages, re-sum a day (staff only, #464)             |
-| `/report/[handle]`                        | `report/[handle]/…`                                         | public report form, no sign-in                                        |
-| `/draft/[token]`, `/preview`              |                                                             | private draft, sample page                                            |
-| `/help`, `/help/[guide]`                  | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                     |
+| Route                                       | File(s) in `src/app/`                                       | What                                                                  |
+| ------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
+| `/`                                         | `(app)/page.tsx`                                            | 0 sites → invitations or `/new`; 1 → its Home; more → "Your sites"    |
+| `/new`                                      | `(app)/new/{page,new-site-form,example-choice,actions}.tsx` | name + handle with live check, layout or example, `createSite`, Brand |
+| `/like/<handle>` (public)                   | `like/[handle]/{page,inspired-start}.tsx`                   | "Inspired by @handle" before sign-in (#8), rewrite of `/new?like=`    |
+| `/sites/[workspaceId]`                      | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                          |
+| `/sites/[workspaceId]/edit`                 | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                           |
+| `/sites/[workspaceId]/publish`              | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)               |
+| `/sites/[workspaceId]/settings`             | `settings/page.tsx`                                         | **Settings tab**: every setting, one row each, More closed            |
+| `/sites/[workspaceId]/stats`                | `stats/{page,stats-view,views-chart}.tsx`                   | **Stats tab** (#461): views, sources, link clicks, CSV                |
+| `/sites/[workspaceId]/sales`                | `sales/page.tsx`, `lib/selling/sales.ts`                    | **Sales tab** (#438): each sale and its buyer, owner and admins only  |
+| `/sites/[workspaceId]/selling`              | `selling/{page,actions,load,seller-screens}.ts(x)`          | **Start selling** (#187): the five-step checklist, owner agrees       |
+| `/sites/[workspaceId]/policies`             | `policies/{page,policy-cards,policy-actions}.tsx`           | redirects to Settings `?open=policies`; cards and action live here    |
+| `…/policies/new`, `…/policies/[policyId]`   | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | `new` redirects to Settings; a written policy's editor and versions   |
+| `/agents`                                   | `(app)/agents/{page,agent-settings,actions}.tsx`            | AI agents: Ask or Allow per group, what agents asked for (`agentsOn`) |
+| `/staff`, `/staff/reports/[id]`             | `(app)/staff/…`                                             | moderation (staff only)                                               |
+| `/staff/stats`                              | `(app)/staff/stats/{page,actions}.ts(x)`                    | growth view across pages, re-sum a day (staff only, #464)             |
+| `/staff/leads`, `/staff/leads/[id]`, `/new` | `(app)/staff/leads/…`, `lib/lead-store.ts`                  | lead dashboard (staff only, plan phase 1)                             |
+| `/report/[handle]`                          | `report/[handle]/…`                                         | public report form, no sign-in                                        |
+| `/draft/[token]`, `/preview`                |                                                             | private draft, sample page                                            |
+| `/help`, `/help/[guide]`                    | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                     |
 
 ## Starting from an example (#171) and applying one (#580)
 
@@ -448,6 +449,24 @@ Hooks: `[data-growth-top] [data-stat]`, `[data-growth-days] [data-day]`,
 `[data-growing=<handle>]`, `[data-growth-list=<id>] [data-row]`,
 `[data-growth-through]`. e2e: `e2e/staff-stats.spec.ts`.
 
+## Leads (`/staff/leads`, owner's plan 10 Dec 2026)
+
+Staff only (`requireStaff()` in each page and again in every action in
+`staff/leads/actions.ts`); in the Team menu. One table of every creator
+the team researches, filtered and paged in SQL (`listLeads`): statuses
+(several, one `status=a,b` parameter), platform, niche, language,
+created in the last 1/7/30 days, a research batch, an order, and the
+saved views as the table's filters (`LEAD_VIEWS`). The funnel strip on
+top counts per status (`statusCounts`). Add lead (`new/`) and every form
+on a lead (`[id]/`) use `useActionState`, so a refused save keeps what
+was typed; a duplicate account shows "already in the dashboard" with
+Open that lead and saves nothing. The status form offers only
+`allowedMoves`; a lead marked Do not contact opens read-only. Hooks:
+`[data-lead-table] [data-lead=<id>]`, `[data-lead-funnel]
+[data-funnel=<status>]`, `[data-new-lead]`, `[data-account-row=<n>]`,
+`[data-lead-problem=duplicate]`, `[data-status-form]`, `[data-lead-history]
+[data-event=<type>]`, `[data-lead-locked]`. e2e: `e2e/staff-leads.spec.ts`.
+
 ## Your pages (`/`, `src/app/(app)/page.tsx`)
 
 Before anything else (after `finishPaidClaims`): a showcase claim waiting
@@ -601,8 +620,9 @@ so Home still draws when stats can't be read.
   admin; until the page can sell, "Set up selling…" and a Start selling
   link; then Buildbase's own screens under three headings: Payments and
   payouts (`SellerPayments`, `canManage` = `connectPayouts`), Products
-  (`SellerProducts`, `sell`) and Orders and refunds (`SellerOrders`,
-  `sell`), from `selling/seller-screens.tsx`; Buildbase checks each again),
+  (`SellerProducts`, `sell`), Files buyers download (`DownloadFiles`,
+  `sell`, see below) and Orders and refunds (`SellerOrders`, `sell`), from
+  `selling/seller-screens.tsx`; Buildbase checks each again),
   **team** (#434: "N people" from `memberNames`, the person's role and what
   each role does, `SiteSettingButton tab="users"`: Buildbase's own members
   screen does invite, roles, remove, seats and invitations, themed by the
@@ -807,9 +827,16 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   `withCustomCss`; kept as typed by `readDesign`, drawn only once ui finds
   nothing to change, by `designTheme`; `designProblems` lists the rest for
   Publish). A section's own custom style is the look's `customCss`
-  (`LOOK_NAMES`, on its More tab). `LongTextControl` shows a `cssScope`
-  field in a code font, with ui's issues by line under it once left
-  (`[data-style-issues]`). Its count shows from the first letter
+  (`LOOK_NAMES`, on its More tab). `LongTextControl` hands a `cssScope`
+  field to `CustomStyleControl` (#729): a code font, typed CSS kept in the
+  box until **Apply** (`[data-style-draft]`, Apply and Cancel), checked
+  `STYLE_CHECK_PAUSE` ms after typing stops, every ui issue listed by line
+  (`[data-style-issues]`, each line a button that selects it with
+  `lineRange`), the count spoken in `[data-style-count]`, and Apply with
+  problems left refused (`[data-style-held]`). While unapplied, the typed
+  style shows in the preview through the `StylePreview` context
+  (`style-preview.ts`): the page editor keeps `stylePreviews` by `site` or
+  block id and draws them over the design and the section's props. Its count shows from the first letter
   (`LengthCount always`), and a paste that would run past `maxLength` is
   kept out whole with ui's own sentence (`styleTooLong`,
   `[data-style-too-long]`, #728): the box's `maxLength` alone cut pastes
@@ -979,6 +1006,15 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     1200 max width, scrolls inside `lg:max-h-[calc(100dvh-7rem)]`. **Sticky
     goes on the preview column, not the long settings column.** A part
     picked on the preview switches a phone back to the list.
+  - Side by side (#733): the screen switch's last button, **Every screen
+    side by side** (`[data-side-by-side-toggle]`, xl only through
+    `useSideBySideFits`), swaps the preview for `SideBySide`
+    (`edit/side-by-side.tsx`, `[data-preview-screen="all"]`): the page in
+    `<PreviewMode>` once per screen at its true width, zoomed by one
+    `sideBySideScale` (`lib/side-by-side.ts`) to fit, each a `figure`
+    (`[data-side-screen]`) named above an inert, aria-hidden copy. Typing on
+    the page and Arrange need one screen: picking one leaves it, and Arrange
+    hides it until done.
   - The preview is `@levuche/ui` `<EditMode onEdit onPick readValue>`; each
     block sits in `<BlockFrame>` with `FRAME_LABELS` (add "Add a section
     below", settings "Edit", delete "Remove", which removes at once).
@@ -1409,6 +1445,16 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   (`sectionRuledSettings`: changing a Message card's channel alone checks
   the number already there). A new section whose link ui parses needs a
   `PLAYERS` entry or a rule in `sectionFieldProblem`.
+- A line under any setting (#755): `SettingNote` (`components/settings/setting-note.ts`)
+  is a context of `(path) => { text, tone } | null`, tone `note`, `warning`
+  or `problem`. `SectionSettings` provides it from its `settingNote` prop and
+  `SettingsFields` draws it under the field as `p[data-setting-note=tone]`,
+  led by "Check:" or "To fix:" for the last two, inside the field's
+  `[data-setting]` row. The editor's rules are `sectionSettingNote(path,
+{ frame })` in `src/lib/setting-notes.ts`: today, `space` on a page with
+  the profile beside the rest (tiles keep the page's space). Checks that
+  speak beside a setting, such as the text and button style contrast
+  checks, add their rule there rather than a control of their own.
 
 ### Pasting a link (#12)
 
@@ -1831,7 +1877,20 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   SellerHome (Stripe onboarding is the owner's, in Buildbase's screen;
   agents never do it). `[data-not-open]` outside the pilot,
   `[data-cant-check]` when Buildbase or the terms didn't answer, and
-  `[data-ready]` once all five are done. e2e: `start-selling.spec.ts`
+  `[data-ready]` once all five are done. The firstProduct step also holds
+  `DownloadFiles` (`selling/download-files.tsx`, #779), as Settings >
+  Selling does: Buildbase's product form ("What a buyer gets") has no
+  files, so each download (`typeKey` `download`) gets a closed
+  `<details data-download>` row; opening it reads the item, and one
+  with no `file` benefit gets "Add files to this download", which saves
+  the whole item (`itemDraftOf`) plus a `file` benefit on the series
+  `levuche-<itemId>` (`withFiles`, `src/lib/selling/download-files.ts`);
+  then Buildbase's `SellerFiles` uploads and publishes releases of it.
+  The order page already serves the newest published release. The upload
+  goes from the browser to a signed Google Cloud Storage URL, so
+  `https://storage.googleapis.com` is in `connect-src`. A product editor
+  left open from before the files were added saves its stale copy and can
+  drop them: reopen it. e2e: `start-selling.spec.ts`
   (desktop and phone), with the stand-in's `/api/docs/path` serving
   `MADE_UP_SELLER_TERMS`.
 - Start selling records the account holder and the Seller terms (#187):
@@ -1842,7 +1901,15 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   terms-stale only from its date; agreeing early on Home is kept, and a
   terms or fee change never makes a sale card stale (`cardCurrent` reads
   ten keys only: item, variant, price, amount, currency, type, and the
-  price mode, minimum, suggested amount and maximum, #357).
+  price mode, minimum, suggested amount and maximum, #357). The context
+  carries every one of those keys for each press through `pressedCard`
+  (`current.ts`): a copy that left out the pay what you want keys made
+  every pay what you want section read "price changed" on publish, and
+  Confirm new price could never clear it.
+- The editor reads the selling context once, when `/edit` loads. A section
+  added and put on sale after that has its item missing from the context,
+  so Update your page answers "Can't check selling right now"; its Try
+  again reloads `/edit`, which reads the context again.
 - Dev only, `SELLING_SKIP_AGREEMENTS=on` (`agreementsSkipped`,
   `src/lib/selling/switches.ts`) ticks the Seller terms, the account holder
   and the three policies in `loadSellingContext` and `loadStartSelling`, so

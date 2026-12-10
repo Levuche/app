@@ -503,6 +503,38 @@ test('Pause seller takes only the org key, pauses once and is logged', async () 
   assert.equal(calls[1].reason, 'Paused by staff');
 });
 
+test('List sellers takes only the org key and pages every seller (#771)', async () => {
+  const { workspaceId } = await shop();
+  const list = (query: string, headers: Record<string, string> = key) =>
+    call('GET', '/api/marketplace/sellers', { headers, query });
+  const key = { authorization: `Bearer ${API_TOKEN}` };
+
+  assert.equal((await list('limit=100', {})).status, 401);
+  fits('marketplace.sellers.list', await list('limit=0'), 400);
+  fits('marketplace.sellers.list', await list('limit=100&page=0'), 400);
+  const all = await list('limit=100&page=1');
+  fits('marketplace.sellers.list', all, 200);
+  const page = all.body as {
+    docs: { _id: string; subject: { type: string; id: string } }[];
+    totalDocs: number;
+  };
+  assert.ok(
+    page.docs.some(
+      ({ _id, subject }) =>
+        _id === selling.sellerId(workspaceId) &&
+        subject.type === 'workspace' &&
+        subject.id === workspaceId
+    )
+  );
+  // One a page: every seller, then no next page.
+  const last = (await list(`limit=1&page=${page.totalDocs}`)).body as {
+    docs: unknown[];
+    hasNextPage: boolean;
+  };
+  assert.equal(last.docs.length, 1);
+  assert.equal(last.hasNextPage, false);
+});
+
 test('the org key exchanges for a session, and nothing else does (#190)', async () => {
   const exchange = (body: unknown) =>
     call('POST', '/api/v1/public/token/exchange', { body });

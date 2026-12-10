@@ -372,6 +372,12 @@ The Worker needs, per deploy:
 - The `BUY_LIMITER` and `DOWNLOAD_LIMITER` rate limit bindings (in
   `sites/wrangler.jsonc`).
 
+Set them in the Worker's dashboard (Settings > Variables and Secrets);
+`"keep_vars": true` in `sites/wrangler.jsonc` keeps them on each deploy
+(#772). On dev the token is a key made inside Buildbase's development
+environment (`<orgId>-<environment key>:<secret>`): the guest checkout goes
+to the org id before its colon.
+
 Until `SELLING`, the token and `CHECKOUT_HOSTS` are set, every buy page says
 it isn't taking orders and Buildbase is never asked.
 
@@ -722,7 +728,7 @@ screen at `/staff/showcases`.
   the line at the top. It doesn't end (owner, 10 Dec 2026; it used to end
   after 30 days): it stays a showcase until it's claimed, removed or made
   ordinary. `showcase_ends_at` is `FOREVER` (9999-12-31) and
-  `showcase_made_at` keeps when it was made (0040).
+  `showcase_made_at` keeps when it was made (0041).
 - **Never public before the claim.** It can't be published (the Publish
   action, `siteStore.publish` in SQL and agents' `publish_site` all
   refuse), its private preview link is turned off and can't come back
@@ -747,7 +753,7 @@ screen at `/staff/showcases`.
   also kept (`showcase_links.token`) so the row and `share_showcase_link`
   can give it again. Anyone on the Levuche team sees every kept link.
   Links made before 0039 have no kept token, so they can't be shown; links
-  still working at 0040 got no end. Every link stops at once when the team
+  still working at 0041 got no end. Every link stops at once when the team
   turns it off or makes a new one, or the page is made ordinary, claimed,
   removed, paused or deleted.
 - **What a visitor sees.** The draft's home page, with a small amber

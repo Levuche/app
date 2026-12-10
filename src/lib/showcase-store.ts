@@ -752,7 +752,7 @@ export interface ShowcaseListRow {
   removedByTeam: boolean | null;
   openLinks: number;
   lastShared: string | null;
-  /** When it was made a showcase (migration 0040), or null if not known. */
+  /** When it was made a showcase (migration 0041), or null if not known. */
   madeAt: string | null;
   /**
    * The newest working share link, kept so the team can copy it again;

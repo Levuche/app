@@ -114,6 +114,20 @@ by itself.
 A section you set to two or three to a row before keeps that look: it is
 now a **Grid** with the same count.
 
+## Change the space around a section
+
+Sections sit apart by the page's usual space. To give one section more room,
+or less, open it, choose **Style** and open **Space around**. **Space
+above** and **Space below** each take 0 to 96 px, in place of the page's
+space on that side. Leave a box blank to keep the page's space. Where two
+sections next to each other both set the space between them, the lower
+one's **Space above** is used.
+
+The space works on a page in **One column**. On a page with the profile
+beside the rest, the sections line up as tiles and keep the page's space,
+so the editor says so under **Space around**. Pick **One column** under
+**Design** to use it.
+
 ## Move and resize a section on the page
 
 With **Profile beside the rest**, you arrange the page on the preview
@@ -279,6 +293,10 @@ before it uploads. Each page has room for 100 MB of pictures.
 
 On a computer, choose **Phone**, **Tablet** or **Computer** above the
 preview to see your page as visitors will on each one.
+
+On a wide screen, **Every screen side by side** (the last button there)
+shows all three at once, scaled to fit, and each one changes as you edit.
+To type on the page or arrange it, pick one screen again.
 
 ## Publish from the editor
 

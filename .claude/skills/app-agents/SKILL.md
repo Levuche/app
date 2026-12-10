@@ -55,6 +55,14 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   which. Links don't end (owner, 10 Dec 2026), so a new one turns the
   older one off; turning links off with no new one is on the team's
   screen only (`/staff/showcases`).
+  The lead dashboard's tools (`lead-tools.ts`: `find_lead`,
+  `create_lead`, `update_lead`, `add_lead_account`, `set_lead_status`,
+  `list_leads`, `start_research_batch`) are team only the same way, in
+  `GROUP_OF` as `team_only`, on `sites:read` and `sites:edit` until a
+  leads scope is set up in Buildbase. Every write is logged as `via:
+'agent'` with the client id; an agent is refused the statuses only a
+  person sets (`PERSON_ONLY` in `leads.ts`: messaged, replied, declined,
+  do_not_contact), so it can never mark a creator as messaged.
   levuche.com's showcase stories (`showcase-story-tools.ts`, the
   `showcases` collection) are a narrower group again: `isShowcasePublisher`
   (team, AND `SHOWCASE_PUBLISHERS` when set; unset means the whole
@@ -299,6 +307,13 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   takes it off, and it stays across looks. A section's `customCss` (its
   look) is checked the same way in `settingsProblems`. Never save a style
   with problems: the page would draw none of it.
+  `check_custom_css` (design-tools.ts, `sites:read`, #735) runs that
+  check without a site or a save: `css` and `scope` (page or section), and
+  answers `ok`, `characters`, `limit` and ui's `problems` by line.
+  `get_section_schema` and `get_section_catalog` give each section's
+  `parts` (`sectionParts`: ui's `blockParts` with `PARTS` words and the
+  `[data-part='name']` selector), so an agent's CSS reaches parts by their
+  stable names.
 - **Policies go through the Policies screens' checks** (`checkPolicyFields`,
   `checkLegalHref`, `withLegalLink`). Draft tools write drafts and links;
   publishing a policy's version and putting it on (or taking it off) the

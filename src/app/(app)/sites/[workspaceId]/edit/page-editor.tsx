@@ -36,6 +36,7 @@ import {
   LinkIcon,
   PencilIcon,
   PhoneIcon,
+  ScreensIcon,
   PlusIcon,
   PublishIcon,
   TabletIcon,
@@ -88,9 +89,15 @@ import {
 import {
   designRows,
   designTheme,
+  withCustomCss,
   type DesignVersion,
   type PageDesign,
 } from '@/lib/design';
+import {
+  StylePreview,
+  withPreview,
+  type ShowStyle,
+} from '@/components/settings/style-preview';
 import { pathsUp, readAt, setAt } from '@/lib/edit-paths';
 import { firstSteps } from '@/lib/first-steps';
 import type { LinkCardRead } from '@/lib/link-card';
@@ -149,6 +156,8 @@ import {
   placesOn,
 } from './arrange-board';
 import { SectionSettings } from './section-settings';
+import { sectionSettingNote } from '@/lib/setting-notes';
+import { SideBySide, useSideBySideFits } from './side-by-side';
 import {
   copyPreset,
   copyTargets,
@@ -394,12 +403,28 @@ export function PageEditor({
   // Sections taken off the page, so work that finishes later (a link card
   // reading its page) doesn't change or save one that's gone.
   const removed = useRef(new Set<string>());
+  // Custom style typed and not applied yet, shown in the preview while its
+  // box is open (#729): `site` for the Design tab, a block's id for its
+  // section.
+  const [stylePreviews, setStylePreviews] = useState<
+    Readonly<Record<string, string>>
+  >({});
+  const previewStyle = useCallback(
+    (key: string): ShowStyle =>
+      (css) =>
+        setStylePreviews((was) => withPreview(was, key, css)),
+    []
+  );
   const [selected, setSelected] = useState<string | null>(
     initialBlocks.find((b) => b.id === initialSelected)?.id ??
       initialBlocks[0]?.id ??
       null
   );
   const [screen, setScreen] = useState<Screen>('phone');
+  // Every screen at once, beside each other (#733), on an editor wide
+  // enough for it; the single screen stays the usual view.
+  const [sideBySide, setSideBySide] = useState(false);
+  const sideBySideFits = useSideBySideFits();
   /** The left column: the page's sections, or its design (#3). */
   const [tab, setTab] = useState(initialTab);
   const [design, setDesign] = useState(initialDesign);
@@ -805,7 +830,14 @@ export function PageEditor({
     void run(storeFrame(next));
   };
 
-  const theme = schemeTheme(designTheme(design), version);
+  const theme = schemeTheme(
+    designTheme(
+      stylePreviews.site === undefined
+        ? design
+        : withCustomCss(design, stylePreviews.site)
+    ),
+    version
+  );
   const gridRows = designRows(design);
 
   /**
@@ -1348,7 +1380,13 @@ export function PageEditor({
 
   // A selling section draws its picked product's price (#188): the one
   // just picked here, or the item as the selling checks last read it.
-  const shownBlocks = blocks.map((block) => {
+  const shownBlocks = blocks.map((shown) => {
+    // A section's own custom style, typed and not applied yet (#729).
+    const tried = stylePreviews[shown.id];
+    const block =
+      tried === undefined
+        ? shown
+        : { ...shown, props: { ...shown.props, customCss: tried } };
     const itemId = isSellingBlock(block.type) ? pickedItem(block.props) : null;
     if (!itemId) return block;
     const price = pickedPrice(
@@ -1418,6 +1456,8 @@ export function PageEditor({
   // content (#551): no separate screen. It changes the arrangement of the
   // screen the preview is showing; each screen keeps its own.
   const arrangeHere = !readOnly && frame === 'beside';
+  const arrangingHere = arranging && arrangeHere;
+  const showsSideBySide = sideBySide && sideBySideFits && !arrangingHere;
   const placesNow = arrangeHere
     ? placesOn(
         drawn.map(({ id, kind, side, size }) => ({
@@ -1691,23 +1731,25 @@ export function PageEditor({
               <h2 id="editor-design" className="text-lead m-0 font-bold">
                 Design
               </h2>
-              <DesignPanel
-                design={design}
-                frame={frame}
-                readOnly={readOnly}
-                version={version}
-                upload={uploadPicture}
-                uploadFont={uploadFont}
-                onDesign={changeDesign}
-                onFrame={changeFrame}
-                onVersion={setVersion}
-                arranging={arranging}
-                onArrange={() => {
-                  // On a phone the preview is its own view: go to it.
-                  if (!arranging) setView('preview');
-                  setArranging((was) => !was);
-                }}
-              />
+              <StylePreview.Provider value={previewStyle('site')}>
+                <DesignPanel
+                  design={design}
+                  frame={frame}
+                  readOnly={readOnly}
+                  version={version}
+                  upload={uploadPicture}
+                  uploadFont={uploadFont}
+                  onDesign={changeDesign}
+                  onFrame={changeFrame}
+                  onVersion={setVersion}
+                  arranging={arranging}
+                  onArrange={() => {
+                    // On a phone the preview is its own view: go to it.
+                    if (!arranging) setView('preview');
+                    setArranging((was) => !was);
+                  }}
+                />
+              </StylePreview.Provider>
             </section>
           ) : (
             <section
@@ -1820,59 +1862,67 @@ export function PageEditor({
                           ) : null}
                           <PictureUploads.Provider value={uploadPicture}>
                             <SwatchThemeProvider value={theme}>
-                              <SectionSettings
-                                id={`section-${block.id}`}
-                                settings={info.settings}
-                                look={info.look}
-                                values={block.props}
-                                disabled={readOnly}
-                                panel={panels[block.id]}
-                                onPanel={(panel) =>
-                                  setPanels((was) => ({
-                                    ...was,
-                                    [block.id]: panel,
-                                  }))
-                                }
-                                onChange={(props) => change(block, props)}
-                                fieldProblem={(path, value) =>
-                                  sectionFieldProblem(
-                                    block.type,
-                                    block.props,
-                                    path,
-                                    value
-                                  )
-                                }
-                                styleTop={
-                                  takesPresets(block.type) ? (
-                                    <StylePresetBar
-                                      presets={presets.filter(
-                                        (preset) => preset.type === block.type
-                                      )}
-                                      following={presetOf(block.id)}
-                                      overridden={(() => {
-                                        const following = presetOf(block.id);
-                                        if (!following) return [];
-                                        const fields = [
-                                          ...info.settings,
-                                          ...info.look,
-                                        ];
-                                        return overrides(
-                                          block.type,
-                                          block.props,
-                                          following.props
-                                        ).map((name) => ({
-                                          name,
-                                          label:
-                                            fields.find((f) => f.name === name)
-                                              ?.label ?? name,
-                                        }));
-                                      })()}
-                                      readOnly={readOnly}
-                                      {...presetActions(block)}
-                                    />
-                                  ) : null
-                                }
-                              />
+                              <StylePreview.Provider
+                                value={previewStyle(block.id)}
+                              >
+                                <SectionSettings
+                                  id={`section-${block.id}`}
+                                  settings={info.settings}
+                                  look={info.look}
+                                  values={block.props}
+                                  disabled={readOnly}
+                                  panel={panels[block.id]}
+                                  onPanel={(panel) =>
+                                    setPanels((was) => ({
+                                      ...was,
+                                      [block.id]: panel,
+                                    }))
+                                  }
+                                  onChange={(props) => change(block, props)}
+                                  fieldProblem={(path, value) =>
+                                    sectionFieldProblem(
+                                      block.type,
+                                      block.props,
+                                      path,
+                                      value
+                                    )
+                                  }
+                                  settingNote={(path) =>
+                                    sectionSettingNote(path, { frame })
+                                  }
+                                  styleTop={
+                                    takesPresets(block.type) ? (
+                                      <StylePresetBar
+                                        presets={presets.filter(
+                                          (preset) => preset.type === block.type
+                                        )}
+                                        following={presetOf(block.id)}
+                                        overridden={(() => {
+                                          const following = presetOf(block.id);
+                                          if (!following) return [];
+                                          const fields = [
+                                            ...info.settings,
+                                            ...info.look,
+                                          ];
+                                          return overrides(
+                                            block.type,
+                                            block.props,
+                                            following.props
+                                          ).map((name) => ({
+                                            name,
+                                            label:
+                                              fields.find(
+                                                (f) => f.name === name
+                                              )?.label ?? name,
+                                          }));
+                                        })()}
+                                        readOnly={readOnly}
+                                        {...presetActions(block)}
+                                      />
+                                    ) : null
+                                  }
+                                />
+                              </StylePreview.Provider>
                             </SwatchThemeProvider>
                           </PictureUploads.Provider>
                           <SectionHelp type={block.type} name={name} />
@@ -1981,16 +2031,34 @@ export function PageEditor({
                   <IconButton
                     key={key}
                     label={SCREENS[key].label}
-                    aria-pressed={screen === key}
-                    look={screen === key ? 'primary' : 'quiet'}
+                    aria-pressed={!showsSideBySide && screen === key}
+                    look={
+                      !showsSideBySide && screen === key ? 'primary' : 'quiet'
+                    }
                     side="bottom"
                     align={key === 'desktop' ? 'end' : 'center'}
                     className="border-0 shadow-none hover:shadow-none"
                     icon={<Icon />}
-                    onClick={() => setScreen(key)}
+                    onClick={() => {
+                      setScreen(key);
+                      setSideBySide(false);
+                    }}
                   />
                 );
               })}
+              {sideBySideFits && !arrangingHere ? (
+                <IconButton
+                  label="Every screen side by side"
+                  aria-pressed={sideBySide}
+                  data-side-by-side-toggle
+                  look={sideBySide ? 'primary' : 'quiet'}
+                  side="bottom"
+                  align="end"
+                  className="border-0 shadow-none hover:shadow-none"
+                  icon={<ScreensIcon />}
+                  onClick={() => setSideBySide((was) => !was)}
+                />
+              ) : null}
             </div>
           </div>
           {/* Where a section went when it was moved or resized on the page. */}
@@ -2011,14 +2079,35 @@ export function PageEditor({
           <div className="bg-lv-surface border-lv-border rounded-card border-2 p-2 sm:p-4">
             <div
               ref={previewBox}
-              data-preview-screen={screen}
+              data-preview-screen={showsSideBySide ? 'all' : screen}
               onClickCapture={pressedSend}
               onSubmitCapture={pressedSend}
               data-grid-screen={arrangeHere ? gridScreen : undefined}
               className="bg-lv-bg rounded-card mx-auto w-full overflow-x-auto text-base shadow-sm transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
-              style={{ maxWidth: SCREENS[screen].width }}
+              style={{
+                maxWidth: showsSideBySide ? undefined : SCREENS[screen].width,
+              }}
             >
-              {arranging && !readOnly && frame === 'beside' ? (
+              {showsSideBySide ? (
+                <SideBySide
+                  screens={(Object.keys(SCREENS) as Screen[]).map((key) => ({
+                    key,
+                    label: SCREENS[key].label,
+                    width: SCREENS[key].width,
+                  }))}
+                  page={() => (
+                    <PreviewMode>
+                      <CreatorPage
+                        blocks={preview}
+                        frame={frame}
+                        theme={theme}
+                        layouts={layouts}
+                        preview
+                      />
+                    </PreviewMode>
+                  )}
+                />
+              ) : arrangingHere ? (
                 <ArrangeBoard
                   sections={drawn.map((shown) => {
                     const block = blocks.find((b) => b.id === shown.id);

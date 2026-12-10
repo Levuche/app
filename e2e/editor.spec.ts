@@ -1391,20 +1391,23 @@ test('a creator writes custom style for the page and one section, checked and ke
   await profile.getByRole('tab', { name: 'More' }).click();
   const own = profile.getByLabel('Custom style (advanced)', { exact: true });
   await own.fill('& { outline: 3px solid rgb(1, 2, 3) }');
-  await own.blur();
   await expect(profile.locator('[data-style-issues]')).toHaveCount(0);
-  await saved(page);
+  // Shown in the preview before it's applied (#729).
   const styled = page.locator('[data-preview-screen] [data-section-style]');
   await expect(styled).toHaveCount(1);
   await expect
     .poll(() => styled.evaluate((el) => getComputedStyle(el).outlineColor))
     .toBe('rgb(1, 2, 3)');
+  await profile.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(profile.locator('[data-style-draft]')).toHaveCount(0);
+  await saved(page);
+  await expect(styled).toHaveCount(1);
 
   // The page's own style, on the Design tab.
   await page.getByRole('button', { name: 'Design', exact: true }).click();
   await css.fill('body { outline: 2px solid rgb(4, 5, 6) }');
-  await css.blur();
   await expect(custom.locator('[data-style-issues]')).toHaveCount(0);
+  await custom.getByRole('button', { name: 'Apply', exact: true }).click();
   await saved(page);
   await seePreview(page);
   await expect(preview).toHaveAttribute('data-site-style', /^k/);
@@ -1422,24 +1425,86 @@ test('a creator writes custom style for the page and one section, checked and ke
     .getByRole('button', { name: 'Edit', exact: true });
   if (await edit.isVisible()) await edit.click();
 
-  // A picture from another site is refused, line by line, and the page
-  // draws none of the style until it's fixed.
+  // A picture from another site is refused, line by line, as it's typed,
+  // and the preview draws none of the style until it's fixed.
   await css.fill(
     'h2 { color: red }\nbody { background: url(https://example.com/a.png) }'
   );
-  await css.blur();
   await expect(custom.locator('[data-style-issues]')).toContainText('Line 2');
   await expect(css).toHaveAttribute('aria-invalid', 'true');
-  await saved(page);
   await expect(preview).not.toHaveAttribute('data-site-style', /.+/);
+  await expect(custom.locator('[data-style-count]')).toHaveText(
+    'One thing to change in this style.'
+  );
   await expectNoA11yViolations(page);
 
-  // Kept as typed in the draft, so it can be fixed.
+  // Apply keeps it out of the draft and says what's left.
+  await custom.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(custom.locator('[data-style-held]')).toContainText(
+    'Fix the line above'
+  );
+
+  // Cancel puts back the applied style, in the box and the preview.
+  await custom.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(css).toHaveValue('body { outline: 2px solid rgb(4, 5, 6) }');
+  await expect(custom.locator('[data-style-issues]')).toHaveCount(0);
+  await expect(preview).toHaveAttribute('data-site-style', /^k/);
+
+  // The draft kept only what was applied.
   await page.reload();
   await page.getByRole('button', { name: 'Design', exact: true }).click();
-  await expect(css).toHaveValue(/url\(https:\/\/example\.com/);
+  await expect(css).toHaveValue('body { outline: 2px solid rgb(4, 5, 6) }');
   await css.fill('');
+  await custom.getByRole('button', { name: 'Apply', exact: true }).click();
   await saved(page);
+});
+
+test('custom style lists every problem as it is typed, and each one finds its line (#729)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Many problems');
+  await page.goto(`/sites/${id}/edit`);
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  await profile.getByRole('tab', { name: 'More' }).click();
+  const own = profile.getByLabel('Custom style (advanced)', { exact: true });
+  const lines = [
+    'h2 { color: red }',
+    ...Array.from(
+      { length: 5 },
+      (_, i) => `.a${i} { background: url(https://example.com/${i}.png) }`
+    ),
+  ];
+  // Typed, not filled, and never left: checked once typing pauses.
+  await own.click();
+  await own.pressSequentially(lines.join('\n'), { delay: 0 });
+  const problems = profile.locator('[data-style-issues] li');
+  await expect(problems).toHaveCount(5);
+  await expect(profile.locator('[data-style-issues]')).toContainText(
+    '5 things to change'
+  );
+  await expect(profile.locator('[data-style-count]')).toHaveText(
+    '5 things to change in this style.'
+  );
+  await expect(own).toBeFocused();
+
+  // Pressing the last one selects its line in the box.
+  await problems
+    .last()
+    .getByRole('button', { name: /^Line 6/ })
+    .click();
+  await expect(own).toBeFocused();
+  const picked = await own.evaluate((box) => {
+    const el = box as HTMLTextAreaElement;
+    return el.value.slice(el.selectionStart, el.selectionEnd);
+  });
+  expect(picked).toBe(lines[5]);
+
+  // Nothing was applied: the draft and the preview have no style.
+  await expect(
+    page.locator('[data-preview-screen] [data-section-style]')
+  ).toHaveCount(0);
+  await expectNoA11yViolations(page);
 });
 
 test('custom style shows its count and keeps out a paste that is too long, saying how far over (#728)', async ({
@@ -1771,4 +1836,99 @@ test('a creator saves a look as a style preset and reuses it (#730)', async ({
     'Deleted. Sections kept their look.'
   );
   await expect(previews.nth(1)).toHaveAttribute('data-tone', 'muted');
+});
+
+test('a section’s own space says why it isn’t used on a page with the profile beside the rest, and not on one column (#755)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Space');
+  await page.goto(`/sites/${id}/edit`);
+
+  const texts = page.locator('[data-editor-block="text-block"]');
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Add a section', exact: true })
+    .getByRole('button', {
+      name: 'Text Paragraphs and lists, with bold and links',
+    })
+    .click();
+  await expect(texts).toHaveCount(1);
+  const text = texts.first();
+  await text.getByRole('tab', { name: 'Style' }).click();
+  const note = text.locator('[data-setting="space"] [data-setting-note]');
+  await expect(note).toHaveAttribute('data-setting-note', 'note');
+  await expect(note).toContainText('Pick One column under Design');
+  await expectNoA11yViolations(page);
+
+  // On one column the space applies, so the note goes.
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await page.getByRole('radio', { name: /One column/ }).check();
+  await saved(page);
+  await page.getByRole('button', { name: 'Sections', exact: true }).click();
+  await text.getByRole('tab', { name: 'Style' }).click();
+  await expect(text.locator('[data-setting="space"]')).toBeVisible();
+  await expect(
+    text.locator('[data-setting="space"] [data-setting-note]')
+  ).toHaveCount(0);
+});
+
+test('a wide editor shows the page on phone, tablet and computer side by side, all kept up to date (#733)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'side by side is for wide screens');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Three screens');
+  await page.goto(`/sites/${id}/edit`);
+  const screens = page.getByRole('group', { name: 'Screen' });
+  const toggle = screens.getByRole('button', {
+    name: 'Every screen side by side',
+  });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    screens.getByRole('button', { name: 'Phone', exact: true })
+  ).toHaveAttribute('aria-pressed', 'false');
+
+  const preview = page.locator('[data-preview-screen="all"]');
+  const each = ['phone', 'tablet', 'desktop'].map((key) =>
+    preview.locator(`[data-side-screen="${key}"]`)
+  );
+  await expect(each[0].locator('figcaption')).toHaveText('Phone · 390 px');
+  await expect(each[1].locator('figcaption')).toHaveText('Tablet · 820 px');
+  await expect(each[2].locator('figcaption')).toHaveText('Computer · 1200 px');
+  for (const one of each)
+    await expect(one.locator('[data-block="creator-header"]')).toContainText(
+      'Three screens'
+    );
+  // Scaled by the same amount, so each keeps its true proportion.
+  const phone = await each[0].boundingBox();
+  const computer = await each[2].boundingBox();
+  expect(phone && computer && phone.width / computer.width).toBeCloseTo(
+    390 / 1200,
+    2
+  );
+  await expectNoA11yViolations(page);
+
+  // A change shows on all three at once.
+  await page.getByRole('button', { name: 'Links', exact: true }).click();
+  await page.getByRole('button', { name: 'Add link', exact: true }).click();
+  await page.getByLabel(/^Title/).fill('Order a cake');
+  // A link draws once it has an address too.
+  await page.getByLabel(/^Address/).fill('https://example.com/cakes');
+  for (const one of each) await expect(one).toContainText('Order a cake');
+
+  // Picking one screen goes back to it alone.
+  await screens.getByRole('button', { name: 'Tablet', exact: true }).click();
+  await expect(page.locator('[data-preview-screen="tablet"]')).toBeVisible();
+  await expect(page.locator('[data-side-by-side]')).toHaveCount(0);
+
+  // Too narrow an editor doesn't offer it.
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await expect(toggle).toHaveCount(0);
 });
