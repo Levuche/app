@@ -1,0 +1,151 @@
+import { expect, test } from '@playwright/test';
+import { expectNoA11yViolations } from './a11y';
+import { APP, newCreator, signInAs } from './live-page';
+
+// The Levuche team's lead dashboard (owner's plan, 10 Dec 2026, phase 1)
+// against the stand-in Buildbase server and the local D1. The staff user
+// is the session "e2e-staff" (STAFF_USER_IDS in e2e/e2e.env). Skipped on a
+// deployed preview. Every handle here is made up.
+test.skip(
+  Boolean(process.env.E2E_BASE_URL),
+  'needs the stand-in Buildbase server and a local database'
+);
+
+const STAFF = 'e2e-staff';
+const unique = () => `e2e_${Date.now().toString(36)}`;
+
+test('G1, G2: outsiders get nothing from the screens or the API', async ({
+  page,
+  request,
+}) => {
+  const signedOut = await request.get(`${APP}/api/staff/leads`);
+  expect(signedOut.status()).toBe(401);
+  await signInAs(page, newCreator());
+  expect((await page.goto(`${APP}/staff/leads`))?.status()).toBe(404);
+  expect((await page.goto(`${APP}/staff/leads/new`))?.status()).toBe(404);
+  const api = await page.request.get(`${APP}/api/staff/leads`);
+  expect(api.status()).toBe(403);
+  expect(await api.json()).toEqual({ error: 'Not allowed.' });
+  const post = await page.request.post(`${APP}/api/staff/leads`, {
+    data: { displayName: 'X', accounts: [{ link: 'https://x.com/x' }] },
+  });
+  expect(post.status()).toBe(403);
+});
+
+test('A1, A3, B1, B3: the team adds a lead, is stopped at a duplicate and moves it along', async ({
+  page,
+}) => {
+  const handle = unique();
+  await signInAs(page, STAFF);
+  await page.goto(`${APP}/staff/leads`);
+  await page.getByRole('button', { name: 'Team' }).click();
+  await expect(page.getByRole('link', { name: 'Leads' })).toBeVisible();
+  await page.locator('[data-add-lead]').click();
+  await expect(page).toHaveURL(/\/staff\/leads\/new$/);
+
+  await page.getByLabel('Name, as the creator shows it').fill('E2E Creator');
+  await page.getByLabel('Niche').fill('Finance');
+  const row = page.locator('[data-account-row="0"]');
+  await row
+    .getByLabel('Link or handle')
+    .fill(`https://www.instagram.com/${handle}/?igsh=abc`);
+  await row.getByLabel('Followers').click();
+  await expect(row.getByLabel('Platform')).toHaveValue('instagram');
+  await row.getByLabel('Followers').fill('12.4k');
+  await page.getByRole('button', { name: 'Add another account' }).click();
+  await page
+    .locator('[data-account-row="1"]')
+    .getByLabel('Link or handle')
+    .fill(`https://www.youtube.com/@${handle.replace(/_/g, '')}`);
+  await expectNoA11yViolations(page);
+  await page.getByRole('button', { name: 'Save lead' }).click();
+
+  await expect(page).toHaveURL(/\/staff\/leads\/[0-9a-f-]+\?done=created$/);
+  const leadUrl = page.url().replace(/\?.*$/, '');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'E2E Creator'
+  );
+  await expect(
+    page.locator(`[data-account="instagram:${handle}"]`)
+  ).toBeVisible();
+  await expect(
+    page.locator('[data-lead-history] [data-event="created"]')
+  ).toBeVisible();
+  await expectNoA11yViolations(page);
+
+  // A3, A4: the same account typed another way saves nothing, and keeps
+  // what was typed.
+  await page.goto(`${APP}/staff/leads/new`);
+  await page.getByLabel('Name, as the creator shows it').fill('Copy of them');
+  await page
+    .locator('[data-account-row="0"]')
+    .getByLabel('Link or handle')
+    .fill(`instagram.com/@${handle.toUpperCase()}`);
+  await page.getByRole('button', { name: 'Save lead' }).click();
+  const problem = page.locator('[data-lead-problem="duplicate"]');
+  await expect(problem).toContainText('already in the dashboard');
+  await expect(page.getByLabel('Name, as the creator shows it')).toHaveValue(
+    'Copy of them'
+  );
+  await problem.getByRole('link', { name: 'Open that lead' }).click();
+  await expect(page).toHaveURL(leadUrl);
+
+  // B3: on hold needs a reason; B1: a move is kept in the history.
+  const status = page.locator('[data-status-form]');
+  await status.getByLabel('Move to').selectOption('qualified');
+  await status.getByRole('button', { name: 'Change status' }).click();
+  await expect(page.locator('[data-status="qualified"]').first()).toBeVisible();
+  await expect(
+    page.locator('[data-lead-history] [data-event="status"]')
+  ).toContainText('Researched → Qualified');
+  await status.getByLabel('Move to').selectOption('on_hold');
+  await expect(status.getByLabel('Reason')).toHaveAttribute('required', '');
+  await status.getByLabel('Reason').fill('Too small for now');
+  await status.getByRole('button', { name: 'Change status' }).click();
+  await expect(page.getByText('Why On hold:')).toBeVisible();
+
+  // The table finds it by handle and by status.
+  await page.goto(`${APP}/staff/leads?q=%40${handle}`);
+  await expect(page.locator('[data-lead-table] [data-lead]')).toHaveCount(1);
+  await page.goto(`${APP}/staff/leads?status=on_hold&q=${handle}`);
+  await expect(page.locator('[data-lead-table] [data-lead]')).toHaveCount(1);
+  await expectNoA11yViolations(page);
+});
+
+test('A3, A7, G5: the API answers 409, 422, and refuses another site’s post', async ({
+  page,
+}) => {
+  const handle = unique();
+  await signInAs(page, STAFF);
+  const make = (link: string, platform?: string) =>
+    page.request.post(`${APP}/api/staff/leads`, {
+      data: { displayName: 'API Creator', accounts: [{ link, platform }] },
+    });
+  const made = await make(`https://x.com/${handle}`);
+  expect(made.status()).toBe(201);
+  const { id } = await made.json();
+  const again = await make(`@${handle.toUpperCase()}`, 'x');
+  expect(again.status()).toBe(409);
+  expect((await again.json()).leadId).toBe(id);
+  expect(
+    (await make('https://www.youtube.com/@someone', 'instagram')).status()
+  ).toBe(422);
+  const crossSite = await page.request.post(`${APP}/api/staff/leads`, {
+    headers: {
+      Origin: 'https://evil.example',
+      'Content-Type': 'application/json',
+    },
+    data: {
+      displayName: 'X',
+      accounts: [{ link: `https://x.com/${handle}2` }],
+    },
+  });
+  expect(crossSite.status()).toBe(403);
+  const claimed = await page.request.post(
+    `${APP}/api/staff/leads/${id}/status`,
+    {
+      data: { status: 'claimed' },
+    }
+  );
+  expect(claimed.status()).toBe(422);
+});
