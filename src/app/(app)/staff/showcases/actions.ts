@@ -148,8 +148,8 @@ export type Shared =
   | { error: string; link?: undefined };
 
 /**
- * A new share link for a showcase. The token is shown once, to whoever
- * pressed Share, and never put in an address, so it isn't kept in a log.
+ * A new share link for a showcase. The token is never put in an address,
+ * so it isn't kept in a log; the table shows the kept one to copy again.
  */
 export async function share(_previous: Shared | null, form: FormData) {
   const user = await requireStaff();

@@ -128,7 +128,11 @@ justify-between gap-4 border-b border-lv-border` with the Levuche
   logo (icon plus `levuche`, `LevucheLogoMark compact` from
   `components/levuche-logo.tsx`: only the icon under 360 px so the header
   fits at 320; owner, 9 Dec 2026), `SiteSwitcher` (Buildbase workspace switcher kept in step with
-  `/sites/<id>`), `AccountMenu` (native `popover`: Account, Security and
+  `/sites/<id>`; Buildbase wraps its trigger in a div or a Radix button
+  that won't shrink, so the layout wraps it in `[data-site-switcher]`
+  with `[&>*]:min-w-0` and the trigger is capped at
+  `max-w-[min(40vw,100%)]` with a truncating name: a long page name drew
+  over Team at 390 px before, Dec 2026; e2e `layout.spec.ts` checks it), `AccountMenu` (native `popover`: Account, Security and
   devices, AI agents (a link to `/agents`), Help, Cookie settings, Sign out). Text is `text-body` from here
   down. Help is a `<Link href="/help">` that hides the popover in its
   `onClick` (a link can't take `popoverTarget`) and opens the help panel
@@ -291,6 +295,10 @@ text-lv-success` (good), `bg-lv-accent-soft text-lv-on-accent-soft`
   ordinary**, which ends every share link) opens an "Are you sure?" Sheet
   that says what changes, with a danger button and a Keep button
   (`staff/showcases/make-ordinary.tsx`, after a misclick in Dec 2026).
+- A thing the team sends again and again (a showcase's share link) stays
+  on its row with Copy and its end time (`share-button.tsx`,
+  `[data-share-link]`, `[data-share-ends]`, `[data-share-none]`), so
+  nobody makes a new one just to send it (owner, 10 Dec 2026).
 - A rarely used form above a table (like "Make a page a showcase") folds
   into a `<details>` so the table is what's in view; it opens when the list
   is empty or the form just failed.
@@ -444,7 +452,7 @@ Hooks: `[data-growth-top] [data-stat]`, `[data-growth-days] [data-day]`,
 
 Before anything else (after `finishPaidClaims`): a showcase claim waiting
 in this browser (`pendingClaim()` in `src/lib/pending-claim.ts`, the
-`lv-claim` cookie, path `/`, 24 h) sends them to `/claim`, even with no
+`lv-claim` cookie, path `/`, as long as a share link: `SHARE_HOURS`) sends them to `/claim`, even with no
 pages. Buildbase's own return address (`signIn(returnPath)`) lives 10
 minutes in localStorage, so sign-up with an email code often lands here
 instead of `/claim`; without this a new claimer went to `/new`. The

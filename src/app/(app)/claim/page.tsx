@@ -9,7 +9,7 @@ import { buildbase } from '@/lib/buildbase-config';
 import { CLAIM_COOKIE } from '@/lib/claim-cookie';
 import { finishPaidClaims } from '@/lib/claims';
 import { siteAddress } from '@/lib/handle';
-import { CLAIM_HOLD_MINUTES, showcaseName } from '@/lib/showcase';
+import { CLAIM_HOLD_MINUTES, SHARE_FOR, showcaseName } from '@/lib/showcase';
 import { claimableShowcase, heldByOther } from '@/lib/showcase-store';
 import { sitePrice } from '@/lib/site-price';
 import { database } from '@/lib/sites';
@@ -127,8 +127,8 @@ export default async function ClaimPage({ searchParams }: Props) {
       ) : (
         <p className="m-0">
           There’s no page waiting to be claimed here. Open the preview link you
-          were sent and press Claim this page. Preview links work for 24 hours:
-          ask whoever sent it for a new one.
+          were sent and press Claim this page. Preview links work for{' '}
+          {SHARE_FOR}: ask whoever sent it for a new one.
         </p>
       )}
     </main>

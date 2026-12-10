@@ -17,6 +17,7 @@ import type { FileBucket } from '../files.ts';
 import { siteAddress } from '../handle.ts';
 import { domainStore } from '../domain-store.ts';
 import { domainState } from '../domains.ts';
+import type { Shooter } from '../page-screenshots.ts';
 import type { SellingSources } from '../selling.ts';
 import { type Actor, actorSites, siteAccess } from '../ops/access.ts';
 import { ACTIONS, type Action, WHO_CAN } from '../permissions.ts';
@@ -43,6 +44,13 @@ export interface AgentContext {
   showcaseStories?: ShowcaseStories;
   /** A stand-in for fetching a picture by its address, for tests only. */
   pictureFetch?: typeof fetch;
+  /**
+   * A stand-in for taking pictures of a page on the server (app#743), for
+   * tests only: null means switched off. Left out, make_showcase_story uses
+   * Cloudflare's browser service when its secrets are set
+   * (src/lib/page-screenshots.ts).
+   */
+  shooter?: Shooter | null;
 }
 
 /** The permissions agents ask for, as set in the Buildbase console. */

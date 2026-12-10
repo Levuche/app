@@ -729,11 +729,19 @@ screen at `/staff/showcases`.
   buying and Publish (`[data-showcase-publish]`): the team never pays for one, and its share
   link shows the draft as saved, so there is nothing to publish.
 - **Share links.** **Make a new link** on its row makes
-  `/showcase/<token>` on the app, working for 24 hours, shown once on the
-  screen and never put in an address. Each press makes another; older
-  links end on their own time. Only the token's SHA-256 is kept
-  (`showcase_links`). Every link stops at once when the page is made
-  ordinary again, ends, is paused or is deleted.
+  `/showcase/<token>` on the app, working for 15 days (`SHARE_DAYS`, owner,
+  10 Dec 2026: creators don't always look the same day), never past the
+  showcase's own end. The newest working link stays on its row with its
+  end time and Copy (`[data-share-link]`, `[data-share-ends]`), so the team
+  never has to make one again to send it; when none works the row says so
+  (`[data-share-none]`) and offers one. Each press makes another; older
+  links keep working until their own end. Visits are checked against the
+  token's SHA-256 (`showcase_links.token_hash`); since 0039 the token is
+  also kept (`showcase_links.token`) so the row and `share_showcase_link`
+  can give it again. Anyone on the Levuche team sees every kept link.
+  Links made before 0039 have no kept token and keep their 24-hour end.
+  Every link stops at once when the page is made ordinary again, ends, is
+  claimed, removed, paused or deleted.
 - **What a visitor sees.** The draft's home page, with a small amber
   "Preview only" badge floating at the bottom right (the owner asked for it
   small, so it takes little room on a phone). Its details open above it on
@@ -759,7 +767,7 @@ screen at `/staff/showcases`.
   (`claimableShowcase`, `startClaim`, `finishClaim` and `removeShowcase`
   all refuse; a claim post goes back to the page); the owner chose that,
   since the link is public. **Stop being permanent** gives it 30 days from
-  then (or its old end, if later) and caps its links at 24 hours, and it
+  then (or its old end, if later) and caps its links at 15 days, and it
   can be claimed again. Turning it on brings back an ended one.
 - **A permanent showcase at its own address (owner, 9 Dec 2026).** Its
   `<handle>.levuche.page` home answers 200 with its draft, drawn by the
@@ -846,7 +854,7 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
   (`isStaffAdmin`: a showcase publisher, so everyone on the team while `SHOWCASE_PUBLISHERS` is unset) may **Override
   removal**, on the screen only, with a written reason of 20+ characters.
   Each brings it back as a showcase, never permanent, with its old end
-  date (or 30 days from then if that passed) and a new 24-hour link
+  date (or 30 days from then if that passed) and a new 15-day link
   (`src/lib/showcase-takedowns.ts`). Every removal, undo, restore and
   override is in `showcase_takedown_log`, listed under **Removals and
   restores** on `/staff/showcases`. Removals from before 0038 were

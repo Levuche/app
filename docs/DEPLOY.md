@@ -234,6 +234,29 @@ npx wrangler secret put SHOWCASE_PUBLISHERS
 npx wrangler secret put SHOWCASES_BUILDBASE_TOKEN
 ```
 
+Server screenshots for `make_showcase_story` (app#743) are **switched off**
+until both of these are set, because Cloudflare's browser service (Browser
+Run, formerly Browser Rendering) may cost money: each story takes three
+pictures, one short browser visit each (see Cloudflare's Browser Run
+pricing for the free allowance and the rate past it). Without them the tool
+saves nothing and answers the filled fields, and the publisher uploads
+pictures with `upload_showcase_picture` as before.
+
+1. `SCREENSHOTS_ACCOUNT_ID`: the Cloudflare account the browser runs in
+   (not secret, but kept beside the token).
+2. `SCREENSHOTS_API_TOKEN`: a Cloudflare API token with only **Account >
+   Browser Rendering > Edit** on that account, and nothing else.
+
+```sh
+npx wrangler secret put SCREENSHOTS_ACCOUNT_ID --env dev
+npx wrangler secret put SCREENSHOTS_API_TOKEN --env dev
+npx wrangler secret put SCREENSHOTS_ACCOUNT_ID
+npx wrangler secret put SCREENSHOTS_API_TOKEN
+```
+
+Delete either secret (`npx wrangler secret delete ...`) to switch them off
+again.
+
 To email the team when a page is reported (one email per site a day,
 `src/lib/report-alert.ts`), create an API role in the Buildbase console
 (**Settings > API roles**) that may create `emails_api_sends`, then an API

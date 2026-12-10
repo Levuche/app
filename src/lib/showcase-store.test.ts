@@ -13,6 +13,7 @@ import { siteStore } from './db.ts';
 import {
   claimOf,
   claimsPaying,
+  currentShowcaseLink,
   endShowcase,
   finishClaim,
   makeShowcase,
@@ -32,7 +33,7 @@ import {
 } from './showcase-store.ts';
 import { copyableShowcase, copyShowcase } from './showcase-copy.ts';
 import { keepPicture, type FileBucket } from './files.ts';
-import { FOREVER } from './showcase.ts';
+import { FOREVER, SHARE_HOURS, SHOWCASE_DAYS } from './showcase.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-showcase-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -78,7 +79,7 @@ async function page(workspaceId: string, handle: string) {
   return { store, site };
 }
 
-test('a showcase opens only at a share link, for 24 hours', async () => {
+test('a showcase opens only at a share link, for 15 days', async () => {
   const { store, site } = await page('ws-show', 'maya');
   await store.setPreview(site.id, true);
   assert.equal(
@@ -98,11 +99,17 @@ test('a showcase opens only at a share link, for 24 hours', async () => {
   assert.ok(found?.draft.pages[0].blocks.some((b) => b.type === 'text-block'));
 
   // A new Share leaves the first link working; each ends on its own time.
-  const later = new Date(now.getTime() + 23 * 3600_000);
+  const later = new Date(now.getTime() + (SHARE_HOURS - 1) * 3600_000);
   const second = await shareShowcase(db, site.id, 'staff1', later);
   assert.ok(second && second.token !== first.token);
   assert.ok(await showcaseByToken(db, first.token, later));
-  const pastFirst = new Date(now.getTime() + 24 * 3600_000 + 1000);
+  // The working link that ends last is kept, to copy again.
+  assert.deepEqual(await currentShowcaseLink(db, site.id, later), {
+    token: second.token,
+    endsAt: second.endsAt,
+    permanent: false,
+  });
+  const pastFirst = new Date(now.getTime() + SHARE_HOURS * 3600_000 + 1000);
   assert.equal(await showcaseByToken(db, first.token, pastFirst), null);
   assert.ok(await showcaseByToken(db, second.token, pastFirst));
 
@@ -114,8 +121,20 @@ test('a showcase opens only at a share link, for 24 hours', async () => {
     (one) => one.handle === 'maya'
   );
   assert.equal(row.openLinks, 2);
+  const [listed] = (await showcaseList(db, later)).filter(
+    (one) => one.handle === 'maya'
+  );
+  assert.deepEqual(listed.link, { token: second.token, endsAt: second.endsAt });
   assert.equal(row.by, 'staff1');
   assert.deepEqual(row.leftOut, ['Form']);
+
+  // A link made near the showcase's end ends with it, not 15 days later.
+  const late = new Date(now.getTime() + (SHOWCASE_DAYS - 2) * 24 * 3600_000);
+  const last = await shareShowcase(db, site.id, 'staff1', late);
+  assert.ok(last);
+  assert.ok(
+    Date.parse(last.endsAt) <= now.getTime() + SHOWCASE_DAYS * 24 * 3600_000
+  );
 });
 
 test('a showcase can’t be published, and a published page can’t be one', async () => {
@@ -352,18 +371,18 @@ test('a permanent showcase never ends, nor do its links, and nobody claims or re
   );
   assert.equal(row.permanent, true);
 
-  // Off again: 30 days for the showcase and 24 hours for its links.
+  // Off again: 30 days for the showcase and 15 days for its links.
   assert.equal(
     await setShowcasePermanent(db, site.id, false, years),
     'not-permanent'
   );
-  const day = new Date(years.getTime() + 23 * 3600_000);
+  const day = new Date(years.getTime() + (SHARE_HOURS - 1) * 3600_000);
   assert.equal((await claimableShowcase(db, old.token, day))?.permanent, false);
   assert.equal(
     await showcaseByToken(
       db,
       old.token,
-      new Date(years.getTime() + 25 * 3600_000)
+      new Date(years.getTime() + (SHARE_HOURS + 1) * 3600_000)
     ),
     null
   );

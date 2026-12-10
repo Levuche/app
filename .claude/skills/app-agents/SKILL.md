@@ -48,7 +48,11 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   showcase, set by `make_showcase` with `permanent`, the link never ends
   and is meant for levuche.com/showcases): it checks `isStaff`
   on `ctx.bb.users.getProfile()` on every call (the agent's token has no
-  email of its own), so the domain rule applies to agents too.
+  email of its own), so the domain rule applies to agents too. It
+  answers the showcase's working link that ends last
+  (`currentShowcaseLink`, tokens kept since migration 0039) and makes a
+  new one only when none works or `new_link: true`; `made_now` says
+  which. Links work `SHARE_DAYS` (15) and never past the showcase's end.
   levuche.com's showcase stories (`showcase-story-tools.ts`, the
   `showcases` collection) are a narrower group again: `isShowcasePublisher`
   (team, AND `SHOWCASE_PUBLISHERS` when set; unset means the whole
@@ -59,6 +63,15 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   owner asked for delete, 9 Dec 2026): it needs `confirm: true` and says
   to save as a draft to take a story off the site. Tests pass a stand-in
   through `custom.showcaseStories` (and `custom.pictureFetch`).
+  `make_showcase_story` (app#743) starts a draft from a permanent
+  showcase and takes its pictures on the server with Cloudflare's
+  browser service (`src/lib/page-screenshots.ts`, REST, no binding).
+  It is OFF until `SCREENSHOTS_ACCOUNT_ID` and `SCREENSHOTS_API_TOKEN`
+  are set, because the service may cost money (owner's call to turn on);
+  off, it saves nothing and answers the fields. It saves through
+  `saveShowcaseStory.execute`, so every story rule stays in one place.
+  Tests pass `custom.shooter` (null = off) and run against a real D1
+  (`make-showcase-story.test.ts`; one page per workspace).
   **Buildbase sanitises any collection text value holding a `<`** (drops
   unknown tags such as every MDX component, escapes `& < >`); a value
   without `<` is kept. So story text is stored with `encodeText` and read
