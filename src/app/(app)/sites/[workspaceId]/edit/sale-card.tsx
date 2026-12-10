@@ -47,6 +47,7 @@ export function SaleCard({
   blockId,
   picked,
   canSell,
+  onPutOnSale,
 }: {
   workspaceId: string;
   blockId: string;
@@ -56,6 +57,11 @@ export function SaleCard({
    */
   picked: string | null;
   canSell: boolean;
+  /**
+   * After a press is recorded (#803): the editor reads the page's selling
+   * checks again, so its Publish sheet knows the section is on sale.
+   */
+  onPutOnSale?: () => void;
 }) {
   const id = useId();
   const [read, setRead] = useState<Read>({ state: 'loading' });
@@ -131,6 +137,7 @@ export function SaleCard({
       };
       if (body.card) setRead({ state: 'card', card: body.card });
       if (!res.ok) setMessage(body.message ?? WORDS.press.failed);
+      else onPutOnSale?.();
       setTicked(false);
     } catch {
       setMessage(WORDS.press.failed);
