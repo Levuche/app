@@ -34,6 +34,16 @@ import {
   SLUG_PATTERN,
   STATUSES,
 } from '../showcase-stories.ts';
+import type { SiteSnapshot } from '../db.ts';
+import { siteAddress } from '../handle.ts';
+import {
+  cloudflareShooter,
+  ScreenshotError,
+  screenshotConfig,
+  SHOT_DEVICES,
+  type ShotDevice,
+} from '../page-screenshots.ts';
+import { showcaseProfile } from '../showcase.ts';
 import { websiteUrl } from '../site.ts';
 import { isShowcasePublisher } from '../staff.ts';
 import { pictureBytes } from './picture-tool.ts';
@@ -171,6 +181,41 @@ export const getShowcaseStory = defineMcpTool<never, AgentContext>({
   },
 });
 
+/**
+ * Keeps a picture's bytes as a public file for levuche.com/showcases, with
+ * camera and location data taken out, and answers its address and size.
+ */
+async function keepPicture(
+  ctx: McpToolContext<AgentContext>,
+  bytes: Uint8Array,
+  name: string
+) {
+  const checked = checkPicture(bytes);
+  if (!checked.ok)
+    throw new McpToolError(checked.error, { code: 'invalid_arguments' });
+  const clean = stripPictureData(bytes, checked.info.type);
+  if (!clean)
+    throw new McpToolError('The picture’s file is broken.', {
+      code: 'invalid_arguments',
+    });
+  const base =
+    name
+      .toLowerCase()
+      .replace(/\.[a-z0-9]+$/, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60) || 'picture';
+  const ext = checked.info.type.split('/')[1].replace('jpeg', 'jpg');
+  const address = await asked(() =>
+    stories(ctx).upload(
+      `showcase-${base}-${crypto.randomUUID().slice(0, 8)}.${ext}`,
+      clean,
+      checked.info.type
+    )
+  );
+  return { address, width: checked.info.width, height: checked.info.height };
+}
+
 export const uploadShowcasePicture = defineMcpTool<never, AgentContext>({
   name: 'upload_showcase_picture',
   title: 'Upload a picture for a showcase story (showcase publishers only)',
@@ -226,33 +271,9 @@ export const uploadShowcasePicture = defineMcpTool<never, AgentContext>({
           code: 'invalid_arguments',
         });
     }
-    const checked = checkPicture(bytes);
-    if (!checked.ok)
-      throw new McpToolError(checked.error, { code: 'invalid_arguments' });
-    const clean = stripPictureData(bytes, checked.info.type);
-    if (!clean)
-      throw new McpToolError('The picture’s file is broken.', {
-        code: 'invalid_arguments',
-      });
-    const base =
-      String(name ?? '')
-        .toLowerCase()
-        .replace(/\.[a-z0-9]+$/, '')
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-        .slice(0, 60) || 'picture';
-    const ext = checked.info.type.split('/')[1].replace('jpeg', 'jpg');
-    const address = await asked(() =>
-      stories(ctx).upload(
-        `showcase-${base}-${crypto.randomUUID().slice(0, 8)}.${ext}`,
-        clean,
-        checked.info.type
-      )
-    );
+    const kept = await keepPicture(ctx, bytes, String(name ?? ''));
     return {
-      address,
-      width: checked.info.width,
-      height: checked.info.height,
+      ...kept,
       next: 'Use address in save_showcase_story: cover_image, a screenshot’s src, or <Screenshot src="…" /> in the body.',
     };
   },
@@ -465,10 +486,163 @@ export const deleteShowcaseStory = defineMcpTool<never, AgentContext>({
   },
 });
 
+/** The page's own name, from its home page's profile section. */
+function brandOf(draft: SiteSnapshot, handle: string): string {
+  const home = draft.pages.find((page) => page.path === '') ?? draft.pages[0];
+  const header = home?.blocks.find((block) => block.type === 'creator-header');
+  const name = (header?.props as { name?: unknown } | undefined)?.name;
+  const text = typeof name === 'string' ? name.trim() : '';
+  return (text || `@${handle}`).slice(0, LIMITS.brand_name);
+}
+
+const DEVICE_WORDS: Record<ShotDevice, string> = {
+  computer: 'on a computer',
+  tablet: 'on a tablet',
+  phone: 'on a phone',
+};
+
+export const makeShowcaseStory = defineMcpTool<never, AgentContext>({
+  name: 'make_showcase_story',
+  title:
+    'Start a showcase story from a permanent showcase, with screenshots (showcase publishers only)',
+  description:
+    'Showcase publishers only. One step from a permanent showcase page (make_showcase with permanent) to a DRAFT story on levuche.com/showcases: fills slug, title, summary, brand_name, brand_url, relationship and live_url from the page, takes its first screen on a computer, a tablet and a phone on the server, keeps them as the cover and screenshots, and saves a starter body with them. It never publishes and never changes a story that exists. When screenshots aren’t switched on here, it saves nothing and answers the filled fields, so you can upload pictures with upload_showcase_picture and save with save_showcase_story. Rewrite the summary and body with save_showcase_story before publishing.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      page: {
+        type: 'string',
+        description:
+          'The permanent showcase: its handle (maya) or its own address (https://maya.levuche.page).',
+        maxLength: 300,
+      },
+      slug: {
+        ...slugInput,
+        description: `${slugInput.description} Left out: the page’s handle.`,
+      },
+      title: { type: 'string', maxLength: LIMITS.title },
+      summary: { type: 'string', maxLength: LIMITS.summary },
+      relationship: {
+        type: 'string',
+        enum: [...RELATIONSHIPS],
+        description:
+          'demo-public-info (the default: a page built from a brand’s public information) or our-product.',
+      },
+    },
+    required: ['page'],
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: false, openWorldHint: true },
+  requiredScopes: [SCOPES.edit],
+  async execute(input, ctx) {
+    await publisherOnly(ctx);
+    const given = inputOf(input, [
+      'page',
+      'slug',
+      'title',
+      'summary',
+      'relationship',
+    ]);
+    const pageGiven = String(given.page ?? '').trim();
+    const handle = (
+      /^https?:/i.test(pageGiven) ? pageHandleOf(pageGiven) : pageGiven
+    )
+      ?.replace(/^@/, '')
+      .toLowerCase();
+    const showcase =
+      handle && ctx.custom.db
+        ? await permanentShowcaseByHandle(ctx.custom.db, handle)
+        : null;
+    if (!handle || !showcase)
+      throw new McpToolError(
+        `${pageGiven || 'That page'} isn’t a permanent showcase. Make it one first with make_showcase and permanent: true; a page made for a customer to claim is never a live example.`,
+        { code: 'invalid_arguments' }
+      );
+    const slug = String(given.slug ?? showcase.handle);
+    const store = stories(ctx);
+    if (await asked(() => store.find(slug)))
+      throw new McpToolError(
+        `A story with the slug ${slug} exists already. Change it with save_showcase_story, or send another slug.`,
+        { code: 'invalid_arguments' }
+      );
+    const brand = brandOf(showcase.draft, showcase.handle);
+    const liveUrl = `https://${siteAddress(showcase.handle)}`;
+    const fields = {
+      slug,
+      title: String(given.title ?? `${brand}: a page made with Levuche`),
+      summary: String(
+        given.summary ??
+          `A page for ${brand}, made on Levuche as an example from public information.`
+      ),
+      brand_name: brand,
+      brand_url: showcaseProfile(showcase.account),
+      relationship: String(given.relationship ?? 'demo-public-info'),
+      live_url: liveUrl,
+      tools_used: ['Levuche'],
+    };
+    const shoot =
+      ctx.custom.shooter !== undefined
+        ? ctx.custom.shooter
+        : cloudflareShooter(screenshotConfig());
+    if (!shoot)
+      return {
+        saved: 'nothing',
+        screenshots: 'off',
+        fields,
+        next: 'Screenshots aren’t switched on here (docs/DEPLOY.md). Take the page on a computer, a tablet and a phone, upload each with upload_showcase_picture, then save_showcase_story with these fields, cover_image, screenshots and a body.',
+      };
+    const screenshots = [];
+    for (const device of SHOT_DEVICES) {
+      let bytes: Uint8Array;
+      try {
+        bytes = await shoot(liveUrl, device);
+      } catch (error) {
+        if (error instanceof ScreenshotError)
+          throw new McpToolError(`Nothing saved. ${error.message}`, {
+            code: 'not_now',
+          });
+        throw error;
+      }
+      const kept = await keepPicture(ctx, bytes, `${slug}-${device}.png`);
+      screenshots.push({
+        src: kept.address,
+        alt: `${brand}’s page ${DEVICE_WORDS[device]}`,
+        device,
+      });
+    }
+    const body = [
+      '## The page',
+      '',
+      `A starter draft for ${brand}: write what the page is for and how it was made before publishing.`,
+      '',
+      ...screenshots.map(
+        (shot) =>
+          `<Screenshot src="${shot.src}" alt="${shot.alt}" device="${shot.device}" />\n`
+      ),
+    ].join('\n');
+    const saved = await saveShowcaseStory.execute(
+      {
+        ...fields,
+        cover_image: screenshots[0].src,
+        screenshots,
+        body,
+        status: 'draft',
+      } as never,
+      ctx
+    );
+    return {
+      ...(saved as Record<string, unknown>),
+      screenshots: screenshots.map(({ src, device }) => ({ src, device })),
+      next: 'It is a draft. Rewrite summary and body with save_showcase_story, then save it with status published when it’s ready.',
+    };
+  },
+});
+
 export const showcaseStoryTools = [
   listShowcaseStories,
   getShowcaseStory,
   uploadShowcasePicture,
   saveShowcaseStory,
   deleteShowcaseStory,
+  makeShowcaseStory,
 ];

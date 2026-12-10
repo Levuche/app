@@ -155,6 +155,7 @@ const GROUP_OF: Record<string, Group> = {
   upload_showcase_picture: 'showcase_publishers',
   save_showcase_story: 'showcase_publishers',
   delete_showcase_story: 'showcase_publishers',
+  make_showcase_story: 'showcase_publishers',
 };
 
 /** A tool's group: the policy tools by name, the rest from GROUP_OF. */

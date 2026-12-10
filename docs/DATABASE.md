@@ -82,7 +82,7 @@ one-claimer-at-a-time hold on a showcase:
 | Table                | One row per                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `sites`              | creator site (one per Buildbase workspace): status, live version, its policy links                                                                       |
-| `showcase_links`     | share link of a showcase page (#565): the token's SHA-256 only, who made it, when it ends (24 hours)                                                     |
+| `showcase_links`     | share link of a showcase page (#565): token SHA-256, the token (0039, shown again to the team), who made it, when it ends (15 days)                      |
 | `showcase_claims`    | claim of a showcase page (#566): who, their new workspace, the team's old one, 'paying', 'claimed' or 'lost' (paid too late: refund it)                  |
 | `handles`            | name on levuche.page: a site's current one, an old one held for a while, or reserved                                                                     |
 | `pages`              | page of a site's draft: address, title, order, home, hidden, removed at next publish                                                                     |
