@@ -149,6 +149,7 @@ import {
   placesOn,
 } from './arrange-board';
 import { SectionSettings } from './section-settings';
+import { sectionSettingNote } from '@/lib/setting-notes';
 import {
   copyPreset,
   copyTargets,
@@ -1841,6 +1842,9 @@ export function PageEditor({
                                     path,
                                     value
                                   )
+                                }
+                                settingNote={(path) =>
+                                  sectionSettingNote(path, { frame })
                                 }
                                 styleTop={
                                   takesPresets(block.type) ? (
