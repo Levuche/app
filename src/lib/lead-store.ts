@@ -152,8 +152,9 @@ function event(
 }
 
 /**
- * True when this team member has made WRITES_PER_MINUTE changes in the
- * last minute, by hand and by agent together: a runaway agent stops there.
+ * True when this team member has made WRITES_PER_MINUTE changes (lead
+ * changes and research batches) in the last minute, by hand and by agent
+ * together: a runaway agent stops there.
  */
 export async function overWriteLimit(
   db: D1Database,
@@ -163,7 +164,10 @@ export async function overWriteLimit(
   const since = new Date(at.getTime() - 60_000).toISOString();
   const row = await db
     .prepare(
-      `SELECT COUNT(*) AS n FROM lead_events WHERE user_id = ?1 AND at > ?2`
+      `SELECT
+         (SELECT COUNT(*) FROM lead_events WHERE user_id = ?1 AND at > ?2) +
+         (SELECT COUNT(*) FROM research_batches
+          WHERE created_by = ?1 AND created_at > ?2) AS n`
     )
     .bind(userId, since)
     .first<{ n: number }>();

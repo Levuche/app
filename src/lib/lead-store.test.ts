@@ -507,3 +507,19 @@ test('a team member making too many changes a minute is stopped', async () => {
   );
   assert.equal(!result.ok && result.kind, 'limited');
 });
+
+test('research batches count toward the limit too', async () => {
+  const user = 'u-batches';
+  for (let i = 0; i < WRITES_PER_MINUTE; i++) {
+    const made = await startBatch(db, `Made-up brief ${i}`, {
+      userId: user,
+      via: 'agent',
+    });
+    assert.equal(made.ok, true);
+  }
+  const one = await startBatch(db, 'One too many', {
+    userId: user,
+    via: 'agent',
+  });
+  assert.equal(!one.ok && 'kind' in one && one.kind, 'limited');
+});

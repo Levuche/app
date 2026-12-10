@@ -11,6 +11,7 @@ import { getUser } from './buildbase';
 import type { ChangeLead, CreateLead, SetStatus } from './lead-store';
 import type { LeadActor } from './leads';
 import { database } from './sites';
+import { refuseCrossSiteFormPost } from './same-origin';
 import { isStaff, isStaffAdmin } from './staff';
 
 const headers = { 'Cache-Control': 'no-store' };
@@ -30,7 +31,12 @@ export async function staffRequest(
   | { refused: Response }
 > {
   if (write) {
-    const refused = refuseCrossSiteAuthPost(request);
+    // A DELETE has no body, so it can't be JSON: only where it came from
+    // is checked. (A browser sends no cross-site DELETE without CORS.)
+    const refused =
+      request.method === 'DELETE'
+        ? refuseCrossSiteFormPost(request)
+        : refuseCrossSiteAuthPost(request);
     if (refused) return { refused };
   }
   const user = await getUser();

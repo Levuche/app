@@ -148,4 +148,26 @@ test('A3, A7, G5: the API answers 409, 422, and refuses another site’s post', 
     }
   );
   expect(claimed.status()).toBe(422);
+
+  // A DELETE has no body: it's taken from the app, refused from elsewhere.
+  const added = await page.request.post(
+    `${APP}/api/staff/leads/${id}/accounts`,
+    { data: { link: `https://www.tiktok.com/@${handle}` } }
+  );
+  expect(added.status()).toBe(201);
+  const detail = await (
+    await page.request.get(`${APP}/api/staff/leads/${id}`)
+  ).json();
+  const tiktok = detail.accounts.find(
+    (account: { platform: string }) => account.platform === 'tiktok'
+  );
+  const path = `${APP}/api/staff/leads/${id}/accounts/${tiktok.id}`;
+  const elsewhere = await page.request.delete(path, {
+    headers: { Origin: 'https://evil.example' },
+  });
+  expect(elsewhere.status()).toBe(403);
+  const removed = await page.request.delete(path, {
+    headers: { Origin: APP },
+  });
+  expect(removed.status()).toBe(200);
 });
