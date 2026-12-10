@@ -578,15 +578,18 @@ so Home still draws when stats can't be read.
   `[data-section-net=<blockId>]` per live section on sale ("You get about
   $X, from [date] $Y"), or `[data-terms-cant-show]`, the link to
   `${site.websiteUrl}/seller-terms`, and Agree (a form for
-`terms-actions.ts` `agreeToSellerTerms`, which recomputes the card and
-records one `consents`row with the fee shown; the owner only, through`siteAction('connectPayouts')`(#438), others read`WHO_CAN.connectPayouts`). Agree shows only when the card is `ready`(the new fee is readable in Buildbase). The outcome is`?done=terms-agreed|terms-changed|terms-failed`, a
-`p[role=status][data-terms-outcome]`. The card comes from
-`loadTermsChange` (`src/lib/selling.ts`) and `termsChangeCard`
-(`src/lib/selling/terms-change.ts`): no card and no Buildbase read for a
-page that never agreed to the Seller terms. Nets use
-`feeSplitForNow` (`src/lib/selling/fees.ts`, Buildbase's rule plus the
-deploy's `STRIPE_FEE_ESTIMATE`), which kit's `feeSplit`replaces.
-e2e:`seller-terms.spec.ts`, with the stand-in's `/e2e/fee-rule`.
+  `terms-actions.ts` `agreeToSellerTerms`, which recomputes the card and
+  records one `consents` row with the fee shown; the owner only, through
+  `siteAction('connectPayouts')` (#438), others read `WHO_CAN.connectPayouts`). Agree shows only when the card is `ready`
+  (the new fee is readable in Buildbase). The outcome is
+  `?done=terms-agreed|terms-changed|terms-failed`, a
+  `p[role=status][data-terms-outcome]`. The card comes from
+  `loadTermsChange` (`src/lib/selling.ts`) and `termsChangeCard`
+  (`src/lib/selling/terms-change.ts`): no card and no Buildbase read for a
+  page that never agreed to the Seller terms. Nets use
+  `feeSplitForNow` (`src/lib/selling/fees.ts`, Buildbase's rule plus the
+  deploy's `STRIPE_FEE_ESTIMATE`), which kit's `feeSplit` replaces.
+  e2e: `seller-terms.spec.ts`, with the stand-in's `/e2e/fee-rule`.
 - "Your link" card: address (a link when live), `status.detail`,
   `CopyAddress` with `share` (primary when nothing else is next, outline
   otherwise; none until live). `PausedNotice` when paused.
@@ -1486,7 +1489,7 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   `socialPlatformFromHref` (twitter.com is X; m., mobile. and country
   hosts count), ui's `cleanUsername(platform, link)` for the handle (it
   reads /in/, /channel/UC…, @name, bsky /profile/, Mastodon, and turns
-  away ui's own NOT*A_PROFILE words), then `socialProfileHref` round-
+  away ui's own NOT_A_PROFILE words), then `socialProfileHref` round-
   tripped: the platform's address for that handle must be the same
   address, compared by `profileHost` (no www/m/mobile, fr.linkedin and
   fr.pinterest as the bare host, twitter.com as x.com, threads.com as
@@ -1532,17 +1535,17 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   `linkReadsUsedUp`) runs `openShareLink` (`share-links.ts`), which follows
   up to 5 redirects by hand, checking each with `canFetchLink`, stops at the
   first address the service's own player takes (or a last page's canonical
-  / og:url that it takes), and drops share trackers (`si`, `utm*\*`,
-TikTok's `\_r`/`\_t`…) when the link still plays without them. The note
-says "Opening the … Share link…", then the player is added as any pasted
-link; on failure nothing is added and the note says to open it and paste
-the full link. A profile's short Share link (`shortProfileService`:
-`pin.it/<code>`, `facebook.com/share/<code>`, never `/share/p|r|v/`,
-which are posts) goes the same way, stopping at the first address that
-`socialProfile` reads as that platform's profile, returned without its
-query (`profileOnly`); a pin, a post or a sign-in page on the way gives
-the failure note, so nothing is added for a pin.it to a pin (paste the
-full link). A map parser still belongs in ui (`mapPlace` is a stop-gap).
+  / og:url that it takes), and drops share trackers (`si`, `utm_*`,
+  TikTok's `_r`/`_t`…) when the link still plays without them. The note
+  says "Opening the … Share link…", then the player is added as any pasted
+  link; on failure nothing is added and the note says to open it and paste
+  the full link. A profile's short Share link (`shortProfileService`:
+  `pin.it/<code>`, `facebook.com/share/<code>`, never `/share/p|r|v/`,
+  which are posts) goes the same way, stopping at the first address that
+  `socialProfile` reads as that platform's profile, returned without its
+  query (`profileOnly`); a pin, a post or a sign-in page on the way gives
+  the failure note, so nothing is added for a pin.it to a pin (paste the
+  full link). A map parser still belongs in ui (`mapPlace` is a stop-gap).
 - Component links from the public gallery (website `/components`) come
   first: `componentChoice` reads them with ui's `readComponentLink`, only
   from `COMPONENT_LINK_ORIGINS` (levuche.com, www, dev.levuche.com), only
