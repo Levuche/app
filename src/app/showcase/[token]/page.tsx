@@ -26,7 +26,7 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-// Read on every visit: a link ends after 24 hours (never while the showcase
+// Read on every visit: a link ends after SHARE_DAYS (never while the showcase
 // is permanent), or as soon as the page stops being a showcase.
 export const dynamic = 'force-dynamic';
 

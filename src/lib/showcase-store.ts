@@ -105,11 +105,12 @@ export async function endShowcase(
 }
 
 /**
- * A new share link's token, working for SHARE_HOURS, or for good (FOREVER)
- * while the showcase is permanent; other links are left to end on their
- * own time. Null when the page isn't a showcase now, or it has ended, been
- * paused or deleted. Only the token's hash is kept, so the token is shown
- * once, to whoever pressed Share.
+ * A new share link's token, working for SHARE_HOURS (but never past the
+ * showcase's own end), or for good (FOREVER) while the showcase is
+ * permanent; other links are left to end on their own time. Null when the page isn't a showcase now, or it has ended, been
+ * paused or deleted. The token is kept beside its hash (migration 0039),
+ * so the team can copy a working link again (currentShowcaseLink) instead
+ * of making a new one each time; visits are checked against the hash.
  */
 export async function shareShowcase(
   db: D1Database,
@@ -120,9 +121,11 @@ export async function shareShowcase(
   const token = newShareToken();
   const { results } = await db
     .prepare(
-      `INSERT INTO showcase_links (token_hash, site_id, made_by, made_at, ends_at)
+      `INSERT INTO showcase_links
+       (token_hash, site_id, made_by, made_at, ends_at, token)
        SELECT ?1, id, ?3, ?4,
-       CASE WHEN showcase_permanent = 1 THEN ?6 ELSE ?5 END FROM sites
+       CASE WHEN showcase_permanent = 1 THEN ?6
+         ELSE min(?5, showcase_ends_at) END, ?7 FROM sites
        WHERE id = ?2 AND showcase_for IS NOT NULL
        AND status NOT IN ('paused', 'deleted')
        AND (showcase_permanent = 1 OR showcase_ends_at > ?4)
@@ -134,11 +137,44 @@ export async function shareShowcase(
       by,
       now.toISOString(),
       hoursAfter(now, SHARE_HOURS),
-      FOREVER
+      FOREVER,
+      token
     )
     .all<{ endsAt: string }>();
   const endsAt = results[0]?.endsAt;
   return endsAt ? { token, endsAt, permanent: endsAt === FOREVER } : null;
+}
+
+/** A showcase's newest share link that still works, to copy again. */
+export interface CurrentLink {
+  token: string;
+  endsAt: string;
+  permanent: boolean;
+}
+
+/**
+ * The share link of a showcase that still works and ends last, or null for
+ * none (or only links made before migration 0039, whose token wasn't kept).
+ * Only while the page is still a showcase that opens at its links.
+ */
+export async function currentShowcaseLink(
+  db: D1Database,
+  siteId: string,
+  now = new Date()
+): Promise<CurrentLink | null> {
+  const row = await db
+    .prepare(
+      `SELECT l.token, l.ends_at AS endsAt FROM showcase_links l
+       JOIN sites s ON s.id = l.site_id
+       WHERE l.site_id = ?1 AND l.token IS NOT NULL AND l.ends_at > ?2
+       AND s.showcase_for IS NOT NULL AND s.showcase_removed_at IS NULL
+       AND s.status NOT IN ('paused', 'deleted')
+       AND (s.showcase_permanent = 1 OR s.showcase_ends_at > ?2)
+       ORDER BY l.ends_at DESC, l.made_at DESC LIMIT 1`
+    )
+    .bind(siteId, now.toISOString())
+    .first<{ token: string; endsAt: string }>();
+  return row ? { ...row, permanent: row.endsAt === FOREVER } : null;
 }
 
 /** What turning a showcase's Permanent on or off came to. */
@@ -677,6 +713,11 @@ export interface ShowcaseListRow {
   removedByTeam: boolean | null;
   openLinks: number;
   lastShared: string | null;
+  /**
+   * The working share link that ends last, kept so the team can copy it
+   * again; null when none works or only older ones (before 0039) do.
+   */
+  link: { token: string; endsAt: string } | null;
   leftOut: string[];
   /** Kept for good as an example (setShowcasePermanent). */
   permanent: boolean;
@@ -717,6 +758,12 @@ export async function showcaseList(
           WHERE l.site_id = s.id AND l.ends_at > ?1) AS openLinks,
          (SELECT max(made_at) FROM showcase_links l
           WHERE l.site_id = s.id) AS lastShared,
+         (SELECT l.token FROM showcase_links l
+          WHERE l.site_id = s.id AND l.ends_at > ?1 AND l.token IS NOT NULL
+          ORDER BY l.ends_at DESC, l.made_at DESC LIMIT 1) AS linkToken,
+         (SELECT l.ends_at FROM showcase_links l
+          WHERE l.site_id = s.id AND l.ends_at > ?1 AND l.token IS NOT NULL
+          ORDER BY l.ends_at DESC, l.made_at DESC LIMIT 1) AS linkEndsAt,
          (SELECT COUNT(*) FROM showcase_claims c
           WHERE c.site_id = s.id AND c.status = 'paying') AS paying,
          (SELECT COUNT(*) FROM showcase_claims c
@@ -764,6 +811,10 @@ export async function showcaseList(
       removedByTeam: row.removedAt ? Number(row.removedByTeam) === 1 : null,
       openLinks: Number(row.openLinks),
       lastShared: text(row.lastShared),
+      link:
+        row.linkToken && row.linkEndsAt
+          ? { token: String(row.linkToken), endsAt: String(row.linkEndsAt) }
+          : null,
       leftOut: leftOutNames(types.filter((one) => one.siteId === row.siteId)),
       permanent: Number(row.permanent) === 1,
       paying: Number(row.paying),
@@ -784,6 +835,7 @@ export async function showcaseList(
       removedByTeam: null,
       openLinks: 0,
       lastShared: null,
+      link: null,
       leftOut: [],
       permanent: false,
       paying: 0,

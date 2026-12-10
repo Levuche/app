@@ -17,8 +17,15 @@
  * Plain functions with no Next.js or database, so they're tested alone;
  * the database side is showcase-store.ts.
  */
-/** How long one share link works. */
-export const SHARE_HOURS = 24;
+/**
+ * How long one share link works (owner, 10 Dec 2026: creators don't always
+ * look the same day). Never past the showcase's own end: a link made late
+ * ends with it (shareShowcase).
+ */
+export const SHARE_DAYS = 15;
+export const SHARE_HOURS = SHARE_DAYS * 24;
+/** The same, in words: "15 days". */
+export const SHARE_FOR = `${SHARE_DAYS} days`;
 
 /**
  * How long a team member's removal can be undone from the browser they
@@ -200,7 +207,7 @@ export const SHOWCASE_WORDS = {
   },
   gone: {
     title: 'This link has ended',
-    body: 'Preview links work for 24 hours. Ask whoever sent it for a new one.',
+    body: `Preview links work for ${SHARE_FOR}. Ask whoever sent it for a new one.`,
   },
   /**
    * A permanent showcase (owner, 9 Dec 2026): an example the team keeps,

@@ -13,7 +13,7 @@ import { after, before, test } from 'node:test';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from './db.ts';
-import { showcaseKey, type ShowcaseFor } from './showcase.ts';
+import { SHARE_DAYS, showcaseKey, type ShowcaseFor } from './showcase.ts';
 import {
   makeShowcase,
   removeShowcase,
@@ -251,8 +251,8 @@ test('a team member removes, and the team restores it later with a reason', asyn
   assert.equal(done.result, 'restored');
   assert.ok('token' in done);
   assert.ok(await showcaseByToken(db, done.token, days(2)));
-  // A 24-hour link, and the old end date kept.
-  assert.equal(done.endsAt, new Date(days(3)).toISOString());
+  // A 15-day link, and the old end date kept.
+  assert.equal(done.endsAt, new Date(days(2 + SHARE_DAYS)).toISOString());
   const row = (await showcaseList(db, days(2))).find(
     (one) => one.siteId === site.id
   );
