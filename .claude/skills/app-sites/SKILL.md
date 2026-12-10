@@ -370,6 +370,10 @@ in the page's look, from its live version).
   `x-order-token`). Only a body that opens `%PDF-` and is under 2 MB is
   passed on: 200 `application/pdf`, `Content-Disposition: attachment`.
   Anything else draws the order page with `fileNote` `no-invoice` (404).
+  Buildbase answers 409 `INVOICE_UNAVAILABLE` (problem `no_issuer`) when
+  the seller hasn't set up invoice details; that is `no-invoice` too, not
+  busy (#798). Before #798 it showed "We can't read this order right
+  now". The app has no screen for invoice details yet (#799).
   The order page links it under the order as "Download the invoice"
   (`orderInvoicePath`); the render takes `/file` or `/invoice` off the
   path, so the links on a page drawn there still point at `/order`.

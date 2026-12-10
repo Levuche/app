@@ -321,7 +321,10 @@ async function invoicePdf(
     );
     return 'busy';
   }
-  if (answer.status === 404 || answer.status === 400) return null;
+  // 409 INVOICE_UNAVAILABLE: the seller has no invoice details set up
+  // (#798). The order page says the invoice isn't available, not busy.
+  if (answer.status === 404 || answer.status === 400 || answer.status === 409)
+    return null;
   if (!answer.ok) {
     console.error(`An invoice could not be read (${answer.status})`);
     return 'busy';
