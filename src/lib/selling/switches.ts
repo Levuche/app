@@ -170,12 +170,38 @@ export async function sellingSwitchLog(db: D1Database, limit = 20) {
   ).results;
 }
 
-/** A page's status and seller, for the staff screen's pause. */
+/** A page's status, workspace and seller, for the staff screen's pause. */
 export async function siteSeller(db: D1Database, siteId: string) {
   return db
-    .prepare(`SELECT status, seller_ref AS sellerRef FROM sites WHERE id = ?1`)
+    .prepare(
+      `SELECT status, workspace_id AS workspaceId, seller_ref AS sellerRef,
+       selling_allowed AS sellingAllowed FROM sites WHERE id = ?1`
+    )
     .bind(siteId)
-    .first<{ status: string; sellerRef: string | null }>();
+    .first<{
+      status: string;
+      workspaceId: string;
+      sellerRef: string | null;
+      sellingAllowed: 0 | 1;
+    }>();
+}
+
+/**
+ * Keeps the seller Buildbase has for the page's workspace (#771), once:
+ * a ref already kept is never replaced here. True when it was written.
+ */
+export async function keepSellerRef(
+  db: D1Database,
+  siteId: string,
+  sellerRef: string
+) {
+  const result = await db
+    .prepare(
+      `UPDATE sites SET seller_ref = ?2 WHERE id = ?1 AND seller_ref IS NULL`
+    )
+    .bind(siteId, sellerRef)
+    .run();
+  return (result.meta.changes ?? 0) > 0;
 }
 
 /** The site at a handle (its own, not a held one), for the staff screen. */

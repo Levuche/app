@@ -40,6 +40,12 @@
     { "pattern": "*/*", "zone_name": "levuche.page" },
   ],
   "workers_dev": false,
+  // Keep variables set in the dashboard on each deploy, like the app
+  // (#772): buying's SELLING and CHECKOUT_HOSTS live there, and without
+  // this every deploy removed them and /buy stopped taking orders.
+  // Top-level only, so it covers --env dev too. Values in "vars" below and
+  // the deploy's --var flags still win.
+  "keep_vars": true,
   // Own domains connected on app-dev reach production too (the zone has
   // one `*/*` route); a domain production doesn't know is handed to the dev
   // Worker (serve.ts, DEV_SITES). Not inherited by env.dev.
@@ -51,16 +57,17 @@
     "WEBSITE_URL": "https://levuche.com",
     // Countries where link pings are off (D9, #457), such as "DE,AT":
     // visitors there get pages with no ping and their pings count nothing.
-    // Empty: on everywhere. Change it here (config only, no code), as a
-    // deploy replaces vars set in the dashboard.
+    // Empty: on everywhere. Change it here (config only, no code): a
+    // deploy sets it from this file over any dashboard value.
     "STATS_PING_OFF": "",
     // The PAGE_STATS dataset's name, for the nightly job to read it (#460).
     "PAGE_STATS_DATASET": "levuche_page_stats",
     // Buying on /buy (#190) stays off until these are set for the deploy
     // (docs/SITES.md "Buying"): SELLING ("on"), BUILDBASE_SERVER_URL,
     // CHECKOUT_HOSTS (the hosts Buildbase's checkout links use) and the
-    // secret BUILDBASE_API_TOKEN. Unset, every buy page says it isn't
-    // taking orders and Buildbase is never asked.
+    // secret BUILDBASE_API_TOKEN, all in the dashboard (kept on deploy by
+    // keep_vars above). Unset, every buy page says it isn't taking orders
+    // and Buildbase is never asked.
   },
   // The nightly page stats job (#460): yesterday's points into D1's daily
   // totals. Needs the secret CF_ANALYTICS_TOKEN (docs/SITES.md "Reading").

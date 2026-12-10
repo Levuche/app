@@ -363,11 +363,17 @@ id AND workspace_id AND status != 'deleted'`, so another workspace's
 DESC`: two flips in one millisecond keep their order.
 - The open owner decisions (seller of record, who the seller is) live in
   `src/lib/selling/decisions.ts` only; no fee numbers or prices in app code.
-- Staff pause of a page with `seller_ref` also pauses the seller in
-  Buildbase (`pause-seller.ts`, `marketplace.sellers.pause.create` with
+- Staff pause of a page also pauses its seller in Buildbase
+  (`pause-seller.ts`, `marketplace.sellers.pause.create` with
   `BUILDBASE_API_TOKEN`, which then needs admin rights for marketplace
   sellers); a 409 counts as already paused, and it never throws. Unpausing
   the page does not resume the seller.
+- Nothing writes `sites.seller_ref` when a creator starts selling: the app
+  finds the seller by workspace (#771). So the pause of a page in the
+  selling pilot with no `seller_ref` looks the seller up first
+  (`findSeller`, `marketplace.sellers.list`, paged, matched by
+  `subject.type === 'workspace'`), keeps it with `keepSellerRef` (only
+  while empty) and then pauses it. Pages outside the pilot never ask.
 
 - Publishing pins what went on sale (#192): `publish(..., policyIds,
 confirmationIds)` inserts `version_sales` rows for the selling checks'
