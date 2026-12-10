@@ -1445,6 +1445,16 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   (`sectionRuledSettings`: changing a Message card's channel alone checks
   the number already there). A new section whose link ui parses needs a
   `PLAYERS` entry or a rule in `sectionFieldProblem`.
+- A line under any setting (#755): `SettingNote` (`components/settings/setting-note.ts`)
+  is a context of `(path) => { text, tone } | null`, tone `note`, `warning`
+  or `problem`. `SectionSettings` provides it from its `settingNote` prop and
+  `SettingsFields` draws it under the field as `p[data-setting-note=tone]`,
+  led by "Check:" or "To fix:" for the last two, inside the field's
+  `[data-setting]` row. The editor's rules are `sectionSettingNote(path,
+{ frame })` in `src/lib/setting-notes.ts`: today, `space` on a page with
+  the profile beside the rest (tiles keep the page's space). Checks that
+  speak beside a setting, such as the text and button style contrast
+  checks, add their rule there rather than a control of their own.
 
 ### Pasting a link (#12)
 

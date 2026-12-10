@@ -286,6 +286,11 @@ unreadable takes it off, with a `note` in the answer. A new look clears
 both. A section can have its own colour (`highlightColor` in its look),
 which publishing checks on that section's tone.
 
+A section's look also takes `space` (`top` and `bottom`, 0 to 96 px), the
+space above and below it in place of the page's space between sections
+(#755). Only a one-column page uses it; on a page with the profile beside
+the rest, sections keep the page's space, and the editor says so under it.
+
 `read_link_card` (`src/lib/agent/site-tools.ts`) reads a link's page as the
 editor's link card does, through `linkCardDetails`
 (`src/lib/link-card-details.ts`, shared with `readLinkCard`): its title,

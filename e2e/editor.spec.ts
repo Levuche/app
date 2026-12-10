@@ -1838,6 +1838,43 @@ test('a creator saves a look as a style preset and reuses it (#730)', async ({
   await expect(previews.nth(1)).toHaveAttribute('data-tone', 'muted');
 });
 
+test('a section’s own space says why it isn’t used on a page with the profile beside the rest, and not on one column (#755)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Space');
+  await page.goto(`/sites/${id}/edit`);
+
+  const texts = page.locator('[data-editor-block="text-block"]');
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Add a section', exact: true })
+    .getByRole('button', {
+      name: 'Text Paragraphs and lists, with bold and links',
+    })
+    .click();
+  await expect(texts).toHaveCount(1);
+  const text = texts.first();
+  await text.getByRole('tab', { name: 'Style' }).click();
+  const note = text.locator('[data-setting="space"] [data-setting-note]');
+  await expect(note).toHaveAttribute('data-setting-note', 'note');
+  await expect(note).toContainText('Pick One column under Design');
+  await expectNoA11yViolations(page);
+
+  // On one column the space applies, so the note goes.
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await page.getByRole('radio', { name: /One column/ }).check();
+  await saved(page);
+  await page.getByRole('button', { name: 'Sections', exact: true }).click();
+  await text.getByRole('tab', { name: 'Style' }).click();
+  await expect(text.locator('[data-setting="space"]')).toBeVisible();
+  await expect(
+    text.locator('[data-setting="space"] [data-setting-note]')
+  ).toHaveCount(0);
+});
+
 test('a wide editor shows the page on phone, tablet and computer side by side, all kept up to date (#733)', async ({
   page,
   isMobile,

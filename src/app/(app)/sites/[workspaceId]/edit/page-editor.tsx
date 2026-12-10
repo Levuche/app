@@ -156,6 +156,7 @@ import {
   placesOn,
 } from './arrange-board';
 import { SectionSettings } from './section-settings';
+import { sectionSettingNote } from '@/lib/setting-notes';
 import { SideBySide, useSideBySideFits } from './side-by-side';
 import {
   copyPreset,
@@ -1885,6 +1886,9 @@ export function PageEditor({
                                       path,
                                       value
                                     )
+                                  }
+                                  settingNote={(path) =>
+                                    sectionSettingNote(path, { frame })
                                   }
                                   styleTop={
                                     takesPresets(block.type) ? (
