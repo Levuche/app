@@ -134,9 +134,13 @@ Your CSS stays inside your page: it never changes the editor, the
 Buildbase bar or another page. To keep your visitors safe, a few things
 are refused: pictures or fonts from other sites (`url()`, `@import`,
 `@font-face`), escapes like `\75`, nested rules, `position: fixed`, and
-anything aimed outside your page or section. When you leave the box, it
-lists what to change, line by line, and nothing of it shows until it's
-right. **Publish** waits for it too.
+anything aimed outside your page or section. As you type, the box lists
+everything to change, line by line: tap a line to select it in the box.
+
+What you type shows in the preview first. Tap **Apply** to keep it, or
+**Cancel** to go back to the style you had. A style with something left
+to change can't be applied, and nothing of it shows until it's right.
+**Publish** waits for it too.
 
 A page can hold 10,000 characters of custom style, a section 2,000.
 
