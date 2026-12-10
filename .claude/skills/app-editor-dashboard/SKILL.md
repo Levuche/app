@@ -1861,7 +1861,15 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   terms-stale only from its date; agreeing early on Home is kept, and a
   terms or fee change never makes a sale card stale (`cardCurrent` reads
   ten keys only: item, variant, price, amount, currency, type, and the
-  price mode, minimum, suggested amount and maximum, #357).
+  price mode, minimum, suggested amount and maximum, #357). The context
+  carries every one of those keys for each press through `pressedCard`
+  (`current.ts`): a copy that left out the pay what you want keys made
+  every pay what you want section read "price changed" on publish, and
+  Confirm new price could never clear it.
+- The editor reads the selling context once, when `/edit` loads. A section
+  added and put on sale after that has its item missing from the context,
+  so Update your page answers "Can't check selling right now"; its Try
+  again reloads `/edit`, which reads the context again.
 - Dev only, `SELLING_SKIP_AGREEMENTS=on` (`agreementsSkipped`,
   `src/lib/selling/switches.ts`) ticks the Seller terms, the account holder
   and the three policies in `loadSellingContext` and `loadStartSelling`, so
