@@ -5,6 +5,7 @@ import {
   finishClaim,
   type ShowcaseClaim,
 } from '@/lib/showcase-store';
+import { syncLeadShowcases } from '@/lib/lead-pages';
 import { database } from '@/lib/sites';
 
 /*
@@ -28,7 +29,14 @@ export async function claimPaid(claim: ShowcaseClaim) {
 export async function finishIfPaid(claim: ShowcaseClaim) {
   if (claim.status !== 'paying') return claim.status;
   if (!(await claimPaid(claim))) return null;
-  return finishClaim(await database(), claim);
+  const db = await database();
+  const done = await finishClaim(db, claim);
+  // The lead for this page shows Claimed at once (leads, phase 2, B7).
+  if (done === 'claimed')
+    await syncLeadShowcases(db).catch((error) =>
+      console.error('Could not mark the lead claimed', error)
+    );
+  return done;
 }
 
 /**

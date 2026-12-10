@@ -467,6 +467,27 @@ Open that lead and saves nothing. The status form offers only
 `[data-lead-problem=duplicate]`, `[data-status-form]`, `[data-lead-history]
 [data-event=<type>]`, `[data-lead-locked]`. e2e: `e2e/staff-leads.spec.ts`.
 
+Phase 2: the lead screen's **Page and showcase** card
+(`[id]/page-panel.tsx`, a server component of plain forms, so every
+step works without script): link a page by its address, unlink it, make
+the showcase (platform + account, or empty for the account to message
+first), record the check on every screen, and the share link (shown
+only on one lead, never in the list) with Make share link / Make a new
+link, or "The share link ended" when every link has ended. Actions in
+`actions.ts` (`linkLeadPage`, `makeLeadPageShowcase`, …) answer with a
+`done=` word from `DONE`. `syncLeadShowcases` runs when the list, a lead
+or the API is read, and after a claim (`claims.ts`), so Claimed and
+Expired appear on their own; history shows them as "Levuche, from the
+showcase". View `link-expired` lists open showcases whose links all
+ended. Since migration 0041 showcases and links don't end on their own
+(a link turned off or replaced is deleted), so "The share link ended"
+and `link-expired` only find links that ended before 0041, and Expired
+comes from a removal, which still ends a showcase. The showcases screen asks for "The creator's account" (any
+platform) and refuses a do-not-contact lead's page or account. Hooks:
+`[data-lead-page]`, `[data-lead-page-site]`, `[data-page-missing]`,
+`[data-lead-showcase]`, `[data-lead-test]`, `[data-lead-link]`,
+`[data-share-link]`, `[data-link-expired]`, `[data-lead-claimed]`.
+
 ## Your pages (`/`, `src/app/(app)/page.tsx`)
 
 Before anything else (after `finishPaidClaims`): a showcase claim waiting

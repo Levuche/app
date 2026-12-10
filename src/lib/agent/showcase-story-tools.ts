@@ -575,7 +575,11 @@ export const makeShowcaseStory = defineMcpTool<never, AgentContext>({
           `A page for ${brand}, made on Levuche as an example from public information.`
       ),
       brand_name: brand,
-      brand_url: showcaseProfile(showcase.account),
+      // A showcase for an email address has no profile page (phase 2 of
+      // the leads plan): the live page stands in for it.
+      brand_url: showcaseProfile(showcase.account).startsWith('https://')
+        ? showcaseProfile(showcase.account)
+        : liveUrl,
       relationship: String(given.relationship ?? 'demo-public-info'),
       live_url: liveUrl,
       tools_used: ['Levuche'],

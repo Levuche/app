@@ -65,6 +65,8 @@ const MAKE_REFUSALS = new Set([
   'published',
   'removed-before',
   'not-changed',
+  'do-not-contact',
+  'other-lead',
 ]);
 
 const DONE: Record<string, string> = {
@@ -79,7 +81,12 @@ const DONE: Record<string, string> = {
     'That address can’t be used: use 3 to 30 lowercase letters and numbers with single hyphens, and not a name Levuche keeps.',
   'not-made':
     'Buildbase didn’t make the new page: your account may be at its page limit, or a page already has that name. Try again in a moment.',
-  'no-account': 'Type the Instagram account as @name or its profile link.',
+  'no-account':
+    'Type the creator’s account as its profile link (Instagram, TikTok, YouTube, X, Threads, LinkedIn, Facebook, a website or an email), or an Instagram @name.',
+  'do-not-contact':
+    'Not made: this creator is a lead marked Do not contact, so no showcase is made for them.',
+  'other-lead':
+    'Not made: that page is a lead’s, and the account belongs to another lead. Check the Leads screen.',
   published:
     'That page has been published, so it is public already and can’t be a showcase. Make a new page for the creator instead.',
   'removed-before':
@@ -283,7 +290,7 @@ export default async function ShowcasesPage({ searchParams }: Props) {
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="showcase-account" className="font-semibold">
-              The creator’s Instagram account
+              The creator’s account
             </label>
             <input
               id="showcase-account"
@@ -291,7 +298,7 @@ export default async function ShowcasesPage({ searchParams }: Props) {
               defaultValue={typedAccount}
               required
               autoComplete="off"
-              placeholder="@name"
+              placeholder="Profile link or Instagram @name"
               className={field}
             />
           </div>
@@ -400,7 +407,7 @@ export default async function ShowcasesPage({ searchParams }: Props) {
         </h2>
         <TableSearch
           query={query}
-          label="Search by address, Instagram account or person"
+          label="Search by address, account or person"
           placeholder="maya.makes"
         />
         <TableFilters

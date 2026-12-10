@@ -112,6 +112,9 @@ test('G1: someone not on the team gets nothing from any lead tool', async () => 
     set_lead_status: { lead_id: 'x', status: 'qualified' },
     list_leads: {},
     start_research_batch: { brief: 'Anything at all' },
+    link_lead_site: { lead_id: 'x', site_id: 'x' },
+    get_lead_page: { lead_id: 'x' },
+    record_showcase_test: { lead_id: 'x', notes: 'x' },
   };
   for (const tool of leadTools) {
     assert.ok(tool.name in inputs, tool.name);

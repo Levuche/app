@@ -5,11 +5,14 @@
 // followers, source, isPrimary, hasLinkPage, canMessage }] } saves a lead;
 // 409 with the lead's id when an account is already one's (A3).
 import { answer, bodyOf, refusal, staffRequest } from '@/lib/lead-api';
+import { syncLeadShowcases } from '@/lib/lead-pages';
 import {
   createLead,
+  LEAD_VIEWS,
   listLeads,
   type AccountInput,
   type LeadFilter,
+  type LeadView,
 } from '@/lib/lead-store';
 import { isLeadPlatform, isLeadStatus } from '@/lib/leads';
 
@@ -30,18 +33,15 @@ export async function GET(request: Request) {
     language: params.get('language'),
     createdDays: Number(params.get('created')) || null,
     researchBatchId: params.get('batch'),
-    view:
-      view === 'ready-not-messaged' ||
-      view === 'messaged-7-days' ||
-      view === 'look-again'
-        ? view
-        : null,
+    view: view && view in LEAD_VIEWS ? (view as LeadView) : null,
     sort:
       sort === 'updated' || sort === 'followers' || sort === 'name'
         ? sort
         : 'created',
   };
   const page = Number.parseInt(params.get('page') ?? '1', 10) || 1;
+  // Claimed and expired come from the showcase itself (plan B7, B8).
+  await syncLeadShowcases(asked.db);
   return answer(await listLeads(asked.db, filter, page, 50));
 }
 

@@ -6,7 +6,14 @@ import { siteIdByHandle } from '@/lib/selling/switches';
 import { siteStore } from '@/lib/db';
 import { siteStart } from '@/lib/example-start';
 import { handleProblem } from '@/lib/handle';
-import { readShowcaseFor } from '@/lib/showcase';
+import {
+  doNotContactFor,
+  leadOfSite,
+  leadShareLink,
+  makeLeadShowcase,
+  tooManyLinks,
+} from '@/lib/lead-pages';
+import { parseShowcaseKey, readShowcaseFor } from '@/lib/showcase';
 import { bb } from '@/lib/buildbase';
 import {
   endShowcase,
@@ -83,7 +90,30 @@ export async function make(form: FormData) {
   if (!confirmed(form, handle)) refuse('not-confirmed');
   const db = await database();
   const found = await siteIdByHandle(db, handle);
+  // Never for a lead marked do not contact, by its page or its account
+  // (leads, phase 2, B9).
+  if (await doNotContactFor(db, { siteId: found, account }))
+    refuse('do-not-contact');
   const siteId = found ?? (await newPageFor(handle, refuse));
+  // A page linked to a lead goes in the lead's history too.
+  const lead = found ? await leadOfSite(db, found) : null;
+  if (lead) {
+    const made = await makeLeadShowcase(db, lead.id, account, {
+      userId: user.id,
+      via: 'person',
+    });
+    if (!made.ok)
+      refuse(
+        made.kind === 'not-made'
+          ? made.why
+          : made.kind === 'other-lead'
+            ? 'other-lead'
+            : made.kind === 'locked'
+              ? 'do-not-contact'
+              : 'not-changed'
+      );
+    done('made');
+  }
   const result = await makeShowcase(db, { siteId, account, by: user.id });
   if (result !== 'made') refuse(result);
   done(found ? 'made' : 'made-new');
@@ -171,7 +201,40 @@ export async function share(_previous: Shared | null, form: FormData) {
     return {
       error: 'No link made: type the page’s address exactly to confirm.',
     } satisfies Shared;
-  const made = await shareShowcase(await database(), siteId, user.id);
+  const db = await database();
+  const showcase = await db
+    .prepare('SELECT showcase_for AS key FROM sites WHERE id = ?1')
+    .bind(siteId)
+    .first<{ key: string | null }>();
+  if (
+    await doNotContactFor(db, {
+      siteId,
+      account: parseShowcaseKey(showcase?.key ?? null),
+    })
+  )
+    return {
+      error: 'No link made: this creator is a lead marked Do not contact.',
+    } satisfies Shared;
+  // A lead's page: the link goes in its history, with its limit (C8).
+  const lead = await leadOfSite(db, siteId);
+  let made: Awaited<ReturnType<typeof shareShowcase>> = null;
+  if (lead) {
+    const result = await leadShareLink(
+      db,
+      lead.id,
+      { userId: user.id, via: 'person' },
+      { fresh: true }
+    );
+    if (!result.ok && result.kind === 'too-many-links')
+      return {
+        error: 'No link made: too many links made lately. Wait a few minutes.',
+      } satisfies Shared;
+    made = result.ok ? result.link : null;
+  } else if (await tooManyLinks(db, user.id))
+    return {
+      error: 'No link made: too many links made lately. Wait a few minutes.',
+    } satisfies Shared;
+  else made = await shareShowcase(db, siteId, user.id);
   if (!made)
     return {
       error:

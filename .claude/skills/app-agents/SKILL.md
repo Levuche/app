@@ -63,6 +63,18 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
 'agent'` with the client id; an agent is refused the statuses only a
   person sets (`PERSON_ONLY` in `leads.ts`: messaged, replied, declined,
   do_not_contact), so it can never mark a creator as messaged.
+  Phase 2 adds `link_lead_site`, `get_lead_page` and
+  `record_showcase_test` (team only, in `leadTools`), and `lead_id` on
+  `make_showcase` and `share_showcase_link`. `create_site` has no
+  `lead_id` (it is a held action that may wait for a confirm): link the
+  page after it with `link_lead_site`. A page linked to a lead always
+  goes through `src/lib/lead-pages.ts` (`makeLeadShowcase`,
+  `leadShareLink`), so the lead's history notes it; otherwise
+  `doNotContactFor` refuses a page or account of a do_not_contact lead
+  (B9). `make_showcase` takes `account` + `platform` (any lead platform,
+  `readShowcaseFor`); `instagram` stays as an older alias. New share
+  links: at most `LINKS_PER_TEN_MINUTES` (10) per team member
+  (`tooManyLinks`), counted in `showcase_links.made_by`.
   levuche.com's showcase stories (`showcase-story-tools.ts`, the
   `showcases` collection) are a narrower group again: `isShowcasePublisher`
   (team, AND `SHOWCASE_PUBLISHERS` when set; unset means the whole
