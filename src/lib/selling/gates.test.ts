@@ -108,6 +108,7 @@ test('page lines name no section; section lines name theirs', () => {
         'holder-missing',
         'terms-stale',
         'policies-missing',
+        'seller-contact-missing',
       ].includes(code)
     )
       assert.deepEqual([gate.blockId, gate.section], [null, null], code);

@@ -200,6 +200,8 @@ export interface SellingContext {
   items: Readonly<Record<string, LiveItem | null>>;
   /** The policies a selling page needs, linked or written and published. */
   policies: { terms: boolean; refund: boolean; privacy: boolean };
+  /** The draft has an email buyers can write to (readSellerContact). */
+  contact: boolean;
   packs: PacksOwned;
   /** Prices in words for the fix buttons, when the caller knows them. */
   prices?: { page?: string | null; packs?: Partial<Record<string, string>> };
@@ -356,6 +358,7 @@ export function sellingGates(
     if (!context.terms.current) page('terms-stale');
     const { terms, refund, privacy } = context.policies;
     if (!terms || !refund || !privacy) page('policies-missing');
+    if (!context.contact) page('seller-contact-missing');
     for (const section of selling) {
       const answer = checkSection(section, context);
       if (answer === 'cant-check') return { state: 'cant-check' };
@@ -484,6 +487,9 @@ export function gateLine(
       return to(paths.startSelling, words.fix?.() ?? '');
     case 'policies-missing':
       return to(paths.policies, words.fix?.() ?? '');
+    case 'seller-contact-missing':
+      // Set in Settings > Selling, beside the seller's payments.
+      return to(paths.sellingSettings, words.fix?.() ?? '');
     case 'product-empty':
       // The product is made in Settings > Selling (SellerItems).
       return to(paths.sellingSettings, words.fix?.() ?? '');

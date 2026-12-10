@@ -246,6 +246,7 @@ before(async () => {
       terms: 'https://example.com/terms',
       refund: 'https://example.com/refund',
       privacy: 'https://example.com/privacy',
+      contact: { email: 'seller@example.com' },
     })
   );
   await setKillSwitch(db, true, 'staff');
@@ -373,12 +374,28 @@ const TURN_ON: Record<
     await store().setLegal(siteId, {
       terms: 'https://example.com/terms',
       privacy: 'https://example.com/privacy',
+      contact: { email: 'seller@example.com' },
     });
     return () =>
       store().setLegal(siteId, {
         terms: 'https://example.com/terms',
         refund: 'https://example.com/refund',
         privacy: 'https://example.com/privacy',
+        contact: { email: 'seller@example.com' },
+      });
+  },
+  'seller-contact-missing': async () => {
+    await store().setLegal(siteId, {
+      terms: 'https://example.com/terms',
+      refund: 'https://example.com/refund',
+      privacy: 'https://example.com/privacy',
+    });
+    return () =>
+      store().setLegal(siteId, {
+        terms: 'https://example.com/terms',
+        refund: 'https://example.com/refund',
+        privacy: 'https://example.com/privacy',
+        contact: { email: 'seller@example.com' },
       });
   },
   'sell-kind': async () => {

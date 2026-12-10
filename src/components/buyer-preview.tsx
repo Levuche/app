@@ -11,6 +11,8 @@ import { BuyView } from '@/components/buy-view';
 import { CreatorPage } from '@/components/creator-page';
 import { pageBlocks } from '@/components/page-blocks';
 import type { Block } from '@/lib/db';
+import type { SellerContact } from '@/lib/seller-contact';
+import { OrderContact } from '@/components/seller-contact-lines';
 import type { FeeSplit } from '@/lib/selling/fees';
 import type { PreviewPolicyKind } from '@/lib/selling/buyer-preview';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
@@ -66,6 +68,7 @@ export function BuyerPreview({
   amount,
   buyAmount,
   seller,
+  contact,
   refundText,
   policies,
   liveHref,
@@ -84,6 +87,8 @@ export function BuyerPreview({
   /** Pay what you want: the buy page's amount box, shown disabled. */
   buyAmount?: BuyAmount;
   seller: string;
+  /** How buyers reach the seller, from the draft (readSellerContact). */
+  contact?: SellerContact | null;
   refundText: string;
   policies: Partial<Record<PreviewPolicyKind, string>>;
   /** The live page's address, for Back to the page. */
@@ -123,6 +128,7 @@ export function BuyerPreview({
               price={price}
               amount={buyAmount}
               seller={seller}
+              contact={contact}
               refundText={refundText}
               termsHref={policies.terms}
               refundHref={policies.refund}
@@ -157,13 +163,18 @@ export function BuyerPreview({
                   id: 'order',
                   kind: 'band',
                   children: (
-                    <OrderSummary
-                      title={product}
-                      price={price}
-                      seller={seller}
-                      headingAs="h2"
-                      backHref={liveHref}
-                    />
+                    <div className="flex flex-col gap-5">
+                      <OrderSummary
+                        title={product}
+                        price={price}
+                        seller={seller}
+                        headingAs="h2"
+                        backHref={liveHref}
+                      />
+                      {contact ? (
+                        <OrderContact seller={seller} contact={contact} />
+                      ) : null}
+                    </div>
                   ),
                 },
               ]}

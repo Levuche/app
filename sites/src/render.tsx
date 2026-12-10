@@ -30,6 +30,7 @@ import { BuyView } from '../../src/components/buy-view';
 import { OrderView } from '../../src/components/order-view';
 import { formatPrice } from '../../src/lib/billing';
 import { legalLinks } from '../../src/lib/legal';
+import { readSellerContact } from '../../src/lib/seller-contact';
 import { isSafeHref } from '@levuche/ui';
 import { SharePicture } from '../../src/components/share-picture';
 import {
@@ -661,6 +662,7 @@ export const render: Renderer = {
           price={view.price ? formatPrice(view.price) : null}
           amount={view.amount}
           seller={view.seller}
+          contact={readSellerContact(snapshot.legal)}
           refundText={view.refundText}
           termsHref={policyHref('terms')}
           refundHref={policyHref('refund')}
@@ -725,6 +727,7 @@ export const render: Renderer = {
           orderPath={new URL(url).pathname.replace(/\/(file|invoice)$/, '')}
           consent={consent}
           fileNote={fileNote}
+          contact={snapshot ? readSellerContact(snapshot.legal) : null}
           home={site ? `${site.base}/` : undefined}
           theme={snapshot ? designTheme(design) : undefined}
           footer={

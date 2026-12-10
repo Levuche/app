@@ -59,6 +59,7 @@ export function clear(): SellingContext {
       },
     },
     policies: { terms: true, refund: true, privacy: true },
+    contact: true,
     packs: { known: true, owned: [] },
   };
 }
@@ -113,6 +114,10 @@ export const ONLY: Record<
   },
   'policies-missing': (context) => {
     context.policies = { terms: true, refund: false, privacy: true };
+    return draftOf(sellingBlock());
+  },
+  'seller-contact-missing': (context) => {
+    context.contact = false;
     return draftOf(sellingBlock());
   },
   'sell-kind': () =>

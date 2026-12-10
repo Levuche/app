@@ -7,7 +7,9 @@ import {
 } from '@levuche/ui';
 import type { ReactNode } from 'react';
 import { CreatorPage } from '@/components/creator-page';
+import { OrderContact } from '@/components/seller-contact-lines';
 import { formatPrice } from '@/lib/billing';
+import type { SellerContact } from '@/lib/seller-contact';
 import {
   type FileNote,
   type OrderLink,
@@ -87,7 +89,8 @@ function Said({
  * look: @levuche/ui's OrderSummary for one guest order read by its token,
  * with a download for each file the order gives now. No script: while
  * the payment is confirming, the Worker's Refresh header reloads it.
- * Refunds and disputes are said in place of thanks. With no order (a
+ * Refunds and disputes are said in place of thanks. Under the order, a
+ * way to write to the seller, when the page has their contact. With no order (a
  * wrong link), or one never paid, it says so plainly.
  */
 export function OrderView({
@@ -96,6 +99,7 @@ export function OrderView({
   orderPath,
   consent = false,
   fileNote,
+  contact,
   home,
   theme,
   footer,
@@ -109,6 +113,8 @@ export function OrderView({
   consent?: boolean;
   /** A download that wasn't given, said above the order (#357). */
   fileNote?: FileNote;
+  /** How buyers reach the seller (readSellerContact), from the page. */
+  contact?: SellerContact | null;
   /** The creator's page, for Back to the page; none on the neutral page. */
   home?: string;
   theme?: SiteTheme;
@@ -198,6 +204,13 @@ export function OrderView({
           >
             {WORDS.invoice}
           </a>
+        ) : null}
+        {contact ? (
+          <OrderContact
+            seller={order.seller}
+            contact={contact}
+            orderNumber={shortNumber(order.id)}
+          />
         ) : null}
       </div>
     );

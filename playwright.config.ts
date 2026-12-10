@@ -109,6 +109,9 @@ export default defineConfig({
             // Buying on /buy (#190), against the stand-in Buildbase server
             // with e2e/e2e.env's made-up org key; items read fresh each time.
             '--var SELLING:on --var BUILDBASE_SERVER_URL:http://localhost:3101',
+            // Where the buyer is: EU and UK buyers can't buy, and the
+            // machine's own country could be either.
+            '--var TEST_BUYER_COUNTRY:US',
             '--var BUILDBASE_API_TOKEN:000000000000000000000e2e:e2e-not-a-key',
             '--var CHECKOUT_HOSTS:localhost --var BUY_ITEM_CACHE_SECONDS:0',
           ].join(' '),

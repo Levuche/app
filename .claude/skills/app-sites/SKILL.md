@@ -298,7 +298,21 @@ held by `form-action`.
   at the pressed price id, amount, currency and type (and for pay what
   you want the same least, suggested amount and most, `cardCurrent`);
   anything else is not on sale, never a checkout at another price. Then sold out, then the
-  item's buyer countries against `request.cf.country`.
+  buyer's country: `buyerCountryOf(request.cf.country)` (unknown, `XX` or
+  `T1` reads as null), refused as not sold here when it's null or in
+  `BLOCKED_BUYER_COUNTRIES` (`src/lib/selling/buyer-countries.ts`: the EU's
+  27 and the UK, for every page and item; add a code there to keep out
+  another country), then the item's own buyer countries. The checkout
+  always sends `buyerCountry`. Tests give the country with `cf.country`
+  (serve.test's `buyer()`); e2e sets `TEST_BUYER_COUNTRY`, read only on
+  localhost and never set on a deployed Worker.
+- The seller's contact details (`legal.contact` in the live snapshot, read
+  by `readSellerContact`, `src/lib/seller-contact.ts`) show under the summary
+  ("Questions? Write to … at", a `mailto:` link, the address) and on the
+  order page ("Write to …" with the order as the subject). The creator sets
+  them in Settings > Selling (`saveSellerContact`, `sell`), and a selling
+  page can't publish without an email (`seller-contact-missing`). The
+  email is held to characters that can't change the `mailto:` link.
 - Missing `BUILDBASE_API_TOKEN` or `CHECKOUT_HOSTS`, or selling closed:
   not taking orders, and Buildbase is never asked.
 - The press: a same-origin POST (else 403), a form of at most 4 KB, name
