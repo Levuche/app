@@ -171,3 +171,87 @@ test('A3, A7, G5: the API answers 409, 422, and refuses another site’s post', 
   });
   expect(removed.status()).toBe(200);
 });
+
+test('C1, C4 to C7, B9: a lead’s page, its showcase for TikTok, the check and the share link', async ({
+  page,
+}) => {
+  const handle = unique();
+  const address = `e2e-l${Date.now().toString(36)}`;
+  await signInAs(page, STAFF);
+  const made = await page.request.post(`${APP}/api/staff/leads`, {
+    data: {
+      displayName: 'Page Creator',
+      accounts: [{ link: `https://www.tiktok.com/@${handle}` }],
+    },
+  });
+  expect(made.status()).toBe(201);
+  const { id } = await made.json();
+  // A page for them, made the usual way.
+  await page.goto(`${APP}/new`);
+  await page.getByLabel('Page name').fill('Page Creator');
+  await page.getByLabel('Address').fill(address);
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+
+  await page.goto(`${APP}/staff/leads/${id}`);
+  const panel = page.locator('[data-lead-page]');
+  await panel.getByLabel('The page’s address').fill(`${address}.levuche.page`);
+  await panel.getByRole('button', { name: 'Link page' }).click();
+  await expect(page.getByRole('status')).toHaveText('Page linked.');
+  await expect(page.locator('[data-lead-page-site]')).toContainText(address);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+  // Empty account: the showcase is for the lead's TikTok.
+  await panel.getByRole('button', { name: 'Make showcase' }).click();
+  await expect(page.getByRole('status')).toHaveText('Showcase made.');
+  await expect(page.locator('[data-lead-showcase]')).toContainText(
+    `@${handle} on TikTok`
+  );
+  await page
+    .locator('[data-lead-test]')
+    .getByLabel(/What you saw/)
+    .fill('Email card hidden');
+  await page.getByRole('button', { name: 'Record the check' }).click();
+  await expect(page.locator('[data-lead-test]')).toContainText(
+    'Email card hidden'
+  );
+  await page.getByRole('button', { name: 'Make share link' }).click();
+  await expect(page.getByRole('status')).toHaveText('Share link made.');
+  const link = await page.locator('[data-share-link]').inputValue();
+  expect(link).toMatch(/\/showcase\/[0-9a-z]{64}$/);
+  // The token is never in the history.
+  await expect(page.locator('[data-lead-history]')).not.toContainText(
+    link.split('/').pop()!
+  );
+  await expect(
+    page.locator('[data-lead-history] [data-event="share_link_made"]')
+  ).toHaveCount(1);
+  await expectNoA11yViolations(page);
+
+  // The API gives the same working link, and a fresh one on asking.
+  const kept = await page.request.post(
+    `${APP}/api/staff/leads/${id}/share-links`,
+    { data: {} }
+  );
+  expect((await kept.json()).link).toBe(link);
+  const fresh = await page.request.post(
+    `${APP}/api/staff/leads/${id}/share-links`,
+    { data: { fresh: true } }
+  );
+  expect((await fresh.json()).madeNow).toBe(true);
+
+  // Do not contact: nothing more is made for them.
+  const quiet = await page.request.post(`${APP}/api/staff/leads/${id}/status`, {
+    data: { status: 'do_not_contact', reason: 'Asked not to be contacted' },
+  });
+  expect(quiet.status()).toBe(200);
+  const refused = await page.request.post(
+    `${APP}/api/staff/leads/${id}/share-links`,
+    { data: { fresh: true } }
+  );
+  expect(refused.status()).toBe(423);
+  await page.goto(`${APP}/staff/leads/${id}`);
+  await expect(
+    page.locator('[data-lead-page]').getByRole('button')
+  ).toHaveCount(0);
+});

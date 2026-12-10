@@ -14,7 +14,16 @@ import {
   type ChangeLead,
   type LeadMatch,
 } from '@/lib/lead-store';
-import type { LeadActor } from '@/lib/leads';
+import {
+  leadShareLink,
+  linkLeadSite,
+  makeLeadShowcase,
+  recordShowcaseTest,
+  siteIdOfHandle,
+  unlinkLeadSite,
+} from '@/lib/lead-pages';
+import { isLeadPlatform, type LeadActor } from '@/lib/leads';
+import { readShowcaseFor } from '@/lib/showcase';
 import { database } from '@/lib/sites';
 import { isStaffAdmin } from '@/lib/staff';
 import { requireStaff } from '@/lib/staff-session';
@@ -272,4 +281,76 @@ export async function newBatch(
     };
   revalidatePath('/staff/leads');
   redirect(`/staff/leads/new?batch=${result.id}`);
+}
+
+// Phase 2: the lead's page, its showcase and its share link. Each answers
+// with a word for the lead screen (DONE there); a refusal changes nothing.
+
+/** Links a page to the lead, by its levuche.page address. */
+export async function linkLeadPage(form: FormData) {
+  const actor = await teamMember();
+  const id = text(form, 'id');
+  const db = await database();
+  const siteId = await siteIdOfHandle(db, text(form, 'address'));
+  if (!siteId) return back(id, 'no-site');
+  const result = await linkLeadSite(db, id, siteId, actor);
+  back(
+    id,
+    result.ok ? (result.changed ? 'page-linked' : 'unchanged') : result.kind
+  );
+}
+
+/** Takes the page off the lead; the page stays as it is. */
+export async function unlinkLeadPage(form: FormData) {
+  const actor = await teamMember();
+  const id = text(form, 'id');
+  const result = await unlinkLeadSite(await database(), id, actor);
+  back(id, result.ok ? 'page-unlinked' : result.kind);
+}
+
+/** Makes the lead's page a showcase, for the account typed or its primary. */
+export async function makeLeadPageShowcase(form: FormData) {
+  const actor = await teamMember();
+  const id = text(form, 'id');
+  const typed = text(form, 'account').trim();
+  const platform = text(form, 'platform');
+  const account = typed
+    ? readShowcaseFor(typed, isLeadPlatform(platform) ? platform : undefined)
+    : null;
+  if (typed && !account) return back(id, 'no-account');
+  const result = await makeLeadShowcase(await database(), id, account, actor);
+  back(
+    id,
+    result.ok
+      ? 'showcase-made'
+      : result.kind === 'not-made'
+        ? result.why
+        : result.kind
+  );
+}
+
+/** Records the check on a phone, a tablet and a computer. */
+export async function recordLeadShowcaseTest(form: FormData) {
+  const actor = await teamMember();
+  const id = text(form, 'id');
+  const result = await recordShowcaseTest(
+    await database(),
+    id,
+    text(form, 'notes'),
+    actor
+  );
+  back(id, result.ok ? 'tested' : result.kind);
+}
+
+/** Makes a share link (a new one even when one works, with `fresh`). */
+export async function makeLeadShareLink(form: FormData) {
+  const actor = await teamMember();
+  const id = text(form, 'id');
+  const result = await leadShareLink(await database(), id, actor, {
+    fresh: form.get('fresh') === '1',
+  });
+  back(
+    id,
+    result.ok ? (result.madeNow ? 'link-made' : 'link-kept') : result.kind
+  );
 }

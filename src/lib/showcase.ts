@@ -17,6 +17,14 @@
  * Plain functions with no Next.js or database, so they're tested alone;
  * the database side is showcase-store.ts.
  */
+import {
+  accountUrl,
+  isLeadPlatform,
+  LEAD_PLATFORMS,
+  parseAccount,
+  PLATFORM_NAMES,
+  type LeadPlatform,
+} from './leads.ts';
 /**
  * How long one share link works (owner, 10 Dec 2026: creators don't always
  * look the same day). Never past the showcase's own end: a link made late
@@ -47,9 +55,14 @@ export const SHOWCASE_DAYS = 30;
  */
 export const FOREVER = '9999-12-31T23:59:59.999Z';
 
-/** The platforms a showcase can be made for. Instagram first. */
-export const SHOWCASE_PLATFORMS = ['instagram'] as const;
-export type ShowcasePlatform = (typeof SHOWCASE_PLATFORMS)[number];
+/**
+ * The platforms a showcase can be made for: every platform the lead
+ * dashboard knows (owner, 10 Dec 2026: Levuche reaches creators on every
+ * platform, not only Instagram). Accounts are read the same way as a
+ * lead's, by leads.ts, so a showcase and its lead name one account alike.
+ */
+export const SHOWCASE_PLATFORMS = LEAD_PLATFORMS;
+export type ShowcasePlatform = LeadPlatform;
 
 /** The account a showcase was made for: a platform and a public handle. */
 export interface ShowcaseFor {
@@ -57,56 +70,92 @@ export interface ShowcaseFor {
   handle: string;
 }
 
-const PLATFORM_NAMES: Record<ShowcasePlatform, string> = {
-  instagram: 'Instagram',
-};
-
 /**
  * An Instagram username: 1 to 30 letters, digits, dots and underscores,
  * not starting or ending with a dot, and no two dots together.
  */
 const INSTAGRAM_HANDLE = /^(?!\.)(?!.*\.\.)(?!.*\.$)[a-z0-9._]{1,30}$/;
 
+/** sites.showcase_for holds 3 to 80 characters (migration 0026). */
+const KEY_MAX = 80;
+
 /**
- * The handle typed on the staff screen, as `@name`, `name` or a profile
- * link (instagram.com/name), in lower case; null when it isn't one.
+ * The account typed on the staff screen or by an agent: `@name`, `name`
+ * or a profile link, in lower case; null when it isn't one. A bare handle
+ * is on `platform` (Instagram unless another is given); a link says its
+ * own platform, and one that isn't on `platform`, when it is given, is
+ * refused. A website is its https:// address and an email its address.
  */
 export function readShowcaseFor(
   typed: unknown,
-  platform: ShowcasePlatform = 'instagram'
+  platform?: ShowcasePlatform | null
 ): ShowcaseFor | null {
   if (typeof typed !== 'string') return null;
-  let value = typed.trim().toLowerCase();
-  const link =
-    /^(?:https?:\/\/)?(?:www\.)?instagram\.com\/([^/?#]+)\/?(?:[?#].*)?$/.exec(
-      value
-    );
-  if (link) value = link[1];
-  value = value.replace(/^@/, '');
-  return INSTAGRAM_HANDLE.test(value) ? { platform, handle: value } : null;
+  const text = typed.trim();
+  // A link has a scheme or a path, and an email an @ inside it; anything
+  // else (maya.makes too) is a handle, so a website is pasted as https://.
+  const bare =
+    !/^[a-z][a-z0-9+.-]*:/i.test(text) &&
+    !text.includes('/') &&
+    !text.includes('@', 1);
+  const on = platform ?? (bare ? 'instagram' : null);
+  // A bare handle goes in with its @, so maya.makes isn't read as an address.
+  const read = parseAccount(
+    bare && on !== 'email' && on !== 'website'
+      ? `@${text.replace(/^@/, '')}`
+      : text,
+    on
+  );
+  if (!read.ok) return null;
+  const account = read.account;
+  if (
+    account.platform === 'instagram' &&
+    !INSTAGRAM_HANDLE.test(account.handle)
+  )
+    return null;
+  if (showcaseKey(account).length > KEY_MAX) return null;
+  return { platform: account.platform, handle: account.handle };
 }
 
 /** As stored in sites.showcase_for: '<platform>:<handle>'. */
 export const showcaseKey = ({ platform, handle }: ShowcaseFor) =>
   `${platform}:${handle}`;
 
-/** sites.showcase_for read back; null for an ordinary page. */
+/**
+ * sites.showcase_for read back; null for an ordinary page. What was stored
+ * was read by readShowcaseFor, so it is taken as it is, once its platform
+ * is known and the handle has no spaces (and is a real Instagram name).
+ */
 export function parseShowcaseKey(key: string | null): ShowcaseFor | null {
-  if (!key) return null;
+  if (!key || key.length > KEY_MAX) return null;
   const at = key.indexOf(':');
+  if (at < 1) return null;
   const platform = key.slice(0, at);
-  if (!(SHOWCASE_PLATFORMS as readonly string[]).includes(platform))
-    return null;
-  return readShowcaseFor(key.slice(at + 1), platform as ShowcasePlatform);
+  const handle = key.slice(at + 1);
+  if (!isLeadPlatform(platform) || !handle || /\s/.test(handle)) return null;
+  if (platform === 'instagram' && !INSTAGRAM_HANDLE.test(handle)) return null;
+  return { platform, handle };
 }
 
-/** "@maya on Instagram", for the banner and the staff screen. */
-export const showcaseName = ({ platform, handle }: ShowcaseFor) =>
-  `@${handle} on ${PLATFORM_NAMES[platform]}`;
+/** The handle as people write it on its platform. */
+function shownHandle({ platform, handle }: ShowcaseFor): string {
+  if (platform === 'website' || platform === 'email') return handle;
+  if (platform === 'linkedin') return handle.replace(/^(in|company)\//, '');
+  if (platform === 'facebook' && handle.startsWith('id:'))
+    return `profile ${handle.slice(3)}`;
+  if (platform === 'youtube' && handle.includes('/')) return handle;
+  return `@${handle}`;
+}
+
+/** "@maya on Instagram", "maya.example.com", for the banner and screens. */
+export const showcaseName = (account: ShowcaseFor) =>
+  account.platform === 'website' || account.platform === 'email'
+    ? shownHandle(account)
+    : `${shownHandle(account)} on ${PLATFORM_NAMES[account.platform]}`;
 
 /** The account's public profile, linked from the staff screen. */
-export const showcaseProfile = ({ handle }: ShowcaseFor) =>
-  `https://www.instagram.com/${handle}/`;
+export const showcaseProfile = ({ platform, handle }: ShowcaseFor) =>
+  accountUrl(platform, handle);
 
 /**
  * Sections a showcase never shows, because each would speak or collect for

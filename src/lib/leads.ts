@@ -149,7 +149,8 @@ const MOVES: Record<LeadStatus, LeadStatus[]> = {
 export interface LeadActor {
   /** The Buildbase user id of the team member (an agent acts for one). */
   userId: string;
-  via: 'person' | 'agent';
+  /** system: Levuche itself, setting claimed and expired from a showcase. */
+  via: 'person' | 'agent' | 'system';
   /** The AI client's id, when via is agent. */
   clientId?: string | null;
   /** A staff admin (isStaffAdmin): the only one who can lift do_not_contact. */
@@ -317,6 +318,10 @@ function urlOf(platform: LeadPlatform, handle: string, raw?: string): string {
       return `mailto:${handle}`;
   }
 }
+
+/** An account's public address from its stored handle (showcases use it). */
+export const accountUrl = (platform: LeadPlatform, handle: string) =>
+  urlOf(platform, handle);
 
 const bad = (problem: string): ParseAccount => ({ ok: false, problem });
 

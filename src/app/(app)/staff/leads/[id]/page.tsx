@@ -13,6 +13,7 @@ import {
 } from '@/components/data-table';
 import { LocalTime } from '@/components/local-time';
 import { buttonClasses } from '@/lib/button';
+import { leadPage, leadTest, syncLeadShowcases } from '@/lib/lead-pages';
 import { getLead, type LeadEvent } from '@/lib/lead-store';
 import {
   allowedMoves,
@@ -21,6 +22,7 @@ import {
   shortCount,
   STATUS_NAMES,
 } from '@/lib/leads';
+import { showcaseName } from '@/lib/showcase';
 import { database } from '@/lib/sites';
 import { isStaffAdmin } from '@/lib/staff';
 import { requireStaff } from '@/lib/staff-session';
@@ -32,6 +34,7 @@ import {
   StatusForm,
 } from '../lead-forms';
 import { StatusPill } from '../status-pill';
+import { PagePanel } from './page-panel';
 
 export const metadata: Metadata = { title: 'Lead' };
 
@@ -58,6 +61,29 @@ const DONE: Record<string, string> = {
   locked: 'This lead is marked Do not contact and can’t be changed.',
   limited: 'Too many changes this minute. Wait a minute and try again.',
   'not-found': 'That account is gone. Reload the page.',
+  'no-site': 'No Levuche page at that address.',
+  'page-linked': 'Page linked.',
+  'page-unlinked': 'Page unlinked. The page itself is as it was.',
+  'has-site': 'This lead has a page already. Unlink it first.',
+  taken: 'That page is linked to another lead. A page is for one lead only.',
+  'no-page':
+    'The page is missing, paused or deleted, so nothing was made for it.',
+  'no-account':
+    'Give the account the showcase is for, as a profile link or @name.',
+  'other-lead':
+    'That account belongs to another lead, so the showcase wasn’t made for it.',
+  'showcase-made': 'Showcase made.',
+  published:
+    'That page has been published, so it is public already and can’t be a showcase.',
+  'removed-before':
+    'That account asked for a page made for it to come down, so it can’t be a showcase again.',
+  tested: 'Check recorded.',
+  invalid: 'Keep the note under 2000 characters.',
+  'link-made': 'Share link made.',
+  'link-kept': 'A share link still works, so it was kept.',
+  'no-showcase':
+    'No link made: the page isn’t a showcase now, or it has ended or is paused.',
+  'too-many-links': 'Too many share links made lately. Wait a few minutes.',
 };
 
 const FIELD_NAMES: Record<string, string> = {
@@ -96,6 +122,16 @@ function what(event: LeadEvent): string {
       return `Removed ${value(event.fromValue)}`;
     case 'seen_again':
       return 'Found again by a research batch';
+    case 'site_linked':
+      return `Page linked: ${event.toValue ?? 'a page'}`;
+    case 'site_unlinked':
+      return 'Page unlinked';
+    case 'showcase_made':
+      return `Showcase made for ${event.toValue ?? 'an account'}`;
+    case 'showcase_tested':
+      return `Showcase checked${event.note ? `: ${event.note}` : ''}`;
+    case 'share_link_made':
+      return `Share link made${event.note ? `: ${event.note}` : ''}`;
   }
 }
 
@@ -109,9 +145,20 @@ export default async function LeadPage({ params, searchParams }: Props) {
   const user = await requireStaff();
   const { id } = await params;
   const done = (await searchParams).done;
-  const detail = await getLead(await database(), id);
+  const db = await database();
+  // Claimed and expired come from the showcase itself (plan B7, B8).
+  await syncLeadShowcases(db);
+  const detail = await getLead(db, id);
   if (!detail) notFound();
   const { lead, accounts, events } = detail;
+  const tested = await leadTest(db, id);
+  const page = tested ? await leadPage(db, tested, { withLink: true }) : null;
+  const primary = accounts[0]
+    ? showcaseName({
+        platform: accounts[0].platform,
+        handle: accounts[0].handle,
+      })
+    : null;
   const locked = lead.status === 'do_not_contact';
   const actor = {
     userId: user.id,
@@ -266,6 +313,13 @@ export default async function LeadPage({ params, searchParams }: Props) {
             )}
           </section>
 
+          <PagePanel
+            id={lead.id}
+            page={page}
+            locked={locked}
+            primary={primary}
+          />
+
           {locked ? null : (
             <section aria-labelledby="details" className={card}>
               <h2 id="details" className="text-lead m-0 font-bold">
@@ -318,10 +372,13 @@ export default async function LeadPage({ params, searchParams }: Props) {
                   <span className="break-words">{what(event)}</span>
                   <span className="text-lv-text-2 text-small">
                     <LocalTime iso={event.at} /> ·{' '}
-                    {event.via === 'agent' ? 'An agent for ' : ''}
-                    {event.userId === user.id
-                      ? 'you'
-                      : `team member ${event.userId}`}
+                    {event.via === 'system'
+                      ? 'Levuche, from the showcase'
+                      : `${event.via === 'agent' ? 'An agent for ' : ''}${
+                          event.userId === user.id
+                            ? 'you'
+                            : `team member ${event.userId}`
+                        }`}
                   </span>
                 </li>
               ))}

@@ -15,6 +15,12 @@ import { getPlatformProxy } from 'wrangler';
 import { siteStore } from '../db.ts';
 import { removeShowcase, showcaseByToken } from '../showcase-store.ts';
 import { takedownLog } from '../showcase-takedowns.ts';
+import { createLead, getLead, setStatus } from '../lead-store.ts';
+import {
+  getLeadPageTool,
+  linkLeadSiteTool,
+  recordShowcaseTestTool,
+} from './lead-tools.ts';
 import {
   makeShowcaseTool,
   restoreShowcaseTool,
@@ -27,6 +33,8 @@ let db: D1Database;
 
 const TEAM_PAGE = 'a'.repeat(24);
 const OTHERS = 'b'.repeat(24);
+const LEAD_PAGE = 'c'.repeat(24);
+const QUIET_PAGE = 'd'.repeat(24);
 
 before(async () => {
   execFileSync(
@@ -51,6 +59,10 @@ before(async () => {
     await siteStore(db, { workspaceId: TEAM_PAGE }).create('mayamakes')
   );
   assert.ok(await siteStore(db, { workspaceId: OTHERS }).create('notours'));
+  assert.ok(await siteStore(db, { workspaceId: LEAD_PAGE }).create('leadpage'));
+  assert.ok(
+    await siteStore(db, { workspaceId: QUIET_PAGE }).create('quietpage')
+  );
   process.env.STAFF_USER_IDS = 'staff1';
   process.env.STAFF_EMAIL_DOMAINS = 'team.example';
 });
@@ -69,7 +81,9 @@ const workspace = {
   permissions: async (id: string) => ({
     role: id === OTHERS ? null : 'admin',
     isOwner: true,
-    permissions: id === TEAM_PAGE ? ['app:site:edit', 'app:site:publish'] : [],
+    permissions: [TEAM_PAGE, LEAD_PAGE, QUIET_PAGE].includes(id)
+      ? ['app:site:edit', 'app:site:publish']
+      : [],
   }),
 } as unknown as ScopedActions['workspace'];
 
@@ -219,5 +233,115 @@ test('restore_showcase brings back a team member’s removal, and refuses anyone
       ctx(staff)
     ),
     'not_now'
+  );
+});
+
+test('leads, phase 2: an agent links a lead’s page, makes its showcase and link', async () => {
+  const created = await createLead(
+    db,
+    {
+      displayName: 'Tool Lead',
+      accounts: [{ link: 'https://www.tiktok.com/@tool_lead' }],
+    },
+    { userId: 'staff1', via: 'person' }
+  );
+  assert.ok(created.ok);
+  const leadId = created.id;
+  const run = (
+    tool: { execute: (i: never, c: never) => unknown },
+    input: unknown
+  ) =>
+    tool.execute(input as never, ctx(staff)) as Promise<
+      Record<string, unknown>
+    >;
+  // Someone not on the team gets nothing from the new tools.
+  await refused(
+    linkLeadSiteTool.execute(
+      { lead_id: leadId, site_id: LEAD_PAGE } as never,
+      ctx(creator)
+    ),
+    'forbidden'
+  );
+  // Only a page on their own team.
+  await assert.rejects(
+    run(linkLeadSiteTool, { lead_id: leadId, site_id: OTHERS })
+  );
+  const linked = await run(linkLeadSiteTool, {
+    lead_id: leadId,
+    site_id: LEAD_PAGE,
+  });
+  assert.equal(linked.status, 'page_created');
+  // No account: the showcase is for the lead's TikTok.
+  const made = await run(makeShowcaseTool, {
+    site_id: LEAD_PAGE,
+    lead_id: leadId,
+  });
+  assert.equal(made.made_for, '@tool_lead on TikTok');
+  assert.equal(made.lead_id, leadId);
+  await refused(
+    run(shareShowcaseLink, { site_id: TEAM_PAGE, lead_id: leadId }),
+    'not_allowed'
+  );
+  const link = await run(shareShowcaseLink, {
+    site_id: LEAD_PAGE,
+    lead_id: leadId,
+  });
+  assert.equal(link.made_now, true);
+  assert.equal(link.lead_id, leadId);
+  await run(recordShowcaseTestTool, {
+    lead_id: leadId,
+    notes: 'All links work',
+  });
+  const shown = await run(getLeadPageTool, { lead_id: leadId });
+  const page = shown.page as Record<string, Record<string, unknown>>;
+  assert.equal(page.showcase.made_for, '@tool_lead on TikTok');
+  assert.equal(page.share_link.link, link.link);
+  assert.equal(page.checked.notes, 'All links work');
+  const history = (await getLead(db, leadId))?.events ?? [];
+  for (const type of ['site_linked', 'showcase_made', 'share_link_made'])
+    assert.ok(
+      history.some((e) => e.type === type && e.via === 'agent'),
+      type
+    );
+});
+
+test('B9: no showcase or link for a lead marked do not contact, by page or account', async () => {
+  const created = await createLead(
+    db,
+    {
+      displayName: 'Quiet Tool Lead',
+      accounts: [{ link: 'https://x.com/quiet_tool' }],
+    },
+    { userId: 'staff1', via: 'person' }
+  );
+  assert.ok(created.ok);
+  assert.ok(
+    (
+      await setStatus(
+        db,
+        created.id,
+        { status: 'do_not_contact', reason: 'Asked us not to' },
+        { userId: 'staff1', via: 'person' }
+      )
+    ).ok
+  );
+  // A page not linked to them, for their account.
+  await refused(
+    makeShowcaseTool.execute(
+      {
+        site_id: QUIET_PAGE,
+        account: 'https://x.com/quiet_tool',
+      } as never,
+      ctx(staff)
+    ),
+    'not_allowed'
+  );
+  // Linking a page to them is refused too.
+  await refused(
+    linkLeadSiteTool.execute(
+      { lead_id: created.id, site_id: QUIET_PAGE } as never,
+      ctx(staff)
+    ),
+    'not_allowed'
   );
 });

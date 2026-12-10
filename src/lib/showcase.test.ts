@@ -12,6 +12,7 @@ import {
   readShowcaseFor,
   showcaseKey,
   showcaseName,
+  showcaseProfile,
 } from './showcase.ts';
 import { isPrivatePath } from './private-paths.ts';
 
@@ -44,9 +45,50 @@ test('the stored account reads back, and nothing else does', () => {
   assert.equal(showcaseKey(account), 'instagram:maya');
   assert.deepEqual(parseShowcaseKey('instagram:maya'), account);
   assert.equal(parseShowcaseKey(null), null);
-  assert.equal(parseShowcaseKey('tiktok:maya'), null);
+  assert.deepEqual(parseShowcaseKey('tiktok:maya'), {
+    platform: 'tiktok',
+    handle: 'maya',
+  });
+  assert.equal(parseShowcaseKey('myspace:maya'), null);
   assert.equal(parseShowcaseKey('instagram:bad name'), null);
+  assert.equal(parseShowcaseKey('tiktok:bad name'), null);
   assert.equal(showcaseName(account), '@maya on Instagram');
+});
+
+test('a showcase can be for an account on any platform (leads, phase 2)', () => {
+  const cases = [
+    ['https://www.tiktok.com/@maya.makes', 'tiktok', 'maya.makes'],
+    ['https://youtube.com/@MayaMakes', 'youtube', 'mayamakes'],
+    ['https://x.com/maya_makes', 'x', 'maya_makes'],
+    ['https://www.threads.net/@maya.makes', 'threads', 'maya.makes'],
+    ['https://www.linkedin.com/in/maya-makes/', 'linkedin', 'in/maya-makes'],
+    ['https://maya-makes.example/shop', 'website', 'maya-makes.example/shop'],
+    ['hello@maya-makes.example', 'email', 'hello@maya-makes.example'],
+  ] as const;
+  for (const [typed, platform, handle] of cases) {
+    const account = readShowcaseFor(typed);
+    assert.deepEqual(account, { platform, handle }, typed);
+    // What is stored reads back the same.
+    assert.deepEqual(parseShowcaseKey(showcaseKey(account!)), account, typed);
+  }
+  // A bare name is Instagram, unless another platform is named.
+  assert.deepEqual(readShowcaseFor('maya.makes', 'tiktok'), {
+    platform: 'tiktok',
+    handle: 'maya.makes',
+  });
+  assert.equal(
+    showcaseName({ platform: 'tiktok', handle: 'maya.makes' }),
+    '@maya.makes on TikTok'
+  );
+  assert.equal(
+    showcaseName({ platform: 'website', handle: 'maya-makes.example' }),
+    'maya-makes.example'
+  );
+  assert.equal(
+    showcaseProfile({ platform: 'x', handle: 'maya_makes' }),
+    'https://x.com/maya_makes'
+  );
+  assert.equal(readShowcaseFor('x'.repeat(200) + '.example'), null);
 });
 
 test('forms, contact cards, message buttons and selling are left out', () => {

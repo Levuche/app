@@ -33,9 +33,27 @@ import {
   PERSON_ONLY,
   type LeadActor,
 } from '../leads.ts';
+import {
+  leadPage,
+  leadTest,
+  LINKS_PER_TEN_MINUTES,
+  linkLeadSite,
+  recordShowcaseTest,
+  syncLeadShowcases,
+  unlinkLeadSite,
+  type LeadLink,
+  type LeadShowcase,
+  type LinkSite,
+} from '../lead-pages.ts';
 import { appUrl } from '../site.ts';
 import { isStaff } from '../staff.ts';
-import { type AgentContext, inputOf, SCOPES } from './tools.ts';
+import {
+  type AgentContext,
+  inputOf,
+  openSite,
+  SCOPES,
+  siteIdInput,
+} from './tools.ts';
 
 /** The team member behind the agent, as the lead's history records them. */
 async function teamAgent(
@@ -486,6 +504,7 @@ export const listLeadsTool = defineMcpTool<never, AgentContext>({
       'view',
       'page',
     ]);
+    await syncLeadShowcases(ctx.custom.db);
     const list = await listLeads(
       ctx.custom.db,
       {
@@ -573,6 +592,209 @@ export const startResearchBatchTool = defineMcpTool<never, AgentContext>({
   },
 });
 
+// Phase 2 (owner's plan, 10 Dec 2026): a lead's page, its showcase, the
+// team's check of it and its share link. make_showcase and
+// share_showcase_link (showcase-tools.ts) take lead_id too.
+
+type PageResult = Exclude<
+  | LinkSite
+  | LeadShowcase
+  | LeadLink
+  | Awaited<ReturnType<typeof recordShowcaseTest>>
+  | Awaited<ReturnType<typeof unlinkLeadSite>>,
+  { ok: true }
+>;
+
+const NOT_MADE: Record<string, string> = {
+  'no-page': 'That page is paused or deleted, so it can’t be a showcase.',
+  published:
+    'That page has been published, so it is public already and can’t be a showcase. Make a new page for the creator instead.',
+  'removed-before':
+    'That account asked for a page made for it to come down, so it can’t be a showcase again.',
+};
+
+/** Throws a page, showcase or share-link refusal in words to act on. */
+export function pageRefuse(result: PageResult): never {
+  switch (result.kind) {
+    case 'not-found':
+    case 'locked':
+    case 'limited':
+      return refuse({ ok: false, kind: result.kind });
+    case 'no-site':
+      throw new McpToolError('That page is deleted or doesn’t exist.', {
+        code: 'not_found',
+      });
+    case 'has-site':
+      throw new McpToolError(
+        'This lead has another page already. Unlink it with link_lead_site and unlink true first.',
+        { code: 'not_allowed' }
+      );
+    case 'taken':
+    case 'other-lead':
+      throw new McpToolError(
+        `That ${result.kind === 'taken' ? 'page' : 'account'} belongs to another lead: ${result.lead.leadId} (${result.lead.displayName}). A page and an account are for one lead only.`,
+        { code: 'duplicate' }
+      );
+    case 'no-page':
+      throw new McpToolError(
+        'This lead has no page, or its page is paused or deleted. Make one with create_site, then link it with link_lead_site.',
+        { code: 'not_now' }
+      );
+    case 'no-account':
+      throw new McpToolError(
+        'Give the account the showcase is for: the lead has none.',
+        { code: 'invalid_arguments' }
+      );
+    case 'not-made':
+      throw new McpToolError(
+        NOT_MADE[result.why] ?? 'It can’t be a showcase now.',
+        {
+          code: 'not_now',
+        }
+      );
+    case 'no-showcase':
+      throw new McpToolError(
+        'No link made: this page isn’t a showcase now, or it has ended or is paused.',
+        { code: 'not_now' }
+      );
+    case 'too-many-links':
+      throw new McpToolError(
+        `Too many share links made in ten minutes (${LINKS_PER_TEN_MINUTES}). Wait, and send the working link instead of making new ones.`,
+        { code: 'rate_limited' }
+      );
+    case 'invalid':
+      throw new McpToolError(result.problem, { code: 'invalid_arguments' });
+  }
+}
+
+export { teamAgent };
+
+export const linkLeadSiteTool = defineMcpTool<never, AgentContext>({
+  name: 'link_lead_site',
+  title: 'Link a page to a lead (Levuche team only)',
+  description:
+    'Levuche team only. Links a page you made (its site_id from create_site or list_sites) to a lead, so the team sees which page is whose. A lead at researched or qualified moves to page_created. A page is on one lead only, and a lead marked do_not_contact gets none. With unlink true, takes the page off the lead (the page itself stays). Then make it a showcase with make_showcase and lead_id.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      lead_id: leadIdInput,
+      site_id: siteIdInput,
+      unlink: {
+        type: 'boolean',
+        description: 'true takes the lead’s page off it instead.',
+      },
+    },
+    required: ['lead_id'],
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: false, openWorldHint: false },
+  requiredScopes: [SCOPES.edit],
+  async execute(input, ctx) {
+    const actor = await teamAgent(ctx);
+    const { lead_id, site_id, unlink } = inputOf(input, [
+      'lead_id',
+      'site_id',
+      'unlink',
+    ]);
+    const id = text(lead_id, 'lead_id') ?? '';
+    if (unlink === true) {
+      const result = await unlinkLeadSite(ctx.custom.db, id, actor);
+      if (!result.ok) pageRefuse(result);
+      return { lead_id: id, unlinked: result.changed, screen: screen(id) };
+    }
+    if (site_id === undefined)
+      throw new McpToolError('Send the site_id of the page to link.', {
+        code: 'invalid_arguments',
+      });
+    const { site } = await openSite(ctx, site_id, 'edit');
+    const result = await linkLeadSite(ctx.custom.db, id, site.id, actor);
+    if (!result.ok) pageRefuse(result);
+    return {
+      lead_id: id,
+      site_id,
+      linked: true,
+      status: result.status,
+      next: 'Make it a showcase with make_showcase and this lead_id.',
+      screen: screen(id),
+    };
+  },
+});
+
+export const getLeadPageTool = defineMcpTool<never, AgentContext>({
+  name: 'get_lead_page',
+  title: 'A lead’s page, showcase and share link (Levuche team only)',
+  description:
+    'Levuche team only. Shows a lead’s page, its showcase (the account it is for, where it stands, when it ends), whether the team checked it on every screen, and its working share link, or when the last one ended. Claimed and expired are set from the showcase itself.',
+  inputSchema: {
+    type: 'object',
+    properties: { lead_id: leadIdInput },
+    required: ['lead_id'],
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: true, openWorldHint: false },
+  requiredScopes: [SCOPES.read],
+  async execute(input, ctx) {
+    await teamAgent(ctx);
+    const { lead_id } = inputOf(input, ['lead_id']);
+    const id = text(lead_id, 'lead_id') ?? '';
+    await syncLeadShowcases(ctx.custom.db);
+    const lead = await getLead(ctx.custom.db, id);
+    const tested = lead ? await leadTest(ctx.custom.db, id) : null;
+    if (!lead || !tested) refuse({ ok: false, kind: 'not-found' });
+    const page = await leadPage(ctx.custom.db, tested, { withLink: true });
+    return {
+      lead_id: id,
+      status: lead.lead.status,
+      page: page && {
+        missing: page.missing,
+        address: page.handle,
+        claimed: page.claimed,
+        showcase: page.showcase && {
+          made_for: page.showcase.name,
+          state: page.showcase.state,
+          ends_at: page.showcase.permanent ? 'never' : page.showcase.endsAt,
+        },
+        checked: page.tested && {
+          at: page.tested.at,
+          notes: page.tested.notes,
+        },
+        share_link: page.link && {
+          link: `${appUrl}/showcase/${page.link.token}`,
+          works_until: page.link.permanent ? 'never' : page.link.endsAt,
+        },
+        last_link_ended_at: page.lastLinkEndedAt,
+      },
+      screen: screen(id),
+    };
+  },
+});
+
+export const recordShowcaseTestTool = defineMcpTool<never, AgentContext>({
+  name: 'record_showcase_test',
+  title: 'Record a showcase check (Levuche team only)',
+  description:
+    'Levuche team only. Records that the lead’s showcase was checked on a phone, a tablet and a computer, with what was seen (e.g. email card hidden, all links work). Only after you have actually looked.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      lead_id: leadIdInput,
+      notes: { type: 'string', maxLength: 2000 },
+    },
+    required: ['lead_id'],
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: false, openWorldHint: false },
+  requiredScopes: [SCOPES.edit],
+  async execute(input, ctx) {
+    const actor = await teamAgent(ctx);
+    const { lead_id, notes } = inputOf(input, ['lead_id', 'notes']);
+    const id = text(lead_id, 'lead_id') ?? '';
+    const result = await recordShowcaseTest(ctx.custom.db, id, notes, actor);
+    if (!result.ok) pageRefuse(result);
+    return { lead_id: id, checked_at: result.testedAt, screen: screen(id) };
+  },
+});
+
 export const leadTools = [
   findLeadTool,
   createLeadTool,
@@ -581,4 +803,7 @@ export const leadTools = [
   setLeadStatusTool,
   listLeadsTool,
   startResearchBatchTool,
+  linkLeadSiteTool,
+  getLeadPageTool,
+  recordShowcaseTestTool,
 ];

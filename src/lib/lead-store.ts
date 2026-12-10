@@ -80,11 +80,16 @@ export interface LeadEvent {
     | 'account_added'
     | 'account_changed'
     | 'account_removed'
-    | 'seen_again';
+    | 'seen_again'
+    | 'site_linked'
+    | 'site_unlinked'
+    | 'showcase_made'
+    | 'showcase_tested'
+    | 'share_link_made';
   fromValue: string | null;
   toValue: string | null;
   userId: string;
-  via: 'person' | 'agent';
+  via: 'person' | 'agent' | 'system';
   clientId: string | null;
   batchId: string | null;
   note: string | null;
@@ -115,11 +120,11 @@ const account = (row: AccountRow): LeadAccount => ({
 
 const now = () => new Date().toISOString();
 
-const clip = (value: string | null | undefined) =>
+export const clip = (value: string | null | undefined) =>
   value == null ? null : value.length > 500 ? `${value.slice(0, 499)}…` : value;
 
 /** The history row every write adds. */
-function event(
+export function event(
   db: D1Database,
   leadId: string,
   actor: LeadActor,
@@ -994,6 +999,7 @@ export const LEAD_VIEWS = {
   'ready-not-messaged': 'Showcase ready, not messaged',
   'messaged-7-days': 'Messaged over 7 days ago, not claimed',
   'look-again': 'On hold, look-again date reached',
+  'link-expired': 'Showcase open, share link ended',
 } as const;
 export type LeadView = keyof typeof LEAD_VIEWS;
 
@@ -1081,6 +1087,20 @@ export async function listLeads(
     where.push(
       `l.status = 'on_hold' AND l.look_again_on IS NOT NULL AND l.look_again_on <= ${arg(at.toISOString().slice(0, 10))}`
     );
+  // A showcase still open whose share links have all ended: make a new
+  // one before messaging again (phase 2, plan C7).
+  if (filter.view === 'link-expired') {
+    const now = arg(at.toISOString());
+    where.push(
+      `l.status IN ('showcase_ready', 'messaged', 'replied')
+       AND EXISTS (SELECT 1 FROM sites s WHERE s.id = l.site_id
+         AND s.showcase_for IS NOT NULL AND s.showcase_removed_at IS NULL
+         AND (s.showcase_permanent = 1 OR s.showcase_ends_at > ${now}))
+       AND EXISTS (SELECT 1 FROM showcase_links k WHERE k.site_id = l.site_id)
+       AND NOT EXISTS (SELECT 1 FROM showcase_links k
+         WHERE k.site_id = l.site_id AND k.ends_at > ${now})`
+    );
+  }
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const order =
     filter.sort === 'updated'
