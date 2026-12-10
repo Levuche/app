@@ -13,8 +13,15 @@ const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { blockPanel, blockProblems, readyProps, settingsProblems } =
   await import('./blocks.ts');
-const { cssScope, fitsStyle, pastedText, styleProblems, styleTooLong } =
-  await import('./custom-style.ts');
+const {
+  cssScope,
+  fitsStyle,
+  lineRange,
+  pastedText,
+  styleProblems,
+  styleTooLong,
+} = await import('./custom-style.ts');
+const { withPreview } = await import('../components/settings/style-preview.ts');
 const { designTheme, readDesign, withCustomCss, withLook } =
   await import('./design.ts');
 const { designProblems, publishProblems } = await import('./publish.ts');
@@ -222,4 +229,31 @@ test('Publish waits for the site’s style to be fixed', () => {
     fixes.map((fix) => fix.blockId),
     ['a', null]
   );
+});
+
+test("a problem's line is found in the box, to select it (#729)", () => {
+  const css = 'h2 { color: red }\nbody { background: url(x) }\n';
+  assert.deepEqual(lineRange(css, 1), [0, 17]);
+  assert.equal(css.slice(...lineRange(css, 2)), 'body { background: url(x) }');
+  assert.deepEqual(lineRange(css, 3), [css.length, css.length]);
+  assert.deepEqual(lineRange(css, 9), [css.length, css.length]);
+  assert.deepEqual(lineRange('one line', 1), [0, 8]);
+  // ui counts lines the same way.
+  const [issue] = ui.customStyleIssues(UNSAFE, 'site');
+  assert.equal(
+    UNSAFE.slice(...lineRange(UNSAFE, issue.line)).includes('url('),
+    true
+  );
+});
+
+test('the editor keeps one unapplied style per box and drops it on null (#729)', () => {
+  const none = {};
+  const one = withPreview(none, 'site', SAFE);
+  assert.deepEqual(one, { site: SAFE });
+  // The same style again changes nothing, so the page isn't drawn again.
+  assert.equal(withPreview(one, 'site', SAFE), one);
+  const two = withPreview(one, 'b1', UNSAFE);
+  assert.deepEqual(two, { site: SAFE, b1: UNSAFE });
+  assert.deepEqual(withPreview(two, 'site', null), { b1: UNSAFE });
+  assert.equal(withPreview(none, 'site', null), none);
 });
