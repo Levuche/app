@@ -1,5 +1,3 @@
-import { SHARE_HOURS } from './showcase.ts';
-
 /*
  * The share link a creator pressed "Claim this page" on (#566), kept in a
  * httpOnly cookie on the app so the token never sits in an address the
@@ -12,11 +10,12 @@ import { SHARE_HOURS } from './showcase.ts';
 export const CLAIM_COOKIE = 'lv-claim';
 
 /**
- * How long a started claim is remembered: as long as a share link works
- * (SHARE_HOURS), so signing up and checking an email code fit easily. The
- * link ending first ends the claim anyway.
+ * How long a started claim is remembered: 15 days, so signing up and
+ * checking an email code fit easily even when the creator comes back
+ * later. Share links don't end (owner, 10 Dec 2026), but the cookie must;
+ * a link turned off meanwhile ends the claim anyway.
  */
-export const CLAIM_COOKIE_SECONDS = SHARE_HOURS * 60 * 60;
+export const CLAIM_COOKIE_SECONDS = 15 * 24 * 60 * 60;
 
 /** The cookie's options for the app at `url`. */
 export const claimCookieOptions = (url: URL) => ({

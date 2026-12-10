@@ -79,45 +79,45 @@ page (set once at Make a page by `setReferral`, never shown in the app), and
 `0034_showcase_claim_hold.sql` for `showcase_claims.held_until`, the
 one-claimer-at-a-time hold on a showcase:
 
-| Table                | One row per                                                                                                                                              |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sites`              | creator site (one per Buildbase workspace): status, live version, its policy links                                                                       |
-| `showcase_links`     | share link of a showcase page (#565): token SHA-256, the token (0039, shown again to the team), who made it, when it ends (15 days)                      |
-| `showcase_claims`    | claim of a showcase page (#566): who, their new workspace, the team's old one, 'paying', 'claimed' or 'lost' (paid too late: refund it)                  |
-| `leads`              | creator the Levuche team researches (0040): name, niche, status and why, priority, research batch, last contacted                                        |
-| `lead_accounts`      | social account of a lead: platform + normalized handle (unique), profile link, followers and where from                                                  |
-| `lead_events`        | change to a lead: what, from, to, who, person or agent; append-only, goes only with its lead                                                             |
-| `research_batches`   | research request: the brief in the team member's words, who, when                                                                                        |
-| `handles`            | name on levuche.page: a site's current one, an old one held for a while, or reserved                                                                     |
-| `pages`              | page of a site's draft: address, title, order, home, hidden, removed at next publish                                                                     |
-| `blocks`             | block on a page: its @levuche/ui type, settings and reading order                                                                                        |
-| `layouts`            | page and screen (phone, tablet, desktop): where each block sits on the grid                                                                              |
-| `versions`           | publish: the whole site as published, with a note, who published it and when                                                                             |
-| `reports`            | visitor's report: reason, details and a copy of the live version at that moment                                                                          |
-| `moderation_log`     | pause, unpause, closed reports or creator's appeal: who, when and why                                                                                    |
-| `files`              | uploaded picture: its site, type, size in bytes and pixels; the bytes are in R2                                                                          |
-| `site_fonts`         | uploaded font: its site, kind (WOFF2, WOFF, TrueType or OpenType) and size in bytes; the bytes are in R2 under `fonts/<id>`                              |
-| `uploads`            | upload address not yet used: the hash of its token, the site, type and size promised                                                                     |
-| `policies`           | policy a creator writes: its kind, place in the footer, and when it was removed                                                                          |
-| `policy_versions`    | policy's draft (at most one) or published version: title, address, text, note                                                                            |
-| `version_policies`   | pin: which version of each policy a page version shows                                                                                                   |
-| `short_links`        | short link at `/go/<name>`: where it goes, its tracking tags and its clicks                                                                              |
-| `report_alerts`      | reported site and UTC day the team was emailed about; cleared after a week                                                                               |
-| `agent_revocations`  | creator and AI agent: when the agent was disconnected; older tokens are refused                                                                          |
-| `agent_changes`      | a section an AI agent added, changed or removed, a page it reordered or laid out, the design, sharing or policy links (0015)                             |
-| `draft_saves`        | site and part of its draft (a section, the design, the footer, a short link…): who last saved it, by hand or through an AI agent, and when               |
-| `agent_uploads`      | site and request key: the picture an agent's upload_picture kept                                                                                         |
-| `agent_requests`     | creator, agent and request key: something an agent asked to do beyond the draft, its summary, status and outcome (30 days)                               |
-| `agent_settings`     | creator and group (live, manage, delete, team): "ask" or "allow"; no row means ask, buying always asks                                                   |
-| `consents`           | agreement a creator accepted for a page (the Seller terms): version, hash of the text shown, the fee rule shown and its hash, when, country; insert-only |
-| `sale_confirmations` | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type), fee rule hash; insert-only                                |
-| `version_sales`      | pin: which Put on sale presses a page version carries                                                                                                    |
-| `buyer_consents`     | buyer's consent on /buy (the digital-content waiver): order, section, wording version; once per order; no buyer details                                  |
-| `ops_flags`          | the team's switch for every page at once: today only `selling`, the kill switch (off until turned on)                                                    |
-| `selling_switches`   | flip of the kill switch or of a page's place in the selling pilot: which, to what, who and when; insert-only                                             |
-| `video_covers`       | site and YouTube video: the copy of YouTube's cover a live page shows when the creator gave none (#262)                                                  |
-| `form_answers`       | visitor's send through a form section: page, block, live version, the checked answers, how passing them on went; no IP or cookie (C7)                    |
-| `billing_events`     | Buildbase billing event, by its id: name, workspace, site, add-on feature, reason and what the app did; replays change nothing; insert-only (#282)       |
+| Table                | One row per                                                                                                                                                    |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sites`              | creator site (one per Buildbase workspace): status, live version, its policy links                                                                             |
+| `showcase_links`     | share link of a showcase page (#565): token SHA-256, the token (0039, shown again to the team), who made it, when it ends (never since 0041; one per showcase) |
+| `showcase_claims`    | claim of a showcase page (#566): who, their new workspace, the team's old one, 'paying', 'claimed' or 'lost' (paid too late: refund it)                        |
+| `leads`              | creator the Levuche team researches (0040): name, niche, status and why, priority, research batch, last contacted                                              |
+| `lead_accounts`      | social account of a lead: platform + normalized handle (unique), profile link, followers and where from                                                        |
+| `lead_events`        | change to a lead: what, from, to, who, person or agent; append-only, goes only with its lead                                                                   |
+| `research_batches`   | research request: the brief in the team member's words, who, when                                                                                              |
+| `handles`            | name on levuche.page: a site's current one, an old one held for a while, or reserved                                                                           |
+| `pages`              | page of a site's draft: address, title, order, home, hidden, removed at next publish                                                                           |
+| `blocks`             | block on a page: its @levuche/ui type, settings and reading order                                                                                              |
+| `layouts`            | page and screen (phone, tablet, desktop): where each block sits on the grid                                                                                    |
+| `versions`           | publish: the whole site as published, with a note, who published it and when                                                                                   |
+| `reports`            | visitor's report: reason, details and a copy of the live version at that moment                                                                                |
+| `moderation_log`     | pause, unpause, closed reports or creator's appeal: who, when and why                                                                                          |
+| `files`              | uploaded picture: its site, type, size in bytes and pixels; the bytes are in R2                                                                                |
+| `site_fonts`         | uploaded font: its site, kind (WOFF2, WOFF, TrueType or OpenType) and size in bytes; the bytes are in R2 under `fonts/<id>`                                    |
+| `uploads`            | upload address not yet used: the hash of its token, the site, type and size promised                                                                           |
+| `policies`           | policy a creator writes: its kind, place in the footer, and when it was removed                                                                                |
+| `policy_versions`    | policy's draft (at most one) or published version: title, address, text, note                                                                                  |
+| `version_policies`   | pin: which version of each policy a page version shows                                                                                                         |
+| `short_links`        | short link at `/go/<name>`: where it goes, its tracking tags and its clicks                                                                                    |
+| `report_alerts`      | reported site and UTC day the team was emailed about; cleared after a week                                                                                     |
+| `agent_revocations`  | creator and AI agent: when the agent was disconnected; older tokens are refused                                                                                |
+| `agent_changes`      | a section an AI agent added, changed or removed, a page it reordered or laid out, the design, sharing or policy links (0015)                                   |
+| `draft_saves`        | site and part of its draft (a section, the design, the footer, a short link…): who last saved it, by hand or through an AI agent, and when                     |
+| `agent_uploads`      | site and request key: the picture an agent's upload_picture kept                                                                                               |
+| `agent_requests`     | creator, agent and request key: something an agent asked to do beyond the draft, its summary, status and outcome (30 days)                                     |
+| `agent_settings`     | creator and group (live, manage, delete, team): "ask" or "allow"; no row means ask, buying always asks                                                         |
+| `consents`           | agreement a creator accepted for a page (the Seller terms): version, hash of the text shown, the fee rule shown and its hash, when, country; insert-only       |
+| `sale_confirmations` | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type), fee rule hash; insert-only                                      |
+| `version_sales`      | pin: which Put on sale presses a page version carries                                                                                                          |
+| `buyer_consents`     | buyer's consent on /buy (the digital-content waiver): order, section, wording version; once per order; no buyer details                                        |
+| `ops_flags`          | the team's switch for every page at once: today only `selling`, the kill switch (off until turned on)                                                          |
+| `selling_switches`   | flip of the kill switch or of a page's place in the selling pilot: which, to what, who and when; insert-only                                                   |
+| `video_covers`       | site and YouTube video: the copy of YouTube's cover a live page shows when the creator gave none (#262)                                                        |
+| `form_answers`       | visitor's send through a form section: page, block, live version, the checked answers, how passing them on went; no IP or cookie (C7)                          |
+| `billing_events`     | Buildbase billing event, by its id: name, workspace, site, add-on feature, reason and what the app did; replays change nothing; insert-only (#282)             |
 
 A site's status is one of `unpublished`, `live`, `offline` (taken down by
 the creator, or by Levuche when Buildbase took its payment back:

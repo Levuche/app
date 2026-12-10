@@ -3,9 +3,10 @@
  * their public profile, to show them before they've signed up. Until the
  * creator claims it (#566), it is never public:
  *
- * - it opens only at a share link, /showcase/<token> on the app, made by
- *   pressing Share; each link works for SHARE_HOURS and each press makes a
- *   new one, leaving the others to end on their own time;
+ * - it opens only at its share link, /showcase/<token> on the app, made by
+ *   pressing Share; neither the showcase nor its link ends (owner, 10 Dec
+ *   2026), so the team turns the link off, or makes a new one, which turns
+ *   the older one off;
  * - it can't be published, and its private preview link stays off, so its
  *   address on levuche.page shows nothing while its handle stays held;
  * - the share link's page carries no analytics, tags, cookie banner or
@@ -18,16 +19,6 @@
  * the database side is showcase-store.ts.
  */
 /**
- * How long one share link works (owner, 10 Dec 2026: creators don't always
- * look the same day). Never past the showcase's own end: a link made late
- * ends with it (shareShowcase).
- */
-export const SHARE_DAYS = 15;
-export const SHARE_HOURS = SHARE_DAYS * 24;
-/** The same, in words: "15 days". */
-export const SHARE_FOR = `${SHARE_DAYS} days`;
-
-/**
  * How long a team member's removal can be undone from the browser they
  * pressed Remove in (owner, 9 Dec 2026). After that, the team restores it
  * from /staff/showcases or restore_showcase.
@@ -37,13 +28,13 @@ export const UNDO_MINUTES = 10;
 /** The shortest reason an admin's override takes: it must say why. */
 export const OVERRIDE_REASON_MIN = 20;
 
-/** How long a showcase waits to be claimed before it ends (decision C3). */
-export const SHOWCASE_DAYS = 30;
-
 /**
- * The end time of a share link made while its showcase is permanent: never,
- * in practice. Kept as a far-off time rather than NULL so every "still
- * working" check stays one comparison.
+ * The end time of every showcase and share link: never, in practice (owner,
+ * 10 Dec 2026: the links can't be guessed and the pages stay out of search
+ * and analytics, so they don't need to end; they used to end after 30 and
+ * 15 days). Kept as a far-off time rather than NULL so every "still working"
+ * check stays one comparison: removing a showcase still ends it, by setting
+ * its end to the moment of removal.
  */
 export const FOREVER = '9999-12-31T23:59:59.999Z';
 
@@ -206,8 +197,8 @@ export const SHOWCASE_WORDS = {
     } as Record<string, string>,
   },
   gone: {
-    title: 'This link has ended',
-    body: `Preview links work for ${SHARE_FOR}. Ask whoever sent it for a new one.`,
+    title: 'This link doesn’t work any more',
+    body: 'It may have been turned off or replaced. Ask whoever sent it for a new one.',
   },
   /**
    * A permanent showcase (owner, 9 Dec 2026): an example the team keeps,
