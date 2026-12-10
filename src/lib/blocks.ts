@@ -228,6 +228,9 @@ const LOOK_NAMES = [
   // action. Only a live page leaves it out; the editor shows it, marked.
   'showWhen',
   'customCss',
+  // Space above and below a section (ui#309, #755). Only a one-column page
+  // uses it; the editor says so beside it on a page of tiles.
+  'space',
 ];
 
 /**

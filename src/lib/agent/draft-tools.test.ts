@@ -339,6 +339,37 @@ test("add_section refuses what doesn't fit, and saves nothing", async () => {
   assert.equal((await homeIds()).length, count);
 });
 
+test('a section’s space above and below reaches get_section_schema and add_section (#755)', async () => {
+  const { settings } = await call<{
+    settings: {
+      properties: Record<
+        string,
+        { properties?: Record<string, { maximum?: number }> }
+      >;
+    };
+  }>(getSectionSchema, { type: 'section-heading' });
+  const space = settings.properties.space;
+  assert.ok(space, 'the space group is offered');
+  assert.equal(space.properties?.top?.maximum, 96);
+  assert.equal(space.properties?.bottom?.maximum, 96);
+
+  const added = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'section-heading',
+    settings: { title: 'Spaced', space: { top: 24, bottom: 0 } },
+  });
+  assert.deepEqual(added.section.settings.space, { top: 24, bottom: 0 });
+  await fails(
+    addSection,
+    {
+      site_id: MINE,
+      type: 'section-heading',
+      settings: { title: 'Too far', space: { top: 500 } },
+    },
+    'invalid_settings'
+  );
+});
+
 test('the schema gives each setting its most characters, and a longer one is refused (#261)', async () => {
   type Property = {
     maxLength?: number;
