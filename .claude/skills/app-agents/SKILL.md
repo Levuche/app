@@ -45,14 +45,16 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   admin override (screen only, owner, 9 Dec 2026).
   The only other tool that hands back a link is `share_showcase_link`
   (showcase-tools.ts), and only to the Levuche team (on a permanent
-  showcase, set by `make_showcase` with `permanent`, the link never ends
-  and is meant for levuche.com/showcases): it checks `isStaff`
+  showcase, set by `make_showcase` with `permanent`, the link is meant for
+  levuche.com/showcases): it checks `isStaff`
   on `ctx.bb.users.getProfile()` on every call (the agent's token has no
   email of its own), so the domain rule applies to agents too. It
-  answers the showcase's working link that ends last
+  answers the showcase's working link
   (`currentShowcaseLink`, tokens kept since migration 0039) and makes a
   new one only when none works or `new_link: true`; `made_now` says
-  which. Links work `SHARE_DAYS` (15) and never past the showcase's end.
+  which. Links don't end (owner, 10 Dec 2026), so a new one turns the
+  older one off; turning links off with no new one is on the team's
+  screen only (`/staff/showcases`).
   levuche.com's showcase stories (`showcase-story-tools.ts`, the
   `showcases` collection) are a narrower group again: `isShowcasePublisher`
   (team, AND `SHOWCASE_PUBLISHERS` when set; unset means the whole

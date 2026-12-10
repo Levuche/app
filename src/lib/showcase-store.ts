@@ -12,13 +12,10 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { readDraft, type SiteSnapshot } from './db.ts';
 import {
   hashShareToken,
-  hoursAfter,
   isShareToken,
   leftOutNames,
   newShareToken,
   parseShowcaseKey,
-  SHARE_HOURS,
-  SHOWCASE_DAYS,
   CLAIM_HOLD_MINUTES,
   FOREVER,
   UNDO_MINUTES,
@@ -37,11 +34,12 @@ export type MakeShowcase =
   | 'removed-before';
 
 /**
- * Makes a page a showcase for an account, ending in SHOWCASE_DAYS. Only a
- * page that has never been published can be one, since a showcase is never
- * public before it's claimed. Its private preview link is turned off, so
- * the share links are the only way to see it. Making it again for another
- * account changes the account and leaves the end date as it was.
+ * Makes a page a showcase for an account. It doesn't end (FOREVER, owner,
+ * 10 Dec 2026): it waits until it's claimed, removed or made ordinary. Only
+ * a page that has never been published can be one, since a showcase is
+ * never public before it's claimed. Its private preview link is turned off,
+ * so its share link is the only way to see it. Making it again for another
+ * account changes the account and keeps when it was first made.
  */
 export async function makeShowcase(
   db: D1Database,
@@ -69,15 +67,21 @@ export async function makeShowcase(
     .bind(showcaseKey(input.account))
     .first<{ yes: number }>();
   if (removed) return 'removed-before';
-  const ends = hoursAfter(input.now ?? new Date(), SHOWCASE_DAYS * 24);
   const { meta } = await db
     .prepare(
       `UPDATE sites SET showcase_for = ?2, showcase_by = ?3,
-       showcase_ends_at = coalesce(showcase_ends_at, ?4), preview_token = NULL,
+       showcase_ends_at = ?4, preview_token = NULL,
+       showcase_made_at = coalesce(showcase_made_at, ?5),
        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
        WHERE id = ?1 AND status = 'unpublished' AND live_version IS NULL`
     )
-    .bind(input.siteId, showcaseKey(input.account), input.by, ends)
+    .bind(
+      input.siteId,
+      showcaseKey(input.account),
+      input.by,
+      FOREVER,
+      (input.now ?? new Date()).toISOString()
+    )
     .run();
   return meta.changes > 0 ? 'made' : 'published';
 }
@@ -95,6 +99,7 @@ export async function endShowcase(
       .prepare(
         `UPDATE sites SET showcase_for = NULL, showcase_by = NULL,
          showcase_ends_at = NULL, showcase_permanent = 0,
+         showcase_made_at = NULL,
          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
          WHERE id = ?1 AND showcase_for IS NOT NULL`
       )
@@ -105,12 +110,21 @@ export async function endShowcase(
 }
 
 /**
- * A new share link's token, working for SHARE_HOURS (but never past the
- * showcase's own end), or for good (FOREVER) while the showcase is
- * permanent; other links are left to end on their own time. Null when the page isn't a showcase now, or it has ended, been
- * paused or deleted. The token is kept beside its hash (migration 0039),
- * so the team can copy a working link again (currentShowcaseLink) instead
- * of making a new one each time; visits are checked against the hash.
+ * Whether a showcase opens at its share link now, as an SQL test on
+ * `sites`, with the time now as parameter `?<at>`.
+ */
+const opens = (at: number) => `showcase_for IS NOT NULL
+  AND status NOT IN ('paused', 'deleted')
+  AND (showcase_permanent = 1 OR showcase_ends_at > ?${at})`;
+
+/**
+ * A new share link's token. Links don't end (FOREVER, owner, 10 Dec 2026),
+ * so a showcase keeps one working link: making a new one turns the older
+ * ones off in the same batch, and turnOffShowcaseLinks turns it off with no
+ * new one. Null when the page isn't a showcase now, or it was removed,
+ * paused or deleted. The token is kept beside its hash (migration 0039), so
+ * the team can copy the link again (currentShowcaseLink) instead of making
+ * a new one each time; visits are checked against the hash.
  */
 export async function shareShowcase(
   db: D1Database,
@@ -119,30 +133,53 @@ export async function shareShowcase(
   now = new Date()
 ): Promise<{ token: string; endsAt: string; permanent: boolean } | null> {
   const token = newShareToken();
-  const { results } = await db
+  const at = now.toISOString();
+  const [, inserted, site] = await db.batch<Record<string, unknown>>([
+    db
+      .prepare(
+        `DELETE FROM showcase_links WHERE site_id = ?1 AND EXISTS (
+         SELECT 1 FROM sites WHERE id = ?1 AND ${opens(2)})`
+      )
+      .bind(siteId, at),
+    db
+      .prepare(
+        `INSERT INTO showcase_links
+         (token_hash, site_id, made_by, made_at, ends_at, token)
+         SELECT ?1, id, ?3, ?4, ?5, ?6 FROM sites
+         WHERE id = ?2 AND ${opens(4)}
+         RETURNING ends_at AS endsAt`
+      )
+      .bind(await hashShareToken(token), siteId, by, at, FOREVER, token),
+    db
+      .prepare(
+        'SELECT showcase_permanent AS permanent FROM sites WHERE id = ?1'
+      )
+      .bind(siteId),
+  ]);
+  const endsAt = inserted.results[0]?.endsAt;
+  return typeof endsAt === 'string'
+    ? { token, endsAt, permanent: Number(site.results[0]?.permanent) === 1 }
+    : null;
+}
+
+/**
+ * Turns off every share link of a showcase (owner, 10 Dec 2026: links don't
+ * end, so the team needs a way to stop one). The page stays a showcase and
+ * opens at no link until someone makes a new one. The number turned off;
+ * 0 when there were none, or the page isn't a showcase.
+ */
+export async function turnOffShowcaseLinks(
+  db: D1Database,
+  siteId: string
+): Promise<number> {
+  const { meta } = await db
     .prepare(
-      `INSERT INTO showcase_links
-       (token_hash, site_id, made_by, made_at, ends_at, token)
-       SELECT ?1, id, ?3, ?4,
-       CASE WHEN showcase_permanent = 1 THEN ?6
-         ELSE min(?5, showcase_ends_at) END, ?7 FROM sites
-       WHERE id = ?2 AND showcase_for IS NOT NULL
-       AND status NOT IN ('paused', 'deleted')
-       AND (showcase_permanent = 1 OR showcase_ends_at > ?4)
-       RETURNING ends_at AS endsAt`
+      `DELETE FROM showcase_links WHERE site_id = ?1 AND EXISTS (
+       SELECT 1 FROM sites WHERE id = ?1 AND showcase_for IS NOT NULL)`
     )
-    .bind(
-      await hashShareToken(token),
-      siteId,
-      by,
-      now.toISOString(),
-      hoursAfter(now, SHARE_HOURS),
-      FOREVER,
-      token
-    )
-    .all<{ endsAt: string }>();
-  const endsAt = results[0]?.endsAt;
-  return endsAt ? { token, endsAt, permanent: endsAt === FOREVER } : null;
+    .bind(siteId)
+    .run();
+  return meta.changes;
 }
 
 /** A showcase's newest share link that still works, to copy again. */
@@ -153,8 +190,8 @@ export interface CurrentLink {
 }
 
 /**
- * The share link of a showcase that still works and ends last, or null for
- * none (or only links made before migration 0039, whose token wasn't kept).
+ * The newest share link of a showcase that still works, or null for none
+ * (or only links made before migration 0039, whose token wasn't kept).
  * Only while the page is still a showcase that opens at its links.
  */
 export async function currentShowcaseLink(
@@ -164,17 +201,20 @@ export async function currentShowcaseLink(
 ): Promise<CurrentLink | null> {
   const row = await db
     .prepare(
-      `SELECT l.token, l.ends_at AS endsAt FROM showcase_links l
+      `SELECT l.token, l.ends_at AS endsAt,
+       s.showcase_permanent AS permanent FROM showcase_links l
        JOIN sites s ON s.id = l.site_id
        WHERE l.site_id = ?1 AND l.token IS NOT NULL AND l.ends_at > ?2
        AND s.showcase_for IS NOT NULL AND s.showcase_removed_at IS NULL
        AND s.status NOT IN ('paused', 'deleted')
        AND (s.showcase_permanent = 1 OR s.showcase_ends_at > ?2)
-       ORDER BY l.ends_at DESC, l.made_at DESC LIMIT 1`
+       ORDER BY l.made_at DESC LIMIT 1`
     )
     .bind(siteId, now.toISOString())
-    .first<{ token: string; endsAt: string }>();
-  return row ? { ...row, permanent: row.endsAt === FOREVER } : null;
+    .first<{ token: string; endsAt: string; permanent: number }>();
+  return row
+    ? { token: row.token, endsAt: row.endsAt, permanent: row.permanent === 1 }
+    : null;
 }
 
 /** What turning a showcase's Permanent on or off came to. */
@@ -184,12 +224,12 @@ export type SetPermanent =
 /**
  * Makes a showcase permanent, or ordinary again (owner, 9 Dec 2026). A
  * permanent showcase is an example the team keeps, linked from
- * levuche.com/showcases: it never ends, every share link still working (and
- * each new one) works for good, and nobody can claim or remove it from a
- * link. Turning it on also brings back one that had ended. Turning it off
- * gives it SHOWCASE_DAYS from now (or its old end date, if later) and its
- * links SHARE_HOURS, so a link on a public page doesn't stay open by
- * mistake. Only a showcase that isn't paused, deleted or removed.
+ * levuche.com/showcases: nobody can claim or remove it from its link, which
+ * may be shown in public. Turning it on also brings back one that had ended
+ * (before showcases stopped ending). Turning it off turns its share links
+ * off at once (owner, 10 Dec 2026: links don't end, so a link on a public
+ * page would otherwise stay open for good); the team makes a new one to
+ * send privately. Only a showcase that isn't paused, deleted or removed.
  *
  * Never made permanent while someone holds it at the checkout
  * ('claim-paying', app#739): their claim would end 'lost' after they paid.
@@ -213,39 +253,37 @@ export async function setShowcasePermanent(
       .first<{ one: number }>();
     if (paying) return 'claim-paying';
   }
-  const [update] = await db.batch([
-    db
-      .prepare(
-        `UPDATE sites SET showcase_permanent = ?2,
-         showcase_ends_at = CASE WHEN ?2 = 1 THEN showcase_ends_at
-           ELSE max(coalesce(showcase_ends_at, ''), ?3) END,
-         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE id = ?1 AND showcase_for IS NOT NULL
-         AND showcase_removed_at IS NULL
-         AND status NOT IN ('paused', 'deleted')
-         AND showcase_permanent != ?2
-         AND (?2 = 0 OR NOT EXISTS (SELECT 1 FROM showcase_claims c
-           WHERE c.site_id = ?1 AND c.status = 'paying'
-           AND c.held_until > ?4))`
-      )
-      .bind(siteId, permanent ? 1 : 0, hoursAfter(now, SHOWCASE_DAYS * 24), at),
-    permanent
-      ? db
-          .prepare(
-            `UPDATE showcase_links SET ends_at = ?3 WHERE site_id = ?1
-             AND ends_at > ?2 AND EXISTS (SELECT 1 FROM sites
-               WHERE id = ?1 AND showcase_permanent = 1)`
-          )
-          .bind(siteId, at, FOREVER)
-      : db
-          .prepare(
-            `UPDATE showcase_links SET ends_at = min(ends_at, ?2)
-             WHERE site_id = ?1 AND EXISTS (SELECT 1 FROM sites
-               WHERE id = ?1 AND showcase_permanent = 0)`
-          )
-          .bind(siteId, hoursAfter(now, SHARE_HOURS)),
-  ]);
+  const flip = db
+    .prepare(
+      `UPDATE sites SET showcase_permanent = ?2, showcase_ends_at = ?3,
+       updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+       WHERE id = ?1 AND showcase_for IS NOT NULL
+       AND showcase_removed_at IS NULL
+       AND status NOT IN ('paused', 'deleted')
+       AND showcase_permanent != ?2
+       AND (?2 = 0 OR NOT EXISTS (SELECT 1 FROM showcase_claims c
+         WHERE c.site_id = ?1 AND c.status = 'paying'
+         AND c.held_until > ?4))`
+    )
+    .bind(siteId, permanent ? 1 : 0, FOREVER, at);
+  // Links made before showcases stopped ending get no end either.
+  const links = db
+    .prepare(
+      `UPDATE showcase_links SET ends_at = ?3 WHERE site_id = ?1
+       AND ends_at > ?2 AND EXISTS (SELECT 1 FROM sites
+         WHERE id = ?1 AND showcase_permanent = 1)`
+    )
+    .bind(siteId, at, FOREVER);
+  const [update] = await db.batch(permanent ? [flip, links] : [flip]);
   if (update.meta.changes === 0) return 'not-changed';
+  if (!permanent)
+    await db
+      .prepare(
+        `DELETE FROM showcase_links WHERE site_id = ?1 AND EXISTS (
+         SELECT 1 FROM sites WHERE id = ?1 AND showcase_permanent = 0)`
+      )
+      .bind(siteId)
+      .run();
   return permanent ? 'permanent' : 'not-permanent';
 }
 
@@ -256,7 +294,7 @@ export interface SharedShowcase {
   workspaceId: string;
   handle: string;
   account: ShowcaseFor;
-  /** When this link stops working (FOREVER while permanent). */
+  /** When this link stops working: FOREVER, since links don't end. */
   linkEndsAt: string;
   /** A permanent showcase: an example, not claimable or removable. */
   permanent: boolean;
@@ -332,7 +370,7 @@ export interface ShowcaseRow {
   permanent: boolean;
 }
 
-/** Every showcase, ending soonest first, for the staff screen. */
+/** Every showcase, by address, for the staff screen. */
 export async function showcases(
   db: D1Database,
   now = new Date()
@@ -352,7 +390,7 @@ export async function showcases(
          FROM sites s JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
          WHERE s.showcase_for IS NOT NULL AND s.status != 'deleted'
          AND s.showcase_removed_at IS NULL
-         ORDER BY s.showcase_ends_at, h.handle`
+         ORDER BY h.handle`
       )
       .bind(at),
     db.prepare(
@@ -641,6 +679,7 @@ export async function finishClaim(
     .prepare(
       `UPDATE sites SET workspace_id = ?2, showcase_for = NULL,
        showcase_by = NULL, showcase_ends_at = NULL, preview_token = NULL,
+       showcase_made_at = NULL,
        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
        WHERE id = ?1 AND workspace_id = ?3 AND showcase_for IS NOT NULL
        AND showcase_removed_at IS NULL AND showcase_permanent = 0
@@ -713,9 +752,11 @@ export interface ShowcaseListRow {
   removedByTeam: boolean | null;
   openLinks: number;
   lastShared: string | null;
+  /** When it was made a showcase (migration 0040), or null if not known. */
+  madeAt: string | null;
   /**
-   * The working share link that ends last, kept so the team can copy it
-   * again; null when none works or only older ones (before 0039) do.
+   * The newest working share link, kept so the team can copy it again;
+   * null when none works or only older ones (before 0039) do.
    */
   link: { token: string; endsAt: string } | null;
   leftOut: string[];
@@ -749,6 +790,7 @@ export async function showcaseList(
         `SELECT s.id AS siteId, s.workspace_id AS workspaceId, h.handle,
          s.showcase_for AS showcaseFor, s.showcase_by AS by,
          s.showcase_ends_at AS endsAt, s.status,
+         s.showcase_made_at AS madeAt,
          s.showcase_removed_at AS removedAt,
          (SELECT t.by_team FROM showcase_takedowns t
           WHERE t.site_id = s.id AND t.cleared_at IS NULL
@@ -760,10 +802,10 @@ export async function showcaseList(
           WHERE l.site_id = s.id) AS lastShared,
          (SELECT l.token FROM showcase_links l
           WHERE l.site_id = s.id AND l.ends_at > ?1 AND l.token IS NOT NULL
-          ORDER BY l.ends_at DESC, l.made_at DESC LIMIT 1) AS linkToken,
+          ORDER BY l.made_at DESC LIMIT 1) AS linkToken,
          (SELECT l.ends_at FROM showcase_links l
           WHERE l.site_id = s.id AND l.ends_at > ?1 AND l.token IS NOT NULL
-          ORDER BY l.ends_at DESC, l.made_at DESC LIMIT 1) AS linkEndsAt,
+          ORDER BY l.made_at DESC LIMIT 1) AS linkEndsAt,
          (SELECT COUNT(*) FROM showcase_claims c
           WHERE c.site_id = s.id AND c.status = 'paying') AS paying,
          (SELECT COUNT(*) FROM showcase_claims c
@@ -811,6 +853,7 @@ export async function showcaseList(
       removedByTeam: row.removedAt ? Number(row.removedByTeam) === 1 : null,
       openLinks: Number(row.openLinks),
       lastShared: text(row.lastShared),
+      madeAt: text(row.madeAt),
       link:
         row.linkToken && row.linkEndsAt
           ? { token: String(row.linkToken), endsAt: String(row.linkEndsAt) }
@@ -835,6 +878,7 @@ export async function showcaseList(
       removedByTeam: null,
       openLinks: 0,
       lastShared: null,
+      madeAt: null,
       link: null,
       leftOut: [],
       permanent: false,
@@ -848,16 +892,11 @@ export async function showcaseList(
       },
     })),
   ];
-  // Newest activity first: claimed, removed, last shared, or made (its end
-  // date less SHOWCASE_DAYS).
-  const made = (endsAt: string | null) =>
-    endsAt
-      ? new Date(Date.parse(endsAt) - SHOWCASE_DAYS * 86_400_000).toISOString()
-      : '';
+  // Newest activity first: claimed, removed, last shared, or made.
   const when = (row: ShowcaseListRow) =>
     row.claim?.doneAt ??
     row.removedAt ??
-    [row.lastShared ?? '', made(row.endsAt)].sort().at(-1) ??
+    [row.lastShared ?? '', row.madeAt ?? ''].sort().at(-1) ??
     '';
   return rows.sort((a, b) => when(b).localeCompare(when(a)));
 }

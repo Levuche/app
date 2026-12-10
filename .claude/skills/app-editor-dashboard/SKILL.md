@@ -452,7 +452,7 @@ Hooks: `[data-growth-top] [data-stat]`, `[data-growth-days] [data-day]`,
 
 Before anything else (after `finishPaidClaims`): a showcase claim waiting
 in this browser (`pendingClaim()` in `src/lib/pending-claim.ts`, the
-`lv-claim` cookie, path `/`, as long as a share link: `SHARE_HOURS`) sends them to `/claim`, even with no
+`lv-claim` cookie, path `/`, 15 days: `CLAIM_COOKIE_SECONDS`, since share links don't end) sends them to `/claim`, even with no
 pages. Buildbase's own return address (`signIn(returnPath)`) lives 10
 minutes in localStorage, so sign-up with an email code often lands here
 instead of `/claim`; without this a new claimer went to `/new`. The
