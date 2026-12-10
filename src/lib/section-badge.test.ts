@@ -1,6 +1,7 @@
-// Badges on any section (C3, next ui release): every section offers
-// "Badge" in the Style tab of the editor's panel, an AI agent can set one
-// and is told plainly when it won't work, and it is saved with the section.
+// Badges on any section (C3; line, size, spacing, caps and move since ui
+// 0.21.0): every section offers "Badge" in the Style tab of the editor's
+// panel, an AI agent can set one and is told plainly when it won't work,
+// and it is saved with the section.
 // Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -40,7 +41,22 @@ test('every section offers a badge on Style, with all its parts', () => {
       field.type === 'group' ? field.fields.map((one) => one.name) : [];
     assert.deepEqual(
       names,
-      ['text', 'color', 'style', 'place', 'corner', 'tilt', 'until'],
+      [
+        'text',
+        'color',
+        'style',
+        'place',
+        'corner',
+        'tilt',
+        'line',
+        'lineWidth',
+        'size',
+        'spacing',
+        'caps',
+        'x',
+        'y',
+        'until',
+      ],
       type
     );
     assert.equal(panelOfPath(type, 'tag.text'), 'style');
