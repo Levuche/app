@@ -394,13 +394,15 @@ export const invoicePdf: Schema = { type: 'string', pattern: '^%PDF-' };
 
 /**
  * The guest order read back by its token, 200. Not described yet; the
- * description promises the order with its `holdings` and `subscription`.
+ * description promises the order with its `holdings` and `subscription`,
+ * and Buildbase answers them side by side: `{ order, holdings,
+ * subscription }`, read from a paid dev order (#794).
  */
 export const guestOrder: Schema = {
-  ...order,
-  required: [...(order.required ?? []), 'holdings', 'subscription'],
+  type: 'object',
+  required: ['order', 'holdings', 'subscription'],
   properties: {
-    ...order.properties,
+    order,
     holdings: { type: 'array', items: holding },
     subscription: { type: ['object', 'null'] },
   },

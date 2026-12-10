@@ -330,6 +330,13 @@ in the `x-order-token` header (never in Buildbase's address), and
 `render.order` draws `src/components/order-view.tsx` (ui's `OrderSummary`
 in the page's look, from its live version).
 
+- Buildbase answers the guest order as `{ order, holdings, subscription }`,
+  the holdings beside the order, not inside it (read from a paid dev
+  order, #794). `readOrderView` reads that and the flat shape; the
+  contract's `guestOrder`, the stand-in and the tests use Buildbase's.
+  Before #794 every real order read as "We can't read this order right
+  now", because the flat read found no `_id`: a parse that answers null
+  is shown as busy, so check a real answer's shape before blaming values.
 - Served for any site status but deleted, before the live check: a paused
   page still gives its buyers what they paid for.
 - The order's `seller.subject` must be this site's workspace, else it is
