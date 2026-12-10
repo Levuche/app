@@ -101,6 +101,41 @@ test.describe('layout', () => {
     ]);
   });
 
+  test('the header fits a long page name beside Team at every width', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(300_000);
+    // Staff get the Team button; once they have a page, Your pages turns
+    // into its name, which used to draw over Team on a phone.
+    await signInAs(page, STAFF);
+    const handle = `hdr${Date.now().toString(36)}`;
+    await page.goto(`${APP}/new`);
+    await page
+      .getByLabel('Page name')
+      .fill('A really long page name for the header check');
+    await page.getByLabel('Address').fill(handle);
+    await page.getByRole('button', { name: 'Make the page' }).click();
+    await expect(page).toHaveURL(/\/brand\?start=1$/);
+    const site = page.url().replace(/\/brand\?start=1$/, '');
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(site);
+      const switcher = page.locator('[data-site-switcher] [aria-busy]');
+      const team = page.locator('[data-team-menu]');
+      await expect(switcher).toContainText('A really long');
+      const [left, right] = [
+        await switcher.boundingBox(),
+        await team.boundingBox(),
+      ];
+      expect(left && right, `both drawn at ${width}`).toBeTruthy();
+      expect(
+        left!.x + left!.width,
+        `the page name stops before Team at ${width} px`
+      ).toBeLessThanOrEqual(right!.x);
+    }
+    await checkAll(page, testInfo, [`${APP}/`, site]);
+  });
+
   test('staff screens hold together at every width', async ({
     page,
   }, testInfo) => {

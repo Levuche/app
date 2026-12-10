@@ -34,7 +34,12 @@ export default async function AppLayout({
             <Link href="/" className={logoClasses()} data-levuche-logo="">
               <LevucheLogoMark compact />
             </Link>
-            <SiteSwitcher />
+            {/* Buildbase wraps the switcher's button in its own element,
+                which won't shrink by itself: without min-w-0 on it a long
+                page name pushes it over Team and the account on a phone. */}
+            <div className="flex min-w-0 [&>*]:min-w-0" data-site-switcher>
+              <SiteSwitcher />
+            </div>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
             {openReports === null ? null : (
