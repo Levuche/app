@@ -12,26 +12,27 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 
 ## Routes
 
-| Route                                     | File(s) in `src/app/`                                       | What                                                                  |
-| ----------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
-| `/`                                       | `(app)/page.tsx`                                            | 0 sites → invitations or `/new`; 1 → its Home; more → "Your sites"    |
-| `/new`                                    | `(app)/new/{page,new-site-form,example-choice,actions}.tsx` | name + handle with live check, layout or example, `createSite`, Brand |
-| `/like/<handle>` (public)                 | `like/[handle]/{page,inspired-start}.tsx`                   | "Inspired by @handle" before sign-in (#8), rewrite of `/new?like=`    |
-| `/sites/[workspaceId]`                    | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                          |
-| `/sites/[workspaceId]/edit`               | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                           |
-| `/sites/[workspaceId]/publish`            | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)               |
-| `/sites/[workspaceId]/settings`           | `settings/page.tsx`                                         | **Settings tab**: every setting, one row each, More closed            |
-| `/sites/[workspaceId]/stats`              | `stats/{page,stats-view,views-chart}.tsx`                   | **Stats tab** (#461): views, sources, link clicks, CSV                |
-| `/sites/[workspaceId]/sales`              | `sales/page.tsx`, `lib/selling/sales.ts`                    | **Sales tab** (#438): each sale and its buyer, owner and admins only  |
-| `/sites/[workspaceId]/selling`            | `selling/{page,actions,load,seller-screens}.ts(x)`          | **Start selling** (#187): the five-step checklist, owner agrees       |
-| `/sites/[workspaceId]/policies`           | `policies/{page,policy-cards,policy-actions}.tsx`           | redirects to Settings `?open=policies`; cards and action live here    |
-| `…/policies/new`, `…/policies/[policyId]` | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | `new` redirects to Settings; a written policy's editor and versions   |
-| `/agents`                                 | `(app)/agents/{page,agent-settings,actions}.tsx`            | AI agents: Ask or Allow per group, what agents asked for (`agentsOn`) |
-| `/staff`, `/staff/reports/[id]`           | `(app)/staff/…`                                             | moderation (staff only)                                               |
-| `/staff/stats`                            | `(app)/staff/stats/{page,actions}.ts(x)`                    | growth view across pages, re-sum a day (staff only, #464)             |
-| `/report/[handle]`                        | `report/[handle]/…`                                         | public report form, no sign-in                                        |
-| `/draft/[token]`, `/preview`              |                                                             | private draft, sample page                                            |
-| `/help`, `/help/[guide]`                  | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                     |
+| Route                                       | File(s) in `src/app/`                                       | What                                                                  |
+| ------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
+| `/`                                         | `(app)/page.tsx`                                            | 0 sites → invitations or `/new`; 1 → its Home; more → "Your sites"    |
+| `/new`                                      | `(app)/new/{page,new-site-form,example-choice,actions}.tsx` | name + handle with live check, layout or example, `createSite`, Brand |
+| `/like/<handle>` (public)                   | `like/[handle]/{page,inspired-start}.tsx`                   | "Inspired by @handle" before sign-in (#8), rewrite of `/new?like=`    |
+| `/sites/[workspaceId]`                      | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                          |
+| `/sites/[workspaceId]/edit`                 | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                           |
+| `/sites/[workspaceId]/publish`              | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)               |
+| `/sites/[workspaceId]/settings`             | `settings/page.tsx`                                         | **Settings tab**: every setting, one row each, More closed            |
+| `/sites/[workspaceId]/stats`                | `stats/{page,stats-view,views-chart}.tsx`                   | **Stats tab** (#461): views, sources, link clicks, CSV                |
+| `/sites/[workspaceId]/sales`                | `sales/page.tsx`, `lib/selling/sales.ts`                    | **Sales tab** (#438): each sale and its buyer, owner and admins only  |
+| `/sites/[workspaceId]/selling`              | `selling/{page,actions,load,seller-screens}.ts(x)`          | **Start selling** (#187): the five-step checklist, owner agrees       |
+| `/sites/[workspaceId]/policies`             | `policies/{page,policy-cards,policy-actions}.tsx`           | redirects to Settings `?open=policies`; cards and action live here    |
+| `…/policies/new`, `…/policies/[policyId]`   | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | `new` redirects to Settings; a written policy's editor and versions   |
+| `/agents`                                   | `(app)/agents/{page,agent-settings,actions}.tsx`            | AI agents: Ask or Allow per group, what agents asked for (`agentsOn`) |
+| `/staff`, `/staff/reports/[id]`             | `(app)/staff/…`                                             | moderation (staff only)                                               |
+| `/staff/stats`                              | `(app)/staff/stats/{page,actions}.ts(x)`                    | growth view across pages, re-sum a day (staff only, #464)             |
+| `/staff/leads`, `/staff/leads/[id]`, `/new` | `(app)/staff/leads/…`, `lib/lead-store.ts`                  | lead dashboard (staff only, plan phase 1)                             |
+| `/report/[handle]`                          | `report/[handle]/…`                                         | public report form, no sign-in                                        |
+| `/draft/[token]`, `/preview`                |                                                             | private draft, sample page                                            |
+| `/help`, `/help/[guide]`                    | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                     |
 
 ## Starting from an example (#171) and applying one (#580)
 
@@ -447,6 +448,24 @@ runs `runRollup` for a day in the last 90 (Analytics Engine's keep).
 Hooks: `[data-growth-top] [data-stat]`, `[data-growth-days] [data-day]`,
 `[data-growing=<handle>]`, `[data-growth-list=<id>] [data-row]`,
 `[data-growth-through]`. e2e: `e2e/staff-stats.spec.ts`.
+
+## Leads (`/staff/leads`, owner's plan 10 Dec 2026)
+
+Staff only (`requireStaff()` in each page and again in every action in
+`staff/leads/actions.ts`); in the Team menu. One table of every creator
+the team researches, filtered and paged in SQL (`listLeads`): statuses
+(several, one `status=a,b` parameter), platform, niche, language,
+created in the last 1/7/30 days, a research batch, an order, and the
+saved views as the table's filters (`LEAD_VIEWS`). The funnel strip on
+top counts per status (`statusCounts`). Add lead (`new/`) and every form
+on a lead (`[id]/`) use `useActionState`, so a refused save keeps what
+was typed; a duplicate account shows "already in the dashboard" with
+Open that lead and saves nothing. The status form offers only
+`allowedMoves`; a lead marked Do not contact opens read-only. Hooks:
+`[data-lead-table] [data-lead=<id>]`, `[data-lead-funnel]
+[data-funnel=<status>]`, `[data-new-lead]`, `[data-account-row=<n>]`,
+`[data-lead-problem=duplicate]`, `[data-status-form]`, `[data-lead-history]
+[data-event=<type>]`, `[data-lead-locked]`. e2e: `e2e/staff-leads.spec.ts`.
 
 ## Your pages (`/`, `src/app/(app)/page.tsx`)
 
