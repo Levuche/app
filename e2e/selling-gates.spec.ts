@@ -227,7 +227,7 @@ test('a page that sells lists what needs a fix, each with one fix, and the serve
   await page.goto(`${APP}/sites/${id}/edit`);
   await page.locator('[data-open-publish]').click();
   const sheet = page.getByRole('dialog', { name: 'Publish your page' });
-  await expect(sheet.locator('[data-selling-gate]')).toHaveCount(5);
+  await expect(sheet.locator('[data-selling-gate]')).toHaveCount(6);
   await expect(
     sheet.getByRole('button', { name: 'Publish', exact: true })
   ).toHaveCount(0);
