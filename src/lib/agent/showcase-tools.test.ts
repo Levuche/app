@@ -13,8 +13,13 @@ import { McpToolError } from '@buildbase/sdk/mcp';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from '../db.ts';
-import { showcaseByToken } from '../showcase-store.ts';
-import { makeShowcaseTool, shareShowcaseLink } from './showcase-tools.ts';
+import { removeShowcase, showcaseByToken } from '../showcase-store.ts';
+import { takedownLog } from '../showcase-takedowns.ts';
+import {
+  makeShowcaseTool,
+  restoreShowcaseTool,
+  shareShowcaseLink,
+} from './showcase-tools.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-showcase-tools-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -146,4 +151,57 @@ test('the team makes its own page a showcase and gets a working link', async () 
   const token = shared.link.split('/showcase/')[1];
   assert.match(token, /^[0-9a-z]{64}$/);
   assert.ok(await showcaseByToken(db, token));
+});
+
+test('restore_showcase brings back a team member’s removal, and refuses anyone else’s', async () => {
+  const siteId = async () =>
+    (await db
+      .prepare('SELECT id FROM sites WHERE workspace_id = ?1')
+      .bind(TEAM_PAGE)
+      .first<{ id: string }>())!.id;
+  const shareNow = async () => {
+    const shared = (await shareShowcaseLink.execute(
+      { site_id: TEAM_PAGE } as never,
+      ctx(staff)
+    )) as { link: string };
+    return shared.link.split('/showcase/')[1];
+  };
+  const restore = (
+    profile: Record<string, unknown>,
+    reason = 'Removed it by mistake'
+  ) =>
+    restoreShowcaseTool.execute(
+      { site_id: TEAM_PAGE, reason } as never,
+      ctx(profile)
+    );
+
+  // Not on the team: nothing.
+  await refused(restore(creator), 'forbidden');
+  // Nothing removed yet.
+  await refused(restore(staff), 'not_now');
+
+  // A team member removes it: restore works and logs who and why.
+  assert.ok(
+    await removeShowcase(db, await shareNow(), { userId: 'staff1', team: true })
+  );
+  await refused(restore(staff, ' '), 'invalid_arguments');
+  const back = (await restore(byDomain)) as { link: string };
+  const token = back.link.split('/showcase/')[1];
+  assert.ok(await showcaseByToken(db, token));
+  const id = await siteId();
+  const [last] = (await takedownLog(db)).filter((one) => one.siteId === id);
+  assert.equal(last.action, 'restore');
+  assert.equal(last.userId, 'u9');
+  assert.equal(last.reason, 'Removed it by mistake');
+
+  // Someone signed out removes it: refused, and make_showcase refuses too.
+  assert.ok(await removeShowcase(db, token, { userId: null, team: false }));
+  await refused(restore(staff), 'forbidden');
+  await refused(
+    makeShowcaseTool.execute(
+      { site_id: TEAM_PAGE, instagram: '@maya.makes' } as never,
+      ctx(staff)
+    ),
+    'not_now'
+  );
 });

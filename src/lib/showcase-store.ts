@@ -21,6 +21,7 @@ import {
   SHOWCASE_DAYS,
   CLAIM_HOLD_MINUTES,
   FOREVER,
+  UNDO_MINUTES,
   showcaseKey,
   type ShowcaseFor,
 } from './showcase.ts';
@@ -61,7 +62,9 @@ export async function makeShowcase(
   const removed = await db
     .prepare(
       `SELECT 1 AS yes FROM sites WHERE showcase_for = ?1
-       AND showcase_removed_at IS NOT NULL LIMIT 1`
+       AND showcase_removed_at IS NOT NULL
+       UNION ALL SELECT 1 FROM showcase_takedowns
+       WHERE account = ?1 AND cleared_at IS NULL LIMIT 1`
     )
     .bind(showcaseKey(input.account))
     .first<{ yes: number }>();
@@ -341,39 +344,113 @@ export async function showcases(
   }));
 }
 
+/** Who pressed Remove on a share link (owner, 9 Dec 2026). */
+export interface Remover {
+  /** Their Buildbase user id when signed in, team or not; else null. */
+  userId: string | null;
+  /** Signed in and on the Levuche team (isStaff). */
+  team: boolean;
+}
+
+/** What a removal came to: its takedown, and an Undo token for the team. */
+export interface Removed {
+  takedownId: string;
+  /** Only for a signed-in team member: works for UNDO_MINUTES, once. */
+  undoToken: string | null;
+  undoUntil: string | null;
+}
+
 /**
  * Takes a showcase down at the request of anyone holding a working share
- * link (#569): "Remove this page" on its banner. It ends at once, every
- * link with it, and its account isn't made a showcase again. Removing a
- * page nobody asked for costs nothing, so no proof is asked. False for a
- * link that doesn't open a showcase now, and for a permanent one: its link
- * is public, so only the team takes it down.
+ * link (#569): "Remove this page" on its banner, once they've confirmed.
+ * It ends at once, every link with it, and its account isn't made a
+ * showcase again while the takedown stands. Removing a page nobody asked
+ * for costs nothing, so no proof is asked. The takedown records who
+ * pressed it (owner, 9 Dec 2026): a signed-in team member's removal can be
+ * undone by them for UNDO_MINUTES, or restored by the team later; anyone
+ * else's stays (showcase-takedowns.ts). Null for a link that doesn't open
+ * a showcase now, and for a permanent one: its link is public, so only
+ * the team takes it down.
  */
 export async function removeShowcase(
   db: D1Database,
   token: string,
+  by: Remover,
   now = new Date()
-): Promise<boolean> {
+): Promise<Removed | null> {
   const found = await showcaseByToken(db, token, now);
-  if (!found || found.permanent) return false;
+  if (!found || found.permanent) return null;
   const at = now.toISOString();
-  const [update] = await db.batch([
+  const id = crypto.randomUUID();
+  const team = by.team && Boolean(by.userId);
+  const undoToken = team ? newShareToken() : null;
+  const undoUntil = team ? minutesAfter(now, UNDO_MINUTES) : null;
+  const [insert] = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO showcase_takedowns (id, site_id, account, removed_at,
+         by_team, user_id, ends_before, undo_hash, undo_until)
+         SELECT ?1, id, showcase_for, ?3, ?4, ?5, showcase_ends_at, ?6, ?7
+         FROM sites WHERE id = ?2 AND showcase_for IS NOT NULL
+         AND showcase_permanent = 0 AND showcase_removed_at IS NULL
+         AND status NOT IN ('paused', 'deleted')`
+      )
+      .bind(
+        id,
+        found.siteId,
+        at,
+        team ? 1 : 0,
+        by.userId,
+        undoToken ? await hashShareToken(undoToken) : null,
+        undoUntil
+      ),
     db
       .prepare(
         `UPDATE sites SET showcase_removed_at = ?2, showcase_ends_at = ?2,
          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE id = ?1 AND showcase_for IS NOT NULL
-         AND showcase_permanent = 0`
+         WHERE id = ?1 AND EXISTS (
+           SELECT 1 FROM showcase_takedowns WHERE id = ?3)`
       )
-      .bind(found.siteId, at),
+      .bind(found.siteId, at, id),
     db
       .prepare(
         `DELETE FROM showcase_links WHERE site_id = ?1 AND EXISTS (
-           SELECT 1 FROM sites WHERE id = ?1 AND showcase_permanent = 0)`
+           SELECT 1 FROM showcase_takedowns WHERE id = ?2)`
       )
-      .bind(found.siteId),
+      .bind(found.siteId, id),
+    logTakedown(db, id, 'remove', by.userId, team, null, at),
   ]);
-  return update.meta.changes > 0;
+  return insert.meta.changes > 0
+    ? { takedownId: id, undoToken, undoUntil }
+    : null;
+}
+
+/** One line in the takedown log, written from its takedown row. */
+export function logTakedown(
+  db: D1Database,
+  takedownId: string,
+  action: 'remove' | 'undo' | 'restore' | 'override',
+  userId: string | null,
+  team: boolean,
+  reason: string | null,
+  at: string
+) {
+  return db
+    .prepare(
+      `INSERT INTO showcase_takedown_log
+       (id, takedown_id, site_id, account, action, user_id, by_team, reason, at)
+       SELECT ?2, id, site_id, account, ?3, ?4, ?5, ?6, ?7
+       FROM showcase_takedowns WHERE id = ?1`
+    )
+    .bind(
+      takedownId,
+      crypto.randomUUID(),
+      action,
+      userId,
+      team ? 1 : 0,
+      reason,
+      at
+    );
 }
 
 /** One person's claim on a showcase (#566). */
@@ -592,6 +669,12 @@ export interface ShowcaseListRow {
   endsAt: string | null;
   status: string;
   removedAt: string | null;
+  /**
+   * Who removed it, while a takedown stands: true for a signed-in team
+   * member (the team can restore it), false for anyone else (only an
+   * admin can override), null when it isn't removed.
+   */
+  removedByTeam: boolean | null;
   openLinks: number;
   lastShared: string | null;
   leftOut: string[];
@@ -626,6 +709,9 @@ export async function showcaseList(
          s.showcase_for AS showcaseFor, s.showcase_by AS by,
          s.showcase_ends_at AS endsAt, s.status,
          s.showcase_removed_at AS removedAt,
+         (SELECT t.by_team FROM showcase_takedowns t
+          WHERE t.site_id = s.id AND t.cleared_at IS NULL
+          ORDER BY t.removed_at DESC LIMIT 1) AS removedByTeam,
          s.showcase_permanent AS permanent,
          (SELECT COUNT(*) FROM showcase_links l
           WHERE l.site_id = s.id AND l.ends_at > ?1) AS openLinks,
@@ -675,6 +761,7 @@ export async function showcaseList(
       endsAt: text(row.endsAt),
       status: String(row.status),
       removedAt: text(row.removedAt),
+      removedByTeam: row.removedAt ? Number(row.removedByTeam) === 1 : null,
       openLinks: Number(row.openLinks),
       lastShared: text(row.lastShared),
       leftOut: leftOutNames(types.filter((one) => one.siteId === row.siteId)),
@@ -694,6 +781,7 @@ export async function showcaseList(
       endsAt: null,
       status: String(row.status),
       removedAt: null,
+      removedByTeam: null,
       openLinks: 0,
       lastShared: null,
       leftOut: [],

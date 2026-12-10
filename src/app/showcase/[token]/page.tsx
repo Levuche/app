@@ -13,9 +13,18 @@ import {
   SHOWCASE_WORDS as WORDS,
 } from '@/lib/showcase';
 import { showcaseByToken } from '@/lib/showcase-store';
+import { undoable } from '@/lib/showcase-takedowns';
 import { database } from '@/lib/sites';
+import { getUser } from '@/lib/buildbase';
+import { isStaff } from '@/lib/staff';
+import { UNDO_MINUTES } from '@/lib/showcase';
+import { UNDO_COOKIE } from '@/lib/undo-cookie';
+import { cookies } from 'next/headers';
 
-type Props = { params: Promise<{ token: string }> };
+type Props = {
+  params: Promise<{ token: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 // Read on every visit: a link ends after 24 hours (never while the showcase
 // is permanent), or as soon as the page stops being a showcase.
@@ -43,12 +52,58 @@ export const metadata: Metadata = {
 };
 
 /** A plain page for an ended link or a removed showcase. */
-function Notice({ title, body }: { title: string; body: string }) {
+function Notice({
+  title,
+  body,
+  children,
+}: {
+  title: string;
+  body: string;
+  children?: React.ReactNode;
+}) {
   return (
     <main className="px-gutter py-page mx-auto flex max-w-xl flex-1 flex-col gap-3">
       <h1 className="text-title m-0">{title}</h1>
       <p className="m-0">{body}</p>
+      {children}
     </main>
+  );
+}
+
+/**
+ * "This page is gone", with Undo for the team member who removed it, for
+ * UNDO_MINUTES, in the browser they pressed Remove in (owner, 9 Dec 2026).
+ * Everyone else sees only that it's gone.
+ */
+async function Removed({ refused }: { refused?: string }) {
+  const token = (await cookies()).get(UNDO_COOKIE)?.value;
+  const user = token ? await getUser().catch(() => null) : null;
+  const open =
+    token && user && isStaff(user)
+      ? await undoable(await database(), token, user.id)
+      : null;
+  const why = refused ? WORDS.undo.refused[refused] : undefined;
+  return (
+    <Notice {...WORDS.removed}>
+      {why ? (
+        <p role="alert" data-undo-refused className="m-0 font-semibold">
+          {why}
+        </p>
+      ) : null}
+      {open ? (
+        <form
+          action="/api/showcase/undo"
+          method="post"
+          data-showcase-undo
+          className="border-lv-accent bg-lv-accent-soft text-lv-on-accent-soft mt-2 flex flex-col items-start gap-3 rounded-2xl border-2 p-4"
+        >
+          <p className="m-0">{WORDS.undo.ask(UNDO_MINUTES)}</p>
+          <button type="submit" className={buttonClasses('primary')}>
+            {WORDS.undo.button}
+          </button>
+        </form>
+      ) : null}
+    </Notice>
   );
 }
 
@@ -63,15 +118,43 @@ function Notice({ title, body }: { title: string; body: string }) {
  * sections that would speak or collect for the creator are left out
  * (showcase.ts). Its own address on levuche.page shows nothing.
  */
-export default async function ShowcasePage({ params }: Props) {
+export default async function ShowcasePage({ params, searchParams }: Props) {
   const { token } = await params;
-  if (token === 'removed') return <Notice {...WORDS.removed} />;
+  const query = await searchParams;
+  if (token === 'removed')
+    return (
+      <Removed
+        refused={typeof query.undo === 'string' ? query.undo : undefined}
+      />
+    );
   const found = await showcaseByToken(await database(), token);
   const home = found?.draft.pages.find((page) => page.path === '');
   if (token === 'gone' || !found || !home) {
     if (token === 'gone') return <Notice {...WORDS.gone} />;
     notFound();
   }
+  // Remove asks first, and records nothing until it's answered (owner, 9
+  // Dec 2026). A page of its own, so it works with no script.
+  if (query.remove === '1' && !found.permanent)
+    return (
+      <Notice title={WORDS.confirmRemove.title} body={WORDS.confirmRemove.body}>
+        <form
+          action="/api/showcase/remove"
+          method="post"
+          data-showcase-confirm-remove
+          className="mt-2 flex flex-wrap items-center gap-3"
+        >
+          <input type="hidden" name="token" value={token} />
+          <input type="hidden" name="confirm" value="yes" />
+          <button type="submit" className={buttonClasses('danger')}>
+            {WORDS.confirmRemove.yes}
+          </button>
+          <a href={`/showcase/${token}`} className={buttonClasses('outline')}>
+            {WORDS.confirmRemove.no}
+          </a>
+        </form>
+      </Notice>
+    );
   // A permanent showcase is an example linked from levuche.com: it says so,
   // and offers no claim or removal (owner, 9 Dec 2026).
   const words = found.permanent ? WORDS.permanent : WORDS;
@@ -131,20 +214,17 @@ export default async function ShowcasePage({ params }: Props) {
                   {WORDS.claim}
                 </button>
               </form>
-              <form
-                action="/api/showcase/remove"
-                method="post"
-                className="flex flex-wrap items-center gap-x-2"
-              >
-                <input type="hidden" name="token" value={token} />
+              {/* Asks first: nothing is recorded until they say yes. */}
+              <p className="m-0 flex flex-wrap items-center gap-x-2">
                 <span>{WORDS.removeAsk}</span>
-                <button
-                  type="submit"
-                  className="text-lv-link cursor-pointer font-semibold underline underline-offset-4"
+                <a
+                  href={`/showcase/${token}?remove=1`}
+                  rel="nofollow"
+                  className="text-lv-link font-semibold underline underline-offset-4"
                 >
                   {WORDS.remove}
-                </button>
-              </form>
+                </a>
+              </p>
             </>
           )}
         </div>

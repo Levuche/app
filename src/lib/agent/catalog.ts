@@ -149,6 +149,7 @@ const GROUP_OF: Record<string, Group> = {
   get_user_profile: 'account',
   make_showcase: 'team_only',
   share_showcase_link: 'team_only',
+  restore_showcase: 'team_only',
   list_showcase_stories: 'showcase_publishers',
   get_showcase_story: 'showcase_publishers',
   upload_showcase_picture: 'showcase_publishers',
