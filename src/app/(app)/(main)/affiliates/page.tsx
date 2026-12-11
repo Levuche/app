@@ -27,9 +27,11 @@ export default async function AffiliatesPage() {
   });
 
   return (
-    <main className="px-gutter max-w-form py-page mx-auto flex w-full flex-1 flex-col gap-6">
+    <main className="font-app max-w-form mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
       <div className="flex flex-col gap-2">
-        <h1 className="text-title m-0">Affiliate program</h1>
+        <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+          Affiliate program
+        </h1>
         <p className="text-lv-text-2 m-0">
           Share your link. When someone you bring pays for their page or an
           add-on, you earn a share of it.{' '}
