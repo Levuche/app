@@ -77,8 +77,8 @@ export function Segments({
       aria-disabled={disabled || undefined}
       className={
         swatches
-          ? 'min-h-control flex flex-wrap items-center gap-1'
-          : 'border-lv-field-border bg-lv-card rounded-tile min-h-control flex gap-0.5 border-2 p-0.5'
+          ? 'min-h-app-control flex flex-wrap items-center gap-1'
+          : 'bg-lv-surface-2 rounded-app-md min-h-app-control flex gap-0.5 p-0.5'
       }
       onKeyDown={onKeyDown}
     >
@@ -99,16 +99,16 @@ export function Segments({
             data-option={segment.key}
             className={
               swatches
-                ? `text-small grid h-10 min-w-10 cursor-pointer place-items-center rounded-full border-2 bg-transparent px-0.5 font-[inherit] font-semibold transition-colors motion-reduce:transition-none ${
+                ? `text-app-small grid h-10 min-w-10 cursor-pointer place-items-center rounded-full border bg-transparent px-0.5 font-[inherit] font-semibold transition-colors motion-reduce:transition-none ${
                     on
-                      ? 'border-lv-primary'
-                      : 'hover:border-lv-link border-transparent'
+                      ? 'border-lv-focus ring-lv-focus/25 ring-2'
+                      : 'hover:border-lv-line-strong border-transparent'
                   }`
-                : `rounded-tile grid min-h-8 min-w-8 flex-1 cursor-pointer place-items-center px-2 font-[inherit] font-semibold transition-colors motion-reduce:transition-none ${
+                : `rounded-app-sm grid min-h-7 min-w-8 flex-1 cursor-pointer place-items-center border-0 px-2 font-[inherit] font-medium transition-[background-color,color] duration-(--lv-duration-fast) motion-reduce:transition-none ${
                     on
-                      ? 'bg-lv-primary text-lv-on-primary'
-                      : 'text-lv-text-2 hover:text-lv-link bg-transparent'
-                  } ${kind === 'words' && !segment.picture ? 'text-small' : ''}`
+                      ? 'bg-lv-surface text-lv-text shadow-app-xs'
+                      : 'text-lv-text-2 hover:text-lv-text bg-transparent'
+                  } ${kind === 'words' && !segment.picture ? 'text-app-small' : ''}`
             }
             onClick={() => onPick(segment.key)}
           >
@@ -116,7 +116,7 @@ export function Segments({
               <span
                 aria-hidden
                 style={segment.swatch}
-                className="border-lv-border grid size-7 place-items-center rounded-full border"
+                className="border-lv-line grid size-7 place-items-center rounded-full border"
               >
                 {on ? <CheckIcon size={14} /> : null}
               </span>
