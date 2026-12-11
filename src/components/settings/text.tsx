@@ -83,7 +83,7 @@ export function TextControl({
           {broken ? (
             <p
               id={ids.error}
-              className="text-lv-danger text-small m-0 font-semibold"
+              className="text-lv-danger text-app-small m-0 font-semibold"
             >
               {brokenLink
                 ? (contactAdvice(typed) ??

@@ -43,7 +43,7 @@ export function pastedText(data: DataTransfer | null): string {
 const FLOATING =
   'fixed inset-x-0 bottom-4 max-lg:bottom-24 max-md:bottom-[calc(var(--shell-tabbar-h,0px)+6rem)] z-40 flex justify-center px-4 pointer-events-none';
 const CARD =
-  'bg-lv-card border-lv-border rounded-card p-card pointer-events-auto flex w-full max-w-md flex-col gap-3 border-2 shadow-lg';
+  'bg-lv-surface border-lv-line rounded-app-lg p-card pointer-events-auto flex w-full max-w-md flex-col gap-3 border shadow-app-lg';
 
 /**
  * The blocks a pasted link can become, when more than one fits (#12). A
@@ -123,10 +123,10 @@ export function LinkMenu({
         }}
       >
         <div className="flex min-w-0 flex-col gap-0.5">
-          <p id={`${id}-title`} className="text-lead m-0 font-semibold">
+          <p id={`${id}-title`} className="text-app-heading m-0 font-semibold">
             Add this link as
           </p>
-          <p className="text-lv-text-2 text-small m-0 truncate">{link}</p>
+          <p className="text-lv-text-2 text-app-small m-0 truncate">{link}</p>
         </div>
         <div
           role="menu"
@@ -144,12 +144,14 @@ export function LinkMenu({
               tabIndex={index === active ? 0 : -1}
               onClick={() => onPick(choice)}
               onFocus={() => setActive(index)}
-              className="text-lv-text hover:bg-lv-surface-2 focus-visible:bg-lv-surface-2 min-h-control rounded-tile flex cursor-pointer flex-col items-start justify-center border-0 bg-transparent px-3 py-2 text-start font-[inherit]"
+              className="text-lv-text hover:bg-lv-surface-2 focus-visible:bg-lv-surface-2 min-h-app-control rounded-app-md flex cursor-pointer flex-col items-start justify-center border-0 bg-transparent px-3 py-2 text-start font-[inherit]"
             >
               {/* The name is the visible label and hint together, so it
                   matches what is on screen (WCAG 2.5.3). */}
               <span className="font-semibold">{choice.label}</span>{' '}
-              <span className="text-lv-text-2 text-small">{choice.hint}</span>
+              <span className="text-lv-text-2 text-app-small">
+                {choice.hint}
+              </span>
             </button>
           ))}
         </div>

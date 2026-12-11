@@ -39,10 +39,7 @@ export type ControlProps = {
  * The box every typed-in control shares: the app's field (app#840), 32 px
  * with a mouse, 44 px and 16 px text on touch so phones don't zoom.
  */
-export const control = cn(
-  fieldBox,
-  'min-h-app-control-lg pointer-fine:min-h-app-control'
-);
+export const control = cn(fieldBox, 'min-h-app-control');
 
 export const asText = (value: unknown) =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : '';
@@ -114,7 +111,7 @@ export function FieldRow({
         layout === 'inline'
           ? 'grid grid-cols-1 gap-1.5 @min-[22.5rem]:grid-cols-[7.5rem_minmax(0,1fr)] @min-[22.5rem]:items-center @min-[22.5rem]:gap-x-3'
           : layout === 'end'
-            ? 'min-h-control grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5'
+            ? 'min-h-app-control grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5'
             : 'flex flex-col gap-1.5'
       }
     >
@@ -144,7 +141,7 @@ export function FieldRow({
         <p
           id={ids.help}
           hidden={!shown}
-          className="text-lv-text-2 text-small col-span-full m-0"
+          className="text-lv-text-2 text-app-small col-span-full m-0"
         >
           {field.help}
         </p>
@@ -183,7 +180,7 @@ export function LengthCount({
   always?: boolean;
 }) {
   return always || showsCount(length, limit) ? (
-    <p id={partIds(id).count} className="text-lv-text-2 text-small m-0">
+    <p id={partIds(id).count} className="text-lv-text-2 text-app-small m-0">
       {countWords(length)} of {countWords(limit)} characters
     </p>
   ) : null;
