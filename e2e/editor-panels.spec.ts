@@ -587,6 +587,8 @@ test('a group is one row that says what it holds, and opens (#181)', async ({
   await expect(card.getByLabel(/^Name/)).toBeFocused();
 });
 
+type Box = { x: number; y: number; width: number; height: number };
+
 test('on a phone, an open section fits the screen, keeps its tabs in view and passes axe (#182)', async ({
   page,
 }) => {
@@ -629,18 +631,22 @@ test('on a phone, an open section fits the screen, keeps its tabs in view and pa
   expect(tabs!.y).toBeLessThan(40);
 
   // The colours pop over inside the screen: low on the screen, above
-  // the swatch.
+  // the swatch. (At 520 px, not lower, so the editor's phone bar doesn't
+  // cover the swatch and make the click scroll the page first.)
   const swatch = profile
     .locator('[data-setting="nameTint"]')
     .getByRole('button', { name: 'Choose a colour' });
   await swatch.evaluate((one) =>
-    window.scrollBy(0, one.getBoundingClientRect().top - 600)
+    window.scrollBy(0, one.getBoundingClientRect().top - 520)
   );
-  const under = (await swatch.boundingBox())!;
   await swatch.click();
   const colours = page.getByRole('dialog', { name: 'Own name colour' });
   await expect(colours).toBeVisible();
-  const pop = (await colours.boundingBox())!;
+  // Both measured as they're drawn now, after anything the click moved.
+  const [pop, under] = (await Promise.all([
+    colours.boundingBox(),
+    swatch.boundingBox(),
+  ])) as [Box, Box];
   expect(pop.x).toBeGreaterThanOrEqual(0);
   expect(pop.x + pop.width).toBeLessThanOrEqual(360);
   expect(pop.y).toBeGreaterThanOrEqual(0);

@@ -38,10 +38,17 @@ const SIZES = [
 // the network. One screen that won't draw is noted and skipped, so it can't
 // hold up the rest or the end-to-end job's time (it ran out once).
 const missed: string[] = [];
+// Pictures stop here, so the test always ends and keeps what it took.
+const BUDGET = 280_000;
+let started = 0;
 
 async function pictures(page: Page, name: string, path: string) {
   for (const size of SIZES) {
     const file = `${name}-${size.width}-${size.scheme}.png`;
+    if (Date.now() - started > BUDGET) {
+      missed.push(`${file}: out of time`);
+      continue;
+    }
     try {
       await page.setViewportSize({ width: size.width, height: size.height });
       await page.emulateMedia({ colorScheme: size.scheme });
@@ -49,9 +56,9 @@ async function pictures(page: Page, name: string, path: string) {
       await page
         .locator('main')
         .first()
-        .waitFor({ timeout: 10_000 })
+        .waitFor({ timeout: 5_000 })
         .catch(() => {});
-      await page.evaluate(() => document.fonts.ready);
+      await settle(page);
       await page.waitForTimeout(400);
       await page.screenshot({
         path: join(OUT, file),
@@ -64,6 +71,18 @@ async function pictures(page: Page, name: string, path: string) {
     }
   }
 }
+
+// Waits for the fonts, but never long: a page that keeps loading fonts
+// (or navigates away mid-wait) still gets its picture.
+const settle = (page: Page) =>
+  page
+    .evaluate(() =>
+      Promise.race([
+        document.fonts.ready.then(() => true),
+        new Promise((done) => setTimeout(() => done(false), 3000)),
+      ])
+    )
+    .catch(() => false);
 
 const font = (page: Page, selector: string) =>
   page
@@ -79,6 +98,10 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'one run is enough');
   test.skip(testInfo.retry > 0, 'pictures are taken once');
   test.setTimeout(420_000);
+  started = Date.now();
+  // Nothing in here may wait without end, so the test always finishes.
+  page.setDefaultTimeout(20_000);
+  page.setDefaultNavigationTimeout(20_000);
   mkdirSync(OUT, { recursive: true });
   await page
     .context()
@@ -115,7 +138,9 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.goto(`/sites/${id}/edit`, { waitUntil: 'load' });
+  await page
+    .goto(`/sites/${id}/edit`, { waitUntil: 'load' })
+    .catch(() => missed.push('facts: the editor didn’t load'));
   await page
     .locator('[data-site]')
     .first()

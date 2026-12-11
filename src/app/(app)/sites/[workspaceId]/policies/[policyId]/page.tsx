@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { GuideLink } from '@/components/guide-link';
-import { SiteTabs } from '@/components/site-tabs';
 import { buttonClasses } from '@/lib/button';
 import { siteAddress } from '@/lib/handle';
 import { policyDay } from '@/lib/policies';
@@ -96,7 +95,6 @@ export default async function PolicyPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <SiteTabs workspaceId={workspaceId} current="settings" />
       <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
         <Link
           href={`/sites/${workspaceId}/settings?open=policies#policies`}

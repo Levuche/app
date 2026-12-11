@@ -41,7 +41,7 @@ export function pastedText(data: DataTransfer | null): string {
 
 /** Where the paste menu and the "Added" note sit: low on the screen, in view. */
 const FLOATING =
-  'fixed inset-x-0 bottom-4 max-lg:bottom-24 z-40 flex justify-center px-4 pointer-events-none';
+  'fixed inset-x-0 bottom-4 max-lg:bottom-24 max-md:bottom-[calc(var(--shell-tabbar-h,0px)+6rem)] z-40 flex justify-center px-4 pointer-events-none';
 const CARD =
   'bg-lv-card border-lv-border rounded-card p-card pointer-events-auto flex w-full max-w-md flex-col gap-3 border-2 shadow-lg';
 

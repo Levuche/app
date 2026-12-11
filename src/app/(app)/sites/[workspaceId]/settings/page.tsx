@@ -7,7 +7,6 @@ import { PowerIcon } from '@/components/app-icons';
 import { GuideLink } from '@/components/guide-link';
 import { SettingRow } from '@/components/setting-row';
 import { SiteSettingButton } from '@/components/site-switcher';
-import { SiteTabs } from '@/components/site-tabs';
 import { buttonClasses } from '@/lib/button';
 import { HOLD_DAYS, siteStore } from '@/lib/db';
 import { footerSummary, readFooter } from '@/lib/footer';
@@ -284,7 +283,6 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   return (
     <>
       <TrackOutcome workspaceId={workspaceId} done={first(query.done)} />
-      <SiteTabs workspaceId={workspaceId} current="settings" />
       <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
         <div className="flex max-w-2xl flex-wrap items-end justify-between gap-2">
           <h1 className="text-title m-0">Settings</h1>

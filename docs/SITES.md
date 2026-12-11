@@ -25,7 +25,7 @@ page's Home (`?done=joined`), which says once what the role allows.
 
 ## Making a site
 
-`createSite` (`src/app/(app)/new/actions.ts`) checks the name and the handle
+`createSite` (`src/app/(app)/(main)/new/actions.ts`) checks the name and the handle
 (`src/lib/handle.ts`), makes the Buildbase workspace, then the site, its
 handle and its home page with the starting layout the creator picked
 (`STARTING_LAYOUTS` in `src/lib/starter.ts`) in

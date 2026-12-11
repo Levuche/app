@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { LocalTime } from '@/components/local-time';
-import { SiteTabs } from '@/components/site-tabs';
 import { formatPrice } from '@/lib/billing';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
@@ -40,7 +39,6 @@ export default async function SalesPage({ params, searchParams }: Props) {
   if (!allows('seeSales'))
     return (
       <>
-        <SiteTabs workspaceId={workspaceId} current="sales" />
         <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-2">
           <h1 className="text-title m-0">{WORDS.title}</h1>
           <p className="text-lv-text-2 m-0 max-w-2xl">{WORDS.onlyAdmins}</p>
@@ -64,7 +62,6 @@ export default async function SalesPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <SiteTabs workspaceId={workspaceId} current="sales" />
       <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
         <div className="flex max-w-2xl flex-col gap-2">
           <h1 className="text-title m-0">{WORDS.title}</h1>

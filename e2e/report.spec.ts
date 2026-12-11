@@ -9,6 +9,7 @@ import {
   type Page,
 } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { openMore } from './shell';
 
 const APP = 'http://localhost:3100';
 const MOCK = 'http://localhost:3101';
@@ -236,17 +237,20 @@ test('the team gets one email per reported site a day, and staff see the count',
   // Nothing the visitor wrote leaves the app.
   expect(email.text).not.toContain('Private words');
 
-  // Only the team sees the Team menu, which leads to the reports screen.
+  // Only the team sees the team's places in the menu (app#839), which lead
+  // to the reports screen, with the open count.
   await page.setExtraHTTPHeaders({});
   await signInAs(page, creator);
   await page.goto('/');
-  await expect(page.locator('[data-team-menu]')).toHaveCount(0);
+  await expect(page.locator('[data-team-places]')).toHaveCount(0);
   await signInAs(page, STAFF);
   await page.goto('/');
-  await page.locator('[data-team-menu]').click();
+  await openMore(page);
   await expect(page.getByRole('link', { name: 'Showcases' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Growth' })).toBeVisible();
-  const link = page.getByRole('link', { name: /^Reports and pauses \d+$/ });
+  const link = page.getByRole('link', {
+    name: /^Reports and pauses\s*,\s*\d+\s*open$/,
+  });
   await expect(link).toBeVisible();
   await link.click();
   await expect(page).toHaveURL(/\/staff$/);

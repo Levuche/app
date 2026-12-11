@@ -7,7 +7,6 @@ import { PowerIcon, PublishIcon } from '@/components/app-icons';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
 import { InvitationsWaiting } from '@/components/invitations-waiting';
-import { SiteTabs } from '@/components/site-tabs';
 import { billingHold } from '@/lib/billing-events';
 import { buttonClasses } from '@/lib/button';
 import { currentSessionId } from '@/lib/buildbase';
@@ -206,7 +205,6 @@ export default async function SitePage({ params, searchParams }: Props) {
 
   return (
     <>
-      <SiteTabs workspaceId={workspaceId} current="home" />
       <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-2">
