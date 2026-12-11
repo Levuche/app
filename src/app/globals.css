@@ -288,3 +288,52 @@ main[tabindex='-1']:focus-visible {
     --shell-tabbar-h: calc(3.75rem + env(safe-area-inset-bottom));
   }
 }
+
+/*
+ * A table marked to stack (app#843) shows each row as a card on a phone:
+ * the first cell is the title, every other cell says its column from its
+ * data-label, and the screen never scrolls sideways.
+ */
+@media (width < 40rem) {
+  [data-table-stack] table,
+  [data-table-stack] tbody,
+  [data-table-stack] tr,
+  [data-table-stack] td {
+    display: block;
+  }
+  [data-table-stack] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  [data-table-stack] tbody > tr {
+    padding-block: 0.5rem;
+  }
+  [data-table-stack] tbody > tr > td {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: space-between;
+    padding-block: 0.25rem;
+    text-align: right;
+  }
+  [data-table-stack] tbody > tr > td:first-child {
+    font-weight: 600;
+    text-align: left;
+  }
+  [data-table-stack] tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    color: var(--lv-text-2);
+    text-align: left;
+  }
+  [data-table-stack] tbody > tr > td:first-child::before,
+  [data-table-stack] tbody > tr > td[colspan]::before {
+    content: none;
+  }
+  [data-table-stack] tbody > tr > td[colspan] {
+    display: block;
+    text-align: center;
+  }
+}
