@@ -271,3 +271,24 @@ test('a busy toast gives way to its result', async ({ page }) => {
     page.locator('[data-toast="ok"]', { hasText: 'Published' })
   ).toBeVisible();
 });
+
+test('save status keeps one width, and offline is said until it’s back', async ({
+  page,
+}) => {
+  const states = page.locator('[data-save-status]');
+  await expect(states).toHaveText(['Saved', 'Saving…', 'Couldn’t save']);
+  const widths = await states.evaluateAll((els) =>
+    els.map((el) => el.getBoundingClientRect().width)
+  );
+  for (const width of widths) expect(width).toBeGreaterThan(40);
+
+  const offline = page
+    .locator('[data-banner="warn"]', { hasText: 'You’re offline' })
+    .filter({ visible: true });
+  await expect(offline).toHaveCount(1); // the gallery's own
+  await page.context().setOffline(true);
+  await expect(offline).toHaveCount(2); // and the shell's
+  await expectNoA11yViolations(page);
+  await page.context().setOffline(false);
+  await expect(offline).toHaveCount(1);
+});

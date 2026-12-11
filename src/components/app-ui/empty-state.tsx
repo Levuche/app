@@ -45,10 +45,11 @@ export function EmptyState({
   /** A code to give support, for errors. */
   reference?: string;
   preview?: ReactNode;
-  headingLevel?: 2 | 3;
+  /** 1 when it's the whole screen's message (not found, an error). */
+  headingLevel?: 1 | 2 | 3;
   className?: string;
 }) {
-  const Heading = headingLevel === 2 ? 'h2' : 'h3';
+  const Heading = (['h1', 'h2', 'h3'] as const)[headingLevel - 1];
   return (
     <div
       data-empty={kind}
