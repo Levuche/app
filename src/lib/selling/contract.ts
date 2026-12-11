@@ -662,8 +662,11 @@ export const OPERATIONS = {
       503: commerceRefusal('SELLING_UNAVAILABLE'),
     },
   },
-  'storefront.items.checkout.create': {
-    path: 'POST /api/v1/guest/{orgId}/items/{id}/checkout',
+  // Guest checkout from the app's server (#350): the org API key and the
+  // buyer's own address, so the guest limits count each buyer. The body
+  // and answers are the browser route's.
+  'server.commerce.guest.items.checkout.create': {
+    path: 'POST /api/v1/server/commerce/guest/items/{itemId}/checkout',
     answers: {
       200: guestCheckout,
       400: validationRefusal,

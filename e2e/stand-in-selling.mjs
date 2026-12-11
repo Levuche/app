@@ -7,8 +7,10 @@
 //
 // - GET /api/v1/public/items/:id (items.get): an item as a buyer sees it.
 //   Needs a credential (x-session-id or authorization), as Buildbase does.
-// - POST /api/v1/guest/:orgId/items/:id/checkout
-//   (storefront.items.checkout.create): a guest's checkout by name and email.
+// - POST /api/v1/server/commerce/guest/items/:id/checkout
+//   (server.commerce.guest.items.checkout.create, #350): a guest's checkout by
+//   name and email, started by the app's server with the org API key
+//   (401 without it) and the buyer's own address (buyerIp, required).
 //   Answers { order, url, token }, the url being this server's /item-checkout
 //   page, whose Pay and Cancel buttons send the browser back as Stripe's page
 //   does. Refusals are Buildbase's commerce refusals, { error, message, code }.
@@ -73,8 +75,9 @@
 // - POST /e2e/selling-off { off, workspaceId? }: selling switched off
 //   (503 SELLING_UNAVAILABLE), for that workspace's items only when one is
 //   given, so tests running side by side don't see it.
-// - POST /e2e/rate-limit { on, workspaceId? }: guest checkouts answer 429
-//   GUEST_CHECKOUT_LIMITED, scoped the same way.
+// - POST /e2e/rate-limit { on, workspaceId?, buyerIp? }: guest checkouts
+//   answer 429 GUEST_CHECKOUT_LIMITED, scoped the same way, or only those
+//   from that buyer address, as Buildbase counts each address on its own.
 // - GET /e2e/calls?workspaceId=: every checkout and pause call, oldest first,
 //   with what was asked and how it was answered. Buyers' names and emails are
 //   never kept in the log.
@@ -204,6 +207,9 @@ const GUEST_FIELDS = new Set([
   'recoveryConsent',
   'name',
   'email',
+  // The server route's own (#350): the buyer's address and its country.
+  'buyerIp',
+  'buyerIpCountry',
 ]);
 
 /** A return URL Buildbase takes: https, or http on localhost. */
@@ -254,6 +260,8 @@ export function createSelling({
   const reads = [];
   const off = { all: false, workspaces: new Set() };
   const limited = { all: false, workspaces: new Set() };
+  /** Buyer addresses whose guest checkouts answer 429, as Buildbase's. */
+  const limitedAddresses = new Set();
   /** Workspace id -> the name of its fee rule in MADE_UP_FEE_RULES. */
   const feeRules = new Map();
   const iso = () => now().toISOString();
@@ -543,18 +551,13 @@ export function createSelling({
   }
 
   /** A guest's checkout, as Buildbase checks it, in Buildbase's order. */
-  function guestCheckout(askedOrg, id, body) {
-    if (askedOrg !== orgId)
-      return {
-        status: 404,
-        body: { success: false, message: 'No such organization' },
-      };
+  function guestCheckout(id, body) {
     if (!isHex24(id)) return invalid('id', 'Not a valid id');
     if (typeof body !== 'object' || body === null || Array.isArray(body))
       return invalid('', 'Expected an object');
     for (const key of Object.keys(body))
       if (!GUEST_FIELDS.has(key)) return invalid(key, `${key} is not allowed`);
-    for (const key of ['successUrl', 'cancelUrl', 'name', 'email'])
+    for (const key of ['successUrl', 'cancelUrl', 'name', 'email', 'buyerIp'])
       if (typeof body[key] !== 'string' || !body[key])
         return invalid(key, `${key} is required`);
     if (!allowedReturn(body.successUrl) || !allowedReturn(body.cancelUrl))
@@ -567,7 +570,7 @@ export function createSelling({
     const workspaceId = entry?.workspaceId;
     if (scoped(off, workspaceId))
       return refusal(503, 'SELLING_UNAVAILABLE', 'Selling is switched off');
-    if (scoped(limited, workspaceId))
+    if (scoped(limited, workspaceId) || limitedAddresses.has(body.buyerIp))
       return refusal(
         429,
         'GUEST_CHECKOUT_LIMITED',
@@ -764,8 +767,11 @@ export function createSelling({
       return { status: 200, body: { success: true } };
     }
     if (method === 'POST' && path === '/e2e/rate-limit') {
-      const { on = true, workspaceId } = await read();
-      if (!workspaceId) limited.all = Boolean(on);
+      const { on = true, workspaceId, buyerIp } = await read();
+      if (typeof buyerIp === 'string' && buyerIp) {
+        if (on) limitedAddresses.add(buyerIp);
+        else limitedAddresses.delete(buyerIp);
+      } else if (!workspaceId) limited.all = Boolean(on);
       else if (on) limited.workspaces.add(workspaceId);
       else limited.workspaces.delete(workspaceId);
       return { status: 200, body: { success: true } };
@@ -808,16 +814,21 @@ export function createSelling({
       return { status: 200, body: entry.item };
     }
 
-    const [, checkoutOrg, checkoutItem] =
-      path.match(/^\/api\/v1\/guest\/([^/]+)\/items\/([^/]+)\/checkout$/) ?? [];
+    const [, checkoutItem] =
+      path.match(
+        /^\/api\/v1\/server\/commerce\/guest\/items\/([^/]+)\/checkout$/
+      ) ?? [];
     if (checkoutItem && method === 'POST') {
+      // The org API key only, as Buildbase's server routes take.
+      const token = (headers.authorization ?? '').replace(/^Bearer /, '');
+      if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
       const given = await read();
-      const answer = guestCheckout(checkoutOrg, checkoutItem, given);
-      // What was asked, without the buyer's name and email.
+      const answer = guestCheckout(checkoutItem, given);
+      // What was asked, without the buyer's name, email and address.
       const asked = Object.fromEntries(
         Object.entries(
           typeof given === 'object' && given !== null ? given : {}
-        ).filter(([key]) => key !== 'name' && key !== 'email')
+        ).filter(([key]) => !['name', 'email', 'buyerIp'].includes(key))
       );
       log({
         kind: 'checkout',
