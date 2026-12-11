@@ -65,7 +65,7 @@ export function NumberControl({
   const at = typeof shown === 'number' ? shown : min;
   return (
     <FieldRow id={id} field={field} labelFor={id}>
-      <div className="min-h-control flex items-center gap-3">
+      <div className="min-h-app-control flex items-center gap-3">
         <input
           id={id}
           type="range"

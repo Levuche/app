@@ -35,7 +35,7 @@ export function ReadAgain({
       >
         Read the page again
       </button>
-      <p role="status" className="text-lv-text-2 text-small m-0">
+      <p role="status" className="text-lv-text-2 text-app-small m-0">
         {!state
           ? 'Brings in the title, line, picture and icon the page has now, in place of these.'
           : state.state === 'busy'

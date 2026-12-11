@@ -109,11 +109,11 @@ export function SectionSettings({
   return (
     <div className="flex flex-col gap-4">
       {/* The tabs stay in view while a long tab scrolls (#182). */}
-      <div className="bg-lv-card sticky top-0 z-10 -mx-4 -my-2 px-4 py-2">
+      <div className="bg-lv-surface sticky top-0 z-10 -mx-4 -my-2 px-4 py-2">
         <div
           role="tablist"
           aria-label="Settings"
-          className="bg-lv-surface-2 rounded-tile flex gap-1 p-1"
+          className="bg-lv-surface-2 rounded-app-md flex gap-1 p-1"
           onKeyDown={onKeyDown}
         >
           {tabs.map((tab) => {
@@ -128,9 +128,9 @@ export function SectionSettings({
                 aria-selected={selected}
                 aria-controls={`${id}-panel`}
                 tabIndex={selected ? 0 : -1}
-                className={`rounded-tile min-h-10 flex-1 cursor-pointer px-3 font-[inherit] font-semibold transition-colors motion-reduce:transition-none ${
+                className={`rounded-app-md min-h-10 flex-1 cursor-pointer px-3 font-[inherit] font-semibold transition-colors motion-reduce:transition-none ${
                   selected
-                    ? 'bg-lv-card text-lv-text shadow-sm'
+                    ? 'bg-lv-surface text-lv-text shadow-app-sm'
                     : 'text-lv-text-2 hover:text-lv-link bg-transparent'
                 }`}
                 onClick={() => onPanel(tab.panel)}
