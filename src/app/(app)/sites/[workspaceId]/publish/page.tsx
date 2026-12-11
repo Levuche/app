@@ -87,13 +87,15 @@ export default async function PublishPage({ params, searchParams }: Props) {
   if (site.showcaseFor)
     return (
       <>
-        <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
-          <h1 className="text-title m-0 break-words">Publish</h1>
+        <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
+          <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold break-words">
+            Publish
+          </h1>
           <section
             data-showcase-publish
-            className="bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3 border-2"
+            className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
           >
-            <h2 className="text-lead m-0 font-semibold">
+            <h2 className="text-app-heading m-0 font-semibold">
               {showcase
                 ? `This page is a showcase for ${showcaseName(showcase)}`
                 : 'This page is a showcase'}
@@ -194,9 +196,9 @@ export default async function PublishPage({ params, searchParams }: Props) {
     <div
       id="buy"
       data-buy
-      className="border-lv-border rounded-card p-card flex flex-col gap-3 border-2"
+      className="border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
     >
-      <h3 className="text-lead m-0 font-semibold">
+      <h3 className="text-app-heading m-0 font-semibold">
         {step === 'confirming'
           ? 'Your payment is being confirmed'
           : 'Buy your page to publish it'}
@@ -245,7 +247,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
           >
             Buy for {cost}
           </BuyButton>
-          <p className="text-lv-text-2 text-small m-0">
+          <p className="text-lv-text-2 text-app-small m-0">
             You pay on a secure checkout page, then come back here to publish.
             Your receipt is kept in Settings, under Payment.
           </p>
@@ -261,9 +263,11 @@ export default async function PublishPage({ params, searchParams }: Props) {
   return (
     <>
       <TrackOutcome workspaceId={workspaceId} done={doneNow} />
-      <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
+      <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
         <div className="flex flex-wrap items-end justify-between gap-2">
-          <h1 className="text-title m-0 break-words">Publish</h1>
+          <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold break-words">
+            Publish
+          </h1>
           <GuideLink guide="publishing" />
         </div>
 
@@ -274,12 +278,12 @@ export default async function PublishPage({ params, searchParams }: Props) {
           <section
             aria-labelledby="live-link"
             data-live-link
-            className="bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3 border-2"
+            className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
           >
-            <h2 id="live-link" className="text-lead m-0 font-semibold">
+            <h2 id="live-link" className="text-app-heading m-0 font-semibold">
               Your page is live
             </h2>
-            <p className="text-lead m-0 font-semibold break-all">
+            <p className="text-app-heading m-0 font-semibold break-all">
               <a
                 href={ownVisitHref(address)}
                 target="_blank"
@@ -310,9 +314,12 @@ export default async function PublishPage({ params, searchParams }: Props) {
           <section
             aria-labelledby="agent-changes"
             data-agent-changes
-            className="border-lv-border rounded-card p-card flex flex-col gap-3 border-2"
+            className="border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
           >
-            <h2 id="agent-changes" className="text-lead m-0 font-bold">
+            <h2
+              id="agent-changes"
+              className="text-app-heading m-0 font-semibold"
+            >
               Changed by an AI agent
             </h2>
             <p className="m-0">
@@ -328,7 +335,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
         ) : null}
 
         <section aria-labelledby="publish-now" className="flex flex-col gap-4">
-          <h2 id="publish-now" className="text-lead m-0 font-bold">
+          <h2 id="publish-now" className="text-app-heading m-0 font-semibold">
             {fixes.length || held ? 'Needs a fix' : 'Your draft'}
           </h2>
           {editable && canPublish ? (
@@ -411,11 +418,11 @@ export default async function PublishPage({ params, searchParams }: Props) {
                       name="note"
                       maxLength={200}
                       aria-describedby="publish-note-help"
-                      className="min-h-control border-lv-field-border bg-lv-card text-lv-text rounded-tile sm:text-body w-full max-w-xl border-2 px-3 text-base"
+                      className="min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text rounded-app-md sm:text-app-body w-full max-w-xl border px-3 text-base"
                     />
                     <p
                       id="publish-note-help"
-                      className="text-lv-text-2 text-small m-0"
+                      className="text-lv-text-2 text-app-small m-0"
                     >
                       What changed, for your version history.
                     </p>

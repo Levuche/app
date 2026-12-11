@@ -74,7 +74,7 @@ export function SellingCantCheck({
     <div
       role="alert"
       data-selling-cant-check
-      className="border-lv-border rounded-card p-card flex flex-col gap-2 border-2"
+      className="border-lv-line rounded-app-lg p-card flex flex-col gap-2 border"
     >
       <p className="m-0 font-semibold">{WORDS.cantCheck.line}</p>
       <p className="m-0">{WORDS.cantCheck.nothingPublished}</p>
@@ -108,7 +108,7 @@ export function PayoutsPaused({
     <p
       role="note"
       data-payouts-paused
-      className="bg-lv-accent-soft text-lv-on-accent-soft rounded-card p-card m-0"
+      className="bg-lv-accent-soft text-lv-on-accent-soft rounded-app-lg p-card m-0"
     >
       {WORDS.payoutsPaused.line}{' '}
       <Link
@@ -147,9 +147,9 @@ export function SellingSummary({
     <section
       aria-labelledby="selling-summary"
       data-selling-summary
-      className="border-lv-border rounded-card p-card flex flex-col gap-3 border-2"
+      className="border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
     >
-      <h3 id="selling-summary" className="text-lead m-0 font-semibold">
+      <h3 id="selling-summary" className="text-app-heading m-0 font-semibold">
         {WORDS.summary.title}
       </h3>
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
@@ -159,7 +159,9 @@ export function SellingSummary({
             data-sale-row={sale.blockId}
             className="flex flex-col gap-1"
           >
-            <span className="text-lv-text-2 text-small">{sale.section}</span>
+            <span className="text-lv-text-2 text-app-small">
+              {sale.section}
+            </span>
             <span className="font-semibold">{sale.product}</span>
             <dl className="m-0 flex flex-wrap gap-x-4">
               <div className="flex gap-1">
@@ -183,7 +185,7 @@ export function SellingSummary({
         ))}
       </ul>
       {check.termsAgreed ? (
-        <p className="text-lv-text-2 text-small m-0">
+        <p className="text-lv-text-2 text-app-small m-0">
           {WORDS.summary.termsAgreed(
             check.termsAgreed.version,
             dayWords(check.termsAgreed.at)
