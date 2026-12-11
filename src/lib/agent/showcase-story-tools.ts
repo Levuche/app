@@ -60,13 +60,13 @@ async function publisherOnly(ctx: McpToolContext<AgentContext>) {
   return profile;
 }
 
-/** The collection, through the test stand-in or the showcases key. */
+/** The collection, through the test stand-in or the org API key. */
 function stories(ctx: McpToolContext<AgentContext>): ShowcaseStories {
   if (ctx.custom.showcaseStories) return ctx.custom.showcaseStories;
-  const token = process.env.SHOWCASES_BUILDBASE_TOKEN?.trim();
+  const token = process.env.BUILDBASE_API_TOKEN?.trim();
   if (!token)
     throw new McpToolError(
-      'Showcase stories aren’t set up here yet: the app has no showcases key (docs/DEPLOY.md).',
+      'Showcase stories aren’t set up here yet: the app has no Buildbase API key (docs/DEPLOY.md).',
       { code: 'not_now' }
     );
   return showcaseStories({ serverUrl: buildbase.serverUrl, token });

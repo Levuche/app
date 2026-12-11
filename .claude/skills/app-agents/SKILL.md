@@ -82,8 +82,8 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   `showcases` collection) are a narrower group again: `isShowcasePublisher`
   (team, AND `SHOWCASE_PUBLISHERS` when set; unset means the whole
   team), checked before Buildbase is asked
-  anything, writing with the app's own `SHOWCASES_BUILDBASE_TOKEN` (role:
-  collection records and assets only), never the person's session. Their
+  anything, writing with the environment's one org key
+  `BUILDBASE_API_TOKEN`, never the person's session. Their
   `delete_showcase_story` is the one tool that deletes for good (the
   owner asked for delete, 9 Dec 2026): it needs `confirm: true` and says
   to save as a draft to take a story off the site. Tests pass a stand-in

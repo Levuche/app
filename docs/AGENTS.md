@@ -544,8 +544,8 @@ showcase pages above) have six tools of their own
 showcase publisher: on the team, and listed in `SHOWCASE_PUBLISHERS` by
 user id, verified email or `*@domain` when that is set (`isShowcasePublisher`, checked from their profile on every call before
 Buildbase is asked anything). They read and write the Buildbase collection
-`showcases` (fields: website `docs/BUILDBASE.md`) with the app's own
-`SHOWCASES_BUILDBASE_TOKEN`, never the publisher's session
+`showcases` (fields: website `docs/BUILDBASE.md`) with the app Worker's
+`BUILDBASE_API_TOKEN`, never the publisher's session
 (`src/lib/showcase-stories.ts`). `save_showcase_story` adds a story (a
 draft unless told) or changes only the fields sent on the newest record
 with that slug; it refuses, with every problem at once, pictures that
