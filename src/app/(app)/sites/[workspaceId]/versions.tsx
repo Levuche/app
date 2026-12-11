@@ -37,27 +37,27 @@ export function EarlierVersions({
           <li
             key={version.number}
             data-version={version.number}
-            className="border-lv-border rounded-tile flex flex-wrap items-center justify-between gap-3 border-2 p-3"
+            className="border-lv-line rounded-app-md flex flex-wrap items-center justify-between gap-3 border p-3"
           >
             <div className="flex flex-col gap-1">
               <p className="m-0 font-semibold">
                 Version {version.number}
                 {isLive ? (
-                  <span className="bg-lv-success-bg text-lv-success text-small ml-2 rounded-full px-3 py-0.5 font-bold">
+                  <span className="bg-lv-success-bg text-lv-success text-app-small ml-2 rounded-full px-3 py-0.5 font-semibold">
                     {site.status === 'offline' ? 'Ready' : 'Live'}
                   </span>
                 ) : null}
               </p>
               {version.note ? <p className="m-0">{version.note}</p> : null}
               {version.policies.length ? (
-                <p data-version-policies className="text-small m-0">
+                <p data-version-policies className="text-app-small m-0">
                   Policies:{' '}
                   {version.policies
                     .map((one) => `${one.title}, version ${one.number}`)
                     .join('; ')}
                 </p>
               ) : null}
-              <p className="text-lv-text-2 text-small m-0">
+              <p className="text-lv-text-2 text-app-small m-0">
                 Published by {who(version.publishedBy)},{' '}
                 <LocalTime iso={version.publishedAt} />
               </p>
