@@ -332,8 +332,13 @@ held by `form-action`.
   Stripe or a reason); a free claim with no url goes to
   `<base>/order?order=&token=`; a url whose host isn't in `CHECKOUT_HOSTS`
   (`allowedCheckout`, https, or http on localhost) is never followed.
-- Logs never carry the buyer's name or email. Buildbase limits guest
-  checkouts per IP, so the Worker sends `X-Forwarded-For`.
+- Logs never carry the buyer's name, email or address. Buildbase limits
+  guest checkouts per buyer address, so the press starts it on the server
+  route (`/api/v1/server/commerce/guest/items/{itemId}/checkout`, the org
+  key as `Authorization: Bearer`, #350) with `buyerIp` from
+  `CF-Connecting-IP` and `buyerIpCountry`. The browser route from the
+  Worker made every buyer share Cloudflare's address. No address: busy,
+  nothing sent. The key's API role must create `marketplace_orders`.
 
 ## The order page (#191)
 
@@ -720,7 +725,11 @@ page starts using classes from a new app component, add that file to the
   wasn't taking orders. A value in `vars` or a deploy `--var` still wins
   over the dashboard. On dev, `BUILDBASE_API_TOKEN` must be a key made in
   the development environment (`<orgId>-<env key>:<secret>`), since the
-  guest checkout path takes the org id from the key.
+  order page's guest paths take the org id from the key.
+- Guest checkout must start on Buildbase's server route with the buyer's
+  `buyerIp` (#350), never the browser route from the Worker: there every
+  buyer shares one per-address allowance (10 a minute) and a refused key
+  role shows as busy on every press, with `(401` or `(403` in the log.
 - The app's root layout loads Buildbase (tags, cookie banner, referral),
   New Relic and the WebMCP tools on every page. A page of the app that
   shows a creator's page to visitors (`/draft/<token>`, a showcase's

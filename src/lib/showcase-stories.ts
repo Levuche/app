@@ -4,9 +4,9 @@
 // ./agent/showcase-story-tools.ts; the website only reads them. Not the
 // claimable showcase pages in ./showcase.ts: those are creator pages.
 //
-// Writes use an org API token kept for this alone (SHOWCASES_BUILDBASE_TOKEN,
-// docs/DEPLOY.md): its role may read, create, update and delete collection
-// records and create assets, nothing else. No Next.js here, so it's tested on
+// Writes use the environment's one org API key (BUILDBASE_API_TOKEN,
+// docs/DEPLOY.md), whose role must read, create, update and delete
+// collection records and create assets. No Next.js here, so it's tested on
 // its own.
 import {
   MAX_PICTURE_BYTES,

@@ -358,6 +358,18 @@ starts no checkout. Pressing Continue to payment sends the buyer's name and
 email to Buildbase's guest checkout and on to its payment page; the
 buyer's details are never kept or logged by levuche.page.
 
+Buildbase limits guest checkouts per buyer address (10 a minute, 20 an
+hour) and per app (5,000 a day). Started from the Worker, every buyer
+would reach Buildbase from Cloudflare's address and share one allowance,
+so one bot could stop every page (#350). So the Worker starts it on
+Buildbase's server route,
+`POST /api/v1/server/commerce/guest/items/{itemId}/checkout`, with the org
+key and the buyer's own address (`buyerIp`, from `CF-Connecting-IP`, and
+`buyerIpCountry`): each buyer then counts on their own. A press with no
+buyer address starts nothing. Our own `BUY_LIMITER` (10 a minute per page
+and address) runs first; Buildbase's 429 `GUEST_CHECKOUT_LIMITED` shows the
+buyer the busy state with Try again.
+
 No page sells to a buyer in the EU or the UK, or to one whose country
 Cloudflare can't tell: the buy page says it isn't sold there and starts no
 checkout. The list is `BLOCKED_BUYER_COUNTRIES` in
@@ -371,7 +383,11 @@ The Worker needs, per deploy:
 
 - `SELLING` set to `on`, and the kill switch and the page's pilot flag on
   (the same switches as the app).
-- The secret `BUILDBASE_API_TOKEN` (the org key, `<orgId>:<secret>`).
+- The secret `BUILDBASE_API_TOKEN` (the org key, `<orgId>:<secret>`). Its
+  API role must **create** `marketplace_orders` to start guest checkouts
+  (#350), besides what forms and item reads need. Without it every press
+  shows the busy state and the Worker log has `A checkout was refused (401`
+  or `(403`.
 - `BUILDBASE_SERVER_URL`, when it isn't Buildbase's production API.
 - `CHECKOUT_HOSTS`: the hosts Buildbase's checkout links use, comma
   separated. A link to any other host is never followed. Set it from a
@@ -384,8 +400,8 @@ The Worker needs, per deploy:
 Set them in the Worker's dashboard (Settings > Variables and Secrets);
 `"keep_vars": true` in `sites/wrangler.jsonc` keeps them on each deploy
 (#772). On dev the token is a key made inside Buildbase's development
-environment (`<orgId>-<environment key>:<secret>`): the guest checkout goes
-to the org id before its colon.
+environment (`<orgId>-<environment key>:<secret>`): the order page's guest
+reads go to the org id before its colon.
 
 Until `SELLING`, the token and `CHECKOUT_HOSTS` are set, every buy page says
 it isn't taking orders and Buildbase is never asked.

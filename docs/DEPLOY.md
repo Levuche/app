@@ -124,16 +124,14 @@ SaaS custom hostnames on the levuche.page zone. Once, in production:
 
 6. **Reminder emails** (#590): Buildbase, Emails > Templates, dev then
    production, has "Own domain: year ends soon" and "Own domain: year
-   ended". Set their ids, and an org API key whose API role may create
-   `emails_api_sends` and read `workspaces` and `users`, as the sites
-   Worker's secrets (the ids differ between dev and production):
+   ended". Set their ids as the sites Worker's secrets (the ids differ
+   between dev and production), beside its `BUILDBASE_API_TOKEN`
+   ([the Buildbase API key](#the-buildbase-api-key-one-per-environment)):
 
    ```sh
    cd sites
-   npx wrangler secret put BUILDBASE_API_TOKEN --env dev
    npx wrangler secret put DOMAIN_SOON_TEMPLATE_ID --env dev
    npx wrangler secret put DOMAIN_ENDED_TEMPLATE_ID --env dev
-   npx wrangler secret put BUILDBASE_API_TOKEN
    npx wrangler secret put DOMAIN_SOON_TEMPLATE_ID
    npx wrangler secret put DOMAIN_ENDED_TEMPLATE_ID
    ```
@@ -164,6 +162,53 @@ account and team screens and sign out: nothing should be reported. A host
 that shows up there goes into the policy.
 
 ## Runtime secrets
+
+### The Buildbase API key: one per environment
+
+Everything Levuche's servers ask Buildbase with an org API key uses one
+key per Buildbase environment, always under the name `BUILDBASE_API_TOKEN`:
+one key made in the **development** environment
+(`<orgId>-<environment key>:<secret>`) and one in **production**
+(`<orgId>:<secret>`). There are no other Buildbase keys for content,
+selling, docs or showcases. Set the environment's key in each place:
+
+| Where                                       | Dev key                           | Production key                 |
+| ------------------------------------------- | --------------------------------- | ------------------------------ |
+| App Worker (`wrangler secret put`)          | `levuche-app-dev` (`--env dev`)   | `levuche-app`                  |
+| Sites Worker (in `sites/`)                  | `levuche-sites-dev` (`--env dev`) | `levuche-sites`                |
+| Website Worker (Levuche/website)            | `levuche-com-dev` (`--env dev`)   | `levuche-com`                  |
+| This repo's GitHub, environment secret      | environment `development`         | environment `production`       |
+| Levuche/website's GitHub, repository secret | not needed                        | repository secret (Docs check) |
+
+GitHub workflows can't read Worker secrets, so the same key is saved
+again as the secret `BUILDBASE_API_TOKEN` of the GitHub **environment**
+(Settings > Environments > development or production > Environment
+secrets), never as a repository secret. Levuche/website needs only
+production's, for its daily Docs check, as the repository secret
+`BUILDBASE_API_TOKEN`.
+
+```sh
+npx wrangler secret put BUILDBASE_API_TOKEN --env dev
+npx wrangler secret put BUILDBASE_API_TOKEN
+cd sites
+npx wrangler secret put BUILDBASE_API_TOKEN --env dev
+npx wrangler secret put BUILDBASE_API_TOKEN
+```
+
+The key's API role needs everything below; an `admin` role covers it all.
+API roles are per environment, so give the dev key's role the same.
+
+- **Emails** (report alerts, billing, team, form answers, own-domain
+  reminders): create `emails_api_sends`, read `workspaces` and `users`.
+- **Selling**: create `marketplace_orders` (guest checkout, #350), admin
+  rights on marketplace sellers (the staff pause), `docs:read` (Seller
+  terms), and a session from `token.exchange`.
+- **Help guides** (#469): create, read and update `docs`, `docs_folders`,
+  `docs_tags` and `assets`.
+- **Showcase stories**: read `collections`; read, create, update and delete
+  collection records; create and read `assets`.
+- **Website content** (levuche.com): read content entries, collections and
+  docs.
 
 The sign-in client's secret, from the Buildbase console, is set on each
 Worker, never in the repo or GitHub ([AUTH.md](AUTH.md)):
@@ -209,7 +254,10 @@ npx wrangler secret put STAFF_EMAIL_DOMAINS
 ```
 
 Showcase publishers write levuche.com's showcase stories through the
-agent tools (docs/AGENTS.md). Two settings, kept out of the repo:
+agent tools (docs/AGENTS.md), with the Worker's `BUILDBASE_API_TOKEN`
+([the Buildbase API key](#the-buildbase-api-key-one-per-environment));
+without it the tools answer that showcase stories aren't set up. One
+setting, kept out of the repo:
 
 1. `SHOWCASE_PUBLISHERS` (optional): leave it unset and everyone on the
    team (`STAFF_USER_IDS` and `STAFF_EMAIL_DOMAINS`) may. Set it to narrow
@@ -220,18 +268,10 @@ agent tools (docs/AGENTS.md). Two settings, kept out of the repo:
    (`STAFF_USER_IDS` or a staff email domain) as well. The same people may
    override a showcase removal that may be the creator's (`isStaffAdmin`,
    owner, 9 Dec 2026).
-2. `SHOWCASES_BUILDBASE_TOKEN`: in the Buildbase console (each
-   environment), make an API role (**Settings > API roles**) that may
-   read, create, update and delete **collection records**, read
-   **collections** and create and read **assets**, and nothing else; then
-   an API key with that role (**Settings > API keys**). Without it the
-   tools answer that showcase stories aren't set up.
 
 ```sh
 npx wrangler secret put SHOWCASE_PUBLISHERS --env dev
-npx wrangler secret put SHOWCASES_BUILDBASE_TOKEN --env dev
 npx wrangler secret put SHOWCASE_PUBLISHERS
-npx wrangler secret put SHOWCASES_BUILDBASE_TOKEN
 ```
 
 Server screenshots for `make_showcase_story` (app#743) are **switched off**
@@ -258,16 +298,12 @@ Delete either secret (`npx wrangler secret delete ...`) to switch them off
 again.
 
 To email the team when a page is reported (one email per site a day,
-`src/lib/report-alert.ts`), create an API role in the Buildbase console
-(**Settings > API roles**) that may create `emails_api_sends`, then an API
-key with that role (**Settings > API keys**), check the organization has a
-working email sender, and set the key and the team's inbox. With either
+`src/lib/report-alert.ts`), check the organization has a working email
+sender and set the team's inbox beside `BUILDBASE_API_TOKEN`. With either
 unset, no email is sent and reports still reach `/staff`:
 
 ```sh
-npx wrangler secret put BUILDBASE_API_TOKEN --env dev
 npx wrangler secret put REPORT_ALERT_TO --env dev
-npx wrangler secret put BUILDBASE_API_TOKEN
 npx wrangler secret put REPORT_ALERT_TO
 ```
 
@@ -313,27 +349,23 @@ owner (the agent connector never changes webhooks):
 
 Until the secret is set, the endpoint answers 503 and reads nothing.
 
-Form answers (C7) are emailed to a page's owner and admins by the sites Worker, so
-it needs the same key as its own secret, with a role that may also read
-`users` (without it the members come back with no emails, and no answer is
-emailed, with no error in the log). Production's key uses the API role
-`sites-mailer`: read `workspaces`, read `users`, create `emails_api_sends`. Left unset, answers are still kept, shown under
-**Answers** and posted to each form's webhook, but not emailed. Run these in
-`sites/`; the Worker's `FORM_LIMITER` binding is in `sites/wrangler.jsonc`:
-
-```sh
-npx wrangler secret put BUILDBASE_API_TOKEN --env dev
-npx wrangler secret put BUILDBASE_API_TOKEN
-```
+Form answers (C7) are emailed to a page's owner and admins by the sites
+Worker, and `/buy` starts guest checkouts on Buildbase's server route (#350,
+[SITES.md](SITES.md#buying)), both with the sites Worker's own copy of the
+environment's `BUILDBASE_API_TOKEN`. If its role can't read `users`, the
+members come back with no emails, and no answer is emailed, with no error
+in the log. Left unset, answers are still kept, shown under **Answers** and
+posted to each form's webhook, but not emailed, and nothing can be bought.
+The Worker's `FORM_LIMITER` binding is in `sites/wrangler.jsonc`.
 
 Selling (#186) is off on a deploy unless its `SELLING` variable is `on`
 (a plain variable, not a secret), on the app Worker and the sites Worker.
 Set it in each Worker's dashboard (Settings > Variables and Secrets): both
 `wrangler.jsonc` files have `"keep_vars": true`, so a deploy keeps it
-(before #772 the sites Worker's deploy removed it). On dev, every
-Buildbase key is made inside the development environment and should read
-`<orgId>-<environment key>:<secret>`; a production key there sends buyers
-to production. Even then a page sells only once staff put
+(before #772 the sites Worker's deploy removed it). On dev, the
+Buildbase key is the one made inside the development environment and
+should read `<orgId>-<environment key>:<secret>`; a production key there
+sends buyers to production. Even then a page sells only once staff put
 it in the selling pilot on `/staff` and turn the kill switch on there. For
 the staff pause to pause a page's seller in Buildbase too, the API role of
 `BUILDBASE_API_TOKEN` also needs admin rights for marketplace sellers;
@@ -379,20 +411,18 @@ guide where agents are off.
 
 To turn it on (the owner):
 
-1. In the Buildbase console (each environment: dev, then production), make
-   a role with only `docs`, `docs_folders`, `docs_tags` and `assets`, and an
-   API key with that role. Never reuse the Worker's `BUILDBASE_API_TOKEN`,
-   which has admin rights.
-2. Add the keys as repository secrets: `BUILDBASE_DOCS_TOKEN` (dev) and
-   `BUILDBASE_PRODUCTION_DOCS_TOKEN`.
-3. Read the job's dry run after the next deploy (**Copy the help guides to
+1. Save each environment's `BUILDBASE_API_TOKEN` as a secret of this
+   repository's GitHub environment of the same name: `development` for the
+   dev key, `production` for production's
+   ([the Buildbase API key](#the-buildbase-api-key-one-per-environment)).
+2. Read the job's dry run after the next deploy (**Copy the help guides to
    the dev docs**): it lists each doc it would create or update.
-4. Set the repository variable `HELP_DOCS_SYNC` to `write` (dev) or
+3. Set the repository variable `HELP_DOCS_SYNC` to `write` (dev) or
    `PRODUCTION_HELP_DOCS_SYNC` to `write` (production) and deploy again.
 
 Without a secret the job only lists the docs; without `write` it runs
 `--dry-run`. To see it locally: `node scripts/sync-help-docs.mjs --dry-run`
-(add `BUILDBASE_DOCS_TOKEN` to compare with what's there).
+(add `BUILDBASE_API_TOKEN` to compare with what's there).
 
 ## Deploying again
 

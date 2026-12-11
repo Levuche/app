@@ -5,7 +5,9 @@
 // published with a Put on sale press sells, at the price that press
 // confirmed: anything that differs reads as not on sale, and no checkout
 // starts. The buyer's name and email go to Buildbase and nowhere else:
-// never kept here, never logged.
+// never kept here, never logged. The checkout starts on Buildbase's server
+// route with the org key and the buyer's own address (#350), so its guest
+// limits count each buyer, not this Worker.
 import type { D1Database } from '@cloudflare/workers-types';
 import type { SiteSnapshot } from '../../src/lib/db.ts';
 import type { SaleCard } from '../../src/lib/selling/current.ts';
@@ -45,7 +47,10 @@ export interface BuyEnv {
   DB: D1Database;
   /** "on" where selling is built in (the first of its three switches). */
   SELLING?: string;
-  /** The org key (`<orgId>:<secret>`), a Worker secret: it reads items. */
+  /**
+   * The org key (`<orgId>:<secret>`), a Worker secret: it reads items and
+   * starts guest checkouts, so its API role creates marketplace_orders.
+   */
   BUILDBASE_API_TOKEN?: string;
   BUILDBASE_SERVER_URL?: string;
   /**
@@ -430,18 +435,25 @@ export async function serveBuy({
     !(await env.BUY_LIMITER.limit({ key: `${siteId}:${ip}` })).success
   )
     return page('busy', read, 429);
+  // Buildbase limits guest checkouts per buyer address (#350): started from
+  // this Worker, every buyer would share one allowance, so the server route
+  // takes the buyer's own address. Never the Worker's: with none, no start.
+  if (!ip) {
+    console.error('A checkout had no buyer address');
+    return page('busy', read, 503);
+  }
 
   let answer: Response;
   try {
     answer = await fetch(
-      `${key.server}/api/v1/guest/${encodeURIComponent(key.orgId)}/items/${encodeURIComponent(sale.itemId)}/checkout`,
+      `${key.server}/api/v1/server/commerce/guest/items/${encodeURIComponent(sale.itemId)}/checkout`,
       {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           accept: 'application/json',
-          // Buildbase limits guest checkouts by the buyer's address.
-          ...(ip ? { 'X-Forwarded-For': ip } : {}),
+          // The org key; its API role must create marketplace_orders.
+          Authorization: `Bearer ${key.token}`,
         },
         body: JSON.stringify({
           variantId: sale.variantId,
@@ -455,6 +467,8 @@ export async function serveBuy({
           name: buyer.values.name,
           email: buyer.values.email,
           buyerCountry,
+          buyerIp: ip,
+          ...(buyerCountry ? { buyerIpCountry: buyerCountry } : {}),
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       }

@@ -406,17 +406,17 @@ test('a body with pictures from another site or a script is refused', () => {
   );
 });
 
-test('without the showcases key the tools say they are not set up', async () => {
+test('without the org API key the tools say they are not set up', async () => {
   const store = fakeBuildbase();
   const me = ctx(profiles.publisher, store) as {
     custom: Record<string, unknown>;
   };
   delete me.custom.showcaseStories;
-  delete process.env.SHOWCASES_BUILDBASE_TOKEN;
+  delete process.env.BUILDBASE_API_TOKEN;
   await refused(
     listShowcaseStories.execute({} as never, me as never),
     'not_now',
-    /showcases key/
+    /Buildbase API key/
   );
 });
 

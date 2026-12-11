@@ -25,7 +25,7 @@ import {
   SELLING_STATES,
   STAND_IN_ORG,
 } from '../../../e2e/stand-in-selling.mjs';
-import { OPERATIONS, orgNotFound, type OperationId } from './contract.ts';
+import { OPERATIONS, type OperationId } from './contract.ts';
 import { sellerTermsVersions } from './decisions.ts';
 import { feeRuleHash, readFeeRule } from './fees.ts';
 import { schemaProblems, shapeDifferences } from './schema-check.ts';
@@ -82,13 +82,19 @@ function fits(operation: OperationId, answer: Answer, status: number) {
 const session = { 'x-session-id': 'e2e-buyer' };
 const getItem = (id: string) =>
   call('GET', `/api/v1/public/items/${id}`, { headers: session });
-const checkout = (id: string, body: Record<string, unknown> = {}) =>
-  call('POST', `/api/v1/guest/${STAND_IN_ORG}/items/${id}/checkout`, {
+const checkout = (
+  id: string,
+  body: Record<string, unknown> = {},
+  headers: Record<string, string> = { authorization: `Bearer ${API_TOKEN}` }
+) =>
+  call('POST', `/api/v1/server/commerce/guest/items/${id}/checkout`, {
+    headers,
     body: {
       successUrl: 'http://localhost:3102/buy/done',
       cancelUrl: 'http://localhost:3102/buy',
       name: 'Test Buyer',
       email: 'buyer@example.com',
+      buyerIp: '203.0.113.9',
       ...body,
     },
   });
@@ -130,7 +136,7 @@ test('a removed or unknown item is not found, a bad id is refused', async () => 
   fits('items.get', await getItem(id), 404);
   fits('items.get', await getItem('0'.repeat(24)), 404);
   fits('items.get', await getItem('not-an-id'), 400);
-  fits('storefront.items.checkout.create', await checkout(id), 404);
+  fits('server.commerce.guest.items.checkout.create', await checkout(id), 404);
 });
 
 test('a price change retires the old price', async () => {
@@ -145,17 +151,17 @@ test('a price change retires the old price', async () => {
   assert.equal(prices[0].amount, 1800);
   assert.notEqual(prices[0].id, old.id);
   fits(
-    'storefront.items.checkout.create',
+    'server.commerce.guest.items.checkout.create',
     await checkout(id, { priceId: old.id }),
     422
   );
   fits(
-    'storefront.items.checkout.create',
+    'server.commerce.guest.items.checkout.create',
     await checkout(id, { amount: 1500 }),
     422
   );
   fits(
-    'storefront.items.checkout.create',
+    'server.commerce.guest.items.checkout.create',
     await checkout(id, { priceId: prices[0].id, amount: 1800 }),
     200
   );
@@ -164,7 +170,7 @@ test('a price change retires the old price', async () => {
 test('a guest checkout answers an order, a page on the stand-in and a token', async () => {
   const { id, workspaceId } = await shop({ amount: 1200 });
   const answer = await checkout(id);
-  fits('storefront.items.checkout.create', answer, 200);
+  fits('server.commerce.guest.items.checkout.create', answer, 200);
   const { order, url, token } = answer.body as Checkout;
   assert.ok(url?.startsWith(`${HOST}/item-checkout?order=`));
 
@@ -283,12 +289,12 @@ test('a guest checkout answers an order, a page on the stand-in and a token', as
 test('a cancelled checkout gives its stock back', async () => {
   const { id } = await shop({ stock: 1 });
   const { order } = (await checkout(id)).body as Checkout;
-  fits('storefront.items.checkout.create', await checkout(id), 409);
+  fits('server.commerce.guest.items.checkout.create', await checkout(id), 409);
   assert.equal(
     selling.finishCheckout(order._id, false),
     'http://localhost:3102/buy'
   );
-  fits('storefront.items.checkout.create', await checkout(id), 200);
+  fits('server.commerce.guest.items.checkout.create', await checkout(id), 200);
 });
 
 test('only a seller that can sell sells', async () => {
@@ -297,9 +303,9 @@ test('only a seller that can sell sells', async () => {
     await call('POST', '/e2e/seller', { body: { workspaceId, state } });
     const answer = await checkout(id);
     if (SELLING_STATES.includes(state))
-      fits('storefront.items.checkout.create', answer, 200);
+      fits('server.commerce.guest.items.checkout.create', answer, 200);
     else {
-      fits('storefront.items.checkout.create', answer, 409);
+      fits('server.commerce.guest.items.checkout.create', answer, 409);
       assert.equal(
         (answer.body as { code: string }).code,
         'SELLER_CANNOT_SELL',
@@ -313,7 +319,7 @@ test('a sold-out item answers OUT_OF_STOCK', async () => {
   const { id } = await shop();
   await call('POST', '/e2e/item', { body: { id, state: 'sold_out' } });
   const answer = await checkout(id);
-  fits('storefront.items.checkout.create', answer, 409);
+  fits('server.commerce.guest.items.checkout.create', answer, 409);
   assert.equal((answer.body as { code: string }).code, 'OUT_OF_STOCK');
   fits('items.get', await getItem(id), 200);
 });
@@ -325,51 +331,89 @@ test('selling switched off answers 503 for that workspace only', async () => {
     body: { off: true, workspaceId: off.workspaceId },
   });
   fits('items.get', await getItem(off.id), 503);
-  fits('storefront.items.checkout.create', await checkout(off.id), 503);
-  fits('storefront.items.checkout.create', await checkout(on.id), 200);
+  fits(
+    'server.commerce.guest.items.checkout.create',
+    await checkout(off.id),
+    503
+  );
+  fits(
+    'server.commerce.guest.items.checkout.create',
+    await checkout(on.id),
+    200
+  );
   await call('POST', '/e2e/selling-off', {
     body: { off: false, workspaceId: off.workspaceId },
   });
-  fits('storefront.items.checkout.create', await checkout(off.id), 200);
+  fits(
+    'server.commerce.guest.items.checkout.create',
+    await checkout(off.id),
+    200
+  );
 });
 
 test('the guest checkout limit answers 429 GUEST_CHECKOUT_LIMITED', async () => {
   const { id, workspaceId } = await shop();
   await call('POST', '/e2e/rate-limit', { body: { on: true, workspaceId } });
-  fits('storefront.items.checkout.create', await checkout(id), 429);
+  fits('server.commerce.guest.items.checkout.create', await checkout(id), 429);
   await call('POST', '/e2e/rate-limit', { body: { on: false, workspaceId } });
-  fits('storefront.items.checkout.create', await checkout(id), 200);
+  fits('server.commerce.guest.items.checkout.create', await checkout(id), 200);
+});
+
+test('the guest checkout limit counts each buyer address on its own (#350)', async () => {
+  const { id } = await shop();
+  const buyerIp = '198.51.100.7';
+  await call('POST', '/e2e/rate-limit', { body: { on: true, buyerIp } });
+  fits(
+    'server.commerce.guest.items.checkout.create',
+    await checkout(id, { buyerIp }),
+    429
+  );
+  fits(
+    'server.commerce.guest.items.checkout.create',
+    await checkout(id, { buyerIp: '198.51.100.8' }),
+    200
+  );
+  await call('POST', '/e2e/rate-limit', { body: { on: false, buyerIp } });
+  fits(
+    'server.commerce.guest.items.checkout.create',
+    await checkout(id, { buyerIp }),
+    200
+  );
 });
 
 test('a checkout Buildbase would refuse is refused the same way', async () => {
   const { id } = await shop();
   fits(
-    'storefront.items.checkout.create',
+    'server.commerce.guest.items.checkout.create',
     await checkout(id, { email: 'not an email' }),
     422
   );
   fits(
-    'storefront.items.checkout.create',
+    'server.commerce.guest.items.checkout.create',
     await checkout(id, { name: '' }),
     400
   );
   fits(
-    'storefront.items.checkout.create',
+    'server.commerce.guest.items.checkout.create',
     await checkout(id, { buyerEmail: 'someone@example.com' }),
     400
   );
   fits(
-    'storefront.items.checkout.create',
+    'server.commerce.guest.items.checkout.create',
     await checkout(id, { successUrl: 'http://example.com/done' }),
     400
   );
-  const elsewhere = await call(
-    'POST',
-    `/api/v1/guest/someotherorg/items/${id}/checkout`,
-    { body: {} }
+  fits(
+    'server.commerce.guest.items.checkout.create',
+    await checkout(id, { buyerIp: undefined }),
+    400
   );
-  assert.equal(elsewhere.status, 404);
-  assert.deepEqual(schemaProblems(orgNotFound, elsewhere.body), []);
+  // The server route takes the org API key only.
+  assert.equal((await checkout(id, {}, {})).status, 401);
+  assert.equal(
+    (await checkout(id, {}, { authorization: 'Bearer someone:else' })).status,
+    401
+  );
 });
 
 test('a workspace reads its seller in each state', async () => {

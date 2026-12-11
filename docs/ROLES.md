@@ -136,9 +136,9 @@ emails, or `*@domain` for every verified address at a domain)
 (`isShowcasePublisher`, `src/lib/staff.ts`), checked from their profile on
 every call before Buildbase is asked anything; everyone else, team members
 not listed and creators alike, is refused with `forbidden`. The writes use
-the app's own `SHOWCASES_BUILDBASE_TOKEN` key, whose role reaches
-collection records and assets only. The public only reads published
-stories on levuche.com, with the website's own read key.
+the app Worker's `BUILDBASE_API_TOKEN`, the environment's one org key
+(docs/DEPLOY.md). The public only reads published stories on levuche.com,
+through the website's server.
 
 Notices follow the same lines (#443): money and audience notices go to the
 owner and admins only. Every such email reads its people with one helper,
