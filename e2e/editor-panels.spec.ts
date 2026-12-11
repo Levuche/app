@@ -587,6 +587,8 @@ test('a group is one row that says what it holds, and opens (#181)', async ({
   await expect(card.getByLabel(/^Name/)).toBeFocused();
 });
 
+type Box = { x: number; y: number; width: number; height: number };
+
 test('on a phone, an open section fits the screen, keeps its tabs in view and passes axe (#182)', async ({
   page,
 }) => {
@@ -636,11 +638,14 @@ test('on a phone, an open section fits the screen, keeps its tabs in view and pa
   await swatch.evaluate((one) =>
     window.scrollBy(0, one.getBoundingClientRect().top - 600)
   );
-  const under = (await swatch.boundingBox())!;
   await swatch.click();
   const colours = page.getByRole('dialog', { name: 'Own name colour' });
   await expect(colours).toBeVisible();
-  const pop = (await colours.boundingBox())!;
+  // Both measured as they're drawn now, after anything the click moved.
+  const [pop, under] = (await Promise.all([
+    colours.boundingBox(),
+    swatch.boundingBox(),
+  ])) as [Box, Box];
   expect(pop.x).toBeGreaterThanOrEqual(0);
   expect(pop.x + pop.width).toBeLessThanOrEqual(360);
   expect(pop.y).toBeGreaterThanOrEqual(0);
