@@ -252,13 +252,14 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   Buildbase answers few of those tabs ("Not in the test server"), so
   look on the dev app signed in, where the data is real.
 
-## The Team menu (staff only, `src/components/team-menu.tsx`)
+## The Team places (staff only, in the app shell)
 
-For the Levuche team only (`isStaff`, src/lib/staff.ts), the top bar has a
-**Team** button (with the open report count) that opens a native popover
-with Showcases, Reports and pauses, and Growth. Add any new `/staff/*`
-screen to it, so nobody has to type the address. e2e finds it with
-`[data-team-menu]`.
+For the Levuche team only (`isStaff`, src/lib/staff.ts), the app shell's
+menu has a **Team** group (`TEAM_PLACES` in `src/lib/shell-places.ts`):
+Leads, Showcases, Reports and pauses (with the open report count) and
+Growth. Add any new `/staff/*` screen there, so nobody has to type the
+address. On a phone it's under More. e2e finds it with
+`[data-team-places]`, after `openMore(page)` from `e2e/shell.ts`.
 
 Every action on `/staff/showcases` (Make it a showcase, Make a new link,
 Make permanent, Stop being permanent, Make ordinary, Delete old workspace)
@@ -323,41 +324,42 @@ text-lv-success` (good), `bg-lv-accent-soft text-lv-on-accent-soft`
 - Tests: `src/lib/table.test.ts` for the helpers. In e2e, find a row with
   `?q=<its handle>` rather than hoping it's on page 1.
 
-## A site's tabs (#25, owner's picks 30 Nov 2026)
+## A page's places (#25, owner's picks 30 Nov 2026; shell app#839)
 
 Written for creators, not developers: few places, plain words, one main
 button per screen.
 
-- Six tabs, `SiteTabs` (`src/components/site-tabs.tsx`), drawn by each
-  screen above its `<main>` (not in a layout, so `getSite` redirects stay
-  simple): **Home** `/sites/id`, **Page** `/sites/id/edit` (Publish counts
-  as Page), **Brand** `/sites/id/brand` (#3), **Stats** `/sites/id/stats`
-  (#461, `ChartIcon`), **Answers** `/sites/id/answers` (form answers, C7),
-  **Sales** `/sites/id/sales` (#438, `BagIcon`: shown only on a page that
+- The app shell (`src/components/app-shell/`, app#839) draws them, from
+  the layout `sites/[workspaceId]/layout.tsx`, not from each screen:
+  **Home** `/sites/id`, **Page** `/sites/id/edit` (Publish and Buyers
+  count as Page), **Brand** `/sites/id/brand` (#3), **Stats**
+  `/sites/id/stats` (#461), **Answers** `/sites/id/answers` (with the
+  unread count), **Sales** `/sites/id/sales` (#438: only on a page that
   sells, `sellingVisible`, to the owner and admins, `seeSales`; it lists
-  Buildbase's `workspaces.sales.list` live with each buyer's name and email,
-  keeps nothing and logs no buyer; `buy.spec.ts` checks an editor and a
-  viewer get no tab, sale or buyer), **Settings** `/sites/id/settings`. `<nav aria-label="Your
-page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
-  one, full width on a phone with each icon over its name (`text-small`,
-  `flex-col` below `sm`). Four side-by-side labels already overflowed 390 px, and a
-  real phone (Playwright's `phone`/`tablet` projects, `isMobile`) then
-  widens the page, so the editor's fixed bar was covered and its Preview
-  button couldn't be pressed. `e2e/brand.spec.ts` checks all six tabs fit
-  at 360 px with nothing scrolling sideways, and `e2e/buy.spec.ts` the seven
-  on a page that sells; keep both passing when a tab is added. No side menu: the old `SiteFrame`/`site-nav`
-  is gone. Add a tab only when a screen is used weekly (Design #3, Inbox
-  later); rarer things go in Settings. No "Back to" links on tab
-  screens.
-- "Make another site" is in the account menu (`AccountMenu`), not on a
-  site's screens. So is **AI agents** (the app's `/agents` screen, which
-  opens Buildbase's Connected agents screen for disconnecting), only when
-  `agentsOn` (app-agents skill). **Service status** opens the public
+  Buildbase's `workspaces.sales.list` live, keeps nothing and logs no
+  buyer; `buy.spec.ts` checks an editor and a viewer get no Sales, sale or
+  buyer), **Settings** `/sites/id/settings` (Domain and Policies count as
+  Settings). Which place a screen belongs to is `sitePlace` in
+  `src/lib/shell-places.ts`, with tests.
+- From 1024 px they're in the 232 px side menu; from 768 px in the 56 px
+  rail; on a phone Home, Page, Stats and Answers are in the tab bar and
+  the rest under **More**. `<nav aria-label="Your page">`,
+  `aria-current="page"` on the current one. `e2e/brand.spec.ts` checks
+  every place shows whole at 360 px with nothing scrolling sideways, and
+  `e2e/buy.spec.ts` Sales on a page that sells. Add a place only when a
+  screen is used weekly; rarer things go in Settings. No "Back to" links.
+- "Make another page" is in the account menu (`AccountMenu`), not on a
+  page's screens. **AI agents** (the app's `/agents` screen, which opens
+  Buildbase's Connected agents screen for disconnecting, only when
+  `agentsOn`, app-agents skill) and **Help** are places in the shell's
+  Levuche group. **Service status** opens the public
   status page (`STATUS_URL`, https://status.levuche.com, Better Stack) in
   a new tab; the Help page links to it too. Its checks are in
   docs/DEPLOY.md "Uptime and the status page".
-- In e2e, scope locators: `getByRole('navigation', { name: 'Your page' })`
-  for tabs, `getByRole('main')` for a screen's own buttons.
+- In e2e, use `e2e/shell.ts`: `pagePlace(page, 'Brand')` finds a place in
+  the side menu or under More, `expectHere(page, 'Settings')` checks the
+  current one, `accountButton(page)` the account. Scope a screen's own
+  buttons with `getByRole('main')`.
 
 ## Stats (`/sites/[workspaceId]/stats`, #461)
 
@@ -581,11 +583,9 @@ so Home still draws when stats can't be read.
   the first section after the header), not the profile, and counts as done
   only when something is typed in (`filled` looks inside lists and groups,
   so a link added and left empty doesn't count).
-- A Link that opens a slow screen (the site tabs, first steps) holds
+- A Link that opens a slow screen (the shell's places, first steps) holds
   `<LinkPending />` (`src/components/link-pending.tsx`, Next's
-  `useLinkStatus`), a spinner while the next screen loads. There's no
-  `loading.tsx`: each screen draws its own `SiteTabs`, so one would blank
-  the tabs.
+  `useLinkStatus`), a spinner while the next screen loads.
 - Seller terms change card (#198, `terms-change.tsx`), editors only, first
   in the left column: `section[data-terms-change=<version>]` "Seller terms
   change on [date]" (after the date "Seller terms changed on [date]"), a
@@ -771,7 +771,7 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   screen read-only while the refusal's words show. Someone taken off the
   page gets `sites/[workspaceId]/not-found.tsx`: `PageGone`
   (`src/components/pages-on.tsx`) says "You’re no longer on this page" only
-  to a browser that had opened it (`RememberPageOn` in `site-tabs.tsx`,
+  to a browser that had opened it (`RememberPageOn`, drawn by the app shell,
   kept in this browser alone), "You left this page" where they left it
   (`rememberLeft`, cleared when they're back on it), and a plain not-found
   to anyone else, so it never tells who's on which page.
@@ -985,7 +985,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   fill in your page" to `/edit`. Nothing has to be picked. e2e helpers that
   make a page expect `/brand\?start=1$` and strip it to get the id; a new
   helper must too.
-- Page (`edit/page.tsx`): `SiteTabs current="page"`, then `PageEditor` with
+- Page (`edit/page.tsx`): inside the app shell, `PageEditor` with
   `heading` (h1 "Edit your page"), `help` (`GuideLink editing`), `notice`
   (`PrivacyReminder`) and `publishing` (`published`, `changes`, `paid`,
   `status` from the server).
@@ -2254,7 +2254,7 @@ app-dev after merge: phone and desktop, light and dark, signed in
 `data-preview-screen`, `data-status`, `data-overview-preview`,
 `data-setting`, `data-sharing`, `data-share-preview`, `data-search-state`
 (`e2e/sharing.spec.ts`), `data-guide`, `data-guide-link`, `data-help-guides`,
-`data-link-menu`, `data-pasted-notice`, `data-site-tabs`, `data-tab`,
+`data-link-menu`, `data-pasted-notice`, `data-site-places`, `data-place`, `data-tab-bar`, `data-more-sheet`,
 `data-first-steps`, `data-step`, `data-next`, `data-editor-bar`, `data-open-publish`,
 `data-open`, `data-sheet`, `data-next-step`, `data-section`,
 `data-section-picker`, `data-section-group`, `data-section-preview`,
