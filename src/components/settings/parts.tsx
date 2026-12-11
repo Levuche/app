@@ -2,6 +2,8 @@
 
 import type { SettingField } from '@levuche/ui';
 import { createContext, useState, type ReactNode } from 'react';
+import { cn } from '@levuche/kit';
+import { fieldBox } from '@/components/app-ui/field';
 import { HelpIcon } from '@/components/app-icons';
 import { countWords, showsCount } from '@/lib/field-limits';
 
@@ -33,9 +35,14 @@ export type ControlProps = {
   path: string;
 };
 
-/** The box every typed-in control shares. */
-export const control =
-  'min-h-control border-lv-field-border bg-lv-card text-lv-text hover:border-lv-link w-full rounded-tile border-2 px-3 text-base transition-colors focus-visible:border-lv-primary disabled:hover:border-lv-border motion-reduce:transition-none sm:text-body';
+/**
+ * The box every typed-in control shares: the app's field (app#840), 32 px
+ * with a mouse, 44 px and 16 px text on touch so phones don't zoom.
+ */
+export const control = cn(
+  fieldBox,
+  'min-h-app-control-lg pointer-fine:min-h-app-control'
+);
 
 export const asText = (value: unknown) =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : '';

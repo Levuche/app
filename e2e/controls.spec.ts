@@ -1,0 +1,175 @@
+import { expectNoA11yViolations } from './a11y';
+import { expect, test } from './fixtures';
+import { newCreator, signInAs } from './live-page';
+
+// The app's shared controls (app#840), every state, on the test build's
+// /controls screen (CONTROLS_GALLERY=1 in e2e/e2e.env).
+
+test.skip(
+  Boolean(process.env.E2E_BASE_URL),
+  'the controls screen is only in the test build'
+);
+
+test.beforeEach(async ({ page }) => {
+  await signInAs(page, newCreator());
+  await page.goto('/controls');
+  await expect(
+    page.getByRole('heading', { name: 'Controls', level: 1 })
+  ).toBeVisible();
+});
+
+test('buttons are 32 px with a mouse and 44 px on touch, and never pills', async ({
+  page,
+}, testInfo) => {
+  const touch = testInfo.project.name === 'phone';
+  const box = await page
+    .getByRole('button', { name: 'Copy link', exact: true })
+    .boundingBox();
+  expect(box?.height).toBe(touch ? 44 : 32);
+  const corner = await page
+    .getByRole('button', { name: 'Copy link', exact: true })
+    .evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
+  expect(corner).toBe('8px');
+  await expectNoA11yViolations(page);
+});
+
+test('a busy button keeps its width and name, and a done one says so', async ({
+  page,
+}) => {
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  const before = await save.boundingBox();
+  await save.click();
+  await expect(save).toHaveAttribute('aria-busy', 'true');
+  expect((await save.boundingBox())?.width).toBe(before?.width);
+  await expect(save).not.toHaveAttribute('aria-busy');
+
+  const copy = page.getByRole('button', { name: 'Copy address' });
+  await copy.click();
+  await expect(copy.getByRole('status')).toHaveText('Copied');
+  await expect(copy.getByRole('status')).toHaveCount(0, { timeout: 3000 });
+});
+
+test('the keyboard sees a 2 px ring on every control', async ({ page }) => {
+  const button = page.getByRole('button', { name: 'Copy link', exact: true });
+  await button.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  const ring = await button.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return [style.outlineStyle, style.outlineWidth, style.outlineOffset];
+  });
+  expect(ring).toEqual(['solid', '2px', '2px']);
+});
+
+test('a field checks on leaving it, then clears its error as it is fixed', async ({
+  page,
+}) => {
+  const address = page.getByLabel('Address');
+  await address.fill('My Page!');
+  await expect(address).not.toHaveAttribute('aria-invalid');
+  await address.blur();
+  await expect(address).toHaveAttribute('aria-invalid', 'true');
+  await expect(address).toHaveAccessibleDescription(
+    'Use lowercase letters, numbers and single hyphens.'
+  );
+  await address.fill('my-page');
+  await expect(address).not.toHaveAttribute('aria-invalid');
+  await expect(address).toHaveAccessibleDescription('That address is free');
+  await expect(page.getByLabel('Page name')).toHaveAccessibleDescription(
+    '13 of 60'
+  );
+  await expect(page.getByLabel(/^Tagline/)).toBeVisible();
+  await expect(page.getByText('(optional)').first()).toBeVisible();
+});
+
+test('choices work from their labels, and a switch is a switch', async ({
+  page,
+}) => {
+  const badge = page.getByRole('checkbox', { name: 'Show the badge' });
+  await expect(badge).toBeChecked();
+  await page.getByText('Show the badge').click();
+  await expect(badge).not.toBeChecked();
+  expect(
+    await page
+      .getByRole('checkbox', { name: 'Pick all' })
+      .evaluate((el) => (el as HTMLInputElement).indeterminate)
+  ).toBe(true);
+  await page.getByText('Only you').click();
+  await expect(page.getByRole('radio', { name: 'Only you' })).toBeChecked();
+  const email = page.getByRole('switch', { name: 'Answers by email' });
+  await expect(email).toBeChecked();
+  await page.getByText('Answers by email').click();
+  await expect(email).not.toBeChecked();
+  await expect(
+    page.getByRole('switch', { name: 'Off and locked' })
+  ).toBeDisabled();
+});
+
+test('tabs move with the arrow keys; a segment is pressed, not bolder', async ({
+  page,
+}) => {
+  const content = page.getByRole('tab', { name: 'Content' });
+  await content.focus();
+  await page.keyboard.press('ArrowRight');
+  const style = page.getByRole('tab', { name: 'Style' });
+  await expect(style).toBeFocused();
+  await expect(style).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel')).toHaveText('The style settings.');
+  await page.keyboard.press('End');
+  await expect(page.getByRole('tab', { name: 'Visibility' })).toBeFocused();
+
+  const phone = page.getByRole('button', { name: 'Phone' });
+  const tablet = page.getByRole('button', { name: 'Tablet' });
+  await expect(phone).toHaveAttribute('aria-pressed', 'true');
+  const weight = (name: string) =>
+    page
+      .getByRole('button', { name })
+      .evaluate((el) => getComputedStyle(el).fontWeight);
+  const was = await weight('Tablet');
+  await tablet.click();
+  await expect(tablet).toHaveAttribute('aria-pressed', 'true');
+  expect(await weight('Tablet')).toBe(was);
+});
+
+test('status is said in words, never by colour alone', async ({ page }) => {
+  for (const words of ['Live', 'Draft', 'Fix needed', 'In review', 'Paused'])
+    await expect(
+      page.locator('[data-chip]').filter({ hasText: words })
+    ).toBeVisible();
+  // Only Live has a dot.
+  await expect(page.locator('[data-chip] > span[aria-hidden]')).toHaveCount(1);
+  await expect(page.locator('[data-count]').nth(1)).toHaveText('99+ unread');
+  await expect(page.locator('[data-change="up"]')).toHaveText(
+    'Up 12% on last week'
+  );
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Selling is paused' })
+  ).toBeVisible();
+  // An unread row says so in words too.
+  await expect(page.getByText('Unread:')).toHaveCount(1);
+});
+
+test('the menu runs from the keyboard and gives focus back', async ({
+  page,
+}) => {
+  const open = page.getByRole('button', { name: 'Page actions' });
+  await open.click();
+  const menu = page.getByRole('menu', { name: 'Page actions' });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Copy link' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: 'Duplicate' })).toBeFocused();
+  // Typing a letter skips the disabled Download.
+  await page.keyboard.press('d');
+  await expect(
+    menu.getByRole('menuitem', { name: 'Delete page' })
+  ).toBeFocused();
+  await expect(
+    menu.getByRole('menuitem', { name: 'Download' })
+  ).toHaveAccessibleDescription('Publish first to download.');
+  await expect(menu.locator('hr')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(open).toBeFocused();
+  await expectNoA11yViolations(page);
+});
