@@ -355,7 +355,10 @@ export default async function LeadsPage({ searchParams }: Props) {
                   <TableCell className="min-w-44">
                     <Link
                       href={`${BASE}/${row.id}`}
-                      className={cn(link, 'break-words')}
+                      className={cn(
+                        link,
+                        'inline-flex min-h-6 items-center break-words'
+                      )}
                     >
                       {row.displayName}
                     </Link>
