@@ -155,6 +155,8 @@ export interface LeadActor {
   clientId?: string | null;
   /** A staff admin (isStaffAdmin): the only one who can lift do_not_contact. */
   admin?: boolean;
+  /** Their name, for the team's Slack post (team-slack.ts); never stored. */
+  name?: string | null;
 }
 
 /** The statuses this actor may move a lead to from `from`. */

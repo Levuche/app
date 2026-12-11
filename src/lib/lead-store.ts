@@ -29,6 +29,7 @@ import {
   type LeadStatus,
   type ParsedAccount,
 } from './leads.ts';
+import { tellTeamLeadMoved } from './team-slack.ts';
 
 /** Writes one team member (or their agent) can make a minute. */
 export const WRITES_PER_MINUTE = 60;
@@ -923,9 +924,9 @@ export async function setStatus(
   actor: LeadActor
 ): Promise<SetStatus> {
   const lead = await db
-    .prepare('SELECT status FROM leads WHERE id = ?1')
+    .prepare('SELECT status, display_name AS name FROM leads WHERE id = ?1')
     .bind(id)
-    .first<{ status: LeadStatus }>();
+    .first<{ status: LeadStatus; name: string }>();
   if (!lead) return { ok: false, kind: 'not-found' };
   const allowed = allowedMoves(lead.status, actor);
   if (!isLeadStatus(input.status))
@@ -991,6 +992,14 @@ export async function setStatus(
       ),
   ]);
   if (!update.meta.changes) return { ok: false, kind: 'changed' };
+  await tellTeamLeadMoved({
+    leadId: id,
+    name: lead.name,
+    from: lead.status,
+    to,
+    actor,
+    note: reason,
+  });
   return { ok: true, status: to };
 }
 

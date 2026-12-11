@@ -21,6 +21,7 @@ import {
   type LeadMatch,
 } from './lead-store.ts';
 import { cleanText, LIMITS, type LeadActor, type LeadStatus } from './leads.ts';
+import { tellTeamLeadMoved } from './team-slack.ts';
 import {
   parseShowcaseKey,
   showcaseKey,
@@ -242,11 +243,18 @@ export async function siteIdOfWorkspace(
   return row?.id ?? null;
 }
 
-type LeadRow = { id: string; status: LeadStatus; siteId: string | null };
+type LeadRow = {
+  id: string;
+  status: LeadStatus;
+  siteId: string | null;
+  name: string;
+};
 
 async function leadRow(db: D1Database, id: string) {
   return db
-    .prepare('SELECT id, status, site_id AS siteId FROM leads WHERE id = ?1')
+    .prepare(
+      'SELECT id, status, site_id AS siteId, display_name AS name FROM leads WHERE id = ?1'
+    )
     .bind(id)
     .first<LeadRow>();
 }
@@ -368,6 +376,15 @@ export async function linkLeadSite(
     }
     throw error;
   }
+  if (moves)
+    await tellTeamLeadMoved({
+      leadId,
+      name: lead.name,
+      from: lead.status,
+      to: 'page_created',
+      actor,
+      note: 'Page linked',
+    });
   return {
     ok: true,
     changed: true,
@@ -663,7 +680,7 @@ export async function syncLeadShowcases(
   const now = at.toISOString();
   const { results } = await db
     .prepare(
-      `SELECT l.id, l.status,
+      `SELECT l.id, l.status, l.display_name AS name,
        CASE WHEN EXISTS (SELECT 1 FROM showcase_claims c
          WHERE c.site_id = l.site_id AND c.status = 'claimed')
          THEN 'claimed' ELSE 'expired' END AS next
@@ -682,7 +699,12 @@ export async function syncLeadShowcases(
        LIMIT 200`
     )
     .bind(now)
-    .all<{ id: string; status: LeadStatus; next: 'claimed' | 'expired' }>();
+    .all<{
+      id: string;
+      status: LeadStatus;
+      name: string;
+      next: 'claimed' | 'expired';
+    }>();
   let moved = 0;
   for (const row of results) {
     if (row.next === 'expired' && !CAN_EXPIRE.includes(row.status)) continue;
@@ -710,6 +732,18 @@ export async function syncLeadShowcases(
         ),
     ]);
     moved += update.meta.changes;
+    if (update.meta.changes)
+      await tellTeamLeadMoved({
+        leadId: row.id,
+        name: row.name,
+        from: row.status,
+        to: row.next,
+        actor: SYSTEM_ACTOR,
+        note:
+          row.next === 'claimed'
+            ? 'The creator claimed the showcase'
+            : 'The showcase ended unclaimed',
+      });
   }
   return moved;
 }
