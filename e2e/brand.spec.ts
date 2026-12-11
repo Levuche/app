@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { expectHere, pageMenu, pagePlace } from './shell';
 
 // The Brand tab (#3) against the stand-in Buildbase server and a local D1
 // database: skipped on a deployed preview.
@@ -41,13 +42,9 @@ test('a creator sets their logo, look and background on the Brand tab (#3)', asy
 }) => {
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'Brand new');
-  const tabs = page.getByRole('navigation', { name: 'Your page' });
-  await tabs.getByRole('link', { name: 'Brand' }).click();
+  await (await pagePlace(page, 'Brand')).click();
   await expect(page).toHaveURL(new RegExp(`/sites/${id}/brand$`));
-  await expect(tabs.getByRole('link', { name: 'Brand' })).toHaveAttribute(
-    'aria-current',
-    'page'
-  );
+  await expectHere(page, 'Brand');
   await expect(
     page.getByRole('heading', { name: 'Brand', level: 1 })
   ).toBeVisible();
@@ -99,7 +96,9 @@ test('on a small phone the six tabs fit, with nothing scrolling sideways (#3, #4
     '/settings',
   ]) {
     await page.goto(`/sites/${id}${path}`);
-    const tabs = page.getByRole('navigation', { name: 'Your page' });
+    // Every place shows whole, in the side menu or, on a phone, in the tab
+    // bar and under More (app#839).
+    const tabs = pageMenu(page);
     for (const name of [
       'Home',
       'Page',
@@ -108,7 +107,7 @@ test('on a small phone the six tabs fit, with nothing scrolling sideways (#3, #4
       'Answers',
       'Settings',
     ])
-      await expect(tabs.getByRole('link', { name })).toBeInViewport({
+      await expect(await pagePlace(page, name)).toBeInViewport({
         ratio: 1,
       });
     expect(
@@ -119,6 +118,8 @@ test('on a small phone the six tabs fit, with nothing scrolling sideways (#3, #4
     ).toBe(true);
     // A page that doesn't sell has no Sales tab (e2e/buy.spec.ts checks the
     // seven tabs of one that does).
-    await expect(tabs.getByRole('link', { name: 'Sales' })).toHaveCount(0);
+    await expect(
+      tabs.getByRole('link', { name: 'Sales', includeHidden: true })
+    ).toHaveCount(0);
   }
 });

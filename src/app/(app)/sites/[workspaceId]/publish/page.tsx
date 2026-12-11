@@ -17,7 +17,6 @@ import {
   SellingLines,
   SellingSummary,
 } from '@/components/selling-publish';
-import { SiteTabs } from '@/components/site-tabs';
 import {
   buyStep,
   formatPrice,
@@ -88,7 +87,6 @@ export default async function PublishPage({ params, searchParams }: Props) {
   if (site.showcaseFor)
     return (
       <>
-        <SiteTabs workspaceId={workspaceId} current="page" />
         <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
           <h1 className="text-title m-0 break-words">Publish</h1>
           <section
@@ -263,7 +261,6 @@ export default async function PublishPage({ params, searchParams }: Props) {
   return (
     <>
       <TrackOutcome workspaceId={workspaceId} done={doneNow} />
-      <SiteTabs workspaceId={workspaceId} current="page" />
       <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <h1 className="text-title m-0 break-words">Publish</h1>

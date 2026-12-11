@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { expectHere, pageMenu, pagePlace } from './shell';
 
 // Sites against the stand-in Buildbase server (e2e/mock-buildbase.mjs) and a
 // local D1 database: skipped on a deployed preview.
@@ -590,7 +591,7 @@ test('someone taken off a page is told so; anyone else gets not found (#437)', a
 
   await signInAs(page, teammate);
   await page.goto(`/sites/${id}`);
-  await expect(page.locator('[data-site-tabs]')).toBeVisible();
+  await expect(pageMenu(page)).toBeVisible();
 
   const removed = await request.delete(`${MOCK}/e2e/members`, {
     data: { workspaceId: id, session: teammate },
@@ -600,7 +601,10 @@ test('someone taken off a page is told so; anyone else gets not found (#437)', a
   await expect(
     page.getByRole('heading', { name: 'You’re no longer on this page' })
   ).toBeVisible();
-  await page.getByRole('link', { name: 'Your pages' }).click();
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: 'Your pages' })
+    .click();
   await expect(page).not.toHaveURL(new RegExp(id));
 
   // Someone who never had it open can't tell it's there.
@@ -655,11 +659,7 @@ test("a site's tabs and first steps lead to each screen", async ({
 }) => {
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'First steps');
-  const tabs = page.getByRole('navigation', { name: 'Your page' });
-  await expect(tabs.getByRole('link', { name: 'Home' })).toHaveAttribute(
-    'aria-current',
-    'page'
-  );
+  await expectHere(page, 'Home');
 
   // A new site has its link and nothing else yet; adding links is next.
   const steps = page.getByRole('region', { name: 'Get your page out' });
@@ -678,10 +678,7 @@ test("a site's tabs and first steps lead to each screen", async ({
   await expect(page).toHaveURL(
     new RegExp(`/sites/${id}/settings\\?open=policies#policies$`)
   );
-  await expect(tabs.getByRole('link', { name: 'Settings' })).toHaveAttribute(
-    'aria-current',
-    'page'
-  );
+  await expectHere(page, 'Settings');
   const form = page.getByRole('form', { name: 'Terms' });
   await form
     .getByLabel('Have one already? Link to it')
@@ -690,13 +687,13 @@ test("a site's tabs and first steps lead to each screen", async ({
   await expect(form.getByRole('status')).toHaveText(/^Saved\./);
   await expectNoA11yViolations(page);
 
-  await tabs.getByRole('link', { name: 'Home' }).click();
+  await (await pagePlace(page, 'Home')).click();
   await expect(steps.getByText('2 of 4 done')).toBeVisible();
   await expect(
     steps.getByText('Write or link your policies, done')
   ).toBeVisible();
 
-  await tabs.getByRole('link', { name: 'Page' }).click();
+  await (await pagePlace(page, 'Page')).click();
   await expect(
     page.getByRole('heading', { name: 'Edit your page', level: 1 })
   ).toBeVisible();
@@ -710,10 +707,7 @@ test("a site's tabs and first steps lead to each screen", async ({
   await expect(
     page.getByRole('heading', { name: 'Publish', level: 1 })
   ).toBeVisible();
-  await expect(tabs.getByRole('link', { name: 'Page' })).toHaveAttribute(
-    'aria-current',
-    'page'
-  );
+  await expectHere(page, 'Page');
   await expectNoA11yViolations(page);
 
   // The old policies address still leads there.
@@ -728,6 +722,6 @@ test("a site's tabs and first steps lead to each screen", async ({
   expect(added.ok()).toBe(true);
   await signInAs(page, viewer);
   await page.goto(`/sites/${id}`);
-  await expect(tabs.getByRole('link', { name: 'Settings' })).toBeVisible();
+  await expect(await pagePlace(page, 'Settings')).toBeVisible();
   await expect(steps).toHaveCount(0);
 });

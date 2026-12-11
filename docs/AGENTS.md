@@ -75,7 +75,7 @@ disallow everything.
 ## Where the creator connects and disconnects
 
 The account menu's **AI agents** opens the app's own screen, `/agents`
-(`src/app/(app)/agents/`): the creator's Ask or Allow choice per group
+(`src/app/(app)/(main)/agents/`): the creator's Ask or Allow choice per group
 (below) and what agents asked for lately. Its **See and disconnect your
 agents** opens Buildbase's own **Connected agents** screen
 (`openWorkspaceSettings('connected-agents')`). It lists each agent with
@@ -631,7 +631,7 @@ that group once; `challengeScope` keeps the first sign-in to `sites:read`,
 `sites:edit` and `sites:live`. Each new scope must also be on the Buildbase console's
 Agent readiness tab.
 
-The confirm page (`src/app/(app)/agents/requests/[id]/`) never acts on
+The confirm page (`src/app/(app)/(main)/agents/requests/[id]/`) never acts on
 opening. It prepares the action again as the signed-in creator
 (`freshRequest` in `confirm.ts`), shows the summary, what changed since the
 agent asked, and for a publish what agents changed and where each link

@@ -7,20 +7,47 @@ import {
 } from '@buildbase/sdk/react';
 import { useParams, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useRef } from 'react';
-import { CardIcon, UserIcon, UsersIcon } from '@/components/app-icons';
+import {
+  CardIcon,
+  ChevronDownIcon,
+  GridIcon,
+  UserIcon,
+  UsersIcon,
+} from '@/components/app-icons';
 import { buttonClasses } from '@/lib/button';
+import { cn } from '@levuche/kit';
 
 /** The workspace (site) of the page, from /sites/<workspace id>. */
 const usePageWorkspace = () =>
   useParams<{ workspaceId?: string }>().workspaceId ?? null;
 
+/** What the switcher shows for the page that's open (app#839). */
+export type SwitcherPage = {
+  workspaceId: string;
+  name: string;
+  /** The page's state, in dev's words: "Live", "Changes not live yet". */
+  state: string;
+  /** Live with nothing waiting: a green dot, else an amber one. */
+  live: boolean;
+};
+
+/** Up to two letters for a page with no picture: "Tamarind Table" is TT. */
+export const initials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => [...word][0] ?? '')
+    .join('')
+    .toUpperCase() || '?';
+
 /**
- * Buildbase's workspace switcher, listing the creator's sites. Buildbase's
- * current workspace follows the page, so the switcher marks the right site
- * and its settings open for it; picking another site in the switcher opens
- * that site's page.
+ * Keeps Buildbase's current workspace on the page that's open, and opens a
+ * page picked in the switcher. Once per screen: the shell draws the
+ * switcher twice (the side menu, and the phone's top bar), and each would
+ * otherwise open the picked page again.
  */
-export function SiteSwitcher() {
+export function SyncSiteWorkspace() {
   const pageWorkspace = usePageWorkspace();
   const {
     currentWorkspace,
@@ -65,23 +92,79 @@ export function SiteSwitcher() {
     refreshWorkspaces,
     router,
   ]);
+  return null;
+}
+
+/**
+ * Buildbase's workspace switcher, listing the creator's sites, drawn as the
+ * shell's page pill (app#839): the page's initials, its name and its state.
+ * Buildbase draws the list that opens. Away from a page it says "Your
+ * pages". `variant` is "side" in the side menu, whose words fold away on
+ * the tablet's rail, or "bar" in the phone's top bar.
+ */
+export function SiteSwitcher({
+  page,
+  variant,
+}: {
+  page: SwitcherPage | null;
+  variant: 'side' | 'bar';
+}) {
+  const pageWorkspace = usePageWorkspace();
+  const { workspaces, loaded } = useSaaSWorkspaces();
 
   if (loaded && workspaces.length === 0) return null;
 
   return (
     <WorkspaceSwitcher
-      trigger={(loading, workspace) => (
-        <span
-          aria-busy={loading}
-          className={buttonClasses('outline', 'max-w-[min(40vw,100%)]')}
-        >
-          <span className="min-w-0 truncate">
-            {workspace && workspace._id === pageWorkspace
-              ? workspace.name
-              : 'Your pages'}
+      trigger={(loading, workspace) => {
+        const here =
+          workspace && workspace._id === pageWorkspace ? workspace : null;
+        const shown = here && page?.workspaceId === here._id ? page : null;
+        const name = here ? here.name : 'Your pages';
+        return (
+          <span
+            aria-busy={loading}
+            className={cn(
+              'font-app border-lv-line bg-lv-surface text-lv-text hover:bg-lv-surface-2 rounded-app-md flex w-full min-w-0 items-center gap-2 border text-left',
+              variant === 'side'
+                ? 'px-2 py-1.5'
+                : 'border-transparent px-1 py-1'
+            )}
+          >
+            <span
+              aria-hidden
+              className="bg-lv-brand-soft text-lv-on-brand-soft text-app-small rounded-app-sm flex size-8 shrink-0 items-center justify-center font-semibold"
+            >
+              {here ? initials(here.name) : <GridIcon size={16} />}
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col" data-rail-hide>
+              <span className="text-app-label truncate font-semibold">
+                {name}
+              </span>
+              {shown ? (
+                <span
+                  data-page-state={shown.live ? 'live' : 'waiting'}
+                  className="text-lv-text-3 text-app-small flex min-w-0 items-center gap-1"
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'size-1.5 shrink-0 rounded-full',
+                      shown.live ? 'bg-lv-success' : 'bg-lv-accent-strong'
+                    )}
+                  />
+                  <span className="truncate">{shown.state}</span>
+                </span>
+              ) : null}
+            </span>
+            <ChevronDownIcon
+              size={16}
+              className="text-lv-text-3 shrink-0"
+              data-rail-hide=""
+            />
           </span>
-        </span>
-      )}
+        );
+      }}
     />
   );
 }

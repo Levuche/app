@@ -3,7 +3,6 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { GuideLink } from '@/components/guide-link';
-import { SiteTabs } from '@/components/site-tabs';
 import { buttonClasses } from '@/lib/button';
 import { siteStore } from '@/lib/db';
 import { readDesign } from '@/lib/design';
@@ -48,7 +47,6 @@ export default async function BrandPage({ params, searchParams }: Props) {
       {start ? (
         <TrackOnce name="site_created" trackKey={`${workspaceId}:created`} />
       ) : null}
-      <SiteTabs workspaceId={workspaceId} current="brand" />
       <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
         {start ? (
           <div className="flex flex-wrap items-end justify-between gap-4">

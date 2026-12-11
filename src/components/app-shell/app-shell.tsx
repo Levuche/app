@@ -1,0 +1,109 @@
+import {
+  BotIcon,
+  ChartIcon,
+  FlagIcon,
+  GiftIcon,
+  GridIcon,
+  HelpIcon,
+  StarIcon,
+  UsersIcon,
+} from '@/components/app-icons';
+import { RememberPageOn } from '@/components/pages-on';
+import { requireUser } from '@/lib/buildbase';
+import { agentsOn } from '@/lib/buildbase-config';
+import { openReportCount } from '@/lib/moderation';
+import { TEAM_PLACES } from '@/lib/shell-places';
+import { database } from '@/lib/sites';
+import { isStaff } from '@/lib/staff';
+import { type ShellItem, ShellFrame } from './shell-frame';
+import { shellSite } from './shell-site';
+
+const TEAM_ICONS: Record<(typeof TEAM_PLACES)[number]['key'], React.ReactNode> =
+  {
+    leads: <UsersIcon />,
+    showcases: <StarIcon />,
+    reports: <FlagIcon />,
+    growth: <ChartIcon />,
+  };
+
+/**
+ * The frame around every signed-in screen (app#839): the side menu, the top
+ * bar and, on a phone, the tab bar (shell-frame.tsx). `workspaceId` is the
+ * page open at /sites/<id>, whose places, state and Publish it shows; the
+ * team's screens show for staff only (src/lib/staff.ts), Reports and
+ * pauses with its open count, as the Team menu did.
+ */
+export async function AppShell({
+  workspaceId,
+  children,
+}: {
+  workspaceId?: string;
+  children: React.ReactNode;
+}) {
+  const user = await requireUser();
+  const staff = isStaff(user);
+  const [page, openReports] = await Promise.all([
+    workspaceId ? shellSite(workspaceId) : null,
+    staff ? database().then(openReportCount) : null,
+  ]);
+
+  const team: ShellItem[] | null =
+    openReports === null
+      ? null
+      : TEAM_PLACES.map((place) => ({
+          ...place,
+          icon: TEAM_ICONS[place.key],
+          ...(place.key === 'reports' && openReports > 0
+            ? { count: openReports, countWords: 'open' }
+            : {}),
+        }));
+
+  const app: ShellItem[] = [
+    {
+      key: 'pages',
+      label: 'Your pages',
+      href: '/',
+      exact: true,
+      icon: <GridIcon />,
+    },
+    ...(agentsOn
+      ? [
+          {
+            key: 'agents',
+            label: 'AI agents',
+            href: '/agents',
+            icon: <BotIcon />,
+          },
+        ]
+      : []),
+    // Only while the program is set up: with none, the screen offers
+    // nothing to join (src/lib/affiliate-program.ts).
+    ...(process.env.NEXT_PUBLIC_AFFILIATE_PROGRAM_ID?.trim()
+      ? [
+          {
+            key: 'affiliates',
+            label: 'Affiliate program',
+            href: '/affiliates',
+            icon: <GiftIcon />,
+          },
+        ]
+      : []),
+    { key: 'help', label: 'Help', href: '/help', icon: <HelpIcon /> },
+  ];
+
+  return (
+    <ShellFrame
+      page={page}
+      team={team}
+      app={app}
+      account={{ name: user.name, email: user.email }}
+    >
+      {/* Every screen of a page notes that it was open here, so a removed
+          teammate is told so (#437). */}
+      {page ? (
+        <RememberPageOn userId={page.userId} workspaceId={page.workspaceId} />
+      ) : null}
+      {children}
+    </ShellFrame>
+  );
+}

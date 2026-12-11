@@ -5,7 +5,6 @@ import { BuyButton } from '@/components/buy-button';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
 import { Allowed, ReadOnlyNotice } from '@/components/role-notice';
-import { SiteTabs } from '@/components/site-tabs';
 import {
   formatPrice,
   priceValue,
@@ -191,7 +190,6 @@ export default async function DomainPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <SiteTabs workspaceId={workspaceId} current="settings" />
       <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
         <div className="flex max-w-2xl flex-col gap-2">
           <Link

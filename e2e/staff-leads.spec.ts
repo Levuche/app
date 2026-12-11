@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 import { APP, newCreator, signInAs } from './live-page';
+import { openMore } from './shell';
 
 // The Levuche team's lead dashboard (owner's plan, 10 Dec 2026, phase 1)
 // against the stand-in Buildbase server and the local D1. The staff user
@@ -39,8 +40,10 @@ test('A1, A3, B1, B3: the team adds a lead, is stopped at a duplicate and moves 
   const handle = unique();
   await signInAs(page, STAFF);
   await page.goto(`${APP}/staff/leads`);
-  await page.getByRole('button', { name: 'Team' }).click();
+  // The team's screens are in the menu, under More on a phone (app#839).
+  await openMore(page);
   await expect(page.getByRole('link', { name: 'Leads' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.locator('[data-add-lead]').click();
   await expect(page).toHaveURL(/\/staff\/leads\/new$/);
 
