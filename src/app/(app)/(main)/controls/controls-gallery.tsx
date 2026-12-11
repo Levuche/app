@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Avatar,
   Banner,
@@ -9,6 +9,9 @@ import {
   Card,
   CardHeader,
   Checkbox,
+  ConfirmDialog,
+  Dialog,
+  DialogActions,
   CountBadge,
   EmptyState,
   FilterChip,
@@ -29,6 +32,7 @@ import {
   TextArea,
   TextField,
   useDone,
+  useToast,
 } from '@/components/app-ui';
 import { checksNow } from '@/lib/app-ui';
 
@@ -387,6 +391,91 @@ export function ControlsGallery() {
           ]}
         />
       </Section>
+      <Section title="Dialogs and toasts">
+        <DialogsAndToasts />
+      </Section>
     </main>
+  );
+}
+
+function DialogsAndToasts() {
+  const confirm = useRef<HTMLDialogElement>(null);
+  const form = useRef<HTMLDialogElement>(null);
+  const side = useRef<HTMLDialogElement>(null);
+  const toast = useToast();
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button onClick={() => confirm.current?.showModal()}>
+        Delete a page
+      </Button>
+      <Button onClick={() => form.current?.showModal()}>Rename a page</Button>
+      <Button onClick={() => side.current?.showModal()}>Open a sheet</Button>
+      <Button onClick={() => toast.show('Page saved')}>Show a success</Button>
+      <Button
+        onClick={() =>
+          toast.show('Moved to the bin', {
+            action: { label: 'Undo', run: () => toast.show('Put back') },
+          })
+        }
+      >
+        Show an undo
+      </Button>
+      <Button
+        onClick={() =>
+          toast.show('Couldn’t save your changes', {
+            tone: 'err',
+            action: { label: 'Retry', run: () => toast.show('Page saved') },
+          })
+        }
+      >
+        Show an error
+      </Button>
+
+      <ConfirmDialog
+        ref={confirm}
+        id="gallery-delete"
+        title="Delete Spring menu?"
+        confirm="Delete page"
+        danger
+        onConfirm={() => {
+          confirm.current?.close();
+          toast.show('Spring menu deleted');
+        }}
+      >
+        <p className="m-0">
+          Visitors can’t open it any more. Its pictures stay in your library.
+        </p>
+      </ConfirmDialog>
+
+      <Dialog ref={form} id="gallery-rename" title="Rename page">
+        <form
+          method="dialog"
+          className="flex flex-col gap-3"
+          onSubmit={() => toast.show('Page renamed')}
+        >
+          <TextField label="Page name" name="name" defaultValue="Spring menu" />
+          <DialogActions>
+            <Button onClick={() => form.current?.close()}>Cancel</Button>
+            <Button type="submit" look="primary">
+              Rename
+            </Button>
+          </DialogActions>
+        </form>
+      </Dialog>
+
+      <Dialog
+        ref={side}
+        id="gallery-sheet"
+        side
+        title="Add a part"
+        under={<p className="text-lv-text-2 m-0">Pick one to add it.</p>}
+      >
+        {['Pictures', 'Prices', 'Opening hours', 'Map', 'Questions'].map(
+          (name) => (
+            <ListRow key={name} title={name} />
+          )
+        )}
+      </Dialog>
+    </div>
   );
 }
