@@ -71,7 +71,7 @@ export function PictureControl({
         <>
           <UploadStatus state={sending.state} />
           <div hidden={!boxShown} className="flex flex-col gap-1.5">
-            <label htmlFor={boxId} className="text-small font-semibold">
+            <label htmlFor={boxId} className="text-app-small font-semibold">
               {field.label} address
             </label>
             <input
@@ -99,7 +99,7 @@ export function PictureControl({
     >
       <div
         data-picture-row
-        className={`rounded-tile min-h-control flex flex-wrap items-center gap-2 transition-colors motion-reduce:transition-none ${dragging ? 'outline-lv-primary outline-2 outline-offset-2 outline-dashed' : ''}`}
+        className={`rounded-app-md min-h-app-control flex flex-wrap items-center gap-2 transition-colors motion-reduce:transition-none ${dragging ? 'outline-lv-primary outline-2 outline-offset-2 outline-dashed' : ''}`}
         onDragOver={(e) => {
           if (!canUpload || !e.dataTransfer.types.includes('Files')) return;
           e.preventDefault();
@@ -118,7 +118,7 @@ export function PictureControl({
           <UploadButton
             sending={sending}
             describedBy={describedBy(id, field)}
-            className="min-h-control"
+            className="min-h-app-control"
           >
             {address ? 'Replace' : 'Upload'}
             <span className="sr-only"> {label}</span>
@@ -127,7 +127,7 @@ export function PictureControl({
         {address && !disabled ? (
           <button
             type="button"
-            className={buttonClasses('quiet', 'min-h-control')}
+            className={buttonClasses('quiet', 'min-h-app-control')}
             onClick={() => onChange(undefined)}
           >
             Remove<span className="sr-only"> {label}</span>
@@ -140,7 +140,7 @@ export function PictureControl({
             // aria-expanded.
             aria-pressed={typing}
             aria-controls={boxId}
-            className="text-lv-link text-small min-h-control cursor-pointer bg-transparent px-1 underline underline-offset-2"
+            className="text-lv-link text-app-small min-h-app-control cursor-pointer bg-transparent px-1 underline underline-offset-2"
             onClick={() => setTyping((was) => !was)}
           >
             Use an address
@@ -154,7 +154,7 @@ export function PictureControl({
 /** A small square of the picture, or what stands in for it. */
 function Thumbnail({ src }: { src: string }) {
   const [broken, setBroken] = useState<string | null>(null);
-  const tile = 'rounded-tile size-12 shrink-0 border-2 border-lv-field-border';
+  const tile = 'rounded-app-md size-12 shrink-0 border border-lv-line-strong';
   if (!src)
     return (
       <span aria-hidden className={`${tile} border-dashed bg-transparent`} />
@@ -175,7 +175,7 @@ function Thumbnail({ src }: { src: string }) {
     <img
       src={src}
       alt=""
-      className={`${tile} bg-lv-card object-cover`}
+      className={`${tile} bg-lv-surface object-cover`}
       onError={() => setBroken(src)}
     />
   );
@@ -259,7 +259,7 @@ function UploadStatus({ state }: { state: UploadState }) {
   return (
     <p
       role="status"
-      className={`text-small m-0 empty:hidden ${state.kind === 'error' ? 'text-lv-danger font-semibold' : 'text-lv-text-2'}`}
+      className={`text-app-small m-0 empty:hidden ${state.kind === 'error' ? 'text-lv-danger font-semibold' : 'text-lv-text-2'}`}
     >
       {state.kind === 'uploading'
         ? 'Uploading…'

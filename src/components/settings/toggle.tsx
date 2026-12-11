@@ -24,16 +24,16 @@ export function ToggleControl({
         aria-checked={on}
         aria-describedby={describedBy(id, field)}
         disabled={disabled}
-        className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border-2 p-0 transition-colors motion-reduce:transition-none ${
+        className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border p-0 transition-colors motion-reduce:transition-none ${
           on
             ? 'bg-lv-primary border-lv-primary'
-            : 'bg-lv-surface-2 border-lv-field-border hover:border-lv-link'
+            : 'bg-lv-surface-2 border-lv-line-strong hover:border-lv-link'
         }`}
         onClick={() => onChange(!on)}
       >
         <span
           aria-hidden
-          className={`bg-lv-card size-5 rounded-full shadow-sm transition-transform motion-reduce:transition-none ${
+          className={`bg-lv-surface shadow-app-sm size-5 rounded-full transition-transform motion-reduce:transition-none ${
             on ? 'translate-x-[1.375rem]' : 'translate-x-0.5'
           }`}
         />

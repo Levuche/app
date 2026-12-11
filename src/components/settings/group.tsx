@@ -31,14 +31,14 @@ export function GroupControl({
   return (
     <details
       open={open}
-      className="border-lv-border rounded-tile border-2"
+      className="border-lv-line rounded-app-md border"
       onToggle={(e) => {
         // Opened by the editor for a part picked on the page.
         if (e.currentTarget.open !== open) setOpen(e.currentTarget.open);
       }}
     >
       <summary
-        className="hover:bg-lv-field-border/10 flex min-h-14 cursor-pointer list-none items-center gap-3 px-3 py-1.5 transition-colors motion-reduce:transition-none [&::-webkit-details-marker]:hidden"
+        className="hover:bg-lv-line-strong/10 flex min-h-14 cursor-pointer list-none items-center gap-3 px-3 py-1.5 transition-colors motion-reduce:transition-none [&::-webkit-details-marker]:hidden"
         onClick={(e) => {
           e.preventDefault();
           setOpen((was) => !was);
@@ -48,7 +48,7 @@ export function GroupControl({
           <span id={ids.label} className="font-semibold">
             {field.label}
           </span>
-          <span className="text-lv-text-2 text-small truncate">
+          <span className="text-lv-text-2 text-app-small truncate">
             {groupSummary(group.fields, value)}
           </span>
         </span>
@@ -65,7 +65,7 @@ export function GroupControl({
         className="flex flex-col gap-3 px-3 pt-1 pb-3"
       >
         {field.help ? (
-          <p id={ids.help} className="text-lv-text-2 text-small m-0">
+          <p id={ids.help} className="text-lv-text-2 text-app-small m-0">
             {field.help}
           </p>
         ) : null}

@@ -17,7 +17,7 @@ import { describedBy, partIds, type ControlProps } from './parts';
 type ListField = Extract<SettingField, { type: 'list' }>;
 type Values = Record<string, unknown>;
 
-const tool = buttonClasses('quiet', 'min-h-control px-2.5');
+const tool = buttonClasses('quiet', 'min-h-app-control px-2.5');
 
 /**
  * A list (links, accounts, questions, pictures), as one line per item
@@ -112,16 +112,16 @@ export function ListControl({
         ) : null}
       </legend>
       {field.help ? (
-        <p id={partIds(id).help} className="text-lv-text-2 text-small m-0">
+        <p id={partIds(id).help} className="text-lv-text-2 text-app-small m-0">
           {field.help}
         </p>
       ) : null}
       {items.length === 0 ? (
-        <p className="text-lv-text-2 text-small m-0">None yet.</p>
+        <p className="text-lv-text-2 text-app-small m-0">None yet.</p>
       ) : null}
       <ol
         ref={listRef}
-        className={`m-0 flex list-none flex-col p-0 ${list.fields ? 'border-lv-border rounded-tile divide-lv-border divide-y-2 border-2 empty:hidden' : 'gap-2'}`}
+        className={`m-0 flex list-none flex-col p-0 ${list.fields ? 'border-lv-line rounded-app-md divide-lv-border divide-y-2 border empty:hidden' : 'gap-2'}`}
       >
         {items.map((item, i) => {
           const onItem = (next: unknown) =>
@@ -180,7 +180,7 @@ export function ListControl({
                 }}
               >
                 <summary
-                  className="hover:bg-lv-field-border/10 flex min-h-14 cursor-pointer list-none items-center gap-2 py-1.5 pr-2 pl-1 transition-colors motion-reduce:transition-none [&::-webkit-details-marker]:hidden"
+                  className="hover:bg-lv-line-strong/10 flex min-h-14 cursor-pointer list-none items-center gap-2 py-1.5 pr-2 pl-1 transition-colors motion-reduce:transition-none [&::-webkit-details-marker]:hidden"
                   onClick={(e) => {
                     e.preventDefault();
                     setOpen(isOpen ? null : i);
@@ -219,7 +219,7 @@ export function ListControl({
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-semibold">{title}</span>
                     {detail ? (
-                      <span className="text-lv-text-2 text-small truncate">
+                      <span className="text-lv-text-2 text-app-small truncate">
                         {detail}
                       </span>
                     ) : null}
