@@ -278,6 +278,27 @@ person is looking: redirect with what was typed (`handle`, `account`) and
 show the reason in the form (`role="alert"`, `[data-make-refused]`). The
 line at the top of the screen alone was missed ("it does nothing").
 
+## Shared controls (`src/components/app-ui`, app#840)
+
+Build app screens from these, not one-off classes: `Button` and
+`ButtonLink` (primary, secondary, ghost, danger, danger-fill; sm 28, md 32,
+lg 40, 44 on touch; `loading` keeps the width, `useDone` flashes "Copied"),
+`TextField`, `TextArea`, `SelectField` (label always shown, hint or an
+error with an icon under it, `optional`, `prefix`, `checking`, `valid`,
+`count`), `Checkbox`, `Radio`, `Switch`, `SegmentedControl`, `Tabs` and
+`TabPanel` (arrow keys), `Card`, `CardHeader`, `Metric`, `ListRow`,
+`Avatar`, `StatusChip` (only Live has a dot), `CountBadge` (99+),
+`FilterChip`, `Banner` (one per screen), `EmptyState` (first use, no
+results, error, no access), `Skeleton` with `useSkeleton` (after 300 ms,
+at least 400 ms), `Spinner`, `Progress`, `IconButton` with its `Tooltip`,
+and `Menu` (arrow keys, a letter jumps, Escape gives focus back,
+destructive items last). The decisions behind them are in
+`src/lib/app-ui.ts` with tests; `buttonClasses` (`src/lib/button.ts`)
+draws every older button with the same looks (outline is secondary,
+quiet is ghost). The test build shows every state at `/controls`
+(`CONTROLS_GALLERY=1`, `e2e/controls.spec.ts`); elsewhere that address
+doesn't exist. Creator pages never use these: they keep `@levuche/ui`.
+
 ## Tables, search, filters and pages (`src/components/data-table`)
 
 One table for every list in the app, first used by `/staff/showcases`.
