@@ -28,7 +28,20 @@ const json = { 'Content-Type': 'application/json' };
  * "Pending invitations" (#441); a member's role now is in the list above.
  */
 const ui = {
-  messages: { users: { invitations: { title: 'Invitations' } } },
+  messages: {
+    users: { invitations: { title: 'Invitations' } },
+    // Settings > Selling spoke of "This app" (app#817).
+    selling: {
+      tax: {
+        description:
+          'Levuche lets you choose whether Stripe Tax works out the tax on your sales and adds it at checkout, on your own Stripe account.',
+        errors: {
+          notSellerChoice:
+            'Levuche now sets the tax on every sale itself, so there is nothing to choose here.',
+        },
+      },
+    },
+  },
   workspaceSwitcher: { createButton: false },
   settings: {
     sections: {

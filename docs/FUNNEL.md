@@ -66,9 +66,11 @@ brings them back to `/new` with the `utm_*` tags, any `ref`, `like`, the
 Buildbase events: `start_from_page` and `start_fresh_from_page` on that
 screen, `create_from_page` on Make a page, none with a handle. A page made
 from it keeps the source site in `sites.inspired_by` (both starts), and the
-source page's Settings > Footer shows the count. No reward is paid yet
-(owner's choice, 8 Dec 2026): Buildbase affiliates pay only on selling
-items, not on add-on purchases.
+source page's Settings > Footer shows the count. No reward is paid for the badge
+(owner's choice, 8 Dec 2026). The Levuche affiliate program (#571,
+`/affiliates`) pays on what a customer an affiliate brought pays Levuche
+(the page and its add-ons): Buildbase ties the customer at their first
+such payment, from the `?ref=` the SDK (1.13 and later) sends at sign-in.
 In Google Analytics on levuche.com and the app, filter by session source
 `levuche_page` to see how many visitors come from creator pages, from
 which link and which page, and how many go on to sign up.

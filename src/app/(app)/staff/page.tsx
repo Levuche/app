@@ -4,6 +4,7 @@ import { billingEventLog, OUTCOME_WORDS } from '@/lib/billing-events';
 import { buttonClasses } from '@/lib/button';
 import { siteAddress } from '@/lib/handle';
 import {
+  EXAMPLE_VERSION,
   MAX_NOTE,
   moderationLog,
   openReports,
@@ -134,7 +135,9 @@ export default async function StaffPage({ searchParams }: Props) {
                     on {report.path ? `/${report.path}` : 'the home page'},{' '}
                     {when(report.createdAt)}.{' '}
                     <Link href={`/staff/reports/${report.id}`} className={link}>
-                      See version {report.version} as reported
+                      {report.version === EXAMPLE_VERSION
+                        ? 'See the showcase as reported'
+                        : `See version ${report.version} as reported`}
                     </Link>
                     {report.details ? (
                       <p

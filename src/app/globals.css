@@ -120,6 +120,17 @@ main[tabindex='-1']:focus-visible {
 }
 
 /*
+ * Ticks and radio buttons take Levuche's colour, not the browser's blue
+ * (app#829). In the base layer, so an accent-* class still wins.
+ */
+@layer base {
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--lv-primary);
+  }
+}
+
+/*
  * Fixes to Buildbase's dialogs that its variables can't reach. Each one was
  * seen on the dev app with real data (8 Dec 2026, @buildbase/sdk 1.9) and
  * hangs on the SDK's own markup, so look at every tab again after an SDK
@@ -201,4 +212,15 @@ main[tabindex='-1']:focus-visible {
     > .flex.items-center.gap-2:last-child {
     margin-inline-start: auto;
   }
+}
+/* 9. Selling (app#817): Levuche has no co-selling and no subscriptions
+      yet (memberships, #346), so Buildbase's co-seller invitations, an
+      item's co-sellers and the two subscription figures (the 6th and 7th
+      tiles of Your sales) stay hidden. Drop each when Levuche offers it. */
+.saas-os-ui [data-testid='bb-co-seller-invitations'],
+.saas-os-ui [data-testid='bb-item-co-sellers'],
+.saas-os-ui
+  [data-testid='bb-seller-stats']
+  [data-testid='bb-seller-stat']:nth-child(n + 6) {
+  display: none;
 }

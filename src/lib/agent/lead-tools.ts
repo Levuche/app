@@ -71,6 +71,7 @@ async function teamAgent(
     userId: profile.id,
     via: 'agent',
     clientId: typeof claims?.client_id === 'string' ? claims.client_id : null,
+    name: profile.name,
   };
 }
 

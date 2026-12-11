@@ -72,7 +72,9 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   `leadShareLink`), so the lead's history notes it; otherwise
   `doNotContactFor` refuses a page or account of a do_not_contact lead
   (B9). `make_showcase` takes `account` + `platform` (any lead platform,
-  `readShowcaseFor`); `instagram` stays as an older alias. New share
+  `readShowcaseFor`); `instagram` stays as an older alias. Called again
+  on a showcase with only `permanent` (no account, no lead), it keeps the
+  account it was made for (`site.showcaseFor`) and only flips permanent. New share
   links: at most `LINKS_PER_TEN_MINUTES` (10) per team member
   (`tooManyLinks`): a lead's links counted in `lead_events`
   (`share_link_made`), other pages' in `showcase_links.made_by`, since a

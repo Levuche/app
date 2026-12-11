@@ -197,6 +197,9 @@ export default async function ShowcasesPage({ searchParams }: Props) {
     db,
     workspaces.map((one) => one._id)
   );
+  // A showcase's page opens in the editor only for its members, so Edit the
+  // page shows only on the ones this team member is in (app#814).
+  const member = new Set(workspaces.map((one) => one._id));
   const picked =
     typeof params.handle === 'string' ? params.handle.trim().toLowerCase() : '';
   const typedAccount =
@@ -447,6 +450,7 @@ export default async function ShowcasesPage({ searchParams }: Props) {
                   key={`${row.siteId}-${row.claim?.id ?? ''}`}
                   row={row}
                   admin={admin}
+                  canEdit={member.has(row.workspaceId)}
                 />
               ))
             )}
@@ -541,7 +545,16 @@ function TakedownLog({ rows }: { rows: TakedownLogRow[] }) {
   );
 }
 
-function ShowcaseRowView({ row, admin }: { row: Listed; admin: boolean }) {
+function ShowcaseRowView({
+  row,
+  admin,
+  canEdit,
+}: {
+  row: Listed;
+  admin: boolean;
+  /** The team member is in the page's workspace, so its editor opens. */
+  canEdit: boolean;
+}) {
   const { label, tone } = SHOWCASE_STATES[row.state];
   const live =
     row.state === 'shared' ||
@@ -557,16 +570,21 @@ function ShowcaseRowView({ row, admin }: { row: Listed; admin: boolean }) {
   return (
     <TableRow data-showcase={row.handle ?? row.siteId} data-state={row.state}>
       <TableCell>
-        <span className="font-semibold whitespace-nowrap">
+        {/* Long addresses break so the Actions column fits (app#830). */}
+        <span className="font-semibold break-all">
           {row.handle ? siteAddress(row.handle) : 'No address'}
         </span>
-        <br />
-        <Link
-          href={`/sites/${row.workspaceId}`}
-          className={cn(link, 'text-small')}
-        >
-          Edit the page
-        </Link>
+        {canEdit ? (
+          <>
+            <br />
+            <Link
+              href={`/sites/${row.workspaceId}`}
+              className={cn(link, 'text-small')}
+            >
+              Edit the page
+            </Link>
+          </>
+        ) : null}
         {row.leftOut.length > 0 ? (
           <p className="text-lv-text-2 text-small m-0 mt-1">
             Left out of the share link: {row.leftOut.join(', ')}
@@ -598,10 +616,10 @@ function ShowcaseRowView({ row, admin }: { row: Listed; admin: boolean }) {
           {row.lost > 0 ? <Pill tone="bad">Refund {row.lost}</Pill> : null}
         </div>
       </TableCell>
-      <TableCell className="whitespace-nowrap">
+      <TableCell>
         {live ? (
           <>
-            {row.openLinks} working
+            <span className="whitespace-nowrap">{row.openLinks} working</span>
             <br />
             <span className="text-lv-text-2 text-small">
               Last made{' '}

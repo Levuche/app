@@ -274,6 +274,24 @@ npx wrangler secret put SHOWCASE_PUBLISHERS --env dev
 npx wrangler secret put SHOWCASE_PUBLISHERS
 ```
 
+The team's Slack channel gets a post each time a lead's status changes
+(by hand, by an agent, or by Levuche itself: page linked, claimed, expired),
+with the lead's name, both statuses, who moved it and its reason, linked to
+the lead (`src/lib/team-slack.ts`). One setting, kept out of the repo: a
+Slack **incoming webhook** for that channel (in Slack: your app, Incoming
+Webhooks, Add New Webhook, pick the channel; the URL is a secret, anyone
+with it can post there). Unset, nothing is posted. Set it on dev too only
+if you want test moves in a channel (a second webhook for a test channel
+keeps them apart):
+
+```sh
+npx wrangler secret put TEAM_SLACK_WEBHOOK_URL
+npx wrangler secret put TEAM_SLACK_WEBHOOK_URL --env dev
+```
+
+Only a whole `https://hooks.slack.com/services/…` URL is called. A post
+that fails is logged and dropped; the lead still moves.
+
 Server screenshots for `make_showcase_story` (app#743) are **switched off**
 until both of these are set, because Cloudflare's browser service (Browser
 Run, formerly Browser Rendering) may cost money: each story takes three
@@ -553,6 +571,23 @@ Levuche/website#126 is published. Crisp loads on the first press, so
 nobody who never chats gets its cookies. It is told the Buildbase user id,
 never an email or a name, and signing out resets its session. Its hosts are in the CSP
 (`client.crisp.chat`, `*.crisp.chat` over https and wss).
+
+## Affiliate program
+
+/affiliates (#571) lets anyone signed in join the Levuche affiliate
+program. The program lives in Buildbase (Billing > Selling > Affiliates),
+one per environment, and the app finds it by the variable
+`AFFILIATE_PROGRAM_ID` (the program's id, which Buildbase shows publicly
+anyway). It's one name with a value per GitHub environment: set it in the
+`development`, `preview` and `production` environments, each with that
+environment's program id. An environment's value wins over a repository
+variable of the same name, so a repository variable holding the dev id also
+serves development and preview, but production must have its own. It's
+baked in at build as `NEXT_PUBLIC_AFFILIATE_PROGRAM_ID`, so re-run the
+deploy after changing it. The app reads the program from Buildbase's
+guest route, which needs no key: the org key is an app-server key, and the
+console's `/api/marketplace/*` routes answer it `403 ADMIN_SCOPE_REQUIRED`.
+Unset, or with the program paused, /affiliates says the program isn't open.
 
 ## Uptime and the status page (Better Stack)
 

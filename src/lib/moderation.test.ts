@@ -14,6 +14,7 @@ import {
   appeal,
   claimReportAlert,
   closeReports,
+  EXAMPLE_VERSION,
   fileReport,
   releaseReportAlert,
   moderationLog,
@@ -28,6 +29,7 @@ import {
   visitorKey,
 } from './moderation.ts';
 import { policyStore } from './policy-store.ts';
+import { makeShowcase, setShowcasePermanent } from './showcase-store.ts';
 import { starterBlocks } from './starter.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-moderation-'));
@@ -119,6 +121,45 @@ test('a report keeps a copy of the live version, once per visitor and site', asy
   const copy = await reportCopy(db, reported.reports[0].id);
   assert.equal(copy?.snapshot.pages[0].blocks.length, 3);
   assert.equal(copy?.reason, 'spam');
+});
+
+test('a permanent showcase can be reported, with the example it shows (app#828)', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-example' });
+  const site = await store.create('example-one');
+  assert.ok(site);
+  const home = (await store.pages(site.id)).find((one) => one.isHome)!;
+  assert.ok(await store.addBlock(home.id, 'text-block', { text: 'Hi' }));
+  assert.ok(await store.addBlock(home.id, 'form-section', {}));
+  const visitor = await visitorKey('198.51.100.80');
+  const report = {
+    handle: 'example-one',
+    path: '',
+    reason: 'impersonation' as const,
+    details: null,
+    visitor,
+  };
+  assert.equal(
+    await makeShowcase(db, {
+      siteId: site.id,
+      account: { platform: 'instagram', handle: 'example.one' },
+      by: 'staff1',
+    }),
+    'made'
+  );
+  // Seen only at its share link, so not reportable from its address.
+  assert.equal(await fileReport(db, report), 'not-found');
+
+  assert.equal(await setShowcasePermanent(db, site.id, true), 'permanent');
+  assert.equal(await fileReport(db, report), 'sent');
+  const [reported] = (await openReports(db)).filter(
+    (one) => one.siteId === site.id
+  );
+  assert.equal(reported.reports[0].version, EXAMPLE_VERSION);
+  const copy = await reportCopy(db, reported.reports[0].id);
+  const blocks = copy?.snapshot.pages[0].blocks.map((one) => one.type);
+  assert.ok(blocks?.includes('text-block'));
+  // The form a showcase leaves out isn't in the copy either.
+  assert.ok(!blocks?.includes('form-section'));
 });
 
 test('only live sites can be reported, and a visitor has a daily limit', async () => {

@@ -44,7 +44,12 @@ export async function staffRequest(
   if (!isStaff(user))
     return { refused: answer({ error: 'Not allowed.' }, 403) };
   return {
-    actor: { userId: user.id, via: 'person', admin: isStaffAdmin(user) },
+    actor: {
+      userId: user.id,
+      via: 'person',
+      admin: isStaffAdmin(user),
+      name: user.name,
+    },
     db: await database(),
   };
 }

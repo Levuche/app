@@ -64,6 +64,7 @@ jobs:
       NEXT_PUBLIC_BUILDBASE_ORG_ID: ${{ vars.BUILDBASE_ORG_ID }}
       NEXT_PUBLIC_BUILDBASE_ENVIRONMENT: ${{ vars.BUILDBASE_ENVIRONMENT }}
       NEXT_PUBLIC_BUILDBASE_CLIENT_ID: ${{ vars.BUILDBASE_CLIENT_ID }}
+      NEXT_PUBLIC_AFFILIATE_PROGRAM_ID: ${{ vars.AFFILIATE_PROGRAM_ID }}
       # AI agents (docs/AGENTS.md): on for dev; production turns it on when
       # its own agent client and secrets are set.
       NEXT_PUBLIC_AGENTS: 'on'
