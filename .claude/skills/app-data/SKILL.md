@@ -250,7 +250,11 @@ CORP cross-origin, `CSP: sandbox`, nosniff). The name is checked by ui's
 
 `/report/<handle>`: no account; reasons spam, impersonation, hate, adult,
 copyright, other; one report per site per visitor a day, 10 in all, keyed by
-a daily hash of the address; each stores a copy of the live version.
+a daily hash of the address; each stores a copy of the live version. A
+permanent showcase (never published, but public at its address) can be
+reported too (app#828): its report stores the home page it shows, without
+the blocks `leftOutOfShowcase` hides, as version `EXAMPLE_VERSION` (0), and
+staff see "the showcase" in place of a version number.
 `/staff` (the `STAFF_USER_IDS` secret, or a verified email at a `STAFF_EMAIL_DOMAINS` domain; `src/lib/staff.ts`): open reports, pause with
 a reason the creator sees, close, unpause (restores the previous status),
 log. Logic in `src/lib/moderation.ts`; `requireStaff()` → `notFound()`.
