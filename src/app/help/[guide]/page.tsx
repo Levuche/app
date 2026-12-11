@@ -28,8 +28,8 @@ export default async function GuidePage({ params }: Props) {
   if (!guide) notFound();
 
   return (
-    <main className="px-gutter max-w-measure py-page mx-auto flex w-full flex-1 flex-col gap-4">
-      <Link href="/help" className={`${link} text-body`}>
+    <main className="font-app max-w-measure mx-auto flex w-full flex-1 flex-col gap-4 p-4 md:p-6">
+      <Link href="/help" className={`${link} text-app-body`}>
         <ArrowLeftIcon size={16} />
         All guides
       </Link>
@@ -38,12 +38,15 @@ export default async function GuidePage({ params }: Props) {
         className="flex flex-col gap-4"
         data-guide={guide.slug}
       >
-        <h1 id="guide-title" className="text-title m-0">
+        <h1
+          id="guide-title"
+          className="font-app-display text-app-display text-lv-text m-0 font-semibold"
+        >
           {guide.title}
         </h1>
         <HelpMarkdown blocks={guide.blocks} />
       </article>
-      <p className="border-lv-border mt-4 mb-0 border-t-2 pt-4">
+      <p className="border-lv-line mt-4 mb-0 border-t pt-4">
         <Link href="/help" className={link}>
           See all guides
         </Link>
