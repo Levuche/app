@@ -18,15 +18,15 @@ export function SetupStrip({
   return (
     <div
       data-setup-strip
-      className="bg-lv-surface-2 rounded-tile flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3"
+      className="bg-lv-surface-2 rounded-app-lg flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3"
     >
       <p className="m-0 font-semibold">Fill in your page, then publish.</p>
-      <p className="text-lv-text-2 text-small m-0" data-setup-count>
+      <p className="text-lv-text-2 text-app-small m-0" data-setup-count>
         {done} of {steps.length} steps done
       </p>
       <Link
         href={`/sites/${workspaceId}`}
-        className="text-lv-link text-small inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+        className="text-lv-link text-app-small inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
       >
         See your steps
       </Link>
