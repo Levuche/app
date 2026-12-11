@@ -9,7 +9,7 @@ import type { TermsChangeCard } from '@/lib/selling/terms-change';
 import { agreeToSellerTerms } from './terms-actions';
 
 const card =
-  'bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3 border-2';
+  'font-app bg-lv-surface border-lv-line rounded-app-lg flex flex-col gap-3 border p-4';
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 const words = CREATOR_SELLING_WORDS.termsChange;
 
@@ -38,7 +38,7 @@ export function TermsChange({
       data-terms-change={change.version}
       className={card}
     >
-      <h2 id="terms-change" className="text-lead m-0 font-bold">
+      <h2 id="terms-change" className="text-app-heading m-0">
         {change.inEffect
           ? words.titleChanged(change.date)
           : words.title(change.date)}
@@ -77,7 +77,7 @@ export function TermsChange({
           </p>
         ) : change.sections.length ? (
           <div className="flex flex-col gap-2">
-            <h3 className="text-body m-0 font-semibold">{words.sections}</h3>
+            <h3 className="text-app-body-strong m-0">{words.sections}</h3>
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {change.sections.map((one) => (
                 <li
