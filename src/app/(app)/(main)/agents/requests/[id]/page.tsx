@@ -141,9 +141,9 @@ export default async function AgentRequestPage({
   const result = outcomeWords(request);
 
   return (
-    <main className="px-gutter max-w-form py-page mx-auto flex w-full flex-1 flex-col gap-6">
+    <main className="font-app max-w-form mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
       <div className="flex flex-col gap-2">
-        <h1 className="text-title m-0">
+        <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
           {waiting ? 'An AI agent asks' : 'What an AI agent asked'}
         </h1>
         <p className="text-lv-text-2 m-0">
@@ -165,9 +165,9 @@ export default async function AgentRequestPage({
       <section
         aria-labelledby="request-what"
         data-agent-request={request.status}
-        className="bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3 border-2"
+        className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
       >
-        <h2 id="request-what" className="text-lead m-0 font-semibold">
+        <h2 id="request-what" className="text-app-heading m-0 font-semibold">
           {GROUP_TEXT[request.group].name}
         </h2>
         <p data-request-summary className="m-0 break-words">
@@ -192,7 +192,7 @@ export default async function AgentRequestPage({
       {waiting && fresh?.ok && fresh.changed.length ? (
         <div
           data-request-changed
-          className="border-lv-border rounded-card p-card flex flex-col gap-2 border-2"
+          className="border-lv-line rounded-app-lg p-card flex flex-col gap-2 border"
         >
           <p className="m-0 font-semibold">Changed since the agent asked</p>
           <ul className="m-0 flex flex-col gap-1 pl-5">
@@ -208,7 +208,10 @@ export default async function AgentRequestPage({
           aria-labelledby="request-changes"
           className="flex flex-col gap-3"
         >
-          <h2 id="request-changes" className="text-lead m-0 font-bold">
+          <h2
+            id="request-changes"
+            className="text-app-heading m-0 font-semibold"
+          >
             What goes live
           </h2>
           {lines.length ? (

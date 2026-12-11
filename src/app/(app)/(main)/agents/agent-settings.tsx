@@ -31,9 +31,9 @@ export function AgentSettings({
         <fieldset
           key={group}
           data-group={group}
-          className="bg-lv-card border-lv-border rounded-card p-card m-0 flex flex-col gap-3 border-2"
+          className="bg-lv-surface border-lv-line rounded-app-lg p-card m-0 flex flex-col gap-3 border"
         >
-          <legend className="text-lead float-left m-0 w-full p-0 font-semibold">
+          <legend className="text-app-heading float-left m-0 w-full p-0 font-semibold">
             {GROUP_TEXT[group].name}
           </legend>
           <p className="text-lv-text-2 m-0">{GROUP_TEXT[group].covers}</p>
@@ -41,7 +41,7 @@ export function AgentSettings({
             {CHOICES.map(({ mode, label }) => (
               <label
                 key={mode}
-                className="min-h-control flex cursor-pointer items-center gap-2"
+                className="min-h-app-control flex cursor-pointer items-center gap-2"
               >
                 <input
                   type="radio"
@@ -58,11 +58,13 @@ export function AgentSettings({
       ))}
       <div
         data-group="billing"
-        className="bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-1 border-2"
+        className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-1 border"
       >
-        <p className="text-lead m-0 font-semibold">{GROUP_TEXT.billing.name}</p>
+        <p className="text-app-heading m-0 font-semibold">
+          {GROUP_TEXT.billing.name}
+        </p>
         <p className="text-lv-text-2 m-0">{GROUP_TEXT.billing.covers}</p>
-        <p className="text-small m-0 font-bold">Always asks</p>
+        <p className="text-app-small m-0 font-semibold">Always asks</p>
       </div>
       <div className="flex flex-wrap items-center gap-4">
         <button
@@ -75,7 +77,7 @@ export function AgentSettings({
         <p
           role="status"
           data-agent-settings-status
-          className={`text-small m-0 empty:hidden ${saved?.ok === false ? 'text-lv-danger' : ''}`}
+          className={`text-app-small m-0 empty:hidden ${saved?.ok === false ? 'text-lv-danger' : ''}`}
         >
           {saved?.message ?? ''}
         </p>
