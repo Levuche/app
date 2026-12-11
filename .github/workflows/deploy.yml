@@ -128,6 +128,9 @@ jobs:
       NEXT_PUBLIC_BUILDBASE_ORG_ID: ${{ vars.BUILDBASE_ORG_ID }}
       NEXT_PUBLIC_BUILDBASE_ENVIRONMENT: ${{ vars.BUILDBASE_ENVIRONMENT }}
       NEXT_PUBLIC_BUILDBASE_CLIENT_ID: ${{ vars.BUILDBASE_CLIENT_ID }}
+      # The Levuche affiliate program's id in Buildbase (docs/DEPLOY.md, #571).
+      # Unset, /affiliates says the program isn't open.
+      NEXT_PUBLIC_AFFILIATE_PROGRAM_ID: ${{ vars.AFFILIATE_PROGRAM_ID }}
       # AI agents (docs/AGENTS.md): always on for dev. Production follows the
       # PRODUCTION_AGENTS variable (below).
       NEXT_PUBLIC_AGENTS: 'on'
@@ -232,6 +235,8 @@ jobs:
       NEXT_PUBLIC_BUILDBASE_ORG_ID: ${{ vars.BUILDBASE_ORG_ID }}
       NEXT_PUBLIC_BUILDBASE_ENVIRONMENT: ''
       NEXT_PUBLIC_BUILDBASE_CLIENT_ID: ${{ vars.BUILDBASE_PRODUCTION_CLIENT_ID }}
+      # Production's own affiliate program id (docs/DEPLOY.md, #571).
+      NEXT_PUBLIC_AFFILIATE_PROGRAM_ID: ${{ vars.PRODUCTION_AFFILIATE_PROGRAM_ID }}
       # AI agents (docs/AGENTS.md): off until the repository variable
       # PRODUCTION_AGENTS is "on". Set it only after production's agent client
       # and both Worker secrets are in place, then re-run this deploy.

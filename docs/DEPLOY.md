@@ -554,6 +554,19 @@ nobody who never chats gets its cookies. It is told the Buildbase user id,
 never an email or a name, and signing out resets its session. Its hosts are in the CSP
 (`client.crisp.chat`, `*.crisp.chat` over https and wss).
 
+## Affiliate program
+
+/affiliates (#571) lets anyone signed in join the Levuche affiliate
+program. The program lives in Buildbase (Billing > Selling > Affiliates),
+one per environment, and the app finds it by the repository variable
+`AFFILIATE_PROGRAM_ID` for dev and `PRODUCTION_AFFILIATE_PROGRAM_ID` for
+production (the program's id, which Buildbase shows publicly anyway).
+Both are baked in at build as `NEXT_PUBLIC_AFFILIATE_PROGRAM_ID`, so re-run
+the deploy after changing one. The app reads the program from Buildbase's
+guest route, which needs no key: the org key is an app-server key, and the
+console's `/api/marketplace/*` routes answer it `403 ADMIN_SCOPE_REQUIRED`.
+Unset, or with the program paused, /affiliates says the program isn't open.
+
 ## Uptime and the status page (Better Stack)
 
 Better Stack Uptime (free plan, #164: 10 checks, 1 status page, Slack and
