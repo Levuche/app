@@ -13,14 +13,17 @@ export const dynamic = 'force-dynamic';
  * person joins the Levuche affiliate program, then sees their link, code,
  * earnings and payouts. No page needed, and nothing here is about a page,
  * so no page role applies (docs/ROLES.md, Affiliates). The program is the
- * app's own in Buildbase (src/lib/affiliate-program.ts); with none open,
- * the screen says so and offers nothing to join.
+ * app's own in Buildbase, named by NEXT_PUBLIC_AFFILIATE_PROGRAM_ID
+ * (src/lib/affiliate-program.ts); with none open, the screen says so and
+ * offers nothing to join.
  */
 export default async function AffiliatesPage() {
   await requireUser();
   const program = await readAffiliateProgram({
     serverUrl: buildbase.serverUrl,
-    token: process.env.BUILDBASE_API_TOKEN,
+    orgId: buildbase.orgId,
+    environment: buildbase.environment,
+    programId: process.env.NEXT_PUBLIC_AFFILIATE_PROGRAM_ID,
   });
 
   return (
