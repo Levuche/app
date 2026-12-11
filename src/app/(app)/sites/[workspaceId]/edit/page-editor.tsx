@@ -1697,6 +1697,15 @@ export function PageEditor({
               >
                 <PublishIcon />
                 {publishWord}
+                {changes ? (
+                  // Only while there's something the live page doesn't
+                  // have yet (app#848).
+                  <span
+                    aria-hidden
+                    data-publish-dot
+                    className="bg-lv-accent ring-lv-primary size-2 shrink-0 rounded-full ring-2"
+                  />
+                ) : null}
               </button>
             )}
           </div>
@@ -2042,7 +2051,7 @@ export function PageEditor({
             view === 'edit' ? 'max-lg:hidden' : ''
           }`}
         >
-          <div className="min-h-control flex flex-wrap items-center justify-between gap-2">
+          <div className="min-h-app-control flex flex-wrap items-center justify-between gap-2">
             <h2
               id="editor-preview"
               className="font-app-display text-app-heading text-lv-text m-0 scroll-mt-4 font-semibold"
@@ -2265,7 +2274,7 @@ export function PageEditor({
                       addSheet.current?.close();
                     }
                   }}
-                  className="min-h-control border-lv-field-border bg-lv-card text-lv-text hover:border-lv-link aria-invalid:border-lv-danger rounded-tile sm:text-body w-full border-2 px-3 text-base transition-colors"
+                  className="min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text hover:border-lv-link aria-invalid:border-lv-danger rounded-app-md sm:text-app-body w-full border px-3 text-base transition-colors"
                 />
               </div>
               <button type="submit" className={buttonClasses('outline')}>
@@ -2277,8 +2286,8 @@ export function PageEditor({
                 role={linkFieldError ? 'alert' : undefined}
                 className={
                   linkFieldError
-                    ? 'text-lv-danger text-small m-0 w-full font-semibold'
-                    : 'text-lv-text-2 text-small m-0 w-full'
+                    ? 'text-lv-danger text-app-small m-0 w-full font-semibold'
+                    : 'text-lv-text-2 text-app-small m-0 w-full'
                 }
               >
                 {linkFieldError
@@ -2286,7 +2295,7 @@ export function PageEditor({
                   : 'A video, song, profile or any page. You can also paste a link anywhere on the editor.'}
               </p>
             </form>
-            <p className="text-lv-text-2 text-small m-0">
+            <p className="text-lv-text-2 text-app-small m-0">
               Or{' '}
               <a
                 href={galleryUrl}
@@ -2472,11 +2481,11 @@ export function PageEditor({
                     name="note"
                     maxLength={200}
                     aria-describedby="publish-sheet-note-help"
-                    className="min-h-control border-lv-field-border bg-lv-card text-lv-text rounded-tile sm:text-body w-full border-2 px-3 text-base"
+                    className="min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text rounded-app-md sm:text-app-body w-full border px-3 text-base"
                   />
                   <p
                     id="publish-sheet-note-help"
-                    className="text-lv-text-2 text-small m-0"
+                    className="text-lv-text-2 text-app-small m-0"
                   >
                     Kept with your earlier versions, in Settings.
                   </p>
@@ -2583,7 +2592,7 @@ function SectionHelp({ type, name }: { type: string; name: string }) {
       rel="noopener"
       data-section-help={type}
       aria-label={`Help with this section: ${name}, on levuche.com (opens in a new tab)`}
-      className="text-lv-link text-small inline-flex items-center gap-1.5 self-start font-semibold underline-offset-4 hover:underline"
+      className="text-lv-link text-app-small inline-flex items-center gap-1.5 self-start font-semibold underline-offset-4 hover:underline"
     >
       <HelpIcon aria-hidden />
       Help with this section
