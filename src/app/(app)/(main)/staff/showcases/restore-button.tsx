@@ -57,7 +57,7 @@ export function RestoreButton({
         </ConfirmAction>
       ) : (
         <>
-          <p className="text-small text-lv-text-2 m-0 max-w-60">
+          <p className="text-app-small text-lv-text-2 m-0 max-w-60">
             Removed by someone not signed in as the team, maybe the creator. It
             can’t be restored.
           </p>
@@ -94,9 +94,9 @@ export function RestoreButton({
               aria-label="The new share link"
               onFocus={(event) => event.currentTarget.select()}
               data-share-link
-              className="border-lv-field-border bg-lv-bg text-lv-text rounded-tile border-2 p-3 font-[inherit]"
+              className="border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md border p-3 font-[inherit]"
             />
-            <span className="text-small">
+            <span className="text-app-small">
               It’s a showcase again, and this link doesn’t end. Reload to see it
               in the table, where it stays to copy again.
             </span>

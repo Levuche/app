@@ -55,23 +55,23 @@ export function ShareButton({
               }
               onFocus={(event) => event.currentTarget.select()}
               data-share-link
-              className="border-lv-field-border bg-lv-bg text-lv-text rounded-tile border-2 p-3 font-[inherit]"
+              className="border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md border p-3 font-[inherit]"
             />
             <CopyAddress address={shown.link} url={shown.link} />
             {permanent ? (
-              <span className="text-small">
+              <span className="text-app-small">
                 Doesn’t end. The showcase is permanent, so use it on
                 levuche.com/showcases or anywhere public.
               </span>
             ) : (
-              <span className="text-small" data-share-ends="never">
+              <span className="text-app-small" data-share-ends="never">
                 Doesn’t end: it works until you turn it off or make a new one.
                 Send it only by direct message to the account it was made for.
               </span>
             )}
           </>
         ) : (
-          <span className="text-small text-lv-text-2" data-share-none>
+          <span className="text-app-small text-lv-text-2" data-share-none>
             {older
               ? 'Its working link was made before links were kept, so it can’t be shown. Make a new one to copy.'
               : 'No working link. Make one to send.'}

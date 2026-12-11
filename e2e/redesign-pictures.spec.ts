@@ -142,6 +142,9 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
     ['claim', '/claim'],
     ['affiliates', '/affiliates'],
     ['help', '/help'],
+    ['staff', '/staff'],
+    ['leads', '/staff/leads'],
+    ['showcases', '/staff/showcases'],
     ['agents', '/agents'],
     ['controls', '/controls'],
   ];
