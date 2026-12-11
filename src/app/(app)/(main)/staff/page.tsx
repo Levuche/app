@@ -55,9 +55,9 @@ const when = (iso: string | null) =>
 
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 const card =
-  'bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-4 border-2';
+  'bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-4 border';
 const field =
-  'border-lv-field-border bg-lv-bg text-lv-text rounded-tile border-2 p-3 font-[inherit]';
+  'border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md border p-3 font-[inherit]';
 
 const reasonWords = (reason: ReportReason | null) =>
   reason ? REPORT_REASONS[reason] : 'No reason given';
@@ -84,9 +84,11 @@ export default async function StaffPage({ searchParams }: Props) {
   const built = sellingBuilt(process.env);
 
   return (
-    <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
+    <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-title m-0">Reports and pauses</h1>
+        <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+          Reports and pauses
+        </h1>
         <div className="flex flex-wrap gap-4">
           <Link href="/staff/showcases" className={link}>
             Showcase pages
@@ -101,7 +103,7 @@ export default async function StaffPage({ searchParams }: Props) {
       </p>
 
       <section aria-labelledby="reported" className="flex flex-col gap-4">
-        <h2 id="reported" className="text-lead m-0 font-bold">
+        <h2 id="reported" className="text-app-heading m-0 font-semibold">
           Open reports
         </h2>
         {reported.length === 0 ? (
@@ -116,10 +118,10 @@ export default async function StaffPage({ searchParams }: Props) {
             >
               <h3
                 id={`site-${site.siteId}`}
-                className="text-lead m-0 font-semibold break-all"
+                className="text-app-heading m-0 font-semibold break-all"
               >
                 {siteAddress(site.handle)}{' '}
-                <span className="text-lv-text-2 text-small font-normal">
+                <span className="text-lv-text-2 text-app-small font-normal">
                   {site.reports.length === 1
                     ? '1 report'
                     : `${site.reports.length} reports`}
@@ -224,7 +226,7 @@ export default async function StaffPage({ searchParams }: Props) {
       </section>
 
       <section aria-labelledby="paused" className="flex flex-col gap-4">
-        <h2 id="paused" className="text-lead m-0 font-bold">
+        <h2 id="paused" className="text-app-heading m-0 font-semibold">
           Paused sites
         </h2>
         {paused.length === 0 ? (
@@ -239,7 +241,7 @@ export default async function StaffPage({ searchParams }: Props) {
             >
               <h3
                 id={`paused-${site.siteId}`}
-                className="text-lead m-0 font-semibold break-all"
+                className="text-app-heading m-0 font-semibold break-all"
               >
                 {siteAddress(site.handle)}
               </h3>
@@ -250,7 +252,7 @@ export default async function StaffPage({ searchParams }: Props) {
               {site.appeal ? (
                 <p
                   data-appeal
-                  className="bg-lv-surface-2 rounded-tile m-0 p-3 break-words whitespace-pre-line"
+                  className="bg-lv-surface-2 rounded-app-md m-0 p-3 break-words whitespace-pre-line"
                 >
                   <span className="font-semibold">
                     The creator asked to look again, {when(site.appeal.at)}:
@@ -287,7 +289,7 @@ export default async function StaffPage({ searchParams }: Props) {
       </section>
 
       <section aria-labelledby="selling" className="flex flex-col gap-4">
-        <h2 id="selling" className="text-lead m-0 font-bold">
+        <h2 id="selling" className="text-app-heading m-0 font-semibold">
           {SELLING.heading}
         </h2>
         {built ? null : <p className="m-0">{SELLING.notBuilt}</p>}
@@ -314,7 +316,9 @@ export default async function StaffPage({ searchParams }: Props) {
           </button>
         </form>
         <div className={card}>
-          <h3 className="text-lead m-0 font-semibold">{SELLING.pilot.title}</h3>
+          <h3 className="text-app-heading m-0 font-semibold">
+            {SELLING.pilot.title}
+          </h3>
           {pilot.length === 0 ? (
             <p className="m-0">{SELLING.pilot.empty}</p>
           ) : (
@@ -379,7 +383,7 @@ export default async function StaffPage({ searchParams }: Props) {
       </section>
 
       <section aria-labelledby="billing" className="flex flex-col gap-4">
-        <h2 id="billing" className="text-lead m-0 font-bold">
+        <h2 id="billing" className="text-app-heading m-0 font-semibold">
           Billing events
         </h2>
         <p className="m-0">
@@ -405,7 +409,7 @@ export default async function StaffPage({ searchParams }: Props) {
       </section>
 
       <section aria-labelledby="log" className="flex flex-col gap-4">
-        <h2 id="log" className="text-lead m-0 font-bold">
+        <h2 id="log" className="text-app-heading m-0 font-semibold">
           Log
         </h2>
         {log.length === 0 ? (
