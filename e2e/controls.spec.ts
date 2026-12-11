@@ -173,3 +173,80 @@ test('the menu runs from the keyboard and gives focus back', async ({
   await expect(open).toBeFocused();
   await expectNoA11yViolations(page);
 });
+
+test('a dialog starts on its safe button and gives focus back', async ({
+  page,
+}, testInfo) => {
+  const open = page.getByRole('button', { name: 'Delete a page' });
+  await open.click();
+  const dialog = page.getByRole('dialog', { name: 'Delete Spring menu?' });
+  await expect(dialog).toBeVisible();
+  const cancel = dialog.getByRole('button', { name: 'Cancel' });
+  const confirm = dialog.getByRole('button', { name: 'Delete page' });
+  await expect(cancel).toBeFocused();
+  const [safe, main] = [
+    await cancel.boundingBox(),
+    await confirm.boundingBox(),
+  ];
+  if (testInfo.project.name === 'phone')
+    // A phone stacks them, the one that does it on top.
+    expect(main!.y).toBeLessThan(safe!.y);
+  else expect(safe!.x).toBeLessThan(main!.x);
+  const width = (await dialog.boundingBox())!.width;
+  if (testInfo.project.name !== 'phone') expect(width).toBe(420);
+  await expectNoA11yViolations(page);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+
+  await open.click();
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.locator('[data-toast]', { hasText: 'Spring menu deleted' })
+  ).toBeVisible();
+});
+
+test('a success toast goes by itself, an error waits with Retry', async ({
+  page,
+}, testInfo) => {
+  const toasts = page.getByRole('region', { name: 'Notifications' });
+  await page.getByRole('button', { name: 'Show a success' }).click();
+  const saved = toasts.locator('[data-toast]', { hasText: 'Page saved' });
+  await expect(saved).toBeVisible();
+  if (testInfo.project.name === 'phone') {
+    // On a phone it sits just above the tab bar.
+    const bar = await page.locator('[data-tab-bar]').boundingBox();
+    const box = await saved.boundingBox();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(bar!.y);
+  }
+  await expect(saved).toBeHidden({ timeout: 6000 });
+
+  await page.getByRole('button', { name: 'Show an error' }).click();
+  const error = toasts.locator('[data-toast="err"]');
+  await expect(error).toContainText('Error: Couldn’t save your changes');
+  await page.waitForTimeout(4500);
+  await expect(error).toBeVisible();
+  await expectNoA11yViolations(page);
+  await error.getByRole('button', { name: 'Retry' }).click();
+  await expect(error).toBeHidden();
+  await expect(saved).toBeVisible();
+  await saved.getByRole('button', { name: 'Close' }).click();
+  await expect(saved).toBeHidden();
+});
+
+test('a form dialog and a long sheet open and close', async ({ page }) => {
+  await page.getByRole('button', { name: 'Rename a page' }).click();
+  const rename = page.getByRole('dialog', { name: 'Rename page' });
+  await rename.getByRole('button', { name: 'Rename' }).click();
+  await expect(rename).toBeHidden();
+  await expect(
+    page.locator('[data-toast]', { hasText: 'Page renamed' })
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Open a sheet' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add a part' });
+  await expect(sheet.getByText('Opening hours')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toBeHidden();
+});

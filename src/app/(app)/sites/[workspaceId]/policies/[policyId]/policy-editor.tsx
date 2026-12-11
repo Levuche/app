@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { BulletListIcon, NumberedListIcon } from '@/components/app-icons';
 import { buttonClasses } from '@/lib/button';
+import { dialogClasses, dialogTitle } from '@/components/sheet';
 import {
   MAX_POLICY_DESCRIPTION,
   MAX_POLICY_NOTE,
@@ -325,10 +326,13 @@ export function PolicyEditor({
       <dialog
         ref={publish}
         aria-labelledby={`${id}-publish-title`}
-        className="bg-lv-card text-lv-text rounded-card border-lv-border m-auto w-[min(32rem,calc(100%-2rem))] border-2 p-6 backdrop:bg-black/40"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+        className={dialogClasses()}
       >
-        <div className="flex flex-col gap-4">
-          <h2 id={`${id}-publish-title`} className="text-heading m-0">
+        <div className="flex flex-col gap-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          <h2 id={`${id}-publish-title`} className={dialogTitle}>
             Publish version {next}?
           </h2>
           <p className="m-0">
@@ -351,7 +355,10 @@ export function PolicyEditor({
               className={control}
             />
           </div>
-          <div className="flex flex-wrap gap-3">
+          {/* The main button stays first, so Enter in the note still
+              does it; the row reverses so it shows last, on the right,
+              like every dialog's (app#841). */}
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row-reverse [&>*]:max-sm:w-full">
             {live ? (
               <>
                 <button
@@ -390,7 +397,7 @@ export function PolicyEditor({
             <button
               type="button"
               onClick={() => publish.current?.close()}
-              className={buttonClasses('quiet')}
+              className={buttonClasses('secondary')}
             >
               Cancel
             </button>
