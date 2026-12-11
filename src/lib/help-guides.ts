@@ -15,6 +15,7 @@ import ownDomain from '../../docs/help/own-domain.md';
 import policies from '../../docs/help/policies.md';
 import previewLink from '../../docs/help/preview-link.md';
 import publishing from '../../docs/help/publishing.md';
+import sellingTax from '../../docs/help/selling-tax.md';
 import shortLinks from '../../docs/help/short-links.md';
 import signingIn from '../../docs/help/signing-in.md';
 import sites from '../../docs/help/sites.md';
@@ -32,6 +33,7 @@ const SOURCES = {
   brand,
   publishing,
   policies,
+  'selling-tax': sellingTax,
   'short-links': shortLinks,
   'own-domain': ownDomain,
   stats,
