@@ -2103,7 +2103,7 @@ export function PageEditor({
               ? 'Forms send only on your live page. Nothing was sent from here.'
               : ''}
           </p>
-          <div className="bg-lv-surface border-lv-border rounded-card border-2 p-2 sm:p-4">
+          <div className="bg-lv-canvas border-lv-border rounded-card border-2 p-2 sm:p-4">
             <div
               ref={previewBox}
               data-preview-screen={showsSideBySide ? 'all' : screen}
