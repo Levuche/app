@@ -132,6 +132,7 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
     ['answers', `/sites/${id}/answers`],
     ['publish', `/sites/${id}/publish`],
     ['settings', `/sites/${id}/settings`],
+    ['settings-name', `/sites/${id}/settings?open=name`],
     ['agents', '/agents'],
     ['controls', '/controls'],
   ];
