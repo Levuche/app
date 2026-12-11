@@ -5,7 +5,8 @@
 // (src/lib/staff.ts). Creators read their own site's pause through
 // pauseNotice and appeal through appeal, both kept to their workspace.
 import type { D1Database } from '@cloudflare/workers-types';
-import type { SiteSnapshot, SiteStatus } from './db';
+import { readDraft, type SiteSnapshot, type SiteStatus } from './db.ts';
+import { leftOutOfShowcase } from './showcase.ts';
 
 export const REPORT_REASONS = {
   spam: 'Spam or a scam',
@@ -44,17 +45,48 @@ export async function visitorKey(address: string, day = now().slice(0, 10)) {
   ).join('');
 }
 
-/** A site visitors can see now, which is the only kind they can report. */
+/**
+ * The version number a report keeps when the page had none: a permanent
+ * showcase, whose draft's home page shows at its own address (app#828).
+ */
+export const EXAMPLE_VERSION = 0;
+
+/**
+ * A site visitors can see now, which is the only kind they can report: a
+ * live site, or a permanent showcase shown as an example (app#828).
+ */
 export async function reportableSite(db: D1Database, handle: string) {
   return db
     .prepare(
       `SELECT s.id, h.handle, s.live_version AS liveVersion FROM handles h
        JOIN sites s ON s.id = h.site_id
-       WHERE h.handle = ?1 AND h.kind = 'site' AND s.status = 'live'
-       AND s.live_version IS NOT NULL`
+       WHERE h.handle = ?1 AND h.kind = 'site' AND (
+         (s.status = 'live' AND s.live_version IS NOT NULL)
+         OR (s.status = 'unpublished' AND s.showcase_for IS NOT NULL
+             AND s.showcase_permanent = 1 AND s.showcase_removed_at IS NULL))`
     )
     .bind(handle)
-    .first<{ id: string; handle: string; liveVersion: number }>();
+    .first<{ id: string; handle: string; liveVersion: number | null }>();
+}
+
+/**
+ * What a visitor sees of a permanent showcase: its draft's home page with
+ * the sections a showcase leaves out taken out, as the sites Worker draws
+ * it (sites/src/serve.ts, drawExample).
+ */
+async function exampleCopy(db: D1Database, siteId: string) {
+  const draft = await readDraft(db, siteId);
+  const home = draft?.pages.find((one) => one.path === '');
+  if (!draft || !home) return null;
+  return {
+    ...draft,
+    pages: [
+      {
+        ...home,
+        blocks: home.blocks.filter((block) => !leftOutOfShowcase(block.type)),
+      },
+    ],
+  };
 }
 
 export type ReportResult = 'sent' | 'again' | 'limited' | 'not-found';
@@ -86,22 +118,35 @@ export async function fileReport(
   if ((counts?.here ?? 0) > 0) return 'again';
   if ((counts?.total ?? 0) >= REPORTS_PER_DAY) return 'limited';
 
+  const row = [
+    crypto.randomUUID(),
+    site.id,
+    site.handle,
+    input.path.slice(0, 200),
+    input.reason,
+    input.details?.slice(0, MAX_DETAILS) || null,
+    input.visitor,
+  ];
+  if (site.liveVersion === null) {
+    // A permanent showcase: keep what the visitor saw, the example.
+    const copy = await exampleCopy(db, site.id);
+    if (!copy) return 'not-found';
+    await db
+      .prepare(
+        `INSERT INTO reports (id, site_id, handle, path, reason, details, visitor, version, snapshot)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`
+      )
+      .bind(...row, EXAMPLE_VERSION, JSON.stringify(copy))
+      .run();
+    return 'sent';
+  }
   const { meta } = await db
     .prepare(
-      `INSERT INTO reports (id, site_id, handle, path, reason, details, version, snapshot, visitor)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, v.number, v.snapshot, ?7 FROM versions v
+      `INSERT INTO reports (id, site_id, handle, path, reason, details, visitor, version, snapshot)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, v.number, v.snapshot FROM versions v
        WHERE v.site_id = ?2 AND v.number = ?8`
     )
-    .bind(
-      crypto.randomUUID(),
-      site.id,
-      site.handle,
-      input.path.slice(0, 200),
-      input.reason,
-      input.details?.slice(0, MAX_DETAILS) || null,
-      input.visitor,
-      site.liveVersion
-    )
+    .bind(...row, site.liveVersion)
     .run();
   return meta.changes > 0 ? 'sent' : 'not-found';
 }

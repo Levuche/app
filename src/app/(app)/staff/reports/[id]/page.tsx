@@ -5,7 +5,7 @@ import type { PageLayouts } from '@levuche/ui';
 import { CreatorPage } from '@/components/creator-page';
 import { pageBlocks, pageOverlaySheets } from '@/components/page-blocks';
 import { siteAddress } from '@/lib/handle';
-import { REPORT_REASONS, reportCopy } from '@/lib/moderation';
+import { EXAMPLE_VERSION, REPORT_REASONS, reportCopy } from '@/lib/moderation';
 import { database } from '@/lib/sites';
 import { requireStaff } from '@/lib/staff-session';
 
@@ -44,8 +44,11 @@ export default async function ReportedPage({ params }: Props) {
       >
         <p className="m-0 font-semibold">
           {siteAddress(copy.handle)}
-          {copy.path ? `/${copy.path}` : ''}, version {copy.version}, as
-          reported for {REPORT_REASONS[copy.reason].toLowerCase()}.
+          {copy.path ? `/${copy.path}` : ''},{' '}
+          {copy.version === EXAMPLE_VERSION
+            ? 'the showcase example'
+            : `version ${copy.version}`}
+          , as reported for {REPORT_REASONS[copy.reason].toLowerCase()}.
         </p>
         {copy.policies.length ? (
           <p data-report-policies className="m-0">

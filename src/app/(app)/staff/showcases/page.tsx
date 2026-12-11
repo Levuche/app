@@ -570,7 +570,8 @@ function ShowcaseRowView({
   return (
     <TableRow data-showcase={row.handle ?? row.siteId} data-state={row.state}>
       <TableCell>
-        <span className="font-semibold whitespace-nowrap">
+        {/* Long addresses break so the Actions column fits (app#830). */}
+        <span className="font-semibold break-all">
           {row.handle ? siteAddress(row.handle) : 'No address'}
         </span>
         {canEdit ? (
@@ -615,10 +616,10 @@ function ShowcaseRowView({
           {row.lost > 0 ? <Pill tone="bad">Refund {row.lost}</Pill> : null}
         </div>
       </TableCell>
-      <TableCell className="whitespace-nowrap">
+      <TableCell>
         {live ? (
           <>
-            {row.openLinks} working
+            <span className="whitespace-nowrap">{row.openLinks} working</span>
             <br />
             <span className="text-lv-text-2 text-small">
               Last made{' '}
