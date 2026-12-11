@@ -17,6 +17,7 @@ import {
   FilterChip,
   IconButton,
   ListRow,
+  SaveStatus,
   Menu,
   Metric,
   Progress,
@@ -390,6 +391,18 @@ export function ControlsGallery() {
             { label: 'Delete page', onSelect: () => {}, destructive: true },
           ]}
         />
+      </Section>
+      <Section title="Save status">
+        <div className="grid justify-items-end gap-2">
+          <SaveStatus state="saved" />
+          <SaveStatus state="saving" />
+          <SaveStatus state="error" />
+        </div>
+      </Section>
+      <Section title="Offline">
+        <Banner tone="warn" title="You’re offline">
+          Changes won’t save until you’re back online.
+        </Banner>
       </Section>
       <Section title="Dialogs and toasts">
         <DialogsAndToasts />

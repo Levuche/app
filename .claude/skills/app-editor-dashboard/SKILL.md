@@ -316,6 +316,17 @@ in globals.css while a tab bar is there). Rules in `src/lib/toasts.ts`.
 Opening is 240 ms on `ease-app-drawer`, closing 180 ms; reduced motion
 keeps the fade and drops the movement.
 
+States (app#842): a whole screen that can't show (not found, no longer on
+the team, an error) is `ScreenState` inside the shell, so the menu still
+leads everywhere; `error.tsx` under `(main)` and `sites/[workspaceId]` is
+`AppError`, with one Try again and the code to mention. The root
+not-found and error pages, outside the shell, use `EmptyState` in
+`PageShell`. `SaveStatus` says Saved, Saving… or Couldn’t save in a slot
+of fixed width; `SaveSlot` puts it in the top bar's `[data-save-slot]`
+from 768 px. `OfflineBanner` sits at the top of every shell screen while
+the browser is offline, and promises nothing the app doesn't do. Keep the
+existing words of each state.
+
 ## Tables, search, filters and pages (`src/components/data-table`)
 
 One table for every list in the app, first used by `/staff/showcases`.
