@@ -35,6 +35,7 @@ const TEAM_PAGE = 'a'.repeat(24);
 const OTHERS = 'b'.repeat(24);
 const LEAD_PAGE = 'c'.repeat(24);
 const QUIET_PAGE = 'd'.repeat(24);
+const KEPT_PAGE = 'e'.repeat(24);
 
 before(async () => {
   execFileSync(
@@ -81,7 +82,7 @@ const workspace = {
   permissions: async (id: string) => ({
     role: id === OTHERS ? null : 'admin',
     isOwner: true,
-    permissions: [TEAM_PAGE, LEAD_PAGE, QUIET_PAGE].includes(id)
+    permissions: [TEAM_PAGE, LEAD_PAGE, QUIET_PAGE, KEPT_PAGE].includes(id)
       ? ['app:site:edit', 'app:site:publish']
       : [],
   }),
@@ -346,4 +347,26 @@ test('B9: no showcase or link for a lead marked do not contact, by page or accou
     ),
     'not_allowed'
   );
+});
+
+test('make_showcase called again with only permanent keeps the account', async () => {
+  const run = (input: unknown) =>
+    makeShowcaseTool.execute(input as never, ctx(staff)) as Promise<
+      Record<string, unknown>
+    >;
+  const PAGE = KEPT_PAGE;
+  assert.ok(await siteStore(db, { workspaceId: PAGE }).create('keptpage'));
+  // Not a showcase yet: permanent alone still needs the account.
+  await refused(run({ site_id: PAGE, permanent: true }), 'invalid_arguments');
+  await run({ site_id: PAGE, account: '@kept.page' });
+  const kept = await run({ site_id: PAGE, permanent: true });
+  assert.equal(kept.made_for, '@kept.page on Instagram');
+  assert.equal(kept.permanent, true);
+  const row = await db
+    .prepare(
+      'SELECT showcase_permanent AS permanent FROM sites WHERE workspace_id = ?1'
+    )
+    .bind(PAGE)
+    .first<{ permanent: number }>();
+  assert.equal(row?.permanent, 1);
 });
