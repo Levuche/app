@@ -202,3 +202,14 @@ main[tabindex='-1']:focus-visible {
     margin-inline-start: auto;
   }
 }
+/* 9. Selling (app#817): Levuche has no co-selling and no subscriptions
+      yet (memberships, #346), so Buildbase's co-seller invitations, an
+      item's co-sellers and the two subscription figures (the 6th and 7th
+      tiles of Your sales) stay hidden. Drop each when Levuche offers it. */
+.saas-os-ui [data-testid='bb-co-seller-invitations'],
+.saas-os-ui [data-testid='bb-item-co-sellers'],
+.saas-os-ui
+  [data-testid='bb-seller-stats']
+  [data-testid='bb-seller-stat']:nth-child(n + 6) {
+  display: none;
+}

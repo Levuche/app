@@ -297,7 +297,12 @@ held by `form-action`.
   `buyState` is `open` only when the item still sells the pressed variant
   at the pressed price id, amount, currency and type (and for pay what
   you want the same least, suggested amount and most, `cardCurrent`);
-  anything else is not on sale, never a checkout at another price. Then sold out, then the
+  anything else is not on sale, never a checkout at another price. Then
+  the policies (app#815): the live snapshot must link a Terms and a Refund
+  policy, or the page must have them written (`hasCheckoutPolicies` in
+  `src/lib/legal.ts`), or both GET and POST answer `not-taking-orders`
+  and no checkout starts. The publish gate `policies-missing` asks for
+  them first; this is the backstop. Then sold out, then the
   buyer's country: `buyerCountryOf(request.cf.country)` (unknown, `XX` or
   `T1` reads as null), refused as not sold here when it's null or in
   `BLOCKED_BUYER_COUNTRIES` (`src/lib/selling/buyer-countries.ts`: the EU's

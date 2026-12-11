@@ -2271,7 +2271,13 @@ test('the page takes fonts from the app only, and nothing else changes', () => {
 // test runs).
 const ITEM_ID = '0000000000000000000000b1';
 
-async function sellingSite(handle: string) {
+async function sellingSite(
+  handle: string,
+  legal: Record<string, string> = {
+    terms: 'https://sam.example/terms',
+    refund: 'https://sam.example/refund',
+  }
+) {
   const store = siteStore(env.DB, { workspaceId: `ws-${handle}` });
   const site = await store.create(handle, [
     ...starterBlocks(handle),
@@ -2300,9 +2306,10 @@ async function sellingSite(handle: string) {
        VALUES (?1, ?2, ?3, ?4, 'default', 'p1', 1200, 'usd', 'download',
        ?5, 't1', 'user-1')`
     ).bind(confirmation, site.id, row.id, ITEM_ID, 'a'.repeat(64)),
-    env.DB.prepare('UPDATE sites SET selling_allowed = 1 WHERE id = ?1').bind(
-      site.id
-    ),
+    // A page that sells names its Terms and Refund policy (app#815).
+    env.DB.prepare(
+      'UPDATE sites SET selling_allowed = 1, legal = ?2 WHERE id = ?1'
+    ).bind(site.id, JSON.stringify(legal)),
   ]);
   assert.equal(
     await store.publish(site.id, 'user-1', null, undefined, [confirmation]),
@@ -2723,6 +2730,26 @@ test('buyers in the EU, the UK or nowhere known can’t buy from any page', asyn
       (bb.checkouts()[0].body as { buyerCountry?: string }).buyerCountry,
       'CA'
     );
+  } finally {
+    bb.restore();
+    await killSwitch(false);
+  }
+});
+
+test('a page without its Terms and Refund policy takes no orders (app#815)', async () => {
+  // Only a Privacy policy: the buy page can't name what the buyer agrees to.
+  const { blockId } = await sellingSite('buynopol', {
+    privacy: 'https://sam.example/privacy',
+  });
+  const bb = standInBuildbase();
+  await killSwitch(true);
+  try {
+    const at = `https://buynopol.levuche.page/buy/${blockId}`;
+    const view = await buyView(await serve(buyer(at), buyEnv(), renderer));
+    assert.equal(view.state, 'not-taking-orders');
+    const pressed = await press(at, { name: 'A', email: 'a@example.com' });
+    assert.equal((await buyView(pressed)).state, 'not-taking-orders');
+    assert.equal(bb.checkouts().length, 0);
   } finally {
     bb.restore();
     await killSwitch(false);
