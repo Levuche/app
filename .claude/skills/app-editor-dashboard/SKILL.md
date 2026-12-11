@@ -299,6 +299,23 @@ quiet is ghost). The test build shows every state at `/controls`
 (`CONTROLS_GALLERY=1`, `e2e/controls.spec.ts`); elsewhere that address
 doesn't exist. Creator pages never use these: they keep `@levuche/ui`.
 
+Dialogs and toasts (app#841): `Dialog` is `Sheet`, 420 px in the middle
+(`wide` for 560), a bottom sheet on a phone; `side` is the 400 px sheet.
+Buttons go in `DialogActions`: the safe one first (left, or under on a
+phone), the one that does it last, named for what it does. `ConfirmDialog`
+starts on its safe button; `danger` makes the other `danger-fill`. A
+`<dialog>` inside a form can't hold Sheet's Close form, so it uses
+`dialogClasses()` and `dialogTitle` (the policy publish dialog; it keeps
+its main button first in the DOM so Enter in the note still does it, and
+reverses the row). Toasts: `useToast().show(words, { tone, action })`
+from the `ToastProvider` in `(app)/layout.tsx`, one polite live region
+(`[data-toasts]`, `[data-toast=ok|err|info]`): success goes after 4 s
+(held while pointed at or focused), an error stays with Retry, three at
+most, above the tab bar on a phone (`--shell-tabbar-h`, set on `:root`
+in globals.css while a tab bar is there). Rules in `src/lib/toasts.ts`.
+Opening is 240 ms on `ease-app-drawer`, closing 180 ms; reduced motion
+keeps the fade and drops the movement.
+
 ## Tables, search, filters and pages (`src/components/data-table`)
 
 One table for every list in the app, first used by `/staff/showcases`.
@@ -1080,13 +1097,14 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     Read-only users get `<PreviewMode>` and no frame handlers. The editor
     owns the block list; blocks never draw their own editor buttons.
 - Sheets: `Sheet` (`src/components/sheet.tsx`), a native modal `<dialog>`
-  (`showModal()` on a ref), bottom sheet on a phone, centred above `sm`,
+  (`showModal()` on a ref), bottom sheet on a phone, centred above `sm`
+  at 420 px (see Shared controls for dialogs and toasts),
   closes on Escape, Close or a backdrop tap. Never put `flex` on the
   dialog itself (it would show while closed); lay out the inner div, or use
   `open:flex` as the `side` variant and the help panel do.
   - "Add a section" (`#add-section`) is a **sidebar** (owner, 1 Dec 2026:
     room for more sections, and later a small preview of each): `Sheet`
-    with `side`, from `sm` up the whole height at the left (`sm:w-[28rem]`),
+    with `side`, from `sm` up the whole height at the left (`sm:w-[25rem]`),
     on a phone a sheet nearly to the top; its title stays while the rest
     scrolls. "Paste a link" form first, then `SectionPicker`
     (`edit/section-picker.tsx`, `[data-section-picker]`): "Find a section"

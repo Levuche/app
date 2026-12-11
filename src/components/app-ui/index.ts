@@ -16,3 +16,5 @@ export { EmptyState, type EmptyKind } from './empty-state';
 export { Skeleton, Spinner, Progress, useSkeleton } from './loading';
 export { IconButton, IconLink, Tooltip } from './tooltip';
 export { Menu, type MenuItem } from './menu';
+export { Dialog, DialogActions, ConfirmDialog } from './dialog';
+export { ToastProvider, useToast } from './toast';
