@@ -558,11 +558,15 @@ never an email or a name, and signing out resets its session. Its hosts are in t
 
 /affiliates (#571) lets anyone signed in join the Levuche affiliate
 program. The program lives in Buildbase (Billing > Selling > Affiliates),
-one per environment, and the app finds it by the repository variable
-`AFFILIATE_PROGRAM_ID` for dev and `PRODUCTION_AFFILIATE_PROGRAM_ID` for
-production (the program's id, which Buildbase shows publicly anyway).
-Both are baked in at build as `NEXT_PUBLIC_AFFILIATE_PROGRAM_ID`, so re-run
-the deploy after changing one. The app reads the program from Buildbase's
+one per environment, and the app finds it by the variable
+`AFFILIATE_PROGRAM_ID` (the program's id, which Buildbase shows publicly
+anyway). It's one name with a value per GitHub environment: set it in the
+`development`, `preview` and `production` environments, each with that
+environment's program id. An environment's value wins over a repository
+variable of the same name, so a repository variable holding the dev id also
+serves development and preview, but production must have its own. It's
+baked in at build as `NEXT_PUBLIC_AFFILIATE_PROGRAM_ID`, so re-run the
+deploy after changing it. The app reads the program from Buildbase's
 guest route, which needs no key: the org key is an app-server key, and the
 console's `/api/marketplace/*` routes answer it `403 ADMIN_SCOPE_REQUIRED`.
 Unset, or with the program paused, /affiliates says the program isn't open.

@@ -2,9 +2,9 @@
 // /affiliates and earns a share of what the people they bring pay Levuche
 // (the page and its add-ons), as levuche.com/affiliates explains. The
 // program itself lives in Buildbase (Billing > Selling > Affiliates), one
-// per environment. Its id comes from the repository variables
-// AFFILIATE_PROGRAM_ID (dev) and PRODUCTION_AFFILIATE_PROGRAM_ID, baked in
-// as NEXT_PUBLIC_AFFILIATE_PROGRAM_ID (docs/DEPLOY.md), and the program is
+// per environment. Its id comes from the variable AFFILIATE_PROGRAM_ID of
+// each GitHub environment, baked in as NEXT_PUBLIC_AFFILIATE_PROGRAM_ID
+// (docs/DEPLOY.md), and the program is
 // read from Buildbase's public guest route, which needs no key. The org key
 // can't list programs: /api/marketplace/* takes only a console session or an
 // admin key, and the app's key is an app-server key (ADMIN_SCOPE_REQUIRED).
