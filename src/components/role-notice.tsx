@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { cn } from '@levuche/kit';
 import { GuideLink } from '@/components/guide-link';
+import { bannerToneClasses } from '@/lib/app-ui';
 import {
   type Action,
   ACTIONS,
@@ -35,7 +37,10 @@ export function ReadOnlyNotice({
   return (
     <div
       data-read-only-notice
-      className="flex flex-wrap items-center gap-x-2 gap-y-1"
+      className={cn(
+        'font-app text-app-body rounded-app-lg flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3',
+        bannerToneClasses.info
+      )}
     >
       <p className="m-0">{readOnlyWords(ownerName, thing)}</p>
       <GuideLink guide="team" className="-ml-3" />
