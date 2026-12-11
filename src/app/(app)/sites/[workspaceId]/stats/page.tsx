@@ -36,9 +36,11 @@ export default async function StatsPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
+      <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
         <div className="flex flex-wrap items-end justify-between gap-2">
-          <h1 className="text-title m-0">Stats</h1>
+          <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold">
+            Stats
+          </h1>
           <GuideLink guide="stats" />
         </div>
         <StatsView

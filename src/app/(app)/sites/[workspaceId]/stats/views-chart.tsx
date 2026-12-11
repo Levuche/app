@@ -89,15 +89,15 @@ export function ViewsChart({
     <section
       aria-labelledby="stats-chart"
       data-stats-chart={unit}
-      className="bg-lv-card border-lv-border rounded-card p-card flex min-w-0 flex-col gap-3 border-2"
+      className="bg-lv-surface border-lv-line rounded-app-lg p-card flex min-w-0 flex-col gap-3 border"
     >
-      <h2 id="stats-chart" className="text-lead m-0 font-bold">
+      <h2 id="stats-chart" className="text-app-heading m-0 font-semibold">
         Views by {unit}
       </h2>
       <div className="flex min-w-0 gap-2">
         <div
           aria-hidden
-          className="text-lv-text-2 text-small flex h-40 shrink-0 flex-col justify-between text-right tabular-nums"
+          className="text-lv-text-2 text-app-small flex h-40 shrink-0 flex-col justify-between text-right tabular-nums"
         >
           <span>{n(top)}</span>
           <span>0</span>
@@ -106,7 +106,7 @@ export function ViewsChart({
           <div
             role="img"
             aria-label={`Views by ${unit}, ${bars[0]?.label ?? ''} to ${bars.at(-1)?.label ?? ''}, highest ${n(top)}.`}
-            className="border-lv-border relative flex h-40 items-end gap-[2px] border-t border-b border-dashed"
+            className="border-lv-line relative flex h-40 items-end gap-[2px] border-t border-b border-dashed"
           >
             {bars.map((bar, at) => (
               <div
@@ -125,7 +125,7 @@ export function ViewsChart({
                 />
                 <span
                   aria-hidden
-                  className={`bg-lv-text text-lv-bg text-small pointer-events-none absolute bottom-full z-30 mb-2 rounded-md px-2 py-1 whitespace-nowrap opacity-0 shadow-md transition-opacity group-hover/bar:opacity-100 motion-reduce:transition-none ${
+                  className={`bg-lv-text text-lv-bg text-app-small pointer-events-none absolute bottom-full z-30 mb-2 rounded-md px-2 py-1 whitespace-nowrap opacity-0 shadow-md transition-opacity group-hover/bar:opacity-100 motion-reduce:transition-none ${
                     at < bars.length / 3
                       ? 'left-0'
                       : at > (bars.length * 2) / 3
@@ -158,7 +158,7 @@ export function ViewsChart({
           ) : null}
           <div
             aria-hidden
-            className="text-lv-text-2 text-small flex justify-between gap-3"
+            className="text-lv-text-2 text-app-small flex justify-between gap-3"
           >
             <span>{bars[0]?.label}</span>
             <span>{bars.at(-1)?.label}</span>
@@ -166,7 +166,7 @@ export function ViewsChart({
         </div>
       </div>
       {anyPublished ? (
-        <p className="text-lv-text-2 text-small m-0 flex items-center gap-2">
+        <p className="text-lv-text-2 text-app-small m-0 flex items-center gap-2">
           <span aria-hidden className="bg-lv-text block size-2 rounded-full" />A
           new version went live that {unit}.
         </p>
@@ -182,7 +182,7 @@ export function ViewsChart({
           role="region"
         >
           <table className="w-full border-collapse text-left">
-            <thead className="text-lv-text-2 text-small">
+            <thead className="text-lv-text-2 text-app-small">
               <tr>
                 <th scope="col" className="py-1 pr-3 font-semibold">
                   {unit === 'day' ? 'Day' : 'Month'}
@@ -197,7 +197,7 @@ export function ViewsChart({
             </thead>
             <tbody>
               {bars.map((bar) => (
-                <tr key={bar.key} className="border-lv-border border-t">
+                <tr key={bar.key} className="border-lv-line border-t">
                   <th scope="row" className="py-1 pr-3 font-normal">
                     {bar.label}
                     {bar.published ? ' (new version)' : ''}
