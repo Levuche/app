@@ -33,17 +33,35 @@ const SIZES = [
   { width: 1024, height: 768, scheme: 'light' },
 ] as const;
 
+// Screens that keep asking the server (the editor's draft check, Stats)
+// never go quiet, so a picture waits for the page and its fonts, not for
+// the network. One screen that won't draw is noted and skipped, so it can't
+// hold up the rest or the end-to-end job's time (it ran out once).
+const missed: string[] = [];
+
 async function pictures(page: Page, name: string, path: string) {
   for (const size of SIZES) {
-    await page.setViewportSize({ width: size.width, height: size.height });
-    await page.emulateMedia({ colorScheme: size.scheme });
-    await page.goto(path);
-    await page.waitForLoadState('networkidle');
-    await page.screenshot({
-      path: join(OUT, `${name}-${size.width}-${size.scheme}.png`),
-      animations: 'disabled',
-      caret: 'hide',
-    });
+    const file = `${name}-${size.width}-${size.scheme}.png`;
+    try {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.emulateMedia({ colorScheme: size.scheme });
+      await page.goto(path, { waitUntil: 'load', timeout: 20_000 });
+      await page
+        .locator('main')
+        .first()
+        .waitFor({ timeout: 10_000 })
+        .catch(() => {});
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(400);
+      await page.screenshot({
+        path: join(OUT, file),
+        animations: 'disabled',
+        caret: 'hide',
+        timeout: 15_000,
+      });
+    } catch (error) {
+      missed.push(`${file}: ${String(error).split('\n')[0]}`);
+    }
   }
 }
 
@@ -59,7 +77,8 @@ const font = (page: Page, selector: string) =>
 
 test('pictures of the app for the redesign', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'one run is enough');
-  test.setTimeout(600_000);
+  test.skip(testInfo.retry > 0, 'pictures are taken once');
+  test.setTimeout(420_000);
   mkdirSync(OUT, { recursive: true });
   await page
     .context()
@@ -96,8 +115,12 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.goto(`/sites/${id}/edit`);
-  await page.waitForLoadState('networkidle');
+  await page.goto(`/sites/${id}/edit`, { waitUntil: 'load' });
+  await page
+    .locator('[data-site]')
+    .first()
+    .waitFor({ timeout: 15_000 })
+    .catch(() => {});
   const facts = {
     branch,
     commit: process.env.GITHUB_SHA ?? '',
@@ -105,6 +128,7 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
     appHeading: await font(page, 'h1'),
     creatorPreview: await font(page, '[data-site]'),
     creatorPreviewHeading: await font(page, '[data-site] h1, [data-site] h2'),
+    missed,
   };
   writeFileSync(join(OUT, 'facts.json'), JSON.stringify(facts, null, 2));
 });
