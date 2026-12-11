@@ -7,10 +7,12 @@
  *   the pointer or keyboard is on it, so nobody loses it mid-read.
  * - An error stays until it's closed, because it usually needs doing
  *   something about. It can offer Retry; a success can offer Undo.
+ * - A busy toast ("Publishing…") stays until the work ends and the app
+ *   replaces it with the result, or dismisses it.
  * - Three at most show at once, newest last; the same words again replace
  *   the older toast instead of stacking.
  */
-export type ToastTone = 'ok' | 'err' | 'info';
+export type ToastTone = 'ok' | 'err' | 'info' | 'busy';
 
 export type ToastAction = { label: string; run: () => void };
 
@@ -18,6 +20,8 @@ export type Toast = {
   id: number;
   tone: ToastTone;
   text: string;
+  /** A second, quieter line: why, or what happens next. */
+  detail?: string;
   action?: ToastAction;
 };
 
@@ -26,7 +30,7 @@ export const TOAST_MAX = 3;
 
 /** How long a toast stays by itself, or null when it waits to be closed. */
 export function toastLife(tone: ToastTone): number | null {
-  return tone === 'err' ? null : TOAST_LIFE;
+  return tone === 'err' || tone === 'busy' ? null : TOAST_LIFE;
 }
 
 /** The list with `toast` added: same words replace, oldest go first. */

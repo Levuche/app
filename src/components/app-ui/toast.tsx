@@ -25,7 +25,7 @@ import {
 
 type Show = (
   text: string,
-  options?: { tone?: ToastTone; action?: ToastAction }
+  options?: { tone?: ToastTone; detail?: string; action?: ToastAction }
 ) => number;
 
 type ToastApi = { show: Show; dismiss: (id: number) => void };
@@ -60,6 +60,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         id,
         text,
         tone: options?.tone ?? 'ok',
+        detail: options?.detail,
         action: options?.action,
       })
     );
@@ -106,30 +107,38 @@ function ToastCard({ toast, onClose }: { toast: Toast; onClose: () => void }) {
         if (!event.currentTarget.contains(event.relatedTarget)) setHeld(false);
       }}
       className={cn(
-        'font-app text-app-body bg-lv-surface text-lv-text border-lv-line shadow-app-md rounded-app-lg pointer-events-auto flex items-start gap-2.5 border py-2.5 ps-3 pe-1.5',
+        'font-app text-app-body bg-lv-tooltip text-lv-on-tooltip shadow-app-lg rounded-app-md pointer-events-auto flex items-start gap-2.5 py-2.5 ps-3.5 pe-1.5',
         'ease-app-out transition-[opacity,translate] duration-(--lv-duration-base) starting:translate-y-2 starting:opacity-0 motion-reduce:starting:translate-y-0'
       )}
     >
       <span
         className={cn(
           'mt-0.5 flex shrink-0',
-          toast.tone === 'err'
-            ? 'text-lv-danger'
-            : toast.tone === 'ok'
-              ? 'text-lv-success'
-              : 'text-lv-text-3'
+          toast.tone === 'err' ? 'text-lv-tooltip-err' : 'text-lv-tooltip-ok'
         )}
       >
         {toast.tone === 'err' ? (
           <ErrorIcon />
         ) : toast.tone === 'ok' ? (
           <CheckIcon size={16} />
+        ) : toast.tone === 'busy' ? (
+          <span
+            aria-hidden
+            className="border-lv-on-tooltip/30 border-t-lv-on-tooltip size-4 animate-spin rounded-full border-2 motion-reduce:[animation-duration:1.4s]"
+          />
         ) : null}
       </span>
-      <p className="m-0 flex-1 py-0.5">
-        {toast.tone === 'err' ? <span className="sr-only">Error: </span> : null}
-        {toast.text}
-      </p>
+      <div className="min-w-0 flex-1 py-0.5">
+        <p className="m-0">
+          {toast.tone === 'err' ? (
+            <span className="sr-only">Error: </span>
+          ) : null}
+          {toast.text}
+        </p>
+        {toast.detail ? (
+          <p className="text-app-small m-0 opacity-80">{toast.detail}</p>
+        ) : null}
+      </div>
       {toast.action ? (
         <button
           type="button"
@@ -137,7 +146,7 @@ function ToastCard({ toast, onClose }: { toast: Toast; onClose: () => void }) {
             toast.action?.run();
             onClose();
           }}
-          className="text-lv-link text-app-label h-app-control-sm rounded-app-sm hover:bg-lv-surface-2 focus-visible:outline-lv-focus shrink-0 px-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="text-lv-on-tooltip text-app-label h-app-control-sm rounded-app-sm hover:bg-lv-on-tooltip/10 focus-visible:outline-lv-on-tooltip shrink-0 self-center px-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           {toast.action.label}
         </button>
@@ -147,7 +156,7 @@ function ToastCard({ toast, onClose }: { toast: Toast; onClose: () => void }) {
         align="end"
         onClick={onClose}
         icon={<CloseIcon />}
-        className="-my-1"
+        className="text-lv-on-tooltip hover:bg-lv-on-tooltip/10 focus-visible:outline-lv-on-tooltip -my-1"
       />
     </div>
   );
