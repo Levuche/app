@@ -32,7 +32,7 @@ const SPLIT = CREATOR_SELLING_WORDS.saleSplit;
 const OUTCOMES = Object.keys(WORDS.outcome) as StartAgreeOutcome[];
 
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
-const hint = 'text-lv-text-2 text-small m-0';
+const hint = 'text-lv-text-2 text-app-small m-0';
 const sellerTermsHref = `${levuche.websiteUrl}/${CREATOR_AGREEMENTS['seller-terms'].docSlug}`;
 const levucheTermsHref = `${levuche.websiteUrl}/terms`;
 
@@ -51,9 +51,11 @@ function Frame({ children }: { children: ReactNode }) {
   return (
     <main
       data-start-selling
-      className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6"
+      className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6"
     >
-      <h1 className="text-title m-0">{WORDS.title}</h1>
+      <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+        {WORDS.title}
+      </h1>
       {children}
     </main>
   );
@@ -76,7 +78,7 @@ function TermsText({ body }: { body: string }) {
         const lines = block.split('\n').map((line) => line.trim());
         if (/^#{1,6}\s/.test(lines[0]))
           return (
-            <h3 key={at} className="text-body m-0 font-bold">
+            <h3 key={at} className="text-app-body m-0 font-semibold">
               {plain(lines[0].replace(/^#{1,6}\s+/, ''))}
             </h3>
           );
@@ -117,17 +119,17 @@ function Step({
       data-step={step}
       data-step-state={done ? 'done' : current ? 'current' : 'later'}
       aria-current={current ? 'step' : undefined}
-      className="border-lv-border bg-lv-card rounded-card p-card flex scroll-mt-4 flex-col gap-3 border-2"
+      className="border-lv-line bg-lv-surface rounded-app-lg p-card flex scroll-mt-4 flex-col gap-3 border"
     >
       <div className="flex items-start gap-3">
         <span
           aria-hidden
-          className={`flex size-8 shrink-0 items-center justify-center rounded-full border-2 font-bold ${
+          className={`flex size-8 shrink-0 items-center justify-center rounded-full border font-semibold ${
             done
               ? 'bg-lv-success border-lv-success text-white'
               : current
                 ? 'border-lv-text'
-                : 'border-lv-border text-lv-text-2'
+                : 'border-lv-line text-lv-text-2'
           }`}
         >
           {done ? <CheckIcon /> : at + 1}
@@ -136,7 +138,7 @@ function Step({
           <span className={hint}>
             {WORDS.stepOf(at + 1, START_STEPS.length)}
           </span>
-          <h2 className="text-lead m-0 font-bold">
+          <h2 className="text-app-heading m-0 font-semibold">
             {done ? STEP[step].done : STEP[step].title}
           </h2>
         </div>
@@ -166,7 +168,7 @@ export default async function StartSellingPage({
   if (!sellingVisible(site, process.env))
     return (
       <Frame>
-        <p className="m-0 max-w-2xl" data-not-open>
+        <p className="m-0 max-w-180" data-not-open>
           {WORDS.notOpen}
         </p>
       </Frame>
@@ -174,7 +176,7 @@ export default async function StartSellingPage({
   if (!allows('connectPayouts'))
     return (
       <Frame>
-        <div className="flex max-w-2xl flex-col gap-2" data-ask-owner>
+        <div className="flex max-w-180 flex-col gap-2" data-ask-owner>
           <p className="m-0 font-semibold">
             {WORDS.noBillingRights.title(ownerName)}
           </p>
@@ -187,7 +189,7 @@ export default async function StartSellingPage({
   if (!start)
     return (
       <Frame>
-        <p role="alert" className="m-0 max-w-2xl" data-cant-check>
+        <p role="alert" className="m-0 max-w-180" data-cant-check>
           {WORDS.cantCheck}
         </p>
       </Frame>
@@ -213,12 +215,12 @@ export default async function StartSellingPage({
 
   return (
     <Frame>
-      <p className="m-0 max-w-2xl font-semibold">{WORDS.lead}</p>
+      <p className="m-0 max-w-180 font-semibold">{WORDS.lead}</p>
       {said ? (
         <p
           role={said === 'agreed' ? 'status' : 'alert'}
           data-agree-outcome={said}
-          className="m-0 max-w-2xl font-semibold"
+          className="m-0 max-w-180 font-semibold"
         >
           {WORDS.outcome[said]}
         </p>
@@ -227,7 +229,7 @@ export default async function StartSellingPage({
       {start.current === null ? (
         <div
           data-ready
-          className="border-lv-success bg-lv-card rounded-card p-card flex max-w-2xl flex-col gap-3 border-2"
+          className="border-lv-success bg-lv-surface rounded-app-lg p-card flex max-w-180 flex-col gap-3 border"
         >
           <p className="m-0 font-semibold">{WORDS.ready.line}</p>
           <Link
@@ -241,7 +243,7 @@ export default async function StartSellingPage({
 
       <ol
         aria-label={WORDS.stepsLabel}
-        className="m-0 flex max-w-2xl list-none flex-col gap-4 p-0"
+        className="m-0 flex max-w-180 list-none flex-col gap-4 p-0"
       >
         <Step step="buyPage" start={start}>
           <p className="m-0">{STEP.buyPage.body}</p>
@@ -310,7 +312,7 @@ export default async function StartSellingPage({
             <>
               <details
                 data-terms-text={terms.version}
-                className="border-lv-border rounded-tile border-2 px-4 py-3"
+                className="border-lv-line rounded-app-md border px-4 py-3"
               >
                 <summary className="cursor-pointer font-semibold">
                   {WORDS.termsText.summary}
@@ -409,7 +411,7 @@ export default async function StartSellingPage({
             workspaceId={workspaceId}
             canManage={allows('sell')}
           />
-          <h3 className="text-body m-0 font-bold">
+          <h3 className="text-app-body-strong m-0 font-semibold">
             {CREATOR_SELLING_WORDS.downloadFiles.title}
           </h3>
           <DownloadFiles workspaceId={workspaceId} canManage={allows('sell')} />
