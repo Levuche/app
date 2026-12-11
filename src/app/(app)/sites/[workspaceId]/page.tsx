@@ -8,6 +8,7 @@ import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
 import { InvitationsWaiting } from '@/components/invitations-waiting';
 import { billingHold } from '@/lib/billing-events';
+import { bannerToneClasses, chipToneClasses } from '@/lib/app-ui';
 import { buttonClasses } from '@/lib/button';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
@@ -87,9 +88,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const card =
-  'bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3 border-2';
+  'font-app bg-lv-surface border-lv-line rounded-app-lg flex flex-col gap-3 border p-4';
+// A next step that's about the page's state reads as a warning panel.
+const notice = `font-app rounded-app-lg flex flex-col gap-2 p-4 ${bannerToneClasses.warn}`;
 const badge =
-  'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-small font-bold';
+  'font-app text-app-small inline-flex h-[22px] items-center gap-1.5 rounded-full px-2 font-medium whitespace-nowrap';
 
 /**
  * A site's Home (#25), for creators rather than developers: it answers
@@ -205,17 +208,19 @@ export default async function SitePage({ params, searchParams }: Props) {
 
   return (
     <>
-      <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
+      <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-4 p-4 md:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-2">
-            <h1 className="text-title m-0 break-words">{site.name}</h1>
+            <h1 className="font-app-display text-app-title m-0 break-words">
+              {site.name}
+            </h1>
             <p className="m-0 flex flex-wrap items-center gap-2">
               <span
                 data-status={site.status}
                 className={
                   live
-                    ? `${badge} bg-lv-success-bg text-lv-success`
-                    : `${badge} bg-lv-surface-2 text-lv-text`
+                    ? `${badge} ${chipToneClasses.live}`
+                    : `${badge} ${chipToneClasses.plain}`
                 }
               >
                 {status.label}
@@ -223,14 +228,17 @@ export default async function SitePage({ params, searchParams }: Props) {
               {changes && !editor ? (
                 <span
                   data-draft-changes
-                  className={`${badge} bg-lv-accent-soft text-lv-on-accent-soft`}
+                  className={`${badge} ${chipToneClasses.draft}`}
                 >
                   Changes not live yet
                 </span>
               ) : null}
             </p>
             {site.liveVersion !== null && site.livePublishedAt ? (
-              <p data-live-version className="text-lv-text-2 m-0">
+              <p
+                data-live-version
+                className="text-lv-text-2 text-app-small m-0"
+              >
                 Version {site.liveVersion}, published{' '}
                 <LocalTime iso={site.livePublishedAt} />
               </p>
@@ -273,8 +281,8 @@ export default async function SitePage({ params, searchParams }: Props) {
           </p>
         ) : null}
 
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
-          <div className="flex min-w-0 flex-col gap-5">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="flex min-w-0 flex-col gap-4">
             {termsChange ? (
               <TermsChange
                 workspaceId={workspaceId}
@@ -289,9 +297,9 @@ export default async function SitePage({ params, searchParams }: Props) {
               <section
                 aria-labelledby="next-step"
                 data-next="publish"
-                className={card}
+                className={notice}
               >
-                <h2 id="next-step" className="text-lead m-0 font-bold">
+                <h2 id="next-step" className="text-app-heading m-0">
                   Your changes aren’t live yet
                 </h2>
                 <p className="m-0">
@@ -312,11 +320,11 @@ export default async function SitePage({ params, searchParams }: Props) {
                 action={setSiteOffline}
                 aria-labelledby="next-step"
                 data-next="back-online"
-                className={card}
+                className={notice}
               >
                 <input type="hidden" name="workspaceId" value={workspaceId} />
                 <input type="hidden" name="offline" value="false" />
-                <h2 id="next-step" className="text-lead m-0 font-bold">
+                <h2 id="next-step" className="text-app-heading m-0">
                   Your page is taken down
                 </h2>
                 <p className="m-0">
@@ -334,10 +342,10 @@ export default async function SitePage({ params, searchParams }: Props) {
             ) : null}
 
             <section aria-labelledby="site-link" className={card}>
-              <h2 id="site-link" className="text-lead m-0 font-semibold">
+              <h2 id="site-link" className="text-app-heading m-0">
                 Your link
               </h2>
-              <p className="text-lead m-0 font-semibold break-all">
+              <p className="text-app-body-strong m-0 break-all">
                 {live ? (
                   <a
                     href={ownVisitHref(address)}
@@ -390,7 +398,7 @@ export default async function SitePage({ params, searchParams }: Props) {
             aria-label="Preview"
             className="hidden flex-col gap-3 xl:sticky xl:top-4 xl:flex"
           >
-            <p className="text-lv-text-2 text-small m-0">
+            <p className="text-lv-text-2 text-app-small m-0">
               Your page with your latest changes, as it looks on a phone.
             </p>
             <PagePreview
