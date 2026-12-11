@@ -24,7 +24,7 @@ import { cn } from '@levuche/kit';
 import { ViewsChart } from './views-chart';
 
 const card =
-  'bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3 border-2 min-w-0';
+  'bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border min-w-0';
 
 /** How much of the whole a count is, as a whole percentage. */
 const share = (count: number, total: number) =>
@@ -79,15 +79,18 @@ function TopNumber({
   return (
     <div
       data-stat={id}
-      className="bg-lv-card border-lv-border rounded-card p-card flex min-w-0 flex-col gap-1 border-2"
+      className="bg-lv-surface border-lv-line rounded-app-lg p-card flex min-w-0 flex-col gap-1 border"
     >
-      <dt className="text-lv-text-2 text-small font-semibold">{label}</dt>
+      <dt className="text-lv-text-2 text-app-small font-semibold">{label}</dt>
       <dd className="m-0 flex flex-wrap items-baseline gap-x-2">
-        <span className="text-title font-bold" data-value>
+        <span
+          className="font-app-display text-app-metric font-semibold tabular-nums"
+          data-value
+        >
           {shown ?? n(value)}
         </span>
         {moved ? (
-          <span className="text-lv-text-2 text-small" data-change>
+          <span className="text-lv-text-2 text-app-small" data-change>
             {moved === 'new'
               ? `new since the ${RANGE_BEFORE[range]}`
               : moved === 'same'
@@ -147,10 +150,12 @@ function Ranked({
       data-stats-list={id}
       className={card}
     >
-      <h2 id={`stats-${id}`} className="text-lead m-0 font-bold">
+      <h2 id={`stats-${id}`} className="text-app-heading m-0 font-semibold">
         {title}
       </h2>
-      {hint ? <p className="text-lv-text-2 text-small m-0">{hint}</p> : null}
+      {hint ? (
+        <p className="text-lv-text-2 text-app-small m-0">{hint}</p>
+      ) : null}
       {rows.length ? (
         <>
           <ol className="m-0 flex list-none flex-col gap-3 p-0">
@@ -209,16 +214,16 @@ function Links({ report }: { report: StatsReport }) {
       data-stats-list="links"
       className={card}
     >
-      <h2 id="stats-links" className="text-lead m-0 font-bold">
+      <h2 id="stats-links" className="text-app-heading m-0 font-semibold">
         What visitors press
       </h2>
-      <p className="text-lv-text-2 text-small m-0">
+      <p className="text-lv-text-2 text-app-small m-0">
         {STATS_WORDS.shortLinksExact}
       </p>
       {rows.length ? (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
-            <thead className="text-lv-text-2 text-small">
+            <thead className="text-lv-text-2 text-app-small">
               <tr>
                 <th scope="col" className="py-2 pr-3 font-semibold">
                   Link
@@ -242,7 +247,7 @@ function Links({ report }: { report: StatsReport }) {
                 <tr
                   key={row.id}
                   data-link-row={row.id}
-                  className="border-lv-border border-t"
+                  className="border-lv-line border-t"
                 >
                   <th
                     scope="row"
@@ -250,12 +255,12 @@ function Links({ report }: { report: StatsReport }) {
                   >
                     {row.label}
                     {row.short ? (
-                      <span className="bg-lv-accent-soft text-lv-on-accent-soft text-small ml-2 inline-flex rounded-full px-2 font-bold">
+                      <span className="bg-lv-accent-soft text-lv-on-accent-soft text-app-small ml-2 inline-flex rounded-full px-2 font-semibold">
                         Short link
                       </span>
                     ) : null}
                     {row.sources ? (
-                      <span className="text-lv-text-2 text-small block font-normal">
+                      <span className="text-lv-text-2 text-app-small block font-normal">
                         From {row.sources}
                       </span>
                     ) : null}
@@ -341,7 +346,7 @@ export function StatsView({
           className={card}
           aria-labelledby="stats-empty"
         >
-          <h2 id="stats-empty" className="text-lead m-0 font-bold">
+          <h2 id="stats-empty" className="text-app-heading m-0 font-semibold">
             {STATS_WORDS.empty}
           </h2>
           <p className="m-0">
@@ -451,7 +456,7 @@ export function StatsView({
             data-stats-self
             className={cn(card, 'gap-1')}
           >
-            <h2 id="stats-self" className="text-lead m-0 font-bold">
+            <h2 id="stats-self" className="text-app-heading m-0 font-semibold">
               Your own visits
             </h2>
             <p className="m-0">
@@ -461,7 +466,7 @@ export function StatsView({
           </section>
         </>
       )}
-      <p data-stats-explainer className="text-lv-text-2 text-small m-0">
+      <p data-stats-explainer className="text-lv-text-2 text-app-small m-0">
         {STATS_WORDS.explainer}
       </p>
     </>
