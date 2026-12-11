@@ -164,6 +164,14 @@ export const makeShowcaseTool = defineMcpTool<never, AgentContext>({
       const made = await makeLeadShowcase(db, leadId, account, actor);
       if (!made.ok) pageRefuse(made);
       madeFor = made.account;
+    } else if (
+      !account &&
+      typeof keep === 'boolean' &&
+      parseShowcaseKey(site.showcaseFor)
+    ) {
+      // Called again on a showcase with only `permanent`, as the
+      // description says: it stays made for the same account.
+      madeFor = parseShowcaseKey(site.showcaseFor);
     } else {
       if (!account)
         throw new McpToolError(
