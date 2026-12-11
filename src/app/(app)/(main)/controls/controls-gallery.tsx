@@ -424,11 +424,23 @@ function DialogsAndToasts() {
         onClick={() =>
           toast.show('Couldn’t save your changes', {
             tone: 'err',
+            detail: 'Check your connection, then try again.',
             action: { label: 'Retry', run: () => toast.show('Page saved') },
           })
         }
       >
         Show an error
+      </Button>
+      <Button
+        onClick={() => {
+          const busy = toast.show('Publishing…', { tone: 'busy' });
+          window.setTimeout(() => {
+            toast.dismiss(busy);
+            toast.show('Published');
+          }, 1500);
+        }}
+      >
+        Show progress
       </Button>
 
       <ConfirmDialog
