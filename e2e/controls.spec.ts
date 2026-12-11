@@ -75,9 +75,10 @@ test('a field checks on leaving it, then clears its error as it is fixed', async
   await address.fill('my-page');
   await expect(address).not.toHaveAttribute('aria-invalid');
   await expect(address).toHaveAccessibleDescription('That address is free');
-  await expect(page.getByLabel('Page name')).toHaveAccessibleDescription(
-    '13 of 60'
-  );
+  // By role, so the closed Rename dialog's own Page name isn't counted.
+  await expect(
+    page.getByRole('textbox', { name: 'Page name', exact: true })
+  ).toHaveAccessibleDescription('13 of 60');
   await expect(page.getByLabel(/^Tagline/)).toBeVisible();
   await expect(page.getByText('(optional)').first()).toBeVisible();
 });
@@ -192,8 +193,11 @@ test('a dialog starts on its safe button and gives focus back', async ({
     // A phone stacks them, the one that does it on top.
     expect(main!.y).toBeLessThan(safe!.y);
   else expect(safe!.x).toBeLessThan(main!.x);
-  const width = (await dialog.boundingBox())!.width;
-  if (testInfo.project.name !== 'phone') expect(width).toBe(420);
+  // Measured once its opening scale has settled.
+  if (testInfo.project.name !== 'phone')
+    await expect
+      .poll(async () => (await dialog.boundingBox())!.width)
+      .toBe(420);
   await expectNoA11yViolations(page);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
@@ -212,6 +216,8 @@ test('a success toast goes by itself, an error waits with Retry', async ({
 }, testInfo) => {
   const toasts = page.getByRole('region', { name: 'Notifications' });
   await page.getByRole('button', { name: 'Show a success' }).click();
+  // The pointer moves off, since a toast under it waits while it's there.
+  await page.mouse.move(0, 0);
   const saved = toasts.locator('[data-toast]', { hasText: 'Page saved' });
   await expect(saved).toBeVisible();
   if (testInfo.project.name === 'phone') {
@@ -244,6 +250,11 @@ test('a form dialog and a long sheet open and close', async ({ page }) => {
     page.locator('[data-toast]', { hasText: 'Page renamed' })
   ).toBeVisible();
 
+  // The toast can sit over the button on a phone, so it's closed first.
+  await page
+    .locator('[data-toast]', { hasText: 'Page renamed' })
+    .getByRole('button', { name: 'Close' })
+    .click();
   await page.getByRole('button', { name: 'Open a sheet' }).click();
   const sheet = page.getByRole('dialog', { name: 'Add a part' });
   await expect(sheet.getByText('Opening hours')).toBeVisible();
