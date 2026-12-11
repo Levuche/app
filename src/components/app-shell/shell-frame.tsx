@@ -11,6 +11,7 @@ import {
   useState,
 } from 'react';
 import { AccountMenu } from '@/components/account-menu';
+import { OfflineBanner } from '@/components/app-ui/offline';
 import {
   CloseIcon,
   DotsIcon,
@@ -144,8 +145,7 @@ export function ShellFrame({ page, team, app, account, children }: Props) {
               fixed width, so Publish never moves (app#845). */}
           <span
             data-save-slot
-            aria-hidden
-            className="hidden min-w-[10ch] md:inline-block"
+            className="hidden min-w-[10ch] md:inline-flex md:justify-end"
           />
           {page ? page.roleChip : null}
           {publish ? (
@@ -175,6 +175,7 @@ export function ShellFrame({ page, team, app, account, children }: Props) {
           ) : null}
         </header>
         <div className="flex flex-1 flex-col pb-[var(--shell-tabbar-h)]">
+          <OfflineBanner />
           {children}
         </div>
       </div>
