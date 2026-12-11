@@ -12,7 +12,8 @@ import type { TermsChangeCard, TermsChangeInput } from './terms-change.ts';
 
 const { termsChangeCard } = await import('./terms-change.ts');
 const { agreeToTerms } = await import('./agree.ts');
-const { pageTermsCurrent, cardCurrent } = await import('./current.ts');
+const { pageTermsCurrent, cardCurrent, versionInEffect } =
+  await import('./current.ts');
 const { sellingGates } = await import('./gates.ts');
 const { feeRuleHash, feeRuleText, readFeeRule, readStripeEstimate } =
   await import('./fees.ts');
@@ -347,4 +348,17 @@ test('a fee rise needs its notice; the published list has no problem', () => {
   assert.ok(termsVersionProblems([{ ...V1, changes: ['new-fees'] }]).length);
   assert.ok(termsVersionProblems([V1, V1]).length);
   assert.deepEqual(termsVersionProblems('a list'), ['not a list']);
+});
+
+test('the published list puts Seller terms 1.1 in effect from 11 Dec 2026', () => {
+  const before = new Date('2026-12-10T23:59:59.000Z');
+  const after = new Date('2026-12-11T00:00:00.000Z');
+  assert.equal(versionInEffect(SELLER_TERMS_VERSIONS, before), null);
+  const inEffect = versionInEffect(SELLER_TERMS_VERSIONS, after);
+  assert.equal(inEffect?.version, '1.1');
+  // levuche.com's hash for 1.1 (website content/legal-versions.json).
+  assert.equal(
+    inEffect?.textHash,
+    '711032794bc5f41a995737f264c95201b1f5bd2d3b781e0da3744a4c79f68562'
+  );
 });

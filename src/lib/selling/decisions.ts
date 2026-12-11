@@ -99,13 +99,27 @@ export interface SellerTermsVersion {
 }
 
 /**
- * The Seller terms versions published, for pageTermsCurrent. Empty until
- * the first version is published and Start selling (#187) can show it:
- * until then no page has agreed to a version in effect, so the terms-stale
- * publish check holds every selling page. A new version is a row here,
+ * The Seller terms versions published, for pageTermsCurrent. Start selling
+ * (#187) shows the version in effect, and a page that hasn't agreed to it
+ * is held by the terms-stale publish check. A new version is a row here,
  * with its effective date and hash, never a fee.
+ *
+ * 1.1 is the first version creators agree to: published in Buildbase dev
+ * and production on 11 Dec 2026 (`legal/seller-terms`, front matter
+ * `version: 1.1`, `effective: 2026-12-11`), with the hash levuche.com lists
+ * (website content/legal-versions.json). 1.0 was replaced the same day,
+ * before anyone could agree to it, so it isn't listed.
  */
-export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [];
+export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [
+  {
+    version: '1.1',
+    effectiveAt: '2026-12-11T00:00:00.000Z',
+    textHash:
+      '711032794bc5f41a995737f264c95201b1f5bd2d3b781e0da3744a4c79f68562',
+    announcedAt: '2026-12-11T00:00:00.000Z',
+    changes: ['seller-terms'],
+  },
+];
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
 const HASH = /^[0-9a-f]{64}$/;
