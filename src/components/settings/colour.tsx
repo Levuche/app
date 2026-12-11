@@ -66,13 +66,19 @@ export function ColourControl({
       if ((event as ToggleEvent).newState !== 'open') return;
       const at = opener.current?.getBoundingClientRect();
       if (at) {
+        box.style.maxHeight = '';
         const width = box.offsetWidth || 256;
         const height = box.offsetHeight || 320;
-        // Above the swatch when there's no room under it (a phone's lower
-        // half), and never past the window's top.
-        const below = at.bottom + 6 + height <= window.innerHeight - 8;
+        // Under the swatch when it fits, else on whichever side has more
+        // room (a phone's lower half), never past the window's edges and
+        // never over the swatch: a long list scrolls inside instead.
+        const roomBelow = window.innerHeight - 8 - (at.bottom + 6);
+        const roomAbove = at.top - 6 - 8;
+        const below = height <= roomBelow || roomBelow >= roomAbove;
+        const room = Math.max(0, Math.floor(below ? roomBelow : roomAbove));
+        box.style.maxHeight = `${room}px`;
         box.style.top = `${Math.round(
-          below ? at.bottom + 6 : Math.max(8, at.top - 6 - height)
+          below ? at.bottom + 6 : at.top - 6 - Math.min(height, room)
         )}px`;
         box.style.left = `${Math.round(
           Math.max(8, Math.min(at.left, window.innerWidth - width - 8))

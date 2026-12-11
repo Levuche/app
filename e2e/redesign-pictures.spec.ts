@@ -38,10 +38,17 @@ const SIZES = [
 // the network. One screen that won't draw is noted and skipped, so it can't
 // hold up the rest or the end-to-end job's time (it ran out once).
 const missed: string[] = [];
+// Pictures stop here, so the test always ends and keeps what it took.
+const BUDGET = 330_000;
+let started = 0;
 
 async function pictures(page: Page, name: string, path: string) {
   for (const size of SIZES) {
     const file = `${name}-${size.width}-${size.scheme}.png`;
+    if (Date.now() - started > BUDGET) {
+      missed.push(`${file}: out of time`);
+      continue;
+    }
     try {
       await page.setViewportSize({ width: size.width, height: size.height });
       await page.emulateMedia({ colorScheme: size.scheme });
@@ -49,7 +56,7 @@ async function pictures(page: Page, name: string, path: string) {
       await page
         .locator('main')
         .first()
-        .waitFor({ timeout: 10_000 })
+        .waitFor({ timeout: 5_000 })
         .catch(() => {});
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(400);
@@ -79,6 +86,7 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'one run is enough');
   test.skip(testInfo.retry > 0, 'pictures are taken once');
   test.setTimeout(420_000);
+  started = Date.now();
   mkdirSync(OUT, { recursive: true });
   await page
     .context()

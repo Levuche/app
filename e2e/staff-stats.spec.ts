@@ -50,7 +50,10 @@ test('staff see every page’s growth, and can sum a day again', async ({
   await signInAs(page, STAFF);
   await page.goto(`${APP}/staff`);
   await openMore(page);
-  await page.getByRole('link', { name: 'Growth' }).click();
+  await page
+    .getByRole('navigation', { name: 'Team' })
+    .getByRole('link', { name: 'Growth' })
+    .click();
   await expect(page).toHaveURL(/\/staff\/stats$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Growth');
   await expect(page.locator('[data-growth-through]')).toContainText(
