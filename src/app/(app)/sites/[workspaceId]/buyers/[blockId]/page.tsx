@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BuyerPreview } from '@/components/buyer-preview';
 import { readSellerContact } from '@/lib/seller-contact';
-import { SiteTabs } from '@/components/site-tabs';
 import { formatPrice } from '@/lib/billing';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
@@ -94,7 +93,6 @@ export default async function BuyersPage({ params }: Props) {
 
   return (
     <>
-      <SiteTabs workspaceId={workspaceId} current="page" />
       <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
         <Link href={back} className={`${link} self-start`}>
           {WORDS.back}

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { accountButton } from './shell';
 
 // Buildbase's own dialogs (Account, Switch workspace) wear Levuche's
 // colours: the .saas-os-ui block in src/app/globals.css. They open against
@@ -35,10 +36,7 @@ for (const scheme of ['light', 'dark'] as const) {
       .context()
       .addCookies([{ name: COOKIE, value: `e2e-${randomUUID()}`, url: APP }]);
     await page.goto('/new');
-    await page
-      .locator('header button[popovertarget]:not([popovertargetaction])')
-      .last()
-      .click();
+    await (await accountButton(page)).click();
     await page.getByRole('button', { name: 'Account', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await expect(

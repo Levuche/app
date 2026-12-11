@@ -17,7 +17,7 @@ const json = { 'Content-Type': 'application/json' };
 
 /**
  * Buildbase's own screens, trimmed to how the app uses workspaces: a site is
- * made through the app (src/app/(app)/new) and deleted through #26, so the
+ * made through the app (src/app/(app)/(main)/new) and deleted through #26, so the
  * switcher's "Create workspace" and the settings' danger zone are hidden,
  * and no plan picker opens by itself (a page is bought on its own, #19).
  * Connected agents shows only where agents can connect (`agentsOn`).

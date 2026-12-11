@@ -4,7 +4,6 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BuyButton } from '@/components/buy-button';
 import { CheckIcon } from '@/components/app-icons';
-import { SiteTabs } from '@/components/site-tabs';
 import { formatPrice, priceValue, SITE_FEATURE } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { CREATOR_AGREEMENTS } from '@/lib/selling/decisions';
@@ -47,25 +46,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${WORDS.pageTitle}: ${site.name}` };
 }
 
-/** The page around each state: the tabs, a title and what's said. */
-function Frame({
-  workspaceId,
-  children,
-}: {
-  workspaceId: string;
-  children: ReactNode;
-}) {
+/** The page around each state: a title and what's said. */
+function Frame({ children }: { children: ReactNode }) {
   return (
-    <>
-      <SiteTabs workspaceId={workspaceId} current="home" />
-      <main
-        data-start-selling
-        className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6"
-      >
-        <h1 className="text-title m-0">{WORDS.title}</h1>
-        {children}
-      </main>
-    </>
+    <main
+      data-start-selling
+      className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6"
+    >
+      <h1 className="text-title m-0">{WORDS.title}</h1>
+      {children}
+    </main>
   );
 }
 
@@ -175,7 +165,7 @@ export default async function StartSellingPage({
 
   if (!sellingVisible(site, process.env))
     return (
-      <Frame workspaceId={workspaceId}>
+      <Frame>
         <p className="m-0 max-w-2xl" data-not-open>
           {WORDS.notOpen}
         </p>
@@ -183,7 +173,7 @@ export default async function StartSellingPage({
     );
   if (!allows('connectPayouts'))
     return (
-      <Frame workspaceId={workspaceId}>
+      <Frame>
         <div className="flex max-w-2xl flex-col gap-2" data-ask-owner>
           <p className="m-0 font-semibold">
             {WORDS.noBillingRights.title(ownerName)}
@@ -196,7 +186,7 @@ export default async function StartSellingPage({
   const start = await startSellingFor(access);
   if (!start)
     return (
-      <Frame workspaceId={workspaceId}>
+      <Frame>
         <p role="alert" className="m-0 max-w-2xl" data-cant-check>
           {WORDS.cantCheck}
         </p>
@@ -222,7 +212,7 @@ export default async function StartSellingPage({
   const terms = start.terms?.state === 'ready' ? start.terms : null;
 
   return (
-    <Frame workspaceId={workspaceId}>
+    <Frame>
       <p className="m-0 max-w-2xl font-semibold">{WORDS.lead}</p>
       {said ? (
         <p

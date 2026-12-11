@@ -4,7 +4,6 @@ import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { TablePagination } from '@/components/data-table';
 import { GuideLink } from '@/components/guide-link';
-import { SiteTabs } from '@/components/site-tabs';
 import {
   answerQuery,
   isFiltered,
@@ -55,7 +54,6 @@ export default async function AnswersPage({ params, searchParams }: Props) {
   if (!can(ANSWERS_VIEW))
     return (
       <>
-        <SiteTabs workspaceId={workspaceId} current="answers" />
         <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-2">
           <h1 className="text-title m-0">Answers</h1>
           <p className="text-lv-text-2 m-0 max-w-2xl">
@@ -99,7 +97,6 @@ export default async function AnswersPage({ params, searchParams }: Props) {
   const shown = { rows: answers, page, pages, total, from: first, to: last };
   return (
     <>
-      <SiteTabs workspaceId={workspaceId} current="answers" />
       <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex max-w-2xl flex-col gap-2">

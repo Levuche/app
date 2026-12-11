@@ -1641,7 +1641,7 @@ export function PageEditor({
           {help}
           <div
             data-editor-bar
-            className="max-lg:border-lv-border max-lg:bg-lv-card max-lg:px-gutter flex items-center gap-3 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:border-t-2 max-lg:pt-2 max-lg:pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+            className="max-lg:border-lv-border max-lg:bg-lv-card max-lg:px-gutter md:max-lg:left-app-rail flex items-center gap-3 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--shell-tabbar-h,0px)] max-lg:z-30 max-lg:border-t-2 max-lg:pt-2 max-lg:pb-[max(0.5rem,env(safe-area-inset-bottom))]"
           >
             <button
               type="button"
