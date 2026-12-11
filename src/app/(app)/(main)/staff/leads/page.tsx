@@ -52,9 +52,9 @@ const PER_PAGE = 25;
 
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 const card =
-  'bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-4 border-2';
+  'bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-4 border';
 const field =
-  'border-lv-field-border bg-lv-bg text-lv-text rounded-tile min-h-control border-2 px-3 font-[inherit]';
+  'border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md min-h-app-control border px-3 font-[inherit]';
 
 /** The funnel on top: the steps the team counts (plan section 6). */
 const FUNNEL = [
@@ -147,9 +147,11 @@ export default async function LeadsPage({ searchParams }: Props) {
     );
 
   return (
-    <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
+    <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-title m-0">Leads</h1>
+        <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+          Leads
+        </h1>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Link href="/staff/showcases" className={link}>
             Showcases
@@ -174,13 +176,13 @@ export default async function LeadsPage({ searchParams }: Props) {
             <li key={status}>
               <Link
                 href={`${BASE}?status=${status}`}
-                className="bg-lv-card border-lv-border rounded-tile hover:border-lv-link flex flex-col gap-0.5 border-2 px-3 py-2 no-underline"
+                className="bg-lv-surface border-lv-line rounded-app-md hover:border-lv-link flex flex-col gap-0.5 border px-3 py-2 no-underline"
                 data-funnel={status}
               >
-                <span className="text-lv-text-2 text-small font-semibold">
+                <span className="text-lv-text-2 text-app-small font-semibold">
                   {STATUS_NAMES[status]}
                 </span>
-                <span className="text-lead text-lv-text font-bold tabular-nums">
+                <span className="text-app-heading text-lv-text font-semibold tabular-nums">
                   {counts[status]}
                 </span>
               </Link>
@@ -190,7 +192,7 @@ export default async function LeadsPage({ searchParams }: Props) {
       </section>
 
       <section aria-labelledby="list" className="flex flex-col gap-4">
-        <h2 id="list" className="text-lead m-0 font-bold">
+        <h2 id="list" className="text-app-heading m-0 font-semibold">
           {batch ? 'Leads from one research batch' : `All leads (${everyLead})`}
         </h2>
         {batch ? (
@@ -219,8 +221,10 @@ export default async function LeadsPage({ searchParams }: Props) {
           {query.rest.batch ? (
             <input type="hidden" name="batch" value={query.rest.batch} />
           ) : null}
-          <fieldset className="border-lv-border rounded-tile m-0 border-2 px-3 py-2 sm:col-span-2 lg:col-span-5">
-            <legend className="text-small px-1 font-semibold">Status</legend>
+          <fieldset className="border-lv-line rounded-app-md m-0 border px-3 py-2 sm:col-span-2 lg:col-span-5">
+            <legend className="text-app-small px-1 font-semibold">
+              Status
+            </legend>
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               {LEAD_STATUSES.map((status) => (
                 <label
@@ -239,7 +243,7 @@ export default async function LeadsPage({ searchParams }: Props) {
             </div>
           </fieldset>
           <label className="flex flex-col gap-1">
-            <span className="text-small font-semibold">Platform</span>
+            <span className="text-app-small font-semibold">Platform</span>
             <select
               name="platform"
               defaultValue={platform ?? ''}
@@ -254,7 +258,7 @@ export default async function LeadsPage({ searchParams }: Props) {
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-small font-semibold">Niche</span>
+            <span className="text-app-small font-semibold">Niche</span>
             <input
               name="niche"
               defaultValue={query.rest.niche ?? ''}
@@ -263,7 +267,7 @@ export default async function LeadsPage({ searchParams }: Props) {
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-small font-semibold">Language</span>
+            <span className="text-app-small font-semibold">Language</span>
             <input
               name="language"
               defaultValue={query.rest.language ?? ''}
@@ -272,7 +276,7 @@ export default async function LeadsPage({ searchParams }: Props) {
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-small font-semibold">Created</span>
+            <span className="text-app-small font-semibold">Created</span>
             <select
               name="created"
               defaultValue={created ? String(created) : ''}
@@ -286,7 +290,7 @@ export default async function LeadsPage({ searchParams }: Props) {
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-small font-semibold">Order</span>
+            <span className="text-app-small font-semibold">Order</span>
             <select name="sort" defaultValue={sort ?? ''} className={field}>
               {SORTS.map((one) => (
                 <option key={one.key} value={one.key}>
@@ -380,13 +384,13 @@ export default async function LeadsPage({ searchParams }: Props) {
                       </>
                     ) : null}
                   </TableCell>
-                  <TableCell className="text-small">
+                  <TableCell className="text-app-small">
                     {row.platforms.map((one) => PLATFORM_NAMES[one]).join(', ')}
                   </TableCell>
                   <TableCell className="tabular-nums">
                     {shortCount(row.followers)}
                   </TableCell>
-                  <TableCell className="text-small max-w-40">
+                  <TableCell className="text-app-small max-w-40">
                     {row.niche ?? <span className="text-lv-text-2">–</span>}
                     {row.language ? (
                       <span className="text-lv-text-2 block">
@@ -397,19 +401,19 @@ export default async function LeadsPage({ searchParams }: Props) {
                   <TableCell>
                     <StatusPill status={row.status} />
                     {row.priority === 'high' ? (
-                      <span className="text-lv-text-2 text-small block">
+                      <span className="text-lv-text-2 text-app-small block">
                         High priority
                       </span>
                     ) : null}
                   </TableCell>
-                  <TableCell className="text-small whitespace-nowrap">
+                  <TableCell className="text-app-small whitespace-nowrap">
                     {row.lastContactedAt ? (
                       <LocalTime iso={row.lastContactedAt} />
                     ) : (
                       <span className="text-lv-text-2">–</span>
                     )}
                   </TableCell>
-                  <TableCell className="text-small whitespace-nowrap">
+                  <TableCell className="text-app-small whitespace-nowrap">
                     <LocalTime iso={row.createdAt} />
                   </TableCell>
                 </TableRow>
@@ -422,7 +426,7 @@ export default async function LeadsPage({ searchParams }: Props) {
 
       <details className={cn(card, 'group/batches')} data-research-batches>
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-          <h2 className="text-lead m-0 font-bold">
+          <h2 className="text-app-heading m-0 font-semibold">
             Research batches ({batches.length})
           </h2>
           <span
@@ -444,11 +448,11 @@ export default async function LeadsPage({ searchParams }: Props) {
             {batches.map((one) => (
               <li
                 key={one.id}
-                className="border-lv-border flex flex-col gap-1 border-t-2 pt-3 first:border-t-0 first:pt-0"
+                className="border-lv-line flex flex-col gap-1 border-t pt-3 first:border-t-0 first:pt-0"
                 data-batch={one.id}
               >
                 <span className="break-words">{one.brief}</span>
-                <span className="text-lv-text-2 text-small">
+                <span className="text-lv-text-2 text-app-small">
                   <LocalTime iso={one.createdAt} /> ·{' '}
                   {one.createdVia === 'agent' ? 'by an agent' : 'by hand'} ·{' '}
                   {one.added} new, {one.alreadyThere} already here ·{' '}

@@ -16,10 +16,10 @@ import {
 } from '../actions';
 
 const field =
-  'border-lv-field-border bg-lv-bg text-lv-text rounded-tile min-h-control w-full min-w-0 border-2 px-3 font-[inherit]';
-const label = 'text-small font-semibold';
+  'border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md min-h-app-control w-full min-w-0 border px-3 font-[inherit]';
+const label = 'text-app-small font-semibold';
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
-const step = 'border-lv-border flex flex-col gap-2 border-t-2 pt-4';
+const step = 'border-lv-line flex flex-col gap-2 border-t pt-4';
 
 /**
  * The lead's page, showcase, check and share link (leads, phase 2, plan
@@ -41,10 +41,10 @@ export function PagePanel({
   return (
     <section
       aria-labelledby="page"
-      className="bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-4 border-2"
+      className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-4 border"
       data-lead-page
     >
-      <h2 id="page" className="text-lead m-0 font-bold">
+      <h2 id="page" className="text-app-heading m-0 font-semibold">
         Page and showcase
       </h2>
       {!page ? (
@@ -64,7 +64,7 @@ export function PagePanel({
                 autoComplete="off"
               />
             </label>
-            <p className="text-lv-text-2 text-small m-0">
+            <p className="text-lv-text-2 text-app-small m-0">
               No page yet?{' '}
               <Link href="/new" className={link}>
                 Make one
@@ -124,7 +124,7 @@ export function PagePanel({
             </p>
           ) : page.missing ? null : (
             <div className={step} data-lead-showcase>
-              <h3 className="m-0 font-bold">Showcase</h3>
+              <h3 className="m-0 font-semibold">Showcase</h3>
               {page.showcase ? (
                 <p className="m-0">
                   For{' '}
@@ -168,7 +168,7 @@ export function PagePanel({
                       />
                     </label>
                   </div>
-                  <p className="text-lv-text-2 text-small m-0">
+                  <p className="text-lv-text-2 text-app-small m-0">
                     Leave the account empty to use{' '}
                     {primary ?? 'the account to message first'}.
                   </p>
@@ -185,7 +185,7 @@ export function PagePanel({
           {page.showcase && !page.claimed && !page.missing ? (
             <>
               <div className={step} data-lead-test>
-                <h3 className="m-0 font-bold">Checked on every screen</h3>
+                <h3 className="m-0 font-semibold">Checked on every screen</h3>
                 {page.tested ? (
                   <p className="m-0">
                     <LocalTime iso={page.tested.at} />
@@ -225,7 +225,7 @@ export function PagePanel({
               </div>
 
               <div className={step} data-lead-link>
-                <h3 className="m-0 font-bold">Share link</h3>
+                <h3 className="m-0 font-semibold">Share link</h3>
                 {page.link ? (
                   <>
                     <label className="flex flex-col gap-1">
@@ -239,7 +239,7 @@ export function PagePanel({
                         data-share-link
                       />
                     </label>
-                    <p className="text-lv-text-2 text-small m-0">
+                    <p className="text-lv-text-2 text-app-small m-0">
                       {page.link.permanent
                         ? 'Doesn’t end: this showcase is permanent.'
                         : 'Doesn’t end: it works until you turn it off or make a new one.'}
@@ -271,7 +271,7 @@ export function PagePanel({
                     >
                       {page.link ? 'Make a new link' : 'Make share link'}
                     </button>
-                    <span className="text-lv-text-2 text-small ml-2">
+                    <span className="text-lv-text-2 text-app-small ml-2">
                       {page.link
                         ? 'A new link turns this one off.'
                         : 'Links don’t end.'}
