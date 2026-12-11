@@ -80,7 +80,7 @@ export function StylePresetBar({
 
   if (readOnly)
     return following ? (
-      <p data-style-preset className="text-small text-lv-text-2 m-0">
+      <p data-style-preset className="text-app-small text-lv-text-2 m-0">
         Follows the style preset <strong>{following.name}</strong>.
       </p>
     ) : null;
@@ -111,7 +111,7 @@ export function StylePresetBar({
     <section
       data-style-preset
       aria-labelledby={`${id}-title`}
-      className="bg-lv-surface-2 rounded-tile flex flex-col gap-3 p-3"
+      className="bg-lv-surface-2 rounded-app-md flex flex-col gap-3 p-3"
     >
       <div className="flex flex-col gap-1">
         <label
@@ -140,7 +140,7 @@ export function StylePresetBar({
             </option>
           ))}
         </select>
-        <p id={`${id}-help`} className="text-small text-lv-text-2 m-0">
+        <p id={`${id}-help`} className="text-app-small text-lv-text-2 m-0">
           {following
             ? others > 0
               ? `${others === 1 ? '1 more section on this page follows' : `${others} more sections on this page follow`} it. A change to the preset changes ${others === 1 ? 'it' : 'them'} too.`
@@ -153,14 +153,14 @@ export function StylePresetBar({
 
       {following && overridden.length ? (
         <div data-preset-overrides className="flex flex-col gap-2">
-          <p className="text-small m-0 font-semibold">
+          <p className="text-app-small m-0 font-semibold">
             Changed on this section
           </p>
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {overridden.map((one) => (
               <li
                 key={one.name}
-                className="text-small flex items-center justify-between gap-2"
+                className="text-app-small flex items-center justify-between gap-2"
               >
                 <span>{one.label}</span>
                 <button
@@ -244,14 +244,18 @@ export function StylePresetBar({
                   </option>
                 ))}
               </select>
-              <p className="text-small text-lv-text-2 m-0">
+              <p className="text-app-small text-lv-text-2 m-0">
                 It becomes that page’s own preset. Nothing on this page changes.
               </p>
             </>
           ) : targets ? (
-            <p className="text-small m-0">You don’t edit any other page yet.</p>
+            <p className="text-app-small m-0">
+              You don’t edit any other page yet.
+            </p>
           ) : (
-            <p className="text-small text-lv-text-2 m-0">Finding your pages…</p>
+            <p className="text-app-small text-lv-text-2 m-0">
+              Finding your pages…
+            </p>
           )}
           <div className="flex flex-wrap gap-2">
             {targets && targets.length ? (
@@ -287,7 +291,7 @@ export function StylePresetBar({
           aria-labelledby={`${id}-delete`}
           className="flex flex-col gap-2"
         >
-          <p id={`${id}-delete`} className="text-small m-0">
+          <p id={`${id}-delete`} className="text-app-small m-0">
             Delete “{following.name}”? The{' '}
             {sectionCount(following.sections.length)} that follow it keep the
             look they have now.
@@ -323,13 +327,13 @@ export function StylePresetBar({
         <p
           id={`${id}-problem`}
           role="alert"
-          className="text-small text-lv-danger m-0"
+          className="text-app-small text-lv-danger m-0"
         >
           {problem}
         </p>
       ) : null}
       {note ? (
-        <p role="status" className="text-small text-lv-text-2 m-0">
+        <p role="status" className="text-app-small text-lv-text-2 m-0">
           {note}
         </p>
       ) : null}

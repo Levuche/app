@@ -146,7 +146,7 @@ export function BrandScreen({
         ) : null}
 
         <section aria-labelledby="brand-logo" className="flex flex-col gap-3">
-          <h2 id="brand-logo" className="text-body m-0 font-bold">
+          <h2 id="brand-logo" className="text-app-body m-0 font-semibold">
             Logo
           </h2>
           <div className="flex flex-wrap items-center gap-4">
@@ -155,17 +155,17 @@ export function BrandScreen({
               <img
                 src={logo}
                 alt="Your logo"
-                className="border-lv-border size-16 rounded-full border-2 object-cover"
+                className="border-lv-line size-16 rounded-full border object-cover"
               />
             ) : (
               <span
                 aria-hidden
-                className="bg-lv-card border-lv-border text-title flex size-16 items-center justify-center rounded-full border-2 font-bold"
+                className="bg-lv-surface border-lv-line text-app-title flex size-16 items-center justify-center rounded-full border font-semibold"
               >
                 {name.trim().charAt(0).toUpperCase() || '?'}
               </span>
             )}
-            <p className="text-lv-text-2 text-small m-0 max-w-sm">
+            <p className="text-lv-text-2 text-app-small m-0 max-w-sm">
               {logo
                 ? 'Your page’s picture, shown in its header and when it’s shared.'
                 : 'No logo yet. Your page shows the first letter of its name.'}
@@ -179,7 +179,7 @@ export function BrandScreen({
         </section>
 
         <section aria-labelledby="brand-design" className="flex flex-col gap-3">
-          <h2 id="brand-design" className="text-body m-0 font-bold">
+          <h2 id="brand-design" className="text-app-body m-0 font-semibold">
             Look, colours and background
           </h2>
           <DesignPanel
@@ -195,7 +195,7 @@ export function BrandScreen({
         </section>
       </div>
       <div className="flex flex-col gap-2 lg:sticky lg:top-6">
-        <p className="text-lv-text-2 text-small m-0">
+        <p className="text-lv-text-2 text-app-small m-0">
           How your page looks on a phone
         </p>
         <PagePreview
