@@ -1632,16 +1632,24 @@ export function PageEditor({
   const changes = publishing.changes || changedHere || !published;
   const publishWord = published ? 'Update your page' : 'Publish';
   const sectionAction = buttonClasses('quiet', 'px-3');
+  // On a wide screen an open section's settings sit in a panel at the
+  // right (see globals.css), and the preview makes room for it.
+  const docked =
+    tab !== 'design' &&
+    blocks.some((block) => block.id === selected && blockPanel(block.type));
+  // Sections or Design, as one segmented control (app#845).
+  const segment =
+    'text-app-label text-lv-text-2 rounded-app-sm aria-pressed:bg-lv-surface aria-pressed:text-lv-text aria-pressed:shadow-app-xs focus-visible:outline-lv-focus inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 border-0 bg-transparent px-3 font-[inherit] font-medium transition-[background-color,color] duration-(--lv-duration-fast) focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:min-h-11';
 
   return (
-    <div className="flex flex-col gap-6 max-lg:pb-24">
+    <div className="font-app flex flex-col gap-6 max-lg:pb-24">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         {heading}
         <div className="flex items-center gap-3">
           {help}
           <div
             data-editor-bar
-            className="max-lg:border-lv-border max-lg:bg-lv-card max-lg:px-gutter md:max-lg:left-app-rail flex items-center gap-3 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--shell-tabbar-h,0px)] max-lg:z-30 max-lg:border-t-2 max-lg:pt-2 max-lg:pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+            className="max-lg:border-lv-line max-lg:bg-lv-surface max-lg:shadow-app-md max-lg:px-gutter md:max-lg:left-app-rail flex items-center gap-3 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--shell-tabbar-h,0px)] max-lg:z-30 max-lg:border-t max-lg:pt-2 max-lg:pb-[max(0.5rem,env(safe-area-inset-bottom))]"
           >
             <button
               type="button"
@@ -1662,8 +1670,8 @@ export function PageEditor({
               data-save={save.kind}
               className={
                 save.kind === 'error'
-                  ? 'text-lv-danger text-small m-0 min-w-0 flex-1 font-semibold'
-                  : 'text-lv-text-2 text-small m-0 flex min-w-0 flex-1 items-center gap-1.5'
+                  ? 'text-lv-danger text-app-small m-0 min-w-0 flex-1 font-medium'
+                  : 'text-lv-text-2 text-app-small m-0 flex min-w-[10ch] flex-1 items-center gap-1.5'
               }
             >
               {save.kind === 'saved' && !readOnly ? (
@@ -1711,8 +1719,8 @@ export function PageEditor({
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
         <div
           className={`flex w-full flex-col gap-4 lg:max-w-md xl:max-w-lg ${
-            view === 'preview' ? 'max-lg:hidden' : ''
-          }`}
+            tab === 'design' ? '' : 'min-[90rem]:max-w-[280px]'
+          } ${view === 'preview' ? 'max-lg:hidden' : ''}`}
         >
           {/* A form, so a click that lands before the editor's script has
               loaded still switches tabs: it reloads on ?tab=, which
@@ -1722,7 +1730,7 @@ export function PageEditor({
             role="group"
             aria-label="What to change"
             data-editor-tabs
-            className="border-lv-border bg-lv-card grid grid-cols-2 gap-0.5 rounded-full border-2 p-0.5"
+            className="bg-lv-surface-2 rounded-app-md grid grid-cols-2 gap-0.5 p-0.5"
           >
             {(
               [
@@ -1736,10 +1744,7 @@ export function PageEditor({
                 name="tab"
                 value={key}
                 aria-pressed={tab === key}
-                className={buttonClasses(
-                  tab === key ? 'primary' : 'quiet',
-                  'border-0 shadow-none hover:shadow-none'
-                )}
+                className={segment}
                 onClick={(event) => {
                   event.preventDefault();
                   chooseTab(key);
@@ -1754,7 +1759,10 @@ export function PageEditor({
               aria-labelledby="editor-design"
               className="flex flex-col gap-3"
             >
-              <h2 id="editor-design" className="text-lead m-0 font-bold">
+              <h2
+                id="editor-design"
+                className="font-app-display text-app-heading text-lv-text m-0 font-semibold"
+              >
                 Design
               </h2>
               <StylePreview.Provider value={previewStyle('site')}>
@@ -1782,7 +1790,10 @@ export function PageEditor({
               aria-labelledby="editor-sections"
               className="flex flex-col gap-3"
             >
-              <h2 id="editor-sections" className="text-lead m-0 font-bold">
+              <h2
+                id="editor-sections"
+                className="font-app-display text-app-heading text-lv-text m-0 font-semibold"
+              >
                 Sections
               </h2>
               <ol className="m-0 flex list-none flex-col gap-2 p-0">
@@ -1805,10 +1816,10 @@ export function PageEditor({
                       }
                       data-editor-block={block.type}
                       data-open={open || undefined}
-                      className={`rounded-tile bg-lv-card border-2 transition-colors ${
+                      className={`rounded-app-lg bg-lv-surface border transition-[border-color,box-shadow] duration-(--lv-duration-fast) motion-reduce:transition-none ${
                         open
-                          ? 'border-lv-primary'
-                          : 'border-lv-border hover:border-lv-link'
+                          ? 'border-lv-brand ring-lv-brand/20 shadow-app-sm ring-2'
+                          : 'border-lv-line [@media(hover:hover)]:hover:border-lv-line-strong'
                       }`}
                     >
                       <h3 className="m-0">
@@ -1816,14 +1827,14 @@ export function PageEditor({
                           type="button"
                           aria-expanded={open}
                           aria-controls={`section-${block.id}`}
-                          className="text-lv-text text-body flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-[inherit] bg-transparent px-3 text-start font-[inherit] font-semibold"
+                          className="text-lv-text text-app-body-strong focus-visible:outline-lv-focus flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-[inherit] bg-transparent px-3 text-start font-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2"
                           onClick={() => setSelected(open ? null : block.id)}
                         >
                           <span
                             aria-hidden
-                            className={`text-small grid size-6 shrink-0 place-items-center rounded-full font-bold ${
+                            className={`text-app-small rounded-app-sm grid size-6 shrink-0 place-items-center font-semibold tabular-nums ${
                               open
-                                ? 'bg-lv-primary text-lv-on-primary'
+                                ? 'bg-lv-brand-soft text-lv-on-brand-soft'
                                 : 'bg-lv-surface-2 text-lv-text-2'
                             }`}
                           >
@@ -1834,7 +1845,7 @@ export function PageEditor({
                             {note ? (
                               <span
                                 data-sale-note
-                                className="text-small text-lv-text-2 font-normal"
+                                className="text-app-small text-lv-text-2 font-normal"
                               >
                                 {note}
                               </span>
@@ -1842,7 +1853,7 @@ export function PageEditor({
                             {shows ? (
                               <span
                                 data-state-note
-                                className="text-small text-lv-text-2 font-normal"
+                                className="text-app-small text-lv-text-2 font-normal"
                               >
                                 {shows}
                               </span>
@@ -1857,7 +1868,8 @@ export function PageEditor({
                       {open && info ? (
                         <div
                           id={`section-${block.id}`}
-                          className="border-lv-border flex flex-col gap-4 border-t-2 p-4"
+                          data-editor-settings
+                          className="border-lv-line flex flex-col gap-4 border-t p-4"
                         >
                           {block.type === 'link-card' && !readOnly ? (
                             <ReadAgain
@@ -1954,7 +1966,7 @@ export function PageEditor({
                           </PictureUploads.Provider>
                           <SectionHelp type={block.type} name={name} />
                           {readOnly ? null : (
-                            <div className="border-lv-border -mx-1 flex flex-wrap gap-1 border-t-2 pt-3">
+                            <div className="border-lv-line -mx-1 flex flex-wrap gap-1 border-t pt-3">
                               <button
                                 type="button"
                                 aria-label={`Move ${name} up`}
@@ -2005,14 +2017,14 @@ export function PageEditor({
                 })}
               </ol>
               {blocks.length === 0 ? (
-                <p className="text-lv-text-2 m-0">
+                <p className="text-lv-text-2 text-app-body m-0">
                   Your page is empty. Add a section to start.
                 </p>
               ) : null}
               {readOnly ? null : (
                 <button
                   type="button"
-                  className="border-lv-field-border text-lv-link hover:border-lv-link rounded-tile flex min-h-12 cursor-pointer items-center justify-center gap-2 border-2 border-dashed bg-transparent px-3 font-[inherit] font-semibold transition-colors"
+                  className="border-lv-line-strong text-lv-link text-app-body-strong [@media(hover:hover)]:hover:border-lv-link [@media(hover:hover)]:hover:bg-lv-brand-soft/40 rounded-app-lg focus-visible:outline-lv-focus flex min-h-12 cursor-pointer items-center justify-center gap-2 border border-dashed bg-transparent px-3 font-[inherit] transition-colors duration-(--lv-duration-fast) focus-visible:outline-2 focus-visible:outline-offset-2"
                   onClick={() => openAdd()}
                 >
                   <PlusIcon />
@@ -2025,6 +2037,7 @@ export function PageEditor({
 
         <section
           aria-labelledby="editor-preview"
+          data-editor-docked={docked || undefined}
           className={`flex min-w-0 flex-1 scroll-mt-4 flex-col gap-4 lg:sticky lg:top-4 ${
             view === 'edit' ? 'max-lg:hidden' : ''
           }`}
@@ -2032,7 +2045,7 @@ export function PageEditor({
           <div className="min-h-control flex flex-wrap items-center justify-between gap-2">
             <h2
               id="editor-preview"
-              className="text-lead m-0 scroll-mt-4 font-bold"
+              className="font-app-display text-app-heading text-lv-text m-0 scroll-mt-4 font-semibold"
             >
               Preview
             </h2>
@@ -2050,7 +2063,7 @@ export function PageEditor({
             <div
               role="group"
               aria-label="Screen"
-              className="border-lv-border bg-lv-card hidden gap-0.5 rounded-full border-2 p-0.5 lg:flex"
+              className="bg-lv-surface-2 rounded-app-md hidden gap-0.5 p-0.5 lg:flex"
             >
               {(Object.keys(SCREENS) as Screen[]).map((key) => {
                 const Icon = SCREENS[key].icon;
@@ -2096,21 +2109,21 @@ export function PageEditor({
             role="status"
             data-send-note
             className={
-              sendPressed ? 'text-lv-text-2 text-small m-0 mb-3' : 'sr-only'
+              sendPressed ? 'text-lv-text-2 text-app-small m-0 mb-3' : 'sr-only'
             }
           >
             {sendPressed
               ? 'Forms send only on your live page. Nothing was sent from here.'
               : ''}
           </p>
-          <div className="bg-lv-canvas border-lv-border rounded-card border-2 p-2 sm:p-4">
+          <div className="bg-lv-surface-2 border-lv-line rounded-app-lg border p-2 sm:p-4">
             <div
               ref={previewBox}
               data-preview-screen={showsSideBySide ? 'all' : screen}
               onClickCapture={pressedSend}
               onSubmitCapture={pressedSend}
               data-grid-screen={arrangeHere ? gridScreen : undefined}
-              className="bg-lv-bg rounded-card mx-auto w-full overflow-x-auto text-base shadow-sm transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
+              className="bg-lv-bg rounded-app-md shadow-app-md mx-auto w-full overflow-x-auto text-base transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
               style={{
                 maxWidth: showsSideBySide ? undefined : SCREENS[screen].width,
               }}
