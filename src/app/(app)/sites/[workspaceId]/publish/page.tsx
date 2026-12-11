@@ -48,6 +48,8 @@ import {
   type SellingCheck,
 } from '@/lib/selling/gates';
 import { addOnFor, database, getSite, SITE_PUBLISH } from '@/lib/sites';
+import { WaitingRequests } from '@/components/waiting-requests';
+import { waitingRequests } from '@/lib/waiting-requests';
 import { ownVisitHref } from '@/lib/visit-marks';
 import { buyAddOn } from '../buy-actions';
 import { publishSite } from './actions';
@@ -259,6 +261,14 @@ export default async function PublishPage({ params, searchParams }: Props) {
   );
   const justLive =
     site.status === 'live' && /^(published|live)-\d+$/.test(String(done));
+  // What agents asked on this page that waits on them, or that their own
+  // agent asked (#786): a publish, going live, selling.
+  const agentAsks = await waitingRequests([
+    {
+      workspaceId,
+      seat: { isOwner: access.isOwner, canSell: allows('sell') },
+    },
+  ]);
 
   return (
     <>
@@ -273,6 +283,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
         <p role="status" className="m-0 font-semibold empty:hidden">
           {said}
         </p>
+        <WaitingRequests id="publish-requests" items={agentAsks} />
         {justLive ? (
           <section
             aria-labelledby="live-link"

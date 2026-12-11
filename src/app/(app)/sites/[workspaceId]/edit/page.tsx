@@ -18,6 +18,7 @@ import { ownFiles } from '@/lib/publish';
 import { loadSellingContext, sellingSources } from '@/lib/selling';
 import { needsSellingCheck } from '@/lib/selling/gates';
 import { addedByAgents } from '@/lib/selling/sale-note';
+import { waitingRequests } from '@/lib/waiting-requests';
 import { sellingVisible } from '@/lib/selling/switches';
 import {
   database,
@@ -85,6 +86,14 @@ export default async function EditPage({ params, searchParams }: Props) {
     stylePresetStore(db, { workspaceId }).list(site.id),
   ]);
   const blocks = withSavedLayouts(saved);
+  // Agents' requests on this page that wait on them, or that their own
+  // agent asked, drawn above the section each touches (#786).
+  const agentAsks = await waitingRequests([
+    {
+      workspaceId,
+      seat: { isOwner: access.isOwner, canSell: access.allows('sell') },
+    },
+  ]);
   // Uploaded pictures no longer kept for this page, for Publish's checks.
   const shown = [
     ...ownFiles(readDesign(theme).background),
@@ -146,6 +155,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             canSell={can(SELLING_MANAGE)}
             packs={packsShown(packs, offers)}
             addedByAgents={[...addedByAgents(agentChanges)]}
+            agentAsks={agentAsks}
             heading={<h1 className="text-title m-0">Edit your page</h1>}
             help={<GuideLink guide="editing" />}
             notice={<PrivacyReminder why={remind} workspaceId={workspaceId} />}

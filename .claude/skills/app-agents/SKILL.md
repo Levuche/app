@@ -168,17 +168,34 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   both lists.
 - **Actions beyond the draft go through `agent_requests`**
   (`src/lib/agent/requests.ts`, migration 0016): the group's mode from
-  `agent_settings` ("ask" unless the creator chose "allow"; `billing`
-  always asks), a summary written from the checked arguments, never the
+  `agent_settings` ("ask" unless the creator chose "allow"; `billing` and
+  `selling` always ask), a summary written from the checked arguments, never the
   agent's words, and `claim` before anything runs so a confirm runs once.
   The confirm page's Confirm goes through `confirmRequest`
   (`confirm-run.ts`, type imports only): every way it stops short has a
-  named outcome the page shows (`?done=changed|cant|error`; a request that
+  named outcome the page shows (`?done=changed|cant|error|not-yours`; a request that
   is still waiting never comes back without words), an error before the
   claim leaves it waiting, an action that ran is never marked failed, and
   noting the outcome is tried twice. Its buttons are `PressOnce` with
   `formAction`, so a press shows "Confirming…" and can't be repeated. A
   new outcome word for a status goes in `outcomeWords` on the page.
+- **A request waits on whoever may decide it** (#786, `routing.ts`,
+  migration 0043). A `HeldAction` that only the owner (`approver:
+'owner'`: Seller terms, payments) or an owner or admin (`'owner_or_admin'`:
+  Put on sale, refunds, a publish that sells, checked as `sell`) may take
+  is filed with `waiting_on` from the creator's own role
+  (`waitingOnFor`), always asks, and waits 7 days (`requestHours`; also for
+  `launch: true`); `selling` is never in `SETTABLE`. The store's `find`,
+  `waitingOn`, `claim` and `decline` don't check who asks for a routed
+  request: every caller checks `maySee`/`mayApprove`/`mayDecline` with the
+  viewer's seat (`seatOn`, `src/lib/waiting-requests.ts`) first, and
+  `confirmRequest` does it in `claim` (`not-yours`, `missing`). An admin
+  never learns an owner-only request exists. `requestAnswer` carries
+  `waiting_on` (`waiting_for_owner`, `waiting_for_owner_or_admin`,
+  `waiting_on_stripe`, `waiting_on_buildbase`). Where they show:
+  `waitingItems` (`waiting.ts`) and `src/components/waiting-requests.tsx`.
+  The token's `client_title` (the agent's name, `cleanAgentName`) is only
+  ever shown, never trusted.
 - **"This connector requires additional permissions" is the AI app's own
   wording** for the kit's step-up 403. Levuche already names the missing
   scope twice: in the `WWW-Authenticate` header

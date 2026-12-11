@@ -48,6 +48,9 @@ import { PausedNotice } from './paused-notice';
 import { StatsSummary } from './stats-summary';
 import { TermsChange } from './terms-change';
 import { askWho, ReadOnlyNotice } from '@/components/role-notice';
+import { WaitingRequests } from '@/components/waiting-requests';
+import { toConfirm, waitingCountWords } from '@/lib/agent/waiting';
+import { waitingRequests } from '@/lib/waiting-requests';
 
 type Props = {
   params: Promise<{ workspaceId: string }>;
@@ -167,6 +170,12 @@ export default async function SitePage({ params, searchParams }: Props) {
         return null;
       })
     : null;
+  // Agents' requests on this page that wait on them, or that their own
+  // agent asked and wait on someone else (#786).
+  const agentAsks = await waitingRequests([
+    { workspaceId, seat: { isOwner, canSell: allows('sell') } },
+  ]);
+  const agentToConfirm = toConfirm(agentAsks);
   const said = Array.isArray(done) ? done[0] : done;
   const agreedWords = termsOutcome(
     said,
@@ -250,6 +259,16 @@ export default async function SitePage({ params, searchParams }: Props) {
         ) : null}
 
         <InvitationsWaiting />
+
+        <WaitingRequests
+          id="agent-requests"
+          title={
+            agentToConfirm
+              ? waitingCountWords(agentToConfirm)
+              : 'What your AI agent asked'
+          }
+          items={agentAsks}
+        />
 
         {paused ? (
           <PausedNotice

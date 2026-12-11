@@ -14,13 +14,21 @@ import {
   type McpToolDefinition,
 } from '@buildbase/sdk/mcp';
 import type { FileBucket } from '../files.ts';
-import type { Actor } from '../ops/access.ts';
+import { type Actor, siteAccess } from '../ops/access.ts';
+import { ACTIONS } from '../permissions.ts';
 import { appUrl } from '../site.ts';
 import {
   type AgentGroup,
   agentRequests,
   type AgentRequest,
 } from './requests.ts';
+import {
+  type Approver,
+  cleanAgentName,
+  WAITING_TEXT,
+  type WaitingOn,
+  waitingOnFor,
+} from './routing.ts';
 import { type AgentContext, agentActor, inputOf } from './tools.ts';
 
 /** What an action may use besides Buildbase. */
@@ -50,6 +58,16 @@ export interface HeldAction {
   properties: Record<string, unknown>;
   required: string[];
   destructive: boolean;
+  /**
+   * Who may approve it whoever asks (#786): the owner alone (Seller terms,
+   * payments) or an owner or admin (Put on sale, refunds, a publish that
+   * sells). Left out, whoever may take the action approves their own
+   * agent's request. With one, `prepare` lets a creator who can't take the
+   * step file it, and the request waits on that person instead.
+   */
+  approver?: Approver;
+  /** A launch request: it waits 7 days, like a selling one. */
+  launch?: boolean;
   /** Checks everything and refuses with McpToolError, or answers Prepared. */
   prepare(
     actor: Actor,
@@ -64,14 +82,41 @@ export interface HeldAction {
   ): Promise<Record<string, unknown>>;
 }
 
-/** The scope each group needs; buying and the team have their own. */
+/**
+ * The scope each group needs; buying and the team have their own. Selling
+ * requests need only `sites:read` (#786, owner 10 Dec 2026): claude.ai
+ * never grants a step-up scope (#742), and nothing in the group happens
+ * until someone who may decide confirms it in Levuche.
+ */
 export const GROUP_SCOPES: Record<AgentGroup, string> = {
   live: 'sites:live',
   manage: 'sites:manage',
   delete: 'sites:delete',
   team: 'sites:team',
   billing: 'sites:billing',
+  selling: 'sites:read',
 };
+
+/**
+ * Who a new request waits on: the agent's creator, unless the action names
+ * an approver they aren't (routing.ts). Asks Buildbase for their role as
+ * the creator's own session, like every tool.
+ */
+async function waitingOnOf(
+  action: HeldAction,
+  actor: Actor,
+  env: ActionEnv,
+  workspaceId: string | null
+): Promise<WaitingOn> {
+  if (!action.approver) return 'you';
+  if (!workspaceId) return action.approver;
+  const access = await siteAccess(actor, env.db, workspaceId);
+  if (!access.ok) return action.approver;
+  return waitingOnFor(action.approver, {
+    isOwner: access.isOwner,
+    canSell: access.may(ACTIONS.sell),
+  });
+}
 
 // Held actions open their site the same way as every tool (tools.ts).
 export { actorSite, refusal } from './tools.ts';
@@ -88,20 +133,57 @@ export function flag(value: unknown, name: string) {
 /** Where the creator confirms a request. */
 export const confirmUrl = (id: string) => `${appUrl}/agents/requests/${id}`;
 
-/** A request as the agent sees it. */
+/** Who a waiting request waits on, in words an agent passes on. */
+const WAITING_NEXT: Record<Exclude<WaitingOn, 'you'>, string> = {
+  owner:
+    'Only the page’s owner can confirm this. Tell the creator it is waiting for the page owner, who sees it in Levuche (confirm_url opens it for them). Nothing happens until the owner confirms. Call get_request with request_id to see what came of it.',
+  owner_or_admin:
+    'Only the page’s owner or an admin can confirm this. Tell the creator it is waiting for an owner or admin, who sees it in Levuche (confirm_url opens it for them). Nothing happens until one of them confirms. Call get_request with request_id to see what came of it.',
+};
+
+/** What Stripe or Buildbase still has to do, in words an agent passes on. */
+const OUTSIDE_NEXT = {
+  stripe:
+    'It was confirmed in Levuche and Stripe is finishing its part. There is nothing for you or the creator to do. Call get_request later to see when it is done.',
+  buildbase:
+    'It was confirmed in Levuche and Levuche’s store is finishing its part. There is nothing for you or the creator to do. Call get_request later to see when it is done.',
+} as const;
+
+/**
+ * A request as the agent sees it, with `waiting_on`: who may confirm it
+ * ('you' is the creator the agent works for, else 'owner' or
+ * 'owner_or_admin').
+ */
 export function requestAnswer(request: AgentRequest) {
   const base = {
     request_id: request.id,
     status: request.status,
     summary: request.summary,
+    waiting_on: request.waitingOn,
   };
-  if (request.status === 'pending')
+  if (request.status === 'pending') {
+    const routed = request.waitingOn !== 'you';
     return {
       ...base,
-      status: 'waiting_for_creator',
+      status: routed
+        ? `waiting_for_${request.waitingOn}`
+        : 'waiting_for_creator',
+      ...(routed
+        ? { waiting_for: WAITING_TEXT[request.waitingOn as 'owner'] }
+        : {}),
       confirm_url: confirmUrl(request.id),
       expires_at: request.expiresAt,
-      next: 'Give the creator confirm_url and ask them to look it over and confirm it in Levuche. Nothing happens until they do. Call get_request with request_id to see what came of it.',
+      next: routed
+        ? WAITING_NEXT[request.waitingOn as Exclude<WaitingOn, 'you'>]
+        : 'Give the creator confirm_url and ask them to look it over and confirm it in Levuche. Nothing happens until they do. Call get_request with request_id to see what came of it.',
+    };
+  }
+  if (request.status === 'done' && request.waitingOutside)
+    return {
+      ...base,
+      status: `waiting_on_${request.waitingOutside}`,
+      outcome: request.outcome,
+      next: OUTSIDE_NEXT[request.waitingOutside],
     };
   return { ...base, outcome: request.outcome };
 }
@@ -120,7 +202,9 @@ export function heldTool(
   return defineMcpTool<never, AgentContext>({
     name: action.tool,
     title: action.title,
-    description: `${action.description} Only when the creator asked for it. Depending on the creator's choice in Levuche, it happens at once (status done) or waits for them to confirm (status waiting_for_creator, with confirm_url to give them).`,
+    description: action.approver
+      ? `${action.description} Only when the creator asked for it. It always waits for someone who may decide to confirm it in Levuche (status waiting_for_creator, or waiting_for_owner or waiting_for_owner_or_admin when that is someone else, with confirm_url and waiting_on).`
+      : `${action.description} Only when the creator asked for it. Depending on the creator's choice in Levuche, it happens at once (status done) or waits for them to confirm (status waiting_for_creator, with confirm_url to give them).`,
     inputSchema: {
       type: 'object',
       properties: { ...action.properties, request_key: REQUEST_KEY },
@@ -158,7 +242,17 @@ export function heldTool(
       if (same) return requestAnswer(same);
 
       const prepared = await action.prepare(actor, env, rest);
-      const mode = await store.mode(actor.userId, action.group);
+      const waitingOn = await waitingOnOf(
+        action,
+        actor,
+        env,
+        prepared.workspaceId
+      );
+      // A step someone else approves always asks (file() holds to it too).
+      const mode =
+        waitingOn === 'you'
+          ? await store.mode(actor.userId, action.group)
+          : 'ask';
       const filed = await store.file({
         userId: actor.userId,
         clientId: actor.clientId,
@@ -170,6 +264,9 @@ export function heldTool(
         basis: prepared.basis,
         requestKey: key,
         mode,
+        waitingOn,
+        launch: action.launch,
+        agentName: cleanAgentName(ctx.auth.claims?.client_title),
       });
       if ('error' in filed)
         throw new McpToolError(

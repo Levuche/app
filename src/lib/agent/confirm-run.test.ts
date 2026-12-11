@@ -7,11 +7,16 @@ import { test } from 'node:test';
 import type { Fresh } from './confirm.ts';
 import { type ConfirmDeps, confirmRequest } from './confirm-run.ts';
 import type { AgentRequest, RequestStatus } from './requests.ts';
+import type { Seat, WaitingOn } from './routing.ts';
 
 const ID = 'a'.repeat(32);
 const SEEN = 'seen-1';
 
-function request(tool: string, status: RequestStatus = 'pending') {
+function request(
+  tool: string,
+  status: RequestStatus = 'pending',
+  waitingOn: WaitingOn = 'you'
+) {
   return {
     id: ID,
     userId: 'u1',
@@ -29,6 +34,10 @@ function request(tool: string, status: RequestStatus = 'pending') {
     createdAt: '2026-12-05T10:00:00.000Z',
     expiresAt: '2026-12-06T10:00:00.000Z',
     decidedAt: null,
+    waitingOn,
+    waitingOutside: null,
+    agentName: null,
+    decidedBy: null,
   } satisfies AgentRequest as AgentRequest;
 }
 
@@ -46,19 +55,25 @@ function setup(
     get?: () => Promise<never>;
     finishFails?: number;
     revoked?: boolean;
+    waitingOn?: WaitingOn;
+    /** Each person's place on the request's page, by user id. */
+    seats?: Record<string, Seat>;
   } = {}
 ) {
-  const kept = request(tool, more.status);
+  const kept = request(tool, more.status, more.waitingOn);
+  let confirming: string | null = null;
   const calls = { run: 0, finish: 0, logs: [] as string[] };
   let finishFails = more.finishFails ?? 0;
   const deps: ConfirmDeps = {
     store: {
-      async get(id, userId) {
+      async find(id) {
         if (more.get) return more.get();
-        return id === kept.id && userId === kept.userId ? { ...kept } : null;
+        return id === kept.id ? { ...kept } : null;
       },
-      async claim(id, userId) {
-        if (id !== kept.id || userId !== kept.userId) return false;
+      // As the store's SQL: only the requester, unless it's routed.
+      async claim(id, by) {
+        if (id !== kept.id) return false;
+        if (by !== kept.userId && kept.waitingOn === 'you') return false;
         if (kept.status !== 'pending') return false;
         kept.status = 'running';
         return true;
@@ -78,6 +93,7 @@ function setup(
         if (kept.status === 'pending') kept.status = 'cancelled';
       },
     },
+    seat: async () => (confirming ? (more.seats?.[confirming] ?? null) : null),
     revoked: async () => more.revoked ?? false,
     fresh:
       more.fresh ??
@@ -109,8 +125,10 @@ function setup(
         : null,
     log: (message) => calls.logs.push(message),
   };
-  const confirm = (seen = SEEN, userId = 'u1') =>
-    confirmRequest(deps, { id: ID, userId, seen });
+  const confirm = (seen = SEEN, userId = 'u1') => {
+    confirming = userId;
+    return confirmRequest(deps, { id: ID, userId, seen });
+  };
   return { kept, calls, confirm };
 }
 
@@ -242,4 +260,50 @@ test('a buy hands back the checkout and never keeps it', async () => {
     checkout: 'https://checkout.example/pay',
   });
   assert.deepEqual(kept.outcome, { checkout_started: true });
+});
+
+// #786: a step only the page's owner, or an owner or admin, may take waits
+// on them, whoever's agent asked.
+const OWNER: Seat = { isOwner: true, canSell: true };
+const ADMIN: Seat = { isOwner: false, canSell: true };
+const EDITOR: Seat = { isOwner: false, canSell: false };
+const SEATS = { u1: EDITOR, u2: ADMIN, u9: OWNER };
+
+test('an owner-only request runs on the owner’s Confirm alone', async () => {
+  const admin = setup('accept_seller_terms', {
+    waitingOn: 'owner',
+    seats: SEATS,
+  });
+  // An admin doesn't learn it exists, so has no Confirm.
+  assert.deepEqual(await admin.confirm(SEEN, 'u2'), { kind: 'missing' });
+  // The editor whose agent asked sees it, but it waits on the owner.
+  assert.deepEqual(await admin.confirm(SEEN, 'u1'), { kind: 'not-yours' });
+  assert.equal(admin.calls.run, 0);
+  assert.equal(admin.kept.status, 'pending');
+  assert.deepEqual(await admin.confirm(SEEN, 'u9'), {
+    kind: 'done',
+    checkout: null,
+  });
+  assert.equal(admin.calls.run, 1);
+});
+
+test('an owner-or-admin request runs on an admin’s Confirm', async () => {
+  const { calls, confirm } = setup('put_on_sale', {
+    waitingOn: 'owner_or_admin',
+    seats: { ...SEATS, u3: EDITOR },
+  });
+  assert.deepEqual(await confirm(SEEN, 'u3'), { kind: 'missing' });
+  assert.deepEqual(await confirm(SEEN, 'u1'), { kind: 'not-yours' });
+  assert.deepEqual(await confirm(SEEN, 'u2'), { kind: 'done', checkout: null });
+  assert.equal(calls.run, 1);
+});
+
+test('a disconnected agent ends a routed request for its creator', async () => {
+  const { kept, confirm } = setup('put_on_sale', {
+    waitingOn: 'owner_or_admin',
+    seats: SEATS,
+    revoked: true,
+  });
+  assert.deepEqual(await confirm(SEEN, 'u2'), { kind: 'cancelled' });
+  assert.equal(kept.status, 'cancelled');
 });

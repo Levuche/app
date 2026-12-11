@@ -16,6 +16,8 @@ import { requireUser } from '@/lib/buildbase';
 import { finishPaidClaims } from '@/lib/claims';
 import { pendingClaim } from '@/lib/pending-claim';
 import { hasInvitationsWaiting, listSites } from '@/lib/sites';
+import { WaitingCount } from '@/components/waiting-requests';
+import { countsByPage, waitingRequests } from '@/lib/waiting-requests';
 import { ownVisitHref } from '@/lib/visit-marks';
 
 const badge =
@@ -64,6 +66,15 @@ export default async function Home({
   }
   if (sites.length === 1 && !joining)
     redirect(`/sites/${sites[0].workspaceId}`);
+  // Agents' requests that wait on them, counted on each page's card (#786).
+  const waiting = countsByPage(
+    await waitingRequests(
+      sites.map((site) => ({
+        workspaceId: site.workspaceId,
+        seat: { isOwner: site.isOwner, canSell: site.canSell },
+      }))
+    )
+  );
 
   return (
     <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-5">
@@ -127,6 +138,14 @@ export default async function Home({
                 {site.isOwner ? null : (
                   <p className="text-lv-text-2 text-small m-0">
                     Shared with you
+                  </p>
+                )}
+                {deleted ? null : (
+                  <p className="text-small m-0 empty:hidden">
+                    <WaitingCount
+                      count={waiting.get(site.workspaceId) ?? 0}
+                      href={`${home}#agent-requests`}
+                    />
                   </p>
                 )}
               </div>
