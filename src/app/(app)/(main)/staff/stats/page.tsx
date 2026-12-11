@@ -25,10 +25,10 @@ type Props = {
 };
 
 const card =
-  'bg-lv-card border-lv-border rounded-card p-card flex min-w-0 flex-col gap-3 border-2';
+  'bg-lv-surface border-lv-line rounded-app-lg p-card flex min-w-0 flex-col gap-3 border';
 const n = (value: number) => value.toLocaleString('en');
 const field =
-  'border-lv-field-border bg-lv-bg text-lv-text rounded-tile min-h-11 border-2 px-3 font-[inherit]';
+  'border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md min-h-11 border px-3 font-[inherit]';
 
 function List({
   id,
@@ -47,7 +47,7 @@ function List({
       data-growth-list={id}
       className={card}
     >
-      <h2 id={`growth-${id}`} className="text-lead m-0 font-bold">
+      <h2 id={`growth-${id}`} className="text-app-heading m-0 font-semibold">
         {title}
       </h2>
       {rows.length ? (
@@ -102,9 +102,11 @@ export default async function StaffStatsPage({ searchParams }: Props) {
   );
 
   return (
-    <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
+    <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-title m-0">Growth</h1>
+        <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+          Growth
+        </h1>
         <Link href="/staff" className="text-lv-link font-semibold">
           Reports and pauses
         </Link>
@@ -148,21 +150,23 @@ export default async function StaffStatsPage({ searchParams }: Props) {
           ['activated', 'Activated', stats.activated],
         ].map(([id, label, value]) => (
           <div key={id} data-stat={id} className={card}>
-            <dt className="text-lv-text-2 text-small font-semibold">{label}</dt>
-            <dd className="text-title m-0 font-bold tabular-nums">
+            <dt className="text-lv-text-2 text-app-small font-semibold">
+              {label}
+            </dt>
+            <dd className="text-app-title m-0 font-semibold tabular-nums">
               {n(Number(value))}
             </dd>
           </div>
         ))}
       </dl>
-      <p className="text-lv-text-2 text-small m-0">
+      <p className="text-lv-text-2 text-app-small m-0">
         Activated: first published in the range, with at least{' '}
         {ACTIVATION.views} views and {ACTIVATION.clicks} link click within{' '}
         {ACTIVATION.days} days (docs/FUNNEL.md).
       </p>
 
       <section aria-labelledby="growth-days" className={card}>
-        <h2 id="growth-days" className="text-lead m-0 font-bold">
+        <h2 id="growth-days" className="text-app-heading m-0 font-semibold">
           By day
         </h2>
         <div
@@ -172,7 +176,7 @@ export default async function StaffStatsPage({ searchParams }: Props) {
           aria-label="By day, as a table"
         >
           <table className="w-full border-collapse text-left" data-growth-days>
-            <thead className="text-lv-text-2 text-small">
+            <thead className="text-lv-text-2 text-app-small">
               <tr>
                 <th scope="col" className="py-1 pr-3">
                   Day
@@ -193,7 +197,7 @@ export default async function StaffStatsPage({ searchParams }: Props) {
                 <tr
                   key={day.day}
                   data-day={day.day}
-                  className="border-lv-border border-t"
+                  className="border-lv-line border-t"
                 >
                   <th scope="row" className="py-1 pr-3 font-normal">
                     {day.day}
@@ -219,16 +223,16 @@ export default async function StaffStatsPage({ searchParams }: Props) {
         className={card}
         data-growth-growing
       >
-        <h2 id="growth-growing" className="text-lead m-0 font-bold">
+        <h2 id="growth-growing" className="text-app-heading m-0 font-semibold">
           Growing pages
         </h2>
-        <p className="text-lv-text-2 text-small m-0">
+        <p className="text-lv-text-2 text-app-small m-0">
           Views in the last 7 full days against the 7 before.
         </p>
         {stats.growing.length ? (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left">
-              <thead className="text-lv-text-2 text-small">
+              <thead className="text-lv-text-2 text-app-small">
                 <tr>
                   <th scope="col" className="py-1 pr-3">
                     Page
@@ -252,7 +256,7 @@ export default async function StaffStatsPage({ searchParams }: Props) {
                   <tr
                     key={page.siteId}
                     data-growing={page.handle}
-                    className="border-lv-border border-t"
+                    className="border-lv-line border-t"
                   >
                     <th scope="row" className="py-1 pr-3 font-normal">
                       <a
@@ -310,14 +314,14 @@ export default async function StaffStatsPage({ searchParams }: Props) {
         rows={stats.levucheLinks}
         name={(slot) => slot.replace(/_/g, ' ')}
       />
-      <p className="text-lv-text-2 text-small m-0">
+      <p className="text-lv-text-2 text-app-small m-0">
         Presses counted by ping on the pages. What those visitors do next on
         levuche.com and the app is in Google Analytics, session source
         levuche_page (docs/FUNNEL.md).
       </p>
 
       <section aria-labelledby="growth-rerun" className={card}>
-        <h2 id="growth-rerun" className="text-lead m-0 font-bold">
+        <h2 id="growth-rerun" className="text-app-heading m-0 font-semibold">
           Sum a day again
         </h2>
         <p className="m-0">

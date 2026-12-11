@@ -40,7 +40,7 @@ export default async function ReportedPage({ params }: Props) {
     <div className="flex flex-col">
       <div
         role="note"
-        className="bg-lv-surface-2 text-lv-text px-gutter text-small flex flex-col gap-1 py-3"
+        className="bg-lv-surface-2 text-lv-text px-gutter text-app-small flex flex-col gap-1 py-3"
       >
         <p className="m-0 font-semibold">
           {siteAddress(copy.handle)}
@@ -69,14 +69,16 @@ export default async function ReportedPage({ params }: Props) {
       {policy ? (
         <article
           data-report-policy
-          className="px-gutter py-page mx-auto flex w-full max-w-3xl flex-col gap-3"
+          className="font-app mx-auto flex w-full max-w-3xl flex-col gap-3 p-4 md:p-6"
         >
-          <h1 className="text-title m-0 break-words">{policy.title}</h1>
+          <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold break-words">
+            {policy.title}
+          </h1>
           <p className="text-lv-text-2 m-0">Version {policy.number}</p>
           {policy.description ? (
             <p className="m-0 font-semibold">{policy.description}</p>
           ) : null}
-          <div className="border-lv-border bg-lv-card rounded-tile border-2 p-4 font-mono leading-relaxed break-words whitespace-pre-wrap">
+          <div className="border-lv-line bg-lv-surface rounded-app-md border p-4 font-mono leading-relaxed break-words whitespace-pre-wrap">
             {policy.body || 'No text.'}
           </div>
         </article>
