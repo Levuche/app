@@ -101,9 +101,9 @@ export function ExampleIdeas({
     <section
       aria-labelledby="example-ideas"
       data-example-ideas
-      className="bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3 border-2"
+      className="font-app bg-lv-surface border-lv-line rounded-app-lg flex flex-col gap-3 border p-4"
     >
-      <h2 id="example-ideas" className="text-lead m-0 font-semibold">
+      <h2 id="example-ideas" className="text-app-heading m-0">
         Ideas for your page
       </h2>
       <p className="text-lv-text-2 m-0">
@@ -122,7 +122,7 @@ export function ExampleIdeas({
             <button
               type="button"
               aria-haspopup="dialog"
-              className="text-lv-text group-hover:text-lv-link text-small cursor-pointer border-0 bg-transparent p-0 font-[inherit] font-semibold after:absolute after:inset-0"
+              className="text-lv-text group-hover:text-lv-link text-app-small cursor-pointer border-0 bg-transparent p-0 font-[inherit] font-semibold after:absolute after:inset-0"
               onClick={() => show(example)}
             >
               {example.name}
@@ -152,7 +152,7 @@ export function ExampleIdeas({
             <div className="flex justify-center">
               <ExampleThumb example={open} width={220} height={380} />
             </div>
-            <p className="text-lv-text-2 text-small m-0">
+            <p className="text-lv-text-2 text-app-small m-0">
               {open.blocks.map((block) => blockName(block.type)).join(', ')}.
             </p>
             {done && 'how' in done ? (
@@ -199,7 +199,7 @@ export function ExampleIdeas({
                   {WAYS.map((one) => (
                     <label
                       key={one.how}
-                      className="border-lv-border has-checked:border-lv-primary has-checked:bg-lv-surface-2 rounded-card flex cursor-pointer items-start gap-3 border-2 p-3"
+                      className="border-lv-line has-checked:border-lv-primary has-checked:bg-lv-brand-soft rounded-app-md flex cursor-pointer items-start gap-3 border p-3"
                     >
                       <input
                         type="radio"
@@ -211,14 +211,14 @@ export function ExampleIdeas({
                       />
                       <span className="flex flex-col gap-0.5">
                         <span className="font-semibold">{one.label}</span>
-                        <span className="text-lv-text-2 text-small">
+                        <span className="text-lv-text-2 text-app-small">
                           {one.detail(sections, open.blocks.length)}
                         </span>
                       </span>
                     </label>
                   ))}
                 </fieldset>
-                <p className="text-lv-text-2 text-small m-0">
+                <p className="text-lv-text-2 text-app-small m-0">
                   {how === 'look'
                     ? 'Nothing goes live until you publish.'
                     : 'Its words, links and pictures are made up, to show the page. Change them to your own before you publish: nothing goes live until you do.'}

@@ -1,3 +1,4 @@
+import { bannerToneClasses, fieldBox } from '@/lib/app-ui';
 import { buttonClasses } from '@/lib/button';
 import { MAX_NOTE, REPORT_REASONS, type ReportReason } from '@/lib/moderation';
 import { askToLookAgain } from './actions';
@@ -30,9 +31,9 @@ export function PausedNotice({
     <section
       aria-labelledby="paused"
       data-paused-notice
-      className="bg-lv-surface-2 rounded-card p-card flex flex-col gap-3"
+      className={`font-app rounded-app-lg flex flex-col gap-3 p-4 ${bannerToneClasses.warn}`}
     >
-      <h2 id="paused" className="text-lead m-0 font-bold">
+      <h2 id="paused" className="text-app-heading m-0">
         The Levuche team paused your page
       </h2>
       <p className="m-0">
@@ -64,7 +65,7 @@ export function PausedNotice({
             required
             rows={3}
             maxLength={MAX_NOTE}
-            className="border-lv-field-border bg-lv-bg text-lv-text rounded-tile border-2 p-3 font-[inherit]"
+            className={`${fieldBox} py-2`}
           />
           <button
             type="submit"
