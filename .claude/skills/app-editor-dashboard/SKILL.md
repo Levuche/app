@@ -226,9 +226,19 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   `.saas-os-ui` with `:where()`. If something in a Buildbase dialog sits
   oddly, compare its computed style for a property the SDK's stylesheet
   never sets before blaming the SDK.
-- **Eight numbered fixes** under the theme in `globals.css` patch the
+- **Nine numbered fixes** under the theme in `globals.css` patch the
   dialogs' own layout (members row, add-ons gap and line breaks, agents
-  header, one dialog height, the switcher row at 320 px). They hang on
+  header, one dialog height, the switcher row at 320 px). Fix 9 (app#817)
+  hides selling parts Levuche doesn't offer: co-seller invitations and an
+  item's co-sellers (`data-testid` `bb-co-seller-invitations`,
+  `bb-item-co-sellers`) and the 6th and 7th Your sales tiles (running
+  subscriptions, monthly recurring). Drop each part when Levuche offers it
+  (memberships, #346). Buildbase's own words that say "This app" are
+  replaced in `ui.messages` in `buildbase-provider.tsx` (`selling.tax`).
+  Two things stay Buildbase's: its Orders and refunds list
+  (`SellerSales`) lists open checkouts too, with no prop to filter them
+  (app#819), and formats dates in plain `en` (US order) whatever locale is
+  asked for (app#818). They hang on
   SDK 1.9's class names: after any `@buildbase/sdk` bump open every
   settings tab, Switch workspace and Add-ons, on a phone and a computer,
   light and dark, and drop a rule Buildbase has fixed. The stand-in

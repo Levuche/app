@@ -7,6 +7,7 @@ import {
   customLinks,
   detailsKindOf,
   formLinks,
+  hasCheckoutPolicies,
   isLegalHref,
   isLegalKind,
   type LegalLinks,
@@ -400,5 +401,21 @@ test('policies count each kind once, as the footer shows them once published', (
       safe
     ),
     1
+  );
+});
+
+test('a page takes orders only with both a Terms and a Refund policy (app#815)', () => {
+  const terms = 'https://sam.example/terms';
+  const refund = 'https://sam.example/refund';
+  assert.equal(hasCheckoutPolicies({ terms, refund }, [], safe), true);
+  assert.equal(hasCheckoutPolicies({ terms }, ['refund'], safe), true);
+  assert.equal(hasCheckoutPolicies({}, ['terms', 'refund'], safe), true);
+  // A Privacy policy alone, or one of the two, isn't enough.
+  assert.equal(hasCheckoutPolicies({}, ['privacy'], safe), false);
+  assert.equal(hasCheckoutPolicies({ terms }, [], safe), false);
+  // A link that isn't https doesn't count.
+  assert.equal(
+    hasCheckoutPolicies({ terms, refund: 'http://sam.example/r' }, [], safe),
+    false
   );
 });

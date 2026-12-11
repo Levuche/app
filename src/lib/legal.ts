@@ -181,6 +181,23 @@ export const legalLinks = (value: unknown, isSafe: HrefCheck) =>
 export const checkoutLinks = (value: unknown, isSafe: HrefCheck) =>
   pick(value, isSafe, ['terms', 'refund']);
 
+/**
+ * True when a page that sells has both a Terms and a Refund policy, each
+ * written (one of `written`, the policy kinds the page version shows) or
+ * linked. The buy page says the buyer agrees to both, so without them it
+ * takes no orders (app#815). The publish check asks the same (gates.ts).
+ */
+export function hasCheckoutPolicies(
+  legal: unknown,
+  written: readonly string[],
+  isSafe: HrefCheck
+): boolean {
+  const linked = new Set(checkoutLinks(legal, isSafe).map((one) => one.kind));
+  return (['terms', 'refund'] as const).every(
+    (kind) => linked.has(kind) || written.includes(kind)
+  );
+}
+
 /** The Privacy policy, for beside a form or a newsletter sign-up. */
 export const formLinks = (value: unknown, isSafe: HrefCheck) =>
   pick(value, isSafe, ['privacy']);

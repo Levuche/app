@@ -65,12 +65,15 @@ async function onSale(
       sell: { itemId: item._id, variantId, priceId },
     },
   });
-  // How buyers reach the seller, as Settings > Selling saves it.
+  // How buyers reach the seller, as Settings > Selling saves it, and the
+  // Terms and Refund policy a page that sells needs (app#815).
   const contact = JSON.stringify({
     contact: {
       email: 'seller@example.com',
       address: '1 Test Street, Testville',
     },
+    terms: 'https://seller.example/terms',
+    refund: 'https://seller.example/refund',
   });
   d1(
     `INSERT INTO versions (site_id, number, snapshot, published_by)

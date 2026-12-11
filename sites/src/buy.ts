@@ -10,6 +10,8 @@
 // limits count each buyer, not this Worker.
 import type { D1Database } from '@cloudflare/workers-types';
 import type { SiteSnapshot } from '../../src/lib/db.ts';
+import { hasCheckoutPolicies } from '../../src/lib/legal.ts';
+import type { ShownPolicy } from '../../src/lib/policy-pins.ts';
 import type { SaleCard } from '../../src/lib/selling/current.ts';
 import type { LiveItem } from '../../src/lib/selling/gates.ts';
 import {
@@ -302,6 +304,7 @@ export async function serveBuy({
   siteId,
   version,
   snapshot,
+  policies,
   blockId,
 }: {
   request: Request;
@@ -311,6 +314,8 @@ export async function serveBuy({
   siteId: string;
   version: number;
   snapshot: SiteSnapshot;
+  /** The written policies this page version shows (#10). */
+  policies: readonly ShownPolicy[];
   blockId: string;
 }): Promise<BuyAnswer> {
   const post = request.method === 'POST';
@@ -393,6 +398,17 @@ export async function serveBuy({
   }
   const state = buyState({ open, sale, section, item: read?.live ?? null });
   if (state !== 'open') return page(state, read);
+  // The buyer is told they agree to the seller's Terms and Refund policy,
+  // so a page without both takes no orders (app#815). A pasted link was
+  // checked as safe when it was saved; isLegalHref still checks it's https.
+  if (
+    !hasCheckoutPolicies(
+      snapshot.legal,
+      policies.map((one) => one.kind),
+      () => true
+    )
+  )
+    return page('not-taking-orders', read);
   if (read!.buy.soldOut) return page('sold-out', read);
   // Where the buyer is: Levuche's own list first (no EU or UK buyers at
   // launch, and none whose country isn't known), then the item's own.

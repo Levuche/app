@@ -1053,6 +1053,7 @@ export async function serve(
       siteId: live.siteId,
       version,
       snapshot,
+      policies,
       blockId: buyId,
     });
     const buyHeaders = (type: string, extra: Record<string, string> = {}) => {
