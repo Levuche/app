@@ -173,3 +173,7 @@ export const buttonBase = [
   'font-app inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 border whitespace-nowrap no-underline transition-[background-color,border-color,color,transform] duration-(--lv-duration-fast) ease-app-out select-none active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-45 aria-busy:cursor-progress motion-reduce:transition-none motion-reduce:active:scale-100',
   'focus-visible:outline-lv-focus focus-visible:outline-2 focus-visible:outline-offset-2',
 ];
+
+/** The box of a text field (app#840), for a field drawn outside field.tsx. */
+export const fieldBox =
+  'font-app bg-lv-surface text-lv-text border-lv-line-strong placeholder:text-lv-text-3 hover:border-lv-text-2 focus:border-lv-focus focus:ring-lv-focus aria-invalid:border-lv-danger aria-invalid:ring-lv-danger read-only:bg-lv-surface-2 read-only:border-lv-line disabled:bg-lv-surface-2 disabled:text-lv-text-3 disabled:border-lv-line w-full rounded-app-md border px-3 text-base transition-[border-color,box-shadow] duration-(--lv-duration-fast) outline-none focus:ring-1 aria-invalid:ring-1 disabled:cursor-not-allowed motion-reduce:transition-none pointer-fine:text-app-body';

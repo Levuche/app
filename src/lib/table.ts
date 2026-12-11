@@ -64,8 +64,15 @@ export interface TablePage<T> {
   to: number;
 }
 
+/** Rows a page of the shared table shows unless a screen sets its own. */
+export const TABLE_PER_PAGE = 25;
+
 /** One page of rows; a page past the end shows the last one. */
-export function pageOf<T>(rows: T[], page: number, per = 20): TablePage<T> {
+export function pageOf<T>(
+  rows: T[],
+  page: number,
+  per = TABLE_PER_PAGE
+): TablePage<T> {
   const total = rows.length;
   const pages = Math.max(1, Math.ceil(total / per));
   const at = Math.min(Math.max(1, page), pages);
@@ -99,4 +106,34 @@ export function tableHref(
   if (next.page > 1) params.set('page', String(next.page));
   const search = params.toString();
   return search ? `${base}?${search}` : base;
+}
+
+/**
+ * A date in a table cell (app#843): "Today, 14:02", then the weekday and
+ * time within the last six days ("Mon, 9:40"), then the day and month
+ * ("3 Dec"), with the year once it isn't this year ("3 Dec 2025"). In
+ * `timeZone` when given, so the server writes what the reader sees.
+ */
+export function tableWhen(when: Date, now: Date, timeZone?: string): string {
+  const part = (date: Date, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat('en-GB', { timeZone, ...options }).format(date);
+  const day = (date: Date) =>
+    part(date, { year: 'numeric', month: '2-digit', day: '2-digit' })
+      .split('/')
+      .reverse()
+      .join('-');
+  const time = part(when, { hour: 'numeric', minute: '2-digit' });
+  const days = Math.round(
+    (Date.parse(day(now)) - Date.parse(day(when))) / 86_400_000
+  );
+  if (days === 0) return `Today, ${time}`;
+  if (days > 0 && days < 7)
+    return `${part(when, { weekday: 'short' })}, ${time}`;
+  const sameYear =
+    part(when, { year: 'numeric' }) === part(now, { year: 'numeric' });
+  return part(when, {
+    day: 'numeric',
+    month: 'short',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  });
 }
