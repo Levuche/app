@@ -28,9 +28,11 @@ export default async function AgentsPage() {
   ]);
 
   return (
-    <main className="px-gutter max-w-form py-page mx-auto flex w-full flex-1 flex-col gap-8">
+    <main className="font-app max-w-form mx-auto flex w-full flex-1 flex-col gap-8 p-4 md:p-6">
       <div className="flex flex-col gap-2">
-        <h1 className="text-title m-0">AI agents</h1>
+        <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+          AI agents
+        </h1>
         <p className="text-lv-text-2 m-0">
           An agent you connect, like Claude or ChatGPT, can build your page’s
           draft whenever you ask. Choose here what it may do beyond the draft
@@ -40,7 +42,7 @@ export default async function AgentsPage() {
       </div>
 
       <section aria-labelledby="agents-may" className="flex flex-col gap-3">
-        <h2 id="agents-may" className="text-lead m-0 font-bold">
+        <h2 id="agents-may" className="text-app-heading m-0 font-semibold">
           What agents may do
         </h2>
         <p className="text-lv-text-2 m-0">
@@ -60,7 +62,7 @@ export default async function AgentsPage() {
       </section>
 
       <section aria-labelledby="agents-recent" className="flex flex-col gap-3">
-        <h2 id="agents-recent" className="text-lead m-0 font-bold">
+        <h2 id="agents-recent" className="text-app-heading m-0 font-semibold">
           What agents asked for
         </h2>
         {recent.length === 0 ? (
@@ -71,13 +73,13 @@ export default async function AgentsPage() {
         ) : (
           <ul
             data-agent-requests
-            className="border-lv-border m-0 flex list-none flex-col border-t-2 p-0"
+            className="border-lv-line m-0 flex list-none flex-col border-t p-0"
           >
             {recent.map((request) => (
               <li
                 key={request.id}
                 data-status={request.status}
-                className="border-lv-border flex flex-col gap-1 border-b-2 py-3"
+                className="border-lv-line flex flex-col gap-1 border-b py-3"
               >
                 <Link
                   href={`/agents/requests/${request.id}`}
@@ -85,7 +87,7 @@ export default async function AgentsPage() {
                 >
                   {request.summary}
                 </Link>
-                <span className="text-lv-text-2 text-small">
+                <span className="text-lv-text-2 text-app-small">
                   {GROUP_TEXT[request.group].name} ·{' '}
                   {STATUS_TEXT[request.status]} · {policyDay(request.createdAt)}
                 </span>
