@@ -2313,7 +2313,7 @@ async function sellingSite(handle: string) {
 
 /** Buildbase as the buy page asks it: what it answers, and every call. */
 function standInBuildbase() {
-  const calls: { path: string; body: unknown }[] = [];
+  const calls: { path: string; body: unknown; auth: string | null }[] = [];
   const now = {
     amount: 1200,
     stock: 5 as number | null,
@@ -2330,7 +2330,8 @@ function standInBuildbase() {
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     const body = init?.body ? JSON.parse(String(init.body)) : null;
-    calls.push({ path: url.pathname, body });
+    const auth = new Headers(init?.headers).get('Authorization');
+    calls.push({ path: url.pathname, body, auth });
     const json = (status: number, value: unknown) =>
       new Response(JSON.stringify(value), {
         status,
@@ -2362,7 +2363,9 @@ function standInBuildbase() {
           },
         ],
       });
-    if (url.pathname === `/api/v1/guest/org1/items/${ITEM_ID}/checkout`) {
+    if (
+      url.pathname === `/api/v1/server/commerce/guest/items/${ITEM_ID}/checkout`
+    ) {
       const answer = now.checkout();
       return json(answer.status, answer.body);
     }
@@ -2412,7 +2415,8 @@ const press = (
   address: string,
   fields: Record<string, string>,
   origin = new URL(address).origin,
-  country = 'US'
+  country = 'US',
+  ip: string | null = '203.0.113.9'
 ) =>
   serve(
     buyer(
@@ -2422,6 +2426,7 @@ const press = (
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
           Origin: origin,
+          ...(ip ? { 'CF-Connecting-IP': ip } : {}),
         },
         body: new URLSearchParams(fields).toString(),
       },
@@ -2515,7 +2520,24 @@ test('the press starts a checkout at the confirmed price only (#190)', async () 
       name: 'Asha',
       email: 'asha@example.com',
       buyerCountry: 'US',
+      // The buyer's own address and country, for Buildbase's per-buyer
+      // guest limits (#350), on the server route with the org key.
+      buyerIp: '203.0.113.9',
+      buyerIpCountry: 'US',
     });
+    assert.equal(bb.checkouts()[0].auth, 'Bearer org1:secret');
+
+    // With no buyer address, nothing starts: never the Worker's own.
+    const nowhere = await press(
+      at,
+      { name: 'A', email: 'a@example.com' },
+      undefined,
+      'US',
+      null
+    );
+    assert.equal(nowhere.status, 503);
+    assert.equal((await buyView(nowhere)).state, 'busy');
+    assert.equal(bb.checkouts().length, 1);
 
     // A press from another site starts nothing.
     const other = await press(
@@ -2581,6 +2603,77 @@ test('the press starts a checkout at the confirmed price only (#190)', async () 
       'not-taking-orders'
     );
   } finally {
+    bb.restore();
+    await killSwitch(false);
+  }
+});
+
+test('each buyer is limited on their own, ours before Buildbase’s (#350)', async () => {
+  const { blockId } = await sellingSite('buyeach');
+  const bb = standInBuildbase();
+  await killSwitch(true);
+  const logged: string[] = [];
+  const error = console.error;
+  console.error = (...args: unknown[]) => void logged.push(args.join(' '));
+  try {
+    const at = `https://buyeach.levuche.page/buy/${blockId}`;
+    // Our own limit (BUY_LIMITER) refuses one address: busy, and Buildbase
+    // is never asked for it, while another address still reaches checkout.
+    const keys: string[] = [];
+    const limited = {
+      ...buyEnv(),
+      BUY_LIMITER: {
+        limit: async ({ key }: { key: string }) => {
+          keys.push(key);
+          return { success: !key.endsWith(':198.51.100.1') };
+        },
+      },
+    };
+    const pressAs = (ip: string) =>
+      serve(
+        buyer(at, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            Origin: new URL(at).origin,
+            'CF-Connecting-IP': ip,
+          },
+          body: new URLSearchParams({
+            name: 'A',
+            email: 'a@example.com',
+          }).toString(),
+        }),
+        limited,
+        renderer
+      );
+    const first = await pressAs('198.51.100.1');
+    assert.equal(first.status, 429);
+    assert.equal((await buyView(first)).state, 'busy');
+    assert.equal(bb.checkouts().length, 0);
+    const second = await pressAs('198.51.100.2');
+    assert.equal(second.status, 303);
+    assert.equal(
+      (bb.checkouts()[0].body as { buyerIp?: string }).buyerIp,
+      '198.51.100.2'
+    );
+    assert.ok(keys.every((key) => /:198\.51\.100\.[12]$/.test(key)));
+
+    // Buildbase's own limit, for this buyer's address only: busy.
+    bb.now.checkout = () => ({
+      status: 429,
+      body: { code: 'GUEST_CHECKOUT_LIMITED', limit: 'address-minute' },
+    });
+    const third = await pressAs('198.51.100.3');
+    assert.equal(third.status, 429);
+    const shown = await third.text();
+    assert.match(shown, /"state":"busy"/);
+    // The org key and the buyer's address never show or reach a log line.
+    for (const text of [shown, ...logged]) {
+      assert.doesNotMatch(text, /secret/);
+      assert.doesNotMatch(text, /198\.51\.100/);
+    }
+  } finally {
+    console.error = error;
     bb.restore();
     await killSwitch(false);
   }

@@ -317,7 +317,10 @@ Form answers (C7) are emailed to a page's owner and admins by the sites Worker, 
 it needs the same key as its own secret, with a role that may also read
 `users` (without it the members come back with no emails, and no answer is
 emailed, with no error in the log). Production's key uses the API role
-`sites-mailer`: read `workspaces`, read `users`, create `emails_api_sends`. Left unset, answers are still kept, shown under
+`sites-mailer`: read `workspaces`, read `users`, create `emails_api_sends`.
+Once selling is on, the same role must also **create** `marketplace_orders`,
+since `/buy` starts guest checkouts on Buildbase's server route with this key
+(#350, [SITES.md](SITES.md#buying)); give the dev key's role the same. Left unset, answers are still kept, shown under
 **Answers** and posted to each form's webhook, but not emailed. Run these in
 `sites/`; the Worker's `FORM_LIMITER` binding is in `sites/wrangler.jsonc`:
 
