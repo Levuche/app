@@ -37,6 +37,13 @@ export type LegalLinks = Partial<Record<LegalKind, string>> & {
    * readLegal leaves it out, and withLegalLink keeps it as saved.
    */
   footer?: Record<string, unknown>;
+  /**
+   * How buyers reach the seller: the email and the address they see.
+   * Read and written with src/lib/seller-contact.ts (readSellerContact,
+   * withSellerContact); readLegal leaves it out, and every other save
+   * keeps it as saved.
+   */
+  contact?: Record<string, unknown>;
 };
 
 /** The most links to other pages a site keeps. */

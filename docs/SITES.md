@@ -358,6 +358,15 @@ starts no checkout. Pressing Continue to payment sends the buyer's name and
 email to Buildbase's guest checkout and on to its payment page; the
 buyer's details are never kept or logged by levuche.page.
 
+No page sells to a buyer in the EU or the UK, or to one whose country
+Cloudflare can't tell: the buy page says it isn't sold there and starts no
+checkout. The list is `BLOCKED_BUYER_COUNTRIES` in
+`src/lib/selling/buyer-countries.ts`; add a country code there to keep out
+another country. The buy page and the order page show the seller's name
+and the contact details the creator set in Settings > Selling: the email
+buyers write to, with a Write to link, and an address if they gave one. A
+selling page can't publish without that email.
+
 The Worker needs, per deploy:
 
 - `SELLING` set to `on`, and the kill switch and the page's pilot flag on

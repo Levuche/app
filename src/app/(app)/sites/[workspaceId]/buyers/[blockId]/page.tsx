@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BuyerPreview } from '@/components/buyer-preview';
+import { readSellerContact } from '@/lib/seller-contact';
 import { SiteTabs } from '@/components/site-tabs';
 import { formatPrice } from '@/lib/billing';
 import { currentSessionId } from '@/lib/buildbase';
@@ -112,6 +113,7 @@ export default async function BuyersPage({ params }: Props) {
               }}
               buyAmount={buyAmount(card.ok.shown.card)}
               seller={previewSeller(item?.sellerName ?? null, pageName)}
+              contact={readSellerContact(draft.legal)}
               refundText={item?.refundPolicy ?? ''}
               policies={previewPolicyHrefs(
                 draft.legal,

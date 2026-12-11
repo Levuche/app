@@ -2404,20 +2404,29 @@ const buyView = async (response: Response) => {
   };
 };
 
+/** A buyer's visit to a buy page, from the US unless `country` says. */
+const buyer = (address: string, init: RequestInit = {}, country = 'US') =>
+  visitor(address, init, country);
+
 const press = (
   address: string,
   fields: Record<string, string>,
-  origin = new URL(address).origin
+  origin = new URL(address).origin,
+  country = 'US'
 ) =>
   serve(
-    new Request(address, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        Origin: origin,
+    buyer(
+      address,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Origin: origin,
+        },
+        body: new URLSearchParams(fields).toString(),
       },
-      body: new URLSearchParams(fields).toString(),
-    }),
+      country
+    ),
     buyEnv(),
     renderer
   );
@@ -2428,7 +2437,7 @@ test('a published section on sale has a buy page, never kept (#190)', async () =
   await killSwitch(true);
   try {
     const at = `https://buysam.levuche.page/buy/${blockId}`;
-    const response = await serve(new Request(at), buyEnv(), renderer);
+    const response = await serve(buyer(at), buyEnv(), renderer);
     assert.equal(response.status, 200);
     const view = await buyView(response);
     assert.equal(view.state, 'open');
@@ -2505,6 +2514,7 @@ test('the press starts a checkout at the confirmed price only (#190)', async () 
       cancelUrl: at,
       name: 'Asha',
       email: 'asha@example.com',
+      buyerCountry: 'US',
     });
 
     // A press from another site starts nothing.
@@ -2523,7 +2533,7 @@ test('the press starts a checkout at the confirmed price only (#190)', async () 
 
     // The price changed at Buildbase: not on sale, and no checkout starts.
     bb.now.amount = 1500;
-    const moved = await serve(new Request(at), buyEnv(), renderer);
+    const moved = await serve(buyer(at), buyEnv(), renderer);
     assert.equal((await buyView(moved)).state, 'not-on-sale');
     const pressed = await press(at, { name: 'A', email: 'a@example.com' });
     assert.equal((await buyView(pressed)).state, 'not-on-sale');
@@ -2533,7 +2543,7 @@ test('the press starts a checkout at the confirmed price only (#190)', async () 
     // Sold out.
     bb.now.stock = 0;
     assert.equal(
-      (await buyView(await serve(new Request(at), buyEnv(), renderer))).state,
+      (await buyView(await serve(buyer(at), buyEnv(), renderer))).state,
       'sold-out'
     );
     bb.now.stock = null;
@@ -2576,6 +2586,56 @@ test('the press starts a checkout at the confirmed price only (#190)', async () 
   }
 });
 
+test('buyers in the EU, the UK or nowhere known can’t buy from any page', async () => {
+  const { blockId } = await sellingSite('buywhere');
+  const bb = standInBuildbase();
+  await killSwitch(true);
+  try {
+    const at = `https://buywhere.levuche.page/buy/${blockId}`;
+    // The item names no countries of its own: Levuche's list still holds.
+    for (const country of ['GB', 'DE', 'FR', 'IE', 'NL', 'XX', 'T1', '']) {
+      const view = await buyView(
+        await serve(buyer(at, {}, country), buyEnv(), renderer)
+      );
+      assert.equal(view.state, 'not-sold-here', country);
+      const pressed = await press(
+        at,
+        { name: 'A', email: 'a@example.com' },
+        undefined,
+        country
+      );
+      assert.equal((await buyView(pressed)).state, 'not-sold-here', country);
+    }
+    // No country at all, as a request with no cf has.
+    assert.equal(
+      (await buyView(await serve(new Request(at), buyEnv(), renderer))).state,
+      'not-sold-here'
+    );
+    assert.equal(bb.checkouts().length, 0);
+    // Elsewhere, it sells, and Buildbase is told where the buyer is.
+    for (const country of ['US', 'CA', 'NO', 'CH']) {
+      const view = await buyView(
+        await serve(buyer(at, {}, country), buyEnv(), renderer)
+      );
+      assert.equal(view.state, 'open', country);
+    }
+    const sent = await press(
+      at,
+      { name: 'A', email: 'a@example.com' },
+      undefined,
+      'CA'
+    );
+    assert.equal(sent.status, 303);
+    assert.equal(
+      (bb.checkouts()[0].body as { buyerCountry?: string }).buyerCountry,
+      'CA'
+    );
+  } finally {
+    bb.restore();
+    await killSwitch(false);
+  }
+});
+
 test('with selling switched off, the buy page asks Buildbase nothing (#190)', async () => {
   const { blockId } = await sellingSite('buyoff');
   const bb = standInBuildbase();
@@ -2583,7 +2643,7 @@ test('with selling switched off, the buy page asks Buildbase nothing (#190)', as
     const at = `https://buyoff.levuche.page/buy/${blockId}`;
     // The kill switch is off.
     assert.equal(
-      (await buyView(await serve(new Request(at), buyEnv(), renderer))).state,
+      (await buyView(await serve(buyer(at), buyEnv(), renderer))).state,
       'not-taking-orders'
     );
     const pressed = await press(at, { name: 'A', email: 'a@example.com' });
@@ -2592,7 +2652,7 @@ test('with selling switched off, the buy page asks Buildbase nothing (#190)', as
     await killSwitch(true);
     const noHosts = { ...buyEnv(), CHECKOUT_HOSTS: '' };
     assert.equal(
-      (await buyView(await serve(new Request(at), noHosts, renderer))).state,
+      (await buyView(await serve(buyer(at), noHosts, renderer))).state,
       'not-taking-orders'
     );
     assert.equal(bb.calls.length, 0);

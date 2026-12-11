@@ -180,13 +180,14 @@ test('a page that sells lists what needs a fix, each with one fix, and the serve
   ).toEqual(expect.arrayContaining(['item', 'seller']));
 
   // What's listed: out of the selling pilot, no seller yet, the Seller
-  // terms, the section's sale card and the policies. Page-wide lines
+  // terms, the section's sale card, the policies and the contact buyers
+  // write to. Page-wide lines
   // first, in the gate table's order.
   await expect(
     page.getByRole('heading', { name: 'Needs a fix', level: 2 })
   ).toBeVisible();
   const gates = page.locator('[data-selling-gate]');
-  await expect(gates).toHaveCount(5);
+  await expect(gates).toHaveCount(6);
   expect(
     await gates.evaluateAll((lines) =>
       lines.map((line) => line.getAttribute('data-selling-gate'))
@@ -197,6 +198,7 @@ test('a page that sells lists what needs a fix, each with one fix, and the serve
     'terms-stale',
     'section-unconfirmed',
     'policies-missing',
+    'seller-contact-missing',
   ]);
   for (const line of await gates.all())
     await expect(line.locator('a, button')).toHaveCount(1);
@@ -225,7 +227,7 @@ test('a page that sells lists what needs a fix, each with one fix, and the serve
   await page.goto(`${APP}/sites/${id}/edit`);
   await page.locator('[data-open-publish]').click();
   const sheet = page.getByRole('dialog', { name: 'Publish your page' });
-  await expect(sheet.locator('[data-selling-gate]')).toHaveCount(5);
+  await expect(sheet.locator('[data-selling-gate]')).toHaveCount(6);
   await expect(
     sheet.getByRole('button', { name: 'Publish', exact: true })
   ).toHaveCount(0);

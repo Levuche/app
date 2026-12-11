@@ -65,10 +65,22 @@ async function onSale(
       sell: { itemId: item._id, variantId, priceId },
     },
   });
+  // How buyers reach the seller, as Settings > Selling saves it.
+  const contact = JSON.stringify({
+    contact: {
+      email: 'seller@example.com',
+      address: '1 Test Street, Testville',
+    },
+  });
   d1(
     `INSERT INTO versions (site_id, number, snapshot, published_by)
        SELECT site_id, 2,
-         json_insert(snapshot, '$.pages[0].blocks[#]', json('${block}')),
+         json_set(
+           json_insert(snapshot, '$.pages[0].blocks[#]', json('${block}')),
+           '$.legal',
+           json_patch(coalesce(json_extract(snapshot, '$.legal'), '{}'),
+             json('${contact}'))
+         ),
          'e2e'
        FROM versions WHERE site_id = ${site} AND number = 1;
      INSERT INTO sale_confirmations (id, site_id, block_id, item_id,
@@ -118,6 +130,17 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   const main = page.locator('main');
   await expect(main).toContainText('$12');
   await expect(main).toContainText('Test seller');
+  // The seller's contact, above the small print: a plain mailto: link.
+  const contact = main.locator('[data-seller-contact="checkout"]');
+  await expect(contact).toContainText(
+    'Questions? Write to Test seller at seller@example.com.'
+  );
+  await expect(contact).toContainText(
+    'Test seller’s address: 1 Test Street, Testville'
+  );
+  await expect(
+    contact.getByRole('link', { name: 'seller@example.com' })
+  ).toHaveAttribute('href', 'mailto:seller@example.com');
   await expectNoA11yViolations(page);
 
   // Pressed, it goes on to the checkout page at the confirmed price, and
@@ -138,6 +161,15 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   );
   await expect(main).toContainText('Thanks, it’s yours');
   await expect(main).toContainText('Test seller');
+  // A way to write to the seller, with the order number as the subject.
+  const writeTo = main.getByRole('link', { name: 'Write to Test seller' });
+  await expect(writeTo).toHaveAttribute(
+    'href',
+    /^mailto:seller@example\.com\?subject=Order%20[A-Z0-9]{8}$/
+  );
+  await expect(main.locator('[data-seller-contact="order"]')).toContainText(
+    'Email: seller@example.com'
+  );
   await expect(main).toContainText('$12');
   const download = page.getByRole('link', {
     name: 'Download test-wallpapers.zip',

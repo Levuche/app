@@ -1,0 +1,67 @@
+/*
+ * Where Levuche's pages don't sell yet: buyers in these countries can't buy
+ * from any creator's page, whatever the product's own country list says.
+ * The owner decided to keep EU and UK buyers out at launch (2026-12-10),
+ * until Levuche is set up for VAT there. To keep another country out, add
+ * its two-letter code (ISO 3166-1 alpha-2, as Cloudflare's `cf.country`
+ * gives it) to BLOCKED_BUYER_COUNTRIES; nothing else changes.
+ *
+ * The country is where the buyer's connection comes from, so this is the
+ * first check, not the only one: a buyer on a VPN reads as elsewhere.
+ * Plain data with no imports, for the sites Worker and node's tests.
+ */
+
+/** The 27 countries of the European Union. */
+const EU = [
+  'AT',
+  'BE',
+  'BG',
+  'CY',
+  'CZ',
+  'DE',
+  'DK',
+  'EE',
+  'ES',
+  'FI',
+  'FR',
+  'GR',
+  'HR',
+  'HU',
+  'IE',
+  'IT',
+  'LT',
+  'LU',
+  'LV',
+  'MT',
+  'NL',
+  'PL',
+  'PT',
+  'RO',
+  'SE',
+  'SI',
+  'SK',
+] as const;
+
+/** Buyers here can't buy from any Levuche page (the EU and the UK). */
+export const BLOCKED_BUYER_COUNTRIES: ReadonlySet<string> = new Set([
+  ...EU,
+  'GB',
+]);
+
+/**
+ * The buyer's country from Cloudflare's `cf.country`, or null when it
+ * isn't known: missing, "XX" (Cloudflare couldn't tell) or "T1" (Tor).
+ */
+export function buyerCountryOf(country: unknown): string | null {
+  if (typeof country !== 'string') return null;
+  const code = country.toUpperCase();
+  return /^[A-Z]{2}$/.test(code) && code !== 'XX' ? code : null;
+}
+
+/**
+ * Whether a buyer may buy from a Levuche page at all: not from a blocked
+ * country, and not from one that isn't known, since that could be one.
+ */
+export function buyerAllowed(country: string | null): country is string {
+  return country !== null && !BLOCKED_BUYER_COUNTRIES.has(country);
+}

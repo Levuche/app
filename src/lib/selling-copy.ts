@@ -97,6 +97,7 @@ export const SELLING_GATES = [
   'product-gone',
   'product-empty',
   'policies-missing',
+  'seller-contact-missing',
   'sell-kind',
   'pack-missing',
 ] as const;
@@ -191,6 +192,11 @@ const NEEDS_A_FIX: Readonly<
     line: () =>
       'Your page sells, so it needs your Terms, Refund policy and Privacy policy.',
     fix: () => 'Write them',
+  },
+  'seller-contact-missing': {
+    line: () =>
+      'Your page sells, so buyers need an email they can write to you at.',
+    fix: () => 'Add your contact details',
   },
   'sell-kind': {
     line: (section) => `${section}: it can only sell a product from this page.`,
@@ -367,6 +373,24 @@ export const CREATOR_SELLING_WORDS = {
     products: 'Products',
     askAdmin: 'Ask an admin of this page about payments, payouts and refunds.',
     files: 'Files buyers download',
+    contact: 'Contact details buyers see',
+  },
+
+  /**
+   * How buyers reach the seller (Settings > Selling): shown at checkout
+   * and on the order page. Not on a board yet.
+   */
+  sellerContact: {
+    lead: 'Buyers see these at checkout and on their order page, and can write to you about an order or a refund.',
+    email: 'Email buyers write to',
+    address: 'Address buyers see (optional)',
+    addressHint:
+      'Your business or postal address, where your country asks sellers to show one.',
+    readOnly: 'Only the owner and admins can change these.',
+    save: 'Save contact details',
+    saving: 'Saving…',
+    saved: 'Saved. Buyers see them once you publish.',
+    fix: 'Nothing changed. Fix what’s marked.',
   },
 
   /**
@@ -711,6 +735,12 @@ export const BUYER_SELLING_WORDS = {
     email: 'Email',
     emailHint: 'Your receipt and download link go here.',
     button: 'Continue to payment',
+    /** The seller's contact, above Levuche's small print. Not on a board yet. */
+    contact: (creator: string) => ({
+      before: `Questions? Write to ${creator} at`,
+      after: '.',
+    }),
+    address: (creator: string) => `${creator}’s address:`,
     hosted: (creator: string) => ({
       line: `${creator} sells this through Levuche, which hosts the page.`,
       link: 'Buying from a creator',
@@ -735,6 +765,11 @@ export const BUYER_SELLING_WORDS = {
       download: 'Download',
       questions: 'Questions or a refund?',
       writeTo: (creator: string) => `Write to ${creator}`,
+      /** The email itself, under Write to, to copy. Not on a board yet. */
+      email: (email: string) => `Email: ${email}`,
+      address: (creator: string) => `${creator}’s address:`,
+      /** The subject of the buyer's email to the seller. */
+      subject: (order: string) => `Order ${order}`,
       waiverGiven:
         'You asked to download now, so the 14-day right to cancel no longer applies.',
     },
