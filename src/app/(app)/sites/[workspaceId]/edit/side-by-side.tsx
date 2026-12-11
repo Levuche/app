@@ -83,13 +83,13 @@ export function SideBySide({
               style={{ width: screen.width * scale }}
               data-side-screen={screen.key}
             >
-              <figcaption className="text-small text-lv-text-2 font-semibold">
+              <figcaption className="text-app-small text-lv-text-2 font-semibold">
                 {screen.label} · {screen.width} px
               </figcaption>
               <div
                 aria-hidden
                 inert
-                className="bg-lv-bg rounded-card overflow-hidden text-base shadow-sm"
+                className="bg-lv-bg rounded-app-md shadow-app-sm overflow-hidden text-base"
                 style={{ width: screen.width, zoom: scale }}
               >
                 {page(screen)}
