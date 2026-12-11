@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import localFont from 'next/font/local';
 import { BuildbaseProvider } from '@/components/buildbase-provider';
 import { NewRelicBrowser } from '@/components/new-relic-browser';
 import { NotOnPrivatePages } from '@/components/not-on-private-pages';
@@ -7,6 +8,24 @@ import { LevucheWebMcpTools } from '@/components/web-mcp-tools';
 import { appUrl, site } from '@/lib/site';
 import '@buildbase/sdk/css';
 import './globals.css';
+
+/*
+ * The app's own fonts, served from the app (src/fonts/README.md): Inter for
+ * everything people read or click (font-app), Sora for page and dialog
+ * titles (font-app-display). Kit's font-sans is Sora too.
+ */
+const inter = localFont({
+  src: '../fonts/Inter.woff2',
+  variable: '--font-inter',
+  weight: '100 900',
+  display: 'swap',
+});
+const sora = localFont({
+  src: '../fonts/Sora.woff2',
+  variable: '--font-sora',
+  weight: '100 800',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl),
@@ -32,7 +51,11 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${inter.variable} ${sora.variable}`}
+      suppressHydrationWarning
+    >
       <body className="bg-lv-bg text-lv-text font-sans antialiased">
         <ThemeProvider
           attribute="data-lv"

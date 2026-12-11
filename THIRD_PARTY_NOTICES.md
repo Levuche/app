@@ -38,3 +38,11 @@ and the Geist font (SIL Open Font License 1.1). `sites/build-og.mjs`
 copies those files into the Worker unchanged apart from one line: the
 fallback font is imported instead of fetched. Their source and licence
 texts are in the `next` package on npm, in that folder.
+
+## Inter and Sora (SIL Open Font License 1.1)
+
+The app's fonts in `src/fonts/`: Inter, Copyright 2016 The Inter Project
+Authors (https://github.com/rsms/inter), and Sora, Copyright 2019 The Sora
+Project Authors (https://github.com/sora-xor/sora-font). Both under the SIL
+Open Font License 1.1, whose full text is in `src/fonts/OFL-Inter.txt` and
+`src/fonts/OFL-Sora.txt`.
