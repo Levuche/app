@@ -53,7 +53,7 @@ function keptReferral() {
 const around = addressAround();
 
 const tile =
-  'border-lv-border bg-lv-card rounded-tile peer-checked:border-lv-primary peer-focus-visible:outline-lv-primary flex h-full cursor-pointer flex-col gap-2 border-2 p-3 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2';
+  'border-lv-line bg-lv-surface rounded-app-md peer-checked:border-lv-primary peer-focus-visible:outline-lv-primary flex h-full cursor-pointer flex-col gap-2 border p-3 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2';
 
 /** How a page can start from an example (#582). */
 const EXAMPLE_START_CHOICES = [
@@ -89,7 +89,7 @@ function Sketch({ blocks }: { blocks: readonly string[] }) {
   return (
     <span
       aria-hidden
-      className="border-lv-border flex h-24 flex-col items-center gap-1.5 overflow-hidden rounded-[10px] border p-2"
+      className="border-lv-line flex h-24 flex-col items-center gap-1.5 overflow-hidden rounded-[10px] border p-2"
     >
       <span className="bg-lv-primary block size-5 shrink-0 rounded-full" />
       <span className={`${bar} h-1.5 w-10 shrink-0`} />
@@ -127,7 +127,7 @@ function Sketch({ blocks }: { blocks: readonly string[] }) {
 }
 
 const field =
-  'min-h-control border-lv-field-border bg-lv-card text-lv-text w-full rounded-tile border-2 px-3 text-base focus-visible:border-lv-primary sm:text-body';
+  'min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text w-full rounded-app-md border px-3 text-base focus-visible:border-lv-primary sm:text-app-body';
 
 /**
  * The site's name and address, starting from `handle` when the visitor came
@@ -226,11 +226,14 @@ export function NewSiteForm({
             <span className="text-lv-text-2 shrink-0">{around.after}</span>
           ) : null}
         </div>
-        <p id={`${id}-handle-hint`} className="text-lv-text-2 text-small m-0">
+        <p
+          id={`${id}-handle-hint`}
+          className="text-lv-text-2 text-app-small m-0"
+        >
           3 to 30 lowercase letters and numbers, with single hyphens between
           them.
         </p>
-        <div id={`${id}-handle-check`} role="status" className="text-small">
+        <div id={`${id}-handle-check`} role="status" className="text-app-small">
           {check?.available && (
             <p className="text-lv-success m-0 font-semibold">
               {siteAddress(check.handle)} is free.
@@ -242,7 +245,7 @@ export function NewSiteForm({
         </div>
         {check && check.suggestions.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-lv-text-2 text-small">Free instead:</span>
+            <span className="text-lv-text-2 text-app-small">Free instead:</span>
             {check.suggestions.map((name) => (
               <button
                 key={name}
@@ -285,7 +288,7 @@ export function NewSiteForm({
                 <span className="font-semibold">{choice.label}</span>
                 <span
                   id={`${id}-start-${choice.id}`}
-                  className="text-lv-text-2 text-small"
+                  className="text-lv-text-2 text-app-small"
                 >
                   {choice.hint}
                 </span>
@@ -315,7 +318,7 @@ export function NewSiteForm({
                   <span className="font-semibold">{choice.label}</span>
                   <span
                     id={`${id}-inspired-${choice.id}`}
-                    className="text-lv-text-2 text-small"
+                    className="text-lv-text-2 text-app-small"
                   >
                     {choice.hint}
                   </span>
@@ -331,7 +334,7 @@ export function NewSiteForm({
           data-starting-layouts
         >
           <legend className="mb-2 p-0 font-semibold">Start with</legend>
-          <p className="text-lv-text-2 text-small m-0 mb-1">
+          <p className="text-lv-text-2 text-app-small m-0 mb-1">
             Each section starts empty for you to fill in. You can add, move and
             remove sections later.
           </p>
@@ -356,7 +359,7 @@ export function NewSiteForm({
                   <span className="font-semibold">{layout.label}</span>
                   <span
                     id={`${id}-layout-${layout.id}`}
-                    className="text-lv-text-2 text-small"
+                    className="text-lv-text-2 text-app-small"
                   >
                     {layout.hint}
                   </span>

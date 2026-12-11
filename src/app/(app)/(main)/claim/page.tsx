@@ -32,7 +32,7 @@ const DONE: Record<string, string> = {
 };
 
 const card =
-  'bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-4 border-2';
+  'bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-4 border';
 
 /**
  * The claim screen (#566): signed in, the creator sees the page they were
@@ -65,14 +65,16 @@ export default async function ClaimPage({ searchParams }: Props) {
     done === 'not-bought' ? whyNoCheckout(why) : done ? DONE[done] : null;
 
   return (
-    <main className="px-gutter py-page mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5">
-      <h1 className="text-title m-0">Claim your page</h1>
+    <main className="font-app mx-auto flex w-full max-w-180 flex-1 flex-col gap-5 p-4 md:p-6">
+      <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+        Claim your page
+      </h1>
       <p role="status" className="m-0 font-semibold empty:hidden">
         {message ?? null}
       </p>
       {found ? (
         <section className={card} data-claim={found.handle}>
-          <h2 className="text-lead m-0 font-semibold break-all">
+          <h2 className="text-app-heading m-0 font-semibold break-all">
             {siteAddress(found.handle)}
           </h2>
           <p className="m-0">

@@ -38,7 +38,7 @@ export function ShowcaseChoice({
     <section
       aria-labelledby="showcase-choice"
       data-testid="showcase-choice"
-      className="bg-lv-card border-lv-border rounded-card p-card flex items-start gap-4 border-2"
+      className="bg-lv-surface border-lv-line rounded-app-lg p-card flex items-start gap-4 border"
     >
       <InspiredPreview
         source={{
@@ -52,17 +52,17 @@ export function ShowcaseChoice({
         height={170}
       />
       <div className="flex min-w-0 flex-col gap-2">
-        <p className="text-lv-on-accent-soft bg-lv-accent-soft text-small m-0 self-start rounded-full px-3 py-1 font-semibold">
+        <p className="text-lv-on-accent-soft bg-lv-accent-soft text-app-small m-0 self-start rounded-full px-3 py-1 font-semibold">
           Example page
         </p>
-        <h2 id="showcase-choice" className="text-lead m-0 font-semibold">
+        <h2 id="showcase-choice" className="text-app-heading m-0 font-semibold">
           Starting from {name}
         </h2>
-        <p className="text-lv-text-2 text-small m-0">
+        <p className="text-lv-text-2 text-app-small m-0">
           Your page starts as a copy of it: its sections, words, pictures and
           look, ready for you to change. {sections.join(', ')}.
         </p>
-        <p className="text-small m-0 flex flex-wrap gap-x-4 gap-y-2">
+        <p className="text-app-small m-0 flex flex-wrap gap-x-4 gap-y-2">
           <a
             href={
               isShareToken(token)
