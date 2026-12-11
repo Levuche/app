@@ -43,3 +43,7 @@ test('closing a toast takes only that one', () => {
     [2]
   );
 });
+
+test('a busy toast stays until the work replaces it', () => {
+  assert.equal(toastLife('busy'), null);
+});

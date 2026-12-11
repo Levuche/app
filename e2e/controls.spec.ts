@@ -250,3 +250,13 @@ test('a form dialog and a long sheet open and close', async ({ page }) => {
   await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(sheet).toBeHidden();
 });
+
+test('a busy toast gives way to its result', async ({ page }) => {
+  await page.getByRole('button', { name: 'Show progress' }).click();
+  const busy = page.locator('[data-toast="busy"]');
+  await expect(busy).toContainText('Publishing…');
+  await expect(busy).toBeHidden({ timeout: 4000 });
+  await expect(
+    page.locator('[data-toast="ok"]', { hasText: 'Published' })
+  ).toBeVisible();
+});
