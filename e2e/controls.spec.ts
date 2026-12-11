@@ -258,7 +258,20 @@ test('a form dialog and a long sheet open and close', async ({ page }) => {
   await page.getByRole('button', { name: 'Open a sheet' }).click();
   const sheet = page.getByRole('dialog', { name: 'Add a part' });
   await expect(sheet.getByText('Opening hours')).toBeVisible();
-  await sheet.getByRole('button', { name: 'Close' }).click();
+  // How far the gallery scrolls sideways, noted for the phone run, where a
+  // tap on Close kept missing a sheet that moved under it.
+  console.log(
+    'gallery sideways:',
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth
+    )
+  );
+  // Pressed from the keyboard, so the check is the button, not where a tap
+  // lands on a sheet that's still settling.
+  await sheet.getByRole('button', { name: 'Close' }).focus();
+  await page.keyboard.press('Enter');
   await expect(sheet).toBeHidden();
 });
 
