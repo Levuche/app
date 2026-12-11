@@ -54,6 +54,8 @@ import {
 } from '../policies/policy-cards';
 import { outcome } from '../publish/outcome';
 import { SellingSettingsRow } from '../selling/settings-row';
+import { sellingVisible } from '@/lib/selling/switches';
+import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import {
   SearchSetting,
   ShareLookSettings,
@@ -94,6 +96,60 @@ type Row =
   | 'packs'
   | 'team'
   | 'more';
+/** Each row's name, the same in the sub-menu and on the row. */
+const TITLES: Record<Row, string> = {
+  name: 'Name, picture and address',
+  domain: 'Your own domain',
+  sharing: 'How your link looks when shared',
+  links: 'Short links and QR codes',
+  'bio-links': 'Links for your bios',
+  policies: 'Your policies',
+  footer: 'Footer',
+  payment: 'Payment',
+  selling: CREATOR_SELLING_WORDS.settingsRow.name,
+  packs: 'Section packs',
+  team: 'Team',
+  more: 'More',
+};
+
+/** The rows in their groups, in the sub-menu's order (app#851). */
+const GROUPS: { title: string; rows: Row[] }[] = [
+  {
+    title: 'Your page',
+    rows: ['name', 'domain', 'sharing', 'links', 'bio-links'],
+  },
+  { title: 'On the page', rows: ['policies', 'footer'] },
+  { title: 'Buying and selling', rows: ['payment', 'packs', 'selling'] },
+  { title: 'People', rows: ['team'] },
+  { title: 'Page status', rows: ['more'] },
+];
+
+/** A group of rows: a small heading, then the rows in one card. */
+function Group({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section data-settings-group className="flex flex-col gap-2">
+      <h2
+        data-settings-group-title
+        className="text-app-small text-lv-text-2 m-0 font-medium"
+      >
+        {title}
+      </h2>
+      <div
+        data-settings-card
+        className="bg-lv-surface border-lv-line rounded-app-lg shadow-app-sm flex flex-col overflow-hidden border"
+      >
+        {children}
+      </div>
+    </section>
+  );
+}
+
 const IN_MORE = [
   'versions',
   'private',
@@ -130,9 +186,12 @@ function Part({
       id={id}
       aria-labelledby={`${id}-heading`}
       data-more={id}
-      className="border-lv-border flex scroll-mt-4 flex-col gap-3 border-t-2 pt-4 first:border-t-0 first:pt-0"
+      className="border-lv-line flex scroll-mt-4 flex-col gap-3 border-t pt-4 first:border-t-0 first:pt-0"
     >
-      <h2 id={`${id}-heading`} className="text-body m-0 font-bold">
+      <h2
+        id={`${id}-heading`}
+        className="text-app-body-strong text-lv-text m-0 font-semibold"
+      >
         {title}
       </h2>
       {children}
@@ -279,13 +338,24 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     });
   const people = memberNames.size;
   const team = people > 1;
+  // The row the link opened, for the sub-menu; More's parts open More.
+  const current: Row | null = IN_MORE.includes(asked)
+    ? 'more'
+    : ((Object.keys(TITLES) as Row[]).find((row) => row === asked) ?? null);
+  const selling = sellingVisible(site, process.env);
+  const menu = GROUPS.map((group) => ({
+    ...group,
+    rows: group.rows.filter((row) => row !== 'selling' || selling),
+  }));
 
   return (
     <>
       <TrackOutcome workspaceId={workspaceId} done={first(query.done)} />
-      <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
-        <div className="flex max-w-2xl flex-wrap items-end justify-between gap-2">
-          <h1 className="text-title m-0">Settings</h1>
+      <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+            Settings
+          </h1>
           <GuideLink guide="sites" />
         </div>
         <p role="status" className="m-0 font-semibold empty:hidden">
@@ -293,321 +363,356 @@ export default async function SettingsPage({ params, searchParams }: Props) {
         </p>
         {!editable ? <ReadOnlyNotice ownerName={ownerName} /> : null}
 
-        <div
-          data-settings
-          className="bg-lv-card border-lv-border rounded-card flex max-w-2xl flex-col border-2 px-5 py-1"
-        >
-          <SettingRow
-            id="name"
-            title="Name, picture and address"
-            value={`${site.name}, ${address}`}
-            open={open('name')}
+        <div className="flex items-start gap-8">
+          <nav
+            aria-label="Settings pages"
+            data-settings-menu
+            className="w-app-sidebar hidden shrink-0 flex-col gap-4 lg:flex"
           >
-            <p className="m-0">
-              How this page is listed for you and your teammates in Levuche.
-              Visitors see the name and photo in your page&apos;s header, which
-              you change on the Page tab.
-            </p>
-            <p className="text-lv-text-2 m-0">
-              Your link: <span className="break-all">{address}</span>
-            </p>
-            <Allowed access={access} action="rename">
-              <SiteSettingButton tab="general">
-                Change name or picture
-              </SiteSettingButton>
-            </Allowed>
-            <ChangeHandle
-              workspaceId={workspaceId}
-              handle={site.handle}
-              held={held}
-              holdDays={HOLD_DAYS}
-              admin={can(SITE_MANAGE) && site.status !== 'paused'}
-            />
-            <Allowed access={access} action="manage" />
-          </SettingRow>
-
-          <SettingRow
-            id="domain"
-            title="Your own domain"
-            value={
-              domain
-                ? `${domain.hostname}, ${
-                    {
-                      checking: 'setting up',
-                      pointing: 'setting up',
-                      live: 'live',
-                      lapsed: 'year ended',
-                    }[domainState(domain)]
-                  }`
-                : 'Not set up'
-            }
-            open={open('domain')}
-          >
-            <p className="m-0">
-              Show your page at a domain you own, such as www.yourname.com, as a
-              yearly extra. Your levuche.page link keeps working and sends
-              visitors there.
-            </p>
-            <Link
-              href={`/sites/${workspaceId}/domain`}
-              className={buttonClasses('outline', 'self-start')}
-            >
-              {domain ? 'Manage your domain' : 'Set up your domain'}
-            </Link>
-          </SettingRow>
-
-          <SettingRow
-            id="sharing"
-            title="How your link looks when shared"
-            value={home?.shareTitle || defaults.title}
-            open={open('sharing')}
-          >
-            <ShareLookSettings
-              workspaceId={workspaceId}
-              editable={editable}
-              card={shareCard({ blocks }, draft?.theme ?? {}, {
-                handle: site.handle,
-                base: `https://${address}`,
-              })}
-              defaults={defaults}
-              title={home?.shareTitle ?? null}
-              description={home?.shareDescription ?? null}
-              look={look}
-              seen={{
-                title: home?.shareTitle ?? null,
-                description: home?.shareDescription ?? null,
-                ...(storedLook ?? NO_SHARING_LOOK),
-              }}
-              pageColor={pageColor}
-            />
-          </SettingRow>
-
-          <SettingRow
-            id="links"
-            title="Short links and QR codes"
-            value={
-              links.length
-                ? `${links.length} ${links.length === 1 ? 'link' : 'links'}, ${clicksText(clicks)}`
-                : 'None yet'
-            }
-            open={open('links')}
-          >
-            <ShortLinks
-              workspaceId={workspaceId}
-              editable={editable}
-              address={address}
-              live={live}
-              links={links}
-            />
-          </SettingRow>
-
-          <SettingRow
-            id="bio-links"
-            title="Links for your bios"
-            value={`${bioLinks.length} ready to copy`}
-            open={open('bio-links')}
-          >
-            <BioLinks address={address} links={bioLinks} />
-          </SettingRow>
-
-          <SettingRow
-            id="policies"
-            title="Your policies"
-            value={policyNames.length ? listed(policyNames) : 'None yet'}
-            open={open('policies')}
-          >
-            <p className="m-0">
-              For each policy, link to one you already have or write one here.
-              Your page lists them at the bottom, and Levuche’s own terms,
-              privacy and cookie policy follow in small print. Changes show on
-              your page once you publish.
-            </p>
-            <GuideLink guide="policies" className="-ml-3 self-start" />
-            <PolicyCards
-              workspaceId={workspaceId}
-              editable={editable}
-              full={
-                written.length + (saved.custom?.length ?? 0) >= MAX_POLICIES
-              }
-              kinds={kinds}
-              pages={pages}
-            />
-          </SettingRow>
-
-          <SettingRow
-            id="footer"
-            title="Footer"
-            value={
-              site.showBadge
-                ? footerSummary(footer)
-                : `${footerSummary(footer)}, no badge`
-            }
-            open={open('footer')}
-          >
-            <p className="m-0">
-              Small links, a copyright line and credits of your own, at the
-              bottom of every page, above your policies. Changes show on your
-              page once you publish.
-            </p>
-            <FooterSettings
-              workspaceId={workspaceId}
-              editable={editable}
-              footer={footer}
-            />
-            <BadgeSetting
-              workspaceId={workspaceId}
-              editable={editable}
-              showBadge={site.showBadge}
-              shown={badge}
-              canBuy={allows('buy')}
-              inspired={inspired}
-            />
-          </SettingRow>
-
-          <SettingRow
-            id="payment"
-            title="Payment"
-            value={paid ? 'Bought' : 'Not bought yet'}
-            open={open('payment')}
-          >
-            <p className="m-0">
-              {paid
-                ? 'Your page is bought. Your receipts are kept with your payment details.'
-                : 'Building your page and the private link are free. You buy your page when you first publish it.'}
-            </p>
-            <Allowed access={access} action="receipts">
-              <SiteSettingButton tab="subscription">
-                Payment and receipts
-              </SiteSettingButton>
-            </Allowed>
-          </SettingRow>
-
-          <SellingSettingsRow access={access} open={open('selling')} />
-
-          <SettingRow
-            id="packs"
-            title="Section packs"
-            value={packsValue(packList)}
-            open={open('packs')}
-          >
-            <SectionPacks
-              workspaceId={workspaceId}
-              shown={packList}
-              canBuy={allows('buy')}
-            />
-          </SettingRow>
-
-          <SettingRow
-            id="team"
-            title="Team"
-            value={`${people} ${people === 1 ? 'person' : 'people'}`}
-            open={open('team')}
-          >
-            <p className="m-0">
-              {team
-                ? `You’re ${aRole(role, isOwner)} of this page. ${capitalised(ROLES_IN_A_LINE)}.`
-                : `Only you work on this page. Invite someone to help: ${ROLES_IN_A_LINE}.`}
-            </p>
-            <SiteSettingButton tab="users">
-              {team ? 'Teammates and invitations' : 'Invite a teammate'}
-            </SiteSettingButton>
-            <GuideLink guide="team" className="-ml-3 self-start" />
-            {isOwner ? (
-              team ? (
-                <p className="text-lv-text-2 m-0">
-                  The owner stays with the page. To stop working on it, delete
-                  it instead, under More.
+            {menu.map((group) => (
+              <div key={group.title} className="flex flex-col gap-0.5">
+                <p className="text-app-small text-lv-text-2 m-0 px-3 pb-1 font-medium">
+                  {group.title}
                 </p>
-              ) : null
-            ) : (
-              <LeavePage workspaceId={workspaceId} name={site.name} />
-            )}
-          </SettingRow>
-
-          <SettingRow
-            id="more"
-            title="More"
-            value="Earlier versions, private link, search, taking your page down and deleting it"
-            open={open('more')}
-          >
-            <Part id="versions" title="Earlier versions">
-              <EarlierVersions
-                workspaceId={workspaceId}
-                site={site}
-                versions={versions}
-                editable={can(SITE_PUBLISH)}
-                who={who}
-              />
-            </Part>
-
-            <Part id="private" title="Private link to show someone">
-              <PrivateLink
-                workspaceId={workspaceId}
-                previewUrl={token ? `${appUrl}/draft/${token}` : null}
-                editable={can(SITE_PUBLISH)}
-              />
-            </Part>
-
-            <Part id="tags" title="See which apps people came from">
-              <TagLinksSetting
-                workspaceId={workspaceId}
-                handle={site.handle}
-                editable={editable}
-                tagLinks={site.tagLinks}
-              />
-            </Part>
-
-            <Part id="search" title="Search engines">
-              <SearchSetting
-                workspaceId={workspaceId}
-                editable={editable}
-                hideFromSearch={site.hideFromSearch}
-              />
-            </Part>
-
-            {live || site.status === 'offline' ? (
-              <Part
-                id="visibility"
-                title={live ? 'Take your page down' : 'Put your page back'}
-              >
-                <Allowed access={access} action="manage">
-                  <form
-                    action={setSiteOffline}
-                    className="flex flex-col items-start gap-3"
+                {group.rows.map((row) => (
+                  <Link
+                    key={row}
+                    href={`/sites/${workspaceId}/settings?open=${row}`}
+                    aria-current={current === row ? 'page' : undefined}
+                    className="rounded-app-md text-app-body text-lv-text-2 hover:bg-lv-surface-2 hover:text-lv-text aria-[current=page]:bg-lv-brand-soft aria-[current=page]:text-lv-on-brand-soft focus-visible:outline-lv-focus min-h-app-control flex items-center px-3 focus-visible:outline-2"
                   >
-                    <input
-                      type="hidden"
-                      name="workspaceId"
-                      value={workspaceId}
-                    />
-                    <input type="hidden" name="offline" value={String(live)} />
-                    <p className="m-0">
-                      {live
-                        ? 'Visitors see that your page isn’t available until you put it back. Nothing is deleted.'
-                        : 'Your last published version goes live again at the same link.'}
-                    </p>
-                    <TrackedSubmit
-                      event={live ? 'went_offline' : undefined}
-                      className={buttonClasses(live ? 'danger' : 'outline')}
-                    >
-                      <PowerIcon />
-                      {live ? 'Take your page down' : 'Put back online'}
-                    </TrackedSubmit>
-                  </form>
+                    {TITLES[row]}
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </nav>
+          <div
+            data-settings
+            className="flex max-w-180 min-w-0 flex-1 flex-col gap-6"
+          >
+            <Group title={GROUPS[0].title}>
+              <SettingRow
+                id="name"
+                title={TITLES['name']}
+                value={`${site.name}, ${address}`}
+                open={open('name')}
+              >
+                <p className="m-0">
+                  How this page is listed for you and your teammates in Levuche.
+                  Visitors see the name and photo in your page&apos;s header,
+                  which you change on the Page tab.
+                </p>
+                <p className="text-lv-text-2 m-0">
+                  Your link: <span className="break-all">{address}</span>
+                </p>
+                <Allowed access={access} action="rename">
+                  <SiteSettingButton tab="general">
+                    Change name or picture
+                  </SiteSettingButton>
                 </Allowed>
-              </Part>
-            ) : null}
-
-            <Part id="delete" title="Delete this page">
-              <Allowed access={access} action="delete">
-                <DeleteSite
+                <ChangeHandle
                   workspaceId={workspaceId}
                   handle={site.handle}
-                  paid={paid}
+                  held={held}
+                  holdDays={HOLD_DAYS}
+                  admin={can(SITE_MANAGE) && site.status !== 'paused'}
                 />
-              </Allowed>
-            </Part>
-          </SettingRow>
+                <Allowed access={access} action="manage" />
+              </SettingRow>
+
+              <SettingRow
+                id="domain"
+                title={TITLES['domain']}
+                value={
+                  domain
+                    ? `${domain.hostname}, ${
+                        {
+                          checking: 'setting up',
+                          pointing: 'setting up',
+                          live: 'live',
+                          lapsed: 'year ended',
+                        }[domainState(domain)]
+                      }`
+                    : 'Not set up'
+                }
+                open={open('domain')}
+              >
+                <p className="m-0">
+                  Show your page at a domain you own, such as www.yourname.com,
+                  as a yearly extra. Your levuche.page link keeps working and
+                  sends visitors there.
+                </p>
+                <Link
+                  href={`/sites/${workspaceId}/domain`}
+                  className={buttonClasses('outline', 'self-start')}
+                >
+                  {domain ? 'Manage your domain' : 'Set up your domain'}
+                </Link>
+              </SettingRow>
+
+              <SettingRow
+                id="sharing"
+                title={TITLES['sharing']}
+                value={home?.shareTitle || defaults.title}
+                open={open('sharing')}
+              >
+                <ShareLookSettings
+                  workspaceId={workspaceId}
+                  editable={editable}
+                  card={shareCard({ blocks }, draft?.theme ?? {}, {
+                    handle: site.handle,
+                    base: `https://${address}`,
+                  })}
+                  defaults={defaults}
+                  title={home?.shareTitle ?? null}
+                  description={home?.shareDescription ?? null}
+                  look={look}
+                  seen={{
+                    title: home?.shareTitle ?? null,
+                    description: home?.shareDescription ?? null,
+                    ...(storedLook ?? NO_SHARING_LOOK),
+                  }}
+                  pageColor={pageColor}
+                />
+              </SettingRow>
+
+              <SettingRow
+                id="links"
+                title={TITLES['links']}
+                value={
+                  links.length
+                    ? `${links.length} ${links.length === 1 ? 'link' : 'links'}, ${clicksText(clicks)}`
+                    : 'None yet'
+                }
+                open={open('links')}
+              >
+                <ShortLinks
+                  workspaceId={workspaceId}
+                  editable={editable}
+                  address={address}
+                  live={live}
+                  links={links}
+                />
+              </SettingRow>
+
+              <SettingRow
+                id="bio-links"
+                title={TITLES['bio-links']}
+                value={`${bioLinks.length} ready to copy`}
+                open={open('bio-links')}
+              >
+                <BioLinks address={address} links={bioLinks} />
+              </SettingRow>
+            </Group>
+            <Group title={GROUPS[1].title}>
+              <SettingRow
+                id="policies"
+                title={TITLES['policies']}
+                value={policyNames.length ? listed(policyNames) : 'None yet'}
+                open={open('policies')}
+              >
+                <p className="m-0">
+                  For each policy, link to one you already have or write one
+                  here. Your page lists them at the bottom, and Levuche’s own
+                  terms, privacy and cookie policy follow in small print.
+                  Changes show on your page once you publish.
+                </p>
+                <GuideLink guide="policies" className="-ml-3 self-start" />
+                <PolicyCards
+                  workspaceId={workspaceId}
+                  editable={editable}
+                  full={
+                    written.length + (saved.custom?.length ?? 0) >= MAX_POLICIES
+                  }
+                  kinds={kinds}
+                  pages={pages}
+                />
+              </SettingRow>
+
+              <SettingRow
+                id="footer"
+                title={TITLES['footer']}
+                value={
+                  site.showBadge
+                    ? footerSummary(footer)
+                    : `${footerSummary(footer)}, no badge`
+                }
+                open={open('footer')}
+              >
+                <p className="m-0">
+                  Small links, a copyright line and credits of your own, at the
+                  bottom of every page, above your policies. Changes show on
+                  your page once you publish.
+                </p>
+                <FooterSettings
+                  workspaceId={workspaceId}
+                  editable={editable}
+                  footer={footer}
+                />
+                <BadgeSetting
+                  workspaceId={workspaceId}
+                  editable={editable}
+                  showBadge={site.showBadge}
+                  shown={badge}
+                  canBuy={allows('buy')}
+                  inspired={inspired}
+                />
+              </SettingRow>
+            </Group>
+            <Group title={GROUPS[2].title}>
+              <SettingRow
+                id="payment"
+                title={TITLES['payment']}
+                value={paid ? 'Bought' : 'Not bought yet'}
+                open={open('payment')}
+              >
+                <p className="m-0">
+                  {paid
+                    ? 'Your page is bought. Your receipts are kept with your payment details.'
+                    : 'Building your page and the private link are free. You buy your page when you first publish it.'}
+                </p>
+                <Allowed access={access} action="receipts">
+                  <SiteSettingButton tab="subscription">
+                    Payment and receipts
+                  </SiteSettingButton>
+                </Allowed>
+              </SettingRow>
+
+              <SettingRow
+                id="packs"
+                title={TITLES['packs']}
+                value={packsValue(packList)}
+                open={open('packs')}
+              >
+                <SectionPacks
+                  workspaceId={workspaceId}
+                  shown={packList}
+                  canBuy={allows('buy')}
+                />
+              </SettingRow>
+
+              <SellingSettingsRow access={access} open={open('selling')} />
+            </Group>
+            <Group title={GROUPS[3].title}>
+              <SettingRow
+                id="team"
+                title={TITLES['team']}
+                value={`${people} ${people === 1 ? 'person' : 'people'}`}
+                open={open('team')}
+              >
+                <p className="m-0">
+                  {team
+                    ? `You’re ${aRole(role, isOwner)} of this page. ${capitalised(ROLES_IN_A_LINE)}.`
+                    : `Only you work on this page. Invite someone to help: ${ROLES_IN_A_LINE}.`}
+                </p>
+                <SiteSettingButton tab="users">
+                  {team ? 'Teammates and invitations' : 'Invite a teammate'}
+                </SiteSettingButton>
+                <GuideLink guide="team" className="-ml-3 self-start" />
+                {isOwner ? (
+                  team ? (
+                    <p className="text-lv-text-2 m-0">
+                      The owner stays with the page. To stop working on it,
+                      delete it instead, under More.
+                    </p>
+                  ) : null
+                ) : (
+                  <LeavePage workspaceId={workspaceId} name={site.name} />
+                )}
+              </SettingRow>
+            </Group>
+            <Group title={GROUPS[4].title}>
+              <SettingRow
+                id="more"
+                title={TITLES['more']}
+                value="Earlier versions, private link, search, taking your page down and deleting it"
+                open={open('more')}
+              >
+                <Part id="versions" title="Earlier versions">
+                  <EarlierVersions
+                    workspaceId={workspaceId}
+                    site={site}
+                    versions={versions}
+                    editable={can(SITE_PUBLISH)}
+                    who={who}
+                  />
+                </Part>
+
+                <Part id="private" title="Private link to show someone">
+                  <PrivateLink
+                    workspaceId={workspaceId}
+                    previewUrl={token ? `${appUrl}/draft/${token}` : null}
+                    editable={can(SITE_PUBLISH)}
+                  />
+                </Part>
+
+                <Part id="tags" title="See which apps people came from">
+                  <TagLinksSetting
+                    workspaceId={workspaceId}
+                    handle={site.handle}
+                    editable={editable}
+                    tagLinks={site.tagLinks}
+                  />
+                </Part>
+
+                <Part id="search" title="Search engines">
+                  <SearchSetting
+                    workspaceId={workspaceId}
+                    editable={editable}
+                    hideFromSearch={site.hideFromSearch}
+                  />
+                </Part>
+
+                {live || site.status === 'offline' ? (
+                  <Part
+                    id="visibility"
+                    title={live ? 'Take your page down' : 'Put your page back'}
+                  >
+                    <Allowed access={access} action="manage">
+                      <form
+                        action={setSiteOffline}
+                        className="flex flex-col items-start gap-3"
+                      >
+                        <input
+                          type="hidden"
+                          name="workspaceId"
+                          value={workspaceId}
+                        />
+                        <input
+                          type="hidden"
+                          name="offline"
+                          value={String(live)}
+                        />
+                        <p className="m-0">
+                          {live
+                            ? 'Visitors see that your page isn’t available until you put it back. Nothing is deleted.'
+                            : 'Your last published version goes live again at the same link.'}
+                        </p>
+                        <TrackedSubmit
+                          event={live ? 'went_offline' : undefined}
+                          className={buttonClasses(live ? 'danger' : 'outline')}
+                        >
+                          <PowerIcon />
+                          {live ? 'Take your page down' : 'Put back online'}
+                        </TrackedSubmit>
+                      </form>
+                    </Allowed>
+                  </Part>
+                ) : null}
+
+                <Part id="delete" title="Delete this page">
+                  <Allowed access={access} action="delete">
+                    <DeleteSite
+                      workspaceId={workspaceId}
+                      handle={site.handle}
+                      paid={paid}
+                    />
+                  </Allowed>
+                </Part>
+              </SettingRow>
+            </Group>
+          </div>
         </div>
       </main>
     </>
