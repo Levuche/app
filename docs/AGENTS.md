@@ -511,17 +511,21 @@ the choice of being asked each time. These actions come in groups, each
 with its own permission: `live` (publish, roll back, offline, search,
 short links, policies), `manage` (new page, address, preview link, asking
 for a second look), `delete` (delete a page and bring it back),
-`team` (members and invitations) and `billing` (buying a page). For each
-of the first four the creator chooses "Ask me each time" (the default) or
-"Allow without asking"; buying always asks.
+`team` (members and invitations), `billing` (buying a page) and `selling`
+(Seller terms, payments, what's on sale and a publish that sells, #786).
+For each of the first four the creator chooses "Ask me each time" (the
+default) or "Allow without asking"; buying and selling always ask
+(`SETTABLE` leaves them out, so neither can be set to Allow).
 
 Every such call is kept in `agent_requests` (migration 0016,
 `src/lib/agent/requests.ts`), as the record of what agents did: the
 checked arguments, a summary the app writes from them (never the agent's
 own words), what the request rested on (`basis`), and its status. An "ask"
-request waits up to 24 hours for the creator to open its confirm link in
-Levuche; a Confirm runs it once (`claim`), as the signed-in creator. Only
-the creator whose agent made a request can see it. One agent can keep at
+request waits up to 24 hours (`REQUEST_HOURS`), or 7 days for a selling or
+launch request (`SELLING_REQUEST_HOURS`), for the person it waits on to
+open its confirm link in Levuche; a Confirm runs it once (`claim`), as the
+person who confirms. Only the creator whose agent made a request, and the
+people it waits on (below), can see it. One agent can keep at
 most 20 waiting, the same request key answers with the same request, and
 disconnecting an agent cancels what it left waiting. The creator's choices
 are in `agent_settings`. The tools arrive group by group: the live page
@@ -639,6 +643,64 @@ goes. Confirm checks the agent wasn't disconnected since, that what the
 creator saw is still what would run (a fingerprint, `seen`), claims the
 request and runs it once; Decline ends it. Every action is in
 `HELD_ACTIONS` (`held-actions.ts`), so both sides use the same checks.
+
+### Who a request waits on (#786)
+
+Some steps only the page's owner, or an owner or admin, may take, whoever's
+agent asks. A `HeldAction` names that as `approver`: `owner` (Seller terms
+and payments, #438) or `owner_or_admin` (Put on sale, refunds and a publish
+that sells, checked as `sell`). Without one, as for every action today, a
+request waits on the creator whose agent asked, as before. When the
+request is filed (`heldTool`), `waitingOnFor` (`src/lib/agent/routing.ts`)
+asks Buildbase for the creator's own role on the page and stores the
+answer on the request as `waiting_on` (migration 0043): `you` when they may
+decide themselves, else `owner` or `owner_or_admin`. A request that waits
+on someone else always asks, whatever the creator chose. A `launch: true`
+action waits 7 days too.
+
+| Waits on         | Who may confirm or decline it | Everyone else on the team                                                        |
+| ---------------- | ----------------------------- | -------------------------------------------------------------------------------- |
+| `you`            | the creator whose agent asked | doesn't see it                                                                   |
+| `owner`          | the page owner (`isOwner`)    | the creator who asked reads "Waiting for the page owner", others don't see it    |
+| `owner_or_admin` | an owner or admin (`sell`)    | the creator who asked reads "Waiting for an owner or admin", others don't see it |
+
+The creator who asked can always withdraw their own request. The routing
+rules are `mayApprove`, `maySee` and `mayDecline`; the store's `claim` and
+`decline` let anyone through for a routed request, so every caller (the
+confirm page and its server actions, `confirm-run.ts`) checks the viewer
+first, with their seat on the page (`seatOn` in
+`src/lib/waiting-requests.ts`). A request runs as the person who confirms
+it, and `decided_by` keeps who that was.
+
+Where waiting requests show (`waitingItems` in `src/lib/agent/waiting.ts`,
+drawn by `src/components/waiting-requests.tsx`): Start selling lists the
+page's selling requests as its next step, the editor draws each request
+above the section its `section_id` or `block_id` names (the rest above
+the list of sections), the Publish screen lists the page's requests, the
+page's overview lists them under a count of those waiting on the person,
+each card on Your pages shows that count, and /agents lists every request
+waiting on them across their pages. Each shows the summary, who it waits
+on and a link to the request page.
+
+The agent's answer (`requestAnswer`) carries `waiting_on`. A routed
+request answers `waiting_for_owner` or `waiting_for_owner_or_admin` with
+`waiting_for` in words and the same `confirm_url`, to pass on to the
+creator. Once confirmed, an action whose outcome says `waiting_on:
+'stripe'` or `'buildbase'` keeps it as `waiting_outside`, and `get_request`
+answers `waiting_on_stripe` or `waiting_on_buildbase` until then: nothing
+is left for the agent or the creator to do. No action sets this yet.
+
+Scopes stay as they are (#742): the `selling` group's tools need only
+`sites:read` to file a request (`GROUP_SCOPES`), since the request does
+nothing until someone who may decide confirms it in Levuche, and preparing
+a product or price stays under `sites:edit`. The token carries the agent's
+own name from its sign-in (Buildbase's client title, as `client_title`,
+added in `src/app/api/agent/token/route.ts`); `cleanAgentName` keeps it to
+one line of at most 80 characters, and the request page shows it as the
+agent's words. A Seller terms acceptance or Put on sale confirmed from a
+request records `request_id` and `agent_name` with it (`from` on
+`recordConsent` and `recordSaleConfirmation`). There are no selling tools
+yet: they come with their own issues, using `approver`.
 
 ## The creator approves every publish
 

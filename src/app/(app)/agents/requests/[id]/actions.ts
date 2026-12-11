@@ -9,8 +9,10 @@ import { confirmRequest } from '@/lib/agent/confirm-run';
 import { HELD_ACTIONS } from '@/lib/agent/held-actions';
 import { agentRequests, isRequestId } from '@/lib/agent/requests';
 import { agentRevocations } from '@/lib/agent/revocations';
+import { mayDecline } from '@/lib/agent/routing';
 import { bb, requireUser } from '@/lib/buildbase';
 import { database, fileBucket } from '@/lib/sites';
+import { seatOn } from '@/lib/waiting-requests';
 
 function back(id: string, outcome?: string): never {
   revalidatePath('/agents');
@@ -19,8 +21,9 @@ function back(id: string, outcome?: string): never {
 
 /**
  * Runs what an agent asked for, on the signed-in creator's Confirm
- * (docs/AGENTS.md, "Ask or Allow"). Only the creator whose agent asked can,
- * only while it waits, and only as it was shown: if anything changed while
+ * (docs/AGENTS.md, "Ask or Allow"). Only whoever it waits on can (the
+ * creator whose agent asked, or the page's owner or an owner or admin,
+ * #786), only while it waits, and only as it was shown: if anything changed while
  * they were looking, the page shows it again instead. It runs once, as the
  * creator, with the same checks as the agent's tool. Whatever comes of it,
  * the page they land on says so (`confirmRequest` names every outcome), so a
@@ -46,8 +49,9 @@ export async function confirmAgentRequest(form: FormData) {
   const result = await confirmRequest(
     {
       store,
-      revoked: (clientId, askedAt) =>
-        agentRevocations(db).ended(user.id, clientId, askedAt),
+      seat: (request) => seatOn(request.workspaceId),
+      revoked: (userId, clientId, askedAt) =>
+        agentRevocations(db).ended(userId, clientId, askedAt),
       fresh: (request) => freshRequest(request, actor, env),
       async run(request, args) {
         const outcome = await HELD_ACTIONS.get(request.tool)!.run(
@@ -84,23 +88,33 @@ export async function confirmAgentRequest(form: FormData) {
   if (result.kind === 'done' || result.kind === 'failed')
     revalidatePath('/', 'layout');
   if (result.kind === 'done' && result.checkout) redirect(result.checkout);
-  // The page shows what came of it; these three also need a line of words,
+  // The page shows what came of it; these four also need a line of words,
   // since the request is still waiting.
   back(
     id,
     result.kind === 'changed' ||
       result.kind === 'cant' ||
-      result.kind === 'error'
+      result.kind === 'error' ||
+      result.kind === 'not-yours'
       ? result.kind
       : undefined
   );
 }
 
-/** The creator says no: the agent's request ends and nothing happens. */
+/**
+ * Someone it waits on says no, or the creator whose agent asked takes it
+ * back: the agent's request ends and nothing happens.
+ */
 export async function declineAgentRequest(form: FormData) {
   const id = String(form.get('id') ?? '');
   if (!isRequestId(id)) redirect('/agents');
   const user = await requireUser();
-  await agentRequests(await database()).decline(id, user.id);
+  const store = agentRequests(await database());
+  const request = await store.find(id);
+  if (!request) redirect('/agents');
+  const mine = request.userId === user.id;
+  const seat = mine ? null : await seatOn(request.workspaceId);
+  if (!mayDecline(request, { userId: user.id, seat })) redirect('/agents');
+  await store.decline(id, user.id);
   back(id);
 }

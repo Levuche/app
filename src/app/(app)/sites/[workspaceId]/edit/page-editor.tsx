@@ -181,6 +181,8 @@ import { pictureUploader } from './picture-uploader';
 import { ReadAgain, type Rereading } from './read-again';
 import { SetupStrip } from './setup-strip';
 import { readOnlyWords } from '@/components/role-notice';
+import { WaitingNote } from '@/components/waiting-requests';
+import type { WaitingItem } from '@/lib/agent/waiting';
 
 /** How long typing has to stop before a block is saved. */
 const SAVE_AFTER_MS = 700;
@@ -329,6 +331,7 @@ export function PageEditor({
   canSell = false,
   packs,
   addedByAgents = [],
+  agentAsks = [],
   initialPresets = [],
 }: {
   workspaceId: string;
@@ -387,6 +390,12 @@ export function PageEditor({
    * they pick a selling section's product (#188); others read who does.
    */
   canSell?: boolean;
+  /**
+   * Agents' requests on this page that wait on them or that their own
+   * agent asked (#786): each above the section it touches, the rest above
+   * the list of sections.
+   */
+  agentAsks?: readonly WaitingItem[];
 }) {
   const send = useTrackEvent();
   const [uploadPicture] = useState(() =>
@@ -1785,6 +1794,15 @@ export function PageEditor({
               <h2 id="editor-sections" className="text-lead m-0 font-bold">
                 Sections
               </h2>
+              {agentAsks
+                .filter(
+                  (item) =>
+                    !item.sectionId ||
+                    !blocks.some((block) => block.id === item.sectionId)
+                )
+                .map((item) => (
+                  <WaitingNote key={item.id} item={item} />
+                ))}
               <ol className="m-0 flex list-none flex-col gap-2 p-0">
                 {blocks.map((block, i) => {
                   const info = blockPanel(block.type);
@@ -1811,6 +1829,13 @@ export function PageEditor({
                           : 'border-lv-border hover:border-lv-link'
                       }`}
                     >
+                      {agentAsks
+                        .filter((item) => item.sectionId === block.id)
+                        .map((item) => (
+                          <div key={item.id} className="p-1">
+                            <WaitingNote item={item} />
+                          </div>
+                        ))}
                       <h3 className="m-0">
                         <button
                           type="button"

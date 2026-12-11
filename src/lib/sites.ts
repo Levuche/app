@@ -107,6 +107,11 @@ export const listSites = cache(async () => {
           isOwner: me.isOwner === true,
           /** Whether they can change it, so its card says Edit or View. */
           canEdit: holds(me, SITE_EDIT),
+          /**
+           * Whether they may sell from it (an owner or admin), for which
+           * agents' requests wait on them (#786).
+           */
+          canSell: allowed(me, 'sell'),
         };
       }
       if (await store.purged())

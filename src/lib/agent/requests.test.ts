@@ -14,7 +14,9 @@ import {
   agentRequests,
   MAX_WAITING,
   type NewRequest,
+  outsideOf,
   REQUEST_HOURS,
+  SELLING_REQUEST_HOURS,
 } from './requests.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-agent-requests-'));
@@ -77,7 +79,10 @@ test('every group asks until the creator chooses, and buying always asks', async
     delete: 'ask',
     team: 'ask',
     billing: 'ask',
+    selling: 'ask',
   });
+  // Selling always asks too (#786).
+  assert.equal(await store.setMode('u1', 'selling' as never, 'allow'), false);
   await store.setMode('u1', 'live', 'ask');
   assert.equal(await store.mode('u1', 'live'), 'ask');
 });
@@ -203,4 +208,74 @@ test('requests older than the record keeps are removed', async () => {
   await store.purge();
   assert.equal(await store.get(old.request.id, 'u5'), null);
   assert.ok(await store.get(fresh.request.id, 'u5'));
+});
+
+// #786: who a request waits on, and how long.
+const SELLING = {
+  tool: 'accept_seller_terms',
+  group: 'selling' as const,
+  summary: 'Agree to the Seller terms for maya.levuche.page',
+};
+
+test('selling and launch requests wait 7 days, others 24 hours', async () => {
+  const store = agentRequests(db);
+  const day = new Date(Date.now() - (REQUEST_HOURS + 1) * 3600_000);
+  const selling = await store.file(ask('k-sell-day', SELLING), day);
+  const launch = await store.file(ask('k-launch-day', { launch: true }), day);
+  const other = await store.file(ask('k-other-day'), day);
+  assert.ok('request' in selling && 'request' in launch && 'request' in other);
+  assert.equal(selling.request.status, 'pending');
+  assert.equal(launch.request.status, 'pending');
+  assert.equal((await store.find(other.request.id))?.status, 'expired');
+  const week = new Date(Date.now() - (SELLING_REQUEST_HOURS + 1) * 3600_000);
+  const old = await store.file(ask('k-sell-week', SELLING), week);
+  assert.ok('request' in old);
+  assert.equal((await store.find(old.request.id))?.status, 'expired');
+});
+
+test('a routed request always asks, and its approver can decide it', async () => {
+  const store = agentRequests(db);
+  const ws = 'b'.repeat(24);
+  const filed = await store.file(
+    ask('k-routed', {
+      ...SELLING,
+      userId: 'u6',
+      workspaceId: ws,
+      mode: 'allow',
+      waitingOn: 'owner',
+      agentName: 'Claude',
+    })
+  );
+  assert.ok('request' in filed);
+  assert.equal(filed.request.status, 'pending');
+  assert.equal(filed.request.waitingOn, 'owner');
+  assert.equal(filed.request.agentName, 'Claude');
+  // Found by its page for the people it waits on, not only its creator.
+  assert.equal(await store.get(filed.request.id, 'u7'), null);
+  assert.equal((await store.find(filed.request.id))?.userId, 'u6');
+  assert.ok(
+    (await store.waitingOn([ws])).some((one) => one.id === filed.request.id)
+  );
+  assert.deepEqual(await store.waitingOn([]), []);
+  // The owner, checked by the caller, confirms it; who decided is kept.
+  assert.equal(await store.claim(filed.request.id, 'u7'), true);
+  await store.finish(filed.request.id, 'done', { waiting_on: 'stripe' });
+  const done = await store.find(filed.request.id);
+  assert.equal(done?.decidedBy, 'u7');
+  assert.equal(done?.waitingOutside, 'stripe');
+  assert.ok(!(await store.waitingOn([ws])).some((one) => one.id === done?.id));
+
+  const declined = await store.file(
+    ask('k-routed-no', { ...SELLING, userId: 'u6', waitingOn: 'owner' })
+  );
+  assert.ok('request' in declined);
+  assert.equal(await store.decline(declined.request.id, 'u7'), true);
+  assert.equal((await store.find(declined.request.id))?.decidedBy, 'u7');
+});
+
+test('only the steps Stripe or Buildbase still take count as outside', () => {
+  assert.equal(outsideOf({ waiting_on: 'stripe' }), 'stripe');
+  assert.equal(outsideOf({ waiting_on: 'buildbase' }), 'buildbase');
+  assert.equal(outsideOf({ waiting_on: 'someone' }), null);
+  assert.equal(outsideOf({}), null);
 });
