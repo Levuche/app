@@ -1692,7 +1692,7 @@ export function PageEditor({
               <button
                 type="button"
                 data-open-publish
-                className={buttonClasses('primary', 'px-4')}
+                className={buttonClasses('primary', 'relative px-4')}
                 onClick={() => publishSheet.current?.showModal()}
               >
                 <PublishIcon />
@@ -1703,7 +1703,7 @@ export function PageEditor({
                   <span
                     aria-hidden
                     data-publish-dot
-                    className="bg-lv-accent ring-lv-primary size-2 shrink-0 rounded-full ring-2"
+                    className="bg-lv-accent ring-lv-surface absolute -top-0.5 -right-0.5 size-2.5 rounded-full ring-2"
                   />
                 ) : null}
               </button>
