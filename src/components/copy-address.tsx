@@ -111,7 +111,7 @@ export function CopyAddress({
           {label}
         </button>
       )}
-      <span role="status" className="text-lv-text-2 text-small">
+      <span role="status" className="text-lv-text-2 text-app-small">
         {said}
       </span>
     </span>
