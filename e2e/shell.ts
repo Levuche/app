@@ -52,3 +52,11 @@ export async function expectHere(page: Page, name: string) {
   );
   await closeMore(page);
 }
+
+/**
+ * The page pill that opens Buildbase's switcher: in the side menu from
+ * 768 px, in the top bar on a phone. Its name is the page's name and its
+ * state ("Bakery Not live yet"), so match it with toContainText.
+ */
+export const siteSwitcher = (page: Page) =>
+  page.locator('[data-site-switcher]').getByRole('button');

@@ -46,7 +46,10 @@ test('a session shows the app and account menu', async ({ page, context }) => {
   ).toBeVisible();
 
   await (await accountButton(page)).click();
-  await expect(page.getByText('sam@example.com')).toBeVisible();
+  // Each menu (side and More) has the address; only the open one shows.
+  await expect(
+    page.getByText('sam@example.com').filter({ visible: true })
+  ).toBeVisible();
   // The AI agents screen, with agents on in the e2e build: a place in the
   // menu beside the account (app#839).
   await expect(page.getByRole('link', { name: 'AI agents' })).toHaveAttribute(
