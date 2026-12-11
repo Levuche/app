@@ -8,7 +8,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { cn } from '@levuche/kit';
-import { describedIds } from '@/lib/app-ui';
+import { describedIds, fieldBox } from '@/lib/app-ui';
 
 /*
  * Fields (app#840): a label that's always shown, a 32 px box (44 px and
@@ -16,8 +16,7 @@ import { describedIds } from '@/lib/app-ui';
  * An error starts with an icon and says how to fix it; aria-invalid and
  * aria-describedby point a screen reader at it.
  */
-export const fieldBox =
-  'font-app bg-lv-surface text-lv-text border-lv-line-strong placeholder:text-lv-text-3 hover:border-lv-text-2 focus:border-lv-focus focus:ring-lv-focus aria-invalid:border-lv-danger aria-invalid:ring-lv-danger read-only:bg-lv-surface-2 read-only:border-lv-line disabled:bg-lv-surface-2 disabled:text-lv-text-3 disabled:border-lv-line w-full rounded-app-md border px-3 text-base transition-[border-color,box-shadow] duration-(--lv-duration-fast) outline-none focus:ring-1 aria-invalid:ring-1 disabled:cursor-not-allowed motion-reduce:transition-none pointer-fine:text-app-body';
+export { fieldBox };
 
 const box = cn(fieldBox, 'min-h-app-control-lg pointer-fine:min-h-app-control');
 
