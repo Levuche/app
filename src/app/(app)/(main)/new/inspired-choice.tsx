@@ -12,17 +12,17 @@ export function InspiredChoice({ source }: { source: InspiredSource }) {
     <section
       aria-labelledby="inspired-choice"
       data-testid="inspired-choice"
-      className="bg-lv-card border-lv-border rounded-card p-card flex items-start gap-4 border-2"
+      className="bg-lv-surface border-lv-line rounded-app-lg p-card flex items-start gap-4 border"
     >
       <InspiredPreview source={source} width={96} height={170} />
       <div className="flex flex-col gap-2">
-        <p className="text-lv-on-accent-soft bg-lv-accent-soft text-small m-0 self-start rounded-full px-3 py-1 font-semibold">
+        <p className="text-lv-on-accent-soft bg-lv-accent-soft text-app-small m-0 self-start rounded-full px-3 py-1 font-semibold">
           Inspired by @{source.handle}
         </p>
-        <h2 id="inspired-choice" className="text-lead m-0 font-semibold">
+        <h2 id="inspired-choice" className="text-app-heading m-0 font-semibold">
           You came from {source.name}&apos;s page
         </h2>
-        <p className="text-lv-text-2 text-small m-0">
+        <p className="text-lv-text-2 text-app-small m-0">
           Your page can start with the same colours, fonts and style as{' '}
           {siteAddress(source.handle)}, or fresh. Either way the sections you
           pick below start empty, for your own words and photos.

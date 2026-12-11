@@ -27,8 +27,10 @@ export default async function ClaimDone({ searchParams }: Props) {
     redirect(`/sites/${claim.workspaceId}/publish?done=claimed`);
 
   return (
-    <main className="px-gutter py-page mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4">
-      <h1 className="text-title m-0">Claim your page</h1>
+    <main className="font-app mx-auto flex w-full max-w-180 flex-1 flex-col gap-4 p-4 md:p-6">
+      <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+        Claim your page
+      </h1>
       {outcome === 'lost' ? (
         <p role="status" className="m-0" data-claim-lost>
           Someone else claimed this page just before you, or it was taken down.
