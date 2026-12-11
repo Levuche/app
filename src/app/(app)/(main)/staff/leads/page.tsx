@@ -366,7 +366,7 @@ export default async function LeadsPage({ searchParams }: Props) {
                           href={row.primary.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-lv-text-2 text-small break-all underline-offset-4 hover:underline"
+                          className="text-lv-text-2 text-app-small inline-flex min-h-6 items-center break-all underline-offset-4 hover:underline"
                         >
                           {PLATFORM_NAMES[row.primary.platform]}:{' '}
                           {row.primary.platform === 'website' ||
