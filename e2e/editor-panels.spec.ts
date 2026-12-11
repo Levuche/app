@@ -630,8 +630,7 @@ test('on a phone, an open section fits the screen, keeps its tabs in view and pa
   expect(tabs!.y).toBeGreaterThanOrEqual(0);
   expect(tabs!.y).toBeLessThan(40);
 
-  // The colours pop over inside the screen: low on the screen, above
-  // the swatch. (At 520 px, not lower, so the editor's phone bar doesn't
+  // The colours pop over inside the screen, low on the screen. (At 520 px, not lower, so the editor's phone bar doesn't
   // cover the swatch and make the click scroll the page first.)
   const swatch = profile
     .locator('[data-setting="nameTint"]')
@@ -650,7 +649,12 @@ test('on a phone, an open section fits the screen, keeps its tabs in view and pa
   expect(pop.x).toBeGreaterThanOrEqual(0);
   expect(pop.x + pop.width).toBeLessThanOrEqual(360);
   expect(pop.y).toBeGreaterThanOrEqual(0);
-  expect(pop.y + pop.height).toBeLessThanOrEqual(under.y);
+  expect(pop.y + pop.height).toBeLessThanOrEqual(740);
+  // Never over the swatch: above it, or under it when it fits there (the
+  // smaller app controls can make it fit).
+  expect(
+    pop.y + pop.height <= under.y + 1 || pop.y >= under.y + under.height - 1
+  ).toBe(true);
   await page.keyboard.press('Escape');
 });
 
