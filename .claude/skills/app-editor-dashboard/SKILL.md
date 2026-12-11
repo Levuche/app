@@ -1943,9 +1943,11 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   (`data-download-refresh-files`) remounts by hand. e2e: `start-selling.spec.ts`
   (desktop and phone), with the stand-in's `/api/docs/path` serving
   `MADE_UP_SELLER_TERMS`.
-- Start selling records the account holder and the Seller terms (#187):
-  until then `SELLER_TERMS_VERSIONS` is empty, every selling page shows
-  terms-stale, and the all-clear is covered by unit tests only. Test builds
+- Start selling records the account holder and the Seller terms (#187).
+  `SELLER_TERMS_VERSIONS` lists 1.1 (effective 11 Dec 2026), the version
+  published at `legal/seller-terms`; with the list empty, every selling
+  page showed terms-stale in production. A new version is a row with the
+  hash from the website's `content/legal-versions.json`. Test builds
   set the versions through the `SELLER_TERMS_VERSIONS` env (JSON, in
   `e2e/e2e.env`); a deploy leaves it unset. A new version (#198) holds
   terms-stale only from its date; agreeing early on Home is kept, and a
