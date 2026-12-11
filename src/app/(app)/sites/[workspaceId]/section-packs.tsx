@@ -56,14 +56,14 @@ export function SectionPacks({
               key={one.pack}
               data-pack={one.pack}
               data-pack-owned={one.owned ? '' : undefined}
-              className="border-lv-border rounded-tile flex flex-col gap-2 border-2 p-3"
+              className="border-lv-line rounded-app-md flex flex-col gap-2 border p-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-body m-0 inline-flex items-center gap-1.5 font-bold">
+                <h3 className="text-app-body m-0 inline-flex items-center gap-1.5 font-semibold">
                   {one.owned ? null : <LockIcon size={16} />}
                   {one.name}
                 </h3>
-                <span className="text-small font-semibold">
+                <span className="text-app-small font-semibold">
                   {one.owned
                     ? 'Yours on this page'
                     : one.price
@@ -71,7 +71,7 @@ export function SectionPacks({
                       : 'Coming soon'}
                 </span>
               </div>
-              <p className="text-lv-text-2 text-small m-0">
+              <p className="text-lv-text-2 text-app-small m-0">
                 {names.length} sections: {listed(names)}.
               </p>
               {!one.owned && one.price ? (
@@ -93,7 +93,7 @@ export function SectionPacks({
                     </button>
                   </form>
                 ) : (
-                  <p className="text-small m-0">
+                  <p className="text-app-small m-0">
                     Ask an admin of this page to buy it.
                   </p>
                 )
@@ -103,7 +103,7 @@ export function SectionPacks({
         })}
       </ul>
       {canBuy && shown.some((one) => !one.owned && one.price) ? (
-        <p className="text-lv-text-2 text-small m-0">
+        <p className="text-lv-text-2 text-app-small m-0">
           You pay on a secure checkout page, then come back here. Your receipts
           are kept under Payment.
         </p>
