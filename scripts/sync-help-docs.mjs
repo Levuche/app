@@ -9,10 +9,10 @@
  *   node scripts/sync-help-docs.mjs             # write it
  *
  * Environment:
- *   BUILDBASE_DOCS_TOKEN   An org API token whose role has only docs,
- *                          docs_folders, docs_tags and assets. The token
- *                          picks the environment. Never the Worker's
- *                          BUILDBASE_API_TOKEN, which can do anything.
+ *   BUILDBASE_API_TOKEN    The environment's one org API key (the same
+ *                          one the Workers use, docs/DEPLOY.md). The key
+ *                          picks the environment; its role must reach
+ *                          docs, docs_folders, docs_tags and assets.
  *   BUILDBASE_SERVER_URL   Default https://api.console.buildbase.app
  *   APP_URL                Where app paths in a guide go, such as
  *                          https://app.levuche.com
@@ -43,7 +43,7 @@ import {
 
 const root = new URL('../', import.meta.url);
 const dryRun = process.argv.includes('--dry-run');
-const token = process.env.BUILDBASE_DOCS_TOKEN?.trim() ?? '';
+const token = process.env.BUILDBASE_API_TOKEN?.trim() ?? '';
 const server = (
   process.env.BUILDBASE_SERVER_URL?.trim() ||
   'https://api.console.buildbase.app'
@@ -127,11 +127,11 @@ say(
 if (!token) {
   if (!dryRun) {
     console.error(
-      'BUILDBASE_DOCS_TOKEN is not set. Add a docs-only API key (docs/DEPLOY.md).'
+      "BUILDBASE_API_TOKEN is not set. Add the environment's Buildbase API key (docs/DEPLOY.md)."
     );
     process.exit(1);
   }
-  say('No BUILDBASE_DOCS_TOKEN, so this only lists the docs it would write:');
+  say('No BUILDBASE_API_TOKEN, so this only lists the docs it would write:');
   for (const [i, slug] of slugs.entries()) {
     const doc = guideDoc({
       slug,
