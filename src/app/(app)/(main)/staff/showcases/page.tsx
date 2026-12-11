@@ -113,14 +113,14 @@ const PER_PAGE = 20;
 
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 const card =
-  'bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-4 border-2';
+  'bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-4 border';
 const field =
-  'border-lv-field-border bg-lv-bg text-lv-text rounded-tile min-h-control border-2 px-3 font-[inherit]';
+  'border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md min-h-app-control border px-3 font-[inherit]';
 
 const TONES = {
   good: 'bg-lv-success-bg text-lv-success border-lv-success',
   busy: 'bg-lv-accent-soft text-lv-on-accent-soft border-lv-accent',
-  quiet: 'bg-lv-surface-2 text-lv-text-2 border-lv-border',
+  quiet: 'bg-lv-surface-2 text-lv-text-2 border-lv-line',
   bad: 'bg-lv-danger/10 text-lv-danger border-lv-danger-border',
 } as const;
 
@@ -134,7 +134,7 @@ function Pill({
   return (
     <span
       className={cn(
-        'text-small inline-flex items-center rounded-full border px-2 py-0.5 font-semibold whitespace-nowrap',
+        'text-app-small inline-flex items-center rounded-full border px-2 py-0.5 font-semibold whitespace-nowrap',
         TONES[tone]
       )}
     >
@@ -230,9 +230,11 @@ export default async function ShowcasesPage({ searchParams }: Props) {
   );
 
   return (
-    <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
+    <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-title m-0">Showcase pages</h1>
+        <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+          Showcase pages
+        </h1>
         <Link href="/staff" className={link}>
           Reports and pauses
         </Link>
@@ -247,7 +249,7 @@ export default async function ShowcasesPage({ searchParams }: Props) {
         data-make-showcase
       >
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-          <h2 id="make" className="text-lead m-0 font-bold">
+          <h2 id="make" className="text-app-heading m-0 font-semibold">
             Make a page a showcase
           </h2>
           <span
@@ -362,7 +364,7 @@ export default async function ShowcasesPage({ searchParams }: Props) {
           className={card}
           data-showcase-candidates
         >
-          <h2 id="not-yet" className="text-lead m-0 font-bold">
+          <h2 id="not-yet" className="text-app-heading m-0 font-semibold">
             Your pages that aren’t showcases yet ({candidates.length})
           </h2>
           <p className="text-lv-text-2 m-0">
@@ -374,13 +376,13 @@ export default async function ShowcasesPage({ searchParams }: Props) {
               <li
                 key={page.siteId}
                 data-candidate={page.handle}
-                className="border-lv-border flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t-2 pt-3 first:border-t-0 first:pt-0"
+                className="border-lv-line flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t pt-3 first:border-t-0 first:pt-0"
               >
                 <span className="flex min-w-0 flex-col">
                   <span className="font-semibold break-all">
                     {siteAddress(page.handle)}
                   </span>
-                  <span className="text-lv-text-2 text-small">
+                  <span className="text-lv-text-2 text-app-small">
                     Made <LocalTime iso={page.createdAt} />
                   </span>
                 </span>
@@ -405,7 +407,7 @@ export default async function ShowcasesPage({ searchParams }: Props) {
       ) : null}
 
       <section aria-labelledby="list" className="flex flex-col gap-4">
-        <h2 id="list" className="text-lead m-0 font-bold">
+        <h2 id="list" className="text-app-heading m-0 font-semibold">
           Showcases ({all.length})
         </h2>
         <TableSearch
@@ -485,7 +487,7 @@ function TakedownLog({ rows }: { rows: TakedownLogRow[] }) {
   return (
     <details className={cn(card, 'group/log')} data-takedown-log>
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-        <h2 className="text-lead m-0 font-bold">
+        <h2 className="text-app-heading m-0 font-semibold">
           Removals and restores ({rows.length})
         </h2>
         <span
@@ -522,18 +524,18 @@ function TakedownLog({ rows }: { rows: TakedownLogRow[] }) {
                 <TableCell className="break-all">
                   {row.handle ? siteAddress(row.handle) : row.siteId}
                   <br />
-                  <span className="text-lv-text-2 text-small">
+                  <span className="text-lv-text-2 text-app-small">
                     {row.account}
                   </span>
                 </TableCell>
-                <TableCell className="text-small max-w-40 break-all">
+                <TableCell className="text-app-small max-w-40 break-all">
                   {row.byTeam
                     ? `Team member ${row.userId ?? ''}`
                     : row.userId
                       ? `Signed in, not the team: ${row.userId}`
                       : 'Not signed in'}
                 </TableCell>
-                <TableCell className="text-small max-w-72">
+                <TableCell className="text-app-small max-w-72">
                   {row.reason ?? <span className="text-lv-text-2">–</span>}
                 </TableCell>
               </TableRow>
@@ -579,14 +581,14 @@ function ShowcaseRowView({
             <br />
             <Link
               href={`/sites/${row.workspaceId}`}
-              className={cn(link, 'text-small')}
+              className={cn(link, 'text-app-small')}
             >
               Edit the page
             </Link>
           </>
         ) : null}
         {row.leftOut.length > 0 ? (
-          <p className="text-lv-text-2 text-small m-0 mt-1">
+          <p className="text-lv-text-2 text-app-small m-0 mt-1">
             Left out of the share link: {row.leftOut.join(', ')}
           </p>
         ) : null}
@@ -609,7 +611,7 @@ function ShowcaseRowView({
         <div className="flex flex-col items-start gap-1">
           <Pill tone={tone}>{label}</Pill>
           {row.state === 'removed' ? (
-            <span className="text-small text-lv-text-2" data-removed-by>
+            <span className="text-app-small text-lv-text-2" data-removed-by>
               {row.removedByTeam ? 'By a team member' : 'Not by the team'}
             </span>
           ) : null}
@@ -621,7 +623,7 @@ function ShowcaseRowView({
           <>
             <span className="whitespace-nowrap">{row.openLinks} working</span>
             <br />
-            <span className="text-lv-text-2 text-small">
+            <span className="text-lv-text-2 text-app-small">
               Last made{' '}
               {row.lastShared ? <LocalTime iso={row.lastShared} /> : 'never'}
             </span>
@@ -633,7 +635,7 @@ function ShowcaseRowView({
       <TableCell className="whitespace-nowrap">
         {doneAt ? <LocalTime iso={doneAt} /> : '–'}
       </TableCell>
-      <TableCell className="text-small max-w-40 break-all">
+      <TableCell className="text-app-small max-w-40 break-all">
         {row.claim ? (
           row.claim.userId
         ) : (
