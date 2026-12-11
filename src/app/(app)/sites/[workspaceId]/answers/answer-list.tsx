@@ -20,7 +20,7 @@ export interface ListedAnswer {
 }
 
 const badge =
-  'inline-flex items-center rounded-full px-2.5 py-0.5 text-small font-bold';
+  'inline-flex items-center rounded-full px-2.5 py-0.5 text-app-small font-semibold';
 const tick = 'size-[22px] shrink-0 cursor-pointer accent-[var(--lv-primary)]';
 
 /**
@@ -97,7 +97,7 @@ export function AnswerList({
           role="alertdialog"
           aria-labelledby="answers-confirm"
           data-answers-confirm
-          className="border-lv-danger-border bg-lv-card rounded-card p-card flex flex-col gap-3 border-2"
+          className="border-lv-danger-border bg-lv-surface rounded-app-lg p-card flex flex-col gap-3 border"
         >
           <input type="hidden" name="workspaceId" value={workspaceId} />
           {confirming?.map((id) => (
@@ -146,7 +146,7 @@ export function AnswerList({
               key={one.id}
               data-answer
               data-answer-id={one.id}
-              className={`bg-lv-card rounded-tile flex gap-3 border-2 p-4 transition-colors motion-reduce:transition-none ${on ? 'border-lv-link' : 'border-lv-border'}`}
+              className={`bg-lv-surface rounded-app-md flex gap-3 border p-4 transition-colors motion-reduce:transition-none ${on ? 'border-lv-link' : 'border-lv-line'}`}
             >
               {canDelete ? (
                 <input
@@ -177,7 +177,7 @@ export function AnswerList({
                         {one.section}
                       </span>
                     </div>
-                    <p className="text-small text-lv-text-2 m-0 [overflow-wrap:anywhere]">
+                    <p className="text-app-small text-lv-text-2 m-0 [overflow-wrap:anywhere]">
                       <LocalTime iso={one.createdAt} /> · from {one.from}
                     </p>
                   </div>

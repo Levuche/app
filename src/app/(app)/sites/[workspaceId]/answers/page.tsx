@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const card =
-  'bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3 border-2';
+  'bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border';
 
 /**
  * What visitors sent through the page's forms (C7), newest first: every
@@ -54,8 +54,10 @@ export default async function AnswersPage({ params, searchParams }: Props) {
   if (!can(ANSWERS_VIEW))
     return (
       <>
-        <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-2">
-          <h1 className="text-title m-0">Answers</h1>
+        <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-2 p-4 md:p-6">
+          <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold">
+            Answers
+          </h1>
           <p className="text-lv-text-2 m-0 max-w-2xl">
             Only the owner and admins can see what visitors send through this
             page’s forms.
@@ -97,11 +99,13 @@ export default async function AnswersPage({ params, searchParams }: Props) {
   const shown = { rows: answers, page, pages, total, from: first, to: last };
   return (
     <>
-      <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
+      <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex max-w-2xl flex-col gap-2">
             <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
-              <h1 className="text-title m-0">Answers</h1>
+              <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold">
+                Answers
+              </h1>
               <GuideLink guide="answers" />
             </div>
             <p className="text-lv-text-2 m-0">
@@ -123,7 +127,7 @@ export default async function AnswersPage({ params, searchParams }: Props) {
         {all ? (
           <>
             <dl
-              className="bg-lv-card border-lv-border rounded-card m-0 grid grid-cols-3 border-2 sm:max-w-xl"
+              className="bg-lv-surface border-lv-line rounded-app-lg m-0 grid grid-cols-3 border sm:max-w-xl"
               data-answers-totals
             >
               {(
@@ -135,12 +139,15 @@ export default async function AnswersPage({ params, searchParams }: Props) {
               ).map(([id, words, value], n) => (
                 <div
                   key={id}
-                  className={`flex min-w-0 flex-col gap-1 px-4 py-3 ${n ? 'border-lv-border border-s-2' : ''}`}
+                  className={`flex min-w-0 flex-col gap-1 px-4 py-3 ${n ? 'border-lv-line border-s-2' : ''}`}
                 >
-                  <dt className="text-small text-lv-text-2 font-bold">
+                  <dt className="text-app-small text-lv-text-2 font-semibold">
                     {words}
                   </dt>
-                  <dd className="text-lead m-0 font-bold" data-total={id}>
+                  <dd
+                    className="text-app-heading m-0 font-semibold"
+                    data-total={id}
+                  >
                     {value}
                   </dd>
                 </div>
@@ -217,7 +224,9 @@ export default async function AnswersPage({ params, searchParams }: Props) {
           </>
         ) : (
           <section className={`${card} max-w-2xl`} data-no-answers>
-            <h2 className="text-lead m-0 font-bold">No answers yet</h2>
+            <h2 className="text-app-heading m-0 font-semibold">
+              No answers yet
+            </h2>
             <p className="m-0">
               They show here as soon as a visitor sends one. Add a Form, Contact
               form or Newsletter sign-up to your page, publish it, and try it on
