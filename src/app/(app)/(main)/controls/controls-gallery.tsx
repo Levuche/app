@@ -2,6 +2,23 @@
 
 import { useRef, useState } from 'react';
 import {
+  Table,
+  TableBody,
+  TableBulkBar,
+  TableCaption,
+  TableCell,
+  TableEmpty,
+  TableFilters,
+  TableFrame,
+  TableHead,
+  TableHeader,
+  TableLoading,
+  TablePagination,
+  TableRow,
+  TableSearch,
+} from '@/components/data-table';
+import { pageOf, tableWhen, type TableQuery } from '@/lib/table';
+import {
   Avatar,
   Banner,
   Button,
@@ -392,6 +409,9 @@ export function ControlsGallery() {
           ]}
         />
       </Section>
+      <Section title="Tables">
+        <GalleryTable />
+      </Section>
       <Section title="Save status">
         <div className="grid justify-items-end gap-2">
           <SaveStatus state="saved" />
@@ -501,6 +521,143 @@ function DialogsAndToasts() {
           )
         )}
       </Dialog>
+    </div>
+  );
+}
+
+const DEMO_ROWS = [
+  { name: 'Mango Studio', niche: 'Food', state: 'New', views: 1204, ago: 0 },
+  { name: 'Kiran Bakes', niche: 'Food', state: 'Contacted', views: 86, ago: 1 },
+  {
+    name: 'Lotus Yoga',
+    niche: 'Fitness',
+    state: 'Replied',
+    views: 9210,
+    ago: 3,
+  },
+  { name: 'Pixel Pete', niche: 'Design', state: 'Closed', views: 12, ago: 9 },
+];
+
+/** The shared table (app#843): frame, chips, numbers, dates, bulk bar. */
+function GalleryTable() {
+  const [picked, setPicked] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [empty, setEmpty] = useState(false);
+  const query: TableQuery = { q: '', state: '', page: 1 };
+  const rows = empty ? [] : DEMO_ROWS;
+  const shown = pageOf(rows, 1);
+  const now = new Date('2026-12-11T15:00:00Z');
+  return (
+    <div className="grid w-full gap-3" data-gallery-table>
+      <div className="flex flex-wrap gap-2">
+        <Button look="secondary" onClick={() => setLoading((on) => !on)}>
+          {loading ? 'Show rows' : 'Show loading'}
+        </Button>
+        <Button look="secondary" onClick={() => setEmpty((on) => !on)}>
+          {empty ? 'Show rows' : 'Show empty'}
+        </Button>
+      </div>
+      <TableFrame
+        toolbar={
+          <>
+            <TableSearch
+              query={query}
+              label="Search leads"
+              placeholder="Search leads"
+            />
+            <TableFilters
+              base="/controls"
+              query={query}
+              label="Show"
+              filters={[
+                { key: '', label: 'All', count: rows.length },
+                { key: 'new', label: 'New', count: 1 },
+              ]}
+            />
+          </>
+        }
+        footer={
+          <TablePagination
+            base="/controls"
+            query={query}
+            shown={shown}
+            noun="leads"
+          />
+        }
+      >
+        <Table label="Leads" stack>
+          <TableCaption>Leads</TableCaption>
+          <TableHeader>
+            <tr>
+              <TableHead className="w-10">
+                <span className="sr-only">Pick</span>
+              </TableHead>
+              <TableHead>Lead</TableHead>
+              <TableHead>Niche</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead numeric>Views</TableHead>
+              <TableHead>Updated</TableHead>
+            </tr>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableLoading columns={6} rows={3} />
+            ) : rows.length === 0 ? (
+              <TableEmpty colSpan={6} title="No leads yet">
+                A lead is one creator the team is looking at.
+              </TableEmpty>
+            ) : (
+              rows.map((row) => (
+                <TableRow key={row.name} data-gallery-row>
+                  <TableCell>
+                    <input
+                      type="checkbox"
+                      data-row-check
+                      aria-label={`Pick ${row.name}`}
+                      checked={picked.includes(row.name)}
+                      onChange={(event) =>
+                        setPicked((now) =>
+                          event.target.checked
+                            ? [...now, row.name]
+                            : now.filter((one) => one !== row.name)
+                        )
+                      }
+                      className="accent-lv-primary size-4"
+                    />
+                  </TableCell>
+                  <TableCell label="Lead" className="font-medium">
+                    {row.name}
+                  </TableCell>
+                  <TableCell label="Niche">{row.niche}</TableCell>
+                  <TableCell label="Status">
+                    <StatusChip>{row.state}</StatusChip>
+                  </TableCell>
+                  <TableCell label="Views" numeric>
+                    {row.views.toLocaleString('en-GB')}
+                  </TableCell>
+                  <TableCell label="Updated" className="whitespace-nowrap">
+                    {tableWhen(
+                      new Date(
+                        now.getTime() - row.ago * 86_400_000 - 3_600_000
+                      ),
+                      now,
+                      'UTC'
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </TableFrame>
+      <TableBulkBar count={picked.length}>
+        <Button look="secondary" size="sm">
+          Change status
+        </Button>
+        <Button look="ghost" size="sm" onClick={() => setPicked([])}>
+          Clear
+        </Button>
+      </TableBulkBar>
     </div>
   );
 }

@@ -327,6 +327,17 @@ from 768 px. `OfflineBanner` sits at the top of every shell screen while
 the browser is offline, and promises nothing the app doesn't do. Keep the
 existing words of each state.
 
+Tables (app#843): `src/components/data-table` on the app scale: 14 px
+cells of 8 by 12 px, hairline rows, no stripes. Put a table with its
+search, filter chips and actions in `TableFrame` (`toolbar`), and the
+pager in its `footer`. Mark number cells and heads `numeric`; write dates
+with `tableWhen` ("Today, 14:02", "Mon, 9:40", "3 Dec"). A wide table
+scrolls inside its box; with `stack`, give every cell a `label` and a
+phone shows rows as cards. Loading is `TableLoading` under the header,
+empty or failed is `TableEmpty` with a `title`, and selected rows get
+`TableBulkBar`. Search waits 200 ms after typing and still works without a
+script. Keep each screen's own page size and pager words.
+
 ## Tables, search, filters and pages (`src/components/data-table`)
 
 One table for every list in the app, first used by `/staff/showcases`.

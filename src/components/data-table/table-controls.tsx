@@ -1,7 +1,8 @@
-import { cn } from '@levuche/kit';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { buttonClasses } from '@/lib/button';
 import { tableHref, type TablePage, type TableQuery } from '@/lib/table';
+import { TableSearchForm, TableSearchInput } from './table-search-box';
 
 /*
  * Search, filters and pages for the shared table. They change the address
@@ -22,12 +23,11 @@ const hrefOf = (
   href?: TableHref
 ): TableHref => href ?? ((changes) => tableHref(base ?? '', query, changes));
 
-const field =
-  'border-lv-field-border bg-lv-bg text-lv-text rounded-tile min-h-control border-2 px-3 font-[inherit]';
-
 /**
- * A search box. Searching starts again at page 1 and keeps the filter; put
- * any other parameters to keep in `keep` as hidden fields.
+ * A search box (app#843). Searching starts again at page 1 and keeps the
+ * filter; put any other parameters to keep in `keep` as hidden fields.
+ * With a script it searches as typing pauses; the label is for screen
+ * readers, the placeholder says what to type.
  */
 export function TableSearch({
   query,
@@ -41,21 +41,16 @@ export function TableSearch({
   keep?: Record<string, string>;
 }) {
   return (
-    <form role="search" method="get" className="flex flex-wrap items-end gap-2">
-      <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
-        <label htmlFor="table-search" className="text-small font-semibold">
-          {label}
-        </label>
-        <input
-          id="table-search"
-          type="search"
-          name="q"
-          defaultValue={query.q}
-          placeholder={placeholder}
-          autoComplete="off"
-          className={cn(field, 'w-full min-w-0')}
-        />
-      </div>
+    <TableSearchForm className="flex min-w-0 flex-1 basis-56 items-center gap-2 sm:max-w-80">
+      <label htmlFor="table-search" className="sr-only">
+        {label}
+      </label>
+      <TableSearchInput
+        id="table-search"
+        name="q"
+        defaultValue={query.q}
+        placeholder={placeholder}
+      />
       {query.state ? (
         <input type="hidden" name="state" value={query.state} />
       ) : null}
@@ -64,10 +59,10 @@ export function TableSearch({
           <input key={name} type="hidden" name={name} value={value} />
         ) : null
       )}
-      <button type="submit" className={buttonClasses('outline')}>
+      <button type="submit" className={buttonClasses('secondary')}>
         Search
       </button>
-    </form>
+    </TableSearchForm>
   );
 }
 
@@ -95,7 +90,7 @@ export function TableFilters({
   const to = hrefOf(base, query, href);
   return (
     <nav aria-label={label}>
-      <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+      <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
         {filters.map((filter) => {
           const current = query.state === filter.key;
           return (
@@ -104,22 +99,12 @@ export function TableFilters({
                 href={to({ state: filter.key, page: 1 })}
                 aria-current={current ? 'true' : undefined}
                 data-filter={filter.key || 'all'}
-                className={cn(
-                  'text-small inline-flex min-h-10 items-center gap-2 rounded-full border-2 px-3 font-semibold no-underline transition-colors',
-                  current
-                    ? 'bg-lv-primary text-lv-on-primary border-transparent'
-                    : 'border-lv-border text-lv-link hover:border-lv-link hover:bg-lv-surface-2'
-                )}
+                className="font-app text-app-small border-lv-line bg-lv-surface text-lv-text-2 aria-[current=true]:bg-lv-brand-soft aria-[current=true]:text-lv-on-brand-soft focus-visible:outline-lv-focus [@media(hover:hover)]:hover:border-lv-line-strong inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 font-medium no-underline transition-colors duration-(--lv-duration-fast) focus-visible:outline-2 focus-visible:outline-offset-2 aria-[current=true]:border-transparent motion-reduce:transition-none pointer-coarse:min-h-11"
               >
                 {filter.label}
-                <span
-                  className={cn(
-                    'rounded-full px-2 tabular-nums',
-                    current ? 'bg-lv-on-primary/20' : 'bg-lv-surface-2'
-                  )}
-                >
+                <b className="text-lv-text-3 font-semibold tabular-nums">
                   {filter.count}
-                </span>
+                </b>
               </Link>
             </li>
           );
@@ -149,12 +134,12 @@ export function TablePagination<T>({
     page < 1 || page > shown.pages ? (
       <span
         aria-disabled="true"
-        className={buttonClasses('outline', 'pointer-events-none opacity-50')}
+        className={buttonClasses('ghost', 'pointer-events-none opacity-45')}
       >
         {text}
       </span>
     ) : (
-      <Link href={to({ page })} rel={rel} className={buttonClasses('outline')}>
+      <Link href={to({ page })} rel={rel} className={buttonClasses('ghost')}>
         {text}
       </Link>
     );
@@ -163,18 +148,52 @@ export function TablePagination<T>({
       aria-label="Pages"
       className="flex flex-wrap items-center justify-between gap-3"
     >
-      <p className="text-lv-text-2 text-small m-0" data-table-range>
+      <p
+        className="text-lv-text-2 text-app-small m-0 tabular-nums"
+        data-table-range
+      >
         {shown.total === 0
           ? `No ${noun}`
           : `Showing ${shown.from}–${shown.to} of ${shown.total} ${noun}`}
         {shown.pages > 1 ? ` · page ${shown.page} of ${shown.pages}` : ''}
       </p>
       {shown.pages > 1 ? (
-        <div className="flex gap-2">
+        <div className="flex gap-1">
           {step(shown.page - 1, 'Previous', 'prev')}
           {step(shown.page + 1, 'Next', 'next')}
         </div>
       ) : null}
     </nav>
+  );
+}
+
+/**
+ * What shows while rows are selected (app#843): how many, the actions for
+ * them, and a way to clear. It sits under the table, raised above it.
+ */
+export function TableBulkBar({
+  count,
+  children,
+}: {
+  count: number;
+  /** The actions, Clear last. */
+  children: ReactNode;
+}) {
+  if (count === 0) return null;
+  return (
+    <div
+      role="region"
+      aria-label="Selected rows"
+      data-table-bulk
+      className="bg-lv-surface border-lv-line shadow-app-lg rounded-app-lg font-app sticky bottom-[calc(var(--shell-tabbar-h,0px)+0.75rem)] z-(--lv-z-sticky) mt-3 flex flex-wrap items-center gap-2 border px-3 py-2"
+    >
+      <p
+        className="text-app-body-strong m-0 me-auto tabular-nums"
+        aria-live="polite"
+      >
+        {count} selected
+      </p>
+      {children}
+    </div>
   );
 }
