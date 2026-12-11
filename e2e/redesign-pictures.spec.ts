@@ -137,6 +137,26 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
   ];
   for (const [name, path] of screens) await pictures(page, name, path);
 
+  // The editor with a section open: its settings in the right panel.
+  for (const scheme of ['light', 'dark'] as const) {
+    if (Date.now() - started > BUDGET) break;
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto(`/sites/${id}/edit`, { waitUntil: 'load' });
+      await page
+        .locator('[data-editor-block] h3 button')
+        .first()
+        .click({ timeout: 10_000 });
+      await settle(page);
+      await page.screenshot({
+        path: join(OUT, `edit-open-1440-${scheme}.png`),
+      });
+    } catch {
+      missed.push(`edit-open-1440-${scheme}.png`);
+    }
+  }
+
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: 'light' });
   await page
