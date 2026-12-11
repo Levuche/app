@@ -259,3 +259,22 @@ main[tabindex='-1']:focus-visible {
     border: 0;
   }
 }
+
+/* The app's shared controls (app#840): skeleton shimmer and a bar whose
+   amount isn't known. Reduced motion stops the shimmer and slows the bar. */
+@keyframes lv-shine {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+@keyframes lv-indet {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(340%);
+  }
+}
