@@ -1671,7 +1671,7 @@ export function PageEditor({
               className={
                 save.kind === 'error'
                   ? 'text-lv-danger text-app-small m-0 min-w-0 flex-1 font-medium'
-                  : 'text-lv-text-2 text-app-small m-0 flex min-w-[10ch] flex-1 items-center gap-1.5'
+                  : 'text-lv-text-2 text-app-small m-0 flex min-w-0 flex-1 items-center gap-1.5'
               }
             >
               {save.kind === 'saved' && !readOnly ? (
