@@ -305,3 +305,41 @@ test('save status keeps one width, and offline is said until it’s back', async
   await page.context().setOffline(false);
   await expect(offline).toHaveCount(1);
 });
+
+test('the table: a real table, numbers right, cards on a phone, a bulk bar', async ({
+  page,
+}, testInfo) => {
+  const table = page.locator('[data-gallery-table]');
+  await expect(table.locator('th', { hasText: 'Views' })).toHaveAttribute(
+    'scope',
+    'col'
+  );
+  await expect(table.locator('td', { hasText: '9,210' })).toHaveCSS(
+    'text-align',
+    'right'
+  );
+
+  // The screen never scrolls sideways; on a phone the rows are cards.
+  const wide = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth
+  );
+  expect(wide).toBe(false);
+  if (testInfo.project.name === 'phone')
+    await expect(table.locator('thead')).toHaveCSS('position', 'absolute');
+
+  await table.getByRole('checkbox', { name: 'Pick Lotus Yoga' }).check();
+  const bulk = page.getByRole('region', { name: 'Selected rows' });
+  await expect(bulk).toContainText('1 selected');
+  await expectNoA11yViolations(page);
+  await bulk.getByRole('button', { name: 'Clear' }).click();
+  await expect(bulk).toBeHidden();
+
+  await table.getByRole('button', { name: 'Show loading' }).click();
+  await expect(table.locator('[data-table-loading]')).toHaveCount(3);
+  await expect(table.locator('th', { hasText: 'Lead' })).toBeAttached();
+  await table.getByRole('button', { name: 'Show rows' }).click();
+  await table.getByRole('button', { name: 'Show empty' }).click();
+  await expect(
+    table.getByRole('heading', { name: 'No leads yet' })
+  ).toBeVisible();
+});

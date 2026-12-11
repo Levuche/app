@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { matchesSearch, pageOf, readTableQuery, tableHref } from './table.ts';
+import {
+  matchesSearch,
+  pageOf,
+  readTableQuery,
+  tableHref,
+  tableWhen,
+} from './table.ts';
 
 test('the query is read from the address, with safe defaults', () => {
   assert.deepEqual(readTableQuery({}), { q: '', state: '', page: 1, rest: {} });
@@ -57,5 +63,24 @@ test('links keep the rest of the query and drop empty parts', () => {
   assert.equal(
     tableHref('/a', answers, { page: 3 }),
     '/a?section=s1&to=2026-12-08&page=3'
+  );
+});
+
+test('table dates say today, then the weekday, then the day', () => {
+  const now = new Date('2026-12-11T15:00:00Z');
+  const at = (iso: string) => tableWhen(new Date(iso), now, 'UTC');
+  assert.equal(at('2026-12-11T14:02:00Z'), 'Today, 14:02');
+  assert.equal(at('2026-12-07T09:40:00Z'), 'Mon, 9:40');
+  assert.equal(at('2026-12-03T09:40:00Z'), '3 Dec');
+  assert.equal(at('2025-12-03T09:40:00Z'), '3 Dec 2025');
+});
+
+test('a table date is in the reader’s time zone', () => {
+  const now = new Date('2026-12-11T02:00:00Z');
+  // At 21:00 on the 10th in New York, 20:30 there is still today,
+  // though it's already the 11th in UTC.
+  assert.equal(
+    tableWhen(new Date('2026-12-11T01:30:00Z'), now, 'America/New_York'),
+    'Today, 20:30'
   );
 });
