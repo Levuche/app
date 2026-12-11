@@ -36,7 +36,7 @@ export function PagePreview({
       aria-hidden
       inert
       data-overview-preview
-      className="border-lv-border relative h-[520px] w-[300px] overflow-hidden rounded-[28px] border-2 text-base"
+      className="border-lv-line relative h-[520px] w-[300px] overflow-hidden rounded-[28px] border text-base"
     >
       <div
         className="origin-top-left"

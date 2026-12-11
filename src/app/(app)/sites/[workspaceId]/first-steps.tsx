@@ -5,7 +5,7 @@ import { buttonClasses } from '@/lib/button';
 import type { FirstStep } from '@/lib/first-steps';
 
 const number =
-  'text-small inline-flex size-7 shrink-0 items-center justify-center rounded-full border-2 font-bold';
+  'text-app-small inline-flex size-6 shrink-0 items-center justify-center rounded-full border font-semibold tabular-nums';
 
 /**
  * The first steps on a site's Home (#25), while the page is being set up:
@@ -26,13 +26,13 @@ export function FirstSteps({
     <section
       aria-labelledby="first-steps"
       data-first-steps
-      className="bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-4 border-2"
+      className="font-app bg-lv-surface border-lv-line rounded-app-lg flex flex-col gap-4 border p-4"
     >
       <div className="flex flex-col gap-1">
-        <h2 id="first-steps" className="text-lead m-0 font-bold">
+        <h2 id="first-steps" className="text-app-heading m-0">
           Get your page out
         </h2>
-        <p className="text-lv-text-2 text-small m-0">
+        <p className="text-lv-text-2 text-app-small m-0">
           {done} of {steps.length} done
         </p>
       </div>
@@ -45,8 +45,8 @@ export function FirstSteps({
             data-next={step === next || undefined}
           >
             {step.done ? (
-              <span className="min-h-control text-lv-text-2 inline-flex items-center gap-3">
-                <span className="bg-lv-success-bg text-lv-success inline-flex size-7 shrink-0 items-center justify-center rounded-full">
+              <span className="min-h-app-control text-lv-text-2 inline-flex items-center gap-3">
+                <span className="bg-lv-success-soft text-lv-on-success-soft inline-flex size-6 shrink-0 items-center justify-center rounded-full">
                   <CheckIcon size={16} />
                 </span>
                 <span>
@@ -55,7 +55,7 @@ export function FirstSteps({
                 </span>
               </span>
             ) : step === next ? (
-              <span className="min-h-control inline-flex items-center gap-3 font-bold">
+              <span className="min-h-app-control inline-flex items-center gap-3 font-semibold">
                 <span
                   aria-hidden
                   className={`${number} border-lv-primary bg-lv-primary text-lv-on-primary`}
@@ -68,11 +68,11 @@ export function FirstSteps({
             ) : (
               <Link
                 href={`/sites/${workspaceId}${step.path}`}
-                className="min-h-control text-lv-link inline-flex items-center gap-3 font-semibold underline-offset-4 hover:underline"
+                className="min-h-app-control text-lv-text inline-flex items-center gap-3 font-medium underline-offset-4 hover:underline"
               >
                 <span
                   aria-hidden
-                  className={`${number} border-lv-field-border text-lv-text`}
+                  className={`${number} border-lv-line-strong text-lv-text-2`}
                 >
                   {index + 1}
                 </span>
