@@ -1,0 +1,185 @@
+// Files for a download product (#779): the series the app names, the file
+// benefit it adds and which products take files. Run with `npm test`.
+// Every id and title is made up.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  downloadProducts,
+  FILES_BENEFIT_ID,
+  filesSeriesOf,
+  hasUnlistedFiles,
+  nextFilesLook,
+  seriesFor,
+  withFiles,
+} from './download-files.ts';
+
+const ITEM = '000000000000000000000001';
+
+test('each product gets its own series, within what Buildbase takes', () => {
+  assert.equal(seriesFor(ITEM), `levuche-${ITEM}`);
+  assert.notEqual(seriesFor(ITEM), seriesFor('000000000000000000000002'));
+  assert.ok((seriesFor(ITEM) ?? '').length <= 64);
+  assert.equal(seriesFor(''), null);
+  assert.equal(seriesFor('../other'), null);
+  assert.equal(seriesFor('x'.repeat(60)), null);
+});
+
+test('an item gives files only through a file benefit naming a series', () => {
+  assert.equal(filesSeriesOf({ benefits: [] }), null);
+  assert.equal(
+    filesSeriesOf({ benefits: [{ id: 'm', kind: 'message', text: 'Hi' }] }),
+    null
+  );
+  assert.equal(
+    filesSeriesOf({ benefits: [{ id: 'f', kind: 'file', seriesId: '' }] }),
+    null
+  );
+  assert.equal(
+    filesSeriesOf({
+      benefits: [
+        { id: 'm', kind: 'message', text: 'Hi' },
+        { id: 'f', kind: 'file', seriesId: 'made-up-series' },
+      ],
+    }),
+    'made-up-series'
+  );
+  assert.equal(filesSeriesOf(null), null);
+  assert.equal(filesSeriesOf({ benefits: 'no' }), null);
+});
+
+test('adding files keeps what the item had and gives every buyer each release', () => {
+  const draft = {
+    title: 'Made-up wallpapers',
+    slug: 'made-up-wallpapers',
+    variants: [{ id: 'default', prices: [], stock: { mode: 'none' } }],
+    benefits: [{ id: 'm', kind: 'message', title: 'Thanks', text: 'Hi' }],
+  };
+  const series = seriesFor(ITEM) as string;
+  const next = withFiles(draft, series, draft.title);
+  assert.deepEqual(next.benefits, [
+    draft.benefits[0],
+    {
+      id: FILES_BENEFIT_ID,
+      kind: 'file',
+      title: 'Made-up wallpapers',
+      seriesId: series,
+      updatePolicy: 'latest',
+    },
+  ]);
+  assert.equal(next.title, draft.title);
+  assert.deepEqual(next.variants, draft.variants);
+  assert.equal(filesSeriesOf(next), series);
+  // The draft itself is left as it was.
+  assert.equal(draft.benefits.length, 1);
+});
+
+test('a variant that names its benefits names the files too', () => {
+  const next = withFiles(
+    {
+      title: 'Made-up pack',
+      slug: 'made-up-pack',
+      variants: [
+        { id: 'a', benefitIds: ['m'] },
+        { id: 'b', benefitIds: [] },
+        { id: 'c' },
+      ],
+      benefits: [{ id: 'm', kind: 'message', text: 'Hi' }],
+    },
+    'made-up-series',
+    'Made-up pack'
+  );
+  assert.deepEqual(next.variants, [
+    { id: 'a', benefitIds: ['m', FILES_BENEFIT_ID] },
+    { id: 'b', benefitIds: [] },
+    { id: 'c' },
+  ]);
+});
+
+test('the new benefit never takes an id the item already uses', () => {
+  const next = withFiles(
+    {
+      title: 'T',
+      slug: 't',
+      variants: [],
+      benefits: [
+        { id: FILES_BENEFIT_ID, kind: 'message', text: 'Hi' },
+        {
+          id: `${FILES_BENEFIT_ID}-2`,
+          kind: 'link',
+          url: 'https://example.com',
+        },
+      ],
+    },
+    'made-up-series',
+    'T'
+  );
+  assert.equal(next.benefits[2]?.id, `${FILES_BENEFIT_ID}-3`);
+});
+
+test('an item that already gives files is left alone', () => {
+  const draft = {
+    title: 'T',
+    slug: 't',
+    variants: [],
+    benefits: [{ id: 'f', kind: 'file', seriesId: 'theirs' }],
+  };
+  assert.equal(withFiles(draft, 'made-up-series', 'T'), draft);
+});
+
+test('an empty or long title still makes a benefit Buildbase takes', () => {
+  type Draft = {
+    title: string;
+    slug: string;
+    variants: never[];
+    benefits?: { title?: string }[];
+  };
+  const bare = (): Draft => ({ title: '', slug: 'x', variants: [] });
+  const empty = withFiles(bare(), 's', '  ');
+  assert.equal(empty.benefits?.[0]?.title, 'Files');
+  const long = withFiles(bare(), 's', 'a'.repeat(200));
+  assert.equal(long.benefits?.[0]?.title?.length, 120);
+});
+
+test('only downloads that are not archived take files', () => {
+  assert.deepEqual(
+    downloadProducts([
+      { _id: ITEM, typeKey: 'download', title: ' Pack ', status: 'draft' },
+      {
+        _id: '000000000000000000000002',
+        typeKey: 'download',
+        title: 'Old',
+        status: 'archived',
+      },
+      {
+        _id: '000000000000000000000003',
+        typeKey: 'course',
+        title: 'Course',
+        status: 'published',
+      },
+      { typeKey: 'download', title: 'No id', status: 'draft' },
+      null,
+    ]),
+    [{ id: ITEM, title: 'Pack', status: 'draft' }]
+  );
+});
+
+test('after a file is still being checked, looks again soon, then slower, then stops', () => {
+  assert.equal(nextFilesLook(0), 5_000);
+  assert.equal(nextFilesLook(11), 5_000);
+  assert.equal(nextFilesLook(12), 15_000);
+  assert.equal(nextFilesLook(47), 15_000);
+  assert.equal(nextFilesLook(48), null);
+  assert.equal(nextFilesLook(-1), null);
+  assert.equal(nextFilesLook(1.5), null);
+  let total = 0;
+  for (let looks = 0; nextFilesLook(looks) !== null; looks++)
+    total += nextFilesLook(looks) ?? 0;
+  assert.ok(total <= 10 * 60_000, 'stops within about ten minutes');
+});
+
+test('opens the files again only when Buildbase holds more than the screen lists', () => {
+  assert.equal(hasUnlistedFiles(3, 2), true);
+  assert.equal(hasUnlistedFiles(2, 2), false);
+  assert.equal(hasUnlistedFiles(1, 2), false);
+  assert.equal(hasUnlistedFiles(Number.NaN, 0), false);
+});

@@ -88,6 +88,16 @@ const crisp = {
 };
 
 /**
+ * Where a download's files go when a creator uploads them (#779): Buildbase
+ * hands the browser a signed URL on Google Cloud Storage and the browser
+ * sends the bytes straight there. Check the host in app-dev's CSP reports
+ * after the first real upload.
+ */
+const fileUploads = {
+  connect: 'https://storage.googleapis.com',
+};
+
+/**
  * The Content-Security-Policy: only the hosts the app needs. Next.js and
  * next-themes put small scripts and styles inline, and Buildbase's screens
  * style themselves inline, so those stay allowed. Creators' pictures and
@@ -101,7 +111,7 @@ const contentSecurityPolicy = [
   `style-src 'self' 'unsafe-inline' ${crisp.script}`,
   "img-src 'self' data: blob: https:",
   `font-src 'self' data: ${crisp.script}`,
-  `connect-src 'self' ${buildbaseApi} ${stripe.connect} ${cloudflareAnalytics.connect} ${newRelic.connect} ${crisp.connect} ${tagConnectHosts.join(' ')}`,
+  `connect-src 'self' ${buildbaseApi} ${stripe.connect} ${cloudflareAnalytics.connect} ${newRelic.connect} ${crisp.connect} ${fileUploads.connect} ${tagConnectHosts.join(' ')}`,
   `frame-src 'self' https://www.youtube-nocookie.com ${stripe.frame}`,
   "object-src 'none'",
   "base-uri 'self'",

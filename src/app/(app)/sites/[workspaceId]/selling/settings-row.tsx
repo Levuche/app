@@ -1,11 +1,15 @@
 import Link from 'next/link';
 import { SettingRow } from '@/components/setting-row';
 import { buttonClasses } from '@/lib/button';
+import { siteStore } from '@/lib/db';
+import { readSellerContact } from '@/lib/seller-contact';
 import { sellingPaths } from '@/lib/selling/gates';
 import { sellingVisible } from '@/lib/selling/switches';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
-import type { SiteAccess } from '@/lib/sites';
+import { database, type SiteAccess } from '@/lib/sites';
+import { DownloadFiles } from './download-files';
 import { startSellingFor } from './load';
+import { SellerContactForm } from './seller-contact';
 import { SellerOrders, SellerPayments, SellerProducts } from './seller-screens';
 
 const WORDS = CREATOR_SELLING_WORDS.settingsRow;
@@ -28,8 +32,9 @@ function Part({
 
 /**
  * Settings > Selling (#187): once the page can sell, the seller's status
- * and payouts, its products, and its orders and refunds, in Buildbase's
- * own screens; before that, a way to Start selling. Only where selling
+ * and payouts, its products, the files its downloads give (#779), and its
+ * orders and refunds, in Buildbase's own screens, and how buyers reach the
+ * seller (the contact details, `sell`); before that, a way to Start selling. Only where selling
  * shows, and only for those who may see sales (the owner and admins,
  * `seeSales`); Stripe and the Seller terms stay the owner's
  * (`connectPayouts`), products and refunds the owner's and admins'
@@ -47,6 +52,20 @@ export async function SellingSettingsRow({
   const { workspaceId } = site;
   const start = allows('seeSales') ? await startSellingFor(access) : null;
   const canSell = Boolean(start?.facts.canSell);
+  const contact = start
+    ? readSellerContact(
+        await siteStore(await database(), { workspaceId }).legal(site.id)
+      )
+    : null;
+  const contactPart = (
+    <Part title={WORDS.contact}>
+      <SellerContactForm
+        workspaceId={workspaceId}
+        canManage={allows('sell')}
+        contact={contact}
+      />
+    </Part>
+  );
   return (
     <SettingRow
       id="selling"
@@ -71,6 +90,7 @@ export async function SellingSettingsRow({
           >
             {WORDS.startSelling}
           </Link>
+          {contactPart}
         </>
       ) : (
         <div data-selling-settings className="flex flex-col gap-4">
@@ -81,8 +101,15 @@ export async function SellingSettingsRow({
               showStats
             />
           </Part>
+          {contactPart}
           <Part title={WORDS.products}>
             <SellerProducts
+              workspaceId={workspaceId}
+              canManage={allows('sell')}
+            />
+          </Part>
+          <Part title={WORDS.files}>
+            <DownloadFiles
               workspaceId={workspaceId}
               canManage={allows('sell')}
             />

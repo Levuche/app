@@ -202,9 +202,7 @@ async function sharedShowcase(page: Page) {
   if ((await make.getAttribute('open')) === null)
     await make.locator('> summary').click();
   await page.getByLabel('The page’s address (its handle)').fill(handle);
-  await page
-    .getByLabel('The creator’s Instagram account')
-    .fill(`@for.${handle}`);
+  await page.getByLabel('The creator’s account').fill(`@for.${handle}`);
   await confirmWith(
     page,
     page.getByRole('button', { name: 'Make it a showcase' }),
@@ -237,7 +235,7 @@ async function permanentShowcase(page: Page) {
   if ((await make.getAttribute('open')) === null)
     await make.locator('> summary').click();
   await page.getByLabel('The page’s address (its handle)').fill(handle);
-  await page.getByLabel('The creator’s Instagram account').fill('@example.co');
+  await page.getByLabel('The creator’s account').fill('@example.co');
   await confirmWith(
     page,
     page.getByRole('button', { name: 'Make it a showcase' }),

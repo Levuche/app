@@ -298,7 +298,21 @@ held by `form-action`.
   at the pressed price id, amount, currency and type (and for pay what
   you want the same least, suggested amount and most, `cardCurrent`);
   anything else is not on sale, never a checkout at another price. Then sold out, then the
-  item's buyer countries against `request.cf.country`.
+  buyer's country: `buyerCountryOf(request.cf.country)` (unknown, `XX` or
+  `T1` reads as null), refused as not sold here when it's null or in
+  `BLOCKED_BUYER_COUNTRIES` (`src/lib/selling/buyer-countries.ts`: the EU's
+  27 and the UK, for every page and item; add a code there to keep out
+  another country), then the item's own buyer countries. The checkout
+  always sends `buyerCountry`. Tests give the country with `cf.country`
+  (serve.test's `buyer()`); e2e sets `TEST_BUYER_COUNTRY`, read only on
+  localhost and never set on a deployed Worker.
+- The seller's contact details (`legal.contact` in the live snapshot, read
+  by `readSellerContact`, `src/lib/seller-contact.ts`) show under the summary
+  ("Questions? Write to … at", a `mailto:` link, the address) and on the
+  order page ("Write to …" with the order as the subject). The creator sets
+  them in Settings > Selling (`saveSellerContact`, `sell`), and a selling
+  page can't publish without an email (`seller-contact-missing`). The
+  email is held to characters that can't change the `mailto:` link.
 - Missing `BUILDBASE_API_TOKEN` or `CHECKOUT_HOSTS`, or selling closed:
   not taking orders, and Buildbase is never asked.
 - The press: a same-origin POST (else 403), a form of at most 4 KB, name
@@ -330,6 +344,13 @@ in the `x-order-token` header (never in Buildbase's address), and
 `render.order` draws `src/components/order-view.tsx` (ui's `OrderSummary`
 in the page's look, from its live version).
 
+- Buildbase answers the guest order as `{ order, holdings, subscription }`,
+  the holdings beside the order, not inside it (read from a paid dev
+  order, #794). `readOrderView` reads that and the flat shape; the
+  contract's `guestOrder`, the stand-in and the tests use Buildbase's.
+  Before #794 every real order read as "We can't read this order right
+  now", because the flat read found no `_id`: a parse that answers null
+  is shown as busy, so check a real answer's shape before blaming values.
 - Served for any site status but deleted, before the live check: a paused
   page still gives its buyers what they paid for.
 - The order's `seller.subject` must be this site's workspace, else it is
@@ -363,6 +384,10 @@ in the page's look, from its live version).
   `x-order-token`). Only a body that opens `%PDF-` and is under 2 MB is
   passed on: 200 `application/pdf`, `Content-Disposition: attachment`.
   Anything else draws the order page with `fileNote` `no-invoice` (404).
+  Buildbase answers 409 `INVOICE_UNAVAILABLE` (problem `no_issuer`) when
+  the seller hasn't set up invoice details; that is `no-invoice` too, not
+  busy (#798). Before #798 it showed "We can't read this order right
+  now". The app has no screen for invoice details yet (#799).
   The order page links it under the order as "Download the invoice"
   (`orderInvoicePath`); the render takes `/file` or `/invoice` off the
   path, so the links on a page drawn there still point at `/order`.
@@ -689,6 +714,13 @@ page starts using classes from a new app component, add that file to the
 
 ## Pitfalls
 
+- The sites Worker keeps dashboard variables on deploy only because
+  `sites/wrangler.jsonc` has top-level `"keep_vars": true` (#772). Without
+  it each deploy removed `SELLING` and `CHECKOUT_HOSTS` and `/buy` said it
+  wasn't taking orders. A value in `vars` or a deploy `--var` still wins
+  over the dashboard. On dev, `BUILDBASE_API_TOKEN` must be a key made in
+  the development environment (`<orgId>-<env key>:<secret>`), since the
+  guest checkout path takes the org id from the key.
 - The app's root layout loads Buildbase (tags, cookie banner, referral),
   New Relic and the WebMCP tools on every page. A page of the app that
   shows a creator's page to visitors (`/draft/<token>`, a showcase's

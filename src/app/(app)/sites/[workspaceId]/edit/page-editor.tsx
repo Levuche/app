@@ -17,6 +17,7 @@ import {
   type PageLayouts,
 } from '@levuche/ui';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   type ReactNode,
   type SyntheticEvent,
@@ -36,6 +37,7 @@ import {
   LinkIcon,
   PencilIcon,
   PhoneIcon,
+  ScreensIcon,
   PlusIcon,
   PublishIcon,
   TabletIcon,
@@ -155,6 +157,8 @@ import {
   placesOn,
 } from './arrange-board';
 import { SectionSettings } from './section-settings';
+import { sectionSettingNote } from '@/lib/setting-notes';
+import { SideBySide, useSideBySideFits } from './side-by-side';
 import {
   copyPreset,
   copyTargets,
@@ -392,6 +396,12 @@ export function PageEditor({
   );
   const [uploadFont] = useState(() => fontUploader(workspaceId));
   const [blocks, setBlocks] = useState(initialBlocks);
+  const router = useRouter();
+  /**
+   * The selling reads asked for again here (#803), by the sections they
+   * were for, so a read that still can't answer isn't asked for again.
+   */
+  const sellingRead = useRef(new Set<string>());
   // The blocks as they are now, for work that finishes later (#5).
   const blocksNow = useRef(blocks);
   useEffect(() => {
@@ -418,6 +428,10 @@ export function PageEditor({
       null
   );
   const [screen, setScreen] = useState<Screen>('phone');
+  // Every screen at once, beside each other (#733), on an editor wide
+  // enough for it; the single screen stays the usual view.
+  const [sideBySide, setSideBySide] = useState(false);
+  const sideBySideFits = useSideBySideFits();
   /** The left column: the page's sections, or its design (#3). */
   const [tab, setTab] = useState(initialTab);
   const [design, setDesign] = useState(initialDesign);
@@ -1449,6 +1463,8 @@ export function PageEditor({
   // content (#551): no separate screen. It changes the arrangement of the
   // screen the preview is showing; each screen keeps its own.
   const arrangeHere = !readOnly && frame === 'beside';
+  const arrangingHere = arranging && arrangeHere;
+  const showsSideBySide = sideBySide && sideBySideFits && !arrangingHere;
   const placesNow = arrangeHere
     ? placesOn(
         drawn.map(({ id, kind, side, size }) => ({
@@ -1588,14 +1604,33 @@ export function PageEditor({
   const { published, paid, status } = publishing;
   // The selling checks on the sections as they are now: `free` for a page
   // of free sections, which shows nothing of them.
+  const settled = save.kind === 'saved';
   const sellingCheck = sellingGates(
     { pages: [{ blocks }] },
     publishing.selling
   );
   const sellingHeld = sellingBlocks(sellingCheck);
+  // The selling checks compare the sections with what Buildbase and the
+  // records said when the editor loaded (#803). A selling section added or
+  // picked since sells an item they never read, so they can't answer, and
+  // the Publish sheet said "Can't check selling right now" until a reload.
+  // Once the pick is saved, the page is read again: FreshEditor keeps the
+  // editor as it is and hands it the new reads. Once for each set of
+  // sections, so a read that really fails says so and isn't asked again.
+  const sellingAgain =
+    sellingCheck.state === 'cant-check' && settled && !readOnly
+      ? blocks
+          .filter((block) => isSellingBlock(block.type))
+          .map((block) => `${block.id}:${pickedItem(block.props) ?? ''}`)
+          .join(',')
+      : null;
+  useEffect(() => {
+    if (sellingAgain === null || sellingRead.current.has(sellingAgain)) return;
+    sellingRead.current.add(sellingAgain);
+    router.refresh();
+  }, [sellingAgain, router]);
   const changes = publishing.changes || changedHere || !published;
   const publishWord = published ? 'Update your page' : 'Publish';
-  const settled = save.kind === 'saved';
   const sectionAction = buttonClasses('quiet', 'px-3');
 
   return (
@@ -1849,6 +1884,7 @@ export function PageEditor({
                               blockId={block.id}
                               picked={pickedItem(block.props)}
                               canSell={canSell && !readOnly}
+                              onPutOnSale={() => router.refresh()}
                             />
                           ) : null}
                           <PictureUploads.Provider value={uploadPicture}>
@@ -1877,6 +1913,9 @@ export function PageEditor({
                                       path,
                                       value
                                     )
+                                  }
+                                  settingNote={(path) =>
+                                    sectionSettingNote(path, { frame })
                                   }
                                   styleTop={
                                     takesPresets(block.type) ? (
@@ -2019,16 +2058,34 @@ export function PageEditor({
                   <IconButton
                     key={key}
                     label={SCREENS[key].label}
-                    aria-pressed={screen === key}
-                    look={screen === key ? 'primary' : 'quiet'}
+                    aria-pressed={!showsSideBySide && screen === key}
+                    look={
+                      !showsSideBySide && screen === key ? 'primary' : 'quiet'
+                    }
                     side="bottom"
                     align={key === 'desktop' ? 'end' : 'center'}
                     className="border-0 shadow-none hover:shadow-none"
                     icon={<Icon />}
-                    onClick={() => setScreen(key)}
+                    onClick={() => {
+                      setScreen(key);
+                      setSideBySide(false);
+                    }}
                   />
                 );
               })}
+              {sideBySideFits && !arrangingHere ? (
+                <IconButton
+                  label="Every screen side by side"
+                  aria-pressed={sideBySide}
+                  data-side-by-side-toggle
+                  look={sideBySide ? 'primary' : 'quiet'}
+                  side="bottom"
+                  align="end"
+                  className="border-0 shadow-none hover:shadow-none"
+                  icon={<ScreensIcon />}
+                  onClick={() => setSideBySide((was) => !was)}
+                />
+              ) : null}
             </div>
           </div>
           {/* Where a section went when it was moved or resized on the page. */}
@@ -2049,14 +2106,35 @@ export function PageEditor({
           <div className="bg-lv-surface border-lv-border rounded-card border-2 p-2 sm:p-4">
             <div
               ref={previewBox}
-              data-preview-screen={screen}
+              data-preview-screen={showsSideBySide ? 'all' : screen}
               onClickCapture={pressedSend}
               onSubmitCapture={pressedSend}
               data-grid-screen={arrangeHere ? gridScreen : undefined}
               className="bg-lv-bg rounded-card mx-auto w-full overflow-x-auto text-base shadow-sm transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
-              style={{ maxWidth: SCREENS[screen].width }}
+              style={{
+                maxWidth: showsSideBySide ? undefined : SCREENS[screen].width,
+              }}
             >
-              {arranging && !readOnly && frame === 'beside' ? (
+              {showsSideBySide ? (
+                <SideBySide
+                  screens={(Object.keys(SCREENS) as Screen[]).map((key) => ({
+                    key,
+                    label: SCREENS[key].label,
+                    width: SCREENS[key].width,
+                  }))}
+                  page={() => (
+                    <PreviewMode>
+                      <CreatorPage
+                        blocks={preview}
+                        frame={frame}
+                        theme={theme}
+                        layouts={layouts}
+                        preview
+                      />
+                    </PreviewMode>
+                  )}
+                />
+              ) : arrangingHere ? (
                 <ArrangeBoard
                   sections={drawn.map((shown) => {
                     const block = blocks.find((b) => b.id === shown.id);

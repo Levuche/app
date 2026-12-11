@@ -1,6 +1,8 @@
 import { type BuyAmount, BuySummary, type SiteTheme } from '@levuche/ui';
 import type { ReactNode } from 'react';
 import { CreatorPage } from '@/components/creator-page';
+import { CheckoutContact } from '@/components/seller-contact-lines';
+import type { SellerContact } from '@/lib/seller-contact';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
 
 /** What a buyer can't do, beyond the states every buy page has (#190). */
@@ -16,7 +18,8 @@ const isNote = (state: string): state is BuyViewNote =>
  * The checkout summary at `/buy/<section id>` on a creator's page (#190),
  * in the page's look: @levuche/ui's BuySummary in one column, with the
  * page's footer. For pay what you want, ui's amount box takes the price
- * line's place. A plain form that posts back to the same address; the
+ * line's place. The seller's email and address, when the page has them,
+ * are in the small print above Levuche's own line. A plain form that posts back to the same address; the
  * sites Worker checks it and sends the buyer on to pay. When the product
  * can't be bought, the form isn't drawn and the page says why.
  */
@@ -28,6 +31,7 @@ export function BuyView({
   price,
   amount,
   seller,
+  contact,
   refundText,
   termsHref,
   refundHref,
@@ -49,6 +53,8 @@ export function BuyView({
   /** Pay what you want: the box the buyer types their price in (#357). */
   amount?: BuyAmount;
   seller: string;
+  /** How buyers reach the seller (readSellerContact), when the page has it. */
+  contact?: SellerContact | null;
   refundText?: string;
   termsHref?: string;
   refundHref?: string;
@@ -95,7 +101,16 @@ export function BuyView({
               invalid={invalid}
               backHref={home}
               retryHref={action}
-              smallPrint={BUYER_SELLING_WORDS.checkout.hosted(seller).line}
+              smallPrint={
+                <span className="flex flex-col gap-2">
+                  {contact ? (
+                    <CheckoutContact seller={seller} contact={contact} />
+                  ) : null}
+                  <span>
+                    {BUYER_SELLING_WORDS.checkout.hosted(seller).line}
+                  </span>
+                </span>
+              }
               labels={
                 note ? { notOnSale: BUYER_SELLING_WORDS.buyNote[note] } : {}
               }

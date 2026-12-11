@@ -19,8 +19,7 @@ import {
 } from '@/components/data-table';
 import { LocalTime } from '@/components/local-time';
 import {
-  SHARE_FOR,
-  SHOWCASE_DAYS,
+  FOREVER,
   SHOWCASE_STATES,
   showcaseName,
   showcaseProfile,
@@ -39,7 +38,13 @@ import { database } from '@/lib/sites';
 import { requireStaff } from '@/lib/staff-session';
 import { isStaffAdmin } from '@/lib/staff';
 import { takedownLog, type TakedownLogRow } from '@/lib/showcase-takedowns';
-import { deleteEmptyWorkspace, end, make, permanent } from './actions';
+import {
+  deleteEmptyWorkspace,
+  end,
+  make,
+  permanent,
+  turnOffLinks,
+} from './actions';
 import { ConfirmAction } from './confirm-action';
 import { RestoreButton } from './restore-button';
 import { ShareButton } from './share-button';
@@ -60,6 +65,8 @@ const MAKE_REFUSALS = new Set([
   'published',
   'removed-before',
   'not-changed',
+  'do-not-contact',
+  'other-lead',
 ]);
 
 const DONE: Record<string, string> = {
@@ -74,7 +81,12 @@ const DONE: Record<string, string> = {
     'That address can’t be used: use 3 to 30 lowercase letters and numbers with single hyphens, and not a name Levuche keeps.',
   'not-made':
     'Buildbase didn’t make the new page: your account may be at its page limit, or a page already has that name. Try again in a moment.',
-  'no-account': 'Type the Instagram account as @name or its profile link.',
+  'no-account':
+    'Type the creator’s account as its profile link (Instagram, TikTok, YouTube, X, Threads, LinkedIn, Facebook, a website or an email), or an Instagram @name.',
+  'do-not-contact':
+    'Not made: this creator is a lead marked Do not contact, so no showcase is made for them.',
+  'other-lead':
+    'Not made: that page is a lead’s, and the account belongs to another lead. Check the Leads screen.',
   published:
     'That page has been published, so it is public already and can’t be a showcase. Make a new page for the creator instead.',
   'removed-before':
@@ -87,10 +99,13 @@ const DONE: Record<string, string> = {
   'not-confirmed':
     'Nothing changed: the page’s address wasn’t typed exactly to confirm.',
   permanent:
-    'That showcase is permanent now: it never ends, its working links never end, nobody can claim or remove it, and anyone can make a page like it.',
+    'That showcase is permanent now: nobody can claim or remove it from its link, which can be shown in public, and anyone can make a page like it.',
   'claim-paying':
     'Not made permanent: someone is at the checkout for that page now. Wait until their claim ends, or end the showcase instead.',
-  'not-permanent': `That showcase isn’t permanent any more: it ends in ${SHOWCASE_DAYS} days, its links in ${SHARE_FOR}, and it can be claimed again.`,
+  'not-permanent':
+    'That showcase isn’t permanent any more: its links stopped working and it can be claimed again. Use Make a link on its row for one to send privately.',
+  'links-off':
+    'That showcase’s share links stopped working. It’s still a showcase: use Make a link on its row when you want a new one.',
 };
 
 const BASE = '/staff/showcases';
@@ -243,8 +258,8 @@ export default async function ShowcasesPage({ searchParams }: Props) {
         <p className="m-0">
           Type the creator’s handle as the address. If there’s no page there
           yet, a new one is made in your account; if you made one already and
-          never published it, that one is used. It ends {SHOWCASE_DAYS} days
-          from now if nobody claims it.
+          never published it, that one is used. It stays a showcase until it’s
+          claimed, removed or made ordinary.
         </p>
         {refused ? (
           <div
@@ -275,7 +290,7 @@ export default async function ShowcasesPage({ searchParams }: Props) {
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="showcase-account" className="font-semibold">
-              The creator’s Instagram account
+              The creator’s account
             </label>
             <input
               id="showcase-account"
@@ -283,7 +298,7 @@ export default async function ShowcasesPage({ searchParams }: Props) {
               defaultValue={typedAccount}
               required
               autoComplete="off"
-              placeholder="@name"
+              placeholder="Profile link or Instagram @name"
               className={field}
             />
           </div>
@@ -305,8 +320,8 @@ export default async function ShowcasesPage({ searchParams }: Props) {
             <li>It can’t be published while it’s a showcase.</li>
             <li>Its address on levuche.page shows nothing.</li>
             <li>
-              It opens only at share links, and ends in {SHOWCASE_DAYS} days
-              unless the creator claims it.
+              It opens only at its share link, which doesn’t end until you turn
+              it off or make a new one.
             </li>
           </ul>
         </ConfirmAction>
@@ -318,14 +333,15 @@ export default async function ShowcasesPage({ searchParams }: Props) {
             A showcase is a page made for a creator who hasn’t signed up, to
             show them before they claim it. It is never public: it can’t be
             published, its address shows nothing, and it opens only at a share
-            link that works for {SHARE_FOR}, with a “Preview only” badge. Share
-            links load no analytics or tags and tell search engines to stay
-            away. Forms, Save contact, message buttons and selling are left out.
-            Use only what the creator shows in public, and show their posts as
-            Instagram posts rather than copies of their pictures. A claim pays
-            the page fee and moves the page into the creator’s own account. If
-            two people pay, the second is listed under Needs refund: refund it
-            in Buildbase.
+            link, with a “Preview only” badge. The link doesn’t end: it works
+            until you turn it off or make a new one, which turns the old one
+            off. Share links load no analytics or tags and tell search engines
+            to stay away. Forms, Save contact, message buttons and selling are
+            left out. Use only what the creator shows in public, and show their
+            posts as Instagram posts rather than copies of their pictures. A
+            claim pays the page fee and moves the page into the creator’s own
+            account. If two people pay, the second is listed under Needs refund:
+            refund it in Buildbase.
           </p>
           <p className="mt-2 mb-0">
             Make a showcase permanent to keep it as an example on
@@ -391,7 +407,7 @@ export default async function ShowcasesPage({ searchParams }: Props) {
         </h2>
         <TableSearch
           query={query}
-          label="Search by address, Instagram account or person"
+          label="Search by address, account or person"
           placeholder="maya.makes"
         />
         <TableFilters
@@ -413,7 +429,7 @@ export default async function ShowcasesPage({ searchParams }: Props) {
               <TableHead>Made for</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Share links</TableHead>
-              <TableHead>Ends or done</TableHead>
+              <TableHead>Claimed or removed</TableHead>
               <TableHead>Claimed by</TableHead>
               <TableHead>Actions</TableHead>
             </tr>
@@ -532,7 +548,12 @@ function ShowcaseRowView({ row, admin }: { row: Listed; admin: boolean }) {
     row.state === 'waiting' ||
     row.state === 'paying' ||
     row.state === 'permanent';
-  const doneAt = row.claim?.doneAt ?? row.removedAt ?? row.endsAt;
+  // Showcases don't end (owner, 10 Dec 2026): an end date shows only on
+  // one that ended before that.
+  const doneAt =
+    row.claim?.doneAt ??
+    row.removedAt ??
+    (row.endsAt && row.endsAt < FOREVER ? row.endsAt : null);
   return (
     <TableRow data-showcase={row.handle ?? row.siteId} data-state={row.state}>
       <TableCell>
@@ -592,13 +613,7 @@ function ShowcaseRowView({ row, admin }: { row: Listed; admin: boolean }) {
         )}
       </TableCell>
       <TableCell className="whitespace-nowrap">
-        {row.state === 'permanent' ? (
-          'Never'
-        ) : doneAt ? (
-          <LocalTime iso={doneAt} />
-        ) : (
-          '–'
-        )}
+        {doneAt ? <LocalTime iso={doneAt} /> : '–'}
       </TableCell>
       <TableCell className="text-small max-w-40 break-all">
         {row.claim ? (
@@ -616,10 +631,7 @@ function ShowcaseRowView({ row, admin }: { row: Listed; admin: boolean }) {
               permanent={row.permanent}
               current={
                 row.link
-                  ? {
-                      link: `${appUrl}/showcase/${row.link.token}`,
-                      endsAt: row.link.endsAt,
-                    }
+                  ? { link: `${appUrl}/showcase/${row.link.token}` }
                   : null
               }
               older={!row.link && row.openLinks > 0}
@@ -642,10 +654,12 @@ function ShowcaseRowView({ row, admin }: { row: Listed; admin: boolean }) {
                   </p>
                   <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
                     <li>
-                      Its share links stop working in {SHARE_FOR}, including any
-                      on levuche.com/showcases.
+                      Its share links stop working at once, including any on
+                      levuche.com/showcases.
                     </li>
-                    <li>It ends in {SHOWCASE_DAYS} days unless claimed.</li>
+                    <li>
+                      It stays a showcase: make a new link to send privately.
+                    </li>
                     <li>Anyone with a link can claim or remove it again.</li>
                   </ul>
                 </ConfirmAction>
@@ -662,15 +676,44 @@ function ShowcaseRowView({ row, admin }: { row: Listed; admin: boolean }) {
                     {siteAddress(row.handle)}
                   </p>
                   <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
-                    <li>
-                      It never ends, and every working share link never ends, so
-                      a link can be shown in public.
-                    </li>
+                    <li>Its share link can be shown in public.</li>
                     <li>Nobody can claim or remove it from a link.</li>
                     <li>Anyone can make a page as a copy of it.</li>
                   </ul>
                 </ConfirmAction>
               )}
+            </div>
+          ) : null}
+          {live && row.handle && row.openLinks > 0 ? (
+            <div data-showcase-turn-off>
+              <ConfirmAction
+                label="Turn off links"
+                look="quiet"
+                title="Turn off this showcase’s share links?"
+                phrase={row.handle}
+                confirmLabel="Turn off links"
+                danger
+                action={turnOffLinks}
+                fields={{ siteId: row.siteId }}
+              >
+                <p className="m-0 font-semibold break-all">
+                  {siteAddress(row.handle)}
+                </p>
+                <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+                  <li>
+                    {row.openLinks === 1
+                      ? 'Its share link stops working at once'
+                      : `Its ${row.openLinks} share links stop working at once`}
+                    {row.permanent
+                      ? ', including on levuche.com/showcases.'
+                      : '.'}
+                  </li>
+                  <li>
+                    It stays a showcase. Use Make a link when you want a new
+                    one.
+                  </li>
+                </ul>
+              </ConfirmAction>
             </div>
           ) : null}
           {(live || row.state === 'ended' || row.state === 'paused') &&

@@ -103,7 +103,7 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   await openMakeForm(page);
   await page.getByLabel('The page’s address (its handle)').fill(handle);
   await page
-    .getByLabel('The creator’s Instagram account')
+    .getByLabel('The creator’s account')
     .fill('https://www.instagram.com/maya.makes/');
   await confirmWith(
     page,
@@ -125,7 +125,12 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   );
   const field = row.locator('[data-share-link]');
   await expect(field).toHaveValue(/\/showcase\/[0-9a-z]{64}$/);
-  const url = await field.inputValue();
+  let url = await field.inputValue();
+  // Links don't end (owner, 10 Dec 2026), and the row says so.
+  await expect(row.locator('[data-share-ends]')).toHaveAttribute(
+    'data-share-ends',
+    'never'
+  );
   // The link is shown once and never put in the screen's address.
   expect(page.url()).not.toContain('/showcase/');
 
@@ -217,6 +222,39 @@ test('a showcase opens only at its share link, with its banner and no tracking',
     )[0].v
   ).toBeNull();
 
+  // Turn off links: its link stops, and it stays a showcase with a new one.
+  await page.goto(`${APP}/staff/showcases?q=${handle}`);
+  await confirmWith(
+    page,
+    row.locator('[data-showcase-turn-off]').getByRole('button', {
+      name: 'Turn off links',
+    }),
+    handle
+  );
+  await expect(page.getByRole('status').first()).toContainText(
+    'share links stopped working'
+  );
+  expect((await visitor.goto(url))?.status()).toBe(404);
+  await expect(row.locator('[data-share-none]')).toBeVisible();
+  await confirmWith(
+    page,
+    row.getByRole('button', { name: /^Make a (new )?link$/ }),
+    handle
+  );
+  const next = await row.locator('[data-share-link]').inputValue();
+  expect(next).not.toBe(url);
+  expect((await visitor.goto(next))?.status()).toBe(200);
+  // A new link turns the one before it off.
+  await page.goto(`${APP}/staff/showcases?q=${handle}`);
+  await confirmWith(
+    page,
+    row.getByRole('button', { name: /^Make a (new )?link$/ }),
+    handle
+  );
+  await expect(row.locator('[data-share-current="new"]')).toBeVisible();
+  url = await row.locator('[data-share-link]').inputValue();
+  expect((await visitor.goto(next))?.status()).toBe(404);
+
   // Made ordinary again, every share link stops at once.
   await page.goto(`${APP}/staff/showcases?q=${handle}`);
   // It asks first: keeping it a showcase changes nothing.
@@ -254,7 +292,7 @@ async function shareShowcase(page: Page) {
   await openMakeForm(page);
   await page.getByLabel('The page’s address (its handle)').fill(handle);
   await page
-    .getByLabel('The creator’s Instagram account')
+    .getByLabel('The creator’s account')
     .fill(`https://www.instagram.com/${account}/`);
   await confirmWith(
     page,
@@ -322,9 +360,7 @@ test('a creator claims a showcase by paying, and it moves into their account', a
 
   // The team sees the claim and can delete its old, empty workspace.
   await page.goto(`${APP}/staff/showcases`);
-  await page
-    .getByLabel('Search by address, Instagram account or person')
-    .fill(handle);
+  await page.getByLabel('Search by address, account or person').fill(handle);
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.locator('[data-filter="claimed"]').click();
   await expect(page).toHaveURL(/state=claimed/);
@@ -611,7 +647,7 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   await page.goto(`${APP}/staff/showcases`);
   await openMakeForm(page);
   await page.getByLabel('The page’s address (its handle)').fill(handle);
-  await page.getByLabel('The creator’s Instagram account').fill('@example.co');
+  await page.getByLabel('The creator’s account').fill('@example.co');
   await confirmWith(
     page,
     page.getByRole('button', { name: 'Make it a showcase' }),
@@ -630,14 +666,13 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   );
   await page.goto(`${APP}/staff/showcases?q=${handle}`);
   await expect(row).toHaveAttribute('data-state', 'permanent');
-  await expect(row).toContainText('Never');
   await expectNoA11yViolations(page);
   await confirmWith(
     page,
     row.getByRole('button', { name: /^Make a (new )?link$/ }),
     handle
   );
-  await expect(row).toContainText('Never ends while the showcase is permanent');
+  await expect(row).toContainText('The showcase is permanent, so use it on');
   const url = await row.locator('[data-share-link]').inputValue();
   const [{ endsAt }] = d1<{ endsAt: string }>(
     `SELECT max(l.ends_at) AS endsAt FROM showcase_links l
@@ -717,7 +752,15 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
     handle
   );
   await expect(row).not.toHaveAttribute('data-state', 'permanent');
-  await visitor.goto(url);
+  // Its public link stops at once; a new one shows it as a preview again.
+  expect((await visitor.goto(url))?.status()).toBe(404);
+  await confirmWith(
+    page,
+    row.getByRole('button', { name: /^Make a (new )?link$/ }),
+    handle
+  );
+  const privately = await row.locator('[data-share-link]').inputValue();
+  await visitor.goto(privately);
   await expect(visitor.locator('[data-showcase-banner] summary')).toContainText(
     'Preview only'
   );
@@ -733,7 +776,7 @@ test('making a showcase of an address with no page makes the page too', async ({
   await page.goto(`${APP}/staff/showcases`);
   await openMakeForm(page);
   await page.getByLabel('The page’s address (its handle)').fill(handle);
-  await page.getByLabel('The creator’s Instagram account').fill('@new.creator');
+  await page.getByLabel('The creator’s account').fill('@new.creator');
   await confirmWith(
     page,
     page.getByRole('button', { name: 'Make it a showcase' }),
@@ -760,7 +803,7 @@ test('a refused showcase says why in the form and keeps what was typed', async (
   await page.goto(`${APP}/staff/showcases`);
   await openMakeForm(page);
   await page.getByLabel('The page’s address (its handle)').fill('ab');
-  await page.getByLabel('The creator’s Instagram account').fill('@nobody.yet');
+  await page.getByLabel('The creator’s account').fill('@nobody.yet');
   await confirmWith(
     page,
     page.getByRole('button', { name: 'Make it a showcase' }),
@@ -771,7 +814,7 @@ test('a refused showcase says why in the form and keeps what was typed', async (
   await expect(page.getByLabel('The page’s address (its handle)')).toHaveValue(
     'ab'
   );
-  await expect(page.getByLabel('The creator’s Instagram account')).toHaveValue(
+  await expect(page.getByLabel('The creator’s account')).toHaveValue(
     '@nobody.yet'
   );
   await expectNoA11yViolations(page);
@@ -807,7 +850,7 @@ test('a page made for a showcase is listed before it is made one', async ({
     handle
   );
   await expectNoA11yViolations(page);
-  await page.getByLabel('The creator’s Instagram account').fill('@not.yet');
+  await page.getByLabel('The creator’s account').fill('@not.yet');
   await confirmWith(
     page,
     page.getByRole('button', { name: 'Make it a showcase' }),

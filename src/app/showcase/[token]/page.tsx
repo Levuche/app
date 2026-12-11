@@ -26,8 +26,9 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-// Read on every visit: a link ends after SHARE_DAYS (never while the showcase
-// is permanent), or as soon as the page stops being a showcase.
+// Read on every visit: a link doesn't end on its own (owner, 10 Dec 2026),
+// but stops as soon as the team turns it off or replaces it, or the page
+// stops being a showcase.
 export const dynamic = 'force-dynamic';
 
 // A private link about someone who hasn't said yes: never indexed, archived

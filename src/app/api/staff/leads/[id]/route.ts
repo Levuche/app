@@ -1,8 +1,11 @@
-// One lead: GET its accounts and history, PATCH its own fields
+// One lead: GET its accounts, history and page (its showcase and working
+// share link, phase 2), PATCH its own fields
 // ({ displayName, niche, language, country, priority, notes }), each change
 // kept in its history.
 import { answer, bodyOf, refusal, staffRequest } from '@/lib/lead-api';
+import { leadPage, leadTest, syncLeadShowcases } from '@/lib/lead-pages';
 import { getLead, updateLead, type LeadFields } from '@/lib/lead-store';
+import { appUrl } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,10 +14,26 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(request: Request, { params }: Params) {
   const asked = await staffRequest(request);
   if ('refused' in asked) return asked.refused;
-  const detail = await getLead(asked.db, (await params).id);
-  return detail
-    ? answer(detail)
-    : answer({ error: 'No lead with that id.' }, 404);
+  const id = (await params).id;
+  // Claimed and expired come from the showcase itself (plan B7, B8).
+  await syncLeadShowcases(asked.db);
+  const detail = await getLead(asked.db, id);
+  if (!detail) return answer({ error: 'No lead with that id.' }, 404);
+  const tested = await leadTest(asked.db, id);
+  const page = tested
+    ? await leadPage(asked.db, tested, { withLink: true })
+    : null;
+  return answer({
+    ...detail,
+    page: page && {
+      ...page,
+      link: page.link && {
+        url: `${appUrl}/showcase/${page.link.token}`,
+        endsAt: page.link.endsAt,
+        permanent: page.link.permanent,
+      },
+    },
+  });
 }
 
 const FIELDS = [

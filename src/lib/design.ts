@@ -1319,7 +1319,19 @@ export function withGradientAngle(
   return { ...design, background: { ...background, angle } };
 }
 
-const [ENTRANCE_SETTING, HOVER_SETTING] = PAGE_MOTION_SETTINGS;
+type MotionSetting = (typeof PAGE_MOTION_SETTINGS)[number];
+
+/** One of the page's motion settings, found by name, not by its place. */
+function motionSetting<N extends MotionSetting['name']>(
+  name: N
+): Extract<MotionSetting, { name: N }> {
+  const setting = PAGE_MOTION_SETTINGS.find((field) => field.name === name);
+  if (!setting) throw new Error(`No page motion setting named ${name}`);
+  return setting as Extract<MotionSetting, { name: N }>;
+}
+
+const ENTRANCE_SETTING = motionSetting('entrance');
+const HOVER_SETTING = motionSetting('hover');
 
 const ENTRANCE_HINTS: Record<SiteEntrance, string> = {
   none: 'Sections are simply there when the page opens.',

@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useId } from 'react';
-import { OVERRIDE_REASON_MIN, SHARE_FOR, SHOWCASE_DAYS } from '@/lib/showcase';
+import { OVERRIDE_REASON_MIN } from '@/lib/showcase';
 import { override, restore, type Restore } from './actions';
 import { ConfirmAction } from './confirm-action';
 
@@ -30,11 +30,8 @@ export function RestoreButton({
   const formId = `restore-${useId().replace(/:/g, '')}`;
   const consequences = (
     <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
-      <li>It’s a showcase again, not permanent, with its old end date.</li>
-      <li>
-        If that date has passed, it ends {SHOWCASE_DAYS} days from now instead.
-      </li>
-      <li>You get a new link that works for {SHARE_FOR}.</li>
+      <li>It’s a showcase again, not permanent.</li>
+      <li>You get a new link, which doesn’t end until you turn it off.</li>
       <li>The log keeps who did it, when and why.</li>
     </ul>
   );
@@ -100,8 +97,8 @@ export function RestoreButton({
               className="border-lv-field-border bg-lv-bg text-lv-text rounded-tile border-2 p-3 font-[inherit]"
             />
             <span className="text-small">
-              It’s a showcase again. This link works for {SHARE_FOR}. Reload to
-              see it in the table, where it stays to copy again.
+              It’s a showcase again, and this link doesn’t end. Reload to see it
+              in the table, where it stays to copy again.
             </span>
           </>
         ) : done?.error ? (

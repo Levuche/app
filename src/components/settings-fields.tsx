@@ -1,6 +1,7 @@
 'use client';
 
 import type { SettingField } from '@levuche/ui';
+import { useContext } from 'react';
 import { ChoiceControl } from './settings/choice';
 import { ColourControl } from './settings/colour';
 import { DateTimeControl } from './settings/date-time';
@@ -11,6 +12,7 @@ import { NumberControl } from './settings/number';
 import type { ControlProps } from './settings/parts';
 import { dependsOn, fieldShows } from '@/lib/field-shows';
 import { PictureControl } from './settings/picture';
+import { SettingNote, type NoteFor } from './settings/setting-note';
 import { TextControl } from './settings/text';
 import { ToggleControl } from './settings/toggle';
 
@@ -46,6 +48,7 @@ export function SettingsFields({
   /** Where these fields sit in the section's settings, as "links.0.". */
   path?: string;
 }) {
+  const noteFor = useContext(SettingNote);
   return (
     // A container, so each row puts its label beside the control only where
     // the panel (not the window) is wide enough.
@@ -81,10 +84,35 @@ export function SettingsFields({
                 onChange(next);
               }}
             />
+            <FieldNote note={noteFor(path + field.name)} />
           </div>
         )
       )}
     </div>
+  );
+}
+
+/**
+ * The editor's line under a setting (#755): a note, a warning or a
+ * problem, in words that say which. Read in place by a screen reader, after
+ * the setting; it never moves focus or speaks by itself.
+ */
+function FieldNote({ note }: { note: ReturnType<NoteFor> }) {
+  if (!note) return null;
+  const lead =
+    note.tone === 'problem'
+      ? 'To fix: '
+      : note.tone === 'warning'
+        ? 'Check: '
+        : '';
+  return (
+    <p
+      data-setting-note={note.tone}
+      className={`text-small m-0 ${note.tone === 'note' ? 'text-lv-text-2' : 'text-lv-text'}`}
+    >
+      {lead ? <strong>{lead}</strong> : null}
+      {note.text}
+    </p>
   );
 }
 

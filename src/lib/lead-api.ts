@@ -101,3 +101,86 @@ export function refusal(
       );
   }
 }
+
+/** Refusals of a lead's page, showcase and share-link steps (phase 2). */
+type PageRefusal =
+  | { kind: 'not-found' | 'locked' | 'limited' }
+  | { kind: 'no-site' | 'has-site' | 'no-page' | 'no-account' }
+  | { kind: 'no-showcase' | 'too-many-links' }
+  | {
+      kind: 'taken' | 'other-lead';
+      lead: { leadId: string; displayName: string };
+    }
+  | { kind: 'not-made'; why: string }
+  | { kind: 'invalid'; problem: string };
+
+const NOT_MADE: Record<string, string> = {
+  'no-page': 'That page is paused or deleted, so it can’t be a showcase.',
+  published:
+    'That page has been published, so it is public already and can’t be a showcase.',
+  'removed-before':
+    'That account asked for a page made for it to come down, so it can’t be a showcase again.',
+};
+
+/** The answer for a page, showcase or share-link step that didn't go. */
+export function pageRefusal(result: PageRefusal) {
+  switch (result.kind) {
+    case 'not-found':
+    case 'locked':
+    case 'limited':
+      return refusal({ ok: false, kind: result.kind });
+    case 'no-site':
+      return answer({ error: 'No Levuche page at that address.' }, 404);
+    case 'has-site':
+      return answer(
+        { error: 'This lead has a page already. Unlink it first.' },
+        409
+      );
+    case 'no-page':
+      return answer(
+        { error: 'Link a page to this lead first (its page is missing).' },
+        409
+      );
+    case 'no-account':
+      return answer(
+        { error: 'Give the account the showcase is for: the lead has none.' },
+        422
+      );
+    case 'taken':
+      return answer(
+        {
+          error: `That page is linked to another lead, ${result.lead.displayName}.`,
+          leadId: result.lead.leadId,
+        },
+        409
+      );
+    case 'other-lead':
+      return answer(
+        {
+          error: `That account belongs to another lead, ${result.lead.displayName}.`,
+          leadId: result.lead.leadId,
+        },
+        409
+      );
+    case 'not-made':
+      return answer(
+        { error: NOT_MADE[result.why] ?? 'It can’t be a showcase now.' },
+        409
+      );
+    case 'no-showcase':
+      return answer(
+        {
+          error:
+            'No link made: the page isn’t a showcase now, or it has ended or is paused.',
+        },
+        409
+      );
+    case 'too-many-links':
+      return answer(
+        { error: 'Too many share links made lately. Wait a few minutes.' },
+        429
+      );
+    case 'invalid':
+      return answer({ error: result.problem }, 422);
+  }
+}

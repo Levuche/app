@@ -23,6 +23,7 @@ import { site as levuche } from '@/lib/site';
 import { addOnFor, getSite } from '@/lib/sites';
 import { buyAddOn } from '../buy-actions';
 import { agreeOnStart } from './actions';
+import { DownloadFiles } from './download-files';
 import { startSellingFor } from './load';
 import { SellerPayments, SellerProducts } from './seller-screens';
 
@@ -418,6 +419,10 @@ export default async function StartSellingPage({
             workspaceId={workspaceId}
             canManage={allows('sell')}
           />
+          <h3 className="text-body m-0 font-bold">
+            {CREATOR_SELLING_WORDS.downloadFiles.title}
+          </h3>
+          <DownloadFiles workspaceId={workspaceId} canManage={allows('sell')} />
         </Step>
       </ol>
     </Frame>

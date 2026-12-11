@@ -26,6 +26,10 @@ import {
   soldHere,
 } from '../../src/lib/selling/buy.ts';
 import {
+  buyerAllowed,
+  buyerCountryOf,
+} from '../../src/lib/selling/buyer-countries.ts';
+import {
   buyAmount,
   type PriceTerms,
   termsOf,
@@ -54,6 +58,12 @@ export interface BuyEnv {
   BUY_ITEM_CACHE_SECONDS?: string;
   /** Checkout starts from one visitor: missing in local dev and tests. */
   BUY_LIMITER?: RateLimit;
+  /**
+   * The buyer's country on a local Worker, for the e2e run, whose
+   * `cf.country` is wherever the machine is. Read only on localhost;
+   * never set on a deployed Worker.
+   */
+  TEST_BUYER_COUNTRY?: string;
 }
 
 const DEFAULT_SERVER = 'https://api.console.buildbase.app';
@@ -379,10 +389,17 @@ export async function serveBuy({
   const state = buyState({ open, sale, section, item: read?.live ?? null });
   if (state !== 'open') return page(state, read);
   if (read!.buy.soldOut) return page('sold-out', read);
-  const country = (request as { cf?: { country?: unknown } }).cf?.country;
-  const buyerCountry =
-    typeof country === 'string' && /^[A-Z]{2}$/.test(country) ? country : null;
-  if (!soldHere(read!.buy.buyerCountries, buyerCountry))
+  // Where the buyer is: Levuche's own list first (no EU or UK buyers at
+  // launch, and none whose country isn't known), then the item's own.
+  const buyerCountry = buyerCountryOf(
+    url.hostname === 'localhost' && env.TEST_BUYER_COUNTRY
+      ? env.TEST_BUYER_COUNTRY
+      : (request as { cf?: { country?: unknown } }).cf?.country
+  );
+  if (
+    !buyerAllowed(buyerCountry) ||
+    !soldHere(read!.buy.buyerCountries, buyerCountry)
+  )
     return page('not-sold-here', read);
   if (!post) return page('open', read);
 
@@ -437,7 +454,7 @@ export async function serveBuy({
           cancelUrl: `${url.origin}${action}`,
           name: buyer.values.name,
           email: buyer.values.email,
-          ...(buyerCountry ? { buyerCountry } : {}),
+          buyerCountry,
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       }

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cn } from '@levuche/kit';
+import { syncLeadShowcases } from '@/lib/lead-pages';
 import {
   Table,
   TableBody,
@@ -103,6 +104,8 @@ export default async function LeadsPage({ searchParams }: Props) {
   // Every link keeps the statuses ticked, as one parameter.
   query.rest = { ...query.rest, status: statuses.join(',') };
   const db = await database();
+  // Claimed and expired come from the showcase itself (plan B7, B8).
+  await syncLeadShowcases(db);
   const filter: LeadFilter = {
     q: query.q,
     statuses,

@@ -9,7 +9,7 @@ import { buildbase } from '@/lib/buildbase-config';
 import { CLAIM_COOKIE } from '@/lib/claim-cookie';
 import { finishPaidClaims } from '@/lib/claims';
 import { siteAddress } from '@/lib/handle';
-import { CLAIM_HOLD_MINUTES, SHARE_FOR, showcaseName } from '@/lib/showcase';
+import { CLAIM_HOLD_MINUTES, showcaseName } from '@/lib/showcase';
 import { claimableShowcase, heldByOther } from '@/lib/showcase-store';
 import { sitePrice } from '@/lib/site-price';
 import { database } from '@/lib/sites';
@@ -23,7 +23,7 @@ const DONE: Record<string, string> = {
   'not-paid':
     'You didn’t finish paying, so nothing was charged. The page is still waiting for you.',
   ended:
-    'That preview link has ended, so there’s nothing to claim from it. Ask whoever sent it for a new one.',
+    'That preview link doesn’t work any more, so there’s nothing to claim from it. Ask whoever sent it for a new one.',
   'too-many': 'You’ve made as many pages as your account allows.',
   busy: 'Your last page is still being made. Try again in a moment.',
   held: `Someone else is paying for this page right now. If they don’t finish, it opens up again within ${CLAIM_HOLD_MINUTES} minutes.`,
@@ -127,8 +127,8 @@ export default async function ClaimPage({ searchParams }: Props) {
       ) : (
         <p className="m-0">
           There’s no page waiting to be claimed here. Open the preview link you
-          were sent and press Claim this page. Preview links work for{' '}
-          {SHARE_FOR}: ask whoever sent it for a new one.
+          were sent and press Claim this page. If that link doesn’t work any
+          more, ask whoever sent it for a new one.
         </p>
       )}
     </main>

@@ -4,9 +4,21 @@ import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/buildbase';
+import { siteStore } from '@/lib/db';
+import { PART } from '@/lib/draft-saves';
+import { sameJson } from '@/lib/same-json';
+import { savePart } from '@/lib/saved-part';
+import { anyJson, seenIn } from '@/lib/seen';
+import {
+  checkSellerContact,
+  readSellerContact,
+  type SellerContact,
+  withSellerContact,
+} from '@/lib/seller-contact';
 import { recordHolder } from '@/lib/selling/holder';
 import { sellingRecords } from '@/lib/selling/records';
 import { agreeOnStartSelling } from '@/lib/selling/start-agree';
+import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { fromForm, refusedByThrowing } from '@/lib/site-action';
 import { database, type SiteAccess, siteAction } from '@/lib/sites';
 import { startSellingFor } from './load';
@@ -47,5 +59,70 @@ export const agreeOnStart = siteAction(
     });
     revalidatePath(`/sites/${workspaceId}`, 'layout');
     redirect(`/sites/${workspaceId}/selling?done=${outcome}#sellerTerms`);
+  }
+);
+
+export type SellerContactResult = {
+  ok: boolean;
+  message: string;
+  /** What to fix, by field. */
+  errors?: Partial<Record<'email' | 'address', string>>;
+  /** Once saved, the contact as saved, as the form's next `seen` (#437). */
+  seen?: SellerContact | null;
+} | null;
+
+const SAVE_AGAIN = 'That didn’t save. Reload and try again.';
+
+/**
+ * Saves how buyers reach the seller (the email they write to and the
+ * address they see), from Settings > Selling. Kept with the policy links
+ * (sites.legal) in the draft, so buyers see it once the page is published.
+ * The owner and admins can (`sell`), checked with Buildbase on every call,
+ * and only over the contact the screen showed (#437). A server action, so
+ * an AI agent's token never reaches it.
+ */
+export const saveSellerContact = siteAction(
+  'sell',
+  {
+    workspace: fromForm,
+    refused: (message: string): SellerContactResult => ({
+      ok: false,
+      message,
+    }),
+  },
+  async (
+    access: SiteAccess,
+    _previous: SellerContactResult,
+    form: FormData
+  ): Promise<SellerContactResult> => {
+    const workspaceId = access.site.workspaceId;
+    const seen = seenIn(form, anyJson);
+    if (seen === undefined) return { ok: false, message: SAVE_AGAIN };
+    const checked = checkSellerContact({
+      email: form.get('email'),
+      address: form.get('address'),
+    });
+    if (checked.errors)
+      return {
+        ok: false,
+        message: CREATOR_SELLING_WORDS.sellerContact.fix,
+        errors: checked.errors,
+      };
+    const store = siteStore(await database(), { workspaceId });
+    const saved = await savePart(access, PART.sellerContact(), async () => {
+      let changed = false;
+      const links = await store.changeLegal(access.site.id, (links) => {
+        changed = !sameJson(readSellerContact(links), seen);
+        return changed ? null : withSellerContact(links, checked.contact);
+      });
+      return changed ? 'changed' : links;
+    });
+    if (!saved.ok) return { ok: false, message: saved.changed ?? SAVE_AGAIN };
+    revalidatePath(`/sites/${workspaceId}`, 'layout');
+    return {
+      ok: true,
+      message: CREATOR_SELLING_WORDS.sellerContact.saved,
+      seen: readSellerContact(saved.value),
+    };
   }
 );

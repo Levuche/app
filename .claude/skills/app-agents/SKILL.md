@@ -45,14 +45,16 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   admin override (screen only, owner, 9 Dec 2026).
   The only other tool that hands back a link is `share_showcase_link`
   (showcase-tools.ts), and only to the Levuche team (on a permanent
-  showcase, set by `make_showcase` with `permanent`, the link never ends
-  and is meant for levuche.com/showcases): it checks `isStaff`
+  showcase, set by `make_showcase` with `permanent`, the link is meant for
+  levuche.com/showcases): it checks `isStaff`
   on `ctx.bb.users.getProfile()` on every call (the agent's token has no
   email of its own), so the domain rule applies to agents too. It
-  answers the showcase's working link that ends last
+  answers the showcase's working link
   (`currentShowcaseLink`, tokens kept since migration 0039) and makes a
   new one only when none works or `new_link: true`; `made_now` says
-  which. Links work `SHARE_DAYS` (15) and never past the showcase's end.
+  which. Links don't end (owner, 10 Dec 2026), so a new one turns the
+  older one off; turning links off with no new one is on the team's
+  screen only (`/staff/showcases`).
   The lead dashboard's tools (`lead-tools.ts`: `find_lead`,
   `create_lead`, `update_lead`, `add_lead_account`, `set_lead_status`,
   `list_leads`, `start_research_batch`) are team only the same way, in
@@ -61,6 +63,21 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
 'agent'` with the client id; an agent is refused the statuses only a
   person sets (`PERSON_ONLY` in `leads.ts`: messaged, replied, declined,
   do_not_contact), so it can never mark a creator as messaged.
+  Phase 2 adds `link_lead_site`, `get_lead_page` and
+  `record_showcase_test` (team only, in `leadTools`), and `lead_id` on
+  `make_showcase` and `share_showcase_link`. `create_site` has no
+  `lead_id` (it is a held action that may wait for a confirm): link the
+  page after it with `link_lead_site`. A page linked to a lead always
+  goes through `src/lib/lead-pages.ts` (`makeLeadShowcase`,
+  `leadShareLink`), so the lead's history notes it; otherwise
+  `doNotContactFor` refuses a page or account of a do_not_contact lead
+  (B9). `make_showcase` takes `account` + `platform` (any lead platform,
+  `readShowcaseFor`); `instagram` stays as an older alias. New share
+  links: at most `LINKS_PER_TEN_MINUTES` (10) per team member
+  (`tooManyLinks`): a lead's links counted in `lead_events`
+  (`share_link_made`), other pages' in `showcase_links.made_by`, since a
+  new link deletes the older one (0041) and a runaway on one page would
+  otherwise never be counted.
   levuche.com's showcase stories (`showcase-story-tools.ts`, the
   `showcases` collection) are a narrower group again: `isShowcasePublisher`
   (team, AND `SHOWCASE_PUBLISHERS` when set; unset means the whole
@@ -169,8 +186,12 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   `requiredScopes` are checked by the kit before `execute`, so that text
   doesn't pass through `formatToolError`.
   claude.ai's connector doesn't follow the step-up: reconnecting asks for
-  the first sign-in's scopes again, so `sites:live`, `sites:manage` and
-  the other group scopes are never granted there (9 Dec 2026, app#742).
+  the first sign-in's scopes again, so the group scopes it leaves out are
+  never granted there (9 Dec 2026, app#742). So the first sign-in
+  (`challengeScope` in `stack.ts`) asks for `sites:read`, `sites:edit` and
+  `sites:live` (owner, 10 Dec 2026): the live group's steps still wait for
+  the creator's Confirm. `sites:manage`, delete, team and billing stay
+  step-up only.
   `siteAccess` gives `paid`, and `{ allowDeleted: true }` for restore.
 - **Each tool names its permission** in `requiredScopes` (`SCOPES` in
   `tools.ts`): `sites:read` to read, `sites:edit` to change a draft. A new
@@ -301,6 +322,13 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   takes it off, and it stays across looks. A section's `customCss` (its
   look) is checked the same way in `settingsProblems`. Never save a style
   with problems: the page would draw none of it.
+  `check_custom_css` (design-tools.ts, `sites:read`, #735) runs that
+  check without a site or a save: `css` and `scope` (page or section), and
+  answers `ok`, `characters`, `limit` and ui's `problems` by line.
+  `get_section_schema` and `get_section_catalog` give each section's
+  `parts` (`sectionParts`: ui's `blockParts` with `PARTS` words and the
+  `[data-part='name']` selector), so an agent's CSS reaches parts by their
+  stable names.
 - **Policies go through the Policies screens' checks** (`checkPolicyFields`,
   `checkLegalHref`, `withLegalLink`). Draft tools write drafts and links;
   publishing a policy's version and putting it on (or taking it off) the

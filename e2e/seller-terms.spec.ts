@@ -67,7 +67,8 @@ const userIdOf = (session: string) =>
  * A page that sells one made-up product, set up as Start selling and the
  * sale card will leave it: bought, in the pilot, seller ready, account
  * holder recorded, Seller terms e2e-1 agreed with the 'now' fee shown,
- * policies linked, and the section's Put on sale press recorded.
+ * policies and the contact buyers write to set, and the section's Put on
+ * sale press recorded.
  */
 async function sellingPage(page: Page, request: APIRequestContext) {
   const session = newCreator();
@@ -124,6 +125,7 @@ async function sellingPage(page: Page, request: APIRequestContext) {
          terms: 'https://example.com/terms',
          refund: 'https://example.com/refunds',
          privacy: 'https://example.com/privacy',
+         contact: { email: 'seller@example.com' },
        })}'
      WHERE id = ${site}`
   );
