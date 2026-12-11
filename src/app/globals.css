@@ -278,3 +278,13 @@ main[tabindex='-1']:focus-visible {
     transform: translateX(340%);
   }
 }
+
+/*
+ * The tab bar's height for what sits outside the app shell, like the
+ * toasts (app#841), so they rise above it on a phone.
+ */
+@media (width < 48rem) {
+  :root:has([data-tab-bar]) {
+    --shell-tabbar-h: calc(3.75rem + env(safe-area-inset-bottom));
+  }
+}

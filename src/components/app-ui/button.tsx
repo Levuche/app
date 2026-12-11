@@ -6,7 +6,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type ButtonHTMLAttributes,
   type ComponentProps,
   type ReactNode,
 } from 'react';
@@ -33,7 +32,7 @@ const Check = () => (
   </svg>
 );
 
-export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> &
+export type ButtonProps = ComponentProps<'button'> &
   Look & {
     /** Working: the label is hidden but kept for its width and for screen readers. */
     loading?: boolean;
