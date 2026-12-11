@@ -52,9 +52,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 function DomainPreview({ handleAddress }: { handleAddress: string }) {
   const address = (label: string, value: string, main: boolean) => (
     <div className="flex flex-col gap-1">
-      <span className="text-lv-text-2 text-small font-semibold">{label}</span>
+      <span className="text-lv-text-2 text-app-small font-semibold">
+        {label}
+      </span>
       <span
-        className={`border-lv-border rounded-tile flex items-center gap-2 border-2 px-3 py-2 break-all ${
+        className={`border-lv-line rounded-app-md flex items-center gap-2 border px-3 py-2 break-all ${
           main ? 'bg-lv-surface-2 font-semibold' : 'text-lv-text-2'
         }`}
       >
@@ -73,7 +75,7 @@ function DomainPreview({ handleAddress }: { handleAddress: string }) {
         {address('With your own domain', 'www.yourname.com', true)}
       </div>
       <div className="flex flex-col gap-2">
-        <h2 className="text-body m-0 font-bold">What stays the same</h2>
+        <h2 className="text-app-body m-0 font-semibold">What stays the same</h2>
         <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
           <li>
             Your {handleAddress} link stays. Links and QR codes you already
@@ -190,27 +192,29 @@ export default async function DomainPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
-        <div className="flex max-w-2xl flex-col gap-2">
+      <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
+        <div className="flex max-w-180 flex-col gap-2">
           <Link
             href={`/sites/${workspaceId}/settings`}
-            className="text-small self-start font-semibold underline"
+            className="text-app-small self-start font-semibold underline"
           >
             Back to Settings
           </Link>
           <div className="flex flex-wrap items-end justify-between gap-2">
-            <h1 className="text-title m-0">Your own domain</h1>
+            <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+              Your own domain
+            </h1>
             <GuideLink guide="own-domain" />
           </div>
         </div>
-        <p role="status" className="m-0 max-w-2xl font-semibold empty:hidden">
+        <p role="status" className="m-0 max-w-180 font-semibold empty:hidden">
           {said}
         </p>
         {!canManage ? <ReadOnlyNotice ownerName={ownerName} /> : null}
 
         <section
           data-domain-state={state ?? (yearPaid ? 'no-domain' : 'not-bought')}
-          className="bg-lv-card border-lv-border rounded-card flex max-w-2xl flex-col gap-4 border-2 p-5"
+          className="bg-lv-surface border-lv-line rounded-app-lg flex max-w-180 flex-col gap-4 border p-5"
         >
           {!row ? (
             <>
@@ -261,7 +265,7 @@ export default async function DomainPage({ params, searchParams }: Props) {
           ) : (
             <>
               <div className="flex flex-col gap-1">
-                <h2 className="text-body m-0 font-bold break-all">
+                <h2 className="text-app-body m-0 font-semibold break-all">
                   {row.hostname}
                 </h2>
                 <p className="text-lv-text-2 m-0">
@@ -282,9 +286,9 @@ export default async function DomainPage({ params, searchParams }: Props) {
                     first part, such as _levuche.www or www. Leave TTL on Auto.
                   </p>
                   <div className="overflow-x-auto">
-                    <table className="text-small w-full border-collapse text-left">
+                    <table className="text-app-small w-full border-collapse text-left">
                       <thead>
-                        <tr className="border-lv-border border-b-2">
+                        <tr className="border-lv-line border-b-2">
                           <th className="py-2 pr-3">Type</th>
                           <th className="py-2 pr-3">Name</th>
                           <th className="py-2">Value</th>
@@ -293,7 +297,7 @@ export default async function DomainPage({ params, searchParams }: Props) {
                       <tbody>
                         <tr
                           data-record="txt"
-                          className="border-lv-border border-b"
+                          className="border-lv-line border-b"
                         >
                           <td className="py-2 pr-3 font-semibold">TXT</td>
                           <td className="py-2 pr-3 break-all">
@@ -332,7 +336,7 @@ export default async function DomainPage({ params, searchParams }: Props) {
                     </table>
                   </div>
                   {looksBare(row.hostname) ? (
-                    <p className="text-small m-0">
+                    <p className="text-app-small m-0">
                       Most registrars can’t put a CNAME on a bare domain like{' '}
                       {row.hostname}. If yours can’t, remove this one, add www.
                       {row.hostname} instead, and forward {row.hostname} to it
@@ -368,7 +372,9 @@ export default async function DomainPage({ params, searchParams }: Props) {
                 />
               </ul>
               {row.problem && state === 'pointing' ? (
-                <p className="text-small m-0">Cloudflare says: {row.problem}</p>
+                <p className="text-app-small m-0">
+                  Cloudflare says: {row.problem}
+                </p>
               ) : null}
 
               {state === 'live' ? (
@@ -393,9 +399,9 @@ export default async function DomainPage({ params, searchParams }: Props) {
         {row || yearPaid ? (
           <section
             data-domain-year
-            className="bg-lv-card border-lv-border rounded-card flex max-w-2xl flex-col gap-3 border-2 p-5"
+            className="bg-lv-surface border-lv-line rounded-app-lg flex max-w-180 flex-col gap-3 border p-5"
           >
-            <h2 className="text-body m-0 font-bold">Renewal</h2>
+            <h2 className="text-app-body m-0 font-semibold">Renewal</h2>
             {days !== null && days > 0 ? (
               <>
                 <p className="m-0">
@@ -404,7 +410,7 @@ export default async function DomainPage({ params, searchParams }: Props) {
                     ? `Another year is ${formatPrice(offer.price)} and starts when this one ends, so you never lose days.`
                     : ''}
                 </p>
-                <p className="text-lv-text-2 text-small m-0">
+                <p className="text-lv-text-2 text-app-small m-0">
                   If it isn’t renewed, your domain stays connected and sends
                   visitors to {handleAddress}. Add another year any time to show
                   your page there again.

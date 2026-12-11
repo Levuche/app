@@ -17,7 +17,7 @@ import { changeHandle } from './handle-actions';
 const around = addressAround();
 
 const field =
-  'min-h-control border-lv-field-border bg-lv-card text-lv-text w-full rounded-tile border-2 px-3 text-base focus-visible:border-lv-primary sm:text-body';
+  'min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text w-full rounded-app-md border px-3 text-base focus-visible:border-lv-primary sm:text-app-body';
 
 /**
  * Changing the page's address (#31), in Settings: the old addresses that
@@ -81,7 +81,7 @@ export function ChangeHandle({
           <label htmlFor={`${id}-handle`} className="font-semibold">
             New address
           </label>
-          <p id={`${id}-hint`} className="text-lv-text-2 text-small m-0">
+          <p id={`${id}-hint`} className="text-lv-text-2 text-app-small m-0">
             Your old address sends visitors here for {holdDays} days, so links
             and QR codes you’ve shared keep working until then. After that,
             anyone can take it. You can take it back until then.
@@ -109,7 +109,7 @@ export function ChangeHandle({
               <span className="text-lv-text-2 shrink-0">{around.after}</span>
             ) : null}
           </div>
-          <div id={`${id}-check`} role="status" className="text-small">
+          <div id={`${id}-check`} role="status" className="text-app-small">
             {takingBack ? (
               <p className="text-lv-success m-0 font-semibold">
                 This was your address. You can take it back.

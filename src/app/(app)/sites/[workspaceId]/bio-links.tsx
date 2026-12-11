@@ -6,7 +6,7 @@ import { buttonClasses } from '@/lib/button';
 import { bioAddress, bioTagProblem } from '@/lib/bio-links';
 
 const field =
-  'min-h-control border-lv-field-border bg-lv-card text-lv-text aria-invalid:border-lv-danger w-full rounded-tile border-2 px-3 text-base focus-visible:border-lv-primary sm:text-body';
+  'min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text aria-invalid:border-lv-danger w-full rounded-app-md border px-3 text-base focus-visible:border-lv-primary sm:text-app-body';
 
 /** One place's tagged address, as Settings shows it. */
 export interface ShownBioLink {
@@ -22,10 +22,10 @@ function Row({ id, name, href, qr }: ShownBioLink) {
   return (
     <li
       data-bio-link={id}
-      className="border-lv-border flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0"
+      className="border-lv-line flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0"
     >
       <span className="font-semibold">{name}</span>
-      <code className="text-small break-all" data-bio-address>
+      <code className="text-app-small break-all" data-bio-address>
         {href}
       </code>
       <div className="flex flex-wrap items-center gap-3">
@@ -90,7 +90,7 @@ export function BioLinks({
       <section
         aria-labelledby={`${id}-custom`}
         data-bio-custom
-        className="border-lv-border rounded-tile flex flex-col gap-3 border-2 p-3"
+        className="border-lv-line rounded-app-md flex flex-col gap-3 border p-3"
       >
         <h3 id={`${id}-custom`} className="m-0 font-semibold">
           Somewhere else
@@ -123,8 +123,8 @@ export function BioLinks({
                   data-bio-hint={tag.name}
                   className={
                     problem
-                      ? 'text-lv-danger text-small m-0 font-semibold'
-                      : 'text-lv-text-2 text-small m-0'
+                      ? 'text-lv-danger text-app-small m-0 font-semibold'
+                      : 'text-lv-text-2 text-app-small m-0'
                   }
                 >
                   {problem || tag.hint}
@@ -138,11 +138,11 @@ export function BioLinks({
             <Row id="custom" name="Your address" href={custom} />
           </ul>
         ) : (
-          <p className="text-lv-text-2 text-small m-0">
+          <p className="text-lv-text-2 text-app-small m-0">
             Type a source to get your address.
           </p>
         )}
-        <p className="text-lv-text-2 text-small m-0">
+        <p className="text-lv-text-2 text-app-small m-0">
           For a QR code of it, make a short link that goes to it.
         </p>
       </section>
