@@ -17,8 +17,8 @@ const tipAlign: Record<TipAlign, string> = {
 };
 
 /**
- * A short label that shows above (or below) a control while the mouse is
- * on it or the keyboard has reached it. It only repeats the control's own
+ * A short label that shows above (or below) a control 400 ms after the
+ * mouse reaches it, or at once when the keyboard does (app#840). It only repeats the control's own
  * name, which screen readers already hear, so it's hidden from them.
  */
 export function Tooltip({
@@ -34,7 +34,7 @@ export function Tooltip({
     <span
       aria-hidden
       className={cn(
-        'bg-lv-text text-lv-bg text-small pointer-events-none absolute z-30 rounded-md px-2 py-1 font-semibold whitespace-nowrap opacity-0 shadow-md transition-opacity delay-0 duration-150 group-hover/tip:opacity-100 group-hover/tip:delay-300 group-focus-visible/tip:opacity-100 motion-reduce:transition-none',
+        'font-app bg-lv-tooltip text-lv-on-tooltip text-app-small rounded-app-sm shadow-app-md pointer-events-none absolute z-(--lv-z-tooltip) px-2 py-1 whitespace-nowrap opacity-0 transition-opacity delay-0 duration-(--lv-duration-base) group-hover/tip:opacity-100 group-hover/tip:delay-400 group-focus-visible/tip:opacity-100 motion-reduce:transition-none',
         tipPlace[side],
         tipAlign[align]
       )}

@@ -133,6 +133,7 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
     ['publish', `/sites/${id}/publish`],
     ['settings', `/sites/${id}/settings`],
     ['agents', '/agents'],
+    ['controls', '/controls'],
   ];
   for (const [name, path] of screens) await pictures(page, name, path);
 

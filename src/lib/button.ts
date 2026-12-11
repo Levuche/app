@@ -1,30 +1,39 @@
 import { cn } from '@levuche/kit';
+import {
+  buttonBase,
+  buttonLooks,
+  buttonSizes,
+  lookOf,
+  type ButtonLook,
+  type ButtonSize,
+} from './app-ui';
 
-const looks = {
-  primary:
-    'bg-lv-primary text-lv-on-primary border-transparent shadow-sm hover:opacity-90 hover:shadow-md',
-  outline:
-    'border-lv-border text-lv-link hover:border-lv-link hover:bg-lv-surface-2 bg-transparent',
-  quiet: 'text-lv-link border-transparent bg-transparent hover:bg-lv-surface-2',
-  danger:
-    'border-lv-danger-border text-lv-danger hover:border-lv-danger hover:bg-lv-danger/10 bg-transparent',
-};
-
-export type ButtonLook = keyof typeof looks;
-
-/**
- * The app's buttons, in Levuche's product colours (creator pages use the
- * blocks' own SiteButton instead). Pill-shaped, 14 px text, at least 40 px tall with a
- * mouse and 44 px on touch screens. Each one answers the pointer: a tint or
- * lift on hover, a small press when clicked, and the focus ring for the keyboard.
+/*
+ * The app's buttons (app#840), in Levuche's product colours; creator pages
+ * use the blocks' own SiteButton instead. 32 px tall (sm 28, lg 40), 44 px
+ * on touch screens, 8 px corners: pills are for status chips.
+ *
+ * - primary: the one main action on a screen (Publish, Save, Make a page)
+ * - secondary (and its older name outline): every other action
+ * - ghost (and its older name quiet): cancel, toolbars, low-weight actions
+ * - danger: opens or does something that can't be undone; red words
+ * - danger-fill: the confirm button inside a destructive dialog
+ *
+ * Hover tints only on a real mouse (Tailwind 4's hover); a press scales to
+ * 0.97 for 120 ms; the focus ring is 2 px with a 2 px gap. Disabled is 45%, and a busy button
+ * (aria-busy) keeps its width and label for screen readers.
  */
+export type { ButtonLook, ButtonSize };
+
 export function buttonClasses(
   look: ButtonLook = 'primary',
-  className?: string
+  className?: string,
+  size: ButtonSize = 'md'
 ) {
   return cn(
-    'min-h-control inline-flex cursor-pointer items-center justify-center gap-2 rounded-full border-2 px-4 font-[inherit] text-body font-bold no-underline transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-150 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100 aria-busy:cursor-progress motion-reduce:transition-none motion-reduce:active:scale-100',
-    looks[look],
+    ...buttonBase,
+    buttonSizes[size],
+    buttonLooks[lookOf(look)],
     className
   );
 }
