@@ -274,6 +274,24 @@ npx wrangler secret put SHOWCASE_PUBLISHERS --env dev
 npx wrangler secret put SHOWCASE_PUBLISHERS
 ```
 
+The team's Slack channel gets a post each time a lead's status changes
+(by hand, by an agent, or by Levuche itself: page linked, claimed, expired),
+with the lead's name, both statuses, who moved it and its reason, linked to
+the lead (`src/lib/team-slack.ts`). One setting, kept out of the repo: a
+Slack **incoming webhook** for that channel (in Slack: your app, Incoming
+Webhooks, Add New Webhook, pick the channel; the URL is a secret, anyone
+with it can post there). Unset, nothing is posted. Set it on dev too only
+if you want test moves in a channel (a second webhook for a test channel
+keeps them apart):
+
+```sh
+npx wrangler secret put TEAM_SLACK_WEBHOOK_URL
+npx wrangler secret put TEAM_SLACK_WEBHOOK_URL --env dev
+```
+
+Only a whole `https://hooks.slack.com/services/…` URL is called. A post
+that fails is logged and dropped; the lead still moves.
+
 Server screenshots for `make_showcase_story` (app#743) are **switched off**
 until both of these are set, because Cloudflare's browser service (Browser
 Run, formerly Browser Rendering) may cost money: each story takes three

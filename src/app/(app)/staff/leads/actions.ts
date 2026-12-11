@@ -34,7 +34,12 @@ import { requireStaff } from '@/lib/staff-session';
 
 async function teamMember(): Promise<LeadActor> {
   const user = await requireStaff();
-  return { userId: user.id, via: 'person', admin: isStaffAdmin(user) };
+  return {
+    userId: user.id,
+    via: 'person',
+    admin: isStaffAdmin(user),
+    name: user.name,
+  };
 }
 
 const text = (form: FormData, name: string) => {
