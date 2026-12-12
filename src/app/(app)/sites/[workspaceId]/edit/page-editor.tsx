@@ -1649,14 +1649,21 @@ export function PageEditor({
   const docked =
     tab !== 'design' &&
     blocks.some((block) => block.id === selected && blockPanel(block.type));
+  // On a phone, Publish sits in the top bar beside the page switcher
+  // (#910); a viewer's note or a failed save keeps the row at the bottom,
+  // where there's room to read it.
+  const barOnTop = !readOnly && canPublish && save.kind !== 'error';
   // Sections or Design, as one segmented control (app#845).
   const segment =
     'text-app-label text-lv-text-2 rounded-app-sm aria-pressed:bg-lv-surface aria-pressed:text-lv-text aria-pressed:shadow-app-xs focus-visible:outline-lv-focus inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 border-0 bg-transparent px-3 font-[inherit] font-medium transition-[background-color,color] duration-(--lv-duration-fast) focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:min-h-11';
 
   return (
-    <div className="font-app flex flex-col gap-6 max-md:pb-24">
-      <ScreenHeader title={heading} actions={help} />
+    <div
+      className={`font-app flex flex-col gap-6 ${barOnTop ? '' : 'max-md:pb-24'}`}
+    >
+      <ScreenHeader title={heading} actions={help} hideTitle />
       <TopBarActions
+        phone={barOnTop}
         inline={(bar) => (
           <div
             data-editor-bar-row
@@ -1676,7 +1683,7 @@ export function PageEditor({
             className={
               save.kind === 'error'
                 ? 'text-lv-danger text-app-small m-0 min-w-0 flex-1 font-medium'
-                : 'text-lv-text-2 text-app-small m-0 flex min-w-0 flex-1 items-center gap-1.5'
+                : `text-lv-text-2 text-app-small m-0 flex min-w-0 flex-1 items-center gap-1.5 ${barOnTop ? 'max-md:sr-only' : ''}`
             }
           >
             {save.kind === 'saved' && !readOnly ? (
@@ -1744,7 +1751,7 @@ export function PageEditor({
             role="group"
             aria-label="What to change"
             data-editor-tabs
-            className="bg-lv-surface-2 rounded-app-md grid grid-cols-3 gap-0.5 p-0.5 lg:grid-cols-2"
+            className="bg-lv-surface-2 rounded-app-md shadow-app-xs grid grid-cols-3 gap-0.5 p-0.5 max-md:sticky max-md:top-2 max-md:z-20 md:shadow-none lg:grid-cols-2"
           >
             {(
               [

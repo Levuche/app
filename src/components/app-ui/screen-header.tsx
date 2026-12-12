@@ -27,6 +27,21 @@ function useTopBarSlot() {
   return wide ? slot : null;
 }
 
+/** The top bar's phone slot, beside the page switcher, under 768 px. */
+function usePhoneSlot() {
+  const wide = useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(WIDE).matches,
+    () => true
+  );
+  const slot = useSyncExternalStore(
+    subscribe,
+    () => document.querySelector<HTMLElement>('[data-topbar-phone]'),
+    () => null
+  );
+  return wide ? null : slot;
+}
+
 /**
  * A screen's title and its actions (#907). The app shell's top bar already
  * names the screen from 768 px, so there the heading is for screen readers
@@ -40,11 +55,14 @@ export function ScreenHeader({
   actions,
   children,
   className,
+  hideTitle = false,
 }: {
   title: React.ReactNode;
   actions?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
+  /** The heading for screen readers only on a phone too, where the screen is busy. */
+  hideTitle?: boolean;
 }) {
   const slot = useTopBarSlot();
   return (
@@ -55,14 +73,21 @@ export function ScreenHeader({
         className
       )}
     >
-      <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold break-words md:sr-only">
+      <h1
+        className={cn(
+          'font-app-display text-app-title text-lv-text m-0 font-semibold break-words md:sr-only',
+          hideTitle && 'sr-only'
+        )}
+      >
         {title}
       </h1>
       {actions ? (
         slot ? (
           createPortal(actions, slot)
         ) : (
-          <div className="flex items-center gap-1 md:hidden">{actions}</div>
+          <div className="ms-auto flex items-center gap-1 md:hidden">
+            {actions}
+          </div>
         )
       ) : null}
       {children}
@@ -77,10 +102,16 @@ export function ScreenHeader({
 export function TopBarActions({
   children,
   inline,
+  phone = false,
 }: {
   children: React.ReactNode;
   inline: (children: React.ReactNode) => React.ReactNode;
+  /** On a phone, in the top bar beside the page switcher (#910). */
+  phone?: boolean;
 }) {
   const slot = useTopBarSlot();
-  return slot ? createPortal(children, slot) : inline(children);
+  const phoneSlot = usePhoneSlot();
+  if (slot) return createPortal(children, slot);
+  if (phone && phoneSlot) return createPortal(children, phoneSlot);
+  return inline(children);
 }
