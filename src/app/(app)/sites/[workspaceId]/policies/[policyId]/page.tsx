@@ -5,6 +5,17 @@ import { GuideLink } from '@/components/guide-link';
 import { buttonClasses } from '@/lib/button';
 import { siteAddress } from '@/lib/handle';
 import { policyDay } from '@/lib/policies';
+import { pageOf } from '@/lib/table';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TablePagination,
+  TableRow,
+} from '@/components/data-table';
 import { canRepublish, policyStore } from '@/lib/policy-store';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
 import {
@@ -21,6 +32,7 @@ type Props = {
   searchParams: Promise<{
     version?: string | string[];
     done?: string | string[];
+    hpage?: string | string[];
   }>;
 };
 
@@ -85,6 +97,12 @@ export default async function PolicyPage({ params, searchParams }: Props) {
   const title = policy.draft?.title ?? version?.title ?? 'Policy';
   const said = DONE[first(query.done) ?? ''];
   const here = `/sites/${workspaceId}/policies/${policyId}`;
+  // Ten versions to a page, newest first (#945).
+  const history = pageOf(
+    policy.history,
+    Number.parseInt(first(query.hpage) ?? '', 10) || 1,
+    10
+  );
   const address = siteAddress(site.handle);
   const ids = (
     <>
@@ -232,40 +250,74 @@ export default async function PolicyPage({ params, searchParams }: Props) {
               Versions
             </h2>
             {policy.history.length ? (
-              <ol className="m-0 flex list-none flex-col gap-2 p-0">
-                {policy.history.map((one) => (
-                  <li
-                    key={one.id}
-                    className="border-lv-line flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b pb-2 last:border-b-0"
-                  >
-                    <span className="flex min-w-0 flex-col">
-                      <span className="font-semibold">
-                        Version {one.number}
-                        {one.number === policy.liveNumber
-                          ? ' · On your live page'
-                          : ''}
-                      </span>
-                      <span className="text-lv-text-2 text-app-small break-words">
-                        {policyDay(one.publishedAt)}, by {who(one.publishedBy)}
-                        {one.note ? `: ${one.note}` : ''}
-                      </span>
-                    </span>
-                    {one.number === shown ? (
-                      <span className="text-lv-text-2 text-app-small">
-                        Showing
-                      </span>
-                    ) : (
-                      <Link
-                        href={`${here}?version=${one.number}`}
-                        className={link}
-                        aria-label={`Read version ${one.number}`}
-                      >
-                        Read
-                      </Link>
-                    )}
-                  </li>
-                ))}
-              </ol>
+              <>
+                <Table label="Versions" stack data-policy-versions>
+                  <TableCaption>Versions</TableCaption>
+                  <TableHeader>
+                    <tr>
+                      <TableHead>Version</TableHead>
+                      <TableHead>Published</TableHead>
+                      <TableHead>Note</TableHead>
+                      <TableHead>
+                        <span className="sr-only">Read</span>
+                      </TableHead>
+                    </tr>
+                  </TableHeader>
+                  <TableBody>
+                    {history.rows.map((one) => (
+                      <TableRow key={one.id} data-policy-version={one.number}>
+                        <TableCell className="font-semibold">
+                          Version {one.number}
+                          {one.number === policy.liveNumber
+                            ? ' · On your live page'
+                            : ''}
+                        </TableCell>
+                        <TableCell
+                          label="Published"
+                          className="text-lv-text-2 text-app-small"
+                        >
+                          {policyDay(one.publishedAt)}, by{' '}
+                          {who(one.publishedBy)}
+                        </TableCell>
+                        <TableCell
+                          label="Note"
+                          className="text-lv-text-2 text-app-small break-words"
+                        >
+                          {one.note || '–'}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {one.number === shown ? (
+                            <span className="text-lv-text-2 text-app-small">
+                              Showing
+                            </span>
+                          ) : (
+                            <Link
+                              href={`${here}?version=${one.number}`}
+                              className={link}
+                              aria-label={`Read version ${one.number}`}
+                            >
+                              Read
+                            </Link>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                {history.pages > 1 ? (
+                  <TablePagination
+                    query={{ q: '', state: '', page: history.page }}
+                    href={({ page: to }) =>
+                      `${here}?${new URLSearchParams({
+                        ...(shown ? { version: String(shown) } : {}),
+                        ...(to && to > 1 ? { hpage: String(to) } : {}),
+                      })}#policy-history`
+                    }
+                    shown={history}
+                    noun="versions"
+                  />
+                ) : null}
+              </>
             ) : (
               <p className="m-0">
                 None published yet. Publish your draft when it’s ready.

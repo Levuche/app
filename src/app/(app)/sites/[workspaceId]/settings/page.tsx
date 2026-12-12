@@ -90,6 +90,7 @@ type Props = {
     done?: string | string[];
     pack?: string | string[];
     why?: string | string[];
+    vpage?: string | string[];
   }>;
 };
 
@@ -656,6 +657,9 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                     versions={versions}
                     editable={can(SITE_PUBLISH)}
                     who={who}
+                    page={
+                      Number.parseInt([query.vpage].flat()[0] ?? '', 10) || 1
+                    }
                   />
                 </Part>
 
