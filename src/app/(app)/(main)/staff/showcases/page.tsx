@@ -12,6 +12,7 @@ import {
   TableFilters,
   TableHead,
   TableHeader,
+  RowActions,
   TablePagination,
   TableRow,
   TableSearch,
@@ -26,7 +27,7 @@ import {
   showcaseState,
   type ShowcaseState,
 } from '@/lib/showcase';
-import { matchesSearch, pageOf, readTableQuery } from '@/lib/table';
+import { matchesSearch, pageOf, readTableQuery, tableHref } from '@/lib/table';
 import {
   showcaseCandidates,
   showcaseList,
@@ -196,6 +197,13 @@ export default async function ShowcasesPage({ searchParams }: Props) {
   const candidates = await showcaseCandidates(
     db,
     workspaces.map((one) => one._id)
+  );
+  // Ten at a time, newest first, with their own pages (?cpage=) so the
+  // showcases' pages below keep theirs (#941).
+  const waiting = pageOf(
+    candidates,
+    Number.parseInt(query.rest?.cpage ?? '', 10) || 1,
+    10
   );
   // A showcase's page opens in the editor only for its members, so Edit the
   // page shows only on the ones this team member is in (app#814).
@@ -371,38 +379,65 @@ export default async function ShowcasesPage({ searchParams }: Props) {
             Pages in your own account that have never been published. A page is
             listed under Showcases once it’s made one.
           </p>
-          <ul className="m-0 flex list-none flex-col gap-3 p-0">
-            {candidates.map((page) => (
-              <li
-                key={page.siteId}
-                data-candidate={page.handle}
-                className="border-lv-line flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t pt-3 first:border-t-0 first:pt-0"
-              >
-                <span className="flex min-w-0 flex-col">
-                  <span className="font-semibold break-all">
-                    {siteAddress(page.handle)}
-                  </span>
-                  <span className="text-lv-text-2 text-app-small">
-                    Made <LocalTime iso={page.createdAt} />
-                  </span>
-                </span>
-                <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <Link
-                    href={`/sites/${page.workspaceId}`}
-                    className={cn(link, 'inline-flex min-h-6 items-center')}
+          <Table label="Your pages that aren’t showcases yet" stack>
+            <TableCaption>Your pages that aren’t showcases yet</TableCaption>
+            <TableHeader>
+              <tr>
+                <TableHead>Page</TableHead>
+                <TableHead>Made</TableHead>
+                <TableHead>
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </tr>
+            </TableHeader>
+            <TableBody>
+              {waiting.rows.map((page) => (
+                <TableRow key={page.siteId} data-candidate={page.handle}>
+                  <TableCell>
+                    <span className="font-semibold break-all">
+                      {siteAddress(page.handle)}
+                    </span>
+                    <br />
+                    <Link
+                      href={`/sites/${page.workspaceId}`}
+                      className={cn(link, 'text-app-small')}
+                    >
+                      Edit the page
+                    </Link>
+                  </TableCell>
+                  <TableCell
+                    label="Made"
+                    className="text-lv-text-2 whitespace-nowrap"
                   >
-                    Edit the page
-                  </Link>
-                  <Link
-                    href={`${BASE}?handle=${encodeURIComponent(page.handle)}#make`}
-                    className={buttonClasses('outline', 'whitespace-nowrap')}
-                  >
-                    Make it a showcase
-                  </Link>
-                </span>
-              </li>
-            ))}
-          </ul>
+                    <LocalTime iso={page.createdAt} />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Link
+                      href={`${BASE}?handle=${encodeURIComponent(page.handle)}#make`}
+                      className={buttonClasses('outline', 'whitespace-nowrap')}
+                    >
+                      Make it a showcase
+                    </Link>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          {waiting.pages > 1 ? (
+            <TablePagination
+              query={{ ...query, page: waiting.page }}
+              href={({ page }) =>
+                tableHref(BASE, query, {
+                  rest: {
+                    ...query.rest,
+                    cpage: page && page > 1 ? String(page) : '',
+                  },
+                })
+              }
+              shown={waiting}
+              noun="pages"
+            />
+          ) : null}
         </section>
       ) : null}
 
@@ -643,7 +678,137 @@ function ShowcaseRowView({
         )}
       </TableCell>
       <TableCell>
-        <div className="flex flex-col items-start gap-2">
+        {/* One action shows, the rest wait behind More actions (#941). */}
+        <RowActions
+          more={[
+            (live || row.state === 'ended') && row.handle ? (
+              <div key="permanent" data-showcase-permanent>
+                {row.permanent ? (
+                  <ConfirmAction
+                    key="permanent"
+                    label="Stop being permanent"
+                    title="Stop keeping this showcase permanent?"
+                    phrase={row.handle}
+                    confirmLabel="Stop being permanent"
+                    danger
+                    action={permanent}
+                    fields={{ siteId: row.siteId, permanent: '0' }}
+                  >
+                    <p className="m-0 font-semibold break-all">
+                      {siteAddress(row.handle)}
+                    </p>
+                    <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+                      <li>
+                        Its share links stop working at once, including any on
+                        levuche.com/showcases.
+                      </li>
+                      <li>
+                        It stays a showcase: make a new link to send privately.
+                      </li>
+                      <li>Anyone with a link can claim or remove it again.</li>
+                    </ul>
+                  </ConfirmAction>
+                ) : (
+                  <ConfirmAction
+                    label="Make permanent"
+                    title="Make this showcase permanent?"
+                    phrase={row.handle}
+                    confirmLabel="Make permanent"
+                    action={permanent}
+                    fields={{ siteId: row.siteId, permanent: '1' }}
+                  >
+                    <p className="m-0 font-semibold break-all">
+                      {siteAddress(row.handle)}
+                    </p>
+                    <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+                      <li>Its share link can be shown in public.</li>
+                      <li>Nobody can claim or remove it from a link.</li>
+                      <li>Anyone can make a page as a copy of it.</li>
+                    </ul>
+                  </ConfirmAction>
+                )}
+              </div>
+            ) : null,
+            live && row.handle && row.openLinks > 0 ? (
+              <div key="turnoff" data-showcase-turn-off>
+                <ConfirmAction
+                  key="turnoff"
+                  label="Turn off links"
+                  look="quiet"
+                  title="Turn off this showcase’s share links?"
+                  phrase={row.handle}
+                  confirmLabel="Turn off links"
+                  danger
+                  action={turnOffLinks}
+                  fields={{ siteId: row.siteId }}
+                >
+                  <p className="m-0 font-semibold break-all">
+                    {siteAddress(row.handle)}
+                  </p>
+                  <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+                    <li>
+                      {row.openLinks === 1
+                        ? 'Its share link stops working at once'
+                        : `Its ${row.openLinks} share links stop working at once`}
+                      {row.permanent
+                        ? ', including on levuche.com/showcases.'
+                        : '.'}
+                    </li>
+                    <li>
+                      It stays a showcase. Use Make a link when you want a new
+                      one.
+                    </li>
+                  </ul>
+                </ConfirmAction>
+              </div>
+            ) : null,
+            (live || row.state === 'ended' || row.state === 'paused') &&
+            row.handle ? (
+              <ConfirmAction
+                key="ordinary"
+                label="Make ordinary"
+                look="quiet"
+                title="Make this an ordinary page?"
+                phrase={row.handle}
+                confirmLabel="Make ordinary"
+                danger
+                action={end}
+                fields={{ siteId: row.siteId }}
+              >
+                <p className="m-0 font-semibold break-all">
+                  {siteAddress(row.handle)}
+                </p>
+                <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+                  <li>Every share link to it stops working at once.</li>
+                  <li>Nobody can claim it any more.</li>
+                  <li>
+                    It stays in the team’s account as a normal page, with
+                    everything on it, and can be published like any other.
+                  </li>
+                </ul>
+              </ConfirmAction>
+            ) : null,
+            row.claim && row.handle ? (
+              <ConfirmAction
+                key="deleteold"
+                label="Delete old workspace"
+                look="quiet"
+                title="Delete the old empty workspace?"
+                phrase={row.handle}
+                confirmLabel="Delete old workspace"
+                danger
+                action={deleteEmptyWorkspace}
+                fields={{ claimId: row.claim.id }}
+              >
+                <p className="m-0">
+                  The team’s workspace this page was made in, before the creator
+                  claimed it. The page itself is in their account and stays.
+                  Deleting the workspace can’t be undone.
+                </p>
+              </ConfirmAction>
+            ) : null,
+          ]}
+        >
           {live && row.handle ? (
             <ShareButton
               siteId={row.siteId}
@@ -657,110 +822,6 @@ function ShowcaseRowView({
               older={!row.link && row.openLinks > 0}
             />
           ) : null}
-          {(live || row.state === 'ended') && row.handle ? (
-            <div data-showcase-permanent>
-              {row.permanent ? (
-                <ConfirmAction
-                  label="Stop being permanent"
-                  title="Stop keeping this showcase permanent?"
-                  phrase={row.handle}
-                  confirmLabel="Stop being permanent"
-                  danger
-                  action={permanent}
-                  fields={{ siteId: row.siteId, permanent: '0' }}
-                >
-                  <p className="m-0 font-semibold break-all">
-                    {siteAddress(row.handle)}
-                  </p>
-                  <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
-                    <li>
-                      Its share links stop working at once, including any on
-                      levuche.com/showcases.
-                    </li>
-                    <li>
-                      It stays a showcase: make a new link to send privately.
-                    </li>
-                    <li>Anyone with a link can claim or remove it again.</li>
-                  </ul>
-                </ConfirmAction>
-              ) : (
-                <ConfirmAction
-                  label="Make permanent"
-                  title="Make this showcase permanent?"
-                  phrase={row.handle}
-                  confirmLabel="Make permanent"
-                  action={permanent}
-                  fields={{ siteId: row.siteId, permanent: '1' }}
-                >
-                  <p className="m-0 font-semibold break-all">
-                    {siteAddress(row.handle)}
-                  </p>
-                  <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
-                    <li>Its share link can be shown in public.</li>
-                    <li>Nobody can claim or remove it from a link.</li>
-                    <li>Anyone can make a page as a copy of it.</li>
-                  </ul>
-                </ConfirmAction>
-              )}
-            </div>
-          ) : null}
-          {live && row.handle && row.openLinks > 0 ? (
-            <div data-showcase-turn-off>
-              <ConfirmAction
-                label="Turn off links"
-                look="quiet"
-                title="Turn off this showcase’s share links?"
-                phrase={row.handle}
-                confirmLabel="Turn off links"
-                danger
-                action={turnOffLinks}
-                fields={{ siteId: row.siteId }}
-              >
-                <p className="m-0 font-semibold break-all">
-                  {siteAddress(row.handle)}
-                </p>
-                <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
-                  <li>
-                    {row.openLinks === 1
-                      ? 'Its share link stops working at once'
-                      : `Its ${row.openLinks} share links stop working at once`}
-                    {row.permanent
-                      ? ', including on levuche.com/showcases.'
-                      : '.'}
-                  </li>
-                  <li>
-                    It stays a showcase. Use Make a link when you want a new
-                    one.
-                  </li>
-                </ul>
-              </ConfirmAction>
-            </div>
-          ) : null}
-          {(live || row.state === 'ended' || row.state === 'paused') &&
-          row.handle ? (
-            <ConfirmAction
-              label="Make ordinary"
-              look="quiet"
-              title="Make this an ordinary page?"
-              phrase={row.handle}
-              confirmLabel="Make ordinary"
-              danger
-              action={end}
-              fields={{ siteId: row.siteId }}
-            >
-              <p className="m-0 font-semibold break-all">
-                {siteAddress(row.handle)}
-              </p>
-              <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
-                <li>Every share link to it stops working at once.</li>
-                <li>Nobody can claim it any more.</li>
-                <li>
-                  It stays in the team’s account as a normal page, with
-                  everything on it, and can be published like any other.
-                </li>
-              </ul>
-            </ConfirmAction>
-          ) : null}
           {row.state === 'removed' && row.handle ? (
             <RestoreButton
               siteId={row.siteId}
@@ -769,25 +830,7 @@ function ShowcaseRowView({
               admin={admin}
             />
           ) : null}
-          {row.claim && row.handle ? (
-            <ConfirmAction
-              label="Delete old workspace"
-              look="quiet"
-              title="Delete the old empty workspace?"
-              phrase={row.handle}
-              confirmLabel="Delete old workspace"
-              danger
-              action={deleteEmptyWorkspace}
-              fields={{ claimId: row.claim.id }}
-            >
-              <p className="m-0">
-                The team’s workspace this page was made in, before the creator
-                claimed it. The page itself is in their account and stays.
-                Deleting the workspace can’t be undone.
-              </p>
-            </ConfirmAction>
-          ) : null}
-        </div>
+        </RowActions>
       </TableCell>
     </TableRow>
   );
