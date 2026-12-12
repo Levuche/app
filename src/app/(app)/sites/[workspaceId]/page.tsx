@@ -224,11 +224,15 @@ export default async function SitePage({ params, searchParams }: Props) {
             <p className="m-0 flex flex-wrap items-center gap-2">
               <span
                 data-status={site.status}
-                className={
-                  live
-                    ? `${badge} ${chipToneClasses.live}`
-                    : `${badge} ${chipToneClasses.plain}`
-                }
+                className={`${badge} ${
+                  chipToneClasses[
+                    live
+                      ? 'live'
+                      : site.status === 'unpublished'
+                        ? 'draft'
+                        : 'plain'
+                  ]
+                }`}
               >
                 {status.label}
               </span>
