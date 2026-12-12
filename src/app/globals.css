@@ -370,3 +370,24 @@ main[tabindex='-1']:focus-visible {
     text-align: center;
   }
 }
+
+/*
+ * Settings (app#851): a row that's open is a page of its own. The other rows,
+ * the groups they sit in and the group headings step aside, and the card the
+ * open row sat in lets go of its frame, since the row's controls carry their
+ * own card. Shut it and the list is back.
+ */
+[data-settings]:has(details[data-setting-row][open])
+  [data-settings-group]:not(:has(details[data-setting-row][open])),
+[data-settings]:has(details[data-setting-row][open])
+  [data-settings-group-title],
+[data-settings]:has(details[data-setting-row][open])
+  details[data-setting-row]:not([open]) {
+  display: none;
+}
+[data-settings]:has(details[data-setting-row][open]) [data-settings-card] {
+  overflow: visible;
+  border-width: 0;
+  background: transparent;
+  box-shadow: none;
+}
