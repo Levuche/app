@@ -887,6 +887,56 @@ test('the Publish sheet lists what agents changed, as it comes to now', async ()
   );
 });
 
+test('badge details, and a badge on a link list row, reach get_section_schema and update_section (#756)', async () => {
+  type Property = {
+    type?: string;
+    properties?: Record<string, Property>;
+    items?: Property;
+  };
+  const DETAILS = ['line', 'lineWidth', 'size', 'spacing', 'caps', 'x', 'y'];
+  const { settings } = await call<{ settings: Property }>(getSectionSchema, {
+    type: 'link-list',
+  });
+  // Every section's badge, from the look.
+  const look = settings.properties?.tag?.properties ?? {};
+  for (const name of DETAILS) assert.ok(look[name], `tag.${name}`);
+  // And each row's own.
+  const row = settings.properties?.links?.items?.properties?.tag?.properties;
+  for (const name of ['text', ...DETAILS]) assert.ok(row?.[name], name);
+  // A style preset copies the section's badge look, since it's on Style.
+  assert.ok(presetKeys('link-list').includes('tag'));
+
+  const links = [
+    { label: 'Shop', href: 'https://maya.example/shop' },
+    { label: 'Blog', href: 'https://maya.example/blog' },
+  ];
+  const { section } = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'link-list',
+    settings: { links },
+  });
+  // Rows saved before this have no badge, so they look as before.
+  const saved = section.settings.links as Record<string, unknown>[];
+  assert.ok(saved.every((one) => !('tag' in one)));
+  const changed = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: section.section_id,
+    settings: {
+      links: [
+        { ...links[0], tag: { text: 'New', caps: true, lineWidth: 1, x: 4 } },
+        links[1],
+      ],
+    },
+  });
+  const [first, second] = changed.section.settings.links as Record<
+    string,
+    unknown
+  >[];
+  assert.deepEqual(first.tag, { text: 'New', caps: true, lineWidth: 1, x: 4 });
+  assert.equal('tag' in second, false);
+  await call(removeSection, { site_id: MINE, section_id: section.section_id });
+});
+
 test('publish_site hands publishing to the creator and changes nothing', async () => {
   const { publishSite } = await import('./publish-tool.ts');
   const store = siteStore(db, { workspaceId: MINE });

@@ -66,6 +66,12 @@ many of your first steps are done. **See your steps** opens the full list on
   Advertising rules ask for that label, so choose **Yes, with no label**
   only when you already say so right beside the link. A link you marked
   paid before now shows "Ad".
+- **Badge**, under Style on a section, puts a small label such as "New"
+  on it, and each link in a list of links can have its own. Type its words
+  straight on the preview. Beside its **Colour**, **Style**, **Where** and
+  **Tilt**, a badge takes a **Line colour** and **Line width**, a **Text
+  size** and **Letter spacing**, **All capitals**, and **Move across** and
+  **Move down** to nudge it a few pixels.
 
 ## Change how your page looks
 
