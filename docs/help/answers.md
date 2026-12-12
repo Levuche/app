@@ -18,6 +18,8 @@ Open your page and choose the **Answers** tab. The newest answers are at
 the top, 20 to a page; choose **Next** and **Previous** to move between pages.
 Answers you haven't seen yet are marked **New**.
 
+![The Answers tab, with the search and Section and days on the left and the newest answers, marked New, on the right](pictures/answers-list.png)
+
 To narrow the list, use the box beside it (above it on a phone):
 
 - **Search** finds words anywhere in an answer, such as a name or an email.
