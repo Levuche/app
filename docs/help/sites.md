@@ -185,6 +185,22 @@ Under **More** in **Settings**:
   Google not to list your page. Anyone with your link can still open it, and
   a page already listed can take a while to drop out of search results.
 
+## Your footer
+
+Every page of your site ends with a footer. To change what it says, choose
+**Settings**, then **Footer**:
+
+- **Small links**: other pages of your site, a handle or an email, in a row.
+  Up to eight.
+- **Copyright line** and **Credits**: write {year} for this year, as in
+  © {year} Ana Silva, and it stays current on its own.
+- **Line above**: the thin line between your page and its footer. Turn it
+  off and your page runs straight into the footer. Your policy links stay
+  either way.
+
+Choose **Save footer**. Visitors see it once you publish. A footer you add as
+a section has its own **Line above** switch in its settings.
+
 ## The "Get your own page" badge
 
 Your live page shows a small **Get your own page** button in its

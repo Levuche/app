@@ -53,8 +53,9 @@ export function withFooter(
 /**
  * Checks a footer as typed or sent: every small link needs words of up to
  * FOOTER_LINK_LIMIT and an address the page can open, the copyright line
- * and credits are up to FOOTER_TEXT_LIMIT, and the layout is one of
- * FOOTER_LAYOUTS. Answers the footer to save, or what to fix, by field.
+ * and credits are up to FOOTER_TEXT_LIMIT, the layout is one of
+ * FOOTER_LAYOUTS, and the line above (`divider`) is on or off; only off is
+ * saved, so a footer saved before it keeps its line. Answers the footer to save, or what to fix, by field.
  * Where the editor would quietly drop a bad link, this says so, so neither
  * the creator nor an agent loses one without knowing.
  */
@@ -116,6 +117,9 @@ export function checkFooter(
     !FOOTER_LAYOUTS.includes(layout as (typeof FOOTER_LAYOUTS)[number])
   )
     errors.layout = `Layout is one of ${FOOTER_LAYOUTS.join(', ')}.`;
+  const divider = value.divider;
+  if (divider !== undefined && divider !== null && typeof divider !== 'boolean')
+    errors.divider = 'The line above is on (true) or off (false).';
   if (Object.keys(errors).length) return { errors };
   return {
     footer: cleanFooter({
@@ -123,6 +127,7 @@ export function checkFooter(
       ...(copyright ? { copyright } : {}),
       ...(credits ? { credits } : {}),
       ...(layout && layout !== 'spread' ? { layout } : {}),
+      ...(divider === false ? { divider: false } : {}),
     }),
   };
 }
@@ -130,7 +135,8 @@ export function checkFooter(
 /**
  * What CreatorFooter takes for the site's footer: the small links, with a
  * page of the site's own ("/guides") starting at `base`, as the policy
- * links do, the copyright and credits, and `align` center for that layout.
+ * links do, the copyright and credits, `align` center for that layout,
+ * and `divider` false when the creator turned the line above off.
  */
 export function footerProps(footer: FooterContent, base = '') {
   return {
@@ -147,6 +153,7 @@ export function footerProps(footer: FooterContent, base = '') {
     ...(footer.copyright ? { copyright: footer.copyright } : {}),
     ...(footer.credits ? { credits: footer.credits } : {}),
     ...(footer.layout === 'center' ? { align: 'center' as const } : {}),
+    ...(footer.divider === false ? { divider: false } : {}),
   };
 }
 

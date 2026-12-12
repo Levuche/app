@@ -291,6 +291,7 @@ test('set_footer sets the site’s own footer, keeps its policy links, and check
       copyright: string | null;
       credits: string | null;
       layout: string;
+      divider: boolean;
     };
     next: string;
   };
@@ -316,6 +317,7 @@ test('set_footer sets the site’s own footer, keeps its policy links, and check
     copyright: '© {year} Maya',
     credits: null,
     layout: 'center',
+    divider: true,
   });
   // Only the fields sent change; null clears one.
   const changed = await call<Footer>(setFooter, {
@@ -370,7 +372,31 @@ test('set_footer sets the site’s own footer, keeps its policy links, and check
     copyright: null,
     credits: null,
     layout: 'spread',
+    divider: true,
   });
+});
+
+test('set_footer turns the line above the footer off and on again (#784)', async () => {
+  type Footer = { footer: { divider: boolean; credits: string | null } };
+  const schema = setFooter.inputSchema as {
+    properties: Record<string, { anyOf: { type?: string }[] }>;
+  };
+  assert.equal(schema.properties.divider.anyOf[0].type, 'boolean');
+  await call(setFooter, { site_id: MINE, credits: 'Photos by Ana' });
+  const off = await call<Footer>(setFooter, { site_id: MINE, divider: false });
+  assert.equal(off.footer.divider, false);
+  assert.equal(off.footer.credits, 'Photos by Ana');
+  const listed = await call<Footer>(listPolicies, { site_id: MINE });
+  assert.equal(listed.footer.divider, false);
+  // On is the default, so it isn't saved: the footer reads as before.
+  const on = await call<Footer>(setFooter, { site_id: MINE, divider: true });
+  assert.equal(on.footer.divider, true);
+  await fails(
+    setFooter,
+    { site_id: MINE, divider: 'off' },
+    'invalid_arguments'
+  );
+  await call(setFooter, { site_id: MINE, credits: null });
 });
 
 test("a creator who can only view a site, or isn't in it, can't change its policies", async () => {
