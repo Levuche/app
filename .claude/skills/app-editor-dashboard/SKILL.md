@@ -171,6 +171,11 @@ covers the card, and tests find cards with `getByRole`, which skips it.
   header's right side is `shrink-0`: a name beside the switcher overlapped
   it (#516). `e2e/sites.spec.ts` "the top bar fits" checks no two header
   controls overlap, on every project.
+- The page switcher (`site-switcher.tsx`) draws nothing once the list loads
+  for someone with no pages. Tests run in parallel and in any order, so a
+  test that needs the switcher makes its own creator and page
+  (`newCreator()`, then `/new`), never counting on `e2e-staff` having one
+  from another test (the side-menu fold test failed this way in Dec 2026).
 - Times creators read (Home's live version, Versions, Answers, the sites
   list) go through `<LocalTime iso>` (`src/components/local-time.tsx`,
   #520): the server draws UTC marked "UTC", the browser swaps in its own
@@ -933,7 +938,16 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   leaves `none` out of the saved theme, `withLook` keeps the entrance; and
   "Links and cards under the pointer", `[data-design-hover]`,
   `DESIGN_HOVERS`; `designHover` is the design's own, else its look's,
-  and a new look brings its own back. ui animates `SitePage`'s children and
+  and a new look brings its own back; then each of the page's other
+  motion choices, one fieldset each (`[data-design-motion-choice=<name>]`,
+  `DESIGN_MOTION_CHOICES` over `MOTION_CHOICE_NAMES`: `entranceWhen` from
+  #766), with ui's label, help and options as they are; `withMotionChoice`
+  leaves the default out of the saved theme, `readDesign` and `withLook`
+  keep the rest, and set_design takes each as its snake_case field
+  (`entrance_when`). Add a new page motion choice by name to
+  `MOTION_CHOICE_NAMES` and nothing else. A section's own `motion` (When it
+  appears, with Already there) and `itemEntrance` are in `LOOK_NAMES` on
+  Style. ui animates `SitePage`'s children and
   `SiteGrid`'s blocks, CSS only, so CreatorPage needs nothing more); and
   "Rows of the page" (`[data-design-rows]`, `DESIGN_ROWS`: `auto` or
   `even`, ui 0.18.0's `SiteGrid rows`. Kept in the design as `rows: 'even'`

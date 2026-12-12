@@ -402,6 +402,41 @@ test('a section’s space above and below reaches get_section_schema and add_sec
   );
 });
 
+test('when a section appears and how its items appear reach get_section_schema and update_section (#766)', async () => {
+  const { settings } = await call<{
+    settings: { properties: Record<string, { enum?: string[] }> };
+  }>(getSectionSchema, { type: 'link-list' });
+  assert.ok(settings.properties.motion?.enum?.includes('still'));
+  assert.deepEqual(settings.properties.itemEntrance?.enum, [
+    'together',
+    'one-by-one',
+  ]);
+
+  const added = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'section-heading',
+    settings: { title: 'Still' },
+  });
+  // Left unset, the section appears as before.
+  assert.equal('motion' in added.section.settings, false);
+  const changed = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+    settings: { motion: 'still', itemEntrance: 'one-by-one' },
+  });
+  assert.equal(changed.section.settings.motion, 'still');
+  assert.equal(changed.section.settings.itemEntrance, 'one-by-one');
+  await fails(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: added.section.section_id,
+      settings: { itemEntrance: 'all-at-once' },
+    },
+    'invalid_settings'
+  );
+});
+
 test('the schema gives each setting its most characters, and a longer one is refused (#261)', async () => {
   type Property = {
     maxLength?: number;
@@ -792,6 +827,69 @@ test("a creator who can only view a site, or isn't in it, can't change it", asyn
   );
 });
 
+test('a card picture’s exact size, line, corners and spread reach get_section_schema and update_section (#757)', async () => {
+  type Property = {
+    type?: string;
+    properties?: Record<string, Property>;
+    items?: Property;
+  };
+  const DETAILS = ['width', 'line', 'lineWidth', 'radius', 'spread'];
+  for (const type of ['featured-link', 'link-card']) {
+    const { settings } = await call<{ settings: Property }>(getSectionSchema, {
+      type,
+    });
+    const media = settings.properties?.media?.properties ?? {};
+    for (const name of DETAILS) assert.ok(media[name], `${type} ${name}`);
+  }
+  const collection = await call<{ settings: Property }>(getSectionSchema, {
+    type: 'collection',
+  });
+  const item = Object.values(collection.settings.properties ?? {}).find(
+    (one) => one.items?.properties?.media
+  );
+  for (const name of DETAILS)
+    assert.ok(item?.items?.properties?.media?.properties?.[name], name);
+  // The picture group holds the pictures themselves, so it's on Content
+  // and a style preset doesn't copy it (see #757).
+  assert.equal(presetKeys('featured-link').includes('media'), false);
+
+  const { section } = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'featured-link',
+    settings: {
+      title: 'Book a call',
+      href: 'https://maya.example/book',
+      media: { type: 'photo', name: 'Maya' },
+    },
+  });
+  // A picture saved before this keeps its usual look: none of them is set.
+  const before = section.settings.media as Record<string, unknown>;
+  for (const name of DETAILS) assert.equal(name in before, false, name);
+  const changed = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: section.section_id,
+    settings: {
+      media: {
+        type: 'photo',
+        name: 'Maya',
+        width: 64,
+        radius: 8,
+        line: '#1a73e8',
+        lineWidth: 2,
+      },
+    },
+  });
+  assert.deepEqual(changed.section.settings.media, {
+    type: 'photo',
+    name: 'Maya',
+    width: 64,
+    radius: 8,
+    line: '#1a73e8',
+    lineWidth: 2,
+  });
+  await call(removeSection, { site_id: MINE, section_id: section.section_id });
+});
+
 test('the tools that change a draft need sites:edit; the others read', () => {
   for (const tool of draftTools) {
     const reads = tool.annotations?.readOnlyHint === true;
@@ -1082,65 +1180,63 @@ test('settingsProblems refuses any sell an agent sends to either selling section
   });
 });
 
-test('a card picture’s exact size, line, corners and spread reach get_section_schema and update_section (#757)', async () => {
+test('a profile’s photo, tick and name details reach get_section_schema and update_section (#759)', async () => {
   type Property = {
     type?: string;
+    minimum?: number;
+    maximum?: number;
+    enum?: string[];
     properties?: Record<string, Property>;
-    items?: Property;
   };
-  const DETAILS = ['width', 'line', 'lineWidth', 'radius', 'spread'];
-  for (const type of ['featured-link', 'link-card']) {
-    const { settings } = await call<{ settings: Property }>(getSectionSchema, {
-      type,
-    });
-    const media = settings.properties?.media?.properties ?? {};
-    for (const name of DETAILS) assert.ok(media[name], `${type} ${name}`);
-  }
-  const collection = await call<{ settings: Property }>(getSectionSchema, {
-    type: 'collection',
+  const { settings } = await call<{ settings: Property }>(getSectionSchema, {
+    type: 'creator-header',
   });
-  const item = Object.values(collection.settings.properties ?? {}).find(
-    (one) => one.items?.properties?.media
-  );
-  for (const name of DETAILS)
-    assert.ok(item?.items?.properties?.media?.properties?.[name], name);
-  // The picture group holds the pictures themselves, so it's on Content
-  // and a style preset doesn't copy it (see #757).
-  assert.equal(presetKeys('featured-link').includes('media'), false);
+  const details = settings.properties?.headerStyle?.properties ?? {};
+  assert.deepEqual(Object.keys(details).sort(), [
+    'gap',
+    'gapColor',
+    'nameSize',
+    'nameSpacing',
+    'ringColor',
+    'ringWidth',
+    'tickLine',
+    'tickLineWidth',
+    'tickPlace',
+    'tickSize',
+  ]);
+  assert.deepEqual(details.tickPlace?.enum, ['name', 'photo']);
+  assert.equal(details.nameSize?.maximum, 64);
+  // A style preset copies it, since it's on the Style tab.
+  assert.ok(presetKeys('creator-header').includes('headerStyle'));
 
   const { section } = await call<{ section: Section }>(addSection, {
     site_id: MINE,
-    type: 'featured-link',
-    settings: {
-      title: 'Book a call',
-      href: 'https://maya.example/book',
-      media: { type: 'photo', name: 'Maya' },
-    },
+    type: 'creator-header',
+    settings: { name: 'Maya' },
   });
-  // A picture saved before this keeps its usual look: none of them is set.
-  const before = section.settings.media as Record<string, unknown>;
-  for (const name of DETAILS) assert.equal(name in before, false, name);
+  // A profile that never sets it saves none, so it looks as before.
+  assert.equal('headerStyle' in section.settings, false);
   const changed = await call<{ section: Section }>(updateSection, {
     site_id: MINE,
     section_id: section.section_id,
     settings: {
-      media: {
-        type: 'photo',
-        name: 'Maya',
-        width: 64,
-        radius: 8,
-        line: '#1a73e8',
-        lineWidth: 2,
-      },
+      headerStyle: { ringWidth: 3, gap: 2, tickPlace: 'photo', nameSize: 40 },
     },
   });
-  assert.deepEqual(changed.section.settings.media, {
-    type: 'photo',
-    name: 'Maya',
-    width: 64,
-    radius: 8,
-    line: '#1a73e8',
-    lineWidth: 2,
+  assert.deepEqual(changed.section.settings.headerStyle, {
+    ringWidth: 3,
+    gap: 2,
+    tickPlace: 'photo',
+    nameSize: 40,
   });
+  await fails(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: section.section_id,
+      settings: { headerStyle: { nameSize: 200 } },
+    },
+    'invalid_settings'
+  );
   await call(removeSection, { site_id: MINE, section_id: section.section_id });
 });
