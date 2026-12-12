@@ -197,7 +197,10 @@ export function DesignPanel({
         <p className={`${hint} mb-3`}>
           Start from a look. You can change its colours and font below.
         </p>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div
+          className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+          data-design-looks
+        >
           {SITE_LOOK_NAMES.map((name) => {
             const look = SITE_LOOKS[name];
             const swatch = look.theme.colors ?? {};

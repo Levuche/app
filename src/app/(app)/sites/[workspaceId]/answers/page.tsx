@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { TablePagination } from '@/components/data-table';
 import { GuideLink } from '@/components/guide-link';
+import { EmptyState } from '@/components/app-ui/empty-state';
 import { ScreenHeader } from '@/components/app-ui/screen-header';
 import {
   answerQuery,
@@ -36,9 +37,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { site } = await getSite((await params).workspaceId);
   return { title: `Answers for ${site.name}` };
 }
-
-const card =
-  'bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border';
 
 /**
  * What visitors sent through the page's forms (C7), newest first: every
@@ -220,23 +218,28 @@ export default async function AnswersPage({ params, searchParams }: Props) {
             </div>
           </>
         ) : (
-          <section className={`${card} max-w-2xl`} data-no-answers>
-            <h2 className="text-app-heading m-0 font-semibold">
-              No answers yet
-            </h2>
-            <p className="m-0">
-              They show here as soon as a visitor sends one. Add a Form, Contact
-              form or Newsletter sign-up to your page, publish it, and try it on
-              your live page.
-            </p>
-            <div>
-              <Link
-                href={`/sites/${workspaceId}/edit`}
-                className={buttonClasses('primary')}
-              >
-                Add a form on the Page tab
-              </Link>
-            </div>
+          <section
+            className="bg-lv-surface border-lv-line rounded-app-lg border"
+            data-no-answers
+          >
+            <EmptyState
+              kind="first-use"
+              title="No answers yet"
+              actions={
+                <Link
+                  href={`/sites/${workspaceId}/edit`}
+                  className={buttonClasses('primary')}
+                >
+                  Add a form on the Page tab
+                </Link>
+              }
+            >
+              <p className="m-0">
+                They show here as soon as a visitor sends one. Add a Form,
+                Contact form or Newsletter sign-up to your page, publish it, and
+                try it on your live page.
+              </p>
+            </EmptyState>
           </section>
         )}
       </main>
