@@ -797,6 +797,15 @@ screen at `/staff/showcases`.
   contact, message buttons and selling sections are left out
   (`leftOutOfShowcase`, plus `isSellingBlock`); the staff row names any the
   draft holds. No policy pages.
+- **Its card in a chat.** A share link's preview card is Levuche's own:
+  the title "Page preview | Levuche", the line "A creator page made with
+  Levuche." and Levuche's share picture (`public/share/levuche.png`, a
+  copy of `brand/social/levuche-og-1200x630.png` in Levuche/design), with
+  no `og:url` (owner, 12 Dec 2026). Nothing in it names the creator.
+  A chat app makes one card per message, most likely from the first web
+  address in it (iMessage showed a creator's own site, named before the
+  link, in Dec 2026), so outreach puts the showcase link before any other
+  address, or on its own line at the end.
 - **Permanent showcases (owner, 9 Dec 2026, migration
   `0036_showcase_permanent`).** A showcase kept as an example on
   levuche.com/showcases. The team presses **Make permanent** on its row (or

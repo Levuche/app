@@ -182,6 +182,18 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   );
   await expect(visitor.locator('[data-block="form-section"]')).toHaveCount(0);
   await expect(visitor).toHaveTitle(/^Page preview/);
+  // Its card in a chat is Levuche's own and names nobody.
+  await expect(visitor.locator('meta[property="og:image"]')).toHaveAttribute(
+    'content',
+    /\/share\/levuche\.png$/
+  );
+  await expect(
+    visitor.locator('meta[property="og:description"]')
+  ).toHaveAttribute('content', 'A creator page made with Levuche.');
+  await expect(visitor.locator('meta[property="og:url"]')).toHaveCount(0);
+  const card = await request.get(new URL('/share/levuche.png', url).toString());
+  expect(card.status()).toBe(200);
+  expect(card.headers()['content-type']).toContain('image/png');
   await expectNoA11yViolations(visitor);
   await visitor.waitForLoadState('networkidle');
   // Nothing from Buildbase (tags, cookie banner, referral, sign-in) loaded.

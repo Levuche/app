@@ -742,6 +742,12 @@ page starts using classes from a new app component, add that file to the
   `src/lib/private-paths.ts`, which turns all three off, and get its
   `noindex`, `no-store` and `no-referrer` headers in `next.config.ts`.
   `e2e/showcase.spec.ts` checks no request reaches Buildbase from one.
+- A showcase link's chat card (og and twitter tags in
+  `src/app/showcase/[token]/page.tsx`, words in `SHOWCASE_WORDS.card`) is
+  Levuche's own picture and line and never names the creator, with no
+  `og:url`. If a sent link shows another site's card, look at the message
+  first: a chat app makes one card per message, from the first web address
+  in it, so a creator's site named before the link wins (12 Dec 2026).
 - A showcase page (docs/SITES.md "Showcase pages") is never public before
   it's claimed: `siteStore.publish` and `setPreview` refuse it in SQL, so
   any new way to make a page live must check `showcase_for IS NULL` too.

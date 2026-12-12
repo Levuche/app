@@ -14,6 +14,7 @@ import {
 } from '@/lib/showcase';
 import { showcaseByToken } from '@/lib/showcase-store';
 import { undoable } from '@/lib/showcase-takedowns';
+import { site } from '@/lib/site';
 import { database } from '@/lib/sites';
 import { getUser } from '@/lib/buildbase';
 import { isStaff } from '@/lib/staff';
@@ -34,12 +35,33 @@ export const dynamic = 'force-dynamic';
 // A private link about someone who hasn't said yes: never indexed, archived
 // or cached, and the token isn't sent on as a referrer when a visitor
 // follows a link on the page. The headers say the same (next.config.ts).
-// The title names nobody, so a link preview in a chat says nothing about
-// the creator either. No tags, cookie banner or error tracking load here
-// (src/lib/private-paths.ts).
+// The title, line and picture name nobody, so a link preview in a chat says
+// nothing about the creator either: the card is Levuche's own (owner, 12 Dec
+// 2026). No og:url, so the card never repeats the link. No tags, cookie
+// banner or error tracking load here (src/lib/private-paths.ts).
 export const metadata: Metadata = {
   title: WORDS.title,
-  description: null,
+  description: WORDS.card.line,
+  openGraph: {
+    type: 'website',
+    siteName: site.name,
+    title: WORDS.title,
+    description: WORDS.card.line,
+    images: [
+      {
+        url: WORDS.card.picture,
+        width: 1200,
+        height: 630,
+        alt: WORDS.card.pictureAlt,
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: WORDS.title,
+    description: WORDS.card.line,
+    images: [WORDS.card.picture],
+  },
   robots: {
     index: false,
     follow: false,
