@@ -15,6 +15,8 @@ A new page opens on the Brand tab first, as **Make it look like yours**.
 Nothing has to be picked there: the starting look stays until you change
 it. **Next: fill in your page** takes you on to the editor.
 
+![The Brand tab, with Add a logo, the Look choices from Clean to Terminal, Light or dark, and how your page looks on a phone on the right](pictures/brand-tab.png)
+
 ## Your logo
 
 Your logo shows in your page's header and when your page is shared. Choose

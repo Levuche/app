@@ -988,6 +988,35 @@ const SELLING_SECTIONS = [
   ['pack-row', 'Product in a list'],
 ] as const;
 
+test('update_section and add_section say when a section’s button words won’t read (#753)', async () => {
+  type Answer = {
+    section: Section;
+    style_warnings?: { setting: string; message: string }[];
+  };
+  const added = await call<Answer>(addSection, {
+    site_id: MINE,
+    type: 'text-block',
+    settings: { buttonStyle: { fill: '#ffffff', ink: '#eeeeee' } },
+  });
+  assert.equal(added.style_warnings?.[0].setting, 'buttonStyle');
+  assert.match(added.style_warnings?.[0].message ?? '', /4\.5:1/);
+  // Saved all the same: a warning never stops a change.
+  assert.deepEqual(added.section.settings.buttonStyle, {
+    fill: '#ffffff',
+    ink: '#eeeeee',
+  });
+  const fixed = await call<Answer>(updateSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+    settings: { buttonStyle: { fill: '#111111', ink: '#ffffff' } },
+  });
+  assert.equal('style_warnings' in fixed, false);
+  await call(removeSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+  });
+});
+
 test('add_section adds each selling section to a page in the pilot, never on sale (D10)', async () => {
   for (const [type, label] of SELLING_SECTIONS) {
     // Out of the pilot: refused, and nothing written.
@@ -1115,6 +1144,66 @@ test('settingsProblems refuses any sell an agent sends to either selling section
     );
     assert.equal(await homeNow(), before);
   });
+});
+
+test('a form question’s width reaches get_section_schema and update_section (#764)', async () => {
+  const { settings } = await call<{
+    settings: {
+      properties: Record<
+        string,
+        { items?: { properties?: Record<string, { enum?: string[] }> } }
+      >;
+    };
+  }>(getSectionSchema, { type: 'form-section' });
+  assert.deepEqual(settings.properties.fields?.items?.properties?.width?.enum, [
+    'full',
+    'half',
+  ]);
+
+  const added = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'form-section',
+    settings: {
+      title: 'Say hello',
+      fields: [
+        { label: 'Your name', type: 'text' },
+        { label: 'Your email', type: 'email' },
+      ],
+    },
+  });
+  // A form saved before the setting has no width, so it draws as before.
+  const before = added.section.settings.fields as Record<string, unknown>[];
+  assert.equal(
+    before.some((field) => 'width' in field),
+    false
+  );
+  const changed = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+    settings: {
+      fields: [
+        { label: 'Your name', type: 'text', width: 'half' },
+        { label: 'Your email', type: 'email', width: 'half' },
+      ],
+    },
+  });
+  assert.deepEqual(
+    (changed.section.settings.fields as { width?: string }[]).map(
+      (field) => field.width
+    ),
+    ['half', 'half']
+  );
+  await fails(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: added.section.section_id,
+      settings: {
+        fields: [{ label: 'Your name', type: 'text', width: 'third' }],
+      },
+    },
+    'invalid_settings'
+  );
 });
 
 test('a profile’s photo, tick and name details reach get_section_schema and update_section (#759)', async () => {

@@ -22,7 +22,9 @@ import {
   backgroundPictureId,
   backgroundPictureSmall,
 } from '@/lib/background-pictures';
+import { SettingNote } from '@/components/settings/setting-note';
 import { buttonClasses } from '@/lib/button';
+import { pageStyleWarnings } from '@/lib/style-checks';
 import {
   ACCENT_PRESETS,
   accentMoved,
@@ -43,7 +45,6 @@ import {
   designPicture,
   designScheme,
   designSectionDefaults,
-  designSectionDefaultsNotes,
   designSizing,
   type DesignVersion,
   GLOW_CORNERS,
@@ -173,9 +174,10 @@ export function DesignPanel({
     readableOn((colors.bg && colorHex(colors.bg)) || pageFallback) ===
     '#ffffff';
   const sizing = designSizing(design);
-  // Every section's look (#770), and any words in it too faint to read.
+  // Every section's look (#770), and the section style checks' warnings
+  // on it, each under its group as on a section's Style tab.
   const everySection = designSectionDefaults(design);
-  const everySectionNotes = designSectionDefaultsNotes(design, shownVersion);
+  const everySectionWarnings = pageStyleWarnings(design);
   const entrance = designEntrance(design);
   const hover = designHover(design);
   const rows = designRows(design);
@@ -837,26 +839,26 @@ export function DesignPanel({
           One shadow, card, button and badge look for all your sections. A
           section with its own on its Style tab keeps it.
         </p>
-        <SettingsFields
-          fields={PAGE_SECTION_DEFAULT_SETTINGS}
-          values={everySection}
-          disabled={readOnly}
-          path="sectionDefaults."
-          onChange={(values) =>
-            onDesign(withPageSectionDefaults(design, values, { typing: true }))
-          }
-        />
-        {everySectionNotes.length ? (
-          <ul
-            className="text-lv-text-2 text-app-small m-0 mt-2 flex list-none flex-col gap-1 p-0"
-            role="status"
-            data-design-every-section-notes
-          >
-            {everySectionNotes.map((note) => (
-              <li key={note}>{note}</li>
-            ))}
-          </ul>
-        ) : null}
+        <SettingNote.Provider
+          value={(path) => {
+            const warning = everySectionWarnings.find(
+              (one) => `sectionDefaults.${one.setting}` === path
+            );
+            return warning ? { tone: 'warning', text: warning.message } : null;
+          }}
+        >
+          <SettingsFields
+            fields={PAGE_SECTION_DEFAULT_SETTINGS}
+            values={everySection}
+            disabled={readOnly}
+            path="sectionDefaults."
+            onChange={(values) =>
+              onDesign(
+                withPageSectionDefaults(design, values, { typing: true })
+              )
+            }
+          />
+        </SettingNote.Provider>
         {Object.keys(everySection).length ? (
           <button
             type="button"

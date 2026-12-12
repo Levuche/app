@@ -52,7 +52,6 @@ import { sameJson } from './same-json.ts';
 import {
   readSectionDefaults,
   SECTION_DEFAULT_KEYS,
-  sectionDefaultsNotes,
 } from './section-defaults.ts';
 
 /*
@@ -1792,19 +1791,4 @@ function typedSectionDefaults(value: unknown): SectionDefaults | undefined {
     kept[key] = one;
   }
   return Object.keys(kept).length ? (kept as SectionDefaults) : undefined;
-}
-
-/**
- * Words too faint to read in the page's card or button style, against the
- * page's own button colours (light version, or the one picked).
- */
-export function designSectionDefaultsNotes(
-  design: PageDesign,
-  version: DesignVersion = 'light'
-): string[] {
-  const colors = designColors(design, version);
-  return sectionDefaultsNotes(design.sectionDefaults, {
-    fill: colors.accent,
-    ink: colors.onAccent,
-  });
 }

@@ -861,14 +861,19 @@ test('set_design and get_design set every section’s look, checked as a section
     assert.deepEqual(await store().theme(site.id), before);
   }
 
-  // Button words too faint to read are saved, with a note saying so.
-  const faint = await call<{ section_defaults_notes?: string[] }>(setDesign, {
+  // Button words too faint to read are saved, with the section style
+  // checks' warning, as update_section answers a section's own.
+  const faint = await call<{
+    style_warnings?: { setting: string; message: string }[];
+  }>(setDesign, {
     site_id: MINE,
     section_defaults: { buttonStyle: { fill: '#ffffff', ink: '#eeeeee' } },
   });
-  assert.match(
-    faint.section_defaults_notes?.[0] ?? '',
-    /^Button style: .*4\.5:1/
+  assert.equal(faint.style_warnings?.[0]?.setting, 'buttonStyle');
+  assert.match(faint.style_warnings?.[0]?.message ?? '', /4\.5:1/);
+  assert.deepEqual(
+    readDesign(await store().theme(site.id)).sectionDefaults?.buttonStyle,
+    { fill: '#ffffff', ink: '#eeeeee' }
   );
 
   // null takes them all off.

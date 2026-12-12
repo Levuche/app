@@ -11,6 +11,8 @@ pictures and more. Changes save as you go, and visitors see them once you
    On a phone, the bar at the bottom has **Preview** to see your page and
    **Edit** to come back to the list.
 
+![The Page screen: the steps line above Sections and Design, the Profile section open with Content, Style and More, and the preview of the page on the right](pictures/editing-editor.png)
+
 Until your page is first published, a line above your sections says how
 many of your first steps are done. **See your steps** opens the full list on
 **Home**.
@@ -134,6 +136,18 @@ The space works on a page in **One column**. On a page with the profile
 beside the rest, the sections line up as tiles and keep the page's space,
 so the editor says so under **Space around**. Pick **One column** under
 **Design** to use it.
+
+## Give a section's buttons their own look
+
+Cards, forms, bookings and other sections with buttons have a **Button
+style** group under **Style**. Pick the buttons' **Fill** and **Words**
+colours, their **Height**, **Corners**, **Font**, **Weight**, **Text size**
+and **Arrow**. Leave a setting blank to keep the card's.
+
+If the words and the fill are too close to read, the editor says so under
+**Button style** and gives the contrast it found. Buttons need 4.5 to 1. On
+a page that follows the visitor's light or dark setting, it checks both. It
+still saves, so you can pick the next colour first.
 
 ## Move and resize a section on the page
 
@@ -273,7 +287,11 @@ Three sections in **Contact** take what visitors type on your live page:
 - **Newsletter sign-up**: one email box, for people who want your
   newsletter. Choose **A small tile with a button** to show a small tile
   whose button opens the box.
-- **Form**: your own questions.
+- **Form**: your own questions. To put a name and an email side by side,
+  set **Width** to **Half, beside the next half question** on both. Two
+  half questions next to each other share a row on a tablet or computer
+  and stack on a phone. A half question with no half question beside it
+  keeps the whole row.
 
 What visitors send shows on your page's **Answers** tab, and the page's
 owner and admins get each one by email. A newsletter sign-up shows as

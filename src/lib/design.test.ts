@@ -129,18 +129,14 @@ test('a page that never picked a look draws as before', () => {
 });
 
 // Every section's look, set once for the page (#770).
-const {
-  designSectionDefaults,
-  designSectionDefaultsNotes,
-  withPageSectionDefaults,
-} = await import('./design.ts');
+const { designSectionDefaults, withPageSectionDefaults } =
+  await import('./design.ts');
 
 test('a page with no look for every section saves and draws as before (#770)', () => {
   const saved = readDesign({ look: 'clean', sectionDefaults: {} });
   assert.equal('sectionDefaults' in saved, false);
   assert.equal('sectionDefaults' in designTheme(saved), false);
   assert.deepEqual(designSectionDefaults(saved), {});
-  assert.deepEqual(designSectionDefaultsNotes(saved), []);
 });
 
 test('every section’s look is read, drawn, kept across looks and taken off (#770)', () => {
@@ -176,14 +172,6 @@ test('a colour half typed in every section’s look stays until it’s saved (#7
     ),
     {}
   );
-});
-
-test('faint words in the page’s button style are named, against its own colours (#770)', () => {
-  const design = withPageSectionDefaults(lookDesign('clean'), {
-    buttonStyle: { ink: designColors(lookDesign('clean')).accent },
-  });
-  const [note] = designSectionDefaultsNotes(design);
-  assert.match(note ?? '', /^Button style: /);
 });
 
 test('every look reads well, and starts with its own colours', () => {

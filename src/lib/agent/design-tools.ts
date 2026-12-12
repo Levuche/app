@@ -62,7 +62,6 @@ import {
   designPicture,
   designScheme,
   designSectionDefaults,
-  designSectionDefaultsNotes,
   designSizing,
   type SizingKey,
   designTextSize,
@@ -144,6 +143,7 @@ import {
   type SharingLook,
 } from '../sharing.ts';
 import { sectionDefaultsProblems } from '../section-defaults.ts';
+import { pageStyleWarnings } from '../style-checks.ts';
 import { appUrl } from '../site.ts';
 import {
   agentActor,
@@ -625,7 +625,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         type: ['object', 'null'],
         additionalProperties: false,
         description:
-          'Every section’s look, set once for the page: shadow, surface (card style), buttonStyle and badge (a badge’s look, not its words), each the same as a section’s own setting of that name. Send only what to change: each one sent replaces the page’s, null takes it off; section_defaults null takes them all off. A section with its own value keeps it. Stays across looks. A card or button style whose words would be too faint to read is saved, with a note saying so.',
+          'Every section’s look, set once for the page: shadow, surface (card style), buttonStyle and badge (a badge’s look, not its words), each the same as a section’s own setting of that name. Send only what to change: each one sent replaces the page’s, null takes it off; section_defaults null takes them all off. A section with its own value keeps it. Stays across looks. When a style group’s colours wouldn’t read, such as button words too close to their fill, the answer has style_warnings; the change is saved all the same.',
       },
     },
     required: ['site_id'],
@@ -1038,11 +1038,10 @@ export const setDesign = defineMcpTool<never, AgentContext>({
             width_note: `At ${saved.width} px wide the page never reaches a computer’s layout (${DESKTOP_PAGE_WIDTH} px): visitors on a computer see the tablet arrangement, so arrange_sections for desktop won’t show. Arrange for tablet, or set page_width to ${DESKTOP_PAGE_WIDTH} or more.`,
           }
         : {}),
-      // Words too faint in the page's card or button style, as a
-      // section's own are warned about (#770).
-      ...(has('section_defaults') &&
-      designSectionDefaultsNotes(saved, version).length
-        ? { section_defaults_notes: designSectionDefaultsNotes(saved, version) }
+      // The section style checks on every section's look (#770), as
+      // update_section answers a section's own.
+      ...(has('section_defaults') && pageStyleWarnings(saved).length
+        ? { style_warnings: pageStyleWarnings(saved) }
         : {}),
       next: 'Saved in the draft. Call publish_site when the page is ready, so the creator can publish it.',
     };

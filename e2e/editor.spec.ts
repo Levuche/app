@@ -1964,6 +1964,42 @@ test('a section’s own space says why it isn’t used on a page with the profil
   ).toHaveCount(0);
 });
 
+test('a section’s button style says when its words won’t read on its fill, and saves anyway (#753)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Buttons');
+  await page.goto(`/sites/${id}/edit`);
+
+  const texts = page.locator('[data-editor-block="text-block"]');
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Add a section', exact: true })
+    .getByRole('button', {
+      name: 'Text Paragraphs and lists, with bold and links',
+    })
+    .click();
+  await expect(texts).toHaveCount(1);
+  const text = texts.first();
+  await text.getByRole('tab', { name: 'Style' }).click();
+  const group = text.locator('[data-setting="buttonStyle"]');
+  await group.locator('summary').first().click();
+  const note = group.locator(':scope > [data-setting-note]');
+  await expect(note).toHaveCount(0);
+  await group.getByLabel('Fill', { exact: true }).fill('#ffffff');
+  await group.getByLabel('Words', { exact: true }).fill('#eeeeee');
+  await expect(note).toHaveAttribute('data-setting-note', 'warning');
+  await expect(note).toContainText('4.5:1');
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  // Words that read take the warning away.
+  await group.getByLabel('Words', { exact: true }).fill('#111111');
+  await expect(note).toHaveCount(0);
+});
+
 test('a wide editor shows the page on phone, tablet and computer side by side, all kept up to date (#733)', async ({
   page,
   isMobile,

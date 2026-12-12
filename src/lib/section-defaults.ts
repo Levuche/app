@@ -6,16 +6,16 @@
  *
  * The fields are ui's own (PAGE_SECTION_DEFAULT_SETTINGS), the same a
  * section's Style tab shows, so the Design tab, set_design and get_design
- * read and check them the way a section's are (blocks.ts).
+ * read and check them the way a section's are (blocks.ts), and the
+ * section style checks warn about them too (pageStyleWarnings in
+ * style-checks.ts).
  *
  * Style presets don't carry these: a preset holds one section's own look,
  * and the page's sits under every section, preset or not.
  */
 import {
-  buttonStyleIssue,
   hasSectionDefaults,
   PAGE_SECTION_DEFAULT_SETTINGS,
-  surfaceIssue,
   type SectionDefaults,
 } from '@levuche/ui';
 import { fieldProblems, readSettings } from './blocks.ts';
@@ -47,22 +47,3 @@ export function readSectionDefaults(raw: unknown): SectionDefaults | undefined {
  */
 export const sectionDefaultsProblems = (sent: unknown): string[] =>
   fieldProblems(PAGE_SECTION_DEFAULT_SETTINGS, sent, 'section_defaults');
-
-/**
- * Words too faint to read in the page's card or button style, as ui words
- * them for a section's own (surfaceIssue, buttonStyleIssue). Never a reason
- * to refuse: a section's own card and buttons are only warned about too.
- * `buttons` is the page's own button colours, for a style that sets one.
- */
-export function sectionDefaultsNotes(
-  defaults: SectionDefaults | undefined,
-  buttons: { fill?: string; ink?: string } = {}
-): string[] {
-  if (!defaults) return [];
-  const notes: string[] = [];
-  const surface = surfaceIssue(defaults.surface);
-  if (surface) notes.push(`Card style: ${surface.message}`);
-  const button = buttonStyleIssue(defaults.buttonStyle, buttons);
-  if (button) notes.push(`Button style: ${button.message}`);
-  return notes;
-}

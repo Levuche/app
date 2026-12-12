@@ -41,3 +41,15 @@ test('a badge’s unset parts follow the page’s badge style (#770)', () => {
     /Badge style/
   );
 });
+
+test('a style warning shows under its group (#753)', () => {
+  const warnings = [{ setting: 'buttonStyle', message: 'Too close.' }];
+  assert.deepEqual(
+    sectionSettingNote('buttonStyle', { frame: 'column', warnings }),
+    { tone: 'warning', text: 'Too close.' }
+  );
+  assert.equal(
+    sectionSettingNote('links.0.buttonStyle', { frame: 'column', warnings }),
+    null
+  );
+});
