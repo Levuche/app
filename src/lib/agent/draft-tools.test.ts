@@ -402,6 +402,41 @@ test('a section’s space above and below reaches get_section_schema and add_sec
   );
 });
 
+test('when a section appears and how its items appear reach get_section_schema and update_section (#766)', async () => {
+  const { settings } = await call<{
+    settings: { properties: Record<string, { enum?: string[] }> };
+  }>(getSectionSchema, { type: 'link-list' });
+  assert.ok(settings.properties.motion?.enum?.includes('still'));
+  assert.deepEqual(settings.properties.itemEntrance?.enum, [
+    'together',
+    'one-by-one',
+  ]);
+
+  const added = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'section-heading',
+    settings: { title: 'Still' },
+  });
+  // Left unset, the section appears as before.
+  assert.equal('motion' in added.section.settings, false);
+  const changed = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+    settings: { motion: 'still', itemEntrance: 'one-by-one' },
+  });
+  assert.equal(changed.section.settings.motion, 'still');
+  assert.equal(changed.section.settings.itemEntrance, 'one-by-one');
+  await fails(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: added.section.section_id,
+      settings: { itemEntrance: 'all-at-once' },
+    },
+    'invalid_settings'
+  );
+});
+
 test('the schema gives each setting its most characters, and a longer one is refused (#261)', async () => {
   type Property = {
     maxLength?: number;
@@ -852,6 +887,56 @@ test('the Publish sheet lists what agents changed, as it comes to now', async ()
   );
 });
 
+test('badge details, and a badge on a link list row, reach get_section_schema and update_section (#756)', async () => {
+  type Property = {
+    type?: string;
+    properties?: Record<string, Property>;
+    items?: Property;
+  };
+  const DETAILS = ['line', 'lineWidth', 'size', 'spacing', 'caps', 'x', 'y'];
+  const { settings } = await call<{ settings: Property }>(getSectionSchema, {
+    type: 'link-list',
+  });
+  // Every section's badge, from the look.
+  const look = settings.properties?.tag?.properties ?? {};
+  for (const name of DETAILS) assert.ok(look[name], `tag.${name}`);
+  // And each row's own.
+  const row = settings.properties?.links?.items?.properties?.tag?.properties;
+  for (const name of ['text', ...DETAILS]) assert.ok(row?.[name], name);
+  // A style preset copies the section's badge look, since it's on Style.
+  assert.ok(presetKeys('link-list').includes('tag'));
+
+  const links = [
+    { label: 'Shop', href: 'https://maya.example/shop' },
+    { label: 'Blog', href: 'https://maya.example/blog' },
+  ];
+  const { section } = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'link-list',
+    settings: { links },
+  });
+  // Rows saved before this have no badge, so they look as before.
+  const saved = section.settings.links as Record<string, unknown>[];
+  assert.ok(saved.every((one) => !('tag' in one)));
+  const changed = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: section.section_id,
+    settings: {
+      links: [
+        { ...links[0], tag: { text: 'New', caps: true, lineWidth: 1, x: 4 } },
+        links[1],
+      ],
+    },
+  });
+  const [first, second] = changed.section.settings.links as Record<
+    string,
+    unknown
+  >[];
+  assert.deepEqual(first.tag, { text: 'New', caps: true, lineWidth: 1, x: 4 });
+  assert.equal('tag' in second, false);
+  await call(removeSection, { site_id: MINE, section_id: section.section_id });
+});
+
 test('publish_site hands publishing to the creator and changes nothing', async () => {
   const { publishSite } = await import('./publish-tool.ts');
   const store = siteStore(db, { workspaceId: MINE });
@@ -1082,52 +1167,63 @@ test('settingsProblems refuses any sell an agent sends to either selling section
   });
 });
 
-test('badge details, and a badge on a link list row, reach get_section_schema and update_section (#756)', async () => {
+test('a profile’s photo, tick and name details reach get_section_schema and update_section (#759)', async () => {
   type Property = {
     type?: string;
+    minimum?: number;
+    maximum?: number;
+    enum?: string[];
     properties?: Record<string, Property>;
-    items?: Property;
   };
-  const DETAILS = ['line', 'lineWidth', 'size', 'spacing', 'caps', 'x', 'y'];
   const { settings } = await call<{ settings: Property }>(getSectionSchema, {
-    type: 'link-list',
+    type: 'creator-header',
   });
-  // Every section's badge, from the look.
-  const look = settings.properties?.tag?.properties ?? {};
-  for (const name of DETAILS) assert.ok(look[name], `tag.${name}`);
-  // And each row's own.
-  const row = settings.properties?.links?.items?.properties?.tag?.properties;
-  for (const name of ['text', ...DETAILS]) assert.ok(row?.[name], name);
-  // A style preset copies the section's badge look, since it's on Style.
-  assert.ok(presetKeys('link-list').includes('tag'));
+  const details = settings.properties?.headerStyle?.properties ?? {};
+  assert.deepEqual(Object.keys(details).sort(), [
+    'gap',
+    'gapColor',
+    'nameSize',
+    'nameSpacing',
+    'ringColor',
+    'ringWidth',
+    'tickLine',
+    'tickLineWidth',
+    'tickPlace',
+    'tickSize',
+  ]);
+  assert.deepEqual(details.tickPlace?.enum, ['name', 'photo']);
+  assert.equal(details.nameSize?.maximum, 64);
+  // A style preset copies it, since it's on the Style tab.
+  assert.ok(presetKeys('creator-header').includes('headerStyle'));
 
-  const links = [
-    { label: 'Shop', href: 'https://maya.example/shop' },
-    { label: 'Blog', href: 'https://maya.example/blog' },
-  ];
   const { section } = await call<{ section: Section }>(addSection, {
     site_id: MINE,
-    type: 'link-list',
-    settings: { links },
+    type: 'creator-header',
+    settings: { name: 'Maya' },
   });
-  // Rows saved before this have no badge, so they look as before.
-  const saved = section.settings.links as Record<string, unknown>[];
-  assert.ok(saved.every((one) => !('tag' in one)));
+  // A profile that never sets it saves none, so it looks as before.
+  assert.equal('headerStyle' in section.settings, false);
   const changed = await call<{ section: Section }>(updateSection, {
     site_id: MINE,
     section_id: section.section_id,
     settings: {
-      links: [
-        { ...links[0], tag: { text: 'New', caps: true, lineWidth: 1, x: 4 } },
-        links[1],
-      ],
+      headerStyle: { ringWidth: 3, gap: 2, tickPlace: 'photo', nameSize: 40 },
     },
   });
-  const [first, second] = changed.section.settings.links as Record<
-    string,
-    unknown
-  >[];
-  assert.deepEqual(first.tag, { text: 'New', caps: true, lineWidth: 1, x: 4 });
-  assert.equal('tag' in second, false);
+  assert.deepEqual(changed.section.settings.headerStyle, {
+    ringWidth: 3,
+    gap: 2,
+    tickPlace: 'photo',
+    nameSize: 40,
+  });
+  await fails(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: section.section_id,
+      settings: { headerStyle: { nameSize: 200 } },
+    },
+    'invalid_settings'
+  );
   await call(removeSection, { site_id: MINE, section_id: section.section_id });
 });

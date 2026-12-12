@@ -1734,6 +1734,12 @@ test('a creator picks how sections appear and what links do under the pointer (C
   ).toBeChecked();
   await entrance.getByRole('radio', { name: /^One after another/ }).check();
   await hover.getByRole('radio', { name: /^Glow/ }).check();
+  // When sections appear (ui#317, #766): as the page opens until picked.
+  const when = motion.locator('[data-design-motion-choice="entranceWhen"]');
+  await expect(
+    when.getByRole('radio', { name: /^As the page opens/ })
+  ).toBeChecked();
+  await when.getByRole('radio', { name: /^As each scrolls into view/ }).check();
   await saved(page);
   await expectNoA11yViolations(page);
 
@@ -1741,6 +1747,7 @@ test('a creator picks how sections appear and what links do under the pointer (C
   const preview = page.locator('[data-preview-screen] [data-site]').first();
   await expect(preview).toHaveAttribute('data-entrance', 'stagger');
   await expect(preview).toHaveAttribute('data-hover', 'glow');
+  await expect(preview).toHaveAttribute('data-entrance-when', 'scroll');
   const edit = page.locator('[data-back-to-editing]');
   if (await edit.isVisible()) await edit.click();
 
@@ -1751,10 +1758,15 @@ test('a creator picks how sections appear and what links do under the pointer (C
     entrance.getByRole('radio', { name: /^One after another/ })
   ).toBeChecked();
   await expect(hover.getByRole('radio', { name: /^Glow/ })).toBeChecked();
+  await expect(
+    when.getByRole('radio', { name: /^As each scrolls into view/ })
+  ).toBeChecked();
   await entrance.getByRole('radio', { name: /^Already there/ }).check();
+  await when.getByRole('radio', { name: /^As the page opens/ }).check();
   await saved(page);
   await seePreview(page);
   await expect(preview).not.toHaveAttribute('data-entrance', /.*/);
+  await expect(preview).not.toHaveAttribute('data-entrance-when', /.*/);
 });
 
 test('a creator saves a look as a style preset and reuses it (#730)', async ({

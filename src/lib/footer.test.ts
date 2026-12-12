@@ -126,6 +126,22 @@ test('the page gets the footer with its own pages under the site’s address', (
   assert.deepEqual(footerProps({ layout: 'spread' }), {});
 });
 
+test('the line above the footer stays unless it is turned off (#784)', () => {
+  // A footer saved before the switch keeps its line: nothing new is passed.
+  const before = readFooter({ footer: { credits: 'Photos by Ana' } });
+  assert.deepEqual(footerProps(before), { credits: 'Photos by Ana' });
+  assert.deepEqual(checkFooter({ credits: 'Photos by Ana', divider: true }), {
+    footer: { credits: 'Photos by Ana' },
+  });
+  // Off is saved, read back and passed to the page.
+  const off = checkFooter({ divider: false });
+  assert.deepEqual(off, { footer: { divider: false } });
+  const saved = withFooter({}, off.footer ?? {});
+  assert.deepEqual(readFooter(saved), { divider: false });
+  assert.deepEqual(footerProps(readFooter(saved)), { divider: false });
+  assert.ok(checkFooter({ divider: 'no' }).errors?.divider);
+});
+
 test('the Settings row says what the footer shows', () => {
   assert.equal(footerSummary({}), 'Only your policies and Made with Levuche');
   assert.equal(
