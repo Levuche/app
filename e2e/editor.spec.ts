@@ -1831,6 +1831,9 @@ test('a section picks its own hovers and tap, and the preview shows each at once
 
   // Kept through a reload.
   await page.reload();
+  const opener = texts.first().locator('button[aria-expanded]').first();
+  if ((await opener.getAttribute('aria-expanded')) !== 'true')
+    await opener.click();
   await texts.first().getByRole('tab', { name: 'Style' }).click();
   await expect(
     texts.first().getByLabel('Its rows under the pointer')
