@@ -2191,7 +2191,12 @@ a name, email or page address.
   pushed, ignored by CI). `git fetch origin guide-pictures/<branch>`, then
   `git show FETCH_HEAD:<name>.png > public/guide-pictures/<name>.png` for
   each name the guide uses, then add the picture lines. Put a picture line
-  at column 0 after the step it shows, as `own-domain.md` does.
+  at column 0 after the step it shows, as `own-domain.md` does, with an
+  empty line after it, or Prettier joins the next step onto it. Stats and
+  Answers pictures need data: the spec's third test writes made-up visits
+  to the stand-in stats (`/e2e/stats`) and answers straight into the local
+  D1, as `stats.spec.ts` and `answers.spec.ts` do. Stats opens on 30 days,
+  so it uses `?range=7`.
 - **When the screens change, retake every picture and reread the words**:
   after the app shell redesign (#839) the old pictures showed the top-bar
   layout, and guides still sent people to "your name, top right" and the
