@@ -112,7 +112,7 @@ test('the owner buys a domain year, adds a domain, and it goes live', async ({
 
   // Home's link is the domain now; Settings says it's live.
   await page.goto(`/sites/${id}`);
-  await expect(page.locator('#site-link ~ p').first()).toContainText(host);
+  await expect(page.locator('[data-site-address]')).toContainText(host);
   await page.goto(`/sites/${id}/settings`);
   await expect(page.locator('[data-setting-row="domain"]')).toContainText(
     `${host}, live`
