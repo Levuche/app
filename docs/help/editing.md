@@ -275,7 +275,11 @@ Three sections in **Contact** take what visitors type on your live page:
 - **Newsletter sign-up**: one email box, for people who want your
   newsletter. Choose **A small tile with a button** to show a small tile
   whose button opens the box.
-- **Form**: your own questions.
+- **Form**: your own questions. To put a name and an email side by side,
+  set **Width** to **Half, beside the next half question** on both. Two
+  half questions next to each other share a row on a tablet or computer
+  and stack on a phone. A half question with no half question beside it
+  keeps the whole row.
 
 What visitors send shows on your page's **Answers** tab, and the page's
 owner and admins get each one by email. A newsletter sign-up shows as
