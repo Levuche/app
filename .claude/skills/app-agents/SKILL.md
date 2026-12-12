@@ -208,10 +208,13 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   claude.ai's connector doesn't follow the step-up: reconnecting asks for
   the first sign-in's scopes again, so the group scopes it leaves out are
   never granted there (9 Dec 2026, app#742). So the first sign-in
-  (`challengeScope` in `stack.ts`) asks for `sites:read`, `sites:edit` and
-  `sites:live` (owner, 10 Dec 2026): the live group's steps still wait for
-  the creator's Confirm. `sites:manage`, delete, team and billing stay
-  step-up only.
+  (`challengeScope` in `stack.ts`) asks for `sites:read`, `sites:edit`,
+  `sites:live` (owner, 10 Dec 2026) and `sites:manage` (owner, 12 Dec
+  2026, so `create_site` works from claude.ai): those groups' steps still
+  wait for the creator's Confirm unless they chose Allow. Delete, team and
+  billing stay step-up only. A connection keeps its old scopes until the
+  creator reconnects it, and a scope added here must also be on the
+  Buildbase console's Agent readiness tab.
   `siteAccess` gives `paid`, and `{ allowDeleted: true }` for restore.
 - **Each tool names its permission** in `requiredScopes` (`SCOPES` in
   `tools.ts`): `sites:read` to read, `sites:edit` to change a draft. A new
