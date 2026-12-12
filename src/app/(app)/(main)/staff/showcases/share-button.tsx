@@ -55,7 +55,7 @@ export function ShareButton({
               }
               onFocus={(event) => event.currentTarget.select()}
               data-share-link
-              className="border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md border p-3 font-[inherit]"
+              className="border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md h-app-control text-app-small w-full min-w-0 border px-3 font-[inherit]"
             />
             <CopyAddress address={shown.link} url={shown.link} />
             {permanent ? (
