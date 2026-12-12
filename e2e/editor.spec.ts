@@ -43,7 +43,7 @@ const saved = (page: Page) =>
  */
 async function seePreview(page: Page) {
   const show = page
-    .locator('[data-editor-bar]')
+    .locator('[data-editor-tabs]')
     .getByRole('button', { name: 'Preview', exact: true });
   if (await show.isVisible()) await show.click();
 }
@@ -637,7 +637,7 @@ test('blocks are typed on, moved, added, removed and copied on the page itself',
   ).toContainText('Riya’s bakery');
 });
 
-test('on a phone, a bar switches between the sections and the preview', async ({
+test('on a phone, tabs switch between the sections, the design and the preview', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -646,6 +646,7 @@ test('on a phone, a bar switches between the sections and the preview', async ({
   await page.goto(`/sites/${id}/edit`);
 
   const bar = page.locator('[data-editor-bar]');
+  const tabs = page.locator('[data-editor-tabs]');
   const preview = page.locator('[data-preview-screen]');
   await expect(bar.getByRole('button', { name: 'Publish' })).toBeVisible();
   await expect(bar.locator('[data-save]')).toHaveText('Saved');
@@ -653,14 +654,20 @@ test('on a phone, a bar switches between the sections and the preview', async ({
   // Only the phone preview here, so no screen switch.
   await expect(page.getByRole('group', { name: 'Screen' })).toBeHidden();
 
-  await bar.getByRole('button', { name: 'Preview' }).click();
+  await tabs.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect(preview).toBeVisible();
+  await expect(
+    tabs.getByRole('button', { name: 'Preview', exact: true })
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    tabs.getByRole('button', { name: 'Sections', exact: true })
+  ).toHaveAttribute('aria-pressed', 'false');
   await expect(
     page.getByRole('heading', { name: 'Sections', level: 2 })
   ).toBeHidden();
   await expectNoA11yViolations(page);
 
-  await bar.getByRole('button', { name: 'Edit' }).click();
+  await tabs.getByRole('button', { name: 'Sections', exact: true }).click();
   await expect(preview).toBeHidden();
   await expect(
     page.getByRole('heading', { name: 'Sections', level: 2 })
@@ -675,9 +682,7 @@ test('a creator picks a look, a colour and a layout on the Design tab (#3)', asy
   await page.goto(`/sites/${id}/edit`);
   const preview = page.locator('[data-preview-screen] [data-site]').first();
   const backToEditing = async () => {
-    const edit = page
-      .locator('[data-editor-bar]')
-      .getByRole('button', { name: 'Edit', exact: true });
+    const edit = page.locator('[data-back-to-editing]');
     if (await edit.isVisible()) await edit.click();
   };
 
@@ -783,9 +788,7 @@ test('a creator picks light, dark or the visitor’s device (#3)', async ({
   const preview = page.locator('[data-preview-screen] [data-site]').first();
   const schemes = page.locator('[data-design-schemes]');
   const backToEditing = async () => {
-    const edit = page
-      .locator('[data-editor-bar]')
-      .getByRole('button', { name: 'Edit', exact: true });
+    const edit = page.locator('[data-back-to-editing]');
     if (await edit.isVisible()) await edit.click();
   };
 
@@ -850,9 +853,7 @@ test('a light brand colour is kept as picked, saying how the page shows it (#247
   await page.goto(`/sites/${id}/edit`);
   const preview = page.locator('[data-preview-screen] [data-site]').first();
   const backToEditing = async () => {
-    const edit = page
-      .locator('[data-editor-bar]')
-      .getByRole('button', { name: 'Edit', exact: true });
+    const edit = page.locator('[data-back-to-editing]');
     if (await edit.isVisible()) await edit.click();
   };
   await page.getByRole('button', { name: 'Design', exact: true }).click();
@@ -1073,9 +1074,7 @@ test('a creator runs two colours behind the page (#3)', async ({ page }) => {
   );
   // It drifts across once, unless the visitor asks for less motion.
   await expect(preview).toHaveAttribute('data-page-background-move', 'true');
-  const edit = page
-    .locator('[data-editor-bar]')
-    .getByRole('button', { name: 'Edit', exact: true });
+  const edit = page.locator('[data-back-to-editing]');
   if (await edit.isVisible()) await edit.click();
 
   // Saved as the draft; the fade has no direction to pick.
@@ -1110,9 +1109,7 @@ test('a creator layers dots and a glow behind the page (C10)', async ({
     'style',
     /--page-layers:\s*radial-gradient\(/
   );
-  const edit = page
-    .locator('[data-editor-bar]')
-    .getByRole('button', { name: 'Edit', exact: true });
+  const edit = page.locator('[data-back-to-editing]');
   if (await edit.isVisible()) await edit.click();
 
   // Their own list starts from it, one row a layer.
@@ -1172,9 +1169,7 @@ test('a creator puts twinkling stars behind the page (#3)', async ({
     return layer.maskImage || layer.webkitMaskImage;
   });
   expect(mask).toContain('data:image/svg+xml');
-  const edit = page
-    .locator('[data-editor-bar]')
-    .getByRole('button', { name: 'Edit', exact: true });
+  const edit = page.locator('[data-back-to-editing]');
   if (await edit.isVisible()) await edit.click();
 
   // Still stars are kept through a reload; other backgrounds have no twinkle.
@@ -1216,9 +1211,7 @@ test('a creator puts their own picture behind the page (#3)', async ({
   const preview = page.locator('[data-preview-screen] [data-site]').first();
   await expect(preview).toHaveAttribute('data-page-background', 'image');
   await expect(preview).toHaveAttribute('style', /--page-picture:\s*url\(/);
-  const edit = page
-    .locator('[data-editor-bar]')
-    .getByRole('button', { name: 'Edit', exact: true });
+  const edit = page.locator('[data-back-to-editing]');
   if (await edit.isVisible()) await edit.click();
 
   // More colour over it, and its top showing.
@@ -1274,9 +1267,7 @@ test('a creator picks one of our pictures for behind the page (#3)', async ({
     'style',
     /--page-picture:\s*url\(["']?[^)]*\/backgrounds\/dunes\.webp/
   );
-  const edit = page
-    .locator('[data-editor-bar]')
-    .getByRole('button', { name: 'Edit', exact: true });
+  const edit = page.locator('[data-back-to-editing]');
   if (await edit.isVisible()) await edit.click();
 
   // Another of ours keeps the cover picked for the first.
@@ -1351,9 +1342,7 @@ test('a creator sets the page width, the space between sections and exact corner
     /--site-page-width:\s*30\.5rem/
   );
   await expect(preview).toHaveAttribute('style', /--site-radius:\s*22px/);
-  const edit = page
-    .locator('[data-editor-bar]')
-    .getByRole('button', { name: 'Edit', exact: true });
+  const edit = page.locator('[data-back-to-editing]');
   if (await edit.isVisible()) await edit.click();
 
   // Saved as the draft.
@@ -1420,9 +1409,7 @@ test('a creator writes custom style for the page and one section, checked and ke
       page.evaluate(() => getComputedStyle(document.body).outlineStyle)
     )
     .toBe('none');
-  const edit = page
-    .locator('[data-editor-bar]')
-    .getByRole('button', { name: 'Edit', exact: true });
+  const edit = page.locator('[data-back-to-editing]');
   if (await edit.isVisible()) await edit.click();
 
   // A picture from another site is refused, line by line, as it's typed,
@@ -1657,9 +1644,7 @@ test('the layout, the rows, Arrange and the sizes are in one place under Design 
   // It opens the board in the preview, as the preview's own button does.
   await arrange.click();
   await expect(page.getByRole('group', { name: 'Arrange for' })).toBeVisible();
-  const edit = page
-    .locator('[data-editor-bar]')
-    .getByRole('button', { name: 'Edit', exact: true });
+  const edit = page.locator('[data-back-to-editing]');
   if (await edit.isVisible()) await edit.click();
   await expect(arrange).toHaveAttribute('aria-pressed', 'true');
   await expect(arrange).toHaveText('Done arranging');
@@ -1697,9 +1682,7 @@ test('a creator picks even rows for a page of tiles, and the page keeps them', a
     '[data-preview-screen] [data-frame="beside"] [data-rows="even"]'
   );
   await expect(even).toHaveCount(1);
-  const edit = page
-    .locator('[data-editor-bar]')
-    .getByRole('button', { name: 'Edit', exact: true });
+  const edit = page.locator('[data-back-to-editing]');
   if (await edit.isVisible()) await edit.click();
 
   // Kept through a reload and a new look; fitting rows takes it off.
@@ -1733,9 +1716,7 @@ test('a creator picks how sections appear and what links do under the pointer (C
   const preview = page.locator('[data-preview-screen] [data-site]').first();
   await expect(preview).toHaveAttribute('data-entrance', 'stagger');
   await expect(preview).toHaveAttribute('data-hover', 'glow');
-  const edit = page
-    .locator('[data-editor-bar]')
-    .getByRole('button', { name: 'Edit', exact: true });
+  const edit = page.locator('[data-back-to-editing]');
   if (await edit.isVisible()) await edit.click();
 
   // Kept through a reload; Already there takes the entrance off.
