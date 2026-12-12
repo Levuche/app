@@ -89,6 +89,27 @@ async function report(
   await page.waitForURL(/done=/);
 }
 
+// On the redesign pictures branch, the paused card is kept as pictures too
+// (app#949), at a phone and a desktop width.
+const PICTURES = (process.env.GITHUB_REF_NAME ?? '').startsWith(
+  'docs/redesign'
+);
+async function pictureOf(
+  page: Page,
+  what: ReturnType<Page['locator']>,
+  name: string
+) {
+  if (!PICTURES) return;
+  const size = page.viewportSize();
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await what.screenshot({
+      path: `test-results/help-pictures/redesign/${name}-${width}-light.png`,
+    });
+  }
+  if (size) await page.setViewportSize(size);
+}
+
 test('anyone can report a live page, once a day', async ({ page, request }) => {
   await signInAs(page, newCreator());
   const { handle } = await liveSite(page, request, 'Reported shop');
@@ -170,6 +191,7 @@ test('the team pauses a reported site, the creator appeals, the team unpauses', 
   await expect(notice).toContainText('Use your own name.');
   await expect(page.locator('[data-status]')).toHaveText('Paused by Levuche');
   await expectNoA11yViolations(page);
+  await pictureOf(page, notice, 'paused-card');
   await notice
     .getByLabel(
       'If you think this is a mistake, tell us why and we’ll look again.'
@@ -177,6 +199,7 @@ test('the team pauses a reported site, the creator appeals, the team unpauses', 
     .fill('It is my stage name.');
   await notice.getByRole('button', { name: 'Ask us to look again' }).click();
   await expect(notice).toContainText('We got your request on');
+  await pictureOf(page, notice, 'paused-card-sent');
 
   await signInAs(page, STAFF);
   await page.goto('/staff');

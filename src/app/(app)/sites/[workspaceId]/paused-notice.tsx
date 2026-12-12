@@ -1,4 +1,5 @@
-import { bannerToneClasses, fieldBox } from '@/lib/app-ui';
+import { Banner } from '@/components/app-ui';
+import { fieldBox } from '@/lib/app-ui';
 import { buttonClasses } from '@/lib/button';
 import { MAX_NOTE, REPORT_REASONS, type ReportReason } from '@/lib/moderation';
 import { askToLookAgain } from './actions';
@@ -11,7 +12,8 @@ const when = (iso: string) =>
 
 /**
  * Why the Levuche team paused this site (#33), and a way for its admins and
- * editors to ask the team to look again, once per pause.
+ * editors to ask the team to look again, once per pause. A white card on the
+ * canvas (#949), with the request once sent shown as a success line.
  */
 export function PausedNotice({
   workspaceId,
@@ -31,9 +33,9 @@ export function PausedNotice({
     <section
       aria-labelledby="paused"
       data-paused-notice
-      className={`font-app rounded-app-lg flex flex-col gap-3 p-4 ${bannerToneClasses.warn}`}
+      className="font-app text-app-body bg-lv-surface border-lv-line rounded-app-lg text-lv-text-2 flex flex-col gap-3 border p-4"
     >
-      <h2 id="paused" className="text-app-heading m-0">
+      <h2 id="paused" className="text-app-heading text-lv-text m-0">
         The Levuche team paused your page
       </h2>
       <p className="m-0">
@@ -45,28 +47,38 @@ export function PausedNotice({
       </p>
       {notice.note ? (
         <p className="m-0 break-words whitespace-pre-line">
-          <span className="font-semibold">Our note:</span> {notice.note}
+          <span className="text-lv-text font-semibold">Our note:</span>{' '}
+          {notice.note}
         </p>
       ) : null}
       {notice.appealedAt ? (
-        <p className="m-0 font-semibold">
-          We got your request on {when(notice.appealedAt)}, and we’ll look
-          again.
-        </p>
+        <Banner
+          tone="ok"
+          title={`We got your request on ${when(notice.appealedAt)}, and we’ll look again.`}
+        />
       ) : canAppeal ? (
         <form action={askToLookAgain} className="flex flex-col gap-3">
           <input type="hidden" name="workspaceId" value={workspaceId} />
-          <label htmlFor="appeal" className="font-semibold">
-            If you think this is a mistake, tell us why and we’ll look again.
-          </label>
-          <textarea
-            id="appeal"
-            name="note"
-            required
-            rows={3}
-            maxLength={MAX_NOTE}
-            className={`${fieldBox} py-2`}
-          />
+          <div className="grid gap-1">
+            <label
+              htmlFor="appeal"
+              className="text-app-label text-lv-text font-semibold"
+            >
+              If you think this is a mistake, tell us why and we’ll look again.
+            </label>
+            <textarea
+              id="appeal"
+              name="note"
+              required
+              rows={3}
+              maxLength={MAX_NOTE}
+              aria-describedby="appeal-hint"
+              className={`${fieldBox} py-2`}
+            />
+            <p id="appeal-hint" className="text-app-small text-lv-text-3 m-0">
+              Up to {MAX_NOTE} characters.
+            </p>
+          </div>
           <button
             type="submit"
             className={buttonClasses('primary', 'self-start')}
@@ -75,7 +87,7 @@ export function PausedNotice({
           </button>
         </form>
       ) : (
-        <p className="m-0">
+        <p className="text-app-small text-lv-text-3 m-0">
           An admin or editor of this page can ask us to look again.
         </p>
       )}
