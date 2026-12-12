@@ -2168,7 +2168,6 @@ export function PageEditor({
                       !showsSideBySide && screen === key ? 'primary' : 'quiet'
                     }
                     side="bottom"
-                    align={key === 'desktop' ? 'end' : 'center'}
                     className="border-0 shadow-none hover:shadow-none"
                     icon={<Icon />}
                     onClick={() => {
@@ -2185,7 +2184,6 @@ export function PageEditor({
                   data-side-by-side-toggle
                   look={sideBySide ? 'primary' : 'quiet'}
                   side="bottom"
-                  align="end"
                   className="border-0 shadow-none hover:shadow-none"
                   icon={<ScreensIcon />}
                   onClick={() => setSideBySide((was) => !was)}

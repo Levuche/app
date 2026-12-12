@@ -158,6 +158,9 @@ test('a new Seller terms and fee version: the Home card, its nets, Agree once, a
   page,
   request,
 }) => {
+  // Many screens, each checked for accessibility and tooltips: it ran at
+  // 24 to 31 s on a phone, at the edge of the 30 s default.
+  test.setTimeout(60_000);
   const { id, blockId } = await sellingPage(page, request);
 
   // Live with the section on sale, under e2e-1.

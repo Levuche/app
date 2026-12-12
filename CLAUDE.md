@@ -51,6 +51,14 @@ request which steps on levuche.com are left, with an issue for each.
 Nobody should have to ask. Work for a module that isn't built yet
 (selling, until #340 has the owner's go) stays pending.
 
+## Every control can be named by looking
+
+A button, link or tab whose words aren't all on screen (an icon, the folded
+side menu, words that hide on phones) gets a tooltip from `Tip`
+(`src/components/app-ui/tooltip.tsx`), never a `title` or a tooltip of
+its own. The end-to-end accessibility check and ESLint fail without it.
+Details: `app-editor-dashboard`.
+
 ## This repo's own skills
 
 | Skill                  | Use it for                                                                        |

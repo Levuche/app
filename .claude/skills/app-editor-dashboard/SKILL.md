@@ -217,6 +217,22 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   (`src/components/icon-button.tsx`) with `label` (screen reader) and
   optional short `tip` (tooltip on hover and focus). Icons from
   `src/components/app-icons.tsx` (24 px box, 2 px stroke).
+- **Tooltips come only from `Tip`** (`src/components/app-ui/tooltip.tsx`,
+  app#929, owner 12 Dec 2026: "create wrapper for tooltip … so design and
+  hover effect stay on one component only"). Wrap one control:
+  `<Tip>…</Tip>` uses its `aria-label`, or pass `label`, `side`, `keys`
+  (a shortcut shown beside the words) and `whenWordsHidden` (show only
+  while its `data-rail-hide` or `data-tip-words` part is hidden or cut
+  short). `TipLayer` in the root layout draws the one bubble: 400 ms on
+  hover, at once on keyboard focus, gone on press or Escape, kept on
+  screen. Every control whose name isn't fully shown gets one, and a
+  disabled control can say why. A labelled button doesn't repeat its
+  label. Controls show the pointer (globals.css, not on creators' pages).
+  ESLint refuses a raw `data-tip*` or a `title` on a button, link or
+  summary, and `expectNoA11yViolations` (`e2e/a11y.ts`) fails on a
+  control with no visible words and no Tip, or a Tip without the pointer.
+- The side menu folds with the button beside the logo or the `[` key
+  (from 1024 px); folded, each place names itself in a tooltip.
 - Group actions and settings into cards, never a column of loose pills.
 - **Lists use the one shared table** (owner, 8 Dec 2026: "multiple
   sessions are going to add custom tables, make sure they align"). Any
@@ -303,7 +319,7 @@ error with an icon under it, `optional`, `prefix`, `checking`, `valid`,
 `Avatar`, `StatusChip` (only Live has a dot), `CountBadge` (99+),
 `FilterChip`, `Banner` (one per screen), `EmptyState` (first use, no
 results, error, no access), `Skeleton` with `useSkeleton` (after 300 ms,
-at least 400 ms), `Spinner`, `Progress`, `IconButton` with its `Tooltip`,
+at least 400 ms), `Spinner`, `Progress`, `IconButton` with its `Tip`,
 and `Menu` (arrow keys, a letter jumps, Escape gives focus back,
 destructive items last). The decisions behind them are in
 `src/lib/app-ui.ts` with tests; `buttonClasses` (`src/lib/button.ts`)

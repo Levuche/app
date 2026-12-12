@@ -243,6 +243,45 @@ main[tabindex='-1']:focus-visible {
     'Segoe UI Symbol', 'Noto Color Emoji';
 }
 
+/* The pointer (app#929): every control in Levuche's own screens, and
+   everything with a tooltip (components/app-ui/tooltip.tsx), shows the
+   hand; a disabled one shows that it can't be used. Creators' pages keep
+   their own cursors. In the base layer, so a utility still wins. */
+@layer base {
+  :where(
+    button,
+    summary,
+    select,
+    [role='button'],
+    [role='tab'],
+    [role='menuitem'],
+    [role='menuitemradio'],
+    [role='menuitemcheckbox'],
+    [role='option'],
+    [role='switch'],
+    [data-tip],
+    input[type='checkbox'],
+    input[type='radio'],
+    input[type='file'],
+    input[type='color'],
+    input[type='range']
+  ):not(
+    :where([data-site], [data-site] *, [data-site-page], [data-site-page] *)
+  ) {
+    cursor: pointer;
+  }
+  :where(
+    button:disabled,
+    select:disabled,
+    input:disabled,
+    [aria-disabled='true']
+  ):not(
+    :where([data-site], [data-site] *, [data-site-page], [data-site-page] *)
+  ) {
+    cursor: not-allowed;
+  }
+}
+
 /* The app shell's side menu (app#839) folds to a rail of icons between 768
    and 1023 px, and from 1024 px when folded (#904): the words stay for
    screen readers until it opens over the screen

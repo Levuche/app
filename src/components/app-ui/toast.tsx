@@ -153,7 +153,6 @@ function ToastCard({ toast, onClose }: { toast: Toast; onClose: () => void }) {
       ) : null}
       <IconButton
         label="Close"
-        align="end"
         onClick={onClose}
         icon={<CloseIcon />}
         className="text-lv-on-tooltip hover:bg-lv-on-tooltip/10 focus-visible:outline-lv-on-tooltip -my-1"
