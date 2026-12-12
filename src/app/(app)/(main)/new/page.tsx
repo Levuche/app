@@ -54,8 +54,8 @@ export default async function NewSite({ searchParams }: Props) {
     typeof name === 'string' ? name.trim().slice(0, 60) : undefined;
 
   return (
-    <main className="font-app max-w-form mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
-      <div className="flex flex-col gap-2">
+    <main className="font-app mx-auto grid w-full max-w-[66rem] flex-1 content-start items-start gap-6 p-4 md:p-6 lg:grid-cols-2">
+      <div className="flex flex-col gap-2 lg:col-span-2">
         <p data-first-run-step className="text-lv-text-2 text-app-small m-0">
           Step 1 of 2
         </p>
@@ -67,24 +67,29 @@ export default async function NewSite({ searchParams }: Props) {
           change any of it later.
         </p>
       </div>
-      {example && <ExampleChoice example={example} />}
-      {source && <InspiredChoice source={source} />}
-      {showcase && typeof copied === 'string' && (
-        <ShowcaseChoice showcase={showcase} token={copied} />
-      )}
-      <NewSiteForm
-        handle={isHandle(wanted) ? wanted : ''}
-        name={typedName}
-        like={source?.handle}
-        likeStart={inspiredStartFrom(look)}
-        example={example ? `${example.category}/${example.slug}` : undefined}
-        exampleCategory={example?.category}
-        showcase={showcase && typeof copied === 'string' ? copied : undefined}
-      />
+      {/* The form in a card, the examples in a card beside it (#913). */}
+      <div className="bg-lv-surface border-lv-line rounded-app-lg flex min-w-0 flex-col gap-6 border p-4 md:p-5">
+        {example && <ExampleChoice example={example} />}
+        {source && <InspiredChoice source={source} />}
+        {showcase && typeof copied === 'string' && (
+          <ShowcaseChoice showcase={showcase} token={copied} />
+        )}
+        <NewSiteForm
+          handle={isHandle(wanted) ? wanted : ''}
+          name={typedName}
+          like={source?.handle}
+          likeStart={inspiredStartFrom(look)}
+          example={example ? `${example.category}/${example.slug}` : undefined}
+          exampleCategory={example?.category}
+          showcase={showcase && typeof copied === 'string' ? copied : undefined}
+        />
+      </div>
       {example || source || showcase ? null : (
-        <ExamplePicker handle={isHandle(wanted) ? wanted : undefined} />
+        <div className="bg-lv-surface border-lv-line rounded-app-lg min-w-0 border p-4 md:p-5">
+          <ExamplePicker handle={isHandle(wanted) ? wanted : undefined} />
+        </div>
       )}
-      <GuideLink guide="sites" className="-ms-4 self-start" />
+      <GuideLink guide="sites" className="-ms-4 self-start lg:col-span-2" />
     </main>
   );
 }
