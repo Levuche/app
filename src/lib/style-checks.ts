@@ -7,7 +7,12 @@
  * a publish. Each later style check (text styles, card style, rows,
  * prices) is one more entry in STYLE_CHECKS.
  */
-import { buttonStyleIssue, SCHEME_COLORS, type SiteColors } from '@levuche/ui';
+import {
+  buttonStyleIssue,
+  priceStyleIssue,
+  SCHEME_COLORS,
+  type SiteColors,
+} from '@levuche/ui';
 import {
   designColors,
   designScheme,
@@ -30,6 +35,12 @@ export const STYLE_CHECKS: readonly StyleCheck[] = [
     check: (value, colors) =>
       buttonStyleIssue(value, { fill: colors.accent, ink: colors.onAccent })
         ?.message ?? null,
+  },
+  {
+    // A price pill's own words on its own fill (#760). Only when both are
+    // set: one left out follows the page or the fill, and reads well.
+    name: 'priceStyle',
+    check: (value) => priceStyleIssue(value),
   },
 ];
 

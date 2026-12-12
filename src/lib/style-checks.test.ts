@@ -71,3 +71,21 @@ test('a page that follows the device is checked light and dark (#753)', () => {
   const [warning] = styleWarnings({ buttonStyle: { fill: light } }, auto);
   assert.match(warning?.message ?? '', /on your page in light/);
 });
+
+test('a price pill whose words are too faint on its fill is a warning (#760)', () => {
+  const faint = { shape: 'pill', fill: '#ffffff', ink: '#dddddd' };
+  const [warning] = styleWarnings({ priceStyle: faint }, LIGHT);
+  assert.equal(warning?.setting, 'priceStyle');
+  assert.match(warning.message, /4\.5:1/);
+  assert.equal(hasStyleChecks({ priceStyle: faint }), true);
+  // Readable words, only one colour set, or prices under the words say nothing.
+  assert.deepEqual(
+    styleWarnings({ priceStyle: { ...faint, ink: '#111111' } }, LIGHT),
+    []
+  );
+  assert.deepEqual(
+    styleWarnings({ priceStyle: { shape: 'pill', fill: '#ffffff' } }, LIGHT),
+    []
+  );
+  assert.deepEqual(styleWarnings({ priceStyle: { shape: 'line' } }, LIGHT), []);
+});
