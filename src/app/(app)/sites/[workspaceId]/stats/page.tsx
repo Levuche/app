@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { GuideLink } from '@/components/guide-link';
+import { ScreenHeader } from '@/components/app-ui/screen-header';
 import { siteStore } from '@/lib/db';
 import { isRange, type Range } from '@/lib/page-stats';
 import { siteStats } from '@/lib/page-stats-env';
@@ -37,12 +38,7 @@ export default async function StatsPage({ params, searchParams }: Props) {
   return (
     <>
       <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold">
-            Stats
-          </h1>
-          <GuideLink guide="stats" />
-        </div>
+        <ScreenHeader title="Stats" actions={<GuideLink guide="stats" />} />
         <StatsView
           workspaceId={workspaceId}
           handle={site.handle}

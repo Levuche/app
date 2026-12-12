@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { GuideLink } from '@/components/guide-link';
+import { ScreenHeader } from '@/components/app-ui/screen-header';
 import { buttonClasses } from '@/lib/button';
 import { siteStore } from '@/lib/db';
 import { readDesign } from '@/lib/design';
@@ -73,12 +74,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
             </Link>
           </div>
         ) : (
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold">
-              Brand
-            </h1>
-            <GuideLink guide="brand" />
-          </div>
+          <ScreenHeader title="Brand" actions={<GuideLink guide="brand" />} />
         )}
         <BrandScreen
           workspaceId={workspaceId}

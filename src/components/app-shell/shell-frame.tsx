@@ -167,6 +167,11 @@ export function ShellFrame({
             data-save-slot
             className="hidden min-w-[10ch] md:inline-flex md:justify-end"
           />
+          {/* The screen's own actions, Help mostly (#907). */}
+          <div
+            data-topbar-actions
+            className="hidden items-center gap-1 empty:hidden md:flex"
+          />
           {page ? page.roleChip : null}
           {publish ? (
             <Link
