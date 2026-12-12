@@ -2,7 +2,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
-import { APP, COOKIE, MOCK } from './live-page';
+import { APP, COOKIE, MOCK, SITES, livePage, newCreator } from './live-page';
 
 /*
  * Before and after pictures for the app redesign (app#837). Runs only in
@@ -330,4 +330,97 @@ test('pictures of the team’s tables for the redesign', async ({
     }
   }
   writeFileSync(join(OUT, 'staff-facts.json'), JSON.stringify(shot, null, 2));
+});
+
+// What a visitor who isn't signed in sees: a live page with Levuche's
+// badge, Report a page, Make a page like this one, a showcase link and Help.
+test('pictures of the visitor screens for the redesign', async ({
+  page,
+  request,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'one run is enough');
+  test.skip(testInfo.retry > 0, 'pictures are taken once');
+  test.setTimeout(240_000);
+  page.setDefaultTimeout(20_000);
+  mkdirSync(OUT, { recursive: true });
+  const notes: string[] = [];
+  let handle = '';
+  let share = '';
+  try {
+    await page
+      .context()
+      .addCookies([{ name: COOKIE, value: newCreator(), url: APP }]);
+    ({ handle } = await livePage(page, request, 'Maya makes bread'));
+  } catch (error) {
+    notes.push(`live page: ${String(error).split('\n')[0]}`);
+  }
+  try {
+    await page.context().clearCookies();
+    await page
+      .context()
+      .addCookies([{ name: COOKIE, value: 'e2e-staff', url: APP }]);
+    const shown = `v-${randomUUID().slice(0, 8)}`;
+    await page.goto('/new');
+    await page.getByLabel('Page name').fill('Maya makes cakes');
+    await page.getByLabel('Address').fill(shown);
+    await page.getByRole('button', { name: 'Make the page' }).click();
+    await expect(page).toHaveURL(/\/brand\?start=1$/);
+    await page.goto('/staff/showcases');
+    const make = page.locator('[data-make-showcase]');
+    if ((await make.getAttribute('open')) === null)
+      await make.locator('> summary').click();
+    await page.getByLabel('The page’s address (its handle)').fill(shown);
+    await page
+      .getByLabel('The creator’s account')
+      .fill('https://www.instagram.com/maya.makes/');
+    const confirm = async (open: ReturnType<Page['locator']>) => {
+      await open.click();
+      const sheet = page.locator('dialog[open]');
+      await sheet.locator('[data-confirm-input]').fill(shown);
+      await sheet.locator('[data-confirm-button]').click();
+    };
+    await confirm(page.getByRole('button', { name: 'Make it a showcase' }));
+    const row = page.locator(`[data-showcase="${shown}"]`);
+    await row.waitFor();
+    await confirm(row.getByRole('button', { name: /^Make a (new )?link$/ }));
+    share = await row.locator('[data-share-link]').inputValue();
+  } catch (error) {
+    notes.push(`showcase: ${String(error).split('\n')[0]}`);
+  }
+  await page.context().clearCookies();
+  const screens: [string, string][] = [
+    ['visitor-help', '/help'],
+    ...(handle
+      ? ([
+          ['visitor-live', `${SITES}/${handle}`],
+          ['visitor-report', `/report/${handle}`],
+          ['visitor-like', `/like/${handle}`],
+        ] as [string, string][])
+      : []),
+    ...(share
+      ? ([['visitor-showcase', new URL(share).pathname]] as [string, string][])
+      : []),
+  ];
+  for (const [name, path] of screens) {
+    for (const size of [
+      { width: 1440, height: 900, scheme: 'light' },
+      { width: 390, height: 844, scheme: 'light' },
+      { width: 390, height: 844, scheme: 'dark' },
+    ] as const) {
+      const file = `${name}-${size.width}-${size.scheme}.png`;
+      try {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await page.emulateMedia({ colorScheme: size.scheme });
+        await page.goto(path, { waitUntil: 'load' });
+        await settle(page);
+        await page.screenshot({ path: join(OUT, file), fullPage: true });
+      } catch (error) {
+        notes.push(`${file}: ${String(error).split('\n')[0]}`);
+      }
+    }
+  }
+  writeFileSync(
+    join(OUT, 'visitor-facts.json'),
+    JSON.stringify(notes, null, 2)
+  );
 });
