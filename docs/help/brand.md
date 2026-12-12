@@ -114,8 +114,37 @@ every weight. Only upload a font you're allowed to use on the web.
   **Zoom the picture**, **Glow** or **Stay still**. Each look comes with
   one; pick another and it stays until you pick a new look. A section can
   pick its own under **Under the pointer**.
+- **On tap and click**: **As under the pointer** (the default), **Press
+  down** or **Stay still**. To make links and cards press down when
+  visitors tap them on a phone, pick **Press down**.
+- To give one part of a section its own effect, open the section, choose
+  **Style** and pick from **Its card under the pointer**, **Its buttons
+  under the pointer** or **Its rows under the pointer**, so a list's rows
+  can glow while its buttons stay still. **On tap and click** there sets
+  what that section does when tapped. Each one you leave unset follows the
+  page. As you pick, the preview shows the effect for a moment, so you see
+  it without a pointer or a phone.
 - Nothing moves for visitors who ask their phone or computer for less
   motion.
+
+## Every section
+
+Give all your sections one look at once under **Every section**:
+
+- **Shadow**: on every section that's a card.
+- **Card style**: the fill, colour and shadow of every section in the
+  usual card colour.
+- **Button style**: colours, height, corners, font and arrow for every
+  section's buttons.
+- **Badge style**: how every badge looks. Each badge keeps its own words.
+
+A section that sets its own on its **Style** tab keeps it, and one left
+blank says that it follows your page's. A section can change any part of
+the button or badge style for itself and keep the rest of the page's.
+Left empty, every section looks as it does now. **Back to each section's
+own** clears all four. They stay when you choose another look. If the
+words on the buttons would be too faint to read, a line under **Button
+style** says so, as it does on a section.
 
 ## Size and spacing
 

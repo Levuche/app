@@ -941,13 +941,17 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   and a new look brings its own back; then each of the page's other
   motion choices, one fieldset each (`[data-design-motion-choice=<name>]`,
   `DESIGN_MOTION_CHOICES` over `MOTION_CHOICE_NAMES`: `entranceWhen` from
-  #766), with ui's label, help and options as they are; `withMotionChoice`
+  #766, `tap` from #767), with ui's label, help and options as they are; `withMotionChoice`
   leaves the default out of the saved theme, `readDesign` and `withLook`
   keep the rest, and set_design takes each as its snake_case field
   (`entrance_when`). Add a new page motion choice by name to
   `MOTION_CHOICE_NAMES` and nothing else. A section's own `motion` (When it
   appears, with Already there) and `itemEntrance` are in `LOOK_NAMES` on
-  Style. ui animates `SitePage`'s children and
+  Style, and so are its `hover`, `cardHover`, `buttonHover`, `rowHover`
+  and `tap` (#767). Picking a hover or tap there, or on the Design tab,
+  previews it for `HOVER_PREVIEW_MS` (`src/lib/hover-preview.ts`): the
+  editor sets ui's `data-hover-preview` (`press` for a tap) on the
+  section's frame, or on `[data-preview-screen]` for the page. ui animates `SitePage`'s children and
   `SiteGrid`'s blocks, CSS only, so CreatorPage needs nothing more); and
   "Rows of the page" (`[data-design-rows]`, `DESIGN_ROWS`: `auto` or
   `even`, ui 0.18.0's `SiteGrid rows`. Kept in the design as `rows: 'even'`
@@ -957,6 +961,17 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   no call site to change. It is site-wide, in the theme, on purpose: a
   column on `pages` would have needed a migration and a new save path);
   and
+  "Every section" (`[data-design-every-section]`, #770: ui's
+  `PAGE_SECTION_DEFAULT_SETTINGS` through `SettingsFields` with path
+  `sectionDefaults.`, saved by `withPageSectionDefaults(design, values,
+{ typing: true })` so a half-typed colour stays, and read back by
+  `readSectionDefaults` in `readDesign`; the section style checks run on
+  it too (`pageStyleWarnings` in style-checks.ts), shown under each group
+  through `SettingNote`; "Back to each section's own"
+  (`[data-design-every-section-reset]`) clears all four; `withLook` keeps
+  them. A section's blank Shadow, Card style or Button style, or its badge,
+  gets a note from `sectionSettingNote` (`src/lib/setting-notes.ts`) saying
+  it follows the page's), and
   "Size and spacing" (`[data-design-sizing]`, C18:
   ui's `PAGE_SIZING_SETTINGS` through `SettingsFields`, with
   `sizingFields(design, frame)` giving each slider the page's usual size
@@ -1610,10 +1625,12 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
 { frame })` in `src/lib/setting-notes.ts`: today, `space` on a page with
   the profile beside the rest (tiles keep the page's space). Style
   contrast checks (#753) are one list, `STYLE_CHECKS` in
-  `src/lib/style-checks.ts`: each names the group (`buttonStyle`;
-  `titleStyle` and `detailStyle`, #748, ui's `textStyleIssue` on each fill of
-  ui's `blockPaint` for the section's tone, colours and card style, so a
-  check gets `{ theme, section }` as its third argument; …) and
+  `src/lib/style-checks.ts`: each names the group (`buttonStyle`; `surface`,
+  #754, ui's `surfaceIssue` for a card in exact colours; `priceStyle`, #760,
+  ui's `priceStyleIssue` for a pill with both colours; `titleStyle` and
+  `detailStyle`, #748, ui's `textStyleIssue` on each fill of ui's
+  `blockPaint` for the section's tone, colours and card style, so a check
+  gets `{ theme, section }` as its third argument; …) and
   reads it on the page's colours (`SCHEME_COLORS` under the design's own,
   light and dark for an `auto` page). `styleWarnings(props, design)` finds
   them at the top of a section and in its list items, by path; the page

@@ -10,8 +10,10 @@
 import {
   blockPaint,
   buttonStyleIssue,
+  priceStyleIssue,
   SCHEME_COLORS,
   schemeTheme,
+  surfaceIssue,
   textStyleIssue,
   type SiteColors,
   type SiteTheme,
@@ -70,6 +72,19 @@ export const STYLE_CHECKS: readonly StyleCheck[] = [
     check: (value, colors) =>
       buttonStyleIssue(value, { fill: colors.accent, ink: colors.onAccent })
         ?.message ?? null,
+  },
+  {
+    // A card in the creator's exact colours (#754): Levuche no longer
+    // adjusts them, so its words may be too faint on the fill or on either
+    // end of a gradient. A card Levuche adjusts always reads well.
+    name: 'surface',
+    check: (value) => surfaceIssue(value)?.message ?? null,
+  },
+  {
+    // A price pill's own words on its own fill (#760). Only when both are
+    // set: one left out follows the page or the fill, and reads well.
+    name: 'priceStyle',
+    check: (value) => priceStyleIssue(value),
   },
   // A card's title and detail line in their own colour or strength (#748).
   { name: 'titleStyle', check: textOnCard('text') },
@@ -153,3 +168,11 @@ export function styleWarnings(
   }
   return warnings;
 }
+
+/**
+ * The same warnings on the page's look for every section (#770,
+ * theme.sectionDefaults), by its setting ("buttonStyle"): what every
+ * section without its own would draw.
+ */
+export const pageStyleWarnings = (design: PageDesign): StyleWarning[] =>
+  styleWarnings(design.sectionDefaults, design);

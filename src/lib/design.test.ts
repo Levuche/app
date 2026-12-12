@@ -128,6 +128,52 @@ test('a page that never picked a look draws as before', () => {
   assert.equal(hasOwnColors({}), false);
 });
 
+// Every section's look, set once for the page (#770).
+const { designSectionDefaults, withPageSectionDefaults } =
+  await import('./design.ts');
+
+test('a page with no look for every section saves and draws as before (#770)', () => {
+  const saved = readDesign({ look: 'clean', sectionDefaults: {} });
+  assert.equal('sectionDefaults' in saved, false);
+  assert.equal('sectionDefaults' in designTheme(saved), false);
+  assert.deepEqual(designSectionDefaults(saved), {});
+});
+
+test('every section’s look is read, drawn, kept across looks and taken off (#770)', () => {
+  const saved = readDesign({
+    look: 'clean',
+    sectionDefaults: { shadow: 'lg', badge: { tilt: 99 }, tone: 'band' },
+  });
+  assert.deepEqual(saved.sectionDefaults, { shadow: 'lg' });
+  assert.deepEqual(designTheme(saved).sectionDefaults, { shadow: 'lg' });
+  assert.deepEqual(withLook(saved, 'night').sectionDefaults, { shadow: 'lg' });
+  assert.equal(withPageSectionDefaults(saved, {}).sectionDefaults, undefined);
+  assert.deepEqual(
+    withPageSectionDefaults(saved, { shadow: 'sm', surface: null })
+      .sectionDefaults,
+    { shadow: 'sm' }
+  );
+});
+
+test('a colour half typed in every section’s look stays until it’s saved (#770)', () => {
+  const typing = withPageSectionDefaults(
+    {},
+    { buttonStyle: { fill: '#1a7' }, badge: {}, shadow: '' },
+    { typing: true }
+  );
+  assert.deepEqual(typing.sectionDefaults, { buttonStyle: { fill: '#1a7' } });
+  assert.deepEqual(
+    readDesign(
+      withPageSectionDefaults(
+        {},
+        { buttonStyle: { fill: 'nope' } },
+        { typing: true }
+      )
+    ),
+    {}
+  );
+});
+
 test('every look reads well, and starts with its own colours', () => {
   for (const name of SITE_LOOK_NAMES) {
     const design = lookDesign(name);

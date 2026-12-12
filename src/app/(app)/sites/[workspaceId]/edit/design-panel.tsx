@@ -7,6 +7,7 @@ import {
   SITE_LOOKS,
   type BackgroundLayer,
   PAGE_CUSTOM_STYLE_SETTING,
+  PAGE_SECTION_DEFAULT_SETTINGS,
 } from '@levuche/ui';
 import { useState, type ReactNode } from 'react';
 import {
@@ -21,7 +22,9 @@ import {
   backgroundPictureId,
   backgroundPictureSmall,
 } from '@/lib/background-pictures';
+import { SettingNote } from '@/components/settings/setting-note';
 import { buttonClasses } from '@/lib/button';
+import { pageStyleWarnings } from '@/lib/style-checks';
 import {
   ACCENT_PRESETS,
   accentMoved,
@@ -41,6 +44,7 @@ import {
   designPageBackground,
   designPicture,
   designScheme,
+  designSectionDefaults,
   designSizing,
   type DesignVersion,
   GLOW_CORNERS,
@@ -65,6 +69,7 @@ import {
   withAccent,
   withBackground,
   withCustomCss,
+  withPageSectionDefaults,
   withEntrance,
   withGlowCorner,
   withGradientAngle,
@@ -169,6 +174,10 @@ export function DesignPanel({
     readableOn((colors.bg && colorHex(colors.bg)) || pageFallback) ===
     '#ffffff';
   const sizing = designSizing(design);
+  // Every section's look (#770), and the section style checks' warnings
+  // on it, each under its group as on a section's Style tab.
+  const everySection = designSectionDefaults(design);
+  const everySectionWarnings = pageStyleWarnings(design);
   const entrance = designEntrance(design);
   const hover = designHover(design);
   const rows = designRows(design);
@@ -813,6 +822,55 @@ export function DesignPanel({
           </button>
         </div>
       ) : null}
+
+      {/* Every section's look (#770): ui's own fields, the ones a
+          section's Style tab shows, set once for the page. A group, not a
+          fieldset, as Size and spacing below. */}
+      <div
+        role="group"
+        aria-labelledby="design-every-section"
+        className="flex flex-col"
+        data-design-every-section
+      >
+        <p id="design-every-section" className={legend}>
+          Every section
+        </p>
+        <p className={`${hint} mb-3`}>
+          One shadow, card, button and badge look for all your sections. A
+          section with its own on its Style tab keeps it.
+        </p>
+        <SettingNote.Provider
+          value={(path) => {
+            const warning = everySectionWarnings.find(
+              (one) => `sectionDefaults.${one.setting}` === path
+            );
+            return warning ? { tone: 'warning', text: warning.message } : null;
+          }}
+        >
+          <SettingsFields
+            fields={PAGE_SECTION_DEFAULT_SETTINGS}
+            values={everySection}
+            disabled={readOnly}
+            path="sectionDefaults."
+            onChange={(values) =>
+              onDesign(
+                withPageSectionDefaults(design, values, { typing: true })
+              )
+            }
+          />
+        </SettingNote.Provider>
+        {Object.keys(everySection).length ? (
+          <button
+            type="button"
+            className={buttonClasses('quiet', 'mt-3 self-start px-3')}
+            onClick={() => onDesign(withPageSectionDefaults(design, {}))}
+            disabled={readOnly}
+            data-design-every-section-reset
+          >
+            Back to each section’s own
+          </button>
+        ) : null}
+      </div>
 
       {/* A group, not a fieldset: inside a fieldset, the rows' size
           container (SettingsFields) lost its height once a value changed,

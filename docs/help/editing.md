@@ -169,6 +169,42 @@ If the words and the fill are too close to read, the editor says so under
 a page that follows the visitor's light or dark setting, it checks both. It
 still saves, so you can pick the next colour first.
 
+## Give a section's cards their own look
+
+Sections drawn as cards have a **Card style** group under **Style**. Pick
+the card's **Fill** (solid, a gradient or a soft tint), its **Colour**, a
+**Gradient end colour** and **Gradient angle**, and the **Words** colour.
+**Shadow in this colour** tints the card's shadow. For a shadow of your own,
+set **Own shadow colour**, **Shadow strength**, **Shadow blur**, **Shadow
+across** and **Shadow down**. **Top line** draws a line in the card's colour
+along its top, as wide as **Top line width**. **Corners** and **Space
+inside** round the card and set the room around its words. Leave a setting
+blank to keep the page's.
+
+Levuche adjusts your colours a little so the words always read well. Tick
+**Use my colours exactly** to keep them as you picked them. Then, if the
+words are too close to the fill, or to either end of a gradient, the editor
+says so under **Card style** and gives the contrast it found. Words need 4.5
+to 1, and large titles 3 to 1. It still saves, so you can pick the next
+colour first.
+
+## Show prices on a collection or link list
+
+A **Collection** has a **Prices** group under **Style**, and a **Link list**
+has **Prices at the end**. **Show prices** puts each price **Under the
+words** or **As a pill at the end** of its row. For a pill, pick its **Pill
+fill**, its **Pill words** colour and its **Pill corners**. Leave a colour
+blank to keep the page's. A collection's **Item title weight** sets how bold
+each item's title is.
+
+If you pick both pill colours and the words are too close to the fill to
+read, the editor says so under the group and gives the contrast it found.
+Prices need 4.5 to 1. It still saves, so you can pick the next colour first.
+
+A link that opens over the page, under **Open over the page**, can also set
+its **Heading weight**, show a **Grab handle at the top** and draw a **Line
+under the heading**.
+
 ## Give a card's title and detail line their own style
 
 An **Action card**, **Featured link** and **Link card** have a **Title
