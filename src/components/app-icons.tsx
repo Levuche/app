@@ -309,3 +309,9 @@ export const StoreIcon = (p: IconProps) => (
     <path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5V20h16V9.5M9 20v-5h6v5" />
   </Svg>
 );
+/** A panel with its side bar: folds or unfolds the side menu. */
+export const SidebarIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 5h16v14H4zM9.5 5v14" />
+  </Svg>
+);

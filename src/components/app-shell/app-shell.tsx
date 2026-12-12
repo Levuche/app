@@ -8,6 +8,7 @@ import {
   StarIcon,
   UsersIcon,
 } from '@/components/app-icons';
+import { cookies } from 'next/headers';
 import { RememberPageOn } from '@/components/pages-on';
 import { requireUser } from '@/lib/buildbase';
 import { agentsOn } from '@/lib/buildbase-config';
@@ -15,6 +16,7 @@ import { openReportCount } from '@/lib/moderation';
 import { TEAM_PLACES } from '@/lib/shell-places';
 import { database } from '@/lib/sites';
 import { isStaff } from '@/lib/staff';
+import { MENU_COOKIE } from './menu-cookie';
 import { type ShellItem, ShellFrame } from './shell-frame';
 import { shellSite } from './shell-site';
 
@@ -91,8 +93,12 @@ export async function AppShell({
     { key: 'help', label: 'Help', href: '/help', icon: <HelpIcon /> },
   ];
 
+  // Folded on this device (#904): a cookie, so the first paint is right.
+  const folded = (await cookies()).get(MENU_COOKIE)?.value === 'folded';
+
   return (
     <ShellFrame
+      folded={folded}
       page={page}
       team={team}
       app={app}

@@ -138,6 +138,48 @@ test.describe('layout', () => {
     await checkAll(page, testInfo, [`${APP}/`, site]);
   });
 
+  test('the side menu folds to icons, stays folded and the switcher fills it', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(300_000);
+    // #904: the page switcher fills the side menu's width, and the menu
+    // folds to a rail of icons from 1024 px, remembered on this device.
+    await signInAs(page, STAFF);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${APP}/`);
+    const menu = page.locator('[data-side-menu]');
+    const switcher = menu.locator('[data-site-switcher] [aria-busy]');
+    await expect(switcher).toBeVisible();
+    const [box, slot] = [
+      await switcher.boundingBox(),
+      await menu.locator('[data-site-switcher]').boundingBox(),
+    ];
+    expect(
+      Math.round(box!.width),
+      'the switcher fills the side menu'
+    ).toBeGreaterThanOrEqual(Math.round(slot!.width) - 1);
+
+    const wide = (await menu.boundingBox())!.width;
+    await page.getByRole('button', { name: 'Fold menu' }).click();
+    await expect(menu).toHaveAttribute('data-folded', 'true');
+    await expect
+      .poll(async () => (await menu.boundingBox())!.width)
+      .toBeLessThan(wide);
+    // The names stay for screen readers, and show on hover.
+    const home = menu.locator('[data-place]').first();
+    await expect(home).toHaveAttribute('title', /.+/);
+    await expect(home).toHaveAccessibleName(/.+/);
+    await checkAll(page, testInfo, [`${APP}/`], {});
+
+    // Still folded on the next screen, and after a reload.
+    await page.reload();
+    await expect(menu).toHaveAttribute('data-folded', 'true');
+    await page.getByRole('button', { name: 'Unfold menu' }).click();
+    await expect(menu).not.toHaveAttribute('data-folded');
+    await page.reload();
+    await expect(menu).not.toHaveAttribute('data-folded');
+  });
+
   test('staff screens hold together at every width', async ({
     page,
   }, testInfo) => {

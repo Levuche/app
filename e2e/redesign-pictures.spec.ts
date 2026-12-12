@@ -186,6 +186,34 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
     }
   }
 
+  // The side menu folded to icons (#904), then unfolded again.
+  const origin = new URL(page.url()).origin;
+  await page
+    .context()
+    .addCookies([{ name: 'lv-menu', value: 'folded', url: origin }]);
+  for (const [name, path] of [
+    ['home-folded', `/sites/${id}`],
+    ['edit-folded', `/sites/${id}/edit`],
+  ] as const) {
+    for (const scheme of ['light', 'dark'] as const) {
+      if (Date.now() - started > BUDGET) break;
+      try {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.goto(path, { waitUntil: 'load' });
+        await settle(page);
+        await page.screenshot({
+          path: join(OUT, `${name}-1440-${scheme}.png`),
+        });
+      } catch {
+        missed.push(`${name}-1440-${scheme}.png`);
+      }
+    }
+  }
+  await page
+    .context()
+    .addCookies([{ name: 'lv-menu', value: 'open', url: origin }]);
+
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: 'light' });
   await page
