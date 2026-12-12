@@ -14,6 +14,7 @@ import {
   type ControlProps,
 } from './parts';
 import { InPageColours } from './swatch-theme';
+import { Tip } from '@/components/app-ui/tooltip';
 
 /** The page's own colours offered first, by their --site-* name. */
 const PAGE_COLOURS = [
@@ -127,29 +128,30 @@ export function ColourControl({
       }
     >
       <div className="flex items-center gap-2">
-        <button
-          ref={opener}
-          type="button"
-          popoverTarget={popover}
-          disabled={disabled}
-          aria-label="Choose a colour"
-          title="Choose a colour"
-          className={swatchBox}
-          onKeyDown={onEscape}
-        >
-          {hex ? (
-            <span
-              aria-hidden
-              className="rounded-app-md border-lv-line size-7 border"
-              style={{ background: hex }}
-            />
-          ) : (
-            <span
-              aria-hidden
-              className="rounded-app-md border-lv-text-2 size-7 border border-dashed"
-            />
-          )}
-        </button>
+        <Tip>
+          <button
+            ref={opener}
+            type="button"
+            popoverTarget={popover}
+            disabled={disabled}
+            aria-label="Choose a colour"
+            className={swatchBox}
+            onKeyDown={onEscape}
+          >
+            {hex ? (
+              <span
+                aria-hidden
+                className="rounded-app-md border-lv-line size-7 border"
+                style={{ background: hex }}
+              />
+            ) : (
+              <span
+                aria-hidden
+                className="rounded-app-md border-lv-text-2 size-7 border border-dashed"
+              />
+            )}
+          </button>
+        </Tip>
         <input
           id={id}
           type="text"
@@ -185,29 +187,29 @@ export function ColourControl({
             {PAGE_COLOURS.map((one) => {
               const on = Boolean(hex && pageHex[one.name] === hex);
               return (
-                <button
-                  key={one.name}
-                  type="button"
-                  data-page-colour={one.name}
-                  aria-pressed={on}
-                  aria-label={one.label}
-                  title={one.label}
-                  className="border-lv-line-strong grid size-10 cursor-pointer place-items-center rounded-full border p-0"
-                  style={{ background: `var(--site-${one.name})` }}
-                  onClick={(event) => {
-                    const code = colorHex(
-                      getComputedStyle(event.currentTarget).backgroundColor
-                    );
-                    if (code) set(code);
-                    close();
-                  }}
-                >
-                  {on ? (
-                    <span className="bg-lv-surface text-lv-text grid size-6 place-items-center rounded-full">
-                      <CheckIcon size={14} />
-                    </span>
-                  ) : null}
-                </button>
+                <Tip key={one.name}>
+                  <button
+                    type="button"
+                    data-page-colour={one.name}
+                    aria-pressed={on}
+                    aria-label={one.label}
+                    className="border-lv-line-strong grid size-10 cursor-pointer place-items-center rounded-full border p-0"
+                    style={{ background: `var(--site-${one.name})` }}
+                    onClick={(event) => {
+                      const code = colorHex(
+                        getComputedStyle(event.currentTarget).backgroundColor
+                      );
+                      if (code) set(code);
+                      close();
+                    }}
+                  >
+                    {on ? (
+                      <span className="bg-lv-surface text-lv-text grid size-6 place-items-center rounded-full">
+                        <CheckIcon size={14} />
+                      </span>
+                    ) : null}
+                  </button>
+                </Tip>
               );
             })}
           </div>

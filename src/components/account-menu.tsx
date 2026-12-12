@@ -4,6 +4,7 @@ import { openCookieBanner, useSaaSAuth } from '@buildbase/sdk/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId } from 'react';
+import { Tip } from '@/components/app-ui/tooltip';
 import { initials } from '@/components/site-switcher';
 import { useConsentCategories } from '@/hooks/use-consent-categories';
 import { buttonClasses } from '@/lib/button';
@@ -46,26 +47,28 @@ export function AccountMenu({
 
   return (
     <>
-      <button
-        type="button"
-        popoverTarget={id}
-        data-account-menu
-        className="font-app text-app-label text-lv-text-2 hover:bg-lv-surface-2 hover:text-lv-text focus-visible:outline-lv-focus h-app-control rounded-app-sm flex w-full min-w-0 items-center gap-2.5 px-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
-      >
-        <span
-          aria-hidden
-          className="bg-lv-brand-soft text-lv-on-brand-soft text-app-small flex size-6 shrink-0 items-center justify-center rounded-full font-semibold"
+      <Tip label="Your account" side="right" whenWordsHidden>
+        <button
+          type="button"
+          popoverTarget={id}
+          data-account-menu
+          className="font-app text-app-label text-lv-text-2 hover:bg-lv-surface-2 hover:text-lv-text focus-visible:outline-lv-focus h-app-control rounded-app-sm flex w-full min-w-0 items-center gap-2.5 px-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
         >
-          {initials(shown)}
-        </span>
-        <span
-          className="min-w-0 truncate"
-          data-rail-hide
-          data-clarity-mask="true"
-        >
-          {shown}
-        </span>
-      </button>
+          <span
+            aria-hidden
+            className="bg-lv-brand-soft text-lv-on-brand-soft text-app-small flex size-6 shrink-0 items-center justify-center rounded-full font-semibold"
+          >
+            {initials(shown)}
+          </span>
+          <span
+            className="min-w-0 truncate"
+            data-rail-hide
+            data-clarity-mask="true"
+          >
+            {shown}
+          </span>
+        </button>
+      </Tip>
       <div
         id={id}
         popover="auto"

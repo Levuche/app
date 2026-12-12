@@ -84,6 +84,7 @@ import {
 } from '@/lib/design';
 import type { PageFrame } from '@/lib/page-layout';
 import { FontFields, type UploadFont } from './font-fields';
+import { Tip } from '@/components/app-ui/tooltip';
 
 /** A tile for one choice: a hidden radio, drawn as the whole tile. */
 const tile =
@@ -1024,24 +1025,24 @@ function ColorField({
           {presets.map((preset) => {
             const on = preset.hex.toLowerCase() === hex.toLowerCase();
             return (
-              <button
-                key={preset.hex}
-                type="button"
-                title={preset.name}
-                aria-label={preset.name}
-                aria-pressed={on}
-                onClick={() => {
-                  setTyped(null);
-                  setWrong(false);
-                  onChange(preset.hex);
-                }}
-                className={`border-lv-line size-8 cursor-pointer rounded-full border transition-transform duration-150 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:hover:scale-100 motion-reduce:transition-none motion-reduce:hover:scale-100 ${
-                  on
-                    ? 'ring-lv-text ring-offset-lv-card ring-2 ring-offset-2'
-                    : ''
-                }`}
-                style={{ background: preset.hex }}
-              />
+              <Tip key={preset.hex}>
+                <button
+                  type="button"
+                  aria-label={preset.name}
+                  aria-pressed={on}
+                  onClick={() => {
+                    setTyped(null);
+                    setWrong(false);
+                    onChange(preset.hex);
+                  }}
+                  className={`border-lv-line size-8 cursor-pointer rounded-full border transition-transform duration-150 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:hover:scale-100 motion-reduce:transition-none motion-reduce:hover:scale-100 ${
+                    on
+                      ? 'ring-lv-text ring-offset-lv-card ring-2 ring-offset-2'
+                      : ''
+                  }`}
+                  style={{ background: preset.hex }}
+                />
+              </Tip>
             );
           })}
         </div>

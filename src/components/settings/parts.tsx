@@ -6,6 +6,7 @@ import { cn } from '@levuche/kit';
 import { fieldBox } from '@/components/app-ui/field';
 import { HelpIcon } from '@/components/app-icons';
 import { countWords, showsCount } from '@/lib/field-limits';
+import { Tip } from '@/components/app-ui/tooltip';
 
 /*
  * The pieces every setting's control is drawn with: its row (the label
@@ -118,22 +119,23 @@ export function FieldRow({
       <div className="flex min-w-0 items-center gap-1">
         {label}
         {field.help && !field.required ? (
-          <button
-            type="button"
-            data-help
-            // A toggle, not aria-expanded: the section's own button is
-            // the one a section is found and opened by.
-            aria-pressed={open}
-            aria-controls={ids.help}
-            // Named "Help", not "About …", so the field's label names only
-            // the field (getByLabel and voice control find the box).
-            aria-label="Help"
-            title={`About ${field.label.toLowerCase()}`}
-            className="text-lv-text-2 hover:text-lv-link grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-transparent transition-colors motion-reduce:transition-none"
-            onClick={() => setOpen((was) => !was)}
-          >
-            <HelpIcon size={16} />
-          </button>
+          <Tip label={`About ${field.label.toLowerCase()}`}>
+            <button
+              type="button"
+              data-help
+              // A toggle, not aria-expanded: the section's own button is
+              // the one a section is found and opened by.
+              aria-pressed={open}
+              aria-controls={ids.help}
+              // Named "Help", not "About …", so the field's label names only
+              // the field (getByLabel and voice control find the box).
+              aria-label="Help"
+              className="text-lv-text-2 hover:text-lv-link grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-transparent transition-colors motion-reduce:transition-none"
+              onClick={() => setOpen((was) => !was)}
+            >
+              <HelpIcon size={16} />
+            </button>
+          </Tip>
         ) : null}
       </div>
       <div className="min-w-0">{children}</div>

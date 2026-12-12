@@ -7,8 +7,6 @@ import { usePathname } from 'next/navigation';
 import {
   type MouseEvent,
   type ReactNode,
-  createContext,
-  useContext,
   useEffect,
   useId,
   useRef,
@@ -26,6 +24,7 @@ import {
 import { useHelpPanel } from '@/components/help-panel';
 import { LevucheIcon, logoClasses } from '@/components/levuche-logo';
 import { LinkPending } from '@/components/link-pending';
+import { Tip } from '@/components/app-ui/tooltip';
 import {
   SiteSwitcher,
   type SwitcherPage,
@@ -71,9 +70,6 @@ type Props = {
 const PHONE_TABS = ['home', 'page', 'stats', 'answers'];
 /** The app's places in the tab bar away from a page. */
 const PHONE_APP_TABS = ['pages', 'agents', 'help'];
-
-/** Whether the side menu shows only icons, so a place names itself on hover. */
-const RailContext = createContext(false);
 
 const focus =
   'focus-visible:outline-lv-focus focus-visible:outline-2 focus-visible:outline-offset-2';
@@ -235,6 +231,11 @@ type MenuProps = {
  * (the words stay for screen readers) with a button that opens it over the
  * screen; it closes on Escape, a press outside or a new screen.
  */
+function saveFold(next: boolean, setFolded: (next: boolean) => void) {
+  setFolded(next);
+  document.cookie = `${MENU_COOKIE}=${next ? 'folded' : 'open'}; path=/; max-age=31536000; samesite=lax`;
+}
+
 function SideMenu({
   folded: foldedAtFirst,
   page,
@@ -246,11 +247,30 @@ function SideMenu({
 }: MenuProps & { folded: boolean }) {
   const [open, setOpen] = useState(false);
   const [folded, setFolded] = useState(foldedAtFirst);
-  const fold = () => {
-    const next = !folded;
-    setFolded(next);
-    document.cookie = `${MENU_COOKIE}=${next ? 'folded' : 'open'}; path=/; max-age=31536000; samesite=lax`;
-  };
+  const fold = () => saveFold(!folded, setFolded);
+
+  // "[" folds and unfolds it from 1024 px, where the fold button shows,
+  // unless the person is typing.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        event.key !== '[' ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.defaultPrevented ||
+        !window.matchMedia('(min-width: 64rem)').matches ||
+        (event.target as HTMLElement | null)?.closest(
+          'input, textarea, select, [contenteditable]:not([contenteditable="false"])'
+        )
+      )
+        return;
+      event.preventDefault();
+      saveFold(!folded, setFolded);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [folded]);
   const panel = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
 
@@ -282,7 +302,7 @@ function SideMenu({
   }, [open]);
 
   return (
-    <RailContext.Provider value={folded}>
+    <>
       <div
         className={cn(
           'md:w-app-rail hidden shrink-0 md:block',
@@ -299,15 +319,27 @@ function SideMenu({
             folded ? 'lg:w-app-rail' : 'lg:w-app-sidebar'
           )}
         >
-          <div className="flex items-center gap-1 px-1 pb-2.5">
-            <Link
-              href="/"
-              className={cn(logoClasses(), 'min-w-0', focus)}
-              data-levuche-logo=""
-            >
-              <LevucheIcon />
-              <span data-rail-hide>levuche</span>
-            </Link>
+          <div
+            className={cn(
+              'flex items-center gap-1 px-1 pb-2.5',
+              folded && 'lg:flex-col lg:items-stretch lg:px-0'
+            )}
+          >
+            <Tip label="Home" side="right" whenWordsHidden>
+              <Link
+                href="/"
+                className={cn(
+                  logoClasses(),
+                  'min-w-0',
+                  folded && 'lg:justify-center',
+                  focus
+                )}
+                data-levuche-logo=""
+              >
+                <LevucheIcon />
+                <span data-rail-hide>levuche</span>
+              </Link>
+            </Tip>
             <button
               ref={toggle}
               type="button"
@@ -324,6 +356,26 @@ function SideMenu({
             >
               {open ? <CloseIcon size={16} /> : <MenuIcon size={16} />}
             </button>
+            <Tip
+              label={folded ? 'Unfold menu' : 'Fold menu'}
+              side="right"
+              keys="["
+            >
+              <button
+                type="button"
+                data-fold-menu
+                aria-label={folded ? 'Unfold menu' : 'Fold menu'}
+                aria-keyshortcuts="["
+                onClick={fold}
+                className={cn(
+                  'text-lv-text-2 hover:bg-lv-surface-2 hover:text-lv-text size-app-control rounded-app-sm hidden shrink-0 items-center justify-center bg-transparent lg:flex [&_svg]:size-4',
+                  folded ? 'lg:w-full' : 'ms-auto',
+                  focus
+                )}
+              >
+                <SidebarIcon />
+              </button>
+            </Tip>
           </div>
           <div
             className="mb-2 flex min-w-0 [&>*]:min-w-0 [&>*]:flex-1"
@@ -351,25 +403,10 @@ function SideMenu({
           <nav aria-label="Levuche" data-app-places>
             <PlaceList items={app} pathname={pathname} look="side" />
           </nav>
-          <button
-            type="button"
-            data-fold-menu
-            title={folded ? 'Unfold menu' : undefined}
-            onClick={fold}
-            className={cn(
-              'text-lv-text-2 hover:bg-lv-surface-2 hover:text-lv-text text-app-label rounded-app-sm h-app-control hidden w-full cursor-pointer items-center gap-2.5 bg-transparent px-2 text-start font-[inherit] lg:flex [&_svg]:size-4 [&_svg]:shrink-0',
-              focus
-            )}
-          >
-            <SidebarIcon />
-            <span className="min-w-0 truncate" data-rail-hide>
-              {folded ? 'Unfold menu' : 'Fold menu'}
-            </span>
-          </button>
           <AccountMenu {...account} placement="side" />
         </aside>
       </div>
-    </RailContext.Provider>
+    </>
   );
 }
 
@@ -496,16 +533,14 @@ function Place({
   look: Look;
 }) {
   const help = useHelpPanel();
-  const railed = useContext(RailContext);
   const isHelp = item.key === 'help';
   const here = !isHelp && isHere(pathname, item);
-  return (
+  const link = (
     <Link
       href={item.href}
       aria-current={here ? 'page' : undefined}
       aria-haspopup={isHelp && help ? 'dialog' : undefined}
       data-place={item.key}
-      title={railed && look === 'side' ? item.label : undefined}
       onClick={(event) => {
         if (
           !isHelp ||
@@ -558,5 +593,13 @@ function Place({
         <LinkPending />
       </span>
     </Link>
+  );
+  // In the folded menu only the icon shows, so its name comes on hover.
+  return look === 'side' ? (
+    <Tip label={item.label} side="right" whenWordsHidden>
+      {link}
+    </Tip>
+  ) : (
+    link
   );
 }

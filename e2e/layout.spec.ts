@@ -165,10 +165,16 @@ test.describe('layout', () => {
     await expect
       .poll(async () => (await menu.boundingBox())!.width)
       .toBeLessThan(wide);
-    // The names stay for screen readers, and show on hover.
+    // The names stay for screen readers, and show in a tooltip on hover.
     const home = menu.locator('[data-place]').first();
-    await expect(home).toHaveAttribute('title', /.+/);
     await expect(home).toHaveAccessibleName(/.+/);
+    const name = await home.getAttribute('data-tip');
+    expect(name).toBeTruthy();
+    await home.hover();
+    await expect(page.locator('[data-tip-bubble][data-shown]')).toHaveText(
+      name!
+    );
+    await page.mouse.move(600, 400);
     await checkAll(page, testInfo, [`${APP}/`], {});
 
     // Still folded on the next screen, and after a reload.
@@ -177,6 +183,11 @@ test.describe('layout', () => {
     await page.getByRole('button', { name: 'Unfold menu' }).click();
     await expect(menu).not.toHaveAttribute('data-folded');
     await page.reload();
+    await expect(menu).not.toHaveAttribute('data-folded');
+    // "[" folds and unfolds it too.
+    await page.keyboard.press('[');
+    await expect(menu).toHaveAttribute('data-folded', 'true');
+    await page.keyboard.press('[');
     await expect(menu).not.toHaveAttribute('data-folded');
   });
 

@@ -14,6 +14,7 @@ import {
   UserIcon,
   UsersIcon,
 } from '@/components/app-icons';
+import { Tip } from '@/components/app-ui/tooltip';
 import { buttonClasses } from '@/lib/button';
 import { cn } from '@levuche/kit';
 
@@ -122,48 +123,50 @@ export function SiteSwitcher({
         const shown = here && page?.workspaceId === here._id ? page : null;
         const name = here ? here.name : 'Your pages';
         return (
-          <span
-            aria-busy={loading}
-            data-switcher-pill
-            className={cn(
-              'font-app border-lv-line bg-lv-surface text-lv-text hover:bg-lv-surface-2 rounded-app-md flex w-full min-w-0 items-center gap-2 border text-left',
-              variant === 'side'
-                ? 'px-2 py-1.5'
-                : 'border-transparent px-1 py-1'
-            )}
-          >
+          <Tip label={name} side="right" whenWordsHidden>
             <span
-              aria-hidden
-              className="bg-lv-brand-soft text-lv-on-brand-soft text-app-small rounded-app-sm flex size-8 shrink-0 items-center justify-center font-semibold"
+              aria-busy={loading}
+              data-switcher-pill
+              className={cn(
+                'font-app border-lv-line bg-lv-surface text-lv-text hover:bg-lv-surface-2 rounded-app-md flex w-full min-w-0 items-center gap-2 border text-left',
+                variant === 'side'
+                  ? 'px-2 py-1.5'
+                  : 'border-transparent px-1 py-1'
+              )}
             >
-              {here ? initials(here.name) : <GridIcon size={16} />}
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col" data-rail-hide>
-              <span className="text-app-label truncate font-semibold">
-                {name}
+              <span
+                aria-hidden
+                className="bg-lv-brand-soft text-lv-on-brand-soft text-app-small rounded-app-sm flex size-8 shrink-0 items-center justify-center font-semibold"
+              >
+                {here ? initials(here.name) : <GridIcon size={16} />}
               </span>
-              {shown ? (
-                <span
-                  data-page-state={shown.live ? 'live' : 'waiting'}
-                  className="text-lv-text-3 text-app-small flex min-w-0 items-center gap-1"
-                >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'size-1.5 shrink-0 rounded-full',
-                      shown.live ? 'bg-lv-success' : 'bg-lv-accent-strong'
-                    )}
-                  />
-                  <span className="truncate">{shown.state}</span>
+              <span className="flex min-w-0 flex-1 flex-col" data-rail-hide>
+                <span className="text-app-label truncate font-semibold">
+                  {name}
                 </span>
-              ) : null}
+                {shown ? (
+                  <span
+                    data-page-state={shown.live ? 'live' : 'waiting'}
+                    className="text-lv-text-3 text-app-small flex min-w-0 items-center gap-1"
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        'size-1.5 shrink-0 rounded-full',
+                        shown.live ? 'bg-lv-success' : 'bg-lv-accent-strong'
+                      )}
+                    />
+                    <span className="truncate">{shown.state}</span>
+                  </span>
+                ) : null}
+              </span>
+              <ChevronDownIcon
+                size={16}
+                className="text-lv-text-3 shrink-0"
+                data-rail-hide=""
+              />
             </span>
-            <ChevronDownIcon
-              size={16}
-              className="text-lv-text-3 shrink-0"
-              data-rail-hide=""
-            />
-          </span>
+          </Tip>
         );
       }}
     />

@@ -13,6 +13,7 @@ import { buttonClasses } from '@/lib/button';
 import { listItemSummary, moveItem, openAfterMove } from '@/lib/list-summary';
 import { SettingControl, SettingsFields } from '../settings-fields';
 import { describedBy, partIds, type ControlProps } from './parts';
+import { Tip } from '@/components/app-ui/tooltip';
 
 type ListField = Extract<SettingField, { type: 'list' }>;
 type Values = Record<string, unknown>;
@@ -142,16 +143,17 @@ export function ListControl({
                     onChange={onItem}
                   />
                 </div>
-                <button
-                  type="button"
-                  className={tool}
-                  disabled={disabled}
-                  aria-label={`Remove ${named} ${i + 1}`}
-                  title="Remove"
-                  onClick={() => remove(i)}
-                >
-                  <TrashIcon size={18} />
-                </button>
+                <Tip label="Remove">
+                  <button
+                    type="button"
+                    className={tool}
+                    disabled={disabled}
+                    aria-label={`Remove ${named} ${i + 1}`}
+                    onClick={() => remove(i)}
+                  >
+                    <TrashIcon size={18} />
+                  </button>
+                </Tip>
               </li>
             );
           const { title, detail } = listItemSummary(
@@ -187,32 +189,33 @@ export function ListControl({
                   }}
                 >
                   {!disabled && items.length > 1 ? (
-                    <span
-                      aria-hidden
-                      data-drag-handle
-                      title="Drag to move"
-                      className="text-lv-text-2 grid min-h-11 w-7 shrink-0 cursor-grab touch-none place-items-center active:cursor-grabbing"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }}
-                      onPointerDown={(e) => {
-                        e.currentTarget.setPointerCapture(e.pointerId);
-                        setDrag({ from: i, to: i });
-                      }}
-                      onPointerMove={(e) => {
-                        if (drag?.from !== i) return;
-                        const to = placeAt(e.clientY);
-                        if (to !== drag.to) setDrag({ from: i, to });
-                      }}
-                      onPointerUp={() => {
-                        if (drag?.from === i) move(i, drag.to);
-                        setDrag(null);
-                      }}
-                      onPointerCancel={() => setDrag(null)}
-                    >
-                      <Grip />
-                    </span>
+                    <Tip label="Drag to move">
+                      <span
+                        aria-hidden
+                        data-drag-handle
+                        className="text-lv-text-2 grid min-h-11 w-7 shrink-0 cursor-grab touch-none place-items-center active:cursor-grabbing"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
+                        onPointerDown={(e) => {
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                          setDrag({ from: i, to: i });
+                        }}
+                        onPointerMove={(e) => {
+                          if (drag?.from !== i) return;
+                          const to = placeAt(e.clientY);
+                          if (to !== drag.to) setDrag({ from: i, to });
+                        }}
+                        onPointerUp={() => {
+                          if (drag?.from === i) move(i, drag.to);
+                          setDrag(null);
+                        }}
+                        onPointerCancel={() => setDrag(null)}
+                      >
+                        <Grip />
+                      </span>
+                    </Tip>
                   ) : (
                     <span aria-hidden className="w-1 shrink-0" />
                   )}
@@ -250,36 +253,39 @@ export function ListControl({
                       aria-label={`${itemLabel} ${i + 1}`}
                       className="flex flex-wrap gap-1"
                     >
-                      <button
-                        type="button"
-                        className={tool}
-                        disabled={i === 0}
-                        aria-label={`Move ${named} ${i + 1} up`}
-                        title="Up"
-                        onClick={() => move(i, i - 1)}
-                      >
-                        <ArrowUpIcon size={18} />
-                      </button>
-                      <button
-                        type="button"
-                        className={tool}
-                        disabled={i === items.length - 1}
-                        aria-label={`Move ${named} ${i + 1} down`}
-                        title="Down"
-                        onClick={() => move(i, i + 1)}
-                      >
-                        <ArrowDownIcon size={18} />
-                      </button>
-                      <button
-                        type="button"
-                        className={tool}
-                        disabled={full}
-                        aria-label={`Copy ${named} ${i + 1}`}
-                        title="Copy"
-                        onClick={() => add(structuredClone(item), i + 1)}
-                      >
-                        <CopyIcon size={18} />
-                      </button>
+                      <Tip label="Up">
+                        <button
+                          type="button"
+                          className={tool}
+                          disabled={i === 0}
+                          aria-label={`Move ${named} ${i + 1} up`}
+                          onClick={() => move(i, i - 1)}
+                        >
+                          <ArrowUpIcon size={18} />
+                        </button>
+                      </Tip>
+                      <Tip label="Down">
+                        <button
+                          type="button"
+                          className={tool}
+                          disabled={i === items.length - 1}
+                          aria-label={`Move ${named} ${i + 1} down`}
+                          onClick={() => move(i, i + 1)}
+                        >
+                          <ArrowDownIcon size={18} />
+                        </button>
+                      </Tip>
+                      <Tip label="Copy">
+                        <button
+                          type="button"
+                          className={tool}
+                          disabled={full}
+                          aria-label={`Copy ${named} ${i + 1}`}
+                          onClick={() => add(structuredClone(item), i + 1)}
+                        >
+                          <CopyIcon size={18} />
+                        </button>
+                      </Tip>
                       <button
                         type="button"
                         className={`${tool} ml-auto`}
