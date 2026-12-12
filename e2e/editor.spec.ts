@@ -151,6 +151,17 @@ test('a creator fills in their links and sees them in the preview', async ({
     'data-preview-screen',
     'desktop'
   );
+  // The page is laid out as a 1200 px computer screen, whatever room the
+  // editor has, and zoomed down to fit it, not squeezed into the tablet's
+  // layout.
+  const drawn = page.locator('[data-preview-page]');
+  await expect
+    .poll(() => drawn.evaluate((el) => (el as HTMLElement).offsetWidth))
+    .toBe(1200);
+  const room = (await page.locator('[data-preview-screen]').boundingBox())!;
+  expect((await drawn.boundingBox())!.width).toBeLessThanOrEqual(
+    room.width + 1
+  );
 });
 
 test('a page started from an example is a copy of it, sample words and all (#582)', async ({
