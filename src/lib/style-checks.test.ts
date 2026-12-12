@@ -178,3 +178,31 @@ test('a card title or detail line too faint on its card is a warning (#748)', ()
     /in dark/
   );
 });
+
+test('a link row style that is hard to read is a warning (#758)', () => {
+  // A pale icon on a pale icon tile.
+  const [icon] = styleWarnings(
+    { iconColor: '#ffe9d6', rowStyle: { icon: '#fff4ea' } },
+    LIGHT
+  );
+  assert.equal(icon?.setting, 'rowStyle');
+  assert.match(icon.message, /3:1/);
+  assert.equal(hasStyleChecks({ rowStyle: { icon: '#fff' } }), true);
+  // A mid-grey fill that neither light nor dark words read on.
+  assert.match(
+    styleWarnings({ rowStyle: { fill: '#777777' } }, LIGHT)[0]?.message ?? '',
+    /4\.5:1/
+  );
+  // A readable icon, an icon with no tile colour to check against, a
+  // readable fill or sizes only say nothing.
+  assert.deepEqual(
+    styleWarnings(
+      { iconColor: '#ffe9d6', rowStyle: { icon: '#3a1a00' } },
+      LIGHT
+    ),
+    []
+  );
+  assert.deepEqual(styleWarnings({ rowStyle: { icon: '#fff4ea' } }, LIGHT), []);
+  assert.deepEqual(styleWarnings({ rowStyle: { fill: '#ffffff' } }, LIGHT), []);
+  assert.deepEqual(styleWarnings({ rowStyle: { height: 56 } }, LIGHT), []);
+});

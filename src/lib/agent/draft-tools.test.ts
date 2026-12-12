@@ -1283,6 +1283,37 @@ test('update_section and add_section say when a section’s button words won’t
   });
 });
 
+test('a link list’s row style reaches agents, with a warning when its icon won’t read (#758)', async () => {
+  for (const type of ['link-list', 'link-card']) {
+    const { settings } = await call<{
+      settings: { properties: Record<string, { properties?: object }> };
+    }>(getSectionSchema, { type });
+    assert.ok(settings.properties.rowStyle?.properties, type);
+  }
+  type Answer = {
+    section: Section;
+    style_warnings?: { setting: string; message: string }[];
+  };
+  const added = await call<Answer>(addSection, {
+    site_id: MINE,
+    type: 'link-list',
+    settings: { iconColor: '#ffe9d6', rowStyle: { icon: '#fff4ea' } },
+  });
+  assert.equal(added.style_warnings?.[0].setting, 'rowStyle');
+  assert.match(added.style_warnings?.[0].message ?? '', /3:1/);
+  assert.deepEqual(added.section.settings.rowStyle, { icon: '#fff4ea' });
+  const fixed = await call<Answer>(updateSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+    settings: { rowStyle: { icon: '#3a1a00' } },
+  });
+  assert.equal('style_warnings' in fixed, false);
+  await call(removeSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+  });
+});
+
 test('add_section adds each selling section to a page in the pilot, never on sale (D10)', async () => {
   for (const [type, label] of SELLING_SECTIONS) {
     // Out of the pilot: refused, and nothing written.
