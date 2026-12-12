@@ -65,7 +65,7 @@ export function InspiredStart({
           data-inspired-start
           disabled={busy || auth.isLoading}
           aria-busy={busy || undefined}
-          className={buttonClasses('primary')}
+          className={buttonClasses('primary', 'max-sm:w-full')}
         >
           {busy
             ? 'Signing in…'

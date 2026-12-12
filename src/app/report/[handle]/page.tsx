@@ -79,7 +79,7 @@ export default async function ReportPage({ params, searchParams }: Props) {
           <input type="hidden" name="path" value={page.slice(0, 200)} />
           <p className="m-0">
             Tell the Levuche team what’s wrong with{' '}
-            <span className="font-semibold break-all">
+            <span className="font-semibold break-words">
               {address}
               {page ? `/${page}` : ''}
             </span>
@@ -115,7 +115,10 @@ export default async function ReportPage({ params, searchParams }: Props) {
           </div>
           <button
             type="submit"
-            className={buttonClasses('primary', 'self-start')}
+            className={buttonClasses(
+              'primary',
+              'w-full sm:w-auto sm:self-start'
+            )}
           >
             Send report
           </button>
