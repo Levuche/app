@@ -212,7 +212,7 @@ export function BrandScreen({
           />
         </section>
       </div>
-      <div className="bg-lv-surface border-lv-line rounded-app-lg flex flex-col gap-3 border p-4 lg:sticky lg:top-6">
+      <div className="sm:bg-lv-surface sm:border-lv-line sm:rounded-app-lg flex min-w-0 flex-col gap-3 sm:border sm:p-4 lg:sticky lg:top-6">
         <h2 className="text-app-heading m-0 font-semibold">
           How your page looks on a phone
         </h2>
