@@ -171,6 +171,11 @@ covers the card, and tests find cards with `getByRole`, which skips it.
   header's right side is `shrink-0`: a name beside the switcher overlapped
   it (#516). `e2e/sites.spec.ts` "the top bar fits" checks no two header
   controls overlap, on every project.
+- The page switcher (`site-switcher.tsx`) draws nothing once the list loads
+  for someone with no pages. Tests run in parallel and in any order, so a
+  test that needs the switcher makes its own creator and page
+  (`newCreator()`, then `/new`), never counting on `e2e-staff` having one
+  from another test (the side-menu fold test failed this way in Dec 2026).
 - Times creators read (Home's live version, Versions, Answers, the sites
   list) go through `<LocalTime iso>` (`src/components/local-time.tsx`,
   #520): the server draws UTC marked "UTC", the browser swaps in its own
