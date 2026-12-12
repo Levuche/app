@@ -28,6 +28,7 @@ import {
   type Format,
 } from '@/lib/policy-format';
 import { savePolicy } from '../policy-actions';
+import { Tip } from '@/components/app-ui/tooltip';
 
 const control =
   'min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text aria-invalid:border-lv-danger w-full rounded-app-md border px-3 text-base focus-visible:border-lv-primary sm:text-app-body';
@@ -248,28 +249,28 @@ export function PolicyEditor({
           className="flex flex-wrap gap-1"
         >
           {FORMATS.map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              aria-label={FORMAT_LABELS[kind]}
-              title={FORMAT_LABELS[kind]}
-              data-format={kind}
-              onClick={() => format(kind)}
-              className={buttonClasses('outline', 'min-w-11 px-3')}
-            >
-              <span
-                aria-hidden="true"
-                className={
-                  kind === 'bold'
-                    ? 'font-black'
-                    : kind === 'italic'
-                      ? 'italic'
-                      : undefined
-                }
+            <Tip key={kind}>
+              <button
+                type="button"
+                aria-label={FORMAT_LABELS[kind]}
+                data-format={kind}
+                onClick={() => format(kind)}
+                className={buttonClasses('outline', 'min-w-11 px-3')}
               >
-                {FORMAT_FACES[kind]}
-              </span>
-            </button>
+                <span
+                  aria-hidden="true"
+                  className={
+                    kind === 'bold'
+                      ? 'font-black'
+                      : kind === 'italic'
+                        ? 'italic'
+                        : undefined
+                  }
+                >
+                  {FORMAT_FACES[kind]}
+                </span>
+              </button>
+            </Tip>
           ))}
         </div>
         <textarea

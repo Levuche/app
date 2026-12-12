@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
+import { TipLayer } from '@/components/app-ui/tip-layer';
 import { BuildbaseProvider } from '@/components/buildbase-provider';
 import { NewRelicBrowser } from '@/components/new-relic-browser';
 import { NotOnPrivatePages } from '@/components/not-on-private-pages';
@@ -64,6 +65,8 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <BuildbaseProvider>{children}</BuildbaseProvider>
+          {/* Every tooltip in the app (components/app-ui/tooltip.tsx). */}
+          <TipLayer />
         </ThemeProvider>
         {/* Not on the preview and share links: src/lib/private-paths.ts. */}
         <NotOnPrivatePages>

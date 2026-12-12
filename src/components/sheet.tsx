@@ -71,12 +71,7 @@ export function Sheet({
         {title}
       </h2>
       <form method="dialog" className="-me-2 -mt-1">
-        <IconButton
-          type="submit"
-          label="Close"
-          align="end"
-          icon={<CloseIcon />}
-        />
+        <IconButton type="submit" label="Close" icon={<CloseIcon />} />
       </form>
     </div>
   );

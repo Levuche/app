@@ -16,6 +16,7 @@ import { HelpMarkdown } from '@/components/help-markdown';
 import { HelpSearch } from '@/components/help-search';
 import { buttonClasses } from '@/lib/button';
 import type { Guide, GuideEntry } from '@/lib/help';
+import { Tip } from '@/components/app-ui/tooltip';
 
 /** What the panel shows: the list of guides, or one guide. */
 type View = { guide?: string; hash?: string };
@@ -173,15 +174,19 @@ export function HelpPanelProvider({
             </button>
           ) : null}
           <span className="flex-1" />
-          <button
-            type="button"
-            onClick={close}
-            aria-label="Close help"
-            className={buttonClasses('quiet', 'shrink-0')}
-          >
-            <CloseIcon />
-            <span className="max-lg:sr-only">Close</span>
-          </button>
+          <Tip whenWordsHidden>
+            <button
+              type="button"
+              onClick={close}
+              aria-label="Close help"
+              className={buttonClasses('quiet', 'shrink-0')}
+            >
+              <CloseIcon />
+              <span className="max-lg:sr-only" data-tip-words>
+                Close
+              </span>
+            </button>
+          </Tip>
         </div>
         <div
           ref={body}
