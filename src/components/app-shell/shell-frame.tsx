@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+
+import { MENU_COOKIE } from './menu-cookie';
 import { usePathname } from 'next/navigation';
 import {
   type MouseEvent,
@@ -69,9 +71,6 @@ type Props = {
 const PHONE_TABS = ['home', 'page', 'stats', 'answers'];
 /** The app's places in the tab bar away from a page. */
 const PHONE_APP_TABS = ['pages', 'agents', 'help'];
-
-/** Remembers on this device that the side menu is folded (#904). */
-export const MENU_COOKIE = 'lv-menu';
 
 /** Whether the side menu shows only icons, so a place names itself on hover. */
 const RailContext = createContext(false);
