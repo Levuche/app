@@ -180,6 +180,15 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: 'light' });
   await page
+    .goto(`/sites/${id}`, { waitUntil: 'load' })
+    .catch(() => missed.push('facts: home didn’t load'));
+  await page
+    .locator('[data-site]')
+    .first()
+    .waitFor({ timeout: 15_000 })
+    .catch(() => {});
+  const homePreview = await font(page, '[data-site]');
+  await page
     .goto(`/sites/${id}/edit`, { waitUntil: 'load' })
     .catch(() => missed.push('facts: the editor didn’t load'));
   await page
@@ -194,6 +203,7 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
     appHeading: await font(page, 'h1'),
     creatorPreview: await font(page, '[data-site]'),
     creatorPreviewHeading: await font(page, '[data-site] h1, [data-site] h2'),
+    homePreview,
     missed,
   };
   writeFileSync(join(OUT, 'facts.json'), JSON.stringify(facts, null, 2));
