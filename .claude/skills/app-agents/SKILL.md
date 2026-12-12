@@ -366,7 +366,9 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   link changes are noted (`policy`), because a written draft reaches
   nobody until its version is published. `set_footer` sets the site's own
   footer (`sites.legal.footer`, `src/lib/footer.ts`): a partial update,
-  null clears one part, `checkFooter` names each bad link by path; it is
+  null clears one part, `checkFooter` names each bad link by path, and
+  `divider: false` (the line above, #784) is the only divider value saved,
+  so a footer saved before it keeps its line; it is
   noted as `policy` too, so Publish lists it under policy links.
 - **Short links go through `checkShortLink`** (with `fullLink` and
   `isSafeHref`, as the Settings form does). `create_short_link` and
