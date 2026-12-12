@@ -1,12 +1,12 @@
 import {
   BotIcon,
   FlagIcon,
+  FunnelIcon,
   GiftIcon,
   HelpIcon,
   PagesIcon,
   StarIcon,
   TrendIcon,
-  UsersIcon,
 } from '@/components/app-icons';
 import { cookies } from 'next/headers';
 import { RememberPageOn } from '@/components/pages-on';
@@ -22,7 +22,7 @@ import { shellSite } from './shell-site';
 
 const TEAM_ICONS: Record<(typeof TEAM_PLACES)[number]['key'], React.ReactNode> =
   {
-    leads: <UsersIcon />,
+    leads: <FunnelIcon />,
     showcases: <StarIcon />,
     reports: <FlagIcon />,
     growth: <TrendIcon />,

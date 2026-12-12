@@ -182,6 +182,13 @@ test.describe('layout', () => {
         0
       );
     }
+    // No two places share an icon, so each reads apart on the rail.
+    const drawn = await menu
+      .locator('[data-place] > svg:first-child')
+      .evaluateAll((icons) => icons.map((icon) => icon.innerHTML));
+    expect(new Set(drawn).size, 'each place has its own icon').toBe(
+      drawn.length
+    );
     // The names stay for screen readers, and show in a tooltip on hover.
     const home = menu.locator('[data-place]').first();
     await expect(home).toHaveAccessibleName(/.+/);
