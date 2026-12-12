@@ -108,7 +108,9 @@ jobs:
     runs-on: ubuntu-24.04
     # The redesign's picture branches also take every app screen at five
     # sizes (e2e/redesign-pictures.spec.ts), which needs more time as screens are added.
-    timeout-minutes: ${{ startsWith(github.ref_name, 'docs/redesign') && 60 || 30 }}
+    # The rest took about 25 minutes on two workers by December 2026, and
+    # runs near 30 were cut off a few tests from the end.
+    timeout-minutes: ${{ startsWith(github.ref_name, 'docs/redesign') && 60 || 45 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

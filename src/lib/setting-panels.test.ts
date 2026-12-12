@@ -82,6 +82,8 @@ test('the shared look is on Style, and Show in a pop-up, page states, Hide on an
           'surface',
           'tag',
           'presence',
+          'motion',
+          'itemEntrance',
           'headingFont',
           'highlightColor',
           'space',

@@ -59,6 +59,13 @@ many of your first steps are done. **See your steps** opens the full list on
   never pulses for visitors who ask for less motion.
 - **Tick colour**, on your profile, paints the verified tick, like a blue
   one. It shows once the verified tick is on.
+- **Photo, tick and name details**, under Style on your profile, puts a
+  ring around your photo: pick a **Ring colour** and **Ring width**, and a
+  **Gap inside the ring** with its **Gap colour** so the ring seems to
+  float. **Verified tick** moves the tick **On the photo**, at its bottom
+  corner, with its own **Tick size** and a line around it. **Exact name
+  size** and **Name letter spacing** set your name to the pixel, in place
+  of the name size above. Leave them empty for the usual look.
 - **Paid or affiliate link**, under More on a link, tells visitors and
   search engines that you're paid for it. Choose **Yes, labelled "Ad"** or
   **Yes, labelled "Affiliate"** to show a small label beside the link.

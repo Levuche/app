@@ -120,6 +120,7 @@ const footerOut = (footer: FooterContent) => ({
   copyright: footer.copyright ?? null,
   credits: footer.credits ?? null,
   layout: footer.layout ?? 'spread',
+  divider: footer.divider !== false,
 });
 
 function invalid(message: string, details?: Record<string, unknown>): never {
@@ -583,7 +584,13 @@ export const setPolicyLink = defineMcpTool<never, AgentContext>({
   },
 });
 
-const FOOTER_NAMES = ['menu', 'copyright', 'credits', 'layout'] as const;
+const FOOTER_NAMES = [
+  'menu',
+  'copyright',
+  'credits',
+  'layout',
+  'divider',
+] as const;
 
 /** set_footer's settings: each field may also be null, to clear it. */
 const footerInputs = Object.fromEntries(
@@ -599,7 +606,7 @@ const footerInputs = Object.fromEntries(
 export const setFooter = defineMcpTool<never, AgentContext>({
   name: 'set_footer',
   title: 'Set the footer',
-  description: `Sets the site's own footer, shown at the foot of every page above its policy links and "Made with Levuche": menu, small links (other pages of the site such as /guides, a full https address, a handle's page, or mailto: with an email), copyright (write {year} for this year, such as "© {year} Ana Silva"), credits (such as "Photos by Ana") and layout (spread, or center for most link-in-bio pages). Send only the fields to change; null clears one. Saved in the draft: call publish_site when the page is ready, so the creator can publish it. list_policies shows the footer as it is.`,
+  description: `Sets the site's own footer, shown at the foot of every page above its policy links and "Made with Levuche": menu, small links (other pages of the site such as /guides, a full https address, a handle's page, or mailto: with an email), copyright (write {year} for this year, such as "© {year} Ana Silva"), credits (such as "Photos by Ana") layout (spread, or center for most link-in-bio pages) and divider (the thin line above the footer, on unless false). Send only the fields to change; null clears one. Saved in the draft: call publish_site when the page is ready, so the creator can publish it. list_policies shows the footer as it is.`,
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput, ...footerInputs },

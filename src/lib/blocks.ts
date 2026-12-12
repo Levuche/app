@@ -207,8 +207,9 @@ const EDITABLE_TYPES: ReadonlySet<SettingField['type']> = new Set([
  * date), the live status (presence: Online, Open now and the rest, by
  * hand or from opening hours in a time zone, on the section's picture or
  * card), a heading font of its own (C11) and the section's own custom
- * style (C19, checked and scoped by ui). The rest of the look
- * (backgrounds, motion, own colours and the font for words) comes later.
+ * style (C19, checked and scoped by ui), and when it appears and how its
+ * items appear (ui#317, #766). The rest of the look (backgrounds, own
+ * colours and the font for words) comes later.
  */
 const LOOK_NAMES = [
   'tone',
@@ -231,6 +232,10 @@ const LOOK_NAMES = [
   // Space above and below a section (ui#309, #755). Only a one-column page
   // uses it; the editor says so beside it on a page of tiles.
   'space',
+  // When it appears (Already there keeps it still) and how a list's items
+  // appear (ui#317, #766). Both on Style; left unset, as before.
+  'motion',
+  'itemEntrance',
 ];
 
 /**
