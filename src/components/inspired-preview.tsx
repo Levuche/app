@@ -38,7 +38,9 @@ export function InspiredPreview({
       className="border-lv-line shadow-app-lg relative shrink-0 overflow-hidden rounded-[24px] border text-base"
       style={{
         width: width + 4,
-        height: height + 4,
+        // A parent can make it shorter with --preview-h (the phone's
+        // Make a page like this one, #949); the page is cut at the foot.
+        height: `var(--preview-h, ${height + 4}px)`,
         background: theme?.colors?.bg,
       }}
     >
