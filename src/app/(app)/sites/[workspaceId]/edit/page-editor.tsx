@@ -159,6 +159,7 @@ import {
 } from './arrange-board';
 import { SectionSettings } from './section-settings';
 import { sectionSettingNote } from '@/lib/setting-notes';
+import { styleWarnings } from '@/lib/style-checks';
 import { SideBySide, useSideBySideFits } from './side-by-side';
 import {
   copyPreset,
@@ -2090,9 +2091,19 @@ export function PageEditor({
                                         value
                                       )
                                     }
-                                    settingNote={(path) =>
-                                      sectionSettingNote(path, { frame })
-                                    }
+                                    settingNote={(() => {
+                                      // One look at the section's style
+                                      // groups, for every line under them.
+                                      const warnings = styleWarnings(
+                                        block.props,
+                                        design
+                                      );
+                                      return (path: string) =>
+                                        sectionSettingNote(path, {
+                                          frame,
+                                          warnings,
+                                        });
+                                    })()}
                                     styleTop={
                                       takesPresets(block.type) ? (
                                         <StylePresetBar

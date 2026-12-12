@@ -13,3 +13,15 @@ test('a one-column page, or another setting, has no note', () => {
   assert.equal(sectionSettingNote('tone', { frame: 'beside' }), null);
   assert.equal(sectionSettingNote('links.0.space', { frame: 'beside' }), null);
 });
+
+test('a style warning shows under its group (#753)', () => {
+  const warnings = [{ setting: 'buttonStyle', message: 'Too close.' }];
+  assert.deepEqual(
+    sectionSettingNote('buttonStyle', { frame: 'column', warnings }),
+    { tone: 'warning', text: 'Too close.' }
+  );
+  assert.equal(
+    sectionSettingNote('links.0.buttonStyle', { frame: 'column', warnings }),
+    null
+  );
+});

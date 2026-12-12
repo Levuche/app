@@ -1612,9 +1612,16 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   led by "Check:" or "To fix:" for the last two, inside the field's
   `[data-setting]` row. The editor's rules are `sectionSettingNote(path,
 { frame })` in `src/lib/setting-notes.ts`: today, `space` on a page with
-  the profile beside the rest (tiles keep the page's space). Checks that
-  speak beside a setting, such as the text and button style contrast
-  checks, add their rule there rather than a control of their own.
+  the profile beside the rest (tiles keep the page's space). Style
+  contrast checks (#753) are one list, `STYLE_CHECKS` in
+  `src/lib/style-checks.ts`: each names the group (`buttonStyle`, …) and
+  reads it on the page's colours (`SCHEME_COLORS` under the design's own,
+  light and dark for an `auto` page). `styleWarnings(props, design)` finds
+  them at the top of a section and in its list items, by path; the page
+  editor passes them to `sectionSettingNote` as `warnings` (tone
+  `warning`), and `add_section` and `update_section` answer them as
+  `style_warnings`. They never stop a save or a publish. A new check (text
+  styles, card style, rows, prices) is one more `STYLE_CHECKS` entry.
 
 ### Pasting a link (#12)
 
@@ -2186,7 +2193,15 @@ a name, email or page address.
   pictures on `guide-pictures/<branch>` (pictures only, one commit, force
   pushed, ignored by CI). `git fetch origin guide-pictures/<branch>`, then
   `git show FETCH_HEAD:<name>.png > public/guide-pictures/<name>.png` for
-  each name the guide uses, then add the picture lines.
+  each name the guide uses, then add the picture lines. Put a picture line
+  at column 0 after the step it shows, as `own-domain.md` does.
+- **When the screens change, retake every picture and reread the words**:
+  after the app shell redesign (#839) the old pictures showed the top-bar
+  layout, and guides still sent people to "your name, top right" and the
+  account menu for AI agents. Now the page's places, Your pages, AI agents,
+  Help and your name (the account menu) are in the side menu; on a phone,
+  the tab bar and More. Grep `docs/help` for the old places after any
+  layout change.
 - **Example previews in pictures**: they draw from the dev website's
   `/examples/*.jpg`, which is behind team sign-in in CI, so the spec takes
   those files from levuche.com (`page.route`); without that the picker
