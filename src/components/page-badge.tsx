@@ -50,7 +50,7 @@ export function PageBadge({
       target="_blank"
       rel="noopener"
       data-page-badge=""
-      className="bg-lv-brand text-lv-on-brand fixed start-4 bottom-4 z-20 inline-flex min-h-11 items-center gap-2 rounded-full py-2 ps-3 pe-4 text-sm font-semibold no-underline shadow-lg hover:underline hover:underline-offset-2 sm:start-6 sm:bottom-6"
+      className="bg-lv-brand text-lv-on-brand fixed start-4 bottom-4 z-20 inline-flex min-h-11 items-center gap-2 rounded-full py-2 ps-3 pe-4 text-sm font-semibold no-underline shadow-lg hover:underline hover:underline-offset-2 sm:start-6 sm:bottom-6 pointer-fine:min-h-9 pointer-fine:py-1.5 pointer-fine:ps-2.5 pointer-fine:pe-3.5"
     >
       {/* The bag from Levuche's icon, without its navy square. */}
       <svg
