@@ -388,9 +388,9 @@ test('pictures of Stats, Answers, Team and the account menu, for their guides', 
   expect(
     (await request.post(`${MOCK}/e2e/stats`, { data: { points } })).ok()
   ).toBe(true);
-  await page.goto(`/sites/${id}/stats`);
+  await page.goto(`/sites/${id}/stats?range=7`);
   await expect(
-    page.locator('[data-stats-top] [data-stat="views"] dd')
+    page.locator('[data-stats-top] [data-stat="views"] [data-value]')
   ).toHaveText(String(views.length));
   await picture(page, 'stats-top');
 
