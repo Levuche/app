@@ -90,3 +90,48 @@ test('the hover is the design’s own, else its look’s, else lift', () => {
   assert.equal(readDesign({ hover: 'tint' }).hover, 'tint');
   assert.equal(readDesign({ hover: 'wobble' }).hover, undefined);
 });
+
+test('when sections appear: as ui words it, kept only off its default (ui#317, #766)', async () => {
+  const { DESIGN_MOTION_CHOICES, designMotionChoice, withMotionChoice } =
+    await import('./design.ts');
+  const { PAGE_MOTION_SETTINGS } = await import('@levuche/ui');
+  const when = DESIGN_MOTION_CHOICES.find((one) => one.name === 'entranceWhen');
+  const setting = PAGE_MOTION_SETTINGS.find(
+    (one) => one.name === 'entranceWhen'
+  );
+  assert.ok(when && setting);
+  assert.equal(when.label, setting.label);
+  assert.deepEqual(
+    when.options.map((one) => one.id),
+    [...setting.options]
+  );
+
+  // A page that never picked one draws as before: no attribute, nothing saved.
+  const design = lookDesign('clean');
+  assert.equal(designMotionChoice(design, 'entranceWhen'), 'open');
+  assert.equal(
+    (siteThemeAttributes(designTheme(design)) as Record<string, unknown>)[
+      'data-entrance-when'
+    ],
+    undefined
+  );
+
+  const scrolling = withMotionChoice(design, 'entranceWhen', 'scroll');
+  assert.equal(scrolling.entranceWhen, 'scroll');
+  assert.equal(
+    (siteThemeAttributes(designTheme(scrolling)) as Record<string, unknown>)[
+      'data-entrance-when'
+    ],
+    'scroll'
+  );
+  assert.equal(readDesign(scrolling).entranceWhen, 'scroll');
+  // A new look keeps it, since it isn't part of a look.
+  assert.equal(withLook(scrolling, 'bold').entranceWhen, 'scroll');
+  // Back to its default, it's left out again; anything unknown is dropped.
+  assert.equal(
+    'entranceWhen' in withMotionChoice(scrolling, 'entranceWhen', 'open'),
+    false
+  );
+  assert.equal(readDesign({ entranceWhen: 'open' }).entranceWhen, undefined);
+  assert.equal(readDesign({ entranceWhen: 'later' }).entranceWhen, undefined);
+});

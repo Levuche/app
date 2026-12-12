@@ -28,11 +28,13 @@ import {
   BACKGROUND_PRESETS,
   DESIGN_ENTRANCES,
   DESIGN_HOVERS,
+  DESIGN_MOTION_CHOICES,
   DESIGN_SCHEMES,
   designColors,
   designEntrance,
   designHighlightColor,
   designHover,
+  designMotionChoice,
   designRows,
   DESIGN_ROWS,
   designLayers,
@@ -69,6 +71,7 @@ import {
   withGradientMove,
   withHighlightColor,
   withHover,
+  withMotionChoice,
   withRows,
   withLook,
   withLookColors,
@@ -697,6 +700,32 @@ export function DesignPanel({
             ))}
           </div>
         </fieldset>
+        {/* The page's other motion choices, as ui words them (ui#317). */}
+        {DESIGN_MOTION_CHOICES.map((choice) => (
+          <fieldset
+            key={choice.name}
+            className="m-0 mt-4 border-0 p-0"
+            data-design-motion-choice={choice.name}
+          >
+            <legend className={`${legend} mb-1`}>{choice.label}</legend>
+            <p className={`${hint} mb-2`}>{choice.help}</p>
+            <div className="flex flex-col gap-2">
+              {choice.options.map((one) => (
+                <Choice
+                  key={one.id}
+                  name={`design-${choice.name}`}
+                  value={one.id}
+                  checked={designMotionChoice(design, choice.name) === one.id}
+                  onChange={() =>
+                    onDesign(withMotionChoice(design, choice.name, one.id))
+                  }
+                >
+                  <span className="font-semibold">{one.label}</span>
+                </Choice>
+              ))}
+            </div>
+          </fieldset>
+        ))}
       </fieldset>
 
       <fieldset

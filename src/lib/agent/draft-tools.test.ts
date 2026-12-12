@@ -28,6 +28,7 @@ const {
   applyStylePreset,
 } = await import('./draft-tools.ts');
 const { stylePresetStore } = await import('../style-preset-store.ts');
+const { presetKeys } = await import('../style-presets.ts');
 const { OFFERED_BLOCKS } = await import('../blocks.ts');
 const { setSellingAllowed } = await import('../selling/switches.ts');
 const { CREATOR_SELLING_WORDS } = await import('../selling-copy.ts');
@@ -396,6 +397,41 @@ test('a section’s space above and below reaches get_section_schema and add_sec
       site_id: MINE,
       type: 'section-heading',
       settings: { title: 'Too far', space: { top: 500 } },
+    },
+    'invalid_settings'
+  );
+});
+
+test('when a section appears and how its items appear reach get_section_schema and update_section (#766)', async () => {
+  const { settings } = await call<{
+    settings: { properties: Record<string, { enum?: string[] }> };
+  }>(getSectionSchema, { type: 'link-list' });
+  assert.ok(settings.properties.motion?.enum?.includes('still'));
+  assert.deepEqual(settings.properties.itemEntrance?.enum, [
+    'together',
+    'one-by-one',
+  ]);
+
+  const added = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'section-heading',
+    settings: { title: 'Still' },
+  });
+  // Left unset, the section appears as before.
+  assert.equal('motion' in added.section.settings, false);
+  const changed = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+    settings: { motion: 'still', itemEntrance: 'one-by-one' },
+  });
+  assert.equal(changed.section.settings.motion, 'still');
+  assert.equal(changed.section.settings.itemEntrance, 'one-by-one');
+  await fails(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: added.section.section_id,
+      settings: { itemEntrance: 'all-at-once' },
     },
     'invalid_settings'
   );
@@ -952,6 +988,35 @@ const SELLING_SECTIONS = [
   ['pack-row', 'Product in a list'],
 ] as const;
 
+test('update_section and add_section say when a section’s button words won’t read (#753)', async () => {
+  type Answer = {
+    section: Section;
+    style_warnings?: { setting: string; message: string }[];
+  };
+  const added = await call<Answer>(addSection, {
+    site_id: MINE,
+    type: 'text-block',
+    settings: { buttonStyle: { fill: '#ffffff', ink: '#eeeeee' } },
+  });
+  assert.equal(added.style_warnings?.[0].setting, 'buttonStyle');
+  assert.match(added.style_warnings?.[0].message ?? '', /4\.5:1/);
+  // Saved all the same: a warning never stops a change.
+  assert.deepEqual(added.section.settings.buttonStyle, {
+    fill: '#ffffff',
+    ink: '#eeeeee',
+  });
+  const fixed = await call<Answer>(updateSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+    settings: { buttonStyle: { fill: '#111111', ink: '#ffffff' } },
+  });
+  assert.equal('style_warnings' in fixed, false);
+  await call(removeSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+  });
+});
+
 test('add_section adds each selling section to a page in the pilot, never on sale (D10)', async () => {
   for (const [type, label] of SELLING_SECTIONS) {
     // Out of the pilot: refused, and nothing written.
@@ -1081,31 +1146,63 @@ test('settingsProblems refuses any sell an agent sends to either selling section
   });
 });
 
-test('update_section and add_section say when a section’s button words won’t read (#753)', async () => {
-  type Answer = {
-    section: Section;
-    style_warnings?: { setting: string; message: string }[];
+test('a profile’s photo, tick and name details reach get_section_schema and update_section (#759)', async () => {
+  type Property = {
+    type?: string;
+    minimum?: number;
+    maximum?: number;
+    enum?: string[];
+    properties?: Record<string, Property>;
   };
-  const added = await call<Answer>(addSection, {
+  const { settings } = await call<{ settings: Property }>(getSectionSchema, {
+    type: 'creator-header',
+  });
+  const details = settings.properties?.headerStyle?.properties ?? {};
+  assert.deepEqual(Object.keys(details).sort(), [
+    'gap',
+    'gapColor',
+    'nameSize',
+    'nameSpacing',
+    'ringColor',
+    'ringWidth',
+    'tickLine',
+    'tickLineWidth',
+    'tickPlace',
+    'tickSize',
+  ]);
+  assert.deepEqual(details.tickPlace?.enum, ['name', 'photo']);
+  assert.equal(details.nameSize?.maximum, 64);
+  // A style preset copies it, since it's on the Style tab.
+  assert.ok(presetKeys('creator-header').includes('headerStyle'));
+
+  const { section } = await call<{ section: Section }>(addSection, {
     site_id: MINE,
-    type: 'text-block',
-    settings: { buttonStyle: { fill: '#ffffff', ink: '#eeeeee' } },
+    type: 'creator-header',
+    settings: { name: 'Maya' },
   });
-  assert.equal(added.style_warnings?.[0].setting, 'buttonStyle');
-  assert.match(added.style_warnings?.[0].message ?? '', /4\.5:1/);
-  // Saved all the same: a warning never stops a change.
-  assert.deepEqual(added.section.settings.buttonStyle, {
-    fill: '#ffffff',
-    ink: '#eeeeee',
-  });
-  const fixed = await call<Answer>(updateSection, {
+  // A profile that never sets it saves none, so it looks as before.
+  assert.equal('headerStyle' in section.settings, false);
+  const changed = await call<{ section: Section }>(updateSection, {
     site_id: MINE,
-    section_id: added.section.section_id,
-    settings: { buttonStyle: { fill: '#111111', ink: '#ffffff' } },
+    section_id: section.section_id,
+    settings: {
+      headerStyle: { ringWidth: 3, gap: 2, tickPlace: 'photo', nameSize: 40 },
+    },
   });
-  assert.equal('style_warnings' in fixed, false);
-  await call(removeSection, {
-    site_id: MINE,
-    section_id: added.section.section_id,
+  assert.deepEqual(changed.section.settings.headerStyle, {
+    ringWidth: 3,
+    gap: 2,
+    tickPlace: 'photo',
+    nameSize: 40,
   });
+  await fails(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: section.section_id,
+      settings: { headerStyle: { nameSize: 200 } },
+    },
+    'invalid_settings'
+  );
+  await call(removeSection, { site_id: MINE, section_id: section.section_id });
 });

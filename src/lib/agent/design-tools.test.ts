@@ -250,6 +250,40 @@ test('set_design sets how sections appear and the hover, and a new look keeps th
   );
 });
 
+test('set_design sets when sections appear, kept across looks and left out at its default (#766)', async () => {
+  const site = await store().current();
+  assert.ok(site);
+  const set = await call<{ design: Design & { entrance_when: string } }>(
+    setDesign,
+    { site_id: MINE, entrance: 'rise', entrance_when: 'scroll' }
+  );
+  assert.equal(set.design.entrance_when, 'scroll');
+  assert.equal(readDesign(await store().theme(site.id)).entranceWhen, 'scroll');
+  const looked = await call<{ design: Design & { entrance_when: string } }>(
+    setDesign,
+    { site_id: MINE, look: 'soft' }
+  );
+  assert.equal(looked.design.entrance_when, 'scroll');
+  const back = await call<{ design: Design & { entrance_when: string } }>(
+    setDesign,
+    { site_id: MINE, entrance_when: 'open' }
+  );
+  assert.equal(back.design.entrance_when, 'open');
+  assert.equal(
+    'entranceWhen' in readDesign(await store().theme(site.id)),
+    false
+  );
+
+  const { choices } = await call<{
+    choices: { motion: { field: string; options: { value: string }[] }[] };
+  }>(getDesign, { site_id: MINE });
+  const when = choices.motion.find((one) => one.field === 'entrance_when');
+  assert.deepEqual(
+    when?.options.map((one) => one.value),
+    ['open', 'scroll']
+  );
+});
+
 test("set_design refuses what the Design tab doesn't offer, and saves nothing", async () => {
   const site = await store().current();
   assert.ok(site);
@@ -273,6 +307,7 @@ test("set_design refuses what the Design tab doesn't offer, and saves nothing", 
     { site_id: MINE, button_corners: 49 },
     { site_id: MINE, entrance: 'spin' },
     { site_id: MINE, hover: 'shake' },
+    { site_id: MINE, entrance_when: 'later' },
   ])
     await fails(setDesign, input, 'invalid_arguments');
   assert.deepEqual(await store().theme(site.id), before);

@@ -61,6 +61,9 @@ test('the shared look is drawn as buttons, pictures and swatches', () => {
     highlightColor: 'colour',
     hideOn: 'many',
     customCss: 'longText',
+    // Six ways in, and long words: the browser's list.
+    motion: 'select',
+    itemEntrance: 'select',
   });
 });
 
