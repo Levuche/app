@@ -542,7 +542,9 @@ part is `src/lib/page-states.ts`.
   visitor without them.
 - **Editor.** The editor shows every section, with a line under its name:
   "Shows only once “answered” is on", or a form's "Turns on “answered” once
-  sent". The private preview link shows the page as a new visitor sees it,
+  sent". Its Preview's "Show as" switch shows the page as a new visitor,
+  or with one state or every state on, sees it (`stateViews`), never
+  saved. The private preview link shows the page as a new visitor sees it,
   or in the states its own `?state=` names, kept nowhere.
 
 ## Page stats

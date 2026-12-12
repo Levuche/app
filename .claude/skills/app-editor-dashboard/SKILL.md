@@ -1323,6 +1323,12 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   says when one shows (`stateNote` in `src/lib/page-states.ts`,
   `data-state-note`: "Shows only once “answered” is on"). Only
   `pageBlocks({ forVisitors })` leaves sections out, by its `states`.
+  When a section waits for a state, the Preview header has a "Show as"
+  select (`data-preview-state`, `stateViews` and `showsInView` in
+  `src/lib/page-states.ts`): Every section (the default), A new visitor,
+  Once “x” is on for each state, and Every state on when there are two or
+  more. It only filters the preview, kept in editor state, never saved;
+  arranging shows every section whatever is picked.
   Left out for now: players and embeds (dead on live pages), forms,
   `client` blocks, feeds and products; paid-pack sections are listed
   locked (`LOCKED_LABELS` names each, `LOCKED_HINTS` rewords a registry
