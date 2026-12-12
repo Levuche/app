@@ -340,22 +340,24 @@ function SideMenu({
                 <span data-rail-hide>levuche</span>
               </Link>
             </Tip>
-            <button
-              ref={toggle}
-              type="button"
-              aria-expanded={open}
-              aria-label={open ? 'Close menu' : 'Open menu'}
-              onClick={() => {
-                setOpenedOn(pathname);
-                setOpen((now) => !now);
-              }}
-              className={cn(
-                'text-lv-text-2 hover:bg-lv-surface-2 size-app-control rounded-app-sm ms-auto hidden shrink-0 items-center justify-center md:max-lg:flex',
-                focus
-              )}
-            >
-              {open ? <CloseIcon size={16} /> : <MenuIcon size={16} />}
-            </button>
+            <Tip side="right">
+              <button
+                ref={toggle}
+                type="button"
+                aria-expanded={open}
+                aria-label={open ? 'Close menu' : 'Open menu'}
+                onClick={() => {
+                  setOpenedOn(pathname);
+                  setOpen((now) => !now);
+                }}
+                className={cn(
+                  'text-lv-text-2 hover:bg-lv-surface-2 size-app-control rounded-app-sm ms-auto hidden shrink-0 items-center justify-center md:max-lg:flex',
+                  focus
+                )}
+              >
+                {open ? <CloseIcon size={16} /> : <MenuIcon size={16} />}
+              </button>
+            </Tip>
             <Tip
               label={folded ? 'Unfold menu' : 'Fold menu'}
               side="right"

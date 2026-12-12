@@ -265,7 +265,9 @@ main[tabindex='-1']:focus-visible {
     input[type='file'],
     input[type='color'],
     input[type='range']
-  ):not(:where([data-site-page], [data-site-page] *)) {
+  ):not(
+    :where([data-site], [data-site] *, [data-site-page], [data-site-page] *)
+  ) {
     cursor: pointer;
   }
   :where(
@@ -273,7 +275,9 @@ main[tabindex='-1']:focus-visible {
     select:disabled,
     input:disabled,
     [aria-disabled='true']
-  ):not(:where([data-site-page], [data-site-page] *)) {
+  ):not(
+    :where([data-site], [data-site] *, [data-site-page], [data-site-page] *)
+  ) {
     cursor: not-allowed;
   }
 }

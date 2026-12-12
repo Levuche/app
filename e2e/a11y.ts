@@ -74,7 +74,8 @@ export async function expectNoA11yViolations(page: Page, include?: string) {
  * tooltip. Give it one with `Tip` from src/components/app-ui/tooltip.tsx
  * (IconButton and IconLink have one already). It also fails on a control
  * with a tooltip that doesn't show the pointer (app#929). Creators' own
- * pages ([data-site-page]) are theirs to design, so they're left out.
+ * pages are theirs to design, and Buildbase draws its own screens, so
+ * they're left out.
  */
 export async function expectTips(page: Page, include?: string) {
   const missing = await page.evaluate((scope) => {
@@ -107,7 +108,13 @@ export async function expectTips(page: Page, include?: string) {
     };
     const found: string[] = [];
     for (const control of controls) {
-      if (control.closest('[data-site-page], [inert], [aria-hidden=true]'))
+      // Creators' pages ([data-site], from @levuche/ui's CreatorTheme) and
+      // Buildbase's own screens (.saas-os-ui) aren't the app's to change.
+      if (
+        control.closest(
+          '[data-site], [data-site-page], .saas-os-ui, [inert], [aria-hidden=true]'
+        )
+      )
         continue;
       if (!control.checkVisibility({ visibilityProperty: true })) continue;
       const box = control.getBoundingClientRect();
@@ -116,7 +123,20 @@ export async function expectTips(page: Page, include?: string) {
         control.matches('[data-tip]') || !!control.querySelector('[data-tip]');
       const describe = () =>
         control.outerHTML.replace(/\s+/g, ' ').slice(0, 160);
-      if (!tipped && !readable(control)) {
+      // A switch or box named by a label beside it is named on screen.
+      const labelled = [
+        ...(control.id
+          ? document.querySelectorAll<HTMLElement>(
+              `label[for="${CSS.escape(control.id)}"]`
+            )
+          : []),
+        ...(control.getAttribute('aria-labelledby') ?? '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .map((id) => document.getElementById(id))
+          .filter((el): el is HTMLElement => !!el),
+      ].some((label) => label !== control && readable(label));
+      if (!tipped && !labelled && !readable(control)) {
         found.push(`No tooltip and no words: ${describe()}`);
         continue;
       }
