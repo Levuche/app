@@ -43,11 +43,16 @@ import {
   type SiteTextSize,
   type SiteTheme,
   type NumberSetting,
+  type SectionDefaults,
 } from '@levuche/ui';
 import { fitsStyle } from './custom-style.ts';
 import { isFontAddress } from './fonts.ts';
 import { isPictureAddress } from './pictures.ts';
 import { sameJson } from './same-json.ts';
+import {
+  readSectionDefaults,
+  SECTION_DEFAULT_KEYS,
+} from './section-defaults.ts';
 
 /*
  * The page's design (#3): the theme a creator picks in the editor's Design
@@ -416,6 +421,10 @@ export function readDesign(raw: unknown): PageDesign {
     raw.customCss.length <= MAX_SITE_CSS
   )
     design.customCss = raw.customCss;
+  // Every section's shadow, card, button and badge look (#770), read the
+  // way a section's own are.
+  const sectionDefaults = readSectionDefaults(raw.sectionDefaults);
+  if (sectionDefaults) design.sectionDefaults = sectionDefaults;
   return design;
 }
 
@@ -498,6 +507,11 @@ export function withLook(design: PageDesign, look: SiteLookName): PageDesign {
     ...keptSizing(design),
     // So does the creator's own custom style (C19).
     ...(design.customCss ? { customCss: design.customCss } : {}),
+    // So does every section's look (#770): the creator's own, like custom
+    // style, not the look's.
+    ...(design.sectionDefaults
+      ? { sectionDefaults: design.sectionDefaults }
+      : {}),
   };
   // The look brings its fonts; the creator's uploaded fonts and text size
   // stay, as neither is part of a look (C11).
@@ -1428,12 +1442,13 @@ export function withRows(design: PageDesign, rows: GridRows): PageDesign {
 
 /**
  * The page's motion choices the Design tab and set_design offer as ui gives
- * them in PAGE_MOTION_SETTINGS, with its labels, help and default (ui#317):
- * when sections appear. A page saves one only once it's off its default, so
- * a page that never picked one draws exactly as before. Each one is kept
+ * them in PAGE_MOTION_SETTINGS, with its labels, help and default: when
+ * sections appear (ui#317) and what a tap or click does (ui#318, #767). A
+ * page saves one only once it's off its default, so a page that never
+ * picked one draws exactly as before. Each one is kept
  * when a new look is picked, since none is part of a look.
  */
-export const MOTION_CHOICE_NAMES = ['entranceWhen'] as const;
+export const MOTION_CHOICE_NAMES = ['entranceWhen', 'tap'] as const;
 export type MotionChoiceName = (typeof MOTION_CHOICE_NAMES)[number];
 type MotionChoiceValue<N extends MotionChoiceName> = NonNullable<SiteTheme[N]>;
 
@@ -1731,4 +1746,50 @@ export function withCustomCss(design: PageDesign, css: unknown): PageDesign {
   if (typeof css === 'string' && css.trim())
     next.customCss = css.slice(0, MAX_SITE_CSS);
   return next;
+}
+
+/*
+ * Every section's look (#770, section-defaults.ts): a shadow, a card style,
+ * a button style and a badge's look for every section that doesn't set its
+ * own. Unset, every section draws as before.
+ */
+
+/** The page's section defaults, only what it sets. */
+export function designSectionDefaults(design: PageDesign): SectionDefaults {
+  return design.sectionDefaults ?? {};
+}
+
+/**
+ * The design with its section defaults set to `value`, read as a section's
+ * settings are; nothing that fits takes them off.
+ *
+ * While a creator types (`typing`), each one is kept as typed, so a colour
+ * code can pass through #1 and #1a7 on the way; the page draws only what
+ * fits (ui checks each), and saving reads it back (readDesign).
+ */
+export function withPageSectionDefaults(
+  design: PageDesign,
+  value: unknown,
+  { typing = false }: { typing?: boolean } = {}
+): PageDesign {
+  const next: PageDesign = { ...design };
+  delete next.sectionDefaults;
+  const kept = typing
+    ? typedSectionDefaults(value)
+    : readSectionDefaults(value);
+  if (kept) next.sectionDefaults = kept;
+  return next;
+}
+
+/** Section defaults as typed: the known ones that hold something. */
+function typedSectionDefaults(value: unknown): SectionDefaults | undefined {
+  if (!isRecord(value)) return undefined;
+  const kept: Record<string, unknown> = {};
+  for (const key of SECTION_DEFAULT_KEYS) {
+    const one = value[key];
+    if (one === undefined || one === null || one === '') continue;
+    if (isRecord(one) && !Object.keys(one).length) continue;
+    kept[key] = one;
+  }
+  return Object.keys(kept).length ? (kept as SectionDefaults) : undefined;
 }

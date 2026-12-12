@@ -42,6 +42,17 @@ test('a colour the section leaves out is the page’s (#753)', () => {
   assert.equal(warning?.setting, 'buttonStyle');
 });
 
+test('the page’s look for every section is checked the same way (#770)', async () => {
+  const { pageStyleWarnings } = await import('./style-checks.ts');
+  assert.deepEqual(pageStyleWarnings(LIGHT), []);
+  const [warning] = pageStyleWarnings({
+    ...LIGHT,
+    sectionDefaults: { buttonStyle: { fill: '#ffffff', ink: '#dddddd' } },
+  });
+  assert.equal(warning?.setting, 'buttonStyle');
+  assert.match(warning?.message ?? '', /4\.5:1/);
+});
+
 test('a list item’s style group is checked by its path (#753)', () => {
   const warnings = styleWarnings(
     {

@@ -120,3 +120,11 @@ export function styleWarnings(
   }
   return warnings;
 }
+
+/**
+ * The same warnings on the page's look for every section (#770,
+ * theme.sectionDefaults), by its setting ("buttonStyle"): what every
+ * section without its own would draw.
+ */
+export const pageStyleWarnings = (design: PageDesign): StyleWarning[] =>
+  styleWarnings(design.sectionDefaults, design);

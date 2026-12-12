@@ -64,6 +64,12 @@ test('the shared look is drawn as buttons, pictures and swatches', () => {
     // Six ways in, and long words: the browser's list.
     motion: 'select',
     itemEntrance: 'select',
+    // Long words under the pointer and on tap: the browser's list (#767).
+    hover: 'select',
+    cardHover: 'select',
+    buttonHover: 'select',
+    rowHover: 'select',
+    tap: 'select',
   });
 });
 
