@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation';
 import {
   type MouseEvent,
   type ReactNode,
+  createContext,
+  useContext,
   useEffect,
   useId,
   useRef,
@@ -17,6 +19,7 @@ import {
   DotsIcon,
   MenuIcon,
   PublishIcon,
+  SidebarIcon,
 } from '@/components/app-icons';
 import { useHelpPanel } from '@/components/help-panel';
 import { LevucheLogoMark, logoClasses } from '@/components/levuche-logo';
@@ -51,6 +54,8 @@ export type ShellPage = SwitcherPage & {
 };
 
 type Props = {
+  /** The side menu folded to icons on this device (#904). */
+  folded: boolean;
   page: ShellPage | null;
   /** The Levuche team's screens, for staff; null for everyone else. */
   team: ShellItem[] | null;
@@ -65,6 +70,12 @@ const PHONE_TABS = ['home', 'page', 'stats', 'answers'];
 /** The app's places in the tab bar away from a page. */
 const PHONE_APP_TABS = ['pages', 'agents', 'help'];
 
+/** Remembers on this device that the side menu is folded (#904). */
+export const MENU_COOKIE = 'lv-menu';
+
+/** Whether the side menu shows only icons, so a place names itself on hover. */
+const RailContext = createContext(false);
+
 const focus =
   'focus-visible:outline-lv-focus focus-visible:outline-2 focus-visible:outline-offset-2';
 
@@ -75,6 +86,8 @@ const focus =
  *   page's places, the team's for staff, then Your pages, AI agents,
  *   Affiliate program, Help and the account at the foot), and a 52 px top
  *   bar with the screen's name and Publish, always last.
+ *   A button at its foot folds it to the 56 px rail of icons for more room
+ *   (#904), remembered on this device.
  * - 768 to 1023 px: the side menu folds to a 56 px rail of icons, and opens
  *   over the screen.
  * - Under 768 px: the top bar holds the page switcher and a small Publish,
@@ -85,7 +98,14 @@ const focus =
  * are dev's, and it draws in Inter (`font-app`) without changing the body's
  * font, so a creator's page previewed inside a screen looks as it did.
  */
-export function ShellFrame({ page, team, app, account, children }: Props) {
+export function ShellFrame({
+  folded,
+  page,
+  team,
+  app,
+  account,
+  children,
+}: Props) {
   const pathname = usePathname();
   const places = page
     ? [...page.places, ...(page.salesPlace ? [page.salesPlace] : [])]
@@ -117,6 +137,7 @@ export function ShellFrame({ page, team, app, account, children }: Props) {
     >
       <SyncSiteWorkspace />
       <SideMenu
+        folded={folded}
         page={page}
         sitePlaces={sitePlaces}
         team={team}
@@ -206,14 +227,21 @@ type MenuProps = {
  * screen; it closes on Escape, a press outside or a new screen.
  */
 function SideMenu({
+  folded: foldedAtFirst,
   page,
   sitePlaces,
   team,
   app,
   account,
   pathname,
-}: MenuProps) {
+}: MenuProps & { folded: boolean }) {
   const [open, setOpen] = useState(false);
+  const [folded, setFolded] = useState(foldedAtFirst);
+  const fold = () => {
+    const next = !folded;
+    setFolded(next);
+    document.cookie = `${MENU_COOKIE}=${next ? 'folded' : 'open'}; path=/; max-age=31536000; samesite=lax`;
+  };
   const panel = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
 
@@ -245,64 +273,93 @@ function SideMenu({
   }, [open]);
 
   return (
-    <div className="md:w-app-rail lg:w-app-sidebar hidden shrink-0 md:block">
-      <aside
-        ref={panel}
-        data-side-menu
-        data-open={open || undefined}
-        className="font-app bg-lv-surface border-lv-line md:w-app-rail lg:w-app-sidebar data-open:w-app-sidebar data-open:shadow-app-lg fixed inset-y-0 left-0 z-[var(--lv-z-sheet)] flex flex-col gap-0.5 overflow-y-auto border-r px-2 py-3"
+    <RailContext.Provider value={folded}>
+      <div
+        className={cn(
+          'md:w-app-rail hidden shrink-0 md:block',
+          folded ? 'lg:w-app-rail' : 'lg:w-app-sidebar'
+        )}
       >
-        <div className="flex items-center gap-1 px-1 pb-2.5">
-          <Link
-            href="/"
-            className={cn(logoClasses(), 'min-w-0', focus)}
-            data-levuche-logo=""
+        <aside
+          ref={panel}
+          data-side-menu
+          data-open={open || undefined}
+          data-folded={folded || undefined}
+          className={cn(
+            'font-app bg-lv-surface border-lv-line md:w-app-rail data-open:w-app-sidebar data-open:shadow-app-lg fixed inset-y-0 left-0 z-[var(--lv-z-sheet)] flex flex-col gap-0.5 overflow-y-auto border-r px-2 py-3',
+            folded ? 'lg:w-app-rail' : 'lg:w-app-sidebar'
+          )}
+        >
+          <div className="flex items-center gap-1 px-1 pb-2.5">
+            <Link
+              href="/"
+              className={cn(logoClasses(), 'min-w-0', focus)}
+              data-levuche-logo=""
+            >
+              <LevucheLogoMark compact />
+            </Link>
+            <button
+              ref={toggle}
+              type="button"
+              aria-expanded={open}
+              aria-label={open ? 'Close menu' : 'Open menu'}
+              onClick={() => {
+                setOpenedOn(pathname);
+                setOpen((now) => !now);
+              }}
+              className={cn(
+                'text-lv-text-2 hover:bg-lv-surface-2 size-app-control rounded-app-sm ms-auto hidden shrink-0 items-center justify-center md:max-lg:flex',
+                focus
+              )}
+            >
+              {open ? <CloseIcon size={16} /> : <MenuIcon size={16} />}
+            </button>
+          </div>
+          <div
+            className="mb-2 flex min-w-0 [&>*]:min-w-0 [&>*]:flex-1"
+            data-site-switcher
           >
-            <LevucheLogoMark compact />
-          </Link>
+            <SiteSwitcher page={page} variant="side" />
+          </div>
+          {page ? (
+            <nav aria-label="Your page" data-site-places>
+              <PlaceList items={sitePlaces} pathname={pathname} look="side" />
+            </nav>
+          ) : null}
+          {team ? (
+            <nav aria-label="Team" data-team-places className="mt-2">
+              <p
+                className="text-lv-text-3 text-app-small m-0 px-2 pt-3 pb-1 font-semibold"
+                data-rail-hide
+              >
+                Team
+              </p>
+              <PlaceList items={team} pathname={pathname} look="side" />
+            </nav>
+          ) : null}
+          <div className="flex-1" />
+          <nav aria-label="Levuche" data-app-places>
+            <PlaceList items={app} pathname={pathname} look="side" />
+          </nav>
           <button
-            ref={toggle}
             type="button"
-            aria-expanded={open}
-            aria-label={open ? 'Close menu' : 'Open menu'}
-            onClick={() => {
-              setOpenedOn(pathname);
-              setOpen((now) => !now);
-            }}
+            data-fold-menu
+            title={folded ? 'Unfold menu' : undefined}
+            onClick={fold}
             className={cn(
-              'text-lv-text-2 hover:bg-lv-surface-2 size-app-control rounded-app-sm ms-auto hidden shrink-0 items-center justify-center md:max-lg:flex',
+              'text-lv-text-2 hover:bg-lv-surface-2 hover:text-lv-text text-app-label rounded-app-sm h-app-control hidden w-full cursor-pointer items-center gap-2.5 bg-transparent px-2 text-start font-[inherit] lg:flex [&_svg]:size-4 [&_svg]:shrink-0',
               focus
             )}
           >
-            {open ? <CloseIcon size={16} /> : <MenuIcon size={16} />}
+            <SidebarIcon />
+            <span className="min-w-0 truncate" data-rail-hide>
+              {folded ? 'Unfold menu' : 'Fold menu'}
+            </span>
           </button>
-        </div>
-        <div className="mb-2 flex min-w-0 [&>*]:min-w-0" data-site-switcher>
-          <SiteSwitcher page={page} variant="side" />
-        </div>
-        {page ? (
-          <nav aria-label="Your page" data-site-places>
-            <PlaceList items={sitePlaces} pathname={pathname} look="side" />
-          </nav>
-        ) : null}
-        {team ? (
-          <nav aria-label="Team" data-team-places className="mt-2">
-            <p
-              className="text-lv-text-3 text-app-small m-0 px-2 pt-3 pb-1 font-semibold"
-              data-rail-hide
-            >
-              Team
-            </p>
-            <PlaceList items={team} pathname={pathname} look="side" />
-          </nav>
-        ) : null}
-        <div className="flex-1" />
-        <nav aria-label="Levuche" data-app-places>
-          <PlaceList items={app} pathname={pathname} look="side" />
-        </nav>
-        <AccountMenu {...account} placement="side" />
-      </aside>
-    </div>
+          <AccountMenu {...account} placement="side" />
+        </aside>
+      </div>
+    </RailContext.Provider>
   );
 }
 
@@ -429,6 +486,7 @@ function Place({
   look: Look;
 }) {
   const help = useHelpPanel();
+  const railed = useContext(RailContext);
   const isHelp = item.key === 'help';
   const here = !isHelp && isHere(pathname, item);
   return (
@@ -437,6 +495,7 @@ function Place({
       aria-current={here ? 'page' : undefined}
       aria-haspopup={isHelp && help ? 'dialog' : undefined}
       data-place={item.key}
+      title={railed && look === 'side' ? item.label : undefined}
       onClick={(event) => {
         if (
           !isHelp ||

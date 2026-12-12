@@ -124,6 +124,7 @@ export function SiteSwitcher({
         return (
           <span
             aria-busy={loading}
+            data-switcher-pill
             className={cn(
               'font-app border-lv-line bg-lv-surface text-lv-text hover:bg-lv-surface-2 rounded-app-md flex w-full min-w-0 items-center gap-2 border text-left',
               variant === 'side'
