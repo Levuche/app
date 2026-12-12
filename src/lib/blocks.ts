@@ -1039,7 +1039,32 @@ export function blockProblems(type: string, props: unknown): string[] {
   // Each section's own rule for its link: a video that plays, a booking
   // page on https, a number a message can go to (#249).
   problems.push(...sectionLinkProblems(type, value));
+  const noWayToAct = actionCardProblem(type, value);
+  if (noWayToAct) problems.push(noWayToAct);
   return problems;
+}
+
+/**
+ * A booking or membership card that shows a price needs a way to act on it:
+ * a link, or a product it sells. Without either, visitors see a price and no
+ * button (#256).
+ */
+function actionCardProblem(
+  type: string,
+  props: Record<string, unknown>
+): string | null {
+  const verb =
+    type === 'booking-card'
+      ? 'book'
+      : type === 'membership-card'
+        ? 'join'
+        : null;
+  if (!verb) return null;
+  const filled = (value: unknown) =>
+    typeof value === 'string' && value.trim() !== '';
+  const sells = props.sell !== undefined && props.sell !== null;
+  if (!filled(props.price) || filled(props.href) || sells) return null;
+  return `Add a link where people can ${verb}, or remove the price.`;
 }
 
 /**
