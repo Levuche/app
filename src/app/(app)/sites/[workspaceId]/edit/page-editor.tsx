@@ -42,6 +42,7 @@ import {
   TabletIcon,
   TrashIcon,
 } from '@/components/app-icons';
+import { ScreenHeader, TopBarActions } from '@/components/app-ui/screen-header';
 import { CreatorPage } from '@/components/creator-page';
 import { useTrackEvent } from '@/hooks/use-track-event';
 import { IconButton } from '@/components/icon-button';
@@ -1653,64 +1654,68 @@ export function PageEditor({
     'text-app-label text-lv-text-2 rounded-app-sm aria-pressed:bg-lv-surface aria-pressed:text-lv-text aria-pressed:shadow-app-xs focus-visible:outline-lv-focus inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 border-0 bg-transparent px-3 font-[inherit] font-medium transition-[background-color,color] duration-(--lv-duration-fast) focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:min-h-11';
 
   return (
-    <div className="font-app flex flex-col gap-6 max-lg:pb-24">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        {heading}
-        <div className="flex items-center gap-3">
-          {help}
+    <div className="font-app flex flex-col gap-6 max-md:pb-24">
+      <ScreenHeader title={heading} actions={help} />
+      <TopBarActions
+        inline={(bar) => (
           <div
-            data-editor-bar
-            className="max-lg:border-lv-line max-lg:bg-lv-surface max-lg:shadow-app-md max-lg:px-gutter md:max-lg:left-app-rail flex items-center gap-3 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--shell-tabbar-h,0px)] max-lg:z-30 max-lg:border-t max-lg:pt-2 max-lg:pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+            data-editor-bar-row
+            className="border-lv-line bg-lv-surface shadow-app-md px-gutter fixed inset-x-0 bottom-[var(--shell-tabbar-h,0px)] z-30 flex items-center gap-3 border-t pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
           >
-            <p role="status" data-moved className="sr-only">
-              {moved}
-            </p>
-            <p
-              role="status"
-              data-save={save.kind}
-              className={
-                save.kind === 'error'
-                  ? 'text-lv-danger text-app-small m-0 min-w-0 flex-1 font-medium'
-                  : 'text-lv-text-2 text-app-small m-0 flex min-w-0 flex-1 items-center gap-1.5'
-              }
+            {bar}
+          </div>
+        )}
+      >
+        <div data-editor-bar className="contents">
+          <p role="status" data-moved className="sr-only">
+            {moved}
+          </p>
+          <p
+            role="status"
+            data-save={save.kind}
+            className={
+              save.kind === 'error'
+                ? 'text-lv-danger text-app-small m-0 min-w-0 flex-1 font-medium'
+                : 'text-lv-text-2 text-app-small m-0 flex min-w-0 flex-1 items-center gap-1.5'
+            }
+          >
+            {save.kind === 'saved' && !readOnly ? (
+              <span
+                aria-hidden
+                className="bg-lv-success inline-block size-2 shrink-0 rounded-full"
+              />
+            ) : null}
+            {readOnly
+              ? readOnlyWords(ownerName)
+              : save.kind === 'saving'
+                ? 'Saving…'
+                : save.kind === 'error'
+                  ? save.message
+                  : 'Saved'}
+          </p>
+          {readOnly || !canPublish ? null : (
+            <button
+              type="button"
+              data-open-publish
+              className={buttonClasses('primary', 'px-3')}
+              onClick={() => publishSheet.current?.showModal()}
             >
-              {save.kind === 'saved' && !readOnly ? (
+              {changes ? (
+                // Only while there's something the live page doesn't
+                // have yet (app#848), in the button as the shell's is.
                 <span
                   aria-hidden
-                  className="bg-lv-success inline-block size-2 shrink-0 rounded-full"
+                  data-publish-dot
+                  className="bg-lv-accent size-2 shrink-0 rounded-full"
                 />
-              ) : null}
-              {readOnly
-                ? readOnlyWords(ownerName)
-                : save.kind === 'saving'
-                  ? 'Saving…'
-                  : save.kind === 'error'
-                    ? save.message
-                    : 'Saved'}
-            </p>
-            {readOnly || !canPublish ? null : (
-              <button
-                type="button"
-                data-open-publish
-                className={buttonClasses('primary', 'relative px-4')}
-                onClick={() => publishSheet.current?.showModal()}
-              >
+              ) : (
                 <PublishIcon />
-                {publishWord}
-                {changes ? (
-                  // Only while there's something the live page doesn't
-                  // have yet (app#848).
-                  <span
-                    aria-hidden
-                    data-publish-dot
-                    className="bg-lv-accent ring-lv-surface absolute -top-0.5 -right-0.5 size-2.5 rounded-full ring-2"
-                  />
-                ) : null}
-              </button>
-            )}
-          </div>
+              )}
+              {publishWord}
+            </button>
+          )}
         </div>
-      </div>
+      </TopBarActions>
 
       {notice}
 
@@ -1854,10 +1859,13 @@ export function PageEditor({
                         }
                         data-editor-block={block.type}
                         data-open={open || undefined}
-                        className={`rounded-app-lg bg-lv-surface border transition-[border-color,box-shadow] duration-(--lv-duration-fast) motion-reduce:transition-none ${
+                        // From 1440 px the open section's settings sit in
+                        // the panel at the right, so the list is flat rows,
+                        // the open one tinted (#909).
+                        className={`rounded-app-lg bg-lv-surface min-[90rem]:rounded-app-md border transition-[border-color,box-shadow,background-color] duration-(--lv-duration-fast) motion-reduce:transition-none min-[90rem]:border-transparent min-[90rem]:shadow-none min-[90rem]:ring-0 ${
                           open
-                            ? 'border-lv-brand ring-lv-brand/20 shadow-app-sm ring-2'
-                            : 'border-lv-line [@media(hover:hover)]:hover:border-lv-line-strong'
+                            ? 'border-lv-brand ring-lv-brand/20 shadow-app-sm min-[90rem]:bg-lv-brand-soft ring-2'
+                            : 'border-lv-line [@media(hover:hover)]:hover:border-lv-line-strong [@media(hover:hover)]:min-[90rem]:hover:bg-lv-surface-2 min-[90rem]:bg-transparent'
                         }`}
                       >
                         {agentAsks
@@ -1906,7 +1914,7 @@ export function PageEditor({
                             </span>
                             <ChevronDownIcon
                               aria-hidden
-                              className={`shrink-0 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+                              className={`shrink-0 transition-transform motion-reduce:transition-none min-[90rem]:hidden ${open ? 'rotate-180' : ''}`}
                             />
                           </button>
                         </h3>
@@ -1916,6 +1924,14 @@ export function PageEditor({
                             data-editor-settings
                             className="border-lv-line flex flex-col gap-4 border-t p-4"
                           >
+                            {/* The panel's title, once it sits apart from
+                                the row (#909). */}
+                            <p
+                              aria-hidden
+                              className="text-app-heading text-lv-text m-0 hidden font-semibold min-[90rem]:block"
+                            >
+                              {name}
+                            </p>
                             {/* On a phone, as on the Edit phone board: a
                                 way to close the section from its top. */}
                             <div className="flex justify-end lg:hidden">
