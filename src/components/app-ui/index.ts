@@ -20,5 +20,5 @@ export { Dialog, DialogActions, ConfirmDialog } from './dialog';
 export { ToastProvider, useToast } from './toast';
 export { ScreenState } from './screen-state';
 export { SaveStatus, SaveSlot, type SaveState } from './save-status';
-export { ScreenHeader } from './screen-header';
+export { ScreenHeader, TopBarActions } from './screen-header';
 export { OfflineBanner, useOnline } from './offline';

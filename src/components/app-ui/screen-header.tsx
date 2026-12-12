@@ -69,3 +69,18 @@ export function ScreenHeader({
     </div>
   );
 }
+
+/**
+ * Puts `children` in the app shell's top bar from 768 px (#909), beside
+ * Publish's place; narrower, `inline` draws them where the screen wants.
+ */
+export function TopBarActions({
+  children,
+  inline,
+}: {
+  children: React.ReactNode;
+  inline: (children: React.ReactNode) => React.ReactNode;
+}) {
+  const slot = useTopBarSlot();
+  return slot ? createPortal(children, slot) : inline(children);
+}
