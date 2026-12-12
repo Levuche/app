@@ -58,6 +58,7 @@ import { priceWords } from '@/lib/selling/price-terms';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import type { LiveItem } from '@/lib/selling/gates';
 import { PictureUploads } from '@/components/settings-fields';
+import { control } from '@/components/settings/parts';
 import { SwatchThemeProvider } from '@/components/settings/swatch-theme';
 import { Sheet } from '@/components/sheet';
 import {
@@ -144,7 +145,7 @@ import {
   sellingGates,
   type SellingContext,
 } from '@/lib/selling/gates';
-import { stateNote } from '@/lib/page-states';
+import { showsInView, stateNote, stateViews } from '@/lib/page-states';
 import { saleNote } from '@/lib/selling/sale-note';
 import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
@@ -502,6 +503,12 @@ export function PageEditor({
   const [save, setSave] = useState<SaveState>({ kind: 'saved' });
   /** On a phone, which half shows: the sections or the preview. */
   const [view, setView] = useState<'edit' | 'preview'>('edit');
+  /**
+   * Which page state the preview shows the page in (C14): every section, as
+   * the editor always has, or the page as a visitor with some states on
+   * sees it. Kept only while the editor is open.
+   */
+  const [stateView, setStateView] = useState('all');
   // From 1024 px the sections and the preview show side by side, so the
   // phone's Preview tab and its view don't apply.
   const wide = useWideEditor();
@@ -1497,8 +1504,15 @@ export function PageEditor({
     const place = next.find((item) => item.i === id);
     if (place) setPlaceSaid(placeWords(name, place));
   };
-  const preview = drawn.map((shown) => {
+  // The page state the preview shows (C14). Arranging places every section,
+  // so it shows them all whatever is picked.
+  const views = stateViews(blocks);
+  const viewing = arrangingHere
+    ? null
+    : (views.find((one) => one.value === stateView) ?? null);
+  const preview = drawn.flatMap((shown) => {
     const i = blocks.findIndex((b) => b.id === shown.id);
+    if (!showsInView(blocks[i]?.props, viewing)) return [];
     const block = blocks[i];
     const name = blockPanel(block.type)?.label ?? block.type;
     const limits = limitsFor(shown.kind, gridScreen, shown.size, gridRows);
@@ -1561,34 +1575,36 @@ export function PageEditor({
             },
           }
         : {};
-    return {
-      ...shown,
-      children: (
-        <BlockFrame
-          id={block.id}
-          label={name}
-          selected={block.id === selected}
-          first={i === 0}
-          last={i === blocks.length - 1}
-          onSelect={setSelected}
-          labels={FRAME_LABELS}
-          {...(readOnly
-            ? {}
-            : {
-                onMove: (by: -1 | 1) => move(block.id, by),
-                onDrop: (from: string, where: BlockDropPlace) =>
-                  drop(from, block.id, where),
-                onDuplicate: () => duplicate(block),
-                onSettings: () => showSettings(block.id),
-                onDelete: () => void removeSection(block.id),
-                onAdd: () => openAdd(block.id),
-                ...arrange,
-              })}
-        >
-          {shown.children}
-        </BlockFrame>
-      ),
-    };
+    return [
+      {
+        ...shown,
+        children: (
+          <BlockFrame
+            id={block.id}
+            label={name}
+            selected={block.id === selected}
+            first={i === 0}
+            last={i === blocks.length - 1}
+            onSelect={setSelected}
+            labels={FRAME_LABELS}
+            {...(readOnly
+              ? {}
+              : {
+                  onMove: (by: -1 | 1) => move(block.id, by),
+                  onDrop: (from: string, where: BlockDropPlace) =>
+                    drop(from, block.id, where),
+                  onDuplicate: () => duplicate(block),
+                  onSettings: () => showSettings(block.id),
+                  onDelete: () => void removeSection(block.id),
+                  onAdd: () => openAdd(block.id),
+                  ...arrange,
+                })}
+          >
+            {shown.children}
+          </BlockFrame>
+        ),
+      },
+    ];
   });
 
   // What the Publish sheet lists before it lets the page go out, read from
@@ -2151,6 +2167,29 @@ export function PageEditor({
               >
                 {arranging ? 'Done arranging' : 'Arrange'}
               </button>
+            ) : null}
+            {views.length > 0 && !arrangingHere ? (
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="editor-preview-state"
+                  className="font-semibold whitespace-nowrap"
+                >
+                  Show as
+                </label>
+                <select
+                  id="editor-preview-state"
+                  data-preview-state
+                  className={control}
+                  value={viewing?.value ?? 'all'}
+                  onChange={(event) => setStateView(event.target.value)}
+                >
+                  {views.map((one) => (
+                    <option key={one.value} value={one.value}>
+                      {one.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             ) : null}
             <div
               role="group"

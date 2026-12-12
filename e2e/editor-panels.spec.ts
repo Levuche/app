@@ -797,3 +797,36 @@ test('a collection takes the same layouts, with a count per screen (#650)', asyn
     path: testInfo.outputPath(`collection-${testInfo.project.name}.png`),
   });
 });
+
+test('the preview shows the page in each state a section waits for (C14)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'States');
+  await page.goto(`/sites/${id}/edit`);
+  const show = page.locator('[data-preview-state]');
+  // No section waits for a state, so there's nothing to switch.
+  await expect(show).toHaveCount(0);
+
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  await profile.getByRole('tab', { name: 'More' }).click();
+  await profile
+    .getByText('Show after a visitor action', { exact: true })
+    .click();
+  await profile
+    .getByRole('group', { name: 'Show after a visitor action' })
+    .getByLabel(/^State/)
+    .fill('answered');
+  await saved(page);
+
+  await seePreview(page);
+  const drawn = page.locator(
+    '[data-preview-screen] [data-block="creator-header"]'
+  );
+  await expect(show).toHaveValue('all');
+  await expect(drawn).toHaveCount(1);
+  await show.selectOption({ label: 'A new visitor' });
+  await expect(drawn).toHaveCount(0);
+  await show.selectOption({ label: 'Once “answered” is on' });
+  await expect(drawn).toHaveCount(1);
+  await expectNoA11yViolations(page);
+});
