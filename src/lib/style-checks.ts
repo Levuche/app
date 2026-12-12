@@ -8,25 +8,61 @@
  * prices) is one more entry in STYLE_CHECKS.
  */
 import {
+  blockPaint,
   buttonStyleIssue,
   priceStyleIssue,
   SCHEME_COLORS,
+  schemeTheme,
   surfaceIssue,
+  textStyleIssue,
   type SiteColors,
+  type SiteTheme,
 } from '@levuche/ui';
 import {
   designColors,
   designScheme,
+  designTheme,
   type DesignVersion,
   type PageDesign,
 } from './design.ts';
+
+/**
+ * Where a group is checked: the page's theme in the version being checked,
+ * and the section's own settings, for a check that reads the card the group
+ * sits on (its tone, colours and card style).
+ */
+type StyleContext = { theme: SiteTheme; section: Record<string, unknown> };
 
 /** One style group's check: what's wrong on these colours, or null. */
 type StyleCheck = {
   /** The group's setting name, at the top of a section or in its list items. */
   name: string;
-  check: (value: unknown, colors: SiteColors) => string | null;
+  check: (
+    value: unknown,
+    colors: SiteColors,
+    context: StyleContext
+  ) => string | null;
 };
+
+/**
+ * A text style's words on the card the section is drawn as (#748): each
+ * fill of it (both ends of a gradient), with the card's own words colour
+ * where the style sets only a strength. The first problem found, else null.
+ */
+const textOnCard =
+  (words: 'text' | 'text2') =>
+  (value: unknown, _colors: SiteColors, { theme, section }: StyleContext) => {
+    const paint = blockPaint(theme, {
+      tone: section.tone as never,
+      colors: section.colors as never,
+      surface: section.surface as never,
+    });
+    for (const fill of paint.fills) {
+      const issue = textStyleIssue(value, { fill, ink: paint[words] });
+      if (issue) return issue.message;
+    }
+    return null;
+  };
 
 export const STYLE_CHECKS: readonly StyleCheck[] = [
   {
@@ -50,6 +86,9 @@ export const STYLE_CHECKS: readonly StyleCheck[] = [
     name: 'priceStyle',
     check: (value) => priceStyleIssue(value),
   },
+  // A card's title and detail line in their own colour or strength (#748).
+  { name: 'titleStyle', check: textOnCard('text') },
+  { name: 'detailStyle', check: textOnCard('text2') },
 ];
 
 /** What a check found, by the setting's path ("buttonStyle", "links.0.buttonStyle"). */
@@ -90,6 +129,7 @@ export function styleWarnings(
 ): StyleWarning[] {
   if (!isRecord(props)) return [];
   const shown = versions(design);
+  const theme = designTheme(design);
   const places: [string, unknown][] = [];
   for (const [key, value] of Object.entries(props)) {
     places.push([key, value]);
@@ -109,10 +149,11 @@ export function styleWarnings(
       .map((version) => ({
         version,
         // A colour the page doesn't set is its scheme's own, as drawn.
-        message: check.check(value, {
-          ...SCHEME_COLORS[version],
-          ...designColors(design, version),
-        }),
+        message: check.check(
+          value,
+          { ...SCHEME_COLORS[version], ...designColors(design, version) },
+          { theme: schemeTheme(theme, version), section: props }
+        ),
       }))
       .filter((one) => one.message);
     if (!found.length) continue;

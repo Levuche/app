@@ -134,3 +134,47 @@ test('a price pill whose words are too faint on its fill is a warning (#760)', (
   );
   assert.deepEqual(styleWarnings({ priceStyle: { shape: 'line' } }, LIGHT), []);
 });
+
+test('a card title or detail line too faint on its card is a warning (#748)', () => {
+  // White words on a plain light card.
+  const [warning] = styleWarnings({ titleStyle: { color: '#ffffff' } }, LIGHT);
+  assert.equal(warning?.setting, 'titleStyle');
+  assert.match(warning.message, /4\.5:1/);
+  assert.equal(hasStyleChecks({ titleStyle: { color: '#fff' } }), true);
+  // White on the page's accent in dark: the usual case.
+  assert.equal(
+    styleWarnings(
+      { tone: 'accent', titleStyle: { color: '#ffffff' } },
+      { scheme: 'dark' }
+    )[0]?.setting,
+    'titleStyle'
+  );
+  // A detail line with only a strength keeps the card's softer words.
+  assert.equal(
+    styleWarnings({ detailStyle: { opacity: 30 } }, LIGHT)[0]?.setting,
+    'detailStyle'
+  );
+  // Large words only need 3:1; a section's own card style is the fill.
+  assert.match(
+    styleWarnings(
+      {
+        surface: { fill: 'solid', color: '#ff9900', exact: true },
+        titleStyle: { color: '#ffffff', size: 28, weight: 700 },
+      },
+      LIGHT
+    )[0]?.message ?? '',
+    /3:1/
+  );
+  // Readable words, or a style with no colour or strength, say nothing.
+  assert.deepEqual(
+    styleWarnings({ titleStyle: { color: '#111111' } }, LIGHT),
+    []
+  );
+  assert.deepEqual(styleWarnings({ titleStyle: { size: 30 } }, LIGHT), []);
+  // A page that follows the device is checked both ways.
+  assert.match(
+    styleWarnings({ titleStyle: { color: '#111111' } }, { scheme: 'auto' })[0]
+      ?.message ?? '',
+    /in dark/
+  );
+});

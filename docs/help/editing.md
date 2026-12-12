@@ -205,6 +205,22 @@ A link that opens over the page, under **Open over the page**, can also set
 its **Heading weight**, show a **Grab handle at the top** and draw a **Line
 under the heading**.
 
+## Give a card's title and detail line their own style
+
+An **Action card**, **Featured link** and **Link card** have a **Title
+style** and a **Detail style** group under **Style**, and a **Collection**
+has **Each item's title style** and **Each item's detail style**. Each sets
+the words' own font, size, weight, letter spacing, colour and strength.
+Leave a setting blank to keep the card's.
+
+If the colour or strength you pick leaves the words too close to the card to
+read, the editor says so under the group and gives the contrast it found.
+Words need 4.5 to 1. Large words, 24 px or bold at 19 px, can stay at 3 to
+1, and the editor only warns about those. It checks the card as it is drawn,
+with its tone and card style, and on a page that follows the visitor's light
+or dark setting it checks both. It still saves, so you can pick the next
+colour first.
+
 ## Move and resize a section on the page
 
 With **Profile beside the rest**, you arrange the page on the preview

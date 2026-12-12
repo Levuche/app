@@ -1631,7 +1631,10 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   contrast checks (#753) are one list, `STYLE_CHECKS` in
   `src/lib/style-checks.ts`: each names the group (`buttonStyle`; `surface`,
   #754, ui's `surfaceIssue` for a card in exact colours; `priceStyle`, #760,
-  ui's `priceStyleIssue` for a pill with both colours; …) and
+  ui's `priceStyleIssue` for a pill with both colours; `titleStyle` and
+  `detailStyle`, #748, ui's `textStyleIssue` on each fill of ui's
+  `blockPaint` for the section's tone, colours and card style, so a check
+  gets `{ theme, section }` as its third argument; …) and
   reads it on the page's colours (`SCHEME_COLORS` under the design's own,
   light and dark for an `auto` page). `styleWarnings(props, design)` finds
   them at the top of a section and in its list items, by path; the page
