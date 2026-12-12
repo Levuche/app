@@ -146,6 +146,7 @@ const LOOK_KEYS = [
   'align',
   'shadow',
   'motion',
+  'itemEntrance',
   'effect',
   'colors',
   'font',
