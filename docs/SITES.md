@@ -33,6 +33,12 @@ one database batch. If the handle is taken, the
 workspace is deleted again, so a workspace never stands without its site.
 Buildbase's own refusals become plain messages: a name the creator already
 uses (409), or as many sites as the account allows (402, 403).
+Both 402 and 403 show the same message, so `logWorkspaceRefusal`
+(`src/lib/workspace-refusal.ts`) logs which it was: 402 `PLAN_LIMIT_REACHED`
+is a plan ceiling (the plan new workspaces start on, or the org's own
+Buildbase plan), 403 means creation is off for the org. Raising Max
+workspaces or Max workspaces per user doesn't lift a plan ceiling. The app
+has no page cap of its own.
 
 ### Claiming a handle
 

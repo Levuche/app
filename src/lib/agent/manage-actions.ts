@@ -20,6 +20,7 @@ import { appUrl } from '../site.ts';
 import { starterBlocks } from '../starter.ts';
 import { actorSite, flag, type HeldAction, heldTool } from './held.ts';
 import { siteIdInput } from './tools.ts';
+import { logWorkspaceRefusal } from '../workspace-refusal.ts';
 
 const NAME_LENGTH = 60;
 
@@ -71,11 +72,13 @@ function workspaceRefusal(error: unknown): McpToolError | null {
         : 'The creator already has a page with that name. Pick another.',
       { code: code === 'BUSY' ? 'not_now' : 'conflict' }
     );
-  if (status === 402 || status === 403)
+  if (status === 402 || status === 403) {
+    logWorkspaceRefusal('agent', error);
     return new McpToolError(
       'The creator has made as many pages as their account allows.',
       { code: 'forbidden' }
     );
+  }
   return null;
 }
 

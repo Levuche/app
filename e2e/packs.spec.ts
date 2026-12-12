@@ -268,7 +268,10 @@ test('an agent can only ask; the creator confirms and pays', async ({
     'request_id',
     'status',
     'summary',
+    'waiting_on',
   ]);
+  // Buying a pack waits on the agent's own creator (#786).
+  expect(asked.waiting_on).toBe('you');
 
   // The creator confirms in Levuche and pays on the checkout page.
   await page.goto(String(asked.confirm_url));

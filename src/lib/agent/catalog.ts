@@ -17,6 +17,7 @@ import { listTeam, teamTools } from './team-actions.ts';
 import { buyPackTool, buyTool } from './buy-action.ts';
 import { uploadPicture } from './picture-tool.ts';
 import { policyTools } from './policy-tools.ts';
+import { productTools } from './product-tools.ts';
 import { agentPrompts } from './prompts.ts';
 import { publishSite } from './publish-tool.ts';
 import { searchFetchTools } from './search-tools.ts';
@@ -52,6 +53,7 @@ export const agentTools = [
   ...designTools,
   ...policyTools,
   ...sellingTools,
+  ...productTools,
   ...siteTools,
   ...statsTools,
   uploadPicture,
@@ -126,6 +128,12 @@ const GROUP_OF: Record<string, Group> = {
   upload_picture: 'media',
   read_link_card: 'media',
   get_selling_status: 'selling',
+  list_products: 'selling',
+  get_product: 'selling',
+  save_product: 'selling',
+  upload_product_file: 'selling',
+  prepare_release: 'selling',
+  pick_product: 'selling',
   publish_draft: 'live',
   rollback_version: 'live',
   set_offline: 'live',

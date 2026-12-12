@@ -50,7 +50,9 @@ it also rebuilds `billing_events` to allow the outcome `domain-lapsed`),
 `0013_agent_changes.sql` for what AI agents changed in a draft, for the
 Publish screen (`0015_agent_page_changes.sql` adds design, layout,
 sharing and policy link changes), `0016_agent_requests.sql` for what agents asked
-to do beyond the draft and each creator's Ask or Allow choice per group, `0014_agent_uploads.sql` for the pictures agents
+to do beyond the draft and each creator's Ask or Allow choice per group
+(`0043_agent_request_routing.sql` adds who each request waits on, the
+`selling` group, the agent's name and who decided, #786), `0014_agent_uploads.sql` for the pictures agents
 copied in, by their request key ([AGENTS.md](AGENTS.md)), and
 `0017_selling.sql` for selling's records and switches (#186),
 `0018_terms_fee_versions.sql` for the fee kept with a Seller terms consent
@@ -108,10 +110,10 @@ one-claimer-at-a-time hold on a showcase:
 | `agent_changes`      | a section an AI agent added, changed or removed, a page it reordered or laid out, the design, sharing or policy links (0015)                                                                          |
 | `draft_saves`        | site and part of its draft (a section, the design, the footer, a short link…): who last saved it, by hand or through an AI agent, and when                                                            |
 | `agent_uploads`      | site and request key: the picture an agent's upload_picture kept                                                                                                                                      |
-| `agent_requests`     | creator, agent and request key: something an agent asked to do beyond the draft, its summary, status and outcome (30 days)                                                                            |
+| `agent_requests`     | creator, agent and request key: something an agent asked to do beyond the draft, its summary, status and outcome, who it waits on and who decided (0043) (30 days)                                    |
 | `agent_settings`     | creator and group (live, manage, delete, team): "ask" or "allow"; no row means ask, buying always asks                                                                                                |
-| `consents`           | agreement a creator accepted for a page (the Seller terms): version, hash of the text shown, the fee rule shown and its hash, when, country; insert-only                                              |
-| `sale_confirmations` | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type), fee rule hash; insert-only                                                                             |
+| `consents`           | agreement a creator accepted for a page (the Seller terms): version, hash of the text shown, the fee rule shown and its hash, when, country, the agent's request it came from (0043); insert-only     |
+| `sale_confirmations` | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type), fee rule hash, the agent's request it came from (0043); insert-only                                    |
 | `version_sales`      | pin: which Put on sale presses a page version carries                                                                                                                                                 |
 | `buyer_consents`     | buyer's consent on /buy (the digital-content waiver): order, section, wording version; once per order; no buyer details                                                                               |
 | `ops_flags`          | the team's switch for every page at once: today only `selling`, the kill switch (off until turned on)                                                                                                 |
@@ -166,7 +168,9 @@ or removes a row. Purging a deleted site keeps them (only its
 `version_sales` pins go with its versions). No row holds an IP address or a
 buyer's email, name or address. Agents never write them: `consents.via` can
 only be `dashboard`, and a write with an agent actor is refused with 403
-(`AgentRefused`). Whether a press or an acceptance still holds is worked
+(`AgentRefused`). When the person confirmed an agent's request in the app,
+the row keeps that request's `request_id` and the agent's `agent_name`
+(#786); the person is still the one who agreed. Whether a press or an acceptance still holds is worked
 out each time (`src/lib/selling/current.ts`), never stored. Publishing a
 page that puts things on sale pins the Put on sale presses it went live
 with in `version_sales` (#192); a policy republish carries the live

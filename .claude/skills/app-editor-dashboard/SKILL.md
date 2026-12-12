@@ -34,6 +34,19 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | `/draft/[token]`, `/preview`                |                                                                    | private draft, sample page                                            |
 | `/help`, `/help/[guide]`                    | `help/{layout,page}.tsx`, `help/[guide]/…`                         | public help guides from `docs/help/`, with search                     |
 
+## "As many pages as your account allows" (Make a page)
+
+The app has no page cap of its own. `/new`, claim, staff showcases and the
+agents' `create_site` all call Buildbase's `workspace.create`, and a 402 or
+403 from it shows that one message. 402 `PLAN_LIMIT_REACHED` is a plan
+ceiling (the plan new workspaces start on, or the org's own Buildbase
+plan); 403 means creation is off for the org. Raising Max workspaces or Max
+workspaces per user in the console doesn't lift a plan ceiling. Each of the
+four logs which it was with `logWorkspaceRefusal`
+(`src/lib/workspace-refusal.ts`): read the Worker's logs for "Buildbase
+refused to make a workspace". Agent files import it with a relative path
+(`../workspace-refusal.ts`), because `node --test` can't resolve `@/lib`.
+
 ## Starting from an example (#171) and applying one (#580)
 
 **Owner's decision (#580): an example is applied whole, and the creator is

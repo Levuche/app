@@ -479,6 +479,9 @@ export const CREATOR_SELLING_WORDS = {
     /** Why a selling section has no card to confirm yet. */
     missing: {
       noProduct: 'Pick a product to put this section on sale.',
+      /** A draft product an assistant picked (#787). */
+      productDraft:
+        'This product is still a draft, so it isn’t on sale. Publish it in Products in Settings, then put it on sale here.',
       productGone:
         'That product isn’t published any more, or has no price. Pick another.',
       cantCheck: 'Can’t check your product right now.',

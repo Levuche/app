@@ -7,16 +7,22 @@
 // runs without the app's packages.
 import type { Fresh } from './confirm.ts';
 import type { AgentRequest, agentRequests } from './requests.ts';
+import { mayApprove, maySee, type Seat } from './routing.ts';
 
 type Store = Pick<
   ReturnType<typeof agentRequests>,
-  'get' | 'claim' | 'finish' | 'cancelAgent'
+  'find' | 'claim' | 'finish' | 'cancelAgent'
 >;
 
 export interface ConfirmDeps {
   store: Store;
-  /** Whether the agent was disconnected since it asked (seconds). */
-  revoked(clientId: string, askedAt: number): Promise<boolean>;
+  /**
+   * The confirming person's place on the request's page (#786), or null
+   * when they aren't on its team or it has no page.
+   */
+  seat(request: AgentRequest): Promise<Seat | null>;
+  /** Whether the agent was disconnected since its creator's ask (seconds). */
+  revoked(userId: string, clientId: string, askedAt: number): Promise<boolean>;
   /** The request prepared again as the creator, as the page showed it. */
   fresh(request: AgentRequest): Promise<Fresh>;
   /**
@@ -44,7 +50,9 @@ export interface ConfirmDeps {
  *   another press); this press did nothing.
  * - `error`: Levuche couldn't check it just now; nothing ran and it's still
  *   waiting, so the creator can press Confirm again.
- * - `missing`: no such request for this creator.
+ * - `not-yours`: they may see it, but it waits on someone else (the owner,
+ *   or an owner or admin); nothing ran and it's still waiting.
+ * - `missing`: no such request this person may see.
  */
 export type ConfirmResult =
   | { kind: 'done'; checkout: string | null }
@@ -56,10 +64,14 @@ export type ConfirmResult =
         | 'cancelled'
         | 'decided'
         | 'error'
+        | 'not-yours'
         | 'missing';
     };
 
-/** Runs a waiting request once, on its creator's Confirm. */
+/**
+ * Runs a waiting request once, on the Confirm of the creator whose agent
+ * asked or, when it waits on the owner or an admin, of that person.
+ */
 export async function confirmRequest(
   deps: ConfirmDeps,
   { id, userId, seen }: { id: string; userId: string; seen: string }
@@ -105,13 +117,24 @@ async function claim(
   { id, userId, seen }: { id: string; userId: string; seen: string }
 ): Promise<Claimed | ConfirmResult> {
   const { store } = deps;
-  const request = await store.get(id, userId);
+  const request = await store.find(id);
   if (!request) return { kind: 'missing' };
+  // Routed to the page's owner or admins (routing.ts): the creator who
+  // asked sees it but can't confirm it; anyone else doesn't learn it exists.
+  const viewer = {
+    userId,
+    seat:
+      request.userId === userId && request.waitingOn === 'you'
+        ? null
+        : await deps.seat(request),
+  };
+  if (!maySee(request, viewer)) return { kind: 'missing' };
   if (request.status !== 'pending') return { kind: 'decided' };
+  if (!mayApprove(request, viewer)) return { kind: 'not-yours' };
   // An agent disconnected since it asked can't have its requests run.
   const asked = Math.floor(Date.parse(request.createdAt) / 1000);
-  if (await deps.revoked(request.clientId, asked)) {
-    await store.cancelAgent(userId, request.clientId);
+  if (await deps.revoked(request.userId, request.clientId, asked)) {
+    await store.cancelAgent(request.userId, request.clientId);
     return { kind: 'cancelled' };
   }
   const fresh = await deps.fresh(request);

@@ -20,6 +20,8 @@ import { sellingVisible } from '@/lib/selling/switches';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { site as levuche } from '@/lib/site';
 import { addOnFor, getSite } from '@/lib/sites';
+import { WaitingRequests } from '@/components/waiting-requests';
+import { waitingRequests } from '@/lib/waiting-requests';
 import { buyAddOn } from '../buy-actions';
 import { agreeOnStart } from './actions';
 import { DownloadFiles } from './download-files';
@@ -162,8 +164,17 @@ export default async function StartSellingPage({
 }: Props) {
   const { workspaceId } = await params;
   const access = await getSite(workspaceId);
-  const { site, allows, ownerName, paid } = access;
+  const { site, allows, ownerName, paid, isOwner } = access;
   const paths = sellingPaths(workspaceId);
+  // Selling requests from agents (#786), first as the next step: Seller
+  // terms and payments wait on the owner, what's on sale on an owner or
+  // admin. A teammate whose agent asked sees who it waits on.
+  const selling = async () =>
+    (
+      await waitingRequests([
+        { workspaceId, seat: { isOwner, canSell: allows('sell') } },
+      ])
+    ).filter((item) => item.group === 'selling');
 
   if (!sellingVisible(site, process.env))
     return (
@@ -182,6 +193,11 @@ export default async function StartSellingPage({
           </p>
           <p className="text-lv-text-2 m-0">{WORDS.noBillingRights.body}</p>
         </div>
+        <WaitingRequests
+          id="selling-requests"
+          title="What your AI agent asked"
+          items={await selling()}
+        />
       </Frame>
     );
 
@@ -212,6 +228,7 @@ export default async function StartSellingPage({
         )
       : null;
   const terms = start.terms?.state === 'ready' ? start.terms : null;
+  const asks = await selling();
 
   return (
     <Frame>
@@ -225,6 +242,14 @@ export default async function StartSellingPage({
           {WORDS.outcome[said]}
         </p>
       ) : null}
+
+      <div className="max-w-2xl empty:hidden">
+        <WaitingRequests
+          id="selling-requests"
+          title="Next: an AI agent asks"
+          items={asks}
+        />
+      </div>
 
       {start.current === null ? (
         <div

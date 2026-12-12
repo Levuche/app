@@ -4,8 +4,10 @@ import { notFound } from 'next/navigation';
 import { agentRequests, GROUP_TEXT, STATUS_TEXT } from '@/lib/agent/requests';
 import { requireUser } from '@/lib/buildbase';
 import { agentsOn } from '@/lib/buildbase-config';
+import { WaitingRequests } from '@/components/waiting-requests';
 import { policyDay } from '@/lib/policies';
-import { database } from '@/lib/sites';
+import { database, listSites } from '@/lib/sites';
+import { waitingRequests } from '@/lib/waiting-requests';
 import { AgentSettings } from './agent-settings';
 import { ConnectedAgentsButton } from './connected-agents-button';
 
@@ -22,10 +24,21 @@ export default async function AgentsPage() {
   if (!agentsOn) notFound();
   const user = await requireUser();
   const store = agentRequests(await database());
-  const [settings, recent] = await Promise.all([
+  const [settings, recent, sites] = await Promise.all([
     store.settings(user.id),
     store.recent(user.id, 30),
+    listSites(),
   ]);
+  // What waits on them across their pages, including what teammates'
+  // agents asked that only an owner or admin may confirm (#786).
+  const waiting = (
+    await waitingRequests(
+      sites.map((site) => ({
+        workspaceId: site.workspaceId,
+        seat: { isOwner: site.isOwner, canSell: site.canSell },
+      }))
+    )
+  ).filter((item) => item.canConfirm);
 
   return (
     <main className="font-app max-w-form mx-auto flex w-full flex-1 flex-col gap-8 p-4 md:p-6">
@@ -40,6 +53,12 @@ export default async function AgentsPage() {
         </p>
         <ConnectedAgentsButton />
       </div>
+
+      <WaitingRequests
+        id="agents-waiting"
+        title="Waiting for you"
+        items={waiting}
+      />
 
       <section aria-labelledby="agents-may" className="flex flex-col gap-3">
         <h2 id="agents-may" className="text-app-heading m-0 font-semibold">
@@ -59,6 +78,10 @@ export default async function AgentsPage() {
             team: settings.team,
           }}
         />
+        <p data-agent-selling-always className="text-lv-text-2 m-0">
+          {GROUP_TEXT.selling.name}: an agent always asks first.{' '}
+          {GROUP_TEXT.selling.covers}
+        </p>
       </section>
 
       <section aria-labelledby="agents-recent" className="flex flex-col gap-3">

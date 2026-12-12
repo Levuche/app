@@ -12,6 +12,7 @@ import {
   isRequestId,
   STATUS_TEXT,
 } from '@/lib/agent/requests';
+import { mayApprove, maySee, waitingWords } from '@/lib/agent/routing';
 import { bb, requireUser } from '@/lib/buildbase';
 import { agentsOn } from '@/lib/buildbase-config';
 import { buttonClasses } from '@/lib/button';
@@ -20,6 +21,7 @@ import { policyDay } from '@/lib/policies';
 import { agentChangeLines } from '@/lib/publish';
 import { database, fileBucket } from '@/lib/sites';
 import { isPack, PACK_NAMES } from '@/lib/packs';
+import { seatOn } from '@/lib/waiting-requests';
 import { confirmAgentRequest, declineAgentRequest } from './actions';
 
 export const metadata: Metadata = { title: 'An AI agent asks' };
@@ -84,6 +86,20 @@ function outcomeWords(request: AgentRequest) {
   return 'Done.';
 }
 
+/** The name of the teammate whose agent asked, for the people it waits on. */
+async function requesterName(request: AgentRequest) {
+  if (!request.workspaceId) return null;
+  try {
+    const workspace = await bb.workspace.get(request.workspaceId);
+    const member = (workspace.users ?? []).find(
+      (one) => ((one as { id?: string }).id ?? one._id) === request.userId
+    );
+    return member?.name || null;
+  } catch {
+    return null;
+  }
+}
+
 /** For a publish, what agents changed since the live version. */
 async function publishLines(actor: Actor, request: AgentRequest) {
   if (request.tool !== 'publish_draft' || !request.workspaceId) return null;
@@ -102,8 +118,11 @@ async function publishLines(actor: Actor, request: AgentRequest) {
 
 /**
  * One thing an AI agent asked to do beyond the draft (docs/AGENTS.md, "Ask
- * or Allow"), for its creator to look over and confirm or decline. Opening
- * it never does anything. Only the creator whose agent asked can see it.
+ * or Allow"), for whoever it waits on to look over and confirm or decline:
+ * the creator whose agent asked, or, for a step only the page's owner or an
+ * owner or admin may take (#786), that person. Opening it never does
+ * anything. Only the creator whose agent asked and the people it waits on
+ * can see it; the creator sees who it waits on, without Confirm.
  */
 export default async function AgentRequestPage({
   params,
@@ -114,12 +133,25 @@ export default async function AgentRequestPage({
   if (!isRequestId(id)) notFound();
   const user = await requireUser();
   const db = await database();
-  const request = await agentRequests(db).get(id, user.id);
+  const request = await agentRequests(db).find(id);
   if (!request) notFound();
+  const mine = request.userId === user.id;
+  const viewer = {
+    userId: user.id,
+    seat:
+      mine && request.waitingOn === 'you'
+        ? null
+        : await seatOn(request.workspaceId),
+  };
+  if (!maySee(request, viewer)) notFound();
   const { done } = await searchParams;
   const said = Array.isArray(done) ? done[0] : done;
 
   const waiting = request.status === 'pending';
+  const canConfirm = waiting && mayApprove(request, viewer);
+  const waitsWords = waitingWords(request, viewer);
+  const asker = mine ? null : await requesterName(request);
+  const agent = request.agentName ? `${request.agentName}, an AI agent` : null;
   const actor = dashboardActor(
     user,
     bb.workspace,
@@ -131,7 +163,9 @@ export default async function AgentRequestPage({
   );
   let fresh: Fresh | null = null;
   let lines: Awaited<ReturnType<typeof publishLines>> = null;
-  if (waiting) {
+  // Prepared again only for the person who may confirm it, as them: that's
+  // who it would run as.
+  if (canConfirm) {
     const env = { db, files: await fileBucket().catch(() => undefined) };
     [fresh, lines] = await Promise.all([
       freshRequest(request, actor, env),
@@ -147,8 +181,14 @@ export default async function AgentRequestPage({
           {waiting ? 'An AI agent asks' : 'What an AI agent asked'}
         </h1>
         <p className="text-lv-text-2 m-0">
-          An AI agent you connected asked for this on{' '}
-          {policyDay(request.createdAt)}. Only you can see it.
+          {mine
+            ? `${agent ?? 'An AI agent'} you connected asked for this on ${policyDay(request.createdAt)}. `
+            : `${agent ?? 'An AI agent'} that ${asker ?? 'someone on this page’s team'} connected asked for this on ${policyDay(request.createdAt)}. `}
+          {mine && request.waitingOn === 'you'
+            ? 'Only you can see it.'
+            : mine
+              ? 'Only you and the people who may decide can see it.'
+              : 'Only they and the people who may decide can see it.'}
         </p>
       </div>
 
@@ -159,7 +199,9 @@ export default async function AgentRequestPage({
             ? 'This can’t happen now, so nothing changed.'
             : said === 'error' && waiting
               ? 'Levuche couldn’t confirm this just now, so nothing happened and it’s still waiting for you. Try Confirm again in a moment.'
-              : ''}
+              : said === 'not-yours' && waiting
+                ? `${waitsWords} to decide, so nothing happened.`
+                : ''}
       </p>
 
       <section
@@ -173,6 +215,14 @@ export default async function AgentRequestPage({
         <p data-request-summary className="m-0 break-words">
           {waiting && fresh?.ok ? fresh.prepared.summary : request.summary}
         </p>
+        {waiting ? (
+          <p
+            data-request-waiting={request.waitingOn}
+            className="m-0 font-semibold"
+          >
+            {waitsWords}
+          </p>
+        ) : null}
         {!waiting ? (
           <p data-request-status className="m-0">
             <span className="font-semibold">
@@ -231,7 +281,7 @@ export default async function AgentRequestPage({
       {waiting ? (
         <form className="flex flex-wrap gap-3">
           <input type="hidden" name="id" value={request.id} />
-          {fresh?.ok ? (
+          {canConfirm && fresh?.ok ? (
             <>
               <input type="hidden" name="seen" value={fresh.seen} />
               <PressOnce
@@ -248,10 +298,12 @@ export default async function AgentRequestPage({
           ) : null}
           <PressOnce
             formAction={declineAgentRequest}
-            className={buttonClasses(fresh?.ok ? 'outline' : 'primary')}
-            busy="Declining…"
+            className={buttonClasses(
+              canConfirm && fresh?.ok ? 'outline' : 'primary'
+            )}
+            busy={canConfirm ? 'Declining…' : 'Withdrawing…'}
           >
-            Decline
+            {canConfirm ? 'Decline' : 'Withdraw the request'}
           </PressOnce>
         </form>
       ) : null}
