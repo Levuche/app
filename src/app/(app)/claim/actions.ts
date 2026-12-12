@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { checkoutRefusal, refusalTag, SITE_FEATURE } from '@/lib/billing';
 import { bb, requireUser } from '@/lib/buildbase';
+import { logWorkspaceRefusal } from '@/lib/workspace-refusal';
 import { CLAIM_COOKIE } from '@/lib/claim-cookie';
 import { claimPaid } from '@/lib/claims';
 import {
@@ -41,7 +42,10 @@ async function ownWorkspace(handle: string): Promise<string> {
       return (await bb.workspace.create({ name }))._id;
     } catch (error) {
       const { status, code } = error as { status?: number; code?: string };
-      if (status === 402 || status === 403) back('too-many');
+      if (status === 402 || status === 403) {
+        logWorkspaceRefusal('claim', error);
+        back('too-many');
+      }
       if (status === 409 && code === 'BUSY') back('busy');
       if (status !== 409) throw error;
     }

@@ -15,6 +15,7 @@ import {
 } from '@/lib/lead-pages';
 import { parseShowcaseKey, readShowcaseFor } from '@/lib/showcase';
 import { bb } from '@/lib/buildbase';
+import { logWorkspaceRefusal } from '@/lib/workspace-refusal';
 import {
   endShowcase,
   makeShowcase,
@@ -133,7 +134,8 @@ async function newPageFor(
   let workspaceId: string;
   try {
     workspaceId = (await bb.workspace.create({ name: handle }))._id;
-  } catch {
+  } catch (error) {
+    logWorkspaceRefusal('showcase', error);
     refuse('not-made');
   }
   const store = siteStore(await database(), { workspaceId });

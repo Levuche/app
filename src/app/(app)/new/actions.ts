@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { GRID_SCREENS } from '@levuche/ui';
 import { referralFrom } from '@/lib/affiliate-referral';
 import { bb, requireUser } from '@/lib/buildbase';
+import { logWorkspaceRefusal } from '@/lib/workspace-refusal';
 import { siteStore } from '@/lib/db';
 import { readDesign } from '@/lib/design';
 import {
@@ -69,6 +70,7 @@ export async function createSite(
     workspaceId = (await bb.workspace.create({ name }))._id;
   } catch (error) {
     const { status, code } = error as { status?: number; code?: string };
+    if (status === 402 || status === 403) logWorkspaceRefusal('new', error);
     if (status === 409)
       return {
         ...typed,
