@@ -55,7 +55,7 @@ export function ExampleThumb({
       aria-hidden
       inert
       data-example-thumb
-      className="border-lv-border relative shrink-0 overflow-hidden rounded-[18px] border-2 text-base"
+      className="border-lv-line relative shrink-0 overflow-hidden rounded-[18px] border text-base"
       style={{
         width: width + 4,
         height: height + 4,

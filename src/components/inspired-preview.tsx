@@ -35,7 +35,7 @@ export function InspiredPreview({
       aria-hidden
       inert
       data-inspired-preview
-      className="border-lv-border relative shrink-0 overflow-hidden rounded-[24px] border-2 text-base shadow-lg"
+      className="border-lv-line shadow-app-lg relative shrink-0 overflow-hidden rounded-[24px] border text-base"
       style={{
         width: width + 4,
         height: height + 4,

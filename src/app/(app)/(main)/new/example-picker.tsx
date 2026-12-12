@@ -9,7 +9,7 @@ import { ExampleThumb } from '@/components/example-thumb';
 const AT_A_TIME = 6;
 
 const pill =
-  'text-lv-text aria-pressed:border-lv-primary aria-pressed:bg-lv-surface-2 border-lv-border hover:border-lv-link text-small min-h-10 shrink-0 cursor-pointer rounded-full border-2 bg-transparent px-3.5 font-[inherit] font-semibold whitespace-nowrap transition-colors';
+  'text-lv-text aria-pressed:border-lv-primary aria-pressed:bg-lv-surface-2 border-lv-line hover:border-lv-link text-app-small min-h-10 shrink-0 cursor-pointer rounded-full border bg-transparent px-3.5 font-[inherit] font-semibold whitespace-nowrap transition-colors';
 
 /**
  * "Or start from an example" on a new page (#172), under the form, so a
@@ -35,7 +35,7 @@ export function ExamplePicker({ handle }: { handle?: string }) {
       className="flex flex-col gap-4"
     >
       <div className="flex flex-col gap-1">
-        <h2 id="start-from" className="text-lead m-0 font-bold">
+        <h2 id="start-from" className="text-app-heading m-0 font-semibold">
           Or start from an example
         </h2>
         <p className="text-lv-text-2 m-0">
@@ -77,7 +77,7 @@ export function ExamplePicker({ handle }: { handle?: string }) {
                 link, and the link covers the whole card. */}
             <Link
               href={hrefFor(`${example.category}/${example.slug}`)}
-              className="text-lv-text group-hover:text-lv-link text-small text-center font-semibold no-underline after:absolute after:inset-0"
+              className="text-lv-text group-hover:text-lv-link text-app-small text-center font-semibold no-underline after:absolute after:inset-0"
             >
               {example.name}
             </Link>
@@ -87,7 +87,7 @@ export function ExamplePicker({ handle }: { handle?: string }) {
       {shown < examples.length ? (
         <button
           type="button"
-          className="text-lv-link text-small min-h-10 cursor-pointer self-start border-0 bg-transparent p-0 font-[inherit] font-semibold underline-offset-4 hover:underline"
+          className="text-lv-link text-app-small min-h-10 cursor-pointer self-start border-0 bg-transparent p-0 font-[inherit] font-semibold underline-offset-4 hover:underline"
           onClick={() => setShown((count) => count + AT_A_TIME)}
         >
           Show {Math.min(AT_A_TIME, examples.length - shown)} more

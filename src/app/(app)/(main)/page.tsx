@@ -19,7 +19,7 @@ import { hasInvitationsWaiting, listSites } from '@/lib/sites';
 import { ownVisitHref } from '@/lib/visit-marks';
 
 const badge =
-  'inline-flex items-center rounded-full px-3 py-1 text-small font-bold';
+  'inline-flex items-center rounded-full px-3 py-1 text-app-small font-semibold';
 
 /**
  * Where signing in lands: someone claiming a showcase goes back to the
@@ -57,7 +57,7 @@ export default async function Home({
     const waiting = await hasInvitationsWaiting();
     if (!waiting && !joining) redirect('/new');
     return (
-      <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-5">
+      <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-5 p-4 md:p-6">
         <NoPagesYet waiting={waiting} />
       </main>
     );
@@ -66,9 +66,11 @@ export default async function Home({
     redirect(`/sites/${sites[0].workspaceId}`);
 
   return (
-    <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-5">
+    <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-5 p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-title m-0">Your pages</h1>
+        <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+          Your pages
+        </h1>
         <GuideLink guide="sites" />
       </div>
       <InvitationsWaiting />
@@ -84,10 +86,10 @@ export default async function Home({
             <li
               key={site.workspaceId}
               data-site-card={site.workspaceId}
-              className="bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3 border-2"
+              className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
             >
               <div className="flex flex-col gap-2">
-                <h2 className="text-lead m-0 font-semibold break-words">
+                <h2 className="text-app-heading m-0 font-semibold break-words">
                   <Link
                     href={home}
                     className="text-lv-text underline-offset-4 hover:underline"
@@ -125,12 +127,12 @@ export default async function Home({
                   )}
                 </p>
                 {site.isOwner ? null : (
-                  <p className="text-lv-text-2 text-small m-0">
+                  <p className="text-lv-text-2 text-app-small m-0">
                     Shared with you
                   </p>
                 )}
               </div>
-              <p className="text-small m-0 break-all">
+              <p className="text-app-small m-0 break-all">
                 {live ? (
                   <a
                     href={ownVisitHref(address)}
@@ -146,7 +148,7 @@ export default async function Home({
                   <span className="text-lv-text-2">{address}</span>
                 )}
               </p>
-              <p className="text-lv-text-2 text-small m-0">
+              <p className="text-lv-text-2 text-app-small m-0">
                 {deleted ? (
                   'Bring it back from its page before it goes for good.'
                 ) : site.liveVersion !== null && site.livePublishedAt ? (
