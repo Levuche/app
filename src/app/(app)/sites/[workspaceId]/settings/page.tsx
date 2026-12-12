@@ -352,41 +352,42 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   return (
     <>
       <TrackOutcome workspaceId={workspaceId} done={first(query.done)} />
-      <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
-        <ScreenHeader title="Settings" actions={<GuideLink guide="sites" />} />
-        <p role="status" className="m-0 font-semibold empty:hidden">
-          {said}
-        </p>
-        {!editable ? <ReadOnlyNotice ownerName={ownerName} /> : null}
-
-        <div className="flex items-start gap-8">
-          <nav
-            aria-label="Settings pages"
-            data-settings-menu
-            className="w-app-sidebar hidden shrink-0 flex-col gap-4 lg:flex"
-          >
-            {menu.map((group) => (
-              <div key={group.title} className="flex flex-col gap-0.5">
-                <p className="text-app-small text-lv-text-2 m-0 px-3 pb-1 font-medium">
-                  {group.title}
-                </p>
-                {group.rows.map((row) => (
-                  <Link
-                    key={row}
-                    href={`/sites/${workspaceId}/settings?open=${row}`}
-                    aria-current={current === row ? 'page' : undefined}
-                    className="rounded-app-md text-app-body text-lv-text-2 hover:bg-lv-surface-2 hover:text-lv-text aria-[current=page]:bg-lv-brand-soft aria-[current=page]:text-lv-on-brand-soft focus-visible:outline-lv-focus min-h-app-control flex items-center px-3 focus-visible:outline-2"
-                  >
-                    {TITLES[row]}
-                  </Link>
-                ))}
-              </div>
-            ))}
-          </nav>
-          <div
-            data-settings
-            className="flex max-w-180 min-w-0 flex-1 flex-col gap-6"
-          >
+      <main className="font-app flex w-full flex-1">
+        {/* The settings menu, docked beside the content from 1024 px
+              (#912), as the Settings board draws it. */}
+        <nav
+          aria-label="Settings pages"
+          data-settings-menu
+          className="w-app-sidebar bg-lv-surface border-lv-line hidden shrink-0 flex-col gap-4 self-stretch border-r px-2 py-4 lg:flex"
+        >
+          {menu.map((group) => (
+            <div key={group.title} className="flex flex-col gap-0.5">
+              <p className="text-app-small text-lv-text-2 m-0 px-3 pb-1 font-medium">
+                {group.title}
+              </p>
+              {group.rows.map((row) => (
+                <Link
+                  key={row}
+                  href={`/sites/${workspaceId}/settings?open=${row}`}
+                  aria-current={current === row ? 'page' : undefined}
+                  className="rounded-app-md text-app-body text-lv-text-2 hover:bg-lv-surface-2 hover:text-lv-text aria-[current=page]:bg-lv-brand-soft aria-[current=page]:text-lv-on-brand-soft focus-visible:outline-lv-focus min-h-app-control flex items-center px-3 py-1 focus-visible:outline-2"
+                >
+                  {TITLES[row]}
+                </Link>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6">
+          <ScreenHeader
+            title="Settings"
+            actions={<GuideLink guide="sites" />}
+          />
+          <p role="status" className="m-0 font-semibold empty:hidden">
+            {said}
+          </p>
+          {!editable ? <ReadOnlyNotice ownerName={ownerName} /> : null}
+          <div data-settings className="flex max-w-180 min-w-0 flex-col gap-6">
             <Group title={GROUPS[0].title}>
               <SettingRow
                 id="name"
