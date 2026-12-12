@@ -134,6 +134,12 @@ never reads the dashboard's cookie.
 | `set_policy_link`         | `sites:edit`    | Links (or unlinks) the creator's own policy page elsewhere                                                                                                                                                                                                                                                                                                               |
 | `set_footer`              | `sites:edit`    | The site's own footer: small links, copyright line ({year} for this year), credits, layout; null clears one                                                                                                                                                                                                                                                              |
 | `get_selling_status`      | `sites:read`    | Where selling stands: seller, Seller terms, sections on sale, the draft's selling sections, the fee's parts (never a number)                                                                                                                                                                                                                                             |
+| `list_products`           | `sites:read`    | The page's download products, drafts included: id, title, slug, status, price in cents, whether it has files. Owner and admins                                                                                                                                                                                                                                           |
+| `get_product`             | `sites:read`    | One download product: its words, status, price and file releases. Owner and admins                                                                                                                                                                                                                                                                                       |
+| `save_product`            | `sites:edit`    | Makes a draft download (title, slug, summary, description, fixed or buyer-chosen price) or changes one still in draft. Never publishes                                                                                                                                                                                                                                   |
+| `upload_product_file`     | `sites:edit`    | One file for a download, from a public https url (25 MB) or base64 (2 MB), into the workspace's files; bigger ones the creator uploads in Levuche                                                                                                                                                                                                                        |
+| `prepare_release`         | `sites:edit`    | A draft release of a product's files, with a version and notes; adds the files benefit to a draft product first. Never publishes                                                                                                                                                                                                                                         |
+| `pick_product`            | `sites:edit`    | The product a draft selling section shows (`sell`), or none; the product's own price, never typed. Not on sale                                                                                                                                                                                                                                                           |
 | `list_versions`           | `sites:read`    | The published versions, newest first, and which one is live                                                                                                                                                                                                                                                                                                              |
 | `list_short_links`        | `sites:read`    | Short links: address, where each goes, tags and clicks                                                                                                                                                                                                                                                                                                                   |
 | `list_form_answers`       | `sites:read`    | Answers visitors sent through the page's forms, newest first: page, section, each question and answer                                                                                                                                                                                                                                                                    |
@@ -385,8 +391,11 @@ app serves nothing else under `/.well-known`), then `mcp-publisher login` and
 ### Selling: agents draft, creators commit
 
 Selling is never an agent's to commit (#193, plan D10, levuche-selling
-"What AI agents may never do"). No tool accepts or agrees to any terms,
-sets up payments, picks a product or a price, puts anything on sale, buys
+"What AI agents may never do"). Since #787 an agent may draft a download
+product, its price, files and release and pick it in a draft section (the
+decision of 10 Dec reverses D10's "no product or price"), but no tool
+accepts or agrees to any terms, sets up payments, publishes a product or
+a release, puts anything on sale, buys
 (the `billing` group only files a request the creator confirms and pays
 for themselves) or refunds, and Buildbase's own selling and billing tools
 stay off (`BUILTIN_TOOLS` is `get_user_profile` only). `catalog.test.ts`
@@ -421,6 +430,33 @@ What an agent may do:
   (`not-on-sale`, `goes-on-sale`, `needs-fix`) with the checks' codes, and
   the fee's parts by name (`FEE_RULE_SHAPE`), never a number. For a page
   outside the pilot it answers `not-in-pilot` and asks Buildbase nothing.
+- **Draft a download product** (#787, `src/lib/agent/product-tools.ts`,
+  Buildbase's seller routes in `src/lib/selling/seller-items.ts`, as the
+  agent's own session). Owner and admins only (`sell`, as Products and the
+  picker in Levuche), on a page whose selling is visible. `list_products`
+  and `get_product` read the workspace's downloads, drafts included.
+  `save_product` creates an item of type `download` as a draft
+  (`workspaces.items.create`: one variant, no stock limit, a fixed price or
+  a buyer-chosen one in cents, checked with `priceTerms` so a page can show
+  it) or changes one whose status is still `draft` (`items.update`, the
+  content read back without its view-only keys); anything already out is
+  refused (`forbidden`). `upload_product_file` takes a public https `url`,
+  fetched by the server with every redirect checked and https only
+  (`fetchLinkFile`, `canFetchLink`, at most 25 MB, the agent's link-read
+  limit), or `content_base64` up to 2 MB, checks the kind of file by name
+  and type (`FILE_KINDS`), then `files.uploads.create`, the PUT and
+  `files.uploads.complete`; while Buildbase still checks the file it
+  answers `upload_id` to finish later. A bigger file or one on the
+  creator's computer is theirs to upload in Levuche: the answer gives
+  Settings > Selling (not a one-time link yet). `prepare_release` adds the
+  files benefit (`withFiles`) to a draft product that has none and creates
+  a draft release (`releases.create`). `pick_product` is the editor's
+  `pickProduct` opened to agents: `sell` and `edit`, a selling section of
+  the draft, the item read as its seller (a draft is fine), checked with
+  `pageProduct`, saved over the version just read and noted in
+  `agent_changes`. Every answer says `on_sale: false`. Publishing the item
+  and its release happens at Put on sale (#788); until then the sale card
+  says the product is a draft (`product-draft`).
 - **Report the gate codes** with `publish_site` (below).
 
 What it can't do, besides the above: `publish_draft` refuses a page that
@@ -433,9 +469,9 @@ the app needs the dashboard's cookie: `refuseAgentRequest`
 sale, filled in by #189) does, and `sellingRecords` refuses an agent
 `RecordActor` (`AgentRefused`). The `levuche` server's instructions
 (`LEVUCHE_INSTRUCTIONS` in `prompts.ts`, sent on `initialize`) and
-`build_my_page` say the same: an agent may add Featured product or
-Product in a list and read
-the status; the creator does the rest in Levuche.
+`build_my_page` say the same: an agent may draft download products, add
+Featured product or Product in a list, pick a product in it and read the
+status; the creator does the rest in Levuche.
 
 ### The public tool list
 

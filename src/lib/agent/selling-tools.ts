@@ -1,9 +1,11 @@
 // get_selling_status (#193, docs/AGENTS.md): what an AI agent may know
 // about a page's selling, read only. Agents draft and creators commit
-// (levuche-selling D10): no tool here or anywhere accepts terms, sets up
-// payments, picks a product or a price, puts anything on sale, buys or
-// refunds. This one reads where selling stands, so the agent can tell the
-// creator what's left for them to do in Levuche.
+// (levuche-selling D10): an agent may draft a download product, its price,
+// files and release and pick it in a draft section (product-tools.ts,
+// #787), but no tool accepts terms, sets up payments, puts anything on
+// sale, publishes a product, buys or refunds. This one reads where selling
+// stands, so the agent can tell the creator what's left for them to do in
+// Levuche.
 import { defineMcpTool } from '@buildbase/sdk/mcp';
 import { buildbase } from '../buildbase-config.ts';
 import { policyStore } from '../policy-store.ts';

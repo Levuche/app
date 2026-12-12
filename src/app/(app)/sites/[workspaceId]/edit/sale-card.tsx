@@ -22,6 +22,7 @@ const termsHref = `${site.websiteUrl}/${CREATOR_AGREEMENTS['seller-terms'].docSl
 
 const MISSING: Record<SaleCardMissing, string> = {
   'no-product': WORDS.missing.noProduct,
+  'product-draft': WORDS.missing.productDraft,
   'product-gone': WORDS.missing.productGone,
   'cant-check': WORDS.missing.cantCheck,
   'no-fees': WORDS.missing.noFees,

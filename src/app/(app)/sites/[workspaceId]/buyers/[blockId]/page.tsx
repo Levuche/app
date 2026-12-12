@@ -21,6 +21,7 @@ import {
   type SaleCardMissing,
 } from '@/lib/selling/sale-card-load';
 import { sellingPaths } from '@/lib/selling/gates';
+import { buildbaseSellerItems, draftCheck } from '@/lib/selling/seller-items';
 import { sellingVisible } from '@/lib/selling/switches';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { shareText } from '@/lib/sharing';
@@ -30,6 +31,7 @@ const WORDS = CREATOR_SELLING_WORDS.buyerPreview;
 const CARD = CREATOR_SELLING_WORDS.saleCard.missing;
 const MISSING: Record<SaleCardMissing, string> = {
   'no-product': CARD.noProduct,
+  'product-draft': CARD.productDraft,
   'product-gone': CARD.productGone,
   'cant-check': CARD.cantCheck,
   'no-fees': CARD.noFees,
@@ -74,6 +76,10 @@ export default async function BuyersPage({ params }: Props) {
     siteId: site.id,
     block: { id: block.id, type: block.type, props },
     sources: sellingSources({ serverUrl: buildbase.serverUrl, sessionId }),
+    isDraft: draftCheck(
+      buildbaseSellerItems({ serverUrl: buildbase.serverUrl, sessionId }),
+      workspaceId
+    ),
     env: process.env,
   });
   const sell = itemSellOf(props.sell);
