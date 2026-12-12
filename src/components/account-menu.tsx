@@ -77,7 +77,7 @@ export function AccountMenu({
         )}
       >
         <p
-          className="text-lv-text-2 text-small m-0 truncate px-3 pt-1 pb-2"
+          className="text-lv-text-2 text-app-small m-0 truncate px-3 pt-1 pb-2"
           data-clarity-mask="true"
         >
           {email}

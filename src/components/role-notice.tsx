@@ -86,7 +86,7 @@ export function RoleChip({
   return (
     <span
       data-role-chip={isOwner ? 'owner' : role}
-      className="bg-lv-surface-2 text-lv-text text-small hidden items-center rounded-full px-3 py-1 font-bold whitespace-nowrap sm:inline-flex"
+      className="bg-lv-surface-2 text-lv-text text-app-small hidden items-center rounded-full px-3 py-1 font-semibold whitespace-nowrap sm:inline-flex"
     >
       <span className="sr-only">Your role: </span>
       {roleName(role, isOwner)}
