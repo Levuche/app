@@ -1008,6 +1008,17 @@ test('a creator uploads a profile picture (#24)', async ({ page, request }) => {
   expect(picture.headers()['content-security-policy']).toContain('sandbox');
   expect(picture.headers()['cache-control']).toContain('immutable');
 
+  // A width the picture isn't wider than, or one that isn't offered, is
+  // the original (src/lib/picture-sizes.ts).
+  for (const width of ['400', '640']) {
+    const same = await request.get(`${address}?w=${width}`);
+    expect(same.status()).toBe(200);
+    expect(same.headers()['content-type']).toBe(
+      picture.headers()['content-type']
+    );
+    expect((await same.body()).length).toBe((await picture.body()).length);
+  }
+
   // A picture that isn't kept isn't there.
   const missing = await request.get(`${APP}/files/${randomUUID()}`);
   expect(missing.status()).toBe(404);

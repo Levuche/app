@@ -225,7 +225,11 @@ Browser shrinks to WebP (640 px avatar, 2000 otherwise) →
 served at `/files/<id>` (immutable, `CSP: sandbox`; each data centre keeps a
 copy in the Cache API for a day, keyed by the address without its query, and
 `X-Edge-Cache: HIT|MISS` says which answered, since Worker responses have no
-`cf-cache-status`). A picture copied from a
+`cf-cache-status`; `?w=400|800|1200` is a smaller AVIF/WebP copy from the
+`IMAGES` binding, kept per width and Accept class, only widths ≤85% of the
+picture's own (`src/lib/picture-sizes.ts`; any other `?w` is the original;
+a copy Images won't make, such as past the free plan's 5,000 a month, sends
+the original with `X-Picture-Copy: original`, never cached for a year). A picture copied from a
 linked page for a link card (#5), or YouTube's cover for a video section
 with none, copied at publish (#262, `videoCovers`), skips the upload
 address and goes straight to `keepPicture(db, bucket, { siteId, by, bytes })`, the same

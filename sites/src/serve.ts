@@ -55,6 +55,7 @@ import {
 } from './visitor.ts';
 import { sitePrice, type PriceConfig } from './price.ts';
 import { addPings, pingTarget, type LinkTable } from './pings.ts';
+import { withPictureSizes } from './pictures.ts';
 import {
   countryOf,
   isCounted,
@@ -1156,22 +1157,26 @@ export async function serve(
     const page = snapshot.pages.find((one) => one.path === site.path)!;
     const picture = await sitePicture(snapshot, site, page);
     return answer(
-      await render.page({
-        site,
-        page,
-        snapshot,
-        inApp,
-        url: url.href,
+      await withPictureSizes(
+        await render.page({
+          site,
+          page,
+          snapshot,
+          inApp,
+          url: url.href,
+          app,
+          website,
+          noindex: true,
+          sharePicture: `${site.base}/${sharePicturePath(picture!.hash)}`,
+          policies,
+          form: outcome.state,
+          refresh: outcome.kind === 'next' ? outcome.next : undefined,
+          states: nowStates,
+          sales: forSale(pinnedSales, site),
+        }),
         app,
-        website,
-        noindex: true,
-        sharePicture: `${site.base}/${sharePicturePath(picture!.hash)}`,
-        policies,
-        form: outcome.state,
-        refresh: outcome.kind === 'next' ? outcome.next : undefined,
-        states: nowStates,
-        sales: forSale(pinnedSales, site),
-      }),
+        env.DB
+      ),
       outcome.kind === 'next' ? 200 : outcome.status,
       keep(
         headers(env, 'text/html; charset=utf-8', {
@@ -1570,10 +1575,12 @@ async function draw(
         sales,
       })
     : await render.policy({ ...common, policy: policy! });
+  // Uploaded pictures get their size and smaller copies (pictures.ts).
+  const sized = page ? await withPictureSizes(drawn, how.app, env.DB) : drawn;
   const blockTypes: Record<string, string> = page
     ? Object.fromEntries(page.blocks.map((block) => [block.id, block.type]))
     : { policy: 'policy' };
-  const { html, links } = addPings(drawn, {
+  const { html, links } = addPings(sized, {
     version,
     base: site.base,
     blockTypes,
@@ -1609,7 +1616,7 @@ async function drawExample(
     sitePicture(snapshot, site, page),
     pageLook(snapshot, site),
   ]);
-  return render.page({
+  const drawn = await render.page({
     site,
     page,
     snapshot,
@@ -1625,6 +1632,7 @@ async function drawExample(
     badge: false,
     example: true,
   });
+  return withPictureSizes(drawn, how.app, env.DB);
 }
 
 /**
