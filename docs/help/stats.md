@@ -14,6 +14,8 @@ for every hundred views), each with how it moved against the same length
 of time before. Under them are your views day by day; a dot marks a day a
 new version went live. Choose **Show as a table** to read the numbers.
 
+![Stats for the last 7 days: Views, Link clicks and Click rate at the top, views by day under them, then where visitors come from](pictures/stats-top.png)
+
 ## Where visitors come from
 
 **Where visitors come from** sorts visits by the app or site they came

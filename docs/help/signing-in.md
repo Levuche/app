@@ -19,6 +19,8 @@ Choose your name at the top right, then:
 - **Security and devices** to change your password and see the devices
   where you're signed in.
 
+![The menu under your name at the foot of the side menu, open, with Account, Security and devices, Make another page, Service status and Sign out](pictures/account-menu.png)
+
 ## Sign out
 
 Choose your name at the top right, then **Sign out**. This signs you out of

@@ -40,6 +40,9 @@ line saying who can.
 
 1. On **Settings**, open **Team** and choose **Invite a teammate** (or
    **Teammates and invitations** once you have some).
+
+![Team in Settings, with Invite a teammate marked 1](pictures/team-invite.png)
+
 2. Enter their email and pick their role.
 3. They get an email with a link. It opens Levuche and asks them to accept,
    signing them in or letting them make an account first.
