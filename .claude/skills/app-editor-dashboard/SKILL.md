@@ -1610,7 +1610,8 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
 { frame })` in `src/lib/setting-notes.ts`: today, `space` on a page with
   the profile beside the rest (tiles keep the page's space). Style
   contrast checks (#753) are one list, `STYLE_CHECKS` in
-  `src/lib/style-checks.ts`: each names the group (`buttonStyle`, …) and
+  `src/lib/style-checks.ts`: each names the group (`buttonStyle`; `surface`,
+  #754, ui's `surfaceIssue` for a card in exact colours; …) and
   reads it on the page's colours (`SCHEME_COLORS` under the design's own,
   light and dark for an `auto` page). `styleWarnings(props, design)` finds
   them at the top of a section and in its list items, by path; the page

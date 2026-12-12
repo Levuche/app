@@ -7,7 +7,12 @@
  * a publish. Each later style check (text styles, card style, rows,
  * prices) is one more entry in STYLE_CHECKS.
  */
-import { buttonStyleIssue, SCHEME_COLORS, type SiteColors } from '@levuche/ui';
+import {
+  buttonStyleIssue,
+  SCHEME_COLORS,
+  surfaceIssue,
+  type SiteColors,
+} from '@levuche/ui';
 import {
   designColors,
   designScheme,
@@ -30,6 +35,13 @@ export const STYLE_CHECKS: readonly StyleCheck[] = [
     check: (value, colors) =>
       buttonStyleIssue(value, { fill: colors.accent, ink: colors.onAccent })
         ?.message ?? null,
+  },
+  {
+    // A card in the creator's exact colours (#754): Levuche no longer
+    // adjusts them, so its words may be too faint on the fill or on either
+    // end of a gradient. A card Levuche adjusts always reads well.
+    name: 'surface',
+    check: (value) => surfaceIssue(value)?.message ?? null,
   },
 ];
 
