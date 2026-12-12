@@ -622,6 +622,9 @@ test('blocks are typed on, moved, added, removed and copied on the page itself',
   await expect(
     page.getByRole('button', { name: 'Text', exact: true })
   ).toBeFocused();
+  // The pointer off the preview, so no section's hover-only buttons count
+  // in the check (where it rests depends on the screen's layout).
+  await page.mouse.move(0, 0);
   await expectNoA11yViolations(page);
 
   // All of it was saved.
