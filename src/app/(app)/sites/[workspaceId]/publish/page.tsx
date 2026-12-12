@@ -7,6 +7,7 @@ import { BuyButton } from '@/components/buy-button';
 import { TrackOutcome } from '@/components/track-outcome';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
+import { ScreenHeader } from '@/components/app-ui/screen-header';
 import { PressOnce } from '@/components/press-once';
 import { PrivacyReminder } from '@/components/privacy-reminder';
 import {
@@ -90,9 +91,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
     return (
       <>
         <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
-          <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold break-words">
-            Publish
-          </h1>
+          <ScreenHeader title="Publish" />
           <section
             data-showcase-publish
             className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
@@ -274,12 +273,10 @@ export default async function PublishPage({ params, searchParams }: Props) {
     <>
       <TrackOutcome workspaceId={workspaceId} done={doneNow} />
       <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold break-words">
-            Publish
-          </h1>
-          <GuideLink guide="publishing" />
-        </div>
+        <ScreenHeader
+          title="Publish"
+          actions={<GuideLink guide="publishing" />}
+        />
 
         <p role="status" className="m-0 font-semibold empty:hidden">
           {said}

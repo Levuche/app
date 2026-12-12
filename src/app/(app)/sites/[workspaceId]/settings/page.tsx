@@ -5,6 +5,7 @@ import { colorHex, isSafeHref, SCHEME_COLORS } from '@levuche/ui';
 import type { Metadata } from 'next';
 import { PowerIcon } from '@/components/app-icons';
 import { GuideLink } from '@/components/guide-link';
+import { ScreenHeader } from '@/components/app-ui/screen-header';
 import { SettingRow } from '@/components/setting-row';
 import { SiteSettingButton } from '@/components/site-switcher';
 import { buttonClasses } from '@/lib/button';
@@ -352,12 +353,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     <>
       <TrackOutcome workspaceId={workspaceId} done={first(query.done)} />
       <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
-            Settings
-          </h1>
-          <GuideLink guide="sites" />
-        </div>
+        <ScreenHeader title="Settings" actions={<GuideLink guide="sites" />} />
         <p role="status" className="m-0 font-semibold empty:hidden">
           {said}
         </p>

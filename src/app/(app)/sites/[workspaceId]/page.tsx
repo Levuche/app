@@ -6,6 +6,7 @@ import { after } from 'next/server';
 import { PowerIcon, PublishIcon } from '@/components/app-icons';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
+import { ScreenHeader } from '@/components/app-ui/screen-header';
 import { InvitationsWaiting } from '@/components/invitations-waiting';
 import { billingHold } from '@/lib/billing-events';
 import { bannerToneClasses, chipToneClasses } from '@/lib/app-ui';
@@ -218,11 +219,8 @@ export default async function SitePage({ params, searchParams }: Props) {
   return (
     <>
       <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-4 p-4 md:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex min-w-0 flex-col gap-2">
-            <h1 className="font-app-display text-app-title m-0 break-words">
-              {site.name}
-            </h1>
+        <ScreenHeader title={site.name} actions={<GuideLink guide="sites" />}>
+          <div className="flex min-w-0 basis-full flex-col gap-2">
             <p className="m-0 flex flex-wrap items-center gap-2">
               <span
                 data-status={site.status}
@@ -253,8 +251,7 @@ export default async function SitePage({ params, searchParams }: Props) {
               </p>
             ) : null}
           </div>
-          <GuideLink guide="sites" />
-        </div>
+        </ScreenHeader>
 
         {said === 'joined' ? (
           <p role="status" data-joined className="m-0 font-semibold">
