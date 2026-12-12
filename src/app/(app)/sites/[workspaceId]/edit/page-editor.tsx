@@ -2052,7 +2052,11 @@ export function PageEditor({
                                       )
                                     }
                                     settingNote={(path) =>
-                                      sectionSettingNote(path, { frame })
+                                      sectionSettingNote(path, {
+                                        frame,
+                                        sectionDefaults: design.sectionDefaults,
+                                        values: block.props,
+                                      })
                                     }
                                     styleTop={
                                       takesPresets(block.type) ? (

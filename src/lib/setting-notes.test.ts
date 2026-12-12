@@ -13,3 +13,31 @@ test('a one-column page, or another setting, has no note', () => {
   assert.equal(sectionSettingNote('tone', { frame: 'beside' }), null);
   assert.equal(sectionSettingNote('links.0.space', { frame: 'beside' }), null);
 });
+
+test('a blank shadow, card or button style follows the page’s look for every section (#770)', () => {
+  const page = { frame: 'column', sectionDefaults: { shadow: 'md' } } as const;
+  assert.match(
+    sectionSettingNote('shadow', page)?.text ?? '',
+    /Design, Every section/
+  );
+  // Its own value, or a page that doesn't set one, has no note.
+  assert.equal(
+    sectionSettingNote('shadow', { ...page, values: { shadow: 'sm' } }),
+    null
+  );
+  assert.equal(sectionSettingNote('surface', page), null);
+  assert.equal(sectionSettingNote('shadow', { frame: 'column' }), null);
+});
+
+test('a badge’s unset parts follow the page’s badge style (#770)', () => {
+  const page = {
+    frame: 'column',
+    sectionDefaults: { badge: { tilt: -3 } },
+  } as const;
+  assert.equal(sectionSettingNote('tag', page), null);
+  assert.match(
+    sectionSettingNote('tag', { ...page, values: { tag: { text: 'New' } } })
+      ?.text ?? '',
+    /Badge style/
+  );
+});

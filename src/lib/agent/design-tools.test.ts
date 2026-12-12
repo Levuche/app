@@ -807,6 +807,79 @@ type TypeDesign = Design & {
   own_fonts: { name: string; files: { weight: unknown; style: string }[] }[];
 };
 
+test('set_design and get_design set every section’s look, checked as a section’s own (#770)', async () => {
+  type Defaults = Record<string, unknown> | null;
+  const site = await store().current();
+  assert.ok(site);
+  const start = await call<{
+    design: { section_defaults: Defaults };
+    choices: { section_defaults: { fields: { field: string }[] } };
+  }>(getDesign, { site_id: MINE });
+  // Nothing set: every section draws as it does.
+  assert.equal(start.design.section_defaults, null);
+  assert.deepEqual(
+    start.choices.section_defaults.fields.map((one) => one.field),
+    ['shadow', 'surface', 'buttonStyle', 'badge']
+  );
+
+  const set = await call<{ design: { section_defaults: Defaults } }>(
+    setDesign,
+    { site_id: MINE, section_defaults: { shadow: 'md', badge: { tilt: -3 } } }
+  );
+  assert.deepEqual(set.design.section_defaults, {
+    shadow: 'md',
+    badge: { tilt: -3 },
+  });
+  // Each one sent replaces the page's; the rest stay; null takes one off.
+  await call(setDesign, {
+    site_id: MINE,
+    section_defaults: { shadow: 'lg', badge: null },
+  });
+  assert.deepEqual(readDesign(await store().theme(site.id)).sectionDefaults, {
+    shadow: 'lg',
+  });
+  // Kept across a new look.
+  await call(setDesign, { site_id: MINE, look: 'paper' });
+  assert.deepEqual(readDesign(await store().theme(site.id)).sectionDefaults, {
+    shadow: 'lg',
+  });
+
+  // What a section's own Shadow and Badge style would refuse, refused.
+  for (const wrong of [
+    { shadow: 'huge' },
+    { badge: { tilt: 45 } },
+    { badge: { words: 'New' } },
+    { colour: '#000000' },
+    'md',
+  ]) {
+    const before = await store().theme(site.id);
+    await fails(
+      setDesign,
+      { site_id: MINE, section_defaults: wrong },
+      'invalid_arguments'
+    );
+    assert.deepEqual(await store().theme(site.id), before);
+  }
+
+  // Button words too faint to read are saved, with a note saying so.
+  const faint = await call<{ section_defaults_notes?: string[] }>(setDesign, {
+    site_id: MINE,
+    section_defaults: { buttonStyle: { fill: '#ffffff', ink: '#eeeeee' } },
+  });
+  assert.match(
+    faint.section_defaults_notes?.[0] ?? '',
+    /^Button style: .*4\.5:1/
+  );
+
+  // null takes them all off.
+  await call(setDesign, { site_id: MINE, section_defaults: null });
+  assert.equal(
+    readDesign(await store().theme(site.id)).sectionDefaults,
+    undefined
+  );
+  await call(setDesign, { site_id: MINE, look: 'soft' });
+});
+
 test('set_design picks fonts for words and headings, and a text size', async () => {
   const listed = await call<{
     choices: { font_list: { font: string }[]; text_sizes: string[] };

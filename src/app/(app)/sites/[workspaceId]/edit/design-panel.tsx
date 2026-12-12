@@ -7,6 +7,7 @@ import {
   SITE_LOOKS,
   type BackgroundLayer,
   PAGE_CUSTOM_STYLE_SETTING,
+  PAGE_SECTION_DEFAULT_SETTINGS,
 } from '@levuche/ui';
 import { useState, type ReactNode } from 'react';
 import {
@@ -41,6 +42,8 @@ import {
   designPageBackground,
   designPicture,
   designScheme,
+  designSectionDefaults,
+  designSectionDefaultsNotes,
   designSizing,
   type DesignVersion,
   GLOW_CORNERS,
@@ -65,6 +68,7 @@ import {
   withAccent,
   withBackground,
   withCustomCss,
+  withPageSectionDefaults,
   withEntrance,
   withGlowCorner,
   withGradientAngle,
@@ -169,6 +173,9 @@ export function DesignPanel({
     readableOn((colors.bg && colorHex(colors.bg)) || pageFallback) ===
     '#ffffff';
   const sizing = designSizing(design);
+  // Every section's look (#770), and any words in it too faint to read.
+  const everySection = designSectionDefaults(design);
+  const everySectionNotes = designSectionDefaultsNotes(design, shownVersion);
   const entrance = designEntrance(design);
   const hover = designHover(design);
   const rows = designRows(design);
@@ -813,6 +820,55 @@ export function DesignPanel({
           </button>
         </div>
       ) : null}
+
+      {/* Every section's look (#770): ui's own fields, the ones a
+          section's Style tab shows, set once for the page. A group, not a
+          fieldset, as Size and spacing below. */}
+      <div
+        role="group"
+        aria-labelledby="design-every-section"
+        className="flex flex-col"
+        data-design-every-section
+      >
+        <p id="design-every-section" className={legend}>
+          Every section
+        </p>
+        <p className={`${hint} mb-3`}>
+          One shadow, card, button and badge look for all your sections. A
+          section with its own on its Style tab keeps it.
+        </p>
+        <SettingsFields
+          fields={PAGE_SECTION_DEFAULT_SETTINGS}
+          values={everySection}
+          disabled={readOnly}
+          path="sectionDefaults."
+          onChange={(values) =>
+            onDesign(withPageSectionDefaults(design, values, { typing: true }))
+          }
+        />
+        {everySectionNotes.length ? (
+          <ul
+            className="text-lv-text-2 text-app-small m-0 mt-2 flex list-none flex-col gap-1 p-0"
+            role="status"
+            data-design-every-section-notes
+          >
+            {everySectionNotes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        ) : null}
+        {Object.keys(everySection).length ? (
+          <button
+            type="button"
+            className={buttonClasses('quiet', 'mt-3 self-start px-3')}
+            onClick={() => onDesign(withPageSectionDefaults(design, {}))}
+            disabled={readOnly}
+            data-design-every-section-reset
+          >
+            Back to each section’s own
+          </button>
+        ) : null}
+      </div>
 
       {/* A group, not a fieldset: inside a fieldset, the rows' size
           container (SettingsFields) lost its height once a value changed,

@@ -957,6 +957,16 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   no call site to change. It is site-wide, in the theme, on purpose: a
   column on `pages` would have needed a migration and a new save path);
   and
+  "Every section" (`[data-design-every-section]`, #770: ui's
+  `PAGE_SECTION_DEFAULT_SETTINGS` through `SettingsFields` with path
+  `sectionDefaults.`, saved by `withPageSectionDefaults(design, values,
+{ typing: true })` so a half-typed colour stays, and read back by
+  `readSectionDefaults` in `readDesign`; faint card or button words show in
+  `[data-design-every-section-notes]`; "Back to each section's own"
+  (`[data-design-every-section-reset]`) clears all four; `withLook` keeps
+  them. A section's blank Shadow, Card style or Button style, or its badge,
+  gets a note from `sectionSettingNote` (`src/lib/setting-notes.ts`) saying
+  it follows the page's), and
   "Size and spacing" (`[data-design-sizing]`, C18:
   ui's `PAGE_SIZING_SETTINGS` through `SettingsFields`, with
   `sizingFields(design, frame)` giving each slider the page's usual size

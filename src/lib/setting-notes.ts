@@ -1,8 +1,28 @@
 import type { SettingNoteText } from '@/components/settings/setting-note';
+import type { SectionDefaults } from '@levuche/ui';
 import type { PageFrame } from './page-layout';
 
 /** What the editor knows about the page around a section. */
-export type NoteContext = { frame: PageFrame };
+export type NoteContext = {
+  frame: PageFrame;
+  /** The page's own look for every section (#770), if it sets one. */
+  sectionDefaults?: SectionDefaults;
+  /** The section's own settings, to tell a blank one from its own. */
+  values?: Record<string, unknown>;
+};
+
+/** A section's look setting the page can set for every section (#770). */
+const EVERY_SECTION: Record<string, keyof SectionDefaults> = {
+  shadow: 'shadow',
+  surface: 'surface',
+  buttonStyle: 'buttonStyle',
+};
+
+const blank = (value: unknown) =>
+  value === undefined ||
+  value === null ||
+  value === '' ||
+  (typeof value === 'object' && !Object.keys(value as object).length);
 
 /**
  * The note under a section's setting at `path`, or null (#755). Only the
@@ -11,11 +31,25 @@ export type NoteContext = { frame: PageFrame };
  * - space: a section's own space above and below applies on a one-column
  *   page only; with the profile beside the rest, tiles keep the page's
  *   space, so say why nothing moves.
+ * - shadow, surface, buttonStyle left blank on a page that sets its own
+ *   for every section (#770): the section follows the page's, so say where
+ *   that is. tag (a badge): the parts left unset follow the page's.
  */
 export function sectionSettingNote(
   path: string,
-  { frame }: NoteContext
+  { frame, sectionDefaults, values = {} }: NoteContext
 ): SettingNoteText | null {
+  const page = EVERY_SECTION[path];
+  if (page && sectionDefaults?.[page] !== undefined && blank(values[path]))
+    return {
+      tone: 'note',
+      text: 'Left blank, this follows your page’s look for every section, under Design, Every section.',
+    };
+  if (path === 'tag' && sectionDefaults?.badge && !blank(values.tag))
+    return {
+      tone: 'note',
+      text: 'What you leave unset on this badge follows your page’s Badge style, under Design, Every section.',
+    };
   if (path === 'space' && frame === 'beside')
     return {
       tone: 'note',
