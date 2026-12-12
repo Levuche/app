@@ -13,11 +13,14 @@ import {
 import { policyDay } from '@/lib/policies';
 import { changeHandle } from './handle-actions';
 
+/** The address field: the handle typed in, the rest of the address inside the same box (#915). */
+const addressFrame =
+  'bg-lv-surface border-lv-line-strong focus-within:border-lv-primary focus-within:ring-lv-primary rounded-app-md min-h-app-control flex focus-within:ring-1 items-center overflow-hidden border';
+const addressInput =
+  'text-lv-text min-h-app-control w-full min-w-0 flex-1 border-0 bg-transparent px-3 text-base outline-none sm:text-app-body';
+
 /** The address around the handle field: .levuche.page, or the dev host. */
 const around = addressAround();
-
-const field =
-  'min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text w-full rounded-app-md border px-3 text-base focus-visible:border-lv-primary sm:text-app-body';
 
 /**
  * Changing the page's address (#31), in Settings: the old addresses that
@@ -86,9 +89,11 @@ export function ChangeHandle({
             and QR codes you’ve shared keep working until then. After that,
             anyone can take it. You can take it back until then.
           </p>
-          <div className="flex items-center gap-2">
+          <div className={addressFrame}>
             {around.before ? (
-              <span className="text-lv-text-2 shrink-0">{around.before}</span>
+              <span className="bg-lv-surface-2 text-lv-text-2 flex items-center self-stretch ps-3 whitespace-nowrap">
+                {around.before}
+              </span>
             ) : null}
             <input
               id={`${id}-handle`}
@@ -103,10 +108,12 @@ export function ChangeHandle({
               aria-describedby={`${id}-hint ${id}-check`}
               defaultValue={state.handle}
               onChange={(event) => setTyped(event.target.value)}
-              className={field}
+              className={addressInput}
             />
             {around.after ? (
-              <span className="text-lv-text-2 shrink-0">{around.after}</span>
+              <span className="bg-lv-surface-2 text-lv-text-2 border-lv-line flex items-center self-stretch border-s px-3 whitespace-nowrap">
+                {around.after}
+              </span>
             ) : null}
           </div>
           <div id={`${id}-check`} role="status" className="text-app-small">
