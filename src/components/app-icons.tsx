@@ -242,7 +242,7 @@ export const StarIcon = (p: IconProps) => (
 );
 export const ChatIcon = (p: IconProps) => (
   <Svg {...p}>
-    <path d="M4 5h16v11H9l-5 4z" />
+    <path d="M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z" />
   </Svg>
 );
 export const PinIcon = (p: IconProps) => (
@@ -309,9 +309,34 @@ export const StoreIcon = (p: IconProps) => (
     <path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5V20h16V9.5M9 20v-5h6v5" />
   </Svg>
 );
-/** A panel with its side bar: folds or unfolds the side menu. */
-export const SidebarIcon = (p: IconProps) => (
+/**
+ * A panel with its side bar: folds or unfolds the side menu. `open` points
+ * its arrow outward, for unfolding the rail.
+ */
+export const SidebarIcon = ({ open, ...p }: IconProps & { open?: boolean }) => (
   <Svg {...p}>
-    <path d="M4 5h16v14H4zM9.5 5v14" />
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M9 4v16" />
+    <path d={open ? 'm14 10 2 2-2 2' : 'm16 10-2 2 2 2'} />
+  </Svg>
+);
+/** A stack of pages: the creator's pages, all of them. */
+export const PagesIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="8" y="3" width="12" height="14" rx="2" />
+    <path d="M16 21H6a2 2 0 0 1-2-2V7" />
+  </Svg>
+);
+/** A line going up: growth over time, unlike Stats' bars. */
+export const TrendIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="m3 17 6-6 4 4 8-8" />
+    <path d="M15 7h6v6" />
+  </Svg>
+);
+/** Leads (staff): a funnel, so it isn't read as a page's people. */
+export const FunnelIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 4h18l-7 8.5V19l-4 2v-8.5z" />
   </Svg>
 );

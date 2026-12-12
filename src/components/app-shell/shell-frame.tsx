@@ -72,7 +72,17 @@ const PHONE_TABS = ['home', 'page', 'stats', 'answers'];
 const PHONE_APP_TABS = ['pages', 'agents', 'help'];
 
 const focus =
-  'focus-visible:outline-lv-focus focus-visible:outline-2 focus-visible:outline-offset-2';
+  'focus-visible:outline-lv-focus focus-visible:outline-2 focus-visible:outline-offset-2 rail:focus-visible:outline-offset-0';
+
+/**
+ * Each of the rail's buttons and links: a 40 px square in the middle of the
+ * 56 px rail, so the icons line up in one column with the same space round
+ * each, and the lit place's square sits right under its icon.
+ */
+const railItem =
+  'rail:mx-auto rail:size-app-control-lg rail:justify-center rail:px-0';
+/** A thin line between the rail's groups, where the words had headings. */
+const railGroup = 'rail:border-lv-line rail:mt-2 rail:border-t rail:pt-2';
 
 /**
  * The frame every signed-in screen sits in (app#839, the AppShell board):
@@ -81,7 +91,7 @@ const focus =
  *   page's places, the team's for staff, then Your pages, AI agents,
  *   Affiliate program, Help and the account at the foot), and a 52 px top
  *   bar with the screen's name and Publish, always last.
- *   A button at its foot folds it to the 56 px rail of icons for more room
+ *   A button beside the logo folds it to the 56 px rail of icons for more room
  *   (#904), remembered on this device.
  * - 768 to 1023 px: the side menu folds to a 56 px rail of icons, and opens
  *   over the screen.
@@ -315,23 +325,18 @@ function SideMenu({
           data-open={open || undefined}
           data-folded={folded || undefined}
           className={cn(
-            'font-app bg-lv-surface border-lv-line md:w-app-rail data-open:w-app-sidebar data-open:shadow-app-lg fixed inset-y-0 left-0 z-[var(--lv-z-sheet)] flex flex-col gap-0.5 overflow-y-auto border-r px-2 py-3',
+            'font-app bg-lv-surface border-lv-line md:w-app-rail data-open:w-app-sidebar data-open:shadow-app-lg fixed inset-y-0 left-0 z-[var(--lv-z-sheet)] flex flex-col gap-0.5 overflow-y-auto border-r px-2 py-3 md:max-lg:not-data-open:px-1.5 lg:data-folded:px-1.5',
             folded ? 'lg:w-app-rail' : 'lg:w-app-sidebar'
           )}
         >
-          <div
-            className={cn(
-              'flex items-center gap-1 px-1 pb-2.5',
-              folded && 'lg:flex-col lg:items-stretch lg:px-0'
-            )}
-          >
+          <div className="rail:flex-col rail:gap-1 rail:px-0 rail:pb-2 rail:mb-2 rail:border-b rail:border-lv-line flex items-center gap-1 px-1 pb-2.5">
             <Tip label="Home" side="right" whenWordsHidden>
               <Link
                 href="/"
                 className={cn(
                   logoClasses(),
-                  'min-w-0',
-                  folded && 'lg:justify-center',
+                  'rounded-app-sm min-w-0',
+                  railItem,
                   focus
                 )}
                 data-levuche-logo=""
@@ -351,11 +356,12 @@ function SideMenu({
                   setOpen((now) => !now);
                 }}
                 className={cn(
-                  'text-lv-text-2 hover:bg-lv-surface-2 size-app-control rounded-app-sm ms-auto hidden shrink-0 items-center justify-center md:max-lg:flex',
+                  'text-lv-text-2 hover:bg-lv-surface-2 hover:text-lv-text size-app-control rounded-app-sm ms-auto hidden shrink-0 items-center justify-center md:max-lg:flex',
+                  railItem,
                   focus
                 )}
               >
-                {open ? <CloseIcon size={16} /> : <MenuIcon size={16} />}
+                {open ? <CloseIcon size={18} /> : <MenuIcon size={18} />}
               </button>
             </Tip>
             <Tip
@@ -370,28 +376,32 @@ function SideMenu({
                 aria-keyshortcuts="["
                 onClick={fold}
                 className={cn(
-                  'text-lv-text-2 hover:bg-lv-surface-2 hover:text-lv-text size-app-control rounded-app-sm hidden shrink-0 items-center justify-center bg-transparent lg:flex [&_svg]:size-4',
-                  folded ? 'lg:w-full' : 'ms-auto',
+                  'text-lv-text-2 hover:bg-lv-surface-2 hover:text-lv-text size-app-control rounded-app-sm ms-auto hidden shrink-0 items-center justify-center bg-transparent lg:flex',
+                  railItem,
                   focus
                 )}
               >
-                <SidebarIcon />
+                <SidebarIcon open={folded} />
               </button>
             </Tip>
           </div>
           <div
-            className="mb-2 flex min-w-0 [&>*]:min-w-0 [&>*]:flex-1"
+            className="rail:mb-0 rail:justify-center rail:[&>*]:flex-none mb-2 flex min-w-0 [&>*]:min-w-0 [&>*]:flex-1"
             data-site-switcher
           >
             <SiteSwitcher page={page} variant="side" />
           </div>
           {page ? (
-            <nav aria-label="Your page" data-site-places>
+            <nav aria-label="Your page" data-site-places className={railGroup}>
               <PlaceList items={sitePlaces} pathname={pathname} look="side" />
             </nav>
           ) : null}
           {team ? (
-            <nav aria-label="Team" data-team-places className="mt-2">
+            <nav
+              aria-label="Team"
+              data-team-places
+              className={cn('mt-2', railGroup)}
+            >
               <p
                 className="text-lv-text-3 text-app-small m-0 px-2 pt-3 pb-1 font-semibold"
                 data-rail-hide
@@ -402,7 +412,7 @@ function SideMenu({
             </nav>
           ) : null}
           <div className="flex-1" />
-          <nav aria-label="Levuche" data-app-places>
+          <nav aria-label="Levuche" data-app-places className={railGroup}>
             <PlaceList items={app} pathname={pathname} look="side" />
           </nav>
           <AccountMenu {...account} placement="side" />
@@ -563,8 +573,10 @@ function Place({
         look === 'tab'
           ? 'text-lv-text-3 aria-[current=page]:text-lv-text text-app-small rounded-app-sm relative flex min-h-11 flex-col items-center justify-center gap-0.5 px-0.5 text-center [&_svg]:size-5'
           : cn(
-              'text-lv-text-2 hover:bg-lv-surface-2 hover:text-lv-text aria-[current=page]:bg-lv-surface-3 aria-[current=page]:text-lv-text text-app-label rounded-app-sm flex items-center gap-2.5 px-2 [&_svg]:size-4 [&_svg]:shrink-0',
-              look === 'side' ? 'h-app-control' : 'min-h-11 px-3'
+              'text-lv-text-2 hover:bg-lv-surface-2 hover:text-lv-text aria-[current=page]:bg-lv-surface-3 aria-[current=page]:text-lv-text text-app-label rounded-app-sm flex items-center gap-2.5 px-2 [&_svg]:size-[18px] [&_svg]:shrink-0',
+              look === 'side'
+                ? cn('h-app-control relative', railItem)
+                : 'min-h-11 px-3'
             )
       )}
     >
@@ -575,6 +587,13 @@ function Place({
       >
         {item.label}
       </span>
+      {item.count && look === 'side' ? (
+        <span
+          aria-hidden
+          data-rail-dot
+          className="bg-lv-accent rail:block absolute end-1.5 top-1.5 hidden size-2 rounded-full"
+        />
+      ) : null}
       {item.count ? (
         <span
           data-count
@@ -591,7 +610,7 @@ function Place({
           ) : null}
         </span>
       ) : null}
-      <span className="inline-flex empty:hidden">
+      <span className="rail:absolute rail:end-0.5 rail:top-0.5 inline-flex empty:hidden">
         <LinkPending />
       </span>
     </Link>

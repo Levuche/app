@@ -329,5 +329,33 @@ test('pictures of the team’s tables for the redesign', async ({
       }
     }
   }
+  // The folded menu with the team's places: its groups, lines and icons,
+  // at 1440 px folded and on the tablet's rail at 820 px.
+  const origin = new URL(page.url()).origin;
+  await page
+    .context()
+    .addCookies([{ name: 'lv-menu', value: 'folded', url: origin }]);
+  for (const size of [
+    { width: 1440, scheme: 'light' },
+    { width: 1440, scheme: 'dark' },
+    { width: 820, scheme: 'light' },
+  ] as const) {
+    const file = `staff-rail-${size.width}-${size.scheme}.png`;
+    try {
+      await page.setViewportSize({ width: size.width, height: 900 });
+      await page.emulateMedia({ colorScheme: size.scheme });
+      await page.goto('/staff/showcases', { waitUntil: 'load' });
+      await settle(page);
+      await page.screenshot({
+        path: join(OUT, file),
+        clip: { x: 0, y: 0, width: 360, height: 900 },
+      });
+    } catch (error) {
+      shot.push(`${file}: ${String(error).split('\n')[0]}`);
+    }
+  }
+  await page
+    .context()
+    .addCookies([{ name: 'lv-menu', value: 'open', url: origin }]);
   writeFileSync(join(OUT, 'staff-facts.json'), JSON.stringify(shot, null, 2));
 });
