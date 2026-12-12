@@ -485,18 +485,39 @@ export function PageEditor({
     if (target.closest('[data-edit]')) return;
     if (target.closest(SEND_BUTTONS)) setSendPressed(true);
   };
+  /**
+   * How far the single preview is zoomed down: a tablet or computer page is
+   * drawn at the screen's true width (1200 px for a computer) so its own
+   * layout for that screen shows, then zoomed to fit the editor's room. A
+   * phone's is drawn at the room it has, as on a phone, with no zoom.
+   */
+  const trueWidth = screen === 'phone' ? undefined : SCREENS[screen].width;
+  const [fit, setFit] = useState(1);
+  useEffect(() => {
+    const box = previewBox.current;
+    if (!box || !trueWidth) return setFit(1);
+    const read = () => setFit(Math.min(1, box.clientWidth / trueWidth) || 1);
+    read();
+    const watch = new ResizeObserver(read);
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, [trueWidth]);
   useEffect(() => {
     const box = previewBox.current;
     if (!box) return;
     const read = () => {
       const grid = box.querySelector('[data-site-grid]');
-      if (grid) setGridScreen(gridScreenAt(grid.getBoundingClientRect().width));
+      // The laid-out width: the preview zooms the page down to fit, and a
+      // zoomed grid's on-screen width isn't the one its layout picks by.
+      if (grid instanceof HTMLElement)
+        setGridScreen(gridScreenAt(grid.offsetWidth));
     };
     read();
     const watch = new ResizeObserver(read);
     watch.observe(box);
     return () => watch.disconnect();
-  }, []);
+    // Another screen redraws the grid at its width, maybe in a box as wide.
+  }, [screen]);
   /** Sections added below another one, still to be put under it on each arranged screen. */
   const added = useRef(new Map<string, AddedSection>());
   const [save, setSave] = useState<SaveState>({ kind: 'saved' });
@@ -2213,7 +2234,7 @@ export function PageEditor({
               onClickCapture={pressedSend}
               onSubmitCapture={pressedSend}
               data-grid-screen={arrangeHere ? gridScreen : undefined}
-              className="bg-lv-bg rounded-app-md shadow-app-md mx-auto w-full overflow-x-auto text-base transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
+              className="bg-lv-bg rounded-app-md shadow-app-md mx-auto w-full [scrollbar-gutter:stable] overflow-x-auto text-base transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
               style={{
                 maxWidth: showsSideBySide ? undefined : SCREENS[screen].width,
               }}
@@ -2258,42 +2279,54 @@ export function PageEditor({
                   pageWidth={design.width}
                   onDone={() => setArranging(false)}
                 />
-              ) : readOnly ? (
-                <PreviewMode>
-                  <CreatorPage
-                    blocks={preview}
-                    frame={frame}
-                    theme={theme}
-                    layouts={layouts}
-                    preview
-                  />
-                </PreviewMode>
               ) : (
-                // Words are typed on the page itself; a link, picture or other
-                // setting picked there opens its field in the panel.
-                <EditMode
-                  onEdit={edited}
-                  onPick={picked}
-                  readValue={({ block: id, path }) => {
-                    const value = readAt(
-                      blocks.find((b) => b.id === id)?.props ?? {},
-                      path
-                    );
-                    return typeof value === 'string' ? value : undefined;
+                // A tablet or computer page at the screen's true width, zoomed
+                // down to fit, so it lays out as that screen does.
+                <div
+                  data-preview-page
+                  style={{
+                    width: trueWidth,
+                    zoom: trueWidth ? fit : undefined,
                   }}
                 >
-                  <CreatorPage
-                    blocks={preview}
-                    frame={frame}
-                    theme={theme}
-                    layouts={
-                      dragging
-                        ? { ...layouts, [gridScreen]: dragging }
-                        : layouts
-                    }
-                    preview
-                  />
-                </EditMode>
+                  {readOnly ? (
+                    <PreviewMode>
+                      <CreatorPage
+                        blocks={preview}
+                        frame={frame}
+                        theme={theme}
+                        layouts={layouts}
+                        preview
+                      />
+                    </PreviewMode>
+                  ) : (
+                    // Words are typed on the page itself; a link, picture or other
+                    // setting picked there opens its field in the panel.
+                    <EditMode
+                      onEdit={edited}
+                      onPick={picked}
+                      readValue={({ block: id, path }) => {
+                        const value = readAt(
+                          blocks.find((b) => b.id === id)?.props ?? {},
+                          path
+                        );
+                        return typeof value === 'string' ? value : undefined;
+                      }}
+                    >
+                      <CreatorPage
+                        blocks={preview}
+                        frame={frame}
+                        theme={theme}
+                        layouts={
+                          dragging
+                            ? { ...layouts, [gridScreen]: dragging }
+                            : layouts
+                        }
+                        preview
+                      />
+                    </EditMode>
+                  )}
+                </div>
               )}
             </div>
           </div>

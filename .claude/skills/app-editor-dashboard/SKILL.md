@@ -1130,7 +1130,15 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     check `aria-expanded` instead. Then one dashed "Add a section" button.
   - Right (`flex-1 lg:sticky lg:top-4`): screen switch (lg only: a phone
     shows the phone preview), preview at phone 390, tablet 820, desktop
-    1200 max width, scrolls inside `lg:max-h-[calc(100dvh-7rem)]`. **Sticky
+    1200, scrolls inside `lg:max-h-[calc(100dvh-7rem)]`. A tablet or
+    computer page (`[data-preview-page]`) is laid out at that true width
+    and CSS-`zoom`ed down to fit the room (`fit`, kept by a
+    ResizeObserver), so the Computer button shows the page's real 1200 px
+    layout: as a plain max width, the editor's ~480 px room squeezed it
+    into the tablet's layout (12 Dec 2026, the owner's report). A phone's
+    stays drawn at the room it has, unzoomed. Read a zoomed element's
+    width with `offsetWidth` (laid out), never `getBoundingClientRect`
+    (on screen, zoomed). **Sticky
     goes on the preview column, not the long settings column.** A part
     picked on the preview switches a phone back to the list.
   - Side by side (#733): the screen switch's last button, **Every screen
@@ -1703,9 +1711,10 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   `page-editor.tsx` to the same `placeSection`, `nudge` and `changeLayout`
   the board uses. It changes the arrangement of `gridScreen`, the screen
   the preview's grid is really drawn for (`gridScreenAt` on the grid's
-  width, kept by a ResizeObserver; `[data-grid-screen]`), not the screen
-  button: a "Computer" preview narrower than 896 px shows the tablet's
-  places. A drag draws `dragging` (not saved) and saves once on release;
+  `offsetWidth`, kept by a ResizeObserver; `[data-grid-screen]`). With the
+  zoomed preview that's the screen button's own screen; the frame turns the
+  pointer's zoomed pixels back into columns (ui's `BlockFrame`, after the
+  ui release that has it). A drag draws `dragging` (not saved) and saves once on release;
   `[data-place-said]` tells screen readers where the section went. The
   board stays for Undo, Start over and Profile on top until those move
   beside the preview; build new arranging on the page, not on the board.
