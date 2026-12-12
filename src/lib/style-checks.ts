@@ -11,6 +11,7 @@ import {
   blockPaint,
   buttonStyleIssue,
   priceStyleIssue,
+  rowStyleIssue,
   SCHEME_COLORS,
   schemeTheme,
   surfaceIssue,
@@ -89,6 +90,17 @@ export const STYLE_CHECKS: readonly StyleCheck[] = [
   // A card's title and detail line in their own colour or strength (#748).
   { name: 'titleStyle', check: textOnCard('text') },
   { name: 'detailStyle', check: textOnCard('text2') },
+  {
+    // A link row's own style (#758, ui#313): its icon on the list's icon
+    // tile colour, which the page draws a shade deeper when under 3:1, and
+    // the row's words on its own fill.
+    name: 'rowStyle',
+    check: (value, _colors, { section }) =>
+      rowStyleIssue(value, {
+        tile:
+          typeof section.iconColor === 'string' ? section.iconColor : undefined,
+      }),
+  },
 ];
 
 /** What a check found, by the setting's path ("buttonStyle", "links.0.buttonStyle"). */

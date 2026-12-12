@@ -1634,7 +1634,8 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   ui's `priceStyleIssue` for a pill with both colours; `titleStyle` and
   `detailStyle`, #748, ui's `textStyleIssue` on each fill of ui's
   `blockPaint` for the section's tone, colours and card style, so a check
-  gets `{ theme, section }` as its third argument; …) and
+  gets `{ theme, section }` as its third argument; `rowStyle`, #758, ui's
+  `rowStyleIssue` with the section's `iconColor` as the tile; …) and
   reads it on the page's colours (`SCHEME_COLORS` under the design's own,
   light and dark for an `auto` page). `styleWarnings(props, design)` finds
   them at the top of a section and in its list items, by path; the page

@@ -221,6 +221,21 @@ with its tone and card style, and on a page that follows the visitor's light
 or dark setting it checks both. It still saves, so you can pick the next
 colour first.
 
+## Style the rows of a link list or link card
+
+A **Link list** and a **Link card** have a **Row style** group under
+**Style**. It sets the rows' **Row fill**, **Row line colour** and width,
+**Row corners**, **Row height** and **Space inside the row**, the **Icon
+tile size**, the **Icon colour** and **Icon size**, and the round arrow's
+size, fill and line. Leave a setting blank to keep the list's usual look.
+The tile behind each icon keeps its **Icon tile colour**.
+
+If the **Icon colour** is too close to the **Icon tile colour**, the editor
+says so under the group and gives the contrast it found. Icons need 3 to 1,
+and the page draws one that's too faint a shade deeper or lighter. If no
+words, light or dark, can be read on the **Row fill**, it says that too:
+words need 4.5 to 1. It still saves, so you can pick the next colour first.
+
 ## Move and resize a section on the page
 
 With **Profile beside the rest**, you arrange the page on the preview
