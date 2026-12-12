@@ -334,3 +334,9 @@ export const TrendIcon = (p: IconProps) => (
     <path d="M15 7h6v6" />
   </Svg>
 );
+/** Leads (staff): a funnel, so it isn't read as a page's people. */
+export const FunnelIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 4h18l-7 8.5V19l-4 2v-8.5z" />
+  </Svg>
+);
