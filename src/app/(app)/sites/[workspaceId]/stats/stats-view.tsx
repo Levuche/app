@@ -13,6 +13,7 @@ import {
   change,
   channelName,
   clickRate,
+  countryName,
   DEVICE_NAMES,
   pageName,
   RANGE_BEFORE,
@@ -452,6 +453,7 @@ export function StatsView({
               title="Countries"
               rows={report.countries}
               total={totals.views}
+              name={countryName}
             />
             <Ranked
               id="devices"
