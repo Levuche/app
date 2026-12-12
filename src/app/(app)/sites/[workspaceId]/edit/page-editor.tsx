@@ -1706,7 +1706,7 @@ export function PageEditor({
                 <span
                   aria-hidden
                   data-publish-dot
-                  className="bg-lv-accent size-2 shrink-0 rounded-full"
+                  className="bg-lv-accent dark:bg-lv-on-primary size-2 shrink-0 rounded-full"
                 />
               ) : (
                 <PublishIcon />

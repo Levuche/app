@@ -49,6 +49,12 @@ function keptReferral() {
   return referral ? `${referral.code} ${referral.clickedAt}` : '';
 }
 
+/** The address field: the handle typed in, the rest of the address inside the same box (#915). */
+const addressFrame =
+  'bg-lv-surface border-lv-line-strong focus-within:border-lv-primary focus-within:ring-lv-primary rounded-app-md min-h-app-control flex focus-within:ring-1 items-center overflow-hidden border';
+const addressInput =
+  'text-lv-text min-h-app-control w-full min-w-0 flex-1 border-0 bg-transparent px-3 text-base outline-none sm:text-app-body';
+
 /** The address around the handle field: .levuche.page, or the dev host. */
 const around = addressAround();
 
@@ -202,9 +208,11 @@ export function NewSiteForm({
         <label htmlFor={`${id}-handle`} className="font-semibold">
           Address
         </label>
-        <div className="flex items-center gap-2">
+        <div className={addressFrame}>
           {around.before ? (
-            <span className="text-lv-text-2 shrink-0">{around.before}</span>
+            <span className="bg-lv-surface-2 text-lv-text-2 flex items-center self-stretch ps-3 whitespace-nowrap">
+              {around.before}
+            </span>
           ) : null}
           <input
             id={`${id}-handle`}
@@ -220,10 +228,12 @@ export function NewSiteForm({
             defaultValue={state.handle}
             onChange={(event) => setHandle(event.target.value)}
             ref={handleInput}
-            className={field}
+            className={addressInput}
           />
           {around.after ? (
-            <span className="text-lv-text-2 shrink-0">{around.after}</span>
+            <span className="bg-lv-surface-2 text-lv-text-2 border-lv-line flex items-center self-stretch border-s px-3 whitespace-nowrap">
+              {around.after}
+            </span>
           ) : null}
         </div>
         <p

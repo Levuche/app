@@ -186,7 +186,7 @@ export function ShellFrame({
                 <span
                   aria-hidden
                   data-changes
-                  className="bg-lv-accent size-2 shrink-0 rounded-full"
+                  className="bg-lv-accent dark:bg-lv-on-primary size-2 shrink-0 rounded-full"
                 />
               ) : (
                 <PublishIcon size={16} />
