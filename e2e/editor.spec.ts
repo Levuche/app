@@ -1913,3 +1913,21 @@ test('a wide editor shows the page on phone, tablet and computer side by side, a
   await page.setViewportSize({ width: 1100, height: 900 });
   await expect(toggle).toHaveCount(0);
 });
+
+test('on a phone, Done closes an open section and goes back to its row', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Phone done');
+  await page.goto(`/sites/${id}/edit`);
+  const settings = page.locator('[data-editor-settings]').first();
+  if (!(await settings.isVisible()))
+    await page.locator('[data-editor-block] h3 button').first().click();
+  await expect(settings).toBeVisible();
+  await settings.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.locator('[data-editor-settings]')).toHaveCount(0);
+  await expect(
+    page.locator('[data-editor-block] h3 button').first()
+  ).toBeFocused();
+});

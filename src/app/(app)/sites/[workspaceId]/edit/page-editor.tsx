@@ -1891,6 +1891,26 @@ export function PageEditor({
                             data-editor-settings
                             className="border-lv-line flex flex-col gap-4 border-t p-4"
                           >
+                            {/* On a phone, as on the Edit phone board: a
+                                way to close the section from its top. */}
+                            <div className="flex justify-end lg:hidden">
+                              <button
+                                type="button"
+                                data-close-section
+                                className={buttonClasses('primary', 'px-3')}
+                                onClick={() => {
+                                  setSelected(null);
+                                  // Back to the section's row, which opened it.
+                                  document
+                                    .querySelector<HTMLElement>(
+                                      `[aria-controls="section-${block.id}"]`
+                                    )
+                                    ?.focus();
+                                }}
+                              >
+                                Done
+                              </button>
+                            </div>
                             {block.type === 'link-card' && !readOnly ? (
                               <ReadAgain
                                 href={String(block.props.href ?? '')}
