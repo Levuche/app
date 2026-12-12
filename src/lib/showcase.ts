@@ -219,6 +219,15 @@ export const SHOWCASE_WORDS = {
   removeAsk: 'Not you, or don’t want it?',
   remove: 'Remove this page',
   title: 'Page preview',
+  /**
+   * The line and picture of a showcase link's card in a chat (owner, 12 Dec
+   * 2026): Levuche's own, so they name no creator.
+   */
+  card: {
+    line: 'A creator page made with Levuche.',
+    picture: '/share/levuche.png',
+    pictureAlt: 'Levuche: your link in bio, now a shop.',
+  },
   removed: {
     title: 'This page is gone',
     body: 'It was taken down at once, and won’t be made again. Nothing about you is kept beyond the account name it was made for.',
