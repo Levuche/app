@@ -339,9 +339,18 @@ async function permanentShowcase(page: Page) {
  * button until the page's address is typed exactly; then it goes.
  */
 async function confirmWith(page: Page, open: Locator, phrase: string) {
+  await openRowMore(open);
   await open.click();
   const sheet = page.locator('dialog[open]');
   await expect(sheet.locator('[data-confirm-button]')).toHaveCount(0);
   await sheet.locator('[data-confirm-input]').fill(phrase);
   await sheet.locator('[data-confirm-button]').click();
+}
+
+/** Opens the row's More actions (#941) when the action waits behind it. */
+async function openRowMore(action: Locator) {
+  await action.evaluate((button) => {
+    const more = button.closest('details');
+    if (more) more.open = true;
+  });
 }

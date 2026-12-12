@@ -137,3 +137,17 @@ export function tableWhen(when: Date, now: Date, timeZone?: string): string {
     ...(sameYear ? {} : { year: 'numeric' }),
   });
 }
+
+/**
+ * Which way a list is shown (?view=), when it can be shown as cards or as
+ * a table. Anything else in the address falls back to the first.
+ */
+export function readView<V extends string>(
+  query: TableQuery,
+  views: readonly V[]
+): V {
+  const asked = query.rest?.view ?? '';
+  return (views as readonly string[]).includes(asked)
+    ? (asked as V)
+    : views[0];
+}
