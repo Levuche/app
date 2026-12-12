@@ -28,6 +28,7 @@ const {
   applyStylePreset,
 } = await import('./draft-tools.ts');
 const { stylePresetStore } = await import('../style-preset-store.ts');
+const { presetKeys } = await import('../style-presets.ts');
 const { OFFERED_BLOCKS } = await import('../blocks.ts');
 const { setSellingAllowed } = await import('../selling/switches.ts');
 const { CREATOR_SELLING_WORDS } = await import('../selling-copy.ts');
@@ -1079,4 +1080,67 @@ test('settingsProblems refuses any sell an agent sends to either selling section
     );
     assert.equal(await homeNow(), before);
   });
+});
+
+test('a card picture’s exact size, line, corners and spread reach get_section_schema and update_section (#757)', async () => {
+  type Property = {
+    type?: string;
+    properties?: Record<string, Property>;
+    items?: Property;
+  };
+  const DETAILS = ['width', 'line', 'lineWidth', 'radius', 'spread'];
+  for (const type of ['featured-link', 'link-card']) {
+    const { settings } = await call<{ settings: Property }>(getSectionSchema, {
+      type,
+    });
+    const media = settings.properties?.media?.properties ?? {};
+    for (const name of DETAILS) assert.ok(media[name], `${type} ${name}`);
+  }
+  const collection = await call<{ settings: Property }>(getSectionSchema, {
+    type: 'collection',
+  });
+  const item = Object.values(collection.settings.properties ?? {}).find(
+    (one) => one.items?.properties?.media
+  );
+  for (const name of DETAILS)
+    assert.ok(item?.items?.properties?.media?.properties?.[name], name);
+  // The picture group holds the pictures themselves, so it's on Content
+  // and a style preset doesn't copy it (see #757).
+  assert.equal(presetKeys('featured-link').includes('media'), false);
+
+  const { section } = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'featured-link',
+    settings: {
+      title: 'Book a call',
+      href: 'https://maya.example/book',
+      media: { type: 'photo', name: 'Maya' },
+    },
+  });
+  // A picture saved before this keeps its usual look: none of them is set.
+  const before = section.settings.media as Record<string, unknown>;
+  for (const name of DETAILS) assert.equal(name in before, false, name);
+  const changed = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: section.section_id,
+    settings: {
+      media: {
+        type: 'photo',
+        name: 'Maya',
+        width: 64,
+        radius: 8,
+        line: '#1a73e8',
+        lineWidth: 2,
+      },
+    },
+  });
+  assert.deepEqual(changed.section.settings.media, {
+    type: 'photo',
+    name: 'Maya',
+    width: 64,
+    radius: 8,
+    line: '#1a73e8',
+    lineWidth: 2,
+  });
+  await call(removeSection, { site_id: MINE, section_id: section.section_id });
 });

@@ -44,6 +44,12 @@ many of your first steps are done. **See your steps** opens the full list on
   section or a card's title, shows those words in italics in your page's
   display font, like "Get paid with _AI_". Type them as they are in the
   title; the `*` marks around them can be there or not.
+- **Beside the words**, on a featured link, a link card, an action card or
+  a collection item, shows a picture, a photo, an emoji or a fan of covers
+  next to the card's words. Beside its **Where** and **Size**, it takes an
+  **Exact size** in pixels, a **Line colour** and **Line width** around it,
+  **Corners** (0 for square; a photo is round unless you set this) and, for
+  a stack or fan of pictures, **Spread**: how far apart they sit.
 - **At the end**, on a list of links, a link card or a featured link,
   picks what each link shows at its far end: a round arrow, ↗ for a link
   to another site, ↗ only for links that leave your page, or nothing. Under
