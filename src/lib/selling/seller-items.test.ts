@@ -1,0 +1,162 @@
+// Buildbase's seller routes as the product tools call them (seller-items.ts,
+// #787): the addresses and session header each call sends, prices checked
+// the way a page shows them, and edits that keep a product's price id.
+// Nothing here reaches the network. Run with `npm test`.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  buildbaseSellerItems,
+  changedProductBody,
+  draftCheck,
+  readProductPrice,
+  SellerApiError,
+  slugOf,
+} from './seller-items.ts';
+
+const WS = 'a'.repeat(24);
+const ITEM = 'b'.repeat(24);
+
+function recorder(answers: Record<string, () => Response> = {}) {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
+    calls.push({ url: String(url), init: init ?? {} });
+    const make = answers[`${init?.method ?? 'GET'} ${String(url)}`];
+    return make ? make() : Response.json({ docs: [] });
+  }) as typeof fetch;
+  return { calls, fetchFn };
+}
+
+test('every call goes to the workspace’s seller routes with the session', async () => {
+  const base = `https://api.buildbase.app/api/v1/public/workspaces/${WS}`;
+  const { calls, fetchFn } = recorder({
+    [`GET ${base}/items/${ITEM}`]: () =>
+      Response.json({ _id: ITEM, status: 'draft' }),
+    [`POST ${base}/items`]: () =>
+      Response.json({ code: 'ITEM_SLUG_TAKEN' }, { status: 409 }),
+    [`POST ${base}/files/uploads`]: () =>
+      Response.json({
+        uploadId: 'u1',
+        url: 'https://storage.buildbase.app/put',
+        headers: { 'content-type': 'application/pdf', bad: 1 },
+      }),
+  });
+  const api = buildbaseSellerItems({
+    serverUrl: 'https://api.buildbase.app/',
+    sessionId: 's1',
+    fetchFn,
+  });
+  await api.list(WS, { status: 'draft', typeKey: 'download' });
+  assert.equal(
+    calls[0].url,
+    `${base}/items?status=draft&typeKey=download&limit=50`
+  );
+  assert.equal(
+    (calls[0].init.headers as Record<string, string>)['x-session-id'],
+    's1'
+  );
+  assert.equal((await api.get(WS, ITEM))?.status, 'draft');
+  assert.equal(await draftCheck(api, WS)(ITEM), true);
+  await assert.rejects(
+    () => api.create(WS, { title: 'x' }),
+    (error: unknown) =>
+      error instanceof SellerApiError &&
+      error.status === 409 &&
+      error.code === 'ITEM_SLUG_TAKEN'
+  );
+  const target = await api.startUpload(WS, {
+    name: 'a.pdf',
+    size: 3,
+    contentType: 'application/pdf',
+  });
+  assert.deepEqual(target, {
+    uploadId: 'u1',
+    url: 'https://storage.buildbase.app/put',
+    method: 'PUT',
+    headers: { 'content-type': 'application/pdf' },
+    maxBytes: null,
+  });
+  await api.releases(WS, `levuche-${ITEM}`);
+  assert.equal(
+    calls.at(-1)?.url,
+    `${base}/releases?seriesId=levuche-${ITEM}&limit=10`
+  );
+
+  // An upload goes only to an https address.
+  const before = calls.length;
+  await assert.rejects(
+    () =>
+      api.sendUpload(
+        { ...target, url: 'http://storage.buildbase.app/put' },
+        new Uint8Array(3)
+      ),
+    SellerApiError
+  );
+  assert.equal(calls.length, before, 'nothing was sent');
+
+  // No session, no call.
+  const none = buildbaseSellerItems({
+    serverUrl: 'https://api.buildbase.app',
+    sessionId: null,
+    fetchFn,
+  });
+  await assert.rejects(() => none.list(WS, {}), SellerApiError);
+  assert.equal(calls.length, before);
+});
+
+test('prices are ones a page can show', () => {
+  assert.deepEqual(
+    readProductPrice({ mode: 'fixed', currency: 'usd', amount: 500 }),
+    { price: { mode: 'fixed', currency: 'usd', amount: 500 } }
+  );
+  assert.ok(
+    'price' in readProductPrice({ mode: 'pwyw', currency: 'eur', minimum: 100 })
+  );
+  for (const bad of [
+    null,
+    { mode: 'fixed', currency: 'usd', amount: 0 },
+    { mode: 'fixed', currency: 'usd', amount: 1.5 },
+    { mode: 'fixed', currency: 'us', amount: 100 },
+    { mode: 'pwyw', currency: 'usd', minimum: 0 },
+    { mode: 'pwyw', currency: 'usd', minimum: 300, suggested: 200 },
+    { mode: 'free', currency: 'usd' },
+  ])
+    assert.ok('problem' in readProductPrice(bad), JSON.stringify(bad));
+});
+
+test('a changed price keeps its id, and view-only fields aren’t sent', () => {
+  const body = changedProductBody(
+    {
+      _id: ITEM,
+      status: 'draft',
+      typeKey: 'download',
+      createdAt: 'then',
+      title: 'Guide',
+      variants: [
+        {
+          id: 'v1',
+          prices: [{ id: 'p9', currency: 'usd', mode: 'fixed', amount: 100 }],
+          stock: { mode: 'none' },
+        },
+      ],
+    },
+    {
+      title: 'Guide two',
+      price: { mode: 'fixed', currency: 'usd', amount: 900 },
+    }
+  );
+  assert.equal(body.title, 'Guide two');
+  for (const key of ['_id', 'status', 'createdAt'])
+    assert.equal(key in body, false, key);
+  assert.deepEqual(body.variants, [
+    {
+      id: 'v1',
+      prices: [{ id: 'p9', currency: 'usd', mode: 'fixed', amount: 900 }],
+      stock: { mode: 'none' },
+    },
+  ]);
+});
+
+test('a slug comes from the title', () => {
+  assert.equal(slugOf('Pottery Guide: Vol. 2!'), 'pottery-guide-vol-2');
+  assert.equal(slugOf('Crème brûlée'), 'creme-brulee');
+});
