@@ -72,6 +72,40 @@ test('a page that follows the device is checked light and dark (#753)', () => {
   assert.match(warning?.message ?? '', /on your page in light/);
 });
 
+test('a card in exact colours whose words are too faint is a warning (#754)', () => {
+  const faint = { fill: 'solid', color: '#ffffff', ink: 'light', exact: true };
+  const [warning] = styleWarnings({ surface: faint }, LIGHT);
+  assert.equal(warning?.setting, 'surface');
+  assert.match(warning.message, /4\.5:1/);
+  assert.equal(hasStyleChecks({ surface: faint }), true);
+  // Either end of a gradient counts: words that suit one end fail the other.
+  assert.equal(
+    styleWarnings(
+      {
+        surface: {
+          fill: 'gradient',
+          color: '#000000',
+          color2: '#ffffff',
+          exact: true,
+        },
+      },
+      LIGHT
+    )[0]?.setting,
+    'surface'
+  );
+  // Levuche adjusts colours that aren't exact, so they say nothing, and so
+  // do exact colours that read well and a card with no colour of its own.
+  assert.deepEqual(
+    styleWarnings({ surface: { ...faint, exact: false } }, LIGHT),
+    []
+  );
+  assert.deepEqual(
+    styleWarnings({ surface: { ...faint, ink: 'dark' } }, LIGHT),
+    []
+  );
+  assert.deepEqual(styleWarnings({ surface: { radius: 12 } }, LIGHT), []);
+});
+
 test('a price pill whose words are too faint on its fill is a warning (#760)', () => {
   const faint = { shape: 'pill', fill: '#ffffff', ink: '#dddddd' };
   const [warning] = styleWarnings({ priceStyle: faint }, LIGHT);
