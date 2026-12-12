@@ -1751,7 +1751,7 @@ export function PageEditor({
             role="group"
             aria-label="What to change"
             data-editor-tabs
-            className="bg-lv-surface-2 rounded-app-md shadow-app-xs grid grid-cols-3 gap-0.5 p-0.5 max-md:sticky max-md:top-2 max-md:z-20 md:shadow-none lg:grid-cols-2"
+            className="bg-lv-surface-2 rounded-app-md grid grid-cols-3 gap-0.5 p-0.5 lg:grid-cols-2"
           >
             {(
               [

@@ -23,7 +23,7 @@ import { ReadOnlyNotice } from '@/components/role-notice';
 const DESIGN_CARDS = [
   'flex flex-col',
   '[&_[data-design-panel]]:gap-4',
-  '[&_[data-design-panel]>*]:bg-lv-surface [&_[data-design-panel]>*]:border-lv-line [&_[data-design-panel]>*]:rounded-app-lg [&_[data-design-panel]>*]:border [&_[data-design-panel]>*]:border-solid [&_[data-design-panel]>*]:p-4',
+  '[&_[data-design-panel]>*]:bg-lv-surface [&_[data-design-panel]>*]:border-lv-line [&_[data-design-panel]>*]:rounded-app-lg [&_[data-design-panel]>*]:border [&_[data-design-panel]>*]:border-solid [&_[data-design-panel]>*]:p-4 [&_[data-design-panel]>*]:min-w-0',
   '[&_[data-design-panel]>fieldset>legend]:float-left [&_[data-design-panel]>fieldset>legend]:w-full [&_[data-design-panel]>fieldset>legend+*]:clear-both',
   'min-[90rem]:[&_[data-design-looks]]:grid-cols-6',
 ].join(' ');
@@ -141,7 +141,7 @@ export function BrandScreen({
   };
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px] min-[90rem]:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px] min-[90rem]:grid-cols-[minmax(0,1fr)_340px]">
       <div className="flex min-w-0 flex-col gap-4">
         <p
           role="status"
