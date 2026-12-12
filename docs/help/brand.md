@@ -101,6 +101,15 @@ every weight. Only upload a font you're allowed to use on the web.
   **Rise**, or **One after another**, where your sections rise in from the
   top down. It plays once as your page opens, in under a second and a half.
   A section with its own **When it appears** keeps that one.
+- **When sections appear**: **As the page opens** (the default), or **As
+  each scrolls into view**, so each section appears as a visitor scrolls
+  down to it. Sections already on screen when the page opens are simply
+  there, and so is every section in a browser that can't play it.
+- To keep one section still whatever the page does, open it, choose
+  **Style** and set **When it appears** to **Already there**. In a list of
+  links or cards, **How its items appear** set to **One after another**
+  brings the items in one after another, all in place within about a
+  second.
 - **Links and cards under the pointer**: **Lift**, **Deepen the colour**,
   **Zoom the picture**, **Glow** or **Stay still**. Each look comes with
   one; pick another and it stays until you pick a new look. A section can

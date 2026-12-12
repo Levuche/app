@@ -6,7 +6,14 @@ import {
   type TestInfo,
 } from '@playwright/test';
 import { expectCleanLayout, type LayoutOptions } from './layout';
-import { APP, SITES, livePage, newCreator, signInAs } from './live-page';
+import {
+  APP,
+  SITES,
+  livePage,
+  newCreator,
+  newHandle,
+  signInAs,
+} from './live-page';
 
 /**
  * Every screen, at every width a person uses, drawn without broken layout:
@@ -144,7 +151,15 @@ test.describe('layout', () => {
     test.setTimeout(300_000);
     // #904: the page switcher fills the side menu's width, and the menu
     // folds to a rail of icons from 1024 px, remembered on this device.
-    await signInAs(page, STAFF);
+    // A creator of its own with one page: with none, the switcher draws
+    // nothing once the list loads, and STAFF's pages depend on which test
+    // ran first.
+    await signInAs(page, newCreator());
+    await page.goto(`${APP}/new`);
+    await page.getByLabel('Page name').fill('Side menu check');
+    await page.getByLabel('Address').fill(newHandle());
+    await page.getByRole('button', { name: 'Make the page' }).click();
+    await expect(page).toHaveURL(/\/brand\?start=1$/);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${APP}/`);
     const menu = page.locator('[data-side-menu]');
