@@ -61,7 +61,7 @@ export default async function Inspired({ params, searchParams }: Props) {
   const source = like ? await inspiredSource(await database(), like) : null;
 
   return (
-    <main className="px-gutter py-page mx-auto flex w-full max-w-5xl flex-1 flex-col items-center gap-10 md:flex-row md:items-start md:justify-center">
+    <main className="font-app mx-auto flex w-full max-w-5xl flex-1 flex-col items-center gap-10 p-4 md:flex-row md:items-start md:justify-center md:p-6">
       <div className="max-w-form flex w-full flex-col gap-5">
         <LevucheLogo />
         {source ? (
@@ -70,12 +70,12 @@ export default async function Inspired({ params, searchParams }: Props) {
               <a
                 href={`https://${siteAddress(source.handle)}`}
                 data-inspired-by
-                className="bg-lv-accent-soft text-lv-on-accent-soft text-small inline-flex min-h-9 items-center gap-2 rounded-full px-3 font-semibold no-underline hover:underline"
+                className="bg-lv-accent-soft text-lv-on-accent-soft text-app-small inline-flex min-h-9 items-center gap-2 rounded-full px-3 font-semibold no-underline hover:underline"
               >
                 Inspired by @{source.handle}
               </a>
             </p>
-            <h1 className="text-title m-0">
+            <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
               Make a page like {source.name}&apos;s
             </h1>
             <p className="text-lv-text-2 m-0">
@@ -86,7 +86,9 @@ export default async function Inspired({ params, searchParams }: Props) {
           </>
         ) : (
           <>
-            <h1 className="text-title m-0">Make your own page</h1>
+            <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+              Make your own page
+            </h1>
             <p className="text-lv-text-2 m-0">
               {like
                 ? `There's no live page at ${siteAddress(like)} right now, but you can still make your own.`
@@ -96,7 +98,7 @@ export default async function Inspired({ params, searchParams }: Props) {
         )}
         <InspiredStart like={source ? source.handle : null} name={typed} />
         {source && (
-          <p className="text-lv-text-2 text-small m-0">
+          <p className="text-lv-text-2 text-app-small m-0">
             Made with Levuche by{' '}
             <a href={`https://${siteAddress(source.handle)}`} className={link}>
               @{source.handle}
@@ -107,7 +109,7 @@ export default async function Inspired({ params, searchParams }: Props) {
       {source && (
         <div className="flex flex-col items-center gap-2">
           <InspiredPreview source={source} width={280} height={560} />
-          <p className="text-lv-text-2 text-small m-0">
+          <p className="text-lv-text-2 text-app-small m-0">
             {siteAddress(source.handle)} on a phone
           </p>
         </div>

@@ -63,8 +63,10 @@ function Notice({
   children?: React.ReactNode;
 }) {
   return (
-    <main className="px-gutter py-page mx-auto flex max-w-xl flex-1 flex-col gap-3">
-      <h1 className="text-title m-0">{title}</h1>
+    <main className="font-app mx-auto flex max-w-xl flex-1 flex-col gap-3 p-4 md:p-6">
+      <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+        {title}
+      </h1>
       <p className="m-0">{body}</p>
       {children}
     </main>
@@ -96,7 +98,7 @@ async function Removed({ refused }: { refused?: string }) {
           action="/api/showcase/undo"
           method="post"
           data-showcase-undo
-          className="border-lv-accent bg-lv-accent-soft text-lv-on-accent-soft mt-2 flex flex-col items-start gap-3 rounded-2xl border-2 p-4"
+          className="border-lv-accent bg-lv-accent-soft text-lv-on-accent-soft rounded-app-xl mt-2 flex flex-col items-start gap-3 border p-4"
         >
           <p className="m-0">{WORDS.undo.ask(UNDO_MINUTES)}</p>
           <button type="submit" className={buttonClasses('primary')}>
@@ -187,7 +189,7 @@ export default async function ShowcasePage({ params, searchParams }: Props) {
         <div
           id="showcase-details"
           data-showcase-details
-          className="bg-lv-card text-lv-text border-lv-accent text-small mb-2 hidden w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-3 rounded-2xl border-2 p-4 shadow-xl group-hover:flex group-has-[details[open]]:flex"
+          className="bg-lv-surface text-lv-text border-lv-accent text-app-small rounded-app-xl shadow-app-lg mb-2 hidden w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-3 border p-4 group-hover:flex group-has-[details[open]]:flex"
         >
           <p className="m-0 font-semibold">
             {words.madeFor(showcaseName(found.account))}
@@ -232,11 +234,11 @@ export default async function ShowcasePage({ params, searchParams }: Props) {
         <details>
           <summary
             aria-controls="showcase-details"
-            className="bg-lv-accent text-lv-on-accent ring-lv-on-accent/20 focus-visible:outline-lv-focus flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full px-4 text-sm font-bold shadow-lg ring-2 focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden"
+            className="bg-lv-accent text-lv-on-accent ring-lv-on-accent/20 focus-visible:outline-lv-focus shadow-app-lg flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full px-4 text-sm font-semibold ring-2 focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden"
           >
             <span
               aria-hidden
-              className="border-lv-on-accent grid size-5 place-items-center rounded-full border-2 text-xs leading-none"
+              className="border-lv-on-accent grid size-5 place-items-center rounded-full border text-xs leading-none"
             >
               i
             </span>
