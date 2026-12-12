@@ -24,7 +24,7 @@ import {
   SidebarIcon,
 } from '@/components/app-icons';
 import { useHelpPanel } from '@/components/help-panel';
-import { LevucheLogoMark, logoClasses } from '@/components/levuche-logo';
+import { LevucheIcon, logoClasses } from '@/components/levuche-logo';
 import { LinkPending } from '@/components/link-pending';
 import {
   SiteSwitcher,
@@ -305,7 +305,8 @@ function SideMenu({
               className={cn(logoClasses(), 'min-w-0', focus)}
               data-levuche-logo=""
             >
-              <LevucheLogoMark compact />
+              <LevucheIcon />
+              <span data-rail-hide>levuche</span>
             </Link>
             <button
               ref={toggle}
