@@ -42,7 +42,7 @@ export default async function AgentsPage() {
   ).filter((item) => item.canConfirm);
 
   return (
-    <main className="font-app max-w-form mx-auto flex w-full flex-1 flex-col gap-8 p-4 md:p-6">
+    <main className="font-app mx-auto flex w-full max-w-180 flex-1 flex-col gap-6 p-4 md:p-6">
       <ScreenHeader title="AI agents">
         <div className="flex basis-full flex-col gap-2">
           <p className="text-lv-text-2 m-0">
