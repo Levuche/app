@@ -3,7 +3,22 @@ import { TrackedSubmit } from '@/components/tracked-submit';
 import { TrackOutcome } from '@/components/track-outcome';
 import { colorHex, isSafeHref, SCHEME_COLORS } from '@levuche/ui';
 import type { Metadata } from 'next';
-import { PowerIcon } from '@/components/app-icons';
+import {
+  BulletListIcon,
+  CardIcon,
+  GearIcon,
+  GridIcon,
+  LinkIcon,
+  PictureIcon,
+  PinIcon,
+  PowerIcon,
+  ShareIcon,
+  ShieldIcon,
+  StoreIcon,
+  TextIcon,
+  UsersIcon,
+} from '@/components/app-icons';
+import { SubMenu } from '@/components/app-ui/sub-menu';
 import { GuideLink } from '@/components/guide-link';
 import { ScreenHeader } from '@/components/app-ui/screen-header';
 import { SettingRow } from '@/components/setting-row';
@@ -111,6 +126,22 @@ const TITLES: Record<Row, string> = {
   packs: 'Section packs',
   team: 'Team',
   more: 'More',
+};
+
+/** Each row's icon in the sub-menu. */
+const ICONS: Record<Row, React.ReactNode> = {
+  name: <PictureIcon />,
+  domain: <PinIcon />,
+  sharing: <ShareIcon />,
+  links: <LinkIcon />,
+  'bio-links': <BulletListIcon />,
+  policies: <ShieldIcon />,
+  footer: <TextIcon />,
+  payment: <CardIcon />,
+  packs: <GridIcon />,
+  selling: <StoreIcon />,
+  team: <UsersIcon />,
+  more: <GearIcon />,
 };
 
 /** The rows in their groups, in the sub-menu's order (app#851). */
@@ -355,29 +386,21 @@ export default async function SettingsPage({ params, searchParams }: Props) {
       <main className="font-app flex w-full flex-1">
         {/* The settings menu, docked beside the content from 1024 px
               (#912), as the Settings board draws it. */}
-        <nav
-          aria-label="Settings pages"
+        <SubMenu
+          label="Settings pages"
           data-settings-menu
-          className="w-app-sidebar bg-lv-surface border-lv-line hidden shrink-0 flex-col gap-4 self-stretch border-r px-2 py-4 lg:flex"
-        >
-          {menu.map((group) => (
-            <div key={group.title} className="flex flex-col gap-0.5">
-              <p className="text-app-small text-lv-text-2 m-0 px-3 pb-1 font-medium">
-                {group.title}
-              </p>
-              {group.rows.map((row) => (
-                <Link
-                  key={row}
-                  href={`/sites/${workspaceId}/settings?open=${row}`}
-                  aria-current={current === row ? 'page' : undefined}
-                  className="rounded-app-md text-app-body text-lv-text-2 hover:bg-lv-surface-2 hover:text-lv-text aria-[current=page]:bg-lv-brand-soft aria-[current=page]:text-lv-on-brand-soft focus-visible:outline-lv-focus min-h-app-control flex items-center px-3 py-1 focus-visible:outline-2"
-                >
-                  {TITLES[row]}
-                </Link>
-              ))}
-            </div>
-          ))}
-        </nav>
+          className="w-app-sidebar hidden shrink-0 self-stretch lg:flex"
+          current={current}
+          groups={menu.map((group) => ({
+            title: group.title,
+            items: group.rows.map((row) => ({
+              key: row,
+              label: TITLES[row],
+              href: `/sites/${workspaceId}/settings?open=${row}`,
+              icon: ICONS[row],
+            })),
+          }))}
+        />
         <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6">
           <ScreenHeader
             title="Settings"
