@@ -1429,12 +1429,17 @@ export function withRows(design: PageDesign, rows: GridRows): PageDesign {
 /**
  * The page's motion choices the Design tab and set_design offer as ui gives
  * them in PAGE_MOTION_SETTINGS, with its labels, help and default: when
- * sections appear (ui#317) and what a tap or click does (ui#318, #767). A
- * page saves one only once it's off its default, so a page that never
- * picked one draws exactly as before. Each one is kept
+ * sections appear (ui#317), what a tap or click does (ui#318, #767) and
+ * whether sections may catch the eye at all (ui#319, #785). A page saves
+ * one only once it's off its default, so a page that never picked one
+ * draws exactly as before. Each one is kept
  * when a new look is picked, since none is part of a look.
  */
-export const MOTION_CHOICE_NAMES = ['entranceWhen', 'tap'] as const;
+export const MOTION_CHOICE_NAMES = [
+  'entranceWhen',
+  'tap',
+  'attention',
+] as const;
 export type MotionChoiceName = (typeof MOTION_CHOICE_NAMES)[number];
 type MotionChoiceValue<N extends MotionChoiceName> = NonNullable<SiteTheme[N]>;
 

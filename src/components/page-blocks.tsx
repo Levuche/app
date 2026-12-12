@@ -158,6 +158,7 @@ const LOOK_KEYS = [
   'hideOn',
   'hover',
   'tap',
+  'attention',
   'overlay',
 ] as const;
 

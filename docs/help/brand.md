@@ -124,6 +124,15 @@ every weight. Only upload a font you're allowed to use on the web.
   what that section does when tapped. Each one you leave unset follows the
   page. As you pick, the preview shows the effect for a moment, so you see
   it without a pointer or a phone.
+- To make one section catch the eye, open it, choose **Style** and set
+  **Catch the eye** to **Shine across** or **Wiggle**. Pick how many
+  **Times it plays**, from 1 to 3. It plays as the section comes into view,
+  all within five seconds, and then stays still. One section per page can
+  have it: pick it on another section and it moves there, and the editor
+  says so under the setting.
+- **Catch the eye**: **On** (the default) or **Off**. Off keeps every
+  section still, even one set to shine or wiggle, and stills every live
+  status dot.
 - Nothing moves for visitors who ask their phone or computer for less
   motion.
 

@@ -188,6 +188,12 @@ import {
   type HoverPreview,
 } from '@/lib/hover-preview';
 import { readOnlyWords } from '@/components/role-notice';
+import {
+  attentionMovedWords,
+  attentionPicked,
+  attentionTakenFrom,
+  withoutAttention,
+} from '@/lib/attention';
 import { WaitingNote } from '@/components/waiting-requests';
 import type { WaitingItem } from '@/lib/agent/waiting';
 
@@ -848,6 +854,15 @@ export function PageEditor({
     return () => window.removeEventListener('beforeunload', warn);
   }, []);
 
+  /**
+   * The section that just took Catch the eye from others (#785), and the
+   * words that say so under its setting.
+   */
+  const [attentionMoved, setAttentionMoved] = useState<{
+    id: string;
+    text: string;
+  } | null>(null);
+
   const change = (block: Block, props: Record<string, unknown>) => {
     if (removed.current.has(block.id)) return;
     flashFor(block.id, hoverPreviewOf(block.props, props));
@@ -864,6 +879,20 @@ export function PageEditor({
         void saveProps(block.id, block.type, props);
       }, SAVE_AFTER_MS)
     );
+    // Catch the eye plays on one section of a page (ui#319): picking it
+    // here takes it off any other, and says so under the setting.
+    if (attentionPicked(block.props, props)) {
+      const taken = attentionTakenFrom(
+        blocks.map((b) => (b.id === block.id ? { ...b, props } : b)),
+        block.id
+      );
+      for (const other of taken) change(other, withoutAttention(other.props));
+      setAttentionMoved(
+        taken.length
+          ? { id: block.id, text: attentionMovedWords(taken.length) }
+          : null
+      );
+    }
   };
 
   /**
@@ -2102,6 +2131,10 @@ export function PageEditor({
                                         sectionSettingNote(path, {
                                           frame,
                                           warnings,
+                                          attentionMoved:
+                                            attentionMoved?.id === block.id
+                                              ? attentionMoved.text
+                                              : undefined,
                                         });
                                     })()}
                                     styleTop={

@@ -54,6 +54,12 @@ import { sellOf } from '../selling/gates.ts';
 import { sellingVisible } from '../selling/switches.ts';
 import { appUrl } from '../site.ts';
 import { hasStyleChecks, styleWarnings } from '../style-checks.ts';
+import {
+  attentionMovedWords,
+  attentionPicked,
+  attentionTakenFrom,
+  withoutAttention,
+} from '../attention.ts';
 import { stylePresetStore } from '../style-preset-store.ts';
 import { overrides, presetKeys } from '../style-presets.ts';
 import { fillFromLink } from './link-fill.ts';
@@ -235,6 +241,41 @@ async function noteChange(
     clientId: actor.clientId ?? 'unknown',
     userId: actor.userId,
   });
+}
+
+/**
+ * Catch the eye stays on one section of a page (ui#319, #785): once a
+ * change gives `block` a shine or a wiggle it didn't have, every other
+ * section of the page that has one loses it, and the answer says so with
+ * their ids in `attention_moved_from`.
+ */
+async function keepAttentionOn(
+  ctx: Ctx,
+  site: Site,
+  pageId: string,
+  block: { id: string },
+  before: Record<string, unknown>,
+  after: Record<string, unknown>
+) {
+  if (!attentionPicked(before, after)) return {};
+  const sections = (await site.store.blocks(pageId)).map((one) =>
+    one.id === block.id ? { ...one, props: after } : one
+  );
+  const taken = attentionTakenFrom(sections, block.id);
+  if (!taken.length) return {};
+  for (const other of taken) {
+    await site.store.updateBlock(other.id, withoutAttention(other.props));
+    await noteChange(ctx, site, {
+      pageId,
+      blockId: other.id,
+      blockType: other.type,
+      action: 'changed',
+    });
+  }
+  return {
+    attention_moved_from: taken.map((other) => other.id),
+    attention_note: attentionMovedWords(taken.length),
+  };
 }
 
 /** A section as tools answer with it. */
@@ -591,6 +632,14 @@ export const addSection = defineMcpTool<never, AgentContext>({
       blockType: kind,
       action: 'added',
     });
+    const moved = await keepAttentionOn(
+      ctx,
+      site,
+      page.id,
+      block,
+      {},
+      read.props
+    );
     const added = (await site.store.blocks(page.id)).find(
       (b) => b.id === block.id
     );
@@ -598,6 +647,7 @@ export const addSection = defineMcpTool<never, AgentContext>({
       site_id,
       section: sectionAnswer(added ?? block),
       ...(await styleWarningsOf(site, (added ?? block).props)),
+      ...moved,
       ...(read.filled
         ? {
             read_from_link:
@@ -618,7 +668,7 @@ export const updateSection = defineMcpTool<never, AgentContext>({
   name: 'update_section',
   title: 'Change a section in the draft',
   description:
-    'Changes some settings of one section in the draft. Settings left out stay as they are; a setting sent as null is emptied. Read the section with get_page first: the creator may have changed it. When a style group’s colours wouldn’t read, such as button words too close to their fill, the answer has style_warnings; the change is saved all the same, so pick colours further apart.',
+    'Changes some settings of one section in the draft. Settings left out stay as they are; a setting sent as null is emptied. Read the section with get_page first: the creator may have changed it. When a style group’s colours wouldn’t read, such as button words too close to their fill, the answer has style_warnings; the change is saved all the same, so pick colours further apart. Catch the eye (attention) plays on one section per page: giving a section a shine or a wiggle takes it off any other, and the answer lists those in attention_moved_from.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -675,6 +725,14 @@ export const updateSection = defineMcpTool<never, AgentContext>({
       blockType: block.type,
       action: 'changed',
     });
+    const moved = await keepAttentionOn(
+      ctx,
+      site,
+      pageId,
+      block,
+      block.props,
+      saved
+    );
     const now = (await site.store.blocks(pageId)).find(
       (b) => b.id === block.id
     );
@@ -682,6 +740,7 @@ export const updateSection = defineMcpTool<never, AgentContext>({
       site_id,
       section: sectionAnswer(now ?? { ...block, props: saved }),
       ...(await styleWarningsOf(site, now?.props ?? saved)),
+      ...moved,
     };
   },
 });

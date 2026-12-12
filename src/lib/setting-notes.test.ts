@@ -25,3 +25,16 @@ test('a style warning shows under its group (#753)', () => {
     null
   );
 });
+
+test('Catch the eye says when it moved here from another section (#785)', () => {
+  const attentionMoved = 'It’s now off the section that had it.';
+  assert.deepEqual(
+    sectionSettingNote('attention', { frame: 'column', attentionMoved }),
+    { tone: 'note', text: attentionMoved }
+  );
+  assert.equal(sectionSettingNote('attention', { frame: 'column' }), null);
+  assert.equal(
+    sectionSettingNote('tone', { frame: 'column', attentionMoved }),
+    null
+  );
+});

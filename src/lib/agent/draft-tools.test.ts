@@ -27,6 +27,7 @@ const {
   listStylePresets,
   applyStylePreset,
 } = await import('./draft-tools.ts');
+const { getPage } = await import('./tools.ts');
 const { stylePresetStore } = await import('../style-preset-store.ts');
 const { presetKeys } = await import('../style-presets.ts');
 const { OFFERED_BLOCKS } = await import('../blocks.ts');
@@ -760,6 +761,78 @@ test('a section’s hovers and tap reach get_section_schema and update_section (
     },
     'invalid_settings'
   );
+});
+
+test('Catch the eye reaches agents and stays on one section of a page (#785)', async () => {
+  const { settings } = await call<{
+    settings: {
+      properties: Record<
+        string,
+        { properties?: Record<string, { enum?: string[] }> }
+      >;
+    };
+  }>(getSectionSchema, { type: 'link-list' });
+  assert.deepEqual(settings.properties.attention?.properties?.effect?.enum, [
+    'none',
+    'shine',
+    'wiggle',
+  ]);
+
+  const links = [{ label: 'Shop', href: 'https://example.com/shop' }];
+  const first = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'link-list',
+    settings: { links },
+  });
+  // Left unset, nothing plays, as before.
+  assert.equal('attention' in first.section.settings, false);
+  const shining = await call<{
+    section: Section;
+    attention_moved_from?: string[];
+  }>(updateSection, {
+    site_id: MINE,
+    section_id: first.section.section_id,
+    settings: { attention: { effect: 'shine', plays: 2 } },
+  });
+  assert.deepEqual(shining.section.settings.attention, {
+    effect: 'shine',
+    plays: 2,
+  });
+  assert.equal(shining.attention_moved_from, undefined);
+
+  // A second section taking it takes it off the first, and says so.
+  const second = await call<{
+    section: Section;
+    attention_moved_from?: string[];
+    attention_note?: string;
+  }>(addSection, {
+    site_id: MINE,
+    type: 'link-list',
+    settings: { links, attention: { effect: 'wiggle' } },
+  });
+  assert.deepEqual(second.attention_moved_from, [first.section.section_id]);
+  assert.match(second.attention_note ?? '', /one section per page/);
+  const { sections } = await call<{ sections: Section[] }>(getPage, {
+    site_id: MINE,
+  });
+  const after = sections.find(
+    (one) => one.section_id === first.section.section_id
+  );
+  assert.equal(after && 'attention' in after.settings, false);
+  assert.deepEqual(after?.settings.links, links);
+
+  // A change that leaves the effect as it was moves nothing.
+  const retitled = await call<{ attention_moved_from?: string[] }>(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: second.section.section_id,
+      settings: { attention: { effect: 'wiggle' } },
+    }
+  );
+  assert.equal(retitled.attention_moved_from, undefined);
+  for (const id of [first.section.section_id, second.section.section_id])
+    await call(removeSection, { site_id: MINE, section_id: id });
 });
 
 test('a membership card’s period sent as "" or null shows no period (B1)', async () => {

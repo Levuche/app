@@ -7,6 +7,8 @@ export type NoteContext = {
   frame: PageFrame;
   /** The section's style warnings (styleWarnings), by setting. */
   warnings?: readonly StyleWarning[];
+  /** Set when this section just took Catch the eye from others (#785). */
+  attentionMoved?: string;
 };
 
 /**
@@ -18,11 +20,15 @@ export type NoteContext = {
  *   space, so say why nothing moves.
  * - a style group (buttonStyle, …): what styleWarnings found under it, as
  *   a warning, since it never stops a save or a publish.
+ * - attention: when picking Catch the eye here took it off another section,
+ *   since it plays on one section per page.
  */
 export function sectionSettingNote(
   path: string,
-  { frame, warnings = [] }: NoteContext
+  { frame, warnings = [], attentionMoved }: NoteContext
 ): SettingNoteText | null {
+  if (path === 'attention' && attentionMoved)
+    return { tone: 'note', text: attentionMoved };
   if (path === 'space' && frame === 'beside')
     return {
       tone: 'note',
