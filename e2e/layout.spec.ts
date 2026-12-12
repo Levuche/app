@@ -354,10 +354,16 @@ async function confirmWith(page: Page, open: Locator, phrase: string) {
   await sheet.locator('[data-confirm-button]').click();
 }
 
-/** Opens the row's More actions (#941) when the action waits behind it. */
+/**
+ * Opens every row's More actions (#941), so an action that waits behind
+ * one is in the page's accessibility tree: a closed disclosure's contents
+ * aren't, so a role locator can't find them until it opens.
+ */
 async function openRowMore(action: Locator) {
-  await action.evaluate((button) => {
-    const more = button.closest('details');
-    if (more) more.open = true;
+  await action.page().evaluate(() => {
+    for (const more of document.querySelectorAll<HTMLDetailsElement>(
+      'details[data-row-more]'
+    ))
+      more.open = true;
   });
 }
