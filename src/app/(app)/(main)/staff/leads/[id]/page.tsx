@@ -11,7 +11,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/data-table';
+import { TablePagination } from '@/components/data-table';
 import { LocalTime } from '@/components/local-time';
+import { pageOf, readTableQuery } from '@/lib/table';
 import { buttonClasses } from '@/lib/button';
 import { leadPage, leadTest, syncLeadShowcases } from '@/lib/lead-pages';
 import { getLead, type LeadEvent } from '@/lib/lead-store';
@@ -144,13 +146,17 @@ function what(event: LeadEvent): string {
 export default async function LeadPage({ params, searchParams }: Props) {
   const user = await requireStaff();
   const { id } = await params;
-  const done = (await searchParams).done;
+  const asked = await searchParams;
+  const done = asked.done;
+  const query = readTableQuery(asked);
   const db = await database();
   // Claimed and expired come from the showcase itself (plan B7, B8).
   await syncLeadShowcases(db);
   const detail = await getLead(db, id);
   if (!detail) notFound();
   const { lead, accounts, events } = detail;
+  // The last 100 changes, 15 at a time (#951).
+  const history = pageOf(events, Number(query.rest?.hpage) || 1, 15);
   const tested = await leadTest(db, id);
   const page = tested ? await leadPage(db, tested, { withLink: true }) : null;
   const primary = accounts[0]
@@ -365,7 +371,7 @@ export default async function LeadPage({ params, searchParams }: Props) {
               History
             </h2>
             <ol className="m-0 flex list-none flex-col gap-3 p-0">
-              {events.map((event) => (
+              {history.rows.map((event) => (
                 <li
                   key={event.id}
                   className="border-lv-line flex flex-col gap-0.5 border-t pt-3 first:border-t-0 first:pt-0"
@@ -385,6 +391,16 @@ export default async function LeadPage({ params, searchParams }: Props) {
                 </li>
               ))}
             </ol>
+            {history.pages > 1 ? (
+              <TablePagination
+                query={query}
+                href={({ page: at = 1 }) =>
+                  `/staff/leads/${id}${at > 1 ? `?hpage=${at}` : ''}#history`
+                }
+                shown={history}
+                noun="changes"
+              />
+            ) : null}
           </section>
         </div>
       </div>

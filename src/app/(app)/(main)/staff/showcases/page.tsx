@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { buttonClasses } from '@/lib/button';
 import { siteAddress } from '@/lib/handle';
@@ -27,7 +28,13 @@ import {
   showcaseState,
   type ShowcaseState,
 } from '@/lib/showcase';
-import { matchesSearch, pageOf, readTableQuery, tableHref } from '@/lib/table';
+import {
+  matchesSearch,
+  pageOf,
+  readTableQuery,
+  tableHref,
+  type TablePage,
+} from '@/lib/table';
 import {
   showcaseCandidates,
   showcaseList,
@@ -190,7 +197,12 @@ export default async function ShowcasesPage({ searchParams }: Props) {
     ...row,
     state: showcaseState(row, at),
   }));
-  const log = await takedownLog(db, 50);
+  // The latest 500 removals and restores, 15 at a time (?tpage=, #951).
+  const log = pageOf(
+    await takedownLog(db, 500),
+    Number.parseInt(query.rest?.tpage ?? '', 10) || 1,
+    15
+  );
   // The team member's own pages that could be showcases but aren't yet,
   // so a page made for one shows here before it's made one.
   const workspaces = await bb.workspace.list().catch(() => []);
@@ -501,7 +513,27 @@ export default async function ShowcasesPage({ searchParams }: Props) {
         />
       </section>
 
-      <TakedownLog rows={log} />
+      <TakedownLog
+        log={log}
+        open={Boolean(query.rest?.tpage)}
+        pager={
+          log.pages > 1 ? (
+            <TablePagination
+              query={{ ...query, page: log.page }}
+              href={({ page }) =>
+                `${tableHref(BASE, query, {
+                  rest: {
+                    ...query.rest,
+                    tpage: page && page > 1 ? String(page) : '',
+                  },
+                })}#takedown-log`
+              }
+              shown={log}
+              noun="changes"
+            />
+          ) : null
+        }
+      />
     </main>
   );
 }
@@ -518,12 +550,26 @@ const ACTION_NAMES: Record<TakedownLogRow['action'], string> = {
  * first (owner, 9 Dec 2026): who, when, the page and why. Folded, as the
  * team opens it only to check.
  */
-function TakedownLog({ rows }: { rows: TakedownLogRow[] }) {
+function TakedownLog({
+  log,
+  open,
+  pager,
+}: {
+  log: TablePage<TakedownLogRow>;
+  open: boolean;
+  pager: ReactNode;
+}) {
+  const rows = log.rows;
   return (
-    <details className={cn(card, 'group/log')} data-takedown-log>
+    <details
+      id="takedown-log"
+      className={cn(card, 'group/log')}
+      data-takedown-log
+      open={open || undefined}
+    >
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
         <h2 className="text-app-heading m-0 font-semibold">
-          Removals and restores ({rows.length})
+          Removals and restores ({log.total})
         </h2>
         <span
           className={buttonClasses('outline', 'pointer-events-none')}
@@ -578,6 +624,7 @@ function TakedownLog({ rows }: { rows: TakedownLogRow[] }) {
           )}
         </TableBody>
       </Table>
+      {pager}
     </details>
   );
 }
