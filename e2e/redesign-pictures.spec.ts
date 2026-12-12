@@ -157,10 +157,13 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto(`/sites/${id}/edit`, { waitUntil: 'load' });
-      await page
-        .locator('[data-editor-block] h3 button')
-        .first()
-        .click({ timeout: 10_000 });
+      // The first section may open by itself; a click would close it.
+      await page.locator('[data-editor-block]').first().waitFor();
+      if (!(await page.locator('[data-editor-settings]').first().isVisible()))
+        await page
+          .locator('[data-editor-block] h3 button')
+          .first()
+          .click({ timeout: 10_000 });
       // Wait for the section's settings, not just the click, so the picture
       // shows the open panel and not the row halfway open.
       await page
