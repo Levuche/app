@@ -719,6 +719,49 @@ test('agents list style presets and give a section one (#730)', async () => {
   assert.equal(off.preset_id, null);
 });
 
+test('a section’s hovers and tap reach get_section_schema and update_section (#767)', async () => {
+  const { settings } = await call<{
+    settings: { properties: Record<string, { enum?: string[] }> };
+  }>(getSectionSchema, { type: 'link-list' });
+  for (const name of ['hover', 'cardHover', 'buttonHover', 'rowHover'])
+    assert.deepEqual(settings.properties[name]?.enum, [
+      'lift',
+      'tint',
+      'zoom',
+      'glow',
+      'none',
+    ]);
+  assert.deepEqual(settings.properties.tap?.enum, ['auto', 'press', 'none']);
+  for (const name of ['hover', 'cardHover', 'buttonHover', 'rowHover', 'tap'])
+    assert.ok(presetKeys('link-list').includes(name), name);
+
+  const added = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'link-list',
+    settings: { links: [{ label: 'Shop', href: 'https://example.com/shop' }] },
+  });
+  // Left unset, the section follows the page, as before.
+  for (const name of ['hover', 'cardHover', 'buttonHover', 'rowHover', 'tap'])
+    assert.equal(name in added.section.settings, false, name);
+  const changed = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+    settings: { rowHover: 'glow', buttonHover: 'tint', tap: 'press' },
+  });
+  assert.equal(changed.section.settings.rowHover, 'glow');
+  assert.equal(changed.section.settings.buttonHover, 'tint');
+  assert.equal(changed.section.settings.tap, 'press');
+  await fails(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: added.section.section_id,
+      settings: { tap: 'wobble' },
+    },
+    'invalid_settings'
+  );
+});
+
 test('a membership card’s period sent as "" or null shows no period (B1)', async () => {
   const card = {
     title: 'Every guide',

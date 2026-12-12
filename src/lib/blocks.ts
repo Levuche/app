@@ -236,6 +236,14 @@ const LOOK_NAMES = [
   // appear (ui#317, #766). Both on Style; left unset, as before.
   'motion',
   'itemEntrance',
+  // Under the pointer and on tap (ui#318, #767): the section's own hover,
+  // one each for its card, buttons and rows, and what a tap does. All on
+  // Style; left unset, each follows the page's, as before.
+  'hover',
+  'cardHover',
+  'buttonHover',
+  'rowHover',
+  'tap',
 ];
 
 /**

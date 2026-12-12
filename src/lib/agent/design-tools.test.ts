@@ -284,6 +284,37 @@ test('set_design sets when sections appear, kept across looks and left out at it
   );
 });
 
+test('set_design sets what a tap does, kept across looks and left out at its default (#767)', async () => {
+  const site = await store().current();
+  assert.ok(site);
+  const set = await call<{ design: Design & { tap: string } }>(setDesign, {
+    site_id: MINE,
+    tap: 'press',
+  });
+  assert.equal(set.design.tap, 'press');
+  assert.equal(readDesign(await store().theme(site.id)).tap, 'press');
+  const looked = await call<{ design: Design & { tap: string } }>(setDesign, {
+    site_id: MINE,
+    look: 'soft',
+  });
+  assert.equal(looked.design.tap, 'press');
+  const back = await call<{ design: Design & { tap: string } }>(setDesign, {
+    site_id: MINE,
+    tap: 'auto',
+  });
+  assert.equal(back.design.tap, 'auto');
+  assert.equal('tap' in readDesign(await store().theme(site.id)), false);
+
+  const { choices } = await call<{
+    choices: { motion: { field: string; options: { value: string }[] }[] };
+  }>(getDesign, { site_id: MINE });
+  const tap = choices.motion.find((one) => one.field === 'tap');
+  assert.deepEqual(
+    tap?.options.map((one) => one.value),
+    ['auto', 'press', 'none']
+  );
+});
+
 test("set_design refuses what the Design tab doesn't offer, and saves nothing", async () => {
   const site = await store().current();
   assert.ok(site);
@@ -308,6 +339,7 @@ test("set_design refuses what the Design tab doesn't offer, and saves nothing", 
     { site_id: MINE, entrance: 'spin' },
     { site_id: MINE, hover: 'shake' },
     { site_id: MINE, entrance_when: 'later' },
+    { site_id: MINE, tap: 'wobble' },
   ])
     await fails(setDesign, input, 'invalid_arguments');
   assert.deepEqual(await store().theme(site.id), before);

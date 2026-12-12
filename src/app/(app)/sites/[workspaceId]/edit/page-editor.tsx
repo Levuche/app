@@ -181,6 +181,11 @@ import { fontUploader } from './font-uploader';
 import { pictureUploader } from './picture-uploader';
 import { ReadAgain, type Rereading } from './read-again';
 import { SetupStrip } from './setup-strip';
+import {
+  HOVER_PREVIEW_MS,
+  hoverPreviewOf,
+  type HoverPreview,
+} from '@/lib/hover-preview';
 import { readOnlyWords } from '@/components/role-notice';
 import { WaitingNote } from '@/components/waiting-requests';
 import type { WaitingItem } from '@/lib/agent/waiting';
@@ -420,6 +425,22 @@ export function PageEditor({
   // Sections taken off the page, so work that finishes later (a link card
   // reading its page) doesn't change or save one that's gone.
   const removed = useRef(new Set<string>());
+  // A hover or tap just picked, shown on its section (or `page` for the
+  // Design tab's) for a moment, so it shows without a pointer (#767).
+  const [flash, setFlash] = useState<{
+    id: string;
+    how: HoverPreview;
+  } | null>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  );
+  const flashFor = (id: string, how: HoverPreview | null) => {
+    if (!how) return;
+    clearTimeout(flashTimer.current);
+    setFlash({ id, how });
+    flashTimer.current = setTimeout(() => setFlash(null), HOVER_PREVIEW_MS);
+  };
+  useEffect(() => () => clearTimeout(flashTimer.current), []);
   // Custom style typed and not applied yet, shown in the preview while its
   // box is open (#729): `site` for the Design tab, a block's id for its
   // section.
@@ -468,6 +489,22 @@ export function PageEditor({
    * (drawn, not yet saved) and what was last done, for screen readers.
    */
   const previewBox = useRef<HTMLDivElement>(null);
+  // The hover or tap just picked for a section shows on its frame in the
+  // preview, on every screen it's drawn on (#767).
+  useEffect(() => {
+    const box = previewBox.current;
+    if (!box || !flash || flash.id === 'page') return;
+    const frames = [
+      ...box.querySelectorAll<HTMLElement>(
+        `[data-edit-block="${CSS.escape(flash.id)}"]`
+      ),
+    ];
+    for (const frame of frames)
+      frame.setAttribute('data-hover-preview', flash.how);
+    return () => {
+      for (const frame of frames) frame.removeAttribute('data-hover-preview');
+    };
+  }, [flash]);
   const [gridScreen, setGridScreen] = useState<ArrangeScreen>('desktop');
   const dragFrom = useRef<Place[] | null>(null);
   const [dragging, setDragging] = useState<Place[] | null>(null);
@@ -812,6 +849,7 @@ export function PageEditor({
 
   const change = (block: Block, props: Record<string, unknown>) => {
     if (removed.current.has(block.id)) return;
+    flashFor(block.id, hoverPreviewOf(block.props, props));
     setBlocks((all) =>
       all.map((b) => (b.id === block.id ? { ...b, props } : b))
     );
@@ -859,6 +897,7 @@ export function PageEditor({
 
   /** A new design shows at once and saves once the picking stops. */
   const changeDesign = (next: PageDesign) => {
+    flashFor('page', hoverPreviewOf(design, next));
     setDesign(next);
     setSave({ kind: 'saving' });
     const waiting = timers.current.get('design');
@@ -2270,6 +2309,7 @@ export function PageEditor({
             <div
               ref={previewBox}
               data-preview-screen={showsSideBySide ? 'all' : screen}
+              data-hover-preview={flash?.id === 'page' ? flash.how : undefined}
               onClickCapture={pressedSend}
               onSubmitCapture={pressedSend}
               data-grid-screen={arrangeHere ? gridScreen : undefined}
