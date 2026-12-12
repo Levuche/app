@@ -3,11 +3,27 @@ import Link from 'next/link';
 import { LocalTime } from '@/components/local-time';
 import { redirect } from 'next/navigation';
 import {
+  BulletListIcon,
   ExternalIcon,
   EyeIcon,
+  GridIcon,
   PencilIcon,
   PlusIcon,
 } from '@/components/app-icons';
+import {
+  ListControls,
+  type ListView,
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TablePagination,
+  TableRow,
+  type TableFilter,
+} from '@/components/data-table';
+import { matchesSearch, pageOf, readTableQuery, readView } from '@/lib/table';
 import { Avatar } from '@/components/app-ui/list-row';
 import { chipToneClasses } from '@/lib/app-ui';
 import { cn } from '@levuche/kit';
@@ -49,9 +65,10 @@ const badge =
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ bb?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const bb = (await searchParams).bb;
+  const params = await searchParams;
+  const bb = params.bb;
   const joining = [bb].flat().some((one) => one?.includes('invite'));
   // A showcase they paid for and left before it opened (#566) becomes
   // theirs now.
@@ -85,6 +102,34 @@ export default async function Home({
     )
   );
 
+  // Search, filter and pages (#940): many pages stay easy to find, as
+  // cards or as a table, all in the address.
+  const query = readTableQuery(params);
+  // An invitation link's ?bb= has done its work once; links don't repeat it.
+  delete query.rest?.bb;
+  const view = readView(query, VIEWS);
+  const counts = new Map<string, number>();
+  for (const site of sites)
+    counts.set(site.status, (counts.get(site.status) ?? 0) + 1);
+  const filters: TableFilter[] = [
+    { key: '', label: 'All', count: sites.length },
+    ...STATES.filter((state) => counts.get(state)).map((state) => ({
+      key: state,
+      label: stateLabel(state),
+      count: counts.get(state) ?? 0,
+    })),
+  ];
+  const found = sites.filter(
+    (site) =>
+      (!query.state || site.status === query.state) &&
+      matchesSearch(query.q, [site.name, site.handle, siteAddress(site.handle)])
+  );
+  const shown = pageOf(found, query.page, PER_PAGE);
+  const rows = shown.rows.map((site) => ({
+    site,
+    waiting: waiting.get(site.workspaceId) ?? 0,
+  }));
+
   return (
     <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-5 p-4 md:p-6">
       <ScreenHeader
@@ -100,124 +145,261 @@ export default async function Home({
         }
       />
       <InvitationsWaiting />
-      <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-2 xl:grid-cols-3">
-        {sites.map((site) => {
-          const home = `/sites/${site.workspaceId}`;
-          const address = siteAddress(site.handle);
-          const deleted = site.status === 'deleted';
-          const live = site.status === 'live';
-          const changes =
-            site.liveVersion !== null && !deleted && hasDraftChanges(site);
+      <section aria-label="Your pages" className="flex flex-col gap-4">
+        <ListControls
+          query={query}
+          base="/"
+          search={{
+            label: 'Search by name or address',
+            placeholder: 'Name or address',
+          }}
+          filters={{ label: 'Show pages that are', items: filters }}
+          views={{ items: VIEW_LIST, current: view }}
+        />
+        {rows.length === 0 ? (
+          <p
+            data-pages-none
+            className="text-lv-text-2 bg-lv-surface border-lv-line rounded-app-lg m-0 border px-4 py-8 text-center"
+          >
+            Nothing matches. Try another search or filter.
+          </p>
+        ) : view === 'table' ? (
+          <PagesTable rows={rows} />
+        ) : (
+          <PageCards rows={rows} />
+        )}
+        {shown.pages > 1 || query.q || query.state ? (
+          <TablePagination base="/" query={query} shown={shown} noun="pages" />
+        ) : null}
+      </section>
+    </main>
+  );
+}
+
+const PER_PAGE = 24;
+const VIEWS = ['cards', 'table'] as const;
+type View = (typeof VIEWS)[number];
+const VIEW_LIST: ListView<View>[] = [
+  { key: 'cards', label: 'Cards', icon: <GridIcon /> },
+  { key: 'table', label: 'Table', icon: <BulletListIcon /> },
+];
+type Site = Awaited<ReturnType<typeof listSites>>[number];
+type Row = { site: Site; waiting: number };
+const STATES = ['live', 'unpublished', 'offline', 'paused', 'deleted'] as const;
+const stateLabel = (state: Site['status']) =>
+  state === 'deleted' ? 'Deleted' : SITE_STATUS[state].label;
+
+/** The page's state, and whether it has changes visitors don't see yet. */
+function StatusChips({ site }: { site: Site }) {
+  const live = site.status === 'live';
+  const changes =
+    site.liveVersion !== null &&
+    site.status !== 'deleted' &&
+    hasDraftChanges(site);
+  return (
+    <>
+      <span
+        data-status={site.status}
+        className={cn(
+          badge,
+          chipToneClasses[
+            live ? 'live' : site.status === 'unpublished' ? 'draft' : 'plain'
+          ]
+        )}
+      >
+        {live ? (
+          <span aria-hidden className="size-1.5 rounded-full bg-current" />
+        ) : null}
+        {stateLabel(site.status)}
+      </span>
+      {changes ? (
+        <span className={cn(badge, chipToneClasses.draft)}>
+          Changes not live yet
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/** The page's address, a link to it while it's live. */
+function Address({ site }: { site: Site }) {
+  const address = siteAddress(site.handle);
+  return site.status === 'live' ? (
+    <a
+      href={ownVisitHref(address)}
+      target="_blank"
+      rel="noopener"
+      className="text-lv-link inline-flex items-center gap-1 underline-offset-4 hover:underline"
+    >
+      {address}
+      <ExternalIcon />
+      <span className="sr-only">(opens in a new tab)</span>
+    </a>
+  ) : (
+    <span className="text-lv-text-2">{address}</span>
+  );
+}
+
+function Published({ site }: { site: Site }) {
+  return site.status === 'deleted' ? (
+    'Bring it back from its page before it goes for good.'
+  ) : site.liveVersion !== null && site.livePublishedAt ? (
+    <>
+      Version {site.liveVersion}, published{' '}
+      <LocalTime iso={site.livePublishedAt} style="date" />
+    </>
+  ) : (
+    'Not published yet'
+  );
+}
+
+function RoleChip({ site }: { site: Site }) {
+  return site.isOwner || !site.role ? null : (
+    <span
+      data-card-role={site.role}
+      className={cn(badge, chipToneClasses.plain)}
+    >
+      {roleName(site.role)}
+    </span>
+  );
+}
+
+function OpenLink({ site, className }: { site: Site; className?: string }) {
+  if (site.status === 'deleted') return null;
+  return (
+    <Link
+      href={`/sites/${site.workspaceId}/edit`}
+      aria-label={`${site.canEdit ? 'Edit' : 'View'} ${site.name}`}
+      className={buttonClasses('quiet', cn('h-8 px-2', className))}
+    >
+      {site.canEdit ? <PencilIcon /> : <EyeIcon />}
+      {site.canEdit ? 'Edit' : 'View'}
+    </Link>
+  );
+}
+
+function Waiting({ row }: { row: Row }) {
+  if (row.site.status === 'deleted') return null;
+  return (
+    <span className="text-small empty:hidden">
+      <WaitingCount
+        count={row.waiting}
+        href={`/sites/${row.site.workspaceId}#agent-requests`}
+      />
+    </span>
+  );
+}
+
+function PageCards({ rows }: { rows: Row[] }) {
+  return (
+    <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-2 xl:grid-cols-3">
+      {rows.map((row) => {
+        const { site } = row;
+        return (
+          <li
+            key={site.workspaceId}
+            data-site-card={site.workspaceId}
+            className="bg-lv-surface border-lv-line rounded-app-lg flex flex-col gap-2 border p-4"
+          >
+            <div className="flex items-start gap-3">
+              <Avatar name={site.name} square large />
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <h2 className="text-app-body-strong m-0 font-semibold break-words">
+                  <Link
+                    href={`/sites/${site.workspaceId}`}
+                    className="text-lv-text underline-offset-4 hover:underline"
+                  >
+                    {site.name}
+                  </Link>
+                </h2>
+                <p className="text-app-small m-0 break-all">
+                  <Address site={site} />
+                </p>
+              </div>
+              <p className="m-0 flex shrink-0 flex-col items-end gap-1">
+                <StatusChips site={site} />
+              </p>
+            </div>
+            <div className="text-lv-text-2 text-app-small flex flex-wrap items-center gap-x-3 gap-y-1 ps-13">
+              <RoleChip site={site} />
+              {site.isOwner ? null : <span>Shared with you</span>}
+              <span>
+                <Published site={site} />
+              </span>
+              <Waiting row={row} />
+              <OpenLink site={site} className="ms-auto -me-2" />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function PagesTable({ rows }: { rows: Row[] }) {
+  return (
+    <Table label="Your pages" stack data-pages-table>
+      <TableCaption>Your pages</TableCaption>
+      <TableHeader>
+        <tr>
+          <TableHead>Page</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead>Published</TableHead>
+          <TableHead>Access</TableHead>
+          <TableHead>
+            <span className="sr-only">Actions</span>
+          </TableHead>
+        </tr>
+      </TableHeader>
+      <TableBody>
+        {rows.map((row) => {
+          const { site } = row;
           return (
-            <li
-              key={site.workspaceId}
-              data-site-card={site.workspaceId}
-              className="bg-lv-surface border-lv-line rounded-app-lg flex flex-col gap-2 border p-4"
-            >
-              <div className="flex items-start gap-3">
-                <Avatar name={site.name} square large />
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <h2 className="text-app-body-strong m-0 font-semibold break-words">
+            <TableRow key={site.workspaceId} data-site-row={site.workspaceId}>
+              <TableCell>
+                <div className="flex min-w-0 items-center gap-3">
+                  <Avatar name={site.name} square />
+                  <div className="flex min-w-0 flex-col">
                     <Link
-                      href={home}
-                      className="text-lv-text underline-offset-4 hover:underline"
+                      href={`/sites/${site.workspaceId}`}
+                      className="text-lv-text font-semibold break-words underline-offset-4 hover:underline"
                     >
                       {site.name}
                     </Link>
-                  </h2>
-                  <p className="text-app-small m-0 break-all">
-                    {live ? (
-                      <a
-                        href={ownVisitHref(address)}
-                        target="_blank"
-                        rel="noopener"
-                        className="text-lv-link inline-flex items-center gap-1 underline-offset-4 hover:underline"
-                      >
-                        {address}
-                        <ExternalIcon />
-                        <span className="sr-only">(opens in a new tab)</span>
-                      </a>
-                    ) : (
-                      <span className="text-lv-text-2">{address}</span>
-                    )}
-                  </p>
-                </div>
-                <p className="m-0 flex shrink-0 flex-col items-end gap-1">
-                  <span
-                    data-status={site.status}
-                    className={cn(
-                      badge,
-                      chipToneClasses[
-                        live
-                          ? 'live'
-                          : site.status === 'unpublished'
-                            ? 'draft'
-                            : 'plain'
-                      ]
-                    )}
-                  >
-                    {live ? (
-                      <span
-                        aria-hidden
-                        className="size-1.5 rounded-full bg-current"
-                      />
-                    ) : null}
-                    {site.status === 'deleted'
-                      ? 'Deleted'
-                      : SITE_STATUS[site.status].label}
-                  </span>
-                  {changes ? (
-                    <span className={cn(badge, chipToneClasses.draft)}>
-                      Changes not live yet
+                    <span className="text-app-small break-all">
+                      <Address site={site} />
                     </span>
-                  ) : null}
-                </p>
-              </div>
-              <div className="text-lv-text-2 text-app-small flex flex-wrap items-center gap-x-3 gap-y-1 ps-13">
-                {site.isOwner || !site.role ? null : (
-                  <span
-                    data-card-role={site.role}
-                    className={cn(badge, chipToneClasses.plain)}
-                  >
-                    {roleName(site.role)}
-                  </span>
-                )}
-                {site.isOwner ? null : <span>Shared with you</span>}
-                <span>
-                  {deleted ? (
-                    'Bring it back from its page before it goes for good.'
-                  ) : site.liveVersion !== null && site.livePublishedAt ? (
-                    <>
-                      Version {site.liveVersion}, published{' '}
-                      <LocalTime iso={site.livePublishedAt} style="date" />
-                    </>
-                  ) : (
-                    'Not published yet'
-                  )}
+                  </div>
+                </div>
+              </TableCell>
+              <TableCell label="Status">
+                <span className="flex flex-wrap gap-1">
+                  <StatusChips site={site} />
                 </span>
-                {deleted ? null : (
-                  <span className="text-small empty:hidden">
-                    <WaitingCount
-                      count={waiting.get(site.workspaceId) ?? 0}
-                      href={`${home}#agent-requests`}
-                    />
-                  </span>
-                )}
-                {deleted ? null : (
-                  <Link
-                    href={`${home}/edit`}
-                    aria-label={`${site.canEdit ? 'Edit' : 'View'} ${site.name}`}
-                    className={buttonClasses('quiet', 'ms-auto -me-2 h-8 px-2')}
-                  >
-                    {site.canEdit ? <PencilIcon /> : <EyeIcon />}
-                    {site.canEdit ? 'Edit' : 'View'}
-                  </Link>
-                )}
-              </div>
-            </li>
+              </TableCell>
+              <TableCell
+                label="Published"
+                className="text-lv-text-2 text-app-small"
+              >
+                <Published site={site} />
+              </TableCell>
+              <TableCell
+                label="Access"
+                className="text-lv-text-2 text-app-small"
+              >
+                <span className="flex flex-wrap items-center gap-2">
+                  <RoleChip site={site} />
+                  {site.isOwner ? 'Yours' : 'Shared with you'}
+                  <Waiting row={row} />
+                </span>
+              </TableCell>
+              <TableCell className="text-right">
+                <OpenLink site={site} />
+              </TableCell>
+            </TableRow>
           );
         })}
-      </ul>
-    </main>
+      </TableBody>
+    </Table>
   );
 }
