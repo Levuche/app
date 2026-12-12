@@ -2,6 +2,25 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { billingEventLog, OUTCOME_WORDS } from '@/lib/billing-events';
 import { buttonClasses } from '@/lib/button';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableEmpty,
+  TableHead,
+  TableHeader,
+  TablePagination,
+  TableRow,
+  TableSearch,
+} from '@/components/data-table';
+import {
+  matchesSearch,
+  pageOf,
+  readTableQuery,
+  tableHref,
+  type TablePage,
+} from '@/lib/table';
 import { siteAddress } from '@/lib/handle';
 import {
   EXAMPLE_VERSION,
@@ -25,7 +44,9 @@ import { allowSelling, close, pause, setSelling, unpause } from './actions';
 
 export const metadata: Metadata = { title: 'Reports and pauses' };
 
-type Props = { searchParams: Promise<{ done?: string }> };
+type Props = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 const DONE: Record<string, string> = {
   paused: 'The site is paused. Its creator sees why.',
@@ -53,6 +74,9 @@ const when = (iso: string | null) =>
       })} UTC`
     : 'unknown';
 
+const BASE = '/staff';
+const PAGE_KEYS = ['rpage', 'ppage', 'bpage', 'lpage'];
+
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 const card =
   'bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-4 border';
@@ -69,19 +93,71 @@ const reasonWords = (reason: ReportReason | null) =>
  */
 export default async function StaffPage({ searchParams }: Props) {
   await requireStaff();
-  const { done } = await searchParams;
+  const params = await searchParams;
+  const done = typeof params.done === 'string' ? params.done : undefined;
+  const query = readTableQuery(params);
   const db = await database();
   const [reported, paused, log, sellingOn, pilot, flips, billing] =
     await Promise.all([
       openReports(db),
       pausedSites(db),
-      moderationLog(db),
+      moderationLog(db, 500),
       readKillSwitch(db),
       sellingPages(db),
       sellingSwitchLog(db),
-      billingEventLog(db),
+      billingEventLog(db, 500),
     ]);
   const built = sellingBuilt(process.env);
+  // One search for every list by page address, and pages for each list on
+  // its own (#944), so a busy week stays readable.
+  const find = <T,>(rows: T[], handle: (row: T) => string | null) =>
+    rows.filter((row) =>
+      matchesSearch(query.q, [handle(row), siteAddress(handle(row) ?? '')])
+    );
+  const at = (key: string) => Number.parseInt(query.rest?.[key] ?? '', 10) || 1;
+  const reports = pageOf(
+    find(reported, (site) => site.handle),
+    at('rpage'),
+    10
+  );
+  const pausedShown = pageOf(
+    find(paused, (site) => site.handle),
+    at('ppage'),
+    10
+  );
+  const billingShown = pageOf(
+    find(billing, (entry) => entry.handle),
+    at('bpage')
+  );
+  const logShown = pageOf(
+    find(log, (entry) => entry.handle),
+    at('lpage')
+  );
+  const pager = <T,>(key: string, shown: TablePage<T>, noun: string) =>
+    shown.pages > 1 || query.q ? (
+      <TablePagination
+        query={{ ...query, page: shown.page }}
+        href={({ page }) =>
+          tableHref(BASE, query, {
+            rest: {
+              ...query.rest,
+              [key]: page && page > 1 ? String(page) : '',
+            },
+          })
+        }
+        shown={shown}
+        noun={noun}
+      />
+    ) : null;
+  // A new search starts every list at its first page.
+  const searchQuery = {
+    ...query,
+    rest: Object.fromEntries(
+      Object.entries(query.rest ?? {}).filter(
+        ([key]) => !PAGE_KEYS.includes(key)
+      )
+    ),
+  };
 
   return (
     <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
@@ -101,6 +177,11 @@ export default async function StaffPage({ searchParams }: Props) {
       <p role="status" className="m-0 font-semibold empty:hidden">
         {done ? (DONE[done] ?? null) : null}
       </p>
+      <TableSearch
+        query={searchQuery}
+        label="Search every list by page address"
+        placeholder="maya.makes"
+      />
 
       <section aria-labelledby="reported" className="flex flex-col gap-4">
         <h2 id="reported" className="text-app-heading m-0 font-semibold">
@@ -109,7 +190,7 @@ export default async function StaffPage({ searchParams }: Props) {
         {reported.length === 0 ? (
           <p className="m-0">No open reports.</p>
         ) : (
-          reported.map((site) => (
+          reports.rows.map((site) => (
             <article
               key={site.siteId}
               data-reported={site.handle}
@@ -223,6 +304,7 @@ export default async function StaffPage({ searchParams }: Props) {
             </article>
           ))
         )}
+        {pager('rpage', reports, 'reported pages')}
       </section>
 
       <section aria-labelledby="paused" className="flex flex-col gap-4">
@@ -232,7 +314,7 @@ export default async function StaffPage({ searchParams }: Props) {
         {paused.length === 0 ? (
           <p className="m-0">No sites are paused.</p>
         ) : (
-          paused.map((site) => (
+          pausedShown.rows.map((site) => (
             <article
               key={site.siteId}
               data-paused={site.handle}
@@ -286,6 +368,7 @@ export default async function StaffPage({ searchParams }: Props) {
             </article>
           ))
         )}
+        {pager('ppage', pausedShown, 'paused sites')}
       </section>
 
       <section aria-labelledby="selling" className="flex flex-col gap-4">
@@ -394,17 +477,52 @@ export default async function StaffPage({ searchParams }: Props) {
         {billing.length === 0 ? (
           <p className="m-0">Nothing yet.</p>
         ) : (
-          <ol className="m-0 flex flex-col gap-2 pl-5">
-            {billing.map((entry) => (
-              <li key={entry.eventId} data-billing-event={entry.outcome}>
-                <span className="font-semibold">{entry.event}</span>{' '}
-                {entry.handle ? siteAddress(entry.handle) : 'no page'}
-                {entry.feature ? `, ${entry.feature}` : ''}
-                {entry.reason ? ` (${entry.reason})` : ''}:{' '}
-                {OUTCOME_WORDS[entry.outcome]}, {when(entry.receivedAt)}
-              </li>
-            ))}
-          </ol>
+          <>
+            <Table label="Billing events" stack>
+              <TableCaption>Billing events</TableCaption>
+              <TableHeader>
+                <tr>
+                  <TableHead>Event</TableHead>
+                  <TableHead>Page</TableHead>
+                  <TableHead>What Levuche did</TableHead>
+                  <TableHead>When</TableHead>
+                </tr>
+              </TableHeader>
+              <TableBody>
+                {billingShown.rows.length === 0 ? (
+                  <TableEmpty colSpan={4}>
+                    Nothing matches. Try another search.
+                  </TableEmpty>
+                ) : (
+                  billingShown.rows.map((entry) => (
+                    <TableRow
+                      key={entry.eventId}
+                      data-billing-event={entry.outcome}
+                    >
+                      <TableCell className="font-semibold">
+                        {entry.event}
+                      </TableCell>
+                      <TableCell label="Page" className="break-all">
+                        {entry.handle ? siteAddress(entry.handle) : 'no page'}
+                        {entry.feature ? `, ${entry.feature}` : ''}
+                        {entry.reason ? ` (${entry.reason})` : ''}
+                      </TableCell>
+                      <TableCell label="What Levuche did">
+                        {OUTCOME_WORDS[entry.outcome]}
+                      </TableCell>
+                      <TableCell
+                        label="When"
+                        className="text-lv-text-2 whitespace-nowrap"
+                      >
+                        {when(entry.receivedAt)}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+            {pager('bpage', billingShown, 'billing events')}
+          </>
         )}
       </section>
 
@@ -415,17 +533,57 @@ export default async function StaffPage({ searchParams }: Props) {
         {log.length === 0 ? (
           <p className="m-0">Nothing yet.</p>
         ) : (
-          <ol className="m-0 flex flex-col gap-2 pl-5">
-            {log.map((entry) => (
-              <li key={entry.id} data-log={entry.action}>
-                <span className="font-semibold">{ACTIONS[entry.action]}</span>{' '}
-                {entry.handle || 'a removed site'}
-                {entry.reason ? ` (${REPORT_REASONS[entry.reason]})` : ''},{' '}
-                {when(entry.at)}, by {entry.actor}
-                {entry.note ? `: ${entry.note}` : ''}
-              </li>
-            ))}
-          </ol>
+          <>
+            <Table label="Log" stack>
+              <TableCaption>Log</TableCaption>
+              <TableHeader>
+                <tr>
+                  <TableHead>What</TableHead>
+                  <TableHead>Page</TableHead>
+                  <TableHead>When</TableHead>
+                  <TableHead>By</TableHead>
+                  <TableHead>Note</TableHead>
+                </tr>
+              </TableHeader>
+              <TableBody>
+                {logShown.rows.length === 0 ? (
+                  <TableEmpty colSpan={5}>
+                    Nothing matches. Try another search.
+                  </TableEmpty>
+                ) : (
+                  logShown.rows.map((entry) => (
+                    <TableRow key={entry.id} data-log={entry.action}>
+                      <TableCell className="font-semibold" data-log-what>
+                        {ACTIONS[entry.action]}
+                      </TableCell>
+                      <TableCell label="Page" className="break-all">
+                        {entry.handle || 'a removed site'}
+                        {entry.reason
+                          ? ` (${REPORT_REASONS[entry.reason]})`
+                          : ''}
+                      </TableCell>
+                      <TableCell
+                        label="When"
+                        className="text-lv-text-2 whitespace-nowrap"
+                      >
+                        {when(entry.at)}
+                      </TableCell>
+                      <TableCell label="By" className="break-all">
+                        {entry.actor}
+                      </TableCell>
+                      <TableCell
+                        label="Note"
+                        className="text-lv-text-2 break-words"
+                      >
+                        {entry.note || '–'}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+            {pager('lpage', logShown, 'log entries')}
+          </>
         )}
       </section>
     </main>

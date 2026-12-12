@@ -165,6 +165,30 @@ test.describe('layout', () => {
     await expect
       .poll(async () => (await menu.boundingBox())!.width)
       .toBeLessThan(wide);
+    // Every icon on the rail sits in one column: the logo, the fold
+    // button, the switcher, each place and the account.
+    const rail = menu.locator(
+      '[data-levuche-logo], [data-fold-menu], [data-site-switcher] [aria-busy], [data-place], [data-account-menu]'
+    );
+    const middle = (await menu.boundingBox())!;
+    for (const item of await rail.all()) {
+      const box = (await item.boundingBox())!;
+      expect(
+        Math.abs(box.x + box.width / 2 - (middle.x + middle.width / 2)),
+        'each rail item is in the middle of the rail'
+      ).toBeLessThanOrEqual(1.5);
+      expect(box.width, 'each rail item is a square').toBeCloseTo(
+        box.height,
+        0
+      );
+    }
+    // No two places share an icon, so each reads apart on the rail.
+    const drawn = await menu
+      .locator('[data-place] > svg:first-child')
+      .evaluateAll((icons) => icons.map((icon) => icon.innerHTML));
+    expect(new Set(drawn).size, 'each place has its own icon').toBe(
+      drawn.length
+    );
     // The names stay for screen readers, and show in a tooltip on hover.
     const home = menu.locator('[data-place]').first();
     await expect(home).toHaveAccessibleName(/.+/);
@@ -322,9 +346,24 @@ async function permanentShowcase(page: Page) {
  * button until the page's address is typed exactly; then it goes.
  */
 async function confirmWith(page: Page, open: Locator, phrase: string) {
+  await openRowMore(open);
   await open.click();
   const sheet = page.locator('dialog[open]');
   await expect(sheet.locator('[data-confirm-button]')).toHaveCount(0);
   await sheet.locator('[data-confirm-input]').fill(phrase);
   await sheet.locator('[data-confirm-button]').click();
+}
+
+/**
+ * Opens every row's More actions (#941), so an action that waits behind
+ * one is in the page's accessibility tree: a closed disclosure's contents
+ * aren't, so a role locator can't find them until it opens.
+ */
+async function openRowMore(action: Locator) {
+  await action.page().evaluate(() => {
+    for (const more of document.querySelectorAll<HTMLDetailsElement>(
+      'details[data-row-more]'
+    ))
+      more.open = true;
+  });
 }

@@ -10,7 +10,7 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import {
   CardIcon,
   ChevronDownIcon,
-  GridIcon,
+  PagesIcon,
   UserIcon,
   UsersIcon,
 } from '@/components/app-icons';
@@ -130,7 +130,7 @@ export function SiteSwitcher({
               className={cn(
                 'font-app border-lv-line bg-lv-surface text-lv-text hover:bg-lv-surface-2 rounded-app-md flex w-full min-w-0 items-center gap-2 border text-left',
                 variant === 'side'
-                  ? 'px-2 py-1.5'
+                  ? 'rail:size-app-control-lg rail:justify-center rail:border-transparent rail:bg-transparent rail:p-0 px-2 py-1.5'
                   : 'border-transparent px-1 py-1'
               )}
             >
@@ -138,7 +138,7 @@ export function SiteSwitcher({
                 aria-hidden
                 className="bg-lv-brand-soft text-lv-on-brand-soft text-app-small rounded-app-sm flex size-8 shrink-0 items-center justify-center font-semibold"
               >
-                {here ? initials(here.name) : <GridIcon size={16} />}
+                {here ? initials(here.name) : <PagesIcon size={16} />}
               </span>
               <span className="flex min-w-0 flex-1 flex-col" data-rail-hide>
                 <span className="text-app-label truncate font-semibold">

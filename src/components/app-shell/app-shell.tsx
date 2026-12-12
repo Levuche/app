@@ -1,12 +1,12 @@
 import {
   BotIcon,
-  ChartIcon,
   FlagIcon,
+  FunnelIcon,
   GiftIcon,
-  GridIcon,
   HelpIcon,
+  PagesIcon,
   StarIcon,
-  UsersIcon,
+  TrendIcon,
 } from '@/components/app-icons';
 import { cookies } from 'next/headers';
 import { RememberPageOn } from '@/components/pages-on';
@@ -22,10 +22,10 @@ import { shellSite } from './shell-site';
 
 const TEAM_ICONS: Record<(typeof TEAM_PLACES)[number]['key'], React.ReactNode> =
   {
-    leads: <UsersIcon />,
+    leads: <FunnelIcon />,
     showcases: <StarIcon />,
     reports: <FlagIcon />,
-    growth: <ChartIcon />,
+    growth: <TrendIcon />,
   };
 
 /**
@@ -66,7 +66,7 @@ export async function AppShell({
       label: 'Your pages',
       href: '/',
       exact: true,
-      icon: <GridIcon />,
+      icon: <PagesIcon />,
     },
     ...(agentsOn
       ? [

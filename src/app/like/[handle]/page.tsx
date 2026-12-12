@@ -61,9 +61,16 @@ export default async function Inspired({ params, searchParams }: Props) {
   const source = like ? await inspiredSource(await database(), like) : null;
 
   return (
-    <main className="font-app mx-auto flex w-full max-w-5xl flex-1 flex-col items-center gap-10 p-4 md:flex-row md:items-start md:justify-center md:p-6">
-      <div className="max-w-form flex w-full flex-col gap-5">
+    <main className="font-app mx-auto flex w-full max-w-5xl flex-1 flex-col items-center gap-6 p-4 md:flex-row md:items-start md:justify-center md:gap-10 md:p-6">
+      {/* On a phone the logo, then the page it's like, then the form, as
+          in the design (#949); side by side from 768 px. */}
+      <div className="w-full md:hidden">
         <LevucheLogo />
+      </div>
+      <div className="max-w-form flex w-full flex-col gap-5 max-md:order-2">
+        <div className="max-md:hidden">
+          <LevucheLogo />
+        </div>
         {source ? (
           <>
             <p className="m-0">
@@ -107,7 +114,7 @@ export default async function Inspired({ params, searchParams }: Props) {
         )}
       </div>
       {source && (
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-center gap-2 max-md:order-1 max-md:[--preview-h:384px]">
           <InspiredPreview source={source} width={280} height={560} />
           <p className="text-lv-text-2 text-app-small m-0">
             {siteAddress(source.handle)} on a phone

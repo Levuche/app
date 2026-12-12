@@ -13,7 +13,10 @@ import {
   TableHeader,
   TablePagination,
   TableRow,
+  RowActions,
   TableSearch,
+  TableSearchForm,
+  TableSearchInput,
   type TableFilter,
 } from '@/components/data-table';
 import { LocalTime } from '@/components/local-time';
@@ -35,7 +38,12 @@ import {
   shortCount,
   STATUS_NAMES,
 } from '@/lib/leads';
-import { readTableQuery } from '@/lib/table';
+import {
+  matchesSearch,
+  pageOf,
+  readTableQuery,
+  type TableQuery,
+} from '@/lib/table';
 import { database } from '@/lib/sites';
 import { requireStaff } from '@/lib/staff-session';
 import { NewBatchForm } from './lead-forms';
@@ -49,6 +57,8 @@ type Props = {
 
 const BASE = '/staff/leads';
 const PER_PAGE = 25;
+/** Research batches a page shows (#951); 200 are read, newest first. */
+const BATCHES_PER_PAGE = 10;
 
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 const card =
@@ -128,7 +138,7 @@ export default async function LeadsPage({ searchParams }: Props) {
           (await listLeads(db, { ...filter, view: key }, 1, 1)).total
       )
     ),
-    listBatches(db, 20),
+    listBatches(db, 200),
   ]);
   const everyLead = Object.values(counts).reduce((sum, n) => sum + n, 0);
   const filters: TableFilter[] = [
@@ -140,6 +150,28 @@ export default async function LeadsPage({ searchParams }: Props) {
     })),
   ];
   const batch = batches.find((one) => one.id === query.rest?.batch);
+  // The batches list has its own search (bq) and page (bpage), so it pages
+  // without moving the leads above it.
+  const batchQ = (query.rest.bq ?? '').trim().slice(0, 100);
+  const batchPage = pageOf(
+    batches.filter((one) => matchesSearch(batchQ, [one.brief])),
+    Number(query.rest.bpage) || 1,
+    BATCHES_PER_PAGE
+  );
+  const batchKeep = Object.fromEntries(
+    Object.entries({
+      ...query.rest,
+      q: query.q,
+      state: query.state,
+      page: query.page > 1 ? String(query.page) : '',
+    }).filter(([key, value]) => value && key !== 'bq' && key !== 'bpage')
+  );
+  const batchHref = (changes: Partial<TableQuery>) => {
+    const params = new URLSearchParams(batchKeep);
+    if (batchQ) params.set('bq', batchQ);
+    if ((changes.page ?? 1) > 1) params.set('bpage', String(changes.page));
+    return `${BASE}?${params.toString()}#research-batches`;
+  };
   const filtered =
     statuses.length > 0 ||
     Boolean(
@@ -424,7 +456,12 @@ export default async function LeadsPage({ searchParams }: Props) {
         <TablePagination base={BASE} query={query} shown={shown} noun="leads" />
       </section>
 
-      <details className={cn(card, 'group/batches')} data-research-batches>
+      <details
+        id="research-batches"
+        className={cn(card, 'group/batches')}
+        data-research-batches
+        open={Boolean(batchQ || query.rest.bpage) || undefined}
+      >
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
           <h2 className="text-app-heading m-0 font-semibold">
             Research batches ({batches.length})
@@ -444,32 +481,98 @@ export default async function LeadsPage({ searchParams }: Props) {
         </p>
         <NewBatchForm />
         {batches.length ? (
-          <ul className="m-0 flex list-none flex-col gap-3 p-0">
-            {batches.map((one) => (
-              <li
-                key={one.id}
-                className="border-lv-line flex flex-col gap-1 border-t pt-3 first:border-t-0 first:pt-0"
-                data-batch={one.id}
-              >
-                <span className="break-words">{one.brief}</span>
-                <span className="text-lv-text-2 text-app-small">
-                  <LocalTime iso={one.createdAt} /> ·{' '}
-                  {one.createdVia === 'agent' ? 'by an agent' : 'by hand'} ·{' '}
-                  {one.added} new, {one.alreadyThere} already here ·{' '}
-                  <Link href={`${BASE}?batch=${one.id}`} className={link}>
-                    Show its leads
-                  </Link>{' '}
-                  ·{' '}
-                  <Link
-                    href={`/staff/leads/new?batch=${one.id}`}
-                    className={link}
-                  >
-                    Add a lead to it
-                  </Link>
-                </span>
-              </li>
-            ))}
-          </ul>
+          <>
+            <TableSearchForm className="flex w-full max-w-full min-w-0 items-center gap-2 sm:w-80 sm:flex-none">
+              <label htmlFor="batch-search" className="sr-only">
+                Search research batches
+              </label>
+              <TableSearchInput
+                id="batch-search"
+                name="bq"
+                defaultValue={batchQ}
+                placeholder="Search briefs"
+              />
+              {Object.entries(batchKeep).map(([name, value]) => (
+                <input key={name} type="hidden" name={name} value={value} />
+              ))}
+              <button type="submit" className={buttonClasses('secondary')}>
+                Search
+              </button>
+            </TableSearchForm>
+            <Table label="Research batches" stack data-batch-table>
+              <TableCaption>Research batches, newest first</TableCaption>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Brief</TableHead>
+                  <TableHead>Started</TableHead>
+                  <TableHead>Found</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {batchPage.rows.length === 0 ? (
+                  <TableEmpty colSpan={4}>
+                    No batch matches. Try other words.
+                  </TableEmpty>
+                ) : (
+                  batchPage.rows.map((one) => (
+                    <TableRow key={one.id} data-batch={one.id}>
+                      <TableCell label="Brief" className="max-w-md">
+                        <span className="break-words">{one.brief}</span>
+                      </TableCell>
+                      <TableCell
+                        label="Started"
+                        className="text-app-small whitespace-nowrap"
+                      >
+                        <LocalTime iso={one.createdAt} />
+                        <span className="text-lv-text-2 block">
+                          {one.createdVia === 'agent'
+                            ? 'by an agent'
+                            : 'by hand'}
+                        </span>
+                      </TableCell>
+                      <TableCell
+                        label="Found"
+                        className="text-app-small tabular-nums"
+                      >
+                        {one.added} new, {one.alreadyThere} already here
+                      </TableCell>
+                      <TableCell label="Actions">
+                        <RowActions
+                          more={[
+                            <Link
+                              key="add"
+                              href={`/staff/leads/new?batch=${one.id}`}
+                              className={link}
+                            >
+                              Add a lead to it
+                            </Link>,
+                          ]}
+                        >
+                          <Link
+                            href={`${BASE}?batch=${one.id}`}
+                            className={link}
+                          >
+                            Show its leads
+                          </Link>
+                        </RowActions>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+            {batchPage.pages > 1 || batchQ ? (
+              <TablePagination
+                query={query}
+                href={batchHref}
+                shown={batchPage}
+                noun="batches"
+              />
+            ) : null}
+          </>
         ) : null}
       </details>
     </main>
