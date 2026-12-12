@@ -59,7 +59,7 @@ export function SettingRow({
             ) : null}
           </span>
         </span>
-        <ChevronDownIcon className="text-lv-text-2 shrink-0 transition-transform duration-150 group-open:hidden motion-reduce:transition-none" />
+        <ChevronDownIcon className="text-lv-text-2 shrink-0 -rotate-90 group-open:hidden" />
       </summary>
       <div className="bg-lv-surface border-lv-line rounded-app-lg shadow-app-sm flex flex-col gap-4 border p-5">
         {children}
