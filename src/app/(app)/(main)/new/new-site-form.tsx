@@ -95,7 +95,7 @@ function Sketch({ blocks }: { blocks: readonly string[] }) {
   return (
     <span
       aria-hidden
-      className="border-lv-line flex h-24 flex-col items-center gap-1.5 overflow-hidden rounded-[10px] border p-2"
+      className="border-lv-line flex h-16 flex-col items-center gap-1.5 overflow-hidden rounded-[10px] border p-2"
     >
       <span className="bg-lv-primary block size-5 shrink-0 rounded-full" />
       <span className={`${bar} h-1.5 w-10 shrink-0`} />
