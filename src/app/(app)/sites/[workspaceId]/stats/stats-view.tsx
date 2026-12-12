@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { buttonClasses } from '@/lib/button';
+import { EmptyState } from '@/components/app-ui/empty-state';
 import {
   RANGES,
   reportCsv,
@@ -41,15 +42,20 @@ function RangePicker({
   range: Range;
 }) {
   return (
-    <nav aria-label="Range" data-stats-range>
-      <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+    <nav
+      aria-label="Range"
+      data-stats-range
+      className="max-w-full overflow-x-auto"
+    >
+      {/* One segmented row, as the Stats board draws it (#914). */}
+      <ul className="bg-lv-surface-2 rounded-app-md m-0 inline-flex list-none gap-0.5 p-0.5">
         {RANGES.map((one) => (
           <li key={one}>
             <Link
               href={`/sites/${workspaceId}/stats?range=${one}`}
               aria-current={one === range ? 'page' : undefined}
               data-range={one}
-              className={buttonClasses(one === range ? 'primary' : 'outline')}
+              className="text-app-label text-lv-text-2 rounded-app-sm aria-[current=page]:bg-lv-surface aria-[current=page]:text-lv-text aria-[current=page]:shadow-app-xs focus-visible:outline-lv-focus inline-flex h-7 items-center px-3 whitespace-nowrap no-underline focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:min-h-11"
             >
               {RANGE_NAMES[one]}
             </Link>
@@ -324,7 +330,7 @@ export function StatsView({
             href={csv}
             download={`${handle}-stats-${report.from}-to-${report.days.at(-1)?.day ?? report.to}.csv`}
             data-stats-csv
-            className={buttonClasses('outline')}
+            className={buttonClasses('quiet')}
           >
             Download CSV
           </a>
@@ -343,30 +349,34 @@ export function StatsView({
       {empty ? (
         <section
           data-stats-empty
-          className={card}
+          className="bg-lv-surface border-lv-line rounded-app-lg border"
           aria-labelledby="stats-empty"
         >
-          <h2 id="stats-empty" className="text-app-heading m-0 font-semibold">
-            {STATS_WORDS.empty}
-          </h2>
-          <p className="m-0">
-            Put a tagged link in each of your bios, or make a short link with a
-            QR code, and visits show here within a few minutes.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Link
-              href={`/sites/${workspaceId}/settings?open=bio-links#bio-links`}
-              className={buttonClasses('primary')}
-            >
-              Links for your bios
-            </Link>
-            <Link
-              href={`/sites/${workspaceId}/settings?open=links#links`}
-              className={buttonClasses('outline')}
-            >
-              Short links and QR codes
-            </Link>
-          </div>
+          <EmptyState
+            kind="first-use"
+            title={<span id="stats-empty">{STATS_WORDS.empty}</span>}
+            actions={
+              <>
+                <Link
+                  href={`/sites/${workspaceId}/settings?open=bio-links#bio-links`}
+                  className={buttonClasses('primary')}
+                >
+                  Links for your bios
+                </Link>
+                <Link
+                  href={`/sites/${workspaceId}/settings?open=links#links`}
+                  className={buttonClasses('outline')}
+                >
+                  Short links and QR codes
+                </Link>
+              </>
+            }
+          >
+            <p className="m-0">
+              Put a tagged link in each of your bios, or make a short link with
+              a QR code, and visits show here within a few minutes.
+            </p>
+          </EmptyState>
         </section>
       ) : (
         <>
