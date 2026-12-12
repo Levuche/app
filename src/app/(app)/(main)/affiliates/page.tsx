@@ -30,7 +30,7 @@ export default async function AffiliatesPage() {
   return (
     <main className="font-app max-w-form mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
       <ScreenHeader title="Affiliate program">
-        <div className="flex basis-full flex-col gap-2">
+        <div className="flex basis-full flex-col gap-2 md:basis-auto">
           <p className="text-lv-text-2 m-0">
             Share your link. When someone you bring pays for their page or an
             add-on, you earn a share of it.{' '}

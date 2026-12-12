@@ -220,7 +220,7 @@ export default async function SitePage({ params, searchParams }: Props) {
     <>
       <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-4 p-4 md:p-6">
         <ScreenHeader title={site.name} actions={<GuideLink guide="sites" />}>
-          <div className="flex min-w-0 basis-full flex-col gap-2">
+          <div className="flex min-w-0 basis-full flex-col gap-2 md:basis-auto">
             <p className="m-0 flex flex-wrap items-center gap-2">
               <span
                 data-status={site.status}
