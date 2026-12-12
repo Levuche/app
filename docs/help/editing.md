@@ -57,6 +57,14 @@ many of your first steps are done. **See your steps** opens the full list on
   to another site, ↗ only for links that leave your page, or nothing. Under
   Style, **Icon tile colour** paints the small square behind each link's
   icon, and a link's **Icon** can be an emoji in place of the usual one.
+- **Live status**, under Style on a section, shows a dot or a short label
+  such as Online, Busy or Live now. **Set by** **Hand** or **Opening
+  hours**, so it changes by itself when you open and close. **Ring** puts a
+  thin ring around the dot in the **Card colour**, its **Own colour** (pick
+  the **Ring colour**) or **None**, and **Ring width** sets how thick it
+  is. **Pulse** picks whether the dot pulses: **As the status** (only Live
+  now does), **A few times** (any status, then it rests) or **None**. It
+  never pulses for visitors who ask for less motion.
 - **Tick colour**, on your profile, paints the verified tick, like a blue
   one. It shows once the verified tick is on.
 - **Photo, tick and name details**, under Style on your profile, puts a
