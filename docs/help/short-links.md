@@ -14,6 +14,8 @@ counted.
    https://.
 4. Add tracking tags if you want them, then choose **Make short link**.
 
+![Short links and QR codes in Settings, with Name, Goes to, the three tracking tags and Make short link](pictures/short-links-new.png)
+
 It works at once while your page is live, with no publish. Choose **Copy
 link** to paste it somewhere, or **Download QR code** to save a code to
 print.

@@ -13,7 +13,8 @@ one and you're signed in on both.
 
 ## Your account and security
 
-Choose your name at the top right, then:
+Choose your name at the foot of the side menu (on a phone, under **More**),
+then:
 
 - **Account** to change your name, email or photo.
 - **Security and devices** to change your password and see the devices
@@ -23,7 +24,7 @@ Choose your name at the top right, then:
 
 ## Sign out
 
-Choose your name at the top right, then **Sign out**. This signs you out of
+Choose your name at the foot of the side menu, then **Sign out**. This signs you out of
 levuche.com too.
 
 ## If something goes wrong

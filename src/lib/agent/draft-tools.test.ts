@@ -784,6 +784,43 @@ test("an editor save over a version it didn't see is refused", async () => {
   });
 });
 
+test('a live status’s ring and pulse reach get_section_schema and update_section (Levuche/website#489)', async () => {
+  type Property = {
+    enum?: string[];
+    maximum?: number;
+    properties?: Record<string, Property>;
+  };
+  const { settings } = await call<{ settings: Property }>(getSectionSchema, {
+    type: 'text-block',
+  });
+  const status = settings.properties?.presence?.properties ?? {};
+  assert.deepEqual(status.ring?.enum, ['card', 'color', 'none']);
+  assert.ok(status.ringColor && status.ringWidth);
+  assert.deepEqual(status.pulse?.enum, ['auto', 'none', 'few']);
+
+  const { section } = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'section-heading',
+    settings: { title: 'Open now', presence: { state: 'online' } },
+  });
+  // A status set before has neither, so its dot looks and moves as before.
+  const before = section.settings.presence as Record<string, unknown>;
+  assert.equal('ring' in before || 'pulse' in before, false);
+  const changed = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: section.section_id,
+    settings: {
+      presence: { state: 'online', ring: 'none', pulse: 'few' },
+    },
+  });
+  assert.deepEqual(changed.section.settings.presence, {
+    state: 'online',
+    ring: 'none',
+    pulse: 'few',
+  });
+  await call(removeSection, { site_id: MINE, section_id: section.section_id });
+});
+
 test('reorder_sections takes every section once, and remove_section removes', async () => {
   const ids = await homeIds();
   await fails(
@@ -825,6 +862,69 @@ test("a creator who can only view a site, or isn't in it, can't change it", asyn
     { site_id: OTHERS, type: 'section-heading' },
     'not_found'
   );
+});
+
+test('a card picture’s exact size, line, corners and spread reach get_section_schema and update_section (#757)', async () => {
+  type Property = {
+    type?: string;
+    properties?: Record<string, Property>;
+    items?: Property;
+  };
+  const DETAILS = ['width', 'line', 'lineWidth', 'radius', 'spread'];
+  for (const type of ['featured-link', 'link-card']) {
+    const { settings } = await call<{ settings: Property }>(getSectionSchema, {
+      type,
+    });
+    const media = settings.properties?.media?.properties ?? {};
+    for (const name of DETAILS) assert.ok(media[name], `${type} ${name}`);
+  }
+  const collection = await call<{ settings: Property }>(getSectionSchema, {
+    type: 'collection',
+  });
+  const item = Object.values(collection.settings.properties ?? {}).find(
+    (one) => one.items?.properties?.media
+  );
+  for (const name of DETAILS)
+    assert.ok(item?.items?.properties?.media?.properties?.[name], name);
+  // The picture group holds the pictures themselves, so it's on Content
+  // and a style preset doesn't copy it (see #757).
+  assert.equal(presetKeys('featured-link').includes('media'), false);
+
+  const { section } = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'featured-link',
+    settings: {
+      title: 'Book a call',
+      href: 'https://maya.example/book',
+      media: { type: 'photo', name: 'Maya' },
+    },
+  });
+  // A picture saved before this keeps its usual look: none of them is set.
+  const before = section.settings.media as Record<string, unknown>;
+  for (const name of DETAILS) assert.equal(name in before, false, name);
+  const changed = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: section.section_id,
+    settings: {
+      media: {
+        type: 'photo',
+        name: 'Maya',
+        width: 64,
+        radius: 8,
+        line: '#1a73e8',
+        lineWidth: 2,
+      },
+    },
+  });
+  assert.deepEqual(changed.section.settings.media, {
+    type: 'photo',
+    name: 'Maya',
+    width: 64,
+    radius: 8,
+    line: '#1a73e8',
+    lineWidth: 2,
+  });
+  await call(removeSection, { site_id: MINE, section_id: section.section_id });
 });
 
 test('the tools that change a draft need sites:edit; the others read', () => {
@@ -885,6 +985,56 @@ test('the Publish sheet lists what agents changed, as it comes to now', async ()
     lines.map((l) => [l.blockId, l.what, l.links]),
     [[kept.section_id, 'added', ['https://shop.example/new']]]
   );
+});
+
+test('badge details, and a badge on a link list row, reach get_section_schema and update_section (#756)', async () => {
+  type Property = {
+    type?: string;
+    properties?: Record<string, Property>;
+    items?: Property;
+  };
+  const DETAILS = ['line', 'lineWidth', 'size', 'spacing', 'caps', 'x', 'y'];
+  const { settings } = await call<{ settings: Property }>(getSectionSchema, {
+    type: 'link-list',
+  });
+  // Every section's badge, from the look.
+  const look = settings.properties?.tag?.properties ?? {};
+  for (const name of DETAILS) assert.ok(look[name], `tag.${name}`);
+  // And each row's own.
+  const row = settings.properties?.links?.items?.properties?.tag?.properties;
+  for (const name of ['text', ...DETAILS]) assert.ok(row?.[name], name);
+  // A style preset copies the section's badge look, since it's on Style.
+  assert.ok(presetKeys('link-list').includes('tag'));
+
+  const links = [
+    { label: 'Shop', href: 'https://maya.example/shop' },
+    { label: 'Blog', href: 'https://maya.example/blog' },
+  ];
+  const { section } = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'link-list',
+    settings: { links },
+  });
+  // Rows saved before this have no badge, so they look as before.
+  const saved = section.settings.links as Record<string, unknown>[];
+  assert.ok(saved.every((one) => !('tag' in one)));
+  const changed = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: section.section_id,
+    settings: {
+      links: [
+        { ...links[0], tag: { text: 'New', caps: true, lineWidth: 1, x: 4 } },
+        links[1],
+      ],
+    },
+  });
+  const [first, second] = changed.section.settings.links as Record<
+    string,
+    unknown
+  >[];
+  assert.deepEqual(first.tag, { text: 'New', caps: true, lineWidth: 1, x: 4 });
+  assert.equal('tag' in second, false);
+  await call(removeSection, { site_id: MINE, section_id: section.section_id });
 });
 
 test('publish_site hands publishing to the creator and changes nothing', async () => {
@@ -987,6 +1137,35 @@ const SELLING_SECTIONS = [
   ['featured-pack', 'Featured product'],
   ['pack-row', 'Product in a list'],
 ] as const;
+
+test('update_section and add_section say when a section’s button words won’t read (#753)', async () => {
+  type Answer = {
+    section: Section;
+    style_warnings?: { setting: string; message: string }[];
+  };
+  const added = await call<Answer>(addSection, {
+    site_id: MINE,
+    type: 'text-block',
+    settings: { buttonStyle: { fill: '#ffffff', ink: '#eeeeee' } },
+  });
+  assert.equal(added.style_warnings?.[0].setting, 'buttonStyle');
+  assert.match(added.style_warnings?.[0].message ?? '', /4\.5:1/);
+  // Saved all the same: a warning never stops a change.
+  assert.deepEqual(added.section.settings.buttonStyle, {
+    fill: '#ffffff',
+    ink: '#eeeeee',
+  });
+  const fixed = await call<Answer>(updateSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+    settings: { buttonStyle: { fill: '#111111', ink: '#ffffff' } },
+  });
+  assert.equal('style_warnings' in fixed, false);
+  await call(removeSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+  });
+});
 
 test('add_section adds each selling section to a page in the pilot, never on sale (D10)', async () => {
   for (const [type, label] of SELLING_SECTIONS) {
@@ -1115,6 +1294,66 @@ test('settingsProblems refuses any sell an agent sends to either selling section
     );
     assert.equal(await homeNow(), before);
   });
+});
+
+test('a form question’s width reaches get_section_schema and update_section (#764)', async () => {
+  const { settings } = await call<{
+    settings: {
+      properties: Record<
+        string,
+        { items?: { properties?: Record<string, { enum?: string[] }> } }
+      >;
+    };
+  }>(getSectionSchema, { type: 'form-section' });
+  assert.deepEqual(settings.properties.fields?.items?.properties?.width?.enum, [
+    'full',
+    'half',
+  ]);
+
+  const added = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'form-section',
+    settings: {
+      title: 'Say hello',
+      fields: [
+        { label: 'Your name', type: 'text' },
+        { label: 'Your email', type: 'email' },
+      ],
+    },
+  });
+  // A form saved before the setting has no width, so it draws as before.
+  const before = added.section.settings.fields as Record<string, unknown>[];
+  assert.equal(
+    before.some((field) => 'width' in field),
+    false
+  );
+  const changed = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+    settings: {
+      fields: [
+        { label: 'Your name', type: 'text', width: 'half' },
+        { label: 'Your email', type: 'email', width: 'half' },
+      ],
+    },
+  });
+  assert.deepEqual(
+    (changed.section.settings.fields as { width?: string }[]).map(
+      (field) => field.width
+    ),
+    ['half', 'half']
+  );
+  await fails(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: added.section.section_id,
+      settings: {
+        fields: [{ label: 'Your name', type: 'text', width: 'third' }],
+      },
+    },
+    'invalid_settings'
+  );
 });
 
 test('a profile’s photo, tick and name details reach get_section_schema and update_section (#759)', async () => {

@@ -11,6 +11,8 @@ pictures and more. Changes save as you go, and visitors see them once you
    On a phone, the bar at the bottom has **Preview** to see your page and
    **Edit** to come back to the list.
 
+![The Page screen: the steps line above Sections and Design, the Profile section open with Content, Style and More, and the preview of the page on the right](pictures/editing-editor.png)
+
 Until your page is first published, a line above your sections says how
 many of your first steps are done. **See your steps** opens the full list on
 **Home**.
@@ -44,11 +46,25 @@ many of your first steps are done. **See your steps** opens the full list on
   section or a card's title, shows those words in italics in your page's
   display font, like "Get paid with _AI_". Type them as they are in the
   title; the `*` marks around them can be there or not.
+- **Beside the words**, on a featured link, a link card, an action card or
+  a collection item, shows a picture, a photo, an emoji or a fan of covers
+  next to the card's words. Beside its **Where** and **Size**, it takes an
+  **Exact size** in pixels, a **Line colour** and **Line width** around it,
+  **Corners** (0 for square; a photo is round unless you set this) and, for
+  a stack or fan of pictures, **Spread**: how far apart they sit.
 - **At the end**, on a list of links, a link card or a featured link,
   picks what each link shows at its far end: a round arrow, ↗ for a link
   to another site, ↗ only for links that leave your page, or nothing. Under
   Style, **Icon tile colour** paints the small square behind each link's
   icon, and a link's **Icon** can be an emoji in place of the usual one.
+- **Live status**, under Style on a section, shows a dot or a short label
+  such as Online, Busy or Live now. **Set by** **Hand** or **Opening
+  hours**, so it changes by itself when you open and close. **Ring** puts a
+  thin ring around the dot in the **Card colour**, its **Own colour** (pick
+  the **Ring colour**) or **None**, and **Ring width** sets how thick it
+  is. **Pulse** picks whether the dot pulses: **As the status** (only Live
+  now does), **A few times** (any status, then it rests) or **None**. It
+  never pulses for visitors who ask for less motion.
 - **Tick colour**, on your profile, paints the verified tick, like a blue
   one. It shows once the verified tick is on.
 - **Photo, tick and name details**, under Style on your profile, puts a
@@ -64,6 +80,12 @@ many of your first steps are done. **See your steps** opens the full list on
   Advertising rules ask for that label, so choose **Yes, with no label**
   only when you already say so right beside the link. A link you marked
   paid before now shows "Ad".
+- **Badge**, under Style on a section, puts a small label such as "New"
+  on it, and each link in a list of links can have its own. Type its words
+  straight on the preview. Beside its **Colour**, **Style**, **Where** and
+  **Tilt**, a badge takes a **Line colour** and **Line width**, a **Text
+  size** and **Letter spacing**, **All capitals**, and **Move across** and
+  **Move down** to nudge it a few pixels.
 
 ## Change how your page looks
 
@@ -134,6 +156,37 @@ The space works on a page in **One column**. On a page with the profile
 beside the rest, the sections line up as tiles and keep the page's space,
 so the editor says so under **Space around**. Pick **One column** under
 **Design** to use it.
+
+## Give a section's buttons their own look
+
+Cards, forms, bookings and other sections with buttons have a **Button
+style** group under **Style**. Pick the buttons' **Fill** and **Words**
+colours, their **Height**, **Corners**, **Font**, **Weight**, **Text size**
+and **Arrow**. Leave a setting blank to keep the card's.
+
+If the words and the fill are too close to read, the editor says so under
+**Button style** and gives the contrast it found. Buttons need 4.5 to 1. On
+a page that follows the visitor's light or dark setting, it checks both. It
+still saves, so you can pick the next colour first.
+
+## Give a section's cards their own look
+
+Sections drawn as cards have a **Card style** group under **Style**. Pick
+the card's **Fill** (solid, a gradient or a soft tint), its **Colour**, a
+**Gradient end colour** and **Gradient angle**, and the **Words** colour.
+**Shadow in this colour** tints the card's shadow. For a shadow of your own,
+set **Own shadow colour**, **Shadow strength**, **Shadow blur**, **Shadow
+across** and **Shadow down**. **Top line** draws a line in the card's colour
+along its top, as wide as **Top line width**. **Corners** and **Space
+inside** round the card and set the room around its words. Leave a setting
+blank to keep the page's.
+
+Levuche adjusts your colours a little so the words always read well. Tick
+**Use my colours exactly** to keep them as you picked them. Then, if the
+words are too close to the fill, or to either end of a gradient, the editor
+says so under **Card style** and gives the contrast it found. Words need 4.5
+to 1, and large titles 3 to 1. It still saves, so you can pick the next
+colour first.
 
 ## Move and resize a section on the page
 
@@ -273,7 +326,11 @@ Three sections in **Contact** take what visitors type on your live page:
 - **Newsletter sign-up**: one email box, for people who want your
   newsletter. Choose **A small tile with a button** to show a small tile
   whose button opens the box.
-- **Form**: your own questions.
+- **Form**: your own questions. To put a name and an email side by side,
+  set **Width** to **Half, beside the next half question** on both. Two
+  half questions next to each other share a row on a tablet or computer
+  and stack on a phone. A half question with no half question beside it
+  keeps the whole row.
 
 What visitors send shows on your page's **Answers** tab, and the page's
 owner and admins get each one by email. A newsletter sign-up shows as
