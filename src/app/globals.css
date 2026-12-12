@@ -244,10 +244,35 @@ main[tabindex='-1']:focus-visible {
 }
 
 /* The app shell's side menu (app#839) folds to a rail of icons between 768
-   and 1023 px: the words stay for screen readers until it opens over the
-   screen (components/app-shell/shell-frame.tsx). */
+   and 1023 px, and from 1024 px when folded (#904): the words stay for
+   screen readers until it opens over the screen
+   (components/app-shell/shell-frame.tsx). */
 @media (min-width: 48rem) and (max-width: 63.99rem) {
   [data-side-menu]:not([data-open]) [data-rail-hide] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+/* On the rail the page switcher is its avatar alone, inside the 40 px. */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  [data-side-menu]:not([data-open]) [data-switcher-pill] {
+    padding-inline: 0.1875rem;
+  }
+}
+@media (min-width: 64rem) {
+  [data-side-menu][data-folded] [data-switcher-pill] {
+    padding-inline: 0.1875rem;
+  }
+}
+@media (min-width: 64rem) {
+  [data-side-menu][data-folded] [data-rail-hide] {
     position: absolute;
     width: 1px;
     height: 1px;
