@@ -391,3 +391,13 @@ main[tabindex='-1']:focus-visible {
   background: transparent;
   box-shadow: none;
 }
+
+/*
+ * A creator's page shown inside the app's own screens keeps the body font.
+ * A page with no theme font has --site-font: inherit (@levuche/ui), so under
+ * an app screen drawn in Inter (font-app) it would turn Inter too, and look
+ * different from the live page. The theme's own font still wins when set.
+ */
+.font-app [data-site] {
+  font-family: var(--site-font, var(--font-sans));
+}
