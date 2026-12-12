@@ -827,16 +827,18 @@ test('a creator picks light, dark or the visitor’s device (#3)', async ({
   await expect(
     versions.getByRole('radio', { name: 'Dark version' })
   ).toBeChecked();
-  await page.getByLabel('Page background', { exact: true }).fill('#101828');
+  await page
+    .getByRole('textbox', { name: 'Page background', exact: true })
+    .fill('#101828');
   await saved(page);
   await seePreview(page);
   await expect(preview).toHaveAttribute('data-site', 'dark');
   await expect(preview).toHaveAttribute('style', /--site-bg:\s*#101828/);
   await backToEditing();
   await versions.getByRole('radio', { name: 'Light version' }).check();
-  await expect(page.getByLabel('Page background', { exact: true })).toHaveValue(
-    '#ffffff'
-  );
+  await expect(
+    page.getByRole('textbox', { name: 'Page background', exact: true })
+  ).toHaveValue('#ffffff');
   await seePreview(page);
   await expect(preview).toHaveAttribute('data-site', 'light');
   await backToEditing();
@@ -854,9 +856,9 @@ test('a creator picks light, dark or the visitor’s device (#3)', async ({
     .getByRole('group', { name: 'Colours for' })
     .getByRole('radio', { name: 'Dark version' })
     .check();
-  await expect(page.getByLabel('Page background', { exact: true })).toHaveValue(
-    '#101828'
-  );
+  await expect(
+    page.getByRole('textbox', { name: 'Page background', exact: true })
+  ).toHaveValue('#101828');
 });
 
 test('a light brand colour is kept as picked, saying how the page shows it (#247)', async ({
@@ -1415,6 +1417,9 @@ test('a creator gives every section one shadow, and a section shows where it com
     .click();
   await expect(texts).toHaveCount(1);
   const text = texts.first();
+  // An empty Text section isn't drawn, so give it words.
+  await text.getByRole('textbox', { name: /^Text/ }).fill('Every card');
+  await saved(page);
   await text.getByRole('tab', { name: 'Style' }).click();
   // Nothing set for every section yet, so no note.
   await expect(
