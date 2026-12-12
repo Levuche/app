@@ -47,9 +47,7 @@ export function ViewSwitch<V extends string>({
     const rest = { ...query.rest };
     if (view === views[0].key) delete rest.view;
     else rest.view = view;
-    return href
-      ? href({ rest })
-      : tableHref(base ?? '', { ...query, rest });
+    return href ? href({ rest }) : tableHref(base ?? '', { ...query, rest });
   };
   return (
     <nav aria-label={label} className="flex shrink-0">
