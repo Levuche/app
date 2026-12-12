@@ -1,4 +1,5 @@
 import type { SettingNoteText } from '@/components/settings/setting-note';
+import type { SectionDefaults } from '@levuche/ui';
 import type { PageFrame } from './page-layout';
 import type { StyleWarning } from './style-checks';
 
@@ -7,7 +8,24 @@ export type NoteContext = {
   frame: PageFrame;
   /** The section's style warnings (styleWarnings), by setting. */
   warnings?: readonly StyleWarning[];
+  /** The page's own look for every section (#770), if it sets one. */
+  sectionDefaults?: SectionDefaults;
+  /** The section's own settings, to tell a blank one from its own. */
+  values?: Record<string, unknown>;
 };
+
+/** A section's look setting the page can set for every section (#770). */
+const EVERY_SECTION: Record<string, keyof SectionDefaults> = {
+  shadow: 'shadow',
+  surface: 'surface',
+  buttonStyle: 'buttonStyle',
+};
+
+const blank = (value: unknown) =>
+  value === undefined ||
+  value === null ||
+  value === '' ||
+  (typeof value === 'object' && !Object.keys(value as object).length);
 
 /**
  * The note under a section's setting at `path`, or null (#755). Only the
@@ -18,10 +36,13 @@ export type NoteContext = {
  *   space, so say why nothing moves.
  * - a style group (buttonStyle, …): what styleWarnings found under it, as
  *   a warning, since it never stops a save or a publish.
+ * - shadow, surface, buttonStyle left blank on a page that sets its own
+ *   for every section (#770): the section follows the page's, so say where
+ *   that is. tag (a badge): the parts left unset follow the page's.
  */
 export function sectionSettingNote(
   path: string,
-  { frame, warnings = [] }: NoteContext
+  { frame, warnings = [], sectionDefaults, values = {} }: NoteContext
 ): SettingNoteText | null {
   if (path === 'space' && frame === 'beside')
     return {
@@ -30,5 +51,16 @@ export function sectionSettingNote(
     };
   const warning = warnings.find((one) => one.setting === path);
   if (warning) return { tone: 'warning', text: warning.message };
+  const page = EVERY_SECTION[path];
+  if (page && sectionDefaults?.[page] !== undefined && blank(values[path]))
+    return {
+      tone: 'note',
+      text: 'Left blank, this follows your page’s look for every section, under Design, Every section.',
+    };
+  if (path === 'tag' && sectionDefaults?.badge && !blank(values.tag))
+    return {
+      tone: 'note',
+      text: 'What you leave unset on this badge follows your page’s Badge style, under Design, Every section.',
+    };
   return null;
 }

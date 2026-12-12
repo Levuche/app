@@ -351,6 +351,18 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   takes it off, and it stays across looks. A section's `customCss` (its
   look) is checked the same way in `settingsProblems`. Never save a style
   with problems: the page would draw none of it.
+  `section_defaults` (#770, ui#323) is every section's look, saved as
+  `theme.sectionDefaults`: `shadow`, `surface`, `buttonStyle` and `badge`,
+  ui's `PAGE_SECTION_DEFAULT_SETTINGS` (its schema from
+  `settingsToJsonSchema`). `src/lib/section-defaults.ts` reads and checks
+  them the way a section's own are (`readSettings`/`fieldProblems` in
+  blocks.ts); each key sent replaces the page's, null takes one off,
+  `section_defaults: null` takes all off, and they stay across looks. The
+  section style checks (`STYLE_CHECKS`) run on them too and never refuse:
+  the answer's `style_warnings` names what they find
+  (`pageStyleWarnings`), as update_section does for a section. `get_design` echoes them (null when unset) and lists
+  the fields under `choices.section_defaults`. Style presets don't carry
+  them.
   `check_custom_css` (design-tools.ts, `sites:read`, #735) runs that
   check without a site or a save: `css` and `scope` (page or section), and
   answers `ok`, `characters`, `limit` and ui's `problems` by line.

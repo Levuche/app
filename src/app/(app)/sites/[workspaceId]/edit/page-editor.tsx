@@ -2102,6 +2102,9 @@ export function PageEditor({
                                         sectionSettingNote(path, {
                                           frame,
                                           warnings,
+                                          sectionDefaults:
+                                            design.sectionDefaults,
+                                          values: block.props,
                                         });
                                     })()}
                                     styleTop={
