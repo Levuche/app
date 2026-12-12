@@ -78,7 +78,7 @@ export function TableRow({ className, ...props }: ComponentProps<'tr'>) {
   return (
     <tr
       className={cn(
-        'border-lv-line has-[[data-row-check]:checked]:bg-lv-brand-soft/50 [@media(hover:hover)]:hover:bg-lv-surface-2 border-b align-middle transition-colors duration-(--lv-duration-fast) motion-reduce:transition-none',
+        'border-lv-line has-[[data-row-check]:checked]:bg-lv-brand-soft/50 [@media(hover:hover)]:hover:bg-lv-surface-2 border-b align-top transition-colors duration-(--lv-duration-fast) motion-reduce:transition-none',
         className
       )}
       {...props}
