@@ -16,7 +16,8 @@ import { openReportCount } from '@/lib/moderation';
 import { TEAM_PLACES } from '@/lib/shell-places';
 import { database } from '@/lib/sites';
 import { isStaff } from '@/lib/staff';
-import { MENU_COOKIE, type ShellItem, ShellFrame } from './shell-frame';
+import { MENU_COOKIE } from './menu-cookie';
+import { type ShellItem, ShellFrame } from './shell-frame';
 import { shellSite } from './shell-site';
 
 const TEAM_ICONS: Record<(typeof TEAM_PLACES)[number]['key'], React.ReactNode> =
