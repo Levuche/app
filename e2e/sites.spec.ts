@@ -639,6 +639,27 @@ test('the site list and the switcher lead to each site', async ({ page }) => {
   await card.getByRole('link', { name: 'Edit Bakery' }).click();
   await expect(page).toHaveURL(new RegExp(`/sites/${first}/edit$`));
 
+  // Search, the status filter and the table view (#940), all in the
+  // address: a search finds one page, and the table lists the same.
+  await page.goto('/');
+  const controls = page.locator('[data-list-controls]');
+  await controls.getByRole('searchbox').fill('Bookshop');
+  await controls.getByRole('searchbox').press('Enter');
+  await expect(page).toHaveURL(/[?&]q=Bookshop/);
+  await expect(page.locator('[data-site-card]')).toHaveCount(1);
+  await expect(page.locator(`[data-site-card="${second}"]`)).toBeVisible();
+  await page.locator('[data-view="table"]').click();
+  await expect(page).toHaveURL(/[?&]view=table/);
+  await expect(page.locator('[data-site-row]')).toHaveCount(1);
+  await expect(page.locator(`[data-site-row="${second}"]`)).toContainText(
+    'Not live yet'
+  );
+  await expectNoA11yViolations(page);
+  await page.goto('/?state=live');
+  await expect(page.locator('[data-pages-none]')).toBeVisible();
+  await page.goto('/?view=table&state=unpublished');
+  await expect(page.locator('[data-site-row]')).toHaveCount(2);
+
   await page.goto(`/sites/${second}`);
   // Exact names: the overview's example ideas (picked by the site's id) can
   // include "Little Ink Bookshop" or "Corner Crumb Bakery".
