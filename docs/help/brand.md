@@ -136,6 +136,25 @@ every weight. Only upload a font you're allowed to use on the web.
 - Nothing moves for visitors who ask their phone or computer for less
   motion.
 
+## Every section
+
+Give all your sections one look at once under **Every section**:
+
+- **Shadow**: on every section that's a card.
+- **Card style**: the fill, colour and shadow of every section in the
+  usual card colour.
+- **Button style**: colours, height, corners, font and arrow for every
+  section's buttons.
+- **Badge style**: how every badge looks. Each badge keeps its own words.
+
+A section that sets its own on its **Style** tab keeps it, and one left
+blank says that it follows your page's. A section can change any part of
+the button or badge style for itself and keep the rest of the page's.
+Left empty, every section looks as it does now. **Back to each section's
+own** clears all four. They stay when you choose another look. If the
+words on the buttons would be too faint to read, a line under **Button
+style** says so, as it does on a section.
+
 ## Size and spacing
 
 Set, in pixels, for every page:

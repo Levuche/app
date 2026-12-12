@@ -859,6 +859,64 @@ function readField(
   return field.type === 'link' ? cleanLink(value.trim()) : value.trim();
 }
 
+/**
+ * Page-wide settings that use a section's own fields (as the page's
+ * section defaults, #770), read the way a section's are: only what fits.
+ */
+export function readSettings(
+  fields: readonly SettingField[],
+  value: unknown
+): Record<string, unknown> {
+  return readFields(fields, isRecord(value) ? value : {}).props;
+}
+
+/**
+ * What's wrong with page-wide settings a program sends, by the same rules
+ * settingsProblems uses for a section's: a name the fields don't have, or a
+ * value (or a part of a group) that doesn't fit. Null takes one off.
+ */
+export function fieldProblems(
+  fields: readonly SettingField[],
+  props: unknown,
+  /** What the problems are about, as `section_defaults`. */
+  about: string
+): string[] {
+  if (!isRecord(props)) return [`Send ${about} as an object.`];
+  const byName = new Map(fields.map((field) => [field.name, field]));
+  const problems: string[] = [];
+  for (const [name, value] of Object.entries(props)) {
+    const field = byName.get(name);
+    if (!field) {
+      problems.push(
+        `${about}: “${name}” isn’t one of ${fields.map((one) => `“${one.name}”`).join(', ')}.`
+      );
+      continue;
+    }
+    if (value === null || value === undefined) continue;
+    if (field.type === 'group' && isRecord(value)) {
+      const parts = new Set(field.fields.map((part) => part.name));
+      for (const part of Object.keys(value))
+        if (!parts.has(part))
+          problems.push(
+            `${about}: “${name}” (${field.label}) has no part “${part}”.`
+          );
+      for (const part of field.fields) {
+        const sent = value[part.name];
+        if (sent === undefined || sent === null || sent === '') continue;
+        if (readField(part, sent, value) === undefined)
+          problems.push(
+            `${about}: “${name}” (${field.label}): “${part.name}” (${part.label}) doesn’t fit: ${hint(part)}`
+          );
+      }
+    }
+    if (readField(field, value) === undefined)
+      problems.push(
+        `${about}: “${name}” (${field.label}) doesn’t fit: ${hint(field)}`
+      );
+  }
+  return problems;
+}
+
 export interface ReadyBlock {
   /** What the block takes, with anything unfinished left out. */
   props: Record<string, unknown>;

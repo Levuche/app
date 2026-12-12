@@ -965,6 +965,17 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   no call site to change. It is site-wide, in the theme, on purpose: a
   column on `pages` would have needed a migration and a new save path);
   and
+  "Every section" (`[data-design-every-section]`, #770: ui's
+  `PAGE_SECTION_DEFAULT_SETTINGS` through `SettingsFields` with path
+  `sectionDefaults.`, saved by `withPageSectionDefaults(design, values,
+{ typing: true })` so a half-typed colour stays, and read back by
+  `readSectionDefaults` in `readDesign`; the section style checks run on
+  it too (`pageStyleWarnings` in style-checks.ts), shown under each group
+  through `SettingNote`; "Back to each section's own"
+  (`[data-design-every-section-reset]`) clears all four; `withLook` keeps
+  them. A section's blank Shadow, Card style or Button style, or its badge,
+  gets a note from `sectionSettingNote` (`src/lib/setting-notes.ts`) saying
+  it follows the page's), and
   "Size and spacing" (`[data-design-sizing]`, C18:
   ui's `PAGE_SIZING_SETTINGS` through `SettingsFields`, with
   `sizingFields(design, frame)` giving each slider the page's usual size
@@ -1619,7 +1630,8 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   the profile beside the rest (tiles keep the page's space). Style
   contrast checks (#753) are one list, `STYLE_CHECKS` in
   `src/lib/style-checks.ts`: each names the group (`buttonStyle`; `surface`,
-  #754, ui's `surfaceIssue` for a card in exact colours; …) and
+  #754, ui's `surfaceIssue` for a card in exact colours; `priceStyle`, #760,
+  ui's `priceStyleIssue` for a pill with both colours; …) and
   reads it on the page's colours (`SCHEME_COLORS` under the design's own,
   light and dark for an `auto` page). `styleWarnings(props, design)` finds
   them at the top of a section and in its list items, by path; the page

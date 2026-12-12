@@ -827,16 +827,18 @@ test('a creator picks light, dark or the visitor’s device (#3)', async ({
   await expect(
     versions.getByRole('radio', { name: 'Dark version' })
   ).toBeChecked();
-  await page.getByLabel('Page background', { exact: true }).fill('#101828');
+  await page
+    .getByRole('textbox', { name: 'Page background', exact: true })
+    .fill('#101828');
   await saved(page);
   await seePreview(page);
   await expect(preview).toHaveAttribute('data-site', 'dark');
   await expect(preview).toHaveAttribute('style', /--site-bg:\s*#101828/);
   await backToEditing();
   await versions.getByRole('radio', { name: 'Light version' }).check();
-  await expect(page.getByLabel('Page background', { exact: true })).toHaveValue(
-    '#ffffff'
-  );
+  await expect(
+    page.getByRole('textbox', { name: 'Page background', exact: true })
+  ).toHaveValue('#ffffff');
   await seePreview(page);
   await expect(preview).toHaveAttribute('data-site', 'light');
   await backToEditing();
@@ -854,9 +856,9 @@ test('a creator picks light, dark or the visitor’s device (#3)', async ({
     .getByRole('group', { name: 'Colours for' })
     .getByRole('radio', { name: 'Dark version' })
     .check();
-  await expect(page.getByLabel('Page background', { exact: true })).toHaveValue(
-    '#101828'
-  );
+  await expect(
+    page.getByRole('textbox', { name: 'Page background', exact: true })
+  ).toHaveValue('#101828');
 });
 
 test('a light brand colour is kept as picked, saying how the page shows it (#247)', async ({
@@ -1388,6 +1390,80 @@ test('a creator sets the page width, the space between sections and exact corner
   await saved(page);
   await expect(exact('width')).not.toHaveValue('488');
   await expect(page.locator('[data-design-sizing-reset]')).toHaveCount(0);
+});
+
+test('a creator gives every section one shadow, and a section shows where it comes from (#770)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Every section');
+  await page.goto(`/sites/${id}/edit`);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  const every = page.locator('[data-design-every-section]');
+  const large = every
+    .locator('[data-setting="sectionDefaults.shadow"]')
+    .getByRole('radio', { name: 'Large', exact: true });
+
+  // A Text section, a card in the usual card colour, with no shadow of its own.
+  const texts = page.locator('[data-editor-block="text-block"]');
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Add a section', exact: true })
+    .getByRole('button', {
+      name: 'Text Paragraphs and lists, with bold and links',
+    })
+    .click();
+  await expect(texts).toHaveCount(1);
+  const text = texts.first();
+  // An empty Text section isn't drawn, so give it words.
+  await text.getByRole('textbox', { name: /^Text/ }).fill('Every card');
+  await saved(page);
+  await text.getByRole('tab', { name: 'Style' }).click();
+  // Nothing set for every section yet, so no note.
+  await expect(
+    text.locator('[data-setting="shadow"] [data-setting-note]')
+  ).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(every.getByText('Every section', { exact: true })).toBeVisible();
+  await expect(page.locator('[data-design-every-section-reset]')).toHaveCount(
+    0
+  );
+  const shadowed = preview.locator('[data-shadow="lg"]');
+  const before = await shadowed.count();
+  await large.click();
+  await saved(page);
+  await seePreview(page);
+  // The Text section, at least, now draws the page's shadow.
+  await expect.poll(() => shadowed.count()).toBeGreaterThan(before);
+  const edit = page.locator('[data-back-to-editing]');
+  if (await edit.isVisible()) await edit.click();
+
+  // Saved as the draft.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(large).toHaveAttribute('aria-checked', 'true');
+  await expectNoA11yViolations(page);
+
+  // The section says its blank shadow follows the page's.
+  await page.getByRole('button', { name: 'Sections', exact: true }).click();
+  const opener = text.locator('button[aria-expanded]').first();
+  if ((await opener.getAttribute('aria-expanded')) !== 'true')
+    await opener.click();
+  await text.getByRole('tab', { name: 'Style' }).click();
+  const note = text.locator('[data-setting="shadow"] [data-setting-note]');
+  await expect(note).toHaveAttribute('data-setting-note', 'note');
+  await expect(note).toContainText('Design, Every section');
+
+  // Back to each section's own in one press.
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await page.locator('[data-design-every-section-reset]').click();
+  await saved(page);
+  await expect(page.locator('[data-design-every-section-reset]')).toHaveCount(
+    0
+  );
 });
 
 test('a creator writes custom style for the page and one section, checked and kept inside the page (C19)', async ({

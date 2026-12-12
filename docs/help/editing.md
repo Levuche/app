@@ -188,6 +188,23 @@ says so under **Card style** and gives the contrast it found. Words need 4.5
 to 1, and large titles 3 to 1. It still saves, so you can pick the next
 colour first.
 
+## Show prices on a collection or link list
+
+A **Collection** has a **Prices** group under **Style**, and a **Link list**
+has **Prices at the end**. **Show prices** puts each price **Under the
+words** or **As a pill at the end** of its row. For a pill, pick its **Pill
+fill**, its **Pill words** colour and its **Pill corners**. Leave a colour
+blank to keep the page's. A collection's **Item title weight** sets how bold
+each item's title is.
+
+If you pick both pill colours and the words are too close to the fill to
+read, the editor says so under the group and gives the contrast it found.
+Prices need 4.5 to 1. It still saves, so you can pick the next colour first.
+
+A link that opens over the page, under **Open over the page**, can also set
+its **Heading weight**, show a **Grab handle at the top** and draw a **Line
+under the heading**.
+
 ## Move and resize a section on the page
 
 With **Profile beside the rest**, you arrange the page on the preview

@@ -42,6 +42,17 @@ test('a colour the section leaves out is the page’s (#753)', () => {
   assert.equal(warning?.setting, 'buttonStyle');
 });
 
+test('the page’s look for every section is checked the same way (#770)', async () => {
+  const { pageStyleWarnings } = await import('./style-checks.ts');
+  assert.deepEqual(pageStyleWarnings(LIGHT), []);
+  const [warning] = pageStyleWarnings({
+    ...LIGHT,
+    sectionDefaults: { buttonStyle: { fill: '#ffffff', ink: '#dddddd' } },
+  });
+  assert.equal(warning?.setting, 'buttonStyle');
+  assert.match(warning?.message ?? '', /4\.5:1/);
+});
+
 test('a list item’s style group is checked by its path (#753)', () => {
   const warnings = styleWarnings(
     {
@@ -104,4 +115,22 @@ test('a card in exact colours whose words are too faint is a warning (#754)', ()
     []
   );
   assert.deepEqual(styleWarnings({ surface: { radius: 12 } }, LIGHT), []);
+});
+
+test('a price pill whose words are too faint on its fill is a warning (#760)', () => {
+  const faint = { shape: 'pill', fill: '#ffffff', ink: '#dddddd' };
+  const [warning] = styleWarnings({ priceStyle: faint }, LIGHT);
+  assert.equal(warning?.setting, 'priceStyle');
+  assert.match(warning.message, /4\.5:1/);
+  assert.equal(hasStyleChecks({ priceStyle: faint }), true);
+  // Readable words, only one colour set, or prices under the words say nothing.
+  assert.deepEqual(
+    styleWarnings({ priceStyle: { ...faint, ink: '#111111' } }, LIGHT),
+    []
+  );
+  assert.deepEqual(
+    styleWarnings({ priceStyle: { shape: 'pill', fill: '#ffffff' } }, LIGHT),
+    []
+  );
+  assert.deepEqual(styleWarnings({ priceStyle: { shape: 'line' } }, LIGHT), []);
 });

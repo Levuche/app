@@ -9,6 +9,7 @@
  */
 import {
   buttonStyleIssue,
+  priceStyleIssue,
   SCHEME_COLORS,
   surfaceIssue,
   type SiteColors,
@@ -42,6 +43,12 @@ export const STYLE_CHECKS: readonly StyleCheck[] = [
     // end of a gradient. A card Levuche adjusts always reads well.
     name: 'surface',
     check: (value) => surfaceIssue(value)?.message ?? null,
+  },
+  {
+    // A price pill's own words on its own fill (#760). Only when both are
+    // set: one left out follows the page or the fill, and reads well.
+    name: 'priceStyle',
+    check: (value) => priceStyleIssue(value),
   },
 ];
 
@@ -120,3 +127,11 @@ export function styleWarnings(
   }
   return warnings;
 }
+
+/**
+ * The same warnings on the page's look for every section (#770,
+ * theme.sectionDefaults), by its setting ("buttonStyle"): what every
+ * section without its own would draw.
+ */
+export const pageStyleWarnings = (design: PageDesign): StyleWarning[] =>
+  styleWarnings(design.sectionDefaults, design);
