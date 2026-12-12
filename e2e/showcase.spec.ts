@@ -264,6 +264,7 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   const sure = page.getByRole('dialog', {
     name: 'Make this an ordinary page?',
   });
+  await openRowMore(ordinary);
   await ordinary.click();
   await expect(sure).toContainText('Every share link to it stops working');
   // No button to do it until the page's address is typed exactly.
@@ -829,6 +830,7 @@ test('a refused showcase says why in the form and keeps what was typed', async (
  * button until the page's address is typed exactly; then it goes.
  */
 async function confirmWith(page: Page, open: Locator, phrase: string) {
+  await openRowMore(open);
   await open.click();
   const sheet = page.locator('dialog[open]');
   await expect(sheet.locator('[data-confirm-button]')).toHaveCount(0);
@@ -859,3 +861,11 @@ test('a page made for a showcase is listed before it is made one', async ({
   await expect(page).toHaveURL(/done=made/);
   await expect(page.locator(`[data-candidate="${handle}"]`)).toHaveCount(0);
 });
+
+/** Opens the row's More actions (#941) when the action waits behind it. */
+async function openRowMore(action: Locator) {
+  await action.evaluate((button) => {
+    const more = button.closest('details');
+    if (more) more.open = true;
+  });
+}
