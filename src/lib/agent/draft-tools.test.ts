@@ -1080,3 +1080,40 @@ test('settingsProblems refuses any sell an agent sends to either selling section
     assert.equal(await homeNow(), before);
   });
 });
+
+test('a live status’s ring and pulse reach get_section_schema and update_section (Levuche/website#489)', async () => {
+  type Property = {
+    enum?: string[];
+    maximum?: number;
+    properties?: Record<string, Property>;
+  };
+  const { settings } = await call<{ settings: Property }>(getSectionSchema, {
+    type: 'text-block',
+  });
+  const status = settings.properties?.presence?.properties ?? {};
+  assert.deepEqual(status.ring?.enum, ['card', 'color', 'none']);
+  assert.ok(status.ringColor && status.ringWidth);
+  assert.deepEqual(status.pulse?.enum, ['auto', 'none', 'few']);
+
+  const { section } = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'section-heading',
+    settings: { title: 'Open now', presence: { state: 'online' } },
+  });
+  // A status set before has neither, so its dot looks and moves as before.
+  const before = section.settings.presence as Record<string, unknown>;
+  assert.equal('ring' in before || 'pulse' in before, false);
+  const changed = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: section.section_id,
+    settings: {
+      presence: { state: 'online', ring: 'none', pulse: 'few' },
+    },
+  });
+  assert.deepEqual(changed.section.settings.presence, {
+    state: 'online',
+    ring: 'none',
+    pulse: 'few',
+  });
+  await call(removeSection, { site_id: MINE, section_id: section.section_id });
+});
