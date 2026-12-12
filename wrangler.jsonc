@@ -53,6 +53,12 @@
   // Pictures creators upload (#24): the bytes, under files/<id>. Rows in
   // the database say whose they are (migrations/0005_files.sql).
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "levuche-files" }],
+  // Smaller copies of those pictures for phones (src/lib/picture-sizes.ts),
+  // made by the picture route. Cloudflare Images' free plan: 5,000 unique
+  // copies a month across the account; past that a copy isn't made and the
+  // original is sent, with no charge. Bindings aren't inherited, so the dev
+  // env names its own.
+  "images": { "binding": "IMAGES" },
   // Production: app.levuche.com only (no workers.dev address). The
   // levuche.com zone is on the same Cloudflare account as the website.
   "routes": [{ "pattern": "app.levuche.com", "custom_domain": true }],
@@ -97,6 +103,7 @@
       "r2_buckets": [
         { "binding": "FILES", "bucket_name": "levuche-files-dev" },
       ],
+      "images": { "binding": "IMAGES" },
     },
   },
 }

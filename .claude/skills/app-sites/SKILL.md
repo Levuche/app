@@ -499,6 +499,15 @@ CSP, and keep it true in the same pull request.
   its response; e2e checks the request, then posts it again for the 204.
 - The footer wrapper's `data-page-footer` (`creator-page.tsx`) and ui's
   `data-grid-block` are contracts with `pings.ts` (ui#233): don't rename.
+- Picture sizes: `withPictureSizes` in `sites/src/pictures.ts` scans the
+  drawn page like pings.ts and gives each `<img>` of an uploaded picture
+  (`<APP_URL>/files/<uuid>`) its `width`/`height` from D1, a `srcset` of
+  `?w=` copies and `sizes`; the first one gets `loading="eager"` and
+  `fetchpriority="high"`. It runs in `draw()`, the form answer and the
+  showcase, so the cached HTML carries it. A D1 failure draws the page
+  without sizes. React writes `srcset`/`fetchpriority` lowercase; the
+  scanner reads them case-blind. `data-frame="column"` picks the column's
+  `sizes`, so don't rename it either.
 - Binding `PAGE_STATS` in `sites/wrangler.jsonc`: dataset
   `levuche_page_stats`, and `levuche_page_stats_dev` under `env.dev`
   (bindings aren't inheritable, so env.dev repeats it). Cloudflare makes

@@ -307,9 +307,9 @@ export async function storedFont(db: D1Database, id: string) {
 export async function storedFile(db: Pick<D1Database, 'prepare'>, id: string) {
   if (!isFileId(id)) return null;
   return db
-    .prepare('SELECT id, type, bytes FROM files WHERE id = ?1')
+    .prepare('SELECT id, type, bytes, width FROM files WHERE id = ?1')
     .bind(id)
-    .first<{ id: string; type: PictureType; bytes: number }>();
+    .first<{ id: string; type: PictureType; bytes: number; width: number }>();
 }
 
 /**

@@ -1,5 +1,11 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { fileKey, storedFile } from '@/lib/files';
+import {
+  askedWidth,
+  copyType,
+  isPictureWidth,
+  WIDTH_PARAM,
+} from '@/lib/picture-sizes';
 import { database, fileBucket } from '@/lib/sites';
 
 /**
@@ -10,10 +16,29 @@ import { database, fileBucket } from '@/lib/sites';
  */
 const EDGE_SECONDS = 86_400;
 
+/**
+ * How long a browser keeps the original sent in place of a smaller copy
+ * that couldn't be made (the month's free copies used up, say), so it asks
+ * again later rather than keeping the large one for a year.
+ */
+const FALLBACK_SECONDS = 3_600;
+
+/** The Images binding (IMAGES in wrangler.jsonc), as far as it's used here. */
+interface Images {
+  input(stream: ReadableStream): {
+    transform(options: { width: number }): {
+      output(options: { format: string; quality?: number }): Promise<{
+        response(): Response;
+      }>;
+    };
+  };
+}
+
 function pictureHeaders(
   type: string,
   size: string | null,
-  edge: 'HIT' | 'MISS'
+  edge: 'HIT' | 'MISS',
+  extra: Record<string, string> = {}
 ): HeadersInit {
   return {
     'Content-Type': type,
@@ -26,6 +51,7 @@ function pictureHeaders(
     // Whether this data centre's copy answered. Worker responses carry no
     // cf-cache-status, so this is how a check can tell.
     'X-Edge-Cache': edge,
+    ...extra,
   };
 }
 
@@ -33,27 +59,79 @@ function pictureHeaders(
 const edgeCache = () =>
   (globalThis as { caches?: { default?: Cache } }).caches?.default;
 
+/** The Images binding, or null where there isn't one (local runs, tests). */
+async function imagesBinding(): Promise<Images | null> {
+  const { env } = await getCloudflareContext({ async: true });
+  return (env as unknown as { IMAGES?: Images }).IMAGES ?? null;
+}
+
+/**
+ * The picture made `width` px wide in `type`, as bytes, or null when it
+ * can't be made: no binding here, the month's free copies used up (Images
+ * error 9422), or anything else. The caller then sends the original.
+ */
+async function smallerCopy(
+  body: ReadableStream,
+  width: number,
+  type: string
+): Promise<ArrayBuffer | null> {
+  try {
+    const images = await imagesBinding();
+    if (!images) return null;
+    const made = await images
+      .input(body)
+      .transform({ width })
+      .output({ format: type, quality: 82 });
+    const response = made.response();
+    if (!response.ok) return null;
+    return await response.arrayBuffer();
+  } catch (error) {
+    console.error('A smaller picture copy was not made', error);
+    return null;
+  }
+}
+
 /**
  * An uploaded picture (#24), for creator pages on levuche.page and for the
  * editor's preview. Public, as the pages that show it are, and never
  * changing, since a new picture gets a new address. Each data centre keeps
  * a copy for a day, so a repeat view there skips D1 and R2.
+ *
+ * `?w=400`, `800` or `1200` asks for a smaller copy, made with the Images
+ * binding in AVIF or WebP when the browser takes them (picture-sizes.ts).
+ * Any other value, or a width the picture isn't wider than, gets the
+ * original, and so does a copy that can't be made.
  */
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  const url = new URL(request.url);
+  // Only one of PICTURE_WIDTHS is a copy; any other query string is the
+  // original, from the same cached copy, so it can't make extra copies.
+  const wanted = Number(url.searchParams.get(WIDTH_PARAM));
+  const asked = isPictureWidth(wanted) ? wanted : null;
+  const accept = request.headers.get('Accept');
+  // A copy is kept per width and per format the browser takes (AVIF,
+  // WebP or neither), since browsers that take different formats get
+  // different bytes at the same address.
+  const takes = copyType(accept, 'image/jpeg').slice('image/'.length);
+  const key = new Request(
+    asked === null
+      ? `${url.origin}/files/${id}`
+      : `${url.origin}/files/${id}?${WIDTH_PARAM}=${asked}&takes=${takes}`
+  );
+  const vary: Record<string, string> = asked === null ? {} : { Vary: 'Accept' };
   const cache = edgeCache();
-  // The address alone, so a query string can't make extra copies.
-  const key = new Request(`${new URL(request.url).origin}/files/${id}`);
   const kept = await cache?.match(key);
   if (kept)
     return new Response(kept.body, {
       headers: pictureHeaders(
         kept.headers.get('Content-Type') ?? 'application/octet-stream',
         kept.headers.get('Content-Length'),
-        'HIT'
+        'HIT',
+        vary
       ),
     });
 
@@ -64,27 +142,62 @@ export async function GET(
   const file =
     (await storedFile(db.withSession('first-unconstrained'), id)) ??
     (await storedFile(db, id));
-  const object = file ? await (await fileBucket()).get(fileKey(file.id)) : null;
-  if (!file || !object)
-    return new Response('Not found', {
-      status: 404,
-      headers: { 'Cache-Control': 'no-store' },
-    });
+  const bucket = await fileBucket();
+  const object = file ? await bucket.get(fileKey(file.id)) : null;
+  if (!file || !object) return notFound();
 
+  const { ctx } = await getCloudflareContext({ async: true });
+  const keep = (body: BodyInit, type: string, size: string) => {
+    if (cache)
+      ctx.waitUntil(
+        cache.put(
+          key,
+          new Response(body, {
+            headers: {
+              'Content-Type': type,
+              'Content-Length': size,
+              'Cache-Control': `public, max-age=${EDGE_SECONDS}`,
+            },
+          })
+        )
+      );
+  };
+
+  const width = askedWidth(asked === null ? null : String(asked), file.width);
+  if (width !== null) {
+    const type = copyType(accept, file.type);
+    const bytes = await smallerCopy(object.body, width, type);
+    if (bytes) {
+      const size = String(bytes.byteLength);
+      keep(bytes.slice(0), type, size);
+      return new Response(bytes, {
+        headers: pictureHeaders(type, size, 'MISS', vary),
+      });
+    }
+    // The original instead, read again, since the attempt used its body,
+    // and not kept, so a later view tries the copy again.
+    const again = await bucket.get(fileKey(file.id));
+    if (!again) return notFound();
+    return new Response(again.body, {
+      headers: pictureHeaders(file.type, String(again.size), 'MISS', {
+        ...vary,
+        'Cache-Control': `public, max-age=${FALLBACK_SECONDS}`,
+        'X-Picture-Copy': 'original',
+      }),
+    });
+  }
+
+  // The original: asked for, or asked for at a width it isn't wider than.
   const size = String(object.size);
   const response = new Response(object.body, {
-    headers: pictureHeaders(file.type, size, 'MISS'),
+    headers: pictureHeaders(file.type, size, 'MISS', vary),
   });
-  if (cache) {
-    const stored = new Response(response.clone().body, {
-      headers: {
-        'Content-Type': file.type,
-        'Content-Length': size,
-        'Cache-Control': `public, max-age=${EDGE_SECONDS}`,
-      },
-    });
-    const { ctx } = await getCloudflareContext({ async: true });
-    ctx.waitUntil(cache.put(key, stored));
-  }
+  keep(response.clone().body!, file.type, size);
   return response;
 }
+
+const notFound = () =>
+  new Response('Not found', {
+    status: 404,
+    headers: { 'Cache-Control': 'no-store' },
+  });

@@ -1179,6 +1179,17 @@ sandbox` and `Content-Disposition: inline`, so a file can never run as a
 page. Creator sites show them from there too; on dev that address is behind
 Cloudflare Access, which is fine for the team.
 
+On a creator page each uploaded picture drawn as an `<img>` gets its own
+`width` and `height` (from its `files` row), so its space is kept while it
+loads, and a `srcset` of smaller copies at 400, 800 and 1200 px wide, only
+those well under its own width (`src/lib/picture-sizes.ts`). `sizes` is the
+576 px column on a column page, the page's width beside, or the width the
+block draws it at. The first one on the page loads at once with
+`fetchpriority="high"`. This is done to the drawn HTML by `withPictureSizes`
+(`sites/src/pictures.ts`), with one D1 query per drawn version; background
+pictures (CSS) and an `<img>` a block already gave a `srcset` are left as
+they are. The copies come from the picture route (`?w=`, docs/DEPLOY.md).
+
 Pictures nothing uses are removed after each upload and each publish
 (`sweepFiles` in `src/lib/files.ts`): one stays while the draft on any
 page, any published version or the theme names it, and for its first hour

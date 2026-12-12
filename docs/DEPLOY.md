@@ -633,3 +633,15 @@ API ([app-data](../.claude/skills/app-data/SKILL.md)). The
 `X-Edge-Cache` header says whether the copy answered (`HIT`) or D1 and R2
 did (`MISS`). The Cache API only works on a custom domain, so preview links
 on workers.dev always say `MISS`.
+
+`/files/<id>?w=400`, `800` or `1200` is a smaller copy, made by the Images
+binding (`IMAGES` in `wrangler.jsonc`, prod and dev) in AVIF or WebP when
+the browser takes them, and kept per width and format the same way
+(`Vary: Accept`). Creator pages list these in each picture's `srcset`
+(`sites/src/pictures.ts`). It runs on Cloudflare Images' free plan: 5,000
+unique copies a month across the account, where each picture at each width
+counts once a month whatever the format. Nothing needs turning on. Past the
+limit Images refuses new copies (error 9422) without charging, and the route
+sends the original with `X-Picture-Copy: original` and an hour's browser
+cache, so pages still work and get small copies again next month. Moving to
+the paid Images plan is the owner's call.
