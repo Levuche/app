@@ -297,7 +297,7 @@ export default async function SitePage({ params, searchParams }: Props) {
           </p>
         ) : null}
 
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="flex min-w-0 flex-col gap-4">
             {termsChange ? (
               <TermsChange
@@ -361,21 +361,32 @@ export default async function SitePage({ params, searchParams }: Props) {
               <h2 id="site-link" className="text-app-heading m-0">
                 Your link
               </h2>
-              <p className="text-app-body-strong m-0 break-all">
-                {live ? (
-                  <a
-                    href={ownVisitHref(address)}
-                    target="_blank"
-                    rel="noopener"
-                    className="text-lv-link underline-offset-4 hover:underline"
-                  >
-                    {address}
-                  </a>
-                ) : (
-                  address
-                )}
-              </p>
-              <p className="text-lv-text-2 m-0">{status.detail}</p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <p className="m-0 font-medium break-all">
+                    {live ? (
+                      <a
+                        href={ownVisitHref(address)}
+                        target="_blank"
+                        rel="noopener"
+                        className="text-lv-link underline-offset-4 hover:underline"
+                      >
+                        {address}
+                      </a>
+                    ) : (
+                      address
+                    )}
+                  </p>
+                  <p className="text-lv-text-2 text-app-small m-0">
+                    {status.detail}
+                  </p>
+                </div>
+                <CopyAddress
+                  address={address}
+                  look="quiet"
+                  share={live ? (next ? 'outline' : 'primary') : undefined}
+                />
+              </div>
               {domain && domainNow === 'lapsed' ? (
                 <p className="m-0" data-domain-lapsed>
                   Your domain’s year ended, so {domain.hostname} sends visitors
@@ -388,10 +399,6 @@ export default async function SitePage({ params, searchParams }: Props) {
                   </Link>
                 </p>
               ) : null}
-              <CopyAddress
-                address={address}
-                share={live ? (next ? 'outline' : 'primary') : undefined}
-              />
             </section>
 
             {stats !== undefined ? (
@@ -411,17 +418,23 @@ export default async function SitePage({ params, searchParams }: Props) {
           </div>
 
           <aside
-            aria-label="Preview"
-            className="hidden flex-col gap-3 xl:sticky xl:top-4 xl:flex"
+            aria-labelledby="home-preview"
+            className="bg-lv-surface border-lv-line rounded-app-lg hidden flex-col items-center gap-3 border p-4 xl:sticky xl:top-4 xl:flex"
           >
-            <p className="text-lv-text-2 text-app-small m-0">
-              Your page with your latest changes, as it looks on a phone.
-            </p>
+            <h2
+              id="home-preview"
+              className="text-app-heading text-lv-text m-0 self-stretch"
+            >
+              Your page
+            </h2>
             <PagePreview
               blocks={blocks}
               frame={home?.frame ?? 'column'}
               theme={designTheme(readDesign(theme))}
             />
+            <p className="text-lv-text-2 text-app-small m-0 text-center">
+              Your page with your latest changes, as it looks on a phone.
+            </p>
           </aside>
         </div>
       </main>

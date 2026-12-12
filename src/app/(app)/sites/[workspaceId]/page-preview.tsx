@@ -55,7 +55,6 @@ export function PagePreview({
           />
         </PreviewMode>
       </div>
-      <div className="from-lv-bg pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t to-transparent" />
     </div>
   );
 }

@@ -20,6 +20,7 @@ export function CopyAddress({
   compact = false,
   label = 'Copy link',
   share,
+  look = 'outline',
 }: {
   address: string;
   /** What's copied, when it isn't the address on https. */
@@ -37,6 +38,8 @@ export function CopyAddress({
    * copy where there isn't.
    */
   share?: ButtonLook;
+  /** The copy button's look, outline unless the place calls for quieter. */
+  look?: ButtonLook;
 }) {
   const [said, setSaid] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -102,11 +105,7 @@ export function CopyAddress({
           onClick={copy}
         />
       ) : (
-        <button
-          type="button"
-          className={buttonClasses('outline')}
-          onClick={copy}
-        >
+        <button type="button" className={buttonClasses(look)} onClick={copy}>
           <CopyIcon />
           {label}
         </button>
