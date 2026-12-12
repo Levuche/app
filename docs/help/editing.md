@@ -137,6 +137,18 @@ beside the rest, the sections line up as tiles and keep the page's space,
 so the editor says so under **Space around**. Pick **One column** under
 **Design** to use it.
 
+## Give a section's buttons their own look
+
+Cards, forms, bookings and other sections with buttons have a **Button
+style** group under **Style**. Pick the buttons' **Fill** and **Words**
+colours, their **Height**, **Corners**, **Font**, **Weight**, **Text size**
+and **Arrow**. Leave a setting blank to keep the card's.
+
+If the words and the fill are too close to read, the editor says so under
+**Button style** and gives the contrast it found. Buttons need 4.5 to 1. On
+a page that follows the visitor's light or dark setting, it checks both. It
+still saves, so you can pick the next colour first.
+
 ## Move and resize a section on the page
 
 With **Profile beside the rest**, you arrange the page on the preview

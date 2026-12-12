@@ -48,10 +48,12 @@ import {
   WEBHOOK_NOT_ALLOWED,
 } from '../forms.ts';
 import { SELLING_CHOICES } from '../section-menu.ts';
+import { readDesign } from '../design.ts';
 import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
 import { sellOf } from '../selling/gates.ts';
 import { sellingVisible } from '../selling/switches.ts';
 import { appUrl } from '../site.ts';
+import { hasStyleChecks, styleWarnings } from '../style-checks.ts';
 import { stylePresetStore } from '../style-preset-store.ts';
 import { overrides, presetKeys } from '../style-presets.ts';
 import { fillFromLink } from './link-fill.ts';
@@ -236,6 +238,21 @@ async function noteChange(
 }
 
 /** A section as tools answer with it. */
+/**
+ * The section's style warnings on the page's colours (styleWarnings), as
+ * `style_warnings` beside the answer when there are any. The design is
+ * only read when the section has a style group a check reads.
+ */
+async function styleWarningsOf(
+  site: Awaited<ReturnType<typeof openDraft>>,
+  props: unknown
+) {
+  if (!hasStyleChecks(props)) return {};
+  const design = readDesign(await site.store.theme(site.site.id));
+  const warnings = styleWarnings(props, design);
+  return warnings.length ? { style_warnings: warnings } : {};
+}
+
 function sectionAnswer(block: Block) {
   return {
     section_id: block.id,
@@ -580,6 +597,7 @@ export const addSection = defineMcpTool<never, AgentContext>({
     return {
       site_id,
       section: sectionAnswer(added ?? block),
+      ...(await styleWarningsOf(site, (added ?? block).props)),
       ...(read.filled
         ? {
             read_from_link:
@@ -600,7 +618,7 @@ export const updateSection = defineMcpTool<never, AgentContext>({
   name: 'update_section',
   title: 'Change a section in the draft',
   description:
-    'Changes some settings of one section in the draft. Settings left out stay as they are; a setting sent as null is emptied. Read the section with get_page first: the creator may have changed it.',
+    'Changes some settings of one section in the draft. Settings left out stay as they are; a setting sent as null is emptied. Read the section with get_page first: the creator may have changed it. When a style group’s colours wouldn’t read, such as button words too close to their fill, the answer has style_warnings; the change is saved all the same, so pick colours further apart.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -663,6 +681,7 @@ export const updateSection = defineMcpTool<never, AgentContext>({
     return {
       site_id,
       section: sectionAnswer(now ?? { ...block, props: saved }),
+      ...(await styleWarningsOf(site, now?.props ?? saved)),
     };
   },
 });
