@@ -186,7 +186,6 @@ export function AnswerList({
                       label="Delete this answer"
                       tip="Delete"
                       icon={<TrashIcon />}
-                      align="end"
                       className="-me-2 -mt-2 shrink-0"
                       onClick={() => setConfirming([one.id])}
                       data-answer-delete

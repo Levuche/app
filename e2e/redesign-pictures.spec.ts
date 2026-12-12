@@ -205,6 +205,25 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
         await page.screenshot({
           path: join(OUT, `${name}-1440-${scheme}.png`),
         });
+        if (name === 'home-folded') {
+          // A place's tooltip, then the unfold button's (app#929).
+          for (const [tip, target] of [
+            ['tip-place', '[data-side-menu] [data-place]'],
+            ['tip-unfold', '[data-fold-menu]'],
+          ] as const) {
+            await page.locator(target).first().hover();
+            await page
+              .locator('[data-tip-bubble][data-shown]')
+              .waitFor({ timeout: 3_000 });
+            await page.waitForTimeout(300);
+            await page.screenshot({
+              path: join(OUT, `${tip}-1440-${scheme}.png`),
+              clip: { x: 0, y: 0, width: 480, height: 520 },
+            });
+            await page.mouse.move(900, 600);
+            await page.waitForTimeout(300);
+          }
+        }
       } catch {
         missed.push(`${name}-1440-${scheme}.png`);
       }

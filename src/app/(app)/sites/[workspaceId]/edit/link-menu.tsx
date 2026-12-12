@@ -191,7 +191,6 @@ export function PastedNotice({
             <IconButton
               label="Dismiss"
               icon={<CloseIcon />}
-              align="end"
               onClick={onDismiss}
             />
           </span>

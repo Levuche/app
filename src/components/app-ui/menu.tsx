@@ -4,6 +4,7 @@ import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { cn } from '@levuche/kit';
 import { moveIndex, typeAhead } from '@/lib/app-ui';
 import { buttonClasses, type ButtonLook } from '@/lib/button';
+import { Tip } from './tooltip';
 
 export type MenuItem = {
   label: string;
@@ -111,19 +112,21 @@ export function Menu({
 
   return (
     <span className="relative inline-flex">
-      <button
-        ref={button}
-        type="button"
-        popoverTarget={`${id}-menu`}
-        aria-haspopup="menu"
-        aria-label={iconOnly ? label : undefined}
-        className={buttonClasses(
-          look,
-          iconOnly ? 'aspect-square px-0' : undefined
-        )}
-      >
-        {trigger}
-      </button>
+      <Tip>
+        <button
+          ref={button}
+          type="button"
+          popoverTarget={`${id}-menu`}
+          aria-haspopup="menu"
+          aria-label={iconOnly ? label : undefined}
+          className={buttonClasses(
+            look,
+            iconOnly ? 'aspect-square px-0' : undefined
+          )}
+        >
+          {trigger}
+        </button>
+      </Tip>
       <div
         ref={menu}
         id={`${id}-menu`}

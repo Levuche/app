@@ -65,4 +65,75 @@ export async function expectNoA11yViolations(page: Page, include?: string) {
       nodes: v.nodes.slice(0, 5).map((n) => n.target.join(' ')),
     }));
   expect(serious, JSON.stringify(serious, null, 2)).toEqual([]);
+  await expectTips(page, include);
+}
+
+/**
+ * Fails on a control people can't name by looking at it: an icon-only
+ * button or link, or one whose words are hidden or cut short, with no
+ * tooltip. Give it one with `Tip` from src/components/app-ui/tooltip.tsx
+ * (IconButton and IconLink have one already). It also fails on a control
+ * with a tooltip that doesn't show the pointer (app#929). Creators' own
+ * pages ([data-site-page]) are theirs to design, so they're left out.
+ */
+export async function expectTips(page: Page, include?: string) {
+  const missing = await page.evaluate((scope) => {
+    const root = scope ? document.querySelector(scope) : document.body;
+    if (!root) return [];
+    const controls = root.querySelectorAll<HTMLElement>(
+      'button, a[href], summary, [role=button], [role=tab], [role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], [data-tip]'
+    );
+    // Words that a sighted person can read: not sr-only, not cut to nothing.
+    const readable = (control: HTMLElement) => {
+      const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim()) continue;
+        let shown = true;
+        for (
+          let el = node.parentElement;
+          el && control.contains(el);
+          el = el.parentElement
+        ) {
+          const box = el.getBoundingClientRect();
+          if (box.width <= 2 || box.height <= 2 || !el.checkVisibility()) {
+            shown = false;
+            break;
+          }
+          if (el === control) break;
+        }
+        if (shown) return true;
+      }
+      return false;
+    };
+    const found: string[] = [];
+    for (const control of controls) {
+      if (control.closest('[data-site-page], [inert], [aria-hidden=true]'))
+        continue;
+      if (!control.checkVisibility({ visibilityProperty: true })) continue;
+      const box = control.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0) continue;
+      const tipped =
+        control.matches('[data-tip]') || !!control.querySelector('[data-tip]');
+      const describe = () =>
+        control.outerHTML.replace(/\s+/g, ' ').slice(0, 160);
+      if (!tipped && !readable(control)) {
+        found.push(`No tooltip and no words: ${describe()}`);
+        continue;
+      }
+      if (control.matches('[data-tip]')) {
+        const target = control.matches(':disabled')
+          ? control
+          : (control.closest<HTMLElement>('button, a[href], summary, [role]') ??
+            control);
+        const cursor = getComputedStyle(target).cursor;
+        if (!['pointer', 'not-allowed', 'grab'].includes(cursor))
+          found.push(`Tooltip without the pointer (${cursor}): ${describe()}`);
+      }
+    }
+    return found;
+  }, include ?? null);
+  expect(
+    missing,
+    `Controls need a tooltip (Tip in src/components/app-ui/tooltip.tsx):\n${missing.join('\n')}`
+  ).toEqual([]);
 }
