@@ -311,6 +311,11 @@ test('pictures of the team’s tables for the redesign', async ({
   for (const [name, path] of [
     ['staff-showcases', '/staff/showcases'],
     ['staff-leads', '/staff/leads'],
+    ['staff-reports', '/staff'],
+    // Your pages with its search, filters and pages (#940): the team's
+    // account has many pages, as cards and as a table.
+    ['your-pages', '/'],
+    ['your-pages-table', '/?view=table'],
   ] as const) {
     for (const size of [
       { width: 1440, height: 900, scheme: 'light' },

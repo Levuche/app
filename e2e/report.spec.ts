@@ -194,7 +194,9 @@ test('the team pauses a reported site, the creator appeals, the team unpauses', 
   );
   // hasText ignores case, so anchor it: "Unpaused" holds "paused" too.
   await expect(
-    log.filter({ hasText: new RegExp(`^Paused ${handle}\\b`) })
+    log
+      .filter({ hasText: handle })
+      .filter({ has: page.locator('[data-log-what]', { hasText: /^Paused$/ }) })
   ).toHaveCount(1);
 
   await signInAs(page, creator);
