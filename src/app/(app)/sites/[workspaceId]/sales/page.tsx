@@ -39,9 +39,11 @@ export default async function SalesPage({ params, searchParams }: Props) {
   if (!allows('seeSales'))
     return (
       <>
-        <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-2">
-          <h1 className="text-title m-0">{WORDS.title}</h1>
-          <p className="text-lv-text-2 m-0 max-w-2xl">{WORDS.onlyAdmins}</p>
+        <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-2 p-4 md:p-6">
+          <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+            {WORDS.title}
+          </h1>
+          <p className="text-lv-text-2 m-0 max-w-180">{WORDS.onlyAdmins}</p>
         </main>
       </>
     );
@@ -62,29 +64,31 @@ export default async function SalesPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
-        <div className="flex max-w-2xl flex-col gap-2">
-          <h1 className="text-title m-0">{WORDS.title}</h1>
+      <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
+        <div className="flex max-w-180 flex-col gap-2">
+          <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+            {WORDS.title}
+          </h1>
           <p className="text-lv-text-2 m-0">{WORDS.intro}</p>
         </div>
         {!sales ? (
-          <p role="alert" className="m-0 max-w-2xl" data-sales-unreadable>
+          <p role="alert" className="m-0 max-w-180" data-sales-unreadable>
             {WORDS.unreadable}
           </p>
         ) : sales.rows.length ? (
           // Buyers' names and emails: never in session recordings (Clarity).
           <ol
             data-clarity-mask="true"
-            className="m-0 flex max-w-2xl list-none flex-col gap-4 p-0"
+            className="m-0 flex max-w-180 list-none flex-col gap-4 p-0"
           >
             {sales.rows.map((sale) => (
               <li
                 key={sale.id}
                 data-sale={sale.id}
-                className="border-lv-border bg-lv-card rounded-tile flex flex-col gap-3 border-2 p-4"
+                className="border-lv-line bg-lv-surface rounded-app-md flex flex-col gap-3 border p-4"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <h2 className="text-body m-0 font-bold [overflow-wrap:anywhere]">
+                  <h2 className="text-app-body m-0 font-semibold [overflow-wrap:anywhere]">
                     {sale.title}
                     {sale.more ? (
                       <span className="text-lv-text-2 font-normal">
@@ -93,7 +97,7 @@ export default async function SalesPage({ params, searchParams }: Props) {
                       </span>
                     ) : null}
                   </h2>
-                  <p className="m-0 font-bold">
+                  <p className="m-0 font-semibold">
                     {formatPrice({
                       amount: sale.total,
                       currency: sale.currency,
@@ -139,12 +143,12 @@ export default async function SalesPage({ params, searchParams }: Props) {
             ))}
           </ol>
         ) : (
-          <p className="m-0 max-w-2xl" data-no-sales>
+          <p className="m-0 max-w-180" data-no-sales>
             {WORDS.none}
           </p>
         )}
         {sales && (sales.page > 1 || sales.hasNextPage) ? (
-          <nav aria-label="More sales" className="flex max-w-2xl gap-6">
+          <nav aria-label="More sales" className="flex max-w-180 gap-6">
             {sales.page > 1 ? (
               <Link
                 className={link}
