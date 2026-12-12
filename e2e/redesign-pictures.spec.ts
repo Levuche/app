@@ -245,3 +245,70 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
   };
   writeFileSync(join(OUT, 'facts.json'), JSON.stringify(facts, null, 2));
 });
+
+// The team's table screens with rows in them (app#931): a showcase with a
+// share link, so the search, filters and a tall row all show.
+test('pictures of the team’s tables for the redesign', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'one run is enough');
+  test.skip(testInfo.retry > 0, 'pictures are taken once');
+  test.setTimeout(180_000);
+  page.setDefaultTimeout(20_000);
+  mkdirSync(OUT, { recursive: true });
+  const shot: string[] = [];
+  try {
+    await page
+      .context()
+      .addCookies([{ name: COOKIE, value: 'e2e-staff', url: APP }]);
+    const handle = `t-${randomUUID().slice(0, 8)}`;
+    await page.goto('/new');
+    await page.getByLabel('Page name').fill(`Maya makes ${handle}`);
+    await page.getByLabel('Address').fill(handle);
+    await page.getByRole('button', { name: 'Make the page' }).click();
+    await expect(page).toHaveURL(/\/brand\?start=1$/);
+    await page.goto('/staff/showcases');
+    const make = page.locator('[data-make-showcase]');
+    if ((await make.getAttribute('open')) === null)
+      await make.locator('> summary').click();
+    await page.getByLabel('The page’s address (its handle)').fill(handle);
+    await page
+      .getByLabel('The creator’s account')
+      .fill('https://www.instagram.com/maya.makes/');
+    const confirm = async (open: ReturnType<Page['locator']>) => {
+      await open.click();
+      const sheet = page.locator('dialog[open]');
+      await sheet.locator('[data-confirm-input]').fill(handle);
+      await sheet.locator('[data-confirm-button]').click();
+    };
+    await confirm(page.getByRole('button', { name: 'Make it a showcase' }));
+    const row = page.locator(`[data-showcase="${handle}"]`);
+    await row.waitFor();
+    await confirm(row.getByRole('button', { name: /^Make a (new )?link$/ }));
+    await row.locator('[data-share-link]').waitFor();
+  } catch (error) {
+    shot.push(`setup: ${String(error).split('\n')[0]}`);
+  }
+  for (const [name, path] of [
+    ['staff-showcases', '/staff/showcases'],
+    ['staff-leads', '/staff/leads'],
+  ] as const) {
+    for (const size of [
+      { width: 1440, height: 900, scheme: 'light' },
+      { width: 1440, height: 900, scheme: 'dark' },
+      { width: 390, height: 844, scheme: 'light' },
+    ] as const) {
+      const file = `${name}-${size.width}-${size.scheme}.png`;
+      try {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await page.emulateMedia({ colorScheme: size.scheme });
+        await page.goto(path, { waitUntil: 'load' });
+        await settle(page);
+        await page.screenshot({ path: join(OUT, file), fullPage: true });
+      } catch (error) {
+        shot.push(`${file}: ${String(error).split('\n')[0]}`);
+      }
+    }
+  }
+  writeFileSync(join(OUT, 'staff-facts.json'), JSON.stringify(shot, null, 2));
+});
