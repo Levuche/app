@@ -155,6 +155,11 @@ export function ShellFrame({
           >
             <SiteSwitcher page={page} variant="bar" />
           </div>
+          {/* A screen's main action on a phone, Publish in the editor (#910). */}
+          <div
+            data-topbar-phone
+            className="flex shrink-0 items-center gap-2 empty:hidden md:hidden"
+          />
           <p
             data-screen-title
             className="font-app-display text-app-title m-0 min-w-0 flex-1 truncate max-md:hidden"
