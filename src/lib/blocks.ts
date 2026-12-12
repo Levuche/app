@@ -244,6 +244,10 @@ const LOOK_NAMES = [
   'buttonHover',
   'rowHover',
   'tap',
+  // Catch the eye (ui#319, #785): a shine or a short wiggle that plays a
+  // few times, on one section per page (src/lib/attention.ts). Left unset,
+  // nothing plays, as before.
+  'attention',
 ];
 
 /**

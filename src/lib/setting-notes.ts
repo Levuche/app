@@ -12,6 +12,8 @@ export type NoteContext = {
   sectionDefaults?: SectionDefaults;
   /** The section's own settings, to tell a blank one from its own. */
   values?: Record<string, unknown>;
+  /** Set when this section just took Catch the eye from others (#785). */
+  attentionMoved?: string;
 };
 
 /** A section's look setting the page can set for every section (#770). */
@@ -39,11 +41,21 @@ const blank = (value: unknown) =>
  * - shadow, surface, buttonStyle left blank on a page that sets its own
  *   for every section (#770): the section follows the page's, so say where
  *   that is. tag (a badge): the parts left unset follow the page's.
+ * - attention: when picking Catch the eye here took it off another section,
+ *   since it plays on one section per page.
  */
 export function sectionSettingNote(
   path: string,
-  { frame, warnings = [], sectionDefaults, values = {} }: NoteContext
+  {
+    frame,
+    warnings = [],
+    sectionDefaults,
+    values = {},
+    attentionMoved,
+  }: NoteContext
 ): SettingNoteText | null {
+  if (path === 'attention' && attentionMoved)
+    return { tone: 'note', text: attentionMoved };
   if (path === 'space' && frame === 'beside')
     return {
       tone: 'note',

@@ -941,14 +941,18 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   and a new look brings its own back; then each of the page's other
   motion choices, one fieldset each (`[data-design-motion-choice=<name>]`,
   `DESIGN_MOTION_CHOICES` over `MOTION_CHOICE_NAMES`: `entranceWhen` from
-  #766, `tap` from #767), with ui's label, help and options as they are; `withMotionChoice`
+  #766, `tap` from #767, `attention` from #785), with ui's label, help and options as they are; `withMotionChoice`
   leaves the default out of the saved theme, `readDesign` and `withLook`
   keep the rest, and set_design takes each as its snake_case field
   (`entrance_when`). Add a new page motion choice by name to
   `MOTION_CHOICE_NAMES` and nothing else. A section's own `motion` (When it
   appears, with Already there) and `itemEntrance` are in `LOOK_NAMES` on
   Style, and so are its `hover`, `cardHover`, `buttonHover`, `rowHover`
-  and `tap` (#767). Picking a hover or tap there, or on the Design tab,
+  and `tap` (#767), and its `attention` (Catch the eye, #785). Picking
+  Catch the eye in `change` takes it off every other section of the page
+  (`attentionTakenFrom` in `src/lib/attention.ts`) and shows
+  `attentionMovedWords` under the setting through `sectionSettingNote`'s
+  `attentionMoved`. Picking a hover or tap there, or on the Design tab,
   previews it for `HOVER_PREVIEW_MS` (`src/lib/hover-preview.ts`): the
   editor sets ui's `data-hover-preview` (`press` for a tap) on the
   section's frame, or on `[data-preview-screen]` for the page. ui animates `SitePage`'s children and

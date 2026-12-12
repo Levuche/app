@@ -315,6 +315,28 @@ test('set_design sets what a tap does, kept across looks and left out at its def
   );
 });
 
+test('set_design turns Catch the eye off for the page, left out when on (#785)', async () => {
+  const site = await store().current();
+  assert.ok(site);
+  const off = await call<{ design: Design & { attention: string } }>(
+    setDesign,
+    { site_id: MINE, attention: 'off' }
+  );
+  assert.equal(off.design.attention, 'off');
+  assert.equal(readDesign(await store().theme(site.id)).attention, 'off');
+  const on = await call<{ design: Design & { attention: string } }>(setDesign, {
+    site_id: MINE,
+    attention: 'on',
+  });
+  assert.equal(on.design.attention, 'on');
+  assert.equal('attention' in readDesign(await store().theme(site.id)), false);
+  await fails(
+    setDesign,
+    { site_id: MINE, attention: 'loud' },
+    'invalid_arguments'
+  );
+});
+
 test("set_design refuses what the Design tab doesn't offer, and saves nothing", async () => {
   const site = await store().current();
   assert.ok(site);

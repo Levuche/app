@@ -1923,6 +1923,81 @@ test('a section picks its own hovers and tap, and the preview shows each at once
   ).toHaveText('Press down');
 });
 
+test('Catch the eye stays on one section, and the editor says when it moves (#785)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'the preview shows beside the settings on wide screens');
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Shining page');
+  await page.goto(`/sites/${id}/edit`);
+  const texts = page.locator('[data-editor-block="text-block"]');
+  for (const words of ['First card', 'Second card']) {
+    const count = await texts.count();
+    await page
+      .getByRole('button', { name: 'Add a section', exact: true })
+      .click();
+    await page
+      .getByRole('dialog', { name: 'Add a section', exact: true })
+      .getByRole('button', {
+        name: 'Text Paragraphs and lists, with bold and links',
+      })
+      .click();
+    await expect(texts).toHaveCount(count + 1);
+    await texts.nth(count).getByRole('textbox', { name: /^Text/ }).fill(words);
+    await saved(page);
+  }
+  const frameOf = (words: string) =>
+    page
+      .locator('[data-preview-screen] [data-edit-block]')
+      .filter({ hasText: words })
+      .first();
+  // Left unset, nothing on the page plays.
+  await expect(
+    page.locator('[data-preview-screen] [data-attention]')
+  ).toHaveCount(0);
+
+  const pick = async (index: number, effect: string) => {
+    const text = texts.nth(index);
+    const opener = text.locator('button[aria-expanded]').first();
+    if ((await opener.getAttribute('aria-expanded')) !== 'true')
+      await opener.click();
+    await text.getByRole('tab', { name: 'Style' }).click();
+    await text.locator('summary').filter({ hasText: 'Catch the eye' }).click();
+    await text
+      .getByRole('group', { name: 'Catch the eye' })
+      .getByRole('radio', { name: effect, exact: true })
+      .click();
+    return text;
+  };
+  await pick(0, 'Shine across');
+  await saved(page);
+  await expect(
+    frameOf('First card').locator('[data-attention="shine"]')
+  ).toHaveCount(1);
+
+  // A second section taking it takes it off the first, and says so.
+  const second = await pick(1, 'Wiggle');
+  await expect(second.getByText(/one section per page/)).toBeVisible();
+  await saved(page);
+  await expectNoA11yViolations(page);
+  await expect(
+    frameOf('Second card').locator('[data-attention="wiggle"]')
+  ).toHaveCount(1);
+  await expect(frameOf('First card').locator('[data-attention]')).toHaveCount(
+    0
+  );
+
+  // Kept through a reload: still only on the second section.
+  await page.reload();
+  await expect(
+    page.locator('[data-preview-screen] [data-attention]')
+  ).toHaveCount(1);
+  await expect(
+    frameOf('Second card').locator('[data-attention="wiggle"]')
+  ).toHaveCount(1);
+});
+
 test('a creator saves a look as a style preset and reuses it (#730)', async ({
   page,
 }) => {

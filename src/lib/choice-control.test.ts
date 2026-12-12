@@ -70,6 +70,8 @@ test('the shared look is drawn as buttons, pictures and swatches', () => {
     buttonHover: 'select',
     rowHover: 'select',
     tap: 'select',
+    // Catch the eye is a group: its effect and how many times it plays (#785).
+    attention: 'group',
   });
 });
 

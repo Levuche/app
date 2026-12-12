@@ -173,3 +173,50 @@ test('what a tap does: as ui words it, kept only off its default (ui#318, #767)'
   assert.equal(readDesign({ tap: 'auto' }).tap, undefined);
   assert.equal(readDesign({ tap: 'wobble' }).tap, undefined);
 });
+
+test('Catch the eye: on unless the page turns it off, as ui words it (ui#319, #785)', async () => {
+  const { DESIGN_MOTION_CHOICES, designMotionChoice, withMotionChoice } =
+    await import('./design.ts');
+  const { PAGE_MOTION_SETTINGS } = await import('@levuche/ui');
+  const choice = DESIGN_MOTION_CHOICES.find((one) => one.name === 'attention');
+  const setting = PAGE_MOTION_SETTINGS.find((one) => one.name === 'attention');
+  assert.ok(choice && setting);
+  assert.equal(choice.label, setting.label);
+  assert.deepEqual(
+    choice.options.map((one) => one.id),
+    [...setting.options]
+  );
+  // The positions of the page's other motion choices stay as they were.
+  assert.deepEqual(
+    DESIGN_MOTION_CHOICES.map((one) => one.name),
+    ['entranceWhen', 'tap', 'attention']
+  );
+
+  // A page that never turned it off plays as before: nothing saved or drawn.
+  const design = lookDesign('clean');
+  assert.equal(designMotionChoice(design, 'attention'), 'on');
+  assert.equal(
+    (siteThemeAttributes(designTheme(design)) as Record<string, unknown>)[
+      'data-attention-off'
+    ],
+    undefined
+  );
+
+  // Off stills every section's effect on the page.
+  const still = withMotionChoice(design, 'attention', 'off');
+  assert.equal(still.attention, 'off');
+  assert.equal(
+    (siteThemeAttributes(designTheme(still)) as Record<string, unknown>)[
+      'data-attention-off'
+    ],
+    ''
+  );
+  assert.equal(readDesign(still).attention, 'off');
+  assert.equal(withLook(still, 'bold').attention, 'off');
+  assert.equal(
+    'attention' in withMotionChoice(still, 'attention', 'on'),
+    false
+  );
+  assert.equal(readDesign({ attention: 'on' }).attention, undefined);
+  assert.equal(readDesign({ attention: 'loud' }).attention, undefined);
+});

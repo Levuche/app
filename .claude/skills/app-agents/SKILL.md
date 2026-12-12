@@ -342,7 +342,7 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   `withEntrance` and `withHover`; a new look keeps the entrance. Each of
   the page's other motion choices (`DESIGN_MOTION_CHOICES`, #766) is a
   snake_case field built from its name (`entrance_when`: open, scroll;
-  `tap`: auto, press, none),
+  `tap`: auto, press, none; `attention`: on, off, #785),
   with ui's help as its description; `get_design` echoes each and lists
   them under `choices.motion`.
   `custom_css` (C19) is the site's own CSS: refused unless ui's
@@ -447,6 +447,8 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
 - `publish_policy` refuses (`invalid_arguments`) a draft with starting
   hints left (`hintsLeft`, #517), naming the headings to ask the creator
   about.
+
+Catch the eye (#785): a section's `attention` look (`{ effect, plays }`) plays on one section per page. `keepAttentionOn` in `draft-tools.ts` runs after `add_section` and `update_section` save: when the change gave the section an effect it didn't have (`attentionPicked`), every other section of the page with one loses it through `src/lib/attention.ts` (ui's `attentionKeeper`), and the answer gives `attention_moved_from` (their ids) and `attention_note`.
 
 Style presets (#730): `list_style_presets` (sites:read) and `apply_style_preset` (sites:edit, `openDraft`) in `draft-tools.ts`. Apply goes through `checked()` like update_section (set = the preset's look, cleared = look keys the preset leaves unset) and `updateBlockIf`, then links the section. Only a preset of the same section type on the same site; `preset_id: null` unlinks and keeps the look. Agents can't save, change or delete presets: that stays in the editor.
 
