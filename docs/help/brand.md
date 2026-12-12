@@ -133,8 +133,8 @@ blank says that it follows your page's. A section can change any part of
 the button or badge style for itself and keep the rest of the page's.
 Left empty, every section looks as it does now. **Back to each section's
 own** clears all four. They stay when you choose another look. If the
-words on a card or button would be too faint to read, a note under them
-says so.
+words on the buttons would be too faint to read, a line under **Button
+style** says so, as it does on a section.
 
 ## Size and spacing
 

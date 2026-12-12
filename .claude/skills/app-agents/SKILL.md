@@ -356,10 +356,10 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   `settingsToJsonSchema`). `src/lib/section-defaults.ts` reads and checks
   them the way a section's own are (`readSettings`/`fieldProblems` in
   blocks.ts); each key sent replaces the page's, null takes one off,
-  `section_defaults: null` takes all off, and they stay across looks. Faint
-  card or button words never refuse: the answer's
-  `section_defaults_notes` names them (ui's `surfaceIssue` and
-  `buttonStyleIssue`). `get_design` echoes them (null when unset) and lists
+  `section_defaults: null` takes all off, and they stay across looks. The
+  section style checks (`STYLE_CHECKS`) run on them too and never refuse:
+  the answer's `style_warnings` names what they find
+  (`pageStyleWarnings`), as update_section does for a section. `get_design` echoes them (null when unset) and lists
   the fields under `choices.section_defaults`. Style presets don't carry
   them.
   `check_custom_css` (design-tools.ts, `sites:read`, #735) runs that

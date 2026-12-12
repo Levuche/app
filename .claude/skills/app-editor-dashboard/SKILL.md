@@ -961,8 +961,9 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   `PAGE_SECTION_DEFAULT_SETTINGS` through `SettingsFields` with path
   `sectionDefaults.`, saved by `withPageSectionDefaults(design, values,
 { typing: true })` so a half-typed colour stays, and read back by
-  `readSectionDefaults` in `readDesign`; faint card or button words show in
-  `[data-design-every-section-notes]`; "Back to each section's own"
+  `readSectionDefaults` in `readDesign`; the section style checks run on
+  it too (`pageStyleWarnings` in style-checks.ts), shown under each group
+  through `SettingNote`; "Back to each section's own"
   (`[data-design-every-section-reset]`) clears all four; `withLook` keeps
   them. A section's blank Shadow, Card style or Button style, or its badge,
   gets a note from `sectionSettingNote` (`src/lib/setting-notes.ts`) saying
