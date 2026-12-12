@@ -15,6 +15,19 @@ import { DesignPanel } from '../edit/design-panel';
 import { pictureUploader } from '../edit/picture-uploader';
 import { ReadOnlyNotice } from '@/components/role-notice';
 
+/**
+ * The Design panel's groups as cards: each top group gets a surface, a
+ * border and room, its legend sits inside it, and the looks run in one row
+ * on wide screens.
+ */
+const DESIGN_CARDS = [
+  'flex flex-col',
+  '[&_[data-design-panel]]:gap-4',
+  '[&_[data-design-panel]>*]:bg-lv-surface [&_[data-design-panel]>*]:border-lv-line [&_[data-design-panel]>*]:rounded-app-lg [&_[data-design-panel]>*]:border [&_[data-design-panel]>*]:border-solid [&_[data-design-panel]>*]:p-4',
+  '[&_[data-design-panel]>fieldset>legend]:float-left [&_[data-design-panel]>fieldset>legend]:w-full [&_[data-design-panel]>fieldset>legend+*]:clear-both',
+  'min-[90rem]:[&_[data-design-looks]]:grid-cols-6',
+].join(' ');
+
 /** How long after the last pick a design saves, as in the editor. */
 const SAVE_AFTER_MS = 700;
 
@@ -128,8 +141,8 @@ export function BrandScreen({
   };
 
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <div className="flex max-w-2xl flex-col gap-8">
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px] min-[90rem]:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="flex min-w-0 flex-col gap-4">
         <p
           role="status"
           data-brand-saving
@@ -145,41 +158,46 @@ export function BrandScreen({
           <ReadOnlyNotice ownerName={ownerName} thing="the brand" />
         ) : null}
 
-        <section aria-labelledby="brand-logo" className="flex flex-col gap-3">
-          <h2 id="brand-logo" className="text-app-body m-0 font-semibold">
+        <section
+          aria-labelledby="brand-logo"
+          className="bg-lv-surface border-lv-line rounded-app-lg flex flex-col gap-3 border p-4"
+        >
+          <h2 id="brand-logo" className="text-app-heading m-0 font-semibold">
             Logo
           </h2>
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-3">
             {logo ? (
               // eslint-disable-next-line @next/next/no-img-element -- the site's own picture, shown small
               <img
                 src={logo}
                 alt="Your logo"
-                className="border-lv-line size-16 rounded-full border object-cover"
+                className="border-lv-line rounded-app-md size-12 border object-cover"
               />
             ) : (
               <span
                 aria-hidden
-                className="bg-lv-surface border-lv-line text-app-title flex size-16 items-center justify-center rounded-full border font-semibold"
+                className="bg-lv-surface-2 border-lv-line rounded-app-md text-app-heading flex size-12 items-center justify-center border font-semibold"
               >
                 {name.trim().charAt(0).toUpperCase() || '?'}
               </span>
             )}
-            <p className="text-lv-text-2 text-app-small m-0 max-w-sm">
+            <p className="text-lv-text-2 text-app-small m-0 min-w-0 flex-1 basis-48">
               {logo
                 ? 'Your page’s picture, shown in its header and when it’s shared.'
                 : 'No logo yet. Your page shows the first letter of its name.'}
             </p>
+            {!readOnly ? (
+              <SiteSettingButton tab="general">
+                {logo ? 'Change logo' : 'Add a logo'}
+              </SiteSettingButton>
+            ) : null}
           </div>
-          {!readOnly ? (
-            <SiteSettingButton tab="general">
-              {logo ? 'Change logo' : 'Add a logo'}
-            </SiteSettingButton>
-          ) : null}
         </section>
 
-        <section aria-labelledby="brand-design" className="flex flex-col gap-3">
-          <h2 id="brand-design" className="text-app-body m-0 font-semibold">
+        {/* Each group of the Design panel in its own card, as the Brand
+            board draws it (#914); the editor keeps its plain panel. */}
+        <section aria-labelledby="brand-design" className={DESIGN_CARDS}>
+          <h2 id="brand-design" className="sr-only">
             Look, colours and background
           </h2>
           <DesignPanel
@@ -194,10 +212,10 @@ export function BrandScreen({
           />
         </section>
       </div>
-      <div className="flex flex-col gap-2 lg:sticky lg:top-6">
-        <p className="text-lv-text-2 text-app-small m-0">
+      <div className="bg-lv-surface border-lv-line rounded-app-lg flex flex-col gap-3 border p-4 lg:sticky lg:top-6">
+        <h2 className="text-app-heading m-0 font-semibold">
           How your page looks on a phone
-        </p>
+        </h2>
         <PagePreview
           blocks={blocks}
           frame={frame}
