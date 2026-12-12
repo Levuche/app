@@ -1,0 +1,124 @@
+import { ScreenHeader } from '@/components/app-ui/screen-header';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { agentRequests, GROUP_TEXT, STATUS_TEXT } from '@/lib/agent/requests';
+import { requireUser } from '@/lib/buildbase';
+import { agentsOn } from '@/lib/buildbase-config';
+import { WaitingRequests } from '@/components/waiting-requests';
+import { policyDay } from '@/lib/policies';
+import { database, listSites } from '@/lib/sites';
+import { waitingRequests } from '@/lib/waiting-requests';
+import { AgentSettings } from './agent-settings';
+import { ConnectedAgentsButton } from './connected-agents-button';
+
+export const metadata: Metadata = { title: 'AI agents' };
+export const dynamic = 'force-dynamic';
+
+/**
+ * The creator's AI agents (docs/AGENTS.md): what agents may do without
+ * asking, one choice per group, and what agents asked for and did lately.
+ * The agents themselves are listed, and disconnected, in Buildbase's own
+ * screen, opened from here.
+ */
+export default async function AgentsPage() {
+  if (!agentsOn) notFound();
+  const user = await requireUser();
+  const store = agentRequests(await database());
+  const [settings, recent, sites] = await Promise.all([
+    store.settings(user.id),
+    store.recent(user.id, 30),
+    listSites(),
+  ]);
+  // What waits on them across their pages, including what teammates'
+  // agents asked that only an owner or admin may confirm (#786).
+  const waiting = (
+    await waitingRequests(
+      sites.map((site) => ({
+        workspaceId: site.workspaceId,
+        seat: { isOwner: site.isOwner, canSell: site.canSell },
+      }))
+    )
+  ).filter((item) => item.canConfirm);
+
+  return (
+    <main className="font-app mx-auto flex w-full max-w-180 flex-1 flex-col gap-6 p-4 md:p-6">
+      <ScreenHeader title="AI agents">
+        <div className="flex basis-full flex-col gap-2 md:basis-auto">
+          <p className="text-lv-text-2 m-0">
+            An agent you connect, like Claude or ChatGPT, can build your page’s
+            draft whenever you ask. Choose here what it may do beyond the draft
+            without asking you first.
+          </p>
+          <ConnectedAgentsButton />
+        </div>
+      </ScreenHeader>
+
+      <WaitingRequests
+        id="agents-waiting"
+        title="Waiting for you"
+        items={waiting}
+      />
+
+      <section aria-labelledby="agents-may" className="flex flex-col gap-3">
+        <h2 id="agents-may" className="text-app-heading m-0 font-semibold">
+          What agents may do
+        </h2>
+        <p className="text-lv-text-2 m-0">
+          With “Ask me each time”, the agent gives you a link to look over what
+          it wants to do, and nothing happens until you confirm it here. Your
+          choice covers every page you can change, including pages you run with
+          other people.
+        </p>
+        <AgentSettings
+          settings={{
+            live: settings.live,
+            manage: settings.manage,
+            delete: settings.delete,
+            team: settings.team,
+          }}
+        />
+        <p data-agent-selling-always className="text-lv-text-2 m-0">
+          {GROUP_TEXT.selling.name}: an agent always asks first.{' '}
+          {GROUP_TEXT.selling.covers}
+        </p>
+      </section>
+
+      <section aria-labelledby="agents-recent" className="flex flex-col gap-3">
+        <h2 id="agents-recent" className="text-app-heading m-0 font-semibold">
+          What agents asked for
+        </h2>
+        {recent.length === 0 ? (
+          <p data-agent-requests-empty className="text-lv-text-2 m-0">
+            Nothing yet. When an agent asks to do something beyond your draft,
+            it shows here.
+          </p>
+        ) : (
+          <ul
+            data-agent-requests
+            className="border-lv-line m-0 flex list-none flex-col border-t p-0"
+          >
+            {recent.map((request) => (
+              <li
+                key={request.id}
+                data-status={request.status}
+                className="border-lv-line flex flex-col gap-1 border-b py-3"
+              >
+                <Link
+                  href={`/agents/requests/${request.id}`}
+                  className="text-lv-link font-semibold break-words underline-offset-4 hover:underline"
+                >
+                  {request.summary}
+                </Link>
+                <span className="text-lv-text-2 text-app-small">
+                  {GROUP_TEXT[request.group].name} ·{' '}
+                  {STATUS_TEXT[request.status]} · {policyDay(request.createdAt)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </main>
+  );
+}

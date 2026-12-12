@@ -25,7 +25,7 @@ const PAGE_COLOURS = [
 ] as const;
 
 const swatchBox =
-  'border-lv-field-border rounded-tile grid size-10 shrink-0 cursor-pointer place-items-center border-2 p-0 transition-colors hover:border-lv-link disabled:cursor-default motion-reduce:transition-none';
+  'border-lv-line-strong rounded-app-md grid size-10 shrink-0 cursor-pointer place-items-center border p-0 transition-colors hover:border-lv-link disabled:cursor-default motion-reduce:transition-none';
 
 /**
  * A colour (#178): a swatch showing it, then its code. The swatch opens a
@@ -66,13 +66,19 @@ export function ColourControl({
       if ((event as ToggleEvent).newState !== 'open') return;
       const at = opener.current?.getBoundingClientRect();
       if (at) {
+        box.style.maxHeight = '';
         const width = box.offsetWidth || 256;
         const height = box.offsetHeight || 320;
-        // Above the swatch when there's no room under it (a phone's lower
-        // half), and never past the window's top.
-        const below = at.bottom + 6 + height <= window.innerHeight - 8;
+        // Under the swatch when it fits, else on whichever side has more
+        // room (a phone's lower half), never past the window's edges and
+        // never over the swatch: a long list scrolls inside instead.
+        const roomBelow = window.innerHeight - 8 - (at.bottom + 6);
+        const roomAbove = at.top - 6 - 8;
+        const below = height <= roomBelow || roomBelow >= roomAbove;
+        const room = Math.max(0, Math.floor(below ? roomBelow : roomAbove));
+        box.style.maxHeight = `${room}px`;
         box.style.top = `${Math.round(
-          below ? at.bottom + 6 : Math.max(8, at.top - 6 - height)
+          below ? at.bottom + 6 : at.top - 6 - Math.min(height, room)
         )}px`;
         box.style.left = `${Math.round(
           Math.max(8, Math.min(at.left, window.innerWidth - width - 8))
@@ -112,7 +118,7 @@ export function ColourControl({
         unreadable ? (
           <p
             id={ids.error}
-            className="text-lv-danger text-small m-0 font-semibold"
+            className="text-lv-danger text-app-small m-0 font-semibold"
           >
             That isn’t a colour code we can read. Use one like #ff6600, or pick
             a colour from the swatch.
@@ -134,13 +140,13 @@ export function ColourControl({
           {hex ? (
             <span
               aria-hidden
-              className="rounded-tile border-lv-border size-7 border"
+              className="rounded-app-md border-lv-line size-7 border"
               style={{ background: hex }}
             />
           ) : (
             <span
               aria-hidden
-              className="rounded-tile border-lv-text-2 size-7 border-2 border-dashed"
+              className="rounded-app-md border-lv-text-2 size-7 border border-dashed"
             />
           )}
         </button>
@@ -168,7 +174,7 @@ export function ColourControl({
         onKeyDown={onEscape}
         // Not the field's own label, so that names only the code box.
         aria-label={`Colours for ${field.label.toLowerCase()}`}
-        className="bg-lv-card text-lv-text border-lv-border rounded-card inset-auto m-0 max-h-[calc(100dvh-1rem)] w-64 max-w-[calc(100vw-1rem)] flex-col gap-3 overflow-y-auto border p-3 shadow-lg [&:popover-open]:flex"
+        className="bg-lv-surface text-lv-text border-lv-line rounded-app-lg shadow-app-lg inset-auto m-0 max-h-[calc(100dvh-1rem)] w-64 max-w-[calc(100vw-1rem)] flex-col gap-3 overflow-y-auto border p-3 [&:popover-open]:flex"
       >
         <InPageColours>
           <div
@@ -186,7 +192,7 @@ export function ColourControl({
                   aria-pressed={on}
                   aria-label={one.label}
                   title={one.label}
-                  className="border-lv-field-border grid size-10 cursor-pointer place-items-center rounded-full border-2 p-0"
+                  className="border-lv-line-strong grid size-10 cursor-pointer place-items-center rounded-full border p-0"
                   style={{ background: `var(--site-${one.name})` }}
                   onClick={(event) => {
                     const code = colorHex(
@@ -197,7 +203,7 @@ export function ColourControl({
                   }}
                 >
                   {on ? (
-                    <span className="bg-lv-card text-lv-text grid size-6 place-items-center rounded-full">
+                    <span className="bg-lv-surface text-lv-text grid size-6 place-items-center rounded-full">
                       <CheckIcon size={14} />
                     </span>
                   ) : null}
@@ -206,11 +212,11 @@ export function ColourControl({
             })}
           </div>
         </InPageColours>
-        <label className="min-h-control flex cursor-pointer items-center gap-3">
+        <label className="min-h-app-control flex cursor-pointer items-center gap-3">
           <input
             type="color"
             value={hex ?? '#000000'}
-            className="border-lv-field-border rounded-tile size-10 shrink-0 cursor-pointer border-2 bg-transparent p-0.5"
+            className="border-lv-line-strong rounded-app-md size-10 shrink-0 cursor-pointer border bg-transparent p-0.5"
             onChange={(e) => set(e.target.value)}
           />
           <span className="font-semibold">Any colour</span>

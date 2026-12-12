@@ -32,9 +32,12 @@ export function WaitingRequests({
       id={id}
       aria-labelledby={`${id}-title`}
       data-waiting-requests
-      className="bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3 border-2"
+      className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
     >
-      <h2 id={`${id}-title`} className="text-lead m-0 font-semibold">
+      <h2
+        id={`${id}-title`}
+        className="font-app-display text-app-heading text-lv-text m-0 font-semibold"
+      >
         {title}
       </h2>
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
@@ -45,7 +48,7 @@ export function WaitingRequests({
             className="flex flex-col gap-1"
           >
             <span className="break-words">{item.summary}</span>
-            <span className="text-lv-text-2 text-small">
+            <span className="text-lv-text-2 text-app-small">
               {item.groupName} · {item.words}
             </span>
             <Link href={requestHref(item.id)} className={link}>
@@ -87,7 +90,7 @@ export function WaitingNote({ item }: { item: WaitingItem }) {
   return (
     <p
       data-waiting-request={item.canConfirm ? 'yours' : 'others'}
-      className="bg-lv-accent-soft text-lv-on-accent-soft text-small rounded-tile m-0 flex flex-col gap-1 px-3 py-2"
+      className="bg-lv-accent-soft text-lv-on-accent-soft text-app-small rounded-app-md m-0 flex flex-col gap-1 px-3 py-2"
     >
       <span className="break-words">
         <span className="font-semibold">An AI agent asks:</span> {item.summary}

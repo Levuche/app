@@ -26,7 +26,7 @@ import {
 } from './actions';
 
 const control =
-  'min-h-control border-lv-field-border bg-lv-card text-lv-text hover:border-lv-link w-full rounded-tile border-2 px-3 text-base transition-colors focus-visible:border-lv-primary disabled:hover:border-lv-border motion-reduce:transition-none sm:text-body';
+  'min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text hover:border-lv-link w-full rounded-app-md border px-3 text-base transition-colors focus-visible:border-lv-primary disabled:hover:border-lv-line motion-reduce:transition-none sm:text-app-body';
 
 /** The line under a save button: what the save did, red when it failed. */
 function Outcome({ result, name }: { result: SharingResult; name: string }) {
@@ -34,7 +34,7 @@ function Outcome({ result, name }: { result: SharingResult; name: string }) {
     <p
       role="status"
       {...{ [`data-${name}-status`]: '' }}
-      className={`text-small m-0 empty:hidden ${result?.ok === false ? 'text-lv-danger' : ''}`}
+      className={`text-app-small m-0 empty:hidden ${result?.ok === false ? 'text-lv-danger' : ''}`}
     >
       {result?.message ?? ''}
     </p>
@@ -108,13 +108,13 @@ export function ShareLookSettings({
           aria-hidden="true"
           inert
           data-share-preview
-          className="border-lv-border rounded-tile relative h-[158px] w-[300px] max-w-full overflow-hidden border-2"
+          className="border-lv-line rounded-app-md relative h-[158px] w-[300px] max-w-full overflow-hidden border"
         >
           <div className="absolute top-0 left-0 origin-top-left scale-25">
             <SharePicture card={shown} />
           </div>
         </div>
-        <figcaption className="text-lv-text-2 text-small">
+        <figcaption className="text-lv-text-2 text-app-small">
           {picture
             ? 'The picture people see with your link: your own, cut to fit. Visitors see it once you publish.'
             : 'The picture people see with your link, made from your page’s colours, name, tagline and photo. It changes when they do, once you publish.'}
@@ -155,7 +155,10 @@ export function ShareLookSettings({
             aria-describedby={`${id}-title-help`}
             className={control}
           />
-          <p id={`${id}-title-help`} className="text-lv-text-2 text-small m-0">
+          <p
+            id={`${id}-title-help`}
+            className="text-lv-text-2 text-app-small m-0"
+          >
             Shown with your link and in search results. Left empty, it’s your
             name.
           </p>
@@ -177,7 +180,7 @@ export function ShareLookSettings({
           />
           <p
             id={`${id}-description-help`}
-            className="text-lv-text-2 text-small m-0"
+            className="text-lv-text-2 text-app-small m-0"
           >
             {defaults.description
               ? 'A line or two under the title. Left empty, it’s your tagline.'
@@ -191,7 +194,7 @@ export function ShareLookSettings({
           <div className="flex flex-wrap items-center gap-2">
             <span
               aria-hidden="true"
-              className="border-lv-field-border rounded-tile size-10 shrink-0 border-2"
+              className="border-lv-line-strong rounded-app-md size-10 shrink-0 border"
               style={barHex ? { background: barHex } : undefined}
             />
             <input
@@ -228,7 +231,10 @@ export function ShareLookSettings({
               </button>
             ) : null}
           </div>
-          <p id={`${id}-bar-help`} className="text-lv-text-2 text-small m-0">
+          <p
+            id={`${id}-bar-help`}
+            className="text-lv-text-2 text-app-small m-0"
+          >
             Phones paint their browser’s bar this colour on your page, as a code
             like #f6f0e6. Left empty, the browser picks.
           </p>
@@ -309,7 +315,7 @@ export function TagLinksSetting({
           Tell the sites you link to that people came from your page
         </label>
       </div>
-      <p id={`${id}-tag-help`} className="text-lv-text-2 text-small m-0">
+      <p id={`${id}-tag-help`} className="text-lv-text-2 text-app-small m-0">
         Adds <code className="break-all">{tag}</code>, your page’s name and the
         kind of section to your links. A shop link in a link card then opens as{' '}
         <code className="break-all" data-tag-example>

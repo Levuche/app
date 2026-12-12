@@ -38,8 +38,8 @@ export type UploadFont = (
   font: { name: string; weight: FontWeightId; italic: boolean }
 ) => Promise<{ ok: SiteFontFace } | { error: string }>;
 
-const legend = 'text-body mb-1 p-0 font-bold';
-const hint = 'text-lv-text-2 text-small m-0';
+const legend = 'text-app-body mb-1 p-0 font-semibold';
+const hint = 'text-lv-text-2 text-app-small m-0';
 
 const SIZES: Record<SiteTextSize, { label: string; hint: string }> = {
   compact: {
@@ -263,7 +263,7 @@ function OwnFonts({
   return (
     <div className="flex flex-col gap-3" data-own-fonts>
       <div>
-        <h3 className="text-body m-0 font-semibold">Your own fonts</h3>
+        <h3 className="text-app-body m-0 font-semibold">Your own fonts</h3>
         <p className={hint}>
           Upload a font you may use on the web: WOFF2 is smallest. Add a file
           for each weight and style, or one variable font for every weight.
@@ -278,7 +278,7 @@ function OwnFonts({
             >
               <span style={{ fontFamily: `'${face.family}'` }}>
                 <span className="font-semibold">{face.family}</span>{' '}
-                <span className="text-lv-text-2 text-small">
+                <span className="text-lv-text-2 text-app-small">
                   {weightName(face)}
                   {face.style === 'italic' ? ', italic' : ''}
                 </span>
@@ -310,7 +310,7 @@ function OwnFonts({
             type="file"
             accept={FONT_ACCEPT}
             disabled={readOnly || busy}
-            className="text-small"
+            className="text-app-small"
           />
           <label htmlFor={`${id}-name`} className="font-semibold">
             Its name
@@ -371,7 +371,9 @@ function OwnFonts({
         <p
           role={message.error ? 'alert' : 'status'}
           className={
-            message.error ? 'text-lv-danger text-small m-0 font-semibold' : hint
+            message.error
+              ? 'text-lv-danger text-app-small m-0 font-semibold'
+              : hint
           }
         >
           {message.text}

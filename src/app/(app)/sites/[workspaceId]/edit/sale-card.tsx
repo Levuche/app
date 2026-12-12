@@ -14,7 +14,7 @@ import { readSaleCard } from './actions';
 
 const WORDS = CREATOR_SELLING_WORDS.saleCard;
 const SPLIT = CREATOR_SELLING_WORDS.saleSplit;
-const hint = 'text-lv-text-2 text-small m-0';
+const hint = 'text-lv-text-2 text-app-small m-0';
 const link = 'text-lv-link font-semibold';
 
 /** The Creator rules are part of the Seller terms (plan section 7). */

@@ -10,7 +10,7 @@ import {
 } from './actions';
 
 const field =
-  'min-h-control border-lv-field-border bg-lv-card text-lv-text w-full rounded-tile border-2 px-3 text-base focus-visible:border-lv-primary sm:text-body';
+  'min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text w-full rounded-app-md border px-3 text-base focus-visible:border-lv-primary sm:text-app-body';
 
 const EMPTY: DomainFormState = { domain: '' };
 

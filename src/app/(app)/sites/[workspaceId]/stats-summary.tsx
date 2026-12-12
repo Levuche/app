@@ -40,7 +40,7 @@ export function StatsSummary({
       data-stats-summary
       className={className}
     >
-      <h2 id="stats-summary" className="text-lead m-0 font-semibold">
+      <h2 id="stats-summary" className="text-app-heading m-0">
         Last 7 days
       </h2>
       {!report ? (
@@ -55,20 +55,18 @@ export function StatsSummary({
         <>
           <dl className="m-0 grid grid-cols-3 gap-3">
             <div data-stat="views" className="flex flex-col">
-              <dt className="text-lv-text-2 text-small">Views</dt>
-              <dd className="text-title m-0 font-bold tabular-nums">
+              <dt className="text-lv-text-2 text-app-label">Views</dt>
+              <dd className="text-app-metric m-0 tabular-nums">
                 {n(report.totals.views)}
               </dd>
             </div>
             <div data-stat="clicks" className="flex flex-col">
-              <dt className="text-lv-text-2 text-small">Link clicks</dt>
-              <dd className="text-title m-0 font-bold tabular-nums">
-                {n(clicks)}
-              </dd>
+              <dt className="text-lv-text-2 text-app-label">Link clicks</dt>
+              <dd className="text-app-metric m-0 tabular-nums">{n(clicks)}</dd>
             </div>
             <div data-stat="rate" className="flex flex-col">
-              <dt className="text-lv-text-2 text-small">Click rate</dt>
-              <dd className="text-title m-0 font-bold tabular-nums">
+              <dt className="text-lv-text-2 text-app-label">Click rate</dt>
+              <dd className="text-app-metric m-0 tabular-nums">
                 {clickRate(clicks, report.totals.views)}
               </dd>
             </div>

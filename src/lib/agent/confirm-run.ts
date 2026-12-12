@@ -1,6 +1,6 @@
 // What one Confirm on the request page (/agents/requests/<id>) does, step by
 // step, with every outcome named (docs/AGENTS.md, "Ask or Allow"). The page's
-// server action (app/(app)/agents/requests/[id]/actions.ts) passes in the
+// server action (app/(app)/(main)/agents/requests/[id]/actions.ts) passes in the
 // store, the checks and the action, and turns the answer into what the
 // creator reads, so a Confirm that doesn't complete always says why. It
 // works the same for every kind of request. Type imports only, so its test

@@ -10,7 +10,7 @@ import type { PageProduct } from '@/lib/selling/products';
 import { listProducts } from './actions';
 
 const WORDS = CREATOR_SELLING_WORDS.saleCard;
-const hint = 'text-lv-text-2 text-small m-0';
+const hint = 'text-lv-text-2 text-app-small m-0';
 
 type Listed =
   | { state: 'loading' }
@@ -92,7 +92,7 @@ export function ProductPicker({
         <p className="m-0">{WORDS.picker.cantCheck}</p>
         <button
           type="button"
-          className="text-lv-link text-small cursor-pointer border-0 bg-transparent p-0 font-[inherit] font-semibold"
+          className="text-lv-link text-app-small cursor-pointer border-0 bg-transparent p-0 font-[inherit] font-semibold"
           onClick={() => {
             setListed({ state: 'loading' });
             setAsked((n) => n + 1);
@@ -112,7 +112,7 @@ export function ProductPicker({
         <p className={hint}>{WORDS.noProducts.body}</p>
         <a
           href={sellingPaths(workspaceId).startSelling}
-          className="text-lv-link text-small self-start font-semibold"
+          className="text-lv-link text-app-small self-start font-semibold"
         >
           {WORDS.noProducts.button}
         </a>

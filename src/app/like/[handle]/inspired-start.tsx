@@ -7,7 +7,7 @@ import { buttonClasses } from '@/lib/button';
 import { newPageAddress } from '@/lib/inspired';
 
 const field =
-  'min-h-control border-lv-field-border bg-lv-card text-lv-text w-full rounded-tile border-2 px-3 text-base focus-visible:border-lv-primary sm:text-body';
+  'min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text w-full rounded-app-md border px-3 text-base focus-visible:border-lv-primary sm:text-app-body';
 
 /**
  * The public screen's form (#8): the page's name, then sign-in (which makes
@@ -89,7 +89,7 @@ export function InspiredStart({
           </button>
         )}
       </div>
-      <p className="text-lv-text-2 text-small m-0">
+      <p className="text-lv-text-2 text-app-small m-0">
         Signing in makes your free account. Nothing goes live until you publish.
       </p>
     </form>

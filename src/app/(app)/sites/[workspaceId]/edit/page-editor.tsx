@@ -25,6 +25,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import {
   ArrowDownIcon,
@@ -32,10 +33,8 @@ import {
   ChevronDownIcon,
   ComputerIcon,
   CopyIcon,
-  EyeIcon,
   HelpIcon,
   LinkIcon,
-  PencilIcon,
   PhoneIcon,
   ScreensIcon,
   PlusIcon,
@@ -43,6 +42,7 @@ import {
   TabletIcon,
   TrashIcon,
 } from '@/components/app-icons';
+import { ScreenHeader, TopBarActions } from '@/components/app-ui/screen-header';
 import { CreatorPage } from '@/components/creator-page';
 import { useTrackEvent } from '@/hooks/use-track-event';
 import { IconButton } from '@/components/icon-button';
@@ -502,6 +502,9 @@ export function PageEditor({
   const [save, setSave] = useState<SaveState>({ kind: 'saved' });
   /** On a phone, which half shows: the sections or the preview. */
   const [view, setView] = useState<'edit' | 'preview'>('edit');
+  // From 1024 px the sections and the preview show side by side, so the
+  // phone's Preview tab and its view don't apply.
+  const wide = useWideEditor();
   /** Whether anything was saved since the page loaded. */
   const [changedHere, setChangedHere] = useState(false);
   const addSheet = useRef<HTMLDialogElement>(null);
@@ -1641,68 +1644,85 @@ export function PageEditor({
   const changes = publishing.changes || changedHere || !published;
   const publishWord = published ? 'Update your page' : 'Publish';
   const sectionAction = buttonClasses('quiet', 'px-3');
+  // On a wide screen an open section's settings sit in a panel at the
+  // right (see globals.css), and the preview makes room for it.
+  const docked =
+    tab !== 'design' &&
+    blocks.some((block) => block.id === selected && blockPanel(block.type));
+  // On a phone, Publish sits in the top bar beside the page switcher
+  // (#910); a viewer's note or a failed save keeps the row at the bottom,
+  // where there's room to read it.
+  const barOnTop = !readOnly && canPublish && save.kind !== 'error';
+  // Sections or Design, as one segmented control (app#845).
+  const segment =
+    'text-app-label text-lv-text-2 rounded-app-sm aria-pressed:bg-lv-surface aria-pressed:text-lv-text aria-pressed:shadow-app-xs focus-visible:outline-lv-focus inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 border-0 bg-transparent px-3 font-[inherit] font-medium transition-[background-color,color] duration-(--lv-duration-fast) focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:min-h-11';
 
   return (
-    <div className="flex flex-col gap-6 max-lg:pb-24">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        {heading}
-        <div className="flex items-center gap-3">
-          {help}
+    <div
+      className={`font-app flex flex-col gap-6 ${barOnTop ? '' : 'max-md:pb-24'}`}
+    >
+      <ScreenHeader title={heading} actions={help} hideTitle />
+      <TopBarActions
+        phone={barOnTop}
+        inline={(bar) => (
           <div
-            data-editor-bar
-            className="max-lg:border-lv-border max-lg:bg-lv-card max-lg:px-gutter flex items-center gap-3 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:border-t-2 max-lg:pt-2 max-lg:pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+            data-editor-bar-row
+            className="border-lv-line bg-lv-surface shadow-app-md px-gutter fixed inset-x-0 bottom-[var(--shell-tabbar-h,0px)] z-30 flex items-center gap-3 border-t pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
           >
+            {bar}
+          </div>
+        )}
+      >
+        <div data-editor-bar className="contents">
+          <p role="status" data-moved className="sr-only">
+            {moved}
+          </p>
+          <p
+            role="status"
+            data-save={save.kind}
+            className={
+              save.kind === 'error'
+                ? 'text-lv-danger text-app-small m-0 min-w-0 flex-1 font-medium'
+                : `text-lv-text-2 text-app-small m-0 flex min-w-0 flex-1 items-center gap-1.5 ${barOnTop ? 'max-md:sr-only' : ''}`
+            }
+          >
+            {save.kind === 'saved' && !readOnly ? (
+              <span
+                aria-hidden
+                className="bg-lv-success inline-block size-2 shrink-0 rounded-full"
+              />
+            ) : null}
+            {readOnly
+              ? readOnlyWords(ownerName)
+              : save.kind === 'saving'
+                ? 'Saving…'
+                : save.kind === 'error'
+                  ? save.message
+                  : 'Saved'}
+          </p>
+          {readOnly || !canPublish ? null : (
             <button
               type="button"
-              className={buttonClasses('outline', 'px-3 lg:hidden')}
-              onClick={() => {
-                setView((now) => (now === 'edit' ? 'preview' : 'edit'));
-                window.scrollTo({ top: 0 });
-              }}
+              data-open-publish
+              className={buttonClasses('primary', 'px-3')}
+              onClick={() => publishSheet.current?.showModal()}
             >
-              {view === 'edit' ? <EyeIcon /> : <PencilIcon />}
-              {view === 'edit' ? 'Preview' : 'Edit'}
-            </button>
-            <p role="status" data-moved className="sr-only">
-              {moved}
-            </p>
-            <p
-              role="status"
-              data-save={save.kind}
-              className={
-                save.kind === 'error'
-                  ? 'text-lv-danger text-small m-0 min-w-0 flex-1 font-semibold'
-                  : 'text-lv-text-2 text-small m-0 flex min-w-0 flex-1 items-center gap-1.5'
-              }
-            >
-              {save.kind === 'saved' && !readOnly ? (
+              {changes ? (
+                // Only while there's something the live page doesn't
+                // have yet (app#848), in the button as the shell's is.
                 <span
                   aria-hidden
-                  className="bg-lv-success inline-block size-2 shrink-0 rounded-full"
+                  data-publish-dot
+                  className="bg-lv-accent dark:bg-lv-on-primary size-2 shrink-0 rounded-full"
                 />
-              ) : null}
-              {readOnly
-                ? readOnlyWords(ownerName)
-                : save.kind === 'saving'
-                  ? 'Saving…'
-                  : save.kind === 'error'
-                    ? save.message
-                    : 'Saved'}
-            </p>
-            {readOnly || !canPublish ? null : (
-              <button
-                type="button"
-                data-open-publish
-                className={buttonClasses('primary', 'px-4')}
-                onClick={() => publishSheet.current?.showModal()}
-              >
+              ) : (
                 <PublishIcon />
-                {publishWord}
-              </button>
-            )}
-          </div>
+              )}
+              {publishWord}
+            </button>
+          )}
         </div>
-      </div>
+      </TopBarActions>
 
       {notice}
 
@@ -1720,7 +1740,7 @@ export function PageEditor({
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
         <div
           className={`flex w-full flex-col gap-4 lg:max-w-md xl:max-w-lg ${
-            view === 'preview' ? 'max-lg:hidden' : ''
+            tab === 'design' ? '' : 'min-[90rem]:max-w-[280px]'
           }`}
         >
           {/* A form, so a click that lands before the editor's script has
@@ -1731,7 +1751,7 @@ export function PageEditor({
             role="group"
             aria-label="What to change"
             data-editor-tabs
-            className="border-lv-border bg-lv-card grid grid-cols-2 gap-0.5 rounded-full border-2 p-0.5"
+            className="bg-lv-surface-2 rounded-app-md grid grid-cols-3 gap-0.5 p-0.5 lg:grid-cols-2"
           >
             {(
               [
@@ -1744,320 +1764,380 @@ export function PageEditor({
                 type="submit"
                 name="tab"
                 value={key}
-                aria-pressed={tab === key}
-                className={buttonClasses(
-                  tab === key ? 'primary' : 'quiet',
-                  'border-0 shadow-none hover:shadow-none'
-                )}
+                aria-pressed={tab === key && (wide || view === 'edit')}
+                data-back-to-editing={
+                  tab === key && view === 'preview' ? '' : undefined
+                }
+                className={segment}
                 onClick={(event) => {
                   event.preventDefault();
                   chooseTab(key);
+                  setView('edit');
                 }}
               >
                 {label}
               </button>
             ))}
+            {/* On a phone the preview is a third tab (app#845). */}
+            <button
+              type="button"
+              data-preview-tab
+              aria-pressed={view === 'preview'}
+              className={`${segment} lg:hidden`}
+              onClick={() => {
+                setView('preview');
+                window.scrollTo({ top: 0 });
+              }}
+            >
+              Preview
+            </button>
           </form>
-          {tab === 'design' ? (
-            <section
-              aria-labelledby="editor-design"
-              className="flex flex-col gap-3"
-            >
-              <h2 id="editor-design" className="text-lead m-0 font-bold">
-                Design
-              </h2>
-              <StylePreview.Provider value={previewStyle('site')}>
-                <DesignPanel
-                  design={design}
-                  frame={frame}
-                  readOnly={readOnly}
-                  version={version}
-                  upload={uploadPicture}
-                  uploadFont={uploadFont}
-                  onDesign={changeDesign}
-                  onFrame={changeFrame}
-                  onVersion={setVersion}
-                  arranging={arranging}
-                  onArrange={() => {
-                    // On a phone the preview is its own view: go to it.
-                    if (!arranging) setView('preview');
-                    setArranging((was) => !was);
-                  }}
-                />
-              </StylePreview.Provider>
-            </section>
-          ) : (
-            <section
-              aria-labelledby="editor-sections"
-              className="flex flex-col gap-3"
-            >
-              <h2 id="editor-sections" className="text-lead m-0 font-bold">
-                Sections
-              </h2>
-              {agentAsks
-                .filter(
-                  (item) =>
-                    !item.sectionId ||
-                    !blocks.some((block) => block.id === item.sectionId)
-                )
-                .map((item) => (
-                  <WaitingNote key={item.id} item={item} />
-                ))}
-              <ol className="m-0 flex list-none flex-col gap-2 p-0">
-                {blocks.map((block, i) => {
-                  const info = blockPanel(block.type);
-                  const name = info?.label ?? block.type;
-                  const note = saleNote(
-                    block,
-                    addedByAgents.includes(block.id)
-                  );
-                  const shows = stateNote(block);
-                  const open = block.id === selected;
-                  return (
-                    <li
-                      key={block.id}
-                      ref={
-                        open
-                          ? (element) => void (settingsRef.current = element)
-                          : undefined
-                      }
-                      data-editor-block={block.type}
-                      data-open={open || undefined}
-                      className={`rounded-tile bg-lv-card border-2 transition-colors ${
-                        open
-                          ? 'border-lv-primary'
-                          : 'border-lv-border hover:border-lv-link'
-                      }`}
-                    >
-                      {agentAsks
-                        .filter((item) => item.sectionId === block.id)
-                        .map((item) => (
-                          <div key={item.id} className="p-1">
-                            <WaitingNote item={item} />
-                          </div>
-                        ))}
-                      <h3 className="m-0">
-                        <button
-                          type="button"
-                          aria-expanded={open}
-                          aria-controls={`section-${block.id}`}
-                          className="text-lv-text text-body flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-[inherit] bg-transparent px-3 text-start font-[inherit] font-semibold"
-                          onClick={() => setSelected(open ? null : block.id)}
-                        >
-                          <span
-                            aria-hidden
-                            className={`text-small grid size-6 shrink-0 place-items-center rounded-full font-bold ${
-                              open
-                                ? 'bg-lv-primary text-lv-on-primary'
-                                : 'bg-lv-surface-2 text-lv-text-2'
-                            }`}
+          <div
+            className={`contents ${view === 'preview' ? 'max-lg:hidden' : ''}`}
+          >
+            {tab === 'design' ? (
+              <section
+                aria-labelledby="editor-design"
+                className="flex flex-col gap-3"
+              >
+                <h2
+                  id="editor-design"
+                  className="font-app-display text-app-heading text-lv-text m-0 font-semibold"
+                >
+                  Design
+                </h2>
+                <StylePreview.Provider value={previewStyle('site')}>
+                  <DesignPanel
+                    design={design}
+                    frame={frame}
+                    readOnly={readOnly}
+                    version={version}
+                    upload={uploadPicture}
+                    uploadFont={uploadFont}
+                    onDesign={changeDesign}
+                    onFrame={changeFrame}
+                    onVersion={setVersion}
+                    arranging={arranging}
+                    onArrange={() => {
+                      // On a phone the preview is its own view: go to it.
+                      if (!arranging) setView('preview');
+                      setArranging((was) => !was);
+                    }}
+                  />
+                </StylePreview.Provider>
+              </section>
+            ) : (
+              <section
+                aria-labelledby="editor-sections"
+                className="flex flex-col gap-3"
+              >
+                <h2
+                  id="editor-sections"
+                  className="font-app-display text-app-heading text-lv-text m-0 font-semibold"
+                >
+                  Sections
+                </h2>
+                {agentAsks
+                  .filter(
+                    (item) =>
+                      !item.sectionId ||
+                      !blocks.some((block) => block.id === item.sectionId)
+                  )
+                  .map((item) => (
+                    <WaitingNote key={item.id} item={item} />
+                  ))}
+                <ol className="m-0 flex list-none flex-col gap-2 p-0">
+                  {blocks.map((block, i) => {
+                    const info = blockPanel(block.type);
+                    const name = info?.label ?? block.type;
+                    const note = saleNote(
+                      block,
+                      addedByAgents.includes(block.id)
+                    );
+                    const shows = stateNote(block);
+                    const open = block.id === selected;
+                    return (
+                      <li
+                        key={block.id}
+                        ref={
+                          open
+                            ? (element) => void (settingsRef.current = element)
+                            : undefined
+                        }
+                        data-editor-block={block.type}
+                        data-open={open || undefined}
+                        // From 1440 px the open section's settings sit in
+                        // the panel at the right, so the list is flat rows,
+                        // the open one tinted (#909).
+                        className={`rounded-app-lg bg-lv-surface min-[90rem]:rounded-app-md border transition-[border-color,box-shadow,background-color] duration-(--lv-duration-fast) motion-reduce:transition-none min-[90rem]:border-transparent min-[90rem]:shadow-none min-[90rem]:ring-0 ${
+                          open
+                            ? 'border-lv-brand ring-lv-brand/20 shadow-app-sm min-[90rem]:bg-lv-brand-soft ring-2'
+                            : 'border-lv-line [@media(hover:hover)]:hover:border-lv-line-strong [@media(hover:hover)]:min-[90rem]:hover:bg-lv-surface-2 min-[90rem]:bg-transparent'
+                        }`}
+                      >
+                        {agentAsks
+                          .filter((item) => item.sectionId === block.id)
+                          .map((item) => (
+                            <div key={item.id} className="p-1">
+                              <WaitingNote item={item} />
+                            </div>
+                          ))}
+                        <h3 className="m-0">
+                          <button
+                            type="button"
+                            aria-expanded={open}
+                            aria-controls={`section-${block.id}`}
+                            className="text-lv-text text-app-body-strong focus-visible:outline-lv-focus flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-[inherit] bg-transparent px-3 text-start font-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2"
+                            onClick={() => setSelected(open ? null : block.id)}
                           >
-                            {i + 1}
-                          </span>
-                          <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="truncate">{name}</span>
-                            {note ? (
-                              <span
-                                data-sale-note
-                                className="text-small text-lv-text-2 font-normal"
-                              >
-                                {note}
-                              </span>
-                            ) : null}
-                            {shows ? (
-                              <span
-                                data-state-note
-                                className="text-small text-lv-text-2 font-normal"
-                              >
-                                {shows}
-                              </span>
-                            ) : null}
-                          </span>
-                          <ChevronDownIcon
-                            aria-hidden
-                            className={`shrink-0 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
-                          />
-                        </button>
-                      </h3>
-                      {open && info ? (
-                        <div
-                          id={`section-${block.id}`}
-                          className="border-lv-border flex flex-col gap-4 border-t-2 p-4"
-                        >
-                          {block.type === 'link-card' && !readOnly ? (
-                            <ReadAgain
-                              href={String(block.props.href ?? '')}
-                              state={
-                                rereading?.id === block.id ? rereading : null
-                              }
-                              onRead={() => void readAgain(block)}
+                            <span
+                              aria-hidden
+                              className={`text-app-small rounded-app-sm grid size-6 shrink-0 place-items-center font-semibold tabular-nums ${
+                                open
+                                  ? 'bg-lv-brand-soft text-lv-on-brand-soft'
+                                  : 'bg-lv-surface-2 text-lv-text-2'
+                              }`}
+                            >
+                              {i + 1}
+                            </span>
+                            <span className="flex min-w-0 flex-1 flex-col">
+                              <span className="truncate">{name}</span>
+                              {note ? (
+                                <span
+                                  data-sale-note
+                                  className="text-app-small text-lv-text-2 font-normal"
+                                >
+                                  {note}
+                                </span>
+                              ) : null}
+                              {shows ? (
+                                <span
+                                  data-state-note
+                                  className="text-app-small text-lv-text-2 font-normal"
+                                >
+                                  {shows}
+                                </span>
+                              ) : null}
+                            </span>
+                            <ChevronDownIcon
+                              aria-hidden
+                              className={`shrink-0 transition-transform motion-reduce:transition-none min-[90rem]:hidden ${open ? 'rotate-180' : ''}`}
                             />
-                          ) : null}
-                          {isSellingBlock(block.type) ? (
-                            <ProductPicker
-                              workspaceId={workspaceId}
-                              type={block.type}
-                              picked={pickedItem(block.props)}
-                              canSell={canSell && !readOnly}
-                              onPick={(product) => pick(block, product)}
-                            />
-                          ) : null}
-                          {isSellingBlock(block.type) ? (
-                            <SaleCard
-                              key={pickedItem(block.props) ?? 'none'}
-                              workspaceId={workspaceId}
-                              blockId={block.id}
-                              picked={pickedItem(block.props)}
-                              canSell={canSell && !readOnly}
-                              onPutOnSale={() => router.refresh()}
-                            />
-                          ) : null}
-                          <PictureUploads.Provider value={uploadPicture}>
-                            <SwatchThemeProvider value={theme}>
-                              <StylePreview.Provider
-                                value={previewStyle(block.id)}
-                              >
-                                <SectionSettings
-                                  id={`section-${block.id}`}
-                                  settings={info.settings}
-                                  look={info.look}
-                                  values={block.props}
-                                  disabled={readOnly}
-                                  panel={panels[block.id]}
-                                  onPanel={(panel) =>
-                                    setPanels((was) => ({
-                                      ...was,
-                                      [block.id]: panel,
-                                    }))
-                                  }
-                                  onChange={(props) => change(block, props)}
-                                  fieldProblem={(path, value) =>
-                                    sectionFieldProblem(
-                                      block.type,
-                                      block.props,
-                                      path,
-                                      value
+                          </button>
+                        </h3>
+                        {open && info ? (
+                          <div
+                            id={`section-${block.id}`}
+                            data-editor-settings
+                            className="border-lv-line flex flex-col gap-4 border-t p-4"
+                          >
+                            {/* The panel's title, once it sits apart from
+                                the row (#909). */}
+                            <p
+                              aria-hidden
+                              className="text-app-heading text-lv-text m-0 hidden font-semibold min-[90rem]:block"
+                            >
+                              {name}
+                            </p>
+                            {/* On a phone, as on the Edit phone board: a
+                                way to close the section from its top. */}
+                            <div className="flex justify-end lg:hidden">
+                              <button
+                                type="button"
+                                data-close-section
+                                className={buttonClasses('primary', 'px-3')}
+                                onClick={() => {
+                                  setSelected(null);
+                                  // Back to the section's row, which opened it.
+                                  document
+                                    .querySelector<HTMLElement>(
+                                      `[aria-controls="section-${block.id}"]`
                                     )
-                                  }
-                                  settingNote={(path) =>
-                                    sectionSettingNote(path, { frame })
-                                  }
-                                  styleTop={
-                                    takesPresets(block.type) ? (
-                                      <StylePresetBar
-                                        presets={presets.filter(
-                                          (preset) => preset.type === block.type
-                                        )}
-                                        following={presetOf(block.id)}
-                                        overridden={(() => {
-                                          const following = presetOf(block.id);
-                                          if (!following) return [];
-                                          const fields = [
-                                            ...info.settings,
-                                            ...info.look,
-                                          ];
-                                          return overrides(
-                                            block.type,
-                                            block.props,
-                                            following.props
-                                          ).map((name) => ({
-                                            name,
-                                            label:
-                                              fields.find(
-                                                (f) => f.name === name
-                                              )?.label ?? name,
-                                          }));
-                                        })()}
-                                        readOnly={readOnly}
-                                        {...presetActions(block)}
-                                      />
-                                    ) : null
-                                  }
-                                />
-                              </StylePreview.Provider>
-                            </SwatchThemeProvider>
-                          </PictureUploads.Provider>
-                          <SectionHelp type={block.type} name={name} />
-                          {readOnly ? null : (
-                            <div className="border-lv-border -mx-1 flex flex-wrap gap-1 border-t-2 pt-3">
-                              <button
-                                type="button"
-                                aria-label={`Move ${name} up`}
-                                disabled={i === 0}
-                                className={sectionAction}
-                                onClick={() => move(block.id, -1)}
+                                    ?.focus();
+                                }}
                               >
-                                <ArrowUpIcon />
-                                Up
-                              </button>
-                              <button
-                                type="button"
-                                aria-label={`Move ${name} down`}
-                                disabled={i === blocks.length - 1}
-                                className={sectionAction}
-                                onClick={() => move(block.id, 1)}
-                              >
-                                <ArrowDownIcon />
-                                Down
-                              </button>
-                              <button
-                                type="button"
-                                aria-label={`Duplicate ${name}`}
-                                className={sectionAction}
-                                onClick={() => duplicate(block)}
-                              >
-                                <CopyIcon />
-                                Duplicate
-                              </button>
-                              <button
-                                type="button"
-                                aria-label={`Remove ${name}`}
-                                className={buttonClasses(
-                                  'quiet',
-                                  'hover:text-lv-danger ml-auto px-3'
-                                )}
-                                onClick={() => void removeSection(block.id)}
-                              >
-                                <TrashIcon />
-                                Remove
+                                Done
                               </button>
                             </div>
-                          )}
-                        </div>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ol>
-              {blocks.length === 0 ? (
-                <p className="text-lv-text-2 m-0">
-                  Your page is empty. Add a section to start.
-                </p>
-              ) : null}
-              {readOnly ? null : (
-                <button
-                  type="button"
-                  className="border-lv-field-border text-lv-link hover:border-lv-link rounded-tile flex min-h-12 cursor-pointer items-center justify-center gap-2 border-2 border-dashed bg-transparent px-3 font-[inherit] font-semibold transition-colors"
-                  onClick={() => openAdd()}
-                >
-                  <PlusIcon />
-                  Add a section
-                </button>
-              )}
-            </section>
-          )}
+                            {block.type === 'link-card' && !readOnly ? (
+                              <ReadAgain
+                                href={String(block.props.href ?? '')}
+                                state={
+                                  rereading?.id === block.id ? rereading : null
+                                }
+                                onRead={() => void readAgain(block)}
+                              />
+                            ) : null}
+                            {isSellingBlock(block.type) ? (
+                              <ProductPicker
+                                workspaceId={workspaceId}
+                                type={block.type}
+                                picked={pickedItem(block.props)}
+                                canSell={canSell && !readOnly}
+                                onPick={(product) => pick(block, product)}
+                              />
+                            ) : null}
+                            {isSellingBlock(block.type) ? (
+                              <SaleCard
+                                key={pickedItem(block.props) ?? 'none'}
+                                workspaceId={workspaceId}
+                                blockId={block.id}
+                                picked={pickedItem(block.props)}
+                                canSell={canSell && !readOnly}
+                                onPutOnSale={() => router.refresh()}
+                              />
+                            ) : null}
+                            <PictureUploads.Provider value={uploadPicture}>
+                              <SwatchThemeProvider value={theme}>
+                                <StylePreview.Provider
+                                  value={previewStyle(block.id)}
+                                >
+                                  <SectionSettings
+                                    id={`section-${block.id}`}
+                                    settings={info.settings}
+                                    look={info.look}
+                                    values={block.props}
+                                    disabled={readOnly}
+                                    panel={panels[block.id]}
+                                    onPanel={(panel) =>
+                                      setPanels((was) => ({
+                                        ...was,
+                                        [block.id]: panel,
+                                      }))
+                                    }
+                                    onChange={(props) => change(block, props)}
+                                    fieldProblem={(path, value) =>
+                                      sectionFieldProblem(
+                                        block.type,
+                                        block.props,
+                                        path,
+                                        value
+                                      )
+                                    }
+                                    settingNote={(path) =>
+                                      sectionSettingNote(path, { frame })
+                                    }
+                                    styleTop={
+                                      takesPresets(block.type) ? (
+                                        <StylePresetBar
+                                          presets={presets.filter(
+                                            (preset) =>
+                                              preset.type === block.type
+                                          )}
+                                          following={presetOf(block.id)}
+                                          overridden={(() => {
+                                            const following = presetOf(
+                                              block.id
+                                            );
+                                            if (!following) return [];
+                                            const fields = [
+                                              ...info.settings,
+                                              ...info.look,
+                                            ];
+                                            return overrides(
+                                              block.type,
+                                              block.props,
+                                              following.props
+                                            ).map((name) => ({
+                                              name,
+                                              label:
+                                                fields.find(
+                                                  (f) => f.name === name
+                                                )?.label ?? name,
+                                            }));
+                                          })()}
+                                          readOnly={readOnly}
+                                          {...presetActions(block)}
+                                        />
+                                      ) : null
+                                    }
+                                  />
+                                </StylePreview.Provider>
+                              </SwatchThemeProvider>
+                            </PictureUploads.Provider>
+                            <SectionHelp type={block.type} name={name} />
+                            {readOnly ? null : (
+                              <div className="border-lv-line -mx-1 flex flex-wrap gap-1 border-t pt-3">
+                                <button
+                                  type="button"
+                                  aria-label={`Move ${name} up`}
+                                  disabled={i === 0}
+                                  className={sectionAction}
+                                  onClick={() => move(block.id, -1)}
+                                >
+                                  <ArrowUpIcon />
+                                  Up
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Move ${name} down`}
+                                  disabled={i === blocks.length - 1}
+                                  className={sectionAction}
+                                  onClick={() => move(block.id, 1)}
+                                >
+                                  <ArrowDownIcon />
+                                  Down
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Duplicate ${name}`}
+                                  className={sectionAction}
+                                  onClick={() => duplicate(block)}
+                                >
+                                  <CopyIcon />
+                                  Duplicate
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Remove ${name}`}
+                                  className={buttonClasses(
+                                    'quiet',
+                                    'hover:text-lv-danger ml-auto px-3'
+                                  )}
+                                  onClick={() => void removeSection(block.id)}
+                                >
+                                  <TrashIcon />
+                                  Remove
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ol>
+                {blocks.length === 0 ? (
+                  <p className="text-lv-text-2 text-app-body m-0">
+                    Your page is empty. Add a section to start.
+                  </p>
+                ) : null}
+                {readOnly ? null : (
+                  <button
+                    type="button"
+                    className="border-lv-line-strong text-lv-link text-app-body-strong [@media(hover:hover)]:hover:border-lv-link [@media(hover:hover)]:hover:bg-lv-brand-soft/40 rounded-app-lg focus-visible:outline-lv-focus flex min-h-12 cursor-pointer items-center justify-center gap-2 border border-dashed bg-transparent px-3 font-[inherit] transition-colors duration-(--lv-duration-fast) focus-visible:outline-2 focus-visible:outline-offset-2"
+                    onClick={() => openAdd()}
+                  >
+                    <PlusIcon />
+                    Add a section
+                  </button>
+                )}
+              </section>
+            )}
+          </div>
         </div>
 
         <section
           aria-labelledby="editor-preview"
+          data-editor-docked={docked || undefined}
           className={`flex min-w-0 flex-1 scroll-mt-4 flex-col gap-4 lg:sticky lg:top-4 ${
             view === 'edit' ? 'max-lg:hidden' : ''
           }`}
         >
-          <div className="min-h-control flex flex-wrap items-center justify-between gap-2">
+          <div className="min-h-app-control flex flex-wrap items-center justify-between gap-2">
             <h2
               id="editor-preview"
-              className="text-lead m-0 scroll-mt-4 font-bold"
+              className="font-app-display text-app-heading text-lv-text m-0 scroll-mt-4 font-semibold"
             >
               Preview
             </h2>
@@ -2075,7 +2155,7 @@ export function PageEditor({
             <div
               role="group"
               aria-label="Screen"
-              className="border-lv-border bg-lv-card hidden gap-0.5 rounded-full border-2 p-0.5 lg:flex"
+              className="bg-lv-surface-2 rounded-app-md hidden gap-0.5 p-0.5 lg:flex"
             >
               {(Object.keys(SCREENS) as Screen[]).map((key) => {
                 const Icon = SCREENS[key].icon;
@@ -2121,21 +2201,21 @@ export function PageEditor({
             role="status"
             data-send-note
             className={
-              sendPressed ? 'text-lv-text-2 text-small m-0 mb-3' : 'sr-only'
+              sendPressed ? 'text-lv-text-2 text-app-small m-0 mb-3' : 'sr-only'
             }
           >
             {sendPressed
               ? 'Forms send only on your live page. Nothing was sent from here.'
               : ''}
           </p>
-          <div className="bg-lv-surface border-lv-border rounded-card border-2 p-2 sm:p-4">
+          <div className="bg-lv-surface-2 border-lv-line rounded-app-lg border p-2 sm:p-4">
             <div
               ref={previewBox}
               data-preview-screen={showsSideBySide ? 'all' : screen}
               onClickCapture={pressedSend}
               onSubmitCapture={pressedSend}
               data-grid-screen={arrangeHere ? gridScreen : undefined}
-              className="bg-lv-bg rounded-card mx-auto w-full overflow-x-auto text-base shadow-sm transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
+              className="bg-lv-bg rounded-app-md shadow-app-md mx-auto w-full overflow-x-auto text-base transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
               style={{
                 maxWidth: showsSideBySide ? undefined : SCREENS[screen].width,
               }}
@@ -2277,7 +2357,7 @@ export function PageEditor({
                       addSheet.current?.close();
                     }
                   }}
-                  className="min-h-control border-lv-field-border bg-lv-card text-lv-text hover:border-lv-link aria-invalid:border-lv-danger rounded-tile sm:text-body w-full border-2 px-3 text-base transition-colors"
+                  className="min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text hover:border-lv-link aria-invalid:border-lv-danger rounded-app-md sm:text-app-body w-full border px-3 text-base transition-colors"
                 />
               </div>
               <button type="submit" className={buttonClasses('outline')}>
@@ -2289,8 +2369,8 @@ export function PageEditor({
                 role={linkFieldError ? 'alert' : undefined}
                 className={
                   linkFieldError
-                    ? 'text-lv-danger text-small m-0 w-full font-semibold'
-                    : 'text-lv-text-2 text-small m-0 w-full'
+                    ? 'text-lv-danger text-app-small m-0 w-full font-semibold'
+                    : 'text-lv-text-2 text-app-small m-0 w-full'
                 }
               >
                 {linkFieldError
@@ -2298,7 +2378,7 @@ export function PageEditor({
                   : 'A video, song, profile or any page. You can also paste a link anywhere on the editor.'}
               </p>
             </form>
-            <p className="text-lv-text-2 text-small m-0">
+            <p className="text-lv-text-2 text-app-small m-0">
               Or{' '}
               <a
                 href={galleryUrl}
@@ -2484,11 +2564,11 @@ export function PageEditor({
                     name="note"
                     maxLength={200}
                     aria-describedby="publish-sheet-note-help"
-                    className="min-h-control border-lv-field-border bg-lv-card text-lv-text rounded-tile sm:text-body w-full border-2 px-3 text-base"
+                    className="min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text rounded-app-md sm:text-app-body w-full border px-3 text-base"
                   />
                   <p
                     id="publish-sheet-note-help"
-                    className="text-lv-text-2 text-small m-0"
+                    className="text-lv-text-2 text-app-small m-0"
                   >
                     Kept with your earlier versions, in Settings.
                   </p>
@@ -2595,10 +2675,23 @@ function SectionHelp({ type, name }: { type: string; name: string }) {
       rel="noopener"
       data-section-help={type}
       aria-label={`Help with this section: ${name}, on levuche.com (opens in a new tab)`}
-      className="text-lv-link text-small inline-flex items-center gap-1.5 self-start font-semibold underline-offset-4 hover:underline"
+      className="text-lv-link text-app-small inline-flex items-center gap-1.5 self-start font-semibold underline-offset-4 hover:underline"
     >
       <HelpIcon aria-hidden />
       Help with this section
     </a>
+  );
+}
+
+/** Whether the editor is wide enough (1024 px) to show the preview beside the sections. */
+function useWideEditor() {
+  return useSyncExternalStore(
+    (change) => {
+      const media = window.matchMedia('(min-width: 64rem)');
+      media.addEventListener('change', change);
+      return () => media.removeEventListener('change', change);
+    },
+    () => window.matchMedia('(min-width: 64rem)').matches,
+    () => false
   );
 }

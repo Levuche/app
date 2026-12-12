@@ -14,6 +14,7 @@ import {
 } from '../sites/src/stats';
 import { expectNoA11yViolations } from './a11y';
 import { APP, livePage, MOCK, newCreator, signInAs } from './live-page';
+import { pagePlace } from './shell';
 
 // The Stats tab and Home's summary (#461), read from the stand-in
 // Analytics Engine SQL API in e2e/mock-buildbase.mjs (CF_API_BASE in
@@ -360,7 +361,7 @@ test('everyone on the team sees stats; anyone else gets not found', async ({
   ).toBe(true);
   await signInAs(page, viewer);
   await page.goto(`${APP}/sites/${id}`);
-  await page.getByRole('link', { name: 'Stats' }).first().click();
+  await (await pagePlace(page, 'Stats')).click();
   await expect(page).toHaveURL(/\/stats$/);
   await expect(top(page, 'views').locator('[data-value]')).toHaveText('1');
   await expect(page.locator('[data-stats-csv]')).toBeVisible();

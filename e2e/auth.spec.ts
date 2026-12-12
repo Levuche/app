@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { accountButton, openMore } from './shell';
 
 // Sign-in against the stand-in Buildbase server (e2e/mock-buildbase.mjs),
 // which only runs with a local build: skipped on a deployed preview.
@@ -44,9 +45,13 @@ test('a session shows the app and account menu', async ({ page, context }) => {
     page.getByRole('heading', { name: 'Make a page' })
   ).toBeVisible();
 
-  await page.getByRole('button', { name: 'Sam Rivera' }).click();
-  await expect(page.getByText('sam@example.com')).toBeVisible();
-  // The AI agents screen, with agents on in the e2e build.
+  await (await accountButton(page)).click();
+  // Each menu (side and More) has the address; only the open one shows.
+  await expect(
+    page.getByText('sam@example.com').filter({ visible: true })
+  ).toBeVisible();
+  // The AI agents screen, with agents on in the e2e build: a place in the
+  // menu beside the account (app#839).
   await expect(page.getByRole('link', { name: 'AI agents' })).toHaveAttribute(
     'href',
     '/agents'
@@ -64,7 +69,7 @@ test('the AI agents screen keeps what agents may do without asking', async ({
 }) => {
   await context.addCookies([signedIn]);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Sam Rivera' }).click();
+  await openMore(page);
   await page.getByRole('link', { name: 'AI agents' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'AI agents' })
@@ -118,7 +123,7 @@ test('an ended session shows the sign-in screen', async ({ page, context }) => {
 test('signing out ends the session', async ({ page, context }) => {
   await context.addCookies([signedIn]);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Sam Rivera' }).click();
+  await (await accountButton(page)).click();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(
     page.getByRole('heading', { name: 'Sign in to Levuche' })
@@ -137,7 +142,7 @@ test('signing out ends the session on levuche.com too', async ({
   const theirs = { ...signedIn, value: session };
   await context.addCookies([theirs]);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Sam Rivera' }).click();
+  await (await accountButton(page)).click();
   const signedOut = page.waitForResponse('**/api/auth/signout');
   await page.getByRole('button', { name: 'Sign out' }).click();
   // allHeaders: headers() leaves out Set-Cookie.

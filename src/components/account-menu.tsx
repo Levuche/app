@@ -4,13 +4,12 @@ import { openCookieBanner, useSaaSAuth } from '@buildbase/sdk/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId } from 'react';
-import { UserIcon } from '@/components/app-icons';
-import { useHelpPanel } from '@/components/help-panel';
-import { agentsOn } from '@/lib/buildbase-config';
+import { initials } from '@/components/site-switcher';
 import { useConsentCategories } from '@/hooks/use-consent-categories';
 import { buttonClasses } from '@/lib/button';
 import { crispWebsiteId, endChat, openChat } from '@/lib/crisp';
 import { STATUS_URL } from '@/lib/site';
+import { cn } from '@levuche/kit';
 
 const item = buttonClasses('quiet', 'w-full justify-start');
 
@@ -18,44 +17,67 @@ const item = buttonClasses('quiet', 'w-full justify-start');
 const chatId = crispWebsiteId(process.env.NEXT_PUBLIC_CRISP_WEBSITE_ID);
 
 /**
- * Who is signed in, Buildbase's own account and security screens, the AI
- * agents screen (/agents), the help
- * guides (in the help panel, or /help in a new tab), live chat with us
- * (Crisp, when it is set up), the service status page (STATUS_URL, in a new
- * tab), and signing out (of the app and levuche.com together). A native popover: it closes on
- * Escape or a tap outside, with no script of its own.
+ * Who is signed in, at the foot of the side menu (app#839), or under More
+ * on a phone: Buildbase's own account and security screens, making another
+ * page, live chat with us (Crisp, when it is set up), the service status
+ * page (STATUS_URL, in a new tab), and signing out (of the app and
+ * levuche.com together). AI agents and Help are places in the menu itself.
+ * A native popover: it closes on Escape or a tap outside, with no script of
+ * its own. `placement` puts it beside the side menu's foot ("side") or
+ * above the phone's tab bar ("sheet").
  */
-export function AccountMenu({ name, email }: { name: string; email: string }) {
+export function AccountMenu({
+  name,
+  email,
+  placement,
+}: {
+  name: string;
+  email: string;
+  placement: 'side' | 'sheet';
+}) {
   const { openWorkspaceSettings, signOut, user } = useSaaSAuth();
   const router = useRouter();
   const id = useId();
-  const help = useHelpPanel();
   // Only while a tag attached in the console needs consent.
   const hasCookieChoices = useConsentCategories().length > 0;
   // Every item closes the menu as it acts.
   const closes = { popoverTarget: id, popoverTargetAction: 'hide' } as const;
+  const shown = name || email;
 
   return (
     <>
       <button
         type="button"
         popoverTarget={id}
-        className={buttonClasses('outline', 'max-w-[60vw] max-sm:px-3')}
+        data-account-menu
+        className="font-app text-app-label text-lv-text-2 hover:bg-lv-surface-2 hover:text-lv-text focus-visible:outline-lv-focus h-app-control rounded-app-sm flex w-full min-w-0 items-center gap-2.5 px-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
       >
-        {/* On a phone the bar has no room for a name beside the page
-            switcher (#516): a person mark, with the name for screen readers. */}
-        <UserIcon className="sm:hidden" />
-        <span className="truncate max-sm:sr-only" data-clarity-mask="true">
-          {name || email}
+        <span
+          aria-hidden
+          className="bg-lv-brand-soft text-lv-on-brand-soft text-app-small flex size-6 shrink-0 items-center justify-center rounded-full font-semibold"
+        >
+          {initials(shown)}
+        </span>
+        <span
+          className="min-w-0 truncate"
+          data-rail-hide
+          data-clarity-mask="true"
+        >
+          {shown}
         </span>
       </button>
       <div
         id={id}
         popover="auto"
-        className="bg-lv-card text-lv-text border-lv-border right-gutter rounded-card inset-auto top-14 m-0 w-64 max-w-[calc(100vw-2rem)] border p-2 shadow-lg"
+        className={cn(
+          'bg-lv-surface text-lv-text border-lv-line rounded-app-lg shadow-app-lg m-0 w-64 max-w-[calc(100vw-1rem)] border p-2',
+          placement === 'side'
+            ? 'inset-auto bottom-2 left-2'
+            : 'inset-x-2 top-auto bottom-[calc(var(--shell-tabbar-h)+0.5rem)] w-auto'
+        )}
       >
         <p
-          className="text-lv-text-2 text-small m-0 truncate px-3 pt-1 pb-2"
+          className="text-lv-text-2 text-app-small m-0 truncate px-3 pt-1 pb-2"
           data-clarity-mask="true"
         >
           {email}
@@ -76,47 +98,12 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
         >
           Security and devices
         </button>
-        {agentsOn && (
-          <Link
-            href="/agents"
-            className={item}
-            onClick={() => document.getElementById(id)?.hidePopover()}
-          >
-            AI agents
-          </Link>
-        )}
         <Link
           href="/new"
           className={item}
           onClick={() => document.getElementById(id)?.hidePopover()}
         >
           Make another page
-        </Link>
-        <Link
-          href="/help"
-          aria-haspopup={help ? 'dialog' : undefined}
-          className={item}
-          onClick={(event) => {
-            document.getElementById(id)?.hidePopover();
-            // The guides open in the help panel, over this screen; a new
-            // tab still gets the Help page.
-            if (
-              !help ||
-              event.button !== 0 ||
-              event.metaKey ||
-              event.ctrlKey ||
-              event.shiftKey ||
-              event.altKey
-            )
-              return;
-            event.preventDefault();
-            help.openHelp(
-              undefined,
-              document.querySelector<HTMLElement>(`[popovertarget="${id}"]`)
-            );
-          }}
-        >
-          Help
         </Link>
         {chatId && (
           <button

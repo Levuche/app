@@ -65,7 +65,7 @@ type Done = ApplyExampleResult | null;
 
 /**
  * "Ideas for your page" on the overview (#172): three of levuche.com's
- * example pages, drawn small. Each opens a sheet with a bigger look, a link
+ * example pages, as small cards of their name and line. Each opens a sheet with a bigger look, a link
  * to every example, and "Use this example", which asks how (#581): replace
  * the page with it, take its look only, or add its sections. Whatever they
  * pick comes as levuche.com draws it, sample words and pictures included,
@@ -101,41 +101,40 @@ export function ExampleIdeas({
     <section
       aria-labelledby="example-ideas"
       data-example-ideas
-      className="bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3 border-2"
+      className="font-app bg-lv-surface border-lv-line rounded-app-lg flex flex-col gap-3 border p-4"
     >
-      <h2 id="example-ideas" className="text-lead m-0 font-semibold">
-        Ideas for your page
-      </h2>
-      <p className="text-lv-text-2 m-0">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <h2 id="example-ideas" className="text-app-heading m-0 flex-1">
+          Ideas for your page
+        </h2>
+        <a
+          href={`${examplesOrigin}/examples`}
+          className={buttonClasses('quiet', '-me-2')}
+        >
+          See all examples
+        </a>
+      </div>
+      <p className="text-lv-text-2 text-app-small m-0">
         Pages other creators could make. Look at one, then make your page like
         it, take its look, or add its sections.
       </p>
-      <ul className="m-0 flex list-none flex-wrap gap-4 p-0">
+      <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-3">
         {ideas.map((example) => (
-          <li
-            key={`${example.category}/${example.slug}`}
-            className="group relative flex flex-col items-center gap-2"
-          >
-            <ExampleThumb example={example} width={120} height={200} />
-            {/* The drawn page has buttons of its own, so it sits beside the
-                button, and the button covers the whole card. */}
+          <li key={`${example.category}/${example.slug}`} className="flex">
             <button
               type="button"
               aria-haspopup="dialog"
-              className="text-lv-text group-hover:text-lv-link text-small cursor-pointer border-0 bg-transparent p-0 font-[inherit] font-semibold after:absolute after:inset-0"
+              className="border-lv-line text-lv-text rounded-app-md hover:border-lv-line-strong focus-visible:outline-lv-focus flex w-full cursor-pointer flex-col items-start gap-0.5 border bg-transparent px-3 py-2.5 text-left font-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2"
               onClick={() => show(example)}
             >
-              {example.name}
+              <span className="font-medium">{example.name}</span>
+              <span className="text-lv-text-2 text-app-small">
+                {example.tagline}
+              </span>
             </button>
           </li>
         ))}
       </ul>
-      <a
-        href={`${examplesOrigin}/examples`}
-        className="text-lv-link self-start font-semibold underline-offset-4 hover:underline"
-      >
-        See all examples
-      </a>
 
       <Sheet
         ref={sheet}
@@ -152,7 +151,7 @@ export function ExampleIdeas({
             <div className="flex justify-center">
               <ExampleThumb example={open} width={220} height={380} />
             </div>
-            <p className="text-lv-text-2 text-small m-0">
+            <p className="text-lv-text-2 text-app-small m-0">
               {open.blocks.map((block) => blockName(block.type)).join(', ')}.
             </p>
             {done && 'how' in done ? (
@@ -199,7 +198,7 @@ export function ExampleIdeas({
                   {WAYS.map((one) => (
                     <label
                       key={one.how}
-                      className="border-lv-border has-checked:border-lv-primary has-checked:bg-lv-surface-2 rounded-card flex cursor-pointer items-start gap-3 border-2 p-3"
+                      className="border-lv-line has-checked:border-lv-primary has-checked:bg-lv-brand-soft rounded-app-md flex cursor-pointer items-start gap-3 border p-3"
                     >
                       <input
                         type="radio"
@@ -211,14 +210,14 @@ export function ExampleIdeas({
                       />
                       <span className="flex flex-col gap-0.5">
                         <span className="font-semibold">{one.label}</span>
-                        <span className="text-lv-text-2 text-small">
+                        <span className="text-lv-text-2 text-app-small">
                           {one.detail(sections, open.blocks.length)}
                         </span>
                       </span>
                     </label>
                   ))}
                 </fieldset>
-                <p className="text-lv-text-2 text-small m-0">
+                <p className="text-lv-text-2 text-app-small m-0">
                   {how === 'look'
                     ? 'Nothing goes live until you publish.'
                     : 'Its words, links and pictures are made up, to show the page. Change them to your own before you publish: nothing goes live until you do.'}

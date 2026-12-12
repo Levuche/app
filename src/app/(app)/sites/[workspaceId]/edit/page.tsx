@@ -3,7 +3,6 @@ import type { Metadata } from 'next';
 import { isSafeHref, type PageLayouts } from '@levuche/ui';
 import { notFound } from 'next/navigation';
 import { GuideLink } from '@/components/guide-link';
-import { SiteTabs } from '@/components/site-tabs';
 import { PrivacyReminder } from '@/components/privacy-reminder';
 import { detailsKind, withSavedLayouts } from '@/lib/blocks';
 import { currentSessionId } from '@/lib/buildbase';
@@ -134,7 +133,6 @@ export default async function EditPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <SiteTabs workspaceId={workspaceId} current="page" />
       <main className="px-gutter py-page mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-6">
         <FreshEditor rendered={crypto.randomUUID()}>
           <PageEditor
@@ -156,7 +154,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             packs={packsShown(packs, offers)}
             addedByAgents={[...addedByAgents(agentChanges)]}
             agentAsks={agentAsks}
-            heading={<h1 className="text-title m-0">Edit your page</h1>}
+            heading="Edit your page"
             help={<GuideLink guide="editing" />}
             notice={<PrivacyReminder why={remind} workspaceId={workspaceId} />}
             setup={

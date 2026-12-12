@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { GuideLink } from '@/components/guide-link';
-import { SiteTabs } from '@/components/site-tabs';
+import { ScreenHeader } from '@/components/app-ui/screen-header';
 import { siteStore } from '@/lib/db';
 import { isRange, type Range } from '@/lib/page-stats';
 import { siteStats } from '@/lib/page-stats-env';
@@ -37,12 +37,8 @@ export default async function StatsPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <SiteTabs workspaceId={workspaceId} current="stats" />
-      <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <h1 className="text-title m-0">Stats</h1>
-          <GuideLink guide="stats" />
-        </div>
+      <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
+        <ScreenHeader title="Stats" actions={<GuideLink guide="stats" />} />
         <StatsView
           workspaceId={workspaceId}
           handle={site.handle}

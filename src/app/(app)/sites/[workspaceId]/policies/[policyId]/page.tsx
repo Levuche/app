@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { GuideLink } from '@/components/guide-link';
-import { SiteTabs } from '@/components/site-tabs';
 import { buttonClasses } from '@/lib/button';
 import { siteAddress } from '@/lib/handle';
 import { policyDay } from '@/lib/policies';
@@ -96,8 +95,7 @@ export default async function PolicyPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <SiteTabs workspaceId={workspaceId} current="settings" />
-      <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
+      <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
         <Link
           href={`/sites/${workspaceId}/settings?open=policies#policies`}
           className={`${link} self-start`}
@@ -106,7 +104,9 @@ export default async function PolicyPage({ params, searchParams }: Props) {
         </Link>
         <div className="flex max-w-3xl flex-col gap-2">
           <div className="flex flex-wrap items-end justify-between gap-2">
-            <h1 className="text-title m-0 break-words">{title}</h1>
+            <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold break-words">
+              {title}
+            </h1>
             <GuideLink guide="policies" />
           </div>
           <p className="text-lv-text-2 m-0">
@@ -122,7 +122,7 @@ export default async function PolicyPage({ params, searchParams }: Props) {
         {editable ? null : (
           <ReadOnlyNotice ownerName={ownerName} thing="this policy" />
         )}
-        <p className="bg-lv-surface-2 rounded-tile m-0 max-w-3xl p-4">
+        <p className="bg-lv-surface-2 rounded-app-md m-0 max-w-3xl p-4">
           This is a starting point, not legal advice. You’re responsible for
           what your policy says, so check it fits what you do and where you and
           your visitors are.
@@ -154,7 +154,7 @@ export default async function PolicyPage({ params, searchParams }: Props) {
               ) : null}
               <div
                 data-policy-text
-                className="border-lv-border bg-lv-card rounded-tile border-2 p-4 font-mono leading-relaxed break-words whitespace-pre-wrap"
+                className="border-lv-line bg-lv-surface rounded-app-md border p-4 font-mono leading-relaxed break-words whitespace-pre-wrap"
               >
                 {version.body || 'No text.'}
               </div>
@@ -207,7 +207,7 @@ export default async function PolicyPage({ params, searchParams }: Props) {
               </h2>
               <div
                 data-policy-text
-                className="border-lv-border bg-lv-card rounded-tile border-2 p-4 font-mono leading-relaxed break-words whitespace-pre-wrap"
+                className="border-lv-line bg-lv-surface rounded-app-md border p-4 font-mono leading-relaxed break-words whitespace-pre-wrap"
               >
                 {policy.draft.body || 'No text.'}
               </div>
@@ -236,7 +236,7 @@ export default async function PolicyPage({ params, searchParams }: Props) {
                 {policy.history.map((one) => (
                   <li
                     key={one.id}
-                    className="border-lv-border flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b-2 pb-2 last:border-b-0"
+                    className="border-lv-line flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b pb-2 last:border-b-0"
                   >
                     <span className="flex min-w-0 flex-col">
                       <span className="font-semibold">
@@ -245,13 +245,15 @@ export default async function PolicyPage({ params, searchParams }: Props) {
                           ? ' · On your live page'
                           : ''}
                       </span>
-                      <span className="text-lv-text-2 text-small break-words">
+                      <span className="text-lv-text-2 text-app-small break-words">
                         {policyDay(one.publishedAt)}, by {who(one.publishedBy)}
                         {one.note ? `: ${one.note}` : ''}
                       </span>
                     </span>
                     {one.number === shown ? (
-                      <span className="text-lv-text-2 text-small">Showing</span>
+                      <span className="text-lv-text-2 text-app-small">
+                        Showing
+                      </span>
                     ) : (
                       <Link
                         href={`${here}?version=${one.number}`}

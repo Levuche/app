@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { BulletListIcon, NumberedListIcon } from '@/components/app-icons';
 import { buttonClasses } from '@/lib/button';
+import { dialogClasses, dialogTitle } from '@/components/sheet';
 import {
   MAX_POLICY_DESCRIPTION,
   MAX_POLICY_NOTE,
@@ -29,7 +30,7 @@ import {
 import { savePolicy } from '../policy-actions';
 
 const control =
-  'min-h-control border-lv-field-border bg-lv-card text-lv-text aria-invalid:border-lv-danger w-full rounded-tile border-2 px-3 text-base focus-visible:border-lv-primary sm:text-body';
+  'min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text aria-invalid:border-lv-danger w-full rounded-app-md border px-3 text-base focus-visible:border-lv-primary sm:text-app-body';
 
 /** How long typing has to stop for before the draft saves. */
 const SAVE_AFTER_MS = 1200;
@@ -147,7 +148,7 @@ export function PolicyEditor({
       <p
         id={`${id}-${name}-error`}
         data-policy-error={name}
-        className="text-lv-danger text-small m-0 font-semibold"
+        className="text-lv-danger text-app-small m-0 font-semibold"
       >
         {error(name)}
       </p>
@@ -201,7 +202,7 @@ export function PolicyEditor({
         />
         <p
           id={`${id}-description-help`}
-          className="text-lv-text-2 text-small m-0"
+          className="text-lv-text-2 text-app-small m-0"
         >
           A line under the title, saying what the policy is about.
         </p>
@@ -230,7 +231,7 @@ export function PolicyEditor({
             className={`${control} min-w-40 flex-1`}
           />
         </div>
-        <p id={`${id}-slug-help`} className="text-lv-text-2 text-small m-0">
+        <p id={`${id}-slug-help`} className="text-lv-text-2 text-app-small m-0">
           After {address}/. Small letters, numbers and dashes.
         </p>
         {problem('slug')}
@@ -282,7 +283,7 @@ export function PolicyEditor({
           aria-describedby={described('body', `${id}-body-help`)}
           className={`${control} py-2 font-mono leading-relaxed`}
         />
-        <p id={`${id}-body-help`} className="text-lv-text-2 text-small m-0">
+        <p id={`${id}-body-help`} className="text-lv-text-2 text-app-small m-0">
           Start a line with ## for a heading and - for a list. Put words between
           ** for bold and * for italic.
         </p>
@@ -325,10 +326,13 @@ export function PolicyEditor({
       <dialog
         ref={publish}
         aria-labelledby={`${id}-publish-title`}
-        className="bg-lv-card text-lv-text rounded-card border-lv-border m-auto w-[min(32rem,calc(100%-2rem))] border-2 p-6 backdrop:bg-black/40"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+        className={dialogClasses()}
       >
-        <div className="flex flex-col gap-4">
-          <h2 id={`${id}-publish-title`} className="text-heading m-0">
+        <div className="flex flex-col gap-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          <h2 id={`${id}-publish-title`} className={dialogTitle}>
             Publish version {next}?
           </h2>
           <p className="m-0">
@@ -351,7 +355,10 @@ export function PolicyEditor({
               className={control}
             />
           </div>
-          <div className="flex flex-wrap gap-3">
+          {/* The main button stays first, so Enter in the note still
+              does it; the row reverses so it shows last, on the right,
+              like every dialog's (app#841). */}
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row-reverse [&>*]:max-sm:w-full">
             {live ? (
               <>
                 <button
@@ -390,7 +397,7 @@ export function PolicyEditor({
             <button
               type="button"
               onClick={() => publish.current?.close()}
-              className={buttonClasses('quiet')}
+              className={buttonClasses('secondary')}
             >
               Cancel
             </button>
