@@ -44,7 +44,7 @@ export default async function AgentsPage() {
   return (
     <main className="font-app mx-auto flex w-full max-w-180 flex-1 flex-col gap-6 p-4 md:p-6">
       <ScreenHeader title="AI agents">
-        <div className="flex basis-full flex-col gap-2">
+        <div className="flex basis-full flex-col gap-2 md:basis-auto">
           <p className="text-lv-text-2 m-0">
             An agent you connect, like Claude or ChatGPT, can build your page’s
             draft whenever you ask. Choose here what it may do beyond the draft

@@ -220,7 +220,7 @@ export default async function SitePage({ params, searchParams }: Props) {
     <>
       <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-4 p-4 md:p-6">
         <ScreenHeader title={site.name} actions={<GuideLink guide="sites" />}>
-          <div className="flex min-w-0 basis-full flex-col gap-2">
+          <div className="flex min-w-0 basis-full flex-col gap-2 md:basis-auto">
             <p className="m-0 flex flex-wrap items-center gap-2">
               <span
                 data-status={site.status}
@@ -366,8 +366,8 @@ export default async function SitePage({ params, searchParams }: Props) {
                 Your link
               </h2>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <p className="m-0 font-medium break-all">
+                <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
+                  <p data-site-address className="m-0 font-medium break-all">
                     {live ? (
                       <a
                         href={ownVisitHref(address)}

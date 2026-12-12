@@ -68,7 +68,7 @@ export default async function NewSite({ searchParams }: Props) {
         </p>
       </div>
       {/* The form in a card, the examples in a card beside it (#913). */}
-      <div className="bg-lv-surface border-lv-line rounded-app-lg flex min-w-0 flex-col gap-6 border p-4 md:p-5">
+      <div className="sm:bg-lv-surface sm:border-lv-line sm:rounded-app-lg flex min-w-0 flex-col gap-6 sm:border sm:p-5">
         {example && <ExampleChoice example={example} />}
         {source && <InspiredChoice source={source} />}
         {showcase && typeof copied === 'string' && (
@@ -85,7 +85,7 @@ export default async function NewSite({ searchParams }: Props) {
         />
       </div>
       {example || source || showcase ? null : (
-        <div className="bg-lv-surface border-lv-line rounded-app-lg min-w-0 border p-4 md:p-5">
+        <div className="sm:bg-lv-surface sm:border-lv-line sm:rounded-app-lg min-w-0 sm:border sm:p-5">
           <ExamplePicker handle={isHandle(wanted) ? wanted : undefined} />
         </div>
       )}
