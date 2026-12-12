@@ -402,6 +402,41 @@ test('a section’s space above and below reaches get_section_schema and add_sec
   );
 });
 
+test('when a section appears and how its items appear reach get_section_schema and update_section (#766)', async () => {
+  const { settings } = await call<{
+    settings: { properties: Record<string, { enum?: string[] }> };
+  }>(getSectionSchema, { type: 'link-list' });
+  assert.ok(settings.properties.motion?.enum?.includes('still'));
+  assert.deepEqual(settings.properties.itemEntrance?.enum, [
+    'together',
+    'one-by-one',
+  ]);
+
+  const added = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'section-heading',
+    settings: { title: 'Still' },
+  });
+  // Left unset, the section appears as before.
+  assert.equal('motion' in added.section.settings, false);
+  const changed = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+    settings: { motion: 'still', itemEntrance: 'one-by-one' },
+  });
+  assert.equal(changed.section.settings.motion, 'still');
+  assert.equal(changed.section.settings.itemEntrance, 'one-by-one');
+  await fails(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: added.section.section_id,
+      settings: { itemEntrance: 'all-at-once' },
+    },
+    'invalid_settings'
+  );
+});
+
 test('the schema gives each setting its most characters, and a longer one is refused (#261)', async () => {
   type Property = {
     maxLength?: number;
