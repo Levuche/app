@@ -365,6 +365,8 @@ export function readDesign(raw: unknown): PageDesign {
   Object.assign(design, cleanSizing(raw as SiteSizing));
   const entrance = oneOf(SITE_ENTRANCES, raw.entrance);
   if (entrance && entrance !== 'none') design.entrance = entrance;
+  // The page's other motion choices (ui#317), each left out at its default.
+  Object.assign(design, readMotionChoices(raw));
   if (raw.rows === 'even') design.rows = 'even';
   for (const key of [
     'font',
@@ -505,6 +507,8 @@ export function withLook(design: PageDesign, look: SiteLookName): PageDesign {
   // a colour for words set apart go: the look brings its own fonts and
   // colours, which they were picked to sit with.
   if (design.entrance) next.entrance = design.entrance;
+  // Nor are the page's other motion choices, such as when sections appear.
+  Object.assign(next, readMotionChoices(design));
   // Nor are even rows: they go with how the page is arranged.
   if (design.rows) next.rows = design.rows;
   return design.background
@@ -1419,6 +1423,64 @@ export function withRows(design: PageDesign, rows: GridRows): PageDesign {
   const next: PageDesign = { ...design };
   if (rows === 'even') next.rows = 'even';
   else delete next.rows;
+  return next;
+}
+
+/**
+ * The page's motion choices the Design tab and set_design offer as ui gives
+ * them in PAGE_MOTION_SETTINGS, with its labels, help and default (ui#317):
+ * when sections appear. A page saves one only once it's off its default, so
+ * a page that never picked one draws exactly as before. Each one is kept
+ * when a new look is picked, since none is part of a look.
+ */
+export const MOTION_CHOICE_NAMES = ['entranceWhen'] as const;
+export type MotionChoiceName = (typeof MOTION_CHOICE_NAMES)[number];
+type MotionChoiceValue<N extends MotionChoiceName> = NonNullable<SiteTheme[N]>;
+
+export const DESIGN_MOTION_CHOICES = MOTION_CHOICE_NAMES.map((name) => {
+  const setting = motionSetting(name);
+  return {
+    name,
+    label: setting.label,
+    help: setting.help,
+    default: setting.default as MotionChoiceValue<typeof name>,
+    options: setting.options.map((id) => ({
+      id: id as MotionChoiceValue<typeof name>,
+      label: (setting.optionLabels as Record<string, string>)[id],
+    })),
+  };
+});
+
+const motionChoice = (name: MotionChoiceName) =>
+  DESIGN_MOTION_CHOICES.find((choice) => choice.name === name)!;
+
+/** The motion choices saved in `raw` that ui knows, off their default. */
+function readMotionChoices(raw: Record<string, unknown>): Partial<SiteTheme> {
+  const kept: Record<string, string> = {};
+  for (const choice of DESIGN_MOTION_CHOICES) {
+    const value = choice.options.find((one) => one.id === raw[choice.name]);
+    if (value && value.id !== choice.default) kept[choice.name] = value.id;
+  }
+  return kept as Partial<SiteTheme>;
+}
+
+/** One of the page's motion choices: the design's own, else its default. */
+export function designMotionChoice<N extends MotionChoiceName>(
+  design: PageDesign,
+  name: N
+): MotionChoiceValue<N> {
+  return (design[name] ?? motionChoice(name).default) as MotionChoiceValue<N>;
+}
+
+/** The design with one motion choice changed; its default leaves it out. */
+export function withMotionChoice<N extends MotionChoiceName>(
+  design: PageDesign,
+  name: N,
+  value: MotionChoiceValue<N>
+): PageDesign {
+  const next: PageDesign = { ...design };
+  if (value === motionChoice(name).default) delete next[name];
+  else (next as Record<string, unknown>)[name] = value;
   return next;
 }
 
