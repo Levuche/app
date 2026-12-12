@@ -1080,3 +1080,32 @@ test('settingsProblems refuses any sell an agent sends to either selling section
     assert.equal(await homeNow(), before);
   });
 });
+
+test('update_section and add_section say when a section’s button words won’t read (#753)', async () => {
+  type Answer = {
+    section: Section;
+    style_warnings?: { setting: string; message: string }[];
+  };
+  const added = await call<Answer>(addSection, {
+    site_id: MINE,
+    type: 'text-block',
+    settings: { buttonStyle: { fill: '#ffffff', ink: '#eeeeee' } },
+  });
+  assert.equal(added.style_warnings?.[0].setting, 'buttonStyle');
+  assert.match(added.style_warnings?.[0].message ?? '', /4\.5:1/);
+  // Saved all the same: a warning never stops a change.
+  assert.deepEqual(added.section.settings.buttonStyle, {
+    fill: '#ffffff',
+    ink: '#eeeeee',
+  });
+  const fixed = await call<Answer>(updateSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+    settings: { buttonStyle: { fill: '#111111', ink: '#ffffff' } },
+  });
+  assert.equal('style_warnings' in fixed, false);
+  await call(removeSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+  });
+});

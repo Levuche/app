@@ -1594,9 +1594,16 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   led by "Check:" or "To fix:" for the last two, inside the field's
   `[data-setting]` row. The editor's rules are `sectionSettingNote(path,
 { frame })` in `src/lib/setting-notes.ts`: today, `space` on a page with
-  the profile beside the rest (tiles keep the page's space). Checks that
-  speak beside a setting, such as the text and button style contrast
-  checks, add their rule there rather than a control of their own.
+  the profile beside the rest (tiles keep the page's space). Style
+  contrast checks (#753) are one list, `STYLE_CHECKS` in
+  `src/lib/style-checks.ts`: each names the group (`buttonStyle`, …) and
+  reads it on the page's colours (`SCHEME_COLORS` under the design's own,
+  light and dark for an `auto` page). `styleWarnings(props, design)` finds
+  them at the top of a section and in its list items, by path; the page
+  editor passes them to `sectionSettingNote` as `warnings` (tone
+  `warning`), and `add_section` and `update_section` answer them as
+  `style_warnings`. They never stop a save or a publish. A new check (text
+  styles, card style, rows, prices) is one more `STYLE_CHECKS` entry.
 
 ### Pasting a link (#12)
 
