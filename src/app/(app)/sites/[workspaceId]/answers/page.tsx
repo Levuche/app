@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { TablePagination } from '@/components/data-table';
 import { GuideLink } from '@/components/guide-link';
+import { ScreenHeader } from '@/components/app-ui/screen-header';
 import {
   answerQuery,
   isFiltered,
@@ -55,9 +56,7 @@ export default async function AnswersPage({ params, searchParams }: Props) {
     return (
       <>
         <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-2 p-4 md:p-6">
-          <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold">
-            Answers
-          </h1>
+          <ScreenHeader title="Answers" />
           <p className="text-lv-text-2 m-0 max-w-2xl">
             Only the owner and admins can see what visitors send through this
             page’s forms.
@@ -102,12 +101,10 @@ export default async function AnswersPage({ params, searchParams }: Props) {
       <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex max-w-2xl flex-col gap-2">
-            <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
-              <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold">
-                Answers
-              </h1>
-              <GuideLink guide="answers" />
-            </div>
+            <ScreenHeader
+              title="Answers"
+              actions={<GuideLink guide="answers" />}
+            />
             <p className="text-lv-text-2 m-0">
               What visitors send through a Form, Contact form or Newsletter
               sign-up on your page. Add one on the Page tab.

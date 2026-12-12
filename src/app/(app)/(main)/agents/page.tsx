@@ -1,3 +1,4 @@
+import { ScreenHeader } from '@/components/app-ui/screen-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -42,17 +43,16 @@ export default async function AgentsPage() {
 
   return (
     <main className="font-app max-w-form mx-auto flex w-full flex-1 flex-col gap-8 p-4 md:p-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
-          AI agents
-        </h1>
-        <p className="text-lv-text-2 m-0">
-          An agent you connect, like Claude or ChatGPT, can build your page’s
-          draft whenever you ask. Choose here what it may do beyond the draft
-          without asking you first.
-        </p>
-        <ConnectedAgentsButton />
-      </div>
+      <ScreenHeader title="AI agents">
+        <div className="flex basis-full flex-col gap-2">
+          <p className="text-lv-text-2 m-0">
+            An agent you connect, like Claude or ChatGPT, can build your page’s
+            draft whenever you ask. Choose here what it may do beyond the draft
+            without asking you first.
+          </p>
+          <ConnectedAgentsButton />
+        </div>
+      </ScreenHeader>
 
       <WaitingRequests
         id="agents-waiting"

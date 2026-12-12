@@ -1,3 +1,4 @@
+import { ScreenHeader } from '@/components/app-ui/screen-header';
 import Link from 'next/link';
 import { LocalTime } from '@/components/local-time';
 import { redirect } from 'next/navigation';
@@ -78,12 +79,7 @@ export default async function Home({
 
   return (
     <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-5 p-4 md:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
-          Your pages
-        </h1>
-        <GuideLink guide="sites" />
-      </div>
+      <ScreenHeader title="Your pages" actions={<GuideLink guide="sites" />} />
       <InvitationsWaiting />
       <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
         {sites.map((site) => {
