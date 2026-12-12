@@ -8,6 +8,7 @@ import { TrackOutcome } from '@/components/track-outcome';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
 import { ScreenHeader } from '@/components/app-ui/screen-header';
+import { StatusChip } from '@/components/app-ui/status';
 import { PressOnce } from '@/components/press-once';
 import { PrivacyReminder } from '@/components/privacy-reminder';
 import {
@@ -180,10 +181,15 @@ export default async function PublishPage({ params, searchParams }: Props) {
   const address = siteAddress(site.handle);
   const fixList = fixes.map((fix) => (
     <li key={fix.blockId ?? fix.label} data-needs-fix>
-      <span className="font-semibold">{fix.label}:</span>{' '}
-      {fix.problems.join(' ')}{' '}
+      <StatusChip tone="fix">Needs a fix</StatusChip>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-medium">{fix.label}</span>
+        <span className="text-lv-text-2 text-app-small">
+          {fix.problems.join(' ')}
+        </span>
+      </span>
       <Link
-        className={link}
+        className={buttonClasses('outline', 'h-8 px-3')}
         href={`/sites/${workspaceId}/edit${fix.blockId ? `?block=${fix.blockId}` : fix.label === DESIGN_FIX ? '?tab=design' : ''}`}
       >
         Fix{' '}
@@ -272,7 +278,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
   return (
     <>
       <TrackOutcome workspaceId={workspaceId} done={doneNow} />
-      <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
+      <main className="font-app mx-auto flex w-full max-w-180 flex-1 flex-col gap-4 p-4 md:p-6">
         <ScreenHeader
           title="Publish"
           actions={<GuideLink guide="publishing" />}
@@ -322,7 +328,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
           <section
             aria-labelledby="agent-changes"
             data-agent-changes
-            className="border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
+            className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
           >
             <h2
               id="agent-changes"
@@ -342,7 +348,10 @@ export default async function PublishPage({ params, searchParams }: Props) {
           </section>
         ) : null}
 
-        <section aria-labelledby="publish-now" className="flex flex-col gap-4">
+        <section
+          aria-labelledby="publish-now"
+          className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-4 border"
+        >
           <h2 id="publish-now" className="text-app-heading m-0 font-semibold">
             {fixes.length || held ? 'Needs a fix' : 'Your draft'}
           </h2>
@@ -360,7 +369,9 @@ export default async function PublishPage({ params, searchParams }: Props) {
           ) : check.state === 'cant-check' ? (
             <>
               {fixes.length ? (
-                <ul className="m-0 flex flex-col gap-3 pl-5">{fixList}</ul>
+                <ul className="[&>li+li]:border-lv-line m-0 flex list-none flex-col p-0 [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:gap-x-3 [&>li]:gap-y-2 [&>li]:py-3 [&>li+li]:border-t">
+                  {fixList}
+                </ul>
               ) : null}
               <SellingCantCheck retry={`/sites/${workspaceId}/publish`} />
             </>
@@ -370,7 +381,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
                 Fix these, then come back to publish. Nothing changes for
                 visitors until you do.
               </p>
-              <ul className="m-0 flex flex-col gap-3 pl-5">
+              <ul className="[&>li+li]:border-lv-line m-0 flex list-none flex-col p-0 [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:gap-x-3 [&>li]:gap-y-2 [&>li]:py-3 [&>li+li]:border-t">
                 {fixList}
                 <SellingLines
                   check={check}
