@@ -135,6 +135,8 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
     ['settings-name', `/sites/${id}/settings?open=name`],
     ['settings-links', `/sites/${id}/settings?open=links`],
     ['domain', `/sites/${id}/domain`],
+    ['settings-policies', `/sites/${id}/settings?open=policies`],
+    ['settings-more', `/sites/${id}/settings?open=more`],
     ['agents', '/agents'],
     ['controls', '/controls'],
   ];
@@ -151,7 +153,14 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
         .locator('[data-editor-block] h3 button')
         .first()
         .click({ timeout: 10_000 });
+      // Wait for the section's settings, not just the click, so the picture
+      // shows the open panel and not the row halfway open.
+      await page
+        .locator('[data-editor-settings]')
+        .first()
+        .waitFor({ state: 'visible', timeout: 10_000 });
       await settle(page);
+      await page.waitForTimeout(400);
       await page.screenshot({
         path: join(OUT, `edit-open-1440-${scheme}.png`),
       });

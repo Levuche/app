@@ -42,9 +42,9 @@ export function BadgeSetting({
     <section
       data-badge-setting=""
       aria-labelledby={`${id}-title`}
-      className="border-lv-border flex flex-col gap-3 border-t pt-4"
+      className="border-lv-line flex flex-col gap-3 border-t pt-4"
     >
-      <h3 id={`${id}-title`} className="text-body m-0 font-bold">
+      <h3 id={`${id}-title`} className="text-app-body m-0 font-semibold">
         “Get your own page” badge
       </h3>
       <p className="m-0">
@@ -90,7 +90,7 @@ export function BadgeSetting({
             <p
               role="status"
               data-badge-status=""
-              className={`text-small m-0 empty:hidden ${saved?.ok === false ? 'text-lv-danger' : ''}`}
+              className={`text-app-small m-0 empty:hidden ${saved?.ok === false ? 'text-lv-danger' : ''}`}
             >
               {saved?.message ?? ''}
             </p>
@@ -98,7 +98,7 @@ export function BadgeSetting({
         </form>
       ) : null}
       {owned && shown.until ? (
-        <p className="text-lv-text-2 text-small m-0" data-badge-until="">
+        <p className="text-lv-text-2 text-app-small m-0" data-badge-until="">
           Paid until {dayWords(shown.until)}. If it isn’t renewed, the badge
           comes back then.
         </p>
@@ -116,7 +116,7 @@ export function BadgeSetting({
           >
             Renew for another year
           </button>
-          <p className="text-lv-text-2 text-small m-0">
+          <p className="text-lv-text-2 text-app-small m-0">
             Renewing costs {shown.price}; the new year starts when this one
             ends.
           </p>
@@ -141,7 +141,7 @@ export function BadgeSetting({
             >
               Hide the badge for {shown.price}
             </button>
-            <p className="text-lv-text-2 text-small m-0">
+            <p className="text-lv-text-2 text-app-small m-0">
               You pay on a secure checkout page, then come back here. Your
               receipts are kept under Payment.
             </p>

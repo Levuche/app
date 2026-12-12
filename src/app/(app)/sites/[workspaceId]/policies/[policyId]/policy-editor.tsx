@@ -30,7 +30,7 @@ import {
 import { savePolicy } from '../policy-actions';
 
 const control =
-  'min-h-control border-lv-field-border bg-lv-card text-lv-text aria-invalid:border-lv-danger w-full rounded-tile border-2 px-3 text-base focus-visible:border-lv-primary sm:text-body';
+  'min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text aria-invalid:border-lv-danger w-full rounded-app-md border px-3 text-base focus-visible:border-lv-primary sm:text-app-body';
 
 /** How long typing has to stop for before the draft saves. */
 const SAVE_AFTER_MS = 1200;
@@ -148,7 +148,7 @@ export function PolicyEditor({
       <p
         id={`${id}-${name}-error`}
         data-policy-error={name}
-        className="text-lv-danger text-small m-0 font-semibold"
+        className="text-lv-danger text-app-small m-0 font-semibold"
       >
         {error(name)}
       </p>
@@ -202,7 +202,7 @@ export function PolicyEditor({
         />
         <p
           id={`${id}-description-help`}
-          className="text-lv-text-2 text-small m-0"
+          className="text-lv-text-2 text-app-small m-0"
         >
           A line under the title, saying what the policy is about.
         </p>
@@ -231,7 +231,7 @@ export function PolicyEditor({
             className={`${control} min-w-40 flex-1`}
           />
         </div>
-        <p id={`${id}-slug-help`} className="text-lv-text-2 text-small m-0">
+        <p id={`${id}-slug-help`} className="text-lv-text-2 text-app-small m-0">
           After {address}/. Small letters, numbers and dashes.
         </p>
         {problem('slug')}
@@ -283,7 +283,7 @@ export function PolicyEditor({
           aria-describedby={described('body', `${id}-body-help`)}
           className={`${control} py-2 font-mono leading-relaxed`}
         />
-        <p id={`${id}-body-help`} className="text-lv-text-2 text-small m-0">
+        <p id={`${id}-body-help`} className="text-lv-text-2 text-app-small m-0">
           Start a line with ## for a heading and - for a list. Put words between
           ** for bold and * for italic.
         </p>
