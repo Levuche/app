@@ -24,8 +24,8 @@ import {
 } from './actions';
 
 const field =
-  'border-lv-field-border bg-lv-bg text-lv-text rounded-tile min-h-control w-full min-w-0 border-2 px-3 font-[inherit]';
-const label = 'text-small font-semibold';
+  'border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md min-h-app-control w-full min-w-0 border px-3 font-[inherit]';
+const label = 'text-app-small font-semibold';
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 
 /** A refused save: what went wrong, and the lead that has the account. */
@@ -141,10 +141,10 @@ function AccountRow({
   const id = (name: string) => `${name}-${index}`;
   return (
     <fieldset
-      className="border-lv-border rounded-tile m-0 grid gap-3 border-2 p-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_minmax(0,8rem)]"
+      className="border-lv-line rounded-app-md m-0 grid gap-3 border p-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_minmax(0,8rem)]"
       data-account-row={index}
     >
-      <legend className="text-small px-1 font-semibold">
+      <legend className="text-app-small px-1 font-semibold">
         Account {index + 1}
       </legend>
       <label className="flex flex-col gap-1">
@@ -170,7 +170,7 @@ function AccountRow({
         />
         <span
           id={id('hint')}
-          className="text-lv-text-2 text-small min-h-5"
+          className="text-lv-text-2 text-app-small min-h-5"
           aria-live="polite"
         >
           {hint}
@@ -319,7 +319,7 @@ export function NewLeadForm({
         </label>
       </div>
       <div className="flex flex-col gap-3">
-        <h2 className="text-lead m-0 font-bold">Social accounts</h2>
+        <h2 className="text-app-heading m-0 font-semibold">Social accounts</h2>
         <p className="text-lv-text-2 m-0">
           Paste each profile link: the platform and handle fill in by
           themselves. One creator on Instagram and YouTube is one lead.
@@ -539,7 +539,7 @@ export function StatusForm({
         </label>
       ) : null}
       {to === 'do_not_contact' ? (
-        <p className="text-lv-text-2 text-small m-0">
+        <p className="text-lv-text-2 text-app-small m-0">
           The lead becomes read-only: no page, showcase or message is made for
           them, and only an admin can lift it.
         </p>

@@ -44,7 +44,7 @@ type Props = {
 };
 
 const card =
-  'bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-4 border-2';
+  'bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-4 border';
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 
 const DONE: Record<string, string> = {
@@ -167,13 +167,15 @@ export default async function LeadPage({ params, searchParams }: Props) {
   };
 
   return (
-    <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
+    <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
       <div className="flex flex-col gap-2">
         <Link href="/staff/leads" className={link}>
           ← Leads
         </Link>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-title m-0 break-words">{lead.displayName}</h1>
+          <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold break-words">
+            {lead.displayName}
+          </h1>
           <StatusPill status={lead.status} />
         </div>
         <p className="text-lv-text-2 m-0">
@@ -213,7 +215,7 @@ export default async function LeadPage({ params, searchParams }: Props) {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-6">
           <section aria-labelledby="accounts" className={card}>
-            <h2 id="accounts" className="text-lead m-0 font-bold">
+            <h2 id="accounts" className="text-app-heading m-0 font-semibold">
               Accounts ({accounts.length})
             </h2>
             <Table label="Accounts" data-lead-accounts>
@@ -234,7 +236,7 @@ export default async function LeadPage({ params, searchParams }: Props) {
                     data-account={`${account.platform}:${account.handle}`}
                   >
                     <TableCell className="min-w-52">
-                      <span className="text-small text-lv-text-2 block font-semibold">
+                      <span className="text-app-small text-lv-text-2 block font-semibold">
                         {PLATFORM_NAMES[account.platform]}
                         {account.isPrimary ? ' · message first' : ''}
                         {account.hasLinkPage ? ' · has a link page' : ''}
@@ -249,7 +251,7 @@ export default async function LeadPage({ params, searchParams }: Props) {
                       </a>
                       {locked ? null : (
                         <details className="mt-1">
-                          <summary className="text-lv-link text-small cursor-pointer font-semibold">
+                          <summary className="text-lv-link text-app-small cursor-pointer font-semibold">
                             Edit
                           </summary>
                           <EditAccountForm id={lead.id} account={account} />
@@ -275,7 +277,7 @@ export default async function LeadPage({ params, searchParams }: Props) {
                     <TableCell className="tabular-nums">
                       {shortCount(account.followers)}
                       {account.source ? (
-                        <span className="text-lv-text-2 text-small block">
+                        <span className="text-lv-text-2 text-app-small block">
                           {account.source}
                           {account.followersCheckedAt ? (
                             <>
@@ -322,7 +324,7 @@ export default async function LeadPage({ params, searchParams }: Props) {
 
           {locked ? null : (
             <section aria-labelledby="details" className={card}>
-              <h2 id="details" className="text-lead m-0 font-bold">
+              <h2 id="details" className="text-app-heading m-0 font-semibold">
                 Details
               </h2>
               <EditLeadForm lead={lead} />
@@ -330,7 +332,7 @@ export default async function LeadPage({ params, searchParams }: Props) {
           )}
           {locked && lead.notes ? (
             <section aria-labelledby="notes" className={card}>
-              <h2 id="notes" className="text-lead m-0 font-bold">
+              <h2 id="notes" className="text-app-heading m-0 font-semibold">
                 Notes
               </h2>
               <p className="m-0 whitespace-pre-wrap">{lead.notes}</p>
@@ -340,7 +342,7 @@ export default async function LeadPage({ params, searchParams }: Props) {
 
         <div className="flex min-w-0 flex-col gap-6">
           <section aria-labelledby="status" className={card}>
-            <h2 id="status" className="text-lead m-0 font-bold">
+            <h2 id="status" className="text-app-heading m-0 font-semibold">
               Status
             </h2>
             <StatusForm
@@ -348,7 +350,7 @@ export default async function LeadPage({ params, searchParams }: Props) {
               current={lead.status}
               allowed={allowedMoves(lead.status, actor)}
             />
-            <p className="text-lv-text-2 text-small m-0">
+            <p className="text-lv-text-2 text-app-small m-0">
               Last contacted:{' '}
               {lead.lastContactedAt ? (
                 <LocalTime iso={lead.lastContactedAt} />
@@ -359,18 +361,18 @@ export default async function LeadPage({ params, searchParams }: Props) {
           </section>
 
           <section aria-labelledby="history" className={card} data-lead-history>
-            <h2 id="history" className="text-lead m-0 font-bold">
+            <h2 id="history" className="text-app-heading m-0 font-semibold">
               History
             </h2>
             <ol className="m-0 flex list-none flex-col gap-3 p-0">
               {events.map((event) => (
                 <li
                   key={event.id}
-                  className="border-lv-border flex flex-col gap-0.5 border-t-2 pt-3 first:border-t-0 first:pt-0"
+                  className="border-lv-line flex flex-col gap-0.5 border-t pt-3 first:border-t-0 first:pt-0"
                   data-event={event.type}
                 >
                   <span className="break-words">{what(event)}</span>
-                  <span className="text-lv-text-2 text-small">
+                  <span className="text-lv-text-2 text-app-small">
                     <LocalTime iso={event.at} /> ·{' '}
                     {event.via === 'system'
                       ? 'Levuche, from the showcase'

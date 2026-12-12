@@ -25,7 +25,7 @@ export default async function NewLeadPage({ searchParams }: Props) {
       ? params.batch
       : undefined;
   return (
-    <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
+    <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
       <div className="flex flex-col gap-2">
         <Link
           href="/staff/leads"
@@ -33,13 +33,15 @@ export default async function NewLeadPage({ searchParams }: Props) {
         >
           ← Leads
         </Link>
-        <h1 className="text-title m-0">Add lead</h1>
+        <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+          Add lead
+        </h1>
         <p className="text-lv-text-2 m-0 max-w-prose">
           Keep only what the creator shows in public. If any account is already
           a lead, nothing is saved and you get a link to that lead.
         </p>
       </div>
-      <div className="bg-lv-card border-lv-border rounded-card p-card border-2">
+      <div className="bg-lv-surface border-lv-line rounded-app-lg p-card border">
         <NewLeadForm
           batches={batches.map((one) => ({ id: one.id, brief: one.brief }))}
           batch={batch}
