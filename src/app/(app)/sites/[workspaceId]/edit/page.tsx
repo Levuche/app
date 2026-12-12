@@ -154,7 +154,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             packs={packsShown(packs, offers)}
             addedByAgents={[...addedByAgents(agentChanges)]}
             agentAsks={agentAsks}
-            heading={<h1 className="text-title m-0">Edit your page</h1>}
+            heading="Edit your page"
             help={<GuideLink guide="editing" />}
             notice={<PrivacyReminder why={remind} workspaceId={workspaceId} />}
             setup={
