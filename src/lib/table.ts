@@ -147,7 +147,5 @@ export function readView<V extends string>(
   views: readonly V[]
 ): V {
   const asked = query.rest?.view ?? '';
-  return (views as readonly string[]).includes(asked)
-    ? (asked as V)
-    : views[0];
+  return (views as readonly string[]).includes(asked) ? (asked as V) : views[0];
 }
