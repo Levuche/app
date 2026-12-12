@@ -52,7 +52,7 @@ export function AccountMenu({
           type="button"
           popoverTarget={id}
           data-account-menu
-          className="font-app text-app-label text-lv-text-2 hover:bg-lv-surface-2 hover:text-lv-text focus-visible:outline-lv-focus h-app-control rounded-app-sm flex w-full min-w-0 items-center gap-2.5 px-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="font-app text-app-label text-lv-text-2 hover:bg-lv-surface-2 hover:text-lv-text focus-visible:outline-lv-focus h-app-control rounded-app-sm rail:mx-auto rail:size-app-control-lg rail:justify-center rail:px-0 rail:focus-visible:outline-offset-0 flex w-full min-w-0 items-center gap-2.5 px-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <span
             aria-hidden
