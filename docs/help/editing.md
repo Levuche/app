@@ -11,6 +11,8 @@ pictures and more. Changes save as you go, and visitors see them once you
    On a phone, the bar at the bottom has **Preview** to see your page and
    **Edit** to come back to the list.
 
+![The Page screen: the steps line above Sections and Design, the Profile section open with Content, Style and More, and the preview of the page on the right](pictures/editing-editor.png)
+
 Until your page is first published, a line above your sections says how
 many of your first steps are done. **See your steps** opens the full list on
 **Home**.

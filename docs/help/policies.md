@@ -16,6 +16,8 @@ choose what fits:
   for what to write. Fill in the title, a short description and its
   address, like `yourname.levuche.page/privacy`. Changes save as you type.
 
+![Your policies in Settings, with cards for a Privacy policy, Terms, a Refund policy and a Legal notice, each with Use my link and Write one here](pictures/policies-cards.png)
+
 A linked policy keeps its link in the box: change it and choose **Save
 link**, or choose **Remove link**. **Write one here instead** starts a
 written one; your page shows your link until the written one is on it.

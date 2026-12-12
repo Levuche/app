@@ -2182,7 +2182,15 @@ a name, email or page address.
   pictures on `guide-pictures/<branch>` (pictures only, one commit, force
   pushed, ignored by CI). `git fetch origin guide-pictures/<branch>`, then
   `git show FETCH_HEAD:<name>.png > public/guide-pictures/<name>.png` for
-  each name the guide uses, then add the picture lines.
+  each name the guide uses, then add the picture lines. Put a picture line
+  at column 0 after the step it shows, as `own-domain.md` does.
+- **When the screens change, retake every picture and reread the words**:
+  after the app shell redesign (#839) the old pictures showed the top-bar
+  layout, and guides still sent people to "your name, top right" and the
+  account menu for AI agents. Now the page's places, Your pages, AI agents,
+  Help and your name (the account menu) are in the side menu; on a phone,
+  the tab bar and More. Grep `docs/help` for the old places after any
+  layout change.
 - **Example previews in pictures**: they draw from the dev website's
   `/examples/*.jpg`, which is behind team sign-in in CI, so the spec takes
   those files from levuche.com (`page.route`); without that the picker
