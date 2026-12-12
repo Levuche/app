@@ -1835,12 +1835,16 @@ test('a section picks its own hovers and tap, and the preview shows each at once
   if ((await opener.getAttribute('aria-expanded')) !== 'true')
     await opener.click();
   await texts.first().getByRole('tab', { name: 'Style' }).click();
+  // The choices are kept by place, so read the picked choice's name.
   await expect(
-    texts.first().getByLabel('Its rows under the pointer')
-  ).toHaveValue('glow');
-  await expect(texts.first().getByLabel('On tap and click')).toHaveValue(
-    'press'
-  );
+    texts
+      .first()
+      .getByLabel('Its rows under the pointer')
+      .locator('option:checked')
+  ).toHaveText('Glow');
+  await expect(
+    texts.first().getByLabel('On tap and click').locator('option:checked')
+  ).toHaveText('Press down');
 });
 
 test('a creator saves a look as a style preset and reuses it (#730)', async ({
