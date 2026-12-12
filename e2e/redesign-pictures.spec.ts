@@ -107,10 +107,13 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
     .context()
     .addCookies([{ name: COOKIE, value: `e2e-${randomUUID()}`, url: APP }]);
 
-  const makePage = async (name: string) => {
+  const makePage = async (
+    name: string,
+    handle = `t-${randomUUID().slice(0, 8)}`
+  ) => {
     await page.goto('/new');
     await page.getByLabel('Page name').fill(name);
-    await page.getByLabel('Address').fill(`t-${randomUUID().slice(0, 8)}`);
+    await page.getByLabel('Address').fill(handle);
     await page.getByRole('button', { name: 'Make the page' }).click();
     await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
     return page
@@ -118,7 +121,8 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
       .split('/sites/')[1]
       .replace(/\/brand\?start=1$/, '');
   };
-  const id = await makePage('Corner Bakery');
+  const handle = `t-${randomUUID().slice(0, 8)}`;
+  const id = await makePage('Corner Bakery', handle);
   await makePage('Weekend Market');
   await page.request.post(`${MOCK}/e2e/paid`, { data: { workspaceId: id } });
 
@@ -147,6 +151,8 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
     ['showcases', '/staff/showcases'],
     ['agents', '/agents'],
     ['controls', '/controls'],
+    ['report', `/report/${handle}`],
+    ['like', `/like/${handle}`],
   ];
   for (const [name, path] of screens) await pictures(page, name, path);
 
