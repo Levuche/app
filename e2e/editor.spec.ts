@@ -1740,6 +1740,17 @@ test('a creator picks how sections appear and what links do under the pointer (C
     when.getByRole('radio', { name: /^As the page opens/ })
   ).toBeChecked();
   await when.getByRole('radio', { name: /^As each scrolls into view/ }).check();
+  // What a tap does (ui#318, #767): as under the pointer until picked, and
+  // the preview presses down at once when Press down is picked.
+  const tap = motion.locator('[data-design-motion-choice="tap"]');
+  await expect(
+    tap.getByRole('radio', { name: /^As under the pointer/ })
+  ).toBeChecked();
+  await tap.getByRole('radio', { name: /^Press down/ }).check();
+  await expect(page.locator('[data-preview-screen]')).toHaveAttribute(
+    'data-hover-preview',
+    'press'
+  );
   await saved(page);
   await expectNoA11yViolations(page);
 
@@ -1748,6 +1759,7 @@ test('a creator picks how sections appear and what links do under the pointer (C
   await expect(preview).toHaveAttribute('data-entrance', 'stagger');
   await expect(preview).toHaveAttribute('data-hover', 'glow');
   await expect(preview).toHaveAttribute('data-entrance-when', 'scroll');
+  await expect(preview).toHaveAttribute('data-tap', 'press');
   const edit = page.locator('[data-back-to-editing]');
   if (await edit.isVisible()) await edit.click();
 
@@ -1761,12 +1773,78 @@ test('a creator picks how sections appear and what links do under the pointer (C
   await expect(
     when.getByRole('radio', { name: /^As each scrolls into view/ })
   ).toBeChecked();
+  await expect(tap.getByRole('radio', { name: /^Press down/ })).toBeChecked();
   await entrance.getByRole('radio', { name: /^Already there/ }).check();
   await when.getByRole('radio', { name: /^As the page opens/ }).check();
+  await tap.getByRole('radio', { name: /^As under the pointer/ }).check();
   await saved(page);
   await seePreview(page);
   await expect(preview).not.toHaveAttribute('data-entrance', /.*/);
   await expect(preview).not.toHaveAttribute('data-entrance-when', /.*/);
+  await expect(preview).not.toHaveAttribute('data-tap', /.*/);
+});
+
+test('a section picks its own hovers and tap, and the preview shows each at once (#767)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'the preview shows beside the settings on wide screens');
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Pressing page');
+  await page.goto(`/sites/${id}/edit`);
+  const texts = page.locator('[data-editor-block="text-block"]');
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Add a section', exact: true })
+    .getByRole('button', {
+      name: 'Text Paragraphs and lists, with bold and links',
+    })
+    .click();
+  await expect(texts).toHaveCount(1);
+  const text = texts.first();
+  await text.getByRole('textbox', { name: /^Text/ }).fill('Press me');
+  await saved(page);
+  const frame = page
+    .locator('[data-preview-screen] [data-edit-block]')
+    .filter({ hasText: 'Press me' })
+    .first();
+  // Left unset, the section follows the page's hover and tap.
+  await expect(frame.locator('[data-row-hover], [data-tap]')).toHaveCount(0);
+
+  await text.getByRole('tab', { name: 'Style' }).click();
+  await text
+    .getByLabel('Its rows under the pointer')
+    .selectOption({ label: 'Glow' });
+  await expect(frame).toHaveAttribute('data-hover-preview', 'hover');
+  await text
+    .getByLabel('On tap and click')
+    .selectOption({ label: 'Press down' });
+  await expect(frame).toHaveAttribute('data-hover-preview', 'press');
+  await saved(page);
+  await expectNoA11yViolations(page);
+  // The preview shows it a moment, then the section is as it was drawn.
+  await expect(frame).not.toHaveAttribute('data-hover-preview', /.*/);
+  await expect(frame.locator('[data-row-hover="glow"]')).toHaveCount(1);
+  await expect(frame.locator('[data-tap="press"]')).toHaveCount(1);
+
+  // Kept through a reload.
+  await page.reload();
+  const opener = texts.first().locator('button[aria-expanded]').first();
+  if ((await opener.getAttribute('aria-expanded')) !== 'true')
+    await opener.click();
+  await texts.first().getByRole('tab', { name: 'Style' }).click();
+  // The choices are kept by place, so read the picked choice's name.
+  await expect(
+    texts
+      .first()
+      .getByLabel('Its rows under the pointer')
+      .locator('option:checked')
+  ).toHaveText('Glow');
+  await expect(
+    texts.first().getByLabel('On tap and click').locator('option:checked')
+  ).toHaveText('Press down');
 });
 
 test('a creator saves a look as a style preset and reuses it (#730)', async ({

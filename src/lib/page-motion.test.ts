@@ -135,3 +135,41 @@ test('when sections appear: as ui words it, kept only off its default (ui#317, #
   assert.equal(readDesign({ entranceWhen: 'open' }).entranceWhen, undefined);
   assert.equal(readDesign({ entranceWhen: 'later' }).entranceWhen, undefined);
 });
+
+test('what a tap does: as ui words it, kept only off its default (ui#318, #767)', async () => {
+  const { DESIGN_MOTION_CHOICES, designMotionChoice, withMotionChoice } =
+    await import('./design.ts');
+  const { PAGE_MOTION_SETTINGS } = await import('@levuche/ui');
+  const tap = DESIGN_MOTION_CHOICES.find((one) => one.name === 'tap');
+  const setting = PAGE_MOTION_SETTINGS.find((one) => one.name === 'tap');
+  assert.ok(tap && setting);
+  assert.equal(tap.label, setting.label);
+  assert.deepEqual(
+    tap.options.map((one) => one.id),
+    [...setting.options]
+  );
+
+  // A page that never picked one taps as before: no attribute, nothing saved.
+  const design = lookDesign('clean');
+  assert.equal(designMotionChoice(design, 'tap'), 'auto');
+  assert.equal(
+    (siteThemeAttributes(designTheme(design)) as Record<string, unknown>)[
+      'data-tap'
+    ],
+    undefined
+  );
+
+  const pressing = withMotionChoice(design, 'tap', 'press');
+  assert.equal(pressing.tap, 'press');
+  assert.equal(
+    (siteThemeAttributes(designTheme(pressing)) as Record<string, unknown>)[
+      'data-tap'
+    ],
+    'press'
+  );
+  assert.equal(readDesign(pressing).tap, 'press');
+  assert.equal(withLook(pressing, 'bold').tap, 'press');
+  assert.equal('tap' in withMotionChoice(pressing, 'tap', 'auto'), false);
+  assert.equal(readDesign({ tap: 'auto' }).tap, undefined);
+  assert.equal(readDesign({ tap: 'wobble' }).tap, undefined);
+});

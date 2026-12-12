@@ -341,7 +341,8 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   sections appear) and `hover` (lift, tint, zoom, glow, none) through
   `withEntrance` and `withHover`; a new look keeps the entrance. Each of
   the page's other motion choices (`DESIGN_MOTION_CHOICES`, #766) is a
-  snake_case field built from its name (`entrance_when`: open, scroll),
+  snake_case field built from its name (`entrance_when`: open, scroll;
+  `tap`: auto, press, none),
   with ui's help as its description; `get_design` echoes each and lists
   them under `choices.motion`.
   `custom_css` (C19) is the site's own CSS: refused unless ui's
