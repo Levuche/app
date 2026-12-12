@@ -2,12 +2,30 @@ import { ScreenHeader } from '@/components/app-ui/screen-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { agentRequests, GROUP_TEXT, STATUS_TEXT } from '@/lib/agent/requests';
+import {
+  agentRequests,
+  GROUP_TEXT,
+  STATUS_TEXT,
+  type RequestStatus,
+} from '@/lib/agent/requests';
+import {
+  ListControls,
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableEmpty,
+  TableHead,
+  TableHeader,
+  TablePagination,
+  TableRow,
+} from '@/components/data-table';
 import { requireUser } from '@/lib/buildbase';
 import { agentsOn } from '@/lib/buildbase-config';
 import { WaitingRequests } from '@/components/waiting-requests';
 import { policyDay } from '@/lib/policies';
 import { database, listSites } from '@/lib/sites';
+import { matchesSearch, pageOf, readTableQuery } from '@/lib/table';
 import { waitingRequests } from '@/lib/waiting-requests';
 import { AgentSettings } from './agent-settings';
 import { ConnectedAgentsButton } from './connected-agents-button';
@@ -15,19 +33,27 @@ import { ConnectedAgentsButton } from './connected-agents-button';
 export const metadata: Metadata = { title: 'AI agents' };
 export const dynamic = 'force-dynamic';
 
+type Props = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+const BASE = '/agents';
+/** Requests a page shows (#951); the latest 200 are read. */
+const PER_PAGE = 10;
+
 /**
  * The creator's AI agents (docs/AGENTS.md): what agents may do without
  * asking, one choice per group, and what agents asked for and did lately.
  * The agents themselves are listed, and disconnected, in Buildbase's own
  * screen, opened from here.
  */
-export default async function AgentsPage() {
+export default async function AgentsPage({ searchParams }: Props) {
   if (!agentsOn) notFound();
   const user = await requireUser();
   const store = agentRequests(await database());
   const [settings, recent, sites] = await Promise.all([
     store.settings(user.id),
-    store.recent(user.id, 30),
+    store.recent(user.id, 200),
     listSites(),
   ]);
   // What waits on them across their pages, including what teammates'
@@ -40,6 +66,36 @@ export default async function AgentsPage() {
       }))
     )
   ).filter((item) => item.canConfirm);
+
+  // What agents asked for: searched by what was asked, filtered by where
+  // it stands, newest first.
+  const query = readTableQuery(await searchParams);
+  const statuses = (Object.keys(STATUS_TEXT) as RequestStatus[]).filter(
+    (status) => recent.some((request) => request.status === status)
+  );
+  const state = statuses.includes(query.state as RequestStatus)
+    ? query.state
+    : '';
+  const asked = pageOf(
+    recent.filter(
+      (request) =>
+        (!state || request.status === state) &&
+        matchesSearch(query.q, [
+          request.summary,
+          GROUP_TEXT[request.group].name,
+        ])
+    ),
+    query.page,
+    PER_PAGE
+  );
+  const filters = [
+    { key: '', label: 'All', count: recent.length },
+    ...statuses.map((status) => ({
+      key: status,
+      label: STATUS_TEXT[status],
+      count: recent.filter((request) => request.status === status).length,
+    })),
+  ];
 
   return (
     <main className="font-app mx-auto flex w-full max-w-180 flex-1 flex-col gap-6 p-4 md:p-6">
@@ -94,29 +150,72 @@ export default async function AgentsPage() {
             it shows here.
           </p>
         ) : (
-          <ul
-            data-agent-requests
-            className="border-lv-line m-0 flex list-none flex-col border-t p-0"
-          >
-            {recent.map((request) => (
-              <li
-                key={request.id}
-                data-status={request.status}
-                className="border-lv-line flex flex-col gap-1 border-b py-3"
-              >
-                <Link
-                  href={`/agents/requests/${request.id}`}
-                  className="text-lv-link font-semibold break-words underline-offset-4 hover:underline"
-                >
-                  {request.summary}
-                </Link>
-                <span className="text-lv-text-2 text-app-small">
-                  {GROUP_TEXT[request.group].name} ·{' '}
-                  {STATUS_TEXT[request.status]} · {policyDay(request.createdAt)}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <>
+            <ListControls
+              query={{ ...query, state }}
+              base={BASE}
+              search={{
+                label: 'Search what agents asked for',
+                placeholder: 'Search requests',
+              }}
+              filters={{ label: 'Show requests', items: filters }}
+            />
+            <Table label="What agents asked for" stack data-agent-requests>
+              <TableCaption>What agents asked for, newest first</TableCaption>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Request</TableHead>
+                  <TableHead>Kind</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Asked</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {asked.rows.length === 0 ? (
+                  <TableEmpty colSpan={4}>
+                    Nothing matches. Try another search or filter.
+                  </TableEmpty>
+                ) : (
+                  asked.rows.map((request) => (
+                    <TableRow
+                      key={request.id}
+                      data-status={request.status}
+                      data-agent-request
+                    >
+                      <TableCell label="Request" className="max-w-sm">
+                        <Link
+                          href={`/agents/requests/${request.id}`}
+                          className="text-lv-link font-semibold break-words underline-offset-4 hover:underline"
+                        >
+                          {request.summary}
+                        </Link>
+                      </TableCell>
+                      <TableCell label="Kind" className="text-app-small">
+                        {GROUP_TEXT[request.group].name}
+                      </TableCell>
+                      <TableCell label="Status" className="text-app-small">
+                        {STATUS_TEXT[request.status]}
+                      </TableCell>
+                      <TableCell
+                        label="Asked"
+                        className="text-app-small whitespace-nowrap"
+                      >
+                        {policyDay(request.createdAt)}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+            {asked.pages > 1 || query.q || state ? (
+              <TablePagination
+                base={BASE}
+                query={{ ...query, state }}
+                shown={asked}
+                noun="requests"
+              />
+            ) : null}
+          </>
         )}
       </section>
     </main>
