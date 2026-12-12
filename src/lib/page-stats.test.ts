@@ -8,6 +8,7 @@ import {
   dimensionSql,
   isRange,
   isSiteId,
+  mergeBlankChannels,
   query,
   readRecent,
   reportCsv,
@@ -390,4 +391,19 @@ test('an empty site reads as zeros on every day, not an error', async () => {
   assert.deepEqual(answer.report.totals, { views: 0, links: 0, clicks: 0 });
   assert.equal(answer.report.sampled, false);
   assert.deepEqual(answer.report.channels, []);
+});
+
+test('blank and direct channels are one row (#689)', () => {
+  assert.deepEqual(
+    mergeBlankChannels([
+      { value: 'direct', count: 5 },
+      { value: 'instagram', count: 6 },
+      { value: '', count: 171 },
+      { value: ' ', count: 1 },
+    ]),
+    [
+      { value: 'direct', count: 177 },
+      { value: 'instagram', count: 6 },
+    ]
+  );
 });

@@ -258,6 +258,21 @@ export interface Count {
   value: string;
   count: number;
 }
+/**
+ * Puts blank and "direct" channels in one row (#689): both are visits with no
+ * known source, which the stats call "Typed or unknown", so two rows with the
+ * same name read as a mistake. Most first, as the lists show them.
+ */
+export function mergeBlankChannels(values: Count[]): Count[] {
+  const sums = new Map<string, number>();
+  for (const { value, count } of values) {
+    const key = value.trim() || 'direct';
+    sums.set(key, (sums.get(key) ?? 0) + count);
+  }
+  return [...sums]
+    .map(([value, count]) => ({ value, count }))
+    .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+}
 export interface DayTotals {
   day: string;
   views: number;
@@ -381,7 +396,9 @@ export function shapeReport(input: {
     totals: sum(input.days),
     previous: sum(input.previousDays),
     self: input.self,
-    channels: list('channel').filter((one) => one.value !== 'self'),
+    channels: mergeBlankChannels(list('channel')).filter(
+      (one) => one.value !== 'self'
+    ),
     referrers: list('referrer').filter((one) => one.value),
     campaigns: list('campaign')
       .map(({ value, count }) => {
@@ -405,7 +422,9 @@ export function shapeReport(input: {
       ] = parts(value);
       return { key, blockType, targetHost, targetPath, label, count };
     }),
-    shortLinks: [...shortLinks.values()].sort((a, b) => b.count - a.count),
+    shortLinks: [...shortLinks.values()]
+      .map((one) => ({ ...one, channels: mergeBlankChannels(one.channels) }))
+      .sort((a, b) => b.count - a.count),
     sampled: input.sampled,
   };
 }
