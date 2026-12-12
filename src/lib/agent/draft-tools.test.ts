@@ -401,6 +401,66 @@ test('a section’s space above and below reaches get_section_schema and add_sec
   );
 });
 
+test('a form question’s width reaches get_section_schema and update_section (#764)', async () => {
+  const { settings } = await call<{
+    settings: {
+      properties: Record<
+        string,
+        { items?: { properties?: Record<string, { enum?: string[] }> } }
+      >;
+    };
+  }>(getSectionSchema, { type: 'form-section' });
+  assert.deepEqual(settings.properties.fields?.items?.properties?.width?.enum, [
+    'full',
+    'half',
+  ]);
+
+  const added = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'form-section',
+    settings: {
+      title: 'Say hello',
+      fields: [
+        { label: 'Your name', type: 'text' },
+        { label: 'Your email', type: 'email' },
+      ],
+    },
+  });
+  // A form saved before the setting has no width, so it draws as before.
+  const before = added.section.settings.fields as Record<string, unknown>[];
+  assert.equal(
+    before.some((field) => 'width' in field),
+    false
+  );
+  const changed = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+    settings: {
+      fields: [
+        { label: 'Your name', type: 'text', width: 'half' },
+        { label: 'Your email', type: 'email', width: 'half' },
+      ],
+    },
+  });
+  assert.deepEqual(
+    (changed.section.settings.fields as { width?: string }[]).map(
+      (field) => field.width
+    ),
+    ['half', 'half']
+  );
+  await fails(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: added.section.section_id,
+      settings: {
+        fields: [{ label: 'Your name', type: 'text', width: 'third' }],
+      },
+    },
+    'invalid_settings'
+  );
+});
+
 test('the schema gives each setting its most characters, and a longer one is refused (#261)', async () => {
   type Property = {
     maxLength?: number;
