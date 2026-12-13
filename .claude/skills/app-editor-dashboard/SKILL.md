@@ -1367,7 +1367,12 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   locked (`LOCKED_LABELS` names each, `LOCKED_HINTS` rewords a registry
   `summary` that isn't in creators' words, `packSections` names a pack's
   sections; a new ui pack section needs a `LOCKED_LABELS` name or the test
-  fails). `LINK_BLOCKS` (players, calendar, tickets, booking page)
+  fails). Every list or count of a pack's sections, the panel's locked
+  ones, the locked section's note ("Growth pack: 12 sections") and
+  Settings > Section packs, comes from `packSectionTypes(pack)`, which
+  leaves out `KEPT_FREE` (the pasted-link players, free for now). Never
+  count a pack from `blocksInPack` directly: the panel and Settings then
+  list different sections (#696). `LINK_BLOCKS` (players, calendar, tickets, booking page)
   are added only from a pasted link; `OFFERED_BLOCKS` is both, and is what
   `isEditorBlock`, `blockPanel`, the save actions and `pageBlocks` accept.
   A new offered block needs a `LABELS` name, a `HINTS` line and a
@@ -2020,7 +2025,8 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   `?open=selling`.
 - Free sections go ahead (rule 14): `needsSellingCheck(draft)` is false for
   a page with no `sell` ref, no `selling`-group section and no paid-pack
-  section (the pasted-link players in `KEPT_FREE` count as free). Then
+  section (the pasted-link players in `KEPT_FREE`, in `section-menu.ts`,
+  count as free). Then
   nothing is loaded, no hidden `sellingSeen`, no lines, no summary, and the
   button keeps its word. The e2e test `selling-gates.spec.ts` guards it,
   with the stand-in's `/e2e/reads` showing no seller or item read.

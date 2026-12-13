@@ -45,7 +45,8 @@ will be bought once for one page and work only there. Packs are coming soon:
 until then, sections with a lock can't go on a page, and everything without a
 lock is free.
 
-In **Settings**, **Section packs** shows what's in each pack.
+In **Settings**, **Section packs** shows what's in each pack. The players a
+pasted link adds, such as a song or a video, stay free, so no pack lists them.
 
 ## If something goes wrong
 
