@@ -1183,9 +1183,12 @@ On a creator page each uploaded picture drawn as an `<img>` gets its own
 `width` and `height` (from its `files` row), so its space is kept while it
 loads, and a `srcset` of smaller copies at 400, 800 and 1200 px wide, only
 those well under its own width (`src/lib/picture-sizes.ts`). `sizes` is the
-576 px column on a column page, the page's width beside, or the width the
-block draws it at. The first one on the page loads at once with
-`fetchpriority="high"`. This is done to the drawn HTML by `withPictureSizes`
+width the picture is drawn at: the width the block gives it, or else its share
+of the page, worked out from the grid cell's `--grid-p/t/d-col` spans and the
+item list's `--items-phone/tablet/computer` counts, inside the 576 px column
+on a column page or the theme's `--site-page-width` (1152 px by default)
+beside. The first picture drawn wider than 200 px loads at once with
+`fetchpriority="high"`, so an avatar or icon doesn't take its place. This is done to the drawn HTML by `withPictureSizes`
 (`sites/src/pictures.ts`), with one D1 query per drawn version; background
 pictures (CSS) and an `<img>` a block already gave a `srcset` are left as
 they are. The copies come from the picture route (`?w=`, docs/DEPLOY.md).
