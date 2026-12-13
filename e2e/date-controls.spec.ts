@@ -318,22 +318,35 @@ test.describe('with scripts', () => {
         '[data-dates-gallery] [id$="-hint"]',
       ],
     });
-    // An open calendar fits the screen.
+    // An open calendar fits the screen. Load the page again first: the
+    // longer words above are the check's own change to the page, and a
+    // phone zooms out to fit them, so the screen would read wider.
+    await page.reload();
+    await settle(page);
     await page.getByRole('button', { name: /^Answers sent/ }).click();
     const popover = page.getByRole('dialog', {
       name: 'Pick days',
       exact: true,
     });
     await expect(popover).toBeVisible();
-    const width = page.viewportSize()?.width ?? 0;
-    // It is placed in the frame after it opens, then settles from its
-    // opening scale, so look until it has.
+    // It is placed in the frame after it opens, so look until it has, and
+    // say what was seen if it never fits.
     await expect
-      .poll(async () => {
-        const box = await popover.boundingBox();
-        return Boolean(box && box.x >= 0 && box.x + box.width <= width);
-      })
-      .toBe(true);
+      .poll(() =>
+        popover.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return {
+            fits: box.left >= 0 && box.right <= window.innerWidth,
+            left: Math.round(box.left),
+            right: Math.round(box.right),
+            screen: window.innerWidth,
+            page: document.documentElement.scrollWidth,
+          };
+        })
+      )
+      .toMatchObject({ fits: true });
+    const screen = page.viewportSize()?.width ?? 0;
+    expect(await page.evaluate(() => window.innerWidth)).toBe(screen);
   });
 });
 
