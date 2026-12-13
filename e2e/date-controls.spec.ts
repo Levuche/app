@@ -325,9 +325,15 @@ test.describe('with scripts', () => {
       exact: true,
     });
     await expect(popover).toBeVisible();
-    const box = await popover.boundingBox();
     const width = page.viewportSize()?.width ?? 0;
-    expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
+    // It is placed in the frame after it opens, then settles from its
+    // opening scale, so look until it has.
+    await expect
+      .poll(async () => {
+        const box = await popover.boundingBox();
+        return Boolean(box && box.x >= 0 && box.x + box.width <= width);
+      })
+      .toBe(true);
   });
 });
 

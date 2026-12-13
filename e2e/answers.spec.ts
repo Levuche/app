@@ -140,6 +140,11 @@ test('the owner searches, pages, downloads and deletes answers', async ({
   await expect(page).toHaveURL(/from=\d{4}-\d\d-\d\d/);
   await expect(page).toHaveURL(/to=\d{4}-\d\d-\d\d/);
   await expect(page).toHaveURL(/state=/);
+  // The seeded answers were all sent in November 2026, whatever today is.
+  await page.goto(`${APP}/sites/${id}/answers?from=2026-11-01&to=2026-11-30`);
+  await expect(
+    main.getByRole('button', { name: /^Sent between/ })
+  ).toHaveAccessibleName('Sent between 1 – 30 Nov 2026');
   await expect(
     main.locator('[data-answers-showing] [data-table-range]')
   ).toContainText('of 30 answers that match');

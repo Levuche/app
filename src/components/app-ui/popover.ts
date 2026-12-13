@@ -23,7 +23,10 @@ export function placeUnder(
   const anchor = from?.getBoundingClientRect();
   if (!anchor || !box) return;
   if (matchWidth) box.style.minWidth = `${anchor.width}px`;
-  const { width, height } = box.getBoundingClientRect();
+  // offsetWidth/offsetHeight ignore the opening scale, so the box is placed
+  // by its settled size and never runs past the screen edge.
+  const width = box.offsetWidth;
+  const height = box.offsetHeight;
   const gap = 4;
   const below = anchor.bottom + gap + height <= window.innerHeight;
   const top = below

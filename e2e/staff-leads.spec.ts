@@ -112,7 +112,9 @@ test('A1, A3, B1, B3: the team adds a lead, is stopped at a duplicate and moves 
   await expect(lookAgain).toHaveValue('1 Jun 2031');
   await status.getByRole('button', { name: 'Change status' }).click();
   await expect(page.getByText('Why On hold:')).toBeVisible();
-  await expect(page.getByText('Look again on 2031-06-01')).toBeVisible();
+  await expect(
+    page.getByText('Look again on 2031-06-01').first()
+  ).toBeVisible();
 
   // The table finds it by handle and by status.
   await page.goto(`${APP}/staff/leads?q=%40${handle}`);
