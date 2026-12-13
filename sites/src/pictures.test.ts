@@ -68,11 +68,11 @@ test('each uploaded picture gets its size and srcset; the first loads at once', 
   const tags = [...out.matchAll(/<img\b[^>]*>/g)].map((m) => m[0]);
   assert.equal(
     tags[0],
-    `<img src="${src(A)}" alt="Me" loading="eager" decoding="async" width="2000" height="1500" srcset="${pictureSrcSet(src(A), 2000)}" sizes="(min-width: 768px) 576px, 100vw" fetchpriority="high"/>`
+    `<img src="${src(A)}" alt="Me" loading="eager" decoding="async" width="2000" height="1500" srcset="${pictureSrcSet(src(A), 2000)}" sizes="(min-width: 768px) 576px, (min-width: 420px) 420px, 100vw" fetchpriority="high"/>`
   );
   assert.equal(
     tags[1],
-    `<img src="${src(A)}" alt="" loading="lazy" width="2000" height="1500" srcset="${pictureSrcSet(src(A), 2000)}" sizes="(min-width: 768px) 576px, 100vw"/>`
+    `<img src="${src(A)}" alt="" loading="lazy" width="2000" height="1500" srcset="${pictureSrcSet(src(A), 2000)}" sizes="(min-width: 768px) 576px, (min-width: 420px) 420px, 100vw"/>`
   );
   // Too small for copies: only its size.
   assert.equal(
@@ -86,23 +86,54 @@ test('each uploaded picture gets its size and srcset; the first loads at once', 
   );
 });
 
-test('a page beside takes its own width, and a block’s own srcset or size stays', () => {
-  const html = `<main data-frame="beside"><img src="${src(A)}" alt="" width="40" height="40" loading="lazy"/><img src="${src(A)}" srcset="${src(A)} 1x" alt=""/><img src="${src(A)}" sizes="96px" alt=""/><img src="${src(A)}" alt=""/></main>`;
+test('a small picture doesn’t load first, and a block’s own srcset or size stays', () => {
+  const html = `<main data-frame="beside"><img src="${src(A)}" alt="" width="40" height="40" loading="lazy"/><img src="${src(A)}" srcset="${src(A)} 1x" alt=""/><img src="${src(A)}" sizes="96px" alt="" loading="lazy"/><img src="${src(A)}" alt=""/></main>`;
   const tags = [
     ...sizePictures(html, APP, sizes).matchAll(/<img\b[^>]*>/g),
   ].map((m) => m[0]);
+  // A profile photo drawn at 40 px gets copies near that, and stays lazy.
   assert.equal(
     tags[0],
-    `<img src="${src(A)}" alt="" width="40" height="40" loading="eager" srcset="${pictureSrcSet(src(A), 2000)}" sizes="40px" fetchpriority="high"/>`
+    `<img src="${src(A)}" alt="" width="40" height="40" loading="lazy" srcset="${pictureSrcSet(src(A), 2000)}" sizes="40px"/>`
   );
   assert.equal(tags[1], `<img src="${src(A)}" srcset="${src(A)} 1x" alt=""/>`);
+  // The first large picture loads at once.
   assert.equal(
     tags[2],
-    `<img src="${src(A)}" sizes="96px" alt="" width="2000" height="1500" srcset="${pictureSrcSet(src(A), 2000)}"/>`
+    `<img src="${src(A)}" sizes="96px" alt="" loading="eager" width="2000" height="1500" srcset="${pictureSrcSet(src(A), 2000)}" fetchpriority="high"/>`
   );
   assert.equal(
     tags[3],
     `<img src="${src(A)}" alt="" width="2000" height="1500" srcset="${pictureSrcSet(src(A), 2000)}" sizes="(min-width: 1152px) 1152px, 100vw"/>`
+  );
+});
+
+test('a picture takes its block’s share of the page grid, and of its list', () => {
+  const cell = (p: number, t: number, d: number) =>
+    `<div data-grid-block="b${p}${t}${d}" class="x" style="--grid-p-col:1 / span ${p};--grid-p-row:1 / span 3;--grid-t-col:5 / span ${t};--grid-t-row:1 / span 3;--grid-d-col:5 / span ${d};--grid-d-row:1 / span 3">`;
+  const html = `<main data-frame="beside"><div data-site-grid="">${cell(10, 6, 6)}<figure><img src="${src(A)}" alt=""/></figure></div>${cell(10, 6, 6)}<div data-block="image-grid"><ul data-items="grid" style="--items-phone:3;--items-tablet:3;--items-computer:3;--items-min:min(100%, 5rem)"><li><img src="${src(A)}" alt=""/></li></ul></div></div>${cell(10, 10, 5)}<div data-items-frame=""><div role="region" data-items-track="" style="--items-phone:2;--items-tablet:2;--items-computer:4"><ul data-items="carousel"><li><img src="${src(A)}" alt=""/></li></ul></div></div><p><img src="${src(A)}" alt=""/></p></div></div></main><footer><img src="${src(A)}" alt=""/></footer>`;
+  const shown = [
+    ...sizePictures(html, APP, sizes).matchAll(/\ssizes="([^"]*)"/g),
+  ].map((m) => m[1]);
+  assert.deepEqual(shown, [
+    // Six of ten columns from a tablet up, the whole screen on a phone.
+    '(min-width: 1152px) 685px, (min-width: 672px) calc(60vw - 6px), 100vw',
+    // The same block width, three pictures to a row.
+    '(min-width: 1152px) 228px, (min-width: 672px) calc(20vw - 2px), 33.33vw',
+    // A swipe row of 4 on a computer, 2 below, in a block of 5 then 10 columns.
+    '(min-width: 1152px) 142px, (min-width: 1024px) calc(12.5vw - 2px), (min-width: 896px) calc(25vw - 4px), 50vw',
+    // Past the list, back to the block's own width.
+    '(min-width: 1152px) 568px, (min-width: 896px) calc(50vw - 8px), 100vw',
+    // Outside the page's grid.
+    '(min-width: 1152px) 1152px, 100vw',
+  ]);
+});
+
+test('a column page takes the column, or the theme’s width', () => {
+  const html = `<div data-site="" style="--site-page-width:40rem"><main data-frame="column"><img src="${src(A)}" alt=""/></main></div>`;
+  assert.match(
+    sizePictures(html, APP, sizes),
+    /sizes="\(min-width: 640px\) 640px, 100vw"/
   );
 });
 

@@ -502,12 +502,17 @@ CSP, and keep it true in the same pull request.
 - Picture sizes: `withPictureSizes` in `sites/src/pictures.ts` scans the
   drawn page like pings.ts and gives each `<img>` of an uploaded picture
   (`<APP_URL>/files/<uuid>`) its `width`/`height` from D1, a `srcset` of
-  `?w=` copies and `sizes`; the first one gets `loading="eager"` and
+  `?w=` copies and `sizes`. `sizes` comes from the block's own width, or
+  from the enclosing `data-grid-block` cell's `--grid-p/t/d-col` spans and
+  the `ul[data-items]` (or carousel `div[data-items-track]`) counts, inside
+  the page frame (column, or theme `--site-page-width`, default 1152 px).
+  The first picture wider than 200 px gets `loading="eager"` and
   `fetchpriority="high"`. It runs in `draw()`, the form answer and the
   showcase, so the cached HTML carries it. A D1 failure draws the page
   without sizes. React writes `srcset`/`fetchpriority` lowercase; the
   scanner reads them case-blind. `data-frame="column"` picks the column's
-  `sizes`, so don't rename it either.
+  `sizes`, so don't rename it either; the same goes for ui's
+  `--grid-*-col`, `--items-*` and `data-items-track` names.
 - Binding `PAGE_STATS` in `sites/wrangler.jsonc`: dataset
   `levuche_page_stats`, and `levuche_page_stats_dev` under `env.dev`
   (bindings aren't inheritable, so env.dev repeats it). Cloudflare makes
