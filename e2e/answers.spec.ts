@@ -127,6 +127,28 @@ test('the owner searches, pages, downloads and deletes answers', async ({
   expect(lines).toHaveLength(31);
   expect(lines[1]).toContain(',Contact form,/,Visitor 28,v28@example.com,');
 
+  // Days (app#993): a ready-made range keeps the section and posts from and
+  // to as before; an old range shows on the field and finds nothing.
+  const days = main.getByRole('button', { name: /^Sent between/ });
+  await days.click();
+  await page
+    .getByRole('dialog', { name: 'Pick days', exact: true })
+    .getByRole('button', { name: 'Last 7 days' })
+    .click();
+  await expect(days).toHaveAccessibleName(/^Sent between \d/);
+  await main.getByRole('button', { name: 'Show these days' }).click();
+  await expect(page).toHaveURL(/from=\d{4}-\d\d-\d\d/);
+  await expect(page).toHaveURL(/to=\d{4}-\d\d-\d\d/);
+  await expect(page).toHaveURL(/state=/);
+  await expect(
+    main.locator('[data-answers-showing] [data-table-range]')
+  ).toContainText('of 30 answers that match');
+  await page.goto(`${APP}/sites/${id}/answers?from=2020-01-01&to=2020-01-02`);
+  await expect(
+    main.getByRole('button', { name: /^Sent between/ })
+  ).toHaveAccessibleName('Sent between 1 – 2 Jan 2020');
+  await expect(main.locator('[data-answer]')).toHaveCount(0);
+
   // Delete two after one confirm; the list and the totals follow.
   await page.goto(`${APP}/sites/${id}/answers`);
   await main.locator('[data-answer-tick]').nth(0).check();

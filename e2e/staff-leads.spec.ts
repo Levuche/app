@@ -105,8 +105,14 @@ test('A1, A3, B1, B3: the team adds a lead, is stopped at a duplicate and moves 
   await status.getByLabel('Move to').selectOption('on_hold');
   await expect(status.getByLabel('Reason')).toHaveAttribute('required', '');
   await status.getByLabel('Reason').fill('Too small for now');
+  // The day to look again is typed in words and saved as a date (app#993).
+  const lookAgain = status.getByRole('textbox', { name: /^Look again on/ });
+  await lookAgain.fill('1 Jun 2031');
+  await lookAgain.press('Tab');
+  await expect(lookAgain).toHaveValue('1 Jun 2031');
   await status.getByRole('button', { name: 'Change status' }).click();
   await expect(page.getByText('Why On hold:')).toBeVisible();
+  await expect(page.getByText('Look again on 2031-06-01')).toBeVisible();
 
   // The table finds it by handle and by status.
   await page.goto(`${APP}/staff/leads?q=%40${handle}`);
