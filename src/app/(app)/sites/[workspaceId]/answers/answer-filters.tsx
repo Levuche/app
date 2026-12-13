@@ -12,7 +12,7 @@ import { buttonClasses } from '@/lib/button';
 import { type TableQuery, tableHref } from '@/lib/table';
 
 const field =
-  'border-lv-line-strong bg-lv-bg text-lv-text min-h-app-control rounded-app-md w-full min-w-0 border px-3 font-[inherit] text-base sm:text-app-body';
+  'border-lv-line-strong bg-lv-surface text-lv-text min-h-app-control rounded-app-md w-full min-w-0 border px-3 font-[inherit] text-base sm:text-app-body';
 
 const noChanges = () => () => {};
 

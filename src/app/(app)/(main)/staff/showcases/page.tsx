@@ -123,13 +123,13 @@ const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 const card =
   'bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-4 border';
 const field =
-  'border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md min-h-app-control border px-3 font-[inherit]';
+  'border-lv-line-strong bg-lv-surface text-lv-text rounded-app-md min-h-app-control border px-3 font-[inherit]';
 
 const TONES = {
-  good: 'bg-lv-success-bg text-lv-success border-lv-success',
+  good: 'bg-lv-success-soft text-lv-success border-lv-success',
   busy: 'bg-lv-accent-soft text-lv-on-accent-soft border-lv-accent',
   quiet: 'bg-lv-surface-2 text-lv-text-2 border-lv-line',
-  bad: 'bg-lv-danger/10 text-lv-danger border-lv-danger-border',
+  bad: 'bg-lv-danger-soft text-lv-on-danger-soft border-lv-danger-soft',
 } as const;
 
 function Pill({
@@ -290,7 +290,7 @@ export default async function ShowcasesPage({ searchParams }: Props) {
           <div
             role="alert"
             data-make-refused={refused}
-            className="border-lv-danger-border bg-lv-danger/10 text-lv-danger flex flex-col gap-1 rounded-md border p-3 font-semibold"
+            className="border-lv-danger-soft bg-lv-danger-soft text-lv-on-danger-soft flex flex-col gap-1 rounded-md border p-3 font-semibold"
           >
             <p className="m-0">{DONE[refused]}</p>
           </div>

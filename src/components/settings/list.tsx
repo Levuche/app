@@ -122,7 +122,7 @@ export function ListControl({
       ) : null}
       <ol
         ref={listRef}
-        className={`m-0 flex list-none flex-col p-0 ${list.fields ? 'border-lv-line rounded-app-md divide-lv-border divide-y-2 border empty:hidden' : 'gap-2'}`}
+        className={`m-0 flex list-none flex-col p-0 ${list.fields ? 'border-lv-line rounded-app-md divide-lv-line divide-y-2 border empty:hidden' : 'gap-2'}`}
       >
         {items.map((item, i) => {
           const onItem = (next: unknown) =>

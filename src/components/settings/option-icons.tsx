@@ -68,7 +68,7 @@ function drawing(name: string, option: string): ReactNode {
             width={13}
             height={13}
             rx={2}
-            fill="var(--lv-card)"
+            fill="var(--lv-surface)"
           />
         </>
       );
