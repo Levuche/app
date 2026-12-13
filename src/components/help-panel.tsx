@@ -16,6 +16,7 @@ import { HelpMarkdown } from '@/components/help-markdown';
 import { HelpSearch } from '@/components/help-search';
 import { buttonClasses } from '@/lib/button';
 import type { Guide, GuideEntry } from '@/lib/help';
+import { Tip } from '@/components/app-ui/tooltip';
 
 /** What the panel shows: the list of guides, or one guide. */
 type View = { guide?: string; hash?: string };
@@ -159,9 +160,9 @@ export function HelpPanelProvider({
             close();
           }
         }}
-        className="bg-lv-bg text-lv-text text-body border-lv-border fixed inset-0 z-40 m-0 h-dvh max-h-none w-full max-w-none overscroll-contain p-0 backdrop:bg-black/40 open:flex open:flex-col lg:top-14 lg:right-0 lg:left-auto lg:h-[calc(100dvh-3.5rem)] lg:w-[26rem] lg:border-s-2 lg:shadow-xl"
+        className="font-app bg-lv-surface text-lv-text text-app-body border-lv-line backdrop:bg-lv-overlay lg:top-app-topbar lg:shadow-app-lg ease-app-out open:ease-app-drawer fixed inset-0 z-(--lv-z-sheet) m-0 h-dvh max-h-none w-full max-w-none overscroll-contain p-0 transition-[opacity,translate,display,overlay] transition-discrete duration-(--lv-duration-base) not-open:translate-y-6 not-open:opacity-0 open:flex open:flex-col open:duration-(--lv-duration-slow) motion-reduce:translate-0! lg:right-0 lg:left-auto lg:h-[calc(100dvh-var(--spacing-app-topbar))] lg:w-[25rem] lg:border-s lg:not-open:translate-x-6 lg:not-open:translate-y-0 starting:open:translate-y-6 starting:open:opacity-0 lg:starting:open:translate-x-6 lg:starting:open:translate-y-0"
       >
-        <div className="border-lv-border flex min-h-14 shrink-0 items-center gap-2 border-b px-3">
+        <div className="border-lv-line h-app-topbar flex shrink-0 items-center gap-2 border-b px-3">
           {guide ? (
             <button
               type="button"
@@ -173,15 +174,19 @@ export function HelpPanelProvider({
             </button>
           ) : null}
           <span className="flex-1" />
-          <button
-            type="button"
-            onClick={close}
-            aria-label="Close help"
-            className={buttonClasses('quiet', 'shrink-0')}
-          >
-            <CloseIcon />
-            <span className="max-lg:sr-only">Close</span>
-          </button>
+          <Tip whenWordsHidden>
+            <button
+              type="button"
+              onClick={close}
+              aria-label="Close help"
+              className={buttonClasses('quiet', 'shrink-0')}
+            >
+              <CloseIcon />
+              <span className="max-lg:sr-only" data-tip-words>
+                Close
+              </span>
+            </button>
+          </Tip>
         </div>
         <div
           ref={body}
@@ -192,7 +197,7 @@ export function HelpPanelProvider({
             ref={heading}
             id="help-panel-title"
             tabIndex={-1}
-            className="text-title m-0 focus:outline-none"
+            className="font-app-display text-app-title m-0 focus:outline-none"
           >
             {guide ? guide.title : 'Help'}
           </h2>

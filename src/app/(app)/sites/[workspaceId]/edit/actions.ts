@@ -25,6 +25,7 @@ import {
   loadSaleCard,
   type SaleCardLoaded,
 } from '@/lib/selling/sale-card-load';
+import { buildbaseSellerItems, draftCheck } from '@/lib/selling/seller-items';
 import { type Block, MAX_BLOCKS, siteStore } from '@/lib/db';
 import { readDesign, sameDesign } from '@/lib/design';
 import { sameJson } from '@/lib/same-json';
@@ -463,6 +464,13 @@ export const readSaleCard = siteAction(
       siteId: access.site.id,
       block,
       sources: await productSources(),
+      isDraft: draftCheck(
+        buildbaseSellerItems({
+          serverUrl: buildbase.serverUrl,
+          sessionId: await currentSessionId(),
+        }),
+        access.site.workspaceId
+      ),
       env: process.env,
     });
   }

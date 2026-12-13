@@ -191,7 +191,7 @@ function CustomStyleControl({
             <p
               id={ids.error}
               role="alert"
-              className="text-lv-danger text-small m-0 font-semibold"
+              className="text-lv-danger text-app-small m-0 font-semibold"
               data-style-too-long
             >
               {refused} Nothing was pasted.
@@ -199,7 +199,7 @@ function CustomStyleControl({
           ) : issues.length ? (
             <div
               id={ids.error}
-              className="text-lv-danger text-small m-0 font-semibold"
+              className="text-lv-danger text-app-small m-0 font-semibold"
               data-style-issues
             >
               <p className="m-0" id={listId}>
@@ -215,7 +215,7 @@ function CustomStyleControl({
                   <li key={i} data-style-issue={issue.line}>
                     <button
                       type="button"
-                      className="text-lv-danger cursor-pointer border-0 bg-transparent p-0 font-[inherit] font-bold underline underline-offset-2"
+                      className="text-lv-danger cursor-pointer border-0 bg-transparent p-0 font-[inherit] font-semibold underline underline-offset-2"
                       onClick={() => goToLine(issue.line)}
                       aria-label={`Line ${issue.line}, select it in the box`}
                     >
@@ -253,7 +253,7 @@ function CustomStyleControl({
               >
                 Cancel
               </button>
-              <p className="text-small text-lv-text-2 m-0">
+              <p className="text-app-small text-lv-text-2 m-0">
                 {show
                   ? 'Shown in the preview, not applied yet.'
                   : 'Not applied yet.'}
@@ -263,7 +263,7 @@ function CustomStyleControl({
           {held && issues.length ? (
             <p
               role="alert"
-              className="text-lv-danger text-small m-0 font-semibold"
+              className="text-lv-danger text-app-small m-0 font-semibold"
               data-style-held
             >
               {issues.length === 1
@@ -279,7 +279,7 @@ function CustomStyleControl({
         ref={box}
         id={id}
         rows={4}
-        className={`${control} text-small field-sizing-content max-h-64 min-h-20 py-2 font-mono`}
+        className={`${control} text-app-small field-sizing-content max-h-64 min-h-20 py-2 font-mono`}
         value={typed}
         disabled={disabled}
         spellCheck={false}

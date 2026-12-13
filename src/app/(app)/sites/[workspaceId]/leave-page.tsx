@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { PowerIcon } from '@/components/app-icons';
 import { rememberLeft } from '@/components/pages-on';
-import { Sheet } from '@/components/sheet';
+import { DialogActions, Sheet } from '@/components/sheet';
 import { buttonClasses } from '@/lib/button';
 import { leavePage } from './leave-actions';
 
@@ -88,22 +88,25 @@ export function LeavePage({
         >
           {failed}
         </p>
-        <div className="flex flex-wrap gap-3">
+        <DialogActions>
+          <form method="dialog" className="contents">
+            <button
+              type="submit"
+              className={buttonClasses('secondary', 'max-sm:w-full')}
+            >
+              Stay
+            </button>
+          </form>
           <button
             type="button"
             onClick={leave}
             disabled={busy}
             aria-busy={busy || undefined}
-            className={buttonClasses('danger')}
+            className={buttonClasses('danger-fill')}
           >
             {busy ? 'Leaving…' : 'Leave'}
           </button>
-          <form method="dialog">
-            <button type="submit" className={buttonClasses('outline')}>
-              Stay
-            </button>
-          </form>
-        </div>
+        </DialogActions>
       </Sheet>
     </div>
   );

@@ -4,7 +4,8 @@ import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { TablePagination } from '@/components/data-table';
 import { GuideLink } from '@/components/guide-link';
-import { SiteTabs } from '@/components/site-tabs';
+import { EmptyState } from '@/components/app-ui/empty-state';
+import { ScreenHeader } from '@/components/app-ui/screen-header';
 import {
   answerQuery,
   isFiltered,
@@ -37,9 +38,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `Answers for ${site.name}` };
 }
 
-const card =
-  'bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3 border-2';
-
 /**
  * What visitors sent through the page's forms (C7), newest first: every
  * answer is kept here, whether or not it's also emailed or posted to a
@@ -55,9 +53,8 @@ export default async function AnswersPage({ params, searchParams }: Props) {
   if (!can(ANSWERS_VIEW))
     return (
       <>
-        <SiteTabs workspaceId={workspaceId} current="answers" />
-        <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-2">
-          <h1 className="text-title m-0">Answers</h1>
+        <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-2 p-4 md:p-6">
+          <ScreenHeader title="Answers" />
           <p className="text-lv-text-2 m-0 max-w-2xl">
             Only the owner and admins can see what visitors send through this
             page’s forms.
@@ -99,14 +96,13 @@ export default async function AnswersPage({ params, searchParams }: Props) {
   const shown = { rows: answers, page, pages, total, from: first, to: last };
   return (
     <>
-      <SiteTabs workspaceId={workspaceId} current="answers" />
-      <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
+      <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex max-w-2xl flex-col gap-2">
-            <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
-              <h1 className="text-title m-0">Answers</h1>
-              <GuideLink guide="answers" />
-            </div>
+            <ScreenHeader
+              title="Answers"
+              actions={<GuideLink guide="answers" />}
+            />
             <p className="text-lv-text-2 m-0">
               What visitors send through a Form, Contact form or Newsletter
               sign-up on your page. Add one on the Page tab.
@@ -126,7 +122,7 @@ export default async function AnswersPage({ params, searchParams }: Props) {
         {all ? (
           <>
             <dl
-              className="bg-lv-card border-lv-border rounded-card m-0 grid grid-cols-3 border-2 sm:max-w-xl"
+              className="bg-lv-surface border-lv-line rounded-app-lg m-0 grid grid-cols-3 border sm:max-w-xl"
               data-answers-totals
             >
               {(
@@ -138,12 +134,15 @@ export default async function AnswersPage({ params, searchParams }: Props) {
               ).map(([id, words, value], n) => (
                 <div
                   key={id}
-                  className={`flex min-w-0 flex-col gap-1 px-4 py-3 ${n ? 'border-lv-border border-s-2' : ''}`}
+                  className={`flex min-w-0 flex-col gap-1 px-4 py-3 ${n ? 'border-lv-line border-s-2' : ''}`}
                 >
-                  <dt className="text-small text-lv-text-2 font-bold">
+                  <dt className="text-app-small text-lv-text-2 font-semibold">
                     {words}
                   </dt>
-                  <dd className="text-lead m-0 font-bold" data-total={id}>
+                  <dd
+                    className="text-app-heading m-0 font-semibold"
+                    data-total={id}
+                  >
                     {value}
                   </dd>
                 </div>
@@ -219,21 +218,28 @@ export default async function AnswersPage({ params, searchParams }: Props) {
             </div>
           </>
         ) : (
-          <section className={`${card} max-w-2xl`} data-no-answers>
-            <h2 className="text-lead m-0 font-bold">No answers yet</h2>
-            <p className="m-0">
-              They show here as soon as a visitor sends one. Add a Form, Contact
-              form or Newsletter sign-up to your page, publish it, and try it on
-              your live page.
-            </p>
-            <div>
-              <Link
-                href={`/sites/${workspaceId}/edit`}
-                className={buttonClasses('primary')}
-              >
-                Add a form on the Page tab
-              </Link>
-            </div>
+          <section
+            className="bg-lv-surface border-lv-line rounded-app-lg border"
+            data-no-answers
+          >
+            <EmptyState
+              kind="first-use"
+              title="No answers yet"
+              actions={
+                <Link
+                  href={`/sites/${workspaceId}/edit`}
+                  className={buttonClasses('primary')}
+                >
+                  Add a form on the Page tab
+                </Link>
+              }
+            >
+              <p className="m-0">
+                They show here as soon as a visitor sends one. Add a Form,
+                Contact form or Newsletter sign-up to your page, publish it, and
+                try it on your live page.
+              </p>
+            </EmptyState>
           </section>
         )}
       </main>

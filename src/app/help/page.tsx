@@ -21,9 +21,11 @@ export default async function HelpPage({ searchParams }: Props) {
   const query = (typeof q === 'string' ? q : '').slice(0, MAX_QUERY);
 
   return (
-    <main className="px-gutter max-w-measure py-page mx-auto flex w-full flex-1 flex-col gap-5">
+    <main className="font-app max-w-measure mx-auto flex w-full flex-1 flex-col gap-5 p-4 md:p-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-title m-0">Help</h1>
+        <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+          Help
+        </h1>
         <p className="text-lv-text-2 m-0">
           Short guides to everything you can do in Levuche: the steps, and what
           to do if something goes wrong.

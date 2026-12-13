@@ -30,7 +30,46 @@ export const CHANNEL_NAMES: Record<string, string> = {
   '(other)': 'Others',
 };
 
-export const channelName = (value: string) => CHANNEL_NAMES[value] ?? value;
+/**
+ * A channel in creators' words. A visit with no channel recorded (an empty
+ * value) is typed or unknown, like `direct`, never a blank name (#689).
+ */
+export const channelName = (value: string) =>
+  CHANNEL_NAMES[value.trim() || 'direct'] ?? value;
+
+/** Codes that aren't a country: none known (Cloudflare's XX, CLDR's ZZ), and Tor. */
+const NOT_A_COUNTRY: Record<string, string> = {
+  '': 'Unknown',
+  XX: 'Unknown',
+  ZZ: 'Unknown',
+  T1: 'Tor network',
+};
+
+let regionNames: Intl.DisplayNames | null | undefined;
+
+/**
+ * A visitor's country by name, as "India" for `IN`, not the two-letter code
+ * (#689). The code stays where no name is known for it.
+ */
+export function countryName(code: string): string {
+  const upper = code.trim().toUpperCase();
+  if (upper in NOT_A_COUNTRY) return NOT_A_COUNTRY[upper];
+  if (regionNames === undefined) {
+    try {
+      regionNames = new Intl.DisplayNames(['en'], {
+        type: 'region',
+        fallback: 'none',
+      });
+    } catch {
+      regionNames = null;
+    }
+  }
+  try {
+    return regionNames?.of(upper) ?? code;
+  } catch {
+    return code;
+  }
+}
 
 export const DEVICE_NAMES: Record<string, string> = {
   phone: 'Phones',

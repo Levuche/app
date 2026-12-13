@@ -24,6 +24,12 @@ export interface SaleCardLoad {
   siteId: string;
   block: { id: string; type: string; props: Record<string, unknown> };
   sources: Pick<SellingSources, 'item' | 'feeRule' | 'termsVersions'>;
+  /**
+   * Whether the workspace's item is still a draft, read as its seller
+   * (#787: an agent may pick a draft product). Left out, a product buyers
+   * can't see reads as gone.
+   */
+  isDraft?: (itemId: string) => Promise<boolean>;
   /** The deploy's settings: STRIPE_FEE_ESTIMATE. */
   env: Readonly<Record<string, string | undefined>>;
   now?: Date;
@@ -32,13 +38,19 @@ export interface SaleCardLoad {
 /**
  * Why there's no card:
  * - `no-product`: no product picked yet.
+ * - `product-draft`: the product is still a draft, so buyers can't see it.
  * - `product-gone`: the product, its price or its type no longer fits.
  * - `cant-check`: Buildbase didn't answer.
  * - `no-fees`: the fee lines can't be worked out honestly.
  * - `no-terms`: no Seller terms version is in effect.
  */
 export type SaleCardMissing =
-  'no-product' | 'product-gone' | 'cant-check' | 'no-fees' | 'no-terms';
+  | 'no-product'
+  | 'product-draft'
+  | 'product-gone'
+  | 'cant-check'
+  | 'no-fees'
+  | 'no-terms';
 
 export type SaleCardLoaded =
   { ok: SaleCardView } | { missing: SaleCardMissing };
@@ -63,6 +75,13 @@ export async function loadSaleCard(
   }
   const card =
     pageProduct(item, workspaceId, types) && item ? cardOf(sell, item) : null;
+  if (!item && load.isDraft) {
+    try {
+      if (await load.isDraft(sell.itemId)) return { missing: 'product-draft' };
+    } catch {
+      return { missing: 'cant-check' };
+    }
+  }
   if (!item || !card) return { missing: 'product-gone' };
   const split = feeSplitForNow(
     card.amount,

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { accountButton, siteSwitcher } from './shell';
 
 // Buildbase's own dialogs (Account, Switch workspace) wear Levuche's
 // colours: the .saas-os-ui block in src/app/globals.css. They open against
@@ -35,10 +36,7 @@ for (const scheme of ['light', 'dark'] as const) {
       .context()
       .addCookies([{ name: COOKIE, value: `e2e-${randomUUID()}`, url: APP }]);
     await page.goto('/new');
-    await page
-      .locator('header button[popovertarget]:not([popovertargetaction])')
-      .last()
-      .click();
+    await (await accountButton(page)).click();
     await page.getByRole('button', { name: 'Account', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await expect(
@@ -75,7 +73,7 @@ test('the search icon in Switch workspace sits in the middle of its field', asyn
     await page.getByRole('button', { name: 'Make the page' }).click();
     await expect(page).toHaveURL(/\/brand\?start=1$/);
   }
-  await page.locator('header [aria-busy]').first().click();
+  await siteSwitcher(page).click();
   const field = page.getByRole('dialog').getByPlaceholder('Search workspaces');
   await expect(field).toBeVisible();
   const box = (await field.boundingBox())!;

@@ -82,7 +82,9 @@ Only owners, admins and editors can use an example.
 
 ## Find your way around
 
-Each page has four tabs under the top bar:
+The side menu on the left has your page's places, with your page's name and
+whether it's live at the top. On a phone, the bar at the bottom has **Home**,
+**Page**, **Stats** and **Answers**, and **More** has the rest. The places are:
 
 - **Home**: whether your page is live, your link to copy or share, and what
   to do next.
@@ -94,6 +96,8 @@ Each page has four tabs under the top bar:
   it's shared, your policies, payment and your team. Earlier versions, the
   private link, search engines and taking your page down are under
   **More**.
+- **Stats** and **Answers**: who visits, and what visitors send you (see
+  [Stats](stats.md) and [Answers](answers.md)).
 
 Until your page is out, Home shows **Get your page out**: claim your link,
 add your links, write or link your policies and publish. The button under the
@@ -105,14 +109,15 @@ step is **Review and publish**, ahead of any steps left in the list.
 
 ## Make another page
 
-Choose your name at the top right, then **Make another page**. The list of
-your pages has the same button.
+Choose **Your pages** in the side menu, then **Make another page** at the
+top right. Your name at the foot of the side menu has the same button.
+
+![Your pages, with Corner Bakery and Weekend Market as cards, each with Edit, and Make another page at the top right](pictures/sites-your-pages.png)
 
 ## Switch between pages
 
-Choose the page's name at the top, next to the Levuche logo, then pick
-another page. With more than one page, the Levuche logo opens the list of
-them.
+Choose the page's name at the top of the side menu, then pick another page.
+**Your pages** in the side menu opens the list of them.
 
 Each page in that list shows whether it's live, the version visitors see
 and when you published it, and **Changes not live yet** when you've changed
@@ -184,6 +189,22 @@ Under **More** in **Settings**:
 - **Search engines**: choose **Hide from search** to ask search engines like
   Google not to list your page. Anyone with your link can still open it, and
   a page already listed can take a while to drop out of search results.
+
+## Your footer
+
+Every page of your site ends with a footer. To change what it says, choose
+**Settings**, then **Footer**:
+
+- **Small links**: other pages of your site, a handle or an email, in a row.
+  Up to eight.
+- **Copyright line** and **Credits**: write {year} for this year, as in
+  © {year} Ana Silva, and it stays current on its own.
+- **Line above**: the thin line between your page and its footer. Turn it
+  off and your page runs straight into the footer. Your policy links stay
+  either way.
+
+Choose **Save footer**. Visitors see it once you publish. A footer you add as
+a section has its own **Line above** switch in its settings.
 
 ## The "Get your own page" badge
 

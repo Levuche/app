@@ -32,7 +32,7 @@ export function InvitationsWaiting() {
 export function NoPagesYet({ waiting }: { waiting: boolean }) {
   return (
     <div data-no-pages-yet className="flex max-w-2xl flex-col gap-5">
-      <h1 className="text-title m-0">
+      <h1 className="font-app-display text-app-title m-0">
         {waiting ? 'You’re invited' : 'Your pages'}
       </h1>
       {waiting ? (

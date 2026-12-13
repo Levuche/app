@@ -183,10 +183,10 @@ function ManyChoice({
               aria-pressed={on}
               disabled={disabled}
               data-option={String(option)}
-              className={`text-small inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border-2 px-3 font-[inherit] font-semibold transition-colors motion-reduce:transition-none ${
+              className={`text-app-small inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 font-[inherit] font-semibold transition-colors motion-reduce:transition-none ${
                 on
                   ? 'bg-lv-primary text-lv-on-primary border-lv-primary'
-                  : 'border-lv-field-border bg-lv-card text-lv-text hover:border-lv-link'
+                  : 'border-lv-line-strong bg-lv-surface text-lv-text hover:border-lv-link'
               }`}
               onClick={() => {
                 const next = field.options.filter((o) =>

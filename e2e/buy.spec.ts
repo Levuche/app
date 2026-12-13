@@ -8,6 +8,7 @@ import {
 } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 import { livePage, MOCK, newCreator, signInAs, SITES } from './live-page';
+import { pageMenu, pagePlace } from './shell';
 
 // Buying from a creator page (#190), in Chromium, Firefox and WebKit (the
 // buy-* projects in playwright.config.ts): a section on sale on the live
@@ -214,8 +215,8 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   await page.setViewportSize({ width: 360, height: 740 });
   await signInAs(page, creator);
   await page.goto(`/sites/${id}/sales`);
-  const tabs = page.getByRole('navigation', { name: 'Your page' });
-  await expect(tabs.getByRole('link', { name: 'Sales' })).toBeInViewport({
+  // On a phone Sales is under More (app#839).
+  await expect(await pagePlace(page, 'Sales')).toBeInViewport({
     ratio: 1,
   });
   expect(
@@ -250,11 +251,13 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
     ).toBe(true);
     await signInAs(page, teammate);
     await page.goto(`/sites/${id}`);
-    const tab = page
-      .getByRole('navigation', { name: 'Your page' })
-      .getByRole('link', { name: 'Sales' });
+    // Counted closed under More too, so a phone's hidden tab counts.
+    const tab = pageMenu(page).getByRole('link', {
+      name: 'Sales',
+      includeHidden: true,
+    });
     if (role === 'admin') {
-      await expect(tab).toBeVisible();
+      await expect(await pagePlace(page, 'Sales')).toBeVisible();
       await page.goto(`/sites/${id}/sales`);
       await expect(page.locator('[data-sale]')).toHaveCount(1);
       await expect(page.locator('[data-sale]')).toContainText('Test Buyer');

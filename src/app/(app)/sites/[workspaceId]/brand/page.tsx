@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { GuideLink } from '@/components/guide-link';
-import { SiteTabs } from '@/components/site-tabs';
+import { ScreenHeader } from '@/components/app-ui/screen-header';
 import { buttonClasses } from '@/lib/button';
 import { siteStore } from '@/lib/db';
 import { readDesign } from '@/lib/design';
@@ -48,15 +48,19 @@ export default async function BrandPage({ params, searchParams }: Props) {
       {start ? (
         <TrackOnce name="site_created" trackKey={`${workspaceId}:created`} />
       ) : null}
-      <SiteTabs workspaceId={workspaceId} current="brand" />
-      <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
+      <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
         {start ? (
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="flex max-w-xl flex-col gap-2">
-              <p data-first-run-step className="text-lv-text-2 text-small m-0">
+              <p
+                data-first-run-step
+                className="text-lv-text-2 text-app-small m-0"
+              >
                 Step 2 of 2
               </p>
-              <h1 className="text-title m-0">Make it look like yours</h1>
+              <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold">
+                Make it look like yours
+              </h1>
               <p className="text-lv-text-2 m-0">
                 Pick a look, colours and a background. You can change them any
                 time on the Brand tab.
@@ -70,10 +74,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
             </Link>
           </div>
         ) : (
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <h1 className="text-title m-0">Brand</h1>
-            <GuideLink guide="brand" />
-          </div>
+          <ScreenHeader title="Brand" actions={<GuideLink guide="brand" />} />
         )}
         <BrandScreen
           workspaceId={workspaceId}

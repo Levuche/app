@@ -14,8 +14,8 @@ export default function HelpLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="text-body flex min-h-dvh flex-col">
-      <header className="px-gutter border-lv-border flex h-14 items-center justify-between gap-4 border-b">
+    <div className="text-app-body flex min-h-dvh flex-col">
+      <header className="px-gutter border-lv-line flex h-14 items-center justify-between gap-4 border-b">
         <div className="flex min-w-0 items-center gap-4">
           <Link href="/" className={logoClasses()} data-levuche-logo="">
             <LevucheLogoMark />

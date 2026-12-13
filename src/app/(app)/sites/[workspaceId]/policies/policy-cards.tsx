@@ -12,9 +12,9 @@ import {
 import { policyChoice, type PolicyChoiceState } from './policy-actions';
 
 const field =
-  'min-h-control border-lv-field-border bg-lv-card text-lv-text aria-invalid:border-lv-danger w-full rounded-tile border-2 px-3 text-base focus-visible:border-lv-primary sm:text-body';
+  'min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text aria-invalid:border-lv-danger w-full rounded-app-md border px-3 text-base focus-visible:border-lv-primary sm:text-app-body';
 const card =
-  'border-lv-border bg-lv-card rounded-tile flex min-w-0 flex-col gap-3 border-2 p-4';
+  'border-lv-line bg-lv-surface rounded-app-md flex min-w-0 flex-col gap-3 border p-4';
 const link =
   'text-lv-link font-semibold break-words underline-offset-4 hover:underline';
 
@@ -70,7 +70,7 @@ function Field({
         {label}
       </label>
       {hint ? (
-        <p id={`${box}-hint`} className="text-lv-text-2 text-small m-0">
+        <p id={`${box}-hint`} className="text-lv-text-2 text-app-small m-0">
           {hint}
         </p>
       ) : null}
@@ -93,7 +93,7 @@ function Field({
         <p
           id={`${box}-error`}
           data-policy-error={name}
-          className="text-lv-danger text-small m-0 font-semibold"
+          className="text-lv-danger text-app-small m-0 font-semibold"
         >
           {error}
         </p>
@@ -162,14 +162,14 @@ function Written({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex min-w-0 flex-col gap-1">
-        <span className="text-lv-text-2 text-small">Written here</span>
+        <span className="text-lv-text-2 text-app-small">Written here</span>
         <Link href={href} className={link}>
           {written.title}
         </Link>
-        <span className="text-lv-text-2 text-small break-all">
+        <span className="text-lv-text-2 text-app-small break-all">
           {written.address}
         </span>
-        <span data-policy-state className="text-small">
+        <span data-policy-state className="text-app-small">
           {written.state}
         </span>
       </div>
@@ -226,13 +226,13 @@ function KindCardView({
   return (
     <li data-policy={one.kind} className={card}>
       <div className="flex flex-col gap-1">
-        <h3 className="text-body m-0 font-semibold">{one.label}</h3>
-        <p className="text-lv-text-2 text-small m-0">{one.hint}</p>
+        <h3 className="text-app-body m-0 font-semibold">{one.label}</h3>
+        <p className="text-lv-text-2 text-app-small m-0">{one.hint}</p>
       </div>
       {written ? (
         <Written workspaceId={workspaceId} written={written} />
       ) : !href ? (
-        <p data-policy-state className="text-small m-0">
+        <p data-policy-state className="text-app-small m-0">
           Not added yet.
         </p>
       ) : null}
@@ -321,7 +321,9 @@ function LinkedPageView({
   });
   return (
     <li data-policy-page={one.id} className={card}>
-      <h4 className="text-body m-0 font-semibold break-words">{one.title}</h4>
+      <h4 className="text-app-body m-0 font-semibold break-words">
+        {one.title}
+      </h4>
       {!editable ? (
         <SavedLink href={one.href} label="Links to:" />
       ) : (
@@ -377,8 +379,8 @@ function AddPage({ workspaceId }: { workspaceId: string }) {
       className={card}
     >
       <div className="flex flex-col gap-1">
-        <h4 className="text-body m-0 font-semibold">Add another page</h4>
-        <p className="text-lv-text-2 text-small m-0">
+        <h4 className="text-app-body m-0 font-semibold">Add another page</h4>
+        <p className="text-lv-text-2 text-app-small m-0">
           Shipping, cookies, house rules: any page of your own.
         </p>
       </div>
@@ -447,7 +449,7 @@ export function PolicyCards({
           />
         ))}
       </ul>
-      <h3 className="text-body m-0 mt-2 font-semibold">Other pages</h3>
+      <h3 className="text-app-body m-0 mt-2 font-semibold">Other pages</h3>
       {pages.length ? (
         <ul
           data-policy-pages
@@ -460,7 +462,7 @@ export function PolicyCards({
                 data-policy-page={one.written.id}
                 className={card}
               >
-                <h4 className="text-body m-0 font-semibold break-words">
+                <h4 className="text-app-body m-0 font-semibold break-words">
                   {one.written.title}
                 </h4>
                 <Written workspaceId={workspaceId} written={one.written} />

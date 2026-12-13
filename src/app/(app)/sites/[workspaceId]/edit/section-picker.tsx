@@ -119,18 +119,21 @@ export function SectionPicker({
         <button
           type="button"
           onClick={() => setLocked(null)}
-          className="text-lv-link text-small inline-flex min-h-10 cursor-pointer items-center gap-1.5 self-start border-0 bg-transparent p-0 font-[inherit] font-semibold"
+          className="text-lv-link text-app-small inline-flex min-h-10 cursor-pointer items-center gap-1.5 self-start border-0 bg-transparent p-0 font-[inherit] font-semibold"
         >
           <ArrowLeftIcon /> Back to sections
         </button>
         <div className="flex items-center gap-3">
           <span
             aria-hidden
-            className="bg-lv-surface-2 text-lv-text-2 grid h-12 w-16 shrink-0 place-items-center rounded-lg"
+            className="bg-lv-surface-2 text-lv-text-2 rounded-app-md grid h-12 w-16 shrink-0 place-items-center"
           >
             {GROUP_ICONS[locked.group]}
           </span>
-          <h3 tabIndex={-1} className="text-lead m-0 font-bold outline-none">
+          <h3
+            tabIndex={-1}
+            className="text-app-heading m-0 font-semibold outline-none"
+          >
             {locked.label}
           </h3>
         </div>
@@ -156,32 +159,35 @@ export function SectionPicker({
         <button
           type="button"
           onClick={() => setLocked(null)}
-          className="text-lv-link text-small inline-flex min-h-10 cursor-pointer items-center gap-1.5 self-start border-0 bg-transparent p-0 font-[inherit] font-semibold"
+          className="text-lv-link text-app-small inline-flex min-h-10 cursor-pointer items-center gap-1.5 self-start border-0 bg-transparent p-0 font-[inherit] font-semibold"
         >
           <ArrowLeftIcon /> Back to sections
         </button>
         <div className="flex items-center gap-3">
           <span
             aria-hidden
-            className="bg-lv-surface-2 text-lv-text-2 grid h-12 w-16 shrink-0 place-items-center rounded-lg"
+            className="bg-lv-surface-2 text-lv-text-2 rounded-app-md grid h-12 w-16 shrink-0 place-items-center"
           >
             {GROUP_ICONS[locked.group]}
           </span>
-          <h3 tabIndex={-1} className="text-lead m-0 font-bold outline-none">
+          <h3
+            tabIndex={-1}
+            className="text-app-heading m-0 font-semibold outline-none"
+          >
             {locked.label}
           </h3>
         </div>
         <p className="m-0">
           {locked.hint}. It’s in the {pack}.
         </p>
-        <div className="border-lv-border rounded-tile flex flex-col gap-2 border-2 p-3">
+        <div className="border-lv-line rounded-app-lg flex flex-col gap-2 border p-3">
           <p className="m-0 font-semibold" data-pack-lock>
             {packLockLine(shown)}
           </p>
-          <p className="text-lv-text-2 text-small m-0">
+          <p className="text-lv-text-2 text-app-small m-0">
             {pack}: {names.length} sections
           </p>
-          <ul className="text-lv-text-2 text-small m-0 flex list-disc flex-col gap-0.5 ps-5">
+          <ul className="text-lv-text-2 text-app-small m-0 flex list-disc flex-col gap-0.5 ps-5">
             {names.map((name) => (
               <li key={name}>{name}</li>
             ))}
@@ -213,24 +219,24 @@ export function SectionPicker({
           lastLocked.current = choice.type;
           setLocked(choice);
         }}
-        className="border-lv-border text-lv-text hover:border-lv-link rounded-tile flex min-h-16 w-full cursor-pointer items-center gap-3 border-2 bg-transparent p-2 pe-3 text-start font-[inherit] transition-colors"
+        className="border-lv-line text-lv-text hover:border-lv-link rounded-app-lg flex min-h-16 w-full cursor-pointer items-center gap-3 border bg-transparent p-2 pe-3 text-start font-[inherit] transition-colors"
       >
         <span
           data-section-preview
           aria-hidden
-          className="bg-lv-surface-2 text-lv-text-2 grid h-12 w-16 shrink-0 place-items-center rounded-lg"
+          className="bg-lv-surface-2 text-lv-text-2 rounded-app-md grid h-12 w-16 shrink-0 place-items-center"
         >
           {GROUP_ICONS[choice.group]}
         </span>
         <span className="flex min-w-0 flex-col items-start">
           <span className="font-semibold">{choice.label}</span>{' '}
-          <span className="text-lv-text-2 text-small">{choice.hint}</span>
+          <span className="text-lv-text-2 text-app-small">{choice.hint}</span>
           {choice.pack && (
             <>
               {' '}
               <span
                 data-pack-lock
-                className="bg-lv-surface-2 text-lv-text text-small mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold"
+                className="bg-lv-surface-2 text-lv-text text-app-small mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold"
               >
                 {packOf(choice.pack).owned ? null : <LockIcon size={14} />}
                 {packLockLine(packOf(choice.pack))}
@@ -249,7 +255,7 @@ export function SectionPicker({
 
   return (
     <div ref={root} className="flex flex-col gap-4" data-section-picker>
-      <div className="bg-lv-card sticky top-0 z-10 flex flex-col gap-3 pt-1 pb-2">
+      <div className="bg-lv-surface sticky top-0 z-10 flex flex-col gap-3 pt-1 pb-2">
         <form
           role="search"
           aria-label="Sections"
@@ -273,7 +279,7 @@ export function SectionPicker({
               enterKeyHint="search"
               aria-describedby={`${id}-count`}
               onChange={(event) => setQuery(event.target.value)}
-              className="border-lv-field-border bg-lv-card text-lv-text hover:border-lv-link min-h-control rounded-tile sm:text-body w-full border-2 ps-10 pe-3 text-base transition-colors"
+              className="border-lv-line-strong bg-lv-surface text-lv-text hover:border-lv-link min-h-control rounded-app-lg sm:text-app-body w-full border ps-10 pe-3 text-base transition-colors"
             />
           </div>
         </form>
@@ -289,7 +295,7 @@ export function SectionPicker({
               aria-pressed={group === option.id}
               data-section-group={option.id ?? 'all'}
               onClick={() => setGroup(option.id)}
-              className="text-lv-text aria-pressed:border-lv-primary aria-pressed:bg-lv-surface-2 border-lv-border hover:border-lv-link text-small min-h-10 shrink-0 cursor-pointer rounded-full border-2 bg-transparent px-3.5 font-[inherit] font-semibold whitespace-nowrap transition-colors"
+              className="text-lv-text aria-pressed:border-lv-brand aria-pressed:bg-lv-surface-2 border-lv-line hover:border-lv-link text-app-small min-h-10 shrink-0 cursor-pointer rounded-full border bg-transparent px-3.5 font-[inherit] font-semibold whitespace-nowrap transition-colors"
             >
               {option.label}
             </button>
@@ -298,7 +304,7 @@ export function SectionPicker({
         <p
           id={`${id}-count`}
           role="status"
-          className="text-lv-text-2 text-small m-0"
+          className="text-lv-text-2 text-app-small m-0"
         >
           {found.length
             ? `${count(found.length)}${searching ? ' found' : ''}${groupLabel ? ` in ${groupLabel}` : ''}`
@@ -314,7 +320,10 @@ export function SectionPicker({
               aria-labelledby={`${id}-${shown.id}`}
               className="flex flex-col gap-2"
             >
-              <h3 id={`${id}-${shown.id}`} className="text-body m-0 font-bold">
+              <h3
+                id={`${id}-${shown.id}`}
+                className="text-app-body m-0 font-semibold"
+              >
                 {shown.label}
               </h3>
               {list(found.filter((choice) => choice.group === shown.id))}

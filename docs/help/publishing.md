@@ -7,14 +7,17 @@ it (see [Working as a team](team.md)).
 
 ## Publish
 
-1. On the **Page** tab, choose **Publish** (after the first time it's
-   **Update your page**). When your page is live and has changes visitors
+1. Choose **Publish** at the top right (in the editor, after the first time
+   it's **Update your page**). When your page is live and has changes visitors
    don't see yet, **Review and publish** on **Home** opens it too.
 2. If anything needs a fix, it's listed with a **Fix** button that opens
    that section. Fix it, then choose **Publish** again.
 3. The first time, [buy your page](#buy-your-page).
 4. Add a note about what changed if you like. It shows in your
    [versions](versions.md).
+
+![The Publish screen, with Your draft, the note My first page and the Publish button](pictures/publishing-publish.png)
+
 5. Choose **Publish**. You'll see "Version 1 is live.", or the number of the
    new version, with your link to copy or share.
 

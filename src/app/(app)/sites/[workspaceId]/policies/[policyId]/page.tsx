@@ -2,10 +2,20 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { GuideLink } from '@/components/guide-link';
-import { SiteTabs } from '@/components/site-tabs';
 import { buttonClasses } from '@/lib/button';
 import { siteAddress } from '@/lib/handle';
 import { policyDay } from '@/lib/policies';
+import { pageOf } from '@/lib/table';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TablePagination,
+  TableRow,
+} from '@/components/data-table';
 import { canRepublish, policyStore } from '@/lib/policy-store';
 import { database, getSite, SITE_EDIT } from '@/lib/sites';
 import {
@@ -22,6 +32,7 @@ type Props = {
   searchParams: Promise<{
     version?: string | string[];
     done?: string | string[];
+    hpage?: string | string[];
   }>;
 };
 
@@ -86,6 +97,12 @@ export default async function PolicyPage({ params, searchParams }: Props) {
   const title = policy.draft?.title ?? version?.title ?? 'Policy';
   const said = DONE[first(query.done) ?? ''];
   const here = `/sites/${workspaceId}/policies/${policyId}`;
+  // Ten versions to a page, newest first (#945).
+  const history = pageOf(
+    policy.history,
+    Number.parseInt(first(query.hpage) ?? '', 10) || 1,
+    10
+  );
   const address = siteAddress(site.handle);
   const ids = (
     <>
@@ -96,8 +113,7 @@ export default async function PolicyPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <SiteTabs workspaceId={workspaceId} current="settings" />
-      <main className="px-gutter max-w-layout py-page mx-auto flex w-full flex-1 flex-col gap-6">
+      <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
         <Link
           href={`/sites/${workspaceId}/settings?open=policies#policies`}
           className={`${link} self-start`}
@@ -106,7 +122,9 @@ export default async function PolicyPage({ params, searchParams }: Props) {
         </Link>
         <div className="flex max-w-3xl flex-col gap-2">
           <div className="flex flex-wrap items-end justify-between gap-2">
-            <h1 className="text-title m-0 break-words">{title}</h1>
+            <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold break-words">
+              {title}
+            </h1>
             <GuideLink guide="policies" />
           </div>
           <p className="text-lv-text-2 m-0">
@@ -122,7 +140,7 @@ export default async function PolicyPage({ params, searchParams }: Props) {
         {editable ? null : (
           <ReadOnlyNotice ownerName={ownerName} thing="this policy" />
         )}
-        <p className="bg-lv-surface-2 rounded-tile m-0 max-w-3xl p-4">
+        <p className="bg-lv-surface-2 rounded-app-md m-0 max-w-3xl p-4">
           This is a starting point, not legal advice. You’re responsible for
           what your policy says, so check it fits what you do and where you and
           your visitors are.
@@ -154,7 +172,7 @@ export default async function PolicyPage({ params, searchParams }: Props) {
               ) : null}
               <div
                 data-policy-text
-                className="border-lv-border bg-lv-card rounded-tile border-2 p-4 font-mono leading-relaxed break-words whitespace-pre-wrap"
+                className="border-lv-line bg-lv-surface rounded-app-md border p-4 font-mono leading-relaxed break-words whitespace-pre-wrap"
               >
                 {version.body || 'No text.'}
               </div>
@@ -207,7 +225,7 @@ export default async function PolicyPage({ params, searchParams }: Props) {
               </h2>
               <div
                 data-policy-text
-                className="border-lv-border bg-lv-card rounded-tile border-2 p-4 font-mono leading-relaxed break-words whitespace-pre-wrap"
+                className="border-lv-line bg-lv-surface rounded-app-md border p-4 font-mono leading-relaxed break-words whitespace-pre-wrap"
               >
                 {policy.draft.body || 'No text.'}
               </div>
@@ -232,38 +250,74 @@ export default async function PolicyPage({ params, searchParams }: Props) {
               Versions
             </h2>
             {policy.history.length ? (
-              <ol className="m-0 flex list-none flex-col gap-2 p-0">
-                {policy.history.map((one) => (
-                  <li
-                    key={one.id}
-                    className="border-lv-border flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b-2 pb-2 last:border-b-0"
-                  >
-                    <span className="flex min-w-0 flex-col">
-                      <span className="font-semibold">
-                        Version {one.number}
-                        {one.number === policy.liveNumber
-                          ? ' · On your live page'
-                          : ''}
-                      </span>
-                      <span className="text-lv-text-2 text-small break-words">
-                        {policyDay(one.publishedAt)}, by {who(one.publishedBy)}
-                        {one.note ? `: ${one.note}` : ''}
-                      </span>
-                    </span>
-                    {one.number === shown ? (
-                      <span className="text-lv-text-2 text-small">Showing</span>
-                    ) : (
-                      <Link
-                        href={`${here}?version=${one.number}`}
-                        className={link}
-                        aria-label={`Read version ${one.number}`}
-                      >
-                        Read
-                      </Link>
-                    )}
-                  </li>
-                ))}
-              </ol>
+              <>
+                <Table label="Versions" stack data-policy-versions>
+                  <TableCaption>Versions</TableCaption>
+                  <TableHeader>
+                    <tr>
+                      <TableHead>Version</TableHead>
+                      <TableHead>Published</TableHead>
+                      <TableHead>Note</TableHead>
+                      <TableHead>
+                        <span className="sr-only">Read</span>
+                      </TableHead>
+                    </tr>
+                  </TableHeader>
+                  <TableBody>
+                    {history.rows.map((one) => (
+                      <TableRow key={one.id} data-policy-version={one.number}>
+                        <TableCell className="font-semibold">
+                          Version {one.number}
+                          {one.number === policy.liveNumber
+                            ? ' · On your live page'
+                            : ''}
+                        </TableCell>
+                        <TableCell
+                          label="Published"
+                          className="text-lv-text-2 text-app-small"
+                        >
+                          {policyDay(one.publishedAt)}, by{' '}
+                          {who(one.publishedBy)}
+                        </TableCell>
+                        <TableCell
+                          label="Note"
+                          className="text-lv-text-2 text-app-small break-words"
+                        >
+                          {one.note || '–'}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {one.number === shown ? (
+                            <span className="text-lv-text-2 text-app-small">
+                              Showing
+                            </span>
+                          ) : (
+                            <Link
+                              href={`${here}?version=${one.number}`}
+                              className={link}
+                              aria-label={`Read version ${one.number}`}
+                            >
+                              Read
+                            </Link>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                {history.pages > 1 ? (
+                  <TablePagination
+                    query={{ q: '', state: '', page: history.page }}
+                    href={({ page: to }) =>
+                      `${here}?${new URLSearchParams({
+                        ...(shown ? { version: String(shown) } : {}),
+                        ...(to && to > 1 ? { hpage: String(to) } : {}),
+                      })}#policy-history`
+                    }
+                    shown={history}
+                    noun="versions"
+                  />
+                ) : null}
+              </>
             ) : (
               <p className="m-0">
                 None published yet. Publish your draft when it’s ready.

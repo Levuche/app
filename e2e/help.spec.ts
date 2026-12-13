@@ -179,10 +179,10 @@ test.describe('from the app', () => {
       .getByRole('dialog', { name: /./ })
       .and(page.locator('[data-help-panel]'));
 
-  test('the account menu opens Help over the screen', async ({ page }) => {
+  test("the menu's Help opens over the screen", async ({ page }) => {
     await signIn(page);
     await page.goto('/new');
-    await page.getByRole('button', { name: 'Sam Rivera' }).click();
+    // In the side menu, or the phone's tab bar away from a page (app#839).
     const link = page.getByRole('link', { name: 'Help', exact: true });
     await expect(link).toHaveAttribute('href', '/help');
     await link.click();
@@ -212,9 +212,7 @@ test.describe('from the app', () => {
     ).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(panel(page)).toBeHidden();
-    await expect(
-      page.getByRole('button', { name: 'Sam Rivera' })
-    ).toBeFocused();
+    await expect(link).toBeFocused();
   });
 
   test('each main screen opens its guide beside it', async ({ page }) => {

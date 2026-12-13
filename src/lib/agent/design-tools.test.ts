@@ -250,6 +250,93 @@ test('set_design sets how sections appear and the hover, and a new look keeps th
   );
 });
 
+test('set_design sets when sections appear, kept across looks and left out at its default (#766)', async () => {
+  const site = await store().current();
+  assert.ok(site);
+  const set = await call<{ design: Design & { entrance_when: string } }>(
+    setDesign,
+    { site_id: MINE, entrance: 'rise', entrance_when: 'scroll' }
+  );
+  assert.equal(set.design.entrance_when, 'scroll');
+  assert.equal(readDesign(await store().theme(site.id)).entranceWhen, 'scroll');
+  const looked = await call<{ design: Design & { entrance_when: string } }>(
+    setDesign,
+    { site_id: MINE, look: 'soft' }
+  );
+  assert.equal(looked.design.entrance_when, 'scroll');
+  const back = await call<{ design: Design & { entrance_when: string } }>(
+    setDesign,
+    { site_id: MINE, entrance_when: 'open' }
+  );
+  assert.equal(back.design.entrance_when, 'open');
+  assert.equal(
+    'entranceWhen' in readDesign(await store().theme(site.id)),
+    false
+  );
+
+  const { choices } = await call<{
+    choices: { motion: { field: string; options: { value: string }[] }[] };
+  }>(getDesign, { site_id: MINE });
+  const when = choices.motion.find((one) => one.field === 'entrance_when');
+  assert.deepEqual(
+    when?.options.map((one) => one.value),
+    ['open', 'scroll']
+  );
+});
+
+test('set_design sets what a tap does, kept across looks and left out at its default (#767)', async () => {
+  const site = await store().current();
+  assert.ok(site);
+  const set = await call<{ design: Design & { tap: string } }>(setDesign, {
+    site_id: MINE,
+    tap: 'press',
+  });
+  assert.equal(set.design.tap, 'press');
+  assert.equal(readDesign(await store().theme(site.id)).tap, 'press');
+  const looked = await call<{ design: Design & { tap: string } }>(setDesign, {
+    site_id: MINE,
+    look: 'soft',
+  });
+  assert.equal(looked.design.tap, 'press');
+  const back = await call<{ design: Design & { tap: string } }>(setDesign, {
+    site_id: MINE,
+    tap: 'auto',
+  });
+  assert.equal(back.design.tap, 'auto');
+  assert.equal('tap' in readDesign(await store().theme(site.id)), false);
+
+  const { choices } = await call<{
+    choices: { motion: { field: string; options: { value: string }[] }[] };
+  }>(getDesign, { site_id: MINE });
+  const tap = choices.motion.find((one) => one.field === 'tap');
+  assert.deepEqual(
+    tap?.options.map((one) => one.value),
+    ['auto', 'press', 'none']
+  );
+});
+
+test('set_design turns Catch the eye off for the page, left out when on (#785)', async () => {
+  const site = await store().current();
+  assert.ok(site);
+  const off = await call<{ design: Design & { attention: string } }>(
+    setDesign,
+    { site_id: MINE, attention: 'off' }
+  );
+  assert.equal(off.design.attention, 'off');
+  assert.equal(readDesign(await store().theme(site.id)).attention, 'off');
+  const on = await call<{ design: Design & { attention: string } }>(setDesign, {
+    site_id: MINE,
+    attention: 'on',
+  });
+  assert.equal(on.design.attention, 'on');
+  assert.equal('attention' in readDesign(await store().theme(site.id)), false);
+  await fails(
+    setDesign,
+    { site_id: MINE, attention: 'loud' },
+    'invalid_arguments'
+  );
+});
+
 test("set_design refuses what the Design tab doesn't offer, and saves nothing", async () => {
   const site = await store().current();
   assert.ok(site);
@@ -273,6 +360,8 @@ test("set_design refuses what the Design tab doesn't offer, and saves nothing", 
     { site_id: MINE, button_corners: 49 },
     { site_id: MINE, entrance: 'spin' },
     { site_id: MINE, hover: 'shake' },
+    { site_id: MINE, entrance_when: 'later' },
+    { site_id: MINE, tap: 'wobble' },
   ])
     await fails(setDesign, input, 'invalid_arguments');
   assert.deepEqual(await store().theme(site.id), before);
@@ -771,6 +860,84 @@ type TypeDesign = Design & {
   text_size: string;
   own_fonts: { name: string; files: { weight: unknown; style: string }[] }[];
 };
+
+test('set_design and get_design set every section’s look, checked as a section’s own (#770)', async () => {
+  type Defaults = Record<string, unknown> | null;
+  const site = await store().current();
+  assert.ok(site);
+  const start = await call<{
+    design: { section_defaults: Defaults };
+    choices: { section_defaults: { fields: { field: string }[] } };
+  }>(getDesign, { site_id: MINE });
+  // Nothing set: every section draws as it does.
+  assert.equal(start.design.section_defaults, null);
+  assert.deepEqual(
+    start.choices.section_defaults.fields.map((one) => one.field),
+    ['shadow', 'surface', 'buttonStyle', 'badge']
+  );
+
+  const set = await call<{ design: { section_defaults: Defaults } }>(
+    setDesign,
+    { site_id: MINE, section_defaults: { shadow: 'md', badge: { tilt: -3 } } }
+  );
+  assert.deepEqual(set.design.section_defaults, {
+    shadow: 'md',
+    badge: { tilt: -3 },
+  });
+  // Each one sent replaces the page's; the rest stay; null takes one off.
+  await call(setDesign, {
+    site_id: MINE,
+    section_defaults: { shadow: 'lg', badge: null },
+  });
+  assert.deepEqual(readDesign(await store().theme(site.id)).sectionDefaults, {
+    shadow: 'lg',
+  });
+  // Kept across a new look.
+  await call(setDesign, { site_id: MINE, look: 'paper' });
+  assert.deepEqual(readDesign(await store().theme(site.id)).sectionDefaults, {
+    shadow: 'lg',
+  });
+
+  // What a section's own Shadow and Badge style would refuse, refused.
+  for (const wrong of [
+    { shadow: 'huge' },
+    { badge: { tilt: 45 } },
+    { badge: { words: 'New' } },
+    { colour: '#000000' },
+    'md',
+  ]) {
+    const before = await store().theme(site.id);
+    await fails(
+      setDesign,
+      { site_id: MINE, section_defaults: wrong },
+      'invalid_arguments'
+    );
+    assert.deepEqual(await store().theme(site.id), before);
+  }
+
+  // Button words too faint to read are saved, with the section style
+  // checks' warning, as update_section answers a section's own.
+  const faint = await call<{
+    style_warnings?: { setting: string; message: string }[];
+  }>(setDesign, {
+    site_id: MINE,
+    section_defaults: { buttonStyle: { fill: '#ffffff', ink: '#eeeeee' } },
+  });
+  assert.equal(faint.style_warnings?.[0]?.setting, 'buttonStyle');
+  assert.match(faint.style_warnings?.[0]?.message ?? '', /4\.5:1/);
+  assert.deepEqual(
+    readDesign(await store().theme(site.id)).sectionDefaults?.buttonStyle,
+    { fill: '#ffffff', ink: '#eeeeee' }
+  );
+
+  // null takes them all off.
+  await call(setDesign, { site_id: MINE, section_defaults: null });
+  assert.equal(
+    readDesign(await store().theme(site.id)).sectionDefaults,
+    undefined
+  );
+  await call(setDesign, { site_id: MINE, look: 'soft' });
+});
 
 test('set_design picks fonts for words and headings, and a text size', async () => {
   const listed = await call<{

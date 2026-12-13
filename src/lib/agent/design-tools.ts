@@ -21,6 +21,7 @@ import {
   MAX_SECTION_CSS,
   MAX_SITE_CSS,
   MIN_PAGE_WIDTH,
+  PAGE_SECTION_DEFAULT_SETTINGS,
   customStyleIssues,
   blockGridSize,
   blockInfo,
@@ -39,6 +40,7 @@ import { styleProblems, styleTooLong } from '../custom-style.ts';
 import type { AgentChange } from '../db.ts';
 import {
   DESIGN_ENTRANCES,
+  DESIGN_MOTION_CHOICES,
   DESIGN_FONTS,
   DESIGN_HOVERS,
   DESIGN_ROWS,
@@ -46,6 +48,7 @@ import {
   designBodyFont,
   designColors,
   designEntrance,
+  designMotionChoice,
   designHover,
   designRows,
   designFont,
@@ -58,6 +61,7 @@ import {
   designPageBackground,
   designPicture,
   designScheme,
+  designSectionDefaults,
   designSizing,
   type SizingKey,
   designTextSize,
@@ -80,7 +84,9 @@ import {
   withBackground,
   withBodyFont,
   withEntrance,
+  withMotionChoice,
   withCustomCss,
+  withPageSectionDefaults,
   withFont,
   withGlowCorner,
   withGradientAngle,
@@ -136,6 +142,8 @@ import {
   MAX_SHARE_TITLE,
   type SharingLook,
 } from '../sharing.ts';
+import { sectionDefaultsProblems } from '../section-defaults.ts';
+import { pageStyleWarnings } from '../style-checks.ts';
 import { appUrl } from '../site.ts';
 import {
   agentActor,
@@ -158,6 +166,15 @@ const ids = <T extends { id: string }>(list: readonly T[]) =>
 const HEX = /^#[0-9a-f]{6}$/i;
 
 /** What the Design tab offers, for get_design and set_design's schema. */
+/**
+ * set_design's field for each of the page's other motion choices (ui#317),
+ * as ui words them: entrance_when for entranceWhen.
+ */
+const MOTION_FIELDS = DESIGN_MOTION_CHOICES.map((choice) => ({
+  ...choice,
+  field: choice.name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`),
+}));
+
 const CHOICES = {
   looks: SITE_LOOK_NAMES.map((name) => ({
     look: name,
@@ -229,11 +246,26 @@ const CHOICES = {
     shows: hint,
   })),
   hovers: DESIGN_HOVERS.map(({ id, hint }) => ({ hover: id, shows: hint })),
+  motion: MOTION_FIELDS.map(({ field, label, help, options }) => ({
+    field,
+    label,
+    shows: help,
+    options: options.map(({ id, label }) => ({ value: id, label })),
+  })),
   rows: DESIGN_ROWS.map(({ id, hint }) => ({ rows: id, shows: hint })),
   custom_css: {
     max_length: MAX_SITE_CSS,
     shows:
       'The site’s own CSS (custom style), for what no setting covers, as h2 { letter-spacing: -0.02em }. It is scoped to the page: body, :root or & mean the page itself, and it never reaches the editor. Plain properties, @media, @supports, @container and @keyframes are allowed. url(), image-set(), attr(), @import, @font-face, nested rules, escapes, position: fixed and anything outside the page are refused, so no picture, font or script loads from another site. A section’s own customCss (in set_section) wins over this.',
+  },
+  section_defaults: {
+    shows:
+      'Every section’s look, set once for the page: a shadow, a card style (surface), a button style (buttonStyle) and a badge’s look (badge). Each takes the same values as a section’s own setting of that name (get_section_schema). A section that sets its own keeps it; left unset, every section draws as it does.',
+    fields: PAGE_SECTION_DEFAULT_SETTINGS.map(({ name, label, help }) => ({
+      field: name,
+      label,
+      shows: help,
+    })),
   },
   layouts: [
     {
@@ -313,8 +345,17 @@ function designAnswer(design: PageDesign) {
       : {}),
     entrance: designEntrance(design),
     hover: designHover(design),
+    ...Object.fromEntries(
+      MOTION_FIELDS.map(({ field, name }) => [
+        field,
+        designMotionChoice(design, name),
+      ])
+    ),
     rows: designRows(design),
     custom_css: design.customCss ?? null,
+    section_defaults: design.sectionDefaults
+      ? designSectionDefaults(design)
+      : null,
   };
 }
 
@@ -429,11 +470,16 @@ export const getDesign = defineMcpTool<never, AgentContext>({
   },
 });
 
+/** set_design's section_defaults: ui's own fields, as a section's are. */
+const SECTION_DEFAULTS_SCHEMA = settingsToJsonSchema(
+  PAGE_SECTION_DEFAULT_SETTINGS
+);
+
 export const setDesign = defineMcpTool<never, AgentContext>({
   name: 'set_design',
   title: 'Change a site’s design',
   description:
-    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, fonts, shapes and hover; colours and fonts sent with it go over it, so send hover after look if you want both. entrance (how sections appear as the page opens) stays across looks; it and hover are always still for visitors who ask for less motion. page_width and section_gap stay across looks; card_corners, button_corners, highlight_font and highlight_colour are cleared by a new look, so send them with or after it. Colours stay readable: words are moved just enough to read on them. custom_css is the site’s own CSS, checked and scoped to the page: one with anything to change is refused with each line to change. Saved in the draft; the creator publishes. Call get_design for the choices.',
+    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, fonts, shapes and hover; colours and fonts sent with it go over it, so send hover after look if you want both. entrance (how sections appear) and entrance_when (as the page opens, or as each scrolls into view) stay across looks; they and hover are always still for visitors who ask for less motion. page_width and section_gap stay across looks; card_corners, button_corners, highlight_font and highlight_colour are cleared by a new look, so send them with or after it. Colours stay readable: words are moved just enough to read on them. custom_css is the site’s own CSS, checked and scoped to the page: one with anything to change is refused with each line to change. section_defaults gives every section one shadow, card style, button style and badge look, which a section’s own setting still wins over. Saved in the draft; the creator publishes. Call get_design for the choices.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -552,6 +598,16 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         description:
           'What links and linked cards do under the pointer and on tap: lift, tint, zoom (the picture grows), glow or none. A section’s look hover wins over it.',
       },
+      ...Object.fromEntries(
+        MOTION_FIELDS.map(({ field, help, options }) => [
+          field,
+          {
+            type: 'string',
+            enum: options.map((one) => one.id),
+            description: `${help} Always still for visitors who ask for less motion. Stays across looks.`,
+          },
+        ])
+      ),
       rows: {
         type: 'string',
         enum: ids(DESIGN_ROWS),
@@ -563,6 +619,13 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         maxLength: MAX_SITE_CSS,
         description:
           'The site’s own CSS for every page (custom style), replacing any before, for what no setting covers: as h2 { letter-spacing: -0.02em }. Scoped to the page: body, :root or & mean the page itself. url(), image-set(), attr(), @import, @font-face, nested rules, escapes, position: fixed and selectors outside the page are refused. null or an empty string takes it off. Stays across looks.',
+      },
+      section_defaults: {
+        ...SECTION_DEFAULTS_SCHEMA,
+        type: ['object', 'null'],
+        additionalProperties: false,
+        description:
+          'Every section’s look, set once for the page: shadow, surface (card style), buttonStyle and badge (a badge’s look, not its words), each the same as a section’s own setting of that name. Send only what to change: each one sent replaces the page’s, null takes it off; section_defaults null takes them all off. A section with its own value keeps it. Stays across looks. When a style group’s colours wouldn’t read, such as button words too close to their fill, the answer has style_warnings; the change is saved all the same.',
       },
     },
     required: ['site_id'],
@@ -603,8 +666,10 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'button_corners',
       'entrance',
       'hover',
+      ...MOTION_FIELDS.map(({ field }) => field),
       'rows',
       'custom_css',
+      'section_defaults',
     ]);
     const site = await openDraft(ctx, sent.site_id);
     const before = readDesign(await site.store.theme(site.site.id));
@@ -696,6 +761,12 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       !has('hover') || oneOf(ids(DESIGN_HOVERS), sent.hover),
       'hover is lift, tint, zoom, glow or none.'
     );
+    for (const { field, options } of MOTION_FIELDS)
+      check(
+        sent[field] === undefined ||
+          options.some((one) => one.id === sent[field]),
+        `${field} is ${options.map((one) => one.id).join(' or ')}.`
+      );
     check(
       !has('rows') || oneOf(ids(DESIGN_ROWS), sent.rows),
       'rows is auto or even.'
@@ -712,6 +783,9 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       else
         problems.push(...styleProblems(sent.custom_css, 'site', 'custom_css'));
     }
+    // Every section's look (#770): the checks a section's own get.
+    if (has('section_defaults') && sent.section_defaults !== null)
+      problems.push(...sectionDefaultsProblems(sent.section_defaults));
     if (problems.length) invalid(problems, 'The design');
 
     let design = before;
@@ -906,10 +980,29 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         design,
         sent.hover as (typeof DESIGN_HOVERS)[number]['id']
       );
+    for (const { field, name } of MOTION_FIELDS)
+      if (sent[field] !== undefined)
+        design = withMotionChoice(
+          design,
+          name,
+          sent[field] as Parameters<typeof withMotionChoice>[2]
+        );
 
     if (has('rows')) design = withRows(design, sent.rows as GridRows);
 
     if (has('custom_css')) design = withCustomCss(design, sent.custom_css);
+
+    // Each one sent replaces the page's, null takes it off (#770).
+    if (has('section_defaults'))
+      design = withPageSectionDefaults(
+        design,
+        sent.section_defaults === null
+          ? {}
+          : {
+              ...designSectionDefaults(design),
+              ...(sent.section_defaults as Record<string, unknown>),
+            }
+      );
 
     // A colour for words set apart that the new page colours made hard to
     // read goes back to the words' own colour, and the answer says so.
@@ -944,6 +1037,11 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         ? {
             width_note: `At ${saved.width} px wide the page never reaches a computer’s layout (${DESKTOP_PAGE_WIDTH} px): visitors on a computer see the tablet arrangement, so arrange_sections for desktop won’t show. Arrange for tablet, or set page_width to ${DESKTOP_PAGE_WIDTH} or more.`,
           }
+        : {}),
+      // The section style checks on every section's look (#770), as
+      // update_section answers a section's own.
+      ...(has('section_defaults') && pageStyleWarnings(saved).length
+        ? { style_warnings: pageStyleWarnings(saved) }
         : {}),
       next: 'Saved in the draft. Call publish_site when the page is ready, so the creator can publish it.',
     };

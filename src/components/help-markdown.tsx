@@ -15,7 +15,7 @@ function Inlines({ inlines }: { inlines: Inline[] }) {
         return <Fragment key={i}>{inline.text}</Fragment>;
       case 'strong':
         return (
-          <strong key={i} className="font-bold">
+          <strong key={i} className="font-semibold">
             <Inlines inlines={inline.children} />
           </strong>
         );
@@ -78,7 +78,7 @@ export function HelpMarkdown({
           <Heading
             key={i}
             id={block.id}
-            className={`${level === 2 ? 'text-lead mt-4 font-bold' : 'text-lead mt-2 font-semibold'} mb-0 scroll-mt-4`}
+            className={`${level === 2 ? 'text-app-heading mt-4 font-semibold' : 'text-app-heading mt-2 font-semibold'} mb-0 scroll-mt-4`}
           >
             <Inlines inlines={block.children} />
           </Heading>
@@ -118,14 +118,14 @@ export function HelpMarkdown({
             loading="lazy"
             decoding="async"
             data-guide-picture
-            className="border-lv-border rounded-tile h-auto w-full max-w-full border-2"
+            className="border-lv-line rounded-app-md h-auto w-full max-w-full border"
           />
         );
       case 'code':
         return (
           <pre
             key={i}
-            className="bg-lv-surface-2 rounded-tile text-small m-0 overflow-x-auto p-3"
+            className="bg-lv-surface-2 rounded-app-md text-app-small m-0 overflow-x-auto p-3"
           >
             <code className="font-mono">{block.text}</code>
           </pre>

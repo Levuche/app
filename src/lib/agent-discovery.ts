@@ -173,7 +173,7 @@ export function authMd({ appUrl }: DiscoverySite): string {
     '- `sites:edit`: change the draft (sections, pictures, design, policies).',
     '- `sites:live`, `sites:manage`, `sites:delete`, `sites:team` and `sites:billing`: publishing and other changes beyond the draft.',
     '',
-    'The first sign-in asks for `sites:read`, `sites:edit` and `sites:live` (publishing, short links and policies, each waiting for the creator to confirm unless they allowed it). A tool that needs more stays listed; calling it asks the creator for that permission (step-up). Most changes beyond the draft wait for the creator to confirm them in Levuche, unless they chose to allow them.',
+    'The first sign-in asks for `sites:read`, `sites:edit`, `sites:live` and `sites:manage` (publishing, short links, policies, new pages, addresses and preview links, each waiting for the creator to confirm unless they allowed it). A tool that needs more stays listed; calling it asks the creator for that permission (step-up). Most changes beyond the draft wait for the creator to confirm them in Levuche, unless they chose to allow them.',
     '',
     '## Disconnecting',
     '',

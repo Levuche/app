@@ -6,7 +6,14 @@ import {
   type TestInfo,
 } from '@playwright/test';
 import { expectCleanLayout, type LayoutOptions } from './layout';
-import { APP, SITES, livePage, newCreator, signInAs } from './live-page';
+import {
+  APP,
+  SITES,
+  livePage,
+  newCreator,
+  newHandle,
+  signInAs,
+} from './live-page';
 
 /**
  * Every screen, at every width a person uses, drawn without broken layout:
@@ -101,12 +108,12 @@ test.describe('layout', () => {
     ]);
   });
 
-  test('the header fits a long page name beside Team at every width', async ({
+  test('the top bar fits a long page name beside Publish at every width', async ({
     page,
   }, testInfo) => {
     test.setTimeout(300_000);
-    // Staff get the Team button; once they have a page, Your pages turns
-    // into its name, which used to draw over Team on a phone.
+    // On a phone the top bar holds the page switcher and Publish (app#839);
+    // a long page name used to draw over the button beside it.
     await signInAs(page, STAFF);
     const handle = `hdr${Date.now().toString(36)}`;
     await page.goto(`${APP}/new`);
@@ -120,20 +127,107 @@ test.describe('layout', () => {
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(site);
-      const switcher = page.locator('[data-site-switcher] [aria-busy]');
-      const team = page.locator('[data-team-menu]');
+      const switcher = page.locator(
+        '[data-top-bar] [data-site-switcher] [aria-busy]'
+      );
+      const publish = page.locator('[data-top-bar] [data-shell-publish]');
       await expect(switcher).toContainText('A really long');
       const [left, right] = [
         await switcher.boundingBox(),
-        await team.boundingBox(),
+        await publish.boundingBox(),
       ];
       expect(left && right, `both drawn at ${width}`).toBeTruthy();
       expect(
         left!.x + left!.width,
-        `the page name stops before Team at ${width} px`
+        `the page name stops before Publish at ${width} px`
       ).toBeLessThanOrEqual(right!.x);
     }
     await checkAll(page, testInfo, [`${APP}/`, site]);
+  });
+
+  test('the side menu folds to icons, stays folded and the switcher fills it', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(300_000);
+    // #904: the page switcher fills the side menu's width, and the menu
+    // folds to a rail of icons from 1024 px, remembered on this device.
+    // A creator of its own with one page: with none, the switcher draws
+    // nothing once the list loads, and STAFF's pages depend on which test
+    // ran first.
+    await signInAs(page, newCreator());
+    await page.goto(`${APP}/new`);
+    await page.getByLabel('Page name').fill('Side menu check');
+    await page.getByLabel('Address').fill(newHandle());
+    await page.getByRole('button', { name: 'Make the page' }).click();
+    await expect(page).toHaveURL(/\/brand\?start=1$/);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${APP}/`);
+    const menu = page.locator('[data-side-menu]');
+    const switcher = menu.locator('[data-site-switcher] [aria-busy]');
+    await expect(switcher).toBeVisible();
+    const [box, slot] = [
+      await switcher.boundingBox(),
+      await menu.locator('[data-site-switcher]').boundingBox(),
+    ];
+    expect(
+      Math.round(box!.width),
+      'the switcher fills the side menu'
+    ).toBeGreaterThanOrEqual(Math.round(slot!.width) - 1);
+
+    const wide = (await menu.boundingBox())!.width;
+    await page.getByRole('button', { name: 'Fold menu' }).click();
+    await expect(menu).toHaveAttribute('data-folded', 'true');
+    await expect
+      .poll(async () => (await menu.boundingBox())!.width)
+      .toBeLessThan(wide);
+    // Every icon on the rail sits in one column: the logo, the fold
+    // button, the switcher, each place and the account.
+    const rail = menu.locator(
+      '[data-levuche-logo], [data-fold-menu], [data-site-switcher] [aria-busy], [data-place], [data-account-menu]'
+    );
+    const middle = (await menu.boundingBox())!;
+    for (const item of await rail.all()) {
+      const box = (await item.boundingBox())!;
+      expect(
+        Math.abs(box.x + box.width / 2 - (middle.x + middle.width / 2)),
+        'each rail item is in the middle of the rail'
+      ).toBeLessThanOrEqual(1.5);
+      expect(box.width, 'each rail item is a square').toBeCloseTo(
+        box.height,
+        0
+      );
+    }
+    // No two places share an icon, so each reads apart on the rail.
+    const drawn = await menu
+      .locator('[data-place] > svg:first-child')
+      .evaluateAll((icons) => icons.map((icon) => icon.innerHTML));
+    expect(new Set(drawn).size, 'each place has its own icon').toBe(
+      drawn.length
+    );
+    // The names stay for screen readers, and show in a tooltip on hover.
+    const home = menu.locator('[data-place]').first();
+    await expect(home).toHaveAccessibleName(/.+/);
+    const name = await home.getAttribute('data-tip');
+    expect(name).toBeTruthy();
+    await home.hover();
+    await expect(page.locator('[data-tip-bubble][data-shown]')).toHaveText(
+      name!
+    );
+    await page.mouse.move(600, 400);
+    await checkAll(page, testInfo, [`${APP}/`], {});
+
+    // Still folded on the next screen, and after a reload.
+    await page.reload();
+    await expect(menu).toHaveAttribute('data-folded', 'true');
+    await page.getByRole('button', { name: 'Unfold menu' }).click();
+    await expect(menu).not.toHaveAttribute('data-folded');
+    await page.reload();
+    await expect(menu).not.toHaveAttribute('data-folded');
+    // "[" folds and unfolds it too.
+    await page.keyboard.press('[');
+    await expect(menu).toHaveAttribute('data-folded', 'true');
+    await page.keyboard.press('[');
+    await expect(menu).not.toHaveAttribute('data-folded');
   });
 
   test('staff screens hold together at every width', async ({
@@ -267,9 +361,24 @@ async function permanentShowcase(page: Page) {
  * button until the page's address is typed exactly; then it goes.
  */
 async function confirmWith(page: Page, open: Locator, phrase: string) {
+  await openRowMore(open);
   await open.click();
   const sheet = page.locator('dialog[open]');
   await expect(sheet.locator('[data-confirm-button]')).toHaveCount(0);
   await sheet.locator('[data-confirm-input]').fill(phrase);
   await sheet.locator('[data-confirm-button]').click();
+}
+
+/**
+ * Opens every row's More actions (#941), so an action that waits behind
+ * one is in the page's accessibility tree: a closed disclosure's contents
+ * aren't, so a role locator can't find them until it opens.
+ */
+async function openRowMore(action: Locator) {
+  await action.page().evaluate(() => {
+    for (const more of document.querySelectorAll<HTMLDetailsElement>(
+      'details[data-row-more]'
+    ))
+      more.open = true;
+  });
 }

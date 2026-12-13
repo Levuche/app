@@ -19,7 +19,7 @@ import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
 const WORDS = CREATOR_SELLING_WORDS.buyerPreview;
 const SPLIT = CREATOR_SELLING_WORDS.saleSplit;
-const hint = 'text-lv-text-2 text-small m-0';
+const hint = 'text-lv-text-2 text-app-small m-0';
 
 /** One step of the journey: its number and name, then what the buyer sees. */
 function Step({
@@ -35,7 +35,7 @@ function Step({
 }) {
   return (
     <li data-preview-step={id} className="flex flex-col gap-2">
-      <h2 className="text-lead m-0 font-semibold">
+      <h2 className="font-app-display text-app-heading text-lv-text m-0 font-semibold">
         <span className="text-lv-text-2">
           {WORDS.stepLabel} {number}
         </span>{' '}
@@ -48,7 +48,7 @@ function Step({
 
 /** A frame around one page the buyer sees, in the page's look. */
 const frame =
-  'border-lv-border rounded-card overflow-hidden border-2 bg-white text-base';
+  'border-lv-line rounded-app-lg overflow-hidden border bg-white text-base';
 
 /**
  * See what buyers see (#189, BuyerPreviewFlow): a selling section's buyer
@@ -141,7 +141,7 @@ export function BuyerPreview({
         </Step>
         <Step number={3} name={WORDS.steps.payment} id="payment">
           <div
-            className="border-lv-border rounded-card bg-lv-surface-2 flex flex-col gap-1 border-2 p-4"
+            className="border-lv-line rounded-app-lg bg-lv-surface-2 flex flex-col gap-1 border p-4"
             data-preview-payment
           >
             <p className="m-0 font-semibold">{WORDS.paymentFrame.title}</p>
@@ -185,10 +185,13 @@ export function BuyerPreview({
       </ol>
       <section
         aria-labelledby="what-you-get"
-        className="border-lv-border rounded-card p-card flex flex-col gap-2 border-2"
+        className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-2 border"
         data-what-you-get
       >
-        <h2 id="what-you-get" className="text-lead m-0 font-semibold">
+        <h2
+          id="what-you-get"
+          className="font-app-display text-app-heading text-lv-text m-0 font-semibold"
+        >
           {WORDS.whatYouGet.title}
         </h2>
         <p className="m-0">{WORDS.whatYouGet.forEachSale(product)}</p>

@@ -1,3 +1,4 @@
+import { bannerToneClasses } from '@/lib/app-ui';
 import Link from 'next/link';
 import { PowerIcon } from '@/components/app-icons';
 import { type BillingHold, holdWords } from '@/lib/billing-events';
@@ -34,9 +35,9 @@ export function BillingHoldNotice({
     <section
       aria-labelledby="billing-hold"
       data-billing-hold={hold.reason}
-      className="bg-lv-surface-2 rounded-card p-card flex flex-col gap-3"
+      className={`font-app rounded-app-lg flex flex-col gap-3 p-4 ${bannerToneClasses.warn}`}
     >
-      <h2 id="billing-hold" className="text-lead m-0 font-bold">
+      <h2 id="billing-hold" className="text-app-heading m-0">
         Your page was taken offline
       </h2>
       <p className="m-0">

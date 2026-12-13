@@ -100,13 +100,19 @@ export async function agentStack(): Promise<AgentStack | null> {
         // A tool needing a permission the agent wasn't given stays listed,
         // and calling it asks the creator for that permission.
         stepUp: true,
-        // A first sign-in asks to read and change drafts and for the live
-        // group (short links, publishing, policies), whose every step still
+        // A first sign-in asks to read and change drafts, for the live
+        // group (short links, publishing, policies) and for the manage group
+        // (new pages, addresses, preview links), whose every step still
         // waits for the creator's Confirm unless they chose Allow (owner,
-        // 10 Dec 2026, app#742: claude.ai's connector never follows the
-        // step-up, so short links were out of reach there). Each other
-        // group is asked for the first time a call needs it.
-        challengeScope: [SCOPES.read, SCOPES.edit, GROUP_SCOPES.live],
+        // 10 and 12 Dec 2026, app#742: claude.ai's connector never follows
+        // the step-up, so those tools were out of reach there). Delete,
+        // team and billing are asked for the first time a call needs them.
+        challengeScope: [
+          SCOPES.read,
+          SCOPES.edit,
+          GROUP_SCOPES.live,
+          GROUP_SCOPES.manage,
+        ],
         async verify(token, request) {
           const auth = await verifier.verify(token, request);
           if (!auth?.userId || !auth.sessionId) return null;

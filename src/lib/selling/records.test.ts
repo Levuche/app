@@ -178,6 +178,46 @@ test('a Put on sale press reads back as the card that was shown', async () => {
   assert.equal(await store.selling.latestConfirmation(siteId, 'block-2'), null);
 });
 
+test('a record confirmed from an agent’s request names it and the agent (#786)', async () => {
+  const store = siteStore(db, { workspaceId: MINE });
+  const requestId = 'c'.repeat(32);
+  const consent = await store.selling.recordConsent(person, siteId, {
+    kind: 'seller-terms',
+    version: '2027-03-01',
+    textHash: hash('3'),
+    from: { requestId, agentName: 'Claude' },
+  });
+  const row = (await store.selling.consents(siteId)).find(
+    (one) => one.id === consent
+  );
+  assert.equal(row?.requestId, requestId);
+  assert.equal(row?.agentName, 'Claude');
+  const sale = await store.selling.recordSaleConfirmation(person, siteId, {
+    blockId: 'block-agent',
+    card,
+    feeRuleHash: hash('f'),
+    termsVersion: '2027-03-01',
+    from: { requestId, agentName: null },
+  });
+  assert.ok(sale);
+  const latest = await store.selling.latestConfirmation(siteId, 'block-agent');
+  assert.equal(latest?.requestId, requestId);
+  assert.equal(latest?.agentName, null);
+  // A record the person made themselves, or with an id that isn't one,
+  // names no request.
+  const own = await store.selling.recordConsent(person, siteId, {
+    kind: 'seller-terms',
+    version: '2027-03-02',
+    textHash: hash('4'),
+    from: { requestId: 'not-an-id', agentName: 'Claude' },
+  });
+  const plain = (await store.selling.consents(siteId)).find(
+    (one) => one.id === own
+  );
+  assert.equal(plain?.requestId, null);
+  assert.equal(plain?.agentName, null);
+});
+
 test('an agent writes no record: 403', async () => {
   const store = siteStore(db, { workspaceId: MINE });
   const before = (await store.selling.consents(siteId)).length;

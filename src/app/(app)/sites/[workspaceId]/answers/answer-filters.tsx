@@ -12,7 +12,7 @@ import { buttonClasses } from '@/lib/button';
 import { type TableQuery, tableHref } from '@/lib/table';
 
 const field =
-  'border-lv-field-border bg-lv-bg text-lv-text min-h-control rounded-tile w-full min-w-0 border-2 px-3 font-[inherit] text-base sm:text-body';
+  'border-lv-line-strong bg-lv-bg text-lv-text min-h-app-control rounded-app-md w-full min-w-0 border px-3 font-[inherit] text-base sm:text-app-body';
 
 const noChanges = () => () => {};
 
@@ -58,7 +58,7 @@ export function AnswerFilters({
   return (
     <div
       data-answer-filters
-      className="bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-4 border-2"
+      className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-4 border"
     >
       <TableSearch
         query={query}
@@ -71,13 +71,13 @@ export function AnswerFilters({
         className="group"
         data-answer-more
       >
-        <summary className="text-lv-link flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-bold [&::-webkit-details-marker]:hidden">
+        <summary className="text-lv-link flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold [&::-webkit-details-marker]:hidden">
           Section and days
           <ChevronDownIcon className="shrink-0 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" />
         </summary>
         <div className="flex flex-col gap-4 pt-2">
           <div className="flex flex-col gap-2">
-            <p className="text-small m-0 font-semibold">Section</p>
+            <p className="text-app-small m-0 font-semibold">Section</p>
             <TableFilters
               base={base}
               query={query}
@@ -92,12 +92,12 @@ export function AnswerFilters({
             data-answer-days
           >
             <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-              <legend className="text-small mb-2 p-0 font-semibold">
+              <legend className="text-app-small mb-2 p-0 font-semibold">
                 Sent between
               </legend>
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
                 <div className="flex min-w-0 flex-col gap-1">
-                  <label htmlFor="answers-from" className="text-small">
+                  <label htmlFor="answers-from" className="text-app-small">
                     From
                   </label>
                   <input
@@ -109,7 +109,7 @@ export function AnswerFilters({
                   />
                 </div>
                 <div className="flex min-w-0 flex-col gap-1">
-                  <label htmlFor="answers-to" className="text-small">
+                  <label htmlFor="answers-to" className="text-app-small">
                     To
                   </label>
                   <input

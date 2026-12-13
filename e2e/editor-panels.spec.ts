@@ -51,7 +51,7 @@ const blockList = (page: Page) =>
 /** On a phone, the preview shows only after the bar's Preview. */
 async function seePreview(page: Page) {
   const show = page
-    .locator('[data-editor-bar]')
+    .locator('[data-editor-tabs]')
     .getByRole('button', { name: 'Preview', exact: true });
   if (await show.isVisible()) await show.click();
 }
@@ -587,6 +587,8 @@ test('a group is one row that says what it holds, and opens (#181)', async ({
   await expect(card.getByLabel(/^Name/)).toBeFocused();
 });
 
+type Box = { x: number; y: number; width: number; height: number };
+
 test('on a phone, an open section fits the screen, keeps its tabs in view and passes axe (#182)', async ({
   page,
 }) => {
@@ -628,23 +630,31 @@ test('on a phone, an open section fits the screen, keeps its tabs in view and pa
   expect(tabs!.y).toBeGreaterThanOrEqual(0);
   expect(tabs!.y).toBeLessThan(40);
 
-  // The colours pop over inside the screen: low on the screen, above
-  // the swatch.
+  // The colours pop over inside the screen, low on the screen. (At 520 px, not lower, so the editor's phone bar doesn't
+  // cover the swatch and make the click scroll the page first.)
   const swatch = profile
     .locator('[data-setting="nameTint"]')
     .getByRole('button', { name: 'Choose a colour' });
   await swatch.evaluate((one) =>
-    window.scrollBy(0, one.getBoundingClientRect().top - 600)
+    window.scrollBy(0, one.getBoundingClientRect().top - 520)
   );
-  const under = (await swatch.boundingBox())!;
   await swatch.click();
   const colours = page.getByRole('dialog', { name: 'Own name colour' });
   await expect(colours).toBeVisible();
-  const pop = (await colours.boundingBox())!;
+  // Both measured as they're drawn now, after anything the click moved.
+  const [pop, under] = (await Promise.all([
+    colours.boundingBox(),
+    swatch.boundingBox(),
+  ])) as [Box, Box];
   expect(pop.x).toBeGreaterThanOrEqual(0);
   expect(pop.x + pop.width).toBeLessThanOrEqual(360);
   expect(pop.y).toBeGreaterThanOrEqual(0);
-  expect(pop.y + pop.height).toBeLessThanOrEqual(under.y);
+  expect(pop.y + pop.height).toBeLessThanOrEqual(740);
+  // Never over the swatch: above it, or under it when it fits there (the
+  // smaller app controls can make it fit).
+  expect(
+    pop.y + pop.height <= under.y + 1 || pop.y >= under.y + under.height - 1
+  ).toBe(true);
   await page.keyboard.press('Escape');
 });
 
@@ -786,4 +796,37 @@ test('a collection takes the same layouts, with a count per screen (#650)', asyn
   await page.screenshot({
     path: testInfo.outputPath(`collection-${testInfo.project.name}.png`),
   });
+});
+
+test('the preview shows the page in each state a section waits for (C14)', async ({
+  page,
+}) => {
+  const id = await makeSite(page, 'States');
+  await page.goto(`/sites/${id}/edit`);
+  const show = page.locator('[data-preview-state]');
+  // No section waits for a state, so there's nothing to switch.
+  await expect(show).toHaveCount(0);
+
+  const profile = page.locator('[data-editor-block="creator-header"]');
+  await profile.getByRole('tab', { name: 'More' }).click();
+  await profile
+    .getByText('Show after a visitor action', { exact: true })
+    .click();
+  await profile
+    .getByRole('group', { name: 'Show after a visitor action' })
+    .getByLabel(/^State/)
+    .fill('answered');
+  await saved(page);
+
+  await seePreview(page);
+  const drawn = page.locator(
+    '[data-preview-screen] [data-block="creator-header"]'
+  );
+  await expect(show).toHaveValue('all');
+  await expect(drawn).toHaveCount(1);
+  await show.selectOption({ label: 'A new visitor' });
+  await expect(drawn).toHaveCount(0);
+  await show.selectOption({ label: 'Once “answered” is on' });
+  await expect(drawn).toHaveCount(1);
+  await expectNoA11yViolations(page);
 });

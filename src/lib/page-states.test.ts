@@ -16,6 +16,8 @@ const {
   withFormState,
   withoutStateLink,
   stateNote,
+  stateViews,
+  showsInView,
 } = await import('./page-states.ts');
 const { readyProps } = await import('./blocks.ts');
 
@@ -180,4 +182,45 @@ test('an AI agent is told how to set a section’s state and a form’s', async 
   ]);
   const form = sectionSettingsSchema('form-section') as Schema;
   assert.equal(form.properties.setsState.title, 'Then turn on a state');
+});
+
+test('the editor’s preview offers a view per state a section waits for', () => {
+  assert.deepEqual(stateViews([{ props: { title: 'Hi' } }]), []);
+  // A state only set, never waited for, changes nothing in the preview.
+  assert.deepEqual(stateViews([{ props: { setsState: 'answered' } }]), []);
+  const one = stateViews([
+    { props: { showWhen: { state: 'answered', show: 'before' } } },
+    { props: { showWhen: { state: 'answered' } } },
+  ]);
+  assert.deepEqual(
+    one.map(({ value, label, states }) => [value, label, states]),
+    [
+      ['all', 'Every section', null],
+      ['new', 'A new visitor', []],
+      ['on:answered', 'Once “answered” is on', ['answered']],
+    ]
+  );
+  const two = stateViews([
+    { props: { showWhen: { state: 'answered' } } },
+    { props: { showWhen: { state: 'Booked!' } } },
+  ]);
+  assert.deepEqual(
+    two.map(({ value }) => value),
+    ['all', 'new', 'on:answered', 'on:booked', 'every']
+  );
+  assert.deepEqual(two.at(-1)?.states, ['answered', 'booked']);
+});
+
+test('a view shows the sections a visitor with its states sees', () => {
+  const after = { showWhen: { state: 'answered', show: 'after' } };
+  const before = { showWhen: { state: 'answered', show: 'before' } };
+  const always = { title: 'Hi' };
+  for (const props of [after, before, always, null])
+    assert.equal(showsInView(props, null), true);
+  assert.equal(showsInView(after, { states: null }), true);
+  assert.equal(showsInView(after, { states: [] }), false);
+  assert.equal(showsInView(before, { states: [] }), true);
+  assert.equal(showsInView(always, { states: [] }), true);
+  assert.equal(showsInView(after, { states: ['answered'] }), true);
+  assert.equal(showsInView(before, { states: ['answered'] }), false);
 });

@@ -1,0 +1,95 @@
+/**
+ * The places in the app's menu (app#839): where each one leads, which
+ * addresses count as being there, and the words the top bar shows. Pure, so
+ * the side menu, the phone's tab bar and the top bar read the same answer,
+ * and a test can check it (shell-places.test.ts).
+ *
+ * The words are dev's: the old tabs' names (Home, Page, Brand, Stats,
+ * Answers, Settings), the Team menu's names and each screen's own heading.
+ * Changes to them wait for app#864.
+ */
+
+/** Where a menu item leads, and the other addresses that are part of it. */
+export type PlaceMatch = {
+  href: string;
+  /** Only this address, not the ones under it. */
+  exact?: boolean;
+  /** Addresses, and the ones under them, that count as this place too. */
+  also?: readonly string[];
+};
+
+const clean = (pathname: string) => pathname.replace(/\/+$/, '') || '/';
+
+/** Whether the screen at `pathname` is part of `place`. */
+export function isHere(pathname: string, place: PlaceMatch): boolean {
+  const path = clean(pathname);
+  const under = (base: string) =>
+    path === base || path.startsWith(`${base === '/' ? '' : base}/`);
+  if (place.exact ? path === clean(place.href) : under(clean(place.href)))
+    return true;
+  return (place.also ?? []).some((base) => under(clean(base)));
+}
+
+/** A page's places, in the order the menu lists them. */
+export type SitePlace =
+  'home' | 'page' | 'brand' | 'stats' | 'answers' | 'sales' | 'settings';
+
+/** The address and the addresses under it for each of a page's places. */
+export function sitePlace(workspaceId: string, place: SitePlace): PlaceMatch {
+  const base = `/sites/${workspaceId}`;
+  switch (place) {
+    case 'home':
+      // Start selling sat under Home's tab (#438).
+      return { href: base, exact: true, also: [`${base}/selling`] };
+    case 'page':
+      // The buyers of a section and the publish screen were the Page tab's.
+      return {
+        href: `${base}/edit`,
+        also: [`${base}/buyers`, `${base}/publish`],
+      };
+    case 'settings':
+      return {
+        href: `${base}/settings`,
+        also: [`${base}/domain`, `${base}/policies`],
+      };
+    default:
+      return { href: `${base}/${place}` };
+  }
+}
+
+/** The Levuche team's screens, for staff only (src/lib/staff.ts). */
+export const TEAM_PLACES = [
+  { key: 'leads', label: 'Leads', href: '/staff/leads' },
+  { key: 'showcases', label: 'Showcases', href: '/staff/showcases' },
+  {
+    key: 'reports',
+    label: 'Reports and pauses',
+    href: '/staff',
+    exact: true,
+    also: ['/staff/reports'],
+  },
+  { key: 'growth', label: 'Growth', href: '/staff/stats' },
+] as const satisfies readonly (PlaceMatch & { key: string; label: string })[];
+
+/**
+ * The top bar's words for a screen that isn't a page's (the page's own
+ * screens take their place's name): each screen's heading on dev.
+ */
+const SCREEN_TITLES: readonly (PlaceMatch & { title: string })[] = [
+  { href: '/', exact: true, title: 'Your pages' },
+  { href: '/new', title: 'Make a page' },
+  { href: '/claim', title: 'Claim your page' },
+  { href: '/agents', title: 'AI agents' },
+  { href: '/affiliates', title: 'Affiliate program' },
+  ...TEAM_PLACES.map(({ label, ...match }) => ({ ...match, title: label })),
+];
+
+/** What the top bar calls a screen that isn't one of a page's, or ''. */
+export function screenTitle(pathname: string): string {
+  return SCREEN_TITLES.find((one) => isHere(pathname, one))?.title ?? '';
+}
+
+/** The page's workspace id in an address under /sites/<id>, or null. */
+export function siteInPath(pathname: string): string | null {
+  return /^\/sites\/([0-9a-f]{24})(?:\/|$)/.exec(pathname)?.[1] ?? null;
+}

@@ -12,27 +12,40 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 
 ## Routes
 
-| Route                                       | File(s) in `src/app/`                                       | What                                                                  |
-| ------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
-| `/`                                         | `(app)/page.tsx`                                            | 0 sites → invitations or `/new`; 1 → its Home; more → "Your sites"    |
-| `/new`                                      | `(app)/new/{page,new-site-form,example-choice,actions}.tsx` | name + handle with live check, layout or example, `createSite`, Brand |
-| `/like/<handle>` (public)                   | `like/[handle]/{page,inspired-start}.tsx`                   | "Inspired by @handle" before sign-in (#8), rewrite of `/new?like=`    |
-| `/sites/[workspaceId]`                      | `(app)/sites/[workspaceId]/page.tsx`                        | **Home tab** (the dashboard)                                          |
-| `/sites/[workspaceId]/edit`                 | `edit/{page.tsx,page-editor.tsx,actions.ts}`                | page editor                                                           |
-| `/sites/[workspaceId]/publish`              | `publish/{page,outcome,actions}.ts(x)`                      | checks, buy, publish, the live link to share (Page tab)               |
-| `/sites/[workspaceId]/settings`             | `settings/page.tsx`                                         | **Settings tab**: every setting, one row each, More closed            |
-| `/sites/[workspaceId]/stats`                | `stats/{page,stats-view,views-chart}.tsx`                   | **Stats tab** (#461): views, sources, link clicks, CSV                |
-| `/sites/[workspaceId]/sales`                | `sales/page.tsx`, `lib/selling/sales.ts`                    | **Sales tab** (#438): each sale and its buyer, owner and admins only  |
-| `/sites/[workspaceId]/selling`              | `selling/{page,actions,load,seller-screens}.ts(x)`          | **Start selling** (#187): the five-step checklist, owner agrees       |
-| `/sites/[workspaceId]/policies`             | `policies/{page,policy-cards,policy-actions}.tsx`           | redirects to Settings `?open=policies`; cards and action live here    |
-| `…/policies/new`, `…/policies/[policyId]`   | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts` | `new` redirects to Settings; a written policy's editor and versions   |
-| `/agents`                                   | `(app)/agents/{page,agent-settings,actions}.tsx`            | AI agents: Ask or Allow per group, what agents asked for (`agentsOn`) |
-| `/staff`, `/staff/reports/[id]`             | `(app)/staff/…`                                             | moderation (staff only)                                               |
-| `/staff/stats`                              | `(app)/staff/stats/{page,actions}.ts(x)`                    | growth view across pages, re-sum a day (staff only, #464)             |
-| `/staff/leads`, `/staff/leads/[id]`, `/new` | `(app)/staff/leads/…`, `lib/lead-store.ts`                  | lead dashboard (staff only, plan phase 1)                             |
-| `/report/[handle]`                          | `report/[handle]/…`                                         | public report form, no sign-in                                        |
-| `/draft/[token]`, `/preview`                |                                                             | private draft, sample page                                            |
-| `/help`, `/help/[guide]`                    | `help/{layout,page}.tsx`, `help/[guide]/…`                  | public help guides from `docs/help/`, with search                     |
+| Route                                       | File(s) in `src/app/`                                              | What                                                                  |
+| ------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `/`                                         | `(app)/(main)/page.tsx`                                            | 0 sites → invitations or `/new`; 1 → its Home; more → "Your sites"    |
+| `/new`                                      | `(app)/(main)/new/{page,new-site-form,example-choice,actions}.tsx` | name + handle with live check, layout or example, `createSite`, Brand |
+| `/like/<handle>` (public)                   | `like/[handle]/{page,inspired-start}.tsx`                          | "Inspired by @handle" before sign-in (#8), rewrite of `/new?like=`    |
+| `/sites/[workspaceId]`                      | `(app)/sites/[workspaceId]/page.tsx`                               | **Home tab** (the dashboard)                                          |
+| `/sites/[workspaceId]/edit`                 | `edit/{page.tsx,page-editor.tsx,actions.ts}`                       | page editor                                                           |
+| `/sites/[workspaceId]/publish`              | `publish/{page,outcome,actions}.ts(x)`                             | checks, buy, publish, the live link to share (Page tab)               |
+| `/sites/[workspaceId]/settings`             | `settings/page.tsx`                                                | **Settings tab**: every setting, one row each, More closed            |
+| `/sites/[workspaceId]/stats`                | `stats/{page,stats-view,views-chart}.tsx`                          | **Stats tab** (#461): views, sources, link clicks, CSV                |
+| `/sites/[workspaceId]/sales`                | `sales/page.tsx`, `lib/selling/sales.ts`                           | **Sales tab** (#438): each sale and its buyer, owner and admins only  |
+| `/sites/[workspaceId]/selling`              | `selling/{page,actions,load,seller-screens}.ts(x)`                 | **Start selling** (#187): the five-step checklist, owner agrees       |
+| `/sites/[workspaceId]/policies`             | `policies/{page,policy-cards,policy-actions}.tsx`                  | redirects to Settings `?open=policies`; cards and action live here    |
+| `…/policies/new`, `…/policies/[policyId]`   | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts`        | `new` redirects to Settings; a written policy's editor and versions   |
+| `/agents`                                   | `(app)/(main)/agents/{page,agent-settings,actions}.tsx`            | AI agents: Ask or Allow per group, what agents asked for (`agentsOn`) |
+| `/staff`, `/staff/reports/[id]`             | `(app)/(main)/staff/…`                                             | moderation (staff only)                                               |
+| `/staff/stats`                              | `(app)/(main)/staff/stats/{page,actions}.ts(x)`                    | growth view across pages, re-sum a day (staff only, #464)             |
+| `/staff/leads`, `/staff/leads/[id]`, `/new` | `(app)/(main)/staff/leads/…`, `lib/lead-store.ts`                  | lead dashboard (staff only, plan phase 1)                             |
+| `/report/[handle]`                          | `report/[handle]/…`                                                | public report form, no sign-in                                        |
+| `/draft/[token]`, `/preview`                |                                                                    | private draft, sample page                                            |
+| `/help`, `/help/[guide]`                    | `help/{layout,page}.tsx`, `help/[guide]/…`                         | public help guides from `docs/help/`, with search                     |
+
+## "As many pages as your account allows" (Make a page)
+
+The app has no page cap of its own. `/new`, claim, staff showcases and the
+agents' `create_site` all call Buildbase's `workspace.create`, and a 402 or
+403 from it shows that one message. 402 `PLAN_LIMIT_REACHED` is a plan
+ceiling (the plan new workspaces start on, or the org's own Buildbase
+plan); 403 means creation is off for the org. Raising Max workspaces or Max
+workspaces per user in the console doesn't lift a plan ceiling. Each of the
+four logs which it was with `logWorkspaceRefusal`
+(`src/lib/workspace-refusal.ts`): read the Worker's logs for "Buildbase
+refused to make a workspace". Agent files import it with a relative path
+(`../workspace-refusal.ts`), because `node --test` can't resolve `@/lib`.
 
 ## Starting from an example (#171) and applying one (#580)
 
@@ -124,20 +137,27 @@ covers the card, and tests find cards with `getByRole`, which skips it.
 - The logo everywhere (headers, `PageShell`, `/like`, levuche.page's own
   screens) is `components/levuche-logo.tsx`, never the word typed alone
   (`levuche-brand`).
-- `(app)/layout.tsx`: 56 px header `px-gutter flex h-14 items-center
-justify-between gap-4 border-b border-lv-border` with the Levuche
-  logo (icon plus `levuche`, `LevucheLogoMark compact` from
-  `components/levuche-logo.tsx`: only the icon under 360 px so the header
-  fits at 320; owner, 9 Dec 2026), `SiteSwitcher` (Buildbase workspace switcher kept in step with
-  `/sites/<id>`; Buildbase wraps its trigger in a div or a Radix button
-  that won't shrink, so the layout wraps it in `[data-site-switcher]`
-  with `[&>*]:min-w-0` and the trigger is capped at
-  `max-w-[min(40vw,100%)]` with a truncating name: a long page name drew
-  over Team at 390 px before, Dec 2026; e2e `layout.spec.ts` checks it), `AccountMenu` (native `popover`: Account, Security and
-  devices, AI agents (a link to `/agents`), Help, Cookie settings, Sign out). Text is `text-body` from here
-  down. Help is a `<Link href="/help">` that hides the popover in its
-  `onClick` (a link can't take `popoverTarget`) and opens the help panel
-  (below); a new tab still gets the page.
+- The app shell (app#839, `components/app-shell/`): `(app)/layout.tsx`
+  holds the help panel only; `(app)/(main)/layout.tsx` (Your pages, Make
+  a page, AI agents, Affiliate program, the team's screens) and
+  `(app)/sites/[workspaceId]/layout.tsx` (a page's screens) each wrap the
+  screen in `AppShell`. From 1024 px a 232 px side menu (logo,
+  `SiteSwitcher` drawn as the page pill with the page's state in dev's
+  words, the page's places in `nav "Your page"`, the team's for staff in
+  `nav "Team"`, then Your pages, AI agents, Affiliate program and Help in
+  `nav "Levuche"`, and `AccountMenu` at the foot); 768 to 1023 px a 56 px
+  rail that opens over the screen (`[data-side-menu][data-open]`; the
+  words fold away with `[data-rail-hide]`, CSS in `globals.css`); under
+  768 px a tab bar (Home, Page, Stats, Answers, More; More opens the rest
+  as a sheet, `[data-more-sheet]`). The 52 px top bar holds the screen's
+  name (`[data-screen-title]`, from `lib/shell-places.ts`), the fixed
+  save slot, the role chip and Publish (a link to the publish screen,
+  with an amber dot while changes aren't live; hidden on the editor and
+  the publish screen, which have their own). `SyncSiteWorkspace` keeps
+  Buildbase's workspace on the open page, once, though the pill is drawn
+  twice. The shell draws in `font-app` (Inter) and leaves the body font
+  alone, so creator previews inherit what they did. Screens keep their
+  own `<main>` and `h1` until their own redesign step.
 - Simple pages (sign in, errors, 404): `PageShell`, centred `max-w-form`.
 - The sign-in screen's button (`sign-in.tsx`) is off while the browser asks
   Buildbase about a session, and reads "Signing in…" only once signing in
@@ -151,6 +171,11 @@ justify-between gap-4 border-b border-lv-border` with the Levuche
   header's right side is `shrink-0`: a name beside the switcher overlapped
   it (#516). `e2e/sites.spec.ts` "the top bar fits" checks no two header
   controls overlap, on every project.
+- The page switcher (`site-switcher.tsx`) draws nothing once the list loads
+  for someone with no pages. Tests run in parallel and in any order, so a
+  test that needs the switcher makes its own creator and page
+  (`newCreator()`, then `/new`), never counting on `e2e-staff` having one
+  from another test (the side-menu fold test failed this way in Dec 2026).
 - Times creators read (Home's live version, Versions, Answers, the sites
   list) go through `<LocalTime iso>` (`src/components/local-time.tsx`,
   #520): the server draws UTC marked "UTC", the browser swaps in its own
@@ -197,6 +222,22 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   (`src/components/icon-button.tsx`) with `label` (screen reader) and
   optional short `tip` (tooltip on hover and focus). Icons from
   `src/components/app-icons.tsx` (24 px box, 2 px stroke).
+- **Tooltips come only from `Tip`** (`src/components/app-ui/tooltip.tsx`,
+  app#929, owner 12 Dec 2026: "create wrapper for tooltip … so design and
+  hover effect stay on one component only"). Wrap one control:
+  `<Tip>…</Tip>` uses its `aria-label`, or pass `label`, `side`, `keys`
+  (a shortcut shown beside the words) and `whenWordsHidden` (show only
+  while its `data-rail-hide` or `data-tip-words` part is hidden or cut
+  short). `TipLayer` in the root layout draws the one bubble: 400 ms on
+  hover, at once on keyboard focus, gone on press or Escape, kept on
+  screen. Every control whose name isn't fully shown gets one, and a
+  disabled control can say why. A labelled button doesn't repeat its
+  label. Controls show the pointer (globals.css, not on creators' pages).
+  ESLint refuses a raw `data-tip*` or a `title` on a button, link or
+  summary, and `expectNoA11yViolations` (`e2e/a11y.ts`) fails on a
+  control with no visible words and no Tip, or a Tip without the pointer.
+- The side menu folds with the button beside the logo or the `[` key
+  (from 1024 px); folded, each place names itself in a tooltip.
 - Group actions and settings into cards, never a column of loose pills.
 - **Lists use the one shared table** (owner, 8 Dec 2026: "multiple
   sessions are going to add custom tables, make sure they align"). Any
@@ -245,17 +286,18 @@ text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
   Buildbase answers few of those tabs ("Not in the test server"), so
   look on the dev app signed in, where the data is real.
 
-## The Team menu (staff only, `src/components/team-menu.tsx`)
+## The Team places (staff only, in the app shell)
 
-For the Levuche team only (`isStaff`, src/lib/staff.ts), the top bar has a
-**Team** button (with the open report count) that opens a native popover
-with Showcases, Reports and pauses, and Growth. Add any new `/staff/*`
-screen to it, so nobody has to type the address. e2e finds it with
-`[data-team-menu]`.
+For the Levuche team only (`isStaff`, src/lib/staff.ts), the app shell's
+menu has a **Team** group (`TEAM_PLACES` in `src/lib/shell-places.ts`):
+Leads, Showcases, Reports and pauses (with the open report count) and
+Growth. Add any new `/staff/*` screen there, so nobody has to type the
+address. On a phone it's under More. e2e finds it with
+`[data-team-places]`, after `openMore(page)` from `e2e/shell.ts`.
 
 Every action on `/staff/showcases` (Make it a showcase, Make a new link,
 Make permanent, Stop being permanent, Make ordinary, Delete old workspace)
-goes through `ConfirmAction` (`(app)/staff/showcases/confirm-action.tsx`,
+goes through `ConfirmAction` (`(app)/(main)/staff/showcases/confirm-action.tsx`,
 owner, 9 Dec 2026): a sheet says what happens, and its button appears only
 once the page's address (handle) is typed exactly. The server action checks
 the typed `confirm` field again (`confirmed` in actions.ts) and answers
@@ -269,6 +311,66 @@ Make it a showcase makes the page too when no page has that address
 person is looking: redirect with what was typed (`handle`, `account`) and
 show the reason in the form (`role="alert"`, `[data-make-refused]`). The
 line at the top of the screen alone was missed ("it does nothing").
+
+## Shared controls (`src/components/app-ui`, app#840)
+
+Build app screens from these, not one-off classes: `Button` and
+`ButtonLink` (primary, secondary, ghost, danger, danger-fill; sm 28, md 32,
+lg 40, 44 on touch; `loading` keeps the width, `useDone` flashes "Copied"),
+`TextField`, `TextArea`, `SelectField` (label always shown, hint or an
+error with an icon under it, `optional`, `prefix`, `checking`, `valid`,
+`count`), `Checkbox`, `Radio`, `Switch`, `SegmentedControl`, `Tabs` and
+`TabPanel` (arrow keys), `Card`, `CardHeader`, `Metric`, `ListRow`,
+`Avatar`, `StatusChip` (only Live has a dot), `CountBadge` (99+),
+`FilterChip`, `Banner` (one per screen), `EmptyState` (first use, no
+results, error, no access), `Skeleton` with `useSkeleton` (after 300 ms,
+at least 400 ms), `Spinner`, `Progress`, `IconButton` with its `Tip`,
+and `Menu` (arrow keys, a letter jumps, Escape gives focus back,
+destructive items last). The decisions behind them are in
+`src/lib/app-ui.ts` with tests; `buttonClasses` (`src/lib/button.ts`)
+draws every older button with the same looks (outline is secondary,
+quiet is ghost). The test build shows every state at `/controls`
+(`CONTROLS_GALLERY=1`, `e2e/controls.spec.ts`); elsewhere that address
+doesn't exist. Creator pages never use these: they keep `@levuche/ui`.
+
+Dialogs and toasts (app#841): `Dialog` is `Sheet`, 420 px in the middle
+(`wide` for 560), a bottom sheet on a phone; `side` is the 400 px sheet.
+Buttons go in `DialogActions`: the safe one first (left, or under on a
+phone), the one that does it last, named for what it does. `ConfirmDialog`
+starts on its safe button; `danger` makes the other `danger-fill`. A
+`<dialog>` inside a form can't hold Sheet's Close form, so it uses
+`dialogClasses()` and `dialogTitle` (the policy publish dialog; it keeps
+its main button first in the DOM so Enter in the note still does it, and
+reverses the row). Toasts: `useToast().show(words, { tone, action })`
+from the `ToastProvider` in `(app)/layout.tsx`, one polite live region
+(`[data-toasts]`, `[data-toast=ok|err|info]`): success goes after 4 s
+(held while pointed at or focused), an error stays with Retry, three at
+most, above the tab bar on a phone (`--shell-tabbar-h`, set on `:root`
+in globals.css while a tab bar is there). Rules in `src/lib/toasts.ts`.
+Opening is 240 ms on `ease-app-drawer`, closing 180 ms; reduced motion
+keeps the fade and drops the movement.
+
+States (app#842): a whole screen that can't show (not found, no longer on
+the team, an error) is `ScreenState` inside the shell, so the menu still
+leads everywhere; `error.tsx` under `(main)` and `sites/[workspaceId]` is
+`AppError`, with one Try again and the code to mention. The root
+not-found and error pages, outside the shell, use `EmptyState` in
+`PageShell`. `SaveStatus` says Saved, Saving… or Couldn’t save in a slot
+of fixed width; `SaveSlot` puts it in the top bar's `[data-save-slot]`
+from 768 px. `OfflineBanner` sits at the top of every shell screen while
+the browser is offline, and promises nothing the app doesn't do. Keep the
+existing words of each state.
+
+Tables (app#843): `src/components/data-table` on the app scale: 14 px
+cells of 8 by 12 px, hairline rows, no stripes. Put a table with its
+search, filter chips and actions in `TableFrame` (`toolbar`), and the
+pager in its `footer`. Mark number cells and heads `numeric`; write dates
+with `tableWhen` ("Today, 14:02", "Mon, 9:40", "3 Dec"). A wide table
+scrolls inside its box; with `stack`, give every cell a `label` and a
+phone shows rows as cards. Loading is `TableLoading` under the header,
+empty or failed is `TableEmpty` with a `title`, and selected rows get
+`TableBulkBar`. Search waits 200 ms after typing and still works without a
+script. Keep each screen's own page size and pager words.
 
 ## Tables, search, filters and pages (`src/components/data-table`)
 
@@ -316,41 +418,42 @@ text-lv-success` (good), `bg-lv-accent-soft text-lv-on-accent-soft`
 - Tests: `src/lib/table.test.ts` for the helpers. In e2e, find a row with
   `?q=<its handle>` rather than hoping it's on page 1.
 
-## A site's tabs (#25, owner's picks 30 Nov 2026)
+## A page's places (#25, owner's picks 30 Nov 2026; shell app#839)
 
 Written for creators, not developers: few places, plain words, one main
 button per screen.
 
-- Six tabs, `SiteTabs` (`src/components/site-tabs.tsx`), drawn by each
-  screen above its `<main>` (not in a layout, so `getSite` redirects stay
-  simple): **Home** `/sites/id`, **Page** `/sites/id/edit` (Publish counts
-  as Page), **Brand** `/sites/id/brand` (#3), **Stats** `/sites/id/stats`
-  (#461, `ChartIcon`), **Answers** `/sites/id/answers` (form answers, C7),
-  **Sales** `/sites/id/sales` (#438, `BagIcon`: shown only on a page that
+- The app shell (`src/components/app-shell/`, app#839) draws them, from
+  the layout `sites/[workspaceId]/layout.tsx`, not from each screen:
+  **Home** `/sites/id`, **Page** `/sites/id/edit` (Publish and Buyers
+  count as Page), **Brand** `/sites/id/brand` (#3), **Stats**
+  `/sites/id/stats` (#461), **Answers** `/sites/id/answers` (with the
+  unread count), **Sales** `/sites/id/sales` (#438: only on a page that
   sells, `sellingVisible`, to the owner and admins, `seeSales`; it lists
-  Buildbase's `workspaces.sales.list` live with each buyer's name and email,
-  keeps nothing and logs no buyer; `buy.spec.ts` checks an editor and a
-  viewer get no tab, sale or buyer), **Settings** `/sites/id/settings`. `<nav aria-label="Your
-page">`, `data-tab`, `aria-current="page"`, 3 px underline on the current
-  one, full width on a phone with each icon over its name (`text-small`,
-  `flex-col` below `sm`). Four side-by-side labels already overflowed 390 px, and a
-  real phone (Playwright's `phone`/`tablet` projects, `isMobile`) then
-  widens the page, so the editor's fixed bar was covered and its Preview
-  button couldn't be pressed. `e2e/brand.spec.ts` checks all six tabs fit
-  at 360 px with nothing scrolling sideways, and `e2e/buy.spec.ts` the seven
-  on a page that sells; keep both passing when a tab is added. No side menu: the old `SiteFrame`/`site-nav`
-  is gone. Add a tab only when a screen is used weekly (Design #3, Inbox
-  later); rarer things go in Settings. No "Back to" links on tab
-  screens.
-- "Make another site" is in the account menu (`AccountMenu`), not on a
-  site's screens. So is **AI agents** (the app's `/agents` screen, which
-  opens Buildbase's Connected agents screen for disconnecting), only when
-  `agentsOn` (app-agents skill). **Service status** opens the public
+  Buildbase's `workspaces.sales.list` live, keeps nothing and logs no
+  buyer; `buy.spec.ts` checks an editor and a viewer get no Sales, sale or
+  buyer), **Settings** `/sites/id/settings` (Domain and Policies count as
+  Settings). Which place a screen belongs to is `sitePlace` in
+  `src/lib/shell-places.ts`, with tests.
+- From 1024 px they're in the 232 px side menu; from 768 px in the 56 px
+  rail; on a phone Home, Page, Stats and Answers are in the tab bar and
+  the rest under **More**. `<nav aria-label="Your page">`,
+  `aria-current="page"` on the current one. `e2e/brand.spec.ts` checks
+  every place shows whole at 360 px with nothing scrolling sideways, and
+  `e2e/buy.spec.ts` Sales on a page that sells. Add a place only when a
+  screen is used weekly; rarer things go in Settings. No "Back to" links.
+- "Make another page" is in the account menu (`AccountMenu`), not on a
+  page's screens. **AI agents** (the app's `/agents` screen, which opens
+  Buildbase's Connected agents screen for disconnecting, only when
+  `agentsOn`, app-agents skill) and **Help** are places in the shell's
+  Levuche group. **Service status** opens the public
   status page (`STATUS_URL`, https://status.levuche.com, Better Stack) in
   a new tab; the Help page links to it too. Its checks are in
   docs/DEPLOY.md "Uptime and the status page".
-- In e2e, scope locators: `getByRole('navigation', { name: 'Your page' })`
-  for tabs, `getByRole('main')` for a screen's own buttons.
+- In e2e, use `e2e/shell.ts`: `pagePlace(page, 'Brand')` finds a place in
+  the side menu or under More, `expectHere(page, 'Settings')` checks the
+  current one, `accountButton(page)` the account. Scope a screen's own
+  buttons with `getByRole('main')`.
 
 ## Stats (`/sites/[workspaceId]/stats`, #461)
 
@@ -498,7 +601,7 @@ platform) and refuses a do-not-contact lead's page or account. Hooks:
 `[data-lead-showcase]`, `[data-lead-test]`, `[data-lead-link]`,
 `[data-share-link]`, `[data-link-expired]`, `[data-lead-claimed]`.
 
-## Your pages (`/`, `src/app/(app)/page.tsx`)
+## Your pages (`/`, `src/app/(app)/(main)/page.tsx`)
 
 Before anything else (after `finishPaidClaims`): a showcase claim waiting
 in this browser (`pendingClaim()` in `src/lib/pending-claim.ts`, the
@@ -574,11 +677,9 @@ so Home still draws when stats can't be read.
   the first section after the header), not the profile, and counts as done
   only when something is typed in (`filled` looks inside lists and groups,
   so a link added and left empty doesn't count).
-- A Link that opens a slow screen (the site tabs, first steps) holds
+- A Link that opens a slow screen (the shell's places, first steps) holds
   `<LinkPending />` (`src/components/link-pending.tsx`, Next's
-  `useLinkStatus`), a spinner while the next screen loads. There's no
-  `loading.tsx`: each screen draws its own `SiteTabs`, so one would blank
-  the tabs.
+  `useLinkStatus`), a spinner while the next screen loads.
 - Seller terms change card (#198, `terms-change.tsx`), editors only, first
   in the left column: `section[data-terms-change=<version>]` "Seller terms
   change on [date]" (after the date "Seller terms changed on [date]"), a
@@ -764,7 +865,7 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   screen read-only while the refusal's words show. Someone taken off the
   page gets `sites/[workspaceId]/not-found.tsx`: `PageGone`
   (`src/components/pages-on.tsx`) says "You’re no longer on this page" only
-  to a browser that had opened it (`RememberPageOn` in `site-tabs.tsx`,
+  to a browser that had opened it (`RememberPageOn`, drawn by the app shell,
   kept in this browser alone), "You left this page" where they left it
   (`rememberLeft`, cleared when they're back on it), and a plain not-found
   to anyone else, so it never tells who's on which page.
@@ -837,7 +938,24 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   leaves `none` out of the saved theme, `withLook` keeps the entrance; and
   "Links and cards under the pointer", `[data-design-hover]`,
   `DESIGN_HOVERS`; `designHover` is the design's own, else its look's,
-  and a new look brings its own back. ui animates `SitePage`'s children and
+  and a new look brings its own back; then each of the page's other
+  motion choices, one fieldset each (`[data-design-motion-choice=<name>]`,
+  `DESIGN_MOTION_CHOICES` over `MOTION_CHOICE_NAMES`: `entranceWhen` from
+  #766, `tap` from #767, `attention` from #785), with ui's label, help and options as they are; `withMotionChoice`
+  leaves the default out of the saved theme, `readDesign` and `withLook`
+  keep the rest, and set_design takes each as its snake_case field
+  (`entrance_when`). Add a new page motion choice by name to
+  `MOTION_CHOICE_NAMES` and nothing else. A section's own `motion` (When it
+  appears, with Already there) and `itemEntrance` are in `LOOK_NAMES` on
+  Style, and so are its `hover`, `cardHover`, `buttonHover`, `rowHover`
+  and `tap` (#767), and its `attention` (Catch the eye, #785). Picking
+  Catch the eye in `change` takes it off every other section of the page
+  (`attentionTakenFrom` in `src/lib/attention.ts`) and shows
+  `attentionMovedWords` under the setting through `sectionSettingNote`'s
+  `attentionMoved`. Picking a hover or tap there, or on the Design tab,
+  previews it for `HOVER_PREVIEW_MS` (`src/lib/hover-preview.ts`): the
+  editor sets ui's `data-hover-preview` (`press` for a tap) on the
+  section's frame, or on `[data-preview-screen]` for the page. ui animates `SitePage`'s children and
   `SiteGrid`'s blocks, CSS only, so CreatorPage needs nothing more); and
   "Rows of the page" (`[data-design-rows]`, `DESIGN_ROWS`: `auto` or
   `even`, ui 0.18.0's `SiteGrid rows`. Kept in the design as `rows: 'even'`
@@ -847,6 +965,17 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   no call site to change. It is site-wide, in the theme, on purpose: a
   column on `pages` would have needed a migration and a new save path);
   and
+  "Every section" (`[data-design-every-section]`, #770: ui's
+  `PAGE_SECTION_DEFAULT_SETTINGS` through `SettingsFields` with path
+  `sectionDefaults.`, saved by `withPageSectionDefaults(design, values,
+{ typing: true })` so a half-typed colour stays, and read back by
+  `readSectionDefaults` in `readDesign`; the section style checks run on
+  it too (`pageStyleWarnings` in style-checks.ts), shown under each group
+  through `SettingNote`; "Back to each section's own"
+  (`[data-design-every-section-reset]`) clears all four; `withLook` keeps
+  them. A section's blank Shadow, Card style or Button style, or its badge,
+  gets a note from `sectionSettingNote` (`src/lib/setting-notes.ts`) saying
+  it follows the page's), and
   "Size and spacing" (`[data-design-sizing]`, C18:
   ui's `PAGE_SIZING_SETTINGS` through `SettingsFields`, with
   `sizingFields(design, frame)` giving each slider the page's usual size
@@ -978,7 +1107,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   fill in your page" to `/edit`. Nothing has to be picked. e2e helpers that
   make a page expect `/brand\?start=1$` and strip it to get the id; a new
   helper must too.
-- Page (`edit/page.tsx`): `SiteTabs current="page"`, then `PageEditor` with
+- Page (`edit/page.tsx`): inside the app shell, `PageEditor` with
   `heading` (h1 "Edit your page"), `help` (`GuideLink editing`), `notice`
   (`PrivacyReminder`) and `publishing` (`published`, `changes`, `paid`,
   `status` from the server).
@@ -1034,7 +1163,15 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     check `aria-expanded` instead. Then one dashed "Add a section" button.
   - Right (`flex-1 lg:sticky lg:top-4`): screen switch (lg only: a phone
     shows the phone preview), preview at phone 390, tablet 820, desktop
-    1200 max width, scrolls inside `lg:max-h-[calc(100dvh-7rem)]`. **Sticky
+    1200, scrolls inside `lg:max-h-[calc(100dvh-7rem)]`. A tablet or
+    computer page (`[data-preview-page]`) is laid out at that true width
+    and CSS-`zoom`ed down to fit the room (`fit`, kept by a
+    ResizeObserver), so the Computer button shows the page's real 1200 px
+    layout: as a plain max width, the editor's ~480 px room squeezed it
+    into the tablet's layout (12 Dec 2026, the owner's report). A phone's
+    stays drawn at the room it has, unzoomed. Read a zoomed element's
+    width with `offsetWidth` (laid out), never `getBoundingClientRect`
+    (on screen, zoomed). **Sticky
     goes on the preview column, not the long settings column.** A part
     picked on the preview switches a phone back to the list.
   - Side by side (#733): the screen switch's last button, **Every screen
@@ -1052,13 +1189,14 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     Read-only users get `<PreviewMode>` and no frame handlers. The editor
     owns the block list; blocks never draw their own editor buttons.
 - Sheets: `Sheet` (`src/components/sheet.tsx`), a native modal `<dialog>`
-  (`showModal()` on a ref), bottom sheet on a phone, centred above `sm`,
+  (`showModal()` on a ref), bottom sheet on a phone, centred above `sm`
+  at 420 px (see Shared controls for dialogs and toasts),
   closes on Escape, Close or a backdrop tap. Never put `flex` on the
   dialog itself (it would show while closed); lay out the inner div, or use
   `open:flex` as the `side` variant and the help panel do.
   - "Add a section" (`#add-section`) is a **sidebar** (owner, 1 Dec 2026:
     room for more sections, and later a small preview of each): `Sheet`
-    with `side`, from `sm` up the whole height at the left (`sm:w-[28rem]`),
+    with `side`, from `sm` up the whole height at the left (`sm:w-[25rem]`),
     on a phone a sheet nearly to the top; its title stays while the rest
     scrolls. "Paste a link" form first, then `SectionPicker`
     (`edit/section-picker.tsx`, `[data-section-picker]`): "Find a section"
@@ -1218,6 +1356,12 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   says when one shows (`stateNote` in `src/lib/page-states.ts`,
   `data-state-note`: "Shows only once “answered” is on"). Only
   `pageBlocks({ forVisitors })` leaves sections out, by its `states`.
+  When a section waits for a state, the Preview header has a "Show as"
+  select (`data-preview-state`, `stateViews` and `showsInView` in
+  `src/lib/page-states.ts`): Every section (the default), A new visitor,
+  Once “x” is on for each state, and Every state on when there are two or
+  more. It only filters the preview, kept in editor state, never saved;
+  arranging shows every section whatever is picked.
   Left out for now: players and embeds (dead on live pages), forms,
   `client` blocks, feeds and products; paid-pack sections are listed
   locked (`LOCKED_LABELS` names each, `LOCKED_HINTS` rewords a registry
@@ -1483,9 +1627,22 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   led by "Check:" or "To fix:" for the last two, inside the field's
   `[data-setting]` row. The editor's rules are `sectionSettingNote(path,
 { frame })` in `src/lib/setting-notes.ts`: today, `space` on a page with
-  the profile beside the rest (tiles keep the page's space). Checks that
-  speak beside a setting, such as the text and button style contrast
-  checks, add their rule there rather than a control of their own.
+  the profile beside the rest (tiles keep the page's space). Style
+  contrast checks (#753) are one list, `STYLE_CHECKS` in
+  `src/lib/style-checks.ts`: each names the group (`buttonStyle`; `surface`,
+  #754, ui's `surfaceIssue` for a card in exact colours; `priceStyle`, #760,
+  ui's `priceStyleIssue` for a pill with both colours; `titleStyle` and
+  `detailStyle`, #748, ui's `textStyleIssue` on each fill of ui's
+  `blockPaint` for the section's tone, colours and card style, so a check
+  gets `{ theme, section }` as its third argument; `rowStyle`, #758, ui's
+  `rowStyleIssue` with the section's `iconColor` as the tile; …) and
+  reads it on the page's colours (`SCHEME_COLORS` under the design's own,
+  light and dark for an `auto` page). `styleWarnings(props, design)` finds
+  them at the top of a section and in its list items, by path; the page
+  editor passes them to `sectionSettingNote` as `warnings` (tone
+  `warning`), and `add_section` and `update_section` answer them as
+  `style_warnings`. They never stop a save or a publish. A new check (text
+  styles, card style, rows, prices) is one more `STYLE_CHECKS` entry.
 
 ### Pasting a link (#12)
 
@@ -1606,9 +1763,10 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   `page-editor.tsx` to the same `placeSection`, `nudge` and `changeLayout`
   the board uses. It changes the arrangement of `gridScreen`, the screen
   the preview's grid is really drawn for (`gridScreenAt` on the grid's
-  width, kept by a ResizeObserver; `[data-grid-screen]`), not the screen
-  button: a "Computer" preview narrower than 896 px shows the tablet's
-  places. A drag draws `dragging` (not saved) and saves once on release;
+  `offsetWidth`, kept by a ResizeObserver; `[data-grid-screen]`). With the
+  zoomed preview that's the screen button's own screen; the frame turns the
+  pointer's zoomed pixels back into columns (ui's `BlockFrame`, after the
+  ui release that has it). A drag draws `dragging` (not saved) and saves once on release;
   `[data-place-said]` tells screen readers where the section went. The
   board stays for Undo, Start over and Profile on top until those move
   beside the preview; build new arranging on the page, not on the board.
@@ -2056,7 +2214,20 @@ a name, email or page address.
   pictures on `guide-pictures/<branch>` (pictures only, one commit, force
   pushed, ignored by CI). `git fetch origin guide-pictures/<branch>`, then
   `git show FETCH_HEAD:<name>.png > public/guide-pictures/<name>.png` for
-  each name the guide uses, then add the picture lines.
+  each name the guide uses, then add the picture lines. Put a picture line
+  at column 0 after the step it shows, as `own-domain.md` does, with an
+  empty line after it, or Prettier joins the next step onto it. Stats and
+  Answers pictures need data: the spec's third test writes made-up visits
+  to the stand-in stats (`/e2e/stats`) and answers straight into the local
+  D1, as `stats.spec.ts` and `answers.spec.ts` do. Stats opens on 30 days,
+  so it uses `?range=7`.
+- **When the screens change, retake every picture and reread the words**:
+  after the app shell redesign (#839) the old pictures showed the top-bar
+  layout, and guides still sent people to "your name, top right" and the
+  account menu for AI agents. Now the page's places, Your pages, AI agents,
+  Help and your name (the account menu) are in the side menu; on a phone,
+  the tab bar and More. Grep `docs/help` for the old places after any
+  layout change.
 - **Example previews in pictures**: they draw from the dev website's
   `/examples/*.jpg`, which is behind team sign-in in CI, so the spec takes
   those files from levuche.com (`page.route`); without that the picker
@@ -2247,7 +2418,7 @@ app-dev after merge: phone and desktop, light and dark, signed in
 `data-preview-screen`, `data-status`, `data-overview-preview`,
 `data-setting`, `data-sharing`, `data-share-preview`, `data-search-state`
 (`e2e/sharing.spec.ts`), `data-guide`, `data-guide-link`, `data-help-guides`,
-`data-link-menu`, `data-pasted-notice`, `data-site-tabs`, `data-tab`,
+`data-link-menu`, `data-pasted-notice`, `data-site-places`, `data-place`, `data-tab-bar`, `data-more-sheet`,
 `data-first-steps`, `data-step`, `data-next`, `data-editor-bar`, `data-open-publish`,
 `data-open`, `data-sheet`, `data-next-step`, `data-section`,
 `data-section-picker`, `data-section-group`, `data-section-preview`,

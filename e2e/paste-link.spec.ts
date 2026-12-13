@@ -90,7 +90,7 @@ const blockList = (page: Page) =>
  */
 async function seePreview(page: Page) {
   const show = page
-    .locator('[data-editor-bar]')
+    .locator('[data-editor-tabs]')
     .getByRole('button', { name: 'Preview', exact: true });
   if (await show.isVisible()) await show.click();
 }

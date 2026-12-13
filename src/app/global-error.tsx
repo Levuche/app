@@ -24,9 +24,11 @@ export default function GlobalError({
 
   return (
     <html lang="en">
-      <body className="bg-lv-bg text-lv-text font-sans antialiased">
+      <body className="bg-lv-bg text-lv-text font-app antialiased">
         <main className="mx-auto flex max-w-xl flex-col gap-4 px-4 py-16">
-          <h1 className="text-title m-0">Something went wrong</h1>
+          <h1 className="font-app-display text-app-title m-0">
+            Something went wrong
+          </h1>
           <p className="text-lv-text-2 m-0">
             Please try again. If it keeps happening, tell us at
             levuche.com/contact
@@ -36,7 +38,7 @@ export default function GlobalError({
             <button
               type="button"
               onClick={reset}
-              className="bg-lv-primary text-lv-on-primary min-h-control rounded-full px-4 font-semibold"
+              className="bg-lv-primary text-lv-on-primary h-app-control-lg rounded-app-md text-app-body px-4 font-semibold"
             >
               Try again
             </button>

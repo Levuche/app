@@ -10,7 +10,7 @@ export function TeammatesNote({ note }: { note: string | null }) {
     <p
       role="note"
       data-teammates-note
-      className="border-lv-border rounded-tile m-0 border-2 px-3 py-2"
+      className="border-lv-line rounded-app-md m-0 border px-3 py-2"
     >
       {note}
     </p>

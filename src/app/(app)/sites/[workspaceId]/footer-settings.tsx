@@ -41,7 +41,7 @@ export function FooterSettings({
         disabled={!editable || saving}
       />
       {errors.length ? (
-        <ul className="text-lv-danger text-small m-0 ps-5">
+        <ul className="text-lv-danger text-app-small m-0 ps-5">
           {errors.map(([path, error]) => (
             <li key={path}>{error}</li>
           ))}
@@ -61,7 +61,7 @@ export function FooterSettings({
         <p
           role="status"
           data-footer-status=""
-          className={`text-small m-0 empty:hidden ${result?.ok === false ? 'text-lv-danger' : ''}`}
+          className={`text-app-small m-0 empty:hidden ${result?.ok === false ? 'text-lv-danger' : ''}`}
         >
           {result?.message ?? ''}
         </p>

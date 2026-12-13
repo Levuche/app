@@ -50,7 +50,9 @@ export default async function ReportPage({ params, searchParams }: Props) {
   if (!site && done !== 'sent')
     return (
       <PageShell>
-        <h1 className="text-title m-0">Report a page</h1>
+        <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+          Report a page
+        </h1>
         <p className="m-0">
           There’s no live page at {address}, so there’s nothing to report.
         </p>
@@ -59,7 +61,9 @@ export default async function ReportPage({ params, searchParams }: Props) {
 
   return (
     <PageShell>
-      <h1 className="text-title m-0">Report a page</h1>
+      <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+        Report a page
+      </h1>
       <p role="status" className="m-0 font-semibold empty:hidden">
         {said}
       </p>
@@ -75,7 +79,7 @@ export default async function ReportPage({ params, searchParams }: Props) {
           <input type="hidden" name="path" value={page.slice(0, 200)} />
           <p className="m-0">
             Tell the Levuche team what’s wrong with{' '}
-            <span className="font-semibold break-all">
+            <span className="font-semibold break-words">
               {address}
               {page ? `/${page}` : ''}
             </span>
@@ -106,12 +110,15 @@ export default async function ReportPage({ params, searchParams }: Props) {
               name="details"
               maxLength={MAX_DETAILS}
               rows={4}
-              className="border-lv-field-border bg-lv-bg text-lv-text rounded-tile border-2 p-3 font-[inherit]"
+              className="border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md border p-3 font-[inherit]"
             />
           </div>
           <button
             type="submit"
-            className={buttonClasses('primary', 'self-start')}
+            className={buttonClasses(
+              'primary',
+              'w-full sm:w-auto sm:self-start'
+            )}
           >
             Send report
           </button>

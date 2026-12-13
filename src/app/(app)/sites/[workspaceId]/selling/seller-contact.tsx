@@ -13,7 +13,7 @@ import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { saveSellerContact } from './actions';
 
 const WORDS = CREATOR_SELLING_WORDS.sellerContact;
-const hint = 'text-lv-text-2 text-small m-0';
+const hint = 'text-lv-text-2 text-app-small m-0';
 
 /**
  * How buyers reach the seller, in Settings > Selling: the email buyers
@@ -69,7 +69,10 @@ export function SellerContactForm({
           className={control}
         />
         {errors.email ? (
-          <p id={`${id}-email-error`} className="text-lv-danger text-small m-0">
+          <p
+            id={`${id}-email-error`}
+            className="text-lv-danger text-app-small m-0"
+          >
             {errors.email}
           </p>
         ) : null}
@@ -96,7 +99,7 @@ export function SellerContactForm({
         {errors.address ? (
           <p
             id={`${id}-address-error`}
-            className="text-lv-danger text-small m-0"
+            className="text-lv-danger text-app-small m-0"
           >
             {errors.address}
           </p>
@@ -115,7 +118,7 @@ export function SellerContactForm({
         <p
           role="status"
           data-seller-contact-status=""
-          className={`text-small m-0 empty:hidden ${result?.ok === false ? 'text-lv-danger' : ''}`}
+          className={`text-app-small m-0 empty:hidden ${result?.ok === false ? 'text-lv-danger' : ''}`}
         >
           {result?.message ?? ''}
         </p>

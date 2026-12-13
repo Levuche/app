@@ -61,6 +61,17 @@ test('the shared look is drawn as buttons, pictures and swatches', () => {
     highlightColor: 'colour',
     hideOn: 'many',
     customCss: 'longText',
+    // Six ways in, and long words: the browser's list.
+    motion: 'select',
+    itemEntrance: 'select',
+    // Long words under the pointer and on tap: the browser's list (#767).
+    hover: 'select',
+    cardHover: 'select',
+    buttonHover: 'select',
+    rowHover: 'select',
+    tap: 'select',
+    // Catch the eye is a group: its effect and how many times it plays (#785).
+    attention: 'group',
   });
 });
 

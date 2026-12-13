@@ -74,7 +74,12 @@ test('llms.txt, auth.md and the home page name the server', () => {
   assert.ok(
     auth.includes(`${site.appUrl}/.well-known/oauth-protected-resource/mcp`)
   );
-  for (const scope of ['sites:read', 'sites:edit', 'sites:live']) {
+  for (const scope of [
+    'sites:read',
+    'sites:edit',
+    'sites:live',
+    'sites:manage',
+  ]) {
     assert.ok(auth.includes(`\`${scope}\``), scope);
   }
 

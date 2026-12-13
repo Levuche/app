@@ -7,6 +7,7 @@ import {
   SITE_LOOKS,
   type BackgroundLayer,
   PAGE_CUSTOM_STYLE_SETTING,
+  PAGE_SECTION_DEFAULT_SETTINGS,
 } from '@levuche/ui';
 import { useState, type ReactNode } from 'react';
 import {
@@ -21,24 +22,29 @@ import {
   backgroundPictureId,
   backgroundPictureSmall,
 } from '@/lib/background-pictures';
+import { SettingNote } from '@/components/settings/setting-note';
 import { buttonClasses } from '@/lib/button';
+import { pageStyleWarnings } from '@/lib/style-checks';
 import {
   ACCENT_PRESETS,
   accentMoved,
   BACKGROUND_PRESETS,
   DESIGN_ENTRANCES,
   DESIGN_HOVERS,
+  DESIGN_MOTION_CHOICES,
   DESIGN_SCHEMES,
   designColors,
   designEntrance,
   designHighlightColor,
   designHover,
+  designMotionChoice,
   designRows,
   DESIGN_ROWS,
   designLayers,
   designPageBackground,
   designPicture,
   designScheme,
+  designSectionDefaults,
   designSizing,
   type DesignVersion,
   GLOW_CORNERS,
@@ -63,12 +69,14 @@ import {
   withAccent,
   withBackground,
   withCustomCss,
+  withPageSectionDefaults,
   withEntrance,
   withGlowCorner,
   withGradientAngle,
   withGradientMove,
   withHighlightColor,
   withHover,
+  withMotionChoice,
   withRows,
   withLook,
   withLookColors,
@@ -84,13 +92,14 @@ import {
 } from '@/lib/design';
 import type { PageFrame } from '@/lib/page-layout';
 import { FontFields, type UploadFont } from './font-fields';
+import { Tip } from '@/components/app-ui/tooltip';
 
 /** A tile for one choice: a hidden radio, drawn as the whole tile. */
 const tile =
-  'border-lv-border bg-lv-card rounded-tile peer-checked:border-lv-primary peer-focus-visible:outline-lv-primary flex h-full cursor-pointer flex-col gap-2 border-2 p-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-disabled:cursor-default';
+  'border-lv-line bg-lv-surface rounded-app-md peer-checked:border-lv-brand peer-focus-visible:outline-lv-primary flex h-full cursor-pointer flex-col gap-2 border p-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-disabled:cursor-default';
 
-const legend = 'text-body mb-1 p-0 font-bold';
-const hint = 'text-lv-text-2 text-small m-0';
+const legend = 'text-app-body mb-1 p-0 font-semibold';
+const hint = 'text-lv-text-2 text-app-small m-0';
 
 const FRAMES: { value: PageFrame; label: string; hint: string }[] = [
   {
@@ -165,6 +174,10 @@ export function DesignPanel({
     readableOn((colors.bg && colorHex(colors.bg)) || pageFallback) ===
     '#ffffff';
   const sizing = designSizing(design);
+  // Every section's look (#770), and the section style checks' warnings
+  // on it, each under its group as on a section's Style tab.
+  const everySection = designSectionDefaults(design);
+  const everySectionWarnings = pageStyleWarnings(design);
   const entrance = designEntrance(design);
   const hover = designHover(design);
   const rows = designRows(design);
@@ -197,7 +210,10 @@ export function DesignPanel({
         <p className={`${hint} mb-3`}>
           Start from a look. You can change its colours and font below.
         </p>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div
+          className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+          data-design-looks
+        >
           {SITE_LOOK_NAMES.map((name) => {
             const look = SITE_LOOKS[name];
             const swatch = look.theme.colors ?? {};
@@ -222,7 +238,7 @@ export function DesignPanel({
                       fontFamily: look.theme.font,
                     }}
                   >
-                    <span className="text-small leading-none font-bold">
+                    <span className="text-app-small leading-none font-semibold">
                       Aa
                     </span>
                     <span
@@ -479,7 +495,7 @@ export function DesignPanel({
                         loading="lazy"
                         className="aspect-[8/5] w-full rounded-[10px] object-cover"
                       />
-                      <span className="text-small font-semibold">
+                      <span className="text-app-small font-semibold">
                         {one.label}
                       </span>
                     </span>
@@ -492,7 +508,7 @@ export function DesignPanel({
               <img
                 src={picture.src}
                 alt="Your background picture"
-                className="border-lv-border rounded-tile h-20 w-32 border-2 object-cover"
+                className="border-lv-line rounded-app-md h-20 w-32 border object-cover"
               />
             ) : null}
             {upload && !readOnly ? (
@@ -693,6 +709,32 @@ export function DesignPanel({
             ))}
           </div>
         </fieldset>
+        {/* The page's other motion choices, as ui words them (ui#317). */}
+        {DESIGN_MOTION_CHOICES.map((choice) => (
+          <fieldset
+            key={choice.name}
+            className="m-0 mt-4 border-0 p-0"
+            data-design-motion-choice={choice.name}
+          >
+            <legend className={`${legend} mb-1`}>{choice.label}</legend>
+            <p className={`${hint} mb-2`}>{choice.help}</p>
+            <div className="flex flex-col gap-2">
+              {choice.options.map((one) => (
+                <Choice
+                  key={one.id}
+                  name={`design-${choice.name}`}
+                  value={one.id}
+                  checked={designMotionChoice(design, choice.name) === one.id}
+                  onChange={() =>
+                    onDesign(withMotionChoice(design, choice.name, one.id))
+                  }
+                >
+                  <span className="font-semibold">{one.label}</span>
+                </Choice>
+              ))}
+            </div>
+          </fieldset>
+        ))}
       </fieldset>
 
       <fieldset
@@ -780,6 +822,55 @@ export function DesignPanel({
           </button>
         </div>
       ) : null}
+
+      {/* Every section's look (#770): ui's own fields, the ones a
+          section's Style tab shows, set once for the page. A group, not a
+          fieldset, as Size and spacing below. */}
+      <div
+        role="group"
+        aria-labelledby="design-every-section"
+        className="flex flex-col"
+        data-design-every-section
+      >
+        <p id="design-every-section" className={legend}>
+          Every section
+        </p>
+        <p className={`${hint} mb-3`}>
+          One shadow, card, button and badge look for all your sections. A
+          section with its own on its Style tab keeps it.
+        </p>
+        <SettingNote.Provider
+          value={(path) => {
+            const warning = everySectionWarnings.find(
+              (one) => `sectionDefaults.${one.setting}` === path
+            );
+            return warning ? { tone: 'warning', text: warning.message } : null;
+          }}
+        >
+          <SettingsFields
+            fields={PAGE_SECTION_DEFAULT_SETTINGS}
+            values={everySection}
+            disabled={readOnly}
+            path="sectionDefaults."
+            onChange={(values) =>
+              onDesign(
+                withPageSectionDefaults(design, values, { typing: true })
+              )
+            }
+          />
+        </SettingNote.Provider>
+        {Object.keys(everySection).length ? (
+          <button
+            type="button"
+            className={buttonClasses('quiet', 'mt-3 self-start px-3')}
+            onClick={() => onDesign(withPageSectionDefaults(design, {}))}
+            disabled={readOnly}
+            data-design-every-section-reset
+          >
+            Back to each section’s own
+          </button>
+        ) : null}
+      </div>
 
       {/* A group, not a fieldset: inside a fieldset, the rows' size
           container (SettingsFields) lost its height once a value changed,
@@ -970,7 +1061,7 @@ function ColorField({
             setWrong(false);
             onChange(event.target.value);
           }}
-          className="border-lv-field-border rounded-tile size-12 shrink-0 cursor-pointer border-2 bg-transparent p-1 disabled:cursor-default"
+          className="border-lv-line-strong rounded-app-md size-12 shrink-0 cursor-pointer border bg-transparent p-1 disabled:cursor-default"
         />
         <div className="flex min-w-0 flex-col gap-1">
           <label htmlFor={id} className="font-semibold">
@@ -999,12 +1090,15 @@ function ColorField({
               event.preventDefault();
               commit();
             }}
-            className="border-lv-field-border bg-lv-card text-lv-text hover:border-lv-link aria-invalid:border-lv-danger rounded-tile text-small min-h-control w-32 border-2 px-2 font-mono transition-colors disabled:cursor-default"
+            className="border-lv-line-strong bg-lv-surface text-lv-text hover:border-lv-link aria-invalid:border-lv-danger rounded-app-md text-app-small min-h-app-control w-32 border px-2 font-mono transition-colors disabled:cursor-default"
           />
         </div>
       </div>
       {wrong ? (
-        <p id={errorId} className="text-lv-danger text-small m-0 font-semibold">
+        <p
+          id={errorId}
+          className="text-lv-danger text-app-small m-0 font-semibold"
+        >
           That isn’t a colour code. Use one like #fde047.
         </p>
       ) : null}
@@ -1018,24 +1112,24 @@ function ColorField({
           {presets.map((preset) => {
             const on = preset.hex.toLowerCase() === hex.toLowerCase();
             return (
-              <button
-                key={preset.hex}
-                type="button"
-                title={preset.name}
-                aria-label={preset.name}
-                aria-pressed={on}
-                onClick={() => {
-                  setTyped(null);
-                  setWrong(false);
-                  onChange(preset.hex);
-                }}
-                className={`border-lv-border size-8 cursor-pointer rounded-full border-2 transition-transform duration-150 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:hover:scale-100 motion-reduce:transition-none motion-reduce:hover:scale-100 ${
-                  on
-                    ? 'ring-lv-text ring-offset-lv-card ring-2 ring-offset-2'
-                    : ''
-                }`}
-                style={{ background: preset.hex }}
-              />
+              <Tip key={preset.hex}>
+                <button
+                  type="button"
+                  aria-label={preset.name}
+                  aria-pressed={on}
+                  onClick={() => {
+                    setTyped(null);
+                    setWrong(false);
+                    onChange(preset.hex);
+                  }}
+                  className={`border-lv-line size-8 cursor-pointer rounded-full border transition-transform duration-150 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:hover:scale-100 motion-reduce:transition-none motion-reduce:hover:scale-100 ${
+                    on
+                      ? 'ring-lv-text ring-offset-lv-card ring-2 ring-offset-2'
+                      : ''
+                  }`}
+                  style={{ background: preset.hex }}
+                />
+              </Tip>
             );
           })}
         </div>

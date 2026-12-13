@@ -5,6 +5,16 @@
 // it, and the same answer (nothing) comes back for a request that isn't
 // theirs as for one that doesn't exist.
 import type { D1Database } from '@cloudflare/workers-types';
+import {
+  cleanAgentName,
+  isOutside,
+  isWaitingOn,
+  type Outside,
+  requestHours,
+  type WaitingOn,
+} from './routing.ts';
+
+export { REQUEST_HOURS, SELLING_REQUEST_HOURS } from './routing.ts';
 
 /** The kinds of action an agent can ask for, each with its own permission. */
 export const AGENT_GROUPS = [
@@ -13,10 +23,14 @@ export const AGENT_GROUPS = [
   'delete',
   'team',
   'billing',
+  'selling',
 ] as const;
 export type AgentGroup = (typeof AGENT_GROUPS)[number];
 
-/** Groups the creator may let agents act in without asking. Buying never. */
+/**
+ * Groups the creator may let agents act in without asking. Buying and
+ * selling never: their steps always ask (#786).
+ */
 export const SETTABLE_GROUPS = ['live', 'manage', 'delete', 'team'] as const;
 export type SettableGroup = (typeof SETTABLE_GROUPS)[number];
 
@@ -34,8 +48,8 @@ export type RequestStatus =
   | 'expired'
   | 'cancelled';
 
-/** How long a confirm link stays open. */
-export const REQUEST_HOURS = 24;
+// How long a confirm link stays open: REQUEST_HOURS, and
+// SELLING_REQUEST_HOURS for selling and launch requests (routing.ts).
 /** Open requests one agent may have waiting for one creator. */
 export const MAX_WAITING = 20;
 /** Days a request is kept after it's made, as the record of agents' work. */
@@ -59,6 +73,14 @@ export interface AgentRequest {
   createdAt: string;
   expiresAt: string;
   decidedAt: string | null;
+  /** Who may confirm it (routing.ts). */
+  waitingOn: WaitingOn;
+  /** Confirmed, and waiting on Stripe or Buildbase to finish their part. */
+  waitingOutside: Outside | null;
+  /** The agent's own name from its sign-in, when it gave one. */
+  agentName: string | null;
+  /** Who confirmed or declined it. */
+  decidedBy: string | null;
 }
 
 interface Row {
@@ -78,6 +100,10 @@ interface Row {
   created_at: string;
   expires_at: string;
   decided_at: string | null;
+  waiting_on: string | null;
+  waiting_outside: string | null;
+  agent_name: string | null;
+  decided_by: string | null;
 }
 
 const parse = (text: string | null): Record<string, unknown> | null => {
@@ -112,6 +138,10 @@ const fromRow = (row: Row, now: Date): AgentRequest => ({
   createdAt: row.created_at,
   expiresAt: row.expires_at,
   decidedAt: row.decided_at,
+  waitingOn: isWaitingOn(row.waiting_on) ? row.waiting_on : 'you',
+  waitingOutside: isOutside(row.waiting_outside) ? row.waiting_outside : null,
+  agentName: row.agent_name,
+  decidedBy: row.decided_by,
 });
 
 /** A new request's id: 128 random bits, as hex. */
@@ -136,6 +166,12 @@ export interface NewRequest {
   basis?: Record<string, unknown>;
   requestKey: string;
   mode: AgentMode;
+  /** Who may confirm it; the creator who asked unless said (routing.ts). */
+  waitingOn?: WaitingOn;
+  /** A launch request waits as long as a selling one. */
+  launch?: boolean;
+  /** The agent's own name from its sign-in. */
+  agentName?: string | null;
 }
 
 export type FileResult =
@@ -211,15 +247,20 @@ export function agentRequests(db: D1Database) {
         if ((waiting?.n ?? 0) >= MAX_WAITING) return { error: 'too-many' };
       }
       const id = newRequestId();
+      const waitingOn = isWaitingOn(input.waitingOn) ? input.waitingOn : 'you';
+      // A step only someone else may approve is never run at once.
+      const mode = waitingOn === 'you' ? input.mode : 'ask';
       const expiresAt = new Date(
-        now.getTime() + REQUEST_HOURS * 3600_000
+        now.getTime() + requestHours(input) * 3600_000
       ).toISOString();
       await db
         .prepare(
           `INSERT INTO agent_requests
              (id, user_id, client_id, workspace_id, tool, grp, args, summary,
-              basis, request_key, mode, status, created_at, expires_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+              basis, request_key, mode, status, created_at, expires_at,
+              waiting_on, agent_name)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
+                   ?15, ?16)
            ON CONFLICT (user_id, client_id, request_key) DO NOTHING`
         )
         .bind(
@@ -233,10 +274,12 @@ export function agentRequests(db: D1Database) {
           input.summary.slice(0, 2000),
           JSON.stringify(input.basis ?? {}),
           input.requestKey,
-          input.mode,
-          input.mode === 'ask' ? 'pending' : 'running',
+          mode,
+          mode === 'ask' ? 'pending' : 'running',
           now.toISOString(),
-          expiresAt
+          expiresAt,
+          waitingOn,
+          cleanAgentName(input.agentName)
         )
         .run();
       // Another call with the same key may have filed it first: answer
@@ -277,6 +320,38 @@ export function agentRequests(db: D1Database) {
       return row ? fromRow(row, now) : null;
     },
 
+    /**
+     * Any request by its id, whoever asked: only for a page's approvers,
+     * after routing.ts's maySee says this person may see it.
+     */
+    async find(id: string, now = new Date()) {
+      if (!isRequestId(id)) return null;
+      const row = await db
+        .prepare('SELECT * FROM agent_requests WHERE id = ?1')
+        .bind(id)
+        .first<Row>();
+      return row ? fromRow(row, now) : null;
+    },
+
+    /**
+     * These pages' requests still waiting, newest first, whoever asked: the
+     * caller keeps only those routing.ts's maySee lets this person see.
+     */
+    async waitingOn(workspaceIds: readonly string[], now = new Date()) {
+      const ids = workspaceIds.filter((id) => /^[0-9a-f]{24}$/.test(id));
+      if (!ids.length) return [];
+      const { results } = await db
+        .prepare(
+          `SELECT * FROM agent_requests
+           WHERE status = 'pending' AND expires_at > ?1
+             AND workspace_id IN (SELECT value FROM json_each(?2))
+           ORDER BY created_at DESC LIMIT 200`
+        )
+        .bind(now.toISOString(), JSON.stringify(ids))
+        .all<Row>();
+      return results.map((row) => fromRow(row, now));
+    },
+
     /** The creator's requests still waiting for them, newest first. */
     async waiting(userId: string, now = new Date()) {
       const { results } = await db
@@ -304,16 +379,19 @@ export function agentRequests(db: D1Database) {
 
     /**
      * Takes a waiting request to run it, once: true only for the one call
-     * that moved it from pending, before it expired.
+     * that moved it from pending, before it expired. `by` is who confirmed:
+     * the creator who asked, or, for a request that waits on the owner or
+     * an admin, the approver the caller checked with routing.ts.
      */
-    async claim(id: string, userId: string, now = new Date()) {
+    async claim(id: string, by: string, now = new Date()) {
       const { meta } = await db
         .prepare(
-          `UPDATE agent_requests SET status = 'running', decided_at = ?3
-           WHERE id = ?1 AND user_id = ?2 AND status = 'pending'
-             AND expires_at > ?3`
+          `UPDATE agent_requests
+           SET status = 'running', decided_at = ?3, decided_by = ?2
+           WHERE id = ?1 AND status = 'pending' AND expires_at > ?3
+             AND (user_id = ?2 OR waiting_on != 'you')`
         )
-        .bind(id, userId, now.toISOString())
+        .bind(id, by, now.toISOString())
         .run();
       return (meta.changes ?? 0) === 1;
     },
@@ -325,29 +403,40 @@ export function agentRequests(db: D1Database) {
       outcome: Record<string, unknown>,
       now = new Date()
     ) {
+      // An action that leaves a step to Stripe or Buildbase says so as
+      // `waiting_on` in its outcome (outsideOf).
+      const outside = status === 'done' ? outsideOf(outcome) : null;
       await db
         .prepare(
           `UPDATE agent_requests
-           SET status = ?2, outcome = ?3, decided_at = coalesce(decided_at, ?4)
+           SET status = ?2, outcome = ?3, decided_at = coalesce(decided_at, ?4),
+             waiting_outside = ?5
            WHERE id = ?1 AND status = 'running'`
         )
         .bind(
           id,
           status,
           JSON.stringify(outcome).slice(0, 4000),
-          now.toISOString()
+          now.toISOString(),
+          outside
         )
         .run();
     },
 
-    /** The creator said no. True when it was still waiting. */
-    async decline(id: string, userId: string, now = new Date()) {
+    /**
+     * Someone said no: the creator who asked, or, for a request that waits
+     * on the owner or an admin, an approver the caller checked with
+     * routing.ts. True when it was still waiting.
+     */
+    async decline(id: string, by: string, now = new Date()) {
       const { meta } = await db
         .prepare(
-          `UPDATE agent_requests SET status = 'declined', decided_at = ?3
-           WHERE id = ?1 AND user_id = ?2 AND status = 'pending'`
+          `UPDATE agent_requests
+           SET status = 'declined', decided_at = ?3, decided_by = ?2
+           WHERE id = ?1 AND status = 'pending'
+             AND (user_id = ?2 OR waiting_on != 'you')`
         )
-        .bind(id, userId, now.toISOString())
+        .bind(id, by, now.toISOString())
         .run();
       return (meta.changes ?? 0) === 1;
     },
@@ -379,6 +468,14 @@ export function agentRequests(db: D1Database) {
   };
 }
 
+/**
+ * The outside step a done action's outcome says it waits on (`waiting_on:
+ * 'stripe' | 'buildbase'`), or null.
+ */
+export function outsideOf(outcome: Record<string, unknown>): Outside | null {
+  return isOutside(outcome.waiting_on) ? outcome.waiting_on : null;
+}
+
 /** Each group in the creator's words, for the AI agents screen. */
 export const GROUP_TEXT: Record<AgentGroup, { name: string; covers: string }> =
   {
@@ -406,6 +503,11 @@ export const GROUP_TEXT: Record<AgentGroup, { name: string; covers: string }> =
       name: 'Buying',
       covers:
         'Buy a page so it can go live, or a section pack for it. You always confirm here and pay on the checkout page.',
+    },
+    selling: {
+      name: 'Selling',
+      covers:
+        'Seller terms, payments, what’s on sale and publishing a page that sells. Someone who may decide always confirms here.',
     },
   };
 

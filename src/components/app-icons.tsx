@@ -242,7 +242,7 @@ export const StarIcon = (p: IconProps) => (
 );
 export const ChatIcon = (p: IconProps) => (
   <Svg {...p}>
-    <path d="M4 5h16v11H9l-5 4z" />
+    <path d="M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z" />
   </Svg>
 );
 export const PinIcon = (p: IconProps) => (
@@ -266,5 +266,77 @@ export const RssIcon = (p: IconProps) => (
 export const CodeIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="m8 7-5 5 5 5M16 7l5 5-5 5" />
+  </Svg>
+);
+// The app shell's menu (app#839).
+export const GridIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
+    <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
+    <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
+    <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+  </Svg>
+);
+export const BotIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="4" y="8" width="16" height="11" rx="3" />
+    <path d="M12 4v4M9 13h.01M15 13h.01" />
+  </Svg>
+);
+export const GiftIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="4" y="9" width="16" height="11" rx="1.5" />
+    <path d="M3 9h18M12 9v11M12 9c-1.5-3.5-5-4-5-1.5S10 9 12 9Zm0 0c1.5-3.5 5-4 5-1.5S14 9 12 9Z" />
+  </Svg>
+);
+export const DotsIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 12h.01M12 12h.01M18 12h.01" />
+  </Svg>
+);
+export const MenuIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </Svg>
+);
+export const FlagIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
+  </Svg>
+);
+export const StoreIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5V20h16V9.5M9 20v-5h6v5" />
+  </Svg>
+);
+/**
+ * A panel with its side bar: folds or unfolds the side menu. `open` points
+ * its arrow outward, for unfolding the rail.
+ */
+export const SidebarIcon = ({ open, ...p }: IconProps & { open?: boolean }) => (
+  <Svg {...p}>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M9 4v16" />
+    <path d={open ? 'm14 10 2 2-2 2' : 'm16 10-2 2 2 2'} />
+  </Svg>
+);
+/** A stack of pages: the creator's pages, all of them. */
+export const PagesIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="8" y="3" width="12" height="14" rx="2" />
+    <path d="M16 21H6a2 2 0 0 1-2-2V7" />
+  </Svg>
+);
+/** A line going up: growth over time, unlike Stats' bars. */
+export const TrendIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="m3 17 6-6 4 4 8-8" />
+    <path d="M15 7h6v6" />
+  </Svg>
+);
+/** Leads (staff): a funnel, so it isn't read as a page's people. */
+export const FunnelIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 4h18l-7 8.5V19l-4 2v-8.5z" />
   </Svg>
 );

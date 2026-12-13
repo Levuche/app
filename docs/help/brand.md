@@ -15,6 +15,8 @@ A new page opens on the Brand tab first, as **Make it look like yours**.
 Nothing has to be picked there: the starting look stays until you change
 it. **Next: fill in your page** takes you on to the editor.
 
+![The Brand tab, with Add a logo, the Look choices from Clean to Terminal, Light or dark, and how your page looks on a phone on the right](pictures/brand-tab.png)
+
 ## Your logo
 
 Your logo shows in your page's header and when your page is shared. Choose
@@ -99,12 +101,59 @@ every weight. Only upload a font you're allowed to use on the web.
   **Rise**, or **One after another**, where your sections rise in from the
   top down. It plays once as your page opens, in under a second and a half.
   A section with its own **When it appears** keeps that one.
+- **When sections appear**: **As the page opens** (the default), or **As
+  each scrolls into view**, so each section appears as a visitor scrolls
+  down to it. Sections already on screen when the page opens are simply
+  there, and so is every section in a browser that can't play it.
+- To keep one section still whatever the page does, open it, choose
+  **Style** and set **When it appears** to **Already there**. In a list of
+  links or cards, **How its items appear** set to **One after another**
+  brings the items in one after another, all in place within about a
+  second.
 - **Links and cards under the pointer**: **Lift**, **Deepen the colour**,
   **Zoom the picture**, **Glow** or **Stay still**. Each look comes with
   one; pick another and it stays until you pick a new look. A section can
   pick its own under **Under the pointer**.
+- **On tap and click**: **As under the pointer** (the default), **Press
+  down** or **Stay still**. To make links and cards press down when
+  visitors tap them on a phone, pick **Press down**.
+- To give one part of a section its own effect, open the section, choose
+  **Style** and pick from **Its card under the pointer**, **Its buttons
+  under the pointer** or **Its rows under the pointer**, so a list's rows
+  can glow while its buttons stay still. **On tap and click** there sets
+  what that section does when tapped. Each one you leave unset follows the
+  page. As you pick, the preview shows the effect for a moment, so you see
+  it without a pointer or a phone.
+- To make one section catch the eye, open it, choose **Style** and set
+  **Catch the eye** to **Shine across** or **Wiggle**. Pick how many
+  **Times it plays**, from 1 to 3. It plays as the section comes into view,
+  all within five seconds, and then stays still. One section per page can
+  have it: pick it on another section and it moves there, and the editor
+  says so under the setting.
+- **Catch the eye**: **On** (the default) or **Off**. Off keeps every
+  section still, even one set to shine or wiggle, and stills every live
+  status dot.
 - Nothing moves for visitors who ask their phone or computer for less
   motion.
+
+## Every section
+
+Give all your sections one look at once under **Every section**:
+
+- **Shadow**: on every section that's a card.
+- **Card style**: the fill, colour and shadow of every section in the
+  usual card colour.
+- **Button style**: colours, height, corners, font and arrow for every
+  section's buttons.
+- **Badge style**: how every badge looks. Each badge keeps its own words.
+
+A section that sets its own on its **Style** tab keeps it, and one left
+blank says that it follows your page's. A section can change any part of
+the button or badge style for itself and keep the rest of the page's.
+Left empty, every section looks as it does now. **Back to each section's
+own** clears all four. They stay when you choose another look. If the
+words on the buttons would be too faint to read, a line under **Button
+style** says so, as it does on a section.
 
 ## Size and spacing
 

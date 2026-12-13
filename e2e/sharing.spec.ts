@@ -87,8 +87,9 @@ test('a creator sets the title, description and link tags, and hides the page fr
     'Saved. Visitors see it once you publish.'
   );
 
+  // Each setting opens as its own page now, so go to the tags one.
   const tags = more(page).locator('[data-more="tags"]');
-  await more(page).locator('summary').click();
+  await page.goto(`/sites/${id}/settings?open=tags`);
   // On for a new page (#459); the creator turns it off.
   await expect(tags.getByLabel(TAG)).toBeChecked();
   await tags.getByLabel(TAG).uncheck();
@@ -98,6 +99,7 @@ test('a creator sets the title, description and link tags, and hides the page fr
   );
 
   // The browser bar colour (C17): a code, or the page colour in a tap.
+  await page.goto(`/sites/${id}/settings?open=sharing`);
   const bar = card.getByLabel('Browser bar colour');
   await bar.fill('orange');
   await card.getByRole('button', { name: 'Save', exact: true }).click();

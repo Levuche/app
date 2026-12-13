@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 import { APP, livePage, newCreator, signInAs } from './live-page';
+import { openMore } from './shell';
 
 // The staff growth view (#464) against the stand-in Buildbase server, its
 // stand-in Analytics Engine SQL API and the local D1. The staff user is
@@ -48,7 +49,11 @@ test('staff see every page’s growth, and can sum a day again', async ({
 
   await signInAs(page, STAFF);
   await page.goto(`${APP}/staff`);
-  await page.getByRole('link', { name: 'Growth' }).click();
+  await openMore(page);
+  await page
+    .getByRole('navigation', { name: 'Team' })
+    .getByRole('link', { name: 'Growth' })
+    .click();
   await expect(page).toHaveURL(/\/staff\/stats$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Growth');
   await expect(page.locator('[data-growth-through]')).toContainText(

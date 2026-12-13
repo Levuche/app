@@ -2,8 +2,11 @@
 
 import type { SettingField } from '@levuche/ui';
 import { createContext, useState, type ReactNode } from 'react';
+import { cn } from '@levuche/kit';
+import { fieldBox } from '@/components/app-ui/field';
 import { HelpIcon } from '@/components/app-icons';
 import { countWords, showsCount } from '@/lib/field-limits';
+import { Tip } from '@/components/app-ui/tooltip';
 
 /*
  * The pieces every setting's control is drawn with: its row (the label
@@ -33,9 +36,11 @@ export type ControlProps = {
   path: string;
 };
 
-/** The box every typed-in control shares. */
-export const control =
-  'min-h-control border-lv-field-border bg-lv-card text-lv-text hover:border-lv-link w-full rounded-tile border-2 px-3 text-base transition-colors focus-visible:border-lv-primary disabled:hover:border-lv-border motion-reduce:transition-none sm:text-body';
+/**
+ * The box every typed-in control shares: the app's field (app#840), 32 px
+ * with a mouse, 44 px and 16 px text on touch so phones don't zoom.
+ */
+export const control = cn(fieldBox, 'min-h-app-control');
 
 export const asText = (value: unknown) =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : '';
@@ -107,29 +112,30 @@ export function FieldRow({
         layout === 'inline'
           ? 'grid grid-cols-1 gap-1.5 @min-[22.5rem]:grid-cols-[7.5rem_minmax(0,1fr)] @min-[22.5rem]:items-center @min-[22.5rem]:gap-x-3'
           : layout === 'end'
-            ? 'min-h-control grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5'
+            ? 'min-h-app-control grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5'
             : 'flex flex-col gap-1.5'
       }
     >
       <div className="flex min-w-0 items-center gap-1">
         {label}
         {field.help && !field.required ? (
-          <button
-            type="button"
-            data-help
-            // A toggle, not aria-expanded: the section's own button is
-            // the one a section is found and opened by.
-            aria-pressed={open}
-            aria-controls={ids.help}
-            // Named "Help", not "About …", so the field's label names only
-            // the field (getByLabel and voice control find the box).
-            aria-label="Help"
-            title={`About ${field.label.toLowerCase()}`}
-            className="text-lv-text-2 hover:text-lv-link grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-transparent transition-colors motion-reduce:transition-none"
-            onClick={() => setOpen((was) => !was)}
-          >
-            <HelpIcon size={16} />
-          </button>
+          <Tip label={`About ${field.label.toLowerCase()}`}>
+            <button
+              type="button"
+              data-help
+              // A toggle, not aria-expanded: the section's own button is
+              // the one a section is found and opened by.
+              aria-pressed={open}
+              aria-controls={ids.help}
+              // Named "Help", not "About …", so the field's label names only
+              // the field (getByLabel and voice control find the box).
+              aria-label="Help"
+              className="text-lv-text-2 hover:text-lv-link grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-transparent transition-colors motion-reduce:transition-none"
+              onClick={() => setOpen((was) => !was)}
+            >
+              <HelpIcon size={16} />
+            </button>
+          </Tip>
         ) : null}
       </div>
       <div className="min-w-0">{children}</div>
@@ -137,7 +143,7 @@ export function FieldRow({
         <p
           id={ids.help}
           hidden={!shown}
-          className="text-lv-text-2 text-small col-span-full m-0"
+          className="text-lv-text-2 text-app-small col-span-full m-0"
         >
           {field.help}
         </p>
@@ -176,7 +182,7 @@ export function LengthCount({
   always?: boolean;
 }) {
   return always || showsCount(length, limit) ? (
-    <p id={partIds(id).count} className="text-lv-text-2 text-small m-0">
+    <p id={partIds(id).count} className="text-lv-text-2 text-app-small m-0">
       {countWords(length)} of {countWords(limit)} characters
     </p>
   ) : null;

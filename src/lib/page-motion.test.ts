@@ -90,3 +90,133 @@ test('the hover is the design’s own, else its look’s, else lift', () => {
   assert.equal(readDesign({ hover: 'tint' }).hover, 'tint');
   assert.equal(readDesign({ hover: 'wobble' }).hover, undefined);
 });
+
+test('when sections appear: as ui words it, kept only off its default (ui#317, #766)', async () => {
+  const { DESIGN_MOTION_CHOICES, designMotionChoice, withMotionChoice } =
+    await import('./design.ts');
+  const { PAGE_MOTION_SETTINGS } = await import('@levuche/ui');
+  const when = DESIGN_MOTION_CHOICES.find((one) => one.name === 'entranceWhen');
+  const setting = PAGE_MOTION_SETTINGS.find(
+    (one) => one.name === 'entranceWhen'
+  );
+  assert.ok(when && setting);
+  assert.equal(when.label, setting.label);
+  assert.deepEqual(
+    when.options.map((one) => one.id),
+    [...setting.options]
+  );
+
+  // A page that never picked one draws as before: no attribute, nothing saved.
+  const design = lookDesign('clean');
+  assert.equal(designMotionChoice(design, 'entranceWhen'), 'open');
+  assert.equal(
+    (siteThemeAttributes(designTheme(design)) as Record<string, unknown>)[
+      'data-entrance-when'
+    ],
+    undefined
+  );
+
+  const scrolling = withMotionChoice(design, 'entranceWhen', 'scroll');
+  assert.equal(scrolling.entranceWhen, 'scroll');
+  assert.equal(
+    (siteThemeAttributes(designTheme(scrolling)) as Record<string, unknown>)[
+      'data-entrance-when'
+    ],
+    'scroll'
+  );
+  assert.equal(readDesign(scrolling).entranceWhen, 'scroll');
+  // A new look keeps it, since it isn't part of a look.
+  assert.equal(withLook(scrolling, 'bold').entranceWhen, 'scroll');
+  // Back to its default, it's left out again; anything unknown is dropped.
+  assert.equal(
+    'entranceWhen' in withMotionChoice(scrolling, 'entranceWhen', 'open'),
+    false
+  );
+  assert.equal(readDesign({ entranceWhen: 'open' }).entranceWhen, undefined);
+  assert.equal(readDesign({ entranceWhen: 'later' }).entranceWhen, undefined);
+});
+
+test('what a tap does: as ui words it, kept only off its default (ui#318, #767)', async () => {
+  const { DESIGN_MOTION_CHOICES, designMotionChoice, withMotionChoice } =
+    await import('./design.ts');
+  const { PAGE_MOTION_SETTINGS } = await import('@levuche/ui');
+  const tap = DESIGN_MOTION_CHOICES.find((one) => one.name === 'tap');
+  const setting = PAGE_MOTION_SETTINGS.find((one) => one.name === 'tap');
+  assert.ok(tap && setting);
+  assert.equal(tap.label, setting.label);
+  assert.deepEqual(
+    tap.options.map((one) => one.id),
+    [...setting.options]
+  );
+
+  // A page that never picked one taps as before: no attribute, nothing saved.
+  const design = lookDesign('clean');
+  assert.equal(designMotionChoice(design, 'tap'), 'auto');
+  assert.equal(
+    (siteThemeAttributes(designTheme(design)) as Record<string, unknown>)[
+      'data-tap'
+    ],
+    undefined
+  );
+
+  const pressing = withMotionChoice(design, 'tap', 'press');
+  assert.equal(pressing.tap, 'press');
+  assert.equal(
+    (siteThemeAttributes(designTheme(pressing)) as Record<string, unknown>)[
+      'data-tap'
+    ],
+    'press'
+  );
+  assert.equal(readDesign(pressing).tap, 'press');
+  assert.equal(withLook(pressing, 'bold').tap, 'press');
+  assert.equal('tap' in withMotionChoice(pressing, 'tap', 'auto'), false);
+  assert.equal(readDesign({ tap: 'auto' }).tap, undefined);
+  assert.equal(readDesign({ tap: 'wobble' }).tap, undefined);
+});
+
+test('Catch the eye: on unless the page turns it off, as ui words it (ui#319, #785)', async () => {
+  const { DESIGN_MOTION_CHOICES, designMotionChoice, withMotionChoice } =
+    await import('./design.ts');
+  const { PAGE_MOTION_SETTINGS } = await import('@levuche/ui');
+  const choice = DESIGN_MOTION_CHOICES.find((one) => one.name === 'attention');
+  const setting = PAGE_MOTION_SETTINGS.find((one) => one.name === 'attention');
+  assert.ok(choice && setting);
+  assert.equal(choice.label, setting.label);
+  assert.deepEqual(
+    choice.options.map((one) => one.id),
+    [...setting.options]
+  );
+  // The positions of the page's other motion choices stay as they were.
+  assert.deepEqual(
+    DESIGN_MOTION_CHOICES.map((one) => one.name),
+    ['entranceWhen', 'tap', 'attention']
+  );
+
+  // A page that never turned it off plays as before: nothing saved or drawn.
+  const design = lookDesign('clean');
+  assert.equal(designMotionChoice(design, 'attention'), 'on');
+  assert.equal(
+    (siteThemeAttributes(designTheme(design)) as Record<string, unknown>)[
+      'data-attention-off'
+    ],
+    undefined
+  );
+
+  // Off stills every section's effect on the page.
+  const still = withMotionChoice(design, 'attention', 'off');
+  assert.equal(still.attention, 'off');
+  assert.equal(
+    (siteThemeAttributes(designTheme(still)) as Record<string, unknown>)[
+      'data-attention-off'
+    ],
+    ''
+  );
+  assert.equal(readDesign(still).attention, 'off');
+  assert.equal(withLook(still, 'bold').attention, 'off');
+  assert.equal(
+    'attention' in withMotionChoice(still, 'attention', 'on'),
+    false
+  );
+  assert.equal(readDesign({ attention: 'on' }).attention, undefined);
+  assert.equal(readDesign({ attention: 'loud' }).attention, undefined);
+});

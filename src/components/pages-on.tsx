@@ -1,8 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useSyncExternalStore } from 'react';
+import { ButtonLink, ScreenState } from '@/components/app-ui';
 
 /*
  * Which pages this browser has opened for the signed-in person (#437), so
@@ -121,17 +121,12 @@ export function PageGone({ userId }: { userId: string }) {
   if (was === null) return null;
   const words = GONE[was];
   return (
-    <>
-      <h1 className="text-title m-0">{words.title}</h1>
-      <p className="text-lv-text-2 m-0">{words.text}</p>
-      <p className="m-0">
-        <Link
-          href="/"
-          className="text-lv-link font-semibold underline-offset-4 hover:underline"
-        >
-          {words.link}
-        </Link>
-      </p>
-    </>
+    <ScreenState
+      kind={was === 'never' ? 'no-results' : 'no-access'}
+      title={words.title}
+      actions={<ButtonLink href="/">{words.link}</ButtonLink>}
+    >
+      <p className="m-0">{words.text}</p>
+    </ScreenState>
   );
 }

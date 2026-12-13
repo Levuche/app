@@ -3,7 +3,6 @@ import type { Metadata } from 'next';
 import { isSafeHref, type PageLayouts } from '@levuche/ui';
 import { notFound } from 'next/navigation';
 import { GuideLink } from '@/components/guide-link';
-import { SiteTabs } from '@/components/site-tabs';
 import { PrivacyReminder } from '@/components/privacy-reminder';
 import { detailsKind, withSavedLayouts } from '@/lib/blocks';
 import { currentSessionId } from '@/lib/buildbase';
@@ -18,6 +17,7 @@ import { ownFiles } from '@/lib/publish';
 import { loadSellingContext, sellingSources } from '@/lib/selling';
 import { needsSellingCheck } from '@/lib/selling/gates';
 import { addedByAgents } from '@/lib/selling/sale-note';
+import { waitingRequests } from '@/lib/waiting-requests';
 import { sellingVisible } from '@/lib/selling/switches';
 import {
   database,
@@ -85,6 +85,14 @@ export default async function EditPage({ params, searchParams }: Props) {
     stylePresetStore(db, { workspaceId }).list(site.id),
   ]);
   const blocks = withSavedLayouts(saved);
+  // Agents' requests on this page that wait on them, or that their own
+  // agent asked, drawn above the section each touches (#786).
+  const agentAsks = await waitingRequests([
+    {
+      workspaceId,
+      seat: { isOwner: access.isOwner, canSell: access.allows('sell') },
+    },
+  ]);
   // Uploaded pictures no longer kept for this page, for Publish's checks.
   const shown = [
     ...ownFiles(readDesign(theme).background),
@@ -125,7 +133,6 @@ export default async function EditPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <SiteTabs workspaceId={workspaceId} current="page" />
       <main className="px-gutter py-page mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-6">
         <FreshEditor rendered={crypto.randomUUID()}>
           <PageEditor
@@ -146,7 +153,8 @@ export default async function EditPage({ params, searchParams }: Props) {
             canSell={can(SELLING_MANAGE)}
             packs={packsShown(packs, offers)}
             addedByAgents={[...addedByAgents(agentChanges)]}
-            heading={<h1 className="text-title m-0">Edit your page</h1>}
+            agentAsks={agentAsks}
+            heading="Edit your page"
             help={<GuideLink guide="editing" />}
             notice={<PrivacyReminder why={remind} workspaceId={workspaceId} />}
             setup={

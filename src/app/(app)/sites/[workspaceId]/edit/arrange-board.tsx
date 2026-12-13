@@ -391,7 +391,7 @@ export function ArrangeBoard({
         <div
           role="group"
           aria-label="Arrange for"
-          className="border-lv-border bg-lv-card flex gap-0.5 rounded-full border-2 p-0.5"
+          className="border-lv-line bg-lv-surface flex gap-0.5 rounded-full border p-0.5"
         >
           {(Object.keys(SCREEN_NAMES) as ArrangeScreen[]).map((key) => (
             <button
@@ -452,7 +452,7 @@ export function ArrangeBoard({
           Done
         </button>
       </div>
-      <p id={`${id}-how`} className="text-lv-text-2 text-small m-0">
+      <p id={`${id}-how`} className="text-lv-text-2 text-app-small m-0">
         Drag a section to move it, or its corner to resize it. With the
         keyboard, the arrow keys move the section you’re on, and Shift with them
         resizes it. Choose a section to give it a size with one press. Each
@@ -461,7 +461,7 @@ export function ArrangeBoard({
       {tooNarrow ? (
         <p
           data-arrange-narrow
-          className="border-lv-border bg-lv-card rounded-tile text-small text-lv-text m-0 border-2 p-3"
+          className="border-lv-line bg-lv-surface rounded-app-lg text-app-small text-lv-text m-0 border p-3"
         >
           Visitors on a computer will see your Tablet arrangement, not this one:
           your page is {pageWidth} px wide, and a computer’s arrangement needs{' '}
@@ -476,7 +476,7 @@ export function ArrangeBoard({
           data-arrange-sizes
           className="flex flex-wrap items-center gap-2"
         >
-          <span aria-hidden className="text-small text-lv-text-2">
+          <span aria-hidden className="text-app-small text-lv-text-2">
             Size of <span className="font-semibold">{pickedName}</span>
           </span>
           {sizes.map((one) => (
@@ -523,8 +523,8 @@ export function ArrangeBoard({
                 data-arrange-section={section.id}
                 aria-describedby={`${id}-how`}
                 data-arrange-place={placeWords(section.name, place)}
-                className={`bg-lv-card text-lv-text rounded-tile flex size-full cursor-grab touch-none flex-col items-start justify-start gap-0.5 overflow-hidden border-2 p-2 text-start select-none focus-visible:outline-2 focus-visible:outline-offset-2 active:cursor-grabbing ${
-                  active ? 'border-lv-primary' : 'border-lv-border'
+                className={`bg-lv-surface text-lv-text rounded-app-lg flex size-full cursor-grab touch-none flex-col items-start justify-start gap-0.5 overflow-hidden border p-2 text-start select-none focus-visible:outline-2 focus-visible:outline-offset-2 active:cursor-grabbing ${
+                  active ? 'border-lv-brand' : 'border-lv-line'
                 }`}
                 onFocus={() => setChosen(section.id)}
                 onKeyDown={(event) => onKey(event, section.id)}
@@ -545,21 +545,21 @@ export function ArrangeBoard({
                       alt=""
                       data-arrange-picture
                       draggable={false}
-                      className="rounded-tile size-7 flex-none object-cover"
+                      className="rounded-app-lg size-7 flex-none object-cover"
                     />
                   ) : null}
                   <span className="flex min-w-0 flex-col">
                     {section.holds ? (
                       <span
                         data-arrange-holds
-                        className="text-small max-w-full truncate font-semibold"
+                        className="text-app-small max-w-full truncate font-semibold"
                       >
                         {section.holds}
                         <span className="sr-only">, </span>
                       </span>
                     ) : null}
                     <span
-                      className={`text-small max-w-full truncate ${
+                      className={`text-app-small max-w-full truncate ${
                         section.holds ? 'text-lv-text-2' : 'font-semibold'
                       }`}
                     >
@@ -572,7 +572,7 @@ export function ArrangeBoard({
                     </span>
                   </span>
                 </span>
-                <span aria-hidden className="text-lv-text-2 text-small">
+                <span aria-hidden className="text-lv-text-2 text-app-small">
                   {place.w} × {place.h}
                 </span>
               </button>

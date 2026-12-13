@@ -42,6 +42,8 @@ export interface FetchOptions {
   /** The fetch to use; tests pass their own. */
   fetch?: Fetch;
   timeoutMs?: number;
+  /** Only https, on the first address and every redirect (#787). */
+  httpsOnly?: boolean;
 }
 
 /** Host names that never lead to a public page. */
@@ -86,6 +88,7 @@ async function fetchChecked(
   let url = link;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     if (!canFetchLink(url)) return null;
+    if (options.httpsOnly && !/^https:/i.test(url)) return null;
     let response: Response;
     try {
       response = await run(url, {
@@ -219,6 +222,42 @@ export async function fetchLinkPicture(
   }
   const bytes = await readUpTo(got.response, limit, true);
   return bytes && bytes.length > 0 ? bytes : null;
+}
+
+/** A file fetched for a download product (#787). */
+export interface LinkFile {
+  bytes: Uint8Array;
+  /** The type its server gave, without parameters, lowercase. */
+  contentType: string;
+  /** The address it came from, after redirects. */
+  url: string;
+}
+
+/**
+ * The file at a public https address, when it is no bigger than `limit`:
+ * https on every redirect too, each address checked (canFetchLink) before
+ * it's asked for. Null when it can't be read or is bigger. The caller
+ * checks what kind of file it is.
+ */
+export async function fetchLinkFile(
+  link: string,
+  limit: number,
+  options: FetchOptions = {}
+): Promise<LinkFile | 'too-big' | null> {
+  const got = await fetchChecked(link, '*/*', { ...options, httpsOnly: true });
+  if (!got) return null;
+  const contentType = (got.response.headers.get('content-type') ?? '')
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
+  const declared = Number(got.response.headers.get('content-length') ?? 0);
+  if (declared > limit) {
+    await got.response.body?.cancel().catch(() => {});
+    return 'too-big';
+  }
+  const bytes = await readUpTo(got.response, limit, true);
+  if (!bytes) return 'too-big';
+  return bytes.length > 0 ? { bytes, contentType, url: got.url } : null;
 }
 
 /** The most of an oEmbed answer read: a title, a picture and a few names. */

@@ -20,52 +20,58 @@ export default async function Unauthorized() {
   const claiming = await pendingClaim();
   return (
     <PageShell>
-      {claiming ? (
-        <>
-          <h1 className="text-title m-0">Sign in to claim your page</h1>
-          <section
-            className="bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-2 border-2"
-            data-claiming={claiming.handle}
-          >
-            <h2 className="text-lead m-0 font-semibold break-all">
-              {siteAddress(claiming.handle)}
-            </h2>
-            <p className="m-0">
-              The Levuche team made this page for{' '}
-              {showcaseName(claiming.account)}.
+      <section className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-4 border">
+        {claiming ? (
+          <>
+            <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold">
+              Sign in to claim your page
+            </h1>
+            <section
+              className="bg-lv-brand-soft text-lv-on-brand-soft rounded-app-md flex flex-col gap-1 px-3 py-2"
+              data-claiming={claiming.handle}
+            >
+              <h2 className="text-app-body-strong m-0 break-all">
+                {siteAddress(claiming.handle)}
+              </h2>
+              <p className="text-app-small m-0">
+                The Levuche team made this page for{' '}
+                {showcaseName(claiming.account)}.
+              </p>
+            </section>
+            <p className="text-lv-text-2 m-0">
+              New here? Signing in creates your account. Once you&apos;re in,
+              you come straight back here to claim the page.
             </p>
-          </section>
-          <p className="text-lv-text-2 m-0">
-            New here? Signing in creates your account. Once you&apos;re in, you
-            come straight back here to claim the page.
-          </p>
-          <p className="text-lv-text-2 m-0">
-            Finishing sign-up in another browser or app? Open your preview link
-            there and press Claim this page again.
-          </p>
-        </>
-      ) : (
-        <>
-          <h1 className="text-title m-0">Sign in to Levuche</h1>
-          <p className="text-lv-text-2 m-0">
-            Build your page, publish it and see how it&apos;s going. New here?
-            Signing in creates your account.
-          </p>
-        </>
-      )}
-      {isAuthConfigured ? (
-        <SignInButton />
-      ) : (
-        <p className="m-0">Sign-in isn&apos;t open on this address yet.</p>
-      )}
-      <p className="m-0">
-        <a
-          href={site.websiteUrl}
-          className="text-lv-link font-semibold underline-offset-4 hover:underline"
-        >
-          Go to {new URL(site.websiteUrl).host}
-        </a>
-      </p>
+            <p className="text-lv-text-2 m-0">
+              Finishing sign-up in another browser or app? Open your preview
+              link there and press Claim this page again.
+            </p>
+          </>
+        ) : (
+          <>
+            <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold">
+              Sign in to Levuche
+            </h1>
+            <p className="text-lv-text-2 m-0">
+              Build your page, publish it and see how it&apos;s going. New here?
+              Signing in creates your account.
+            </p>
+          </>
+        )}
+        {isAuthConfigured ? (
+          <SignInButton />
+        ) : (
+          <p className="m-0">Sign-in isn&apos;t open on this address yet.</p>
+        )}
+        <p className="m-0">
+          <a
+            href={site.websiteUrl}
+            className="text-lv-link font-semibold underline-offset-4 hover:underline"
+          >
+            Go to {new URL(site.websiteUrl).host}
+          </a>
+        </p>
+      </section>
     </PageShell>
   );
 }

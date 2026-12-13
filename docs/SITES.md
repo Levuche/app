@@ -25,7 +25,7 @@ page's Home (`?done=joined`), which says once what the role allows.
 
 ## Making a site
 
-`createSite` (`src/app/(app)/new/actions.ts`) checks the name and the handle
+`createSite` (`src/app/(app)/(main)/new/actions.ts`) checks the name and the handle
 (`src/lib/handle.ts`), makes the Buildbase workspace, then the site, its
 handle and its home page with the starting layout the creator picked
 (`STARTING_LAYOUTS` in `src/lib/starter.ts`) in
@@ -33,6 +33,12 @@ one database batch. If the handle is taken, the
 workspace is deleted again, so a workspace never stands without its site.
 Buildbase's own refusals become plain messages: a name the creator already
 uses (409), or as many sites as the account allows (402, 403).
+Both 402 and 403 show the same message, so `logWorkspaceRefusal`
+(`src/lib/workspace-refusal.ts`) logs which it was: 402 `PLAN_LIMIT_REACHED`
+is a plan ceiling (the plan new workspaces start on, or the org's own
+Buildbase plan), 403 means creation is off for the org. Raising Max
+workspaces or Max workspaces per user doesn't lift a plan ceiling. The app
+has no page cap of its own.
 
 ### Claiming a handle
 
@@ -536,7 +542,9 @@ part is `src/lib/page-states.ts`.
   visitor without them.
 - **Editor.** The editor shows every section, with a line under its name:
   "Shows only once “answered” is on", or a form's "Turns on “answered” once
-  sent". The private preview link shows the page as a new visitor sees it,
+  sent". Its Preview's "Show as" switch shows the page as a new visitor,
+  or with one state or every state on, sees it (`stateViews`), never
+  saved. The private preview link shows the page as a new visitor sees it,
   or in the states its own `?state=` names, kept nowhere.
 
 ## Page stats
@@ -791,6 +799,15 @@ screen at `/staff/showcases`.
   contact, message buttons and selling sections are left out
   (`leftOutOfShowcase`, plus `isSellingBlock`); the staff row names any the
   draft holds. No policy pages.
+- **Its card in a chat.** A share link's preview card is Levuche's own:
+  the title "Page preview | Levuche", the line "A creator page made with
+  Levuche." and Levuche's share picture (`public/share/levuche.png`, a
+  copy of `brand/social/levuche-og-1200x630.png` in Levuche/design), with
+  no `og:url` (owner, 12 Dec 2026). Nothing in it names the creator.
+  A chat app makes one card per message, most likely from the first web
+  address in it (iMessage showed a creator's own site, named before the
+  link, in Dec 2026), so outreach puts the showcase link before any other
+  address, or on its own line at the end.
 - **Permanent showcases (owner, 9 Dec 2026, migration
   `0036_showcase_permanent`).** A showcase kept as an example on
   levuche.com/showcases. The team presses **Make permanent** on its row (or
@@ -1161,6 +1178,20 @@ year (the address never changes), sent with `Content-Security-Policy:
 sandbox` and `Content-Disposition: inline`, so a file can never run as a
 page. Creator sites show them from there too; on dev that address is behind
 Cloudflare Access, which is fine for the team.
+
+On a creator page each uploaded picture drawn as an `<img>` gets its own
+`width` and `height` (from its `files` row), so its space is kept while it
+loads, and a `srcset` of smaller copies at 400, 800 and 1200 px wide, only
+those well under its own width (`src/lib/picture-sizes.ts`). `sizes` is the
+width the picture is drawn at: the width the block gives it, or else its share
+of the page, worked out from the grid cell's `--grid-p/t/d-col` spans and the
+item list's `--items-phone/tablet/computer` counts, inside the 576 px column
+on a column page or the theme's `--site-page-width` (1152 px by default)
+beside. The first picture drawn wider than 200 px loads at once with
+`fetchpriority="high"`, so an avatar or icon doesn't take its place. This is done to the drawn HTML by `withPictureSizes`
+(`sites/src/pictures.ts`), with one D1 query per drawn version; background
+pictures (CSS) and an `<img>` a block already gave a `srcset` are left as
+they are. The copies come from the picture route (`?w=`, docs/DEPLOY.md).
 
 Pictures nothing uses are removed after each upload and each publish
 (`sweepFiles` in `src/lib/files.ts`): one stays while the draft on any

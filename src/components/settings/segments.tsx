@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import { CheckIcon } from '@/components/app-icons';
+import { Tip } from '@/components/app-ui/tooltip';
 
 /** One button in a row of options. */
 export type Segment = {
@@ -77,8 +78,8 @@ export function Segments({
       aria-disabled={disabled || undefined}
       className={
         swatches
-          ? 'min-h-control flex flex-wrap items-center gap-1'
-          : 'border-lv-field-border bg-lv-card rounded-tile min-h-control flex gap-0.5 border-2 p-0.5'
+          ? 'min-h-app-control flex flex-wrap items-center gap-1'
+          : 'bg-lv-surface-2 rounded-app-md min-h-app-control flex gap-0.5 p-0.5'
       }
       onKeyDown={onKeyDown}
     >
@@ -86,44 +87,47 @@ export function Segments({
         const on = i === at;
         const named = kind !== 'words' || segment.picture;
         return (
-          <button
+          <Tip
+            label={segment.title ?? (named ? segment.name : undefined)}
             key={segment.key}
-            ref={(element) => void (buttons.current[i] = element)}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            aria-label={named ? segment.name : undefined}
-            title={segment.title ?? (named ? segment.name : undefined)}
-            tabIndex={on || (at < 0 && i === 0) ? 0 : -1}
-            disabled={disabled}
-            data-option={segment.key}
-            className={
-              swatches
-                ? `text-small grid h-10 min-w-10 cursor-pointer place-items-center rounded-full border-2 bg-transparent px-0.5 font-[inherit] font-semibold transition-colors motion-reduce:transition-none ${
-                    on
-                      ? 'border-lv-primary'
-                      : 'hover:border-lv-link border-transparent'
-                  }`
-                : `rounded-tile grid min-h-8 min-w-8 flex-1 cursor-pointer place-items-center px-2 font-[inherit] font-semibold transition-colors motion-reduce:transition-none ${
-                    on
-                      ? 'bg-lv-primary text-lv-on-primary'
-                      : 'text-lv-text-2 hover:text-lv-link bg-transparent'
-                  } ${kind === 'words' && !segment.picture ? 'text-small' : ''}`
-            }
-            onClick={() => onPick(segment.key)}
           >
-            {swatches && !segment.picture ? (
-              <span
-                aria-hidden
-                style={segment.swatch}
-                className="border-lv-border grid size-7 place-items-center rounded-full border"
-              >
-                {on ? <CheckIcon size={14} /> : null}
-              </span>
-            ) : (
-              (segment.picture ?? segment.name)
-            )}
-          </button>
+            <button
+              ref={(element) => void (buttons.current[i] = element)}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-label={named ? segment.name : undefined}
+              tabIndex={on || (at < 0 && i === 0) ? 0 : -1}
+              disabled={disabled}
+              data-option={segment.key}
+              className={
+                swatches
+                  ? `text-app-small grid h-10 min-w-10 cursor-pointer place-items-center rounded-full border bg-transparent px-0.5 font-[inherit] font-semibold transition-colors motion-reduce:transition-none ${
+                      on
+                        ? 'border-lv-focus ring-lv-focus/25 ring-2'
+                        : 'hover:border-lv-line-strong border-transparent'
+                    }`
+                  : `rounded-app-sm grid min-h-7 min-w-8 flex-1 cursor-pointer place-items-center border-0 px-2 font-[inherit] font-medium transition-[background-color,color] duration-(--lv-duration-fast) motion-reduce:transition-none ${
+                      on
+                        ? 'bg-lv-surface text-lv-text shadow-app-xs'
+                        : 'text-lv-text-2 hover:text-lv-text bg-transparent'
+                    } ${kind === 'words' && !segment.picture ? 'text-app-small' : ''}`
+              }
+              onClick={() => onPick(segment.key)}
+            >
+              {swatches && !segment.picture ? (
+                <span
+                  aria-hidden
+                  style={segment.swatch}
+                  className="border-lv-line grid size-7 place-items-center rounded-full border"
+                >
+                  {on ? <CheckIcon size={14} /> : null}
+                </span>
+              ) : (
+                (segment.picture ?? segment.name)
+              )}
+            </button>
+          </Tip>
         );
       })}
     </div>

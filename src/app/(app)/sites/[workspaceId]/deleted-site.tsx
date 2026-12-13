@@ -30,12 +30,14 @@ export function DeletedSite({
   return (
     <main
       data-deleted-site
-      className="px-gutter max-w-form py-page mx-auto flex w-full flex-1 flex-col gap-5"
+      className="font-app max-w-app-form mx-auto flex w-full flex-1 flex-col gap-4 p-4 md:p-6"
     >
-      <h1 className="text-title m-0 break-words">{site.name} is deleted</h1>
+      <h1 className="font-app-display text-app-title m-0 break-words">
+        {site.name} is deleted
+      </h1>
       {restorable && until ? (
         <>
-          <p className="text-lead m-0">
+          <p className="text-app-body m-0">
             Visitors to {address} see that the page was removed. You can bring
             it back as it was until <time dateTime={until}>{day(until)}</time>.
             After that, it&apos;s removed for good and the address is freed.
@@ -56,7 +58,7 @@ export function DeletedSite({
           )}
         </>
       ) : (
-        <p className="text-lead m-0">
+        <p className="text-app-body m-0">
           It&apos;s past the date it could be brought back, so it&apos;s being
           removed for good.
         </p>

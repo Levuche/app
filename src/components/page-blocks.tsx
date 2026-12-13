@@ -146,6 +146,7 @@ const LOOK_KEYS = [
   'align',
   'shadow',
   'motion',
+  'itemEntrance',
   'effect',
   'colors',
   'font',
@@ -156,6 +157,8 @@ const LOOK_KEYS = [
   'presence',
   'hideOn',
   'hover',
+  'tap',
+  'attention',
   'overlay',
 ] as const;
 

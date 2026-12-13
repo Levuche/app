@@ -23,8 +23,8 @@ function Part({
   children: React.ReactNode;
 }) {
   return (
-    <section className="border-lv-border flex min-w-0 flex-col gap-3 border-t-2 pt-4 first:border-t-0 first:pt-0">
-      <h3 className="text-body m-0 font-bold">{title}</h3>
+    <section className="border-lv-line flex min-w-0 flex-col gap-3 border-t pt-4 first:border-t-0 first:pt-0">
+      <h3 className="text-app-body-strong m-0 font-semibold">{title}</h3>
       {children}
     </section>
   );

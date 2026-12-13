@@ -46,7 +46,7 @@ export function AgentChangeList({
             </Link>
           ) : null}
           {line.links.length ? (
-            <ul className="text-small m-0 mt-1 flex flex-col gap-1 pl-5">
+            <ul className="text-app-small m-0 mt-1 flex flex-col gap-1 pl-5">
               {line.links.map((href) => (
                 <li key={href} className="break-all" data-agent-link>
                   Goes to {href}

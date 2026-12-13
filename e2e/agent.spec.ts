@@ -697,10 +697,30 @@ test('an agent asks to publish, and the creator confirms it in Levuche', async (
     sites.find((one: { site_id: string }) => one.site_id === siteId).status
   ).not.toBe('live');
 
-  await page.goto(new URL(asked.confirm_url).pathname);
+  expect(asked.waiting_on).toBe('you');
+
+  // It waits where the creator works (#786): the page's overview counts it,
+  // and the Publish screen lists it, each with a link to look it over.
+  await page.goto(`/sites/${siteId}`);
+  const waiting = page.locator('#agent-requests');
+  await expect(waiting).toContainText(
+    '1 request from an AI agent waits for you'
+  );
+  await expect(waiting).toContainText('Waiting for you');
+  await expectNoA11yViolations(page);
+  await page.goto(`/sites/${siteId}/publish`);
+  await expect(page.locator('#publish-requests')).toContainText('levuche.page');
+  await page
+    .locator('#publish-requests')
+    .getByRole('link', { name: 'Look it over' })
+    .click();
+  await expect(page).toHaveURL(new URL(asked.confirm_url).pathname);
   await expect(
     page.getByRole('heading', { level: 1, name: 'An AI agent asks' })
   ).toBeVisible();
+  await expect(page.locator('[data-request-waiting]')).toHaveText(
+    'Waiting for you'
+  );
   await expect(page.locator('[data-request-summary]')).toContainText(
     'levuche.page'
   );
@@ -728,6 +748,10 @@ test('an agent asks to publish, and the creator confirms it in Levuche', async (
   // It's on the creator's AI agents screen.
   await page.goto('/agents');
   await expect(page.locator('[data-agent-requests]')).toContainText('Done');
+  // Once decided, it no longer waits anywhere.
+  await expect(page.locator('#agents-waiting')).toHaveCount(0);
+  await page.goto(`/sites/${siteId}`);
+  await expect(page.locator('#agent-requests')).toHaveCount(0);
 });
 
 test('an agent builds a whole page, and the creator publishes it', async ({

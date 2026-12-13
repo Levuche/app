@@ -20,7 +20,7 @@ import {
 } from './short-link-actions';
 
 const field =
-  'min-h-control border-lv-field-border bg-lv-card text-lv-text aria-invalid:border-lv-danger w-full rounded-tile border-2 px-3 text-base focus-visible:border-lv-primary sm:text-body';
+  'min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text aria-invalid:border-lv-danger w-full rounded-app-md border px-3 text-base focus-visible:border-lv-primary sm:text-app-body';
 
 /** A short link as Settings shows it, with its QR code drawn. */
 export interface ShownShortLink extends ShortLinkFields {
@@ -64,7 +64,7 @@ function Field({
         {label}
       </label>
       {hint ? (
-        <p id={`${box}-hint`} className="text-lv-text-2 text-small m-0">
+        <p id={`${box}-hint`} className="text-lv-text-2 text-app-small m-0">
           {hint}
         </p>
       ) : null}
@@ -87,7 +87,7 @@ function Field({
         <p
           id={`${box}-error`}
           data-short-link-error={name}
-          className="text-lv-danger text-small m-0 font-semibold"
+          className="text-lv-danger text-app-small m-0 font-semibold"
         >
           {error}
         </p>
@@ -114,7 +114,7 @@ function TargetFields({ id, state }: { id: string; state: ShortLinkState }) {
         <legend className="mb-2 p-0 font-semibold">
           Tracking tags, if you want them
         </legend>
-        <p className="text-lv-text-2 text-small m-0">
+        <p className="text-lv-text-2 text-app-small m-0">
           Added to the address as utm_source, utm_medium and utm_campaign, so
           the site it goes to can tell where visitors came from.
         </p>
@@ -178,7 +178,7 @@ function LinkRow({
   return (
     <li
       data-short-link={link.name}
-      className="border-lv-border rounded-tile flex flex-col gap-3 border-2 p-3"
+      className="border-lv-line rounded-app-md flex flex-col gap-3 border p-3"
     >
       <div className="flex flex-wrap items-start gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -187,14 +187,14 @@ function LinkRow({
           alt=""
           width={72}
           height={72}
-          className="border-lv-border rounded-tile size-18 shrink-0 border-2 bg-white"
+          className="border-lv-line rounded-app-md size-18 shrink-0 border bg-white"
         />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="font-semibold break-all">{bare}</span>
-          <span className="text-lv-text-2 text-small break-all">
+          <span className="text-lv-text-2 text-app-small break-all">
             Goes to {link.target}
           </span>
-          <span className="text-small" data-clicks>
+          <span className="text-app-small" data-clicks>
             {clicksText(link.clicks)}
           </span>
         </div>
@@ -313,7 +313,7 @@ export function ShortLinks({
           aria-label="New short link"
           className="flex flex-col gap-4"
         >
-          <h3 className="text-body m-0 font-semibold">New short link</h3>
+          <h3 className="text-app-body m-0 font-semibold">New short link</h3>
           <input type="hidden" name="workspaceId" value={workspaceId} />
           <Field
             id={id}

@@ -57,6 +57,12 @@ export interface Consent {
   /** The fee rule shown when they agreed (fees.ts feeRuleText), if any. */
   feeRuleHash: string | null;
   feeRule: string | null;
+  /**
+   * The agent's request it was confirmed from (#786), and that agent's own
+   * name, or null when the person agreed in the dashboard themselves.
+   */
+  requestId: string | null;
+  agentName: string | null;
 }
 
 export interface SaleConfirmation extends SaleCard {
@@ -66,6 +72,28 @@ export interface SaleConfirmation extends SaleCard {
   termsVersion: string;
   userId: string;
   confirmedAt: string;
+  /** The agent's request it was confirmed from (#786), if any. */
+  requestId: string | null;
+  agentName: string | null;
+}
+
+/**
+ * The agent's request a record was confirmed from (#786): its id and the
+ * agent's own name, both checked, or nulls.
+ */
+export interface FromRequest {
+  requestId: string;
+  agentName?: string | null;
+}
+
+function fromRequest(from: FromRequest | null | undefined) {
+  if (!from || !/^[0-9a-f]{32}$/.test(from.requestId))
+    return { requestId: null, agentName: null };
+  const name =
+    typeof from.agentName === 'string'
+      ? from.agentName.trim().slice(0, 80)
+      : '';
+  return { requestId: from.requestId, agentName: name || null };
 }
 
 export interface BuyerConsent {
@@ -80,7 +108,8 @@ export interface BuyerConsent {
 
 const CONSENT = `SELECT id, user_id AS userId, kind, doc_slug AS docSlug,
   version, text_hash AS textHash, accepted_at AS acceptedAt, country, via,
-  fee_rule_hash AS feeRuleHash, fee_rule AS feeRule
+  fee_rule_hash AS feeRuleHash, fee_rule AS feeRule,
+  request_id AS requestId, agent_name AS agentName
   FROM consents`;
 
 const CONFIRMATION = `SELECT id, block_id AS blockId, item_id AS itemId,
@@ -88,7 +117,8 @@ const CONFIRMATION = `SELECT id, block_id AS blockId, item_id AS itemId,
   type_key AS typeKey, price_mode AS priceMode, minimum, suggested,
   maximum, fee_rule_hash AS feeRuleHash,
   terms_version AS termsVersion, user_id AS userId,
-  confirmed_at AS confirmedAt FROM sale_confirmations`;
+  confirmed_at AS confirmedAt, request_id AS requestId,
+  agent_name AS agentName FROM sale_confirmations`;
 
 const OWN = 'site_id IN (SELECT id FROM sites WHERE workspace_id = ?1)';
 
@@ -110,6 +140,8 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
         country?: string | null;
         /** The fee rule shown with it: its text and that text's sha256. */
         fee?: { hash: string; rule: string } | null;
+        /** The agent's request it was confirmed from, if any (#786). */
+        from?: FromRequest | null;
       }
     ): Promise<string | null> {
       personOnly(actor);
@@ -121,12 +153,14 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
           ? given.country
           : null;
       const id = crypto.randomUUID();
+      const from = fromRequest(given.from);
       const { meta } = await db
         .prepare(
           `INSERT INTO consents
            (id, site_id, user_id, kind, doc_slug, version, text_hash, country,
-            via, fee_rule_hash, fee_rule)
-           SELECT ?3, id, ?4, ?5, ?6, ?7, ?8, ?9, 'dashboard', ?10, ?11
+            via, fee_rule_hash, fee_rule, request_id, agent_name)
+           SELECT ?3, id, ?4, ?5, ?6, ?7, ?8, ?9, 'dashboard', ?10, ?11, ?12,
+            ?13
            FROM sites
            WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'`
         )
@@ -141,7 +175,9 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
           given.textHash,
           country,
           given.fee?.hash ?? null,
-          given.fee?.rule ?? null
+          given.fee?.rule ?? null,
+          from.requestId,
+          from.agentName
         )
         .run();
       return meta.changes > 0 ? id : null;
@@ -187,6 +223,8 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
         card: SaleCard;
         feeRuleHash: string;
         termsVersion: string;
+        /** The agent's request it was confirmed from, if any (#786). */
+        from?: FromRequest | null;
       }
     ): Promise<string | null> {
       personOnly(actor);
@@ -206,14 +244,15 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
       )
         return null;
       const id = crypto.randomUUID();
+      const from = fromRequest(given.from);
       const { meta } = await db
         .prepare(
           `INSERT INTO sale_confirmations
            (id, site_id, block_id, item_id, variant_id, price_id, amount,
             currency, type_key, fee_rule_hash, terms_version, user_id,
-            price_mode, minimum, suggested, maximum)
+            price_mode, minimum, suggested, maximum, request_id, agent_name)
            SELECT ?3, s.id, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13,
-            ?14, ?15, ?16, ?17
+            ?14, ?15, ?16, ?17, ?18, ?19
            FROM sites s WHERE s.id = ?2 AND s.workspace_id = ?1
            AND s.status != 'deleted'`
         )
@@ -234,7 +273,9 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
           card.priceMode ?? 'fixed',
           card.minimum ?? null,
           card.suggested ?? null,
-          card.maximum ?? null
+          card.maximum ?? null,
+          from.requestId,
+          from.agentName
         )
         .run();
       return meta.changes > 0 ? id : null;

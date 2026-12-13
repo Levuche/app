@@ -36,7 +36,7 @@ export function PagePreview({
       aria-hidden
       inert
       data-overview-preview
-      className="border-lv-border relative h-[520px] w-[300px] overflow-hidden rounded-[28px] border-2 text-base"
+      className="border-lv-line relative h-[520px] w-[300px] overflow-hidden rounded-[28px] border text-base"
     >
       <div
         className="origin-top-left"
@@ -55,7 +55,6 @@ export function PagePreview({
           />
         </PreviewMode>
       </div>
-      <div className="from-lv-bg pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t to-transparent" />
     </div>
   );
 }

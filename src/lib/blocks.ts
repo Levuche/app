@@ -207,8 +207,9 @@ const EDITABLE_TYPES: ReadonlySet<SettingField['type']> = new Set([
  * date), the live status (presence: Online, Open now and the rest, by
  * hand or from opening hours in a time zone, on the section's picture or
  * card), a heading font of its own (C11) and the section's own custom
- * style (C19, checked and scoped by ui). The rest of the look
- * (backgrounds, motion, own colours and the font for words) comes later.
+ * style (C19, checked and scoped by ui), and when it appears and how its
+ * items appear (ui#317, #766). The rest of the look (backgrounds, own
+ * colours and the font for words) comes later.
  */
 const LOOK_NAMES = [
   'tone',
@@ -231,6 +232,22 @@ const LOOK_NAMES = [
   // Space above and below a section (ui#309, #755). Only a one-column page
   // uses it; the editor says so beside it on a page of tiles.
   'space',
+  // When it appears (Already there keeps it still) and how a list's items
+  // appear (ui#317, #766). Both on Style; left unset, as before.
+  'motion',
+  'itemEntrance',
+  // Under the pointer and on tap (ui#318, #767): the section's own hover,
+  // one each for its card, buttons and rows, and what a tap does. All on
+  // Style; left unset, each follows the page's, as before.
+  'hover',
+  'cardHover',
+  'buttonHover',
+  'rowHover',
+  'tap',
+  // Catch the eye (ui#319, #785): a shine or a short wiggle that plays a
+  // few times, on one section per page (src/lib/attention.ts). Left unset,
+  // nothing plays, as before.
+  'attention',
 ];
 
 /**
@@ -842,6 +859,64 @@ function readField(
   return field.type === 'link' ? cleanLink(value.trim()) : value.trim();
 }
 
+/**
+ * Page-wide settings that use a section's own fields (as the page's
+ * section defaults, #770), read the way a section's are: only what fits.
+ */
+export function readSettings(
+  fields: readonly SettingField[],
+  value: unknown
+): Record<string, unknown> {
+  return readFields(fields, isRecord(value) ? value : {}).props;
+}
+
+/**
+ * What's wrong with page-wide settings a program sends, by the same rules
+ * settingsProblems uses for a section's: a name the fields don't have, or a
+ * value (or a part of a group) that doesn't fit. Null takes one off.
+ */
+export function fieldProblems(
+  fields: readonly SettingField[],
+  props: unknown,
+  /** What the problems are about, as `section_defaults`. */
+  about: string
+): string[] {
+  if (!isRecord(props)) return [`Send ${about} as an object.`];
+  const byName = new Map(fields.map((field) => [field.name, field]));
+  const problems: string[] = [];
+  for (const [name, value] of Object.entries(props)) {
+    const field = byName.get(name);
+    if (!field) {
+      problems.push(
+        `${about}: “${name}” isn’t one of ${fields.map((one) => `“${one.name}”`).join(', ')}.`
+      );
+      continue;
+    }
+    if (value === null || value === undefined) continue;
+    if (field.type === 'group' && isRecord(value)) {
+      const parts = new Set(field.fields.map((part) => part.name));
+      for (const part of Object.keys(value))
+        if (!parts.has(part))
+          problems.push(
+            `${about}: “${name}” (${field.label}) has no part “${part}”.`
+          );
+      for (const part of field.fields) {
+        const sent = value[part.name];
+        if (sent === undefined || sent === null || sent === '') continue;
+        if (readField(part, sent, value) === undefined)
+          problems.push(
+            `${about}: “${name}” (${field.label}): “${part.name}” (${part.label}) doesn’t fit: ${hint(part)}`
+          );
+      }
+    }
+    if (readField(field, value) === undefined)
+      problems.push(
+        `${about}: “${name}” (${field.label}) doesn’t fit: ${hint(field)}`
+      );
+  }
+  return problems;
+}
+
 export interface ReadyBlock {
   /** What the block takes, with anything unfinished left out. */
   props: Record<string, unknown>;
@@ -1039,7 +1114,32 @@ export function blockProblems(type: string, props: unknown): string[] {
   // Each section's own rule for its link: a video that plays, a booking
   // page on https, a number a message can go to (#249).
   problems.push(...sectionLinkProblems(type, value));
+  const noWayToAct = actionCardProblem(type, value);
+  if (noWayToAct) problems.push(noWayToAct);
   return problems;
+}
+
+/**
+ * A booking or membership card that shows a price needs a way to act on it:
+ * a link, or a product it sells. Without either, visitors see a price and no
+ * button (#256).
+ */
+function actionCardProblem(
+  type: string,
+  props: Record<string, unknown>
+): string | null {
+  const verb =
+    type === 'booking-card'
+      ? 'book'
+      : type === 'membership-card'
+        ? 'join'
+        : null;
+  if (!verb) return null;
+  const filled = (value: unknown) =>
+    typeof value === 'string' && value.trim() !== '';
+  const sells = props.sell !== undefined && props.sell !== null;
+  if (!filled(props.price) || filled(props.href) || sells) return null;
+  return `Add a link where people can ${verb}, or remove the price.`;
 }
 
 /**

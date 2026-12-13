@@ -154,6 +154,7 @@ const SETTINGS = (
     title: 'Club',
     price: '£5',
     perks: ['A monthly workshop'],
+    href: 'https://example.com/join',
   },
   collection: { items: [{ title: 'Sunrise print', image: picture }] },
   'site-image': { src: picture, alt: 'A blue square' },

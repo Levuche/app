@@ -23,7 +23,7 @@ import {
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
 const WORDS = CREATOR_SELLING_WORDS.downloadFiles;
-const hint = 'text-lv-text-2 text-small m-0';
+const hint = 'text-lv-text-2 text-app-small m-0';
 
 /*
  * Files buyers download (#779): beside Buildbase's product form, whose
@@ -108,11 +108,11 @@ function DownloadRow({
     <details
       data-download={product.id}
       onToggle={(event) => setOpen(event.currentTarget.open)}
-      className="border-lv-border rounded-tile border-2 px-4 py-3"
+      className="border-lv-line rounded-app-md border px-4 py-3"
     >
       <summary className="cursor-pointer">
         <span className="font-semibold">{product.title || WORDS.untitled}</span>{' '}
-        <span className="text-lv-text-2 text-small">
+        <span className="text-lv-text-2 text-app-small">
           · {WORDS.status(product.status)}
         </span>
       </summary>

@@ -108,7 +108,7 @@ function FieldNote({ note }: { note: ReturnType<NoteFor> }) {
   return (
     <p
       data-setting-note={note.tone}
-      className={`text-small m-0 ${note.tone === 'note' ? 'text-lv-text-2' : 'text-lv-text'}`}
+      className={`text-app-small m-0 ${note.tone === 'note' ? 'text-lv-text-2' : 'text-lv-text'}`}
     >
       {lead ? <strong>{lead}</strong> : null}
       {note.text}

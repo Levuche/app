@@ -5,6 +5,7 @@
 import { handleAppTokenRequest } from '@buildbase/sdk';
 import { mintAgentToken } from '@buildbase/sdk/mcp';
 import { isAgentId } from '@/lib/agent/revocations';
+import { cleanAgentName } from '@/lib/agent/routing';
 import { agentSecrets, notSetUp } from '@/lib/agent/stack';
 
 export const dynamic = 'force-dynamic';
@@ -33,10 +34,15 @@ export async function POST(request: Request) {
         refused = true;
         return { token: '', message: 'refused' };
       }
+      // The agent's own name (Buildbase's client title), so a waiting
+      // request can say which agent asked (#786). Shown as the agent's
+      // words, never trusted for anything else.
+      const title = cleanAgentName(claims.clientTitle);
       return mintAgentToken({
         claims,
         secret: systemSecret,
         expiresInSec: TOKEN_SECONDS,
+        ...(title ? { extraClaims: { client_title: title } } : {}),
       });
     },
   });

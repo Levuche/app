@@ -182,6 +182,18 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   );
   await expect(visitor.locator('[data-block="form-section"]')).toHaveCount(0);
   await expect(visitor).toHaveTitle(/^Page preview/);
+  // Its card in a chat is Levuche's own and names nobody.
+  await expect(visitor.locator('meta[property="og:image"]')).toHaveAttribute(
+    'content',
+    /\/share\/levuche\.png$/
+  );
+  await expect(
+    visitor.locator('meta[property="og:description"]')
+  ).toHaveAttribute('content', 'A creator page made with Levuche.');
+  await expect(visitor.locator('meta[property="og:url"]')).toHaveCount(0);
+  const card = await request.get(new URL('/share/levuche.png', url).toString());
+  expect(card.status()).toBe(200);
+  expect(card.headers()['content-type']).toContain('image/png');
   await expectNoA11yViolations(visitor);
   await visitor.waitForLoadState('networkidle');
   // Nothing from Buildbase (tags, cookie banner, referral, sign-in) loaded.
@@ -264,6 +276,7 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   const sure = page.getByRole('dialog', {
     name: 'Make this an ordinary page?',
   });
+  await openRowMore(ordinary);
   await ordinary.click();
   await expect(sure).toContainText('Every share link to it stops working');
   // No button to do it until the page's address is typed exactly.
@@ -829,6 +842,7 @@ test('a refused showcase says why in the form and keeps what was typed', async (
  * button until the page's address is typed exactly; then it goes.
  */
 async function confirmWith(page: Page, open: Locator, phrase: string) {
+  await openRowMore(open);
   await open.click();
   const sheet = page.locator('dialog[open]');
   await expect(sheet.locator('[data-confirm-button]')).toHaveCount(0);
@@ -859,3 +873,17 @@ test('a page made for a showcase is listed before it is made one', async ({
   await expect(page).toHaveURL(/done=made/);
   await expect(page.locator(`[data-candidate="${handle}"]`)).toHaveCount(0);
 });
+
+/**
+ * Opens every row's More actions (#941), so an action that waits behind
+ * one is in the page's accessibility tree: a closed disclosure's contents
+ * aren't, so a role locator can't find them until it opens.
+ */
+async function openRowMore(action: Locator) {
+  await action.page().evaluate(() => {
+    for (const more of document.querySelectorAll<HTMLDetailsElement>(
+      'details[data-row-more]'
+    ))
+      more.open = true;
+  });
+}

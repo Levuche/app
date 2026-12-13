@@ -10,6 +10,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import {
   dailySql,
+  mergeBlankChannels,
   query,
   SEP,
   utcDay,
@@ -270,7 +271,7 @@ export async function readStaffStats(
     activated: num(activation?.activated),
     growing,
     channels: foldSmall(
-      (await dimension(db, 'channel', from, today)).filter(
+      mergeBlankChannels(await dimension(db, 'channel', from, today)).filter(
         (one) => one.value !== 'self'
       )
     ),

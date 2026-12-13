@@ -12,6 +12,7 @@
 // asked for: names of states, never anything about them. HttpOnly (no
 // script reads it), SameSite=Lax, and only on the site's own address.
 import {
+  blockShows,
   changedStates,
   cleanShowWhen,
   pageStates,
@@ -114,4 +115,64 @@ export function stateNote(block: { type: string; props: unknown }) {
       : `Shows only until “${when.state}” is on`;
   const sets = block.type === 'form-section' ? formState(props) : undefined;
   return sets ? `Turns on “${sets}” once sent` : null;
+}
+
+/**
+ * One way the editor's preview can show a page that uses states: every
+ * section (`states` null, as the editor always did), or the page as a
+ * visitor with these states on sees it.
+ */
+export interface StateView {
+  value: string;
+  label: string;
+  states: readonly string[] | null;
+}
+
+/**
+ * The ways the editor's preview can show this page: every section, a new
+ * visitor, then each state a section waits for, and every state on when
+ * there are two or more. None when no section shows or hides by a state,
+ * since every view would look the same.
+ */
+export function stateViews(
+  blocks: readonly { props?: unknown }[]
+): StateView[] {
+  const shown = [
+    ...new Set(
+      blocks.flatMap((block) => {
+        const props =
+          block.props && typeof block.props === 'object'
+            ? (block.props as Record<string, unknown>)
+            : {};
+        const when = cleanShowWhen(props.showWhen);
+        return when ? [when.state] : [];
+      })
+    ),
+  ];
+  if (shown.length === 0) return [];
+  return [
+    { value: 'all', label: 'Every section', states: null },
+    { value: 'new', label: 'A new visitor', states: [] },
+    ...shown.map((state) => ({
+      value: `on:${state}`,
+      label: `Once “${state}” is on`,
+      states: [state],
+    })),
+    ...(shown.length > 1
+      ? [{ value: 'every', label: 'Every state on', states: shown }]
+      : []),
+  ];
+}
+
+/** Whether a section shows in this view of the editor's preview. */
+export function showsInView(
+  props: unknown,
+  view: Pick<StateView, 'states'> | null | undefined
+): boolean {
+  if (!view?.states) return true;
+  const record =
+    props && typeof props === 'object'
+      ? (props as Record<string, unknown>)
+      : {};
+  return blockShows(record.showWhen, view.states);
 }

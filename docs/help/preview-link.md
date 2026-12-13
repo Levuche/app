@@ -10,6 +10,8 @@ signing in. Search engines never show it.
    link**.
 3. Choose **Copy link** and send it to whoever you want to see your draft.
 
+![Private link to show someone, turned on, with the link, Copy link and Turn off the private link](pictures/preview-link-on.png)
+
 The link always shows your latest draft. Sections that aren't filled in yet
 are left out, as they would be on your live page.
 
