@@ -1,5 +1,6 @@
 import {
   BuyLink,
+  cn,
   AppBadges,
   AppleMusicEmbed,
   blockShows,
@@ -10,13 +11,11 @@ import {
   ContactForm,
   CreatorHeader,
   DeezerEmbed,
-  EmailIcon,
   FaqList,
   FeaturedLink,
   FeaturedPack,
   usePageWords,
   FormSection,
-  GlobeIcon,
   filled,
   ImageGrid,
   InstagramPost,
@@ -38,8 +37,6 @@ import {
   SiteOverlay,
   SocialCard,
   SocialIcons,
-  SocialPlatformIcon,
-  socialPlatformFromHref,
   SoundCloudEmbed,
   Spacer,
   SpotifyEmbed,
@@ -47,7 +44,6 @@ import {
   TextBlock,
   TicketEmbed,
   TikTokVideo,
-  VideoIcon,
   YouTubeVideo,
   blockGridSize,
   customStyleSheet,
@@ -61,6 +57,7 @@ import {
 } from '@/lib/blocks';
 import type { Block } from '@/lib/db';
 import { isPostingBlock, visitorSendProps, type FormState } from '@/lib/forms';
+import { namedSocialLinks, withIcons } from '@/lib/link-icons';
 import { linkRowHref } from '@/lib/link-rows';
 import {
   overlaySheets,
@@ -71,23 +68,8 @@ import { PRODUCT_PRICE_SHOWN } from '@/lib/selling/products';
 import { formatPrice } from '@/lib/billing';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
-/**
- * An icon that fits a link's address, for social icons and link rows: the
- * platform's own mark from @levuche/ui for a social account (so TikTok,
- * YouTube, X and LinkedIn each look like themselves), an envelope for
- * email, a play button for other video sites, and a globe for the rest.
- */
-export function linkIcon(href: string, size = 20): ReactNode {
-  const address = href.toLowerCase();
-  if (address.startsWith('mailto:')) return <EmailIcon size={size} />;
-  const platform = socialPlatformFromHref(href);
-  if (platform) return <SocialPlatformIcon platform={platform} size={size} />;
-  if (/vimeo\.com/.test(address)) return <VideoIcon size={size} />;
-  return <GlobeIcon size={size} />;
-}
-
-const withIcons = <T extends { href: string }>(links: T[]) =>
-  links.map((link) => ({ ...link, icon: linkIcon(link.href) }));
+/** Social icons with a name beside a globe grow from round icons to pills. */
+const NAMED_PILLS = '[&_[data-link-named]]:w-auto [&_[data-link-named]]:px-3';
 
 /** The blocks drawn with their own props, apart from drawBlock's cases. */
 type PlainBlock = Exclude<
@@ -207,7 +189,13 @@ function drawBlock(
       );
     case 'social-icons': {
       const p = props as ComponentProps<typeof SocialIcons>;
-      return <SocialIcons {...p} links={withIcons(p.links)} />;
+      return (
+        <SocialIcons
+          {...p}
+          className={cn(p.className, NAMED_PILLS)}
+          links={namedSocialLinks(p.links)}
+        />
+      );
     }
     case 'link-list': {
       const p = props as ComponentProps<typeof LinkList>;
