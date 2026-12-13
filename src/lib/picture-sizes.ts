@@ -4,10 +4,14 @@
 // asked for one of these widths; creator pages (sites/src/pictures.ts) list
 // them in each picture's srcset. Cloudflare Images' free plan counts each
 // picture at each width once a month (5,000 a month, all formats of one
-// width counting once), so the widths are few and fixed.
+// width counting once), so the widths are few and fixed. There is no 1,200
+// px copy: the editor sends pictures as WebP at most 2,000 px wide
+// (pictureSide in pictures.ts), and a 1,200 px copy of one measured only
+// about 4% smaller than the original, so it spent a free resize for almost
+// nothing.
 
 /** The widths a picture is offered at, smallest first. */
-export const PICTURE_WIDTHS = [400, 800, 1200] as const;
+export const PICTURE_WIDTHS = [400, 800] as const;
 
 /** Whether `width` is one of PICTURE_WIDTHS. */
 export const isPictureWidth = (width: number) =>
@@ -18,7 +22,7 @@ export const WIDTH_PARAM = 'w';
 
 /**
  * A copy is offered only when it saves a fair share of the original's
- * width: a 1,250 px picture isn't offered at 1,200.
+ * width: a 900 px picture isn't offered at 800.
  */
 const SMALLER_BY = 0.85;
 
