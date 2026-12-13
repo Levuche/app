@@ -345,47 +345,55 @@ test.describe('with scripts', () => {
         })
       )
       .toMatchObject({ fits: true });
-    // Nothing in the date controls, open calendar included, reaches past
-    // the device's own width. (A phone zooms out to fit a page that is too
-    // wide, so the screen can read wider than the device; measure against
-    // the device.)
+    // Nothing in the date controls needs more than the phone's own width.
+    // (A phone zooms out to fit a page that is too wide, so the screen can
+    // read wider than the device when another part of this gallery is wide;
+    // measure each part's narrowest size against the device instead.)
     const device = page.viewportSize()?.width ?? 0;
-    const past = await page.evaluate((device) => {
-      const name = (el: Element) =>
-        el.tagName.toLowerCase() +
-        [...el.attributes]
-          .filter((a) => a.name.startsWith('data-') || a.name === 'aria-label')
-          .map((a) => `[${a.name}="${a.value.slice(0, 30)}"]`)
-          .join('');
+    const room = device - 32; // the page's 16 px each side
+    const narrowest = await page.evaluate(() => {
+      const need = (el: HTMLElement) => {
+        const before = el.style.width;
+        el.style.width = 'min-content';
+        const width = el.getBoundingClientRect().width;
+        el.style.width = before;
+        return Math.ceil(width);
+      };
+      const named = (el: HTMLElement) =>
+        el.querySelector('h2')?.textContent?.trim() ?? el.tagName.toLowerCase();
       const parts = [
-        ...document.querySelectorAll(
-          '[data-dates-gallery] *, [data-dates-gallery] [popover]:popover-open *'
+        ...document.querySelectorAll<HTMLElement>(
+          '[data-dates-gallery] > section'
         ),
-      ];
-      return parts
-        .filter((el) => el.getBoundingClientRect().right > device + 1)
-        .filter((el) => el.getBoundingClientRect().width > 0)
-        .slice(0, 8)
-        .map(
-          (el) =>
-            `${name(el)} ends at ${Math.round(el.getBoundingClientRect().right)}`
-        );
-    }, device);
-    // If the page is wider than the device for another reason, name where
-    // that starts, so a failure here says whose it is.
-    const elsewhere = await page.evaluate((device) => {
-      const over = (el: Element | null) =>
-        !!el && el.getBoundingClientRect().right > device + 1;
-      return [...document.querySelectorAll('body *')]
-        .filter((el) => over(el) && !over(el.parentElement))
-        .slice(0, 5)
-        .map(
-          (el) =>
-            `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} ends at ${Math.round(el.getBoundingClientRect().right)}`
-        )
-        .join('; ');
-    }, device);
-    expect(past, `elsewhere on the page: ${elsewhere}`).toEqual([]);
+      ].map((el) => ({ part: named(el), width: need(el) }));
+      const others = [...document.querySelectorAll<HTMLElement>('main > *')]
+        .filter((el) => !el.matches('[data-dates-gallery]'))
+        .map((el) => ({ part: named(el), width: need(el) }));
+      return { parts, others };
+    });
+    const wideOthers = narrowest.others.filter((o) => o.width > room);
+    if (wideOthers.length) {
+      testInfo.annotations.push({
+        type: 'wider than the phone, outside the date controls',
+        description: wideOthers.map((o) => `${o.part} ${o.width}px`).join('; '),
+      });
+      console.log(
+        'Wider than the phone, outside the date controls:',
+        wideOthers
+      );
+    }
+    expect(narrowest.parts.length).toBe(7);
+    expect(narrowest.parts.filter((p) => p.width > room)).toEqual([]);
+    // The open calendar's narrowest size fits the phone, less its 8 px
+    // each side.
+    const popoverNeeds = await popover.evaluate((el) => {
+      const before = el.style.width;
+      el.style.width = 'min-content';
+      const width = el.getBoundingClientRect().width;
+      el.style.width = before;
+      return Math.ceil(width);
+    });
+    expect(popoverNeeds).toBeLessThanOrEqual(device - 16);
   });
 });
 
