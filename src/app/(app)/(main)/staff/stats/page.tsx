@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { DateField } from '@/components/app-ui';
+import type { Day } from '@/lib/app-dates';
 import { buttonClasses } from '@/lib/button';
 import { siteAddress } from '@/lib/handle';
 import type { Count } from '@/lib/page-stats';
@@ -27,8 +29,6 @@ type Props = {
 const card =
   'bg-lv-surface border-lv-line rounded-app-lg p-card flex min-w-0 flex-col gap-3 border';
 const n = (value: number) => value.toLocaleString('en');
-const field =
-  'border-lv-line-strong bg-lv-surface text-lv-text rounded-app-md min-h-11 border px-3 font-[inherit]';
 
 function List({
   id,
@@ -329,19 +329,17 @@ export default async function StaffStatsPage({ searchParams }: Props) {
           Safe to repeat. Only the last 90 days can be.
         </p>
         <form action={rerunRollup} className="flex flex-wrap items-end gap-3">
-          <div className="flex flex-col gap-2">
-            <label htmlFor="rerun-day" className="font-semibold">
-              Day (UTC)
-            </label>
-            <input
-              id="rerun-day"
-              name="day"
-              type="date"
-              required
-              defaultValue={utcDay(new Date(), 1)}
-              className={field}
-            />
-          </div>
+          <DateField
+            id="rerun-day"
+            label="Day (UTC)"
+            name="day"
+            required
+            defaultValue={utcDay(new Date(), 1) as Day}
+            today={utcDay(new Date()) as Day}
+            min={utcDay(new Date(), 90) as Day}
+            max={utcDay(new Date()) as Day}
+            className="w-auto min-w-60"
+          />
           <button type="submit" className={buttonClasses('outline')}>
             Sum it again
           </button>
