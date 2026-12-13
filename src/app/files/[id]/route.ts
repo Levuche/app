@@ -97,7 +97,7 @@ async function smallerCopy(
  * changing, since a new picture gets a new address. Each data centre keeps
  * a copy for a day, so a repeat view there skips D1 and R2.
  *
- * `?w=400`, `800` or `1200` asks for a smaller copy, made with the Images
+ * `?w=400` or `800` asks for a smaller copy, made with the Images
  * binding in AVIF or WebP when the browser takes them (picture-sizes.ts).
  * Any other value, or a width the picture isn't wider than, gets the
  * original, and so does a copy that can't be made.

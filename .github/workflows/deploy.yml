@@ -59,6 +59,7 @@ jobs:
         run: |
           if [ -z "$BRANCH" ]; then
             echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+            echo "branch=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
             echo "events=push workflow_dispatch" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -72,17 +73,22 @@ jobs:
           fi
           echo "Putting $BRANCH ($sha) on the dev app."
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
           echo "events=push workflow_dispatch pull_request" >> "$GITHUB_OUTPUT"
 
+      # Only CI runs for this branch count: the same commit can also run CI
+      # on another branch (main after a promotion, or a branch made from
+      # dev), and the newest of those must not decide this deploy.
       - name: Wait for CI on this commit
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ steps.commit.outputs.sha }}
+          BRANCH: ${{ steps.commit.outputs.branch }}
           EVENTS: ${{ steps.commit.outputs.events }}
         run: |
           for i in $(seq 1 170); do
             run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=50" \
-              --jq '[.workflow_runs[] | select(.event as $e | $ENV.EVENTS | split(" ") | index($e))] | sort_by(.created_at) | last // empty | "\(.status) \(.conclusion) \(.html_url)"')
+              --jq '[.workflow_runs[] | select(.head_branch == $ENV.BRANCH) | select(.event as $e | $ENV.EVENTS | split(" ") | index($e))] | sort_by(.created_at) | last // empty | "\(.status) \(.conclusion) \(.html_url)"')
             if [ -z "$run" ]; then
               if [ "$i" -gt 12 ]; then
                 echo "::error::No CI run for $SHA. Start one (Actions > CI > Run workflow on this branch), then rerun this deploy."
