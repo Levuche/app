@@ -25,6 +25,11 @@ async function boxOf(page: Page, id: string): Promise<Box> {
 const right = (box: Box) => box.x + box.width;
 const bottom = (box: Box) => box.y + box.height;
 
+// Redesign pictures (#863): saved only on docs/redesign branches in CI.
+const PICTURES = (process.env.GITHUB_REF_NAME ?? '').startsWith(
+  'docs/redesign'
+);
+
 const pageWidth = (page: Page) =>
   page.evaluate(() => document.documentElement.clientWidth);
 
@@ -158,6 +163,12 @@ test.describe('back to top', () => {
       expect(box?.width).toBeGreaterThanOrEqual(44);
       expect(box?.height).toBeGreaterThanOrEqual(44);
       await expectNoA11yViolations(page);
+      if (PICTURES && layout === 'column') {
+        const width = page.viewportSize()?.width ?? 0;
+        await page.screenshot({
+          path: `test-results/help-pictures/redesign/back-to-top-${width}-light.png`,
+        });
+      }
 
       await button.click();
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
