@@ -32,7 +32,7 @@
   },
   "dependencies": {
     "@buildbase/sdk": "^1.14.0",
-    "@levuche/kit": "github:Levuche/kit#v0.5.0",
+    "@levuche/kit": "github:Levuche/kit#v0.6.0",
     "@levuche/ui": "github:Levuche/ui#v0.22.0",
     "@stripe/connect-js": "^3.5.1",
     "clsx": "^2.1.1",
