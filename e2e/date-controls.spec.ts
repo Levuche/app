@@ -169,11 +169,12 @@ test.describe('with scripts', () => {
       exact: true,
     });
     await expect(popover).toBeVisible();
-    await expect(popover.locator('[data-day="2026-12-14"]')).toBeFocused();
+    // It opens on the day the field holds; the wrong words didn't change it.
+    await expect(popover.locator('[data-day="2026-12-15"]')).toBeFocused();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Enter');
     await expect(popover).toBeHidden();
-    await expect(field).toHaveValue('15 Dec 2026');
+    await expect(field).toHaveValue('16 Dec 2026');
     await expect(field).toBeFocused();
     await expect(field).not.toHaveAttribute('aria-invalid');
 
@@ -199,10 +200,11 @@ test.describe('with scripts', () => {
     await field.press('Tab');
     await expect(field).not.toHaveAttribute('aria-invalid');
 
+    const dates = part(page, 'Date fields');
     await expect(
-      page.getByLabel('Turned off', { exact: true }).first()
+      dates.getByLabel('Turned off', { exact: true })
     ).toBeDisabled();
-    const readOnly = page.getByLabel('Read only', { exact: true });
+    const readOnly = dates.getByLabel('Read only', { exact: true });
     await expect(readOnly).toHaveAttribute('readonly', '');
   });
 
@@ -350,7 +352,9 @@ test.describe('pictures', () => {
         await gallery.screenshot({
           path: join(OUT, `dates-${width}-${scheme}.png`),
         });
-        const field = page.getByLabel('Look again on', { exact: true });
+        const field = part(page, 'Date fields').getByRole('textbox', {
+          name: /^Look again on/,
+        });
         await field.scrollIntoViewIfNeeded();
         await field.press('ArrowDown');
         await expect(

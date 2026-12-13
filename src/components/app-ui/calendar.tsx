@@ -220,12 +220,8 @@ export function Calendar(props: CalendarProps) {
       onKeyDown={onKeyDown}
       className={cn('font-app text-lv-text grid gap-3', className)}
     >
-      <div
-        className={cn(
-          'grid gap-6',
-          months === 2 ? 'grid-cols-2' : 'grid-cols-1'
-        )}
-      >
+      {/* Two months sit side by side where they fit, else one under the other. */}
+      <div className="flex flex-wrap items-start gap-6">
         {visible.map((month, index) => {
           const headingId = `${id}-${month}`;
           return (
