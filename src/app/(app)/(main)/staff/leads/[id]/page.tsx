@@ -197,7 +197,7 @@ export default async function LeadPage({ params, searchParams }: Props) {
       {locked ? (
         <div
           role="note"
-          className="border-lv-danger-border bg-lv-danger/10 text-lv-danger rounded-md border p-3 font-semibold"
+          className="border-lv-danger-soft bg-lv-danger-soft text-lv-on-danger-soft rounded-md border p-3 font-semibold"
           data-lead-locked
         >
           Do not contact: {lead.statusReason}. This lead is read-only, and no

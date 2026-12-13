@@ -125,7 +125,7 @@ export function ViewsChart({
                 />
                 <span
                   aria-hidden
-                  className={`bg-lv-text text-lv-bg text-app-small pointer-events-none absolute bottom-full z-30 mb-2 rounded-md px-2 py-1 whitespace-nowrap opacity-0 shadow-md transition-opacity group-hover/bar:opacity-100 motion-reduce:transition-none ${
+                  className={`bg-lv-tooltip text-lv-on-tooltip text-app-small pointer-events-none absolute bottom-full z-30 mb-2 rounded-md px-2 py-1 whitespace-nowrap opacity-0 shadow-md transition-opacity group-hover/bar:opacity-100 motion-reduce:transition-none ${
                     at < bars.length / 3
                       ? 'left-0'
                       : at > (bars.length * 2) / 3

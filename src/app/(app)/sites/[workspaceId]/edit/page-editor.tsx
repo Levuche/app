@@ -2360,7 +2360,7 @@ export function PageEditor({
               onClickCapture={pressedSend}
               onSubmitCapture={pressedSend}
               data-grid-screen={arrangeHere ? gridScreen : undefined}
-              className="bg-lv-bg rounded-app-md shadow-app-md mx-auto w-full [scrollbar-gutter:stable] overflow-x-auto text-base transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
+              className="bg-lv-surface rounded-app-md shadow-app-md mx-auto w-full [scrollbar-gutter:stable] overflow-x-auto text-base transition-[max-width] duration-200 motion-reduce:transition-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
               style={{
                 maxWidth: showsSideBySide ? undefined : SCREENS[screen].width,
               }}

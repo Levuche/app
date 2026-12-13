@@ -146,7 +146,7 @@ export const buttonLooks = {
   ghost:
     'bg-transparent border-transparent text-lv-text-2 hover:bg-lv-surface-2 hover:text-lv-text active:bg-lv-surface-3',
   danger:
-    'bg-lv-surface border-lv-line text-lv-danger hover:bg-lv-danger-soft hover:border-lv-danger-border active:bg-lv-danger-soft',
+    'bg-lv-surface border-lv-line text-lv-danger hover:bg-lv-danger-soft hover:border-lv-danger active:bg-lv-danger-soft',
   'danger-fill':
     'bg-lv-danger border-lv-danger text-lv-on-danger font-semibold hover:bg-lv-danger-hover hover:border-lv-danger-hover',
 } as const;
