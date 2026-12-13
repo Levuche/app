@@ -1124,7 +1124,7 @@ function ColorField({
                   }}
                   className={`border-lv-line size-8 cursor-pointer rounded-full border transition-transform duration-150 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:hover:scale-100 motion-reduce:transition-none motion-reduce:hover:scale-100 ${
                     on
-                      ? 'ring-lv-text ring-offset-lv-card ring-2 ring-offset-2'
+                      ? 'ring-lv-text ring-offset-lv-surface ring-2 ring-offset-2'
                       : ''
                   }`}
                   style={{ background: preset.hex }}

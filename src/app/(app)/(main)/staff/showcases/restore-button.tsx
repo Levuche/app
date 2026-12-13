@@ -94,7 +94,7 @@ export function RestoreButton({
               aria-label="The new share link"
               onFocus={(event) => event.currentTarget.select()}
               data-share-link
-              className="border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md border p-3 font-[inherit]"
+              className="border-lv-line-strong bg-lv-surface text-lv-text rounded-app-md border p-3 font-[inherit]"
             />
             <span className="text-app-small">
               It’s a showcase again, and this link doesn’t end. Reload to see it

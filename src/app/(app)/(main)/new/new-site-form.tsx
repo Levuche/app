@@ -91,7 +91,7 @@ const INSPIRED_START_CHOICES = [
 
 /** A small drawing of each kind of block a starting layout opens with. */
 function Sketch({ blocks }: { blocks: readonly string[] }) {
-  const bar = 'bg-lv-border block rounded-full';
+  const bar = 'bg-lv-line block rounded-full';
   return (
     <span
       aria-hidden
@@ -109,14 +109,14 @@ function Sketch({ blocks }: { blocks: readonly string[] }) {
         ) : block === 'youtube-video' ? (
           <span
             key={block}
-            className="bg-lv-border block aspect-video w-full shrink-0 rounded-md"
+            className="bg-lv-line block aspect-video w-full shrink-0 rounded-md"
           />
         ) : block === 'image-grid' ? (
           <span key={block} className="grid w-full shrink-0 grid-cols-3 gap-1">
             {[0, 1, 2].map((cell) => (
               <span
                 key={cell}
-                className="bg-lv-border block aspect-square rounded"
+                className="bg-lv-line block aspect-square rounded"
               />
             ))}
           </span>

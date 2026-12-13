@@ -53,7 +53,7 @@ export default async function PreviewPage({
     <>
       <nav
         aria-label="Page layout"
-        className="border-lv-border px-gutter flex flex-wrap items-center gap-x-4 gap-y-2 border-b py-2"
+        className="border-lv-line px-gutter flex flex-wrap items-center gap-x-4 gap-y-2 border-b py-2"
       >
         <p className="text-lv-text-2 text-small m-0 font-semibold">
           Sample page layout

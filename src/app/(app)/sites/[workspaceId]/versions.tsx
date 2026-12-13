@@ -66,7 +66,7 @@ export function EarlierVersions({
                 <TableCell className="font-semibold whitespace-nowrap">
                   Version {version.number}
                   {isLive ? (
-                    <span className="bg-lv-success-bg text-lv-success text-app-small ml-2 rounded-full px-3 py-0.5 font-semibold">
+                    <span className="bg-lv-success-soft text-lv-success text-app-small ml-2 rounded-full px-3 py-0.5 font-semibold">
                       {site.status === 'offline' ? 'Ready' : 'Live'}
                     </span>
                   ) : null}

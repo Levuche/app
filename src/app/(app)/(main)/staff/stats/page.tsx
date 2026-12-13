@@ -28,7 +28,7 @@ const card =
   'bg-lv-surface border-lv-line rounded-app-lg p-card flex min-w-0 flex-col gap-3 border';
 const n = (value: number) => value.toLocaleString('en');
 const field =
-  'border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md min-h-11 border px-3 font-[inherit]';
+  'border-lv-line-strong bg-lv-surface text-lv-text rounded-app-md min-h-11 border px-3 font-[inherit]';
 
 function List({
   id,

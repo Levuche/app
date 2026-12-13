@@ -110,7 +110,7 @@ export default async function ReportPage({ params, searchParams }: Props) {
               name="details"
               maxLength={MAX_DETAILS}
               rows={4}
-              className="border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md border p-3 font-[inherit]"
+              className="border-lv-line-strong bg-lv-surface text-lv-text rounded-app-md border p-3 font-[inherit]"
             />
           </div>
           <button
