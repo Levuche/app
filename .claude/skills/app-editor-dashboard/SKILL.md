@@ -133,7 +133,7 @@ link or button: it sits beside one whose `after:absolute after:inset-0`
 covers the card, and tests find cards with `getByRole`, which skips it.
 
 - `src/app/layout.tsx`: ThemeProvider (`data-lv`), BuildbaseProvider,
-  `@buildbase/sdk/css` then `globals.css`; body `bg-lv-bg text-lv-text`.
+  `@buildbase/sdk/css` then `globals.css`; body `bg-lv-canvas text-lv-text`.
 - The logo everywhere (headers, `PageShell`, `/like`, levuche.page's own
   screens) is `components/levuche-logo.tsx`, never the word typed alone
   (`levuche-brand`).
@@ -208,12 +208,12 @@ flex w-full flex-1 flex-col gap-6">`. Form step: `max-w-form`. Editor:
   never cuts: a long quote ran the settings list past its panel and hid
   the item's arrow (#293). Give every fieldset in a flex or narrow column
   `min-w-0`.
-- Fields: `border-lv-field-border` (3:1), never `border-lv-border`, which is
+- Fields: `border-lv-line-strong` (3:1), never `border-lv-line`, which is
   for cards and dividers. Kit sets the focus ring; don't add one.
-- Card: `bg-lv-card border-lv-border rounded-card p-card flex flex-col gap-3
+- Card: `bg-lv-surface border-lv-line rounded-card p-card flex flex-col gap-3
 border-2`. Inner boxes and fields `rounded-tile`.
 - Status badge: `inline-flex items-center gap-1.5 rounded-full px-3 py-1
-text-small font-bold`; live `bg-lv-success-bg text-lv-success`, draft
+text-small font-bold`; live `bg-lv-success-soft text-lv-success`, draft
   changes `bg-lv-accent-soft text-lv-on-accent-soft`; `data-status`.
 - Buttons: `buttonClasses('primary'|'outline'|'quiet'|'danger')` from
   `src/lib/button.ts` on `<button>` or `<Link>`. One primary action per
@@ -393,7 +393,7 @@ per)`. `tableHref(base, query, changes)` builds every link. Any other
   parameter a screen has (a section, a date range, a time zone) is kept in
   `query.rest` and carried by every link and the search form; `done` is
   dropped. A screen can also pass its own `href` builder.
-- Status pills in a row: small rounded-full with `bg-lv-success-bg
+- Status pills in a row: small rounded-full with `bg-lv-success-soft
 text-lv-success` (good), `bg-lv-accent-soft text-lv-on-accent-soft`
   (in progress), `bg-lv-surface-2 text-lv-text-2` (quiet) or
   `bg-lv-danger/10 text-lv-danger` (needs action). Put the row's state on
@@ -1543,7 +1543,7 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   single choice; an unknown hint falls back to the editor's own rule.
 - Phone (#182): a FieldRow puts its label beside the box only from a
   22.5rem container, so at 360px every label sits above. The tabs stick
-  to the window's top (`bg-lv-card` strip, `-mx-4` to cover the
+  to the window's top (`bg-lv-surface` strip, `-mx-4` to cover the
   section's padding) and the tab panel's `[&_*]:scroll-mt-20` keeps a
   focused setting clear of them. The colour popover opens above its swatch
   when there's no room under it, and scrolls inside when the screen is
