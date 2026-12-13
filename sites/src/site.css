@@ -7,6 +7,7 @@
 @source '../../node_modules/@levuche/ui/src';
 @source '../../src/components/creator-page.tsx';
 @source '../../src/components/page-blocks.tsx';
+@source '../../src/lib/link-icons.ts';
 @source '../../src/components/back-to-top.tsx';
 @source '../../src/components/site-footer.tsx';
 @source '../../src/components/page-badge.tsx';
@@ -17,7 +18,7 @@
 @source './';
 
 html {
-  background: var(--lv-bg);
+  background: var(--lv-surface);
   color: var(--lv-text);
 }
 @media (prefers-reduced-motion: reduce) {

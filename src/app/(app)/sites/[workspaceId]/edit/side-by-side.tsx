@@ -89,7 +89,7 @@ export function SideBySide({
               <div
                 aria-hidden
                 inert
-                className="bg-lv-bg rounded-app-md shadow-app-sm overflow-hidden text-base"
+                className="bg-lv-surface rounded-app-md shadow-app-sm overflow-hidden text-base"
                 style={{ width: screen.width, zoom: scale }}
               >
                 {page(screen)}

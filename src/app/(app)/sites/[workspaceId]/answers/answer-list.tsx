@@ -97,7 +97,7 @@ export function AnswerList({
           role="alertdialog"
           aria-labelledby="answers-confirm"
           data-answers-confirm
-          className="border-lv-danger-border bg-lv-surface rounded-app-lg p-card flex flex-col gap-3 border"
+          className="border-lv-danger bg-lv-surface rounded-app-lg p-card flex flex-col gap-3 border"
         >
           <input type="hidden" name="workspaceId" value={workspaceId} />
           {confirming?.map((id) => (

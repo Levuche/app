@@ -16,7 +16,7 @@ import {
 } from '../actions';
 
 const field =
-  'border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md min-h-app-control w-full min-w-0 border px-3 font-[inherit]';
+  'border-lv-line-strong bg-lv-surface text-lv-text rounded-app-md min-h-app-control w-full min-w-0 border px-3 font-[inherit]';
 const label = 'text-app-small font-semibold';
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 const step = 'border-lv-line flex flex-col gap-2 border-t pt-4';

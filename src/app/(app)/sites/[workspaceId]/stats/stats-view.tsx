@@ -141,7 +141,7 @@ function Ranked({
           {n(row.count)} · {share(row.count, total)}
         </span>
       </div>
-      <span aria-hidden className="bg-lv-border block h-1.5 rounded-full">
+      <span aria-hidden className="bg-lv-line block h-1.5 rounded-full">
         <span
           className="bg-lv-primary block h-1.5 rounded-full"
           style={{

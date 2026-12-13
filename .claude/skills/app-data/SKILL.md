@@ -225,7 +225,7 @@ Browser shrinks to WebP (640 px avatar, 2000 otherwise) →
 served at `/files/<id>` (immutable, `CSP: sandbox`; each data centre keeps a
 copy in the Cache API for a day, keyed by the address without its query, and
 `X-Edge-Cache: HIT|MISS` says which answered, since Worker responses have no
-`cf-cache-status`; `?w=400|800|1200` is a smaller AVIF/WebP copy from the
+`cf-cache-status`; `?w=400|800` is a smaller AVIF/WebP copy from the
 `IMAGES` binding, kept per width and Accept class, only widths ≤85% of the
 picture's own (`src/lib/picture-sizes.ts`; any other `?w` is the original;
 a copy Images won't make, such as past the free plan's 5,000 a month, sends

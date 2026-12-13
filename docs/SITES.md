@@ -1181,7 +1181,7 @@ Cloudflare Access, which is fine for the team.
 
 On a creator page each uploaded picture drawn as an `<img>` gets its own
 `width` and `height` (from its `files` row), so its space is kept while it
-loads, and a `srcset` of smaller copies at 400, 800 and 1200 px wide, only
+loads, and a `srcset` of smaller copies at 400 and 800 px wide, only
 those well under its own width (`src/lib/picture-sizes.ts`). `sizes` is the
 width the picture is drawn at: the width the block gives it, or else its share
 of the page, worked out from the grid cell's `--grid-p/t/d-col` spans and the

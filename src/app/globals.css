@@ -29,7 +29,7 @@
 }
 
 html {
-  background: var(--lv-bg);
+  background: var(--lv-canvas);
   color: var(--lv-text);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -58,9 +58,9 @@ main[tabindex='-1']:focus-visible {
  * layout.tsx imports @buildbase/sdk/css before this file, so these win.
  */
 .saas-os-ui {
-  --background: 0 0% 100%; /* --lv-bg */
+  --background: 0 0% 100%; /* v1 page colour */
   --foreground: 238.9 57.4% 18.4%; /* --lv-text */
-  --card: 0 0% 100%; /* --lv-card */
+  --card: 0 0% 100%; /* v1 card colour */
   --card-foreground: 238.9 57.4% 18.4%;
   --popover: 0 0% 100%;
   --popover-foreground: 238.9 57.4% 18.4%;
@@ -81,20 +81,20 @@ main[tabindex='-1']:focus-visible {
   --warning: 39.7 100% 57.6%; /* --lv-accent: its 10% tint is the amber note */
   --warning-foreground: 238.9 57.4% 18.4%; /* navy on amber, never white */
   --warning-text: 41.5 100% 21%; /* --lv-on-accent-soft */
-  --info: 238.7 47.4% 38%; /* --lv-brand-2 */
+  --info: 238.7 47.4% 38%; /* v1 second navy */
   --info-foreground: 0 0% 100%;
   --info-text: 239.3 54.4% 31%; /* --lv-link */
-  --border: 231.8 47.8% 91%; /* --lv-border */
-  --input: 237 17.9% 56.1%; /* --lv-field-border */
+  --border: 231.8 47.8% 91%; /* v1 line colour */
+  --input: 237 17.9% 56.1%; /* v1 field line colour */
   --ring: 239.3 54.4% 31%; /* --lv-focus */
   /* 14 px boxes (rounded-box), 12 px fields (rounded-tile); buttons are pills. */
   --radius: 0.875rem;
   font-family: var(--font-sans);
 }
 [data-lv='dark'] .saas-os-ui {
-  --background: 237.6 49% 10%; /* --lv-bg */
+  --background: 237.6 49% 10%; /* v1 page colour */
   --foreground: 234.5 64.7% 96.7%; /* --lv-text */
-  --card: 237.1 46.7% 17.6%; /* --lv-card */
+  --card: 237.1 46.7% 17.6%; /* v1 card colour */
   --card-foreground: 234.5 64.7% 96.7%;
   --popover: 237.1 46.7% 17.6%;
   --popover-foreground: 234.5 64.7% 96.7%;
@@ -118,8 +118,8 @@ main[tabindex='-1']:focus-visible {
   --info: 237.1 61.2% 86.9%; /* --lv-text-2 */
   --info-foreground: 238.9 57.4% 18.4%;
   --info-text: 237.1 61.2% 86.9%;
-  --border: 237.8 38.5% 28%; /* --lv-border */
-  --input: 238.1 26.3% 53.7%; /* --lv-field-border */
+  --border: 237.8 38.5% 28%; /* v1 line colour */
+  --input: 238.1 26.3% 53.7%; /* v1 field line colour */
   --ring: 39.7 100% 57.6%; /* --lv-focus */
 }
 

@@ -19,6 +19,7 @@ import {
   EDITOR_BLOCKS,
   isEditorBlock,
   isSellingBlock,
+  LINK_BLOCKS,
   type EditorBlockType,
   type SellingBlockType,
 } from './blocks.ts';
@@ -82,6 +83,28 @@ export { PACK_NAMES };
 export const PAID_PACKS = BLOCK_PACKS.filter(
   (pack): pack is PaidPack => pack !== 'core' && isPaidPack(pack)
 );
+
+/**
+ * Sections in a paid pack that stay free for now: the players a pasted
+ * link adds (#12), offered to every page before packs (levuche-selling
+ * rule 15). The packs deploy that closes the pasted-link leak keeps the
+ * ones already on pages with `pack_grants` and drops this list. Publish's
+ * checks (src/lib/selling/gates.ts) and every list of a pack's sections
+ * (`packSectionTypes`) leave them out.
+ */
+export const KEPT_FREE: ReadonlySet<string> = new Set(LINK_BLOCKS);
+
+/**
+ * The sections a paid pack sells, in ui's order: every section in it but
+ * the ones KEPT_FREE. The one list the "Add a section" panel's locked
+ * sections, its pack note and Settings > Section packs all count from
+ * (#696), so they always name the same sections.
+ */
+export function packSectionTypes(pack: PaidPack): string[] {
+  return blocksInPack(pack)
+    .map((info) => info.id)
+    .filter((type) => !KEPT_FREE.has(type));
+}
 
 /**
  * The names of the sections in the paid packs that the panel doesn't offer
@@ -188,19 +211,26 @@ export const SELLING_CHOICES: readonly SectionChoice[] = [
 
 /**
  * The sections in the paid packs that the panel lists locked: every one
- * that isn't offered already (a pasted link still adds the Media pack's
- * players, as before).
+ * the pack sells (`packSectionTypes`) that isn't offered already. A pasted
+ * link still adds the Media pack's players, free, as before.
  */
 const LOCKED_CHOICES: readonly SectionChoice[] = PAID_PACKS.flatMap((pack) =>
-  blocksInPack(pack)
-    .filter((info) => !isEditorBlock(info.id))
-    .map((info) => ({
-      type: info.id,
-      label: LOCKED_LABELS[info.id] ?? info.id,
-      hint: LOCKED_HINTS[info.id] ?? info.summary,
-      group: info.group,
-      pack,
-    }))
+  packSectionTypes(pack)
+    .filter((type) => !isEditorBlock(type))
+    .flatMap((type) => {
+      const info = blockInfo(type);
+      return info
+        ? [
+            {
+              type,
+              label: LOCKED_LABELS[type] ?? type,
+              hint: LOCKED_HINTS[type] ?? info.summary,
+              group: info.group,
+              pack,
+            },
+          ]
+        : [];
+    })
 );
 
 /**
@@ -235,10 +265,14 @@ export function sectionName(type: string): string {
   );
 }
 
-/** The names of every section in a paid pack, for the locked section's note. */
+/**
+ * The names of the sections a paid pack sells (`packSectionTypes`), for
+ * the locked section's note and Settings > Section packs: the players kept
+ * free aren't named, so both count the same sections the panel locks.
+ */
 export function packSections(pack: PaidPack): string[] {
-  return blocksInPack(pack).map(
-    (info) => blockPanel(info.id)?.label ?? LOCKED_LABELS[info.id] ?? info.id
+  return packSectionTypes(pack).map(
+    (type) => blockPanel(type)?.label ?? LOCKED_LABELS[type] ?? type
   );
 }
 

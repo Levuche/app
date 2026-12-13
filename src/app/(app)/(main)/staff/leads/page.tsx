@@ -64,7 +64,7 @@ const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 const card =
   'bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-4 border';
 const field =
-  'border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md min-h-app-control border px-3 font-[inherit]';
+  'border-lv-line-strong bg-lv-surface text-lv-text rounded-app-md min-h-app-control border px-3 font-[inherit]';
 
 /** The funnel on top: the steps the team counts (plan section 6). */
 const FUNNEL = [

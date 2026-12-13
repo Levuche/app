@@ -176,7 +176,7 @@ function document({
   // the root's style holds only colour codes and fixed words (#285).
   const lang = pageLanguage(design);
   const root = pageRootStyle(design);
-  return `<!doctype html><html lang="${lang}" style="${root}"><head>${meta}${structuredData}<style>${css}</style></head><body class="bg-lv-bg text-lv-text font-sans antialiased">${body}</body></html>`;
+  return `<!doctype html><html lang="${lang}" style="${root}"><head>${meta}${structuredData}<style>${css}</style></head><body class="bg-lv-surface text-lv-text font-sans antialiased">${body}</body></html>`;
 }
 
 /**
@@ -408,7 +408,7 @@ function Intro({
         </a>
         <a
           href={levucheLink(website, 'learn_more')}
-          className={`${button} border-lv-border text-lv-link bg-transparent`}
+          className={`${button} border-lv-line text-lv-link bg-transparent`}
         >
           Learn more
         </a>

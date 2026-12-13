@@ -57,7 +57,7 @@ export default function RootLayout({
       className={`${inter.variable} ${sora.variable}`}
       suppressHydrationWarning
     >
-      <body className="bg-lv-bg text-lv-text font-sans antialiased">
+      <body className="bg-lv-canvas text-lv-text font-sans antialiased">
         <ThemeProvider
           attribute="data-lv"
           defaultTheme="system"

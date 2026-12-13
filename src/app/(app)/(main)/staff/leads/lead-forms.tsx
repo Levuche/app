@@ -24,7 +24,7 @@ import {
 } from './actions';
 
 const field =
-  'border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md min-h-app-control w-full min-w-0 border px-3 font-[inherit]';
+  'border-lv-line-strong bg-lv-surface text-lv-text rounded-app-md min-h-app-control w-full min-w-0 border px-3 font-[inherit]';
 const label = 'text-app-small font-semibold';
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 
@@ -37,7 +37,7 @@ function Problem({ state }: { state: LeadFormState }) {
       data-lead-problem={
         state.duplicate ? 'duplicate' : (state.field ?? 'error')
       }
-      className="border-lv-danger-border bg-lv-danger/10 text-lv-danger flex flex-col gap-1 rounded-md border p-3 font-semibold"
+      className="border-lv-danger-soft bg-lv-danger-soft text-lv-on-danger-soft flex flex-col gap-1 rounded-md border p-3 font-semibold"
     >
       {state.duplicate ? (
         <>

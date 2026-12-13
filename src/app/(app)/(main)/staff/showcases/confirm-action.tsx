@@ -104,7 +104,7 @@ export function ConfirmAction({
             rows={3}
             aria-describedby={reason.hint ? `${id}-reason-hint` : undefined}
             data-confirm-reason
-            className="border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md border p-3 font-[inherit]"
+            className="border-lv-line-strong bg-lv-surface text-lv-text rounded-app-md border p-3 font-[inherit]"
           />
         </div>
       ) : null}
@@ -122,7 +122,7 @@ export function ConfirmAction({
           autoCapitalize="none"
           spellCheck={false}
           data-confirm-input
-          className="border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md min-h-app-control border px-3 font-[inherit]"
+          className="border-lv-line-strong bg-lv-surface text-lv-text rounded-app-md min-h-app-control border px-3 font-[inherit]"
         />
       </div>
       <div className="flex flex-wrap gap-3">

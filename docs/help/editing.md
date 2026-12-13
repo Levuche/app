@@ -38,6 +38,10 @@ many of your first steps are done. **See your steps** opens the full list on
   goes. Tap a line to open it. Drag it by its dots, or use **Up** and
   **Down**, to move it; **Copy** and **Remove** are there too. **Add**
   opens the new one ready to type in.
+- In social icons, Instagram, TikTok, YouTube and other known sites show
+  their own icon, and screen readers hear each one's **Name**. Any other
+  site shows a globe with its **Name** beside it, so visitors can tell two
+  sites apart. Keep that name short, like "Shop" or "Blog".
 - A few settings together, like a contact card's details, fold into one
   line that says what's filled in. Tap it to open them.
 - Some settings only show once they matter: the words for a tick show

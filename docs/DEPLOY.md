@@ -634,7 +634,7 @@ API ([app-data](../.claude/skills/app-data/SKILL.md)). The
 did (`MISS`). The Cache API only works on a custom domain, so preview links
 on workers.dev always say `MISS`.
 
-`/files/<id>?w=400`, `800` or `1200` is a smaller copy, made by the Images
+`/files/<id>?w=400` or `800` is a smaller copy, made by the Images
 binding (`IMAGES` in `wrangler.jsonc`, prod and dev) in AVIF or WebP when
 the browser takes them, and kept per width and format the same way
 (`Vary: Accept`). Creator pages list these in each picture's `srcset`

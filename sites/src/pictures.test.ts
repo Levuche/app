@@ -24,19 +24,20 @@ const sizes = new Map([
 ]);
 
 test('the widths a picture is offered at are smaller than it by a fair share', () => {
-  assert.deepEqual(smallerWidths(2000), [400, 800, 1200]);
-  assert.deepEqual(smallerWidths(1250), [400, 800]);
+  assert.deepEqual(smallerWidths(2000), [400, 800]);
+  assert.deepEqual(smallerWidths(900), [400]);
   assert.deepEqual(smallerWidths(400), []);
   assert.equal(
     pictureSrcSet(src(A), 2000),
-    `${src(A)}?w=400 400w, ${src(A)}?w=800 800w, ${src(A)}?w=1200 1200w, ${src(A)} 2000w`
+    `${src(A)}?w=400 400w, ${src(A)}?w=800 800w, ${src(A)} 2000w`
   );
   assert.equal(pictureSrcSet(src(B), 300), '');
 });
 
 test('the picture route makes only the listed widths, smaller than the picture', () => {
   assert.equal(askedWidth('800', 2000), 800);
-  assert.equal(askedWidth('1200', 1250), null);
+  assert.equal(askedWidth('800', 900), null);
+  assert.equal(askedWidth('1200', 2000), null);
   assert.equal(askedWidth('500', 2000), null);
   assert.equal(askedWidth('800abc', 2000), null);
   assert.equal(askedWidth(null, 2000), null);

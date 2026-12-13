@@ -81,7 +81,7 @@ const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 const card =
   'bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-4 border';
 const field =
-  'border-lv-line-strong bg-lv-bg text-lv-text rounded-app-md border p-3 font-[inherit]';
+  'border-lv-line-strong bg-lv-surface text-lv-text rounded-app-md border p-3 font-[inherit]';
 
 const reasonWords = (reason: ReportReason | null) =>
   reason ? REPORT_REASONS[reason] : 'No reason given';

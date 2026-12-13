@@ -593,12 +593,21 @@ layouts, preview })` inside `CreatorTheme`. Every place that draws a
   `sectionHeading` in `src/lib/blocks.ts` (#287). In the editor sections
   keep ui's own level and the profile is a `p`.
 - `preview` renders a `div`, not `main`.
-- Link icons (`linkIcon` in `page-blocks.tsx`, for social icons and link
-  rows): a social address gets ui's `SocialPlatformIcon` (found with
-  `socialPlatformFromHref`), email an envelope, Vimeo a play button, the
+- Link icons (`linkIcon` in `src/lib/link-icons.ts`, for social icons and
+  link rows): a social address gets ui's `SocialPlatformIcon` (found with
+  `socialPlatformFromHref`), email an envelope, Vimeo a play button, a row
+  with a site icon kept in the app's own files (`isKeptPicture`:
+  `<app>/files/<id>` on this app or a `levuche.com` host) that icon, the
   rest a globe. Before this, the app drew a shared camera, play button or
   globe, so TikTok looked like YouTube and X or LinkedIn showed a globe;
   `e2e/every-section-live.spec.ts` checks each mark by `data-platform`.
+  A globe alone says nothing, so a social icon that would be one shows the
+  link's name beside it (`namedSocialLinks`, #685): the link gets
+  `data-link-named` and the section's `NAMED_PILLS` class widens it from a
+  round icon to a pill. Never draw a site icon from the site's own server
+  or a favicon service: the page would load from another site at view
+  time. `src/lib/link-icons.ts` is in `sites/src/site.css`'s `@source`
+  list, so its classes reach live pages.
 
 ## Policies (#10)
 

@@ -9,8 +9,9 @@ import { useEffect, useState } from 'react';
  * smoothly unless the visitor's device asks for less motion, and moves the
  * keyboard focus to the top too, so the Tab key carries on from there.
  *
- * Colours come from the creator's theme (--site-*), so it has to sit inside
- * <CreatorTheme>.
+ * Colours come from the creator's theme (--site-*): the page's card colour
+ * with a hairline, so it reads on any page, as the Live-page board draws it.
+ * It has to sit inside <CreatorTheme>.
  */
 export function BackToTop({
   targetId,
@@ -55,7 +56,7 @@ export function BackToTop({
       type="button"
       onClick={goToTop}
       data-back-to-top=""
-      className="bg-site-accent text-site-on-accent size-control-md fixed end-4 bottom-4 z-20 inline-flex items-center justify-center rounded-full shadow-lg sm:end-6 sm:bottom-6"
+      className="bg-site-surface text-site-text border-site-border size-control-md fixed end-4 bottom-4 z-20 inline-flex items-center justify-center rounded-full border shadow-lg sm:end-6 sm:bottom-6"
     >
       <svg
         width={20}

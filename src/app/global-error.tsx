@@ -24,7 +24,7 @@ export default function GlobalError({
 
   return (
     <html lang="en">
-      <body className="bg-lv-bg text-lv-text font-app antialiased">
+      <body className="bg-lv-canvas text-lv-text font-app antialiased">
         <main className="mx-auto flex max-w-xl flex-col gap-4 px-4 py-16">
           <h1 className="font-app-display text-app-title m-0">
             Something went wrong
