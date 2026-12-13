@@ -22,8 +22,12 @@ import {
   sellKind,
   type ItemSell,
 } from '@levuche/ui';
-import { LINK_BLOCKS } from '../blocks.ts';
-import { PACK_NAMES, type PaidPack, sectionName } from '../section-menu.ts';
+import {
+  KEPT_FREE,
+  PACK_NAMES,
+  type PaidPack,
+  sectionName,
+} from '../section-menu.ts';
 import {
   CREATOR_SELLING_WORDS,
   SECTION_PACK_WORDS,
@@ -63,13 +67,8 @@ export interface PackSection {
   pack: PaidPack;
 }
 
-/**
- * Sections in a paid pack that stay free for now: the players a pasted
- * link adds (#12), offered to every page before packs (levuche-selling
- * rule 15). The packs deploy that closes the pasted-link leak keeps the
- * ones already on pages with `pack_grants` and drops this list.
- */
-export const KEPT_FREE: ReadonlySet<string> = new Set(LINK_BLOCKS);
+/** The players a pasted link adds, free for now (section-menu.ts). */
+export { KEPT_FREE };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
