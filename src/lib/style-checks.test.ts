@@ -206,3 +206,25 @@ test('a link row style that is hard to read is a warning (#758)', () => {
   assert.deepEqual(styleWarnings({ rowStyle: { fill: '#ffffff' } }, LIGHT), []);
   assert.deepEqual(styleWarnings({ rowStyle: { height: 56 } }, LIGHT), []);
 });
+
+test('a see-through row or button fill is read over the card behind it (app#999)', () => {
+  // Black at full strength reads with light words; at half strength over
+  // the page's pale card it's a mid grey neither words colour reads on.
+  assert.deepEqual(styleWarnings({ rowStyle: { fill: '#000000' } }, LIGHT), []);
+  const [row] = styleWarnings(
+    { rowStyle: { fill: '#000000', fillOpacity: 50 } },
+    LIGHT
+  );
+  assert.equal(row?.setting, 'rowStyle');
+  assert.match(row.message, /see-through/);
+  // A button's words on a see-through fill, the same way.
+  assert.deepEqual(
+    styleWarnings({ buttonStyle: { fill: '#000000', ink: '#ffffff' } }, LIGHT),
+    []
+  );
+  const [button] = styleWarnings(
+    { buttonStyle: { fill: '#000000', ink: '#ffffff', fillOpacity: 30 } },
+    LIGHT
+  );
+  assert.equal(button?.setting, 'buttonStyle');
+});

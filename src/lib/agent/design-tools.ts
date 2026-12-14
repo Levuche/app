@@ -69,6 +69,10 @@ import {
   GLOW_CORNERS,
   glowCorner,
   GRADIENT_ANGLES,
+  BACKGROUND_DRIFTS,
+  backgroundDrift,
+  backgroundDriftSpeed,
+  DRIFT_SPEED_CHOICES,
   gradientAngle,
   hasOwnColors,
   ownFontNames,
@@ -92,6 +96,7 @@ import {
   withCustomCss,
   withPageSectionDefaults,
   withFont,
+  withBackgroundDrift,
   withGlowCorner,
   withGradientAngle,
   withHeadingFont,
@@ -218,6 +223,8 @@ const CHOICES = {
   picture_positions: ids(PICTURE_POSITIONS),
   picture_fades: ids(PICTURE_FADES),
   picture_blurs: ids(PICTURE_BLURS),
+  background_drifts: ids(BACKGROUND_DRIFTS),
+  drift_speeds: ids(DRIFT_SPEED_CHOICES),
   gradient_angles: GRADIENT_ANGLES.map(({ angle, label }) => ({
     angle,
     name: label,
@@ -338,6 +345,12 @@ function designAnswer(design: PageDesign) {
           picture_position: picture.position ?? 'center',
           picture_fade: pictureFade(design) ?? 'none',
           picture_blur: pictureBlur(design) ?? 'sharp',
+        }
+      : {}),
+    ...(backgroundDrift(design) !== undefined
+      ? {
+          background_drift: backgroundDrift(design),
+          drift_speed: backgroundDriftSpeed(design) ?? null,
         }
       : {}),
     ...(gradientAngle(design) !== undefined
@@ -575,6 +588,13 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         enum: GRADIENT_ANGLES.map((one) => one.angle),
       },
       glow_corner: { type: 'string', enum: ids(GLOW_CORNERS) },
+      background_drift: {
+        type: 'string',
+        enum: ids(BACKGROUND_DRIFTS),
+        description:
+          'For glow, dots, grid or grain: a slow drift that keeps going, with a pause button; none keeps it still.',
+      },
+      drift_speed: { type: 'string', enum: ids(DRIFT_SPEED_CHOICES) },
       page_width: {
         type: ['integer', 'null'],
         minimum: MIN_PAGE_WIDTH,
@@ -679,6 +699,8 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'picture_blur',
       'gradient_angle',
       'glow_corner',
+      'background_drift',
+      'drift_speed',
       'page_width',
       'section_gap',
       'card_corners',
@@ -974,6 +996,15 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         now === 'glow' && oneOf(ids(GLOW_CORNERS), sent.glow_corner),
         'glow_corner is one of get_design’s glow corners, for the glow background.'
       );
+    if (has('background_drift') || has('drift_speed'))
+      check(
+        backgroundDrift(design) !== undefined &&
+          (!has('background_drift') ||
+            oneOf(ids(BACKGROUND_DRIFTS), sent.background_drift)) &&
+          (!has('drift_speed') ||
+            oneOf(ids(DRIFT_SPEED_CHOICES), sent.drift_speed)),
+        'background_drift and drift_speed are for a glow, dots, grid or grain background, from get_design’s lists.'
+      );
     if (problems.length) invalid(problems, 'The design');
 
     if (has('picture_cover'))
@@ -995,6 +1026,14 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       design = withPictureBlur(
         design,
         sent.picture_blur as (typeof PICTURE_BLURS)[number]['id']
+      );
+    if (has('background_drift') || has('drift_speed'))
+      design = withBackgroundDrift(
+        design,
+        (sent.background_drift as (typeof BACKGROUND_DRIFTS)[number]['id']) ??
+          backgroundDrift(design) ??
+          'none',
+        sent.drift_speed as (typeof DRIFT_SPEED_CHOICES)[number]['id']
       );
     if (has('gradient_angle'))
       design = withGradientAngle(design, sent.gradient_angle as number);

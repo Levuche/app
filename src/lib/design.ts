@@ -16,6 +16,7 @@ import {
   MAX_SITE_CSS,
   DEFAULT_FADE_STRENGTH,
   MAX_BLUR,
+  DRIFT_PATTERNS,
   MIN_DIM,
   PAGE_SIZING_SETTINGS,
   PAGE_MOTION_SETTINGS,
@@ -31,6 +32,8 @@ import {
   type BackgroundCorner,
   type BackgroundLayer,
   type BackgroundPosition,
+  type DriftSpeed,
+  type DriftWay,
   type CleanLayer,
   type ImageBackground,
   type PageBackground,
@@ -156,6 +159,12 @@ export const PAGE_BACKGROUNDS = [
     label: 'Grid',
     hint: 'A faint grid.',
     background: { type: 'pattern', pattern: 'grid' },
+  },
+  {
+    id: 'grain',
+    label: 'Grain',
+    hint: 'A fine grain, like film or paper.',
+    background: { type: 'pattern', pattern: 'grain' },
   },
   {
     id: 'stars',
@@ -1649,6 +1658,80 @@ export function withStarsTwinkle(
     type: 'pattern';
   };
   return { ...design, background: { ...background, move } };
+}
+
+/**
+ * Which way a page background drifts, slowly and on and on (ui#321), or
+ * none. A pause button comes with it, and it stays still for visitors who
+ * ask for less motion.
+ */
+export const BACKGROUND_DRIFTS = [
+  { id: 'none', label: 'Stay still' },
+  { id: 'up', label: 'Up' },
+  { id: 'down', label: 'Down' },
+  { id: 'start', label: 'Toward the start' },
+  { id: 'end', label: 'Toward the end' },
+] as const satisfies readonly { id: DriftWay | 'none'; label: string }[];
+export type BackgroundDriftId = (typeof BACKGROUND_DRIFTS)[number]['id'];
+
+/** How slowly a drifting page background moves. */
+export const DRIFT_SPEED_CHOICES = [
+  { id: 'slow', label: 'Slow' },
+  { id: 'slower', label: 'Slower' },
+  { id: 'slowest', label: 'Slowest' },
+] as const satisfies readonly { id: DriftSpeed; label: string }[];
+
+/** Whether the design's page background is one that can drift. */
+const canDrift = (design: PageDesign) => {
+  const background = design.background;
+  return (
+    background?.type === 'glow' ||
+    (background?.type === 'pattern' &&
+      (DRIFT_PATTERNS as readonly string[]).includes(background.pattern))
+  );
+};
+
+/** Which way the design's page background drifts, if it's one that can. */
+export function backgroundDrift(
+  design: PageDesign
+): BackgroundDriftId | undefined {
+  if (!canDrift(design)) return undefined;
+  const background = cleanPageBackground(design.background) as
+    { drift?: DriftWay } | undefined;
+  return background?.drift ?? 'none';
+}
+
+/** How slowly the design's page background drifts, if it drifts. */
+export function backgroundDriftSpeed(
+  design: PageDesign
+): DriftSpeed | undefined {
+  const drift = backgroundDrift(design);
+  if (!drift || drift === 'none') return undefined;
+  const background = cleanPageBackground(design.background) as
+    { driftSpeed?: DriftSpeed } | undefined;
+  return background?.driftSpeed ?? 'slow';
+}
+
+/** The design's page background drifting one way, or still. */
+export function withBackgroundDrift(
+  design: PageDesign,
+  drift: BackgroundDriftId,
+  speed?: DriftSpeed
+): PageDesign {
+  if (!canDrift(design) || !BACKGROUND_DRIFTS.some((one) => one.id === drift))
+    return design;
+  const background = { ...design.background } as PageBackground & {
+    drift?: DriftWay;
+    driftSpeed?: DriftSpeed;
+  };
+  delete background.drift;
+  delete background.driftSpeed;
+  if (drift !== 'none') {
+    background.drift = drift;
+    const kept = speed ?? backgroundDriftSpeed(design);
+    if (kept && kept !== 'slow') background.driftSpeed = kept;
+  }
+  return { ...design, background };
 }
 
 /** Where the design's glow starts, if it has one. */

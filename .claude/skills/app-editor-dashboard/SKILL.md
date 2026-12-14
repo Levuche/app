@@ -918,7 +918,12 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   "Twinkle as the page opens" (`[data-stars-twinkle]`, `withStarsTwinkle`,
   on by default, at opacity 24) for Stars, ui's `stars` pattern drawn as a
   mask on the page's `::before`, so its computed `background-image` stays
-  `none` and a test reads the `::before` mask instead; then "A picture", with
+  `none` and a test reads the `::before` mask instead; "Drift"
+  (`[data-background-drift]`, `BACKGROUND_DRIFTS` and `DRIFT_SPEED_CHOICES`,
+  `withBackgroundDrift`: ui's `drift` and `driftSpeed`, app#999) for Glow,
+  Dots, Grid and Grain (ui's `DRIFT_PATTERNS`), which keeps moving, so ui
+  draws the page's pause button with it, a CSS switch before any script;
+  then "A picture", with
   `[data-page-picture]` holding "Pick one of ours" (`[data-ready-pictures]`,
   `BACKGROUND_PICTURES`), the upload, "Page colour over it", "Which part
   shows", "Fade from" (`PICTURE_FADES`, `withPictureFade`: ui's `fade` at
@@ -1667,7 +1672,10 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   `detailStyle`, #748, ui's `textStyleIssue` on each fill of ui's
   `blockPaint` for the section's tone, colours and card style, so a check
   gets `{ theme, section }` as its third argument; `rowStyle`, #758, ui's
-  `rowStyleIssue` with the section's `iconColor` as the tile; …) and
+  `rowStyleIssue` with the section's `iconColor` as the tile; `buttonStyle`
+  and `rowStyle` pass each of `blockPaint`'s fills as `behind`, so a
+  see-through fill, ui#365's `fillOpacity`, is read as a visitor sees it,
+  app#999; …) and
   reads it on the page's colours (`SCHEME_COLORS` under the design's own,
   light and dark for an `auto` page). `styleWarnings(props, design)` finds
   them at the top of a section and in its list items, by path; the page

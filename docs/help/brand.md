@@ -53,8 +53,8 @@ is set. Every look has a light and a dark version.
 ## Background
 
 - **Plain**, a soft **glow** of your buttons' colour, a **fade**, **two
-  colours**, faint **dots**, a faint **grid** or **stars**, drawn behind
-  your sections.
+  colours**, faint **dots**, a faint **grid**, a fine **grain** or
+  **stars**, drawn behind your sections.
 - For a glow, choose where it starts.
 - **Two colours** runs from your page colour into your buttons' colour, as
   softly as your words need. Choose whether it runs down, diagonally or
@@ -63,6 +63,9 @@ is set. Every look has a light and a dark version.
 - **Stars** are little stars joined by faint lines, like constellations.
   They twinkle twice as the page opens unless you untick **Twinkle as the
   page opens**.
+- A glow, dots, a grid or grain can **Drift** up, down, toward the start
+  or toward the end, slowly and on and on, at **Slow**, **Slower** or
+  **Slowest**. A pause button shows in the corner of the screen.
 - If words would be hard to read on a glow or a pattern, it turns fainter
   on its own. Cards keep their own colour.
 - Nothing moves for visitors whose device asks for less motion.

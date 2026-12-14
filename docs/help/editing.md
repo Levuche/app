@@ -169,6 +169,12 @@ style** group under **Style**. Pick the buttons' **Fill** and **Words**
 colours, their **Height**, **Corners**, **Font**, **Weight**, **Text size**
 and **Arrow**. Leave a setting blank to keep the card's.
 
+Buttons and link rows can also take a **Fill strength**, so the card shows
+through, a **Frosted blur** behind a see-through fill, a shadow (**Shadow
+colour**, **Shadow strength**, **Shadow blur**, **Shadow across** and
+**Shadow down**) and an **Edge shape**: straight, wavy, scalloped, zigzag
+or torn paper, with its **Edge depth**.
+
 If the words and the fill are too close to read, the editor says so under
 **Button style** and gives the contrast it found. Buttons need 4.5 to 1. On
 a page that follows the visitor's light or dark setting, it checks both. It
@@ -239,7 +245,23 @@ If the **Icon colour** is too close to the **Icon tile colour**, the editor
 says so under the group and gives the contrast it found. Icons need 3 to 1,
 and the page draws one that's too faint a shade deeper or lighter. If no
 words, light or dark, can be read on the **Row fill**, it says that too:
-words need 4.5 to 1. It still saves, so you can pick the next colour first.
+words need 4.5 to 1. A see-through fill is checked as visitors see it,
+over the card behind it. It still saves, so you can pick the next colour
+first.
+
+## Give a section a background
+
+A section's **Background** group under **Style** takes a gradient, a
+pattern, a picture, layers or a short video, behind its words.
+
+- **Pattern** includes a fine **Grain**, with its **Grain size**.
+- Dots, a grid, waves, grain and glows can **Drift** slowly, on and on.
+  A pause button shows at the section's bottom corner.
+- **Video** plays a clip with no sound, round and round, with a pause
+  button. Paste the address of an MP4 or WebM clip of up to 15 seconds and
+  8 MB, and add a **Picture**: it shows first, and in the clip's place for
+  visitors who ask for less motion or to save data.
+- Nothing moves for visitors whose device asks for less motion.
 
 ## Move and resize a section on the page
 

@@ -51,6 +51,10 @@ import {
   glowCorner,
   GRADIENT_ANGLES,
   gradientAngle,
+  BACKGROUND_DRIFTS,
+  backgroundDrift,
+  backgroundDriftSpeed,
+  DRIFT_SPEED_CHOICES,
   gradientMoves,
   hasOwnColors,
   hexCode,
@@ -94,6 +98,7 @@ import {
   withPicturePosition,
   withScheme,
   withSizing,
+  withBackgroundDrift,
   withStarsTwinkle,
 } from '@/lib/design';
 import type { PageFrame } from '@/lib/page-layout';
@@ -191,6 +196,8 @@ export function DesignPanel({
   const angle = gradientAngle(design);
   const moves = gradientMoves(design);
   const twinkles = starsTwinkle(design);
+  const drift = backgroundDrift(design);
+  const driftSpeed = backgroundDriftSpeed(design);
   const picture = designPicture(design);
   // The last picture, so picking another background and back keeps it,
   // with its cover and position.
@@ -682,6 +689,45 @@ export function DesignPanel({
               </span>
             </span>
           </label>
+        ) : null}
+        {drift ? (
+          <fieldset className="mt-4 ml-8 border-0 p-0" data-background-drift>
+            <legend className={legend}>Drift</legend>
+            <p className={`${hint} mb-2`}>
+              Keeps moving slowly, with a button to pause it. Always still for
+              visitors who ask for less motion.
+            </p>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {BACKGROUND_DRIFTS.map((one) => (
+                <Choice
+                  key={one.id}
+                  name="design-background-drift"
+                  value={one.id}
+                  checked={drift === one.id}
+                  onChange={() => onDesign(withBackgroundDrift(design, one.id))}
+                >
+                  <span className="font-semibold">{one.label}</span>
+                </Choice>
+              ))}
+            </div>
+            {driftSpeed && drift !== 'none' ? (
+              <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+                {DRIFT_SPEED_CHOICES.map((one) => (
+                  <Choice
+                    key={one.id}
+                    name="design-background-drift-speed"
+                    value={one.id}
+                    checked={driftSpeed === one.id}
+                    onChange={() =>
+                      onDesign(withBackgroundDrift(design, drift, one.id))
+                    }
+                  >
+                    <span className="font-semibold">{one.label}</span>
+                  </Choice>
+                ))}
+              </div>
+            ) : null}
+          </fieldset>
         ) : null}
         {corner ? (
           <fieldset className="mt-4 ml-8 border-0 p-0">

@@ -40,6 +40,9 @@ const {
   withPictureBlur,
   pictureFade,
   pictureBlur,
+  withBackgroundDrift,
+  backgroundDrift,
+  backgroundDriftSpeed,
   gradientAngle,
   withGradientAngle,
   gradientMoves,
@@ -575,6 +578,43 @@ test('a faded or softened picture can be read on every look', () => {
           assert.equal(pictureBlur(next), blur.id, at);
         }
     }
+  }
+});
+
+test('grain, and a slow drift for glow, dots, grid and grain (app#999)', () => {
+  const grain = withPageBackground(lookDesign('clean'), 'grain');
+  assert.equal(designPageBackground(grain), 'grain');
+  assert.equal(backgroundDrift(grain), 'none');
+  assert.equal(backgroundDriftSpeed(grain), undefined);
+
+  const up = withBackgroundDrift(grain, 'up');
+  assert.equal(backgroundDrift(up), 'up');
+  assert.equal(backgroundDriftSpeed(up), 'slow');
+  assert.equal(readDesign(up).background?.type, 'pattern');
+  assert.equal(backgroundDrift(readDesign(up)), 'up');
+  const slowest = withBackgroundDrift(up, 'end', 'slowest');
+  assert.equal(backgroundDrift(slowest), 'end');
+  assert.equal(backgroundDriftSpeed(slowest), 'slowest');
+  // Another way keeps the speed; still takes both away.
+  assert.equal(
+    backgroundDriftSpeed(withBackgroundDrift(slowest, 'down')),
+    'slowest'
+  );
+  const still = withBackgroundDrift(slowest, 'none');
+  assert.equal(backgroundDrift(still), 'none');
+  assert.deepEqual(still.background, grain.background);
+
+  for (const id of ['glow', 'dots', 'grid'] as const)
+    assert.equal(
+      backgroundDrift(withBackgroundDrift(withPageBackground(grain, id), 'up')),
+      'up',
+      id
+    );
+  // Plain, stars, a gradient or a picture don't drift.
+  for (const id of ['plain', 'stars', 'gradient'] as const) {
+    const design = withPageBackground(grain, id);
+    assert.equal(backgroundDrift(design), undefined, id);
+    assert.equal(withBackgroundDrift(design, 'up'), design, id);
   }
 });
 
