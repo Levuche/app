@@ -89,3 +89,69 @@ test('a live page’s links and a pasted link lose their share parts', () => {
     'https://www.instagram.com/riya.bakes'
   );
 });
+
+test('tags on an X or LinkedIn link stay unless the app’s Share wrote them', () => {
+  for (const link of [
+    // Levuche's own tag, as tagOutboundLinks puts it on.
+    'https://x.com/riyabakes?utm_source=levuche&utm_medium=referral&utm_campaign=riya&utm_content=social-icons',
+    'https://www.linkedin.com/in/riya-bakes?utm_source=levuche&utm_medium=referral',
+    // A creator's own tag.
+    'https://x.com/riyabakes?utm_source=newsletter&utm_campaign=dec',
+    'https://www.instagram.com/riya.bakes?utm_source=bio',
+  ])
+    assert.equal(cleanLink(link), link);
+  for (const [shared, clean] of [
+    [
+      'https://www.linkedin.com/in/riya-bakes?utm_source=share&utm_campaign=share_via&utm_content=profile&utm_medium=android_app',
+      'https://www.linkedin.com/in/riya-bakes',
+    ],
+    [
+      'https://www.instagram.com/riya.bakes?utm_source=ig_web_copy_link',
+      'https://www.instagram.com/riya.bakes',
+    ],
+    // A click id beside them says an app wrote them.
+    [
+      'https://x.com/riyabakes?utm_source=newsletter&twclid=2abc',
+      'https://x.com/riyabakes',
+    ],
+  ])
+    assert.equal(cleanLink(shared), clean, shared);
+});
+
+test('a live page’s tagged X and LinkedIn icons keep their tags', async () => {
+  const { tagOutboundLinks } = await import('./sharing.ts');
+  const [block] = tagOutboundLinks(
+    [
+      {
+        type: 'social-icons',
+        props: {
+          links: [
+            { label: 'X', href: 'https://x.com/riyabakes' },
+            {
+              label: 'LinkedIn',
+              href: 'https://www.linkedin.com/in/riya-bakes',
+            },
+            {
+              label: 'GitHub',
+              href: 'https://github.com/riya?utm_source=levuche&utm_medium=referral&utm_campaign=riya&utm_content=social-icons',
+            },
+          ],
+        },
+      },
+    ],
+    ['riya.levuche.page'],
+    'riya'
+  );
+  const tag =
+    'utm_source=levuche&utm_medium=referral&utm_campaign=riya&utm_content=social-icons';
+  assert.deepEqual(
+    (
+      readyProps(block!.type!, block!.props).props.links as { href: string }[]
+    ).map((link) => link.href),
+    [
+      `https://x.com/riyabakes?${tag}`,
+      `https://www.linkedin.com/in/riya-bakes?${tag}`,
+      `https://github.com/riya?${tag}`,
+    ]
+  );
+});
