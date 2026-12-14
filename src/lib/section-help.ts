@@ -52,6 +52,26 @@ export const GALLERY_PAGES: readonly string[] = [
   'form-section',
   'map-card',
   'qr-code',
+  // Pack sections kept free for now (14 Dec 2026).
+  'countdown',
+  'logo-strip',
+  'text-strip',
+  'media-kit',
+  'stats-row',
+  'timeline',
+  'goal-tracker',
+  'progress-list',
+  'reel-grid',
+  'image-carousel',
+  'before-after',
+  'now-playing',
+  'tech-stack',
+  'discount-code',
+  'tile-gallery',
+  'video-tile',
+  'audio-player',
+  // Read from GitHub's public API (#1014).
+  'github-profile',
 ];
 
 /**

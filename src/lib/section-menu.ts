@@ -72,6 +72,24 @@ const HINTS: Record<(typeof EDITOR_BLOCKS)[number], string> = {
   'local-time': 'Where you are, with the time there',
   'map-card': 'A place with its address, hours and directions',
   'qr-code': 'A code to scan, with a download button',
+  countdown: 'Time left until a launch or the end of a sale',
+  'logo-strip': 'Logos of brands you’ve worked with',
+  'text-strip': 'A band of words that scrolls across',
+  'media-kit': 'Your audience numbers and rates, for brand deals',
+  'stats-row': 'Big numbers that count up once',
+  timeline: 'Milestones with dates, joined by a line',
+  'goal-tracker': 'A goal and how close you are to it',
+  'progress-list': 'Bars that show your skills or progress',
+  'reel-grid': 'Your reels as pictures in a grid',
+  'image-carousel': 'Pictures your visitors swipe through',
+  'before-after': 'Two pictures to compare with a slider',
+  'now-playing': 'What you’re listening to, reading or watching',
+  'tech-stack': 'The tools and languages you use',
+  'discount-code': 'A code your visitors copy with one tap',
+  'tile-gallery': 'Pictures and videos in tiles of different sizes',
+  'video-tile': 'A video, wide or tall, that can play on a loop',
+  'audio-player': 'One track to play, from a link to its file',
+  'github-profile': 'Your GitHub profile, with followers, repos and stars',
 };
 
 /** ui's paid packs (#32). Core comes with every page. */
@@ -87,12 +105,18 @@ export const PAID_PACKS = BLOCK_PACKS.filter(
 /**
  * Sections in a paid pack that stay free for now: the players a pasted
  * link adds (#12), offered to every page before packs (levuche-selling
- * rule 15). The packs deploy that closes the pasted-link leak keeps the
- * ones already on pages with `pack_grants` and drops this list. Publish's
- * checks (src/lib/selling/gates.ts) and every list of a pack's sections
+ * rule 15), and the pack sections the panel offers to every page until
+ * the owner sets pack prices (14 Dec 2026): every one that needs no data
+ * fetched from another service. The packs deploy that closes the
+ * pasted-link leak (#197) keeps the ones already on pages with
+ * `pack_grants` and drops this list. Publish's checks
+ * (src/lib/selling/gates.ts) and every list of a pack's sections
  * (`packSectionTypes`) leave them out.
  */
-export const KEPT_FREE: ReadonlySet<string> = new Set(LINK_BLOCKS);
+export const KEPT_FREE: ReadonlySet<string> = new Set([
+  ...LINK_BLOCKS,
+  ...EDITOR_BLOCKS,
+]);
 
 /**
  * The sections a paid pack sells, in ui's order: every section in it but
@@ -111,36 +135,18 @@ export function packSectionTypes(pack: PaidPack): string[] {
  * yet, in creators' words, as the Packs board names them.
  */
 const LOCKED_LABELS: Record<string, string> = {
-  'discount-code': 'Discount code',
-  countdown: 'Countdown',
-  'logo-strip': 'Logo strip',
-  'text-strip': 'Scrolling words',
-  'media-kit': 'Media kit',
-  'stats-row': 'Big numbers',
-  timeline: 'Timeline',
   'locked-link': 'Locked link',
   'top-picks': 'Top picks',
   'review-summary': 'Reviews',
-  'goal-tracker': 'Goal',
-  'progress-list': 'Progress bars',
-  'reel-grid': 'Reel grid',
-  'image-carousel': 'Pictures to swipe',
-  'tile-gallery': 'Tile gallery',
-  'video-tile': 'Video tile',
-  'before-after': 'Before and after',
-  'audio-player': 'Audio player',
   'podcast-episodes': 'Podcast episodes',
   'latest-videos': 'Latest videos',
   'latest-posts': 'Latest posts',
   'live-status': 'Live status',
   'event-list': 'Events',
-  'now-playing': 'Now playing',
-  'github-profile': 'GitHub profile',
   'contribution-graph': 'Contributions',
   'repo-card': 'Repository',
   'repo-list': 'Repositories',
   'package-stats': 'Package stats',
-  'tech-stack': 'Tech stack',
 };
 
 /**
@@ -149,7 +155,6 @@ const LOCKED_LABELS: Record<string, string> = {
  */
 const LOCKED_HINTS: Record<string, string> = {
   'review-summary': 'A star rating and recent reviews from a review service',
-  'now-playing': 'What you’re listening to, reading or watching',
 };
 
 export interface SectionChoice {

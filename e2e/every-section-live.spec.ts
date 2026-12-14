@@ -217,6 +217,45 @@ const SETTINGS = (
     title: 'Tickets',
   },
   'booking-embed': { src: 'https://cal.com/maya/30min', title: 'Book a call' },
+  // Pack sections kept free for now (#1011).
+  countdown: { to: '2030-01-01T09:00:00Z', title: 'The course opens in' },
+  'logo-strip': { logos: [{ src: picture, alt: 'Morning Mill' }] },
+  'text-strip': { items: ['New pots every Friday', 'Classes'] },
+  'media-kit': {
+    title: 'Work with me',
+    numbers: [{ value: '12K', label: 'Followers' }],
+  },
+  'stats-row': { stats: [{ value: 48, label: 'Classes taught' }] },
+  timeline: { items: [{ date: '2021', title: 'First class' }] },
+  'goal-tracker': { title: 'A new kiln', target: 1200, current: 300 },
+  'progress-list': { items: [{ label: 'Throwing', value: 80 }] },
+  'reel-grid': {
+    reels: [
+      { image: picture, label: 'A bowl', href: 'https://example.com/reel' },
+    ],
+  },
+  'image-carousel': {
+    slides: [
+      { src: picture, alt: 'A blue bowl' },
+      { src: picture, alt: 'A green cup' },
+    ],
+  },
+  'before-after': {
+    before: { src: picture, alt: 'The clay' },
+    after: { src: picture, alt: 'The bowl' },
+  },
+  'now-playing': { kind: 'reading', title: 'A book on glazes' },
+  'tech-stack': { items: [{ name: 'Stoneware' }, { name: 'Porcelain' }] },
+  'discount-code': { code: 'CLAY10', detail: '10% off a class' },
+  'tile-gallery': { items: [{ src: picture, alt: 'A blue bowl' }] },
+  'video-tile': {
+    src: 'https://example.com/videos/bowl.mp4',
+    title: 'Throwing a bowl',
+  },
+  'audio-player': {
+    src: 'https://example.com/audio/episode-1.mp3',
+    title: 'Episode 1',
+  },
 });
 
 /** The section types a page shows, in order, from its HTML, without the
@@ -244,6 +283,9 @@ const PLAYERS = new Set([
   'ticket-embed',
   'booking-embed',
 ]);
+/** Sections the app reads from their own site before they show (#1014). */
+const READ_FROM_SOURCE = new Set(['github-profile']);
+
 const drawnAs = (types: string[], shown: string[]) =>
   types.map((type, i) =>
     PLAYERS.has(type) && shown[i] === 'link-card' ? 'link-card' : type
@@ -262,9 +304,12 @@ test('a page with every section publishes, and each shows on the live page and i
 
   // Every section the app offers has settings here.
   const { sections } = await tool(request, token, 'get_section_catalog', {});
-  const types: string[] = sections.map(
-    (section: { type: string }) => section.type
-  );
+  // A GitHub profile shows only once the app has read it from GitHub
+  // (#1014), which this run, reaching no other site, can't do; what it draws
+  // from what's kept is in src/lib/no-script-sections.test.ts.
+  const types: string[] = sections
+    .map((section: { type: string }) => section.type)
+    .filter((type: string) => !READ_FROM_SOURCE.has(type));
   const {
     picture: { address: picture },
   } = await tool(request, token, 'upload_picture', {

@@ -77,6 +77,9 @@ export function noScriptProblems(html: string): string[] {
     // The next three rules are @levuche/ui's own (0.17.0, ui#149).
     // The summary of a <details> opens it with no script, however drawn.
     if (tag === 'summary') continue;
+    // A control ui keeps hidden until the page runs a script, as a Copy
+    // button or a play button over the browser's own player.
+    if (attributes.has('hidden')) continue;
     // A tick box that CSS alone reads, such as a moving strip's pause.
     if (
       tag === 'input' &&

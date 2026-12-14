@@ -254,6 +254,11 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   the site check or its `not_found`/`forbidden` lines into another file.
   Find pages with `findPage` and sections by id through the store, never by
   a raw query, so another workspace's ids are `not_found`.
+- **What the app reads itself is never an agent's to write** (#1014): a
+  GitHub profile section takes its `profile` link from an agent, but its
+  `data` and `updatedAt` only from the app's read of GitHub (the editor's
+  Read the profile again). `settingsProblems` refuses them as settings the
+  section hasn't got, and `publish_site` lists it to fix until it's read.
 - **Selling is never an agent's to commit** (#186, #193, plan D10; agents
   may draft download products since #787). The rules, by where they live:
 

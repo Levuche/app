@@ -15,7 +15,14 @@
  */
 import type { D1Database } from '@cloudflare/workers-types';
 import type { siteStore, SiteSnapshot } from './db.ts';
-import { isFileId, keepFont, keepPicture, type FileBucket } from './files.ts';
+import { isClipType } from './clips.ts';
+import {
+  isFileId,
+  keepClip,
+  keepFont,
+  keepPicture,
+  type FileBucket,
+} from './files.ts';
 import { fileKey, fontKey } from './files.ts';
 import type { PageFrame } from './page-layout.ts';
 import { isShareToken, leftOutOfShowcase } from './showcase.ts';
@@ -100,10 +107,10 @@ async function copyFiles(
   const ids = fileIds(input.value);
   const swapped = new Map<string, string>();
   if (ids.length === 0) return swapped;
-  const [pictures, fonts] = await db.batch<{ id: string }>([
+  const [pictures, fonts] = await db.batch<{ id: string; type?: string }>([
     db
       .prepare(
-        `SELECT id FROM files WHERE site_id = ?1
+        `SELECT id, type FROM files WHERE site_id = ?1
          AND id IN (SELECT value FROM json_each(?2))`
       )
       .bind(input.fromSiteId, JSON.stringify(ids)),
@@ -114,10 +121,12 @@ async function copyFiles(
       )
       .bind(input.fromSiteId, JSON.stringify(ids)),
   ]);
-  for (const { id } of pictures.results) {
+  for (const { id, type } of pictures.results) {
     const bytes = await bytesOf(bucket, fileKey(id));
     if (!bytes) continue;
-    const kept = await keepPicture(db, bucket, {
+    // A clip for a video background (app#999) is kept as a clip.
+    const keep = isClipType(type) ? keepClip : keepPicture;
+    const kept = await keep(db, bucket, {
       siteId: input.toSiteId,
       by: input.by,
       bytes,

@@ -272,9 +272,14 @@ pattern, a picture, layers or a short video, behind its words.
 - Dots, a grid, waves, grain and glows can **Drift** slowly, on and on.
   A pause button shows at the section's bottom corner.
 - **Video** plays a clip with no sound, round and round, with a pause
-  button. Paste the address of an MP4 or WebM clip of up to 15 seconds and
-  8 MB, and add a **Picture**: it shows first, and in the clip's place for
-  visitors who ask for less motion or to save data.
+  button. **Upload** an MP4 or WebM clip of up to 15 seconds and 8 MB, or
+  choose **Use an address** to paste one kept elsewhere. The **Picture**
+  shows first, and in the clip's place for visitors who ask for less motion
+  or to save data. When the section has no picture yet, uploading a clip
+  sets one from its first frame, which you can replace. A clip from an
+  iPhone saved as a .mov needs saving as MP4 first. Where and when it was
+  filmed is taken out of an uploaded clip.
+- Clips count toward your page's 100 MB for pictures.
 - Nothing moves for visitors whose device asks for less motion.
 
 ## Move and resize a section on the page
@@ -356,9 +361,11 @@ enough for the Computer one. The board says so when that is the case.
   side with every section, in groups such as **Links**, **Offers** and
   **Trust**, each with a line on what it's for. Choose a group, or type in
   **Find a section** (try "questions" or "picture"), then pick one. It goes
-  at the end of your page and opens. Sections with a lock will be in a paid
-  pack, such as the **Media pack**. Picking one shows what's in its pack.
-  Packs, and adding their sections to your page, are coming soon. You can also paste a link there, or
+  at the end of your page and opens. Some sections from the packs are free
+  to add for now, such as **Countdown**, **Media kit**, **Timeline**,
+  **Pictures to swipe** and **Tech stack**. Sections with a lock will be in
+  a paid pack, such as the **Media pack**. Picking one shows what's in its
+  pack. Packs, and adding their sections to your page, are coming soon. You can also paste a link there, or
   anywhere on the editor, to add the video, song or page it points to,
   with or without `https://` in front. A YouTube link that starts part way
   in (one copied with **Start at**) starts there on your page too; change
@@ -388,7 +395,12 @@ enough for the Computer one. The board says so when that is the case.
   fills in its title and cover picture the same way. On your live page it
   shows that cover with a link to play it on its own site; one with no
   cover, a calendar and a booking page shown in the page appear there as a
-  link instead. The [component
+  link instead. A link to your GitHub profile (`github.com/name`) offers
+  a **GitHub profile** first: your name, picture, bio, followers, repos
+  and stars, read from GitHub's public profile. It doesn't change by
+  itself: choose **Read the profile again** in its settings when they
+  have, or after you change its link, and publish. Until it has been
+  read, the section stays off your live page. The [component
   gallery](https://levuche.com/components) shows every section in each of
   its styles; press **Copy link** on one and paste it in the editor to add
   that section as shown, with your own pictures to add. To

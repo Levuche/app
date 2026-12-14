@@ -1,5 +1,6 @@
 /*
- * Pictures a site keeps (#24): the rows in D1 (migrations/0005_files.sql)
+ * Pictures a site keeps (#24), and short clips for a video background
+ * (app#999, clips.ts): the rows in D1 (migrations/0005_files.sql)
  * and the bytes in R2. An upload goes in two steps. The editor asks for an
  * upload address (startUpload), which checks the type, the size and the
  * site's storage; the browser then sends the picture straight to that
@@ -12,6 +13,15 @@
  */
 import type { D1Database } from '@cloudflare/workers-types';
 import type { FontFormat } from '@levuche/ui';
+import {
+  CLIP_SECONDS_ALLOWED,
+  cleanClip,
+  clipTypeOf,
+  isClipType,
+  MAX_CLIP_BYTES,
+  readClip,
+  type ClipType,
+} from './clips.ts';
 import { MAX_FONT_BYTES, MAX_SITE_FONTS, readFontFormat } from './fonts.ts';
 import {
   isPictureType,
@@ -30,7 +40,14 @@ export interface FileBucket {
     value: Uint8Array,
     options?: { httpMetadata?: { contentType?: string } }
   ): Promise<unknown>;
-  get(key: string): Promise<{
+  /**
+   * The object's bytes, or only `range` of them (a clip played from the
+   * middle, app#999). `size` is always the whole object's.
+   */
+  get(
+    key: string,
+    options?: { range?: { offset: number; length: number } }
+  ): Promise<{
     body: ReadableStream;
     size: number;
   } | null>;
@@ -95,17 +112,42 @@ export async function storageUsed(db: D1Database, siteId: string) {
 export type StartResult =
   { token: string } | { error: 'wrong-type' | 'too-big' | 'full' };
 
+/** A kept file's type: a picture's, or a clip's (app#999). */
+export type FileType = PictureType | ClipType;
+
+/** The most a file of `type` can be. */
+export const maxBytesOf = (type: FileType) =>
+  isClipType(type) ? MAX_CLIP_BYTES : MAX_PICTURE_BYTES;
+
+/** The most any upload can be, before its type is known. */
+export const MAX_UPLOAD_BYTES = Math.max(MAX_PICTURE_BYTES, MAX_CLIP_BYTES);
+
 /**
- * An upload address for one picture of `type` and `bytes`, if the site has
- * room for it. Only the token's hash is kept.
+ * An upload address for one picture or clip of `type` and `bytes`, if the
+ * site has room for it. `clip` says which was asked for, so a picture
+ * button can't be used to send a clip, or the other way round. Only the
+ * token's hash is kept.
  */
 export async function startUpload(
   db: D1Database,
-  upload: { siteId: string; type: unknown; bytes: unknown; by: string }
+  upload: {
+    siteId: string;
+    type: unknown;
+    bytes: unknown;
+    by: string;
+    clip?: boolean;
+  }
 ): Promise<StartResult> {
-  if (!isPictureType(upload.type)) return { error: 'wrong-type' };
+  const typeFits = upload.clip
+    ? isClipType(upload.type)
+    : isPictureType(upload.type);
+  if (!typeFits) return { error: 'wrong-type' };
   const bytes = Number(upload.bytes);
-  if (!Number.isInteger(bytes) || bytes <= 0 || bytes > MAX_PICTURE_BYTES)
+  if (
+    !Number.isInteger(bytes) ||
+    bytes <= 0 ||
+    bytes > maxBytesOf(upload.type as FileType)
+  )
     return { error: 'too-big' };
   if ((await storageUsed(db, upload.siteId)) + bytes > SITE_STORAGE_BYTES)
     return { error: 'full' };
@@ -130,7 +172,7 @@ export async function startUpload(
 export interface StoredFile {
   id: string;
   siteId: string;
-  type: PictureType;
+  type: FileType;
   bytes: number;
   width: number;
   height: number;
@@ -140,7 +182,15 @@ export type FinishResult =
   | { file: StoredFile }
   | {
       error:
-        'expired' | 'wrong-type' | 'too-big' | 'too-large' | 'broken' | 'full';
+        | 'expired'
+        | 'wrong-type'
+        | 'too-big'
+        | 'too-large'
+        | 'too-long'
+        | 'broken'
+        | 'full';
+      /** Whether a clip (app#999) was being sent, for the words used. */
+      clip?: boolean;
     };
 
 /**
@@ -164,11 +214,21 @@ export async function finishUpload(
     .bind(await sha256(token), new Date().toISOString())
     .first<{
       siteId: string;
-      type: PictureType;
+      type: FileType;
       bytes: number;
       uploadedBy: string;
     }>();
   if (!upload) return { error: 'expired' };
+  if (isClipType(upload.type)) {
+    if (sent.length === 0 || sent.length > upload.bytes)
+      return { error: 'too-big', clip: true };
+    return keepClip(db, bucket, {
+      siteId: upload.siteId,
+      by: upload.uploadedBy,
+      bytes: sent,
+      type: upload.type,
+    });
+  }
   if (
     sent.length === 0 ||
     sent.length > Math.min(upload.bytes, MAX_PICTURE_BYTES)
@@ -243,6 +303,70 @@ export async function keepPicture(
   };
 }
 
+/**
+ * Keeps a clip for a video background (app#999): once its bytes read as an
+ * MP4 or WebM file (of `type`, when given), no bigger than MAX_CLIP_BYTES,
+ * no longer than about MAX_CLIP_SECONDS and no bigger than MAX_SIDE, with
+ * its text and place data blanked (clips.ts), and only while the site has
+ * room. Kept beside the pictures, so it's shown, checked on publish and
+ * removed when unused just as they are.
+ */
+export async function keepClip(
+  db: D1Database,
+  bucket: FileBucket,
+  clip: { siteId: string; by: string; bytes: Uint8Array; type?: ClipType }
+): Promise<FinishResult> {
+  const sent = clip.bytes;
+  if (sent.length === 0 || sent.length > MAX_CLIP_BYTES)
+    return { error: 'too-big', clip: true };
+  const info = readClip(sent);
+  if (!info) {
+    // A file that starts as a clip but can't be read through is broken;
+    // anything else isn't a clip at all.
+    return { error: clipTypeOf(sent) ? 'broken' : 'wrong-type', clip: true };
+  }
+  if (clip.type && info.type !== clip.type)
+    return { error: 'wrong-type', clip: true };
+  if (info.seconds > CLIP_SECONDS_ALLOWED)
+    return { error: 'too-long', clip: true };
+  if (info.width > MAX_SIDE || info.height > MAX_SIDE)
+    return { error: 'too-large', clip: true };
+  const clean = cleanClip(sent, info.type);
+  if (!clean) return { error: 'broken', clip: true };
+  if ((await storageUsed(db, clip.siteId)) + clean.length > SITE_STORAGE_BYTES)
+    return { error: 'full', clip: true };
+
+  const id = crypto.randomUUID();
+  await bucket.put(fileKey(id), clean, {
+    httpMetadata: { contentType: info.type },
+  });
+  await db
+    .prepare(
+      `INSERT INTO files (id, site_id, type, bytes, width, height, uploaded_by)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`
+    )
+    .bind(
+      id,
+      clip.siteId,
+      info.type,
+      clean.length,
+      info.width,
+      info.height,
+      clip.by
+    )
+    .run();
+  return {
+    file: {
+      id,
+      siteId: clip.siteId,
+      type: info.type,
+      bytes: clean.length,
+      width: info.width,
+      height: info.height,
+    },
+  };
+}
+
 export interface StoredFont {
   id: string;
   siteId: string;
@@ -309,7 +433,7 @@ export async function storedFile(db: Pick<D1Database, 'prepare'>, id: string) {
   return db
     .prepare('SELECT id, type, bytes, width FROM files WHERE id = ?1')
     .bind(id)
-    .first<{ id: string; type: PictureType; bytes: number; width: number }>();
+    .first<{ id: string; type: FileType; bytes: number; width: number }>();
 }
 
 /**

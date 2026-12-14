@@ -23,6 +23,7 @@ type Field = import('@levuche/ui').SettingField;
  */
 const BLOCK_SAMPLES: Record<string, Record<string, unknown>> = {
   'message-card': { channel: 'email', to: 'hello@example.com' },
+  'github-profile': { profile: 'https://github.com/ada-example' },
   'youtube-video': { video: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
   'spotify-embed': {
     url: 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC',
@@ -140,14 +141,36 @@ function oneAtATime(fields: readonly Field[], type: string) {
   });
 }
 
+/**
+ * What the app read and kept on a section it reads (READ_BLOCKS, #12),
+ * for the sample link above: the page draws it from these.
+ */
+const READ_SAMPLES: Readonly<Record<string, Record<string, unknown>>> = {
+  'github-profile': {
+    data: {
+      login: 'ada-example',
+      name: 'Ada Example',
+      avatarUrl:
+        'https://app.example.com/files/0f8d6c1e-5b0a-4c55-9a3e-2b7f1d9c4e10',
+      bio: 'I make small tools.',
+      followers: 1200,
+      publicRepos: 3,
+      stars: 42,
+      url: 'https://github.com/ada-example',
+    },
+    updatedAt: '2026-12-14T10:00:00.000Z',
+  },
+};
+
 /** Each set of settings to draw a section with, named. */
 function cases(type: string) {
   const settings = blockPanel(type)?.settings ?? [];
+  const read = READ_SAMPLES[type] ?? {};
   return [
     { name: 'least settings', props: leastProps(settings, type) },
     { name: 'every setting', props: fullProps(settings, type) },
     ...oneAtATime(settings, type),
-  ];
+  ].map((one) => ({ ...one, props: { ...one.props, ...read } }));
 }
 
 /** A section drawn as a live page draws it, from what readyProps keeps. */
@@ -180,6 +203,8 @@ test('the no-script check finds presses without a link and controls that need a 
     '<a href="https://example.com/x" data-action="link_click">Go</a>',
     '<a href="mailto:hello@example.com" class="rounded-site-button">Mail</a>',
     '<a href="tel:+15551234567">Call</a>',
+    // ui keeps a control hidden until the page runs a script.
+    '<button type="button" hidden="" data-action="copy_code">Copy</button>',
     '<a href="/posts/1">Post</a>',
     '<a href="#faq">Questions</a>',
     '<a href="data:text/vcard;charset=utf-8,BEGIN" download="me.vcf">Save</a>',
@@ -244,11 +269,21 @@ test('the no-script check finds presses without a link and controls that need a 
     assert.deepEqual(noScriptProblems(html), [problem], html);
 });
 
+/*
+ * Sections ui leaves out of the page until a creator fills one setting in:
+ * with the least settings they draw nothing, which needs no script either.
+ */
+const EMPTY_DRAWS_NOTHING: ReadonlySet<string> = new Set(['media-kit']);
+
 test('every section the editor can add works on a live page, which runs no script', () => {
   for (const type of OFFERED_BLOCKS) {
     const known = KNOWN[type];
     for (const { name, props } of cases(type)) {
       const html = liveHtml(type, props);
+      if (html === '' && EMPTY_DRAWS_NOTHING.has(type)) {
+        assert.equal(name, 'least settings', type);
+        continue;
+      }
       assert.match(html, new RegExp(`data-block="${type}"`), type);
       const problems = noScriptProblems(html);
       if (known)

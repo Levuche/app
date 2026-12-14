@@ -468,10 +468,10 @@ test('the Add sidebar finds sections by group and by search', async ({
   const sections = sheet.locator('[data-section]');
 
   // Every section, under its group's heading, each with room for a picture:
-  // 28 to add and 30 locked in paid packs.
+  // 46 to add and 12 locked in paid packs.
   await expect(count).toHaveText('58 sections');
   await expect(sections).toHaveCount(58);
-  await expect(sheet.locator('[data-section-locked]')).toHaveCount(30);
+  await expect(sheet.locator('[data-section-locked]')).toHaveCount(12);
   await expect(sheet.getByRole('heading', { name: 'Trust' })).toBeVisible();
   await expect(
     sheet.locator('[data-section="faq-list"] [data-section-preview]')
@@ -486,9 +486,9 @@ test('the Add sidebar finds sections by group and by search', async ({
   );
   await expect(count).toHaveText('8 sections in Trust');
   await expect(sections).toHaveCount(8);
-  await expect(
-    sheet.locator('[data-section="timeline"][data-section-locked="growth"]')
-  ).toContainText('Growth pack');
+  // The pack sections kept free for now have no lock.
+  await expect(sheet.locator('[data-section="timeline"]')).toHaveCount(1);
+  await expect(sheet.locator('[data-section-locked]')).toHaveCount(0);
 
   // Search looks at names and what each one is for, inside the group.
   await sheet.getByLabel('Find a section').fill('fans');
@@ -512,20 +512,22 @@ test('the Add sidebar finds sections by group and by search', async ({
 
   // A locked section says which pack holds it and where to buy it (the
   // stand-in offers every pack, #196), and adds nothing yet.
-  await sheet.getByLabel('Find a section').fill('countdown');
-  await sheet.locator('[data-section="countdown"]').click();
-  const note = sheet.locator('[data-section-note="countdown"]');
-  await expect(note.getByRole('heading', { name: 'Countdown' })).toBeFocused();
+  await sheet.getByLabel('Find a section').fill('locked link');
+  await sheet.locator('[data-section="locked-link"]').click();
+  const note = sheet.locator('[data-section-note="locked-link"]');
+  await expect(
+    note.getByRole('heading', { name: 'Locked link' })
+  ).toBeFocused();
   await expect(note).toContainText('It’s in the Growth pack.');
-  await expect(note).toContainText('Growth pack: 12 sections');
+  await expect(note).toContainText('Growth pack: 3 sections');
   await expect(note).toContainText('Settings, under Section packs');
   await expect(note).toContainText(
     'Adding pack sections to a page is coming soon'
   );
   await expectNoA11yViolations(page);
   await note.getByRole('button', { name: 'Back to sections' }).click();
-  await expect(sheet.locator('[data-section="countdown"]')).toBeFocused();
-  await expect(sheet.getByLabel('Find a section')).toHaveValue('countdown');
+  await expect(sheet.locator('[data-section="locked-link"]')).toBeFocused();
+  await expect(sheet.getByLabel('Find a section')).toHaveValue('locked link');
 
   // A section that was only added from a link before, filled in from the list.
   await sheet.getByLabel('Find a section').fill('questions');
@@ -1072,6 +1074,73 @@ test('a picture is one row: a thumbnail, Upload, Replace, Remove and an address 
   await address.blur();
   await expect(address).toHaveValue('https://example.com/a.jpg');
   await saved(page);
+  await expectNoA11yViolations(page);
+});
+
+// A one-second WebM clip, 64 px square, with its length written (ffmpeg).
+const CLIP = Buffer.from(
+  'GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAJxEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHGTbuMU6uEElTDZ1OsggEMTbuMU6uEHFO7a1OsggJb7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmoCrXsYMPQkBNgIRMYXZmV0GETGF2ZkSJiECPQAAAAAAAFlSua8GuAQAAAAAAADjXgQFzxYgAAAAAAAAAAZyBACK1nIN1bmSIgQCGhVZfVlA5g4EBI+ODhAX14QDgibCBQLqBQJqBAhJUw2fUc3PRY8CLY8WIAAAAAAAAAAFnyJxFo4dFTkNPREVSRIePTGF2YyBsaWJ2cHgtdnA5Z8ihRaOIRFVSQVRJT05Eh5MwMDowMDowMS4wMDAwMDAwMDAAH0O2dUDw54EAo66BAACAgkmDQgAD8AP2ADgkHBhCAAAwYAAAE7//948AACP////zEDf////6e0AAo5OBAGQAhgBAkpwASUAAAyAAAFRwo5OBAMgAhgBAkpwASsAAAyAAAFRwo5OBASwAhgBAkpwAScAAAyAAAFRwo5OBAZAAhgBAkpwASKAAAyAAAFRwo5OBAfQAhgBAkpwAR4AAAyAAAFRwo5OBAlgAhgBAkpwARuAAAyAAAFRwo5OBArwAhgBAkpwARkAAAyAAAFRwo5OBAyAAhgBAkpwARcAAAyAAAFRwo5OBA4QAhgBAkpwARUAAAyAAAFRwHFO7a5G7j7OBALeK94EB8YIBZfCBAw==',
+  'base64'
+);
+
+test('a creator uploads a clip for a section’s video background (app#999)', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Clip behind');
+  await page.goto(`/sites/${id}/edit`);
+  const texts = page.locator('[data-editor-block="text-block"]');
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Add a section', exact: true })
+    .getByRole('button', {
+      name: 'Text Paragraphs and lists, with bold and links',
+    })
+    .click();
+  const text = texts.first();
+  await text.getByRole('textbox', { name: /^Text/ }).fill('Over a clip');
+  await saved(page);
+  await text.getByRole('tab', { name: 'Style' }).click();
+  await text.locator('[data-setting="background"] summary').click();
+  await text
+    .locator('[data-setting="background.type"]')
+    .getByRole('radio', { name: 'Video', exact: true })
+    .click();
+  const row = text.locator('[data-setting="background.video"]');
+
+  // Something that isn't a clip is turned away in plain words.
+  await row.getByLabel('Upload video').setInputFiles({
+    name: 'me.png',
+    mimeType: 'image/png',
+    buffer: PNG,
+  });
+  await expect(row.getByRole('status')).toContainText('MP4 or WebM');
+
+  // A clip uploads and fills the field.
+  await row.getByLabel('Upload video').setInputFiles({
+    name: 'waves.webm',
+    mimeType: 'video/webm',
+    buffer: CLIP,
+  });
+  await expect(row.getByRole('status')).toHaveText('Uploaded.');
+  const address = row.getByLabel('Video address');
+  await expect(address).toHaveValue(new RegExp(`^${APP}/files/[0-9a-f-]{36}$`));
+  await expect(row.getByLabel('Replace video')).toBeAttached();
+  await saved(page);
+
+  // Served as a clip, a range at a time, as Safari asks for it.
+  const clip = await address.inputValue();
+  const whole = await request.get(clip);
+  expect(whole.status()).toBe(200);
+  expect(whole.headers()['content-type']).toBe('video/webm');
+  expect(whole.headers()['accept-ranges']).toBe('bytes');
+  const part = await request.get(clip, { headers: { Range: 'bytes=0-1' } });
+  expect(part.status()).toBe(206);
+  expect(part.headers()['content-range']).toBe(`bytes 0-1/${CLIP.length}`);
+  expect((await part.body()).length).toBe(2);
   await expectNoA11yViolations(page);
 });
 

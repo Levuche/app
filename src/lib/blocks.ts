@@ -29,6 +29,7 @@ import {
   withItemLayout,
 } from '@levuche/ui';
 import { cleanLink } from './clean-link.ts';
+import { githubProfileShown } from './github-profile-data.ts';
 import {
   cssScope,
   fitsStyle,
@@ -92,6 +93,24 @@ export const EDITOR_BLOCKS = [
   'map-card',
   'qr-code',
   'local-time',
+  'countdown',
+  'logo-strip',
+  'text-strip',
+  'media-kit',
+  'stats-row',
+  'timeline',
+  'goal-tracker',
+  'progress-list',
+  'reel-grid',
+  'image-carousel',
+  'before-after',
+  'now-playing',
+  'tech-stack',
+  'discount-code',
+  'tile-gallery',
+  'video-tile',
+  'audio-player',
+  'github-profile',
 ] as const;
 
 /**
@@ -185,6 +204,25 @@ export const APP_OWNED_SETTINGS = ['sell', 'sellLabels'] as const;
 const sellsProducts = (type: string) =>
   Boolean(blockInfo(type)?.settings.some((field) => field.type === 'product'));
 
+/**
+ * The details a section shows that the app reads on the server and keeps
+ * on it (#1014): a GitHub profile's, read from GitHub (github-profile.ts).
+ * ui's live props, `data` and when it was read. Like a selling section's
+ * `sell`, only the app writes them: a save keeps them as stored.
+ */
+export const LIVE_SETTINGS = ['data', 'updatedAt'] as const;
+
+/** The sections whose details the app reads and keeps (LIVE_SETTINGS). */
+export const READ_BLOCKS: readonly string[] = ['github-profile'];
+
+/** The settings the app owns in a block of `type`, which a save keeps. */
+export const appOwnedSettings = (type: string): readonly string[] =>
+  sellsProducts(type)
+    ? APP_OWNED_SETTINGS
+    : READ_BLOCKS.includes(type)
+      ? LIVE_SETTINGS
+      : [];
+
 /** The field types the panel can show. */
 const EDITABLE_TYPES: ReadonlySet<SettingField['type']> = new Set([
   'text',
@@ -208,8 +246,8 @@ const EDITABLE_TYPES: ReadonlySet<SettingField['type']> = new Set([
  * hand or from opening hours in a time zone, on the section's picture or
  * card), a heading font of its own (C11) and the section's own custom
  * style (C19, checked and scoped by ui), and when it appears and how its
- * items appear (ui#317, #766). The rest of the look (backgrounds, own
- * colours and the font for words) comes later.
+ * items appear (ui#317, #766), and its own background (app#999). The rest
+ * of the look (own colours and the font for words) comes later.
  */
 const LOOK_NAMES = [
   'tone',
@@ -248,6 +286,10 @@ const LOOK_NAMES = [
   // few times, on one section per page (src/lib/attention.ts). Left unset,
   // nothing plays, as before.
   'attention',
+  // The section's own background (ui#393, app#999): a gradient, pattern,
+  // picture, layers or a short clip, uploaded on Style. Left unset, the
+  // section has none, as before.
+  'background',
 ];
 
 /**
@@ -267,17 +309,44 @@ const sectionHeadingFont = (field: SettingField): SettingField => ({
   panel: field.panel,
 });
 
+/**
+ * Where the app reads a section's details from itself, from a setting ui
+ * marks `forApp`: a GitHub profile's link (#1014). That setting is the
+ * creator's to fill in, so it goes in the panel and to agents, but never
+ * to the page, which draws what the app read (appReadSettings).
+ */
+const APP_READ_SOURCES: ReadonlySet<string> = new Set(['github-user']);
+
+const readByApp = (field: SettingField) =>
+  Boolean(field.forApp) &&
+  'source' in field &&
+  APP_READ_SOURCES.has(field.source ?? '');
+
+/** A section's settings the app reads from (readByApp), by name. */
+const appReadSettings = (type: string): string[] =>
+  (blockInfo(type)?.settings ?? [])
+    .filter(readByApp)
+    .map((field) => field.name);
+
 /** Keeps the fields the panel can show, inside groups and lists too. */
 function editable(fields: readonly SettingField[]): SettingField[] {
   return fields
-    .filter((field) => EDITABLE_TYPES.has(field.type) && !field.forApp)
-    .map((field) =>
-      field.type === 'list' && field.fields
+    .filter(
+      (field) =>
+        EDITABLE_TYPES.has(field.type) && (!field.forApp || readByApp(field))
+    )
+    .map((field) => {
+      if (readByApp(field)) {
+        const shown: SettingField = { ...field };
+        delete shown.forApp;
+        return shown;
+      }
+      return field.type === 'list' && field.fields
         ? { ...field, fields: editable(field.fields) }
         : field.type === 'group'
           ? { ...field, fields: editable(field.fields) }
-          : field
-    );
+          : field;
+    });
 }
 
 /**
@@ -413,6 +482,24 @@ const LABELS: Record<EditorBlockType, string> = {
   'contact-form': 'Contact form',
   'newsletter-band': 'Newsletter sign-up',
   'local-time': 'Local time',
+  countdown: 'Countdown',
+  'logo-strip': 'Logo strip',
+  'text-strip': 'Scrolling words',
+  'media-kit': 'Media kit',
+  'stats-row': 'Big numbers',
+  timeline: 'Timeline',
+  'goal-tracker': 'Goal',
+  'progress-list': 'Progress bars',
+  'reel-grid': 'Reel grid',
+  'image-carousel': 'Pictures to swipe',
+  'before-after': 'Before and after',
+  'now-playing': 'Now playing',
+  'tech-stack': 'Tech stack',
+  'discount-code': 'Discount code',
+  'tile-gallery': 'Tile gallery',
+  'video-tile': 'Video tile',
+  'audio-player': 'Audio player',
+  'github-profile': 'GitHub profile',
 };
 
 /**
@@ -508,7 +595,7 @@ export const MAX_PROPS_LENGTH = 20_000;
 
 /**
  * What's saved for a block: only the fields its panel has, and the ones
- * the app owns in a block that sells (APP_OWNED_SETTINGS), as plain JSON.
+ * the app owns (appOwnedSettings), as plain JSON.
  * Null when it isn't an object, a setting holds more than it takes
  * (lengthProblems, #261) or the whole is too long (saveProblem says
  * which). Values are checked again, one by one, when the page is drawn
@@ -524,7 +611,7 @@ export function savedProps(
   const props = withItemLayout(type, given);
   const names = new Set([
     ...[...panel.settings, ...panel.look].map((f) => f.name),
-    ...(sellsProducts(type) ? APP_OWNED_SETTINGS : []),
+    ...appOwnedSettings(type),
   ]);
   const kept = Object.fromEntries(
     Object.entries(props).filter(
@@ -538,20 +625,23 @@ export function savedProps(
 }
 
 /**
- * A creator's save of a block that can sell, with the settings the app owns
- * (APP_OWNED_SETTINGS) as `stored` has them, whatever the save sent: the
- * panel never types them, a save that drops them would take a product off
- * sale (rule 12), and one that sends its own would put a product on the
- * page without a pick (#188). Other blocks come back as they are.
+ * A creator's save of a block that can sell, or one whose details the app
+ * reads (READ_BLOCKS), with the settings the app owns (appOwnedSettings)
+ * as `stored` has them, whatever the save sent: the panel never types
+ * them, a save that drops them would take a product off sale (rule 12),
+ * and one that sends its own would put a product on the page without a
+ * pick (#188), or a GitHub profile GitHub never answered with. Other
+ * blocks come back as they are.
  */
 export function keepAppOwned(
   type: string,
   saved: Record<string, unknown>,
   stored: Record<string, unknown>
 ): Record<string, unknown> {
-  if (!sellsProducts(type)) return saved;
+  const owned = appOwnedSettings(type);
+  if (!owned.length) return saved;
   const kept = { ...saved };
-  for (const name of APP_OWNED_SETTINGS) {
+  for (const name of owned) {
     if (stored[name] === undefined) delete kept[name];
     else kept[name] = stored[name];
   }
@@ -937,7 +1027,33 @@ export function readyProps(type: string, props: unknown): ReadyBlock {
   );
   const shown = readFields(panel.settings, value);
   const look = readFields(panel.look, value);
-  return { props: { ...look.props, ...shown.props }, missing: shown.missing };
+  const live = liveProps(type, value, shown.missing);
+  const drawn = { ...shown.props };
+  for (const name of appReadSettings(type)) delete drawn[name];
+  return {
+    props: { ...look.props, ...drawn, ...live.props },
+    missing: [...shown.missing, ...live.missing],
+  };
+}
+
+/** What a section the app reads (READ_BLOCKS) misses until it's read. */
+export const NOT_READ_YET = 'The profile from GitHub';
+
+/**
+ * The details the app kept on a section it reads (READ_BLOCKS), as ui
+ * takes them, while they are what its link names now; otherwise missing,
+ * once the link itself is there, so the page leaves the section out until
+ * it's read again (#1014).
+ */
+function liveProps(
+  type: string,
+  value: Record<string, unknown>,
+  missing: readonly string[]
+): { props: Record<string, unknown>; missing: string[] } {
+  if (type !== 'github-profile') return { props: {}, missing: [] };
+  const shown = githubProfileShown(value);
+  if (shown) return { props: { ...shown }, missing: [] };
+  return { props: {}, missing: missing.length ? [] : [NOT_READ_YET] };
 }
 
 /**
@@ -1090,7 +1206,11 @@ export function blockProblems(type: string, props: unknown): string[] {
   }
   // A list with an unfinished item already says what to do.
   for (const label of readyProps(type, props).missing)
-    if (!started.has(label))
+    if (label === NOT_READ_YET)
+      problems.unshift(
+        'Choose Read the profile again, so the section shows it from GitHub.'
+      );
+    else if (!started.has(label))
       problems.unshift(`Fill in ${label.toLowerCase()}.`);
   for (const { field, value: address } of addresses(panel.settings, value)) {
     if (!fitsValue(field, address))

@@ -29,6 +29,7 @@ import { buildbaseSellerItems, draftCheck } from '@/lib/selling/seller-items';
 import { type Block, MAX_BLOCKS, siteStore } from '@/lib/db';
 import { readDesign, sameDesign } from '@/lib/design';
 import { sameJson } from '@/lib/same-json';
+import { MAX_CLIP_BYTES } from '@/lib/clips';
 import { startUpload } from '@/lib/files';
 import { isPageFrame } from '@/lib/page-layout';
 import {
@@ -256,6 +257,39 @@ export const startPictureUpload = siteAction(
       by: user.id,
     });
     if ('error' in started) return { error: UPLOAD_ERRORS[started.error] };
+    return { ok: { address: `/api/uploads/${started.token}` } };
+  }
+);
+
+const CLIP_UPLOAD_ERRORS = {
+  'wrong-type': 'This clip’s type can’t be used. Use an MP4 or WebM video.',
+  'too-big': `This clip is too big. Use one under ${megabytes(MAX_CLIP_BYTES)}.`,
+  full: `Your page’s ${megabytes(SITE_STORAGE_BYTES)} of pictures and clips is full. Take out ones you don’t use and publish, then try again.`,
+};
+
+/**
+ * An address to send one clip for a video background to (app#999), as
+ * startPictureUpload gives one for a picture. The server reads the clip
+ * again when it arrives, for its type, length and size (clips.ts).
+ */
+export const startClipUpload = siteAction(
+  'edit',
+  EDIT,
+  async (
+    { site },
+    workspaceId: string,
+    clip: { type: string; bytes: number }
+  ): Promise<EditResult<{ address: string }>> => {
+    const edit = await editing(site);
+    const user = await requireUser();
+    const started = await startUpload(await database(), {
+      siteId: edit.site.id,
+      type: clip?.type,
+      bytes: clip?.bytes,
+      by: user.id,
+      clip: true,
+    });
+    if ('error' in started) return { error: CLIP_UPLOAD_ERRORS[started.error] };
     return { ok: { address: `/api/uploads/${started.token}` } };
   }
 );

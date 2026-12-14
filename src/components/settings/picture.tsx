@@ -32,8 +32,8 @@ export type UploadPicture = (
 
 export const PictureUploads = createContext<UploadPicture | null>(null);
 
-/** A picture this app uploaded, kept under /files/. */
-const UPLOADED = /\/files\/[0-9a-f-]{36}$/;
+/** A picture or clip this app uploaded, kept under /files/. */
+export const UPLOADED = /\/files\/[0-9a-f-]{36}$/;
 
 /**
  * A picture (#179), in one row: a thumbnail of the picture set (or an empty
@@ -181,7 +181,7 @@ function Thumbnail({ src }: { src: string }) {
   );
 }
 
-type UploadState =
+export type UploadState =
   | { kind: 'idle' }
   | { kind: 'uploading' }
   | { kind: 'done' }
@@ -255,7 +255,7 @@ function UploadButton({
 }
 
 /** How an upload went, read out as it changes. */
-function UploadStatus({ state }: { state: UploadState }) {
+export function UploadStatus({ state }: { state: UploadState }) {
   return (
     <p
       role="status"

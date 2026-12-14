@@ -57,7 +57,7 @@ import {
 import { priceWords } from '@/lib/selling/price-terms';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import type { LiveItem } from '@/lib/selling/gates';
-import { PictureUploads } from '@/components/settings-fields';
+import { ClipUploads, PictureUploads } from '@/components/settings-fields';
 import { control } from '@/components/settings/parts';
 import { SwatchThemeProvider } from '@/components/settings/swatch-theme';
 import { Sheet } from '@/components/sheet';
@@ -102,6 +102,7 @@ import {
 } from '@/components/settings/style-preview';
 import { pathsUp, readAt, setAt } from '@/lib/edit-paths';
 import { firstSteps } from '@/lib/first-steps';
+import type { GitHubProfileRead } from '@/lib/github-profile-read';
 import type { LinkCardRead } from '@/lib/link-card';
 import { fillLinkCard, fillPlayer, refreshLinkCard } from '@/lib/link-details';
 import type { PageFrame } from '@/lib/page-layout';
@@ -179,8 +180,9 @@ import {
 } from '@/lib/style-presets';
 import { DesignPanel } from './design-panel';
 import { fontUploader } from './font-uploader';
+import { clipUploader } from './clip-uploader';
 import { pictureUploader } from './picture-uploader';
-import { ReadAgain, type Rereading } from './read-again';
+import { READ_PROFILE_AGAIN, ReadAgain, type Rereading } from './read-again';
 import { SetupStrip } from './setup-strip';
 import {
   HOVER_PREVIEW_MS,
@@ -258,6 +260,8 @@ type Pasted =
       needs?: { name: string; label: string };
       /** A link card reading its page (#5): while it does, and how it went. */
       reading?: 'busy' | 'filled' | 'failed';
+      /** Read from GitHub, not the page: a GitHub profile (#12). */
+      fromGitHub?: boolean;
     }
   | { kind: 'removed'; label: string }
   /** A short Share link being opened for its full link (#249), or not. */
@@ -416,6 +420,7 @@ export function PageEditor({
       send('picture_uploaded', { size: sizeBucket(bytes) })
     )
   );
+  const [uploadClip] = useState(() => clipUploader(workspaceId, uploadPicture));
   const [uploadFont] = useState(() => fontUploader(workspaceId));
   const [blocks, setBlocks] = useState(initialBlocks);
   const router = useRouter();
@@ -1064,16 +1069,89 @@ export function PageEditor({
         ? 'card'
         : isPlayerBlock(choice.type)
           ? 'player'
-          : null;
+          : choice.type === 'github-profile'
+            ? 'github'
+            : null;
     setPasted({
       kind: 'added',
       id: block.id,
       label: blockPanel(choice.type)?.label ?? choice.label,
       needs: needs && { name: needs.name, label: needs.label },
       ...(reads ? { reading: 'busy' as const } : {}),
+      ...(reads === 'github' ? { fromGitHub: true } : {}),
     });
     if (reads === 'card') await fillFromPage(block, choice.props);
     if (reads === 'player') await fillPlayerFromLink(block, choice.props);
+    if (reads === 'github') await readGitHub(block, true);
+  };
+
+  /**
+   * Reads the GitHub profile a GitHub profile section links to (#12): the
+   * server reads it from GitHub and keeps it on the section, as one of its
+   * saves, so it goes after the section's waiting change (a link just
+   * typed) and names the saved time that change gave back. A pasted link
+   * says how it went in the pasted note, "Read the profile again" under
+   * its own button.
+   */
+  const readGitHub = async (block: Block, pasted = false) => {
+    if (!pasted) setRereading({ id: block.id, state: 'busy' });
+    await settle(block);
+    const next = (saving.current.get(block.id) ?? Promise.resolve()).then(
+      async () => {
+        let read: GitHubProfileRead | null = null;
+        try {
+          const answer = await fetch(
+            `/api/sites/${workspaceId}/github-profile`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                blockId: block.id,
+                savedAt: savedAt.current.get(block.id) ?? '',
+              }),
+            }
+          );
+          read = answer.ok
+            ? ((await answer.json()) as GitHubProfileRead)
+            : null;
+        } catch {
+          read = null;
+        }
+        const ok = read && 'ok' in read ? read.ok : null;
+        if (ok) {
+          savedAt.current.set(block.id, ok.savedAt);
+          setBlocks((all) =>
+            all.map((b) =>
+              b.id === block.id
+                ? {
+                    ...b,
+                    props: {
+                      ...b.props,
+                      data: ok.data,
+                      updatedAt: ok.updatedAt,
+                    },
+                  }
+                : b
+            )
+          );
+        }
+        if (pasted)
+          setPasted((note) =>
+            note?.kind === 'added' && note.id === block.id
+              ? { ...note, reading: ok ? 'filled' : 'failed' }
+              : note
+          );
+        else
+          setRereading({
+            id: block.id,
+            state: ok ? 'updated' : 'failed',
+            message: read && 'error' in read ? read.error : undefined,
+          });
+        return ok?.savedAt ?? null;
+      }
+    );
+    saving.current.set(block.id, next);
+    await next;
   };
 
   /**
@@ -2074,6 +2152,16 @@ export function PageEditor({
                                 onRead={() => void readAgain(block)}
                               />
                             ) : null}
+                            {block.type === 'github-profile' && !readOnly ? (
+                              <ReadAgain
+                                href={String(block.props.profile ?? '')}
+                                state={
+                                  rereading?.id === block.id ? rereading : null
+                                }
+                                onRead={() => void readGitHub(block)}
+                                words={READ_PROFILE_AGAIN}
+                              />
+                            ) : null}
                             {isSellingBlock(block.type) ? (
                               <ProductPicker
                                 workspaceId={workspaceId}
@@ -2094,89 +2182,91 @@ export function PageEditor({
                               />
                             ) : null}
                             <PictureUploads.Provider value={uploadPicture}>
-                              <SwatchThemeProvider value={theme}>
-                                <StylePreview.Provider
-                                  value={previewStyle(block.id)}
-                                >
-                                  <SectionSettings
-                                    id={`section-${block.id}`}
-                                    settings={info.settings}
-                                    look={info.look}
-                                    values={block.props}
-                                    disabled={readOnly}
-                                    panel={panels[block.id]}
-                                    onPanel={(panel) =>
-                                      setPanels((was) => ({
-                                        ...was,
-                                        [block.id]: panel,
-                                      }))
-                                    }
-                                    onChange={(props) => change(block, props)}
-                                    fieldProblem={(path, value) =>
-                                      sectionFieldProblem(
-                                        block.type,
-                                        block.props,
-                                        path,
-                                        value
-                                      )
-                                    }
-                                    settingNote={(() => {
-                                      // One look at the section's style
-                                      // groups, for every line under them.
-                                      const warnings = styleWarnings(
-                                        block.props,
-                                        design
-                                      );
-                                      return (path: string) =>
-                                        sectionSettingNote(path, {
-                                          frame,
-                                          warnings,
-                                          sectionDefaults:
-                                            design.sectionDefaults,
-                                          values: block.props,
-                                          attentionMoved:
-                                            attentionMoved?.id === block.id
-                                              ? attentionMoved.text
-                                              : undefined,
-                                        });
-                                    })()}
-                                    styleTop={
-                                      takesPresets(block.type) ? (
-                                        <StylePresetBar
-                                          presets={presets.filter(
-                                            (preset) =>
-                                              preset.type === block.type
-                                          )}
-                                          following={presetOf(block.id)}
-                                          overridden={(() => {
-                                            const following = presetOf(
-                                              block.id
-                                            );
-                                            if (!following) return [];
-                                            const fields = [
-                                              ...info.settings,
-                                              ...info.look,
-                                            ];
-                                            return overrides(
-                                              block.type,
-                                              block.props,
-                                              following.props
-                                            ).map((name) => ({
-                                              name,
-                                              label:
-                                                fields.find(
-                                                  (f) => f.name === name
-                                                )?.label ?? name,
-                                            }));
-                                          })()}
-                                          readOnly={readOnly}
-                                          {...presetActions(block)}
-                                        />
-                                      ) : null
-                                    }
-                                  />
-                                </StylePreview.Provider>
-                              </SwatchThemeProvider>
+                              <ClipUploads.Provider value={uploadClip}>
+                                <SwatchThemeProvider value={theme}>
+                                  <StylePreview.Provider
+                                    value={previewStyle(block.id)}
+                                  >
+                                    <SectionSettings
+                                      id={`section-${block.id}`}
+                                      settings={info.settings}
+                                      look={info.look}
+                                      values={block.props}
+                                      disabled={readOnly}
+                                      panel={panels[block.id]}
+                                      onPanel={(panel) =>
+                                        setPanels((was) => ({
+                                          ...was,
+                                          [block.id]: panel,
+                                        }))
+                                      }
+                                      onChange={(props) => change(block, props)}
+                                      fieldProblem={(path, value) =>
+                                        sectionFieldProblem(
+                                          block.type,
+                                          block.props,
+                                          path,
+                                          value
+                                        )
+                                      }
+                                      settingNote={(() => {
+                                        // One look at the section's style
+                                        // groups, for every line under them.
+                                        const warnings = styleWarnings(
+                                          block.props,
+                                          design
+                                        );
+                                        return (path: string) =>
+                                          sectionSettingNote(path, {
+                                            frame,
+                                            warnings,
+                                            sectionDefaults:
+                                              design.sectionDefaults,
+                                            values: block.props,
+                                            attentionMoved:
+                                              attentionMoved?.id === block.id
+                                                ? attentionMoved.text
+                                                : undefined,
+                                          });
+                                      })()}
+                                      styleTop={
+                                        takesPresets(block.type) ? (
+                                          <StylePresetBar
+                                            presets={presets.filter(
+                                              (preset) =>
+                                                preset.type === block.type
+                                            )}
+                                            following={presetOf(block.id)}
+                                            overridden={(() => {
+                                              const following = presetOf(
+                                                block.id
+                                              );
+                                              if (!following) return [];
+                                              const fields = [
+                                                ...info.settings,
+                                                ...info.look,
+                                              ];
+                                              return overrides(
+                                                block.type,
+                                                block.props,
+                                                following.props
+                                              ).map((name) => ({
+                                                name,
+                                                label:
+                                                  fields.find(
+                                                    (f) => f.name === name
+                                                  )?.label ?? name,
+                                              }));
+                                            })()}
+                                            readOnly={readOnly}
+                                            {...presetActions(block)}
+                                          />
+                                        ) : null
+                                      }
+                                    />
+                                  </StylePreview.Provider>
+                                </SwatchThemeProvider>
+                              </ClipUploads.Provider>
                             </PictureUploads.Provider>
                             <SectionHelp type={block.type} name={name} />
                             {readOnly ? null : (
@@ -2796,11 +2886,13 @@ export function PageEditor({
               ? null
               : pastedNote?.kind === 'added'
                 ? pastedNote.reading === 'busy'
-                  ? `Added ${pastedNote.label}. Reading the page…`
+                  ? `Added ${pastedNote.label}. Reading ${pastedNote.fromGitHub ? 'it from GitHub' : 'the page'}…`
                   : pastedNote.reading === 'filled'
-                    ? `Added ${pastedNote.label}, filled in from the page.`
+                    ? `Added ${pastedNote.label}, filled in from ${pastedNote.fromGitHub ? 'GitHub' : 'the page'}.`
                     : pastedNote.reading === 'failed'
-                      ? `Added ${pastedNote.label}. The page couldn’t be read, so check its title.`
+                      ? pastedNote.fromGitHub
+                        ? `Added ${pastedNote.label}. GitHub didn’t answer, so choose Read the profile again in it.`
+                        : `Added ${pastedNote.label}. The page couldn’t be read, so check its title.`
                       : `Added ${pastedNote.label}.`
                 : pastedNote?.kind === 'removed' ||
                     pastedNote?.kind === 'deleted'

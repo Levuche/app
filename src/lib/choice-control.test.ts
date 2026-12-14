@@ -72,6 +72,8 @@ test('the shared look is drawn as buttons, pictures and swatches', () => {
     tap: 'select',
     // Catch the eye is a group: its effect and how many times it plays (#785).
     attention: 'group',
+    // The section's own background, a clip among them (app#999).
+    background: 'group',
   });
 });
 
