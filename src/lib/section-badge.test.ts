@@ -44,6 +44,7 @@ test('every section offers a badge on Style, with all its parts', () => {
       [
         'text',
         'color',
+        'darkColor',
         'style',
         'place',
         'corner',
