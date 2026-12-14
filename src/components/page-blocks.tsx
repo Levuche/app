@@ -62,6 +62,7 @@ import { namedSocialLinks, withIcons } from '@/lib/link-icons';
 import { linkRowHref } from '@/lib/link-rows';
 import {
   overlaySheets,
+  playsInOverlay,
   readyBlocks,
   type ReadyBlock,
 } from '@/lib/page-overlays';
@@ -351,13 +352,15 @@ function sectionStyle(block: ReadyBlock): { customCss?: string } {
  * is on the page, under a line naming the pop-up, so the creator can find
  * and change it.
  */
-const inOverlayNote = (name: string, children: ReactNode) => (
+const inOverlayNote = (name: string, children: ReactNode, plays = false) => (
   <>
     <p
       data-in-overlay={name}
       className="text-site-text-2 m-0 text-sm font-semibold"
     >
       Shows only in the pop-up a link to #{name} opens
+      {/* A player in a pop-up plays right there on a live page (app#996). */}
+      {plays ? ', and plays there on your live page' : ''}
     </p>
     {children}
   </>
@@ -437,7 +440,13 @@ export function pageBlocks(
         // tile, a small social card): ui's blockGridSize.
         size: blockGridSize(block.type, block.props),
         ...sectionStyle(block),
-        children: block.overlay ? inOverlayNote(block.overlay, drawn) : drawn,
+        children: block.overlay
+          ? inOverlayNote(
+              block.overlay,
+              drawn,
+              playsInOverlay(block.type, block.props)
+            )
+          : drawn,
       },
     ];
   });
