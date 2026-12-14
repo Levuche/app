@@ -167,3 +167,40 @@ test('the editor keeps a selling section’s picked price, which isn’t a field
   assert.equal(other.props.productPriceShown, undefined);
   assert.deepEqual(readyBlocks([featured], false), []);
 });
+
+test('a player in a pop-up plays there on a live page, and the editor says so (app#996)', async () => {
+  const { playsInOverlay } = await import('./page-overlays.ts');
+  const plays: [string, Record<string, unknown>][] = [
+    ['youtube-video', { video: 'https://youtu.be/dQw4w9WgXcQ' }],
+    [
+      'spotify-embed',
+      { url: 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC' },
+    ],
+    ['link-embed', { url: 'https://vimeo.com/76979871' }],
+    [
+      'link-embed',
+      { url: 'https://www.loom.com/share/0123456789abcdef0123456789abcdef' },
+    ],
+  ];
+  for (const [type, props] of plays)
+    assert.equal(
+      playsInOverlay(type, props),
+      true,
+      `${type} ${JSON.stringify(props)}`
+    );
+  const doesnt: [string, Record<string, unknown>][] = [
+    [
+      'link-card',
+      { href: 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC' },
+    ],
+    ['youtube-video', { video: '' }],
+    ['youtube-video', {}],
+    ['link-embed', { url: 'https://example.com/video' }],
+  ];
+  for (const [type, props] of doesnt)
+    assert.equal(
+      playsInOverlay(type, props),
+      false,
+      `${type} ${JSON.stringify(props)}`
+    );
+});
