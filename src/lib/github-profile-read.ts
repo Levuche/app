@@ -23,7 +23,7 @@ export type GitHubProfileRead =
 const GONE = 'This section is gone. Reload to see the latest.';
 
 /**
- * Reads the GitHub profile a GitHub profile section links to (#12) and
+ * Reads the GitHub profile a GitHub profile section links to (#1014) and
  * keeps it on the section, for the editor's "Read the profile again" and
  * a pasted GitHub link. Only the app writes a section's details
  * (blocks.ts appOwnedSettings), so this is the one way they change: as

@@ -1,5 +1,5 @@
 /*
- * What a GitHub profile section shows (#12): the profile's name, picture,
+ * What a GitHub profile section shows (#1014): the profile's name, picture,
  * bio, followers, public repositories and the stars on them, read from
  * GitHub's public API on the server and kept on the section. A live page
  * draws what was kept; nothing loads from GitHub in a visitor's browser,

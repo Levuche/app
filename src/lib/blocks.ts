@@ -206,7 +206,7 @@ const sellsProducts = (type: string) =>
 
 /**
  * The details a section shows that the app reads on the server and keeps
- * on it (#12): a GitHub profile's, read from GitHub (github-profile.ts).
+ * on it (#1014): a GitHub profile's, read from GitHub (github-profile.ts).
  * ui's live props, `data` and when it was read. Like a selling section's
  * `sell`, only the app writes them: a save keeps them as stored.
  */
@@ -307,7 +307,7 @@ const sectionHeadingFont = (field: SettingField): SettingField => ({
 
 /**
  * Where the app reads a section's details from itself, from a setting ui
- * marks `forApp`: a GitHub profile's link (#12). That setting is the
+ * marks `forApp`: a GitHub profile's link (#1014). That setting is the
  * creator's to fill in, so it goes in the panel and to agents, but never
  * to the page, which draws what the app read (appReadSettings).
  */
@@ -333,8 +333,9 @@ function editable(fields: readonly SettingField[]): SettingField[] {
     )
     .map((field) => {
       if (readByApp(field)) {
-        const { forApp: _app, ...shown } = field;
-        return shown as SettingField;
+        const shown: SettingField = { ...field };
+        delete shown.forApp;
+        return shown;
       }
       return field.type === 'list' && field.fields
         ? { ...field, fields: editable(field.fields) }
@@ -1038,7 +1039,7 @@ export const NOT_READ_YET = 'The profile from GitHub';
  * The details the app kept on a section it reads (READ_BLOCKS), as ui
  * takes them, while they are what its link names now; otherwise missing,
  * once the link itself is there, so the page leaves the section out until
- * it's read again (#12).
+ * it's read again (#1014).
  */
 function liveProps(
   type: string,

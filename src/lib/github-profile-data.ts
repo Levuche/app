@@ -1,5 +1,5 @@
 /*
- * A GitHub profile section's kept details (#12), as plain checks that run
+ * A GitHub profile section's kept details (#1014), as plain checks that run
  * anywhere: the editor, the server and the sites Worker. Reading them from
  * GitHub is github-profile.ts, on the server.
  */

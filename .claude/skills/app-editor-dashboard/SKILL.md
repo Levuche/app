@@ -1270,7 +1270,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     Media kit with nothing set draws nothing, so the no-script test lets
     it draw nothing for its least settings (`EMPTY_DRAWS_NOTHING`).
     GitHub profile is the first live-data section the app reads itself
-    (#12, `READ_BLOCKS` in src/lib/blocks.ts): its `profile` link is ui's
+    (#1014, `READ_BLOCKS` in src/lib/blocks.ts): its `profile` link is ui's
     `forApp` setting, which `editable` keeps in the panel (and agents'
     schema) for a source in `APP_READ_SOURCES` but `readyProps` never
     passes to the page (ui would put it on the HTML). The server reads

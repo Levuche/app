@@ -1,4 +1,4 @@
-// A GitHub profile section (#12): its profile read from GitHub's public API
+// A GitHub profile section (#1014): its profile read from GitHub's public API
 // and kept on the section, what a save keeps, and what the page draws.
 // Run with `npm test`; fetch is a stand-in, so nothing reaches GitHub. The
 // profile is made up.
