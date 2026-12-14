@@ -1254,7 +1254,19 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     ("See section packs") to buy. Adding locked sections to the draft and
     Publish's `pack-missing` line come with #197; until then nothing locked
     can reach a page. The Media pack's players stay unlocked, added from a
-    pasted link as before.
+    pasted link as before. Every pack section that needs no data fetched
+    from another service and draws without a script is offered free in
+    `EDITOR_BLOCKS` until the owner sets pack prices (owner, 14 Dec 2026:
+    "Keep it free now"); `KEPT_FREE` (src/lib/section-menu.ts) is
+    `LINK_BLOCKS` plus `EDITOR_BLOCKS`, so packs and Publish leave them
+    out, and #197's `pack_grants` keeps them on pages when packs come.
+    Left locked: the 12 that need fetched data (live data, ui `LiveProps`,
+    which the app doesn't fetch yet), Top picks (ui's `selling` group, so
+    Publish would run the selling checks on it) and the four that still
+    need a script in ui (Discount code, Tile gallery, Video tile, Audio
+    player). Gates fixtures use `repo-card` as the still-paid section.
+    Media kit with nothing set draws nothing, so the no-script test lets
+    it draw nothing for its least settings (`EMPTY_DRAWS_NOTHING`).
   - Publish (`#publish-page`, "Publish your page" / "Update your page"),
     first that applies: paused; fixes from `blockProblems` on the blocks as
     they are now, each with "Fix x" that opens the section; not bought →

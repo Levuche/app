@@ -468,10 +468,10 @@ test('the Add sidebar finds sections by group and by search', async ({
   const sections = sheet.locator('[data-section]');
 
   // Every section, under its group's heading, each with room for a picture:
-  // 28 to add and 30 locked in paid packs.
+  // 41 to add and 17 locked in paid packs.
   await expect(count).toHaveText('58 sections');
   await expect(sections).toHaveCount(58);
-  await expect(sheet.locator('[data-section-locked]')).toHaveCount(30);
+  await expect(sheet.locator('[data-section-locked]')).toHaveCount(17);
   await expect(sheet.getByRole('heading', { name: 'Trust' })).toBeVisible();
   await expect(
     sheet.locator('[data-section="faq-list"] [data-section-preview]')
@@ -486,9 +486,9 @@ test('the Add sidebar finds sections by group and by search', async ({
   );
   await expect(count).toHaveText('8 sections in Trust');
   await expect(sections).toHaveCount(8);
-  await expect(
-    sheet.locator('[data-section="timeline"][data-section-locked="growth"]')
-  ).toContainText('Growth pack');
+  // The pack sections kept free for now have no lock.
+  await expect(sheet.locator('[data-section="timeline"]')).toHaveCount(1);
+  await expect(sheet.locator('[data-section-locked]')).toHaveCount(0);
 
   // Search looks at names and what each one is for, inside the group.
   await sheet.getByLabel('Find a section').fill('fans');
@@ -512,20 +512,22 @@ test('the Add sidebar finds sections by group and by search', async ({
 
   // A locked section says which pack holds it and where to buy it (the
   // stand-in offers every pack, #196), and adds nothing yet.
-  await sheet.getByLabel('Find a section').fill('countdown');
-  await sheet.locator('[data-section="countdown"]').click();
-  const note = sheet.locator('[data-section-note="countdown"]');
-  await expect(note.getByRole('heading', { name: 'Countdown' })).toBeFocused();
+  await sheet.getByLabel('Find a section').fill('locked link');
+  await sheet.locator('[data-section="locked-link"]').click();
+  const note = sheet.locator('[data-section-note="locked-link"]');
+  await expect(
+    note.getByRole('heading', { name: 'Locked link' })
+  ).toBeFocused();
   await expect(note).toContainText('It’s in the Growth pack.');
-  await expect(note).toContainText('Growth pack: 12 sections');
+  await expect(note).toContainText('Growth pack: 4 sections');
   await expect(note).toContainText('Settings, under Section packs');
   await expect(note).toContainText(
     'Adding pack sections to a page is coming soon'
   );
   await expectNoA11yViolations(page);
   await note.getByRole('button', { name: 'Back to sections' }).click();
-  await expect(sheet.locator('[data-section="countdown"]')).toBeFocused();
-  await expect(sheet.getByLabel('Find a section')).toHaveValue('countdown');
+  await expect(sheet.locator('[data-section="locked-link"]')).toBeFocused();
+  await expect(sheet.getByLabel('Find a section')).toHaveValue('locked link');
 
   // A section that was only added from a link before, filled in from the list.
   await sheet.getByLabel('Find a section').fill('questions');

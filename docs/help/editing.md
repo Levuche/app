@@ -319,9 +319,11 @@ enough for the Computer one. The board says so when that is the case.
   side with every section, in groups such as **Links**, **Offers** and
   **Trust**, each with a line on what it's for. Choose a group, or type in
   **Find a section** (try "questions" or "picture"), then pick one. It goes
-  at the end of your page and opens. Sections with a lock will be in a paid
-  pack, such as the **Media pack**. Picking one shows what's in its pack.
-  Packs, and adding their sections to your page, are coming soon. You can also paste a link there, or
+  at the end of your page and opens. Some sections from the packs are free
+  to add for now, such as **Countdown**, **Media kit**, **Timeline**,
+  **Pictures to swipe** and **Tech stack**. Sections with a lock will be in
+  a paid pack, such as the **Media pack**. Picking one shows what's in its
+  pack. Packs, and adding their sections to your page, are coming soon. You can also paste a link there, or
   anywhere on the editor, to add the video, song or page it points to,
   with or without `https://` in front. A YouTube link that starts part way
   in (one copied with **Start at**) starts there on your page too; change
