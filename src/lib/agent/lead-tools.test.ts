@@ -1,7 +1,7 @@
 // The lead dashboard's agent tools against a local D1 with the real
 // migrations: only the Levuche team gets anything (G1), duplicates are
-// refused with the existing lead (A9), and an agent can never set the
-// statuses only a person sets (B5). Run with `npm test`. Made-up data only.
+// refused with the existing lead (A9), an agent marks a lead messaged once it
+// has sent the message, and can never set the statuses only a person sets (B5). Run with `npm test`. Made-up data only.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -170,7 +170,7 @@ test('A9, A10: an agent researches a batch without saving anyone twice', async (
   );
 });
 
-test('B1, B5: an agent moves the work along but never marks a message', async () => {
+test('B1, B5: an agent moves the work along and marks its own message sent', async () => {
   const [{ id }] = (await run(findLeadTool, { queries: ['tool creator'] }))
     .leads as { id: string }[];
   for (const status of [
@@ -183,7 +183,7 @@ test('B1, B5: an agent moves the work along but never marks a message', async ()
       (await run(setLeadStatusTool, { lead_id: id, status })).status,
       status
     );
-  for (const status of ['messaged', 'replied', 'declined', 'do_not_contact'])
+  for (const status of ['replied', 'declined', 'do_not_contact'])
     await refused(
       run(setLeadStatusTool, { lead_id: id, status, reason: 'any reason' }),
       'not_allowed',
@@ -199,6 +199,27 @@ test('B1, B5: an agent moves the work along but never marks a message', async ()
     (ready.leads as { lead_id: string }[]).map((l) => l.lead_id),
     [id]
   );
+  // Once it has sent the creator's message, an agent marks the lead
+  // messaged, which stamps when they were last contacted.
+  const messaged = await run(setLeadStatusTool, {
+    lead_id: id,
+    status: 'messaged',
+  });
+  assert.equal(messaged.status, 'messaged');
+  assert.ok(!(messaged.next_allowed as string[]).includes('replied'));
+  const detail = await getLead(db, id);
+  assert.equal(detail?.lead.status, 'messaged');
+  assert.ok(detail?.lead.lastContactedAt);
+  const move = detail!.events.find(
+    (e) => e.type === 'status' && e.toValue === 'messaged'
+  )!;
+  assert.equal(move.via, 'agent');
+  for (const status of ['replied', 'declined'])
+    await refused(
+      run(setLeadStatusTool, { lead_id: id, status }),
+      'not_allowed',
+      /Only a team member/
+    );
 });
 
 test('details and accounts change, and wrong input is refused', async () => {

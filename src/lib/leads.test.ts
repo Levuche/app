@@ -189,17 +189,15 @@ test('B3: rejected, on hold and do not contact need a reason', () => {
 });
 
 test('B5: an agent is refused the statuses only a person sets', () => {
-  for (const to of [
-    'messaged',
-    'replied',
-    'declined',
-    'do_not_contact',
-  ] as const)
+  for (const to of ['replied', 'declined', 'do_not_contact'] as const)
     assert.match(
-      moveProblem('showcase_ready', to, agent, 'reason here')!,
+      moveProblem('messaged', to, agent, 'reason here')!,
       /Only a team member/
     );
-  assert.ok(!allowedMoves('showcase_ready', agent).includes('messaged'));
+  // An agent marks a lead messaged once it has sent the message itself.
+  assert.ok(allowedMoves('showcase_ready', agent).includes('messaged'));
+  assert.equal(moveProblem('showcase_ready', 'messaged', agent), null);
+  assert.ok(!allowedMoves('messaged', agent).includes('replied'));
   assert.ok(!allowedMoves('researched', agent).includes('do_not_contact'));
   // B6: a person can.
   assert.equal(moveProblem('showcase_ready', 'messaged', team), null);

@@ -61,9 +61,11 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   `list_leads`, `start_research_batch`) are team only the same way, in
   `GROUP_OF` as `team_only`, on `sites:read` and `sites:edit` until a
   leads scope is set up in Buildbase. Every write is logged as `via:
-'agent'` with the client id; an agent is refused the statuses only a
-  person sets (`PERSON_ONLY` in `leads.ts`: messaged, replied, declined,
-  do_not_contact), so it can never mark a creator as messaged.
+'agent'` with the client id. An agent may set `messaged` (from
+  `showcase_ready`; `setStatus` stamps `last_contacted_at`) once it has
+  sent the creator's direct message itself (owner, 14 Dec 2026); it is
+  refused the statuses only a person sets (`PERSON_ONLY` in `leads.ts`:
+  replied, declined, do_not_contact).
   Phase 2 adds `link_lead_site`, `get_lead_page` and
   `record_showcase_test` (team only, in `leadTools`), and `lead_id` on
   `make_showcase` and `share_showcase_link`. `create_site` has no

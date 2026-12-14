@@ -85,11 +85,12 @@ export function isLeadStatus(value: unknown): value is LeadStatus {
 }
 
 /**
- * Only a person sets these, because only a person sends messages (plan,
- * section 3): an AI agent is refused them.
+ * Only a person sets these: an AI agent is refused them. Since 14 Dec 2026
+ * an agent may set messaged (and so last_contacted_at), once it has sent
+ * the creator's direct message itself; replied, declined and do not contact
+ * stay a person's call.
  */
 export const PERSON_ONLY: readonly LeadStatus[] = [
-  'messaged',
   'replied',
   'declined',
   'do_not_contact',
@@ -184,7 +185,7 @@ export function moveProblem(
   if (SYSTEM_ONLY.includes(to))
     return `${STATUS_NAMES[to]} comes from the showcase itself and can't be set by hand.`;
   if (actor.via === 'agent' && PERSON_ONLY.includes(to))
-    return `Only a team member can set ${STATUS_NAMES[to]}, because only a person sends messages.`;
+    return `Only a team member can set ${STATUS_NAMES[to]}, by hand.`;
   if (from === 'do_not_contact' && !actor.admin)
     return 'Only an admin can take a lead off Do not contact.';
   if (from === to) return `This lead is already ${STATUS_NAMES[to]}.`;
