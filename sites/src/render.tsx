@@ -576,6 +576,7 @@ export const render: Renderer = {
               report={reportUrl(app, site.handle, page.path)}
               handle={site.handle}
               website={website}
+              tagLinks={snapshot.settings?.tagLinks}
             />
           }
         />
@@ -625,6 +626,7 @@ export const render: Renderer = {
               report={reportUrl(app, site.handle, policy.slug)}
               handle={site.handle}
               website={website}
+              tagLinks={snapshot.settings?.tagLinks}
             />
           }
         />
@@ -684,6 +686,7 @@ export const render: Renderer = {
               )}
               handle={site.handle}
               website={website}
+              tagLinks={snapshot.settings?.tagLinks}
             />
           }
         />
@@ -739,6 +742,7 @@ export const render: Renderer = {
                 report={reportUrl(app, site.handle, 'order')}
                 handle={site.handle}
                 website={website}
+                tagLinks={snapshot.settings?.tagLinks}
               />
             ) : undefined
           }

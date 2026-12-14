@@ -2,12 +2,25 @@ import { CreatorFooter, isSafeHref } from '@levuche/ui';
 import { footerProps, readFooter } from '@/lib/footer';
 import { customLinks, legalLinks, levucheLegal } from '@/lib/legal';
 import { footerPolicyLinks, type ShownPolicy } from '@/lib/policy-pins';
-import { levucheLink, type LevucheLinkSlot } from '@/lib/sharing';
+import {
+  levucheLink,
+  tagFooterLinks,
+  type LevucheLinkSlot,
+} from '@/lib/sharing';
 import { site } from '@/lib/site';
 
 // Small print, at least 24 px tall so each link is easy to tap (WCAG 2.5.8).
 const small =
   'text-site-text-2 hover:text-site-text inline-flex min-h-6 items-center underline underline-offset-2';
+
+/** The host of the site's address, as the tag skips links to it. */
+const hostOf = (base: string): string[] => {
+  try {
+    return [new URL(base).hostname.toLowerCase()];
+  } catch {
+    return [];
+  }
+};
 
 /** Levuche's policy links by their page: /terms, /privacy, /cookies. */
 const legalSlot = (href: string): LevucheLinkSlot => {
@@ -33,6 +46,7 @@ export function SiteFooter({
   report,
   handle,
   website = site.websiteUrl,
+  tagLinks = false,
 }: {
   /** The site's saved policy links (SiteSnapshot.legal). */
   legal: unknown;
@@ -52,17 +66,30 @@ export function SiteFooter({
    * use the app's own (site.websiteUrl).
    */
   website?: string;
+  /**
+   * The site's link tagging (#7, `settings.tagLinks`), on a published page:
+   * the creator's own footer links to other sites then carry the same tag
+   * as the page's sections, as `utm_content=footer` (tagFooterLinks).
+   */
+  tagLinks?: boolean;
 }) {
   const own = (href: string, slot: LevucheLinkSlot) =>
     handle ? levucheLink(href, slot, handle) : href;
+  const ownHosts = hostOf(base);
+  const tag = <T extends { href: string }>(links: T[]) =>
+    tagLinks ? tagFooterLinks(links, ownHosts, handle) : links;
+  const footer = footerProps(readFooter(legal), base);
   return (
     <CreatorFooter
-      {...footerProps(readFooter(legal), base)}
-      links={footerPolicyLinks(
-        policies,
-        legalLinks(legal, isSafeHref),
-        base,
-        customLinks(legal, isSafeHref)
+      {...footer}
+      {...(footer.menu ? { menu: tag(footer.menu) } : {})}
+      links={tag(
+        footerPolicyLinks(
+          policies,
+          legalLinks(legal, isSafeHref),
+          base,
+          customLinks(legal, isSafeHref)
+        )
       )}
       credit={
         <span className="flex flex-wrap items-center gap-x-3">

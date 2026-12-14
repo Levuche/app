@@ -15,7 +15,9 @@ const {
   SELLING_CHOICES,
   canAdd,
   findSections,
+  KEPT_FREE,
   packSections,
+  packSectionTypes,
   sectionChoices,
   sectionName,
   shownGroups,
@@ -85,6 +87,39 @@ test('every section in the panel can be filled in there and needs nothing fetche
   }
 });
 
+test('a pack counts the same sections in the panel, its note and Settings (#696)', () => {
+  for (const pack of PAID_PACKS) {
+    const sold = packSectionTypes(pack);
+    // Every section in the pack, but the players kept free.
+    assert.deepEqual(
+      sold,
+      ui
+        .blocksInPack(pack)
+        .map((info) => info.id)
+        .filter((type) => !KEPT_FREE.has(type)),
+      pack
+    );
+    assert.ok(!sold.some((type) => KEPT_FREE.has(type)), pack);
+    // The panel locks exactly these, and the note and Settings name them.
+    assert.deepEqual(
+      SECTION_CHOICES.filter((c) => c.pack === pack)
+        .map((c) => c.type)
+        .sort(),
+      [...sold].sort(),
+      pack
+    );
+    assert.equal(packSections(pack).length, sold.length, pack);
+  }
+  // The Media pack's players come from a pasted link, free: not counted.
+  const media = packSections('media');
+  for (const name of ['Spotify', 'SoundCloud', 'Apple Music', 'Deezer'])
+    assert.ok(!media.some((one) => one.includes(name)), name);
+  assert.ok(
+    ui.blocksInPack('media').some((info) => KEPT_FREE.has(info.id)),
+    'the Media pack holds players kept free'
+  );
+});
+
 test('every section in a paid pack is listed locked, unless a link adds it', () => {
   assert.deepEqual(PAID_PACKS, ['growth', 'media', 'feeds', 'developer']);
   for (const pack of PAID_PACKS) {
@@ -97,8 +132,8 @@ test('every section in a paid pack is listed locked, unless a link adds it', () 
       inPack.filter((type) => !isEditorBlock(type)).sort(),
       pack
     );
-    // The note names every section in the pack, the ones links add too.
-    assert.equal(packSections(pack).length, inPack.length, pack);
+    // The note and Settings name the sections the panel locks, one each.
+    assert.equal(packSections(pack).length, packSectionTypes(pack).length);
     assert.ok(!packSections(pack).some((name) => inPack.includes(name)), pack);
   }
   // Core sections have no lock, and a locked one is never added.

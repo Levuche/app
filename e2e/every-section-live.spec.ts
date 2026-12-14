@@ -120,6 +120,8 @@ const SETTINGS = (
       { href: 'https://www.tiktok.com/@maya', label: 'TikTok' },
       { href: 'https://youtube.com/@maya', label: 'YouTube' },
       { href: 'https://x.com/maya', label: 'X' },
+      // No platform's mark: shows its name beside the globe (#685).
+      { href: 'https://maya.example.com', label: 'Studio' },
     ],
   },
   'social-card': { platform: 'instagram', handle: 'maya' },
@@ -319,6 +321,10 @@ test('a page with every section publishes, and each shows on the live page and i
   expect(
     await marks.evaluateAll((all) => all.map((one) => one.dataset.platform))
   ).toEqual(['instagram', 'tiktok', 'youtube', 'x']);
+  // A link with no platform's mark shows its name, not a bare globe.
+  await expect(
+    page.locator('[data-block="social-icons"] [data-link-name]')
+  ).toHaveText(['Studio']);
 
   // Every picture on the live page answers as a picture. (Asked for here,
   // not read from the page: the live page's CSP allows only https

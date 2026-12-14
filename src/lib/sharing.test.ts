@@ -17,6 +17,7 @@ import {
   siteIconHash,
   siteIconPath,
   taggedHref,
+  tagFooterLinks,
   tagOutboundLinks,
   withoutMarks,
 } from './sharing.ts';
@@ -329,5 +330,30 @@ test('a tagline with no marks is shared exactly as before', () => {
   assert.equal(
     withoutMarks('Keep \\*this\\* as typed'),
     'Keep *this* as typed'
+  );
+});
+
+test('the creator’s footer links to other sites are tagged as footer', () => {
+  assert.deepEqual(
+    tagFooterLinks(
+      [
+        { label: 'Book a call', href: 'https://cal.com/riya/30min' },
+        { label: 'Studio', href: 'https://x.com/riyabakes' },
+        { label: 'Guides', href: 'https://riya.levuche.page/guides' },
+        { label: 'Email', href: 'mailto:riya@example.com' },
+        { label: 'Levuche', href: 'https://levuche.com/' },
+        { label: 'Mine', href: 'https://shop.example/?utm_campaign=mine' },
+      ],
+      ['riya.levuche.page'],
+      'riya'
+    ).map((link) => link.href),
+    [
+      'https://cal.com/riya/30min?utm_source=levuche&utm_medium=referral&utm_campaign=riya&utm_content=footer',
+      'https://x.com/riyabakes?utm_source=levuche&utm_medium=referral&utm_campaign=riya&utm_content=footer',
+      'https://riya.levuche.page/guides',
+      'mailto:riya@example.com',
+      'https://levuche.com/',
+      'https://shop.example/?utm_campaign=mine',
+    ]
   );
 });
