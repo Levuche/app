@@ -372,6 +372,28 @@ empty or failed is `TableEmpty` with a `title`, and selected rows get
 `TableBulkBar`. Search waits 200 ms after typing and still works without a
 script. Keep each screen's own page size and pager words.
 
+Dates and times (app#993): `Calendar` (one day, or `mode="range"`; `min`,
+`max`, `isDisabled` returning a reason that shows as a Tip and in the
+day's name, `marks` for a dot with words, `loading`, `months={2}`, `size`
+sm), `DateField`, `DateRangeField` (ready-made ranges apply at once; two
+picked days need Apply; Cancel or Escape leaves it), `TimeField` (a
+combobox with a list every `step` minutes, 24 hour unless `hour12`) and
+`DateTimeField` (day and time under one legend, naming the time zone). The
+rules are in `src/lib/app-dates.ts` with tests: dates read "7 Dec 2026",
+weeks start on Monday, typed dates take "7 dec", "7/12/2026", ISO,
+today, tomorrow; times take "9", "930", "9:30 pm", noon. Each field posts
+what the browser's own would (YYYY-MM-DD, HH:mm, YYYY-MM-DDTHH:mm) under
+its `name` (`fromName`/`toName` for a range), and draws the browser's own
+field until the page's script runs, so a form works without a script and
+its server action doesn't change. Calendars open in a `popover` placed
+like `Menu`; day buttons are 36 px (44 on touch), arrows, Home/End and
+PageUp/PageDown move, Shift with PageUp/PageDown moves a year. Pass a
+fixed `today` in tests and pictures. In use on Answers (Sent between),
+Growth (Sum a day again) and Leads (Look again on). The section
+settings' `DateTimeControl` still uses the browser's own field, inside its
+FieldRow. Every state is in the Dates part of `/controls`
+(`e2e/date-controls.spec.ts`).
+
 ## Tables, search, filters and pages (`src/components/data-table`)
 
 One table for every list in the app, first used by `/staff/showcases`.

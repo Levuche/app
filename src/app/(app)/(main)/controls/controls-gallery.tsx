@@ -18,6 +18,7 @@ import {
   TableSearch,
 } from '@/components/data-table';
 import { pageOf, tableWhen, type TableQuery } from '@/lib/table';
+import { DatesGallery } from './dates-gallery';
 import {
   Avatar,
   Banner,
@@ -427,6 +428,7 @@ export function ControlsGallery() {
       <Section title="Dialogs and toasts">
         <DialogsAndToasts />
       </Section>
+      <DatesGallery />
     </main>
   );
 }

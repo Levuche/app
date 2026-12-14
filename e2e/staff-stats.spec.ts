@@ -85,4 +85,10 @@ test('staff see every page’s growth, and can sum a day again', async ({
   await expect(page.getByRole('status').first()).toHaveText(
     `The totals for ${dayAgo(2)} were summed again.`
   );
+  // Only the last 90 days can be summed, and the field says so (app#993).
+  const day = page.getByLabel('Day (UTC)');
+  await day.fill('1 Jan 2020');
+  await day.press('Tab');
+  await expect(day).toHaveAttribute('aria-invalid', 'true');
+  await expect(day).toHaveAccessibleDescription(/or later/);
 });

@@ -18,7 +18,11 @@ import { describedIds, fieldBox } from '@/lib/app-ui';
  */
 export { fieldBox };
 
-const box = cn(fieldBox, 'min-h-app-control-lg pointer-fine:min-h-app-control');
+/** A field's box at its height: 32 px with a mouse, 44 px on touch. */
+export const box = cn(
+  fieldBox,
+  'min-h-app-control-lg pointer-fine:min-h-app-control'
+);
 
 export function ErrorIcon() {
   return (
@@ -43,7 +47,7 @@ export function FieldSpinner() {
   );
 }
 
-type Frame = {
+export type Frame = {
   label: ReactNode;
   /** Shown as "(optional)": mark optional fields, not required ones. */
   optional?: boolean;
@@ -57,7 +61,8 @@ type Frame = {
   className?: string;
 };
 
-function FieldFrame({
+/** The label, hint, error and count around any field (date fields too). */
+export function FieldFrame({
   id,
   frame,
   children,
@@ -69,7 +74,11 @@ function FieldFrame({
   const { label, optional, hint, error, valid, count, className } = frame;
   return (
     <div className={cn('font-app max-w-app-form grid gap-1', className)}>
-      <label htmlFor={id} className="text-app-label text-lv-text">
+      <label
+        id={`${id}-label`}
+        htmlFor={id}
+        className="text-app-label text-lv-text"
+      >
         {label}
         {optional ? (
           <span className="text-lv-text-3 font-normal"> (optional)</span>
@@ -112,7 +121,8 @@ function FieldFrame({
   );
 }
 
-const describedBy = (id: string, frame: Frame) =>
+/** The ids a field's input points at for its frame's hint, error or count. */
+export const describedBy = (id: string, frame: Frame) =>
   describedIds(
     frame.error
       ? `${id}-error`

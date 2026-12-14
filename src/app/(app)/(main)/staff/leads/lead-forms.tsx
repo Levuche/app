@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useActionState, useState } from 'react';
 import { cn } from '@levuche/kit';
+import { DateField } from '@/components/app-ui';
+import { isDay } from '@/lib/app-dates';
 import { buttonClasses } from '@/lib/button';
 import {
   LEAD_PLATFORMS,
@@ -528,15 +530,15 @@ export function StatusForm({
         />
       </label>
       {to === 'on_hold' ? (
-        <label className="flex flex-col gap-1">
-          <span className={label}>Look again on (if you like)</span>
-          <input
-            type="date"
-            name="lookAgainOn"
-            defaultValue={state.values?.lookAgainOn ?? ''}
-            className={field}
-          />
-        </label>
+        <DateField
+          label="Look again on"
+          optional
+          name="lookAgainOn"
+          defaultValue={
+            isDay(state.values?.lookAgainOn) ? state.values.lookAgainOn : ''
+          }
+          hint="We’ll put the lead back on your list that day."
+        />
       ) : null}
       {to === 'do_not_contact' ? (
         <p className="text-lv-text-2 text-app-small m-0">
