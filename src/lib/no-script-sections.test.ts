@@ -180,6 +180,8 @@ test('the no-script check finds presses without a link and controls that need a 
     '<a href="https://example.com/x" data-action="link_click">Go</a>',
     '<a href="mailto:hello@example.com" class="rounded-site-button">Mail</a>',
     '<a href="tel:+15551234567">Call</a>',
+    // ui keeps a control hidden until the page runs a script.
+    '<button type="button" hidden="" data-action="copy_code">Copy</button>',
     '<a href="/posts/1">Post</a>',
     '<a href="#faq">Questions</a>',
     '<a href="data:text/vcard;charset=utf-8,BEGIN" download="me.vcf">Save</a>',
@@ -244,11 +246,21 @@ test('the no-script check finds presses without a link and controls that need a 
     assert.deepEqual(noScriptProblems(html), [problem], html);
 });
 
+/*
+ * Sections ui leaves out of the page until a creator fills one setting in:
+ * with the least settings they draw nothing, which needs no script either.
+ */
+const EMPTY_DRAWS_NOTHING: ReadonlySet<string> = new Set(['media-kit']);
+
 test('every section the editor can add works on a live page, which runs no script', () => {
   for (const type of OFFERED_BLOCKS) {
     const known = KNOWN[type];
     for (const { name, props } of cases(type)) {
       const html = liveHtml(type, props);
+      if (html === '' && EMPTY_DRAWS_NOTHING.has(type)) {
+        assert.equal(name, 'least settings', type);
+        continue;
+      }
       assert.match(html, new RegExp(`data-block="${type}"`), type);
       const problems = noScriptProblems(html);
       if (known)

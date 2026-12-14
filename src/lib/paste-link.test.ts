@@ -714,9 +714,9 @@ test('a component link elsewhere, or to a section not offered, is a link', () =>
   assert.equal(componentChoice(elsewhere), null);
   assert.ok(!types(elsewhere).includes('creator-header'));
   // A block ui has but the editor doesn't offer yet.
-  const countdown = componentLink('https://levuche.com', 'countdown', {});
-  assert.equal(componentChoice(countdown), null);
-  assert.ok(types(countdown).includes('link-list'));
+  const locked = componentLink('https://levuche.com', 'repo-card', {});
+  assert.equal(componentChoice(locked), null);
+  assert.ok(types(locked).includes('link-list'));
 });
 
 test('an unfinished link in Links is named once, not "in links"', () => {

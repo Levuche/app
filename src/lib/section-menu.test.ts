@@ -50,7 +50,17 @@ test('the panel offers every section once, named, explained and grouped', () => 
 });
 
 /** Client sections that work on a live page with no script (ui#149). */
-const CLIENT_WITHOUT_SCRIPT: readonly string[] = ['local-time'];
+const CLIENT_WITHOUT_SCRIPT: readonly string[] = [
+  'local-time',
+  // Shows the date it counts to.
+  'countdown',
+  // Scrolls with CSS, with a tick box to stop it.
+  'text-strip',
+  // Swipes with CSS scroll snapping.
+  'image-carousel',
+  // Shows both pictures, split where the creator set it.
+  'before-after',
+];
 
 test('every section in the panel can be filled in there and needs nothing fetched', () => {
   // How each one draws on a live page, which runs no script, is
@@ -136,11 +146,12 @@ test('every section in a paid pack is listed locked, unless a link adds it', () 
     assert.equal(packSections(pack).length, packSectionTypes(pack).length);
     assert.ok(!packSections(pack).some((name) => inPack.includes(name)), pack);
   }
-  // Core sections have no lock, and a locked one is never added.
+  // Core sections and the pack sections kept free have no lock, and a
+  // locked one is never added.
   for (const choice of SECTION_CHOICES)
     assert.equal(
       Boolean(choice.pack),
-      ui.blockInfo(choice.type)?.pack !== 'core',
+      ui.blockInfo(choice.type)?.pack !== 'core' && !KEPT_FREE.has(choice.type),
       choice.type
     );
   assert.ok(!SECTION_CHOICES.some((c) => c.pack && canAdd(c)));
@@ -150,7 +161,10 @@ test('every section in a paid pack is listed locked, unless a link adds it', () 
     media.slice(0, 2).map((c) => c.type),
     ['site-image', 'image-grid']
   );
-  assert.ok(media.slice(2).every((c) => c.pack === 'media'));
+  const firstLocked = media.findIndex((c) => c.pack);
+  assert.ok(firstLocked > 1);
+  assert.ok(media.slice(firstLocked).every((c) => c.pack === 'media'));
+  assert.ok(media.slice(0, firstLocked).every(canAdd));
 });
 
 test('a new section from the panel starts empty', () => {
@@ -179,11 +193,21 @@ test('search finds sections by name, what they are for and group', () => {
     findSections('', 'trust')
       .filter(canAdd)
       .map((c) => c.type),
-    ['testimonials', 'faq-list']
+    [
+      'testimonials',
+      'faq-list',
+      'logo-strip',
+      'media-kit',
+      'stats-row',
+      'timeline',
+      'goal-tracker',
+      'progress-list',
+    ]
   );
   assert.deepEqual(types('fans', 'links'), []);
   // A pack's name finds its sections.
-  assert.ok(types('developer pack').includes('tech-stack'));
+  assert.ok(types('developer pack').includes('github-profile'));
+  assert.ok(!types('developer pack').includes('tech-stack'));
   assert.deepEqual(types('swipe'), ['image-carousel']);
 });
 
