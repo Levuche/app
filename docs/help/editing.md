@@ -390,7 +390,12 @@ enough for the Computer one. The board says so when that is the case.
   fills in its title and cover picture the same way. On your live page it
   shows that cover with a link to play it on its own site; one with no
   cover, a calendar and a booking page shown in the page appear there as a
-  link instead. The [component
+  link instead. A link to your GitHub profile (`github.com/name`) offers
+  a **GitHub profile** first: your name, picture, bio, followers, repos
+  and stars, read from GitHub's public profile. It doesn't change by
+  itself: choose **Read the profile again** in its settings when they
+  have, or after you change its link, and publish. Until it has been
+  read, the section stays off your live page. The [component
   gallery](https://levuche.com/components) shows every section in each of
   its styles; press **Copy link** on one and paste it in the editor to add
   that section as shown, with your own pictures to add. To

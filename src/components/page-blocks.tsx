@@ -62,6 +62,7 @@ import {
   TileGallery,
   VideoTile,
   AudioPlayer,
+  GitHubProfile,
   blockGridSize,
   customStyleSheet,
 } from '@levuche/ui';
@@ -149,6 +150,7 @@ const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
   'tile-gallery': TileGallery,
   'video-tile': VideoTile,
   'audio-player': AudioPlayer,
+  'github-profile': GitHubProfile,
 };
 
 /**

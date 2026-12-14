@@ -89,6 +89,7 @@ const HINTS: Record<(typeof EDITOR_BLOCKS)[number], string> = {
   'tile-gallery': 'Pictures and videos in tiles of different sizes',
   'video-tile': 'A video, wide or tall, that can play on a loop',
   'audio-player': 'One track to play, from a link to its file',
+  'github-profile': 'Your GitHub profile, with followers, repos and stars',
 };
 
 /** ui's paid packs (#32). Core comes with every page. */
@@ -142,7 +143,6 @@ const LOCKED_LABELS: Record<string, string> = {
   'latest-posts': 'Latest posts',
   'live-status': 'Live status',
   'event-list': 'Events',
-  'github-profile': 'GitHub profile',
   'contribution-graph': 'Contributions',
   'repo-card': 'Repository',
   'repo-list': 'Repositories',

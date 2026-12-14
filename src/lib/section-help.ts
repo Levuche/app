@@ -70,6 +70,8 @@ export const GALLERY_PAGES: readonly string[] = [
   'tile-gallery',
   'video-tile',
   'audio-player',
+  // Read from GitHub's public API (#1014).
+  'github-profile',
 ];
 
 /**

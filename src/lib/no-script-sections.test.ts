@@ -23,6 +23,7 @@ type Field = import('@levuche/ui').SettingField;
  */
 const BLOCK_SAMPLES: Record<string, Record<string, unknown>> = {
   'message-card': { channel: 'email', to: 'hello@example.com' },
+  'github-profile': { profile: 'https://github.com/ada-example' },
   'youtube-video': { video: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
   'spotify-embed': {
     url: 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC',
@@ -140,14 +141,36 @@ function oneAtATime(fields: readonly Field[], type: string) {
   });
 }
 
+/**
+ * What the app read and kept on a section it reads (READ_BLOCKS, #12),
+ * for the sample link above: the page draws it from these.
+ */
+const READ_SAMPLES: Readonly<Record<string, Record<string, unknown>>> = {
+  'github-profile': {
+    data: {
+      login: 'ada-example',
+      name: 'Ada Example',
+      avatarUrl:
+        'https://app.example.com/files/0f8d6c1e-5b0a-4c55-9a3e-2b7f1d9c4e10',
+      bio: 'I make small tools.',
+      followers: 1200,
+      publicRepos: 3,
+      stars: 42,
+      url: 'https://github.com/ada-example',
+    },
+    updatedAt: '2026-12-14T10:00:00.000Z',
+  },
+};
+
 /** Each set of settings to draw a section with, named. */
 function cases(type: string) {
   const settings = blockPanel(type)?.settings ?? [];
+  const read = READ_SAMPLES[type] ?? {};
   return [
     { name: 'least settings', props: leastProps(settings, type) },
     { name: 'every setting', props: fullProps(settings, type) },
     ...oneAtATime(settings, type),
-  ];
+  ].map((one) => ({ ...one, props: { ...one.props, ...read } }));
 }
 
 /** A section drawn as a live page draws it, from what readyProps keeps. */

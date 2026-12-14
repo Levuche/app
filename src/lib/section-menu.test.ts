@@ -22,7 +22,7 @@ const {
   sectionName,
   shownGroups,
 } = await import('./section-menu.ts');
-const { isEditorBlock } = await import('./blocks.ts');
+const { isEditorBlock, READ_BLOCKS } = await import('./blocks.ts');
 const { isPostingBlock } = await import('./forms.ts');
 
 test('the panel offers every section once, named, explained and grouped', () => {
@@ -79,11 +79,13 @@ test('every section in the panel can be filled in there and needs nothing fetche
     // Nothing the app would have to fetch or send for it. (Selling cards
     // take a buy button from the app, and without one link to `href`.)
     // A section that posts is the exception: the live page gives it where
-    // to post, the sites Worker (C7, #513, src/lib/forms.ts).
+    // to post, the sites Worker (C7, #513, src/lib/forms.ts). And one the
+    // app reads on its server and keeps (READ_BLOCKS, #12) takes `data`.
     for (const prop of ['data', 'onSubmit', 'action'])
       assert.ok(
         !info.appOnly.includes(prop) ||
-          (isPostingBlock(type) && prop !== 'data'),
+          (isPostingBlock(type) && prop !== 'data') ||
+          (READ_BLOCKS.includes(type) && prop === 'data'),
         `${type} needs ${prop}`
       );
     // Every needed setting can be filled in on the panel.
@@ -206,8 +208,9 @@ test('search finds sections by name, what they are for and group', () => {
   );
   assert.deepEqual(types('fans', 'links'), []);
   // A pack's name finds its sections.
-  assert.ok(types('developer pack').includes('github-profile'));
-  assert.ok(!types('developer pack').includes('tech-stack'));
+  assert.ok(types('developer pack').includes('repo-card'));
+  // Free ones are found by their own names, not the pack's.
+  assert.ok(!types('developer pack').includes('github-profile'));
   assert.deepEqual(types('swipe'), ['image-carousel']);
 });
 
