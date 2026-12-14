@@ -1,14 +1,14 @@
 import { isSafeHref, SiteLink } from '@levuche/ui';
 import { Fragment } from 'react';
-import { checkoutLinks, formLinks, type LegalLink } from '@/lib/legal';
+import { checkoutLinks, type LegalLink } from '@/lib/legal';
 
 /*
  * The creator's own policies beside what asks visitors for something (#10),
- * in the creator's theme. Nothing shows when the creator hasn't linked the
- * policy. The editor offers no form, newsletter or shop block yet
- * (EDITOR_BLOCKS), and live pages run no forms (docs/SITES.md): when one
- * comes, FormPrivacyNote goes right under its form, and CheckoutTermsNote
- * just above its buy button (PackCheckout's `consent` slot sits there).
+ * in the creator's theme. Nothing shows when the creator has no such policy.
+ * FormPrivacyNote goes right under a form section, contact form or
+ * newsletter sign-up (pageBlocks' `privacy`), on the live page and the
+ * private preview link. CheckoutTermsNote is for just above a buy button
+ * (PackCheckout's `consent` slot sits there).
  */
 
 const note = 'text-site-text-2 m-0 text-xs leading-normal';
@@ -26,10 +26,15 @@ function joined(links: LegalLink[]) {
   ));
 }
 
-/** "How your details are used: Privacy policy", beside a form. */
-export function FormPrivacyNote({ legal }: { legal: unknown }) {
-  const [privacy] = formLinks(legal, isSafeHref);
-  if (!privacy) return null;
+/**
+ * "How your details are used: Privacy policy", under a form. `privacy` is the
+ * page's own (privacyPolicyLink): written on the page, or the creator's link.
+ */
+export function FormPrivacyNote({
+  privacy,
+}: {
+  privacy: { label: string; href: string };
+}) {
   return (
     <p data-legal-note="form" className={note}>
       How your details are used:{' '}

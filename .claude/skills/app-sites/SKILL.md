@@ -647,11 +647,15 @@ layouts, preview })` inside `CreatorTheme`. Every place that draws a
 - Decided by the owner's team (2026-11-26): the creator's links first;
   Levuche's Terms, Privacy and Cookie links in small print beside the
   credit line, never removable.
-- `legal-note.tsx`: `FormPrivacyNote` goes right under any form or
-  newsletter sign-up, `CheckoutTermsNote` just above a buy button
-  (PackCheckout's `consent` slot sits there). Not drawn anywhere yet, though
-  the form section, contact form and newsletter sign-up are offered and
-  post on live pages. Wire them in together, for all three.
+- `legal-note.tsx`: `FormPrivacyNote` is drawn right under each form
+  section, contact form and newsletter sign-up (`isPostingBlock`) when
+  `pageBlocks` and `pageOverlaySheets` get `privacy`
+  (`privacyPolicyLink(policies, legalLinks(legal), base)`: written beats
+  linked, as in the footer). The live page (`render.tsx`) and the private
+  link (`draft/[token]`) pass it; the editor and the staff view don't.
+  Nothing shows without a Privacy policy. ui's form blocks have no slot for
+  it, so it sits after the block in the same grid cell. `CheckoutTermsNote`
+  is for just above a buy button (PackCheckout's `consent` slot).
 - A newsletter sign-up shown as a tile keeps its form in a `<details>`
   with no script; on the `?sent=` page that box is closed again, so the
   visitor's "Thanks" sits inside it (ui has no prop to open it yet).

@@ -2,7 +2,8 @@
 
 For each policy, link to one you already have on another site, or write one
 in Levuche. Your page lists them at the bottom, before Levuche's own terms,
-privacy and cookie policy.
+privacy and cookie policy. Your Privacy policy also shows under each form,
+Contact form and newsletter sign-up, as "How your details are used".
 
 ## Add a policy
 

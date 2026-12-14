@@ -56,6 +56,7 @@ import {
   type EditorBlockType,
 } from '@/lib/blocks';
 import type { Block } from '@/lib/db';
+import { FormPrivacyNote } from '@/components/legal-note';
 import { isPostingBlock, visitorSendProps, type FormState } from '@/lib/forms';
 import { namedSocialLinks, withIcons } from '@/lib/link-icons';
 import { linkRowHref } from '@/lib/link-rows';
@@ -295,7 +296,8 @@ function drawReady(
     ((block: { id: string; missing: string[] }) => ReactNode) | undefined,
   forVisitors: boolean,
   forms?: { state?: FormState | null },
-  sales?: Readonly<Record<string, SectionSale>>
+  sales?: Readonly<Record<string, SectionSale>>,
+  privacy?: PrivacyLink | null
 ) {
   if (block.missing.length)
     return unfinished?.({ id: block.id, missing: block.missing });
@@ -306,9 +308,10 @@ function drawReady(
         : null;
     return sale ? onSale(block.props, sale) : notOnSale(block.props);
   }
-  return drawBlock(
+  const posting = isPostingBlock(block.type);
+  const drawn = drawBlock(
     block.type as EditorBlockType,
-    forms && isPostingBlock(block.type)
+    forms && posting
       ? {
           ...block.props,
           ...visitorSendProps(block.type, block.id, forms.state),
@@ -317,7 +320,20 @@ function drawReady(
     Boolean(unfinished),
     forVisitors
   );
+  // The creator's Privacy policy right under what asks for visitors'
+  // details (#10).
+  return posting && privacy ? (
+    <>
+      {drawn}
+      <FormPrivacyNote privacy={privacy} />
+    </>
+  ) : (
+    drawn
+  );
 }
+
+/** The page's Privacy policy, as privacyPolicyLink answers it. */
+type PrivacyLink = { label: string; href: string };
 
 /**
  * A section's own custom style (C19), when it's drawn as written:
@@ -364,12 +380,19 @@ export function pageBlocks(
     forms,
     states,
     sales,
+    privacy,
   }: {
     /**
      * Drawn for visitors (a live page, the private preview link), not the
      * creator: nothing loads from another site before it's pressed (#262).
      */
     forVisitors?: boolean;
+    /**
+     * The page's Privacy policy (privacyPolicyLink), drawn under each form
+     * section, contact form and newsletter sign-up (#10). Left out, or null
+     * when the page has none, no line shows.
+     */
+    privacy?: PrivacyLink | null;
     /**
      * Drawn on a live page, where a form section, contact form or
      * newsletter sign-up posts to the sites Worker (C7, #513): each one
@@ -398,7 +421,14 @@ export function pageBlocks(
   ).flatMap((block) => {
     if (block.overlay && !unfinished) return [];
     if (forVisitors && !blockShows(block.props.showWhen, states)) return [];
-    const drawn = drawReady(block, unfinished, forVisitors, forms, sales);
+    const drawn = drawReady(
+      block,
+      unfinished,
+      forVisitors,
+      forms,
+      sales,
+      privacy
+    );
     return [
       {
         id: block.id,
@@ -426,8 +456,11 @@ export function pageOverlaySheets(
     forms,
     states,
     sales,
+    privacy,
   }: {
     forVisitors?: boolean;
+    /** As for pageBlocks: the Privacy policy under each form (#10). */
+    privacy?: PrivacyLink | null;
     /** As for pageBlocks: a form in a sheet or pop-up posts on a live page. */
     forms?: { state?: FormState | null };
     /** As for pageBlocks: the visitor's page states (C14). */
@@ -448,7 +481,7 @@ export function pageOverlaySheets(
           data-page-block={block.id}
           className="flex min-w-0 flex-col"
         >
-          {drawReady(block, undefined, forVisitors, forms, sales)}
+          {drawReady(block, undefined, forVisitors, forms, sales, privacy)}
         </div>
       ))}
     </SiteOverlay>
