@@ -256,11 +256,20 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
   New pages start with it on (`store.create` writes `tag_links = 1`);
   pages made before keep theirs. Skipped for a paid link (`isPaidLink`: `sponsored` is `true`, `'affiliate'` or `'hidden'` since ui 0.17.0)
   (link or block), existing `utm_*`/`ref`, mailto/tel, Levuche's hosts.
+  The footer's own links (C13 small links, policies linked elsewhere) get
+  the same tag as `utm_content=footer`: `SiteFooter`'s `tagLinks` →
+  `tagFooterLinks` (src/lib/sharing.ts); every render.tsx footer passes it.
 - Share-tracking parts (#290): `cleanLink()` (src/lib/clean-link.ts, no
   imports) drops ad click ids (fbclid, gclid…) from any link, and a known
-  app's own share parts plus its `utm_*` (Instagram `igsh`, YouTube and
+  app's own share parts (Instagram `igsh`, YouTube and
   Spotify `si`, TikTok `_t`/`_r`/`web_id`…, X `s`/`t`, LinkedIn, Reddit,
-  Pinterest, Snapchat, Facebook). Other parts stay byte for byte. It runs in
+  Pinterest, Snapchat, Facebook). An app's `utm_*` go only when its Share
+  button wrote them (`appUtm`: a share part or click id beside them, or a
+  share `utm_source` such as `share`, `qr`, `ig_web_copy_link`, or
+  `utm_campaign=share_via`). Tags the creator or `tagOutboundLinks` put on
+  an X or LinkedIn link stay: readyProps runs after tagging, so dropping
+  every utm_ there stripped them from the live page. Other parts stay byte
+  for byte. It runs in
   `readyProps` on every link field (live page and preview), in `taggedHref`
   before the already-tagged check, in `linkFromPaste`, and when a link box
   is left. A new app's parts go in its `SHARE_PARTS` with a test.

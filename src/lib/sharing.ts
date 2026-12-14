@@ -406,3 +406,22 @@ export function tagOutboundLinks<
     >,
   }));
 }
+
+/**
+ * The creator's own footer links (C13 small links, and policies linked on
+ * another site) with the same tag as the page's sections (taggedHref), as
+ * `utm_content=footer`. Links to the site itself, to Levuche, mailto: and
+ * ones the creator already tagged stay as they are.
+ */
+export function tagFooterLinks<T extends { href: string }>(
+  links: T[],
+  ownHosts: readonly string[],
+  handle?: string
+): T[] {
+  return links.map((link) => ({
+    ...link,
+    href:
+      taggedHref(link.href, ownHosts, { handle, blockType: 'footer' }) ??
+      link.href,
+  }));
+}
