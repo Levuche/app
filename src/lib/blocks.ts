@@ -225,8 +225,8 @@ const EDITABLE_TYPES: ReadonlySet<SettingField['type']> = new Set([
  * hand or from opening hours in a time zone, on the section's picture or
  * card), a heading font of its own (C11) and the section's own custom
  * style (C19, checked and scoped by ui), and when it appears and how its
- * items appear (ui#317, #766). The rest of the look (backgrounds, own
- * colours and the font for words) comes later.
+ * items appear (ui#317, #766), and its own background (app#999). The rest
+ * of the look (own colours and the font for words) comes later.
  */
 const LOOK_NAMES = [
   'tone',
@@ -265,6 +265,10 @@ const LOOK_NAMES = [
   // few times, on one section per page (src/lib/attention.ts). Left unset,
   // nothing plays, as before.
   'attention',
+  // The section's own background (ui#393, app#999): a gradient, pattern,
+  // picture, layers or a short clip, uploaded on Style. Left unset, the
+  // section has none, as before.
+  'background',
 ];
 
 /**
