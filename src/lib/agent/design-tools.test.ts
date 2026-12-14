@@ -122,6 +122,8 @@ type Design = {
   colours: Record<string, unknown>;
   background: string | null;
   picture?: string;
+  picture_fade?: string;
+  picture_blur?: string;
   glow_corner?: string;
   sizing: Record<string, number | null>;
   background_layers?: Record<string, unknown>[];
@@ -512,9 +514,18 @@ test('a background picture must be one the site has', async () => {
     background: 'picture',
     picture: fileUrl(appUrl, KEPT),
     picture_cover: 'strong',
+    picture_fade: 'bottom',
+    picture_blur: 'soft',
   });
   assert.equal(design.background, 'picture');
   assert.equal(design.picture, fileUrl(appUrl, KEPT));
+  assert.equal(design.picture_fade, 'bottom');
+  assert.equal(design.picture_blur, 'soft');
+  await fails(
+    setDesign,
+    { site_id: MINE, picture_blur: 'blurry' },
+    'invalid_arguments'
+  );
 });
 
 test('set_design takes a list of layers, with only the site’s own pictures (C10)', async () => {
