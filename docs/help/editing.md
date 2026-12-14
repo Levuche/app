@@ -216,6 +216,20 @@ A link that opens over the page, under **Open over the page**, can also set
 its **Heading weight**, show a **Grab handle at the top** and draw a **Line
 under the heading**.
 
+## Play a video or song in a pop-up
+
+To keep visitors on your page while they watch or listen, put the player
+in a pop-up. Open the video or song section, choose **More** and type a
+name in **Show in a pop-up**, such as `video`. Then point a link on your
+page to `#video`. On your live page the link opens the pop-up and the
+player plays right there: YouTube, Vimeo, Loom, TikTok, Instagram,
+Spotify, SoundCloud, Apple Music and Deezer. Nothing loads from those
+sites until a visitor opens the pop-up. Closing it doesn't stop the sound,
+so a visitor opens it again to pause. The editor marks the section
+**Shows only in the pop-up a link to #video opens, and plays there on your
+live page**. Outside a pop-up, a player on your live page shows its cover
+with a link to play it on its own site.
+
 ## Give a card's title and detail line their own style
 
 An **Action card**, **Featured link** and **Link card** have a **Title

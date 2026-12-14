@@ -433,10 +433,14 @@ in the page's look, from its live version).
 ## Security
 
 CSP `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:;
-media-src https:; base-uri 'none'; form-action 'self'; frame-ancestors
+media-src https:; object-src and frame-src <the nine players>; base-uri 'none'; form-action 'self'; frame-ancestors
 'none'` plus HSTS, nosniff, COOP, CORP. `securityHeaders(appUrl(env))`
 adds `font-src <the app's origin>` after `style-src`, so uploaded fonts
-load from the app's `/fonts/` and from nowhere else (`serve.test.ts`). The
+load from the app's `/fonts/` and from nowhere else (`serve.test.ts`). `object-src` and `frame-src` name exactly
+`PLAYER_ORIGINS` (`visitor.ts`), ui's `IN_PAGE_PLAYER_ORIGINS` copied so
+the file stays free of React; `serve.test.ts` fails when the two lists
+differ. A player in a sheet or pop-up is an `<object>` that loads only
+when the sheet opens (ui#364, app#996); widen these only with ui's list. The
 policy ends with `upgrade-insecure-requests`, dropped only when the app is
 on this computer over http (localhost): Safari otherwise moves the page's
 own links and forms to https, which wrangler dev doesn't answer. One
