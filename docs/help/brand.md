@@ -53,8 +53,8 @@ is set. Every look has a light and a dark version.
 ## Background
 
 - **Plain**, a soft **glow** of your buttons' colour, a **fade**, **two
-  colours**, faint **dots**, a faint **grid** or **stars**, drawn behind
-  your sections.
+  colours**, faint **dots**, a faint **grid**, a fine **grain** or
+  **stars**, drawn behind your sections.
 - For a glow, choose where it starts.
 - **Two colours** runs from your page colour into your buttons' colour, as
   softly as your words need. Choose whether it runs down, diagonally or
@@ -63,6 +63,9 @@ is set. Every look has a light and a dark version.
 - **Stars** are little stars joined by faint lines, like constellations.
   They twinkle twice as the page opens unless you untick **Twinkle as the
   page opens**.
+- A glow, dots, a grid or grain can **Drift** up, down, toward the start
+  or toward the end, slowly and on and on, at **Slow**, **Slower** or
+  **Slowest**. A pause button shows in the corner of the screen.
 - If words would be hard to read on a glow or a pattern, it turns fainter
   on its own. Cards keep their own colour.
 - Nothing moves for visitors whose device asks for less motion.
@@ -76,6 +79,11 @@ your page colour so words stay readable.
 - Choose how much colour goes over it: **More picture**, **Even** or
   **More colour**.
 - Choose which part shows: top, middle or bottom.
+- **Fade from** a side to make the colour strongest there, so more of the
+  picture shows on the other side. Put your words on the side it fades from.
+  **Even** keeps the same colour all over.
+- **Soften the picture**: **Sharp**, **Soft** or **Softer** blurs it so the
+  words stand out.
 - It never gets so light that words are hard to read.
 - Pick another background and back, and your picture is still there.
 
@@ -113,7 +121,7 @@ every weight. Only upload a font you're allowed to use on the web.
 - **Links and cards under the pointer**: **Lift**, **Deepen the colour**,
   **Zoom the picture**, **Glow** or **Stay still**. Each look comes with
   one; pick another and it stays until you pick a new look. A section can
-  pick its own under **Under the pointer**.
+  pick its own under **Hover effect**.
 - **On tap and click**: **As under the pointer** (the default), **Press
   down** or **Stay still**. To make links and cards press down when
   visitors tap them on a phone, pick **Press down**.

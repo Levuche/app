@@ -69,14 +69,22 @@ import {
   GLOW_CORNERS,
   glowCorner,
   GRADIENT_ANGLES,
+  BACKGROUND_DRIFTS,
+  backgroundDrift,
+  backgroundDriftSpeed,
+  DRIFT_SPEED_CHOICES,
   gradientAngle,
   hasOwnColors,
   ownFontNames,
   PAGE_BACKGROUNDS,
   type PageDesign,
+  PICTURE_BLURS,
   PICTURE_COVERS,
+  PICTURE_FADES,
   PICTURE_POSITIONS,
+  pictureBlur,
   pictureCover,
+  pictureFade,
   readDesign,
   accentMoved,
   pickedAccent,
@@ -88,6 +96,7 @@ import {
   withCustomCss,
   withPageSectionDefaults,
   withFont,
+  withBackgroundDrift,
   withGlowCorner,
   withGradientAngle,
   withHeadingFont,
@@ -100,7 +109,9 @@ import {
   withPageBackground,
   withPageLayers,
   withPagePicture,
+  withPictureBlur,
   withPictureCover,
+  withPictureFade,
   withPicturePosition,
   withScheme,
   withSizing,
@@ -210,6 +221,10 @@ const CHOICES = {
     name: label,
   })),
   picture_positions: ids(PICTURE_POSITIONS),
+  picture_fades: ids(PICTURE_FADES),
+  picture_blurs: ids(PICTURE_BLURS),
+  background_drifts: ids(BACKGROUND_DRIFTS),
+  drift_speeds: ids(DRIFT_SPEED_CHOICES),
   gradient_angles: GRADIENT_ANGLES.map(({ angle, label }) => ({
     angle,
     name: label,
@@ -328,6 +343,14 @@ function designAnswer(design: PageDesign) {
           picture: picture.src,
           picture_cover: pictureCover(design) ?? null,
           picture_position: picture.position ?? 'center',
+          picture_fade: pictureFade(design) ?? 'none',
+          picture_blur: pictureBlur(design) ?? 'sharp',
+        }
+      : {}),
+    ...(backgroundDrift(design) !== undefined
+      ? {
+          background_drift: backgroundDrift(design),
+          drift_speed: backgroundDriftSpeed(design) ?? null,
         }
       : {}),
     ...(gradientAngle(design) !== undefined
@@ -509,7 +532,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       highlight_font: {
         type: ['string', 'null'],
         description:
-          'The font for words set apart (a section’s highlight setting, “Words to set apart”; asterisks in a title are shown as they are), as body_font takes it, so they can differ from the headings around them. null puts them back on the heading font.',
+          'The font for words set apart (a section’s highlight setting, “Highlighted words”; asterisks in a title are shown as they are), as body_font takes it, so they can differ from the headings around them. null puts them back on the heading font.',
       },
       highlight_colour: {
         type: ['string', 'null'],
@@ -553,11 +576,25 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       },
       picture_cover: { type: 'string', enum: ids(PICTURE_COVERS) },
       picture_position: { type: 'string', enum: ids(PICTURE_POSITIONS) },
+      picture_fade: {
+        type: 'string',
+        enum: ids(PICTURE_FADES),
+        description:
+          'The side where the page colour over the picture is strongest, so the words go there; none keeps it even.',
+      },
+      picture_blur: { type: 'string', enum: ids(PICTURE_BLURS) },
       gradient_angle: {
         type: 'number',
         enum: GRADIENT_ANGLES.map((one) => one.angle),
       },
       glow_corner: { type: 'string', enum: ids(GLOW_CORNERS) },
+      background_drift: {
+        type: 'string',
+        enum: ids(BACKGROUND_DRIFTS),
+        description:
+          'For glow, dots, grid or grain: a slow drift that keeps going, with a pause button; none keeps it still.',
+      },
+      drift_speed: { type: 'string', enum: ids(DRIFT_SPEED_CHOICES) },
       page_width: {
         type: ['integer', 'null'],
         minimum: MIN_PAGE_WIDTH,
@@ -658,8 +695,12 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'background_layers',
       'picture_cover',
       'picture_position',
+      'picture_fade',
+      'picture_blur',
       'gradient_angle',
       'glow_corner',
+      'background_drift',
+      'drift_speed',
       'page_width',
       'section_gap',
       'card_corners',
@@ -913,10 +954,15 @@ export const setDesign = defineMcpTool<never, AgentContext>({
     }
 
     const now = designPageBackground(design);
-    if (has('picture_cover') || has('picture_position')) {
+    if (
+      has('picture_cover') ||
+      has('picture_position') ||
+      has('picture_fade') ||
+      has('picture_blur')
+    ) {
       check(
         now === 'picture',
-        'picture_cover and picture_position are for a picture background.'
+        'picture_cover, picture_position, picture_fade and picture_blur are for a picture background.'
       );
       check(
         !has('picture_cover') || oneOf(ids(PICTURE_COVERS), sent.picture_cover),
@@ -926,6 +972,14 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         !has('picture_position') ||
           oneOf(ids(PICTURE_POSITIONS), sent.picture_position),
         'picture_position is top, center or bottom.'
+      );
+      check(
+        !has('picture_fade') || oneOf(ids(PICTURE_FADES), sent.picture_fade),
+        'picture_fade is none, top, bottom, left or right.'
+      );
+      check(
+        !has('picture_blur') || oneOf(ids(PICTURE_BLURS), sent.picture_blur),
+        'picture_blur is sharp, soft or softer.'
       );
     }
     if (has('gradient_angle'))
@@ -942,6 +996,15 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         now === 'glow' && oneOf(ids(GLOW_CORNERS), sent.glow_corner),
         'glow_corner is one of get_design’s glow corners, for the glow background.'
       );
+    if (has('background_drift') || has('drift_speed'))
+      check(
+        backgroundDrift(design) !== undefined &&
+          (!has('background_drift') ||
+            oneOf(ids(BACKGROUND_DRIFTS), sent.background_drift)) &&
+          (!has('drift_speed') ||
+            oneOf(ids(DRIFT_SPEED_CHOICES), sent.drift_speed)),
+        'background_drift and drift_speed are for a glow, dots, grid or grain background, from get_design’s lists.'
+      );
     if (problems.length) invalid(problems, 'The design');
 
     if (has('picture_cover'))
@@ -953,6 +1016,24 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       design = withPicturePosition(
         design,
         sent.picture_position as (typeof PICTURE_POSITIONS)[number]['id']
+      );
+    if (has('picture_fade'))
+      design = withPictureFade(
+        design,
+        sent.picture_fade as (typeof PICTURE_FADES)[number]['id']
+      );
+    if (has('picture_blur'))
+      design = withPictureBlur(
+        design,
+        sent.picture_blur as (typeof PICTURE_BLURS)[number]['id']
+      );
+    if (has('background_drift') || has('drift_speed'))
+      design = withBackgroundDrift(
+        design,
+        (sent.background_drift as (typeof BACKGROUND_DRIFTS)[number]['id']) ??
+          backgroundDrift(design) ??
+          'none',
+        sent.drift_speed as (typeof DRIFT_SPEED_CHOICES)[number]['id']
       );
     if (has('gradient_angle'))
       design = withGradientAngle(design, sent.gradient_angle as number);

@@ -50,6 +50,29 @@ type StyleCheck = {
  * fill of it (both ends of a gradient), with the card's own words colour
  * where the style sets only a strength. The first problem found, else null.
  */
+/**
+ * The fills of the card a section is drawn as, the colours a see-through
+ * row or button fill is seen over (ui#365): both ends of a gradient.
+ */
+const cardFills = ({ theme, section }: StyleContext): string[] =>
+  blockPaint(theme, {
+    tone: section.tone as never,
+    colors: section.colors as never,
+    surface: section.surface as never,
+  }).fills;
+
+/** The first message a check gives over any of the card's fills, else null. */
+const overEachFill = (
+  context: StyleContext,
+  check: (behind: string) => string | null | undefined
+): string | null => {
+  for (const behind of cardFills(context)) {
+    const message = check(behind);
+    if (message) return message;
+  }
+  return null;
+};
+
 const textOnCard =
   (words: 'text' | 'text2') =>
   (value: unknown, _colors: SiteColors, { theme, section }: StyleContext) => {
@@ -68,11 +91,19 @@ const textOnCard =
 export const STYLE_CHECKS: readonly StyleCheck[] = [
   {
     // A filled button's words on its fill. A colour the creator didn't set
-    // is the page's: buttons are the accent with its own words colour.
+    // is the page's: buttons are the accent with its own words colour. A
+    // see-through fill is read over the card behind it (ui#365).
     name: 'buttonStyle',
-    check: (value, colors) =>
-      buttonStyleIssue(value, { fill: colors.accent, ink: colors.onAccent })
-        ?.message ?? null,
+    check: (value, colors, context) =>
+      overEachFill(
+        context,
+        (behind) =>
+          buttonStyleIssue(value, {
+            fill: colors.accent,
+            ink: colors.onAccent,
+            behind,
+          })?.message
+      ),
   },
   {
     // A card in the creator's exact colours (#754): Levuche no longer
@@ -93,13 +124,19 @@ export const STYLE_CHECKS: readonly StyleCheck[] = [
   {
     // A link row's own style (#758, ui#313): its icon on the list's icon
     // tile colour, which the page draws a shade deeper when under 3:1, and
-    // the row's words on its own fill.
+    // the row's words on its own fill, a see-through one over the card
+    // behind it (ui#365).
     name: 'rowStyle',
-    check: (value, _colors, { section }) =>
-      rowStyleIssue(value, {
-        tile:
-          typeof section.iconColor === 'string' ? section.iconColor : undefined,
-      }),
+    check: (value, _colors, context) =>
+      overEachFill(context, (behind) =>
+        rowStyleIssue(value, {
+          tile:
+            typeof context.section.iconColor === 'string'
+              ? context.section.iconColor
+              : undefined,
+          behind,
+        })
+      ),
   },
 ];
 
