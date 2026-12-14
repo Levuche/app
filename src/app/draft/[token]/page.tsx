@@ -1,4 +1,4 @@
-import { stateChange, STATE_QUERY } from '@levuche/ui';
+import { isSafeHref, stateChange, STATE_QUERY } from '@levuche/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CreatorPage } from '@/components/creator-page';
@@ -7,7 +7,8 @@ import { SiteFooter } from '@/components/site-footer';
 import { draftByPreviewToken } from '@/lib/db';
 import { designTheme, readDesign } from '@/lib/design';
 import { siteAddress } from '@/lib/handle';
-import { newestPolicies } from '@/lib/policy-pins';
+import { legalLinks } from '@/lib/legal';
+import { newestPolicies, privacyPolicyLink } from '@/lib/policy-pins';
 import { database } from '@/lib/sites';
 
 type Props = {
@@ -53,6 +54,12 @@ export default async function DraftPreview({ params, searchParams }: Props) {
   const home = found?.draft.pages.find((page) => page.path === '');
   if (!found || !home) notFound();
   const policies = await newestPolicies(db, found.siteId);
+  // The creator's Privacy policy, under each form and sign-up (#10).
+  const privacy = privacyPolicyLink(
+    policies,
+    legalLinks(found.draft.legal, isSafeHref),
+    `/draft/${token}`
+  );
 
   return (
     <>
@@ -66,8 +73,13 @@ export default async function DraftPreview({ params, searchParams }: Props) {
         blocks={pageBlocks(home.blocks, undefined, {
           forVisitors: true,
           states,
+          privacy,
         })}
-        overlays={pageOverlaySheets(home.blocks, { forVisitors: true, states })}
+        overlays={pageOverlaySheets(home.blocks, {
+          forVisitors: true,
+          states,
+          privacy,
+        })}
         frame={home.frame}
         theme={designTheme(readDesign(found.draft.theme))}
         footer={

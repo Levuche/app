@@ -30,6 +30,7 @@ import { BuyView } from '../../src/components/buy-view';
 import { OrderView } from '../../src/components/order-view';
 import { formatPrice } from '../../src/lib/billing';
 import { legalLinks } from '../../src/lib/legal';
+import { privacyPolicyLink } from '../../src/lib/policy-pins';
 import { readSellerContact } from '../../src/lib/seller-contact';
 import { isSafeHref } from '@levuche/ui';
 import { SharePicture } from '../../src/components/share-picture';
@@ -531,6 +532,12 @@ export const render: Renderer = {
         )
       : page.blocks;
     const design = readDesign(snapshot.theme);
+    // The creator's Privacy policy, under each form and sign-up (#10).
+    const privacy = privacyPolicyLink(
+      policies,
+      legalLinks(snapshot.legal, isSafeHref),
+      site.base
+    );
     return document({
       title: page.path && !page.shareTitle ? `${page.title} | ${title}` : title,
       description,
@@ -551,12 +558,14 @@ export const render: Renderer = {
             forms: { state: form },
             states,
             sales,
+            privacy,
           })}
           overlays={pageOverlaySheets(blocks, {
             forVisitors: true,
             forms: { state: form },
             states,
             sales,
+            privacy,
           })}
           frame={page.frame}
           theme={designTheme(design)}

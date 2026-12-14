@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   type APIRequestContext,
@@ -280,6 +281,60 @@ test('the page’s foot lists the creator’s policies first, then Levuche’s',
       () => document.documentElement.scrollWidth <= window.innerWidth
     )
   ).toBe(true);
+  await expectNoA11yViolations(visitor);
+});
+
+/** Runs SQL on the local D1 database the app uses in these tests. */
+function d1<T>(sql: string): T[] {
+  const out = execFileSync(
+    'npx',
+    ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', sql],
+    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
+  ).toString();
+  return (JSON.parse(out) as { results: T[] }[])[0]?.results ?? [];
+}
+
+test('a form and a newsletter sign-up link the creator’s Privacy policy', async ({
+  page,
+  browser,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Ask me');
+  // A Contact form and a newsletter sign-up on the home page.
+  const [home] = d1<{ pageId: string }>(
+    `SELECT p.id AS pageId FROM sites s JOIN pages p ON p.site_id = s.id
+     WHERE s.workspace_id = '${id}' AND p.path = '' LIMIT 1`
+  );
+  expect(home).toBeTruthy();
+  const block = `b-${id.slice(-8)}`;
+  d1(
+    `INSERT INTO blocks (id, page_id, type, props, position) VALUES
+       ('${block}-c', '${home.pageId}', 'contact-form', '{}', 98),
+       ('${block}-n', '${home.pageId}', 'newsletter-band', '{"title":"My letter"}', 99);`
+  );
+
+  await page.goto(`/sites/${id}/settings?open=private`);
+  await page.getByRole('button', { name: 'Turn on a private link' }).click();
+  const url =
+    (await page
+      .getByRole('link', { name: /\/draft\// })
+      .getAttribute('href')) ?? '';
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(url);
+  const notes = visitor.locator('[data-legal-note="form"]');
+  // With no Privacy policy, no line shows.
+  await expect(visitor.locator('[data-block="creator-footer"]')).toBeVisible();
+  await expect(notes).toHaveCount(0);
+
+  await linkPolicy(page, id, 'Privacy policy', 'https://ask.example/privacy');
+  await visitor.reload();
+  await expect(notes).toHaveCount(2);
+  for (const note of await notes.all()) {
+    await expect(note).toHaveText('How your details are used: Privacy policy');
+    await expect(
+      note.getByRole('link', { name: 'Privacy policy' })
+    ).toHaveAttribute('href', 'https://ask.example/privacy');
+  }
   await expectNoA11yViolations(visitor);
 });
 
